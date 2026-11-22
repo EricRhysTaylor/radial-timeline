@@ -14,7 +14,7 @@
 import { Notice, Setting, setIcon, type ToggleComponent } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import {
-    CommunityShareError,
+    communityShareErrorText,
     fetchTimelineShareStatus,
     setTimelineShareDetails,
     startTimelineSharing,
@@ -70,10 +70,6 @@ const getDetailLabels = (): Array<{ field: TimelineSceneDetail; label: string }>
     { field: 'povMode', label: t('ui.communityShareSection.timelineDetailPov') },
     { field: 'when', label: t('ui.communityShareSection.timelineDetailWhen') },
 ];
-
-function errorText(error: unknown, fallback: string): string {
-    return error instanceof CommunityShareError ? error.message : fallback;
-}
 
 /**
  * What stands on Community for this book, with who and when: vault updates
@@ -152,7 +148,7 @@ function refreshTimelineStatus(plugin: RadialTimelinePlugin, bookId: string, key
             statusCache = {
                 key,
                 fetchedAt: Date.now(),
-                error: errorText(error, t('ui.communityShareSection.timelineStatusFailed')),
+                error: communityShareErrorText(error, t('ui.communityShareSection.timelineStatusFailed')),
             };
         })
         .finally(() => {
@@ -242,7 +238,7 @@ function drawCommunityTimelineBlock({ plugin, book, rerender }: CommunityTimelin
                         ? t('ui.communityShareSection.timelineUpdatedNotice')
                         : t('ui.communityShareSection.timelineSentNotice'));
                 } catch (error) {
-                    new Notice(errorText(error, t('ui.communityShareSection.timelineSendFailed')));
+                    new Notice(communityShareErrorText(error, t('ui.communityShareSection.timelineSendFailed')));
                 }
                 rerender();
             });
@@ -320,7 +316,7 @@ function drawCommunityTimelineBlock({ plugin, book, rerender }: CommunityTimelin
             // Re-read its state before another privacy choice can be made.
             if (statusCache?.key === key) statusCache = null;
             statusEpoch++;
-            new Notice(errorText(error, t('ui.communityShareSection.timelineDetailsFailed')));
+            new Notice(communityShareErrorText(error, t('ui.communityShareSection.timelineDetailsFailed')));
         } finally {
             detailSaves.delete(key);
             rerender();

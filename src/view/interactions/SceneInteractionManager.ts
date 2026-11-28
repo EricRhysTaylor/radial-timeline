@@ -369,7 +369,11 @@ export class SceneInteractionManager {
         return Array.from(this.svg.querySelectorAll<SVGGElement>(`.rt-scene-group[data-ring="${outer}"][data-path]:not([data-path=""])`))
             .map(group => ({ group, angle: Number(group.getAttribute('data-start-angle-raw')) }))
             .sort((a, b) => a.angle - b.angle)
-            .map(({ group }) => ({ kind: group.getAttribute('data-item-type') === 'Beat' ? 'Beat' : 'Scene', path: group.getAttribute('data-path')! }));
+            .map(({ group }): RingItem => {
+                const path = group.getAttribute('data-path')!; // SAFE: the selector requires a non-empty data-path
+                if (group.getAttribute('data-item-type') !== 'Beat') return { kind: 'Scene', path };
+                return { kind: 'Beat', path, beatKind: group.getAttribute('data-beat-kind') === 'run' ? 'run' : 'moment' };
+            });
     }
 
     // ========================================================================

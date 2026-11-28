@@ -79,59 +79,58 @@ describe('Writing Studio book model', () => {
 });
 
 describe('Writing Studio contents outline', () => {
-    const beat = (path: string, title: string, actNumber: number): TimelineItem => ({ itemType: 'Beat', path, title, date: '', actNumber });
+    const beat = (path: string, title: string, actNumber: number): TimelineItem => ({ itemType: 'Beat', path, title, date: '', actNumber, 'Beat Model': 'Save The Cat' });
     const book = buildStudioBook([
         beat('B/0.md', '0.5 Opening Image', 1),
         scene('S/1.md', '1 Prologue', { actNumber: 1 }),
         scene('S/2.md', '2 Arrival', { actNumber: 1, chapter: 'The Arrival' }),
         beat('B/2.md', '2.5 Catalyst', 1),
         scene('S/3.md', '3 Docks', { actNumber: 1 }),
-        beat('B/3.md', '3.5 Break Into Two', 1),
+        beat('B/3.md', '3.5 Debate', 1),
         scene('S/4.md', '4 Escape', { actNumber: 2, chapter: 'The Escape' }),
         scene('S/5.md', '5 Bridge', { actNumber: 3 }),
     ]);
 
-    it('places each beat after the scene its order prefix follows', () => {
-        expect(book.beats.map(b => [b.name, b.afterScene])).toEqual([
-            ['Opening Image', -1],
-            ['Catalyst', 1],
-            ['Break Into Two', 2],
+    it('places each beat after the scene its order prefix follows, and knows its kind', () => {
+        expect(book.beats.map(b => [b.name, b.afterScene, b.kind])).toEqual([
+            ['Opening Image', -1, 'run'],
+            ['Catalyst', 1, 'moment'],
+            ['Debate', 2, 'run'],
         ]);
     });
 
-    it('gives each scene the beat it carries, or the stage it is in, across acts', () => {
-        // Opening Image comes before the first scene, so its stage starts with scene 1, as on the
-        // timeline. Break Into Two's stage runs on into Acts 2 and 3: only the next beat ends it.
+    it('puts each scene in the run it falls in; a moment makes no stage', () => {
+        // Opening Image (a run) starts before the first scene and carries on past Catalyst, a
+        // moment, up to Debate's scene. Debate then runs on into Acts 2 and 3.
         expect([0, 1, 2, 3, 4].map(index => beatAt(book, index)?.name)).toEqual([
-            'Opening Image', 'Catalyst', 'Break Into Two', 'Break Into Two', 'Break Into Two',
+            'Opening Image', 'Opening Image', 'Debate', 'Debate', 'Debate',
         ]);
     });
 
-    it('puts no beat on a scene before the first beat\'s scene', () => {
+    it('puts no stage on a scene before the first run', () => {
         const late = buildStudioBook([
             scene('S/1.md', '1 Prologue'),
             scene('S/2.md', '2 Arrival'),
-            { itemType: 'Beat', path: 'B/2.md', title: '2.5 Catalyst', date: '' },
+            beat('B/2.md', '2.5 Catalyst', 1),
+            beat('B/3.md', '2.6 Debate', 1),
             scene('S/3.md', '3 Docks'),
         ]);
         expect(beatAt(late, 0)).toBeNull();
-        expect(beatAt(late, 1)?.name).toBe('Catalyst');
-        expect(beatAt(late, 2)?.name).toBe('Catalyst');
+        expect(beatAt(late, 1)?.name).toBe('Debate');
+        expect(beatAt(late, 2)?.name).toBe('Debate');
     });
 
-    it('lists each beat moment in its scene and carries only the last beat forward as the stage', () => {
+    it('lists every beat whose moment is in the scene', () => {
         const sameScene = buildStudioBook([
             scene('S/1.md', '1 Flight', { actNumber: 1, chapter: 'Flight' }),
             beat('B/1.md', '1.01 Debate', 1),
             beat('B/2.md', '1.02 Break into Two', 1),
-            beat('B/3.md', '0.01 Unplaced', 2),
             scene('S/2.md', '2 Pursuit', { actNumber: 2, chapter: 'Pursuit' }),
         ]);
         expect(beatsInScene(sameScene, 0).map(beat => beat.name)).toEqual(['Debate', 'Break into Two']);
         expect(beatsInScene(sameScene, 1)).toEqual([]);
-        expect(beatAt(sameScene, 0)?.name).toBe('Break into Two');
-        expect(beatAt(sameScene, 1)?.name).toBe('Break into Two');
-        expect(buildOutline(sameScene)[1].entries[0]).toMatchObject({ kind: 'beat' });
+        expect(beatAt(sameScene, 0)?.name).toBe('Debate');
+        expect(beatAt(sameScene, 1)?.name).toBe('Debate');
     });
 
     it('nests scenes and in-chapter beats under chapters, inside acts', () => {

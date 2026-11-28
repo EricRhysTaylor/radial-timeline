@@ -761,7 +761,9 @@ export class WritingStudioView extends ItemView {
         fact(t('ui.writingStudio.detailsChapter'), chapter ? (chapterTitleIsNumber(chapter.title) ? chapter.title : `${chapter.index + 1} · ${chapter.title}`) : null);
         const beats = beatsInScene(book, this.current);
         if (beats.length > 0) fact(t('ui.writingStudio.detailsBeat'), beats.map(beat => beat.name).join(' · '));
-        if (beats.length !== 1) fact(t('ui.writingStudio.detailsBeatStage'), beatAt(book, this.current)?.name ?? null);
+        // The run the scene is in, unless the Story beats line already names it.
+        const stage = beatAt(book, this.current);
+        if (stage && !beats.includes(stage)) fact(t('ui.writingStudio.detailsBeatStage'), stage.name);
         fact(t('ui.writingStudio.detailsAct'), toRomanNumeral(scene.act));
         fact(t('ui.writingStudio.detailsWhen'), scene.when ? formatExportWhen(scene.when) : null);
         fact(t('ui.writingStudio.detailsSubplots'), scene.subplots.join(', '));

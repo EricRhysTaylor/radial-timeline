@@ -15,6 +15,7 @@
  */
 
 import type { TimelineItem } from '../types';
+import { beatKindFor, type BeatKind } from '../utils/beatsSystems';
 import { getMainPlotName } from '../utils/mainPlot';
 import { extractPrefixToken } from '../utils/prefixOrder';
 import { buildTimelineChapterResolverItems, PROPERTY_CHAPTER_CONTEXT, resolveChapters, type ChapterContext } from '../utils/timelineChapters';
@@ -58,6 +59,8 @@ export interface StudioBeat {
     act: number;
     /** The scene it follows in manuscript order, in any act, or -1 before the first scene. */
     afterScene: number;
+    /** A moment (one placement point) or a run of scenes (a placement range); see beatKindFor. */
+    kind: BeatKind;
 }
 
 export interface StudioBook {
@@ -161,7 +164,7 @@ export function buildStudioBook(items: TimelineItem[], context: ChapterContext =
         if (!isBeatNote(item)) { scenesSeen += 1; continue; }
         const path = item.path as string; // SAFE: beatItems holds only items with a path
         const title = (item.title ?? '').trim() || path.split('/').pop()!.replace(/\.md$/i, ''); // SAFE: split always yields one element
-        beats.push({ path, title, name: splitSceneTitle(title).name, act: actOf(item), afterScene: scenesSeen });
+        beats.push({ path, title, name: splitSceneTitle(title).name, act: actOf(item), afterScene: scenesSeen, kind: beatKindFor(item['Beat Model'], title) });
     }
 
     const acts = [...new Set(scenes.map(scene => scene.act))].sort((a, b) => a - b);
@@ -254,14 +257,15 @@ export function beatsInScene(book: StudioBook, sceneIndex: number): StudioBeat[]
 }
 
 /**
- * The beat whose stage the scene is in: the last beat placed after this scene or an earlier one,
- * in any act. A stage ends only at the next beat, as on the timeline (beatStagePaths).
+ * The run of scenes the scene is in: the last run beat placed after this scene or an earlier one,
+ * in any act. Moments don't make a stage, so a run carries on past them to the next run, as on
+ * the timeline (beatStagePaths).
  */
 export function beatAt(book: StudioBook, sceneIndex: number): StudioBeat | null {
     let found: StudioBeat | null = null;
     for (const beat of book.beats) {
         if (beat.afterScene > sceneIndex) break;
-        found = beat;
+        if (beat.kind === 'run') found = beat;
     }
     return found;
 }

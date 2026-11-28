@@ -10,7 +10,11 @@ Narrative Mode is your primary manuscript-order workspace. It displays all scene
 *   **Book or Saga scope**: Switch between one active book and a combined Saga view.
 *   **Subplot Colors**: The outer ring segments are colored by their subplot. This lets you quickly visualize which plot threads are dominant in each section of the book.
 *   **Publishing markers**: Optional outer-ring placards show the part and chapter markers you have placed on scenes.
-*   **Story Beats**: Displays story beats (like Save the Cat) along the timeline, helping you pace your narrative structure. A beat is a moment in your story, so place its note right after the scene where that moment happens. Hover a beat to light that scene and the rest of the beat's stage, on every ring. The stage runs on to the next beat, across acts. When several beats follow one scene, the last of them sets the stage that carries on.
+*   **Story Beats**: Displays story beats (like Save the Cat) along the timeline, helping you pace your narrative structure. Place each beat's note right after the scene where it happens. Hover a beat to light its scenes on every ring. A beat is either a moment or a run, as its template places it:
+    *   **A moment** has one place in the book, such as Catalyst at 10%. It lights its own scene.
+    *   **A run** covers a stretch of the book, such as Debate at 10–20%. It lights its own scene and every scene after it, up to the next run's scene, across acts. Moments inside it, such as Theme Stated inside Setup, don't end it.
+
+    A beat in a custom beat system is a moment.
 *   **Beat names in your book's terms**: Hold **Shift** to swap the beat labels to each beat's [In This Book](YAML-Frontmatter#beat-notes-yaml) name — "Debate" becomes "The Flight from Detection". Shift also shows the subplot ring key.
 *   **Interactive Reordering**: You can drag scenes on the outer ring to reorder them. See [Reorder Scenes](How-to#reorder-scenes) for details.
 *   **Scene right-click menu**: Add a scene after the current one, set a chapter marker, change Status, change Publish Stage, or flag it for Pulse — see below.

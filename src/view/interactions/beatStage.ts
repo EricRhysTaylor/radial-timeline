@@ -4,32 +4,39 @@
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  */
 
-/** An item on the timeline's outer ring, in book order. */
-export interface RingItem {
-    kind: 'Scene' | 'Beat';
-    path: string;
-}
+import type { BeatKind } from '../../utils/beatsSystems';
+
+/** An item on the timeline's outer ring, in book order. A beat carries its kind. */
+export type RingItem =
+    | { kind: 'Scene'; path: string }
+    | { kind: 'Beat'; path: string; beatKind: BeatKind };
 
 /**
- * The scenes in a beat's stage. A beat is a moment in the scene just before its marker (its own
- * scene; Save the Cat: "a beat = moment"), and its stage runs from that scene up to, but not
- * including, the next beat's own scene, across act boundaries (Eric, 2026-11-28: acts organize
- * the beat template, not the stage). The last beat's stage runs to the end of the book. A beat
- * with no scene before it starts with the scenes after it.
+ * The scenes a beat lights on hover. A beat's own scene is the one just before its note (a beat
+ * is a moment in the scene it follows). Then, as on the Save the Cat beat sheet (Eric, 2026-11-28):
+ * - a moment (one placement point, such as Catalyst at 10%) lights only its own scene;
+ * - a run (a placement range, such as Debate at 10-20%) lights its own scene and every scene up
+ *   to the next run's own scene. Moments inside it, such as Theme Stated inside Setup, don't end
+ *   it, and neither do acts. The last run goes to the end of the book. A run with no scene before
+ *   it starts with the scenes after it.
  */
 export function beatStagePaths(ring: readonly RingItem[], beatPath: string): string[] {
     const start = ring.findIndex(item => item.kind === 'Beat' && item.path === beatPath);
     if (start < 0) return [];
+    const beat = ring[start];
     const own = ring.slice(0, start).reverse().find(item => item.kind === 'Scene');
+    if (beat.kind === 'Beat' && beat.beatKind === 'moment') return own ? [own.path] : [];
+
     const following: string[] = [];
     for (const item of ring.slice(start + 1)) {
-        if (item.kind === 'Beat') {
-            // The scene just before the next beat is that beat's own scene. This beat's own
-            // scene is not in `following`, so it stays even when the next beat shares it.
+        if (item.kind === 'Scene') {
+            following.push(item.path);
+        } else if (item.beatKind === 'run') {
+            // The scene just before the next run is that run's own scene. This beat's own
+            // scene is not in `following`, so it stays even when the next run shares it.
             following.pop();
             break;
         }
-        following.push(item.path);
     }
     return own ? [own.path, ...following] : following;
 }

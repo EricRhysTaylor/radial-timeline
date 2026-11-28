@@ -1,7 +1,7 @@
 /*
  * Plot System Presets for Gossamer Scoring
  */
-import { normalizeBeatNameInput } from './beatsInputNormalize';
+import { normalizeBeatNameInput, toBeatMatchKey, toBeatModelMatchKey } from './beatsInputNormalize';
 import type { BeatDefinition, BeatLibraryCategory } from '../types/settings';
 
 export interface PlotBeatInfo {
@@ -555,3 +555,21 @@ export const STARTER_BEAT_SETS: StarterBeatSet[] = [
   },
 ];
 
+
+/**
+ * A beat is a moment (its placement is one point, "10%") or a run of scenes (a range,
+ * "10-20%"), as on the Save the Cat beat sheet. A moment lights only its own scene; a run lights
+ * its scene through to the next run (view/interactions/beatStage.ts). A beat whose template gives
+ * no placement, such as a custom beat, is a moment.
+ */
+export type BeatKind = 'moment' | 'run';
+
+export function beatKindFor(beatModel: string | undefined, beatTitle: string): BeatKind {
+  const modelKey = toBeatModelMatchKey(beatModel ?? '');
+  if (!modelKey) return 'moment';
+  const systemName = PLOT_SYSTEM_NAMES.find(name => toBeatModelMatchKey(name) === modelKey)
+    ?? Object.entries(LEGACY_SYSTEM_ALIASES).find(([legacy]) => toBeatModelMatchKey(legacy) === modelKey)?.[1];
+  const titleKey = toBeatMatchKey(beatTitle);
+  const beat = systemName ? PLOT_SYSTEMS[systemName]?.beatDetails.find(info => toBeatMatchKey(info.name) === titleKey) : undefined;
+  return beat?.placement && /\d\s*[-\u2013]\s*\d/.test(beat.placement) ? 'run' : 'moment';
+}

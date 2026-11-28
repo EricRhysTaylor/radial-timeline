@@ -10089,20 +10089,29 @@
   width: 100%;
 }
 
+/* The name box and its save buttons share one line; the buttons wrap under
+   the box only when the modal is too narrow. */
 .ert-ui.ert-scope--modal .ert-manuscript-source-save {
-  display: grid;
-  grid-template-columns: var(--ert-manuscript-label-width) minmax(0, 1fr);
-  gap: var(--ert-gap-lg) var(--ert-gap-sm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ert-gap-sm);
   padding-top: var(--ert-pad-xs);
 }
 
 .ert-ui.ert-scope--modal .ert-manuscript-source-save > .ert-manuscript-source-field {
-  grid-column: 1 / -1;
+  flex: 1 1 calc(var(--ert-manuscript-label-width) + var(--ert-input-width-lg));
+  min-width: 0;
 }
 
-.ert-ui.ert-scope--modal .ert-manuscript-source-save-actions,
+.ert-ui.ert-scope--modal .ert-manuscript-source-save-actions {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+
 .ert-ui.ert-scope--modal .ert-manuscript-source-save-note {
-  grid-column: 2;
+  flex: 1 0 100%;
+  padding-left: calc(var(--ert-manuscript-label-width) + var(--ert-gap-sm));
 }
 
 /* A save row heads the group it saves: the saved selection in What to
@@ -10164,8 +10173,22 @@
   gap: var(--ert-gap-sm);
 }
 
+/* The preset picker takes the room its buttons leave, and the buttons sit
+   beside it. They wrap under it only when the modal is too narrow. */
+.ert-ui.ert-scope--modal .ert-export-save-row .ert-template-dropdown-row {
+  flex: 1 1 var(--ert-input-width-lg);
+  width: auto;
+  min-width: 0;
+}
+
+.ert-ui.ert-scope--modal .ert-export-save-row .ert-template-dropdown-row select {
+  min-width: 0;
+}
+
 .ert-ui.ert-scope--modal .ert-export-save-row .ert-template-actions {
+  flex: 0 0 auto;
   margin-top: 0;
+  flex-wrap: nowrap;
 }
 
 .ert-ui.ert-scope--modal .ert-manuscript-output-grid--format-only {

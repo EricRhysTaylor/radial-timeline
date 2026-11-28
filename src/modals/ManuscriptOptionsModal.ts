@@ -27,7 +27,7 @@ import { resolveExportOutputFolder } from '../utils/aiOutput';
 import { clearFontAvailabilityCache, ExportFormat, ExportType, ManuscriptPreset, OutlinePreset, getAutoPdfEngineSelection, resolveTemplatePath, validatePandocLayout, getTemplateFontDiagnostics, getStructuredFontDiagnostic } from '../utils/exportFormats';
 import { ensureBundledLayoutInstalledForExport } from '../utils/pandocBundledLayouts';
 import { renderFontDiagnosticMessage } from '../publishing/fontDiagnosticMessage';
-import { getActiveBook, DEFAULT_BOOK_TITLE } from '../utils/books';
+import { getActiveBook, isWordSceneDivider, DEFAULT_BOOK_TITLE } from '../utils/books';
 import { chunkScenesIntoParts } from '../utils/splitOutput';
 import { cleanupFormatForOutputFormat, countManuscriptComments, getDefaultManuscriptCleanupOptions, normalizeManuscriptCleanupOptions, type ManuscriptCommentCounts } from '../utils/manuscriptSanitize';
 import { EXPORT_PURPOSES, buildPurposeProfile, builtInPresetId, getExportPurposeForPresetId, type ExportPurpose } from '../utils/exportPurposes';
@@ -1413,7 +1413,7 @@ export class ManuscriptOptionsModal extends Modal {
         this.numberingWarningEl.appendText(' ');
         this.numberingWarningEl.createSpan({ text: t('manuscriptModal.numberingNote') });
         this.numberingWarningEl.appendText(' ');
-        const renumberLink = this.numberingWarningEl.createEl('a', { text: t('manuscriptModal.rangeDecimalRenumber'), href: '#' });
+        const renumberLink = this.numberingWarningEl.createEl('a', { text: t('manuscriptModal.numberingRenumber'), href: '#' });
         renumberLink.onClickEvent(event => {
             event.preventDefault();
             void openBookRenumber(this.plugin, {
@@ -1499,7 +1499,7 @@ export class ManuscriptOptionsModal extends Modal {
             .onChange(async (value) => {
                 const book = this.getActiveBookReference();
                 if (!book) return;
-                if (value === 'scene-break' || value === 'scene-number' || value === 'scene-number-title' || value === 'title-only') {
+                if (isWordSceneDivider(value)) {
                     book.wordSceneDivider = value;
                 } else {
                     delete book.wordSceneDivider;
@@ -4029,7 +4029,7 @@ export class ManuscriptOptionsModal extends Modal {
     /** Show the book's Word scene choice, and what it does for this book. */
     private syncWordSceneRow(): void {
         const saved = this.getSourceBook()?.wordSceneDivider;
-        this.wordSceneDropdown?.setValue(saved ?? 'auto');
+        this.wordSceneDropdown?.setValue(saved ?? 'auto'); // SAFE: no stored choice is the Automatic option
         const divider = resolveWordSceneDivider(saved, this.chapterMarkersByScenePath);
         const lines: string[] = [];
         if (!saved) {
@@ -4059,7 +4059,7 @@ export class ManuscriptOptionsModal extends Modal {
         try {
             const plan = await planBookRenumber(this.plugin, book.sourceFolder);
             issues = findSceneNumberingIssues(plan.scenePaths.map(fileStem));
-        } catch (error) {
+        } catch (error) { // SAFE: an advisory hint; a book that cannot be read is reported by the export itself
             console.error('[Radial Timeline] Scene numbering check failed:', error);
             issues = [];
         }

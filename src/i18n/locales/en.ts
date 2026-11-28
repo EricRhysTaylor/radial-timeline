@@ -1158,7 +1158,7 @@ export const en = {
         numberingOrder: 'Scene {{after}} comes after scene {{before}} in book order.',
         numberingMore: 'And {{count}} more.',
         numberingNote: 'Exports use the numbers in your scene filenames as they are.',
-        rangeDecimalRenumber: 'Renumber now',
+        numberingRenumber: 'Renumber now',
         wordScenesLabel: 'Scenes in Word',
         wordScenesAuto: 'Automatic',
         wordScenesNumber: 'Scene numbers',
@@ -4417,6 +4417,8 @@ export const en = {
         wordTitlePage: {
             wordCount: 'About {{count}} words',
             byline: 'by {{author}}',
+        },
+        wordManuscript: {
             sceneNumber: 'Scene {{number}}',
         },
         exportPurposes: {

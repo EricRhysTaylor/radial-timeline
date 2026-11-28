@@ -2,7 +2,7 @@
  * Book profile helpers
  */
 import { slugifyToFileStem } from './slug';
-import type { BeatDefinition, BeatSystemConfig, BeatWorkspaceState, BookProfile, LegacyPersistedSettings, LoadedBeatTab, ManuscriptSceneHeadingMode, NarrationDefaultsMigration, NarrationMode, RadialTimelineSettings } from '../types/settings';
+import type { BeatDefinition, BeatSystemConfig, BeatWorkspaceState, BookProfile, LegacyPersistedSettings, LoadedBeatTab, ManuscriptSceneHeadingMode, NarrationDefaultsMigration, NarrationMode, RadialTimelineSettings, WordSceneDivider } from '../types/settings';
 import type { TimelineItem } from '../types/timeline';
 import { normalizeRecentStructuralMoves } from './recentStructuralMoves';
 import { normalizeOwnSubplotColorsRecord } from './ownSubplotColors';
@@ -10,6 +10,13 @@ import { isPathInFolderScope } from './pathScope';
 import { isNarrationMode } from './pov';
 
 export const DEFAULT_BOOK_TITLE = 'Untitled Manuscript';
+
+/** The choices a book can store for what marks its scenes in a Word export. */
+const WORD_SCENE_DIVIDERS: readonly WordSceneDivider[] = ['scene-break', 'scene-number', 'scene-number-title', 'title-only'];
+
+export function isWordSceneDivider(value: unknown): value is WordSceneDivider {
+  return (WORD_SCENE_DIVIDERS as readonly unknown[]).includes(value);
+}
 
 export function createBookId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
@@ -104,9 +111,7 @@ export function normalizeBookProfile(profile: BookProfile): BookProfile {
 
   // Word scene marks: only an explicit choice is stored; absent means automatic.
   const storedWordSceneDivider: unknown = profile.wordSceneDivider;
-  const wordSceneDivider = storedWordSceneDivider === 'scene-break'
-    ? 'scene-break' as const
-    : normalizeSceneHeadingMode(storedWordSceneDivider);
+  const wordSceneDivider = isWordSceneDivider(storedWordSceneDivider) ? storedWordSceneDivider : undefined;
 
   // Publishing target dates: keep every valid YYYY-MM-DD entry. Dropping this
   // field here once wiped all target dates on every settings load.

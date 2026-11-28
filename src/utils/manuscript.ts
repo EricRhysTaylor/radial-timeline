@@ -293,7 +293,7 @@ function resolveSceneHeading(
  */
 function resolveWordSceneNumber(title: string): string | null {
   const prefix = extractScenePrefixFromTitle(title.trim());
-  return prefix ? t('ui.wordTitlePage.sceneNumber', { number: prefix }) : null;
+  return prefix ? t('ui.wordManuscript.sceneNumber', { number: prefix }) : null;
 }
 
 function resolveSceneTitleForPublishing(

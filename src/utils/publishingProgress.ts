@@ -74,7 +74,8 @@ export function buildPublishingProgressStages(inputs: PublishingProgressInputs):
                 ? 'Needs attention'
                 : 'Ready';
 
-    const exportCheckReady = inputs.exportSummary.state !== 'blocked';
+    // Same rule as the status label below: without Pandoc the card is never ready.
+    const exportCheckReady = inputs.pandocPathValid && inputs.exportSummary.state !== 'blocked';
     const exportCheckStatus: PublishingStageStatus = !inputs.pandocPathValid
         ? 'Setup'
         : inputs.exportSummary.state === 'blocked'

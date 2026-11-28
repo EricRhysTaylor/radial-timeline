@@ -71,4 +71,20 @@ describe('publishingProgress', () => {
         expect(stages[3].actionLabel).toBe('Review export');
         expect(stages[3].detail).toBe('Ready to export. Generate your PDF.');
     });
+
+    it('never says ready to export when Pandoc is missing', () => {
+        const stages = buildPublishingProgressStages({
+            hasBookMeta: true,
+            bookMetaSummary: { state: 'ready' },
+            matterSummary: { state: 'ready' },
+            matterCount: 0,
+            layoutSummary: { state: 'ready', validCount: 2, totalCount: 2 },
+            pandocPathValid: false,
+            exportSummary: { state: 'ready' },
+        });
+
+        expect(stages[3].statusLabel).toBe('Setup');
+        expect(stages[3].detail).toBe('One-time setup: install export tools for PDF.');
+        expect(stages[3].actionLabel).not.toBe('Review export');
+    });
 });

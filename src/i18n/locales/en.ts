@@ -769,7 +769,7 @@ export const en = {
             baseScaffoldDesc: 'Fills missing scene dates using the selected pattern. Existing `When` dates are preserved as anchors.',
         },
         analyzing: {
-            badge: 'Beta · Timeline Date Scaffold',
+            badge: 'Timeline Date Scaffold',
             title: 'Scaffolding timeline dates...',
             statusApplying: 'Applying pattern spacing...',
             preparing: 'Preparing...',
@@ -780,7 +780,7 @@ export const en = {
             phaseComplete: 'Scaffold ready',
         },
         review: {
-            badge: 'Beta · Timeline Date Scaffold',
+            badge: 'Timeline Date Scaffold',
             title: 'Review scaffolded dates',
             subtitle: 'Review the proposed timeline before applying dates to your scenes. Use the filters to focus on cue-adjusted or review-needed scenes. Adjust days or time buckets where the scaffold misses intent.',
             filterNeedsReview: 'Needs Review',
@@ -855,7 +855,7 @@ export const en = {
     },
     timelineAuditModal: {
         header: {
-            badge: 'Beta',
+            badge: 'Audit',
             aiPill: 'AI optional',
             title: 'Timeline Date Audit',
             subtitle: 'Checks dates and manuscript evidence for contradictions, time-of-day mismatches, and order conflicts. Undated scenes remain in narrative placement within their book and do not require a date. Use Timeline Date Scaffold only if you want to assign dates.',
@@ -2489,6 +2489,7 @@ export const en = {
             loadFailed: 'Scene time decisions could not be loaded: {{detail}}',
             unsupportedFile: 'Unsupported scene time decisions file',
             invalidDecisions: 'Invalid scene time decisions',
+            storeChanged: 'The decision file changed during migration. Reopen the vault to retry.',
             invalidContribution: 'Invalid scene time contribution',
             invalidAnchor: 'Invalid manual scene time anchor.',
             renameConflict: 'Scene time destination already has decisions; source decisions were preserved.',
@@ -2498,7 +2499,7 @@ export const en = {
             noteChanged: 'The note changed. Select the text again.',
             notUnique: 'Choose unique prose without overlapping time cues or assignments.',
             notManual: 'Not a manual assignment.',
-            markerChanged: 'This marker changed or is duplicated. Review the current prose before saving.',
+            markerChanged: 'This marker changed. Review the current prose before saving.',
             nonNegative: 'Enter a non-negative elapsed duration.',
             cuesChanged: 'The cues changed. Reopen scene time before confirming all.',
             alreadyConfirmed: 'A cue was already confirmed. Reopen scene time before confirming all.',
@@ -5042,8 +5043,8 @@ export const en = {
             headerQuestion: 'Question',
             headerLens: 'Lens',
             headerStatus: 'Status',
-            badgeSaga: 'Beta · Inquiry · Saga ({{sigma}})',
-            badgeBook: 'Beta · Inquiry · {{book}}',
+            badgeSaga: 'Inquiry · Saga ({{sigma}})',
+            badgeBook: 'Inquiry · {{book}}',
             lensFlowDepth: 'Flow + Depth',
             statusBriefLog: 'Brief + Log',
             skipTooltip: 'This engine already answered this question on the current corpus {{age}}. Click to toggle between skipping it and rerunning it.',
@@ -7746,7 +7747,7 @@ export const en = {
             subtitle: 'Exports the currently rendered timeline. Choose a format and resolution.',
         },
         timelineScaffoldModal: {
-            configBadge: 'Beta · {{scenes}} • {{dated}} dated',
+            configBadge: '{{scenes}} • {{dated}} dated',
             scaffoldFailedNotice: 'Scaffold failed: {{error}}',
             rescaffoldFailedNotice: 'Rescaffold failed: {{error}}',
             applyFailedNotice: 'Failed to apply changes: {{error}}',

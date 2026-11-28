@@ -814,7 +814,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "baseScaffoldDesc": "Rellena las fechas de escena faltantes utilizando el patrón seleccionado. Las fechas existentes `When` se conservan como anclas."
         },
         "analyzing": {
-            "badge": "Beta · Andamio Fecha de la Línea de Tiempo",
             "title": "Fechas de cronograma de andamios...",
             "statusApplying": "Aplicando el espaciado de patrones...",
             "preparing": "Preparando...",
@@ -825,7 +824,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "phaseComplete": "andamio listo"
         },
         "review": {
-            "badge": "Beta · Andamio Fecha de la Línea de Tiempo",
             "title": "Revisar fechas de andamios",
             "subtitle": "Revise el cronograma propuesto antes de aplicar fechas a sus escenas. Utilice los filtros para centrarse en escenas ajustadas a la entrada o de revisión necesarias. Ajustar Días o cubos de tiempo donde el andamio pierde la intención.",
             "filterNeedsReview": "Revisión de necesidades",
@@ -900,7 +898,6 @@ export const es: DeepPartial<TranslationKeys> = {
     },
     "timelineAuditModal": {
         "header": {
-            "badge": "Beta",
             "aiPill": "IA opcional",
             "title": "Auditoría de fechas de la línea de tiempo",
             "subtitle": "Comprueba las fechas y la evidencia del manuscrito de las contradicciones, los desajustes de la hora del día y los conflictos de pedidos. Las escenas sin fecha permanecen en la narrativa colocación dentro de su libro y no requieren una fecha. Use el andamio de fecha de la línea de tiempo solo si desea asignar fechas.",
@@ -5013,8 +5010,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "headerQuestion": "Pregunta",
             "headerLens": "Lente",
             "headerStatus": "Estado",
-            "badgeSaga": "beta · Inquiry · saga ({{sigma}})",
-            "badgeBook": "Beta · Inquiry · {{book}}",
             "lensFlowDepth": "Flujo + Profundidad",
             "statusBriefLog": "breve + registro",
             "skipTooltip": "Este motor ya respondió a esta pregunta sobre el corpus actual {{age}}. Haga clic para alternar entre omitirlo y volver a ejecutarlo.",
@@ -7371,7 +7366,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "subtitle": "Exporta la línea de tiempo renderizada actualmente. Elija un formato y una resolución."
         },
         "timelineScaffoldModal": {
-            "configBadge": "Beta · {{scenes}} • {{dated}} Fecha",
             "scaffoldFailedNotice": "Andamio falló: {{error}}",
             "rescaffoldFailedNotice": "Error de recaída: {{error}}",
             "applyFailedNotice": "No se pudo aplicar los cambios: {{error}}",

@@ -1,5 +1,7 @@
 # Design Wizard — Completion Plan
 
+> **Closed, November 28, 2026.** Done: **Design your own…** ships in every build, in Settings → Publish, and the compile test in `tests/publishing-pdf-assembly.test.ts` covers every setting it offers. Kept for history. Current work: [ROADMAP.md](../ROADMAP.md).
+
 **Goal:** un-gate "Design your own…" (`plugin.betaFeatures` gate, PublishSection)
 so from-scratch PDF style creation ships in release builds, without taking on
 a combinatorial QA burden or a font-download subsystem.

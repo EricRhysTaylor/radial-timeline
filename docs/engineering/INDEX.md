@@ -6,6 +6,8 @@ guidance for the Radial Timeline codebase.
 These documents define how the system must evolve and how refactors
 must be performed.
 
+**What comes next:** [ROADMAP.md](ROADMAP.md) lists the plugin's order of work. Each item links to its plan in `plans/`.
+
 All AI agents performing refactors must read the doctrine documents
 listed below before modifying runtime code.
 

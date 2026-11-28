@@ -14,8 +14,8 @@ These are the main command-palette entries.
 3. **Inquiry open** — opens the [Inquiry View](Inquiry).
 4. **[Book designer](Book-Designer)** ← standalone guide
 5. **[Manuscript import](#onboard-manuscript)**
-6. **[Timeline date scaffold](#timeline-order)** *(beta)*
-7. **[Timeline date audit](#timeline-audit)** *(beta)*
+6. **[Timeline date scaffold](#timeline-order)**
+7. **[Timeline date audit](#timeline-audit)**
 8. **[Subplot manager](#manage-subplots)**
 9. **[Summary scene refresh](#summary-refresh)**
 10. **[Timeline search](#search-timeline)**
@@ -80,7 +80,7 @@ See [Import a manuscript](Onboard-Existing-Manuscript) for Scrivener export inst
 ---
 
 <a name="timeline-order"></a>
-## Timeline date scaffold *(beta)*
+## Timeline date scaffold
 
 Opens Timeline Date Scaffold, an optional tool for assigning provisional `When` dates in story order. No AI is involved. Chronologue already keeps undated scenes with their narrative neighbors, so scaffolding is not required to use it.
 
@@ -95,7 +95,7 @@ Related: [Chronologue Mode](Chronologue-Mode).
 ---
 
 <a name="timeline-audit"></a>
-## Timeline date audit *(beta)*
+## Timeline date audit
 
 Opens the Timeline Date Audit panel.
 

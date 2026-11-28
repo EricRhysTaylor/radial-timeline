@@ -814,7 +814,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "baseScaffoldDesc": "Remplit les dates de scène manquantes à l'aide du motif sélectionné. Les dates existantes `When` sont conservées comme ancres."
         },
         "analyzing": {
-            "badge": "Bêta · Échafaudage de date de chronologie",
             "title": "Dates chronologiques d'échafaudage...",
             "statusApplying": "Application de l'espacement des motifs...",
             "preparing": "Préparation...",
@@ -825,7 +824,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "phaseComplete": "échafaudage prêt"
         },
         "review": {
-            "badge": "Bêta · Échafaudage de date de chronologie",
             "title": "Examiner les dates d'échafaudage",
             "subtitle": "Passez en revue le calendrier proposé avant d'appliquer les dates à vos scènes. Utilisez les filtres pour vous concentrer sur des scènes corrigées ou nécessaires à la révision. Régler Des seaux de jours ou de temps où l'échafaudage manque d'intention.",
             "filterNeedsReview": "À revoir",
@@ -900,7 +898,6 @@ export const fr: DeepPartial<TranslationKeys> = {
     },
     "timelineAuditModal": {
         "header": {
-            "badge": "Bêta",
             "aiPill": "AI Facultatif",
             "title": "Vérification des dates de la chronologie",
             "subtitle": "Vérifie les dates et les preuves manuscrites pour les contradictions, les inadéquations d'heure de la journée et les conflits d'ordre. Des scènes non datées restent dans le récit placement dans leur livre et ne nécessitent pas de date. Utilisez l'échafaudage de date de chronologie uniquement si vous souhaitez attribuer des dates.",
@@ -5013,8 +5010,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "headerQuestion": "Question",
             "headerLens": "Lentille",
             "headerStatus": "Statut",
-            "badgeSaga": "Bêta · Inquiry · Saga ({{sigma}})",
-            "badgeBook": "Bêta · Inquiry · {{book}}",
             "lensFlowDepth": "Débit + profondeur",
             "statusBriefLog": "Brief + journal",
             "skipTooltip": "Ce moteur a déjà répondu à cette question sur le corpus actuel {{age}}. Cliquez pour basculer entre le sauter et le relancer.",
@@ -7371,7 +7366,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "subtitle": "Exporte la chronologie actuellement rendue. Choisissez un format et une résolution."
         },
         "timelineScaffoldModal": {
-            "configBadge": "Bêta · {{scenes}} • {{dated}} Date",
             "scaffoldFailedNotice": "Échec de l'échafaudage : {{error}}",
             "rescaffoldFailedNotice": "Échec du rééchafaudage : {{error}}",
             "applyFailedNotice": "Échec de l'application des modifications : {{error}}",

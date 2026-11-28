@@ -814,7 +814,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "baseScaffoldDesc": "Điền vào các ngày cảnh bị thiếu bằng cách sử dụng mẫu đã chọn. Ngày `When` hiện tại được giữ nguyên như neo."
         },
         "analyzing": {
-            "badge": "BETA · NGÀY THỜI GIAN DÒNG",
             "title": "Ngày lưu trữ ngày...",
             "statusApplying": "Áp dụng khoảng cách mẫu ...",
             "preparing": "Chuẩn bị...",
@@ -825,7 +824,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "phaseComplete": "giàn giáo đã sẵn sàng"
         },
         "review": {
-            "badge": "BETA · NGÀY THỜI GIAN DÒNG",
             "title": "Xem xét ngày tháng",
             "subtitle": "Xem lại dòng thời gian được đề xuất trước khi áp dụng ngày cho các cảnh của bạn. Sử dụng các bộ lọc để tập trung vào các cảnh được điều chỉnh theo tín hiệu hoặc cần xem xét. Điều chỉnh ngày hoặc thời gian mà giàn giáo bỏ lỡ ý định.",
             "filterNeedsReview": "cần xem xét lại",
@@ -900,7 +898,6 @@ export const vi: DeepPartial<TranslationKeys> = {
     },
     "timelineAuditModal": {
         "header": {
-            "badge": "beta",
             "aiPill": "AI tùy chọn",
             "title": "Kiểm tra ngày trên dòng thời gian",
             "subtitle": "Kiểm tra ngày tháng và bằng chứng bản thảo cho những mâu thuẫn, sự không khớp thời gian trong ngày và xung đột trật tự. những cảnh không ghi ngày tháng vẫn còn trong câu chuyện vị trí trong cuốn sách của họ và không yêu cầu ngày tháng. Chỉ sử dụng khung thời gian theo thời gian nếu bạn muốn ấn định ngày.",
@@ -5013,8 +5010,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "headerQuestion": "Câu hỏi",
             "headerLens": "thấu kính",
             "headerStatus": "Trạng thái",
-            "badgeSaga": "beta · Inquiry · saga ({{sigma}})",
-            "badgeBook": "beta · Inquiry · {{book}}",
             "lensFlowDepth": "dòng chảy + chiều sâu",
             "statusBriefLog": "ngắn gọn + nhật ký",
             "skipTooltip": "Công cụ này đã trả lời câu hỏi này trên kho tài liệu hiện tại {{age}}. Nhấp để chuyển đổi giữa việc bỏ qua nó và chạy lại nó.",
@@ -7371,7 +7366,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "subtitle": "Xuất dòng thời gian hiện được kết xuất. Chọn định dạng và độ phân giải."
         },
         "timelineScaffoldModal": {
-            "configBadge": "beta · {{scenes}} • {{dated}} ngày",
             "scaffoldFailedNotice": "Giá đỡ không thành công: {{error}}",
             "rescaffoldFailedNotice": "Rescaffold không thành công: {{error}}",
             "applyFailedNotice": "Không thể áp dụng thay đổi: {{error}}",

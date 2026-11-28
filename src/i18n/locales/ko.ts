@@ -828,7 +828,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             baseScaffoldDesc: '선택한 패턴을 사용하여 누락된 장면 날짜를 채웁니다. 기존 `When` 날짜는 앵커로 보존됩니다.',
         },
         analyzing: {
-            badge: 'Beta · 타임라인 날짜 스캐폴드',
             title: '타임라인 날짜를 스캐폴드하는 중...',
             statusApplying: '패턴 간격 적용 중...',
             preparing: '준비 중...',
@@ -839,7 +838,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             phaseComplete: '스캐폴드 준비 완료',
         },
         review: {
-            badge: 'Beta · 타임라인 날짜 스캐폴드',
             title: '스캐폴드된 날짜 검토',
             subtitle: '장면에 날짜를 적용하기 전에 제안된 타임라인을 검토하세요. 필터를 사용하여 단서로 조정되거나 검토가 필요한 장면에 집중하세요. 스캐폴드가 의도를 놓친 부분에서 일수나 시간대를 조정하세요.',
             filterNeedsReview: '검토 필요',
@@ -914,7 +912,6 @@ export const ko: DeepPartial<TranslationKeys> = {
     },
     timelineAuditModal: {
         header: {
-            badge: 'Beta',
             aiPill: 'AI 선택',
             title: 'Timeline Date Audit',
             subtitle: '날짜와 원고의 근거를 확인하여 모순과 순서 문제를 찾습니다. 날짜가 없는 장면은 해당 책의 서사 순서에 따라 배치되며 날짜 입력이 필수는 아닙니다. Timeline Date Scaffold는 선택 사항입니다.',
@@ -5006,8 +5003,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             headerQuestion: '질문',
             headerLens: '렌즈',
             headerStatus: '상태',
-            badgeSaga: 'Beta · Inquiry · Saga ({{sigma}})',
-            badgeBook: 'Beta · Inquiry · {{book}}',
             lensFlowDepth: 'Flow + Depth',
             statusBriefLog: 'Brief + 로그',
             skipTooltip: '이 엔진이 {{age}} 현재 코퍼스에 대해 이미 이 질문에 답했습니다. 클릭하여 건너뛰기와 다시 실행 사이를 전환합니다.',
@@ -7364,7 +7359,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             subtitle: '현재 렌더링된 타임라인을 내보냅니다. 형식과 해상도를 선택하세요.',
         },
         timelineScaffoldModal: {
-            configBadge: 'Beta · {{scenes}} • 날짜 있음 {{dated}}개',
             scaffoldFailedNotice: '스캐폴드 실패: {{error}}',
             rescaffoldFailedNotice: '다시 스캐폴드 실패: {{error}}',
             applyFailedNotice: '변경 사항을 적용하지 못했습니다: {{error}}',

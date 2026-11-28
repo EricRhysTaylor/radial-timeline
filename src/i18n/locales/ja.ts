@@ -829,7 +829,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             baseScaffoldDesc: '選択されたパターンを使用して欠落しているシーン日付を埋めます。既存の `When` 日付はアンカーとして保持されます。',
         },
         analyzing: {
-            badge: 'Beta · タイムライン日付スキャフォールド',
             title: 'タイムライン日付をスキャフォールド中...',
             statusApplying: 'パターン間隔を適用中...',
             preparing: '準備中...',
@@ -840,7 +839,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             phaseComplete: 'スキャフォールドの準備完了',
         },
         review: {
-            badge: 'Beta · タイムライン日付スキャフォールド',
             title: 'スキャフォールドされた日付を確認',
             subtitle: 'シーンに日付を適用する前に提案されたタイムラインを確認します。フィルターを使用して手がかり調整済みまたは確認が必要なシーンに焦点を当てます。スキャフォールドが意図を取り違えた箇所では日数や時間帯を調整します。',
             filterNeedsReview: '確認が必要',
@@ -915,7 +913,6 @@ export const ja: DeepPartial<TranslationKeys> = {
     },
     timelineAuditModal: {
         header: {
-            badge: 'Beta',
             aiPill: 'AI 任意',
             title: 'Timeline Date Audit',
             subtitle: '日付と本文の根拠を確認し、矛盾や順序の問題を調べます。日付未設定のシーンは同じ本の物語順に沿って配置され、日付の入力は必須ではありません。Timeline Date Scaffold は任意です。',
@@ -5007,8 +5004,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             headerQuestion: '質問',
             headerLens: 'レンズ',
             headerStatus: 'ステータス',
-            badgeSaga: 'Beta · Inquiry · Saga（{{sigma}}）',
-            badgeBook: 'Beta · Inquiry · {{book}}',
             lensFlowDepth: 'Flow + Depth',
             statusBriefLog: 'Brief + ログ',
             skipTooltip: 'このエンジンは現在のコーパスでこの質問に {{age}} 回答済みです。クリックすると、スキップと再実行を切り替えます。',
@@ -7365,7 +7360,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             subtitle: '現在表示されているタイムラインをエクスポートします。形式と解像度を選択してください。',
         },
         timelineScaffoldModal: {
-            configBadge: 'Beta · {{scenes}} • 日付あり {{dated}}',
             scaffoldFailedNotice: 'スキャフォールドに失敗しました：{{error}}',
             rescaffoldFailedNotice: '再スキャフォールドに失敗しました：{{error}}',
             applyFailedNotice: '変更を適用できませんでした：{{error}}',

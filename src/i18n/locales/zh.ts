@@ -830,7 +830,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             baseScaffoldDesc: '使用所选模式填充缺失的场景日期。现有的 `When` 日期被保留为锚点。',
         },
         analyzing: {
-            badge: 'Beta · 时间轴日期脚手架',
             title: '正在搭建时间轴日期...',
             statusApplying: '正在应用模式间距...',
             preparing: '正在准备...',
@@ -841,7 +840,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             phaseComplete: '脚手架就绪',
         },
         review: {
-            badge: 'Beta · 时间轴日期脚手架',
             title: '审阅生成的日期',
             subtitle: '在将日期应用于场景之前审阅建议的时间轴。使用筛选器聚焦于经提示调整或需要审阅的场景。在脚手架未理解意图的位置调整天数或时段。',
             filterNeedsReview: '需要审阅',
@@ -916,7 +914,6 @@ export const zh: DeepPartial<TranslationKeys> = {
     },
     timelineAuditModal: {
         header: {
-            badge: 'Beta',
             aiPill: 'AI 可选',
             title: 'Timeline Date Audit',
             subtitle: '检查日期与原稿依据，查找矛盾和顺序问题。未设日期的场景按所属书籍的叙事关系排列，无须填写日期。Timeline Date Scaffold 为可选工具。',
@@ -5008,8 +5005,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             headerQuestion: '问题',
             headerLens: '视角',
             headerStatus: '状态',
-            badgeSaga: 'Beta · Inquiry · Saga（{{sigma}}）',
-            badgeBook: 'Beta · Inquiry · {{book}}',
             lensFlowDepth: 'Flow + Depth',
             statusBriefLog: 'Brief + 日志',
             skipTooltip: '此引擎已在 {{age}}基于当前语料库回答过此问题。点击可在跳过与重新运行之间切换。',
@@ -7366,7 +7361,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             subtitle: '导出当前渲染的时间轴。请选择格式和分辨率。',
         },
         timelineScaffoldModal: {
-            configBadge: 'Beta · {{scenes}} • {{dated}} 个有日期',
             scaffoldFailedNotice: '搭建脚手架失败：{{error}}',
             rescaffoldFailedNotice: '重新搭建脚手架失败：{{error}}',
             applyFailedNotice: '应用更改失败：{{error}}',

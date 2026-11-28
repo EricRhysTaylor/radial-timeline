@@ -814,7 +814,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "baseScaffoldDesc": "เติมวันที่ฉากที่หายไปโดยใช้รูปแบบที่เลือก วันที่ `When` ที่มีอยู่จะถูกเก็บรักษาไว้เป็นจุดยึด"
         },
         "analyzing": {
-            "badge": "เบต้า · นั่งร้านวันที่ไทม์ไลน์",
             "title": "วันที่นั่งร้าน...",
             "statusApplying": "ใช้การเว้นวรรคลาย...",
             "preparing": "เตรียม...",
@@ -825,7 +824,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "phaseComplete": "พร้อมนั่งร้าน"
         },
         "review": {
-            "badge": "เบต้า · นั่งร้านวันที่ไทม์ไลน์",
             "title": "รีวิววันที่นั่งร้าน",
             "subtitle": "ตรวจสอบไทม์ไลน์ที่เสนอก่อนใช้วันที่กับฉากของคุณ ใช้ตัวกรองเพื่อเน้นฉากที่ปรับคิวหรือรีวิวที่จำเป็น ปรับ วันหรือถังเวลาที่นั่งร้านพลาดเจตนา",
             "filterNeedsReview": "ต้องการรีวิว",
@@ -900,7 +898,6 @@ export const th: DeepPartial<TranslationKeys> = {
     },
     "timelineAuditModal": {
         "header": {
-            "badge": "เบต้า",
             "aiPill": "AI ตัวเลือก",
             "title": "ตรวจสอบวันที่บนไทม์ไลน์",
             "subtitle": "ตรวจสอบวันที่และหลักฐานต้นฉบับสำหรับความขัดแย้ง ช่วงเวลาของวันไม่ตรงกัน และความขัดแย้งของคำสั่ง ฉากที่ไม่ลงวันที่ยังคงอยู่ในการเล่าเรื่อง การจัดวางในหนังสือของพวกเขาและไม่จำเป็นต้องมีวันที่ ใช้นั่งร้านวันที่ไทม์ไลน์เฉพาะในกรณีที่คุณต้องการกำหนดวันที่",
@@ -5013,8 +5010,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "headerQuestion": "คำถาม",
             "headerLens": "เลนซ์",
             "headerStatus": "สถานะ",
-            "badgeSaga": "เบต้า · Inquiry · เทพนิยาย ({{sigma}})",
-            "badgeBook": "เบต้า · Inquiry · {{book}}",
             "lensFlowDepth": "การไหล + ความลึก",
             "statusBriefLog": "สั้น + บันทึก",
             "skipTooltip": "เอ็นจิ้นนี้ตอบคำถามนี้แล้วใน corpus {{age}} ปัจจุบัน คลิกเพื่อสลับระหว่างการข้ามและเรียกใช้ซ้ำ",
@@ -7371,7 +7366,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "subtitle": "ส่งออกไทม์ไลน์ที่แสดงผลในปัจจุบัน เลือกรูปแบบและความละเอียด"
         },
         "timelineScaffoldModal": {
-            "configBadge": "เบต้า · {{scenes}} • {{dated}} ลงวันที่",
             "scaffoldFailedNotice": "นั่งร้านล้มเหลว: {{error}}",
             "rescaffoldFailedNotice": "Rescaffold ล้มเหลว: {{error}}",
             "applyFailedNotice": "ไม่สามารถใช้การเปลี่ยนแปลงได้: {{error}}",

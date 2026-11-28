@@ -828,7 +828,6 @@ export const de: DeepPartial<TranslationKeys> = {
             baseScaffoldDesc: 'Füllt fehlende Szenen-Daten anhand des gewählten Musters. Vorhandene `When`-Daten werden als Anker beibehalten.',
         },
         analyzing: {
-            badge: 'Beta · Timeline Date Scaffold',
             title: 'Timeline-Daten werden gescaffoldet...',
             statusApplying: 'Musterabstände werden angewendet...',
             preparing: 'Wird vorbereitet...',
@@ -839,7 +838,6 @@ export const de: DeepPartial<TranslationKeys> = {
             phaseComplete: 'Scaffold bereit',
         },
         review: {
-            badge: 'Beta · Timeline Date Scaffold',
             title: 'Gescaffoldete Daten überprüfen',
             subtitle: 'Überprüfen Sie die vorgeschlagene Timeline, bevor Sie Daten auf Ihre Szenen anwenden. Verwenden Sie die Filter, um sich auf hinweisangepasste oder zu prüfende Szenen zu konzentrieren. Passen Sie Tage oder Zeitfenster an, wenn das Scaffold die Absicht verfehlt.',
             filterNeedsReview: 'Prüfung erforderlich',
@@ -914,7 +912,6 @@ export const de: DeepPartial<TranslationKeys> = {
     },
     timelineAuditModal: {
         header: {
-            badge: 'Beta',
             aiPill: 'KI optional',
             title: 'Timeline Date Audit',
             subtitle: 'Prüft Daten und Manuskriptbelege auf Widersprüche und Reihenfolgeprobleme. Undatierte Szenen behalten ihre erzählerische Platzierung im eigenen Buch und brauchen kein Datum. Timeline Date Scaffold ist optional.',
@@ -5006,8 +5003,6 @@ export const de: DeepPartial<TranslationKeys> = {
             headerQuestion: 'Frage',
             headerLens: 'Linse',
             headerStatus: 'Status',
-            badgeSaga: 'Beta · Inquiry · Saga ({{sigma}})',
-            badgeBook: 'Beta · Inquiry · {{book}}',
             lensFlowDepth: 'Flow + Depth',
             statusBriefLog: 'Brief + Log',
             skipTooltip: 'Diese Engine hat diese Frage zum aktuellen Korpus bereits {{age}} beantwortet. Klicken, um zwischen Überspringen und erneutem Ausführen zu wechseln.',
@@ -7364,7 +7359,6 @@ export const de: DeepPartial<TranslationKeys> = {
             subtitle: 'Exportiert die aktuell dargestellte Timeline. Wählen Sie Format und Auflösung.',
         },
         timelineScaffoldModal: {
-            configBadge: 'Beta · {{scenes}} • {{dated}} datiert',
             scaffoldFailedNotice: 'Scaffold fehlgeschlagen: {{error}}',
             rescaffoldFailedNotice: 'Erneutes Scaffold fehlgeschlagen: {{error}}',
             applyFailedNotice: 'Änderungen konnten nicht angewendet werden: {{error}}',

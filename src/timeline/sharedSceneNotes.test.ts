@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import type { SceneData } from '../sceneAnalysis/types';
 import {
     mapSceneDataToSharedSceneNotes,
-    mapSharedSceneNotesToTimelineItems,
-    toRawWhenValue
+    mapSharedSceneNotesToTimelineItems
 } from './sharedSceneNotes';
+import { toRawWhenValue } from '../utils/date';
 
 function makeSceneData(path: string, frontmatter: Record<string, unknown>, body = ''): SceneData {
     return {

@@ -169,6 +169,8 @@ export interface TemporalCue {
     category: TemporalCueCategory;
     match: string;           // The matched text
     value?: string | number; // Parsed value (date string, day offset, etc.)
+    /** For a written clock time ("at 9:30 pm"): the 24-hour time it names. */
+    clock?: { hour: number; minute: number };
     confidence: WhenConfidence;
 }
 
@@ -188,7 +190,12 @@ export interface RepairSceneEntry {
     
     // Original state (before repair)
     originalWhen: Date | null;
-    originalWhenRaw?: string;  // Raw string from YAML for display
+    /**
+     * The scene's When as the author wrote it, read when the review opened.
+     * Absent when the scene had none. Says whether the author named a clock
+     * time, and lets Apply check the note still holds this value.
+     */
+    originalWhenRaw?: string;
     
     // Proposed state (from analysis pipeline)
     proposedWhen: Date;
@@ -248,6 +255,8 @@ export interface EditOperation {
     sceneIndex?: number;
     previousWhen?: Date;
     newWhen?: Date;
+    /** Provenance the edited scene had before the edit; undo puts it back. */
+    previousSource?: WhenSource;
     
     // For batch/ripple edits
     changes?: Array<{
@@ -345,6 +354,12 @@ export interface FrontmatterUpdate {
     dateOnly?: boolean;
     /** Provenance for the When change log — never written to frontmatter. */
     whenSource: WhenSource;
+    /**
+     * The When the author was shown when they approved this change (null: the
+     * scene had none). The writer leaves the note alone if it now holds
+     * anything else. Omitted by a caller that writes the moment the author acts.
+     */
+    expectedWhenRaw?: string | null;
 
     // Optional fields
     duration?: number;
@@ -358,4 +373,6 @@ export interface FrontmatterWriteResult {
     success: number;
     failed: number;
     errors: Array<{ file: TFile; error: string }>;
+    /** Notes left alone because their When changed after the author reviewed it. */
+    conflicts: TFile[];
 }

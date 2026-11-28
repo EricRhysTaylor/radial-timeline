@@ -14,6 +14,7 @@ import type {
     RepairPipelineResult
 } from './types';
 import { getEffectiveWhen } from './types';
+import { calendarDayDelta } from '../utils/date';
 
 // ============================================================================
 // Session Creation
@@ -63,9 +64,10 @@ export function editSceneWhen(
         timestamp: Date.now(),
         sceneIndex,
         previousWhen,
-        newWhen
+        newWhen,
+        previousSource: entry.source
     };
-    
+
     // Apply the edit
     const newEntries = [...session.entries];
     newEntries[sceneIndex] = {
@@ -184,23 +186,6 @@ export function toggleRippleIncludeAnchored(session: SessionDiffModel): SessionD
 }
 
 /**
- * Whole-calendar-day difference between two dates, ignoring time of day.
- * Ripple shifts downstream scenes by days only, so an edit that moves a
- * scene from tomorrow-noon to today-evening backs everything up exactly
- * one day instead of smearing every scene's clock time by -16 hours.
- */
-function calendarDayDelta(from: Date, to: Date): number {
-    return Math.round((utcCalendarDay(to) - utcCalendarDay(from)) / 86400000);
-}
-
-/** A date's local calendar day as UTC midnight. `setUTCFullYear` keeps years 0–99 and BCE years; `Date.UTC` reads 0–99 as 19xx. */
-function utcCalendarDay(date: Date): number {
-    const day = new Date(0);
-    day.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
-    return day.getTime();
-}
-
-/**
  * True when ripple must NOT move this entry.
  * Flashbacks that still carry their authored far-era date are always pinned —
  * they belong to a different era's continuity, so a cascade never applies.
@@ -217,7 +202,9 @@ function isRipplePinned(entry: RepairSceneEntry, session: SessionDiffModel): boo
 
 /**
  * Apply ripple: propagate the edit's calendar-day shift to all following
- * scenes, preserving each scene's own time of day. A same-day time change
+ * scenes, preserving each scene's own time of day. The shift counts whole
+ * calendar days, so moving a scene from tomorrow noon to this evening backs
+ * everything up one day instead of 16 hours. A same-day time change
  * (day delta 0) ripples nothing — rearranging one day's schedule shouldn't
  * move the rest of the book. Pinning rules live in isRipplePinned().
  */
@@ -274,6 +261,7 @@ function applyRipple(
             sceneIndex: lastOp.sceneIndex,
             previousWhen: lastOp.previousWhen,
             newWhen: lastOp.newWhen,
+            previousSource: lastOp.previousSource,
             changes: rippleChanges
         };
 
@@ -303,13 +291,15 @@ export function undo(session: SessionDiffModel): SessionDiffModel {
     const operation = session.undoStack[session.undoStack.length - 1];
     const newEntries = [...session.entries];
     
-    // Reverse the operation
+    // Reverse the operation. The edited scene gets its provenance back with
+    // its date: an authored date that was nudged and undone is authored again.
     if (operation.type === 'single' && operation.sceneIndex !== undefined) {
         const entry = newEntries[operation.sceneIndex];
         if (entry && operation.previousWhen) {
             newEntries[operation.sceneIndex] = {
                 ...entry,
                 editedWhen: operation.previousWhen,
+                source: operation.previousSource ?? entry.source, // SAFE: batch operations record no single prior source
                 isChanged: entry.originalWhen === null ||
                     operation.previousWhen.getTime() !== entry.originalWhen.getTime()
             };
@@ -334,13 +324,14 @@ export function undo(session: SessionDiffModel): SessionDiffModel {
                 newEntries[operation.sceneIndex] = {
                     ...entry,
                     editedWhen: operation.previousWhen,
+                    source: operation.previousSource ?? entry.source, // SAFE: batch operations record no single prior source
                     isChanged: entry.originalWhen === null ||
                         operation.previousWhen.getTime() !== entry.originalWhen.getTime()
                 };
             }
         }
     }
-    
+
     // Update temporal flags
     updateAllTemporalFlags(newEntries);
     

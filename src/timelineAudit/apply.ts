@@ -28,7 +28,9 @@ export function buildAuditApplyPlan(findings: TimelineAuditFinding[]): TimelineA
                 file: finding.file,
                 when: finding.suggestedWhen,
                 dateOnly: finding.suggestedDateOnly,
-                whenSource: finding.suggestedProvenance
+                whenSource: finding.suggestedProvenance,
+                // The author accepted replacing the When the finding showed them.
+                expectedWhenRaw: finding.currentWhenRaw
             });
         }
     }

@@ -10,7 +10,8 @@ import type { Vault } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { getAIClient } from '../ai/runtime/aiClient';
 import type { AIProviderId, Capability } from '../ai/types';
-import { parseWhenField, formatWhenDate, PROSE_ERA_SOURCE, PROSE_YEAR_SOURCE, proseDateWhen, splitWhenEra } from '../utils/date';
+import { calendarDayDelta, parseWhenField, formatWhenDate, PROSE_ERA_SOURCE, PROSE_YEAR_SOURCE, proseDateWhen, splitWhenEra } from '../utils/date';
+import { whenTextHasClock } from '../utils/whenFormat';
 import { t, tCount } from '../i18n';
 import { buildChronologyEntries, buildChronologyPositionMap } from './chronology';
 import { loadScopedSceneNotes } from '../timeline/sharedSceneNotes';
@@ -55,6 +56,15 @@ const TIME_BUCKET_HOURS: Record<TimelineAuditTimeBucket, number> = {
     evening: 19,
     night: 23
 };
+
+/**
+ * A relative phrase ("the next morning", "three days later") never makes a
+ * suggestion safe to accept in bulk. The phrase may describe something other
+ * than the scene itself, such as a conversation recalled inside it, and the
+ * date it would replace is one the author already has. The suggestion is still
+ * offered; the author applies it one scene at a time.
+ */
+const RELATIVE_CUE_SAFE_APPLY = false;
 
 const CONTRADICTION_ISSUES = new Set<TimelineAuditIssueType>([
     'time_of_day_conflict',
@@ -169,10 +179,6 @@ function formatGapDuration(ms: number): string {
     if (months < 24) return t('ui.auditPipeline.aboutSpan', { span: tCount('month', months) });
     const years = Math.round(days / 365.25);
     return t('ui.auditPipeline.aboutSpan', { span: tCount('year', years) });
-}
-
-function roundDays(ms: number): number {
-    return Math.round(ms / (24 * 60 * 60 * 1000));
 }
 
 function hasSignalCue(cues: TimelineAuditCue[], predicate: (cue: TimelineAuditCue) => boolean): boolean {
@@ -396,7 +402,7 @@ function compareWhenAgainstCue(
             && cue.absoluteWhen.getMonth() === finding.currentWhen.getMonth()
             && cue.absoluteWhen.getDate() === finding.currentWhen.getDate();
         if (!sameDate) {
-            const hasAuthoredClock = /\d{1,2}:\d{2}|\d\s*(?:am|pm)\b/i.test(finding.currentWhenRaw ?? '');
+            const hasAuthoredClock = whenTextHasClock(finding.currentWhenRaw ?? '');
             const suggested = new Date(cue.absoluteWhen);
             if (hasAuthoredClock) suggested.setHours(finding.currentWhen.getHours(), finding.currentWhen.getMinutes(), 0, 0);
             addIssue(
@@ -420,7 +426,7 @@ function compareWhenAgainstCue(
         return;
     }
 
-    if (cue.kind === 'time_of_day' && cue.bucket && /\d{1,2}:\d{2}|\d\s*(?:am|pm)\b/i.test(finding.currentWhenRaw ?? '')) {
+    if (cue.kind === 'time_of_day' && cue.bucket && whenTextHasClock(finding.currentWhenRaw ?? '')) {
         const yamlBucket = getBucketForWhen(finding.currentWhen);
         if (yamlBucket !== cue.bucket) {
             addIssue(
@@ -535,7 +541,8 @@ function applyRelativeCueAgainstAnchor(
     const deltaMs = currentInput.parsedWhen.getTime() - anchorInput.parsedWhen.getTime();
 
     if (cue.dayOffset !== undefined) {
-        const deltaDays = roundDays(deltaMs);
+        // Calendar days, not elapsed hours: 23:00 to 08:00 is "the next morning".
+        const deltaDays = calendarDayDelta(anchorInput.parsedWhen, currentInput.parsedWhen);
         const expectedDays = cue.dayOffset;
         const mismatch = Math.abs(deltaDays - expectedDays) > (cue.tier === 'ambiguous' ? 2 : 0);
         if (!mismatch) return;
@@ -565,12 +572,12 @@ function applyRelativeCueAgainstAnchor(
             suggested.setHours(TIME_BUCKET_HOURS[cue.bucket], 0, 0, 0);
             setSuggestion(finding, {
                 when: suggested,
-                dateOnly: !/\d{1,2}:\d{2}|\d\s*(?:am|pm)\b/i.test(currentInput.rawWhen ?? ''),
+                dateOnly: !whenTextHasClock(currentInput.rawWhen ?? ''),
                 confidence: cue.tier === 'direct' ? 'high' : 'med',
                 provenance: 'keyword',
                 reason: t('ui.auditPipeline.relativeCueAnchored', { cue: cue.label, title: anchorInput.title }),
                 source: 'continuity',
-                safeApply: cue.tier === 'direct'
+                safeApply: RELATIVE_CUE_SAFE_APPLY
             });
         }
 
@@ -634,7 +641,8 @@ function detectContinuityFindings(inputs: TimelineAuditSceneInput[], findingMap:
             const deltaMs = currentEntry.input.parsedWhen.getTime() - previousEntry.input.parsedWhen.getTime();
 
             if (currentRelativeCue?.dayOffset !== undefined) {
-                const deltaDays = roundDays(deltaMs);
+                // Calendar days, not elapsed hours: 23:00 to 08:00 is "the next morning".
+                const deltaDays = calendarDayDelta(previousEntry.input.parsedWhen, currentEntry.input.parsedWhen);
                 const expectedDays = currentRelativeCue.dayOffset;
                 const mismatch = Math.abs(deltaDays - expectedDays) > (currentRelativeCue.tier === 'ambiguous' ? 2 : 0);
                 if (mismatch) {
@@ -662,12 +670,12 @@ function detectContinuityFindings(inputs: TimelineAuditSceneInput[], findingMap:
                         suggested.setHours(TIME_BUCKET_HOURS[currentRelativeCue.bucket], 0, 0, 0);
                         setSuggestion(currentFinding, {
                             when: suggested,
-                            dateOnly: !/\d{1,2}:\d{2}|\d\s*(?:am|pm)\b/i.test(currentEntry.input.rawWhen ?? ''),
+                            dateOnly: !whenTextHasClock(currentEntry.input.rawWhen ?? ''),
                             confidence: currentRelativeCue.tier === 'direct' ? 'high' : 'med',
                             provenance: 'keyword',
                             reason: t('ui.auditPipeline.relativeCueAnchoredPrevious', { cue: currentRelativeCue.label }),
                             source: 'continuity',
-                            safeApply: currentRelativeCue.tier === 'direct'
+                            safeApply: RELATIVE_CUE_SAFE_APPLY
                         });
                     }
                     currentFinding.inferredWrittenTimelinePosition = {
@@ -1095,17 +1103,9 @@ function finalizeFinding(finding: WorkingFinding): TimelineAuditFinding {
         status = 'warning';
     }
 
-    const hasDirectOrAnchoredEvidence = finding.issues.some((issue) =>
-        issue.detectionSource !== 'ai' && (issue.tier === 'direct' || issue.tier === 'strong_inference')
-    );
-
-    const safeApplyEligible = Boolean(
-        finding.suggestedWhen
-        && finding.suggestedConfidence === 'high'
-        && finding.suggestedProvenance
-        && hasDirectOrAnchoredEvidence
-        && !finding.aiSuggested
-    ) || finding.safeApplyEligible;
+    // Whether a suggestion is safe to accept in bulk is decided once, where
+    // the suggestion is made (setSuggestion). Nothing here re-derives it.
+    const safeApplyEligible = finding.safeApplyEligible;
 
     const hasSuggestion = finding.suggestedWhen instanceof Date && Boolean(finding.suggestedProvenance);
     const allowedActions: TimelineAuditFinding['allowedActions'] = hasSuggestion

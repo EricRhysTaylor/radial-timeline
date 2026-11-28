@@ -824,6 +824,7 @@ export const en = {
             noChangesNotice: 'No changes to apply',
             partialNotice: 'Applied {{success}} changes. {{failed}} failed.',
             successWithSnapshotNotice: 'Applied {{count}} timeline dates. Snapshot saved.',
+            conflictNotice: 'Left as they are: {{names}}. Their dates changed while this review was open.',
             snapshotFailedNotice: 'Snapshot could not be saved — Apply aborted to protect your data. ({{message}})'
         },
         restore: {
@@ -831,6 +832,8 @@ export const en = {
             partialOfTotalNotice: 'Restored {{restored}} of {{total}} scenes from snapshot ({{label}}).',
             partialNotice: 'Restored {{restored}} scenes from snapshot ({{label}}). {{failed}} failed.',
             noFrontmatterNotice: '{{count}} scenes have no frontmatter block and were left unchanged: {{paths}}',
+            changedSinceNotice: 'Left as they are: {{names}}. Their dates changed after this snapshot was applied.',
+            unverifiedNotice: 'Left as they are: {{names}}. This older snapshot has no record of the dates it applied to them.',
             noSnapshotNotice: 'No timeline snapshot found.',
             menuItem: '{{label}} · {{count}} scenes · {{tool}}',
             toolScaffold: 'Scaffold',
@@ -980,7 +983,7 @@ export const en = {
         evidenceTier: { direct: 'Direct text', strongInference: 'Strong inference', ambiguous: 'Ambiguous cue' },
         detectionSource: { deterministic: 'Deterministic', continuity: 'Continuity', ai: 'AI', aiChecked: 'AI checked', aiQueued: 'AI scan queued' },
         timelineRole: { mainline: 'Mainline', flashback: 'Flashback', flashForward: 'Flash-forward', parallel: 'Parallel action', unclear: 'Unclear' },
-        notices: { applySuccess: 'Applied timeline audit decisions.', applyPartial: 'Applied timeline audit decisions — {{failed}} failed.', snapshotFailed: 'Snapshot could not be saved — Apply aborted to protect your data. ({{message}})', emptyAiScope: 'No scenes are in the selected AI scan scope.', aiScanAlreadyRunning: 'An AI chronology scan is already running. Showing its progress instead.' },
+        notices: { applySuccess: 'Applied timeline audit decisions.', nothingAccepted: 'Nothing to apply yet. Open a finding and click Apply to accept its suggested date.', applyConflict: 'Left as they are: {{names}}. Their dates changed while this audit was open.', applyPartial: 'Applied timeline audit decisions — {{failed}} failed.', snapshotFailed: 'Snapshot could not be saved — Apply aborted to protect your data. ({{message}})', emptyAiScope: 'No scenes are in the selected AI scan scope.', aiScanAlreadyRunning: 'An AI chronology scan is already running. Showing its progress instead.' },
     },
     timeline: {
         acts: {
@@ -7759,6 +7762,7 @@ export const en = {
             complianceFlashback: 'flashback',
             complianceNeedsReview: 'needs review',
             complianceScaffolded: 'scaffolded',
+            complianceEdited: 'edited',
             complianceCueAdjusted: 'cue-adjusted',
             compliancePatternBased: 'pattern-based',
         },

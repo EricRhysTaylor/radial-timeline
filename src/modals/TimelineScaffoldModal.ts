@@ -44,11 +44,11 @@ import {
     getChangedCount,
     getNeedsReviewCount
 } from '../timelineRepair/sessionDiff';
-import { readWhenHistory, clearWhenChangeLog } from '../timelineRepair/whenChangeLog';
+import { readWhenHistory, readWhenChangeLog, clearWhenChangeLog } from '../timelineRepair/whenChangeLog';
 import { detectTimeBucket } from '../timelineRepair/patternSync';
-import { writeSessionChanges, getChangeSummary } from '../timelineRepair/frontmatterWriter';
+import { prepareUpdates, writeFrontmatterUpdates, formatUpdateWhen, getChangeSummary } from '../timelineRepair/frontmatterWriter';
 import {
-    buildTimelineSnapshot,
+    buildSnapshotFromFiles,
     saveTimelineSnapshot,
     getLatestTimelineSnapshot,
     listTimelineSnapshots,
@@ -56,7 +56,7 @@ import {
     type SnapshotMeta
 } from '../timelineRepair/timelineSnapshot';
 import { buildScaffoldPreview } from '../timelineRepair/scaffoldPreview';
-import { formatWhenForYaml, parseWhenField } from '../utils/date';
+import { createLocalDate, formatWhenForYaml, parseWhenField } from '../utils/date';
 import { renderWithYamlTokens } from '../utils/yamlTokenRender';
 import { TimelineAuditModal } from './TimelineAuditModal';
 
@@ -134,6 +134,9 @@ export class TimelineScaffoldModal extends Modal {
     private undoBtnEl?: HTMLButtonElement;
     private redoBtnEl?: HTMLButtonElement;
 
+    // Apply, in the review footer. Enabled while the session holds a change.
+    private applyBtn?: ButtonComponent;
+
     /**
      * Handoff from Timeline Audit: open straight into the review phase with
      * Ripple on, focused on this scene, so a "+4 days" nudge cascades. Unset
@@ -172,13 +175,13 @@ export class TimelineScaffoldModal extends Modal {
         const safeHour = Number.isFinite(hour) ? hour : 0;
         const safeMinute = Number.isFinite(minute) ? minute : 0;
 
-        if (!hasValidDate) {
-            const fallbackDate = new Date(fallback);
-            fallbackDate.setHours(safeHour, safeMinute, 0, 0);
-            return fallbackDate;
-        }
+        // createLocalDate keeps a year below 100 as written: `new Date(44, …)` is 1944.
+        const typed = hasValidDate ? createLocalDate(year, month - 1, day, safeHour, safeMinute) : null;
+        if (typed) return typed;
 
-        return new Date(year, month - 1, day, safeHour, safeMinute, 0, 0);
+        const fallbackDate = new Date(fallback);
+        fallbackDate.setHours(safeHour, safeMinute, 0, 0);
+        return fallbackDate;
     }
 
     async onOpen(): Promise<void> {
@@ -314,6 +317,7 @@ export class TimelineScaffoldModal extends Modal {
         this.sceneListEl = undefined;
         this.needsReviewPillEl = undefined;
         this.auditFooterEl = undefined;
+        this.applyBtn = undefined;
         this.auditIncluded.clear();
         this.chronoOrderSnapshot = undefined;
         this.resortAfterEdits.cancel();
@@ -588,7 +592,7 @@ export class TimelineScaffoldModal extends Modal {
 
         const written = await this.persistSessionChanges();
         if (written === null) return;
-        if (written.failed === 0) {
+        if (written.failed === 0 && written.success > 0) {
             new Notice(t('timelineScaffoldModal.express.successNotice', { count: written.success }));
         }
         this.close();
@@ -639,6 +643,7 @@ export class TimelineScaffoldModal extends Modal {
             this.chronoOrderSnapshot = undefined; // fresh chrono after rebuild
             this.renderSceneList();
             this.updateSummaryBar();
+            this.updateHistoryButtons(); // the rebuilt session starts with an empty undo stack
             this.updateAuditFooter();
         } catch (error) {
             new Notice(t('ui.timelineScaffoldModal.rescaffoldFailedNotice', { error: error instanceof Error ? error.message : String(error) }));
@@ -861,10 +866,10 @@ export class TimelineScaffoldModal extends Modal {
             .setButtonText(t('timelineScaffoldModal.review.backButton'))
             .onClick(() => this.showConfigPhase());
 
-        new ButtonComponent(buttonRow)
+        this.applyBtn = new ButtonComponent(buttonRow)
             .setButtonText(t('timelineScaffoldModal.review.applyButton'))
             .setCta()
-            .setDisabled(!this.session.hasUnsavedChanges)
+            .setDisabled(getChangedCount(this.session) === 0)
             .onClick(() => this.applyChanges());
 
         this.updateAuditFooter();
@@ -903,6 +908,9 @@ export class TimelineScaffoldModal extends Modal {
         }
         this.summaryBarEl.setText(parts.join(' • '));
         this.needsReviewPillEl?.toggleClass('ert-has-warnings', reviewCount > 0);
+        // Every edit, undo and rebuild passes through here, so Apply follows
+        // the same count the badge shows.
+        this.applyBtn?.setDisabled(changedCount === 0);
     }
 
     private createFilterPill(
@@ -1011,6 +1019,10 @@ export class TimelineScaffoldModal extends Modal {
     private renderSceneList(): void {
         if (!this.sceneListEl || !this.session) return;
 
+        // A row with keyboard focus keeps it across the rebuild, so `]` can be
+        // pressed again and j/k carry on from the same scene.
+        const focusedPath = this.getFocusedCard()?.getAttribute('data-ert-path');
+
         this.sceneListEl.empty();
 
         // Detect scenes whose effective When timestamp collides with another
@@ -1075,6 +1087,12 @@ export class TimelineScaffoldModal extends Modal {
         // (story order) which drives the N pill.
         for (let i = 0; i < entries.length; i++) {
             this.renderSceneCard(entries[i], i + 1);
+        }
+
+        if (focusedPath) {
+            this.sceneListEl
+                .querySelector<HTMLElement>(`[data-ert-path="${CSS.escape(focusedPath)}"]`)
+                ?.focus({ preventScroll: true });
         }
 
         // Clear the just-edited and rippled markers so they only fire once
@@ -1390,6 +1408,8 @@ export class TimelineScaffoldModal extends Modal {
             return { label: t('timelineScaffoldModal.anchor.pillAuthored'), className: 'authored' };
         }
         if (entry.source === 'keyword' || entry.source === 'ai') return { label: t('ui.timelineScaffoldModal.complianceCueAdjusted'), className: 'cue-adjusted' };
+        // A date the author set in this review is theirs, not the pattern's.
+        if (entry.source === 'manual') return { label: t('ui.timelineScaffoldModal.complianceEdited'), className: 'edited' };
         return { label: t('ui.timelineScaffoldModal.compliancePatternBased'), className: 'pattern-based' };
     }
 
@@ -1524,38 +1544,24 @@ export class TimelineScaffoldModal extends Modal {
         return true;
     }
 
-    private shiftFocusedScene(days: number): boolean {
-        if (this.phase !== 'review' || !this.sceneListEl || !this.session) return false;
-
-        const focused = this.sceneListEl.querySelector('.ert-timeline-repair-scene-card:focus');
-        if (!focused) return false;
-
-        const cards = Array.from(this.sceneListEl.querySelectorAll('.ert-timeline-repair-scene-card'));
-        const cardIdx = cards.indexOf(focused);
-
-        // Get the scene index from the filtered list
-        const visibleEntries = this.getVisibleEntries();
-        if (cardIdx >= 0 && cardIdx < visibleEntries.length) {
-            const sceneIdx = visibleEntries[cardIdx].manuscriptIndex;
-            this.handleDayShift(sceneIdx, days);
-        }
-
-        return true;
+    /** The scene row that holds keyboard focus itself (not a button inside it). */
+    private getFocusedCard(): HTMLElement | null {
+        return this.sceneListEl?.querySelector<HTMLElement>('.ert-timeline-repair-scene-card:focus') ?? null; // SAFE: no list on screen means no focused row
     }
 
-    private getVisibleEntries(): RepairSceneEntry[] {
-        if (!this.session) return [];
+    private shiftFocusedScene(days: number): boolean {
+        if (this.phase !== 'review' || !this.session) return false;
 
-        let entries = this.session.entries;
+        // The row names its scene by path. Rows are listed in date order, so
+        // a row's position says nothing about which scene it is.
+        const path = this.getFocusedCard()?.getAttribute('data-ert-path');
+        if (!path) return false;
 
-        if (this.filterNeedsReview) {
-            entries = entries.filter(e => e.needsReview);
-        }
-        if (this.filterKeywordDerived) {
-            entries = entries.filter(e => e.source === 'keyword');
-        }
+        const entry = this.session.entries.find(e => e.file.path === path);
+        if (!entry) return false;
 
-        return entries;
+        this.handleDayShift(entry.manuscriptIndex, days);
+        return true;
     }
 
     // ========================================================================
@@ -1578,7 +1584,7 @@ export class TimelineScaffoldModal extends Modal {
 
         const written = await this.persistSessionChanges();
         if (written === null) return;
-        if (written.failed === 0) {
+        if (written.failed === 0 && written.success > 0) {
             new Notice(t('timelineScaffoldModal.apply.successWithSnapshotNotice', { count: written.success }));
         }
         this.close();
@@ -1594,15 +1600,24 @@ export class TimelineScaffoldModal extends Modal {
     private async persistSessionChanges(): Promise<{ success: number; failed: number } | null> {
         if (!this.session || !this.config) return null;
 
+        // One list of updates feeds both the snapshot and the write, so the
+        // snapshot records exactly the values that are about to be written.
+        const updates = prepareUpdates(this.session);
+
         // Capture restore-point BEFORE writing. If snapshot fails, abort —
         // the author is about to do a mass overwrite and the restore point
         // is the cheap insurance that makes that decision safe.
         try {
-            const snapshot = buildTimelineSnapshot(this.session, {
-                patternPreset: this.config.patternPreset,
-                preserveAuthoredDates: this.config.preserveAuthoredDates,
-                useTextCues: this.config.useTextCues
-            });
+            const snapshot = await buildSnapshotFromFiles(
+                this.app,
+                updates.map(update => ({ file: update.file, appliedWhen: formatUpdateWhen(update) })),
+                'scaffold',
+                {
+                    patternPreset: this.config.patternPreset,
+                    preserveAuthoredDates: this.config.preserveAuthoredDates,
+                    useTextCues: this.config.useTextCues
+                }
+            );
             await saveTimelineSnapshot(this.app, snapshot);
         } catch (error) {
             new Notice(t('timelineScaffoldModal.apply.snapshotFailedNotice', {
@@ -1612,13 +1627,14 @@ export class TimelineScaffoldModal extends Modal {
         }
 
         try {
-            const result = await writeSessionChanges(this.app, this.session, {
-                onProgress: () => {
-                    // Could show progress here
-                }
-            });
+            const result = await writeFrontmatterUpdates(this.app, updates);
             if (result.failed > 0) {
                 new Notice(t('timelineScaffoldModal.apply.partialNotice', { success: result.success, failed: result.failed }));
+            }
+            if (result.conflicts.length > 0) {
+                new Notice(t('timelineScaffoldModal.apply.conflictNotice', {
+                    names: result.conflicts.map(file => file.basename).join(', ')
+                }), 0);
             }
             return result;
         } catch (error) {
@@ -1706,7 +1722,19 @@ export class TimelineScaffoldModal extends Modal {
 
     private async handleRestoreSnapshot(meta: SnapshotMeta): Promise<void> {
         try {
-            const result = await restoreTimelineSnapshot(this.app, meta);
+            const result = await restoreTimelineSnapshot(this.app, meta, await readWhenChangeLog(this.app));
+            const sceneNames = (paths: string[]): string =>
+                paths.map(path => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')).join(', ');
+            if (result.changedSincePaths.length > 0) {
+                new Notice(t('timelineScaffoldModal.restore.changedSinceNotice', {
+                    names: sceneNames(result.changedSincePaths)
+                }), 0);
+            }
+            if (result.unverifiedPaths.length > 0) {
+                new Notice(t('timelineScaffoldModal.restore.unverifiedNotice', {
+                    names: sceneNames(result.unverifiedPaths)
+                }), 0);
+            }
             if (result.failed > 0) {
                 new Notice(t('timelineScaffoldModal.restore.partialNotice', {
                     restored: result.restored,

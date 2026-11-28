@@ -12,7 +12,7 @@ import type RadialTimelinePlugin from '../main';
 import type { SceneData } from '../sceneAnalysis/types';
 import { compareScenesByOrder, getAllSceneData } from '../sceneAnalysis/data';
 import type { TimelineItem } from '../types';
-import { formatWhenForYaml, parseWhenField } from '../utils/date';
+import { parseWhenField, toRawWhenValue } from '../utils/date';
 import { readSceneId } from '../utils/sceneIds';
 
 export interface SharedSceneNote {
@@ -34,12 +34,6 @@ function normalizeText(value: unknown): string {
     if (Array.isArray(value)) return value.map((entry) => String(entry)).join('\n').trim();
     if (typeof value === 'string') return value.trim();
     return '';
-}
-
-export function toRawWhenValue(value: unknown): string | null {
-    if (typeof value === 'string' && value.trim().length > 0) return value.trim();
-    if (value instanceof Date && !Number.isNaN(value.getTime())) return formatWhenForYaml(value);
-    return null;
 }
 
 export function parseSharedSceneWhen(rawWhen: string | null): Date | null {

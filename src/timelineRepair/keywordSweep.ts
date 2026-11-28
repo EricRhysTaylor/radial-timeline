@@ -47,6 +47,25 @@ const ABSOLUTE_DATE_PATTERNS: Array<{
 ];
 
 /**
+ * A clock time written out: "at 9:30 pm", "7 am". Tried in order and only the
+ * first match counts, so "9:30 pm" is one cue. The lookbehind keeps the
+ * hour-only form from reading the "30 pm" inside it.
+ */
+const CLOCK_PATTERNS: RegExp[] = [
+    /(?:\bat\s+)?(?<![\d:.])(\d{1,2})\s*[:.]\s*(\d{2})\s*(am|pm)\b/i,
+    /(?:\bat\s+)?(?<![\d:.])(\d{1,2})\s*(am|pm)\b/i
+];
+
+/** The 24-hour clock time a CLOCK_PATTERNS match names, or null for one no clock shows ("13 pm", "9:75 am"). */
+function readClock(match: RegExpMatchArray): { hour: number; minute: number } | null {
+    const hour = parseInt(match[1], 10);
+    const minute = match.length > 3 ? parseInt(match[2], 10) : 0;
+    const period = match[match.length - 1].toLowerCase();
+    if (hour < 1 || hour > 12 || minute > 59) return null;
+    return { hour: (hour % 12) + (period === 'pm' ? 12 : 0), minute };
+}
+
+/**
  * Patterns for time-of-day mentions.
  */
 const TIME_PATTERNS: Array<{
@@ -54,10 +73,6 @@ const TIME_PATTERNS: Array<{
     bucket: TimeBucket;
     confidence: WhenConfidence;
 }> = [
-    // Explicit times
-    { pattern: /\b(?:at\s+)?(\d{1,2})\s*(?::|\.)\s*(\d{2})\s*(am|pm)\b/i, bucket: 'morning', confidence: 'high' },
-    { pattern: /\b(?:at\s+)?(\d{1,2})\s*(am|pm)\b/i, bucket: 'morning', confidence: 'high' },
-    
     // Morning indicators
     { pattern: /\b(?:that|this|the|early|next)\s+morning\b/i, bucket: 'morning', confidence: 'high' },
     { pattern: /\bat\s+dawn\b/i, bucket: 'morning', confidence: 'high' },
@@ -291,6 +306,22 @@ function extractTemporalCues(text: string): TemporalCue[] {
         }
     }
     
+    // Check clock times. They come before the time-of-day words, so a
+    // written time wins over a looser "the evening" in the same scene.
+    for (const pattern of CLOCK_PATTERNS) {
+        const match = text.match(pattern);
+        const clock = match ? readClock(match) : null;
+        if (match && clock) {
+            cues.push({
+                category: 'sameDayTime',
+                match: match[0],
+                clock,
+                confidence: 'high'
+            });
+            break;
+        }
+    }
+
     // Check time-of-day
     for (const { pattern, bucket, confidence } of TIME_PATTERNS) {
         const match = text.match(pattern);
@@ -372,8 +403,7 @@ function applyCues(
             // Look for a time cue to apply
             const timeCue = sortedCues.find(c => c.category === 'sameDayTime');
             if (timeCue) {
-                const bucket = timeCue.value as TimeBucket;
-                result.setHours(TIME_BUCKET_HOURS[bucket], 0, 0, 0);
+                applyTimeCue(result, timeCue);
             } else {
                 // Default to morning for day jumps
                 result.setHours(TIME_BUCKET_HOURS.morning, 0, 0, 0);
@@ -382,9 +412,8 @@ function applyCues(
         }
         
         case 'sameDayTime': {
-            // Keep same date, change time bucket
-            const bucket = primaryCue.value as TimeBucket;
-            result.setHours(TIME_BUCKET_HOURS[bucket], 0, 0, 0);
+            // Keep same date, change the time
+            applyTimeCue(result, primaryCue);
             break;
         }
         
@@ -395,14 +424,22 @@ function applyCues(
 
             const timeCue = sortedCues.find(c => c.category === 'sameDayTime');
             if (timeCue) {
-                const bucket = timeCue.value as TimeBucket;
-                result.setHours(TIME_BUCKET_HOURS[bucket], 0, 0, 0);
+                applyTimeCue(result, timeCue);
             }
             break;
         }
     }
-    
+
     return { date: result, confidence };
+}
+
+/** Set a date's time from a time cue: the clock time it names, or its time-of-day bucket. */
+function applyTimeCue(date: Date, cue: TemporalCue): void {
+    if (cue.clock) {
+        date.setHours(cue.clock.hour, cue.clock.minute, 0, 0);
+        return;
+    }
+    date.setHours(TIME_BUCKET_HOURS[cue.value as TimeBucket], 0, 0, 0);
 }
 
 /**

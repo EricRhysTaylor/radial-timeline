@@ -15,7 +15,11 @@ import type {
 } from './types';
 import { getEffectiveWhen } from './types';
 import { appendWhenChanges, type WhenChangeRecord } from './whenChangeLog';
-import { formatWhenForYaml, formatWhenDate } from '../utils/date';
+import { formatWhenForYaml, formatWhenDate, toRawWhenValue } from '../utils/date';
+import { whenTextHasClock } from '../utils/whenFormat';
+
+/** Thrown inside processFrontMatter to leave a note unwritten; never reaches the author. */
+class WhenChangedSinceReview extends Error {}
 
 // ============================================================================
 // Date Formatting
@@ -43,6 +47,23 @@ function formatDurationForYaml(durationMs: number): string {
 // ============================================================================
 
 /**
+ * True when the author wrote a day with no clock time and the change only
+ * moves the day. `parseWhenField` reads a day-only When as noon; writing that
+ * noon back would put a time in the note the author never chose.
+ */
+function keepsDateOnly(entry: SessionDiffModel['entries'][number], effectiveWhen: Date): boolean {
+    if (!entry.originalWhen || !entry.originalWhenRaw) return false;
+    if (whenTextHasClock(entry.originalWhenRaw)) return false;
+    return effectiveWhen.getHours() === entry.originalWhen.getHours()
+        && effectiveWhen.getMinutes() === entry.originalWhen.getMinutes();
+}
+
+/** The When text an update writes: the single form the writer, the change log and a snapshot all use. */
+export function formatUpdateWhen(update: FrontmatterUpdate): string {
+    return update.dateOnly ? formatWhenDate(update.when) : formatWhenForYaml(update.when);
+}
+
+/**
  * Prepare frontmatter updates from session entries.
  * Only includes entries that have actual changes.
  */
@@ -57,7 +78,13 @@ export function prepareUpdates(session: SessionDiffModel): FrontmatterUpdate[] {
         const update: FrontmatterUpdate = {
             file: entry.file,
             when: effectiveWhen,
-            whenSource: entry.source
+            dateOnly: keepsDateOnly(entry, effectiveWhen),
+            // A date a past scaffold wrote is still machine-made after a Ripple
+            // shift. Logging it as authored would pin it against the next Ripple.
+            whenSource: entry.source === 'authored' && entry.stampedWhenSource
+                ? entry.stampedWhenSource
+                : entry.source,
+            expectedWhenRaw: entry.originalWhenRaw ?? null // SAFE: a scene with no When is expected to still have none
         };
 
         // Add duration if present
@@ -105,7 +132,8 @@ export async function writeFrontmatterUpdates(
     const result: FrontmatterWriteResult = {
         success: 0,
         failed: 0,
-        errors: []
+        errors: [],
+        conflicts: []
     };
 
     const changeRecords: WhenChangeRecord[] = [];
@@ -123,12 +151,19 @@ export async function writeFrontmatterUpdates(
         
         try {
             let previousWhen: string | null = null;
-            const nextWhen = update.dateOnly ? formatWhenDate(update.when) : formatWhenForYaml(update.when);
+            const nextWhen = formatUpdateWhen(update);
             await app.fileManager.processFrontMatter(update.file, (fm) => {
                 const fmObj = fm as Record<string, unknown>;
 
                 // Capture the outgoing value for the change log before overwriting.
                 const prior = fmObj['When'];
+
+                // The author approved replacing one particular value. If the
+                // note holds another now (edited while the review was open),
+                // throwing leaves the file exactly as it is.
+                if (update.expectedWhenRaw !== undefined && toRawWhenValue(prior) !== update.expectedWhenRaw) {
+                    throw new WhenChangedSinceReview();
+                }
                 previousWhen = typeof prior === 'string'
                     ? prior
                     : (typeof prior === 'number' || typeof prior === 'boolean' ? String(prior) : null);
@@ -156,6 +191,10 @@ export async function writeFrontmatterUpdates(
                 tool: opts.logTool ?? 'scaffold' // SAFE: the audit modal and Chronologue drag pass their own tool; every other caller is the scaffold path, so the change log records it accurately
             });
         } catch (error) {
+            if (error instanceof WhenChangedSinceReview) {
+                result.conflicts.push(update.file);
+                continue;
+            }
             result.failed++;
             result.errors.push({
                 file: update.file,

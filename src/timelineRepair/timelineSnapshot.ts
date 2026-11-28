@@ -5,10 +5,11 @@
  *
  * Timeline Snapshot
  *
- * Lightweight restore-point captured immediately before Apply Scaffolded Dates
- * writes to disk. Stores only the previous `When` value (raw string when
- * available) for each scene that's about to change. Restores by writing the
- * captured values back into each scene's frontmatter.
+ * Lightweight restore-point captured immediately before Timeline Date Scaffold
+ * or Timeline Date Audit writes to disk. For each scene about to change it
+ * stores the `When` line as it stands in the note and the value Apply is about
+ * to write. Restore puts the earlier value back, and only into a note that
+ * still holds the value Apply wrote.
  *
  * This is NOT a backup system. It does not preserve other frontmatter, body
  * content, or anything outside of `When`. It exists to give the author a
@@ -16,7 +17,7 @@
  */
 
 import { TFile, type App } from 'obsidian';
-import type { SessionDiffModel } from './types';
+import type { WhenChangeRecord } from './whenChangeLog';
 import { systemFolderPath } from '../utils/systemFolder';
 
 export const TIMELINE_SNAPSHOT_FOLDER = systemFolderPath('Snapshots', 'Timeline');
@@ -24,13 +25,20 @@ export const TIMELINE_SNAPSHOT_FOLDER = systemFolderPath('Snapshots', 'Timeline'
 export interface TimelineSnapshotEntry {
     path: string;
     title: string;
-    /** Raw YAML string the scene had before apply, if it existed. */
+    /** The `When` text the note held before Apply, as written (quotes included); null when it had none. */
     previousWhenRaw: string | null;
+    /** The `When` Apply wrote. Present from schema 3. */
+    appliedWhen?: string;
 }
 
 export interface TimelineSnapshot {
-    /** 1: scaffold-only (no tool field). 2: adds tool attribution. */
-    schema: 1 | 2;
+    /**
+     * 1: scaffold-only (no tool field). 2: adds tool attribution.
+     * 3: every entry is read from the note at Apply and carries `appliedWhen`.
+     * Scaffold snapshots before 3 recorded `previousWhenRaw: null` for scenes
+     * that had a date, so Restore checks them against the When change log.
+     */
+    schema: 1 | 2 | 3;
     createdAt: string;
     displayLabel: string;
     /** Which tool captured this restore point. Absent on schema-1 files (scaffold). */
@@ -47,6 +55,12 @@ export interface TimelineSnapshot {
 export interface SnapshotMeta {
     file: TFile;
     snapshot: TimelineSnapshot;
+}
+
+/** One scene Apply is about to write, and the `When` it will write there. */
+export interface SnapshotTarget {
+    file: TFile;
+    appliedWhen: string;
 }
 
 function pad2(n: number): string {
@@ -86,54 +100,34 @@ export async function ensureSnapshotFolder(app: App): Promise<void> {
     }
 }
 
-export function buildTimelineSnapshot(
-    session: SessionDiffModel,
-    config: { patternPreset: string; preserveAuthoredDates: boolean; useTextCues: boolean }
-): TimelineSnapshot {
-    const now = new Date();
-    const entries: TimelineSnapshotEntry[] = [];
-    for (const entry of session.entries) {
-        if (!entry.isChanged) continue;
-        entries.push({
-            path: entry.file.path,
-            title: entry.scene.title ?? entry.file.basename,
-            previousWhenRaw: entry.originalWhenRaw ?? null
-        });
-    }
-    return {
-        schema: 2,
-        createdAt: now.toISOString(),
-        displayLabel: buildDisplayLabel(now),
-        tool: 'scaffold',
-        config: { ...config },
-        entries
-    };
-}
-
 /**
- * Capture a restore point from the CURRENT frontmatter of the given files —
- * used by Timeline Audit, which has no session diff model to draw from.
+ * Capture a restore point from the notes themselves, immediately before Apply
+ * writes them. Both date tools use this one path: the earlier value is what the
+ * file holds now, never what a review session remembers.
  */
 export async function buildSnapshotFromFiles(
     app: App,
-    files: TFile[],
-    tool: 'scaffold' | 'audit'
+    targets: SnapshotTarget[],
+    tool: 'scaffold' | 'audit',
+    config?: TimelineSnapshot['config']
 ): Promise<TimelineSnapshot> {
     const now = new Date();
     const entries: TimelineSnapshotEntry[] = [];
-    for (const file of files) {
-        const content = await app.vault.cachedRead(file);
+    for (const target of targets) {
+        const content = await app.vault.read(target.file);
         entries.push({
-            path: file.path,
-            title: file.basename,
-            previousWhenRaw: extractFieldRaw(content, 'When')
+            path: target.file.path,
+            title: target.file.basename,
+            previousWhenRaw: readWhenLine(content).raw,
+            appliedWhen: target.appliedWhen
         });
     }
     return {
-        schema: 2,
+        schema: 3,
         createdAt: now.toISOString(),
         displayLabel: buildDisplayLabel(now),
         tool,
+        ...(config ? { config: { ...config } } : {}),
         entries
     };
 }
@@ -169,7 +163,7 @@ export async function listTimelineSnapshots(app: App): Promise<SnapshotMeta[]> {
         try {
             const text = await app.vault.read(file);
             const parsed = JSON.parse(text) as TimelineSnapshot;
-            if (parsed && (parsed.schema === 1 || parsed.schema === 2) && Array.isArray(parsed.entries)) {
+            if (parsed && (parsed.schema === 1 || parsed.schema === 2 || parsed.schema === 3) && Array.isArray(parsed.entries)) {
                 result.push({ file, snapshot: parsed });
             }
         } catch {
@@ -192,28 +186,70 @@ export interface RestoreResult {
     total: number;
     /** Scenes with no frontmatter block; the restore could not be applied. */
     noFrontmatterPaths: string[];
+    /** Scenes whose `When` was changed after Apply; left as they are. */
+    changedSincePaths: string[];
+    /** Scenes an older snapshot cannot vouch for (no change-log record of the Apply); left as they are. */
+    unverifiedPaths: string[];
     snapshotLabel: string;
 }
 
+/** What Restore needs to know about one scene: the value to put back, and the value Apply wrote. */
+interface RestorePlan {
+    previous: string | null;
+    applied: string;
+}
+
 /**
- * Write the snapshot's previousWhenRaw values back into each scene's
- * frontmatter, replacing the current `When` line. Scenes that had no
- * previous `When` are stripped of the field. Missing scene files are
- * skipped (counted, not errored).
+ * The earlier value and the applied value for one snapshot entry, or null
+ * when neither the snapshot nor the change log can prove them.
  *
- * `restored` counts only scenes whose frontmatter was actually reached.
- * vault.process() resolving is not evidence of a restore — a transform that
- * returns its input unchanged succeeds just as loudly as one that rewrites
- * the file, and this is the one feature whose job is to undo a bulk write.
+ * A schema-3 entry carries both. An older entry gets them from the first
+ * change-log record written to that scene at or after the snapshot: its
+ * `prev` is the value the note held when the snapshot was taken, and its
+ * `next` is what the plugin wrote. That record also corrects the older
+ * Scaffold snapshots, which stored null for scenes that had a date.
+ */
+function resolveRestorePlan(
+    entry: TimelineSnapshotEntry,
+    snapshot: TimelineSnapshot,
+    changeLog: readonly WhenChangeRecord[]
+): RestorePlan | null {
+    if (snapshot.schema === 3 && typeof entry.appliedWhen === 'string') {
+        return { previous: entry.previousWhenRaw, applied: entry.appliedWhen };
+    }
+    const takenAt = Date.parse(snapshot.createdAt);
+    const record = changeLog.find(r => r.path === entry.path && Date.parse(r.ts) >= takenAt);
+    if (!record) return null;
+    return {
+        previous: entry.previousWhenRaw ?? record.prev, // SAFE: older Scaffold snapshots stored null for dated scenes; the log holds the value Apply replaced
+        applied: record.next
+    };
+}
+
+/**
+ * Put each scene's earlier `When` back, for scenes that still hold the value
+ * Apply wrote. A scene that had no `When` loses the property again. Missing
+ * scene files are skipped (counted, not errored).
+ *
+ * A scene whose `When` no longer matches what Apply wrote has been changed
+ * since, by the author or by a later Apply, and is left alone and reported.
+ * So is a scene an older snapshot cannot vouch for. `restored` counts only
+ * scenes now in their earlier state: vault.process() resolving is not evidence
+ * of a restore, and this is the one feature whose job is to undo a bulk write.
+ *
+ * @param changeLog Every record of the When change log (`readWhenChangeLog`).
  */
 export async function restoreTimelineSnapshot(
     app: App,
-    meta: SnapshotMeta
+    meta: SnapshotMeta,
+    changeLog: readonly WhenChangeRecord[]
 ): Promise<RestoreResult> {
     let restored = 0;
     let skipped = 0;
     let failed = 0;
     const noFrontmatterPaths: string[] = [];
+    const changedSincePaths: string[] = [];
+    const unverifiedPaths: string[] = [];
 
     for (const entry of meta.snapshot.entries) {
         const file = app.vault.getAbstractFileByPath(entry.path);
@@ -221,23 +257,27 @@ export async function restoreTimelineSnapshot(
             skipped++;
             continue;
         }
+        const plan = resolveRestorePlan(entry, meta.snapshot, changeLog);
+        if (!plan) {
+            unverifiedPaths.push(entry.path);
+            continue;
+        }
         try {
             // Collected rather than assigned to a captured `let` so the
             // outcome survives TypeScript's closure narrowing intact.
-            const outcomes: FrontmatterApplyResult[] = [];
+            const outcomes: RestoreOutcome[] = [];
             // Atomic read-modify-write: process() guarantees the file is not
             // changed by another process between reading the current `When`
             // line and writing the restored value.
             await app.vault.process(file, (content) => {
-                const outcome = applyFieldToFrontmatter(content, 'When', entry.previousWhenRaw);
+                const outcome = restoreWhenLine(content, plan);
                 outcomes.push(outcome);
-                return outcome.kind === 'applied' ? outcome.content : content;
+                return outcome.kind === 'restored' ? outcome.content : content;
             });
-            if (outcomes.some(outcome => outcome.kind === 'applied')) {
-                restored++;
-            } else {
-                noFrontmatterPaths.push(entry.path);
-            }
+            const kind = outcomes[outcomes.length - 1]?.kind;
+            if (kind === 'restored') restored++;
+            else if (kind === 'changed-since') changedSincePaths.push(entry.path);
+            else noFrontmatterPaths.push(entry.path);
         } catch {
             failed++;
         }
@@ -249,60 +289,86 @@ export async function restoreTimelineSnapshot(
         failed,
         total: meta.snapshot.entries.length,
         noFrontmatterPaths,
+        changedSincePaths,
+        unverifiedPaths,
         snapshotLabel: meta.snapshot.displayLabel
     };
 }
 
-const FRONTMATTER_RE = /^(---\n)([\s\S]*?)(\n---\n?)/;
+// A frontmatter block with LF or CRLF line ends.
+const FRONTMATTER_RE = /^(---\r?\n)([\s\S]*?)(\r?\n---\r?\n?)/;
 
-/** Raw value of a frontmatter field, or null when the field is absent/empty. */
-function extractFieldRaw(content: string, field: string): string | null {
+interface WhenLine {
+    hasFrontmatter: boolean;
+    /** The value after `When:`, as written; null when the property is absent or blank. */
+    raw: string | null;
+}
+
+/** Indentation of the block's top-level keys: a whole frontmatter mapping may be indented. */
+function topLevelIndent(lines: string[]): string {
+    const first = lines.find(line => line.trim().length > 0 && !line.trimStart().startsWith('#'));
+    return first ? first.slice(0, first.length - first.trimStart().length) : '';
+}
+
+/** The note's top-level `When` line. A `When` nested under another key is not it. */
+function readWhenLine(content: string): WhenLine {
     const match = content.match(FRONTMATTER_RE);
-    if (!match) return null;
-    const line = match[2].split('\n').find(l => l.startsWith(`${field}:`));
-    if (!line) return null;
-    const value = line.slice(field.length + 1).trim();
-    return value.length > 0 ? value : null;
+    if (!match) return { hasFrontmatter: false, raw: null };
+    const lines = match[2].split(/\r?\n/);
+    const prefix = `${topLevelIndent(lines)}When:`;
+    const line = lines.find(l => l.startsWith(prefix));
+    if (!line) return { hasFrontmatter: true, raw: null };
+    const value = line.slice(prefix.length).trim();
+    return { hasFrontmatter: true, raw: value.length > 0 ? value : null };
+}
+
+/** A YAML scalar without its surrounding quotes, so `"1812-03-30"` and `1812-03-30` compare equal. */
+function unquote(raw: string | null): string | null {
+    if (raw === null) return null;
+    const text = raw.trim();
+    const quote = text[0];
+    if (text.length >= 2 && (quote === '"' || quote === '\'') && text[text.length - 1] === quote) {
+        return text.slice(1, -1);
+    }
+    return text;
 }
 
 /**
- * Result of a frontmatter field write. `no-frontmatter` is a distinct outcome
- * rather than "the input, unchanged" so callers cannot count a no-op as a
- * successful write.
+ * `no-frontmatter` and `changed-since` are distinct outcomes rather than "the
+ * input, unchanged" so callers cannot count a no-op as a successful restore.
  */
-type FrontmatterApplyResult =
-    | { kind: 'applied'; content: string }
+type RestoreOutcome =
+    | { kind: 'restored'; content: string }
+    | { kind: 'changed-since' }
     | { kind: 'no-frontmatter' };
 
 /**
- * Set, replace, or (raw === null) remove one top-level frontmatter field,
+ * Set, replace, or (previous === null) remove the top-level `When` line,
  * leaving everything else in the file byte-identical.
  */
-function applyFieldToFrontmatter(content: string, field: string, raw: string | null): FrontmatterApplyResult {
+function restoreWhenLine(content: string, plan: RestorePlan): RestoreOutcome {
     const match = content.match(FRONTMATTER_RE);
     if (!match) return { kind: 'no-frontmatter' };
 
+    const current = unquote(readWhenLine(content).raw);
+    // Already in its earlier state: a completed restore that needs no byte change.
+    if (current === unquote(plan.previous)) return { kind: 'restored', content };
+    if (current !== unquote(plan.applied)) return { kind: 'changed-since' };
+
     const [, openFence, body, closeFence] = match;
-    const lines = body.length > 0 ? body.split('\n') : [];
-    const prefix = `${field}:`;
+    const eol = openFence.endsWith('\r\n') ? '\r\n' : '\n';
+    const lines = body.length > 0 ? body.split(/\r?\n/) : [];
+    const prefix = `${topLevelIndent(lines)}When:`;
     const idx = lines.findIndex(l => l.startsWith(prefix));
 
-    if (raw === null) {
-        // Field already absent: the file is in the restored state, so this is
-        // an applied restore that happens to need no byte change.
-        if (idx === -1) return { kind: 'applied', content };
+    if (plan.previous === null) {
         lines.splice(idx, 1);
     } else {
-        const newLine = `${prefix} ${raw}`;
-        if (idx >= 0) {
-            lines[idx] = newLine;
-        } else {
-            lines.unshift(newLine);
-        }
+        lines[idx] = `${prefix} ${plan.previous}`;
     }
 
     return {
-        kind: 'applied',
-        content: `${openFence}${lines.join('\n')}${closeFence}${content.slice(match[0].length)}`
+        kind: 'restored',
+        content: `${openFence}${lines.join(eol)}${closeFence}${content.slice(match[0].length)}`
     };
 }

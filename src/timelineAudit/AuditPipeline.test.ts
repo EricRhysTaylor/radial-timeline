@@ -163,6 +163,22 @@ describe('timeline audit pipeline', () => {
 
         const finding = result.findings.find((entry) => entry.path.endsWith('Next Morning.md'));
         expect(finding?.issues.some((issue) => issue.type === 'relative_order_conflict' || issue.type === 'impossible_sequence')).toBe(true);
+        // The phrase earns a suggestion, never a bulk-safe one: it may describe
+        // something inside the scene rather than the scene itself.
+        expect(finding?.suggestedWhen).not.toBeNull();
+        expect(finding?.safeApplyEligible).toBe(false);
+    });
+
+    it('accepts a next-morning scene that follows a late-night one by a few hours', async () => {
+        // 23:00 to 08:00 is nine hours and one calendar day.
+        const result = await runTimelineAuditFromInputs([
+            makeInput({ path: 'Story/1 Night.md', manuscriptOrderIndex: 0, rawWhen: '2026-01-01 23:00', bodyExcerpt: 'They leave town.' }),
+            makeInput({ path: 'Story/2 Next Morning.md', manuscriptOrderIndex: 1, rawWhen: '2026-01-02 08:00', bodyExcerpt: 'The next morning, she returned to the station.' })
+        ], { runDeterministicPass: true, runContinuityPass: true, runAiInference: false });
+
+        const finding = result.findings.find((entry) => entry.path.endsWith('Next Morning.md'));
+        expect(finding?.issues).toEqual([]);
+        expect(finding?.suggestedWhen).toBeNull();
     });
 
     it('treats large chronology jumps as suspicious when not justified', async () => {

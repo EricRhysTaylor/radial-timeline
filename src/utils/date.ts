@@ -91,6 +91,21 @@ export function createLocalDate(year: number, monthIndex: number, day: number, h
     return isNaN(date.getTime()) ? null : date;
 }
 
+/** A date's local calendar day as UTC midnight. `setUTCFullYear` keeps years 0–99 and BCE years; `Date.UTC` reads 0–99 as 19xx. */
+function utcCalendarDay(date: Date): number {
+    const day = new Date(0);
+    day.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+    return day.getTime();
+}
+
+/**
+ * Whole calendar days from one date to another, ignoring time of day:
+ * 23:00 to 08:00 the next morning is one day, not the nine hours it spans.
+ */
+export function calendarDayDelta(from: Date, to: Date): number {
+    return Math.round((utcCalendarDay(to) - utcCalendarDay(from)) / 86400000);
+}
+
 /** True when a day exists in the calendar (no Feb 30): `year` counts astronomically, `month` from 1. */
 export function isCalendarDay(year: number, month: number, day: number): boolean {
     const date = createLocalDate(year, month - 1, day);
@@ -269,6 +284,17 @@ export function formatWhenForYaml(date: Date): string {
 
     const text = `${String(year).padStart(4, '0')}-${month}-${day} ${hour}:${minute}`;
     return era === 'BCE' ? `${text} BCE` : text;
+}
+
+/**
+ * A frontmatter `When` as text, trimmed; null when the property is absent or
+ * blank. Every reader that compares one When with another goes through this,
+ * so a value read when a review opens matches the same value read at write time.
+ */
+export function toRawWhenValue(value: unknown): string | null {
+    if (typeof value === 'string' && value.trim().length > 0) return value.trim();
+    if (value instanceof Date && !Number.isNaN(value.getTime())) return formatWhenForYaml(value);
+    return null;
 }
 
 const ENGLISH_LOCALE = /^en(?:-|$)/i;

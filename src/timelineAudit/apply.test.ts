@@ -1,7 +1,8 @@
 import { makeFile } from '../../tests/helpers/obsidianFixtures';
 import { describe, expect, it } from 'vitest';
 import type { App, TFile } from 'obsidian';
-import { applyAuditFindings } from './apply';
+import { applyAuditFindings, buildAuditApplyPlan } from './apply';
+import { captureReviewDecisions, restoreReviewDecisions } from './reviewDecisions';
 import type { TimelineAuditFinding } from './types';
 
 function makeFinding(path: string, action: TimelineAuditFinding['reviewAction'], options: Partial<TimelineAuditFinding> = {}): TimelineAuditFinding {
@@ -42,7 +43,7 @@ describe('timeline audit apply adapter', () => {
             vault: { getAbstractFileByPath: () => null, createFolder: async () => undefined, create: async () => { throw new Error('log write not under test'); } }
         } as unknown as App;
         await applyAuditFindings(app, [
-            makeFinding('day.md', 'apply', { suggestedWhen: new Date(2026, 0, 2, 12), suggestedDateOnly: true }),
+            makeFinding('day.md', 'apply', { currentWhenRaw: '2026-01-01', suggestedWhen: new Date(2026, 0, 2, 12), suggestedDateOnly: true }),
             makeFinding('blank.md', 'keep', { currentWhen: null, currentWhenRaw: null, status: 'undated', suggestedWhen: null })
         ]);
         expect(docs['day.md'].When).toBe('2026-01-02');
@@ -112,6 +113,7 @@ describe('timeline audit apply adapter', () => {
         } as unknown as App;
 
         await applyAuditFindings(app, [makeFinding('Story/7 Flashback.md', 'apply', {
+            currentWhenRaw: '2085-04-01 08:00',
             suggestedWhen: new Date('2077-10-14T13:13:00'),
             suggestedConfidence: 'med',
             suggestedProvenance: 'ai',
@@ -120,5 +122,66 @@ describe('timeline audit apply adapter', () => {
         })]);
 
         expect(docs.get('Story/7 Flashback.md')?.When).toBe('2077-10-14 13:13');
+    });
+
+    it('leaves a note alone when its When changed after the audit read it', async () => {
+        // The audit showed the author 2026-01-01 08:00. Before Apply, the
+        // author retyped the date in the note.
+        const docs = new Map<string, Record<string, unknown>>([
+            ['Story/1 Edited.md', { When: '2026-03-15 21:00' }],
+            ['Story/2 Same.md', { When: '2026-01-01 08:00' }]
+        ]);
+        const app = {
+            fileManager: {
+                processFrontMatter: async (file: TFile, updater: (fm: Record<string, unknown>) => void) => {
+                    const current = docs.get(file.path);
+                    if (!current) throw new Error(`Missing doc: ${file.path}`);
+                    updater(current);
+                }
+            },
+            vault: {
+                getAbstractFileByPath: () => null,
+                createFolder: async () => undefined,
+                create: async () => { throw new Error('log write not under test'); }
+            }
+        } as unknown as App;
+
+        const result = await applyAuditFindings(app, [
+            makeFinding('Story/1 Edited.md', 'apply'),
+            makeFinding('Story/2 Same.md', 'apply')
+        ]);
+
+        expect(docs.get('Story/1 Edited.md')?.When).toBe('2026-03-15 21:00');
+        expect(docs.get('Story/2 Same.md')?.When).toBe('2026-01-02 19:00');
+        expect(result.success).toBe(1);
+        expect(result.failed).toBe(0);
+        expect(result.conflicts.map(file => file.path)).toEqual(['Story/1 Edited.md']);
+    });
+});
+
+describe('review decisions across an AI scan', () => {
+    it('carries Keep and Mark over, and an Apply only for the same proposed date', () => {
+        const before = [
+            makeFinding('Story/1 Same.md', 'apply'),
+            makeFinding('Story/2 Replaced.md', 'apply'),
+            makeFinding('Story/3 Marked.md', 'mark_review', { status: 'aligned' }),
+            makeFinding('Story/4 Withdrawn.md', 'apply')
+        ];
+        const decisions = captureReviewDecisions(before);
+
+        // The scan returns fresh findings, all undecided ("keep").
+        const after = [
+            makeFinding('Story/1 Same.md', 'keep', { suggestedWhen: new Date('2026-01-02T19:00:00'), suggestedProvenance: 'keyword' }),
+            makeFinding('Story/2 Replaced.md', 'keep', { suggestedWhen: new Date('2031-06-01T09:00:00'), suggestedProvenance: 'ai', aiSuggested: true }),
+            makeFinding('Story/3 Marked.md', 'keep', { status: 'aligned', unresolved: false }),
+            makeFinding('Story/4 Withdrawn.md', 'keep')
+        ];
+        restoreReviewDecisions(after, decisions);
+
+        expect(after.map(finding => finding.reviewAction)).toEqual(['apply', 'keep', 'mark_review', 'keep']);
+        expect(after[0].unresolved).toBe(false);
+        expect(after[2].unresolved).toBe(true);
+        // The replaced date is offered, not accepted: Apply writes nothing for it.
+        expect(buildAuditApplyPlan(after).whenUpdates.map(update => update.file.path)).toEqual(['Story/1 Same.md']);
     });
 });

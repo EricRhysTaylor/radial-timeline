@@ -712,6 +712,12 @@
     color: var(--text-muted);
 }
 
+/* A date the author set by hand in this review */
+.ert-timeline-repair-compliance-chip.ert-compliance-edited {
+    background: color-mix(in srgb, var(--interactive-accent) 22%, transparent);
+    color: var(--text-normal);
+}
+
 .ert-timeline-repair-compliance-chip.ert-compliance-flashback {
     background: color-mix(in srgb, var(--color-purple) 22%, transparent);
     color: var(--color-purple);

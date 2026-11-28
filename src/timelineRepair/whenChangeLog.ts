@@ -77,48 +77,41 @@ export interface ScaffoldStamp {
  * to the author.
  */
 export async function buildScaffoldStampMap(app: App): Promise<Map<string, ScaffoldStamp>> {
-    const file = app.vault.getAbstractFileByPath(WHEN_CHANGE_LOG_PATH);
     const stamps = new Map<string, ScaffoldStamp>();
-    if (!(file instanceof TFile)) return stamps;
-
-    const text = await app.vault.cachedRead(file);
-    for (const line of text.split('\n')) {
-        if (!line.trim()) continue;
-        try {
-            const record = JSON.parse(line) as WhenChangeRecord;
-            if (record?.v !== 1) continue;
-            if (record.source === 'pattern' || record.source === 'keyword' || record.source === 'ai') {
-                stamps.set(record.path, { source: record.source, next: record.next });
-            } else {
-                stamps.delete(record.path);
-            }
-        } catch {
-            // Skip malformed lines.
+    for (const record of await readWhenChangeLog(app)) {
+        if (record.source === 'pattern' || record.source === 'keyword' || record.source === 'ai') {
+            stamps.set(record.path, { source: record.source, next: record.next });
+        } else {
+            stamps.delete(record.path);
         }
     }
     return stamps;
 }
 
 /**
- * Read the change history for one scene, newest first.
- * Unparsable lines are skipped; a missing log reads as empty history.
+ * Every record in the log, oldest first. Unparsable lines are skipped; a
+ * missing log reads as empty.
  */
-export async function readWhenHistory(app: App, scenePath: string, limit = 20): Promise<WhenChangeRecord[]> {
+export async function readWhenChangeLog(app: App): Promise<WhenChangeRecord[]> {
     const file = app.vault.getAbstractFileByPath(WHEN_CHANGE_LOG_PATH);
     if (!(file instanceof TFile)) return [];
     const text = await app.vault.cachedRead(file);
 
-    const matches: WhenChangeRecord[] = [];
+    const records: WhenChangeRecord[] = [];
     for (const line of text.split('\n')) {
         if (!line.trim()) continue;
         try {
             const parsed = JSON.parse(line) as WhenChangeRecord;
-            if (parsed?.v === 1 && parsed.path === scenePath) {
-                matches.push(parsed);
-            }
+            if (parsed?.v === 1) records.push(parsed);
         } catch {
             // Skip malformed lines.
         }
     }
+    return records;
+}
+
+/** Read the change history for one scene, newest first. */
+export async function readWhenHistory(app: App, scenePath: string, limit = 20): Promise<WhenChangeRecord[]> {
+    const matches = (await readWhenChangeLog(app)).filter(record => record.path === scenePath);
     return matches.reverse().slice(0, limit);
 }

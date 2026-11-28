@@ -13,6 +13,8 @@ import { formatWhenDate, formatWhenForYaml } from '../utils/date';
 import { t } from '../i18n';
 import { renderWithYamlTokens } from '../utils/yamlTokenRender';
 import { applyAuditFindings, buildAuditApplyPlan } from '../timelineAudit/apply';
+import { captureReviewDecisions, restoreReviewDecisions, type ReviewDecision } from '../timelineAudit/reviewDecisions';
+import { formatUpdateWhen } from '../timelineRepair/frontmatterWriter';
 import { buildSnapshotFromFiles, saveTimelineSnapshot } from '../timelineRepair/timelineSnapshot';
 import { TimelineScaffoldModal } from './TimelineScaffoldModal';
 import { runAuditPipeline } from '../timelineAudit/AuditPipeline';
@@ -77,7 +79,8 @@ export class TimelineAuditModal extends Modal {
     private aiRangeEnd = 0;
     private activeAiScope: TimelineAuditAiScope | null = null;
     private activeAiScopeKey: string | null = null;
-    private reviewActionsBeforeAi = new Map<string, TimelineAuditFinding['reviewAction']>();
+    /** Each scene's decision before an AI scan (see reviewDecisions.ts). */
+    private reviewActionsBeforeAi = new Map<string, ReviewDecision>();
 
     constructor(app: App, plugin: RadialTimelinePlugin, options: { focusedPaths?: Set<string> } = {}) {
         super(app);
@@ -313,10 +316,7 @@ export class TimelineAuditModal extends Modal {
             return;
         }
 
-        this.reviewActionsBeforeAi.clear();
-        for (const finding of this.getDisplayedResult()?.findings ?? []) { // SAFE: an absent result contains no review decisions to preserve
-            this.reviewActionsBeforeAi.set(finding.path, finding.reviewAction);
-        }
+        this.reviewActionsBeforeAi = captureReviewDecisions(this.getDisplayedResult()?.findings ?? []); // SAFE: an absent result contains no review decisions to preserve
 
         const scopeKey = buildTimelineAuditAiScopeKey(this.plugin, this.runContinuityPass, aiScope);
         this.activeAiScope = aiScope;
@@ -337,13 +337,8 @@ export class TimelineAuditModal extends Modal {
     }
 
     private restoreReviewActions(result: TimelineAuditResult | null): void {
-        if (!result || this.reviewActionsBeforeAi.size === 0) return;
-        for (const finding of result.findings) {
-            const action = this.reviewActionsBeforeAi.get(finding.path);
-            if (!action) continue;
-            finding.reviewAction = action;
-            finding.unresolved = action === 'apply' ? false : (finding.status === 'warning' || finding.status === 'contradiction') || action === 'mark_review';
-        }
+        if (!result) return;
+        restoreReviewDecisions(result.findings, this.reviewActionsBeforeAi);
     }
 
     private syncExpandedFinding(findings: TimelineAuditFinding[]): void {
@@ -1167,27 +1162,37 @@ export class TimelineAuditModal extends Modal {
         // change. If the snapshot cannot be saved, abort — same safety
         // stance as Timeline Scaffold's apply.
         const plan = buildAuditApplyPlan(result.findings);
-        if (plan.whenUpdates.length > 0) {
-            try {
-                const snapshot = await buildSnapshotFromFiles(
-                    this.app,
-                    plan.whenUpdates.map(u => u.file),
-                    'audit'
-                );
-                await saveTimelineSnapshot(this.app, snapshot);
-            } catch (error) {
-                new Notice(t('timelineAuditModal.notices.snapshotFailed', {
-                    message: error instanceof Error ? error.message : String(error)
-                }));
-                return;
-            }
+        // Nothing accepted: say so and stay open, so the marks and any AI
+        // results on screen are not thrown away by a stray click.
+        if (plan.whenUpdates.length === 0) {
+            new Notice(t('timelineAuditModal.notices.nothingAccepted'));
+            return;
+        }
+
+        try {
+            const snapshot = await buildSnapshotFromFiles(
+                this.app,
+                plan.whenUpdates.map(update => ({ file: update.file, appliedWhen: formatUpdateWhen(update) })),
+                'audit'
+            );
+            await saveTimelineSnapshot(this.app, snapshot);
+        } catch (error) {
+            new Notice(t('timelineAuditModal.notices.snapshotFailed', {
+                message: error instanceof Error ? error.message : String(error)
+            }));
+            return;
         }
 
         try {
             const applyResult = await applyAuditFindings(this.app, result.findings, { logTool: 'audit' });
+            if (applyResult.conflicts.length > 0) {
+                new Notice(t('timelineAuditModal.notices.applyConflict', {
+                    names: applyResult.conflicts.map(file => file.basename).join(', ')
+                }), 0);
+            }
             if (applyResult.failed > 0) {
                 new Notice(t('timelineAuditModal.notices.applyPartial', { failed: applyResult.failed }));
-            } else {
+            } else if (applyResult.success > 0) {
                 new Notice(t('timelineAuditModal.notices.applySuccess'));
             }
             this.plugin.getTimelineAuditAiService().invalidate(this.getAiScopeKey());

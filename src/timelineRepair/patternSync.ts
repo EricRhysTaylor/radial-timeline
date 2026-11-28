@@ -167,6 +167,9 @@ export function runPatternSync(
     const parsed: ParsedScene[] = scenes.map(s => {
         const result: ParsedScene = { ...s, originalWhen: null };
         const when = s.scene.when;
+        // `date` carries the When exactly as the author wrote it.
+        const raw = typeof s.scene.date === 'string' ? s.scene.date.trim() : '';
+        if (raw) result.originalWhenRaw = raw;
         if (when instanceof Date && !isNaN(when.getTime())) {
             result.originalWhen = when;
         } else if (typeof when === 'string') {

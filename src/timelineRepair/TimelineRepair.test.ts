@@ -7,11 +7,11 @@ import { createInMemoryApp, type InMemoryApp } from '../../tests/helpers/inMemor
 import { runPatternSync } from './patternSync';
 import { runKeywordSweep } from './keywordSweep';
 import { runRepairPipeline } from './RepairPipeline';
-import { createSession, shiftSceneDays, editSceneWhen, setSceneTimeBucket } from './sessionDiff';
-import { writeSessionChanges } from './frontmatterWriter';
-import { readWhenHistory, appendWhenChanges, buildScaffoldStampMap, clearWhenChangeLog } from './whenChangeLog';
+import { createSession, shiftSceneDays, shiftSceneHours, editSceneWhen, setSceneTimeBucket, undo } from './sessionDiff';
+import { formatUpdateWhen, prepareUpdates, writeFrontmatterUpdates, writeSessionChanges } from './frontmatterWriter';
+import { readWhenHistory, readWhenChangeLog, appendWhenChanges, buildScaffoldStampMap, clearWhenChangeLog } from './whenChangeLog';
 import {
-    buildTimelineSnapshot,
+    buildSnapshotFromFiles,
     saveTimelineSnapshot,
     getLatestTimelineSnapshot,
     restoreTimelineSnapshot,
@@ -19,6 +19,7 @@ import {
     type SnapshotMeta
 } from './timelineSnapshot';
 import { buildScaffoldPreview } from './scaffoldPreview';
+import type { RepairSceneEntry, SessionDiffModel } from './types';
 
 function makeFile(path: string): TFile {
     return new (TFile as any)(path) as TFile;
@@ -62,6 +63,44 @@ async function readFile(app: InMemoryApp, path: string): Promise<string> {
     const file = app.vault.getAbstractFileByPath(path);
     if (!(file instanceof TFile)) throw new Error(`Missing file: ${path}`);
     return app.vault.read(file);
+}
+
+function sessionOf(entries: RepairSceneEntry[]): SessionDiffModel {
+    return createSession({
+        entries,
+        totalScenes: entries.length,
+        scenesChanged: entries.filter(entry => entry.isChanged).length,
+        scenesNeedingReview: 0,
+        scenesWithBackwardTime: 0,
+        scenesWithLargeGaps: 0,
+        scenesAuthored: entries.filter(entry => entry.source === 'authored').length,
+        patternApplied: entries.length,
+        cueRefined: 0
+    });
+}
+
+/**
+ * A scene as the modals load it: `date` is the When exactly as written in
+ * the note, `when` its parsed form. Each `raw` here matches the note's YAML.
+ */
+function loadedScene(app: InMemoryApp, path: string, raw: string | null, index: number) {
+    const file = app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof TFile)) throw new Error(`Missing file: ${path}`);
+    const scene = makeScene(path, { date: raw ?? '', when: (raw ? parseWhenField(raw) : null) ?? undefined });
+    return { scene, file, manuscriptIndex: index };
+}
+
+/** Snapshot then write, the way both date modals apply a session. */
+async function applySession(app: InMemoryApp, session: SessionDiffModel) {
+    const updates = prepareUpdates(session);
+    const snapshot = await buildSnapshotFromFiles(
+        app as never,
+        updates.map(update => ({ file: update.file, appliedWhen: formatUpdateWhen(update) })),
+        'scaffold'
+    );
+    await saveTimelineSnapshot(app as never, snapshot);
+    const written = await writeFrontmatterUpdates(app as never, updates);
+    return { snapshot, written };
 }
 
 describe('timeline repair normalizer', () => {
@@ -685,18 +724,12 @@ describe('timeline repair normalizer', () => {
             'Book/02 Scene.md': '---\nClass: Scene\n---\nScene two (no When)'
         });
 
-        const file1 = app.vault.getAbstractFileByPath('Book/01 Scene.md');
-        const file2 = app.vault.getAbstractFileByPath('Book/02 Scene.md');
-        if (!(file1 instanceof TFile) || !(file2 instanceof TFile)) throw new Error('Expected TFiles');
-
-        const scenes = [
-            makeScene('Book/01 Scene.md', { when: new Date(2085, 3, 1, 8, 0, 0, 0) }),
-            makeScene('Book/02 Scene.md')
-        ];
-
+        // Scenes arrive the way the modal loads them: `when` is a parsed Date
+        // and `date` the text in the note. Nothing here hands the snapshot the
+        // earlier value; it has to read it from the file.
         const entries = runPatternSync([
-            { scene: scenes[0], file: file1, manuscriptIndex: 0 },
-            { scene: scenes[1], file: file2, manuscriptIndex: 1 }
+            loadedScene(app, 'Book/01 Scene.md', '2085-04-01 08:00', 0),
+            loadedScene(app, 'Book/02 Scene.md', null, 1)
         ], {
             // Different anchor than scene 1's authored date, so scene 1 changes too.
             anchorWhen: new Date(2026, 0, 1, 8, 0, 0, 0),
@@ -704,40 +737,17 @@ describe('timeline repair normalizer', () => {
             preserveAuthoredDates: false
         });
 
-        // Capture original raw value for snapshot (would normally come from YAML parser).
-        entries[0].originalWhenRaw = '2085-04-01 08:00';
         // Both entries should be changed (proposed vs original differ).
         expect(entries[0].isChanged).toBe(true);
         expect(entries[1].isChanged).toBe(true);
 
-        const session = createSession({
-            entries,
-            totalScenes: entries.length,
-            scenesChanged: entries.filter(e => e.isChanged).length,
-            scenesNeedingReview: 0,
-            scenesWithBackwardTime: 0,
-            scenesWithLargeGaps: 0,
-            scenesAuthored: 0,
-            patternApplied: entries.length,
-            cueRefined: 0
-        });
-
-        // Build + save snapshot BEFORE write.
-        const snapshot = buildTimelineSnapshot(session, {
-            patternPreset: 'daily',
-            preserveAuthoredDates: false,
-            useTextCues: true
-        });
-        expect(snapshot.entries.length).toBeGreaterThan(0);
-        expect(snapshot.entries[0].path).toBe('Book/01 Scene.md');
-        expect(snapshot.entries[0].previousWhenRaw).toBe('2085-04-01 08:00');
-
-        const snapshotFile = await saveTimelineSnapshot(app as never, snapshot);
-        expect(snapshotFile.path.startsWith(`${TIMELINE_SNAPSHOT_FOLDER}/`)).toBe(true);
-
-        // Now write the changes (mass overwrite).
-        const writeResult = await writeSessionChanges(app as never, session);
-        expect(writeResult.success).toBeGreaterThan(0);
+        const { snapshot, written } = await applySession(app, sessionOf(entries));
+        expect(snapshot.schema).toBe(3);
+        expect(snapshot.entries.map(entry => [entry.path, entry.previousWhenRaw, entry.appliedWhen])).toEqual([
+            ['Book/01 Scene.md', '2085-04-01 08:00', '2026-01-01 08:00'],
+            ['Book/02 Scene.md', null, '2026-01-02 08:00']
+        ]);
+        expect(written.success).toBe(2);
 
         const afterApply = await readFile(app, 'Book/01 Scene.md');
         // Apply rewrote the When to the new (anchor) date.
@@ -747,12 +757,15 @@ describe('timeline repair normalizer', () => {
         // Restore the snapshot.
         const meta = await getLatestTimelineSnapshot(app as never);
         expect(meta).not.toBeNull();
-        const result = await restoreTimelineSnapshot(app as never, meta!);
+        expect(meta!.file.path.startsWith(`${TIMELINE_SNAPSHOT_FOLDER}/`)).toBe(true);
+        const result = await restoreTimelineSnapshot(app as never, meta!, await readWhenChangeLog(app as never));
         expect(result.failed).toBe(0);
-        expect(result.restored).toBeGreaterThan(0);
+        expect(result.restored).toBe(2);
 
         const afterRestore = await readFile(app, 'Book/01 Scene.md');
         expect(afterRestore).toContain('When: 2085-04-01 08:00');
+        // The scene that had no date has none again.
+        expect(await readFile(app, 'Book/02 Scene.md')).not.toContain('When:');
         // Apply writes no provenance, and restore leaves none behind.
         expect(afterRestore).not.toContain('WhenSource');
 
@@ -803,19 +816,19 @@ describe('snapshot restore accounting', () => {
         const meta: SnapshotMeta = {
             file: makeFile(`${TIMELINE_SNAPSHOT_FOLDER}/timeline-snapshot-test.json`),
             snapshot: {
-                schema: 2,
+                schema: 3,
                 createdAt: '2026-07-27T12:00:00.000Z',
                 displayLabel: 'Jul 27, 12:00 PM',
                 tool: 'scaffold',
                 entries: [
-                    { path: 'Book/01 Scene.md', title: '01', previousWhenRaw: '2085-04-01 08:00' },
-                    { path: 'Book/02 No Frontmatter.md', title: '02', previousWhenRaw: '2085-04-02 08:00' },
-                    { path: 'Book/04 Deleted.md', title: '04', previousWhenRaw: '2085-04-04 08:00' }
+                    { path: 'Book/01 Scene.md', title: '01', previousWhenRaw: '2085-04-01 08:00', appliedWhen: '2026-01-01 08:00' },
+                    { path: 'Book/02 No Frontmatter.md', title: '02', previousWhenRaw: '2085-04-02 08:00', appliedWhen: '2026-01-02 08:00' },
+                    { path: 'Book/04 Deleted.md', title: '04', previousWhenRaw: '2085-04-04 08:00', appliedWhen: '2026-01-04 08:00' }
                 ]
             }
         };
 
-        const result = await restoreTimelineSnapshot(app as never, meta);
+        const result = await restoreTimelineSnapshot(app as never, meta, []);
 
         expect(result.total).toBe(3);
         expect(result.restored).toBe(1);
@@ -836,20 +849,247 @@ describe('snapshot restore accounting', () => {
         const meta: SnapshotMeta = {
             file: makeFile(`${TIMELINE_SNAPSHOT_FOLDER}/timeline-snapshot-test.json`),
             snapshot: {
-                schema: 2,
+                schema: 3,
                 createdAt: '2026-07-27T12:00:00.000Z',
                 displayLabel: 'Jul 27, 12:00 PM',
                 tool: 'scaffold',
                 entries: [
-                    { path: 'Book/01 Scene.md', title: '01', previousWhenRaw: null }
+                    { path: 'Book/01 Scene.md', title: '01', previousWhenRaw: null, appliedWhen: '2026-01-01 08:00' }
                 ]
             }
         };
 
         // The scene is already in the snapshot's target state (no When), so
         // this is a completed restore, not a silent no-op.
-        const result = await restoreTimelineSnapshot(app as never, meta);
+        const result = await restoreTimelineSnapshot(app as never, meta, []);
         expect(result.restored).toBe(1);
         expect(result.noFrontmatterPaths).toEqual([]);
+    });
+});
+
+describe('restore puts back the dates Apply replaced', () => {
+    it('restores a quoted date and an unparseable value that Scaffold overwrote', async () => {
+        const app = createInMemoryApp({
+            'Book/01 Dinner.md': '---\nClass: Scene\nWhen: "1812-03-30"\n---\nDinner.',
+            'Book/02 Return.md': '---\nClass: Scene\nWhen: sometime in November\n---\nReturn.'
+        });
+        const entries = runPatternSync([
+            loadedScene(app, 'Book/01 Dinner.md', '1812-03-30', 0),
+            loadedScene(app, 'Book/02 Return.md', 'sometime in November', 1)
+        ], { anchorWhen: new Date(1812, 2, 30, 12), patternPreset: 'daily', preserveAuthoredDates: true });
+
+        // The author moves the dinner a day; the unparseable scene is scaffolded.
+        const session = shiftSceneDays(sessionOf(entries), 0, 1);
+        const { snapshot } = await applySession(app, session);
+        expect(snapshot.entries.map(entry => entry.previousWhenRaw)).toEqual(['"1812-03-30"', 'sometime in November']);
+        expect(await readFile(app, 'Book/01 Dinner.md')).toContain('When: 1812-03-31');
+
+        const meta = await getLatestTimelineSnapshot(app as never);
+        const result = await restoreTimelineSnapshot(app as never, meta!, await readWhenChangeLog(app as never));
+
+        expect(result.restored).toBe(2);
+        expect(await readFile(app, 'Book/01 Dinner.md')).toContain('When: "1812-03-30"');
+        expect(await readFile(app, 'Book/02 Return.md')).toContain('When: sometime in November');
+    });
+
+    it('repairs an older Scaffold snapshot from the change log, and leaves a scene alone without one', async () => {
+        // The state an 8.4.1 Apply left behind: dates written, the log holding
+        // the values they replaced, and a snapshot that recorded none of them.
+        const app = createInMemoryApp({
+            'Book/01 Dinner.md': '---\nClass: Scene\nWhen: 1812-03-31 12:00\n---\nDinner.',
+            'Book/02 Lucas.md': '---\nClass: Scene\nWhen: 1811-10-09 08:00\n---\nLucas.',
+            'Book/03 Unlogged.md': '---\nClass: Scene\nWhen: 1811-10-10 19:00\n---\nUnlogged.'
+        });
+        await appendWhenChanges(app as never, [
+            { v: 1, ts: '2026-11-28T17:18:45.386Z', path: 'Book/01 Dinner.md', title: '01', prev: '1812-03-30', next: '1812-03-31 12:00', source: 'manual', tool: 'scaffold' },
+            { v: 1, ts: '2026-11-28T17:18:45.369Z', path: 'Book/02 Lucas.md', title: '02', prev: null, next: '1811-10-09 08:00', source: 'keyword', tool: 'scaffold' }
+        ]);
+        const meta: SnapshotMeta = {
+            file: makeFile(`${TIMELINE_SNAPSHOT_FOLDER}/timeline-snapshot-20261128-091845.json`),
+            snapshot: {
+                schema: 2,
+                createdAt: '2026-11-28T17:18:45.332Z',
+                displayLabel: 'Nov 28, 2026, 9:18 AM',
+                tool: 'scaffold',
+                entries: [
+                    { path: 'Book/01 Dinner.md', title: '01', previousWhenRaw: null },
+                    { path: 'Book/02 Lucas.md', title: '02', previousWhenRaw: null },
+                    { path: 'Book/03 Unlogged.md', title: '03', previousWhenRaw: null }
+                ]
+            }
+        };
+
+        const result = await restoreTimelineSnapshot(app as never, meta, await readWhenChangeLog(app as never));
+
+        // The dated scene gets its date back instead of losing it.
+        expect(await readFile(app, 'Book/01 Dinner.md')).toContain('When: 1812-03-30');
+        // The scene that really had no date has none again.
+        expect(await readFile(app, 'Book/02 Lucas.md')).not.toContain('When:');
+        // No record of what it held before: untouched and reported.
+        expect(await readFile(app, 'Book/03 Unlogged.md')).toContain('When: 1811-10-10 19:00');
+        expect(result.restored).toBe(2);
+        expect(result.unverifiedPaths).toEqual(['Book/03 Unlogged.md']);
+    });
+
+    it('leaves a scene alone when its date was changed after Apply', async () => {
+        const app = createInMemoryApp({
+            'Book/01 Scene.md': '---\nClass: Scene\nWhen: 2085-04-01 08:00\n---\nOne.',
+            'Book/02 Scene.md': '---\nClass: Scene\nWhen: 2085-04-02 08:00\n---\nTwo.'
+        });
+        const entries = runPatternSync([
+            loadedScene(app, 'Book/01 Scene.md', '2085-04-01 08:00', 0),
+            loadedScene(app, 'Book/02 Scene.md', '2085-04-02 08:00', 1)
+        ], { anchorWhen: new Date(2026, 0, 1, 8), patternPreset: 'daily', preserveAuthoredDates: false });
+        await applySession(app, sessionOf(entries));
+
+        // After Apply the author retypes scene 2's date by hand.
+        const file2 = app.vault.getAbstractFileByPath('Book/02 Scene.md') as TFile;
+        await app.vault.modify(file2, '---\nClass: Scene\nWhen: 2090-12-25 09:00\n---\nTwo.');
+
+        const meta = await getLatestTimelineSnapshot(app as never);
+        const result = await restoreTimelineSnapshot(app as never, meta!, await readWhenChangeLog(app as never));
+
+        expect(result.restored).toBe(1);
+        expect(result.changedSincePaths).toEqual(['Book/02 Scene.md']);
+        expect(await readFile(app, 'Book/01 Scene.md')).toContain('When: 2085-04-01 08:00');
+        expect(await readFile(app, 'Book/02 Scene.md')).toContain('When: 2090-12-25 09:00');
+
+        // A second restore finds scene 1 already back and still leaves scene 2.
+        const again = await restoreTimelineSnapshot(app as never, meta!, await readWhenChangeLog(app as never));
+        expect(again.restored).toBe(1);
+        expect(again.changedSincePaths).toEqual(['Book/02 Scene.md']);
+    });
+
+    it('reads and restores a note with Windows line ends, changing only the When line', async () => {
+        const original = '---\r\nClass: Scene\r\nWhen: 2085-04-01\r\nAct: 1\r\n---\r\nBody line.\r\n';
+        const app = createInMemoryApp({ 'Book/01 Scene.md': original });
+        const file = app.vault.getAbstractFileByPath('Book/01 Scene.md') as TFile;
+
+        const snapshot = await buildSnapshotFromFiles(app as never, [{ file, appliedWhen: '2085-04-02' }], 'audit');
+        expect(snapshot.entries[0].previousWhenRaw).toBe('2085-04-01');
+
+        await app.vault.modify(file, original.replace('When: 2085-04-01', 'When: 2085-04-02'));
+        const result = await restoreTimelineSnapshot(app as never, { file: makeFile('snapshot.json'), snapshot }, []);
+
+        expect(result.restored).toBe(1);
+        expect(await readFile(app, 'Book/01 Scene.md')).toBe(original);
+    });
+});
+
+describe('Apply writes only what the author reviewed', () => {
+    it('leaves a note alone when its date was edited while the review was open', async () => {
+        const app = createInMemoryApp({
+            'Book/01 Scene.md': '---\nClass: Scene\nWhen: 2085-04-01 08:00\n---\nOne.',
+            'Book/02 Scene.md': '---\nClass: Scene\n---\nTwo.'
+        });
+        const entries = runPatternSync([
+            loadedScene(app, 'Book/01 Scene.md', '2085-04-01 08:00', 0),
+            loadedScene(app, 'Book/02 Scene.md', null, 1)
+        ], { anchorWhen: new Date(2026, 0, 1, 8), patternPreset: 'daily', preserveAuthoredDates: false });
+        const session = sessionOf(entries);
+
+        // While the review is open, the author types new dates into both notes.
+        const edited1 = '---\nClass: Scene\nWhen: 2085-06-15 20:00\n---\nOne.';
+        const edited2 = '---\nClass: Scene\nWhen: 2085-06-16\n---\nTwo.';
+        await app.vault.modify(app.vault.getAbstractFileByPath('Book/01 Scene.md') as TFile, edited1);
+        await app.vault.modify(app.vault.getAbstractFileByPath('Book/02 Scene.md') as TFile, edited2);
+
+        const written = await writeSessionChanges(app as never, session);
+
+        expect(written.success).toBe(0);
+        expect(written.failed).toBe(0);
+        expect(written.conflicts.map(file => file.path)).toEqual(['Book/01 Scene.md', 'Book/02 Scene.md']);
+        expect(await readFile(app, 'Book/01 Scene.md')).toBe(edited1);
+        expect(await readFile(app, 'Book/02 Scene.md')).toBe(edited2);
+        // Nothing was written, so nothing is logged.
+        expect(await readWhenChangeLog(app as never)).toEqual([]);
+    });
+
+    it('keeps a day-only date day-only when only the day moves', async () => {
+        const app = createInMemoryApp({
+            'Book/01 Scene.md': '---\nClass: Scene\nWhen: 1811-10-10\n---\nOne.',
+            'Book/02 Scene.md': '---\nClass: Scene\nWhen: 1811-10-12\n---\nTwo.',
+            'Book/03 Scene.md': '---\nClass: Scene\nWhen: 1811-10-14 09:30\n---\nThree.'
+        });
+        const entries = runPatternSync([
+            loadedScene(app, 'Book/01 Scene.md', '1811-10-10', 0),
+            loadedScene(app, 'Book/02 Scene.md', '1811-10-12', 1),
+            loadedScene(app, 'Book/03 Scene.md', '1811-10-14 09:30', 2)
+        ], { anchorWhen: new Date(1811, 9, 10, 12), patternPreset: 'daily', preserveAuthoredDates: true });
+
+        let session = sessionOf(entries);
+        session = shiftSceneDays(session, 0, 1);   // day only: stays a day
+        session = shiftSceneHours(session, 1, 3);  // the author chose a time
+        session = shiftSceneDays(session, 2, 1);   // already had a time: keeps it
+
+        await writeSessionChanges(app as never, session);
+
+        expect(await readFile(app, 'Book/01 Scene.md')).toContain('When: 1811-10-11\n');
+        expect(await readFile(app, 'Book/02 Scene.md')).toContain('When: 1811-10-12 15:00');
+        expect(await readFile(app, 'Book/03 Scene.md')).toContain('When: 1811-10-15 09:30');
+    });
+
+    it('logs a Ripple-shifted scaffold date as scaffolded, so the next Ripple still moves it', async () => {
+        const app = createInMemoryApp({
+            'Book/01 Scene.md': '---\nClass: Scene\nWhen: 2085-04-01 08:00\n---\nOne.',
+            'Book/02 Scene.md': '---\nClass: Scene\nWhen: 2085-04-02 08:00\n---\nTwo.'
+        });
+        // A past Scaffold wrote scene 2's date.
+        await appendWhenChanges(app as never, [
+            { v: 1, ts: '2085-01-01T00:00:00Z', path: 'Book/02 Scene.md', title: '02', prev: null, next: '2085-04-02 08:00', source: 'pattern', tool: 'scaffold' }
+        ]);
+        const inputs = [
+            loadedScene(app, 'Book/01 Scene.md', '2085-04-01 08:00', 0),
+            loadedScene(app, 'Book/02 Scene.md', '2085-04-02 08:00', 1)
+        ];
+        const options = { anchorWhen: new Date(2085, 3, 1, 8), patternPreset: 'daily' as const, preserveAuthoredDates: true };
+
+        const session = sessionOf(runPatternSync(inputs, { ...options, scaffoldStamps: await buildScaffoldStampMap(app as never) }));
+        session.rippleEnabled = true;
+        await writeSessionChanges(app as never, shiftSceneDays(session, 0, 2));
+
+        expect(await readFile(app, 'Book/02 Scene.md')).toContain('When: 2085-04-04 08:00');
+        const stamps = await buildScaffoldStampMap(app as never);
+        expect(stamps.get('Book/02 Scene.md')).toEqual({ source: 'pattern', next: '2085-04-04 08:00' });
+        // The scene the author moved by hand is theirs.
+        expect(stamps.has('Book/01 Scene.md')).toBe(false);
+    });
+});
+
+describe('review edits', () => {
+    it('undo gives an authored date its provenance back, so Ripple holds it again', () => {
+        const entries = runPatternSync([
+            { scene: makeScene('Book/01.md', { when: new Date(2085, 3, 1, 8) }), file: makeFile('Book/01.md'), manuscriptIndex: 0 },
+            { scene: makeScene('Book/02.md', { when: new Date(2085, 3, 2, 8) }), file: makeFile('Book/02.md'), manuscriptIndex: 1 }
+        ], { anchorWhen: new Date(2085, 3, 1, 8), patternPreset: 'daily', preserveAuthoredDates: true });
+
+        const edited = shiftSceneDays(sessionOf(entries), 1, 1);
+        expect(edited.entries[1].source).toBe('manual');
+
+        const undone = undo(edited);
+        expect(undone.entries[1].source).toBe('authored');
+        expect(undone.entries[1].isChanged).toBe(false);
+
+        // With Ripple on, an edit to scene 1 leaves the authored scene 2 where it is.
+        const rippled = shiftSceneDays({ ...undone, rippleEnabled: true }, 0, 3);
+        expect(toIsoLocal(rippled.entries[1].editedWhen ?? rippled.entries[1].proposedWhen)).toBe('2085-04-02 08:00');
+    });
+
+    it('reads a written clock time as that time, once', async () => {
+        const entries = runPatternSync([
+            { scene: makeScene('Book/01.md'), file: makeFile('Book/01.md'), manuscriptIndex: 0 },
+            { scene: makeScene('Book/02.md'), file: makeFile('Book/02.md'), manuscriptIndex: 1 },
+            { scene: makeScene('Book/03.md'), file: makeFile('Book/03.md'), manuscriptIndex: 2 }
+        ], { anchorWhen: new Date(2026, 0, 10, 8), patternPreset: 'daily' });
+
+        const bodies: Record<string, string> = {
+            'Book/02.md': 'At 9:30 pm the carriage arrived.',
+            'Book/03.md': 'She woke at 7 am, and by 12 pm the house was full.'
+        };
+        const refined = await runKeywordSweep(entries, async entry => bodies[entry.file.path] ?? '');
+
+        expect(toIsoLocal(refined[1].proposedWhen)).toBe('2026-01-11 21:30');
+        expect(refined[1].cues?.map(cue => cue.match)).toEqual(['At 9:30 pm']);
+        expect(toIsoLocal(refined[2].proposedWhen)).toBe('2026-01-12 07:00');
     });
 });

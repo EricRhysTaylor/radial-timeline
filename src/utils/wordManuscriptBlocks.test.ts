@@ -2,7 +2,7 @@ import { makeFile } from '../../tests/helpers/obsidianFixtures';
 import { describe, expect, it } from 'vitest';
 import type { TFile, Vault } from 'obsidian';
 import { assembleManuscript } from './manuscript';
-import { buildWordSceneMarker, buildWordTitlePage, roundManuscriptWordCount } from './wordManuscriptBlocks';
+import { buildWordSceneHeading, buildWordSceneMarker, buildWordTitlePage, hasStoryChapters, resolveWordSceneDivider, roundManuscriptWordCount } from './wordManuscriptBlocks';
 
 function makeVault(contents: Record<string, string>): Vault {
     return { read: async (file: TFile) => contents[file.path] || '' } as unknown as Vault;
@@ -108,5 +108,105 @@ describe('assembleManuscript word-scene-break', () => {
         });
         expect(result.text).not.toContain('scn_');
         expect(result.text.match(/<w:t xml:space="preserve">#<\/w:t>/g)).toHaveLength(2);
+    });
+});
+
+const chapterAt = (path: string, title: string) => ({
+    sourcePath: path, sourceType: 'Scene' as const, title, resolvedScenePath: path, resolvedTimelinePosition: 1,
+});
+
+describe('Word scene choice', () => {
+    it('counts a Prologue and an Epilogue as no chapters', () => {
+        const framingOnly = { 'a.md': [chapterAt('a.md', 'Prologue')], 'z.md': [chapterAt('z.md', ' epilogue ')] };
+        expect(hasStoryChapters({})).toBe(false);
+        expect(hasStoryChapters(framingOnly)).toBe(false);
+        expect(hasStoryChapters({ ...framingOnly, 'b.md': [chapterAt('b.md', 'Chapter 1')] })).toBe(true);
+    });
+
+    it('picks scene numbers without chapters and # with them, unless the author chose', () => {
+        const chapters = { 'b.md': [chapterAt('b.md', 'The Storm')] };
+        expect(resolveWordSceneDivider(undefined, {})).toBe('scene-number');
+        expect(resolveWordSceneDivider(undefined, chapters)).toBe('scene-break');
+        expect(resolveWordSceneDivider('title-only', chapters)).toBe('title-only');
+        expect(resolveWordSceneDivider('scene-break', {})).toBe('scene-break');
+    });
+});
+
+describe('buildWordSceneHeading', () => {
+    it('puts the hidden scene ID in its own paragraph before a visible heading', () => {
+        const heading = buildWordSceneHeading({ text: 'Scene 12', level: 1, sceneId: 'scn_ebbe96aa' });
+        const [idBlock, headingBlock] = heading.split('```{=openxml}').filter(Boolean);
+        expect(idBlock).toContain('<w:vanish/>');
+        expect(idBlock).toContain('scn_ebbe96aa');
+        expect(headingBlock).toContain('<w:pStyle w:val="Heading1"/><w:pageBreakBefore w:val="0"/>');
+        expect(headingBlock).toContain('<w:t xml:space="preserve">Scene 12</w:t>');
+        expect(headingBlock).not.toContain('vanish');
+        expect(headingBlock).not.toContain('scn_');
+    });
+
+    it('sits under a chapter at level 2 and writes no ID paragraph without an ID', () => {
+        const heading = buildWordSceneHeading({ text: 'Scene 3', level: 2 });
+        expect(heading).toContain('<w:pStyle w:val="Heading2"/></w:pPr>');
+        expect(heading).not.toContain('pageBreakBefore');
+        expect(heading.match(/```\{=openxml\}/g)).toHaveLength(1);
+    });
+});
+
+describe('assembleManuscript word-scene-heading', () => {
+    const files = [
+        makeFile('Scenes/1 Training at Academy Field.md'),
+        makeFile('Scenes/2 Murder.md'),
+        makeFile('Scenes/4 The Return.md'),
+        makeFile('Scenes/Untitled draft.md'),
+        makeFile('Scenes/5 Last Light.md'),
+    ];
+    const vault = makeVault(Object.fromEntries(files.map((file, index) => [
+        file.path, `---\nClass: Scene\nid: scn_0000000${index}\n---\n\nWords for scene ${index}.`,
+    ])));
+    const epilogue = { [files[4].path]: [chapterAt(files[4].path, 'Epilogue')] };
+
+    it('numbers scenes from their filenames in a book without chapters', async () => {
+        const result = await assembleManuscript(files, vault, undefined, false, undefined, false,
+            { title: 'Book', author: 'Jane Author' }, undefined, {
+                sceneHeadingRenderMode: 'word-scene-heading',
+                sceneHeadingMode: 'scene-number',
+                includeSceneIdInHeading: true,
+                chapterMarkersByScenePath: epilogue,
+                wordTitlePage: { contactLines: [] },
+            });
+        const text = result.text;
+        for (const heading of ['Scene 1', 'Scene 2', 'Scene 4']) {
+            expect(text).toContain(`<w:pStyle w:val="Heading1"/><w:pageBreakBefore w:val="0"/></w:pPr><w:r><w:t xml:space="preserve">${heading}</w:t>`);
+        }
+        // Filenames stay out; the number gap (no scene 3) is kept, never renumbered.
+        expect(text).not.toContain('Training at Academy Field');
+        expect(text).not.toContain('Scene 3');
+        // The unnumbered scene gets a # rather than an invented number.
+        expect(text.match(/<w:t xml:space="preserve">#<\/w:t>/g)).toHaveLength(1);
+        // The Epilogue heading names its scene; no "Scene 5" under it.
+        expect(text).toContain('# Epilogue');
+        expect(text).not.toContain('Scene 5');
+        for (let index = 0; index < files.length; index++) expect(text).toContain(`scn_0000000${index}`);
+        // The first scene heading does not start a page, so the title page ends with one.
+        expect(text).toContain('<w:type w:val="nextPage"/>');
+    });
+
+    it('puts scene headings under chapters at level 2', async () => {
+        const result = await assembleManuscript(files.slice(0, 2), vault, undefined, false, undefined, false, undefined, undefined, {
+            sceneHeadingRenderMode: 'word-scene-heading',
+            sceneHeadingMode: 'scene-number',
+            chapterMarkersByScenePath: { [files[0].path]: [chapterAt(files[0].path, 'Chapter 1')] },
+        });
+        expect(result.text).toContain('# Chapter 1');
+        expect(result.text).toContain('<w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t xml:space="preserve">Scene 1</w:t>');
+        expect(result.text).not.toContain('Heading1');
+    });
+
+    it('shows the scene title when the author picks titles', async () => {
+        const result = await assembleManuscript(files.slice(0, 1), vault, undefined, false, undefined, false, undefined, undefined, {
+            sceneHeadingRenderMode: 'word-scene-heading',
+            sceneHeadingMode: 'title-only',
+        });
+        expect(result.text).toContain('<w:t xml:space="preserve">Training at Academy Field</w:t>');
     });
 });

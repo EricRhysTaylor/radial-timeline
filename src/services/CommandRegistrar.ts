@@ -49,6 +49,7 @@ import { refreshDesignedLayoutFontsForExport } from '../publishing/designedLayou
 import { defaultLayoutForPreset, getLayoutAbbreviation } from '../publishing/templateTiering';
 import { cleanupFormatForOutputFormat, getDefaultManuscriptCleanupOptions, normalizeManuscriptCleanupOptions, sanitizeCompiledManuscript, sanitizeCompiledManuscriptForPdf } from '../utils/manuscriptSanitize';
 import { convertAuthorQueriesToWordComments } from '../utils/authorQueryComments';
+import { resolveWordSceneDivider } from '../utils/wordManuscriptBlocks';
 import { buildLayoutAssemblyOptions } from '../utils/manuscriptLayoutExport';
 import { fontNameWithSpelling } from '../publishing/fontResolver';
 import { describeImportedTemplateBlock } from '../publishing/importedTemplateState';
@@ -718,6 +719,9 @@ export class CommandRegistrar {
                 const wordTitlePage = plainSource
                     ? undefined
                     : { contactLines: (this.plugin.settings.wordTitlePageContact ?? '').split(/\r?\n/) }; // SAFE: no contact details saved yet, so the title page has only the word count corner
+                // Manuscript format marks scenes with a # between them; a book
+                // without chapters gets a heading per scene unless the author chose otherwise.
+                const wordSceneDivider = resolveWordSceneDivider(bookSnapshot?.wordSceneDivider, filteredSelection.chapterMarkersByScenePath ?? {});
 
                 new Notice(t('ui.commandRegistrar.runningPandoc'));
                 for (const range of partRanges) {
@@ -735,8 +739,8 @@ export class CommandRegistrar {
                             sourceNotes: plainSource ? 'docx' : undefined,
                             documentContents: result.tocMode === 'document' ? { format: 'docx', depth: contentsDepth(result.tocDepth), chapters: filteredSelection.chapterMarkersByScenePath } : undefined,
                             chapterMarkersByScenePath: filteredSelection.chapterMarkersByScenePath,
-                            // Manuscript format: a # between scenes, scene IDs as hidden text.
-                            sceneHeadingRenderMode: 'word-scene-break',
+                            sceneHeadingRenderMode: wordSceneDivider === 'scene-break' ? 'word-scene-break' : 'word-scene-heading',
+                            sceneHeadingMode: wordSceneDivider === 'scene-break' ? undefined : wordSceneDivider,
                             includeSceneIdInToc: result.includeSceneIdInToc === true,
                             includeSceneIdInHeading: result.includeSceneIdInHeading === true,
                             bookPageOrder,

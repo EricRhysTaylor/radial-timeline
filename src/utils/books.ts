@@ -102,6 +102,12 @@ export function normalizeBookProfile(profile: BookProfile): BookProfile {
     ? { kind: 'folder' as const, depth: (storedChapterSource as { depth: number }).depth }
     : undefined;
 
+  // Word scene marks: only an explicit choice is stored; absent means automatic.
+  const storedWordSceneDivider: unknown = profile.wordSceneDivider;
+  const wordSceneDivider = storedWordSceneDivider === 'scene-break'
+    ? 'scene-break' as const
+    : normalizeSceneHeadingMode(storedWordSceneDivider);
+
   // Publishing target dates: keep every valid YYYY-MM-DD entry. Dropping this
   // field here once wiped all target dates on every settings load.
   const normalizedStageTargetDates: NonNullable<BookProfile['stageTargetDates']> = {};
@@ -134,7 +140,8 @@ export function normalizeBookProfile(profile: BookProfile): BookProfile {
     ...(normalizeBeatWorkspace(profile.beatWorkspace) ? { beatWorkspace: normalizeBeatWorkspace(profile.beatWorkspace) } : {}),
     ...(normalizeRecentStructuralMoves(profile.recentStructuralMoves) ? { recentStructuralMoves: normalizeRecentStructuralMoves(profile.recentStructuralMoves) } : {}),
     ...(normalizedBookPageOrder && normalizedBookPageOrder.length > 0 ? { bookPageOrder: normalizedBookPageOrder } : {}),
-    ...(chapterSource ? { chapterSource } : {})
+    ...(chapterSource ? { chapterSource } : {}),
+    ...(wordSceneDivider ? { wordSceneDivider } : {})
   };
 }
 

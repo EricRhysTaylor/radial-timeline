@@ -23,7 +23,8 @@ import {
 } from './bookPagesResolver';
 import { getMainPlotName } from './mainPlot';
 import { formatStoryDate } from './date';
-import { buildWordSceneMarker, buildWordTitlePage } from './wordManuscriptBlocks';
+import { buildWordSceneHeading, buildWordSceneMarker, buildWordTitlePage, hasStoryChapters, isFramingChapterTitle } from './wordManuscriptBlocks';
+import { t } from '../i18n';
 
 export interface SceneContent {
   title: string;
@@ -75,8 +76,11 @@ export interface ManuscriptSceneSelection {
 
 export type TocMode = 'markdown' | 'plain' | 'none' | 'document';
 export type ManuscriptSceneHeadingMode = 'scene-number' | 'scene-number-title' | 'title-only';
-/** `word-scene-break`: no scene headings; a `#` between scenes, the scene ID as hidden text. */
-export type SceneHeadingRenderMode = 'markdown-h2' | 'latex-section-starred' | 'word-scene-break';
+/**
+ * `word-scene-break`: no scene headings; a `#` between scenes, the scene ID as hidden text.
+ * `word-scene-heading`: a Word heading on each scene in `sceneHeadingMode`, the scene ID as hidden text.
+ */
+export type SceneHeadingRenderMode = 'markdown-h2' | 'latex-section-starred' | 'word-scene-break' | 'word-scene-heading';
 
 export interface ModernClassicStructureOptions {
   enabled: boolean;
@@ -281,6 +285,15 @@ function resolveSceneHeading(
       if (prefix && strippedTitle) return `${prefix} ${strippedTitle}`;
       return trimmed || `Scene ${fallbackNumber}`;
   }
+}
+
+/**
+ * A Word scene number heading, "Scene 12", from the number in the filename.
+ * Null for a scene without a number: the export never makes one up.
+ */
+function resolveWordSceneNumber(title: string): string | null {
+  const prefix = extractScenePrefixFromTitle(title.trim());
+  return prefix ? t('ui.wordTitlePage.sceneNumber', { number: prefix }) : null;
 }
 
 function resolveSceneTitleForPublishing(
@@ -1037,6 +1050,8 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
   const includeSceneIdInHeading = options?.includeSceneIdInHeading === true;
   const sceneIdFormat = options?.sceneIdFormat || 'code';
   const useRtChapterMacro = options?.useRtChapterMacro === true;
+  // Word scene headings sit at level 1 in a book without chapters, under the chapter heading otherwise.
+  const wordSceneHeadingLevel: 1 | 2 = hasStoryChapters(chapterMarkersByScenePath) ? 2 : 1;
   // Chapter counter for the non-Modern-Classic + \rtChapter macro path.
   // Modern Classic tracks its own counter via modernClassicState.chapterIndex.
   let rtChapterCounter = 0;
@@ -1286,7 +1301,9 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
     } else if (documentContents && documentContents.format !== 'pdf') {
       if (navigationPartMarker) textParts.push(`# ${partLabel(navigationPartMarker.title, navigationPart)}\n\n`);
       for (const marker of navigationChapters[file.path] || []) textParts.push(`${'#'.repeat(chapterLevel)} ${normalizeChapterHeadingText(marker.title)}\n\n`);
-      const heading = resolveSceneHeading(resolveSceneTitleForPublishing(title, sceneFrontmatter), sceneHeadingMode, i + 1);
+      const publishTitle = resolveSceneTitleForPublishing(title, sceneFrontmatter);
+      const heading = (documentContents.format === 'docx' && sceneHeadingMode === 'scene-number' ? resolveWordSceneNumber(publishTitle) : null)
+        ?? resolveSceneHeading(publishTitle, sceneHeadingMode, i + 1);
       const suffix = includeSceneIdInHeading && sceneId ? ` ${formatSceneIdForManuscript(sceneId, sceneIdFormat)}` : '';
       scenes.push({ title: heading, bodyText, wordCount, sceneId, sourcePath: file.path });
       totalWords += wordCount;
@@ -1410,12 +1427,18 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
         // The .tex generator decides which form to define; the assembler
         // contract surface is always \rtSceneOpener.
         textParts.push(`\\rtSceneOpener{${latexHeading}}\n\\rtSetSceneRunningTitle{${latexRunningMark}}\n\n${bodyText}\n\n`);
-      } else if (sceneHeadingRenderMode === 'word-scene-break') {
+      } else if (sceneHeadingRenderMode === 'word-scene-break' || sceneHeadingRenderMode === 'word-scene-heading') {
+        // A Prologue or Epilogue heading names its scene already. A scene
+        // without a filename number gets the `#` instead of an invented number.
+        const framingOpened = chapterMarkers.some(marker => isFramingChapterTitle(marker.title));
+        const headingText = sceneHeadingRenderMode !== 'word-scene-heading' || framingOpened
+          ? null
+          : sceneHeadingMode === 'scene-number' ? resolveWordSceneNumber(publishTitle) : heading;
+        const wordSceneId = includeSceneIdInHeading ? sceneId : undefined;
         // The first scene of the book or of a chapter needs no break.
-        const marker = buildWordSceneMarker({
-          sceneBreak: i > 0 && !chapterOpened,
-          sceneId: includeSceneIdInHeading ? sceneId : undefined,
-        });
+        const marker = headingText
+          ? buildWordSceneHeading({ text: headingText, level: wordSceneHeadingLevel, sceneId: wordSceneId })
+          : buildWordSceneMarker({ sceneBreak: i > 0 && !chapterOpened, sceneId: wordSceneId });
         textParts.push(`${marker}${bodyText}\n\n`);
       } else {
         const headingSuffix = includeSceneIdInHeading

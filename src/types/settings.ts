@@ -667,7 +667,16 @@ export interface BookProfile {
      * means the `Chapter` scene property, the long-standing behavior.
      */
     chapterSource?: ChapterSource;
+    /**
+     * What marks each scene in THIS book's Word export, chosen in the export
+     * window. Absent means automatic: a `#` between scenes when the book has
+     * chapters, a "Scene 12" heading when it has none (see wordManuscriptBlocks).
+     */
+    wordSceneDivider?: WordSceneDivider;
 }
+
+/** A `#` between scenes, or a heading on each scene with this text. */
+export type WordSceneDivider = 'scene-break' | ManuscriptSceneHeadingMode;
 
 /**
  * Where a book's chapters come from.

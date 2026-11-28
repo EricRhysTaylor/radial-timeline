@@ -10,6 +10,8 @@
  * working without file names in the document.
  */
 import { t } from '../i18n';
+import type { WordSceneDivider } from '../types/settings';
+import type { TimelineChapterMarker } from './timelineChapters';
 
 /** 6.5 inches in twips: the text width of the reference document's page. */
 const RIGHT_TAB_POSITION = 9360;
@@ -47,6 +49,52 @@ export function buildWordSceneMarker(options: { sceneBreak: boolean; sceneId?: s
     // Hiding the paragraph mark too collapses the line, so the chapter's first
     // paragraph sits where it would without the ID.
     return rawOpenXmlBlock(`<w:p><w:pPr><w:pStyle w:val="SceneBreak"/><w:rPr><w:vanish/></w:rPr></w:pPr>${textRun(sceneId, true)}</w:p>`);
+}
+
+/*
+ * Scene headings. A book without chapters gets a heading on every scene
+ * ("Scene 12"), so an editor can name the scene and Word's Navigation Pane
+ * lists them all. A book with chapters keeps the `#` between scenes, unless
+ * the author picks a heading in the export window.
+ */
+
+/**
+ * Chapter titles that frame the story rather than divide it. A book whose only
+ * chapters are these (a Prologue and an Epilogue) counts as having no chapters.
+ */
+const FRAMING_CHAPTER_TITLES = new Set(['prologue', 'epilogue', 'prelude', 'interlude', 'afterword']);
+
+export function isFramingChapterTitle(title: string): boolean {
+    return FRAMING_CHAPTER_TITLES.has(title.trim().toLowerCase());
+}
+
+/** True when any chapter marker is a real chapter, not only a Prologue or Epilogue. */
+export function hasStoryChapters(chapterMarkersByScenePath: Record<string, readonly TimelineChapterMarker[]>): boolean {
+    return Object.values(chapterMarkersByScenePath)
+        .some(markers => markers.some(marker => marker.title.trim() && !isFramingChapterTitle(marker.title)));
+}
+
+/** The author's saved choice, or the automatic one for this book. */
+export function resolveWordSceneDivider(
+    saved: WordSceneDivider | undefined,
+    chapterMarkersByScenePath: Record<string, readonly TimelineChapterMarker[]>
+): WordSceneDivider {
+    if (saved) return saved;
+    return hasStoryChapters(chapterMarkersByScenePath) ? 'scene-break' : 'scene-number';
+}
+
+/**
+ * A scene's heading: the scene's ID first, as a hidden paragraph Editorialist
+ * reads, then the visible heading. The ID stays out of the heading so Word's
+ * Navigation Pane shows only the heading text. Level 1 for a book without
+ * chapters, level 2 under chapters. A scene heading never starts a new page;
+ * only chapter headings do.
+ */
+export function buildWordSceneHeading(options: { text: string; level: 1 | 2; sceneId?: string }): string {
+    const idParagraph = buildWordSceneMarker({ sceneBreak: false, sceneId: options.sceneId });
+    const pageBreak = options.level === 1 ? '<w:pageBreakBefore w:val="0"/>' : '';
+    const heading = `<w:p><w:pPr><w:pStyle w:val="Heading${options.level}"/>${pageBreak}</w:pPr>${textRun(options.text)}</w:p>`;
+    return idParagraph + rawOpenXmlBlock(heading);
 }
 
 /** Novel word counts round to the nearest 1,000; under 1,000 words, to the nearest 100. */

@@ -61,7 +61,11 @@ import {
 import { ERT_CLASSES } from '../ui/classes';
 import { buildSpreadValidationContext, collectSpreadWarningTooltips } from '../publishing/spreadValidationContext';
 import { getExportValidationIssues } from '../services/PublishingValidationService';
-import { openBookRenumber } from '../services/BookRenumberService';
+import { openBookRenumber, planBookRenumber } from '../services/BookRenumberService';
+import { findSceneNumberingIssues, type SceneNumberingIssue } from '../utils/sceneNumbering';
+import { hasStoryChapters, resolveWordSceneDivider } from '../utils/wordManuscriptBlocks';
+import type { TimelineChapterMarker } from '../utils/timelineChapters';
+import { fileStem } from '../utils/paths';
 import type {
     BookProfile,
     BookPublishingPreferences,
@@ -76,6 +80,17 @@ import { getMainPlotName } from '../utils/mainPlot';
 import { listenOnOwnerWindow } from '../utils/pressListeners';
 
 const OPEN_SCENES_FILTER = '__open_scenes__';
+
+function describeSceneNumberingIssue(issue: SceneNumberingIssue): string {
+    switch (issue.kind) {
+        case 'decimal': return t('manuscriptModal.numberingDecimal', { number: issue.number });
+        case 'missing': return t('manuscriptModal.numberingMissing', { scenes: tCount('scene', issue.count) });
+        case 'duplicate': return t('manuscriptModal.numberingDuplicate', { number: issue.number });
+        case 'start': return t('manuscriptModal.numberingStart', { number: issue.number });
+        case 'gap': return t('manuscriptModal.numberingGap', { from: issue.from, to: issue.to });
+        case 'order': return t('manuscriptModal.numberingOrder', { before: issue.before, after: issue.after });
+    }
+}
 
 type ReadbackPart = { text: string; warn: boolean };
 type SceneMarkers = ManuscriptCommentCounts & { hasSceneId: boolean };
@@ -336,7 +351,7 @@ export class ManuscriptOptionsModal extends Modal {
     private sceneWordCounts: (number | null)[] = [];
     private sceneActs: (number | null)[] = [];
     private partMarkerScenePaths: string[] = [];
-    private chapterMarkersByScenePath: Record<string, unknown[]> = {};
+    private chapterMarkersByScenePath: Record<string, TimelineChapterMarker[]> = {};
     private totalScenes = 0;
     private rangeStart = 1;
     private rangeEnd = 1;
@@ -348,7 +363,12 @@ export class ManuscriptOptionsModal extends Modal {
     private rangeFillEl?: HTMLElement;
     private badgeEl?: HTMLElement;
     private rangeStatusEl?: HTMLElement;
-    private rangeDecimalWarningEl?: HTMLElement;
+    private numberingWarningEl?: HTMLElement;
+    private numberingIssuesEl?: HTMLElement;
+    private numberingCheckId = 0;
+    private wordSceneRowEl?: HTMLElement;
+    private wordSceneDropdown?: DropdownComponent;
+    private wordSceneNoteEl?: HTMLElement;
     private rangeCardContainer?: HTMLElement;
     private loadingEl?: HTMLElement;
     private actionButton?: ButtonComponent;
@@ -1386,10 +1406,14 @@ export class ManuscriptOptionsModal extends Modal {
 
         this.createSectionHeading(this.scopeCard, t('manuscriptModal.rangeHeading'), 'sliders-horizontal');
         this.rangeStatusEl = this.scopeCard.createDiv({ cls: 'ert-manuscript-range-status', text: t('manuscriptModal.rangeLoading') });
-        this.rangeDecimalWarningEl = this.scopeCard.createDiv({ cls: 'ert-manuscript-range-warning ert-hidden' });
-        this.rangeDecimalWarningEl.createSpan({ text: t('manuscriptModal.rangeDecimalWarning') });
-        this.rangeDecimalWarningEl.appendText(' ');
-        const renumberLink = this.rangeDecimalWarningEl.createEl('a', { text: t('manuscriptModal.rangeDecimalRenumber'), href: '#' });
+        // Scene numbering check: exports print the filename numbers as they are,
+        // so a gap or a repeat here is a gap or a repeat in the editor's copy.
+        this.numberingWarningEl = this.scopeCard.createDiv({ cls: 'ert-manuscript-range-warning ert-hidden' });
+        this.numberingIssuesEl = this.numberingWarningEl.createSpan();
+        this.numberingWarningEl.appendText(' ');
+        this.numberingWarningEl.createSpan({ text: t('manuscriptModal.numberingNote') });
+        this.numberingWarningEl.appendText(' ');
+        const renumberLink = this.numberingWarningEl.createEl('a', { text: t('manuscriptModal.rangeDecimalRenumber'), href: '#' });
         renumberLink.onClickEvent(event => {
             event.preventDefault();
             void openBookRenumber(this.plugin, {
@@ -1462,6 +1486,28 @@ export class ManuscriptOptionsModal extends Modal {
         const publishingBody = this.publishingCard.createDiv({ cls: 'ert-manuscript-advanced-body' });
 
         this.pdfSettingsCard = publishingBody.createDiv({ cls: 'ert-manuscript-rule-block' });
+
+        // What marks each scene in a Word export, saved on the book.
+        this.wordSceneRowEl = this.pdfSettingsCard.createDiv({ cls: 'ert-manuscript-toggle-row' });
+        this.wordSceneRowEl.createSpan({ cls: 'ert-manuscript-toggle-label', text: t('manuscriptModal.wordScenesLabel') });
+        this.wordSceneDropdown = new DropdownComponent(this.wordSceneRowEl)
+            .addOption('auto', t('manuscriptModal.wordScenesAuto'))
+            .addOption('scene-number', t('manuscriptModal.wordScenesNumber'))
+            .addOption('scene-break', t('manuscriptModal.wordScenesBreak'))
+            .addOption('scene-number-title', t('manuscriptModal.wordScenesNumberTitle'))
+            .addOption('title-only', t('manuscriptModal.wordScenesTitle'))
+            .onChange(async (value) => {
+                const book = this.getActiveBookReference();
+                if (!book) return;
+                if (value === 'scene-break' || value === 'scene-number' || value === 'scene-number-title' || value === 'title-only') {
+                    book.wordSceneDivider = value;
+                } else {
+                    delete book.wordSceneDivider;
+                }
+                await this.plugin.saveSettings();
+                this.syncWordSceneRow();
+            });
+        this.wordSceneNoteEl = this.pdfSettingsCard.createDiv({ cls: 'ert-sub-card-note' });
 
         this.includeMatterCard = this.pdfSettingsCard.createDiv({ cls: 'ert-manuscript-toggle-row' });
         this.includeMatterCard.createSpan({ cls: 'ert-manuscript-toggle-label', text: t('ui.manuscriptOptionsModal.includeMatter') });
@@ -2648,6 +2694,10 @@ export class ManuscriptOptionsModal extends Modal {
         // Binding gutter is LaTeX page geometry — PDF only, never DOCX.
         this.gutterRowEl?.toggleClass('ert-hidden', !mode.isPdfManuscript);
         this.gutterHelperEl?.toggleClass('ert-hidden', !mode.isPdfManuscript);
+        const showWordScenes = mode.isDocxManuscript && !plainSource;
+        this.wordSceneRowEl?.toggleClass('ert-hidden', !showWordScenes);
+        this.wordSceneNoteEl?.toggleClass('ert-hidden', !showWordScenes);
+        if (showWordScenes) this.syncWordSceneRow();
 
         this.syncOutputFormatPills();
         this.updateLayoutPicker();
@@ -3331,14 +3381,6 @@ export class ManuscriptOptionsModal extends Modal {
         return Math.max(0, this.rangeEnd - this.rangeStart + 1);
     }
 
-    private getSelectedSceneTitles(): string[] {
-        if (this.totalScenes === 0 || this.sceneTitles.length === 0) return [];
-        const startIndex = Math.max(0, this.rangeStart - 1);
-        const endIndexExclusive = Math.min(this.rangeEnd, this.sceneTitles.length);
-        if (endIndexExclusive <= startIndex) return [];
-        return this.sceneTitles.slice(startIndex, endIndexExclusive);
-    }
-
     private getSelectedWordCount(): number {
         if (this.totalScenes === 0 || this.sceneWordCounts.length === 0) return 0;
         const startIndex = Math.max(0, this.rangeStart - 1);
@@ -3926,6 +3968,7 @@ export class ManuscriptOptionsModal extends Modal {
             this.loadSceneMarkers().catch(error => console.error('[Radial Timeline] Export summary could not read scenes:', error));
 
             this.updateBadgeSceneCount();
+            void this.checkSceneNumbering();
 
             this.loadingEl?.remove();
             this.updateRangeUI();
@@ -3981,12 +4024,50 @@ export class ManuscriptOptionsModal extends Modal {
         const count = this.getSelectedSceneCount();
         this.rangeStatusEl?.setText(t('ui.manuscriptOptionsModal.itemsSelected', { items: this.countItems(count) }));
         this.updateBadgeSceneCount();
-        // Only a book's scenes are renumbered; other sources keep the names they have.
-        const isBook = !this.source || this.source.kind === 'book';
-        const hasDecimalScenes = isBook && this.getSelectedSceneTitles().some((title) => /^\d+\.\d+\s+/.test((title || '').trim()));
-        if (this.rangeDecimalWarningEl) {
-            this.rangeDecimalWarningEl.toggleClass('ert-hidden', !hasDecimalScenes);
+    }
+
+    /** Show the book's Word scene choice, and what it does for this book. */
+    private syncWordSceneRow(): void {
+        const saved = this.getSourceBook()?.wordSceneDivider;
+        this.wordSceneDropdown?.setValue(saved ?? 'auto');
+        const divider = resolveWordSceneDivider(saved, this.chapterMarkersByScenePath);
+        const lines: string[] = [];
+        if (!saved) {
+            lines.push(t(hasStoryChapters(this.chapterMarkersByScenePath) ? 'manuscriptModal.wordScenesAutoChapters' : 'manuscriptModal.wordScenesAutoNoChapters'));
         }
+        lines.push(t(divider === 'scene-break' ? 'manuscriptModal.wordScenesNoteBreak'
+            : divider === 'scene-number' ? 'manuscriptModal.wordScenesNoteNumber'
+                : 'manuscriptModal.wordScenesNoteTitle'));
+        this.wordSceneNoteEl?.setText(lines.join(' '));
+    }
+
+    /**
+     * Check the whole book's scene numbers in the order Book renumber uses, and
+     * show what is wrong next to the Renumber link. Book-wide, because one
+     * renumber fixes the whole book and an export's range or order does not
+     * change a scene's number.
+     */
+    private async checkSceneNumbering(): Promise<void> {
+        const checkId = ++this.numberingCheckId;
+        const book = this.source?.kind === 'book' ? this.getSourceBook() : null;
+        // Only a book's scenes are renumbered; other sources keep the names they have.
+        if (!book) {
+            this.numberingWarningEl?.addClass('ert-hidden');
+            return;
+        }
+        let issues: SceneNumberingIssue[];
+        try {
+            const plan = await planBookRenumber(this.plugin, book.sourceFolder);
+            issues = findSceneNumberingIssues(plan.scenePaths.map(fileStem));
+        } catch (error) {
+            console.error('[Radial Timeline] Scene numbering check failed:', error);
+            issues = [];
+        }
+        if (checkId !== this.numberingCheckId || !this.numberingWarningEl || !this.numberingIssuesEl) return;
+        this.numberingWarningEl.toggleClass('ert-hidden', issues.length === 0);
+        const shown = issues.slice(0, 3).map(describeSceneNumberingIssue);
+        if (issues.length > shown.length) shown.push(t('manuscriptModal.numberingMore', { count: issues.length - shown.length }));
+        this.numberingIssuesEl.setText(shown.join(' '));
     }
 
     private updateRangeUI(): void {

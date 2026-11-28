@@ -23,6 +23,8 @@ export interface RippleRenamePlan {
     checked: number;
     needRename: number;
     orderedPaths: string[];
+    /** The scenes alone, in book order (orderedPaths also holds beats). */
+    scenePaths: string[];
     expectedNumbersByPath: Record<string, string>;
 }
 
@@ -334,6 +336,7 @@ export function buildRippleRenamePlan(items: TimelineItem[], options?: RippleRen
         checked: ordered.length,
         needRename: updates.length,
         orderedPaths: ordered.map(entry => entry.path),
+        scenePaths: ordered.filter(entry => entry.itemType === 'Scene').map(entry => entry.path),
         expectedNumbersByPath,
     };
 }

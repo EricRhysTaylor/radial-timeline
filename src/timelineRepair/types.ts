@@ -3,7 +3,7 @@
  * Copyright (c) 2025 Eric Rhys Taylor
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  *
- * Timeline Repair Wizard - Core Types
+ * Timeline Date Scaffold - Core Types
  */
 
 import type { TFile } from 'obsidian';
@@ -144,58 +144,32 @@ export function describeWeekday(date: Date): string {
 // ============================================================================
 
 /**
- * Source of the When value - tracks how it was derived.
+ * Where a When came from, recorded in the When change log. In the Scaffold:
+ * `authored` is a date the scene already had, `pattern` one the scaffold
+ * proposes for an undated scene, `manual` one the author set in the review.
+ * The Audit records `keyword` (a date found in the text) and `ai`.
  */
-export type WhenSource = 'pattern' | 'keyword' | 'ai' | 'manual' | 'original' | 'authored';
+export type WhenSource = 'pattern' | 'keyword' | 'ai' | 'manual' | 'authored';
 
 /**
  * Confidence level in the inferred When value.
  */
 export type WhenConfidence = 'high' | 'med' | 'low';
 
-/**
- * Source of Duration value if inferred.
- */
-export type DurationSource = 'inferred' | 'ai' | 'original';
-
-// ============================================================================
-// Keyword Cue Types
-// ============================================================================
-
-/**
- * Categories of temporal cues detected by the keyword sweep.
- */
-export type TemporalCueCategory = 
-    | 'absolute'      // Explicit date/time: "March 15, 2085"
-    | 'sameDayTime'   // Same day, different time: "that evening"
-    | 'dayJump'       // Day advancement: "the next day", "three weeks later"
-    | 'continuity';   // Immediate continuation: "still", "immediately after"
-
-export interface TemporalCue {
-    category: TemporalCueCategory;
-    match: string;           // The matched text
-    value?: string | number; // Parsed value (date string, day offset, etc.)
-    /** For a day jump that names a time of day ("the next morning"): that time of day. */
-    bucket?: TimeBucket;
-    /** For a written clock time ("at 9:30 pm"): the 24-hour time it names. */
-    clock?: { hour: number; minute: number };
-    confidence: WhenConfidence;
-}
-
 // ============================================================================
 // Repair Scene Entry
 // ============================================================================
 
 /**
- * Core data structure for a scene being processed by the repair wizard.
- * Contains original state, proposed changes, and metadata.
+ * One scene in the Scaffold: the date it has, the date proposed for it, and
+ * any date the author set in the review.
  */
 export interface RepairSceneEntry {
     // Identity
     scene: TimelineItem;
     file: TFile;
     manuscriptIndex: number;
-    
+
     // Original state (before repair)
     originalWhen: Date | null;
     /**
@@ -204,26 +178,22 @@ export interface RepairSceneEntry {
      * time, and lets Apply check the note still holds this value.
      */
     originalWhenRaw?: string;
-    
-    // Proposed state (from analysis pipeline)
+
+    // Proposed state: the scene's own date, or the pattern's date for an undated scene
     proposedWhen: Date;
-    
-    // Edited state (user modifications in review modal)
-    editedWhen: Date | null;
-    
-    // Provenance
-    source: WhenSource;
-    confidence: WhenConfidence;
-    cues?: TemporalCue[];        // L2 keyword matches
     /**
-     * WhenSource stamped in frontmatter by a previous scaffold apply. Only
-     * machine stamps ('pattern' | 'keyword' | 'ai') are kept — they mark
-     * dates that Ripple may shift even though they parse as existing.
-     * Author-typed dates (no stamp, or 'manual'/'authored') act as ripple
-     * anchors.
+     * True when the proposed date is a day with no clock time: the author
+     * wrote the scene's date that way, or the pattern counted whole days from
+     * a scene dated that way. `proposedWhen` then holds noon only because a
+     * Date needs a time; it is never shown or written.
      */
-    stampedWhenSource?: 'pattern' | 'keyword' | 'ai';
-    
+    proposedDateOnly: boolean;
+
+    // Edited state (the author's changes in the review, and Ripple shifts)
+    editedWhen: Date | null;
+
+    source: WhenSource;
+
     // Flags
     needsReview: boolean;
     hasBackwardTime: boolean;    // When < previous scene's When
@@ -231,13 +201,7 @@ export interface RepairSceneEntry {
     isFlashback: boolean;        // originalWhen is far from surrounding authored dates
     /** Human-readable delta for a flashback row, e.g. "5 years earlier". */
     flashbackLabel?: string;
-    isChanged: boolean;          // proposedWhen differs from originalWhen
-    
-    // Duration (optional)
-    originalDuration?: string;
-    proposedDuration?: number;   // milliseconds
-    durationSource?: DurationSource;
-    durationOngoing?: boolean;
+    isChanged: boolean;          // the date Apply would write differs from originalWhen
 }
 
 /**
@@ -256,16 +220,16 @@ export function wasWrittenDateOnly(entry: RepairSceneEntry): boolean {
 }
 
 /**
- * True when the scene's date is still a day with no clock time: the author
- * wrote it that way, and nothing in the review has given it a time.
+ * True when the scene's date is still a day with no clock time: it was
+ * proposed that way, and nothing in the review has given it a time.
  * `parseWhenField` reads a day-only When as noon. Showing or writing that
  * noon would put a time on the scene that the author never chose.
  */
 export function keepsDateOnly(entry: RepairSceneEntry): boolean {
-    if (!wasWrittenDateOnly(entry) || !entry.originalWhen) return false;
+    if (!entry.proposedDateOnly) return false;
     const effectiveWhen = getEffectiveWhen(entry);
-    return effectiveWhen.getHours() === entry.originalWhen.getHours()
-        && effectiveWhen.getMinutes() === entry.originalWhen.getMinutes();
+    return effectiveWhen.getHours() === entry.proposedWhen.getHours()
+        && effectiveWhen.getMinutes() === entry.proposedWhen.getMinutes();
 }
 
 // ============================================================================
@@ -273,21 +237,17 @@ export function keepsDateOnly(entry: RepairSceneEntry): boolean {
 // ============================================================================
 
 /**
- * A single edit operation in the undo stack.
+ * One edit in the undo stack: the scene the author moved, and the later
+ * scenes Ripple moved with it.
  */
 export interface EditOperation {
-    type: 'single' | 'batch' | 'ripple';
-    timestamp: number;
-    
-    // For single edits
-    sceneIndex?: number;
-    previousWhen?: Date;
-    newWhen?: Date;
+    sceneIndex: number;
+    previousWhen: Date;
+    newWhen: Date;
     /** Provenance the edited scene had before the edit; undo puts it back. */
-    previousSource?: WhenSource;
-    
-    // For batch/ripple edits
-    changes?: Array<{
+    previousSource: WhenSource;
+    /** Later scenes moved by Ripple. Empty when Ripple was off or the day did not change. */
+    rippled: Array<{
         sceneIndex: number;
         previousWhen: Date;
         newWhen: Date;
@@ -302,71 +262,9 @@ export interface SessionDiffModel {
     undoStack: EditOperation[];
     redoStack: EditOperation[];
     
-    // Ripple mode state
+    /** When on, moving a scene to another day moves every later scene by the same number of days. */
     rippleEnabled: boolean;
-    /** Override: ripple also shifts authored anchor dates (flashbacks stay pinned). */
-    rippleIncludeAnchored: boolean;
-
-    // Dirty tracking
-    hasUnsavedChanges: boolean;
 }
-
-// ============================================================================
-// Pipeline Configuration
-// ============================================================================
-
-/**
- * Configuration for the repair analysis pipeline.
- */
-export interface RepairPipelineConfig {
-    // Anchor point — used as fallback when no authored dates exist,
-    // and as the starting point when preserveAuthoredDates is false.
-    anchorWhen: Date;
-    anchorSceneIndex: number;  // Usually 0 (first scene)
-
-    // When true, scenes with parsable existing When dates are preserved as
-    // anchors and the scaffold fills only the gaps around them. When false,
-    // every scene is rewritten from the configured anchor (legacy behavior).
-    preserveAuthoredDates: boolean;
-    
-    // Pattern configuration
-    patternPreset: PatternPresetId;
-    
-    // Deterministic cue refinement
-    useTextCues: boolean;
-}
-
-// ============================================================================
-// Pipeline Results
-// ============================================================================
-
-/**
- * Results from running the repair pipeline.
- */
-export interface RepairPipelineResult {
-    entries: RepairSceneEntry[];
-
-    // Statistics
-    totalScenes: number;
-    scenesChanged: number;
-    scenesNeedingReview: number;
-    scenesWithBackwardTime: number;
-    scenesWithLargeGaps: number;
-    scenesAuthored: number;
-
-    // Pass-specific stats
-    patternApplied: number;
-    cueRefined: number;
-}
-
-// ============================================================================
-// Modal State
-// ============================================================================
-
-/**
- * State for the Timeline Repair Modal.
- */
-export type ModalPhase = 'config' | 'analyzing' | 'review';
 
 // ============================================================================
 // Frontmatter Update Types
@@ -388,10 +286,6 @@ export interface FrontmatterUpdate {
      * anything else. Omitted by a caller that writes the moment the author acts.
      */
     expectedWhenRaw?: string | null;
-
-    // Optional fields
-    duration?: number;
-    durationOngoing?: boolean;
 }
 
 /**

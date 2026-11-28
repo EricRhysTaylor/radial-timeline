@@ -3,7 +3,14 @@
  * Copyright (c) 2025 Eric Rhys Taylor
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  *
- * Timeline Auditor - Audit Pipeline
+ * Timeline Date Audit - Audit Pipeline
+ *
+ * Without AI the audit reports three things it can know for certain: a date
+ * it cannot read, a scene dated before the one ahead of it in the book, and a
+ * different full date written in the scene's text. It does not interpret
+ * wording ("the next morning", "that evening"): a phrase can describe
+ * something a character remembers, and guessing from it raised false alarms
+ * on correctly dated books. Reading the wording is the AI scan's job.
  */
 
 import type { Vault } from 'obsidian';
@@ -12,15 +19,14 @@ import { getAIClient } from '../ai/runtime/aiClient';
 import type { AIProviderId, Capability } from '../ai/types';
 import { calendarDayDelta, parseWhenField, formatWhenDate, PROSE_ERA_SOURCE, PROSE_YEAR_SOURCE, proseDateWhen, splitWhenEra } from '../utils/date';
 import { whenTextHasClock } from '../utils/whenFormat';
-import { t, tCount } from '../i18n';
-import { buildChronologyEntries, buildChronologyPositionMap } from './chronology';
+import { t } from '../i18n';
+import { findFlashbacks } from '../timelineRepair/flashbacks';
 import { loadScopedSceneNotes } from '../timeline/sharedSceneNotes';
 import type {
     TimelineAuditAiResponse,
     TimelineAuditAiRunSummary,
     TimelineAuditAiScope,
     TimelineAuditCallbacks,
-    TimelineAuditCue,
     TimelineAuditDetectionSource,
     TimelineAuditEvidence,
     TimelineAuditEvidenceSource,
@@ -32,85 +38,28 @@ import type {
     TimelineAuditResult,
     TimelineAuditSceneInput,
     TimelineAuditStatus,
-    TimelineAuditSuggestion,
-    TimelineAuditTimeBucket
+    TimelineAuditSuggestion
 } from './types';
 
 interface WorkingFinding extends TimelineAuditFinding {
-    cues: TimelineAuditCue[];
     notes: string[];
-    detectionSources: Set<TimelineAuditDetectionSource>;
 }
 
-const DEFAULT_CONFIG: TimelineAuditPipelineConfig = {
-    runDeterministicPass: true,
-    runContinuityPass: true,
-    runAiInference: false,
-    bodyExcerptChars: 2600,
-    chronologyWindow: 2
-};
-
-const TIME_BUCKET_HOURS: Record<TimelineAuditTimeBucket, number> = {
-    morning: 8,
-    afternoon: 13,
-    evening: 19,
-    night: 23
-};
-
+/** AI findings of these kinds are contradictions when the AI is not merely guessing; everything else is a warning. */
 const CONTRADICTION_ISSUES = new Set<TimelineAuditIssueType>([
     'time_of_day_conflict',
-    'relative_order_conflict',
-    'impossible_sequence',
-    'summary_body_disagree'
+    'relative_order_conflict'
 ]);
 
-type PatternDef = {
-    pattern: RegExp;
-    cue: Omit<TimelineAuditCue, 'source' | 'snippet' | 'normalizedText' | 'label'> & { label: string };
-};
-
-const TIME_OF_DAY_PATTERNS: PatternDef[] = [
-    { pattern: /\b(?:at\s+)?dawn\b/i, cue: { kind: 'time_of_day', label: 'dawn', bucket: 'morning', tier: 'direct' } },
-    { pattern: /\b(?:next|that|this|the|early)\s+morning\b/i, cue: { kind: 'time_of_day', label: 'morning', bucket: 'morning', tier: 'direct' } },
-    { pattern: /\b(?:that|this|the|late)\s+afternoon\b/i, cue: { kind: 'time_of_day', label: 'afternoon', bucket: 'afternoon', tier: 'direct' } },
-    { pattern: /\b(?:that|this|the|late)\s+evening\b/i, cue: { kind: 'time_of_day', label: 'evening', bucket: 'evening', tier: 'direct' } },
-    { pattern: /\blater\s+that\s+night\b/i, cue: { kind: 'time_of_day', label: 'later that night', bucket: 'night', tier: 'strong_inference' } },
-    { pattern: /\bmidnight\b/i, cue: { kind: 'time_of_day', label: 'midnight', bucket: 'night', tier: 'direct' } },
-    { pattern: /\bnoon\b/i, cue: { kind: 'time_of_day', label: 'noon', bucket: 'afternoon', tier: 'direct' } },
-    { pattern: /\bmorning\b/i, cue: { kind: 'time_of_day', label: 'morning', bucket: 'morning', tier: 'direct' } },
-    { pattern: /\bafternoon\b/i, cue: { kind: 'time_of_day', label: 'afternoon', bucket: 'afternoon', tier: 'direct' } },
-    { pattern: /\bevening\b/i, cue: { kind: 'time_of_day', label: 'evening', bucket: 'evening', tier: 'direct' } },
-    { pattern: /\bnight\b/i, cue: { kind: 'time_of_day', label: 'night', bucket: 'night', tier: 'direct' } },
-    // Removed weak: bare "later" — too ambiguous without temporal context
-];
-
-const RELATIVE_PATTERNS: PatternDef[] = [
-    { pattern: /\b(?:the\s+)?next\s+morning\b/i, cue: { kind: 'relative_offset', label: 'next morning', bucket: 'morning', dayOffset: 1, tier: 'direct' } },
-    { pattern: /\b(?:the\s+)?following\s+morning\b/i, cue: { kind: 'relative_offset', label: 'following morning', bucket: 'morning', dayOffset: 1, tier: 'direct' } },
-    { pattern: /\blater\s+that\s+night\b/i, cue: { kind: 'relative_offset', label: 'later that night', bucket: 'night', dayOffset: 0, tier: 'strong_inference' } },
-    { pattern: /\b(?:the\s+)?next\s+day\b/i, cue: { kind: 'relative_offset', label: 'next day', dayOffset: 1, tier: 'direct' } },
-    { pattern: /\b(?:the\s+)?following\s+week\b/i, cue: { kind: 'relative_offset', label: 'following week', dayOffset: 7, tier: 'direct' } },
-    { pattern: /\b(?:the\s+)?next\s+week\b/i, cue: { kind: 'relative_offset', label: 'next week', dayOffset: 7, tier: 'direct' } },
-    { pattern: /\bthree\s+days?\s+later\b/i, cue: { kind: 'relative_offset', label: 'three days later', dayOffset: 3, tier: 'direct' } },
-    { pattern: /\btwo\s+days?\s+later\b/i, cue: { kind: 'relative_offset', label: 'two days later', dayOffset: 2, tier: 'direct' } },
-    // Removed weak: "a few days later" — ambiguous offset, unreliable for audit evidence
-    { pattern: /\b(\d+)\s+days?\s+later\b/i, cue: { kind: 'relative_offset', label: 'days later', tier: 'direct' } },
-    { pattern: /\bimmediately\s+after\b/i, cue: { kind: 'continuity', label: 'immediately after', minuteOffset: 5, tier: 'direct' } },
-    { pattern: /\bmoments?\s+later\b/i, cue: { kind: 'continuity', label: 'moments later', minuteOffset: 10, tier: 'direct' } },
-    { pattern: /\ban?\s+hour\s+later\b/i, cue: { kind: 'continuity', label: 'an hour later', minuteOffset: 60, tier: 'direct' } }
-];
-
-// A written era (`1184-06-14 BCE`, `June 14, 44 BC`) stays on the cue, so a BCE scene is never read as CE.
-const ABSOLUTE_DATE_PATTERNS: Array<{ pattern: RegExp; extract: (match: RegExpMatchArray) => string | null; label: string }> = [
+// A written era (`1184-06-14 BCE`, `June 14, 44 BC`) stays with the date, so a BCE scene is never read as CE.
+const WRITTEN_DATE_PATTERNS: Array<{ pattern: RegExp; extract: (match: RegExpMatchArray) => string | null }> = [
     {
-        pattern: new RegExp(String.raw`\b(\d{4})-(\d{1,2})-(\d{1,2})\b` + PROSE_ERA_SOURCE, 'i'),
-        extract: (m) => proseDateWhen(m[1], m[2], m[3], m[4]),
-        label: 'explicit date'
+        pattern: new RegExp(String.raw`\b(\d{4})-(\d{1,2})-(\d{1,2})\b` + PROSE_ERA_SOURCE, 'gi'),
+        extract: (m) => proseDateWhen(m[1], m[2], m[3], m[4])
     },
     {
-        pattern: new RegExp(String.raw`\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+` + PROSE_YEAR_SOURCE + PROSE_ERA_SOURCE, 'i'),
-        extract: (m) => proseDateWhen(m[3], monthNameToIndex(m[1]), m[2], m[4]),
-        label: 'explicit date'
+        pattern: new RegExp(String.raw`\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+` + PROSE_YEAR_SOURCE + PROSE_ERA_SOURCE, 'gi'),
+        extract: (m) => proseDateWhen(m[3], monthNameToIndex(m[1]), m[2], m[4])
     }
 ];
 
@@ -130,74 +79,6 @@ function monthNameToIndex(name: string): string {
         'december'
     ].indexOf(name.toLowerCase());
     return String(index + 1).padStart(2, '0');
-}
-
-function excerpt(text: string, maxChars: number): string {
-    const trimmed = text.trim();
-    if (maxChars <= 0) return trimmed;
-    if (trimmed.length <= maxChars) return trimmed;
-    return `${trimmed.slice(0, maxChars).trim()}…`;
-}
-
-function getBucketForWhen(date: Date): TimelineAuditTimeBucket {
-    const hour = date.getHours();
-    if (hour < 12) return 'morning';
-    if (hour < 17) return 'afternoon';
-    if (hour < 22) return 'evening';
-    return 'night';
-}
-
-function adjustDateToBucket(date: Date, bucket: TimelineAuditTimeBucket): Date {
-    const adjusted = new Date(date);
-    adjusted.setHours(TIME_BUCKET_HOURS[bucket], 0, 0, 0);
-    return adjusted;
-}
-
-/**
- * Human-readable duration for a gap between two scenes, always positive —
- * direction (before/after) is expressed by the surrounding sentence.
- */
-function formatGapDuration(ms: number): string {
-    const minutes = Math.round(Math.abs(ms) / 60000);
-    if (minutes < 2) return t('ui.auditPipeline.aboutAMinute');
-    if (minutes < 60) return t('ui.auditPipeline.aboutSpan', { span: tCount('minute', minutes) });
-    const hours = Math.round(minutes / 60);
-    if (hours < 2) return t('ui.auditPipeline.aboutAnHour');
-    if (hours < 48) return t('ui.auditPipeline.aboutSpan', { span: tCount('hour', hours) });
-    const days = Math.round(hours / 24);
-    if (days < 60) return t('ui.auditPipeline.aboutSpan', { span: tCount('day', days) });
-    const months = Math.round(days / 30.44);
-    if (months < 24) return t('ui.auditPipeline.aboutSpan', { span: tCount('month', months) });
-    const years = Math.round(days / 365.25);
-    return t('ui.auditPipeline.aboutSpan', { span: tCount('year', years) });
-}
-
-function hasSignalCue(cues: TimelineAuditCue[], predicate: (cue: TimelineAuditCue) => boolean): boolean {
-    return cues.some(predicate);
-}
-
-function strongestCue(cues: TimelineAuditCue[]): TimelineAuditCue | null {
-    if (cues.length === 0) return null;
-    const order: Record<TimelineAuditEvidenceTier, number> = { direct: 0, strong_inference: 1, ambiguous: 2 };
-    return cues.slice().sort((a, b) => {
-        const aScore = order[a.tier] ?? 99;
-        const bScore = order[b.tier] ?? 99;
-        if (aScore !== bScore) return aScore - bScore;
-        if (a.kind === b.kind) return 0;
-        if (a.kind === 'absolute_date') return -1;
-        if (b.kind === 'absolute_date') return 1;
-        return 0;
-    })[0];
-}
-
-function cueToEvidence(cue: TimelineAuditCue, detectionSource: TimelineAuditDetectionSource): TimelineAuditEvidence {
-    return {
-        source: cue.source,
-        detectionSource,
-        tier: cue.tier,
-        label: cue.label,
-        snippet: cue.snippet
-    };
 }
 
 function addIssue(
@@ -220,7 +101,6 @@ function addIssue(
         detectionSource,
         summary
     });
-    finding.detectionSources.add(detectionSource);
     finding.notes.push(summary);
 }
 
@@ -228,11 +108,10 @@ function addEvidence(
     finding: WorkingFinding,
     evidence: TimelineAuditEvidence
 ): void {
-    if (finding.evidence.some((item) => item.source === evidence.source && item.snippet === evidence.snippet && item.label === evidence.label)) {
+    if (finding.evidence.some((item) => item.source === evidence.source && item.snippet === evidence.snippet)) {
         return;
     }
     finding.evidence.push(evidence);
-    finding.detectionSources.add(evidence.detectionSource);
 }
 
 /**
@@ -256,29 +135,9 @@ function setSuggestion(
     finding.suggestedProvenance = suggestion.provenance;
     finding.aiSuggested = suggestion.source === 'ai';
     finding.notes.push(suggestion.reason);
-    finding.detectionSources.add(suggestion.source);
 }
 
-function createWorkingFinding(
-    input: TimelineAuditSceneInput,
-    chronologyPositionMap: Map<string, number>
-): WorkingFinding {
-    const issues: TimelineAuditIssue[] = [];
-    const notes: string[] = [];
-
-    if (input.whenParseIssue === 'missing_when') {
-        notes.push(t('ui.auditPipeline.undatedNote'));
-    } else if (input.whenParseIssue === 'invalid_when') {
-        issues.push({
-            type: 'invalid_when',
-            severity: 'warning',
-            tier: 'direct',
-            detectionSource: 'deterministic',
-            summary: t('ui.auditPipeline.invalidWhenSummary')
-        });
-        notes.push(t('ui.auditPipeline.invalidWhenNote'));
-    }
-
+function createWorkingFinding(input: TimelineAuditSceneInput): WorkingFinding {
     return {
         file: input.file,
         sceneId: input.sceneId,
@@ -287,474 +146,136 @@ function createWorkingFinding(
         manuscriptOrderIndex: input.manuscriptOrderIndex,
         currentWhenRaw: input.rawWhen,
         currentWhen: input.parsedWhen,
-        whenValid: input.whenValid,
         whenParseIssue: input.whenParseIssue,
-        currentWhenConfidence: input.whenConfidence,
-        expectedChronologyPosition: chronologyPositionMap.get(input.path) ?? null,
-        inferredWrittenTimelinePosition: null,
+        aiTimelinePosition: null,
         status: 'aligned',
-        issues,
+        issues: [],
         evidence: [],
         rationale: '',
         suggestedWhen: null,
         suggestedConfidence: null,
         suggestedProvenance: null,
-        allowedActions: ['keep'],
         reviewAction: 'keep',
-        unresolved: issues.length > 0,
         aiSuggested: false,
         aiChecked: false,
         aiTimelineRole: null,
-        cues: [],
-        notes,
-        detectionSources: new Set(issues.length > 0 ? ['deterministic'] : [])
+        notes: []
     };
 }
 
-function extractCues(text: string, source: TimelineAuditEvidenceSource): TimelineAuditCue[] {
-    const cues: TimelineAuditCue[] = [];
-    if (!text.trim()) return cues;
+// ============================================================================
+// Checks without AI
+// ============================================================================
 
-    for (const def of TIME_OF_DAY_PATTERNS) {
-        const match = text.match(def.pattern);
-        if (!match) continue;
-        cues.push({
-            ...def.cue,
-            source,
-            snippet: match[0],
-            normalizedText: match[0].toLowerCase()
-        });
-    }
-
-    for (const def of RELATIVE_PATTERNS) {
-        const match = text.match(def.pattern);
-        if (!match) continue;
-        const cue: TimelineAuditCue = {
-            ...def.cue,
-            source,
-            snippet: match[0],
-            normalizedText: match[0].toLowerCase()
-        };
-        if (cue.label === 'days later' && match[1]) {
-            cue.dayOffset = Number.parseInt(match[1], 10);
-            cue.label = `${cue.dayOffset} days later`;
-        }
-        cues.push(cue);
-    }
-
-    for (const def of ABSOLUTE_DATE_PATTERNS) {
-        const match = text.match(def.pattern);
-        if (!match) continue;
-        const raw = def.extract(match);
-        if (!raw) continue;
-        const absoluteWhen = parseWhenField(raw);
-        if (!absoluteWhen) continue;
-        cues.push({
-            kind: 'absolute_date',
-            label: def.label,
-            source,
-            tier: 'direct',
-            absoluteWhen,
-            snippet: match[0],
-            normalizedText: raw
-        });
-    }
-
-    return cues;
+/** A When that is written but cannot be read as a date. */
+function checkUnreadableDate(finding: WorkingFinding, input: TimelineAuditSceneInput): void {
+    if (input.whenParseIssue !== 'invalid_when') return;
+    addIssue(finding, 'invalid_when', 'deterministic', 'direct',
+        t('ui.auditPipeline.unreadableWhen', { raw: input.rawWhen ?? '' })); // SAFE: an invalid When always has its raw text
 }
 
-function compareSummaryAndBodyCues(
-    finding: WorkingFinding,
-    summaryCues: TimelineAuditCue[],
-    bodyCues: TimelineAuditCue[]
-): void {
-    const summaryPrimary = strongestCue(summaryCues.filter((cue) => cue.kind !== 'continuity'));
-    const bodyPrimary = strongestCue(bodyCues.filter((cue) => cue.kind !== 'continuity'));
-    if (!summaryPrimary || !bodyPrimary) return;
-
-    const bucketMismatch = summaryPrimary.bucket && bodyPrimary.bucket && summaryPrimary.bucket !== bodyPrimary.bucket;
-    const absoluteMismatch = summaryPrimary.absoluteWhen && bodyPrimary.absoluteWhen
-        && summaryPrimary.absoluteWhen.getTime() !== bodyPrimary.absoluteWhen.getTime();
-
-    if (!bucketMismatch && !absoluteMismatch) return;
-
-    addIssue(
-        finding,
-        'summary_body_disagree',
-        'deterministic',
-        summaryPrimary.tier === 'direct' && bodyPrimary.tier === 'direct' ? 'direct' : 'strong_inference',
-        t('ui.auditPipeline.summaryBodyDisagree')
-    );
-    addEvidence(finding, cueToEvidence(summaryPrimary, 'deterministic'));
-    addEvidence(finding, cueToEvidence(bodyPrimary, 'deterministic'));
+/** A full date found in a scene's text, with the words around it. */
+interface WrittenDate {
+    when: Date;
+    source: TimelineAuditEvidenceSource;
+    snippet: string;
 }
 
-function compareWhenAgainstCue(
-    finding: WorkingFinding,
-    cue: TimelineAuditCue
-): void {
-    if (!finding.currentWhen) return;
+/** The match with up to this many characters of the text on each side, so the author sees how the date is used. */
+const SNIPPET_CONTEXT_CHARS = 60;
 
-    if (cue.kind === 'absolute_date' && cue.absoluteWhen) {
-        const sameDate = cue.absoluteWhen.getFullYear() === finding.currentWhen.getFullYear()
-            && cue.absoluteWhen.getMonth() === finding.currentWhen.getMonth()
-            && cue.absoluteWhen.getDate() === finding.currentWhen.getDate();
-        if (!sameDate) {
-            const hasAuthoredClock = whenTextHasClock(finding.currentWhenRaw ?? '');
-            const suggested = new Date(cue.absoluteWhen);
-            if (hasAuthoredClock) suggested.setHours(finding.currentWhen.getHours(), finding.currentWhen.getMinutes(), 0, 0);
-            addIssue(
-                finding,
-                'relative_order_conflict',
-                'deterministic',
-                cue.tier,
-                t('ui.auditPipeline.bodyDateDiffers', { date: formatWhenDate(cue.absoluteWhen), yaml: String(finding.currentWhenRaw) })
-            );
-            addEvidence(finding, cueToEvidence(cue, 'deterministic'));
-            setSuggestion(finding, {
-                when: suggested,
-                dateOnly: !hasAuthoredClock,
-                confidence: 'high',
-                provenance: 'keyword',
-                reason: t('ui.auditPipeline.directDateReason'),
-                source: 'deterministic'
+function findWrittenDates(text: string, source: TimelineAuditEvidenceSource): WrittenDate[] {
+    const dates: WrittenDate[] = [];
+    for (const { pattern, extract } of WRITTEN_DATE_PATTERNS) {
+        for (const match of text.matchAll(pattern)) {
+            const raw = extract(match);
+            const when = raw ? parseWhenField(raw) : null;
+            if (!when) continue;
+            const start = Math.max(0, match.index - SNIPPET_CONTEXT_CHARS);
+            const end = Math.min(text.length, match.index + match[0].length + SNIPPET_CONTEXT_CHARS);
+            const words = text.slice(start, end).replace(/\s+/g, ' ').trim();
+            dates.push({
+                when,
+                source,
+                snippet: `${start > 0 ? '…' : ''}${words}${end < text.length ? '…' : ''}`
             });
         }
-        return;
     }
+    return dates;
+}
 
-    if (cue.kind === 'time_of_day' && cue.bucket && whenTextHasClock(finding.currentWhenRaw ?? '')) {
-        const yamlBucket = getBucketForWhen(finding.currentWhen);
-        if (yamlBucket !== cue.bucket) {
-            addIssue(
-                finding,
-                cue.tier === 'ambiguous' ? 'ambiguous_time_signal' : 'time_of_day_conflict',
-                'deterministic',
-                cue.tier,
-                t('ui.auditPipeline.textImpliesBucket', { cue: cue.bucket, yaml: yamlBucket })
-            );
-            addEvidence(finding, cueToEvidence(cue, 'deterministic'));
-            if (cue.tier !== 'ambiguous') {
-                setSuggestion(finding, {
-                    when: adjustDateToBucket(finding.currentWhen, cue.bucket),
-                    confidence: cue.tier === 'direct' ? 'high' : 'med',
-                    provenance: 'keyword',
-                    reason: t('ui.auditPipeline.directTimeOfDayReason', { source: cue.source, bucket: cue.bucket }),
-                    source: 'deterministic'
-                });
+/**
+ * The scene's text names a full date, and no date it names is the scene's own
+ * day. A scene whose text also names its own date is not flagged: the other
+ * dates in it are then about something else.
+ *
+ * The first date found becomes a suggestion the author can accept. It keeps
+ * the scene's clock time, or stays a day when the scene's date has no time.
+ */
+function checkDateInText(finding: WorkingFinding, input: TimelineAuditSceneInput): void {
+    const sceneWhen = input.parsedWhen;
+    if (!sceneWhen) return;
+
+    const written = [
+        ...findWrittenDates(input.summary, 'summary'),
+        ...findWrittenDates(input.synopsis, 'synopsis'),
+        ...findWrittenDates(input.body, 'body')
+    ];
+    if (written.length === 0) return;
+    if (written.some(date => calendarDayDelta(sceneWhen, date.when) === 0)) return;
+
+    const first = written[0];
+    const hasClock = whenTextHasClock(input.rawWhen ?? ''); // SAFE: a parsed When always has its raw text
+    const suggested = new Date(first.when);
+    if (hasClock) suggested.setHours(sceneWhen.getHours(), sceneWhen.getMinutes(), 0, 0);
+
+    addIssue(finding, 'date_in_text', 'deterministic', 'direct',
+        t('ui.auditPipeline.textNamesAnotherDate', { date: formatWhenDate(first.when), when: String(input.rawWhen) }));
+    addEvidence(finding, { source: first.source, detectionSource: 'deterministic', tier: 'direct', snippet: first.snippet });
+    setSuggestion(finding, {
+        when: suggested,
+        dateOnly: !hasClock,
+        confidence: 'med',
+        provenance: 'keyword',
+        reason: '',
+        source: 'deterministic'
+    });
+}
+
+/**
+ * A scene dated before the dated scene ahead of it in the book. Undated scenes
+ * are stepped over, and a flashback on either side is expected to jump.
+ *
+ * Two scenes are compared by clock time only when both dates name one. A date
+ * with no time is a day, and a scene on the same day is not "before" it.
+ */
+function checkBookOrder(inputs: TimelineAuditSceneInput[], findingMap: Map<string, WorkingFinding>): void {
+    const inBookOrder = inputs.slice().sort((a, b) => a.manuscriptOrderIndex - b.manuscriptOrderIndex);
+    const flashbacks = findFlashbacks(inBookOrder.map(input => input.parsedWhen));
+
+    let previous: { input: TimelineAuditSceneInput; when: Date; isFlashback: boolean } | null = null;
+    for (let index = 0; index < inBookOrder.length; index++) {
+        const input = inBookOrder[index];
+        const when = input.parsedWhen;
+        if (!when) continue;
+        const isFlashback = flashbacks[index] !== null;
+
+        if (previous && !isFlashback && !previous.isFlashback) {
+            const bothTimed = whenTextHasClock(input.rawWhen ?? '') && whenTextHasClock(previous.input.rawWhen ?? ''); // SAFE: a parsed When always has its raw text
+            const isBefore = bothTimed
+                ? when.getTime() < previous.when.getTime()
+                : calendarDayDelta(previous.when, when) < 0;
+            const finding = findingMap.get(input.path);
+            if (isBefore && finding) {
+                addIssue(finding, 'out_of_order', 'deterministic', 'direct',
+                    t('ui.auditPipeline.datedBeforePrevious', {
+                        when: String(input.rawWhen),
+                        previous: previous.input.title,
+                        previousWhen: String(previous.input.rawWhen)
+                    }));
             }
         }
-    }
-}
-
-function detectInsufficientEvidence(
-    finding: WorkingFinding,
-    input: TimelineAuditSceneInput
-): void {
-    if (finding.whenParseIssue === 'missing_when') return;
-    const hasAnyText = Boolean(input.summary || input.synopsis || input.bodyExcerpt);
-    if (!hasAnyText) {
-        addIssue(
-            finding,
-            'insufficient_evidence',
-            'deterministic',
-            'ambiguous',
-            t('ui.auditPipeline.noUsableText')
-        );
-        return;
-    }
-
-    if (finding.whenParseIssue && finding.cues.length === 0) {
-        addIssue(
-            finding,
-            'insufficient_evidence',
-            'deterministic',
-            'ambiguous',
-            t('ui.auditPipeline.noClearEvidence')
-        );
-    }
-}
-
-function detectDeterministicFindings(inputs: TimelineAuditSceneInput[], findingMap: Map<string, WorkingFinding>): void {
-    for (const input of inputs) {
-        const finding = findingMap.get(input.path);
-        if (!finding) continue;
-
-        const summaryCues = extractCues(input.summary, 'summary');
-        const synopsisCues = extractCues(input.synopsis, 'synopsis');
-        const bodyCues = extractCues(input.bodyExcerpt, 'body');
-        finding.cues.push(...summaryCues, ...synopsisCues, ...bodyCues);
-
-        compareSummaryAndBodyCues(finding, summaryCues, bodyCues);
-
-        const strongestDirectCue = strongestCue(finding.cues.filter((cue) => cue.tier !== 'ambiguous'));
-        if (strongestDirectCue) {
-            compareWhenAgainstCue(finding, strongestDirectCue);
-            addEvidence(finding, cueToEvidence(strongestDirectCue, 'deterministic'));
-        } else {
-            const ambiguousCue = strongestCue(finding.cues);
-            if (ambiguousCue) {
-                if (finding.whenParseIssue !== 'missing_when') addIssue(
-                    finding,
-                    'ambiguous_time_signal',
-                    'deterministic',
-                    ambiguousCue.tier,
-                    t('ui.auditPipeline.ambiguousEvidence', { cue: ambiguousCue.label })
-                );
-                addEvidence(finding, cueToEvidence(ambiguousCue, 'deterministic'));
-            }
-        }
-
-        detectInsufficientEvidence(finding, input);
-    }
-}
-
-function findingHasLargeJumpCue(finding: WorkingFinding): boolean {
-    return hasSignalCue(
-        finding.cues,
-        (cue) =>
-            cue.kind === 'absolute_date'
-            || (cue.kind === 'relative_offset' && typeof cue.dayOffset === 'number' && cue.dayOffset >= 2)
-    );
-}
-
-function continuityIssueSummary(currentTitle: string, previousTitle: string, deltaMs: number): string {
-    // Two scenes on one day with no clock times parse to the same instant.
-    // "About a minute after" would invent a gap neither note states.
-    if (deltaMs === 0) {
-        return t('ui.auditPipeline.landsSameDate', { current: currentTitle, previous: previousTitle });
-    }
-    if (deltaMs < 0) {
-        return t('ui.auditPipeline.landsBefore', { current: currentTitle, gap: formatGapDuration(deltaMs), previous: previousTitle });
-    }
-    return t('ui.auditPipeline.landsAfter', { current: currentTitle, gap: formatGapDuration(deltaMs), previous: previousTitle });
-}
-
-function applyRelativeCueAgainstAnchor(
-    finding: WorkingFinding,
-    currentInput: TimelineAuditSceneInput,
-    cue: TimelineAuditCue,
-    anchorInput: TimelineAuditSceneInput,
-    anchorLabel: string
-): void {
-    if (!currentInput.parsedWhen || !anchorInput.parsedWhen) return;
-
-    const deltaMs = currentInput.parsedWhen.getTime() - anchorInput.parsedWhen.getTime();
-
-    if (cue.dayOffset !== undefined) {
-        // Calendar days, not elapsed hours: 23:00 to 08:00 is "the next morning".
-        const deltaDays = calendarDayDelta(anchorInput.parsedWhen, currentInput.parsedWhen);
-        const expectedDays = cue.dayOffset;
-        const mismatch = Math.abs(deltaDays - expectedDays) > (cue.tier === 'ambiguous' ? 2 : 0);
-        if (!mismatch) return;
-
-        const issueType: TimelineAuditIssueType = cue.tier === 'direct' && expectedDays <= 1 && deltaDays >= 3
-            ? 'impossible_sequence'
-            : 'relative_order_conflict';
-
-        addIssue(
-            finding,
-            issueType,
-            'continuity',
-            cue.tier,
-            t('ui.auditPipeline.cueConflictsWithAnchorGap', { cue: cue.label, anchor: anchorLabel.toLowerCase(), title: anchorInput.title })
-        );
-        addEvidence(finding, {
-            source: 'neighbor',
-            detectionSource: 'continuity',
-            tier: cue.tier,
-            label: anchorLabel,
-            snippet: continuityIssueSummary(currentInput.title, anchorInput.title, deltaMs)
-        });
-
-        if (cue.bucket) {
-            const suggested = new Date(anchorInput.parsedWhen);
-            suggested.setDate(suggested.getDate() + expectedDays);
-            suggested.setHours(TIME_BUCKET_HOURS[cue.bucket], 0, 0, 0);
-            setSuggestion(finding, {
-                when: suggested,
-                dateOnly: !whenTextHasClock(currentInput.rawWhen ?? ''),
-                confidence: cue.tier === 'direct' ? 'high' : 'med',
-                provenance: 'keyword',
-                reason: t('ui.auditPipeline.relativeCueAnchored', { cue: cue.label, title: anchorInput.title }),
-                source: 'continuity'
-            });
-        }
-
-        finding.inferredWrittenTimelinePosition = {
-            label: t('ui.auditPipeline.positionAfterBy', { title: anchorInput.title, cue: cue.label }),
-            basis: cue.tier === 'direct' ? 'explicit' : 'inferred'
-        };
-        return;
-    }
-
-    if (cue.minuteOffset !== undefined) {
-        const mismatch = deltaMs > 12 * 60 * 60 * 1000;
-        if (!mismatch) return;
-        addIssue(
-            finding,
-            'impossible_sequence',
-            'continuity',
-            cue.tier,
-            t('ui.auditPipeline.cueConflictsWithAnchorGap', { cue: cue.label, anchor: anchorLabel.toLowerCase(), title: anchorInput.title })
-        );
-        addEvidence(finding, {
-            source: 'neighbor',
-            detectionSource: 'continuity',
-            tier: cue.tier,
-            label: anchorLabel,
-            snippet: continuityIssueSummary(currentInput.title, anchorInput.title, deltaMs)
-        });
-    }
-}
-
-function pickRelativeContinuityCue(cues: TimelineAuditCue[]): TimelineAuditCue | null {
-    const relevant = cues.filter((cue) => cue.kind === 'relative_offset' || cue.kind === 'continuity');
-    if (relevant.length === 0) return null;
-    return relevant.find((cue) => cue.tier === 'direct' && (cue.dayOffset !== undefined || cue.minuteOffset !== undefined))
-        ?? relevant.find((cue) => cue.dayOffset !== undefined || cue.minuteOffset !== undefined)
-        ?? strongestCue(relevant);
-}
-
-function detectContinuityFindings(inputs: TimelineAuditSceneInput[], findingMap: Map<string, WorkingFinding>, windowSize: number): void {
-    const chronologyEntries = buildChronologyEntries(inputs);
-    const displayPositions = buildChronologyPositionMap(inputs);
-    if (chronologyEntries.length < 2) return;
-
-    const gaps = chronologyEntries
-        .slice(1)
-        .map((entry, index) => entry.input.parsedWhen!.getTime() - chronologyEntries[index].input.parsedWhen!.getTime())
-        .filter((gap) => gap > 0);
-    const sortedGaps = gaps.slice().sort((a, b) => a - b);
-    const baselineGap = sortedGaps[0] ?? 24 * 60 * 60 * 1000;
-    const largeGapThreshold = Math.max(baselineGap * 4, 48 * 60 * 60 * 1000);
-
-    for (let index = 0; index < chronologyEntries.length; index += 1) {
-        const currentEntry = chronologyEntries[index];
-        const currentFinding = findingMap.get(currentEntry.input.path);
-        if (!currentFinding || !currentEntry.input.parsedWhen) continue;
-        const currentRelativeCue = pickRelativeContinuityCue(currentFinding.cues);
-
-        const previousEntry = chronologyEntries[index - 1];
-        const adjacentInDisplay = previousEntry && displayPositions.get(currentEntry.input.path)! - displayPositions.get(previousEntry.input.path)! === 1;
-        if (previousEntry?.input.parsedWhen && adjacentInDisplay) {
-            const deltaMs = currentEntry.input.parsedWhen.getTime() - previousEntry.input.parsedWhen.getTime();
-
-            if (currentRelativeCue?.dayOffset !== undefined) {
-                // Calendar days, not elapsed hours: 23:00 to 08:00 is "the next morning".
-                const deltaDays = calendarDayDelta(previousEntry.input.parsedWhen, currentEntry.input.parsedWhen);
-                const expectedDays = currentRelativeCue.dayOffset;
-                const mismatch = Math.abs(deltaDays - expectedDays) > (currentRelativeCue.tier === 'ambiguous' ? 2 : 0);
-                if (mismatch) {
-                    const issueType: TimelineAuditIssueType = currentRelativeCue.tier === 'direct' && expectedDays <= 1 && deltaDays >= 3
-                        ? 'impossible_sequence'
-                        : 'relative_order_conflict';
-                    addIssue(
-                        currentFinding,
-                        issueType,
-                        'continuity',
-                        currentRelativeCue.tier,
-                        t('ui.auditPipeline.cueConflictsWithCurrentGap', { cue: currentRelativeCue.label, title: previousEntry.input.title })
-                    );
-                    addEvidence(currentFinding, {
-                        source: 'neighbor',
-                        detectionSource: 'continuity',
-                        tier: currentRelativeCue.tier,
-                        label: 'Neighbor chronology',
-                        snippet: continuityIssueSummary(currentEntry.input.title, previousEntry.input.title, deltaMs)
-                    });
-
-                    if (currentFinding.currentWhen && currentRelativeCue.bucket && expectedDays >= 0) {
-                        const suggested = new Date(previousEntry.input.parsedWhen);
-                        suggested.setDate(suggested.getDate() + expectedDays);
-                        suggested.setHours(TIME_BUCKET_HOURS[currentRelativeCue.bucket], 0, 0, 0);
-                        setSuggestion(currentFinding, {
-                            when: suggested,
-                            dateOnly: !whenTextHasClock(currentEntry.input.rawWhen ?? ''),
-                            confidence: currentRelativeCue.tier === 'direct' ? 'high' : 'med',
-                            provenance: 'keyword',
-                            reason: t('ui.auditPipeline.relativeCueAnchoredPrevious', { cue: currentRelativeCue.label }),
-                            source: 'continuity'
-                        });
-                    }
-                    currentFinding.inferredWrittenTimelinePosition = {
-                        label: t('ui.auditPipeline.positionAfterBy', { title: previousEntry.input.title, cue: currentRelativeCue.label }),
-                        basis: currentRelativeCue.tier === 'direct' ? 'explicit' : 'inferred'
-                    };
-                }
-            } else if (currentRelativeCue?.minuteOffset !== undefined) {
-                const mismatch = deltaMs > 12 * 60 * 60 * 1000;
-                if (mismatch) {
-                    addIssue(
-                        currentFinding,
-                        'impossible_sequence',
-                        'continuity',
-                        currentRelativeCue.tier,
-                        t('ui.auditPipeline.cueConflictsWithLargerGap', { cue: currentRelativeCue.label, title: previousEntry.input.title })
-                    );
-                    addEvidence(currentFinding, {
-                        source: 'neighbor',
-                        detectionSource: 'continuity',
-                        tier: currentRelativeCue.tier,
-                        label: 'Neighbor chronology',
-                        snippet: continuityIssueSummary(currentEntry.input.title, previousEntry.input.title, deltaMs)
-                    });
-                }
-            } else if (deltaMs > largeGapThreshold) {
-                const previousFinding = findingMap.get(previousEntry.input.path);
-                const hasJustification = findingHasLargeJumpCue(currentFinding) || (previousFinding ? findingHasLargeJumpCue(previousFinding) : false);
-                if (!hasJustification) {
-                    addIssue(
-                        currentFinding,
-                        'continuity_conflict',
-                        'continuity',
-                        'strong_inference',
-                        t('ui.auditPipeline.largeJumpUnjustified', { title: previousEntry.input.title })
-                    );
-                    addEvidence(currentFinding, {
-                        source: 'neighbor',
-                        detectionSource: 'continuity',
-                        tier: 'strong_inference',
-                        label: 'Neighbor chronology',
-                        snippet: continuityIssueSummary(currentEntry.input.title, previousEntry.input.title, deltaMs)
-                    });
-                }
-            }
-        }
-
-        const previousNarrative = currentEntry.input.manuscriptOrderIndex > 0
-            ? inputs[currentEntry.input.manuscriptOrderIndex - 1]
-            : null;
-        if (
-            currentRelativeCue
-            && previousNarrative
-            && previousNarrative.path !== previousEntry?.input.path
-            && previousNarrative.parsedWhen instanceof Date
-        ) {
-            applyRelativeCueAgainstAnchor(
-                currentFinding,
-                currentEntry.input,
-                currentRelativeCue,
-                previousNarrative,
-                t('ui.auditPipeline.narrativeNeighbor')
-            );
-        }
-
-        const windowStart = Math.max(0, index - windowSize);
-        const windowEnd = Math.min(chronologyEntries.length, index + windowSize + 1);
-        const localTitles = chronologyEntries
-            .slice(windowStart, windowEnd)
-            .filter((entry) => entry.input.path !== currentEntry.input.path)
-            .map((entry) => entry.input.title);
-        if (localTitles.length > 0 && currentFinding.inferredWrittenTimelinePosition === null && currentFinding.cues.length > 0) {
-            const cue = strongestCue(currentFinding.cues.filter((item) => item.kind === 'relative_offset' || item.kind === 'continuity'));
-            if (cue) {
-                currentFinding.inferredWrittenTimelinePosition = {
-                    label: t('ui.auditPipeline.positionRelativeToNearby', { cue: cue.label, title: localTitles[0] }),
-                    basis: cue.tier === 'direct' ? 'explicit' : 'inferred'
-                };
-            }
-        }
+        previous = { input, when, isFlashback };
     }
 }
 
@@ -783,7 +304,7 @@ export function buildTimelineAuditAiPrompt(
     const provisionalWhen = input.rawWhen ?? 'Missing'; // SAFE: prompt must label a genuinely missing provisional date
     const summary = input.summary || 'N/A'; // SAFE: prompt must label an absent optional scene summary
     const synopsis = input.synopsis || 'N/A'; // SAFE: prompt must label an absent optional scene synopsis
-    const body = input.bodyExcerpt || 'N/A'; // SAFE: prompt must label an empty scene body
+    const body = input.body.trim() || 'N/A'; // SAFE: prompt must label an empty scene body
     // Only a book with BCE dates hears about eras, so every other book's prompt is unchanged.
     const bceBook = [input, ...manuscriptInputs].some(entry => typeof entry.rawWhen === 'string' && splitWhenEra(entry.rawWhen).era === 'BCE');
     const eraRule = bceBook ? ' This book has years before the common era: write BCE after any such date (1184-06-14 BCE, 1184-06-14 20:00 BCE).' : '';
@@ -1023,14 +544,12 @@ async function runAiInference(
             finding.aiTimelineRole = parsed.timelineRole;
             summary.checked += 1;
             finding.notes.push(parsed.rationale);
-            finding.detectionSources.add('ai');
 
             for (const quote of parsed.evidenceQuotes) {
                 addEvidence(finding, {
                     source: 'ai',
                     detectionSource: 'ai',
                     tier: parsed.evidenceTier,
-                    label: 'AI evidence',
                     snippet: quote
                 });
             }
@@ -1046,10 +565,7 @@ async function runAiInference(
             }
 
             if (parsed.writtenTimelinePosition) {
-                finding.inferredWrittenTimelinePosition = {
-                    label: parsed.writtenTimelinePosition,
-                    basis: parsed.evidenceTier === 'direct' ? 'explicit' : 'inferred'
-                };
+                finding.aiTimelinePosition = parsed.writtenTimelinePosition;
             }
 
             if (parsed.suggestedWhen) {
@@ -1088,12 +604,7 @@ async function runAiInference(
 }
 
 function finalizeFinding(finding: WorkingFinding): TimelineAuditFinding {
-    const { notes } = finding;
-    const workingCopy: Partial<WorkingFinding> = { ...finding };
-    delete workingCopy.cues;
-    delete workingCopy.notes;
-    delete workingCopy.detectionSources;
-    const baseFinding = workingCopy as Omit<WorkingFinding, 'cues' | 'notes' | 'detectionSources'>;
+    const { notes, ...base } = finding;
     let status: TimelineAuditStatus = finding.whenParseIssue === 'missing_when' ? 'undated' : 'aligned';
     if (finding.issues.some((issue) => issue.severity === 'contradiction')) {
         status = 'contradiction';
@@ -1101,68 +612,31 @@ function finalizeFinding(finding: WorkingFinding): TimelineAuditFinding {
         status = 'warning';
     }
 
-    const hasSuggestion = finding.suggestedWhen instanceof Date && Boolean(finding.suggestedProvenance);
-    const allowedActions: TimelineAuditFinding['allowedActions'] = hasSuggestion
-        ? ['apply', 'keep', 'mark_review']
-        : status === 'aligned' || status === 'undated'
-            ? ['keep']
-            : ['keep', 'mark_review'];
-
-    const unresolved = status === 'warning' || status === 'contradiction';
-
     return {
-        ...baseFinding,
+        ...base,
         status,
-        rationale: notes.filter(Boolean).join(' '),
-        allowedActions,
-        reviewAction: 'keep',
-        unresolved
+        rationale: notes.filter(Boolean).join(' ')
     };
-}
-
-export function sortAuditFindingsForDisplay(a: TimelineAuditFinding, b: TimelineAuditFinding): number {
-    const severityOrder: Record<TimelineAuditStatus, number> = {
-        contradiction: 0,
-        warning: 1,
-        aligned: 2,
-        undated: 2
-    };
-    const severityDelta = severityOrder[a.status] - severityOrder[b.status];
-    if (severityDelta !== 0) return severityDelta;
-
-    const aHasPosition = a.expectedChronologyPosition !== null;
-    const bHasPosition = b.expectedChronologyPosition !== null;
-    if (aHasPosition && bHasPosition) {
-        return (a.expectedChronologyPosition ?? 0) - (b.expectedChronologyPosition ?? 0);
-    }
-    if (aHasPosition && !bHasPosition) return -1;
-    if (!aHasPosition && bHasPosition) return 1;
-    return a.manuscriptOrderIndex - b.manuscriptOrderIndex;
 }
 
 export async function buildTimelineAuditSceneInputs(
     plugin: RadialTimelinePlugin,
-    vault: Vault = plugin.app.vault,
-    excerptChars = DEFAULT_CONFIG.bodyExcerptChars ?? 2600
+    vault: Vault = plugin.app.vault
 ): Promise<TimelineAuditSceneInput[]> {
     const sceneNotes = await loadScopedSceneNotes(plugin, vault);
-    return sceneNotes.map((scene) => {
-        return {
-            file: scene.file,
-            sceneId: scene.sceneId,
-            title: scene.title,
-            path: scene.path,
-            manuscriptOrderIndex: scene.manuscriptOrderIndex,
-            rawWhen: scene.rawWhen,
-            parsedWhen: scene.parsedWhen,
-            whenValid: scene.parsedWhen instanceof Date,
-            whenParseIssue: scene.whenParseIssue,
-            whenConfidence: typeof scene.frontmatter.WhenConfidence === 'string' ? scene.frontmatter.WhenConfidence as TimelineAuditSceneInput['whenConfidence'] : undefined,
-            summary: scene.summary,
-            synopsis: scene.synopsis,
-            bodyExcerpt: excerpt(scene.body, excerptChars)
-        };
-    });
+    return sceneNotes.map((scene) => ({
+        file: scene.file,
+        sceneId: scene.sceneId,
+        title: scene.title,
+        path: scene.path,
+        manuscriptOrderIndex: scene.manuscriptOrderIndex,
+        rawWhen: scene.rawWhen,
+        parsedWhen: scene.parsedWhen,
+        whenParseIssue: scene.whenParseIssue,
+        summary: scene.summary,
+        synopsis: scene.synopsis,
+        body: scene.body
+    }));
 }
 
 export async function runTimelineAuditFromInputs(
@@ -1171,60 +645,42 @@ export async function runTimelineAuditFromInputs(
     plugin?: RadialTimelinePlugin,
     callbacks: TimelineAuditCallbacks = {}
 ): Promise<TimelineAuditResult> {
-    const mergedConfig = { ...DEFAULT_CONFIG, ...config };
-    const chronologyPositionMap = buildChronologyPositionMap(inputs);
     const workingFindings = new Map<string, WorkingFinding>();
     let aiRunSummary: TimelineAuditAiRunSummary | undefined;
 
+    callbacks.onStageChange?.('deterministic');
     for (const input of inputs) {
-        workingFindings.set(input.path, createWorkingFinding(input, chronologyPositionMap));
+        const finding = createWorkingFinding(input);
+        workingFindings.set(input.path, finding);
+        checkUnreadableDate(finding, input);
+        checkDateInText(finding, input);
     }
+    checkBookOrder(inputs, workingFindings);
 
-    if (mergedConfig.runDeterministicPass) {
-        callbacks.onStageChange?.('deterministic');
-        detectDeterministicFindings(inputs, workingFindings);
-    }
-
-    if (callbacks.abortSignal?.aborted) {
-        return buildAuditResult(Array.from(workingFindings.values()).map(finalizeFinding));
-    }
-
-    if (mergedConfig.runContinuityPass) {
-        callbacks.onStageChange?.('continuity');
-        detectContinuityFindings(inputs, workingFindings, mergedConfig.chronologyWindow ?? 2);
-    }
-
-    if (callbacks.abortSignal?.aborted) {
-        return buildAuditResult(Array.from(workingFindings.values()).map(finalizeFinding));
-    }
-
-    if (mergedConfig.runAiInference && plugin) {
+    if (config.runAiInference && plugin && !callbacks.abortSignal?.aborted) {
         callbacks.onStageChange?.('ai');
-        aiRunSummary = await runAiInference(plugin, inputs, workingFindings, callbacks, mergedConfig.aiScope);
+        aiRunSummary = await runAiInference(plugin, inputs, workingFindings, callbacks, config.aiScope);
     }
 
     callbacks.onStageChange?.('complete');
     return buildAuditResult(Array.from(workingFindings.values()).map(finalizeFinding), aiRunSummary);
 }
 
+/** Findings in book order, the order an author reads their scenes in. */
 function buildAuditResult(
     findings: TimelineAuditFinding[],
     aiRunSummary?: TimelineAuditAiRunSummary
 ): TimelineAuditResult {
-    const sorted = findings.slice().sort(sortAuditFindingsForDisplay);
-    const stats = {
-        totalScenes: sorted.length,
-        aligned: sorted.filter((finding) => finding.status === 'aligned').length,
-        warnings: sorted.filter((finding) => finding.status === 'warning').length,
-        contradictions: sorted.filter((finding) => finding.status === 'contradiction').length,
-        missingWhen: sorted.filter((finding) => finding.whenParseIssue === 'missing_when').length
-    };
-
+    const sorted = findings.slice().sort((a, b) => a.manuscriptOrderIndex - b.manuscriptOrderIndex);
     return {
         findings: sorted,
-        stats,
-        appliedSuggestionCount: sorted.filter((finding) => finding.reviewAction === 'apply').length,
-        unresolvedCount: sorted.filter((finding) => finding.unresolved).length,
+        stats: {
+            totalScenes: sorted.length,
+            aligned: sorted.filter((finding) => finding.status === 'aligned').length,
+            warnings: sorted.filter((finding) => finding.status === 'warning').length,
+            contradictions: sorted.filter((finding) => finding.status === 'contradiction').length,
+            missingWhen: sorted.filter((finding) => finding.whenParseIssue === 'missing_when').length
+        },
         aiRunSummary
     };
 }
@@ -1234,6 +690,6 @@ export async function runAuditPipeline(
     config: TimelineAuditPipelineConfig,
     callbacks: TimelineAuditCallbacks = {}
 ): Promise<TimelineAuditResult> {
-    const inputs = await buildTimelineAuditSceneInputs(plugin, plugin.app.vault, config.bodyExcerptChars);
+    const inputs = await buildTimelineAuditSceneInputs(plugin, plugin.app.vault);
     return runTimelineAuditFromInputs(inputs, config, plugin, callbacks);
 }

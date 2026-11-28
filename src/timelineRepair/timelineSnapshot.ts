@@ -43,11 +43,14 @@ export interface TimelineSnapshot {
     displayLabel: string;
     /** Which tool captured this restore point. Absent on schema-1 files (scaffold). */
     tool?: 'scaffold' | 'audit';
-    /** Scaffold pipeline settings at capture time. Absent for audit snapshots. */
+    /**
+     * The Scaffold's spacing at capture time. Absent for audit snapshots.
+     * Snapshots from before 8.5 also carry the two options that existed then.
+     */
     config?: {
         patternPreset: string;
-        preserveAuthoredDates: boolean;
-        useTextCues: boolean;
+        preserveAuthoredDates?: boolean;
+        useTextCues?: boolean;
     };
     entries: TimelineSnapshotEntry[];
 }

@@ -82,13 +82,29 @@ See [Import a manuscript](Onboard-Existing-Manuscript) for Scrivener export inst
 <a name="timeline-order"></a>
 ## Timeline date scaffold
 
-Opens Timeline Date Scaffold, an optional tool for assigning provisional `When` dates in story order. No AI is involved. Chronologue already keeps undated scenes with their narrative neighbors, so scaffolding is not required to use it.
+Opens **Timeline Date Scaffold**. It fills in a `When` date for each scene that has none. It uses no AI. You do not need it to use Chronologue, which already keeps an undated scene beside the scene before it.
 
-<p align="center"><img src="images/panel-timeline-order.png" alt="Timeline date scaffold command panel" width="560"></p>
+<p align="center"><img src="images/panel-timeline-order.png" alt="Timeline Date Scaffold listing the scenes of Pride and Prejudice with their dates, with Ripple on and several scenes marked shifted" width="560"></p>
 
-The wizard helps you normalize `When` values in manuscript order, then review the proposed timeline before writing changes back to frontmatter. It supports scaffold-based chronology setup, anchor date and time selection, time-bucket adjustments (morning/afternoon/evening/night), ripple mode for cascading changes, needs-review filtering, and undo/redo before applying.
+**Pick the spacing.** Choose one scene per day, two to four times of day, or one scene per week. Each new date continues from the dated scene before it. Scenes that already have a date keep it. A new date after a flashback continues from the main story.
 
-Use [Timeline date audit](#timeline-audit) to review chronology and continuity findings.
+A book with no dates at all also asks for the date and time of the first scene.
+
+**Check the list.** Every scene is listed in book order with the date it will have. A scene marked **new** gets a date. On any row you can:
+
+*   move the scene one day earlier or later with the arrows;
+*   set morning, afternoon, evening or night;
+*   open the clock icon to see the scene's earlier dates and put one back.
+
+A scene dated before the scene ahead of it is marked **needs review**. Click **Needs review** to list only those.
+
+**Ripple.** Turn on **Ripple** when a whole stretch of the story should move. Move one scene to another day, and every later scene moves by the same number of days. Each keeps its own time of day. Flashbacks stay where they are. Changing a time within the same day moves only that scene.
+
+**Apply.** **Apply** writes the dates and saves a snapshot of the dates it replaced. **Restore Last Snapshot** puts them back. It skips a scene whose date you have changed since.
+
+A date written as a day, such as `1811-11-16`, stays a day. The Scaffold adds a time only when you pick one.
+
+Use [Timeline date audit](#timeline-audit) to check the dates a book already has.
 
 Related: [Chronologue Mode](Chronologue-Mode).
 
@@ -97,15 +113,25 @@ Related: [Chronologue Mode](Chronologue-Mode).
 <a name="timeline-audit"></a>
 ## Timeline date audit
 
-Opens the Timeline Date Audit panel.
+Opens **Timeline Date Audit**. It lists the scenes whose `When` date needs a look.
 
-<p align="center"><img src="images/panel-timeline-audit.webp" alt="Timeline date audit panel" width="560"></p>
+<p align="center"><img src="images/panel-timeline-audit.png" alt="Timeline Date Audit listing four scenes that need a look, one open with a quoted line from its text and an accepted suggested date" width="560"></p>
 
-Surfaces contradictions, invalid dates, summary/body disagreement, continuity problems, and unresolved findings. Undated scenes remain visible in their Chronologue display order and have their own **Undated** count and filter; a blank `When` alone is not a warning or an unresolved problem. The panel shows overview stats, finding filters, and finding cards with evidence and suggested actions.
+**Without AI, it reports three things:**
 
-You can audit a partially dated or completely undated book without scaffolding it first. Relative-time checks do not skip across undated scenes to assume a calendar interval, and a date without a clock time is not checked as though noon were authored. Optional AI can examine undated scenes, but should leave their dates unset when the text does not support one. Changes are written only when you accept and apply a suggestion.
+*   **A date it cannot read**, such as `sometime after the ball`.
+*   **A scene dated before the scene ahead of it in the book.** A flashback is expected to jump, so it is left alone. A date with no time is a day: a scene later that same day is in order.
+*   **A different full date in the scene's text.** If the text says "November 18, 1811" and `When` is another day, the audit quotes the line and suggests that date.
 
-The audit includes a deterministic pass and can optionally run a continuity pass. AI findings appear alongside deterministic findings for review. From the panel you can filter findings by issue type, inspect evidence, mark items for review, apply accepted fixes where supported, and rerun the audit after changes.
+A scene with no `When` is counted in the header and is never a problem. You can audit a book that is only partly dated.
+
+**The AI scan is optional.** It reads each scene's text and checks the date against the wording: "the next morning", a memory, a flashback. Choose **Scenes that need a look** or **Whole book**, then click **Run AI scan**. **Stop scan** ends it and keeps nothing from it. It uses the AI provider in [Settings](Settings).
+
+**Accept dates one scene at a time.** Open a scene's row to see what was found and the words it was found in. If the row has a suggested date, click **Use this date**. **Open scene** opens the note.
+
+**Apply.** **Apply accepted dates** writes only the dates you accepted and saves a snapshot first. To put them back, use **Restore Last Snapshot** in [Timeline date scaffold](#timeline-order).
+
+**Check again** runs the audit again after you edit your notes.
 
 Related: [Timeline date scaffold](#timeline-order), [Chronologue Mode](Chronologue-Mode).
 

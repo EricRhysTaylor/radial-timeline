@@ -3,8 +3,9 @@
  * Copyright (c) 2025 Eric Rhys Taylor
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  *
- * Timeline Repair Wizard - Frontmatter Writer
- * Updates author-facing dates; provenance is recorded in the change-log sidecar.
+ * When writer
+ * The one place that writes a scene's `When` for the date tools and the
+ * Chronologue drag. Each write is recorded in the When change log.
  */
 
 import type { App } from 'obsidian';
@@ -21,27 +22,6 @@ import { formatWhenForYaml, formatWhenDate, toRawWhenValue } from '../utils/date
 class WhenChangedSinceReview extends Error {}
 
 // ============================================================================
-// Date Formatting
-// ============================================================================
-
-/**
- * Format duration in milliseconds to a human-readable string.
- */
-function formatDurationForYaml(durationMs: number): string {
-    const minutes = Math.floor(durationMs / 60000);
-    const hours = Math.floor(minutes / 60);
-    const days = Math.floor(hours / 24);
-    
-    if (days > 0) {
-        return `${days}d ${hours % 24}h`;
-    }
-    if (hours > 0) {
-        return `${hours}h ${minutes % 60}m`;
-    }
-    return `${minutes}m`;
-}
-
-// ============================================================================
 // Update Preparation
 // ============================================================================
 
@@ -50,40 +30,19 @@ export function formatUpdateWhen(update: FrontmatterUpdate): string {
     return update.dateOnly ? formatWhenDate(update.when) : formatWhenForYaml(update.when);
 }
 
-/**
- * Prepare frontmatter updates from session entries.
- * Only includes entries that have actual changes.
- */
+/** One update for each scene whose date the review changes. */
 export function prepareUpdates(session: SessionDiffModel): FrontmatterUpdate[] {
-    const updates: FrontmatterUpdate[] = [];
-
-    for (const entry of session.entries) {
-        if (!entry.isChanged) continue;
-
-        const effectiveWhen = getEffectiveWhen(entry);
-
-        const update: FrontmatterUpdate = {
+    return session.entries
+        .filter(entry => entry.isChanged)
+        .map(entry => ({
             file: entry.file,
-            when: effectiveWhen,
+            when: getEffectiveWhen(entry),
             dateOnly: keepsDateOnly(entry),
-            // A date a past scaffold wrote is still machine-made after a Ripple
-            // shift. Logging it as authored would pin it against the next Ripple.
-            whenSource: entry.source === 'authored' && entry.stampedWhenSource
-                ? entry.stampedWhenSource
-                : entry.source,
+            // A scene's own date is never written back. One that changed was
+            // moved by Ripple, which the author turned on: their change.
+            whenSource: entry.source === 'authored' ? 'manual' : entry.source,
             expectedWhenRaw: entry.originalWhenRaw ?? null // SAFE: a scene with no When is expected to still have none
-        };
-
-        // Add duration if present
-        if (entry.proposedDuration !== undefined) {
-            update.duration = entry.proposedDuration;
-            update.durationOngoing = entry.durationOngoing;
-        }
-
-        updates.push(update);
-    }
-
-    return updates;
+        }));
 }
 
 // ============================================================================
@@ -93,29 +52,20 @@ export function prepareUpdates(session: SessionDiffModel): FrontmatterUpdate[] {
 export interface WriteOptions {
     /** Tool attribution recorded in the When change log (default 'scaffold') */
     logTool?: WhenChangeRecord['tool'];
-
-    /** Progress callback */
-    onProgress?: (current: number, total: number, fileName: string) => void;
-
-    /** Abort signal */
-    abortSignal?: AbortSignal;
 }
 
 /**
- * Write frontmatter updates to files.
+ * Write each update's `When` into its scene, one note at a time.
  * Uses Obsidian's processFrontMatter for atomic updates.
  *
- * Only author-facing fields are ever written: `When`, and `Duration` when a
- * duration is proposed. Provenance lives in the When change log sidecar, not
- * in the author's YAML.
+ * `When` is the only property written. Where the date came from goes in the
+ * When change log, never in the author's YAML.
  */
 export async function writeFrontmatterUpdates(
     app: App,
     updates: FrontmatterUpdate[],
     options: WriteOptions = {}
 ): Promise<FrontmatterWriteResult> {
-    const opts = options;
-
     const result: FrontmatterWriteResult = {
         success: 0,
         failed: 0,
@@ -124,18 +74,8 @@ export async function writeFrontmatterUpdates(
     };
 
     const changeRecords: WhenChangeRecord[] = [];
-    
-    for (let i = 0; i < updates.length; i++) {
-        const update = updates[i];
-        
-        // Check for abort
-        if (opts.abortSignal?.aborted) {
-            break;
-        }
-        
-        // Progress callback
-        opts.onProgress?.(i + 1, updates.length, update.file.basename);
-        
+
+    for (const update of updates) {
         try {
             let previousWhen: string | null = null;
             const nextWhen = formatUpdateWhen(update);
@@ -155,15 +95,7 @@ export async function writeFrontmatterUpdates(
                     ? prior
                     : (typeof prior === 'number' || typeof prior === 'boolean' ? String(prior) : null);
 
-                // Update When field
                 fmObj['When'] = nextWhen;
-
-                // Duration (author-facing field)
-                if (update.duration !== undefined) {
-                    fmObj['Duration'] = update.durationOngoing
-                        ? 'ongoing'
-                        : formatDurationForYaml(update.duration);
-                }
             });
             
             result.success++;
@@ -175,7 +107,7 @@ export async function writeFrontmatterUpdates(
                 prev: previousWhen,
                 next: nextWhen,
                 source: update.whenSource,
-                tool: opts.logTool ?? 'scaffold' // SAFE: the audit modal and Chronologue drag pass their own tool; every other caller is the scaffold path, so the change log records it accurately
+                tool: options.logTool ?? 'scaffold' // SAFE: the audit modal and Chronologue drag pass their own tool; every other caller is the scaffold path, so the change log records it accurately
             });
         } catch (error) {
             if (error instanceof WhenChangedSinceReview) {
@@ -199,27 +131,4 @@ export async function writeFrontmatterUpdates(
     }
 
     return result;
-}
-
-// ============================================================================
-// Convenience Functions
-// ============================================================================
-
-/**
- * Write all changes from a session to files.
- */
-export async function writeSessionChanges(
-    app: App,
-    session: SessionDiffModel,
-    options: WriteOptions = {}
-): Promise<FrontmatterWriteResult> {
-    const updates = prepareUpdates(session);
-    return writeFrontmatterUpdates(app, updates, options);
-}
-
-/**
- * Get a summary of changes for display.
- */
-export function getChangeSummary(session: SessionDiffModel): { totalChanges: number } {
-    return { totalChanges: prepareUpdates(session).length };
 }

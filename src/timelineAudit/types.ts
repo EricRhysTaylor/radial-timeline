@@ -3,50 +3,53 @@
  * Copyright (c) 2025 Eric Rhys Taylor
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  *
- * Timeline Auditor - Core Types
+ * Timeline Date Audit - Core Types
  */
 
 import type { TFile } from 'obsidian';
 import type { WhenConfidence, WhenSource } from '../timelineRepair/types';
 
+/**
+ * What a finding says about a scene's date.
+ *
+ * The first three are found without AI and are facts: the date cannot be
+ * read, the scene is dated before the one ahead of it in the book, or the
+ * text names a different date. The rest come only from the AI scan, which
+ * reads the scene's wording.
+ */
 export type TimelineAuditIssueType =
-    | 'missing_when'
     | 'invalid_when'
+    | 'out_of_order'
+    | 'date_in_text'
     | 'time_of_day_conflict'
     | 'relative_order_conflict'
     | 'continuity_conflict'
-    | 'impossible_sequence'
-    | 'summary_body_disagree'
     | 'ambiguous_time_signal'
     | 'insufficient_evidence';
 
 export type TimelineAuditEvidenceTier = 'direct' | 'strong_inference' | 'ambiguous';
 
-export type TimelineAuditEvidenceSource = 'summary' | 'synopsis' | 'body' | 'neighbor' | 'ai';
+export type TimelineAuditEvidenceSource = 'summary' | 'synopsis' | 'body' | 'ai';
 
-export type TimelineAuditDetectionSource = 'deterministic' | 'continuity' | 'ai';
+export type TimelineAuditDetectionSource = 'deterministic' | 'ai';
 
 export type TimelineAuditStatus = 'aligned' | 'undated' | 'warning' | 'contradiction';
 
-export type TimelineAuditReviewAction = 'apply' | 'keep' | 'mark_review';
+/** `apply`: the author accepted the suggested date. `keep`: the scene's date stays as it is. */
+export type TimelineAuditReviewAction = 'apply' | 'keep';
 
-export type TimelineAuditAction = TimelineAuditReviewAction;
-
-export type TimelineAuditTimeBucket = 'morning' | 'afternoon' | 'evening' | 'night';
-
-export type TimelineAuditAiScopeMode = 'manuscript' | 'range' | 'marked' | 'focused';
+/** Which scenes an AI scan reads: every scene, or the ones the audit flagged. */
+export type TimelineAuditAiScopeMode = 'manuscript' | 'flagged';
 
 export type TimelineAuditAiTimelineRole = 'mainline' | 'flashback' | 'flash_forward' | 'parallel' | 'unclear';
 
 /**
- * Explicit scene queue for an AI chronology pass. Manuscript mode reads every
- * scoped scene; every narrower mode carries the exact vault paths to read.
+ * The scenes an AI scan reads. `manuscript` reads every scene; `flagged`
+ * carries the exact vault paths to read.
  */
 export interface TimelineAuditAiScope {
     mode: TimelineAuditAiScopeMode;
     paths?: string[];
-    startScene?: number;
-    endScene?: number;
 }
 
 export interface TimelineAuditAiRunSummary {
@@ -57,19 +60,6 @@ export interface TimelineAuditAiRunSummary {
     failed: number;
 }
 
-export interface TimelineAuditCue {
-    kind: 'time_of_day' | 'relative_offset' | 'absolute_date' | 'continuity';
-    label: string;
-    source: TimelineAuditEvidenceSource;
-    tier: TimelineAuditEvidenceTier;
-    bucket?: TimelineAuditTimeBucket;
-    dayOffset?: number;
-    minuteOffset?: number;
-    absoluteWhen?: Date;
-    normalizedText?: string;
-    snippet: string;
-}
-
 export interface TimelineAuditSceneInput {
     file: TFile;
     sceneId: string;
@@ -78,19 +68,17 @@ export interface TimelineAuditSceneInput {
     manuscriptOrderIndex: number;
     rawWhen: string | null;
     parsedWhen: Date | null;
-    whenValid: boolean;
     whenParseIssue: 'missing_when' | 'invalid_when' | null;
-    whenConfidence?: WhenConfidence;
     summary: string;
     synopsis: string;
-    bodyExcerpt: string;
+    /** The scene's whole text, without its frontmatter. */
+    body: string;
 }
 
 export interface TimelineAuditEvidence {
     source: TimelineAuditEvidenceSource;
     detectionSource: TimelineAuditDetectionSource;
     tier: TimelineAuditEvidenceTier;
-    label: string;
     snippet: string;
 }
 
@@ -100,11 +88,6 @@ export interface TimelineAuditIssue {
     tier: TimelineAuditEvidenceTier;
     detectionSource: TimelineAuditDetectionSource;
     summary: string;
-}
-
-export interface TimelineAuditWrittenPosition {
-    label: string;
-    basis: 'explicit' | 'inferred' | 'unknown';
 }
 
 export interface TimelineAuditSuggestion {
@@ -124,11 +107,9 @@ export interface TimelineAuditFinding {
     manuscriptOrderIndex: number;
     currentWhenRaw: string | null;
     currentWhen: Date | null;
-    whenValid: boolean;
     whenParseIssue: 'missing_when' | 'invalid_when' | null;
-    currentWhenConfidence?: WhenConfidence;
-    expectedChronologyPosition: number | null;
-    inferredWrittenTimelinePosition: TimelineAuditWrittenPosition | null;
+    /** Where the AI scan places the scene in the story, in its own words. */
+    aiTimelinePosition: string | null;
     status: TimelineAuditStatus;
     issues: TimelineAuditIssue[];
     evidence: TimelineAuditEvidence[];
@@ -137,9 +118,7 @@ export interface TimelineAuditFinding {
     suggestedDateOnly?: boolean;
     suggestedConfidence: WhenConfidence | null;
     suggestedProvenance: WhenSource | null;
-    allowedActions: TimelineAuditAction[];
     reviewAction: TimelineAuditReviewAction;
-    unresolved: boolean;
     aiSuggested: boolean;
     /** True when this scene returned a valid response in the latest AI pass. */
     aiChecked?: boolean;
@@ -157,17 +136,11 @@ export interface TimelineAuditStats {
 export interface TimelineAuditResult {
     findings: TimelineAuditFinding[];
     stats: TimelineAuditStats;
-    appliedSuggestionCount: number;
-    unresolvedCount: number;
     aiRunSummary?: TimelineAuditAiRunSummary;
 }
 
 export interface TimelineAuditPipelineConfig {
-    runDeterministicPass: boolean;
-    runContinuityPass: boolean;
     runAiInference: boolean;
-    bodyExcerptChars?: number;
-    chronologyWindow?: number;
     aiScope?: TimelineAuditAiScope;
 }
 
@@ -183,7 +156,7 @@ export interface TimelineAuditAiResponse {
 }
 
 export interface TimelineAuditCallbacks {
-    onStageChange?: (stage: 'deterministic' | 'continuity' | 'ai' | 'complete') => void;
+    onStageChange?: (stage: 'deterministic' | 'ai' | 'complete') => void;
     onAiQueue?: (total: number) => void;
     onAiProgress?: (current: number, total: number, sceneName: string) => void;
     abortSignal?: AbortSignal;

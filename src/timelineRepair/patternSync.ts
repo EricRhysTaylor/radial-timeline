@@ -3,15 +3,16 @@
  * Copyright (c) 2025 Eric Rhys Taylor
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  *
- * Timeline Repair Wizard - Pattern Sync
- * Deterministic baseline timeline assignment based on manuscript order.
+ * Timeline Date Scaffold - Pattern fill
+ * Proposes a date for each undated scene, spaced by a pattern, in manuscript
+ * order. A scene that has a date keeps it.
  */
 
 import type { TFile } from 'obsidian';
 import type { TimelineItem } from '../types';
-import { parseWhenField } from '../utils/date';
-import type { ScaffoldStamp } from './whenChangeLog';
+import { findFlashbacks } from './flashbacks';
 import { flagTemporalIssues } from './temporalFlags';
+import { whenTextHasClock } from '../utils/whenFormat';
 import {
     type PatternPresetId,
     type RepairSceneEntry,
@@ -21,36 +22,12 @@ import {
     formatFlashbackDelta
 } from './types';
 
-/**
- * Resolve a machine stamp for a scene from the change-log-derived map —
- * frontmatter carries no plugin bookkeeping. The stamp only holds if the
- * scene's current When still equals the value the machine wrote; a hand-edit
- * in the file returns ownership to the author.
- */
-function resolveScaffoldStamp(
-    path: string,
-    originalWhen: Date | null,
-    stamps: Map<string, ScaffoldStamp> | undefined
-): 'pattern' | 'keyword' | 'ai' | undefined {
-    if (!stamps || !originalWhen) return undefined;
-    const stamp = stamps.get(path);
-    if (!stamp) return undefined;
-    const logged = parseWhenField(stamp.next);
-    if (!logged || logged.getTime() !== originalWhen.getTime()) return undefined;
-    return stamp.source;
-}
-
 // ============================================================================
 // Pattern Generators
 // ============================================================================
 
 /**
- * Get the next date based on pattern preset.
- * 
- * @param currentDate - Current date in the sequence
- * @param beatIndex - Current beat index (for multi-beat patterns)
- * @param presetId - The pattern preset to use
- * @returns Object with next date and updated beat index
+ * The date after `currentDate` in a pattern, and the beat it lands on.
  */
 function getNextPatternDate(
     currentDate: Date,
@@ -59,43 +36,34 @@ function getNextPatternDate(
 ): { date: Date; beatIndex: number } {
     const result = new Date(currentDate);
     const pattern = SCAFFOLD_PATTERNS[presetId];
-    
+
     if (pattern.type === 'interval') {
-        if (presetId === 'weekly') {
-            result.setDate(result.getDate() + 7);
-        } else {
-            // default to daily
-            result.setDate(result.getDate() + 1);
-        }
+        result.setDate(result.getDate() + (presetId === 'weekly' ? 7 : 1));
         return { date: result, beatIndex: 0 };
     }
-    
+
     // Cycle pattern
     const nextBeat = (beatIndex + 1) % pattern.sequence.length;
     const bucket = pattern.sequence[nextBeat];
     result.setHours(TIME_BUCKET_HOURS[bucket], 0, 0, 0);
-    
+
     // If we wrapped around, advance the day
     if (nextBeat === 0) {
         result.setDate(result.getDate() + 1);
     }
-    
+
     return { date: result, beatIndex: nextBeat };
 }
 
 /**
- * Get the initial beat index for a given anchor date and preset.
- * Determines which beat in the cycle the anchor falls on based on its hour.
+ * Which beat of a cycle pattern a date falls on, from its hour. A date whose
+ * time of day is not in the cycle counts as the first beat.
  */
-export function getInitialBeatIndex(anchorDate: Date, presetId: PatternPresetId): number {
+function getInitialBeatIndex(anchorDate: Date, presetId: PatternPresetId): number {
     const pattern = SCAFFOLD_PATTERNS[presetId];
     if (pattern.type === 'interval') return 0;
-    
-    const bucket = detectTimeBucket(anchorDate);
-    const index = pattern.sequence.indexOf(bucket);
-    
-    // If exact bucket not in sequence, default to 0, or could do a closest match, 
-    // but returning 0 is safe.
+
+    const index = pattern.sequence.indexOf(detectTimeBucket(anchorDate));
     return index >= 0 ? index : 0;
 }
 
@@ -104,27 +72,11 @@ export function getInitialBeatIndex(anchorDate: Date, presetId: PatternPresetId)
 // ============================================================================
 
 export interface PatternSyncOptions {
-    /** The anchor date to start the pattern from (fallback when no authored dates) */
+    /** Where the pattern starts when no scene in the book has a date. Unused once any scene has one. */
     anchorWhen: Date;
-
-    /** Which scene index to anchor (usually 0) */
-    anchorSceneIndex?: number;
 
     /** The pattern preset to use */
     patternPreset: PatternPresetId;
-
-    /**
-     * When true, scenes with a parsable existing When are preserved as anchors;
-     * the pattern walk fills only the gaps between them.
-     */
-    preserveAuthoredDates?: boolean;
-
-    /**
-     * Machine-write stamps derived from the When change log (see
-     * buildScaffoldStampMap). Marks preserved dates that a previous scaffold
-     * apply wrote, so Ripple may still shift them.
-     */
-    scaffoldStamps?: Map<string, ScaffoldStamp>;
 }
 
 export interface PatternSyncInput {
@@ -134,126 +86,109 @@ export interface PatternSyncInput {
 }
 
 /**
- * Pattern Sync
- * 
- * Assigns When dates to scenes sequentially based on manuscript order
- * using a deterministic pattern. This creates a clean temporal baseline
- * that can be optionally refined by simple text cues.
- * 
- * Guarantees:
- * - Extremely fast (no text parsing, no API calls)
- * - Deterministic output for same input
- * - Every scene gets a When date
- * - Chronologue immediately becomes usable
- * 
- * @param scenes - Scenes in manuscript order with file references
- * @param options - Pattern configuration
- * @returns Array of RepairSceneEntry with pattern-assigned dates
+ * Propose a date for every scene, in manuscript order.
+ *
+ * A scene that has a readable When keeps it. Undated scenes are filled by
+ * walking the pattern forward from the dated scene before them, passing over
+ * flashbacks. Scenes before the first dated scene step back one day each from
+ * it. A book with no dated scene starts at `anchorWhen`.
+ *
+ * No text is read and the result is the same for the same input.
  */
 export function runPatternSync(
     scenes: PatternSyncInput[],
     options: PatternSyncOptions
 ): RepairSceneEntry[] {
-    const { anchorWhen, patternPreset, anchorSceneIndex = 0, preserveAuthoredDates = false, scaffoldStamps } = options;
+    const { anchorWhen, patternPreset } = options;
 
     if (scenes.length === 0) {
         return [];
     }
 
-    // Pass 1: parse original When for every scene so we can identify anchors.
+    // Pass 1: read each scene's own When.
     type ParsedScene = PatternSyncInput & {
         originalWhen: Date | null;
         originalWhenRaw?: string;
+        /** The author wrote this scene's date as a day with no clock time. */
+        dateOnly: boolean;
     };
     const parsed: ParsedScene[] = scenes.map(s => {
-        const result: ParsedScene = { ...s, originalWhen: null };
+        const result: ParsedScene = { ...s, originalWhen: null, dateOnly: false };
         const when = s.scene.when;
         // `date` carries the When exactly as the author wrote it.
         const raw = typeof s.scene.date === 'string' ? s.scene.date.trim() : '';
         if (raw) result.originalWhenRaw = raw;
         if (when instanceof Date && !isNaN(when.getTime())) {
             result.originalWhen = when;
-        } else if (typeof when === 'string') {
-            result.originalWhenRaw = when;
-            const p = parseWhenField(when);
-            if (p) result.originalWhen = p;
+            result.dateOnly = raw !== '' && !whenTextHasClock(raw);
         }
         return result;
     });
 
-    // Authored anchor indices, in manuscript order (only when preserve mode is on
-    // and the date actually parsed).
-    const authoredIndices = preserveAuthoredDates
-        ? parsed.flatMap((p, i) => (p.originalWhen ? [i] : []))
-        : [];
+    type Proposal = { when: Date; dateOnly: boolean; source: 'pattern' | 'authored' };
+    const proposed: Proposal[] = new Array<Proposal>(scenes.length);
+    // A pattern that counts whole days from a day gives days. One that names
+    // times of day gives each scene a time.
+    const countsWholeDays = SCAFFOLD_PATTERNS[patternPreset].type === 'interval';
 
-    // Build proposedWhen + source for every scene.
-    const proposed: Array<{ when: Date; source: 'pattern' | 'authored' }> = new Array<{ when: Date; source: 'pattern' | 'authored' }>(scenes.length);
+    // A flashback belongs to another period of the story. New dates continue
+    // the main story, so they are counted from the dated scenes that are not
+    // flashbacks. When every dated scene reads as a flashback there is no main
+    // story to tell apart, and each dated scene is a start.
+    const flashbackDeltas = findFlashbacks(parsed.map(p => p.originalWhen));
+    const datedIndices = parsed.flatMap((p, i) => (p.originalWhen ? [i] : []));
+    const mainStory = datedIndices.filter(i => flashbackDeltas[i] === null);
+    const starts = mainStory.length > 0 ? mainStory : datedIndices;
 
-    if (authoredIndices.length === 0) {
-        // No authored anchors (or preserve mode off) — legacy walk from configured anchor.
-        let beatIndex = getInitialBeatIndex(anchorWhen, patternPreset);
-        let currentDate = new Date(anchorWhen);
-        for (let i = 0; i < scenes.length; i++) {
-            if (i === anchorSceneIndex) {
-                proposed[i] = { when: new Date(anchorWhen), source: 'pattern' };
-                currentDate = new Date(anchorWhen);
-                beatIndex = getInitialBeatIndex(anchorWhen, patternPreset);
-            } else if (i < anchorSceneIndex) {
-                const offset = anchorSceneIndex - i;
-                const d = new Date(anchorWhen);
-                d.setDate(d.getDate() - offset);
-                proposed[i] = { when: d, source: 'pattern' };
-            } else {
-                const next = getNextPatternDate(currentDate, beatIndex, patternPreset);
-                proposed[i] = { when: next.date, source: 'pattern' };
-                beatIndex = next.beatIndex;
-                currentDate = next.date;
-            }
+    /**
+     * Fill the undated scenes from `from` to `to - 1` by walking the pattern
+     * forward from `start`. A dated scene in between keeps its date and does
+     * not take a step of the pattern.
+     */
+    const walkForward = (start: Date, startDateOnly: boolean, from: number, to: number): void => {
+        let beatIndex = getInitialBeatIndex(start, patternPreset);
+        let currentDate = new Date(start);
+        for (let i = from; i < to; i++) {
+            if (parsed[i].originalWhen) continue;
+            const next = getNextPatternDate(currentDate, beatIndex, patternPreset);
+            proposed[i] = { when: next.date, dateOnly: startDateOnly && countsWholeDays, source: 'pattern' };
+            beatIndex = next.beatIndex;
+            currentDate = next.date;
         }
+    };
+
+    for (const idx of datedIndices) {
+        proposed[idx] = { when: new Date(parsed[idx].originalWhen as Date), dateOnly: parsed[idx].dateOnly, source: 'authored' };
+    }
+
+    if (starts.length === 0) {
+        // No scene has a date: the first scene takes the anchor.
+        proposed[0] = { when: new Date(anchorWhen), dateOnly: false, source: 'pattern' };
+        walkForward(anchorWhen, false, 1, scenes.length);
     } else {
-        // Anchored gap-fill: every authored scene keeps its date; the walker
-        // restarts at each anchor and fills forward to the next anchor (or end).
-        for (const idx of authoredIndices) {
-            proposed[idx] = { when: new Date(parsed[idx].originalWhen as Date), source: 'authored' };
+        // Undated scenes before the first start: one day earlier each.
+        const first = parsed[starts[0]];
+        let daysBack = 0;
+        for (let i = starts[0] - 1; i >= 0; i--) {
+            if (parsed[i].originalWhen) continue;
+            daysBack += 1;
+            const d = new Date(first.originalWhen as Date);
+            d.setDate(d.getDate() - daysBack);
+            proposed[i] = { when: d, dateOnly: first.dateOnly, source: 'pattern' };
         }
 
-        // Scenes before the first anchor: walk backward from it.
-        const firstAnchor = authoredIndices[0];
-        const firstAnchorDate = parsed[firstAnchor].originalWhen as Date;
-        for (let i = firstAnchor - 1; i >= 0; i--) {
-            const offset = firstAnchor - i;
-            const d = new Date(firstAnchorDate);
-            d.setDate(d.getDate() - offset);
-            proposed[i] = { when: d, source: 'pattern' };
-        }
-
-        // Walk forward between consecutive anchors and after the last anchor.
-        for (let a = 0; a < authoredIndices.length; a++) {
-            const startIdx = authoredIndices[a];
-            const endIdx = a + 1 < authoredIndices.length ? authoredIndices[a + 1] : scenes.length;
-            if (endIdx <= startIdx + 1) continue;
-
-            const startDate = parsed[startIdx].originalWhen as Date;
-            let beatIndex = getInitialBeatIndex(startDate, patternPreset);
-            let currentDate = new Date(startDate);
-            for (let i = startIdx + 1; i < endIdx; i++) {
-                const next = getNextPatternDate(currentDate, beatIndex, patternPreset);
-                proposed[i] = { when: next.date, source: 'pattern' };
-                beatIndex = next.beatIndex;
-                currentDate = next.date;
-            }
+        // Undated scenes after each start, up to the next start.
+        for (let a = 0; a < starts.length; a++) {
+            const start = parsed[starts[a]];
+            const end = a + 1 < starts.length ? starts[a + 1] : scenes.length;
+            walkForward(start.originalWhen as Date, start.dateOnly, starts[a] + 1, end);
         }
     }
 
     // Pass 2: build entries.
     const entries: RepairSceneEntry[] = parsed.map((p, i) => {
         const slot = proposed[i];
-        const proposedWhen = slot.when;
-        const isChanged = slot.source === 'authored'
-            ? false
-            : (p.originalWhen === null || proposedWhen.getTime() !== p.originalWhen.getTime());
-
+        const flashbackDelta = flashbackDeltas[i];
         return {
             scene: p.scene,
             file: p.file,
@@ -261,68 +196,27 @@ export function runPatternSync(
 
             originalWhen: p.originalWhen,
             originalWhenRaw: p.originalWhenRaw,
-            proposedWhen,
+            proposedWhen: slot.when,
+            proposedDateOnly: slot.dateOnly,
             editedWhen: null,
 
             source: slot.source,
-            stampedWhenSource: resolveScaffoldStamp(p.file.path, p.originalWhen, scaffoldStamps),
-            confidence: 'high',
 
             needsReview: false,
             hasBackwardTime: false,
             hasLargeGap: false,
-            isFlashback: false,
-            isChanged
+            // A flashback is expected to jump in time: it is not flagged as
+            // running backward, and Ripple leaves it where it is.
+            isFlashback: flashbackDelta !== null,
+            ...(flashbackDelta !== null ? { flashbackLabel: formatFlashbackDelta(flashbackDelta) } : {}),
+            // A dated scene keeps its date; an undated one gets the pattern's.
+            isChanged: slot.source === 'pattern'
         };
     });
 
-    detectFlashbacks(entries);
     flagTemporalIssues(entries, entry => entry.proposedWhen);
 
     return entries;
-}
-
-/**
- * Mark scenes whose original (authored) When is far away in time from the
- * authored dates around them in manuscript order. These are typically narrative
- * flashbacks (or flash-forwards) where the time jump is intentional and should
- * not be flagged as a backward-time error.
- *
- * Heuristic: window-based median. For each entry with a parsable originalWhen,
- * collect the years of up to 5 authored neighbors on each side; if this entry's
- * year differs from the median by FLASHBACK_YEAR_THRESHOLD or more, it's a
- * flashback. Driven by originalWhen so it works regardless of preserve/replace
- * mode.
- */
-const FLASHBACK_YEAR_THRESHOLD = 3;
-const FLASHBACK_WINDOW = 5;
-
-function detectFlashbacks(entries: RepairSceneEntry[]): void {
-    for (let i = 0; i < entries.length; i++) {
-        const entry = entries[i];
-        if (!entry.originalWhen) continue;
-
-        const timestamps: number[] = [];
-        for (let j = i - 1; j >= 0 && timestamps.length < FLASHBACK_WINDOW; j--) {
-            const w = entries[j].originalWhen;
-            if (w) timestamps.push(w.getTime());
-        }
-        for (let j = i + 1; j < entries.length && timestamps.length < FLASHBACK_WINDOW * 2; j++) {
-            const w = entries[j].originalWhen;
-            if (w) timestamps.push(w.getTime());
-        }
-        if (timestamps.length < 2) continue;
-
-        const sorted = [...timestamps].sort((a, b) => a - b);
-        const medianTs = sorted[Math.floor(sorted.length / 2)];
-        const medianYear = new Date(medianTs).getFullYear();
-        const yearDiff = entry.originalWhen.getFullYear() - medianYear;
-
-        if (Math.abs(yearDiff) >= FLASHBACK_YEAR_THRESHOLD) {
-            entry.isFlashback = true;
-            entry.flashbackLabel = formatFlashbackDelta(entry.originalWhen.getTime() - medianTs);
-        }
-    }
 }
 
 /**
@@ -335,4 +229,3 @@ export function detectTimeBucket(date: Date): TimeBucket {
     if (hour < 21) return 'evening';
     return 'night';
 }
-

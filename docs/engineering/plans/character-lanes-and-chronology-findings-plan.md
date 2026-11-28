@@ -95,10 +95,10 @@ Each color answers one question, and the colors follow the Date Audit's own scal
 | Short red stub | Duration missing or unreadable | `--rt-color-due` (unchanged) |
 | Arc, orange | Runs into the next scene in time; often intended | `--text-warning`, replacing the hardcoded `#ff9900` |
 | Arc, red, full length | Same character in two Places at once | `--text-error`, the Date Audit's "impossible" color |
-| Diamond | Date Audit warning or contradiction | The Date Audit strip's color for that severity, with a thin `--background-primary` outline so it shows against an orange arc |
+| Diamond | Date Audit warning or contradiction | The Date Audit's color for that severity (the warning and contradiction colors of its list), with a thin `--background-primary` outline so it shows against an orange arc |
 
 - **The two reds are told apart by shape.** The missing-Duration stub is short and sits at the scene's start. The two-places arc runs the scene's full Duration into the scene it collides with. If they still read alike once built, change the stub, because missing data is the lesser problem.
-- **One source for severity colors.** The Date Audit's strip mixes its colors inline today (`src/styles/timeline-audit.css`). Lift them into shared variables that the strip and the diamond both use, rather than copying them.
+- **One source for severity colors.** The Date Audit's list colors its rows and status pills inline today (`src/styles/timeline-audit.css`). Lift them into shared variables that the list and the diamond both use, rather than copying them. The audit's overview strip was removed on November 28, 2026, when the dialog was simplified to a list of scenes that need a look.
 
 ## Shift and visibility
 

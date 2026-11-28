@@ -74,14 +74,14 @@ export function createTimelineAuditAiJobState(
     };
 }
 
+/** Identifies the book an AI scan read, so its result is never shown for another book. */
 export function buildTimelineAuditAiContextKey(
-    plugin: Pick<RadialTimelinePlugin, 'settings' | 'getActiveBook'>,
-    runContinuityPass: boolean
+    plugin: Pick<RadialTimelinePlugin, 'settings' | 'getActiveBook'>
 ): string {
     const book = plugin.getActiveBook();
     const scope = book?.sourceFolder?.trim() || plugin.settings.sourcePath || ''; // SAFE: blank scope is the canonical entire-vault identity
     const bookId = plugin.settings.activeBookId || ''; // SAFE: blank book id identifies legacy single-book settings
-    return JSON.stringify({ bookId, scope, runContinuityPass });
+    return JSON.stringify({ bookId, scope });
 }
 
 export function freezeTimelineAuditAiScope(aiScope: TimelineAuditAiScope): TimelineAuditAiScope {
@@ -91,45 +91,14 @@ export function freezeTimelineAuditAiScope(aiScope: TimelineAuditAiScope): Timel
     };
 }
 
-export function resolveTimelineAuditAiScopeKey(
-    activeScopeKey: string | null,
-    configuredScopeKey: string
-): string {
-    return activeScopeKey ?? configuredScopeKey; // SAFE: configured key is authoritative until a run freezes an active key
-}
-
+/** Identifies one scan: the book and the exact scenes read. */
 export function buildTimelineAuditAiScopeKey(
     plugin: Pick<RadialTimelinePlugin, 'settings' | 'getActiveBook'>,
-    runContinuityPass: boolean,
     aiScope: TimelineAuditAiScope = { mode: 'manuscript' }
 ): string {
-    const contextKey = buildTimelineAuditAiContextKey(plugin, runContinuityPass);
+    const contextKey = buildTimelineAuditAiContextKey(plugin);
     const paths = aiScope.paths?.slice().sort() ?? []; // SAFE: manuscript scope intentionally has no explicit path list
-    return JSON.stringify({
-        contextKey,
-        aiScope: {
-            mode: aiScope.mode,
-            paths,
-            startScene: aiScope.startScene ?? null, // SAFE: null is the canonical serialized value when this scope is not a range
-            endScene: aiScope.endScene ?? null // SAFE: null is the canonical serialized value when this scope is not a range
-        }
-    });
-}
-
-export function resolveTimelineAuditDisplayResult(
-    baseResult: TimelineAuditResult | null,
-    aiState: TimelineAuditAiJobState,
-    scopeKey: string
-): TimelineAuditResult | null {
-    if (
-        aiState.status === 'completed'
-        && aiState.scopeKey === scopeKey
-        && aiState.result
-    ) {
-        return aiState.result;
-    }
-
-    return baseResult;
+    return JSON.stringify({ contextKey, aiScope: { mode: aiScope.mode, paths } });
 }
 
 export class TimelineAuditAiService {
@@ -181,16 +150,14 @@ export class TimelineAuditAiService {
 
     async start(
         scopeKey: string,
-        config: Pick<TimelineAuditPipelineConfig, 'runContinuityPass' | 'chronologyWindow' | 'bodyExcerptChars' | 'aiScope'> & {
-            aiScopeLabel: string;
-        }
+        config: { aiScope: TimelineAuditAiScope; aiScopeLabel: string }
     ): Promise<void> {
         if (this.state.status === 'running') {
             return;
         }
 
-        const frozenScope = freezeTimelineAuditAiScope(config.aiScope ?? { mode: 'manuscript' }); // SAFE: omitted scope means the documented whole-manuscript mode
-        const contextKey = buildTimelineAuditAiContextKey(this.plugin, config.runContinuityPass);
+        const frozenScope = freezeTimelineAuditAiScope(config.aiScope);
+        const contextKey = buildTimelineAuditAiContextKey(this.plugin);
         // This run's own controller. A stopped run keeps unwinding after a
         // new one may have started, so it must never read the field again:
         // it would see the new run's controller and report over it.
@@ -211,11 +178,7 @@ export class TimelineAuditAiService {
 
         try {
             const result = await this.runner(this.plugin, {
-                runDeterministicPass: true,
-                runContinuityPass: config.runContinuityPass,
                 runAiInference: true,
-                chronologyWindow: config.chronologyWindow,
-                bodyExcerptChars: config.bodyExcerptChars,
                 aiScope: frozenScope
             }, {
                 abortSignal: controller.signal,
@@ -223,8 +186,6 @@ export class TimelineAuditAiService {
                     if (controller.signal.aborted) return;
                     if (stage === 'deterministic') {
                         this.state = { ...this.state, message: t('ui.timelineAuditAiService.refreshingAudit') };
-                    } else if (stage === 'continuity') {
-                        this.state = { ...this.state, message: t('ui.timelineAuditAiService.refreshingContinuity') };
                     } else if (stage === 'ai') {
                         this.state = { ...this.state, message: t('timelineAuditModal.aiCard.actionRunning') };
                     } else if (stage === 'complete') {

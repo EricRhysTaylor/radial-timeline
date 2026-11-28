@@ -1,10 +1,13 @@
 /*
  * Radial Timeline (tm) Plugin for Obsidian
- * Timeline Auditor Styles
+ * Timeline Date Audit Styles
+ *
+ * One column: the AI scan card, the filter pills, the list of scenes, and a
+ * footer that stays at the bottom while the list scrolls.
  */
 
 .ert-ui.ert-timeline-audit-modal-shell.modal {
-    width: 960px;
+    width: 860px;
     max-width: 96vw;
     max-height: 92vh;
 }
@@ -18,328 +21,72 @@
 }
 
 .ert-timeline-audit-loading,
-.ert-timeline-audit-stats,
-.ert-timeline-audit-overview,
 .ert-timeline-audit-empty {
-    display: flex;
-    flex-direction: column;
-    gap: var(--size-4-3);
-}
-
-.ert-timeline-audit-loading-title,
-.ert-timeline-audit-overview-title,
-.ert-timeline-audit-card-title {
-    font-weight: var(--font-semibold);
-}
-
-.ert-timeline-audit-loading-copy,
-.ert-timeline-audit-scope-path,
-.ert-timeline-audit-stat-label,
-.ert-timeline-audit-question-copy,
-.ert-timeline-audit-evidence-snippet,
-.ert-timeline-audit-evidence-empty,
-.ert-timeline-audit-actions-copy,
-.ert-timeline-audit-ai-status-meta {
+    padding: var(--ert-pad-loose) 0;
     color: var(--text-muted);
     font-size: var(--font-ui-small);
 }
 
-.ert-timeline-audit-scope {
+/* ------------------------------------------------------------------------
+ * AI scan card: what it does and where it stands, then the choice of scenes
+ * and Run or Stop. The progress bar spans the card.
+ * ---------------------------------------------------------------------- */
+
+/* `.ert-panel` stacks its children; this card lays them in a row. */
+.ert-ui .ert-timeline-audit-ai-card {
     display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
-    align-items: baseline;
-    gap: var(--size-4-2);
-    flex-wrap: wrap;
-}
-
-.ert-timeline-audit-scope-book {
-    font-weight: var(--font-semibold);
-}
-
-.ert-timeline-audit-stats {
-    gap: var(--size-4-2);
-    padding: var(--ert-pad-cozy) var(--ert-pad-loose);
-}
-
-.ert-timeline-audit-stats-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ert-gap-cozy) var(--ert-gap-loose);
-}
-
-.ert-timeline-audit-stat {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ert-gap-2xs);
-    min-width: 92px;
-}
-
-.ert-timeline-audit-stat-value {
-    font-size: 1.2rem;
-    font-weight: var(--font-semibold);
-    line-height: 1.1;
-}
-
-.ert-timeline-audit-stat-label {
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-size: var(--font-ui-smaller);
-}
-
-.ert-timeline-audit-toggle-row,
-.ert-timeline-audit-filter-row,
-.ert-timeline-audit-badge-row,
-.ert-timeline-audit-card-actions {
-    display: flex;
-    gap: var(--size-4-2);
-    flex-wrap: wrap;
-    align-items: center;
-}
-
-.ert-timeline-audit-ai-header-badge {
-    display: inline-flex;
-    align-items: center;
-    width: fit-content;
-    padding: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs)) var(--ert-pad-xs);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-secondary));
-    border: 1px solid color-mix(in srgb, var(--interactive-accent) 35%, var(--background-modifier-border));
-    font-size: var(--font-ui-smaller);
-    font-weight: var(--font-medium);
-}
-
-.ert-timeline-audit-focus-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ert-gap-xs);
-    width: fit-content;
-    padding: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs)) var(--ert-pad-xs);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--text-accent) 12%, var(--background-secondary));
-    border: 1px solid color-mix(in srgb, var(--text-accent) 35%, var(--background-modifier-border));
-    color: var(--text-accent);
-    font-size: var(--font-ui-smaller);
-    font-weight: var(--font-medium);
-}
-
-.ert-timeline-audit-focus-clear {
-    background: transparent;
-    border: none;
-    color: inherit;
-    cursor: pointer;
-    text-decoration: underline;
-    font-size: inherit;
-    padding: 0;
-}
-
-/*
- * Every scene shows: the strip wraps, and a long book scrolls inside three
- * rows. The variables size Obsidian's and the modal's generic button rules for
- * the blocks in here, so three rows of them fit the strip's height.
- */
-.ert-timeline-audit-overview-strip {
-    --input-height: 24px;
-    --ert-control-height: 24px;
-    --ert-control-pad-x: var(--ert-gap-xs);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ert-gap-2xs);
-    max-height: 84px;
-    overflow-y: auto;
-    padding: var(--ert-gap-2xs);
-}
-
-/* Legend decoding the strip's severity colors */
-.ert-timeline-audit-overview-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ert-gap-sm);
-    margin-top: var(--ert-gap-2xs);
-    font-size: var(--font-ui-smaller);
-    color: var(--text-muted);
-}
-
-.ert-timeline-audit-legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ert-gap-2xs);
-}
-
-.ert-timeline-audit-legend-swatch {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
-    border: 1px solid var(--background-modifier-border);
-}
-
-/* Bulk decision row above the findings list */
-.ert-timeline-audit-bulk-row {
-    display: flex;
-    gap: var(--size-4-2);
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-}
-
-/* AI provenance tag on finding rows */
-.ert-timeline-audit-row-ai-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: var(--ert-gap-3xs) var(--ert-pad-xs);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-secondary));
-    border: 1px solid color-mix(in srgb, var(--interactive-accent) 35%, var(--background-modifier-border));
-    font-size: var(--font-ui-smaller);
-    font-weight: var(--font-medium);
-}
-
-.ert-timeline-audit-row-ai-queued-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: var(--ert-gap-3xs) var(--ert-pad-xs);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--text-warning) 12%, var(--background-secondary));
-    border: 1px solid color-mix(in srgb, var(--text-warning) 35%, var(--background-modifier-border));
-    color: var(--text-normal);
-    font-size: var(--font-ui-smaller);
-    font-weight: var(--font-medium);
-}
-
-/* The author's accepted suggestion, with the date Apply will write */
-.ert-timeline-audit-row-accepted-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: var(--ert-gap-3xs) var(--ert-pad-xs);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--text-success) 14%, var(--background-secondary));
-    border: 1px solid color-mix(in srgb, var(--text-success) 40%, var(--background-modifier-border));
-    color: var(--text-normal);
-    font-size: var(--font-ui-smaller);
-    font-weight: var(--font-medium);
-}
-
-.ert-timeline-audit-overview-block {
-    flex: 0 0 auto;
-    min-width: 34px;
-    padding: var(--ert-gap-xs) var(--ert-gap-xs);
-    border: 1px solid var(--background-modifier-border);
-    border-radius: var(--radius-s);
-    background: var(--background-secondary);
-    color: var(--text-muted);
-    font-size: var(--font-ui-smaller);
-    line-height: 1;
-    cursor: pointer;
-    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.ert-timeline-audit-overview-block:hover {
-    border-color: var(--interactive-accent);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 30%, transparent);
-}
-
-.ert-timeline-audit-overview-block:focus {
-    outline: 2px solid var(--interactive-accent);
-    outline-offset: 2px;
-}
-
-.ert-timeline-audit-overview-block.ert-is-active {
-    border-color: var(--interactive-accent);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 55%, transparent);
-}
-
-.ert-timeline-audit-action-card {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ert-gap-sm);
+    gap: var(--ert-gap-sm) var(--size-4-3);
     padding: var(--ert-pad-sm) var(--ert-pad-loose);
 }
 
-/* The AI scan at rest: name and status on the left, buttons on the right. */
-.ert-timeline-audit-ai-head {
+/* The text takes the card's width; the choices and Run sit on the row under it. */
+.ert-timeline-audit-ai-text {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--size-4-3);
-    flex-wrap: wrap;
-}
-
-/*
- * Note and buttons stay at the bottom of the dialog while the findings scroll.
- * The footer spans the container's side and bottom padding (the --ert-modal-*
- * values mirror `.ert-ui .ert-modal-container`), so no list shows around it.
- * The selector outranks `.ert-ui .ert-modal-container > *`, which sets
- * `position: relative` on every direct child.
- */
-.ert-ui .ert-timeline-audit-modal > .ert-timeline-audit-footer {
-    --ert-audit-footer-pad-x: calc(var(--ert-pad-3xl) + var(--ert-pad-cozy));
-    --ert-audit-footer-pad-bottom: calc(var(--ert-pad-lg) + var(--ert-gap-2xs));
-    position: sticky;
-    bottom: calc(-1 * var(--ert-audit-footer-pad-bottom));
-    z-index: 2;
-    display: flex;
+    flex: 1 1 100%;
     flex-direction: column;
-    gap: var(--size-4-2);
-    margin: 0 calc(-1 * var(--ert-audit-footer-pad-x)) calc(-1 * var(--ert-audit-footer-pad-bottom));
-    padding: var(--size-4-3) var(--ert-audit-footer-pad-x) var(--ert-audit-footer-pad-bottom);
-    border-top: 1px solid var(--background-modifier-border);
-    background: var(--ert-panel-bg);
+    gap: var(--ert-gap-2xs);
+    min-width: 0;
 }
 
-.ert-timeline-audit-action-card-title {
+.ert-timeline-audit-ai-title {
     font-weight: var(--font-semibold);
 }
 
-.ert-timeline-audit-action-card-copy {
+.ert-timeline-audit-ai-status {
     color: var(--text-muted);
     font-size: var(--font-ui-small);
+    line-height: var(--line-height-tight);
 }
 
-.ert-timeline-audit-ai-card-header {
+.ert-timeline-audit-ai-controls,
+.ert-timeline-audit-ai-scope-choices {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--ert-gap-sm);
     flex-wrap: wrap;
-}
-
-.ert-timeline-audit-ai-scope {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ert-gap-xs);
-    padding: var(--ert-pad-sm);
-    border: 1px solid var(--background-modifier-border);
-    border-radius: var(--radius-m);
-    background: color-mix(in srgb, var(--background-secondary) 78%, transparent);
-}
-
-.ert-timeline-audit-ai-scope-title {
-    font-size: var(--font-ui-small);
-    font-weight: var(--font-semibold);
-}
-
-.ert-timeline-audit-ai-scope-choices,
-.ert-timeline-audit-ai-range {
-    display: flex;
     align-items: center;
-    flex-wrap: wrap;
     gap: var(--size-4-2);
 }
 
-.ert-timeline-audit-ai-scope-choice {
+.ert-timeline-audit-ai-scope-choice,
+.ert-timeline-audit-filter-pill {
     min-height: 30px;
     padding: var(--size-4-1) var(--size-4-3);
     border: 1px solid var(--background-modifier-border);
     border-radius: 999px;
     background: var(--background-primary);
+    box-shadow: none;
     color: var(--text-muted);
     cursor: pointer;
     font-size: var(--font-ui-smaller);
 }
 
 .ert-timeline-audit-ai-scope-choice:hover:not(:disabled),
-.ert-timeline-audit-ai-scope-choice:focus-visible {
+.ert-timeline-audit-ai-scope-choice:focus-visible,
+.ert-timeline-audit-filter-pill:hover,
+.ert-timeline-audit-filter-pill:focus-visible {
     border-color: var(--interactive-accent);
     color: var(--text-normal);
 }
@@ -355,32 +102,9 @@
     opacity: 0.55;
 }
 
-.ert-timeline-audit-ai-range label {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--size-4-2);
-    color: var(--text-muted);
-    font-size: var(--font-ui-smaller);
-}
-
-.ert-timeline-audit-ai-range input {
-    width: 76px;
-}
-
-.ert-timeline-audit-ai-scope-summary {
-    color: var(--text-normal);
-    font-size: var(--font-ui-small);
-    font-weight: var(--font-medium);
-}
-
-.ert-timeline-audit-ai-scope-evidence {
-    color: var(--text-muted);
-    font-size: var(--font-ui-smaller);
-    line-height: var(--line-height-tight);
-}
-
 .ert-timeline-audit-ai-progress {
     position: relative;
+    flex: 1 0 100%;
     height: 6px;
     overflow: hidden;
     border-radius: 999px;
@@ -409,77 +133,27 @@
     }
 }
 
-.ert-timeline-audit-overview-block--clean {
-    background: color-mix(in srgb, var(--background-secondary) 85%, var(--text-muted) 15%);
-    color: var(--text-normal);
-}
+/* ------------------------------------------------------------------------
+ * Filter pills
+ * ---------------------------------------------------------------------- */
 
-.ert-timeline-audit-overview-block--missing_when {
-    background: color-mix(in srgb, var(--interactive-accent) 18%, var(--background-secondary));
-    border-color: color-mix(in srgb, var(--interactive-accent) 35%, var(--background-modifier-border));
-    color: var(--text-normal);
-}
-
-.ert-timeline-audit-overview-block--warning {
-    background: color-mix(in srgb, var(--text-warning) 18%, var(--background-secondary));
-    border-color: color-mix(in srgb, var(--text-warning) 38%, var(--background-modifier-border));
-    color: var(--text-normal);
-}
-
-.ert-timeline-audit-overview-block--contradiction {
-    background: color-mix(in srgb, var(--text-warning) 28%, var(--text-error) 10%, var(--background-secondary));
-    border-color: color-mix(in srgb, var(--text-warning) 42%, var(--text-error) 20%, var(--background-modifier-border));
-    color: var(--text-normal);
-}
-
-.ert-timeline-audit-overview-block--impossible {
-    background: color-mix(in srgb, var(--text-error) 22%, var(--background-secondary));
-    border-color: color-mix(in srgb, var(--text-error) 45%, var(--background-modifier-border));
-    color: var(--text-normal);
-}
-
-.ert-timeline-audit-ai-action-row {
+.ert-timeline-audit-filter-row {
     display: flex;
-    justify-content: space-between;
-    gap: var(--size-4-3);
-    align-items: center;
     flex-wrap: wrap;
-}
-
-.ert-timeline-audit-ai-status {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ert-gap-2xs);
-}
-
-.ert-timeline-audit-toggle-label,
-.ert-timeline-audit-question-title {
-    font-weight: var(--font-medium);
-}
-
-.ert-timeline-audit-filter-pill,
-.ert-timeline-audit-badge,
-.ert-timeline-audit-source-badge,
-.ert-timeline-audit-card-status,
-.ert-timeline-audit-evidence-label {
-    padding: var(--ert-gap-xs) var(--ert-pad-cozy);
-    border: 1px solid var(--background-modifier-border);
-    border-radius: 999px;
-    font-size: var(--font-ui-smaller);
-}
-
-.ert-timeline-audit-filter-pill {
-    cursor: pointer;
-}
-
-.ert-timeline-audit-filter-pill:hover {
-    border-color: var(--interactive-accent);
+    align-items: center;
+    gap: var(--size-4-2);
 }
 
 .ert-timeline-audit-filter-pill.ert-is-active {
+    border-color: var(--interactive-accent);
     background: var(--interactive-accent);
     color: var(--text-on-accent);
 }
+
+/* ------------------------------------------------------------------------
+ * Scene list. A row is the scene's title, one line on what was found, and
+ * its status. A row with more to show opens in place.
+ * ---------------------------------------------------------------------- */
 
 .ert-timeline-audit-findings {
     display: flex;
@@ -489,13 +163,12 @@
 
 .ert-timeline-audit-finding-shell {
     display: flex;
+    flex: 0 0 auto;
     flex-direction: column;
-    gap: 0;
     overflow: hidden;
     border: 1px solid var(--background-modifier-border);
     border-radius: var(--radius-m);
     background: var(--background-secondary);
-    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .ert-timeline-audit-finding-shell--contradiction {
@@ -508,92 +181,80 @@
 
 .ert-timeline-audit-finding-shell.ert-is-expanded {
     border-color: color-mix(in srgb, var(--interactive-accent) 45%, var(--background-modifier-border));
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+}
+
+.ert-timeline-audit-finding-shell--contradiction.ert-is-expanded {
+    border-left-color: var(--text-error);
+}
+
+.ert-timeline-audit-finding-shell--warning.ert-is-expanded {
+    border-left-color: var(--text-warning);
 }
 
 .ert-timeline-audit-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1.7fr) minmax(180px, 1fr) auto;
-    gap: var(--ert-gap-cozy);
+    display: flex;
     align-items: center;
-    width: 100%;
+    justify-content: space-between;
+    gap: var(--ert-gap-cozy);
     padding: var(--ert-pad-cozy) var(--ert-pad-sm);
-    border: 0;
-    border-radius: 0;
-    background: transparent;
     color: var(--text-normal);
-    text-align: left;
-    cursor: pointer;
-    transition: background-color 0.15s ease;
 }
 
-.ert-timeline-audit-row:hover {
+.ert-timeline-audit-row.ert-is-expandable {
+    cursor: pointer;
+}
+
+.ert-timeline-audit-row.ert-is-expandable:hover {
     background: var(--background-secondary-alt);
 }
 
-.ert-timeline-audit-row:focus {
+.ert-timeline-audit-row:focus-visible {
     outline: 2px solid var(--interactive-accent);
-    outline-offset: 2px;
-}
-
-.ert-timeline-audit-row.ert-is-expanded {
-    background: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-secondary));
-}
-
-.ert-timeline-audit-row-left,
-.ert-timeline-audit-row-middle,
-.ert-timeline-audit-row-right {
-    display: flex;
-    min-width: 0;
+    outline-offset: -2px;
 }
 
 .ert-timeline-audit-row-left {
-    flex-direction: column;
-    gap: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs));
-}
-
-.ert-timeline-audit-row-title-row {
     display: flex;
-    align-items: baseline;
-    gap: var(--ert-gap-sm);
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--ert-gap-2xs);
     min-width: 0;
 }
 
-.ert-timeline-audit-row-index {
-    font-family: var(--font-monospace);
-    font-size: var(--font-ui-smaller);
-    color: var(--text-muted);
-    flex: 0 0 auto;
-}
-
 .ert-timeline-audit-row-title {
+    overflow: hidden;
     font-weight: var(--font-medium);
-    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.ert-timeline-audit-row-snippet {
-    font-size: var(--font-ui-small);
+.ert-timeline-audit-row-reason {
     color: var(--text-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: var(--font-ui-small);
+    line-height: var(--line-height-tight);
 }
 
-.ert-timeline-audit-row-middle {
-    gap: var(--ert-gap-tight);
+.ert-timeline-audit-row-right {
+    display: flex;
+    flex: 0 0 auto;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: flex-end;
+    gap: var(--ert-gap-tight);
+    max-width: 55%;
 }
 
-.ert-timeline-audit-row-issue,
+.ert-timeline-audit-row-accepted-badge,
+.ert-timeline-audit-row-ai-badge,
 .ert-timeline-audit-row-status {
-    padding: var(--ert-gap-xs) var(--ert-pad-cozy);
+    display: inline-flex;
+    align-items: center;
+    padding: var(--ert-gap-3xs) var(--ert-pad-xs);
     border: 1px solid var(--background-modifier-border);
     border-radius: 999px;
     font-size: var(--font-ui-smaller);
+    font-weight: var(--font-medium);
+    white-space: nowrap;
 }
 
 .ert-timeline-audit-row-status--contradiction {
@@ -611,92 +272,115 @@
     color: var(--text-muted);
 }
 
+.ert-timeline-audit-row-ai-badge {
+    border-color: color-mix(in srgb, var(--interactive-accent) 35%, var(--background-modifier-border));
+    background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-secondary));
+}
+
+/* The author's accepted suggestion, with the date Apply will write */
+.ert-timeline-audit-row-accepted-badge {
+    border-color: color-mix(in srgb, var(--text-success) 40%, var(--background-modifier-border));
+    background: color-mix(in srgb, var(--text-success) 14%, var(--background-secondary));
+}
+
 .ert-timeline-audit-row-chevron {
     display: inline-flex;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: center;
     width: 18px;
     height: 18px;
     color: var(--text-muted);
-    flex: 0 0 auto;
 }
 
 .ert-timeline-audit-row-chevron svg {
+    display: block;
     width: 16px;
     height: 16px;
-    display: block;
 }
 
-.ert-timeline-audit-detail-wrap {
-    border-top: 1px solid var(--background-modifier-border);
-    background: color-mix(in srgb, var(--background-secondary) 86%, var(--interactive-accent) 4%);
-}
+/* ------------------------------------------------------------------------
+ * Under an open row
+ * ---------------------------------------------------------------------- */
 
-.ert-timeline-audit-card-title-row {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--size-4-3);
-    align-items: center;
-    flex-wrap: wrap;
-}
-
-.ert-timeline-audit-card-status {
-    text-transform: capitalize;
-}
-
-.ert-timeline-audit-card {
+.ert-timeline-audit-detail {
     display: flex;
     flex-direction: column;
-    gap: var(--size-4-3);
-    padding: var(--ert-pad-sm) var(--ert-pad-loose) var(--ert-pad-loose);
-}
-
-.ert-timeline-audit-card--contradiction {
-    border-top: 1px solid color-mix(in srgb, var(--text-error) 35%, var(--background-modifier-border));
-}
-
-.ert-timeline-audit-card--warning {
-    border-top: 1px solid color-mix(in srgb, var(--text-warning) 35%, var(--background-modifier-border));
-}
-
-.ert-timeline-audit-badge--contradiction {
-    color: var(--text-error);
-}
-
-.ert-timeline-audit-badge--warning {
-    color: var(--text-warning);
-}
-
-.ert-timeline-audit-qa-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--size-4-3);
-}
-
-.ert-timeline-audit-question-block,
-.ert-timeline-audit-evidence-item {
-    display: flex;
-    flex-direction: column;
-    gap: var(--size-4-1);
-}
-
-.ert-timeline-audit-evidence-list {
-    display: grid;
     gap: var(--size-4-2);
-    padding-top: var(--size-4-2);
+    padding: var(--ert-pad-sm) var(--ert-pad-loose) var(--ert-pad-loose);
     border-top: 1px solid var(--background-modifier-border);
+    background: var(--background-primary);
 }
 
-@media (max-width: 800px) {
+.ert-timeline-audit-detail-line {
+    font-size: var(--font-ui-small);
+    line-height: var(--line-height-tight);
+}
+
+.ert-timeline-audit-quote {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ert-gap-2xs);
+    padding-left: var(--ert-pad-sm);
+    border-left: 2px solid var(--background-modifier-border);
+}
+
+.ert-timeline-audit-quote-source {
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+}
+
+.ert-timeline-audit-quote-text {
+    font-size: var(--font-ui-small);
+    font-style: italic;
+    line-height: var(--line-height-tight);
+}
+
+.ert-timeline-audit-detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--size-4-2);
+    padding-top: var(--size-4-1);
+}
+
+.ert-timeline-audit-suggestion {
+    margin-right: auto;
+    font-weight: var(--font-medium);
+}
+
+/*
+ * Note and buttons stay at the bottom of the dialog while the list scrolls.
+ * The footer spans the container's side and bottom padding (the --ert-audit-*
+ * values mirror `.ert-ui .ert-modal-container`), so no list shows around it.
+ * The selector outranks `.ert-ui .ert-modal-container > *`, which sets
+ * `position: relative` on every direct child. The top margin pushes the footer
+ * to the bottom when the list is short.
+ */
+.ert-ui .ert-timeline-audit-modal > .ert-timeline-audit-footer {
+    --ert-audit-footer-pad-x: calc(var(--ert-pad-3xl) + var(--ert-pad-cozy));
+    --ert-audit-footer-pad-bottom: calc(var(--ert-pad-lg) + var(--ert-gap-2xs));
+    position: sticky;
+    bottom: calc(-1 * var(--ert-audit-footer-pad-bottom));
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-4-2);
+    margin: auto calc(-1 * var(--ert-audit-footer-pad-x)) calc(-1 * var(--ert-audit-footer-pad-bottom));
+    padding: var(--size-4-3) var(--ert-audit-footer-pad-x) var(--ert-audit-footer-pad-bottom);
+    border-top: 1px solid var(--background-modifier-border);
+    background: var(--ert-panel-bg);
+}
+
+@media (max-width: 640px) {
     .ert-timeline-audit-row {
-        grid-template-columns: 1fr;
+        flex-direction: column;
+        align-items: stretch;
     }
 
     .ert-timeline-audit-row-right {
         justify-content: flex-start;
-    }
-
-    .ert-timeline-audit-qa-grid {
-        grid-template-columns: 1fr;
+        max-width: none;
     }
 }

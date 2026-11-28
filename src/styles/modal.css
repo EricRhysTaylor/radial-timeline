@@ -65,19 +65,18 @@
   text-align: right;
 }
 
-/* Tool capability pill — "No AI · Deterministic" / "AI optional" in timeline tool headers */
-.ert-timeline-tool-pill {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  padding: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs)) var(--ert-pad-xs);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-secondary));
-  border: 1px solid color-mix(in srgb, var(--interactive-accent) 35%, var(--background-modifier-border));
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+/* "No AI" / "AI optional" in the date tools' headers: the Pro pill design
+   (ert-badgePill--pro), at the right edge of the badge row. */
+.ert-ui .ert-modal-badge-row > .ert-timeline-tool-pill {
+  align-self: center;
+  margin-left: auto;
+}
+
+/* The row spans the header, so the pill reaches the dialog's right margin. */
+.ert-ui .ert-timeline-repair-modal .ert-modal-badge-row,
+.ert-ui .ert-timeline-audit-modal .ert-modal-badge-row {
+  align-self: stretch;
+  width: 100%;
 }
 
 /* Pro badge styling - used in manuscript modal and runtime modal */

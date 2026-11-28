@@ -3,46 +3,55 @@
  * Copyright (c) 2025 Eric Rhys Taylor
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  *
- * Timeline Repair Wizard - Session Diff Model
- * Tracks changes before commit with undo/redo and ripple mode.
+ * Timeline Date Scaffold - Review session
+ * The author's date changes before Apply, with undo, redo and Ripple.
  */
 
 import type {
     RepairSceneEntry,
     SessionDiffModel,
     EditOperation,
-    RepairPipelineResult
+    WhenSource
 } from './types';
 import { getEffectiveWhen } from './types';
 import { calendarDayDelta } from '../utils/date';
 import { flagTemporalIssues } from './temporalFlags';
 
-// ============================================================================
-// Session Creation
-// ============================================================================
-
 const MAX_UNDO_STACK = 50;
 
-/**
- * Create a new session from pipeline results.
- */
-export function createSession(result: RepairPipelineResult): SessionDiffModel {
+/** Start a review of the scaffold's proposal. */
+export function createSession(entries: RepairSceneEntry[]): SessionDiffModel {
     return {
-        entries: result.entries,
+        entries,
         undoStack: [],
         redoStack: [],
-        rippleEnabled: false,
-        rippleIncludeAnchored: false,
-        hasUnsavedChanges: result.scenesChanged > 0
+        rippleEnabled: false
     };
 }
 
+/** An entry with a new date in the review. `source` changes only when one is given. */
+function withWhen(entry: RepairSceneEntry, when: Date, source?: WhenSource): RepairSceneEntry {
+    return {
+        ...entry,
+        editedWhen: when,
+        ...(source ? { source } : {}),
+        isChanged: entry.originalWhen === null || when.getTime() !== entry.originalWhen.getTime()
+    };
+}
+
+/** Re-read every scene's warnings from the dates now in the session (see temporalFlags.ts). */
+function refreshFlags(entries: RepairSceneEntry[]): RepairSceneEntry[] {
+    flagTemporalIssues(entries, getEffectiveWhen);
+    return entries;
+}
+
 // ============================================================================
-// Single Scene Edits
+// Edits
 // ============================================================================
 
 /**
- * Edit a single scene's When date.
+ * Set one scene's date. With Ripple on, moving the scene to another day moves
+ * every later scene by the same number of days.
  */
 export function editSceneWhen(
     session: SessionDiffModel,
@@ -51,65 +60,30 @@ export function editSceneWhen(
 ): SessionDiffModel {
     const entry = session.entries[sceneIndex];
     if (!entry) return session;
-    
+
     const previousWhen = getEffectiveWhen(entry);
-    
-    // No change
-    if (previousWhen.getTime() === newWhen.getTime()) {
-        return session;
-    }
-    
-    // Create edit operation for undo
+    if (previousWhen.getTime() === newWhen.getTime()) return session;
+
+    const entries = [...session.entries];
+    entries[sceneIndex] = withWhen(entry, newWhen, 'manual');
+
     const operation: EditOperation = {
-        type: 'single',
-        timestamp: Date.now(),
         sceneIndex,
         previousWhen,
         newWhen,
-        previousSource: entry.source
+        previousSource: entry.source,
+        rippled: session.rippleEnabled ? rippleFrom(entries, sceneIndex, previousWhen, newWhen) : []
     };
 
-    // Apply the edit
-    const newEntries = [...session.entries];
-    newEntries[sceneIndex] = {
-        ...entry,
-        editedWhen: newWhen,
-        source: 'manual',
-        isChanged: entry.originalWhen === null ||
-            newWhen.getTime() !== entry.originalWhen.getTime()
-    };
-    
-    // If ripple mode is enabled, propagate changes
-    if (session.rippleEnabled) {
-        return applyRipple(
-            {
-                ...session,
-                entries: newEntries,
-                undoStack: [...session.undoStack, operation].slice(-MAX_UNDO_STACK),
-                redoStack: [],
-                hasUnsavedChanges: true
-            },
-            sceneIndex,
-            previousWhen,
-            newWhen
-        );
-    }
-    
-    // Update temporal issue flags for affected scenes
-    updateAllTemporalFlags(newEntries);
-    
     return {
         ...session,
-        entries: newEntries,
+        entries: refreshFlags(entries),
         undoStack: [...session.undoStack, operation].slice(-MAX_UNDO_STACK),
-        redoStack: [],
-        hasUnsavedChanges: true
+        redoStack: []
     };
 }
 
-/**
- * Shift a scene's When by a number of days.
- */
+/** Move a scene by whole days. */
 export function shiftSceneDays(
     session: SessionDiffModel,
     sceneIndex: number,
@@ -118,34 +92,12 @@ export function shiftSceneDays(
     const entry = session.entries[sceneIndex];
     if (!entry) return session;
 
-    const currentWhen = getEffectiveWhen(entry);
-    const newWhen = new Date(currentWhen);
+    const newWhen = new Date(getEffectiveWhen(entry));
     newWhen.setDate(newWhen.getDate() + dayDelta);
-
     return editSceneWhen(session, sceneIndex, newWhen);
 }
 
-/**
- * Shift a scene's When by a number of hours.
- */
-export function shiftSceneHours(
-    session: SessionDiffModel,
-    sceneIndex: number,
-    hourDelta: number
-): SessionDiffModel {
-    const entry = session.entries[sceneIndex];
-    if (!entry) return session;
-
-    const currentWhen = getEffectiveWhen(entry);
-    const newWhen = new Date(currentWhen);
-    newWhen.setHours(newWhen.getHours() + hourDelta);
-
-    return editSceneWhen(session, sceneIndex, newWhen);
-}
-
-/**
- * Set a scene's time bucket (morning/afternoon/evening/night).
- */
+/** Set a scene's time of day (morning, afternoon, evening or night) by its hour. */
 export function setSceneTimeBucket(
     session: SessionDiffModel,
     sceneIndex: number,
@@ -153,130 +105,55 @@ export function setSceneTimeBucket(
 ): SessionDiffModel {
     const entry = session.entries[sceneIndex];
     if (!entry) return session;
-    
-    const currentWhen = getEffectiveWhen(entry);
-    const newWhen = new Date(currentWhen);
+
+    const newWhen = new Date(getEffectiveWhen(entry));
     newWhen.setHours(hour, 0, 0, 0);
-    
     return editSceneWhen(session, sceneIndex, newWhen);
 }
 
 // ============================================================================
-// Ripple Mode
+// Ripple
 // ============================================================================
 
-/**
- * Toggle ripple mode.
- */
 export function toggleRippleMode(session: SessionDiffModel): SessionDiffModel {
-    return {
-        ...session,
-        rippleEnabled: !session.rippleEnabled
-    };
+    return { ...session, rippleEnabled: !session.rippleEnabled };
 }
 
 /**
- * Toggle the ripple override that also shifts authored anchor dates.
- * Flashbacks stay pinned regardless.
+ * Move every scene after `fromIndex` by the edit's whole-day shift, keeping
+ * each scene's own time of day. Whole days, so moving a scene from tomorrow
+ * noon to this evening backs the rest up one day, not 16 hours; a change of
+ * time within one day moves nothing else.
+ *
+ * A flashback stays where it is: it belongs to another period of the story.
+ * Every other later scene moves, whoever dated it, because "the story shifted
+ * from here" means all of it. A cascaded scene keeps its `source`: the author
+ * did not pick its date.
+ *
+ * Mutates `entries` and returns the cascaded changes for undo.
  */
-export function toggleRippleIncludeAnchored(session: SessionDiffModel): SessionDiffModel {
-    return {
-        ...session,
-        rippleIncludeAnchored: !session.rippleIncludeAnchored
-    };
-}
-
-/**
- * True when ripple must NOT move this entry.
- * Flashbacks that still carry their authored far-era date are always pinned —
- * they belong to a different era's continuity, so a cascade never applies.
- * Other authored dates hold unless the include-anchored override is on.
- * Scaffold-stamped dates (WhenSource: pattern/keyword/ai from a previous
- * apply) are machine-made and always shiftable.
- */
-function isRipplePinned(entry: RepairSceneEntry, session: SessionDiffModel): boolean {
-    if (entry.source !== 'authored') return false;
-    if (entry.isFlashback) return true;
-    if (entry.stampedWhenSource) return false;
-    return !session.rippleIncludeAnchored;
-}
-
-/**
- * Apply ripple: propagate the edit's calendar-day shift to all following
- * scenes, preserving each scene's own time of day. The shift counts whole
- * calendar days, so moving a scene from tomorrow noon to this evening backs
- * everything up one day instead of 16 hours. A same-day time change
- * (day delta 0) ripples nothing — rearranging one day's schedule shouldn't
- * move the rest of the book. Pinning rules live in isRipplePinned().
- */
-function applyRipple(
-    session: SessionDiffModel,
+function rippleFrom(
+    entries: RepairSceneEntry[],
     fromIndex: number,
     previousWhen: Date,
     newWhen: Date
-): SessionDiffModel {
+): EditOperation['rippled'] {
     const dayDelta = calendarDayDelta(previousWhen, newWhen);
-    const newEntries = [...session.entries];
+    if (dayDelta === 0) return [];
 
-    if (dayDelta === 0) {
-        updateAllTemporalFlags(newEntries);
-        return { ...session, entries: newEntries };
+    const rippled: EditOperation['rippled'] = [];
+    for (let i = fromIndex + 1; i < entries.length; i++) {
+        const entry = entries[i];
+        if (entry.isFlashback) continue;
+
+        const before = getEffectiveWhen(entry);
+        const after = new Date(before);
+        after.setDate(after.getDate() + dayDelta);
+
+        rippled.push({ sceneIndex: i, previousWhen: before, newWhen: after });
+        entries[i] = withWhen(entry, after);
     }
-
-    const rippleChanges: EditOperation['changes'] = [];
-
-    for (let i = fromIndex + 1; i < newEntries.length; i++) {
-        const entry = newEntries[i];
-        if (isRipplePinned(entry, session)) continue;
-
-        const currentWhen = getEffectiveWhen(entry);
-        const shiftedWhen = new Date(currentWhen);
-        shiftedWhen.setDate(shiftedWhen.getDate() + dayDelta);
-
-        rippleChanges.push({
-            sceneIndex: i,
-            previousWhen: currentWhen,
-            newWhen: shiftedWhen
-        });
-
-        // Provenance is preserved: a cascaded shift is machine bookkeeping,
-        // not the author hand-picking this scene's date. Writing 'manual'
-        // here would stamp WhenSource: manual on apply and freeze the whole
-        // tail as ripple anchors in the next session.
-        newEntries[i] = {
-            ...entry,
-            editedWhen: shiftedWhen,
-            isChanged: entry.originalWhen === null ||
-                shiftedWhen.getTime() !== entry.originalWhen.getTime()
-        };
-    }
-
-    updateAllTemporalFlags(newEntries);
-
-    // Merge ripple changes into the most recent undo operation
-    const lastOp = session.undoStack[session.undoStack.length - 1];
-    if (lastOp && rippleChanges.length > 0) {
-        const mergedOp: EditOperation = {
-            type: 'ripple',
-            timestamp: lastOp.timestamp,
-            sceneIndex: lastOp.sceneIndex,
-            previousWhen: lastOp.previousWhen,
-            newWhen: lastOp.newWhen,
-            previousSource: lastOp.previousSource,
-            changes: rippleChanges
-        };
-
-        return {
-            ...session,
-            entries: newEntries,
-            undoStack: [...session.undoStack.slice(0, -1), mergedOp]
-        };
-    }
-
-    return {
-        ...session,
-        entries: newEntries
-    };
+    return rippled;
 }
 
 // ============================================================================
@@ -284,172 +161,64 @@ function applyRipple(
 // ============================================================================
 
 /**
- * Undo the last edit operation.
+ * Undo the last edit and anything Ripple moved with it. The edited scene gets
+ * its provenance back with its date: a scene's own date that was nudged and
+ * undone is its own again.
  */
 export function undo(session: SessionDiffModel): SessionDiffModel {
-    if (session.undoStack.length === 0) return session;
-    
     const operation = session.undoStack[session.undoStack.length - 1];
-    const newEntries = [...session.entries];
-    
-    // Reverse the operation. The edited scene gets its provenance back with
-    // its date: an authored date that was nudged and undone is authored again.
-    if (operation.type === 'single' && operation.sceneIndex !== undefined) {
-        const entry = newEntries[operation.sceneIndex];
-        if (entry && operation.previousWhen) {
-            newEntries[operation.sceneIndex] = {
-                ...entry,
-                editedWhen: operation.previousWhen,
-                source: operation.previousSource ?? entry.source, // SAFE: batch operations record no single prior source
-                isChanged: entry.originalWhen === null ||
-                    operation.previousWhen.getTime() !== entry.originalWhen.getTime()
-            };
-        }
-    } else if (operation.changes) {
-        for (const change of operation.changes) {
-            const entry = newEntries[change.sceneIndex];
-            if (entry) {
-                newEntries[change.sceneIndex] = {
-                    ...entry,
-                    editedWhen: change.previousWhen,
-                    isChanged: entry.originalWhen === null ||
-                        change.previousWhen.getTime() !== entry.originalWhen.getTime()
-                };
-            }
-        }
-        
-        // For ripple, also undo the primary edit
-        if (operation.type === 'ripple' && operation.sceneIndex !== undefined && operation.previousWhen) {
-            const entry = newEntries[operation.sceneIndex];
-            if (entry) {
-                newEntries[operation.sceneIndex] = {
-                    ...entry,
-                    editedWhen: operation.previousWhen,
-                    source: operation.previousSource ?? entry.source, // SAFE: batch operations record no single prior source
-                    isChanged: entry.originalWhen === null ||
-                        operation.previousWhen.getTime() !== entry.originalWhen.getTime()
-                };
-            }
-        }
-    }
+    if (!operation) return session;
 
-    // Update temporal flags
-    updateAllTemporalFlags(newEntries);
-    
+    const entries = [...session.entries];
+    for (const change of operation.rippled) {
+        entries[change.sceneIndex] = withWhen(entries[change.sceneIndex], change.previousWhen);
+    }
+    entries[operation.sceneIndex] = withWhen(entries[operation.sceneIndex], operation.previousWhen, operation.previousSource);
+
     return {
         ...session,
-        entries: newEntries,
+        entries: refreshFlags(entries),
         undoStack: session.undoStack.slice(0, -1),
-        redoStack: [...session.redoStack, operation],
-        hasUnsavedChanges: checkForChanges(newEntries)
+        redoStack: [...session.redoStack, operation]
     };
 }
 
-/**
- * Redo the last undone operation.
- */
+/** Redo the last undone edit and its Ripple. */
 export function redo(session: SessionDiffModel): SessionDiffModel {
-    if (session.redoStack.length === 0) return session;
-    
     const operation = session.redoStack[session.redoStack.length - 1];
-    const newEntries = [...session.entries];
-    
-    // Re-apply the operation
-    if (operation.type === 'single' && operation.sceneIndex !== undefined) {
-        const entry = newEntries[operation.sceneIndex];
-        if (entry && operation.newWhen) {
-            newEntries[operation.sceneIndex] = {
-                ...entry,
-                editedWhen: operation.newWhen,
-                source: 'manual',
-                isChanged: entry.originalWhen === null ||
-                    operation.newWhen.getTime() !== entry.originalWhen.getTime()
-            };
-        }
-    } else if (operation.changes) {
-        // For ripple, first apply the primary edit
-        if (operation.type === 'ripple' && operation.sceneIndex !== undefined && operation.newWhen) {
-            const entry = newEntries[operation.sceneIndex];
-            if (entry) {
-                newEntries[operation.sceneIndex] = {
-                    ...entry,
-                    editedWhen: operation.newWhen,
-                    source: 'manual',
-                    isChanged: entry.originalWhen === null ||
-                        operation.newWhen.getTime() !== entry.originalWhen.getTime()
-                };
-            }
-        }
-        
-        for (const change of operation.changes) {
-            const entry = newEntries[change.sceneIndex];
-            if (entry) {
-                newEntries[change.sceneIndex] = {
-                    ...entry,
-                    editedWhen: change.newWhen,
-                    // Ripple cascades keep provenance (see applyRipple);
-                    // batch edits are direct author actions.
-                    ...(operation.type === 'ripple' ? {} : { source: 'manual' as const }),
-                    isChanged: entry.originalWhen === null ||
-                        change.newWhen.getTime() !== entry.originalWhen.getTime()
-                };
-            }
-        }
-    }
+    if (!operation) return session;
 
-    // Update temporal flags
-    updateAllTemporalFlags(newEntries);
+    const entries = [...session.entries];
+    entries[operation.sceneIndex] = withWhen(entries[operation.sceneIndex], operation.newWhen, 'manual');
+    for (const change of operation.rippled) {
+        entries[change.sceneIndex] = withWhen(entries[change.sceneIndex], change.newWhen);
+    }
 
     return {
         ...session,
-        entries: newEntries,
+        entries: refreshFlags(entries),
         undoStack: [...session.undoStack, operation],
-        redoStack: session.redoStack.slice(0, -1),
-        hasUnsavedChanges: checkForChanges(newEntries)
+        redoStack: session.redoStack.slice(0, -1)
     };
 }
 
-/**
- * Check if undo is available.
- */
 export function canUndo(session: SessionDiffModel): boolean {
     return session.undoStack.length > 0;
 }
 
-/**
- * Check if redo is available.
- */
 export function canRedo(session: SessionDiffModel): boolean {
     return session.redoStack.length > 0;
 }
 
 // ============================================================================
-// Temporal Flag Updates
+// Counts
 // ============================================================================
 
-/** Re-read every scene's warnings from the dates now in the session (see temporalFlags.ts). */
-function updateAllTemporalFlags(entries: RepairSceneEntry[]): void {
-    flagTemporalIssues(entries, getEffectiveWhen);
-}
-
-/**
- * Check if any entries have unsaved changes.
- */
-function checkForChanges(entries: RepairSceneEntry[]): boolean {
-    return entries.some(e => e.isChanged);
-}
-
-/**
- * Get count of changed entries.
- */
+/** How many scenes Apply would write. */
 export function getChangedCount(session: SessionDiffModel): number {
     return session.entries.filter(e => e.isChanged).length;
 }
 
-/**
- * Get count of entries needing review.
- */
 export function getNeedsReviewCount(session: SessionDiffModel): number {
     return session.entries.filter(e => e.needsReview).length;
 }
-

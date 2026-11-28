@@ -2,7 +2,7 @@ import { makeFile } from '../../tests/helpers/obsidianFixtures';
 import { describe, expect, it } from 'vitest';
 import type { App, TFile } from 'obsidian';
 import { applyAuditFindings, buildAuditApplyPlan } from './apply';
-import { captureReviewDecisions, restoreReviewDecisions } from './reviewDecisions';
+import { captureAcceptedSuggestions, restoreAcceptedSuggestions } from './reviewDecisions';
 import type { TimelineAuditFinding } from './types';
 
 function makeFinding(path: string, action: TimelineAuditFinding['reviewAction'], options: Partial<TimelineAuditFinding> = {}): TimelineAuditFinding {
@@ -14,20 +14,16 @@ function makeFinding(path: string, action: TimelineAuditFinding['reviewAction'],
         manuscriptOrderIndex: 0,
         currentWhenRaw: '2026-01-01 08:00',
         currentWhen: new Date('2026-01-01T08:00:00'),
-        whenValid: true,
         whenParseIssue: null,
-        expectedChronologyPosition: 1,
-        inferredWrittenTimelinePosition: null,
+        aiTimelinePosition: null,
         status: 'warning',
         issues: [],
         evidence: [],
         rationale: '',
         suggestedWhen: action === 'apply' ? new Date('2026-01-02T19:00:00') : null,
-        suggestedConfidence: action === 'apply' ? 'high' : null,
+        suggestedConfidence: action === 'apply' ? 'med' : null,
         suggestedProvenance: action === 'apply' ? 'keyword' : null,
-        allowedActions: ['apply', 'keep', 'mark_review'],
         reviewAction: action,
-        unresolved: action !== 'apply',
         aiSuggested: false,
         ...options
     };
@@ -54,7 +50,7 @@ describe('timeline audit apply adapter', () => {
             // Legacy field from an earlier plugin version — apply must not manage it.
             ['Story/1 Apply.md', { When: '2026-01-01 08:00', NeedsReview: true }],
             ['Story/2 Keep.md', { When: '2026-01-01 08:00' }],
-            ['Story/3 Review.md', { When: '2026-01-01 08:00' }]
+            ['Story/3 Offered.md', { When: '2026-01-01 08:00' }]
         ]);
         const touched: string[] = [];
 
@@ -78,7 +74,8 @@ describe('timeline audit apply adapter', () => {
         await applyAuditFindings(app, [
             makeFinding('Story/1 Apply.md', 'apply'),
             makeFinding('Story/2 Keep.md', 'keep'),
-            makeFinding('Story/3 Review.md', 'mark_review')
+            // A suggestion the author has not accepted is never written.
+            makeFinding('Story/3 Offered.md', 'keep', { suggestedWhen: new Date('2026-01-02T19:00:00'), suggestedProvenance: 'keyword' })
         ]);
 
         // Accepted suggestion writes the new When and nothing else.
@@ -86,10 +83,9 @@ describe('timeline audit apply adapter', () => {
         expect(docs.get('Story/1 Apply.md')?.WhenSource).toBeUndefined();
         expect(docs.get('Story/1 Apply.md')?.NeedsReview).toBe(true); // legacy field left alone
 
-        // Keep / mark-review are session decisions — those files are never opened.
+        // The other notes are never opened.
         expect(touched).toEqual(['Story/1 Apply.md']);
-        expect(docs.get('Story/2 Keep.md')?.NeedsReview).toBeUndefined();
-        expect(docs.get('Story/3 Review.md')?.NeedsReview).toBeUndefined();
+        expect(docs.get('Story/3 Offered.md')?.When).toBe('2026-01-01 08:00');
     });
 
     it('writes an individually accepted AI date suggestion', async () => {
@@ -157,29 +153,32 @@ describe('timeline audit apply adapter', () => {
     });
 });
 
-describe('review decisions across an AI scan', () => {
-    it('carries Keep and Mark over, and an Apply only for the same proposed date', () => {
+describe('accepted dates across an AI scan', () => {
+    it('keeps a date accepted only when the scan suggests that same date', () => {
+        const sameDate = new Date('2026-01-02T19:00:00');
         const before = [
             makeFinding('Story/1 Same.md', 'apply'),
             makeFinding('Story/2 Replaced.md', 'apply'),
-            makeFinding('Story/3 Marked.md', 'mark_review', { status: 'aligned' }),
-            makeFinding('Story/4 Withdrawn.md', 'apply')
+            makeFinding('Story/3 Day.md', 'apply', { suggestedDateOnly: true }),
+            makeFinding('Story/4 Withdrawn.md', 'apply'),
+            makeFinding('Story/5 Never.md', 'keep', { suggestedWhen: sameDate, suggestedProvenance: 'keyword' })
         ];
-        const decisions = captureReviewDecisions(before);
+        const accepted = captureAcceptedSuggestions(before);
+        expect([...accepted.keys()]).toEqual(['Story/1 Same.md', 'Story/2 Replaced.md', 'Story/3 Day.md', 'Story/4 Withdrawn.md']);
 
-        // The scan returns fresh findings, all undecided ("keep").
+        // The scan returns fresh findings, none accepted.
         const after = [
-            makeFinding('Story/1 Same.md', 'keep', { suggestedWhen: new Date('2026-01-02T19:00:00'), suggestedProvenance: 'keyword' }),
+            makeFinding('Story/1 Same.md', 'keep', { suggestedWhen: sameDate, suggestedProvenance: 'keyword' }),
             makeFinding('Story/2 Replaced.md', 'keep', { suggestedWhen: new Date('2031-06-01T09:00:00'), suggestedProvenance: 'ai', aiSuggested: true }),
-            makeFinding('Story/3 Marked.md', 'keep', { status: 'aligned', unresolved: false }),
-            makeFinding('Story/4 Withdrawn.md', 'keep')
+            // The same moment, but now with a clock time: not the date the author accepted.
+            makeFinding('Story/3 Day.md', 'keep', { suggestedWhen: sameDate, suggestedProvenance: 'ai', suggestedDateOnly: false }),
+            makeFinding('Story/4 Withdrawn.md', 'keep'),
+            makeFinding('Story/5 Never.md', 'keep', { suggestedWhen: sameDate, suggestedProvenance: 'keyword' })
         ];
-        restoreReviewDecisions(after, decisions);
+        restoreAcceptedSuggestions(after, accepted);
 
-        expect(after.map(finding => finding.reviewAction)).toEqual(['apply', 'keep', 'mark_review', 'keep']);
-        expect(after[0].unresolved).toBe(false);
-        expect(after[2].unresolved).toBe(true);
-        // The replaced date is offered, not accepted: Apply writes nothing for it.
+        expect(after.map(finding => finding.reviewAction)).toEqual(['apply', 'keep', 'keep', 'keep', 'keep']);
+        // Apply writes nothing the author has not seen.
         expect(buildAuditApplyPlan(after).whenUpdates.map(update => update.file.path)).toEqual(['Story/1 Same.md']);
     });
 });

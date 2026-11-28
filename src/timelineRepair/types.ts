@@ -175,6 +175,8 @@ export interface TemporalCue {
     category: TemporalCueCategory;
     match: string;           // The matched text
     value?: string | number; // Parsed value (date string, day offset, etc.)
+    /** For a day jump that names a time of day ("the next morning"): that time of day. */
+    bucket?: TimeBucket;
     /** For a written clock time ("at 9:30 pm"): the 24-hour time it names. */
     clock?: { hour: number; minute: number };
     confidence: WhenConfidence;

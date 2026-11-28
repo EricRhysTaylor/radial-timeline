@@ -112,13 +112,15 @@ const TIME_PATTERNS: Array<{
 const DAY_JUMP_PATTERNS: Array<{
     pattern: RegExp;
     dayOffset: number | ((match: RegExpMatchArray) => number);
+    /** The time of day the phrase itself names ("the next morning"). */
+    bucket?: TimeBucket;
     confidence: WhenConfidence;
 }> = [
     // Next day
     { pattern: /\bthe\s+next\s+day\b/i, dayOffset: 1, confidence: 'high' },
     { pattern: /\bthe\s+following\s+day\b/i, dayOffset: 1, confidence: 'high' },
-    { pattern: /\bthe\s+next\s+morning\b/i, dayOffset: 1, confidence: 'high' },
-    { pattern: /\bthe\s+following\s+morning\b/i, dayOffset: 1, confidence: 'high' },
+    { pattern: /\bthe\s+next\s+morning\b/i, dayOffset: 1, bucket: 'morning', confidence: 'high' },
+    { pattern: /\bthe\s+following\s+morning\b/i, dayOffset: 1, bucket: 'morning', confidence: 'high' },
     
     // Specific day counts
     { pattern: /\b(\d+)\s+days?\s+later\b/i, dayOffset: (m) => parseInt(m[1], 10), confidence: 'high' },
@@ -153,7 +155,7 @@ const DAY_JUMP_PATTERNS: Array<{
  */
 const CONTINUITY_PATTERNS: Array<{
     pattern: RegExp;
-    minuteOffset: number;
+    minuteOffset: number | ((match: RegExpMatchArray) => number);
     confidence: WhenConfidence;
 }> = [
     { pattern: /\bimmediately\s+after\b/i, minuteOffset: 5, confidence: 'high' },
@@ -163,7 +165,7 @@ const CONTINUITY_PATTERNS: Array<{
     { pattern: /\ba\s+few\s+minutes\s+later\b/i, minuteOffset: 10, confidence: 'med' },
     { pattern: /\bhalf\s+an?\s+hour\s+later\b/i, minuteOffset: 30, confidence: 'high' },
     { pattern: /\ban?\s+hour\s+later\b/i, minuteOffset: 60, confidence: 'high' },
-    { pattern: /\b(\d+)\s+hours?\s+later\b/i, minuteOffset: 60, confidence: 'high' },
+    { pattern: /\b(\d+)\s+hours?\s+later\b/i, minuteOffset: (m) => parseInt(m[1], 10) * 60, confidence: 'high' },
     { pattern: /\bat\s+the\s+same\s+time\b/i, minuteOffset: 0, confidence: 'med' },
     // Removed weak/ambiguous: "still", "meanwhile" — too vague, no temporal direction
 
@@ -294,7 +296,7 @@ function extractTemporalCues(text: string): TemporalCue[] {
     }
     
     // Check day jumps
-    for (const { pattern, dayOffset, confidence } of DAY_JUMP_PATTERNS) {
+    for (const { pattern, dayOffset, bucket, confidence } of DAY_JUMP_PATTERNS) {
         const match = text.match(pattern);
         if (match) {
             const offset = typeof dayOffset === 'function' ? dayOffset(match) : dayOffset;
@@ -302,6 +304,7 @@ function extractTemporalCues(text: string): TemporalCue[] {
                 category: 'dayJump',
                 match: match[0],
                 value: offset,
+                ...(bucket ? { bucket } : {}),
                 confidence
             });
         }
@@ -343,7 +346,7 @@ function extractTemporalCues(text: string): TemporalCue[] {
             cues.push({
                 category: 'continuity',
                 match: match[0],
-                value: minuteOffset,
+                value: typeof minuteOffset === 'function' ? minuteOffset(match) : minuteOffset,
                 confidence
             });
         }
@@ -401,9 +404,12 @@ function applyCues(
             result = new Date(baseDate);
             result.setDate(result.getDate() + (primaryCue.value as number));
             
-            // Look for a time cue to apply
+            // "The next morning" names its own time of day. Any other time
+            // word in the scene ("the evening") is about something else.
             const timeCue = sortedCues.find(c => c.category === 'sameDayTime');
-            if (timeCue) {
+            if (primaryCue.bucket) {
+                result.setHours(TIME_BUCKET_HOURS[primaryCue.bucket], 0, 0, 0);
+            } else if (timeCue) {
                 applyTimeCue(result, timeCue);
             } else {
                 // Default to morning for day jumps

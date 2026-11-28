@@ -1111,6 +1111,25 @@ describe('review edits', () => {
         expect(buildScaffoldPreview('beats2', anchor, 61, 4, 61).helperLabel).toBe('Every scene has a date. There is nothing to fill.');
     });
 
+    it('reads "the following morning" as a morning and "3 hours later" as three hours', async () => {
+        const entries = runPatternSync([
+            { scene: makeScene('Book/01.md'), file: makeFile('Book/01.md'), manuscriptIndex: 0 },
+            { scene: makeScene('Book/02.md'), file: makeFile('Book/02.md'), manuscriptIndex: 1 },
+            { scene: makeScene('Book/03.md'), file: makeFile('Book/03.md'), manuscriptIndex: 2 }
+        ], { anchorWhen: new Date(2026, 0, 10, 8), patternPreset: 'daily' });
+
+        const bodies: Record<string, string> = {
+            // "the evening" is something recalled; the scene is the next morning.
+            'Book/02.md': 'The following morning she thought again of what he had said the evening before.',
+            'Book/03.md': '3 hours later the visitors had still not gone.'
+        };
+        const refined = await runKeywordSweep(entries, async entry => bodies[entry.file.path] ?? '');
+
+        expect(toIsoLocal(refined[1].proposedWhen)).toBe('2026-01-11 08:00');
+        // Three hours after the scene before it (which the sweep read as 08:00).
+        expect(toIsoLocal(refined[2].proposedWhen)).toBe('2026-01-11 11:00');
+    });
+
     it('reads a written clock time as that time, once', async () => {
         const entries = runPatternSync([
             { scene: makeScene('Book/01.md'), file: makeFile('Book/01.md'), manuscriptIndex: 0 },

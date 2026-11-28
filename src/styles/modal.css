@@ -660,6 +660,48 @@
   border-radius: 8px;
 }
 
+/* A consequence to weigh before Begin, such as a subplot losing its last scene. */
+.ert-drag-confirm-warning {
+  padding: var(--ert-pad-cozy) var(--ert-pad-sm);
+  border: 1px solid var(--text-warning);
+  border-radius: 8px;
+  color: var(--text-warning);
+  font-size: 0.96rem;
+  line-height: 1.4;
+}
+
+/* Create subplot: the first-scene choice and the sentence that says what Create will do. */
+.ert-create-subplot__choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.ert-create-subplot__choice {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  cursor: pointer;
+}
+
+.ert-ui.ert-scope--modal .ert-create-subplot__choices select.ert-create-subplot__scene {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.ert-create-subplot__result {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.4;
+}
+
+.ert-create-subplot__problem {
+  color: var(--text-warning);
+  font-size: var(--font-ui-small);
+  line-height: 1.4;
+}
+
 .ert-drag-confirm-impact-text {
   display: flex;
   flex-direction: column;

@@ -29,6 +29,8 @@ export interface DragConfirmCurrentMoveSummary {
     sectionTitle?: string;
     /** Each planned rename, listed so the author sees every name before it changes. */
     renames?: { from: string; to: string }[];
+    /** A consequence the author should weigh before Begin, such as a subplot losing its last scene. */
+    warning?: string;
 }
 
 /** The ripple rename card: how many other scene files the move renames. */
@@ -136,6 +138,10 @@ export class DragConfirmModal extends ErtModal {
         }
         if (this.currentMove.rippleRename) {
             this.createImpactCard(impactGrid, t('ui.dragConfirmModal.extraEffectLabel'), formatRippleRenameImpact(this.currentMove.rippleRenameOtherCount ?? 0), ICON_WAVES);
+        }
+
+        if (this.currentMove.warning) {
+            currentMoveSection.createDiv({ cls: 'ert-drag-confirm-warning', text: this.currentMove.warning, attr: { role: 'note' } });
         }
 
         if (this.currentMove.renames?.length) {

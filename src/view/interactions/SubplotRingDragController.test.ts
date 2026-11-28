@@ -222,7 +222,10 @@ type SubplotInternals = {
 
 function subplotDrag(mode: string, subplots: Record<string, string | string[]> = lighthouseSubplots) {
     const { svg, groups } = buildTimeline();
-    const controller = new SubplotRingDragController({ plugin: makePlugin(subplots), renderScope } as never, svg as never, { mode, onRefresh: () => {} });
+    // The scenes the rings were drawn from: one item per scene and subplot.
+    const sceneData = Object.entries(subplots).flatMap(([scenePath, names]) =>
+        (Array.isArray(names) ? names : [names]).map(subplot => ({ itemType: 'Scene', path: scenePath, subplot })));
+    const controller = new SubplotRingDragController({ plugin: makePlugin(subplots), renderScope, sceneData } as never, svg as never, { mode, onRefresh: () => {} });
     const internals = controller as unknown as SubplotInternals;
     // What startDrag records for a grab on `ring`, then the drag begins.
     const grab = (basename: string, fromRing: number): FakeEl => {
@@ -299,6 +302,23 @@ describe('subplot ring drag — the membership contract', () => {
         const { drag } = subplotDrag('narrative', { ...lighthouseSubplots, [path('14 Scene')]: [SHIPWRECK, KEEPERS] });
         await drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, false);
         expect(shown[0].contextChange).toBe(`${SHIPWRECK}, ${KEEPERS} → ${KEEPERS}`);
+    });
+
+    it('warns before Begin when the drag takes the last scene out of a subplot', async () => {
+        // Scene 14 is The Shipwreck's only scene here.
+        const { drag } = subplotDrag('narrative', { ...lighthouseSubplots, [path('11 Scene')]: KEEPERS });
+        await drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, false);
+        expect(shown[0].warning).toBe(t('ui.subplotMembership.lastSceneWarning', { subplot: SHIPWRECK }));
+    });
+
+    it('gives no warning while another scene stays in the subplot, or when Shift keeps the scene in it', async () => {
+        const stays = subplotDrag('narrative');
+        await stays.drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, false);
+        expect(shown[0].warning).toBeUndefined();
+
+        const added = subplotDrag('narrative', { ...lighthouseSubplots, [path('11 Scene')]: KEEPERS });
+        await added.drag('14 Scene', SHIPWRECK_RING, KEEPERS_RING, true);
+        expect(shown[1].warning).toBeUndefined();
     });
 });
 
@@ -580,7 +600,7 @@ describe('a timeline in a popout window follows each press there', () => {
 
     it('a subplot drag moves the scene to the ring it is released on', async () => {
         const { svg, groups } = buildTimeline();
-        const controller = new SubplotRingDragController({ plugin: makePlugin(lighthouseSubplots), renderScope } as never, svg as never, { mode: 'narrative', onRefresh: () => {} });
+        const controller = new SubplotRingDragController({ plugin: makePlugin(lighthouseSubplots), renderScope, sceneData: [] } as never, svg as never, { mode: 'narrative', onRefresh: () => {} });
         const internals = controller as unknown as SubplotPress;
         internals.findTarget = () => ({ ring: KEEPERS_RING, element: new FakeEl(['rt-void-cell'], { 'data-ring': String(KEEPERS_RING) }) });
         internals.startDrag(pointer('pointerdown'), groups.get(`${SHIPWRECK_RING}:14 Scene`)!);
@@ -595,7 +615,7 @@ describe('a timeline in a popout window follows each press there', () => {
 
     it('a plain click on a subplot ring scene never leaves a subplot drag armed', () => {
         const { svg, groups } = buildTimeline();
-        const controller = new SubplotRingDragController({ plugin: makePlugin(lighthouseSubplots), renderScope } as never, svg as never, { mode: 'narrative', onRefresh: () => {} });
+        const controller = new SubplotRingDragController({ plugin: makePlugin(lighthouseSubplots), renderScope, sceneData: [] } as never, svg as never, { mode: 'narrative', onRefresh: () => {} });
         const internals = controller as unknown as SubplotPress;
         internals.startDrag(pointer('pointerdown'), groups.get(`${SHIPWRECK_RING}:14 Scene`)!);
         timelineWindow.dispatchEvent(pointer('pointerup'));

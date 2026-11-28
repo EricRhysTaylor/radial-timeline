@@ -1,5 +1,6 @@
 import { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
+import type { TimelineItem } from '../../types';
 import { DragConfirmModal } from '../../modals/DragConfirmModal';
 import {
     applySubplotMembershipChange,
@@ -7,6 +8,7 @@ import {
     formatMemberships,
     planSubplotMembership,
     readSubplotMemberships,
+    subplotLosingLastScene,
     type SubplotMembershipChange,
 } from '../../services/SubplotMembership';
 import { getActiveFrontmatterMappings } from '../../utils/frontmatter';
@@ -43,6 +45,8 @@ export function wasRecentlyHandledBySubplotDrag(): boolean {
 
 export interface SubplotRingViewAdapter {
     plugin: RadialTimelinePlugin;
+    /** The scenes the timeline on screen was drawn from. */
+    sceneData: TimelineItem[];
     renderScope: {
         register: (cb: () => void) => void;
         registerDomEvent: (el: HTMLElement, event: string, handler: (ev: Event) => void) => void;
@@ -381,6 +385,10 @@ export class SubplotRingDragController {
         const accent = this.ringColor(target.ring);
         this.hidePreview();
 
+        // A subplot is its scenes: moving the last one out ends the subplot and
+        // its ring, so the confirmation says so before Begin. Read from the
+        // scenes these rings were drawn from.
+        const emptied = subplotLosingLastScene(this.view.sceneData, file.path, before, change);
         this.confirming = true;
         const modal = new DragConfirmModal(
             this.view.plugin.app,
@@ -392,6 +400,7 @@ export class SubplotRingDragController {
                 contextChange: `${formatMemberships(before)} → ${formatMemberships(after)}`,
                 badge: change.kind === 'add' ? t('ui.subplotRingDragController.badgeAdd') : t('ui.subplotRingDragController.badgeMove'),
                 title: t('ui.subplotRingDragController.confirmTitle'),
+                warning: emptied ? t('ui.subplotMembership.lastSceneWarning', { subplot: emptied }) : undefined,
             },
             [],
             undefined,
@@ -404,6 +413,7 @@ export class SubplotRingDragController {
             await applySubplotMembershipChange(this.view.plugin.app, file, change, {
                 mappings: getActiveFrontmatterMappings(this.view.plugin.settings),
                 itemLabel,
+                note: emptied ? t('ui.subplotMembership.lastSceneNote', { subplot: emptied }) : undefined,
                 onChanged: () => {
                     // Let the metadata cache catch up before the timeline redraws.
                     void sleep(100).then(() => this.options.onRefresh());

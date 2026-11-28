@@ -64,6 +64,25 @@ export function planSubplotMembership(current: string[], change: SubplotMembersh
     return unchanged ? null : after;
 }
 
+/**
+ * The subplot this change empties: the one the scene leaves, when no other
+ * scene of the book is in it. A subplot is the scenes that list it, so it and
+ * its ring go with its last scene. Never the main plot, which always exists.
+ * `items` is the book's scene data (one item per scene and subplot).
+ */
+export function subplotLosingLastScene(
+    items: ReadonlyArray<{ itemType?: string; path?: string; subplot?: string }>,
+    scenePath: string,
+    current: string[],
+    change: SubplotMembershipChange
+): string | null {
+    if (change.kind === 'add' || change.from === getMainPlotName()) return null;
+    const after = planSubplotMembership(current, change);
+    if (!after || after.includes(change.from)) return null;
+    const hasOtherScene = items.some(item => item.itemType === 'Scene' && item.path !== scenePath && item.subplot === change.from);
+    return hasOtherScene ? null : change.from;
+}
+
 /** "Move The Shipwreck → The Keeper's Letters", "Add The Keeper's Letters", "Remove The Shipwreck". */
 export function describeSubplotMembershipChange(change: SubplotMembershipChange): string {
     if (change.kind === 'move') return t('ui.subplotMembership.moveChange', { from: change.from, to: change.to });
@@ -218,7 +237,13 @@ export async function applySubplotMembershipChange(
     app: App,
     file: TFile,
     change: SubplotMembershipChange,
-    options: { mappings?: Record<string, string>; itemLabel: string; onChanged?: () => void }
+    options: {
+        mappings?: Record<string, string>;
+        itemLabel: string;
+        /** A sentence the notice adds after the change: a subplot it created, or one it emptied. */
+        note?: string;
+        onChanged?: () => void;
+    }
 ): Promise<string[] | null> {
     // Plan and write against the same live frontmatter. The metadata cache
     // may still describe the previous edit while a drag confirmation is open.
@@ -242,6 +267,7 @@ export async function applySubplotMembershipChange(
 
     const fragment = activeWindow.createFragment();
     fragment.createSpan({ text: t('ui.subplotMembership.changedNotice', { item: options.itemLabel, before: formatMemberships(before), after: formatMemberships(after) }) });
+    if (options.note) fragment.createSpan({ text: `${options.note} ` });
     const undo = fragment.createEl('a', { text: t('ui.subplotMembership.undo'), href: '#' });
     const notice = new Notice(fragment, 8000);
     undo.onClickEvent((event) => {

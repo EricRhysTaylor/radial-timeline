@@ -27,6 +27,7 @@ import type { SubplotAlignment, TimelineItem } from '../types';
 import { renderSvgFromString } from '../utils/svgDom';
 import { openOrRevealFileByPath } from '../utils/fileUtils';
 import { setupSearchControls as setupSearchControlsExt, setupModeToggleController, setupVersionIndicatorController, setupTooltips, setupSubplotKeyController, setupBeatNameKeyController, setupTitleBarFit } from './interactions';
+import { setupPlaceholderRingCreation } from './interactions/PlaceholderRingController';
 import { RendererService } from '../services/RendererService';
 import { openRuntimeEstimator } from '../RuntimeCommands';
 import { ModeManager, createModeManager } from '../modes/ModeManager';
@@ -3530,6 +3531,9 @@ export class RadialTimelineView extends ItemView {
 
                 // Attach subplot ring key overlay (hover trigger / pin / hold Shift)
                 setupSubplotKeyController(this, svgElement, timelineContainer);
+
+                // Empty rings start a subplot (hover or focus shows a plus; click or right-click)
+                setupPlaceholderRingCreation(this, svgElement);
 
                 // Timetable: act labels show their part of the table; a Timetable lens or coloring lies over the scenes.
                 linkActLabelsToTimetable(this, svgElement);

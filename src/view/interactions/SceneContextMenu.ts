@@ -19,8 +19,11 @@ import {
     applySubplotMembershipChange,
     planSubplotMembership,
     readSubplotMemberships,
+    subplotLosingLastScene,
     type SubplotMembershipChange,
 } from '../../services/SubplotMembership';
+import { openCreateSubplotDialog } from '../../modals/CreateSubplotModal';
+import { isPathInFolderScope } from '../../utils/pathScope';
 import { SubplotPickerModal } from '../../modals/SubplotPickerModal';
 import { formatLocalDateKey } from '../../utils/date';
 import { t } from '../../i18n';
@@ -393,9 +396,15 @@ function knownSubplots(group: Element): string[] {
 
 async function changeSubplotMembership(view: SceneMenuHost, file: TFile, change: SubplotMembershipChange): Promise<void> {
     try {
+        const mappings = getActiveFrontmatterMappings(view.plugin.settings);
+        // A subplot goes with its last scene; the notice says so beside Undo.
+        const emptied = typeof view.plugin.getSceneData === 'function'
+            ? subplotLosingLastScene(await view.plugin.getSceneData(), file.path, readSubplotMemberships(view.plugin.app, file, mappings), change)
+            : null;
         const after = await applySubplotMembershipChange(view.plugin.app, file, change, {
-            mappings: getActiveFrontmatterMappings(view.plugin.settings),
+            mappings,
             itemLabel: file.basename,
+            note: emptied ? t('ui.subplotMembership.lastSceneNote', { subplot: emptied }) : undefined,
             onChanged: () => refreshTimelineView(view, file),
         });
         if (!after) new Notice(t('ui.sceneContextMenu.noSubplotChange', { name: file.basename }));
@@ -403,6 +412,23 @@ async function changeSubplotMembership(view: SceneMenuHost, file: TFile, change:
         console.error('[SceneContextMenu] Failed to change subplot membership:', error);
         new Notice(t('ui.sceneContextMenu.updateFailed', { name: file.basename }), 7000);
     }
+}
+
+/** Open Create subplot with this scene as the subplot's first scene. */
+function createSubplotFromScene(view: SceneMenuHost, file: TFile): void {
+    const { plugin } = view;
+    if (typeof plugin.getSceneData !== 'function') {
+        new Notice(t('ui.createSubplot.dataUnavailable'), 5000);
+        return;
+    }
+    const getSceneData = plugin.getSceneData.bind(plugin);
+    void openCreateSubplotDialog({ app: plugin.app, settings: plugin.settings, getSceneData }, {
+        sceneFile: file,
+        onChanged: () => refreshTimelineView(view, file),
+    }).catch((error: unknown) => {
+        console.error('[SceneContextMenu] Could not open Create subplot:', error);
+        new Notice(t('ui.sceneContextMenu.updateFailed', { name: file.basename }), 7000);
+    });
 }
 
 function pickSubplot(view: SceneMenuHost, names: string[], placeholder: string, onChoose: (name: string) => void): void {
@@ -428,6 +454,15 @@ function addSubplotMenuItems(menu: Menu, view: SceneMenuHost, target: SceneMenuT
         item.onClick(() => pickSubplot(view, known.filter(name => !effective.includes(name)), t('ui.sceneContextMenu.addSceneToPlaceholder', { name: file.basename }),
             to => { void changeSubplotMembership(view, file, { kind: 'add', to }); }));
     });
+    // A new subplot that starts with this scene. Offered for the active book's
+    // scenes: the dialog checks the name against that book's subplots.
+    if (isPathInFolderScope(file.path, view.plugin.settings.sourcePath || '')) {
+        menu.addItem(item => {
+            item.setIcon('plus');
+            item.setTitle(t('ui.createSubplot.menuItem'));
+            item.onClick(() => createSubplotFromScene(view, file));
+        });
+    }
 
     // On a subplot ring the ring is the source. On a ring that lists every
     // scene, the source is the scene's subplot, chosen first if it has several.

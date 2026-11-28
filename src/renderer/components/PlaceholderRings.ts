@@ -12,7 +12,9 @@ import { formatNumber } from '../../utils/svg';
  * here", a placeholder "a thread could live here". Drawn like a drop target,
  * as on the Community wheel: a solid outline round the whole ring, unbroken at
  * the act spokes, and a quiet fill band inset inside it with no border. No
- * cells, numbers or interaction.
+ * cells or numbers. The markup is display only, as an exported image needs
+ * it; the timeline view turns each ring into a Create subplot control
+ * (view/interactions/PlaceholderRingController) and reads its radii here.
  *
  * Proportions are the engine's (timeline-tokens `dimensions`, same wheel units
  * as this renderer: hub 200, rim 766).
@@ -61,7 +63,7 @@ export function renderPlaceholderRings(rings: PlaceholderRingBand[]): string {
         const g = placeholderRingGeometry(ring);
         // The backing covers what is drawn under the rings (the inner
         // calendar spokes), as a real ring's cells do.
-        return `<g class="ert-placeholder-ring">`
+        return `<g class="ert-placeholder-ring" data-inner-r="${formatNumber(ring.innerR)}" data-outer-r="${formatNumber(ring.outerR)}">`
             + `<path class="ert-placeholder-ring-backing" fill-rule="evenodd" d="${annulusPath(ring.innerR, ring.outerR)}"/>`
             + `<path class="ert-placeholder-ring-band" fill-rule="evenodd" d="${annulusPath(g.bandInnerR, g.bandOuterR)}"/>`
             + `<path class="ert-placeholder-ring-outline" d="${annulusPath(g.outlineInnerR, g.outlineOuterR)}"/>`

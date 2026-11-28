@@ -37,7 +37,8 @@
   z-index: 2;
 }
 
-/* Placeholder rings: display only, never a cell, hover or drop target. */
+/* Placeholder rings: never a cell or drop target. As rendered they are
+   display only; the timeline view makes each one a Create subplot control. */
 .radial-timeline-svg .ert-placeholder-rings {
   pointer-events: none;
 }
@@ -50,12 +51,68 @@
 .radial-timeline-svg .ert-placeholder-ring-band {
   fill: var(--rt-placeholder-fill);
   stroke: none;
+  transition: fill 120ms ease;
 }
 
 .radial-timeline-svg .ert-placeholder-ring-outline {
   fill: none;
   stroke: var(--rt-placeholder-outline);
   stroke-width: var(--rt-placeholder-outline-width);
+  transition: stroke 120ms ease;
+}
+
+/* In the timeline view each placeholder is a Create subplot control
+   (PlaceholderRingController): hover or keyboard focus highlights the ring
+   and shows its plus. The whole band takes the click, through its backing. */
+.radial-timeline-svg .ert-placeholder-rings.is-interactive {
+  pointer-events: auto;
+}
+
+.radial-timeline-svg .ert-placeholder-rings.is-interactive .ert-placeholder-ring {
+  cursor: pointer;
+  outline: none;
+}
+
+.radial-timeline-svg .ert-placeholder-ring-plus {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.radial-timeline-svg .ert-placeholder-ring-plus circle {
+  fill: var(--background-primary);
+  stroke: var(--rt-placeholder-active-outline);
+  stroke-width: var(--rt-placeholder-outline-width);
+}
+
+.radial-timeline-svg .ert-placeholder-ring-plus path {
+  fill: none;
+  stroke: var(--text-normal);
+  stroke-width: 3px;
+  stroke-linecap: round;
+}
+
+.radial-timeline-svg .is-interactive .ert-placeholder-ring:is(:hover, :focus-visible) .ert-placeholder-ring-band {
+  fill: var(--rt-placeholder-active-fill);
+}
+
+.radial-timeline-svg .is-interactive .ert-placeholder-ring:is(:hover, :focus-visible) .ert-placeholder-ring-outline {
+  stroke: var(--rt-placeholder-active-outline);
+}
+
+.radial-timeline-svg .is-interactive .ert-placeholder-ring:is(:hover, :focus-visible) .ert-placeholder-ring-plus {
+  opacity: 1;
+}
+
+.radial-timeline-svg .is-interactive .ert-placeholder-ring:focus-visible .ert-placeholder-ring-outline {
+  stroke: var(--text-normal);
+}
+
+/* No hover on a touch screen: the plus is always there to tap. */
+@media (hover: none) {
+  .radial-timeline-svg .is-interactive .ert-placeholder-ring-plus {
+    opacity: 0.75;
+  }
 }
 
 /* Zero state: the invitation in the timeline's centre, inside an SVG
@@ -615,6 +672,9 @@ body.rt-modal-open .radial-timeline-container * {
   --rt-placeholder-outline: color-mix(in srgb, var(--text-normal) 18%, var(--background-primary));
   --rt-placeholder-fill: color-mix(in srgb, var(--text-normal) 4%, var(--background-primary));
   --rt-placeholder-outline-width: 2px;
+  /* Hovered or focused, where a placeholder is a Create subplot control. */
+  --rt-placeholder-active-outline: color-mix(in srgb, var(--text-normal) 46%, var(--background-primary));
+  --rt-placeholder-active-fill: color-mix(in srgb, var(--text-normal) 10%, var(--background-primary));
 }
 
 .radial-timeline-container svg {

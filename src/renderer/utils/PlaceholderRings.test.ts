@@ -123,4 +123,15 @@ describe('renderPlaceholderRings', () => {
         expect(svg).not.toContain('data-ring');
         expect(renderPlaceholderRings([])).toBe('');
     });
+
+    it('is display only as rendered, and carries each ring\'s radii for the view\'s Create subplot control', () => {
+        const svg = renderPlaceholderRings([{ innerR: 200, outerR: 388 }, { innerR: 388, outerR: 576 }]);
+        // An exported image gets this markup as is: no control, no plus, not in the accessibility tree.
+        expect(svg).toContain('aria-hidden="true"');
+        expect(svg).toContain('pointer-events="none"');
+        expect(svg).not.toContain('tabindex');
+        expect(svg).not.toContain('ert-placeholder-ring-plus');
+        expect(svg).toContain('data-inner-r="200" data-outer-r="388"');
+        expect(svg).toContain('data-inner-r="388" data-outer-r="576"');
+    });
 });

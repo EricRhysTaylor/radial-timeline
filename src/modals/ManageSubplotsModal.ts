@@ -6,13 +6,15 @@ import { withAccessibleLabel, withTooltip } from '../utils/domTooltip';
  * that matches the Gossamer/Pulse aesthetic.
  */
 
-import { App, Modal, ButtonComponent, setIcon } from 'obsidian';
+import { App, Modal, ButtonComponent, debounce, setIcon, type EventRef } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { SubplotManagementService, SubplotStats, isSubplotNameTaken } from '../services/SubplotManagementService';
 import { t, tCount } from '../i18n';
 import { scheduleFocusAfterPaint } from '../utils/domFocus';
 import { getActiveBookTitle } from '../utils/books';
 import { IMPACT_FULL } from '../settings/SettingImpact';
+import { ensureActiveBookFolder } from './EnsureFirstBookModal';
+import { openCreateSubplotDialog } from './CreateSubplotModal';
 
 /** The main plot's marker: home on the map, pinned to ring 1. Decorative — the text beside it names the role. */
 function appendMainPlotPin(parent: HTMLElement): void {
@@ -27,6 +29,7 @@ export class ManageSubplotsModal extends Modal {
     
     // UI Elements
     private listContainer: HTMLElement | null = null;
+    private indexRef: EventRef | null = null;
 
     constructor(app: App, plugin: RadialTimelinePlugin) {
         super(app);
@@ -55,12 +58,24 @@ export class ManageSubplotsModal extends Modal {
         this.listContainer = card.createDiv({ cls: 'ert-manage-subplots-list' });
 
         const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
+        // Always offered, however many rings the book has: a timeline with no
+        // empty ring left has no other place to start a subplot from scratch.
+        new ButtonComponent(actions)
+            .setButtonText(t('ui.manageSubplotsModal.createButton'))
+            .setCta()
+            .onClick(() => { void this.handleCreate(); });
         new ButtonComponent(actions)
             .setButtonText(t('common.cancel'))
             .onClick(() => this.close());
         
         // Initial load
         void this.loadSubplots();
+
+        // A subplot created from here appears once Obsidian has indexed the
+        // scene that lists it (a new scene is not in the index when its write
+        // returns), and leaves again if its Undo runs: the list follows the index.
+        const reload = debounce(() => { void this.loadSubplots(); }, 200);
+        this.indexRef = this.app.metadataCache.on('changed', reload);
     }
 
     async loadSubplots() {
@@ -130,6 +145,14 @@ export class ManageSubplotsModal extends Modal {
         });
     }
 
+    /** Open Create subplot. The list picks the new subplot up from the index (see onOpen). */
+    async handleCreate() {
+        if (!await ensureActiveBookFolder(this.plugin)) return;
+        await openCreateSubplotDialog(this.plugin, {
+            onChanged: () => this.plugin.refreshTimelineIfNeeded(null, 100),
+        });
+    }
+
     async handleRename(oldName: string) {
         const renamingMainPlot = oldName === this.service.getMainPlotName();
         new RenameSubplotModal(this.app, {
@@ -163,6 +186,9 @@ export class ManageSubplotsModal extends Modal {
     }
 
     onClose() {
+        if (this.indexRef) this.app.metadataCache.offref(this.indexRef);
+        this.indexRef = null;
+        this.listContainer = null;
         const { contentEl } = this;
         contentEl.empty();
     }

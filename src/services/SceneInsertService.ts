@@ -356,6 +356,39 @@ function buildUniqueScenePath(app: App, parentPath: string, prefix: string): { p
     return { path: joinVaultPath(parentPath, filename), filename };
 }
 
+/** A new scene note, ready to write: where it goes and its frontmatter from the Core or Advanced template. */
+export type NewScenePlan = Omit<SceneInsertionPlan, 'anchorPath' | 'anchorBasename'>;
+
+/** The one place a new scene's file name and frontmatter are built. */
+function buildNewScenePlan(
+    app: App,
+    settings: RadialTimelineSettings,
+    scene: { parentPath: string; prefix: string; actNumber: number; when: string; subplots: string[] }
+): NewScenePlan {
+    const { path, filename } = buildUniqueScenePath(app, scene.parentPath, scene.prefix);
+    const useAdvanced = settings.sceneAdvancedPropertiesEnabled ?? true;
+    const content = generateSceneContent(getSceneTemplate(settings), {
+        act: scene.actNumber,
+        when: scene.when,
+        due: formatLocalDateKey(),
+        sceneNumber: scene.prefix,
+        subplots: scene.subplots,
+        character: '',
+        place: '',
+        characterList: [],
+        placeList: []
+    });
+    return {
+        path,
+        filename,
+        actNumber: scene.actNumber,
+        when: scene.when,
+        subplotLabel: scene.subplots[0] ?? getMainPlotName(),
+        yamlMode: useAdvanced ? 'Advanced' : 'Basic',
+        frontmatter: ensureSceneTemplateFrontmatter(content).frontmatter
+    };
+}
+
 export async function planSceneInsertion(options: SceneInsertOptions): Promise<SceneInsertionPlan> {
     const anchorPath = options.anchorFile.path;
     const sceneData = await options.getSceneData();
@@ -366,37 +399,28 @@ export async function planSceneInsertion(options: SceneInsertOptions): Promise<S
     // drag-reorder concern (`enableManuscriptRippleRename`) and deliberately
     // does not reach this path.
     const prefix = buildDecimalSceneInsertionPrefix(sceneData, anchorPath, options.beatModel);
-    const parentPath = parentPathFor(options.anchorFile);
-    const { path, filename } = buildUniqueScenePath(options.app, parentPath, prefix);
-    const useAdvanced = options.settings.sceneAdvancedPropertiesEnabled ?? true;
-    const template = getSceneTemplate(options.settings);
-    const subplots = normalizePrimarySubplot(options.primarySubplot);
-    const content = generateSceneContent(template, {
-        act: actNumber,
-        when,
-        due: formatLocalDateKey(),
-        sceneNumber: prefix,
-        subplots,
-        character: '',
-        place: '',
-        characterList: [],
-        placeList: []
-    });
-
     return {
         anchorPath,
         anchorBasename: options.anchorFile.basename,
-        path,
-        filename,
-        actNumber,
-        when,
-        subplotLabel: subplots[0] ?? getMainPlotName(),
-        yamlMode: useAdvanced ? 'Advanced' : 'Basic',
-        frontmatter: ensureSceneTemplateFrontmatter(content).frontmatter
+        ...buildNewScenePlan(options.app, options.settings, {
+            parentPath: parentPathFor(options.anchorFile),
+            prefix,
+            actNumber,
+            when,
+            subplots: normalizePrimarySubplot(options.primarySubplot),
+        }),
     };
 }
 
-export async function applySceneInsertionPlan(app: App, plan: SceneInsertionPlan): Promise<SceneInsertResult> {
+/**
+ * The first scene of a book that has none: scene 1 of Act 1 in the book's
+ * folder, with no When, from the same template as every added scene.
+ */
+export function planFirstScene(app: App, settings: RadialTimelineSettings, folderPath: string, subplots: string[]): NewScenePlan {
+    return buildNewScenePlan(app, settings, { parentPath: folderPath, prefix: '1', actNumber: 1, when: '', subplots });
+}
+
+export async function applySceneInsertionPlan(app: App, plan: Pick<NewScenePlan, 'path' | 'filename' | 'frontmatter'>): Promise<SceneInsertResult> {
     await app.vault.create(plan.path, `---\n${plan.frontmatter}\n---\n\n`);
     return { path: plan.path, filename: plan.filename };
 }

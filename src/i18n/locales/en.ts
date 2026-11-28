@@ -915,7 +915,6 @@ export const en = {
             unresolved: 'Unresolved',
         },
         bulk: {
-            acceptSafe: 'Accept safe suggestions ({{count}})',
             keepAll: 'Keep all as-is',
             markAll: 'Mark all for AI scan',
             scopeNote: 'Bulk actions apply to the {{count}} findings currently listed — combine with the filters above.',

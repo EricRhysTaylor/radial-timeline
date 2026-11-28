@@ -487,16 +487,12 @@ export class TimelineAuditModal extends Modal {
         // Bulk decisions — with dozens of findings, per-card clicking is the
         // bookkeeping these tools exist to remove. Acts on the findings the
         // current filter shows, so filter + bulk composes (e.g. filter to
-        // Contradictions, then Mark all).
+        // Contradictions, then Mark all). There is no bulk accept: a
+        // suggested date is accepted on its own scene, where its evidence shows.
         if (findings.length > 0) {
             const bulkRow = contentEl.createDiv({ cls: 'ert-timeline-audit-bulk-row' });
             setTooltip(bulkRow, t('timelineAuditModal.bulk.scopeNote', { count: findings.length }));
 
-            const safeCount = findings.filter(f => f.safeApplyEligible).length;
-            new ButtonComponent(bulkRow)
-                .setButtonText(t('timelineAuditModal.bulk.acceptSafe', { count: safeCount }))
-                .setDisabled(safeCount === 0)
-                .onClick(() => this.setBulkAction(findings, 'apply'));
             new ButtonComponent(bulkRow)
                 .setButtonText(t('timelineAuditModal.bulk.keepAll'))
                 .onClick(() => this.setBulkAction(findings, 'keep'));
@@ -877,18 +873,10 @@ export class TimelineAuditModal extends Modal {
         });
     }
 
-    /**
-     * Set a review decision across many findings at once. 'apply' only
-     * touches findings whose suggestion is safe to apply — the same guard
-     * as the per-card Apply button.
-     */
-    private setBulkAction(findings: TimelineAuditFinding[], action: 'apply' | 'keep' | 'mark_review'): void {
+    /** Set Keep or Mark for AI scan across many findings at once. */
+    private setBulkAction(findings: TimelineAuditFinding[], action: 'keep' | 'mark_review'): void {
         for (const finding of findings) {
-            if (action === 'apply') {
-                if (!finding.safeApplyEligible) continue;
-                finding.reviewAction = 'apply';
-                finding.unresolved = false;
-            } else if (action === 'keep') {
+            if (action === 'keep') {
                 finding.reviewAction = 'keep';
                 finding.unresolved = (finding.status === 'warning' || finding.status === 'contradiction');
             } else {
@@ -1054,9 +1042,9 @@ export class TimelineAuditModal extends Modal {
         this.createQuestionBlock(qaGrid, t('timelineAuditModal.detail.whyFlagged'), this.getFlagExplanationLines(finding));
         this.createQuestionBlock(qaGrid, t('timelineAuditModal.detail.whatAuthorCanDo'), [
             finding.suggestedWhen && finding.suggestedProvenance
-                ? finding.safeApplyEligible
-                    ? t('timelineAuditModal.detail.actionEligible')
-                    : t('timelineAuditModal.detail.actionAiSuggestionAvailable')
+                ? finding.aiSuggested
+                    ? t('timelineAuditModal.detail.actionAiSuggestionAvailable')
+                    : t('timelineAuditModal.detail.actionEligible')
                 : t('timelineAuditModal.detail.actionIneligible')
         ]);
 

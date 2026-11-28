@@ -114,7 +114,6 @@ export interface TimelineAuditSuggestion {
     provenance: WhenSource;
     reason: string;
     source: TimelineAuditDetectionSource;
-    safeApply: boolean;
 }
 
 export interface TimelineAuditFinding {
@@ -145,7 +144,6 @@ export interface TimelineAuditFinding {
     /** True when this scene returned a valid response in the latest AI pass. */
     aiChecked?: boolean;
     aiTimelineRole?: TimelineAuditAiTimelineRole | null;
-    safeApplyEligible: boolean;
 }
 
 export interface TimelineAuditStats {

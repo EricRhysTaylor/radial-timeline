@@ -958,7 +958,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             unresolved: '未解决',
         },
         bulk: {
-            acceptSafe: '接受安全建议 ({{count}})',
             keepAll: '全部保持不变',
             markAll: '全部标记为待审阅',
             scopeNote: '批量操作适用于当前列出的 {{count}} 项发现 — 请与上方的筛选器结合使用。',

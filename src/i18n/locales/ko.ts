@@ -956,7 +956,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             unresolved: '미해결',
         },
         bulk: {
-            acceptSafe: '안전한 제안 승인 ({{count}})',
             keepAll: '모두 그대로 유지',
             markAll: '모두 검토용으로 표시',
             scopeNote: '일괄 작업은 현재 나열된 {{count}}개의 발견 사항에 적용됩니다 — 위의 필터와 함께 사용하세요.',

@@ -29,7 +29,6 @@ function makeFinding(path: string, action: TimelineAuditFinding['reviewAction'],
         reviewAction: action,
         unresolved: action !== 'apply',
         aiSuggested: false,
-        safeApplyEligible: action === 'apply',
         ...options
     };
 }
@@ -93,7 +92,7 @@ describe('timeline audit apply adapter', () => {
         expect(docs.get('Story/3 Review.md')?.NeedsReview).toBeUndefined();
     });
 
-    it('writes an individually accepted AI date suggestion without treating it as bulk-safe', async () => {
+    it('writes an individually accepted AI date suggestion', async () => {
         const docs = new Map<string, Record<string, unknown>>([
             ['Story/7 Flashback.md', { When: '2085-04-01 08:00' }]
         ]);
@@ -117,8 +116,7 @@ describe('timeline audit apply adapter', () => {
             suggestedWhen: new Date('2077-10-14T13:13:00'),
             suggestedConfidence: 'med',
             suggestedProvenance: 'ai',
-            aiSuggested: true,
-            safeApplyEligible: false
+            aiSuggested: true
         })]);
 
         expect(docs.get('Story/7 Flashback.md')?.When).toBe('2077-10-14 13:13');

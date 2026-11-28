@@ -942,7 +942,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "unresolved": "Non résolu"
         },
         "bulk": {
-            "acceptSafe": "Acceptez des suggestions sûres ({{count}})",
             "keepAll": "Gardez tout tel quel",
             "markAll": "Marquer tout pour le scan AI",
             "scopeNote": "Les actions groupées s'appliquent aux résultats {{count}} actuellement répertoriés — combiner avec les filtres ci-dessus."

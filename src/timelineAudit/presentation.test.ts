@@ -60,8 +60,7 @@ function makeFinding(params: {
         allowedActions: ['keep'],
         reviewAction: 'keep',
         unresolved: false,
-        aiSuggested: false,
-        safeApplyEligible: false
+        aiSuggested: false
     };
 }
 

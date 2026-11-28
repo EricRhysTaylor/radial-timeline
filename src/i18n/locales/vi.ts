@@ -942,7 +942,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "unresolved": "Chưa được giải quyết"
         },
         "bulk": {
-            "acceptSafe": "Chấp nhận các đề xuất an toàn ({{count}})",
             "keepAll": "Giữ tất cả nguyên trạng",
             "markAll": "Đánh dấu tất cả để quét AI",
             "scopeNote": "Các hành động hàng loạt áp dụng cho các phát hiện {{count}} hiện được liệt kê - kết hợp với các bộ lọc ở trên."

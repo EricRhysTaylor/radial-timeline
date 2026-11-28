@@ -121,7 +121,7 @@ describe('timeline audit pipeline', () => {
         expect(prompt).toContain('do not invent a clock time for day-only evidence');
     });
 
-    it('detects direct body vs YAML time-of-day conflict and offers a safe suggestion', async () => {
+    it('detects direct body vs YAML time-of-day conflict and offers a suggestion', async () => {
         const result = await runTimelineAuditFromInputs([
             makeInput({
                 path: 'Story/1 Evening Conflict.md',
@@ -138,7 +138,8 @@ describe('timeline audit pipeline', () => {
         const finding = result.findings[0];
         expect(finding.issues.some((issue) => issue.type === 'time_of_day_conflict')).toBe(true);
         expect(finding.suggestedWhen).not.toBeNull();
-        expect(finding.safeApplyEligible).toBe(true);
+        // Offered, never pre-accepted: the scene starts undecided.
+        expect(finding.reviewAction).toBe('keep');
     });
 
     it('detects relative-order conflict for "next morning" against the previous chronology neighbor', async () => {
@@ -163,10 +164,9 @@ describe('timeline audit pipeline', () => {
 
         const finding = result.findings.find((entry) => entry.path.endsWith('Next Morning.md'));
         expect(finding?.issues.some((issue) => issue.type === 'relative_order_conflict' || issue.type === 'impossible_sequence')).toBe(true);
-        // The phrase earns a suggestion, never a bulk-safe one: it may describe
-        // something inside the scene rather than the scene itself.
+        // The phrase earns a suggestion for the author to accept on this scene.
         expect(finding?.suggestedWhen).not.toBeNull();
-        expect(finding?.safeApplyEligible).toBe(false);
+        expect(finding?.reviewAction).toBe('keep');
     });
 
     it('does not invent a gap between two day-only scenes on the same day', async () => {
@@ -239,7 +239,7 @@ describe('timeline audit pipeline', () => {
         expect(result.findings[0].issues.some((issue) => issue.type === 'summary_body_disagree')).toBe(true);
     });
 
-    it('treats later-that-night cues as safe-apply eligible when time-of-day is direct', async () => {
+    it('offers a night-time suggestion for a later-that-night cue', async () => {
         const result = await runTimelineAuditFromInputs([
             makeInput({
                 path: 'Story/1 Ambiguous.md',
@@ -255,7 +255,7 @@ describe('timeline audit pipeline', () => {
 
         const finding = result.findings[0];
         expect(finding.issues.some((issue) => issue.type === 'time_of_day_conflict')).toBe(true);
-        expect(finding.safeApplyEligible).toBe(true);
+        expect(finding.suggestedWhen?.getHours()).toBe(23);
     });
 
     it('validates AI response parsing conservatively', () => {
@@ -359,7 +359,7 @@ describe('timeline audit pipeline', () => {
             aiSuggested: true,
             aiTimelineRole: 'flashback',
             suggestedProvenance: 'ai',
-            safeApplyEligible: false
+            reviewAction: 'keep'
         });
         expect(result.findings[0].suggestedWhen?.getFullYear()).toBe(2077);
     });

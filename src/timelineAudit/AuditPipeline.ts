@@ -57,15 +57,6 @@ const TIME_BUCKET_HOURS: Record<TimelineAuditTimeBucket, number> = {
     night: 23
 };
 
-/**
- * A relative phrase ("the next morning", "three days later") never makes a
- * suggestion safe to accept in bulk. The phrase may describe something other
- * than the scene itself, such as a conversation recalled inside it, and the
- * date it would replace is one the author already has. The suggestion is still
- * offered; the author applies it one scene at a time.
- */
-const RELATIVE_CUE_SAFE_APPLY = false;
-
 const CONTRADICTION_ISSUES = new Set<TimelineAuditIssueType>([
     'time_of_day_conflict',
     'relative_order_conflict',
@@ -244,17 +235,25 @@ function addEvidence(
     finding.detectionSources.add(evidence.detectionSource);
 }
 
+/**
+ * Offer a replacement When for a scene. Every suggestion is the author's to
+ * accept one scene at a time: a phrase or a date in the text may describe
+ * something recalled inside the scene rather than the scene itself, so none is
+ * ever accepted in bulk.
+ *
+ * A high-confidence suggestion already on the finding stays unless
+ * `replaceExisting` is set (the AI scan sets it).
+ */
 function setSuggestion(
     finding: WorkingFinding,
     suggestion: TimelineAuditSuggestion,
-    replaceSafeSuggestion = false
+    replaceExisting = false
 ): void {
-    if (finding.suggestedWhen && finding.safeApplyEligible && !replaceSafeSuggestion) return;
+    if (finding.suggestedWhen && finding.suggestedConfidence === 'high' && !replaceExisting) return;
     finding.suggestedWhen = suggestion.when;
     finding.suggestedDateOnly = suggestion.dateOnly;
     finding.suggestedConfidence = suggestion.confidence;
     finding.suggestedProvenance = suggestion.provenance;
-    finding.safeApplyEligible = suggestion.safeApply;
     finding.aiSuggested = suggestion.source === 'ai';
     finding.notes.push(suggestion.reason);
     finding.detectionSources.add(suggestion.source);
@@ -306,7 +305,6 @@ function createWorkingFinding(
         aiSuggested: false,
         aiChecked: false,
         aiTimelineRole: null,
-        safeApplyEligible: false,
         cues: [],
         notes,
         detectionSources: new Set(issues.length > 0 ? ['deterministic'] : [])
@@ -419,8 +417,7 @@ function compareWhenAgainstCue(
                 confidence: 'high',
                 provenance: 'keyword',
                 reason: t('ui.auditPipeline.directDateReason'),
-                source: 'deterministic',
-                safeApply: true
+                source: 'deterministic'
             });
         }
         return;
@@ -443,8 +440,7 @@ function compareWhenAgainstCue(
                     confidence: cue.tier === 'direct' ? 'high' : 'med',
                     provenance: 'keyword',
                     reason: t('ui.auditPipeline.directTimeOfDayReason', { source: cue.source, bucket: cue.bucket }),
-                    source: 'deterministic',
-                    safeApply: cue.tier === 'direct'
+                    source: 'deterministic'
                 });
             }
         }
@@ -581,8 +577,7 @@ function applyRelativeCueAgainstAnchor(
                 confidence: cue.tier === 'direct' ? 'high' : 'med',
                 provenance: 'keyword',
                 reason: t('ui.auditPipeline.relativeCueAnchored', { cue: cue.label, title: anchorInput.title }),
-                source: 'continuity',
-                safeApply: RELATIVE_CUE_SAFE_APPLY
+                source: 'continuity'
             });
         }
 
@@ -679,8 +674,7 @@ function detectContinuityFindings(inputs: TimelineAuditSceneInput[], findingMap:
                             confidence: currentRelativeCue.tier === 'direct' ? 'high' : 'med',
                             provenance: 'keyword',
                             reason: t('ui.auditPipeline.relativeCueAnchoredPrevious', { cue: currentRelativeCue.label }),
-                            source: 'continuity',
-                            safeApply: RELATIVE_CUE_SAFE_APPLY
+                            source: 'continuity'
                         });
                     }
                     currentFinding.inferredWrittenTimelinePosition = {
@@ -1070,8 +1064,7 @@ async function runAiInference(
                             confidence: parsed.confidence,
                             provenance: 'ai',
                             reason: parsed.rationale,
-                            source: 'ai',
-                            safeApply: false
+                            source: 'ai'
                         }, true);
                         summary.suggestions += 1;
                         if (!parsed.issueType) {
@@ -1108,10 +1101,6 @@ function finalizeFinding(finding: WorkingFinding): TimelineAuditFinding {
         status = 'warning';
     }
 
-    // Whether a suggestion is safe to accept in bulk is decided once, where
-    // the suggestion is made (setSuggestion). Nothing here re-derives it.
-    const safeApplyEligible = finding.safeApplyEligible;
-
     const hasSuggestion = finding.suggestedWhen instanceof Date && Boolean(finding.suggestedProvenance);
     const allowedActions: TimelineAuditFinding['allowedActions'] = hasSuggestion
         ? ['apply', 'keep', 'mark_review']
@@ -1127,8 +1116,7 @@ function finalizeFinding(finding: WorkingFinding): TimelineAuditFinding {
         rationale: notes.filter(Boolean).join(' '),
         allowedActions,
         reviewAction: 'keep',
-        unresolved,
-        safeApplyEligible
+        unresolved
     };
 }
 

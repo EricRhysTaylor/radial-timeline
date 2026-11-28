@@ -956,7 +956,6 @@ export const de: DeepPartial<TranslationKeys> = {
             unresolved: 'Ungelöst',
         },
         bulk: {
-            acceptSafe: 'Sichere Vorschläge akzeptieren ({{count}})',
             keepAll: 'Alle unverändert behalten',
             markAll: 'Alle zur Prüfung markieren',
             scopeNote: 'Massenaktionen gelten für die {{count}} aktuell aufgeführten Befunde — kombinieren Sie sie mit den Filtern oben.',

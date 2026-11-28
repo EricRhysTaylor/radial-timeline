@@ -957,7 +957,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             unresolved: '未解決',
         },
         bulk: {
-            acceptSafe: '安全な提案を承認 ({{count}})',
             keepAll: 'すべてそのまま保持',
             markAll: 'すべてを確認対象としてマーク',
             scopeNote: '一括操作は現在表示されている {{count}} 件の検出結果に適用されます — 上記のフィルターと組み合わせてください。',

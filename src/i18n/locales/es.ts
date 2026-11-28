@@ -942,7 +942,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "unresolved": "Irresoluto"
         },
         "bulk": {
-            "acceptSafe": "Aceptar sugerencias seguras ({{count}})",
             "keepAll": "mantener todo como está",
             "markAll": "Marcar todo para el escaneo de IA",
             "scopeNote": "Las acciones masivas se aplican a los hallazgos {{count}} que se enumeran actualmente, se combinan con los filtros anteriores."

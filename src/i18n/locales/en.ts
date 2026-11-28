@@ -4396,6 +4396,10 @@ export const en = {
             pdfMissingGlyphs: "The PDF font cannot display some manuscript characters. Choose a font that supports this text, then export again.",
             wordDocumentFailed: 'Pandoc could not create the Word document.',
         },
+        wordTitlePage: {
+            wordCount: 'About {{count}} words',
+            byline: 'by {{author}}',
+        },
         exportPurposes: {
             aiReviewDesc: 'Markdown with scene IDs, queries and formatting; private notes removed.',
             aiReviewLabel: 'AI review',
@@ -6688,6 +6692,11 @@ export const en = {
             sourceLabel: 'Source',
             createBookDetailsButton: 'Create Book Details',
             jumpToBookPages: 'Jump to Book Pages',
+            wordTitlePageHeading: 'Word title page',
+            wordTitlePageDesc: 'Every Word export opens with a title page. Your contact details go top left and the word count top right. The title and author sit in the middle.',
+            wordTitlePageContactName: 'Contact details',
+            wordTitlePageContactDesc: 'Type one line each: your name, address, phone and email. They print as you type them.',
+            wordTitlePageContactPlaceholder: 'Your name\nStreet address\nCity, State ZIP\nPhone\nEmail',
             bookPagesHeading: 'Book Pages',
             bookPagesDesc: 'Review and reorder the pages that will be included in your manuscript.',
             startHere: 'Start here',

@@ -1538,6 +1538,11 @@ export interface RadialTimelineSettings {
      */
     customPandocMetadata?: string;
     /**
+     * The author's contact details for the Word title page, one line each
+     * (name, address, phone, email). Printed top left, as typed.
+     */
+    wordTitlePageContact?: string;
+    /**
      * Pro: raw LaTeX injected into the PDF preamble via --include-in-header.
      * The escape hatch for migrated setups (custom macros, packages). Injected
      * after the generated preamble so user definitions win.

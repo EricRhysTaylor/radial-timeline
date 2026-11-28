@@ -23,6 +23,7 @@ import {
 } from './bookPagesResolver';
 import { getMainPlotName } from './mainPlot';
 import { formatStoryDate } from './date';
+import { buildWordSceneMarker, buildWordTitlePage } from './wordManuscriptBlocks';
 
 export interface SceneContent {
   title: string;
@@ -74,7 +75,8 @@ export interface ManuscriptSceneSelection {
 
 export type TocMode = 'markdown' | 'plain' | 'none' | 'document';
 export type ManuscriptSceneHeadingMode = 'scene-number' | 'scene-number-title' | 'title-only';
-export type SceneHeadingRenderMode = 'markdown-h2' | 'latex-section-starred';
+/** `word-scene-break`: no scene headings; a `#` between scenes, the scene ID as hidden text. */
+export type SceneHeadingRenderMode = 'markdown-h2' | 'latex-section-starred' | 'word-scene-break';
 
 export interface ModernClassicStructureOptions {
   enabled: boolean;
@@ -124,6 +126,11 @@ export interface AssembleManuscriptOptions {
    * Pages. Used by the Manuscript Export "Include front & back matter" toggle.
    */
   includeMatterPages?: boolean;
+  /**
+   * Word only: open the document with a standard manuscript title page. It
+   * replaces a Book Pages title page, so the document has one.
+   */
+  wordTitlePage?: { contactLines: string[] };
 }
 
 let matterOrderIgnoredWarned = false;
@@ -1132,7 +1139,7 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
     ? resolveBookPages(bookMeta || undefined, matterSummaries)
     : [];
   const ordered = applyBookPageOrder(resolved, options?.bookPageOrder);
-  const frontPages = ordered.filter(p => p.side === 'frontmatter');
+  const frontPages = ordered.filter(p => p.side === 'frontmatter' && !(options?.wordTitlePage && p.role === 'title-page'));
   const backPages = ordered.filter(p => p.side === 'backmatter');
 
   // Map matter file paths → ClassifiedFile so the note-source emit can find
@@ -1358,6 +1365,7 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
       if (documentContents?.format === 'pdf' && chapterMarkers.length === 0) {
         for (const marker of navigationChapters[file.path] || []) textParts.push(queueNavigation(chapterLevel, marker.title));
       }
+      let chapterOpened = false;
       for (const marker of chapterMarkers) {
         if (documentContents?.format === 'pdf') textParts.push(queueNavigation(chapterLevel, marker.title));
         if (useRtChapterMacro) {
@@ -1371,10 +1379,12 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
           const chapterTitle = sanitizeModernClassicMacroArg(marker.title);
           if (!chapterTitle) continue;
           rtChapterCounter += 1;
+          chapterOpened = true;
           textParts.push(buildRawLatexBlock(`\\rtChapter{${rtChapterCounter}}{${chapterTitle}}`));
         } else {
           const chapterTitle = normalizeChapterHeadingText(marker.title);
           if (!chapterTitle) continue;
+          chapterOpened = true;
           textParts.push(`# ${chapterTitle}${documentContents?.format === 'pdf' ? ' {.unnumbered .unlisted}' : ''}\n\n`);
           if (documentContents?.format === 'pdf') textParts.push(buildRawLatexBlock('\\rtNavigationFlush'));
         }
@@ -1400,6 +1410,13 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
         // The .tex generator decides which form to define; the assembler
         // contract surface is always \rtSceneOpener.
         textParts.push(`\\rtSceneOpener{${latexHeading}}\n\\rtSetSceneRunningTitle{${latexRunningMark}}\n\n${bodyText}\n\n`);
+      } else if (sceneHeadingRenderMode === 'word-scene-break') {
+        // The first scene of the book or of a chapter needs no break.
+        const marker = buildWordSceneMarker({
+          sceneBreak: i > 0 && !chapterOpened,
+          sceneId: includeSceneIdInHeading ? sceneId : undefined,
+        });
+        textParts.push(`${marker}${bodyText}\n\n`);
       } else {
         const headingSuffix = includeSceneIdInHeading
           ? sceneId ? ` ${formatSceneIdForManuscript(sceneId, sceneIdFormat)}` : ''
@@ -1416,7 +1433,19 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
 
   // Generate TOC and prepend to manuscript
   const toc = includeToc ? generateTableOfContents(scenes, totalWords, useObsidianLinks, sortOrder, includeSceneIdInToc, sceneIdFormat) : '';
-  const manuscriptText = toc + textParts.join('');
+  const body = toc + textParts.join('');
+  const manuscriptText = options?.wordTitlePage
+    ? buildWordTitlePage({
+      contactLines: options.wordTitlePage.contactLines,
+      // Story words only: Book Pages are not part of the count an agent reads.
+      wordCount: scenes.reduce((sum, scene) => sum + (scene.sourcePath ? scene.wordCount : 0), 0),
+      title: bookMeta?.title,
+      subtitle: bookMeta?.subtitle,
+      author: bookMeta?.author,
+      // A chapter heading (Word "Heading 1") already starts a new page.
+      pageBreak: !/^# /.test(body.trimStart()),
+    }) + body
+    : body;
 
   return {
     text: manuscriptText,

@@ -2354,6 +2354,32 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
     };
     renderBookMetaPreview();
 
+    // ── Word title page ─────────────────────────────────────────────────────
+    const wordTitlePagePanel = section.createDiv({
+        cls: ERT_CLASSES.STACK,
+        attr: { [ERT_DATA.SECTION]: 'word-title-page' }
+    });
+    wordTitlePagePanel.addClass('ert-publish-order--word-title-page');
+    const wordTitlePageHeading = new Setting(wordTitlePagePanel)
+        .setName(t('ui.publishSection.wordTitlePageHeading'))
+        .setDesc(t('ui.publishSection.wordTitlePageDesc'))
+        .setHeading();
+    addHeadingIcon(wordTitlePageHeading, 'file-text');
+    applyErtHeaderLayout(wordTitlePageHeading);
+    new Setting(wordTitlePagePanel)
+        .setName(t('ui.publishSection.wordTitlePageContactName'))
+        .setDesc(t('ui.publishSection.wordTitlePageContactDesc'))
+        .addTextArea(text => {
+            text.inputEl.rows = 5;
+            text.inputEl.addClass('ert-input--lg');
+            text.setPlaceholder(t('ui.publishSection.wordTitlePageContactPlaceholder'));
+            text.setValue(plugin.settings.wordTitlePageContact || ''); // SAFE: no contact details saved yet, so the textarea opens empty
+            plugin.registerDomEvent(text.inputEl, 'blur', async () => {
+                plugin.settings.wordTitlePageContact = text.getValue();
+                await plugin.saveSettings();
+            });
+        });
+
     // ── Publishing Setup ────────────────────────────────────────────────────
     const publishingSetupPanel = section.createDiv({
         cls: ERT_CLASSES.STACK,

@@ -707,11 +707,17 @@ export class CommandRegistrar {
                     new Notice(message, 8000);
                     throw new Error(message);
                 }
-                const docxMetadata: Record<string, string | undefined> = {
-                    ...parseCustomPandocMetadata(this.plugin.settings.customPandocMetadata),
-                    title: bookMetaResolution.bookMeta?.title,
-                    author: bookMetaResolution.bookMeta?.author,
-                };
+                // A Radial Timeline book opens with the manuscript title page,
+                // which prints title, subtitle and author; Pandoc must not print
+                // its own title block above it. Plain notes keep Pandoc's.
+                const { title: _title, subtitle: _subtitle, author: _author, ...customMetadata } = parseCustomPandocMetadata(this.plugin.settings.customPandocMetadata);
+                const commentAuthor = bookMetaResolution.bookMeta?.author;
+                const docxMetadata: Record<string, string | undefined> = plainSource
+                    ? { ...customMetadata, title: bookMetaResolution.bookMeta?.title, author: commentAuthor }
+                    : customMetadata;
+                const wordTitlePage = plainSource
+                    ? undefined
+                    : { contactLines: (this.plugin.settings.wordTitlePageContact ?? '').split(/\r?\n/) }; // SAFE: no contact details saved yet, so the title page has only the word count corner
 
                 new Notice(t('ui.commandRegistrar.runningPandoc'));
                 for (const range of partRanges) {
@@ -729,11 +735,13 @@ export class CommandRegistrar {
                             sourceNotes: plainSource ? 'docx' : undefined,
                             documentContents: result.tocMode === 'document' ? { format: 'docx', depth: contentsDepth(result.tocDepth), chapters: filteredSelection.chapterMarkersByScenePath } : undefined,
                             chapterMarkersByScenePath: filteredSelection.chapterMarkersByScenePath,
-                            sceneHeadingRenderMode: 'markdown-h2',
+                            // Manuscript format: a # between scenes, scene IDs as hidden text.
+                            sceneHeadingRenderMode: 'word-scene-break',
                             includeSceneIdInToc: result.includeSceneIdInToc === true,
                             includeSceneIdInHeading: result.includeSceneIdInHeading === true,
                             bookPageOrder,
                             includeMatterPages: includeMatter,
+                            wordTitlePage,
                         }
                     );
                     this.assertNoSceneReadFailures(assembled);
@@ -747,7 +755,7 @@ export class CommandRegistrar {
                     const sanitizedText = sanitizeCompiledManuscriptForPdf(assembled.text, cleanupOptions);
                     // Author queries kept for review become Word margin comments, so an
                     // editor can answer each one in its comment thread.
-                    const docxText = convertAuthorQueriesToWordComments(sanitizedText, { author: docxMetadata.author });
+                    const docxText = convertAuthorQueriesToWordComments(sanitizedText, { author: commentAuthor });
 
                     const renderedFilename = isSplitRun
                         ? `${baseTitle} - Part ${range.part}.docx`

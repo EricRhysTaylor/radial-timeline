@@ -7618,6 +7618,7 @@
 }
 .ert-ui.ert-scope--settings .ert-publish-order--pandoc-intro { order: 10; }
 .ert-ui.ert-scope--settings .ert-publish-order--book-details { order: 20; }
+.ert-ui.ert-scope--settings .ert-publish-order--word-title-page { order: 25; }
 .ert-ui.ert-scope--settings .ert-publish-order--book-pages { order: 30; }
 .ert-ui.ert-scope--settings .ert-publish-order--pdf-style { order: 40; }
 .ert-ui.ert-scope--settings .ert-publish-order--advanced-toggle { order: 49; }

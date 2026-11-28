@@ -8,27 +8,32 @@
 export interface RingItem {
     kind: 'Scene' | 'Beat';
     path: string;
+    act: number;
 }
 
 /**
  * The scenes in a beat's stage. A beat is a moment in the scene just before its marker (its own
  * scene; Save the Cat: "a beat = moment"), and its stage runs from that scene up to, but not
- * including, the next beat's own scene. The last beat's stage runs to the end of the book. A
- * beat with no scene before it starts with the scenes after it.
+ * including, the next beat's own scene. The last beat's stage runs to the end of the book.
+ * A beat with no preceding scene in its act has no scene or stage of its own.
  */
 export function beatStagePaths(ring: readonly RingItem[], beatPath: string): string[] {
     const start = ring.findIndex(item => item.kind === 'Beat' && item.path === beatPath);
     if (start < 0) return [];
-    const stage: string[] = [];
     const own = ring.slice(0, start).reverse().find(item => item.kind === 'Scene');
-    if (own) stage.push(own.path);
+    if (!own || own.act !== ring[start].act) return [];
+
+    let scene = own;
     const following: string[] = [];
-    let nextBeat = false;
     for (const item of ring.slice(start + 1)) {
-        if (item.kind === 'Beat') { nextBeat = true; break; }
-        following.push(item.path);
+        if (item.kind === 'Scene') {
+            scene = item;
+            following.push(scene.path);
+        } else if (scene.act === item.act) {
+            // Keep this beat's own scene even if the next beat shares it.
+            following.pop();
+            break;
+        }
     }
-    // The scene just before the next beat is that beat's own scene.
-    if (nextBeat) following.pop();
-    return [...stage, ...following];
+    return [own.path, ...following];
 }

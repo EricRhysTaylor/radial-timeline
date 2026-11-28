@@ -296,21 +296,21 @@ describe('detectChanges', () => {
     expect(result.updateStrategy).toBe('full');
   });
 
-  it('redraws the timeline when the recent moves overlay is turned off', () => {
-    const settings = (showRecentMovesOverlay: boolean) => ({
+  it('redraws the recent moves overlay when visibility, history, or the active book changes', () => {
+    const settings = (showRecentMovesOverlay: boolean, itemLabel = 'Scene', activeBookId = 'one') => ({
       books: [{
         id: 'one', title: 'One', sourceFolder: 'One',
-        recentStructuralMoves: [{ timestamp: '2026-11-27T10:00:00Z', itemType: 'Scene', itemId: 'scene.md', itemLabel: 'Scene', summary: 'Scene 2 Ball after Scene 1 Arrival' }],
-      }],
-      activeBookId: 'one',
+        recentStructuralMoves: itemLabel ? [{ timestamp: '2026-11-27T10:00:00Z', itemType: 'Scene', itemId: 'scene.md', itemLabel, summary: 'Scene 2 Ball after Scene 1 Arrival' }] : [],
+      }, { id: 'two', title: 'Two', sourceFolder: 'Two' }],
+      activeBookId,
       showRecentMovesOverlay,
     }) as never;
-    const snapshot = (on: boolean) => createSnapshot(
+    const snapshot = (on: boolean, label?: string, bookId?: string) => createSnapshot(
       [{ path: 'scene.md', title: 'Scene', rawFrontmatter: {} } as never],
       new Set(),
       createSearchState(),
       'narrative',
-      settings(on),
+      settings(on, label, bookId),
       null
     );
     const on = snapshot(true);
@@ -318,6 +318,12 @@ describe('detectChanges', () => {
     const result = detectChanges(on, { ...off, timestamp: on.timestamp + 1 });
     expect(result.changeTypes.has(ChangeType.RECENT_MOVES)).toBe(true);
     expect(result.updateStrategy).toBe('full');
+    for (const after of [snapshot(true, 'Renamed scene'), snapshot(true, ''), snapshot(true, undefined, 'two')]) {
+      expect(detectChanges(on, { ...after, timestamp: on.timestamp + 1 }).changeTypes.has(ChangeType.RECENT_MOVES)).toBe(true);
+    }
+    expect(detectChanges(off, { ...on, timestamp: off.timestamp + 1 }).changeTypes.has(ChangeType.RECENT_MOVES)).toBe(true);
+    const empty = snapshot(true, '');
+    expect(detectChanges(empty, { ...empty, timestamp: empty.timestamp + 1 }).changeTypes.has(ChangeType.RECENT_MOVES)).toBe(false);
   });
 
   it('forces a full render when the active novel PDF layout changes', () => {

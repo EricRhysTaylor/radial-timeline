@@ -11,7 +11,12 @@ function fixture(initial?: string) {
     const adapter = { exists: vi.fn(async (path: string) => files.has(path)),
         read: vi.fn(async (path: string) => files.get(path)!),
         mkdir: vi.fn(async (path: string) => { files.set(path, ''); }),
-        write: vi.fn(async (path: string, content: string) => { files.set(path, content); }) };
+        write: vi.fn(async (path: string, content: string) => { files.set(path, content); }),
+        process: vi.fn(async (path: string, transform: (raw: string) => string) => {
+            const next = transform(files.get(path)!);
+            files.set(path, next);
+            return next;
+        }) };
     const plugin = { settings: {}, app: { vault: { adapter, cachedRead: vi.fn(async () => source) },
         metadataCache: { getFileCache: () => ({ frontmatter: { Class: 'Scene' } }) },
         workspace: { iterateAllLeaves: () => {} } } } as unknown as RadialTimelinePlugin;
@@ -77,7 +82,7 @@ describe('scene time decision persistence', () => {
         expect(after.cues[1].decision?.action).toBe('exclude');
         expect(after.elapsed).toBe(120);
     });
-    it('moves schema-1 decisions to line keys once, when the store loads', async () => {
+    it('upgrades schema-1 decisions once, retaining a copy of the original store', async () => {
         const source = 'Two hours later, she arrives.\nShe sleeps for six hours.';
         const oldKey = (quote: string) => JSON.stringify([source, source.indexOf(quote), quote]);
         const manual = 'manual-selection-v1:"She arrives."';
@@ -88,21 +93,156 @@ describe('scene time decision persistence', () => {
         f.files.set('Scenes/Test.md', source);
         await f.service.initialize();
         const stored = parseTimeStore(f.files.get('Radial Timeline/Scene Time/decisions.json')!);
-        expect(stored.schemaVersion).toBe(2);
+        expect(stored.schemaVersion).toBe(3);
         expect(stored.scenes['Scenes/Test.md'][JSON.stringify(['Two hours later, she arrives.', 0, 'Two hours later'])]).toEqual({ action: 'add', minutes: 120 });
         expect(stored.scenes['Scenes/Test.md'][manual]).toEqual({ action: 'add', minutes: 5 });
-        // A scene that is no longer there keeps its decisions as they were.
-        expect(stored.scenes['Scenes/Gone.md']).toEqual({ [oldKey('six hours')]: { action: 'exclude', minutes: 0 } });
+        expect(stored.scenes['Scenes/Gone.md']).toEqual({
+            [JSON.stringify(['legacy', 1, oldKey('six hours')])]: { action: 'exclude', minutes: 0 },
+        });
         expect(f.service.snapshot(f.file, source)!.cues[0].decision).toEqual({ action: 'add', minutes: 120 });
-        // The second load finds schema 2 and writes nothing.
         f.adapter.write.mockClear();
+        f.adapter.process.mockClear();
         await new SceneTimeService(f.plugin).initialize();
         expect(f.adapter.write).not.toHaveBeenCalled();
+        expect(f.adapter.process).not.toHaveBeenCalled();
     });
+    it('saves independent choices on the audit’s repeated prose through insertions and deletion', async () => {
+        const f = fixture();
+        const repeated = 'Two hours later, she returns.';
+        const divider = 'They search the abandoned station.';
+        const source = [repeated, divider, repeated].join('\n\n');
+        f.setSource(source);
+        await f.service.initialize();
+        const [first, second] = f.service.snapshot(f.file, source)!.cues;
+        expect(first.key).not.toBe(second.key);
+        await f.service.decide(f.file, first.key, { action: 'add', minutes: 120 });
+        await f.service.decide(f.file, second.key, { action: 'exclude', minutes: 0 });
+        const reloaded = new SceneTimeService(f.plugin);
+        await reloaded.initialize();
+        const actions = (prose: string) => reloaded.snapshot(f.file, prose)!.cues.map(cue => cue.decision?.action);
+        expect(actions(`The lights come on.\n\n${source}`)).toEqual(['add', 'exclude']);
+        expect(actions(`${repeated}\n\n${divider}`)).toEqual(['add']);
+        expect(actions(`${divider}\n\n${repeated}`)).toEqual(['exclude']);
+    });
+
+    it('keeps repeated cues distinct across a single-Enter paragraph edit', async () => {
+        const f = fixture();
+        const repeated = 'Two hours later, she returns.';
+        const divider = 'They search the abandoned station.';
+        f.setSource(`${repeated}\n${divider}\n${repeated}`);
+        const cues = f.service.snapshot(f.file, f.source())!.cues;
+        await f.service.decide(f.file, cues[0].key, { action: 'exclude', minutes: 0 });
+        await f.service.decide(f.file, cues[1].key, { action: 'add', minutes: 120 });
+        f.setSource(`The lights come on.\n${f.source()}`);
+        expect(f.service.snapshot(f.file, f.source())!.cues.map(cue => cue.decision?.action)).toEqual(['exclude', 'add']);
+    });
+
+    it('keeps decisions with distinguishable paragraphs when the paragraphs trade places', async () => {
+        const f = fixture();
+        const first = 'They reach the station.\nTwo hours later, she returns.\nThe door closes.';
+        const second = 'He waits in the shelter.\nTwo hours later, she returns.\nThe door closes.';
+        f.setSource(`${first}\n\n${second}`);
+        const cues = f.service.snapshot(f.file, f.source())!.cues;
+        await f.service.decide(f.file, cues[0].key, { action: 'add', minutes: 120 });
+        await f.service.decide(f.file, cues[1].key, { action: 'exclude', minutes: 0 });
+        f.setSource(`${second}\n\n${first}`);
+        expect(f.service.snapshot(f.file, f.source())!.cues.map(cue => cue.decision?.action)).toEqual(['exclude', 'add']);
+    });
+
+    it('preserves distinct schema-1 choices whose lines collide', async () => {
+        const first = 'She enters.\nTwo hours later, she returns.';
+        const second = 'He waits.\nTwo hours later, she returns.';
+        const oldKey = (block: string) => JSON.stringify([block, block.indexOf('Two hours later'), 'Two hours later']);
+        const original = JSON.stringify({ schemaVersion: 1, scenes: { 'Scenes/Test.md': {
+            [oldKey(first)]: { action: 'add', minutes: 120 }, [oldKey(second)]: { action: 'exclude', minutes: 0 },
+        } } });
+        const f = fixture(original);
+        f.setSource(`${first}\n\n${second}`);
+        f.files.set(f.file.path, f.source());
+        await f.service.initialize();
+        expect(f.service.snapshot(f.file, f.source())!.cues.map(cue => cue.decision?.action)).toEqual(['add', 'exclude']);
+        expect([...f.files.values()]).toContain(original);
+    });
+
+    it('keeps other scenes readable after one migration read fails and retries on reload', async () => {
+        const source = 'Two hours later, she arrives.\nShe sleeps for six hours.';
+        const key = JSON.stringify([source, 0, 'Two hours later']);
+        const decision = { action: 'add', minutes: 120 } as const;
+        const original = JSON.stringify({ schemaVersion: 1, scenes: { 'Scenes/Syncing.md': { [key]: decision },
+            'Scenes/Test.md': { [key]: decision } } });
+        const f = fixture(original);
+        f.files.set(f.file.path, source);
+        f.files.set('Scenes/Syncing.md', source);
+        f.adapter.read.mockImplementation(async path => {
+            if (path === 'Scenes/Syncing.md') throw new Error('sync error');
+            return f.files.get(path)!;
+        });
+        await f.service.initialize();
+        expect(f.service.snapshot(f.file, source)!.elapsed).toBe(120);
+        expect(f.files.get('Radial Timeline/Scene Time/decisions.json')).toBe(original);
+        f.adapter.read.mockImplementation(async path => f.files.get(path)!);
+        const retry = new SceneTimeService(f.plugin);
+        await retry.initialize();
+        expect(retry.error).toBeNull();
+        expect(retry.snapshot(f.file, source)!.elapsed).toBe(120);
+    });
+
+    it('does not attach a shared schema-2 decision to either repeat or a remaining copy', async () => {
+        const repeated = 'Two hours later, she returns.';
+        const source = `${repeated}\n\n${repeated}`;
+        const key = JSON.stringify([repeated, 0, 'Two hours later']);
+        const f = fixture(JSON.stringify({ schemaVersion: 2, scenes: { 'Scenes/Test.md': { [key]: { action: 'exclude', minutes: 0 } } } }));
+        f.files.set(f.file.path, source);
+        await f.service.initialize();
+        expect(f.service.snapshot(f.file, source)!.pending).toBe(2);
+        expect(f.service.snapshot(f.file, repeated)!.pending).toBe(1);
+        const stored = parseTimeStore(f.files.get('Radial Timeline/Scene Time/decisions.json')!);
+        expect(stored.scenes[f.file.path][JSON.stringify(['legacy', 2, key])]).toEqual({ action: 'exclude', minutes: 0 });
+    });
+
+    it('preserves both records when a migration destination is already present', async () => {
+        const source = 'She rests here.\nTwo hours later, she returns.';
+        const oldKey = JSON.stringify([source, source.indexOf('Two hours later'), 'Two hours later']);
+        const existingKey = JSON.stringify(['Two hours later, she returns.', 0, 'Two hours later']);
+        const original = JSON.stringify({ schemaVersion: 1, scenes: { 'Scenes/Test.md': {
+            [oldKey]: { action: 'add', minutes: 120 }, [existingKey]: { action: 'exclude', minutes: 0 },
+        } } });
+        const f = fixture(original);
+        f.files.set(f.file.path, source);
+        await f.service.initialize();
+        const stored = parseTimeStore(f.files.get('Radial Timeline/Scene Time/decisions.json')!);
+        expect(Object.values(stored.scenes[f.file.path])).toEqual([{ action: 'add', minutes: 120 }, { action: 'exclude', minutes: 0 }]);
+        expect(f.service.snapshot(f.file, source)!.pending).toBe(1);
+    });
+
+    it('keeps readable decisions and the original file after migration replacement fails', async () => {
+        const source = 'Two hours later, she arrives.\nShe sleeps for six hours.';
+        const decision = { action: 'add', minutes: 120 } as const;
+        const original = JSON.stringify({ schemaVersion: 1, scenes: { 'Scenes/Test.md': {
+            [JSON.stringify([source, 0, 'Two hours later'])]: decision,
+        } } });
+        const storePath = 'Radial Timeline/Scene Time/decisions.json';
+        const f = fixture(original);
+        f.files.set(f.file.path, source);
+        f.adapter.process.mockRejectedValueOnce(new Error('write interrupted'));
+        await f.service.initialize();
+        const first = f.service.snapshot(f.file, source)!.cues[0];
+        expect(first.decision).toEqual(decision);
+        await expect(f.service.decide(f.file, first.key, null)).rejects.toThrow('write interrupted');
+        expect(f.files.get(storePath)).toBe(original);
+        expect(f.files.get('Radial Timeline/Scene Time/decisions.schema-1.backup.json')).toBe(original);
+        const reloaded = new SceneTimeService(f.plugin);
+        await reloaded.initialize();
+        expect(reloaded.error).toBeNull();
+        expect(parseTimeStore(f.files.get(storePath)!).schemaVersion).toBe(3);
+        expect(reloaded.snapshot(f.file, source)!.elapsed).toBe(120);
+    });
+
     it('validates versioned data and rejects invalid contributions', () => {
         expect(parseTimeStore('{"schemaVersion":1,"scenes":{}}')).toEqual({ schemaVersion: 1, scenes: {} });
         expect(parseTimeStore('{"schemaVersion":2,"scenes":{}}')).toEqual({ schemaVersion: 2, scenes: {} });
-        for (const raw of ['{}', '{"schemaVersion":3,"scenes":{}}', '{"schemaVersion":1,"scenes":[]}',
+        expect(parseTimeStore('{"schemaVersion":3,"scenes":{}}')).toEqual({ schemaVersion: 3, scenes: {} });
+        for (const raw of ['{}', '{"schemaVersion":4,"scenes":{}}', '{"schemaVersion":1,"scenes":[]}',
             '{"schemaVersion":1,"scenes":{"a":{"b":{"action":"add","minutes":-1}}}}',
             '{"schemaVersion":1,"scenes":{"a":{"b":{"action":"guess","minutes":3}}}}']) {
             expect(() => parseTimeStore(raw)).toThrow();

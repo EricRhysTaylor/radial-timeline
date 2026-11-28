@@ -13,7 +13,11 @@ export interface TimeCue {
     contextOffset: number;
     kind: CueKind;
     suggestedMinutes: number | null;
-    duplicate: boolean;
+    /** The schema-2 identity, shared by identical lines. */
+    lineKey?: string;
+    /** Lets a distinguishable occurrence keep its choice when the other copies are deleted. */
+    occurrenceKey?: string;
+    paragraphKey?: string;
 }
 export interface SceneTimeScan {
     cues: TimeCue[];
@@ -103,32 +107,58 @@ export function maskNonProse(source: string): string {
 }
 
 /**
- * A cue's decision key: its own line, where on the line it starts, and the words matched.
- * Writers in Obsidian usually start a paragraph with a single Enter, so a line is what they see
- * as a paragraph; typing on any other line leaves the key, and the decision, in place.
- * (Store schema 1 keyed by the whole block of lines without a blank one; migrateDecisionKeys moves those.)
+ * Keep ordinary cue keys attached to their lines. Repeated lines use a nearby prose line, favoring
+ * their own paragraph so they can move with it. Indistinguishable copies use a local count and ordinal; if that
+ * count changes, their decisions stay in the store without transferring to the survivors.
  */
-function lineCueKey(line: string, offset: number, quote: string): string {
-    return JSON.stringify([line, offset, quote]);
-}
+function identifyOccurrences(cues: TimeCue[], lines: string[]): void {
+    const byLine = new Map<string, TimeCue[]>();
+    for (const cue of cues) {
+        cue.lineKey = cue.key;
+        const group = byLine.get(cue.key) ?? [];
+        group.push(cue);
+        byLine.set(cue.key, group);
+    }
+    for (const [lineKey, group] of byLine) {
+        const byAnchor = new Map<string, TimeCue[]>();
+        const contextCounts = new Map<string, number>();
+        for (const cue of group) {
+            const paragraph = JSON.stringify(['paragraph', lineKey, cue.context, cue.contextOffset]);
+            cue.paragraphKey = paragraph;
+            contextCounts.set(paragraph, (contextCounts.get(paragraph) ?? 0) + 1);
 
-/**
- * Move one scene's decisions from schema-1 keys (the cue's whole block of lines) to line keys,
- * by scanning the scene's current text. A decision whose cue is not found, or matches more than
- * one cue, keeps its key; manual-time keys never change.
- */
-export function migrateDecisionKeys(source: string, decisions: Record<string, TimeDecision>): Record<string, TimeDecision> {
-    const byOldKey = new Map<string, string | null>();
-    for (const cue of scanSceneTime(source).cues) {
-        const oldKey = JSON.stringify([cue.context, cue.contextOffset, cue.quote]);
-        byOldKey.set(oldKey, byOldKey.has(oldKey) ? null : cue.key);
+            const line = lines[cue.line].trim();
+            const neighbor = (direction: -1 | 1, sameParagraph: boolean): string | undefined => {
+                for (let index = cue.line + direction; index >= 0 && index < lines.length; index += direction) {
+                    const candidate = lines[index].trim();
+                    if (candidate && candidate !== line) return candidate;
+                    if (!candidate && sameParagraph) break;
+                }
+            };
+            const localFollowing = neighbor(1, true);
+            const localPrevious = neighbor(-1, true);
+            const following = localFollowing ?? (localPrevious ? undefined : neighbor(1, false));
+            const anchor = JSON.stringify(following ? ['before', following] : ['after', localPrevious ?? neighbor(-1, false)]);
+            const occurrences = byAnchor.get(anchor) ?? [];
+            occurrences.push(cue);
+            byAnchor.set(anchor, occurrences);
+        }
+        for (const [anchor, occurrences] of byAnchor) {
+            const distinctParagraphs = new Set(occurrences.map(cue => cue.context)).size > 1;
+            occurrences.forEach((cue, ordinal) => {
+                if (cue.paragraphKey && contextCounts.get(cue.paragraphKey) !== 1) cue.paragraphKey = undefined;
+                // Different paragraphs can share a neighboring line. Use their own text to
+                // distinguish those paragraphs so an ordinal cannot swap their choices.
+                if (distinctParagraphs && cue.paragraphKey) {
+                    cue.key = cue.paragraphKey;
+                } else {
+                    const location = byAnchor.size === 1 && occurrences.length > 1 ? null : anchor;
+                    cue.occurrenceKey = JSON.stringify(['occurrence', lineKey, location, occurrences.length, ordinal]);
+                    if (group.length > 1) cue.key = cue.occurrenceKey;
+                }
+            });
+        }
     }
-    const next: Record<string, TimeDecision> = {};
-    for (const [key, decision] of Object.entries(decisions)) {
-        const moved = byOldKey.get(key);
-        next[moved ?? key] = decision;
-    }
-    return next;
 }
 
 /** Every occurrence is retained; detection proposes interpretations and never confirms them. */
@@ -179,16 +209,21 @@ export function scanSceneTime(source: string): SceneTimeScan {
                 paragraphEnd = next;
             }
             const context = source.slice(paragraphStart, paragraphEnd);
-            cues.push({ key: lineCueKey(source.slice(lineStart, lineEnd), from - lineStart, match[0]), from, to,
+            cues.push({ key: JSON.stringify([source.slice(lineStart, lineEnd), from - lineStart, match[0]]), from, to,
                 line: text.slice(0, from).split('\n').length - 1, quote: match[0], context, contextOffset: from - paragraphStart,
-                kind: pattern.kind, suggestedMinutes: pattern.span ? minutesFromSpan(match[1]) : null, duplicate: false });
+                kind: pattern.kind, suggestedMinutes: pattern.span ? minutesFromSpan(match[1]) : null });
         }
     }
-    const counts = new Map<string, number>();
-    cues.forEach(cue => counts.set(cue.key, (counts.get(cue.key) || 0) + 1));
-    cues.forEach(cue => { cue.duplicate = counts.get(cue.key)! > 1; });
-    return { cues: cues.sort((a, b) => a.from - b.from), firstLine: indices.length ? indices[0] : -1,
+    cues.sort((a, b) => a.from - b.from);
+    identifyOccurrences(cues, lines);
+    return { cues, firstLine: indices.length ? indices[0] : -1,
         lastLine: indices.length ? indices[indices.length - 1] : -1, proseLines };
+}
+
+export function savedDecisionKey(cue: TimeCue, decisions: Record<string, TimeDecision>): string {
+    if (cue.paragraphKey && decisions[cue.paragraphKey]) return cue.paragraphKey;
+    if (cue.occurrenceKey && decisions[cue.occurrenceKey]) return cue.occurrenceKey;
+    return cue.key;
 }
 
 export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, TimeDecision>, when?: unknown, duration?: unknown): SceneTimeSnapshot {
@@ -198,7 +233,7 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
     let pending = 0;
     let conflict = false;
     const cues = scan.cues.map(cue => {
-        const decision = cue.duplicate ? undefined : decisions[cue.key];
+        const decision = decisions[savedDecisionKey(cue, decisions)];
         let cueConflict = false;
         if (!decision) {
             pending++;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../types';
-import { actStarts, beatAt, buildOutline, buildStudioBook, chapterTitleIsNumber, scopeRange, splitSceneTitle, stepTarget } from './studioModel';
+import { actStarts, beatAt, beatsInScene, buildOutline, buildStudioBook, chapterTitleIsNumber, scopeRange, splitSceneTitle, stepTarget } from './studioModel';
 
 function scene(path: string, title: string, extra: Partial<TimelineItem> & { chapter?: string } = {}): TimelineItem {
     const { chapter, ...rest } = extra;
@@ -100,10 +100,8 @@ describe('Writing Studio contents outline', () => {
     });
 
     it('gives each scene the beat it carries, or the stage it is in', () => {
-        // A beat happens in the scene just before it: Opening Image comes before any scene,
-        // Catalyst follows scene 2 (index 1) and Break Into Two follows scene 3 (index 2).
         expect([0, 1, 2, 3, 4].map(index => beatAt(book, index)?.name)).toEqual([
-            'Opening Image', 'Catalyst', 'Break Into Two', 'Break Into Two', 'Break Into Two',
+            undefined, 'Catalyst', 'Break Into Two', 'Break Into Two', 'Break Into Two',
         ]);
     });
 
@@ -117,6 +115,21 @@ describe('Writing Studio contents outline', () => {
         expect(beatAt(late, 0)).toBeNull();
         expect(beatAt(late, 1)?.name).toBe('Catalyst');
         expect(beatAt(late, 2)?.name).toBe('Catalyst');
+    });
+
+    it('lists each milestone in its scene and carries only the last beat forward as the stage', () => {
+        const sameScene = buildStudioBook([
+            scene('S/1.md', '1 Flight', { actNumber: 1, chapter: 'Flight' }),
+            beat('B/1.md', '1.01 Debate', 1),
+            beat('B/2.md', '1.02 Break into Two', 1),
+            beat('B/3.md', '0.01 Unplaced', 2),
+            scene('S/2.md', '2 Pursuit', { actNumber: 2, chapter: 'Pursuit' }),
+        ]);
+        expect(beatsInScene(sameScene, 0).map(beat => beat.name)).toEqual(['Debate', 'Break into Two']);
+        expect(beatsInScene(sameScene, 1)).toEqual([]);
+        expect(beatAt(sameScene, 0)?.name).toBe('Break into Two');
+        expect(beatAt(sameScene, 1)?.name).toBe('Break into Two');
+        expect(buildOutline(sameScene)[1].entries[0]).toMatchObject({ kind: 'beat' });
     });
 
     it('nests scenes and in-chapter beats under chapters, inside acts', () => {
@@ -157,6 +170,22 @@ describe('Writing Studio navigation', () => {
         expect(scopeRange(book, 'chapter', 2)).toEqual({ first: 1, last: 2 });
         expect(scopeRange(book, 'chapter', 0)).toEqual({ first: 0, last: 0 });
         expect(scopeRange(book, 'scene', 4)).toEqual({ first: 4, last: 4 });
+    });
+
+    it('treats gaps between folder chapters and the unchaptered ending as reading sections', () => {
+        const folders = buildStudioBook([
+            scene('Draft/Arrival/1.md', '1 Arrival'),
+            scene('Draft/2.md', '2 Interlude'),
+            scene('Draft/3.md', '3 Uncharted'),
+            scene('Draft/Escape/4.md', '4 Escape'),
+            scene('Draft/5.md', '5 Epilogue'),
+        ], { source: { kind: 'folder', depth: 1 }, bookFolder: 'Draft' });
+        expect(scopeRange(folders, 'chapter', 2)).toEqual({ first: 1, last: 2 });
+        expect(scopeRange(folders, 'chapter', 4)).toEqual({ first: 4, last: 4 });
+        expect(stepTarget(folders, 'chapter', 0, 1)).toBe(1);
+        expect(stepTarget(folders, 'chapter', 2, -1)).toBe(1);
+        expect(stepTarget(folders, 'chapter', 2, 1)).toBe(3);
+        expect(stepTarget(folders, 'chapter', 3, 1)).toBe(4);
     });
 
     it('steps by chapter through chapter openings, the opening run included', () => {

@@ -481,6 +481,11 @@
   padding: 0 var(--size-4-2);
 }
 
+.ert-studio__stepper-button[aria-disabled="true"] {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
 .ert-studio__scope,
 .ert-studio__acts {
   font-size: var(--font-ui-smaller);

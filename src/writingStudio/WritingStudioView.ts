@@ -36,7 +36,7 @@ import { toRomanNumeral } from '../utils/romanNumerals';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { assignSubplotColors, bookOwnSubplotColors, subplotColorCss, subplotColorOn } from '../renderer/utils/subplotColors';
 import { WRITING_STUDIO_VIEW_TYPE } from './constants';
-import { actStarts, beatAt, buildOutline, buildStudioBook, chapterAt, chapterTitleIsNumber, scopeRange, stepTarget, type OutlineLeaf, type StudioBook, type StudioScene, type StudioScope, type StudioUnit } from './studioModel';
+import { actStarts, beatAt, beatsInScene, buildOutline, buildStudioBook, chapterAt, chapterTitleIsNumber, scopeRange, stepTarget, type OutlineLeaf, type StudioBook, type StudioScene, type StudioScope, type StudioUnit } from './studioModel';
 import { buildStudioWheel, wheelSubplotOrder, type StudioWheelHandle } from './studioWheel';
 
 interface StudioState {
@@ -172,6 +172,7 @@ export class WritingStudioView extends ItemView {
     }
 
     async onClose(): Promise<void> {
+        this.loadToken++;
         this.unloadRendered();
         if (this.modelTimer !== null) window.clearTimeout(this.modelTimer);
         for (const timer of this.proseTimers.values()) window.clearTimeout(timer);
@@ -536,6 +537,7 @@ export class WritingStudioView extends ItemView {
         this.unloadRendered();
         this.textEl.empty();
         const textEvents = this.regionEventsFor('text');
+        const isCurrentRender = () => token === this.loadToken && this.regionEvents.get('text') === textEvents;
         this.range = scopeRange(book, this.readingScope, this.current);
         this.renderHeader();
         this.renderDetails();
@@ -570,7 +572,7 @@ export class WritingStudioView extends ItemView {
         const order = [this.current, ...[...this.rendered.keys()].filter(index => index !== this.current)];
         let scrolled = false;
         for (const index of order) {
-            if (token !== this.loadToken) return;
+            if (!isCurrentRender()) return;
             const entry = this.rendered.get(index);
             if (!entry) continue;
             if (scrolled && index < this.current) {
@@ -578,6 +580,7 @@ export class WritingStudioView extends ItemView {
             } else {
                 await this.renderProse(book.scenes[index], entry);
             }
+            if (!isCurrentRender()) return;
             if (!scrolled) {
                 this.scrollToScene(this.current);
                 scrolled = true;
@@ -609,6 +612,7 @@ export class WritingStudioView extends ItemView {
             entry.prose.createDiv({ cls: 'ert-studio__prose-missing', text: t('ui.writingStudio.readFailed', { name: scene.title }) });
             return;
         }
+        if (this.rendered.get(scene.index) !== entry) return;
         const info = getFrontMatterInfo(raw);
         const body = stripEditorialistReviewBlocks(info.exists ? raw.slice(info.contentStart) : raw).trim();
         entry.words = countWords(extractCountableBodyText(raw));
@@ -625,8 +629,9 @@ export class WritingStudioView extends ItemView {
     private async keepingPlace(change: () => Promise<void>): Promise<void> {
         const anchor = this.rendered.get(this.current)?.section;
         const before = anchor ? anchor.getBoundingClientRect().top : null;
+        const scrollTop = this.mainEl.scrollTop;
         await change();
-        if (anchor && before !== null && anchor.isConnected) {
+        if (anchor && before !== null && anchor.isConnected && this.mainEl.scrollTop === scrollTop) {
             this.mainEl.scrollTop += anchor.getBoundingClientRect().top - before;
         }
     }
@@ -646,6 +651,8 @@ export class WritingStudioView extends ItemView {
 
     private renderHeader(): void {
         const book = this.book;
+        const active = this.headEl.ownerDocument.activeElement?.closest<HTMLElement>('[data-studio-control]');
+        const focusedControl = active && this.headEl.contains(active) ? active.dataset.studioControl : undefined;
         this.headEl.empty();
         const events = this.regionEventsFor('head');
         if (!book) return;
@@ -659,7 +666,7 @@ export class WritingStudioView extends ItemView {
         // How much of the book is on the page, with its name in front of it.
         const show = controls.createEl('label', { cls: 'ert-studio__show' });
         show.createSpan({ cls: 'ert-studio__show-label', text: t('ui.writingStudio.scopeLabel') });
-        const scope = show.createEl('select', { cls: 'dropdown ert-studio__scope' });
+        const scope = show.createEl('select', { cls: 'dropdown ert-studio__scope', attr: { 'data-studio-control': 'scope' } });
         for (const [value, label] of [['book', t('ui.writingStudio.scopeBook')], ['chapter', t('ui.writingStudio.scopeChapter')], ['scene', t('ui.writingStudio.scopeScene')]] as const) {
             scope.createEl('option', { value, text: label });
         }
@@ -673,16 +680,17 @@ export class WritingStudioView extends ItemView {
         // The act being read; choosing another goes to its first scene.
         const starts = actStarts(book);
         if (starts.length > 1) {
-            const acts = setAccessibleLabel(controls.createEl('select', { cls: 'dropdown ert-studio__acts' }), t('ui.writingStudio.actJump'));
+            const acts = setAccessibleLabel(controls.createEl('select', { cls: 'dropdown ert-studio__acts', attr: { 'data-studio-control': 'act' } }), t('ui.writingStudio.actJump'));
             for (const start of starts) acts.createEl('option', { value: String(start.scene), text: actLabel(start.act) });
             const currentStart = [...starts].reverse().find(start => start.scene <= this.current) ?? starts[0];
             acts.value = String(currentStart.scene);
             events.registerDomEvent(acts, 'change', () => this.goTo(Number(acts.value)));
         }
 
-        const toggle = controls.createEl('button', { cls: 'clickable-icon ert-studio__details-toggle', attr: { type: 'button', 'aria-expanded': String(this.rootEl.dataset.detailsOpen === 'true') } });
+        const toggle = controls.createEl('button', { cls: 'clickable-icon ert-studio__details-toggle', attr: { type: 'button', 'aria-expanded': String(this.rootEl.dataset.detailsOpen === 'true'), 'data-studio-control': 'details' } });
         setIcon(toggle, 'panel-right');
         setTooltip(toggle, t('ui.writingStudio.details'));
+        setAccessibleLabel(toggle, t('ui.writingStudio.details'));
         events.registerDomEvent(toggle, 'click', () => this.setDetailsOpen(this.rootEl.dataset.detailsOpen !== 'true'));
 
         const location = this.headEl.createDiv({ cls: 'ert-studio__location' });
@@ -696,6 +704,7 @@ export class WritingStudioView extends ItemView {
             ? `${t('ui.writingStudio.chapterNumber', { n: String(chapter.index + 1) })} · ${t('ui.writingStudio.sceneOf', { n: String(this.current + 1), total: String(book.scenes.length) })}`
             : t('ui.writingStudio.sceneOf', { n: String(this.current + 1), total: String(book.scenes.length) }));
         this.stripTitleEl.setText(scene.name);
+        if (focusedControl) this.headEl.querySelector<HTMLElement>(`[data-studio-control="${focusedControl}"]`)?.focus({ preventScroll: true });
     }
 
     /** ‹ Scene › or ‹ Chapter ›: arrows on either side of the unit they move by. */
@@ -710,20 +719,22 @@ export class WritingStudioView extends ItemView {
         const book = this.book;
         if (!book) return;
         const target = stepTarget(book, unit, this.current, direction);
-        const button = parent.createEl('button', { cls: 'clickable-icon ert-studio__stepper-button', attr: { type: 'button' } });
+        const button = parent.createEl('button', {
+            cls: 'clickable-icon ert-studio__stepper-button',
+            attr: { type: 'button', 'data-studio-control': `${unit}-${direction}`, 'aria-disabled': String(target === null) },
+        });
         setIcon(button, direction < 0 ? 'chevron-left' : 'chevron-right');
-        if (target === null) {
-            button.disabled = true;
-            setTooltip(button, direction < 0 ? t('ui.writingStudio.previous') : t('ui.writingStudio.next'));
-            return;
-        }
-        const targetChapter = chapterAt(book, target);
-        const name = unit === 'chapter' && targetChapter && targetChapter.firstScene === target ? targetChapter.title : book.scenes[target].name;
         const key = unit === 'chapter'
             ? (direction < 0 ? 'ui.writingStudio.previousChapter' : 'ui.writingStudio.nextChapter')
             : (direction < 0 ? 'ui.writingStudio.previousScene' : 'ui.writingStudio.nextScene');
-        setTooltip(button, t(key, { name }));
-        events.registerDomEvent(button, 'click', () => this.goTo(target));
+        const chapter = target === null ? null : chapterAt(book, target);
+        const name = target === null ? null
+            : unit === 'chapter' && chapter?.firstScene === target ? chapter.title : book.scenes[target].name;
+        setAccessibleLabel(button, t(key, { name: name ?? '' }).replace(/:\s*$/, '').trim());
+        if (target !== null && name !== null) {
+            setTooltip(button, t(key, { name }));
+            events.registerDomEvent(button, 'click', () => this.goTo(target));
+        }
     }
 
     private renderDetails(): void {
@@ -748,7 +759,9 @@ export class WritingStudioView extends ItemView {
             facts.createEl('dd', { text: value });
         };
         fact(t('ui.writingStudio.detailsChapter'), chapter ? (chapterTitleIsNumber(chapter.title) ? chapter.title : `${chapter.index + 1} · ${chapter.title}`) : null);
-        fact(t('ui.writingStudio.detailsBeat'), beatAt(book, this.current)?.name ?? null); // SAFE: before the first beat the scene is in no beat's stage; the line is left out
+        const beats = beatsInScene(book, this.current);
+        if (beats.length > 0) fact(t('ui.writingStudio.detailsBeat'), beats.map(beat => beat.name).join(' · '));
+        if (beats.length !== 1) fact(t('ui.writingStudio.detailsBeatStage'), beatAt(book, this.current)?.name ?? null);
         fact(t('ui.writingStudio.detailsAct'), toRomanNumeral(scene.act));
         fact(t('ui.writingStudio.detailsWhen'), scene.when ? formatExportWhen(scene.when) : null);
         fact(t('ui.writingStudio.detailsSubplots'), scene.subplots.join(', '));
@@ -804,7 +817,8 @@ export class WritingStudioView extends ItemView {
     private goTo(index: number): void {
         const book = this.book;
         if (!book || index < 0 || index >= book.scenes.length) return;
-        const inRange = index >= this.range.first && index <= this.range.last;
+        const nextRange = scopeRange(book, this.readingScope, index);
+        const inRange = nextRange.first === this.range.first && nextRange.last === this.range.last;
         this.setCurrent(index);
         if (inRange) {
             this.scrollToScene(index);

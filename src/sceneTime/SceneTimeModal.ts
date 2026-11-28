@@ -56,7 +56,7 @@ export class SceneTimeModal extends ErtModal {
                 item.createSpan({ text: label });
             }
         }
-        const eligible = snapshot.cues.filter(cue => !cue.decision && !cue.duplicate && cue.suggestedMinutes !== null
+        const eligible = snapshot.cues.filter(cue => !cue.decision && cue.suggestedMinutes !== null
             && (cue.kind === 'advance' || cue.kind === 'checkpoint'));
         new Setting(summary).setName(t('sceneTime.modal.confirmAllName'))
             .setDesc(t('sceneTime.modal.confirmAllDesc', { count: eligible.length }))
@@ -113,10 +113,6 @@ export class SceneTimeModal extends ErtModal {
                     try { await this.service.decide(this.file, cue.key, null); this.render(cue.key); }
                     catch (error) { new Notice(String(error)); button.setDisabled(false); }
                 }));
-                continue;
-            }
-            if (cue.duplicate) {
-                card.createEl('p', { text: t('sceneTime.modal.duplicate') });
                 continue;
             }
             let action: TimeDecision['action'] = cue.decision?.action || (cue.kind === 'backward' ? 'exclude' : cue.kind === 'checkpoint' || cue.kind === 'clock' ? 'checkpoint' : 'add');

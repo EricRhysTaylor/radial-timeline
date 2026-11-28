@@ -56,7 +56,7 @@ export interface StudioBeat {
     title: string;
     name: string;
     act: number;
-    /** The scene it follows in manuscript order, or -1 before the first scene. */
+    /** The scene it follows in its act, or -1 if no scene precedes it there. */
     afterScene: number;
 }
 
@@ -161,7 +161,9 @@ export function buildStudioBook(items: TimelineItem[], context: ChapterContext =
         if (!isBeatNote(item)) { scenesSeen += 1; continue; }
         const path = item.path as string; // SAFE: beatItems holds only items with a path
         const title = (item.title ?? '').trim() || path.split('/').pop()!.replace(/\.md$/i, ''); // SAFE: split always yields one element
-        beats.push({ path, title, name: splitSceneTitle(title).name, act: actOf(item), afterScene: scenesSeen });
+        const act = actOf(item);
+        const afterScene = scenes[scenesSeen]?.act === act ? scenesSeen : -1;
+        beats.push({ path, title, name: splitSceneTitle(title).name, act, afterScene });
     }
 
     const acts = [...new Set(scenes.map(scene => scene.act))].sort((a, b) => a - b);
@@ -238,24 +240,27 @@ export function scopeRange(book: StudioBook, scope: StudioScope, current: number
     if (scope === 'chapter') {
         const chapter = chapterAt(book, at);
         if (chapter) return { first: chapter.firstScene, last: chapter.lastScene };
-        // Before the first chapter: the opening run of scenes reads as one section.
-        const end = book.chapters.length > 0 ? book.chapters[0].firstScene - 1 : last;
-        return { first: 0, last: end };
+        // Folder chapters can leave a run of unchaptered scenes anywhere in the book.
+        let first = at;
+        let end = at;
+        while (first > 0 && book.scenes[first - 1].chapter === null) first--;
+        while (end < last && book.scenes[end + 1].chapter === null) end++;
+        return { first, last: end };
     }
     return { first: 0, last };
 }
 
-/**
- * The beat whose stage the scene is in. A beat is a moment in the scene just before its marker
- * (Save the Cat: "a beat = moment"), and its stage runs from that scene up to the next beat's
- * scene. So a scene's beat is the last beat placed after it or after an earlier scene. Null
- * before the first beat's scene.
- */
+/** Every milestone marked by this scene, in manuscript order. */
+export function beatsInScene(book: StudioBook, sceneIndex: number): StudioBeat[] {
+    return book.beats.filter(beat => beat.afterScene === sceneIndex);
+}
+
+/** The last milestone reached by this scene, including any beats that follow it. */
 export function beatAt(book: StudioBook, sceneIndex: number): StudioBeat | null {
     let found: StudioBeat | null = null;
     for (const beat of book.beats) {
         if (beat.afterScene > sceneIndex) break;
-        found = beat;
+        if (beat.afterScene >= 0) found = beat;
     }
     return found;
 }
@@ -287,9 +292,9 @@ export function stepTarget(book: StudioBook, unit: StudioUnit, current: number, 
         const target = current + direction;
         return target >= 0 && target < count ? target : null;
     }
-    const starts = book.chapters.map(chapter => chapter.firstScene);
-    // The opening run before the first chapter starts at scene 0.
-    if (starts.length === 0 || starts[0] > 0) starts.unshift(0);
+    // Each chapter and each contiguous run of unchaptered scenes is a reading section.
+    const starts = book.scenes.filter((scene, index) => index === 0 || scene.chapter !== book.scenes[index - 1].chapter)
+        .map(scene => scene.index);
     if (direction > 0) {
         const next = starts.find(start => start > current);
         return next ?? null;

@@ -2,22 +2,41 @@ import { Component, MarkdownView, Notice, TFile, normalizePath } from 'obsidian'
 import { attachManualTimes, manualTimeKey, manualTimeQuote } from './manualTime';
 import type RadialTimelinePlugin from '../main';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
-import { migrateDecisionKeys, resolveSceneTime, scanSceneTime, type SceneTimeSnapshot, type TimeDecision } from './model';
+import { resolveSceneTime, savedDecisionKey, scanSceneTime, type SceneTimeSnapshot, type TimeDecision } from './model';
 import { t } from '../i18n';
 
 const STORE_DIR = 'Radial Timeline/Scene Time';
 const STORE_PATH = `${STORE_DIR}/decisions.json`;
-/**
- * Schema 2 keys each detected cue by its own line (model.ts lineCueKey); schema 1 keyed it by its
- * whole block of lines, so typing anywhere in the block lost the decision. A schema-1 file is
- * moved to schema 2 once, when it loads (SceneTimeService.initialize).
- */
-type TimeStoreVersion = 1 | 2;
-interface TimeStore { schemaVersion: TimeStoreVersion; scenes: Record<string, Record<string, TimeDecision>> }
+type LegacyVersion = 1 | 2;
+type DecisionMap = Record<string, TimeDecision>;
+interface TimeStore { schemaVersion: LegacyVersion | 3; scenes: Record<string, DecisionMap> }
+
+/** Only unambiguous matches move. Preserve every detached legacy record with its source schema. */
+function migrateDecisionKeys(source: string | null, decisions: DecisionMap, version: LegacyVersion): DecisionMap {
+    const matches = new Map<string, string | null>();
+    if (source !== null) {
+        for (const cue of scanSceneTime(source).cues) {
+            const oldKey = version === 1 ? JSON.stringify([cue.context, cue.contextOffset, cue.quote]) : cue.lineKey;
+            if (oldKey) matches.set(oldKey, matches.has(oldKey) ? null : cue.key);
+        }
+    }
+    const destinationCounts = new Map<string, number>();
+    for (const key of Object.keys(decisions)) {
+        const target = matches.get(key);
+        if (target) destinationCounts.set(target, (destinationCounts.get(target) ?? 0) + 1);
+    }
+    return Object.fromEntries(Object.entries(decisions).map(([key, decision]) => {
+        if (manualTimeQuote(key) !== null) return [key, decision];
+        const target = matches.get(key);
+        const canMove = target && destinationCounts.get(target) === 1
+            && (target === key || !Object.prototype.hasOwnProperty.call(decisions, target));
+        return [canMove ? target : JSON.stringify(['legacy', version, key]), decision];
+    }));
+}
 
 export function parseTimeStore(raw: string): TimeStore {
     const value: unknown = JSON.parse(raw);
-    if (!value || typeof value !== 'object' || !('schemaVersion' in value) || (value.schemaVersion !== 1 && value.schemaVersion !== 2)
+    if (!value || typeof value !== 'object' || !('schemaVersion' in value) || (value.schemaVersion !== 1 && value.schemaVersion !== 2 && value.schemaVersion !== 3)
         || !('scenes' in value) || !value.scenes || typeof value.scenes !== 'object' || Array.isArray(value.scenes)) {
         throw new Error(t('sceneTime.errors.unsupportedFile'));
     }
@@ -38,7 +57,7 @@ export function parseTimeStore(raw: string): TimeStore {
 }
 
 export class SceneTimeService extends Component {
-    private data: TimeStore = { schemaVersion: 2, scenes: {} };
+    private data: TimeStore = { schemaVersion: 3, scenes: {} };
     private revision = 0;
     private cache = new Map<string, { source: string; when: unknown; duration: unknown; revision: number; snapshot: SceneTimeSnapshot }>();
     private listeners = new Set<() => void>();
@@ -52,19 +71,44 @@ export class SceneTimeService extends Component {
         try {
             const io = this.plugin.app.vault.adapter; // SAFE: JSON sidecar loads before the Vault index is ready.
             if (!(await io.exists(STORE_PATH))) return;
-            const stored = parseTimeStore(await io.read(STORE_PATH));
-            if (stored.schemaVersion === 2) {
+            const raw = await io.read(STORE_PATH);
+            const stored = parseTimeStore(raw);
+            if (stored.schemaVersion === 3) {
                 this.data = stored;
+                this.revision++;
+                this.error = null;
                 return;
             }
-            // Schema 1: move each scene's decisions to line keys, reading the scene as it is now.
-            const scenes: TimeStore['scenes'] = {};
+            const scenes = new Map<string, DecisionMap>();
+            const unreadable: string[] = [];
             for (const [path, decisions] of Object.entries(stored.scenes)) {
-                scenes[path] = await io.exists(path) ? migrateDecisionKeys(await io.read(path), decisions) : decisions;
+                let source: string | null = null;
+                try {
+                    if (await io.exists(path)) source = await io.read(path);
+                } catch (error) {
+                    unreadable.push(`${path} (${error instanceof Error ? error.message : String(error)})`);
+                }
+                scenes.set(path, migrateDecisionKeys(source, decisions, stored.schemaVersion));
             }
-            const migrated: TimeStore = { schemaVersion: 2, scenes };
-            await io.write(STORE_PATH, JSON.stringify(migrated, null, 2));
+
+            // Keep good decisions usable even when a scene read or the migration write fails.
+            const migrated: TimeStore = { schemaVersion: 3, scenes: Object.fromEntries(scenes) };
             this.data = migrated;
+            this.revision++;
+            if (unreadable.length) throw new Error(unreadable.join(', '));
+
+            // Retain the original, including any records that cannot be safely attached.
+            const backupBase = `${STORE_DIR}/decisions.schema-${stored.schemaVersion}`;
+            let backupPath = `${backupBase}.backup.json`;
+            for (let suffix = 2; await io.exists(backupPath) && await io.read(backupPath) !== raw; suffix++) {
+                backupPath = `${backupBase}.${suffix}.backup.json`;
+            }
+            if (!(await io.exists(backupPath))) await io.write(backupPath, raw);
+            await io.process(STORE_PATH, current => {
+                if (current !== raw) throw new Error(t('sceneTime.errors.storeChanged'));
+                return JSON.stringify(migrated, null, 2);
+            });
+            this.error = null;
         } catch (error) {
             this.error = t('sceneTime.errors.loadFailed', { detail: error instanceof Error ? error.message : String(error) });
             new Notice(this.error);
@@ -157,12 +201,16 @@ export class SceneTimeService extends Component {
         });
         const source = openSource !== null ? openSource : await this.plugin.app.vault.cachedRead(file);
         const cue = this.snapshot(file, source)?.cues.find(item => item.key === key);
-        if (!cue || cue.duplicate) throw new Error(t('sceneTime.errors.markerChanged'));
+        if (!cue) throw new Error(t('sceneTime.errors.markerChanged'));
         if (decision && (!Number.isFinite(decision.minutes) || decision.minutes < 0)) throw new Error(t('sceneTime.errors.nonNegative'));
         await this.write(data => {
             const decisions = data.scenes[file.path] || {};
-            if (decision) decisions[key] = decision;
-            else delete decisions[key];
+            const savedKey = savedDecisionKey(cue, decisions);
+            for (const alias of [key, cue.occurrenceKey, cue.paragraphKey]) {
+                if (alias && alias !== savedKey) delete decisions[alias];
+            }
+            if (decision) decisions[savedKey] = decision;
+            else delete decisions[savedKey];
             data.scenes[file.path] = decisions;
         });
     }
@@ -175,13 +223,15 @@ export class SceneTimeService extends Component {
         const snapshot = this.snapshot(file, source);
         if (!snapshot) throw new Error(t('sceneTime.errors.notScene'));
         const cues = keys.map(key => snapshot.cues.find(cue => cue.key === key));
-        if (cues.some(cue => !cue || cue.duplicate || cue.decision || cue.suggestedMinutes === null
+        if (cues.some(cue => !cue || cue.decision || cue.suggestedMinutes === null
             || (cue.kind !== 'advance' && cue.kind !== 'checkpoint'))) {
             throw new Error(t('sceneTime.errors.cuesChanged'));
         }
         await this.write(data => {
             const decisions = data.scenes[file.path] || {};
-            if (keys.some(key => decisions[key])) throw new Error(t('sceneTime.errors.alreadyConfirmed'));
+            if (cues.some(cue => cue && decisions[savedDecisionKey(cue, decisions)])) {
+                throw new Error(t('sceneTime.errors.alreadyConfirmed'));
+            }
             for (const cue of cues) {
                 if (!cue || cue.suggestedMinutes === null) continue;
                 decisions[cue.key] = { action: cue.kind === 'checkpoint' ? 'checkpoint' : 'add', minutes: cue.suggestedMinutes };

@@ -150,7 +150,7 @@ describe('scene time detection', () => {
     it('does not drop the same words inside two different paragraphs', () => {
         const scan = scanSceneTime('Two hours later, she leaves.\n\nTwo hours later, he leaves.');
         expect(scan.cues[0].key).not.toBe(scan.cues[1].key);
-        expect(scan.cues.every(cue => !cue.duplicate)).toBe(true);
+        expect(new Set(scan.cues.map(cue => cue.key)).size).toBe(scan.cues.length);
     });
 });
 
@@ -204,10 +204,13 @@ describe('author controlled elapsed time', () => {
         expect(resolveSceneTime(scanSceneTime(`New paragraph.\n\n${source}`), decisions).elapsed).toBe(120);
         expect(resolveSceneTime(scanSceneTime(source.replace('she arrives', 'he arrives')), decisions).elapsed).toBe(0);
     });
-    it('does not attach one saved confirmation to duplicate identical paragraphs', () => {
+    it('keeps indistinguishable repeats separate and leaves choices detached when one is removed', () => {
         const scan = scanSceneTime('Two hours later.\n\nTwo hours later.');
-        expect(scan.cues.every(cue => cue.duplicate)).toBe(true);
-        expect(resolveSceneTime(scan, { [scan.cues[0].key]: { action: 'add', minutes: 120 } }).elapsed).toBe(0);
+        const decisions = { [scan.cues[0].key]: { action: 'add' as const, minutes: 120 } };
+        expect(resolveSceneTime(scan, decisions).cues.map(cueState)).toEqual(['confirmed', 'detected']);
+        const inserted = scanSceneTime('The lights come on.\n\nTwo hours later.\n\nTwo hours later.');
+        expect(resolveSceneTime(inserted, decisions).cues.map(cueState)).toEqual(['confirmed', 'detected']);
+        expect(resolveSceneTime(scanSceneTime('Two hours later.'), decisions).elapsed).toBe(0);
     });
     it('treats an empty scene as no prose and no evidence, not a duration mismatch', () => {
         expect(scanSceneTime('---\nClass: Scene\n---\n')).toMatchObject({ firstLine: -1, lastLine: -1, cues: [] });

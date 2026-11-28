@@ -30,7 +30,7 @@ export function attachManualTimes(source: string, scan: SceneTimeScan, decisions
         const end = source.indexOf('\n', to);
         scan.cues.push({ key, from, to, quote, line: source.slice(0, from).split('\n').length - 1,
             context: source.slice(start, end < 0 ? source.length : end), contextOffset: from - start,
-            kind: 'manual', suggestedMinutes: decisions[key].minutes, duplicate: false });
+            kind: 'manual', suggestedMinutes: decisions[key].minutes });
     }
     scan.cues.sort((a, b) => a.from - b.from);
     return detached;

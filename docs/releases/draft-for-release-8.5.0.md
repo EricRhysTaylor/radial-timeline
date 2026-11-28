@@ -4,7 +4,7 @@ Start a subplot right on the timeline, fill in and check scene dates with two si
 
 ### Subplots
 
-- **Start a subplot from an empty ring.** Point at an empty ring on the timeline and click its plus, or right-click the ring and choose **Create new subplot…**. Give the subplot a name and its first scene: one already in the book, or a new one. Thanks to Devin for suggesting this.
+- **Thanks to Devin, you can start a subplot from an empty ring.** Point at an empty ring on the timeline and click its plus, or right-click the ring and choose **Create new subplot…**. Give the subplot a name and its first scene: one already in the book, or a new one.
 
 <img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/6b5fabcbaca62bcb27672a488cceefbaa0d3b4c1/wiki/images/release-8-5-empty-ring.webp" alt="A copy of Pride &amp; Prejudice with only Main Plot and Jane-Bingley Romance: the All Scenes ring, the Jane-Bingley Romance ring, and an empty third ring, lit, with a plus at its top" width="600">
 

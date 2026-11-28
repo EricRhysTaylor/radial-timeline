@@ -5,7 +5,6 @@ Repeated time cues keep their own decisions, Writing Studio names every beat in 
 ### Changes
 
 - **Story beats in Writing Studio.** Scene details now list each beat whose moment happens in the scene, under **Story beats**. A scene with no beat of its own shows **Beat stage**: the stage of the story it's in.
-- **A beat at the start of an act.** A beat placed before the first scene of its act now lights nothing when you hover it. Move it to just after the scene where its moment happens, and it lights that scene and its stage.
 - **Writing Studio with the keyboard.** Focus stays on the control you used, and the arrows have names for screen readers.
 - **No more Beta labels.** Timeline Date Scaffold, Timeline Date Audit and Inquiry no longer show a Beta badge.
 

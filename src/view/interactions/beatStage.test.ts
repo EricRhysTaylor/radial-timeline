@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { beatStagePaths, type RingItem } from './beatStage';
 
-const scene = (path: string, act = 1): RingItem => ({ kind: 'Scene', path, act });
-const beat = (path: string, act = 1): RingItem => ({ kind: 'Beat', path, act });
+const scene = (path: string): RingItem => ({ kind: 'Scene', path });
+const beat = (path: string): RingItem => ({ kind: 'Beat', path });
 
 // Each beat follows the scene it happens in, as in the demo vaults (N.01 after scene N):
 // Opening Image in scene 1, Catalyst in 3, Debate and Break into Two both in 5, Midpoint in 7.
@@ -25,11 +25,16 @@ describe('a beat stage on the timeline', () => {
     it('keeps only its own scene when another beat follows in the same scene', () => {
         expect(beatStagePaths(ring, 'debate')).toEqual(['5']);
     });
-    it('keeps opening markers unplaced and carries the last reached stage into a new act', () => {
-        const acts = [beat('opening'), scene('1'), beat('catalyst'), scene('2'), beat('unplaced', 2), scene('3', 2), scene('4', 2), beat('turn', 2)];
-        expect(beatStagePaths(acts, 'opening')).toEqual([]);
-        expect(beatStagePaths(acts, 'unplaced')).toEqual([]);
-        expect(beatStagePaths(acts, 'catalyst')).toEqual(['1', '2', '3']);
+    it('ends a stage only at the next beat, not at an act boundary', () => {
+        // Scene 2 ends Act 1; Break into Two opens Act 2 and belongs to scene 2.
+        const acts = [scene('1'), beat('catalyst'), scene('2'), beat('break'), scene('3'), scene('4'), beat('turn'), scene('5')];
+        expect(beatStagePaths(acts, 'catalyst')).toEqual(['1']);
+        expect(beatStagePaths(acts, 'break')).toEqual(['2', '3']);
+        expect(beatStagePaths(acts, 'turn')).toEqual(['4', '5']);
+    });
+    it('starts with the scenes after it when no scene comes before', () => {
+        const opening = [beat('opening'), scene('1'), scene('2'), scene('3'), beat('catalyst'), scene('4')];
+        expect(beatStagePaths(opening, 'opening')).toEqual(['1', '2']);
     });
     it('is empty for a beat that is not on the ring', () => {
         expect(beatStagePaths(ring, 'missing')).toEqual([]);

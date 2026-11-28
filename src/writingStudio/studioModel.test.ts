@@ -99,9 +99,11 @@ describe('Writing Studio contents outline', () => {
         ]);
     });
 
-    it('gives each scene the beat it carries, or the stage it is in', () => {
+    it('gives each scene the beat it carries, or the stage it is in, across acts', () => {
+        // Opening Image comes before the first scene, so its stage starts with scene 1, as on the
+        // timeline. Break Into Two's stage runs on into Acts 2 and 3: only the next beat ends it.
         expect([0, 1, 2, 3, 4].map(index => beatAt(book, index)?.name)).toEqual([
-            undefined, 'Catalyst', 'Break Into Two', 'Break Into Two', 'Break Into Two',
+            'Opening Image', 'Catalyst', 'Break Into Two', 'Break Into Two', 'Break Into Two',
         ]);
     });
 
@@ -117,7 +119,7 @@ describe('Writing Studio contents outline', () => {
         expect(beatAt(late, 2)?.name).toBe('Catalyst');
     });
 
-    it('lists each milestone in its scene and carries only the last beat forward as the stage', () => {
+    it('lists each beat moment in its scene and carries only the last beat forward as the stage', () => {
         const sameScene = buildStudioBook([
             scene('S/1.md', '1 Flight', { actNumber: 1, chapter: 'Flight' }),
             beat('B/1.md', '1.01 Debate', 1),

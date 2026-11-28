@@ -56,7 +56,7 @@ export interface StudioBeat {
     title: string;
     name: string;
     act: number;
-    /** The scene it follows in its act, or -1 if no scene precedes it there. */
+    /** The scene it follows in manuscript order, in any act, or -1 before the first scene. */
     afterScene: number;
 }
 
@@ -161,9 +161,7 @@ export function buildStudioBook(items: TimelineItem[], context: ChapterContext =
         if (!isBeatNote(item)) { scenesSeen += 1; continue; }
         const path = item.path as string; // SAFE: beatItems holds only items with a path
         const title = (item.title ?? '').trim() || path.split('/').pop()!.replace(/\.md$/i, ''); // SAFE: split always yields one element
-        const act = actOf(item);
-        const afterScene = scenes[scenesSeen]?.act === act ? scenesSeen : -1;
-        beats.push({ path, title, name: splitSceneTitle(title).name, act, afterScene });
+        beats.push({ path, title, name: splitSceneTitle(title).name, act: actOf(item), afterScene: scenesSeen });
     }
 
     const acts = [...new Set(scenes.map(scene => scene.act))].sort((a, b) => a - b);
@@ -255,12 +253,15 @@ export function beatsInScene(book: StudioBook, sceneIndex: number): StudioBeat[]
     return book.beats.filter(beat => beat.afterScene === sceneIndex);
 }
 
-/** The last beat moment reached by this scene, including any beats that follow it. */
+/**
+ * The beat whose stage the scene is in: the last beat placed after this scene or an earlier one,
+ * in any act. A stage ends only at the next beat, as on the timeline (beatStagePaths).
+ */
 export function beatAt(book: StudioBook, sceneIndex: number): StudioBeat | null {
     let found: StudioBeat | null = null;
     for (const beat of book.beats) {
         if (beat.afterScene > sceneIndex) break;
-        if (beat.afterScene >= 0) found = beat;
+        found = beat;
     }
     return found;
 }

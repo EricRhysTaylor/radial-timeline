@@ -28,7 +28,7 @@ import {
     TIMELINE_SNAPSHOT_FOLDER,
     type SnapshotMeta
 } from './timelineSnapshot';
-import { getEffectiveWhen, type PatternPresetId, type RepairSceneEntry, type SessionDiffModel } from './types';
+import { getEffectiveWhen, SCAFFOLD_PATTERNS, type PatternPresetId, type RepairSceneEntry, type SessionDiffModel } from './types';
 
 function makeFile(path: string): TFile {
     return new (TFile as any)(path) as TFile; // SAFE: the test double's constructor takes a path
@@ -188,6 +188,12 @@ describe('scaffold: filling undated scenes', () => {
         const session = createSession(entries);
         expect(flagged(session)).toEqual(['Book/05.md']);
         expect(getNeedsReviewCount(session)).toBe(1);
+    });
+
+    it('names each spacing by scenes per day, never by beats', () => {
+        expect(Object.values(SCAFFOLD_PATTERNS).map(pattern => pattern.label))
+            .toEqual(['Daily', '2 a day', '3 a day', '4 a day', 'Weekly']);
+        expect(SCAFFOLD_PATTERNS.beats2.description).toBe('Morning → Evening');
     });
 
     it('returns nothing for a book with no scenes', () => {

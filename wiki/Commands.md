@@ -86,7 +86,7 @@ Opens **Timeline Date Scaffold**. It fills in a `When` date for each scene that 
 
 <p align="center"><img src="images/panel-timeline-order.png" alt="Timeline Date Scaffold listing the scenes of Pride and Prejudice with their dates, with Ripple on and several scenes marked shifted" width="560"></p>
 
-**Pick the spacing.** Choose one scene per day, two to four times of day, or one scene per week. Each new date continues from the dated scene before it. Scenes that already have a date keep it. A new date after a flashback continues from the main story.
+**Pick the spacing.** Choose **Daily**, **2 a day**, **3 a day**, **4 a day** or **Weekly**. Under each choice are the times of day it uses, such as Morning → Evening. Each new date continues from the dated scene before it. Scenes that already have a date keep it. A new date after a flashback continues from the main story.
 
 A book with no dates at all also asks for the date and time of the first scene.
 

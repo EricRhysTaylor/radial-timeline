@@ -7629,6 +7629,8 @@ export const en = {
             noon: 'Noon',
             patternDailyDesc: '1 scene per day',
             patternDailyLabel: 'Daily',
+            /** A spacing that gives {{count}} scenes a day, at the times of day shown under it. */
+            patternPerDayLabel: '{{count}} a day',
             patternWeeklyDesc: '1 scene per week',
             patternWeeklyLabel: 'Weekly',
             whenLabel: '{{weekday}} {{timeOfDay}}',

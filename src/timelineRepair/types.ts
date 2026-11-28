@@ -34,12 +34,16 @@ export interface CyclePattern {
 
 export type ScaffoldPattern = IntervalPattern | CyclePattern;
 
-/** A cycle preset is labelled by its beat count and described by its bucket sequence ("Morning → Evening"). */
+/**
+ * A cycle preset is labelled by how many scenes it gives a day ("2 a day") and
+ * described by its times of day ("Morning → Evening"). Not "beats": that word
+ * means story beats everywhere else in Radial Timeline.
+ */
 function cyclePattern(id: PatternPresetId, sequence: TimeBucket[]): CyclePattern {
     return {
         type: 'cycle',
         id,
-        get label() { return tCount('beat', sequence.length); },
+        get label() { return t('ui.types.patternPerDayLabel', { count: sequence.length }); },
         get description() { return sequence.map(bucket => TIME_BUCKET_LABELS[bucket]).join(' \u2192 '); },
         sequence
     };

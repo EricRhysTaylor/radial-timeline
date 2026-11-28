@@ -27,7 +27,6 @@
 }
 
 .ert-timeline-audit-loading-title,
-.ert-timeline-audit-controls-title,
 .ert-timeline-audit-overview-title,
 .ert-timeline-audit-card-title {
     font-weight: var(--font-semibold);
@@ -39,7 +38,6 @@
 .ert-timeline-audit-question-copy,
 .ert-timeline-audit-evidence-snippet,
 .ert-timeline-audit-evidence-empty,
-.ert-timeline-audit-overview-empty,
 .ert-timeline-audit-actions-copy,
 .ert-timeline-audit-ai-status-meta {
     color: var(--text-muted);
@@ -134,14 +132,22 @@
     padding: 0;
 }
 
+/*
+ * Every scene shows: the strip wraps, and a long book scrolls inside three
+ * rows. The variables size Obsidian's and the modal's generic button rules for
+ * the blocks in here, so three rows of them fit the strip's height.
+ */
 .ert-timeline-audit-overview-strip {
+    --input-height: 24px;
+    --ert-control-height: 24px;
+    --ert-control-pad-x: var(--ert-gap-xs);
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--ert-gap-xs);
-    overflow-x: auto;
-    overflow-y: visible;
-    padding-top: var(--ert-gap-2xs);
-    padding-bottom: var(--ert-gap-2xs);
+    gap: var(--ert-gap-2xs);
+    max-height: 84px;
+    overflow-y: auto;
+    padding: var(--ert-gap-2xs);
 }
 
 /* Legend decoding the strip's severity colors */
@@ -201,10 +207,23 @@
     font-weight: var(--font-medium);
 }
 
+/* The author's accepted suggestion, with the date Apply will write */
+.ert-timeline-audit-row-accepted-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--ert-gap-3xs) var(--ert-pad-xs);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text-success) 14%, var(--background-secondary));
+    border: 1px solid color-mix(in srgb, var(--text-success) 40%, var(--background-modifier-border));
+    color: var(--text-normal);
+    font-size: var(--font-ui-smaller);
+    font-weight: var(--font-medium);
+}
+
 .ert-timeline-audit-overview-block {
     flex: 0 0 auto;
-    min-width: 38px;
-    padding: var(--ert-pad-tight) var(--ert-pad-xs);
+    min-width: 34px;
+    padding: var(--ert-gap-xs) var(--ert-gap-xs);
     border: 1px solid var(--background-modifier-border);
     border-radius: var(--radius-s);
     background: var(--background-secondary);
@@ -230,22 +249,42 @@
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 55%, transparent);
 }
 
-.ert-timeline-audit-controls {
+.ert-timeline-audit-action-card {
     display: flex;
     flex-direction: column;
     gap: var(--ert-gap-sm);
-}
-
-.ert-timeline-audit-actions-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--ert-gap-cozy);
-}
-
-.ert-timeline-audit-action-card {
-    grid-column: 1 / -1;
-    gap: var(--ert-gap-sm);
     padding: var(--ert-pad-sm) var(--ert-pad-loose);
+}
+
+/* The AI scan at rest: name and status on the left, buttons on the right. */
+.ert-timeline-audit-ai-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--size-4-3);
+    flex-wrap: wrap;
+}
+
+/*
+ * Note and buttons stay at the bottom of the dialog while the findings scroll.
+ * The footer spans the container's side and bottom padding (the --ert-modal-*
+ * values mirror `.ert-ui .ert-modal-container`), so no list shows around it.
+ * The selector outranks `.ert-ui .ert-modal-container > *`, which sets
+ * `position: relative` on every direct child.
+ */
+.ert-ui .ert-timeline-audit-modal > .ert-timeline-audit-footer {
+    --ert-audit-footer-pad-x: calc(var(--ert-pad-3xl) + var(--ert-pad-cozy));
+    --ert-audit-footer-pad-bottom: calc(var(--ert-pad-lg) + var(--ert-gap-2xs));
+    position: sticky;
+    bottom: calc(-1 * var(--ert-audit-footer-pad-bottom));
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-4-2);
+    margin: 0 calc(-1 * var(--ert-audit-footer-pad-x)) calc(-1 * var(--ert-audit-footer-pad-bottom));
+    padding: var(--size-4-3) var(--ert-audit-footer-pad-x) var(--ert-audit-footer-pad-bottom);
+    border-top: 1px solid var(--background-modifier-border);
+    background: var(--ert-panel-bg);
 }
 
 .ert-timeline-audit-action-card-title {
@@ -411,10 +450,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--ert-gap-2xs);
-}
-
-.ert-timeline-audit-ai-status-title {
-    font-weight: var(--font-medium);
 }
 
 .ert-timeline-audit-toggle-label,
@@ -653,10 +688,6 @@
 }
 
 @media (max-width: 800px) {
-    .ert-timeline-audit-actions-grid {
-        grid-template-columns: 1fr;
-    }
-
     .ert-timeline-audit-row {
         grid-template-columns: 1fr;
     }

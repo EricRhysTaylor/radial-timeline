@@ -11,6 +11,7 @@ import type { TFile } from 'obsidian';
 import type { TimelineItem } from '../types';
 import { parseWhenField } from '../utils/date';
 import type { ScaffoldStamp } from './whenChangeLog';
+import { flagTemporalIssues } from './temporalFlags';
 import {
     type PatternPresetId,
     type RepairSceneEntry,
@@ -276,7 +277,7 @@ export function runPatternSync(
     });
 
     detectFlashbacks(entries);
-    detectTemporalIssues(entries);
+    flagTemporalIssues(entries, entry => entry.proposedWhen);
 
     return entries;
 }
@@ -320,48 +321,6 @@ function detectFlashbacks(entries: RepairSceneEntry[]): void {
         if (Math.abs(yearDiff) >= FLASHBACK_YEAR_THRESHOLD) {
             entry.isFlashback = true;
             entry.flashbackLabel = formatFlashbackDelta(entry.originalWhen.getTime() - medianTs);
-        }
-    }
-}
-
-/**
- * Detect temporal issues in the sequence:
- * - Backward time: scene's When is before previous scene's When
- * - Large gaps: unusually large time gaps between scenes
- */
-function detectTemporalIssues(entries: RepairSceneEntry[]): void {
-    if (entries.length < 2) return;
-    
-    // Calculate median gap for large gap detection
-    const gaps: number[] = [];
-    for (let i = 1; i < entries.length; i++) {
-        const prev = entries[i - 1].proposedWhen;
-        const curr = entries[i].proposedWhen;
-        gaps.push(curr.getTime() - prev.getTime());
-    }
-    
-    const sortedGaps = [...gaps].sort((a, b) => a - b);
-    const medianGap = sortedGaps[Math.floor(sortedGaps.length / 2)];
-    const largeGapThreshold = medianGap * 5; // 5x median is "large"
-    
-    // Detect issues
-    for (let i = 1; i < entries.length; i++) {
-        // Flashback rows expect time jumps; suppress conflicting alerts.
-        if (entries[i].isFlashback || entries[i - 1].isFlashback) continue;
-
-        const prevWhen = entries[i - 1].proposedWhen;
-        const currWhen = entries[i].proposedWhen;
-        const gap = currWhen.getTime() - prevWhen.getTime();
-
-        // Backward time
-        if (gap < 0) {
-            entries[i].hasBackwardTime = true;
-            entries[i].needsReview = true;
-        }
-
-        // Large gap
-        if (gap > largeGapThreshold && largeGapThreshold > 0) {
-            entries[i].hasLargeGap = true;
         }
     }
 }

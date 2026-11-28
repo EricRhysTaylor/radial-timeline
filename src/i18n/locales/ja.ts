@@ -956,9 +956,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             aiSuggested: 'AI 提案',
             unresolved: '未解決',
         },
-        controls: {
-            title: '監査アクション',
-        },
         bulk: {
             acceptSafe: '安全な提案を承認 ({{count}})',
             keepAll: 'すべてそのまま保持',

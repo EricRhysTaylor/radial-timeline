@@ -169,6 +169,17 @@ describe('timeline audit pipeline', () => {
         expect(finding?.safeApplyEligible).toBe(false);
     });
 
+    it('does not invent a gap between two day-only scenes on the same day', async () => {
+        const result = await runTimelineAuditFromInputs([
+            makeInput({ path: 'Story/1 Departure.md', manuscriptOrderIndex: 0, rawWhen: '1811-11-28', parsedWhen: parseWhenField('1811-11-28'), bodyExcerpt: 'They leave town.' }),
+            makeInput({ path: 'Story/2 Proposal.md', manuscriptOrderIndex: 1, rawWhen: '1811-11-28', parsedWhen: parseWhenField('1811-11-28'), bodyExcerpt: 'The next morning he called on her.' })
+        ], { runDeterministicPass: true, runContinuityPass: true, runAiInference: false });
+
+        const finding = result.findings.find((entry) => entry.path.endsWith('Proposal.md'));
+        const neighbor = finding?.evidence.find((evidence) => evidence.source === 'neighbor');
+        expect(neighbor?.snippet).toBe('2 Proposal has the same date as 1 Departure.');
+    });
+
     it('accepts a next-morning scene that follows a late-night one by a few hours', async () => {
         // 23:00 to 08:00 is nine hours and one calendar day.
         const result = await runTimelineAuditFromInputs([

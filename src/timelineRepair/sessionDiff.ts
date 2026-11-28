@@ -15,6 +15,7 @@ import type {
 } from './types';
 import { getEffectiveWhen } from './types';
 import { calendarDayDelta } from '../utils/date';
+import { flagTemporalIssues } from './temporalFlags';
 
 // ============================================================================
 // Session Creation
@@ -95,7 +96,7 @@ export function editSceneWhen(
     }
     
     // Update temporal issue flags for affected scenes
-    updateTemporalFlags(newEntries, sceneIndex);
+    updateAllTemporalFlags(newEntries);
     
     return {
         ...session,
@@ -426,55 +427,9 @@ export function canRedo(session: SessionDiffModel): boolean {
 // Temporal Flag Updates
 // ============================================================================
 
-/**
- * Update temporal flags for a single scene and its neighbors.
- */
-function updateTemporalFlags(entries: RepairSceneEntry[], changedIndex: number): void {
-    // Check the changed scene and the one after it
-    const indicesToCheck = [changedIndex, changedIndex + 1].filter(
-        i => i >= 0 && i < entries.length
-    );
-    
-    for (const i of indicesToCheck) {
-        if (i === 0) continue; // First scene can't have backward time
-        
-        const prevWhen = getEffectiveWhen(entries[i - 1]);
-        const currWhen = getEffectiveWhen(entries[i]);
-        const gap = currWhen.getTime() - prevWhen.getTime();
-        
-        entries[i].hasBackwardTime = gap < 0;
-        entries[i].needsReview = entries[i].hasBackwardTime;
-    }
-}
-
-/**
- * Update temporal flags for all scenes.
- */
+/** Re-read every scene's warnings from the dates now in the session (see temporalFlags.ts). */
 function updateAllTemporalFlags(entries: RepairSceneEntry[]): void {
-    if (entries.length < 2) return;
-    
-    // Calculate median gap
-    const gaps: number[] = [];
-    for (let i = 1; i < entries.length; i++) {
-        const prev = getEffectiveWhen(entries[i - 1]);
-        const curr = getEffectiveWhen(entries[i]);
-        gaps.push(curr.getTime() - prev.getTime());
-    }
-    
-    const sortedGaps = [...gaps].sort((a, b) => a - b);
-    const medianGap = sortedGaps[Math.floor(sortedGaps.length / 2)];
-    const largeGapThreshold = medianGap * 5;
-    
-    // Update flags
-    for (let i = 1; i < entries.length; i++) {
-        const prevWhen = getEffectiveWhen(entries[i - 1]);
-        const currWhen = getEffectiveWhen(entries[i]);
-        const gap = currWhen.getTime() - prevWhen.getTime();
-        
-        entries[i].hasBackwardTime = gap < 0;
-        entries[i].hasLargeGap = largeGapThreshold > 0 && gap > largeGapThreshold;
-        entries[i].needsReview = entries[i].hasBackwardTime;
-    }
+    flagTemporalIssues(entries, getEffectiveWhen);
 }
 
 /**

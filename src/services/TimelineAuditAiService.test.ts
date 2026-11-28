@@ -7,7 +7,8 @@ import {
     resolveTimelineAuditAiScopeKey,
     resolveTimelineAuditDisplayResult,
     TIMELINE_AUDIT_AI_STATE_EVENT,
-    type TimelineAuditAiJobState
+    type TimelineAuditAiJobState,
+    type TimelineAuditAiRunner
 } from './TimelineAuditAiService';
 import type { TimelineAuditResult } from '../timelineAudit/types';
 
@@ -205,5 +206,43 @@ describe('TimelineAuditAiService', () => {
 
         service.invalidate(scopeKey);
         expect(service.getState(scopeKey).status).toBe('not_started');
+    });
+
+    it('stops a running scan, keeps nothing from it, and lets a new one start cleanly', async () => {
+        const { plugin } = makePlugin();
+        const signals: AbortSignal[] = [];
+        const finish: Array<(result: TimelineAuditResult) => void> = [];
+        const callbacksSeen: Array<Parameters<TimelineAuditAiRunner>[2]> = [];
+        const runner: TimelineAuditAiRunner = (_plugin, _config, callbacks) => {
+            if (callbacks?.abortSignal) signals.push(callbacks.abortSignal);
+            callbacksSeen.push(callbacks);
+            return new Promise(resolve => finish.push(resolve));
+        };
+        const service = new TimelineAuditAiService(plugin, runner);
+        const scopeKey = buildTimelineAuditAiScopeKey(plugin, true);
+        const config = { runContinuityPass: true, chronologyWindow: 2, bodyExcerptChars: 0, aiScope: { mode: 'manuscript' as const }, aiScopeLabel: 'Entire manuscript' };
+
+        const first = service.start(scopeKey, config);
+        expect(service.getState(scopeKey).status).toBe('running');
+
+        service.cancel(scopeKey);
+        expect(signals[0].aborted).toBe(true);
+        expect(service.getState(scopeKey).status).toBe('not_started');
+
+        // A second scan starts while the stopped one is still unwinding.
+        const second = service.start(scopeKey, config);
+        expect(service.getState(scopeKey).status).toBe('running');
+
+        // The stopped run reports late and then returns: none of it lands.
+        callbacksSeen[0]?.onAiProgress?.(9, 9, 'Stale scene');
+        finish[0](makeResult('ai'));
+        await first;
+        expect(service.getState(scopeKey).status).toBe('running');
+        expect(service.getState(scopeKey).currentSceneName).toBeNull();
+        expect(signals[1].aborted).toBe(false);
+
+        finish[1](makeResult('ai'));
+        await second;
+        expect(service.getState(scopeKey).status).toBe('completed');
     });
 });

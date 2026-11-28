@@ -24,9 +24,13 @@ import {
     SCAFFOLD_PATTERNS,
     TIME_BUCKET_HOURS,
     TIME_BUCKET_LABELS,
+    describeWeekday,
     describeWhenLabel,
-    getEffectiveWhen
+    getEffectiveWhen,
+    keepsDateOnly,
+    wasWrittenDateOnly
 } from '../timelineRepair/types';
+import { flagTemporalIssues } from '../timelineRepair/temporalFlags';
 import { runRepairPipeline } from '../timelineRepair/RepairPipeline';
 import { buildSharedSceneNoteFileMap, loadScopedSceneNotes, mapSharedSceneNotesToTimelineItems } from '../timeline/sharedSceneNotes';
 import {
@@ -56,7 +60,7 @@ import {
     type SnapshotMeta
 } from '../timelineRepair/timelineSnapshot';
 import { buildScaffoldPreview } from '../timelineRepair/scaffoldPreview';
-import { createLocalDate, formatWhenForYaml, parseWhenField } from '../utils/date';
+import { createLocalDate, formatWhenDate, formatWhenForYaml, parseWhenField } from '../utils/date';
 import { renderWithYamlTokens } from '../utils/yamlTokenRender';
 import { TimelineAuditModal } from './TimelineAuditModal';
 
@@ -359,9 +363,12 @@ export class TimelineScaffoldModal extends Modal {
                 : t('timelineScaffoldModal.anchor.pillFallback')
         );
 
+        // Once any scene has a date, the scaffold fills around those dates and
+        // this one is used only with Overwrite author dates. Say so here.
+        const datedCount = this.scenes.filter(s => s.when instanceof Date).length;
         anchorSection.createDiv({
             cls: 'ert-timeline-repair-section-desc',
-            text: t('timelineScaffoldModal.anchor.desc')
+            text: datedCount > 0 ? t('timelineScaffoldModal.anchor.descDated') : t('timelineScaffoldModal.anchor.desc')
         });
 
         const anchorRow = anchorSection.createDiv({ cls: 'ert-timeline-repair-anchor-row' });
@@ -396,7 +403,7 @@ export class TimelineScaffoldModal extends Modal {
 
         const updateScaffoldPreview = (): void => {
             const anchorWhen = this.parseAnchorWhenFromInputs(dateInput.value, timeInput.value, defaultAnchorWhen);
-            const preview = buildScaffoldPreview(selectedPattern, anchorWhen, this.scenes.length, 4);
+            const preview = buildScaffoldPreview(selectedPattern, anchorWhen, this.scenes.length, 4, datedCount);
             previewStart.textContent = preview.startLabel;
             previewHelper.textContent = preview.helperLabel;
             previewStrip.empty();
@@ -595,6 +602,14 @@ export class TimelineScaffoldModal extends Modal {
         if (written.failed === 0 && written.success > 0) {
             new Notice(t('timelineScaffoldModal.express.successNotice', { count: written.success }));
         }
+        // Express skips the review page, so it names the dates that page
+        // would have flagged: each falls before the scene ahead of it.
+        const backward = this.session.entries.filter(entry => entry.isChanged && entry.hasBackwardTime);
+        if (written.success > 0 && backward.length > 0) {
+            new Notice(t('timelineScaffoldModal.express.reviewNotice', {
+                names: backward.map(entry => entry.file.basename).join(', ')
+            }), 0);
+        }
         this.close();
     }
 
@@ -606,13 +621,14 @@ export class TimelineScaffoldModal extends Modal {
         if (!this.config) return;
         this.config = { ...this.config, preserveAuthoredDates: !replaceExisting };
 
-        // Snapshot in-session manual edits so the toggle does not discard them.
-        const manualEdits = new Map<number, Date>();
+        // Keep every date set in this review so the toggle does not discard
+        // them: the author's own edits, and the scenes a Ripple moved with them.
+        const reviewEdits = new Map<string, { when: Date; manual: boolean }>();
         const previousRipple = this.session?.rippleEnabled ?? false;
         if (this.session) {
             for (const entry of this.session.entries) {
-                if (entry.source === 'manual' && entry.editedWhen) {
-                    manualEdits.set(entry.manuscriptIndex, new Date(entry.editedWhen));
+                if (entry.editedWhen) {
+                    reviewEdits.set(entry.file.path, { when: new Date(entry.editedWhen), manual: entry.source === 'manual' });
                 }
             }
         }
@@ -627,15 +643,16 @@ export class TimelineScaffoldModal extends Modal {
             this.session = createSession(this.result);
             if (this.session) {
                 this.session.rippleEnabled = previousRipple;
-                if (manualEdits.size > 0) {
+                if (reviewEdits.size > 0) {
                     for (const entry of this.session.entries) {
-                        const edit = manualEdits.get(entry.manuscriptIndex);
+                        const edit = reviewEdits.get(entry.file.path);
                         if (!edit) continue;
-                        entry.editedWhen = edit;
-                        entry.source = 'manual';
+                        entry.editedWhen = edit.when;
+                        if (edit.manual) entry.source = 'manual';
                         entry.isChanged = entry.originalWhen === null ||
-                            edit.getTime() !== entry.originalWhen.getTime();
+                            edit.when.getTime() !== entry.originalWhen.getTime();
                     }
+                    flagTemporalIssues(this.session.entries, getEffectiveWhen);
                     this.session.hasUnsavedChanges = this.session.entries.some(e => e.isChanged);
                 }
             }
@@ -845,10 +862,10 @@ export class TimelineScaffoldModal extends Modal {
         this.renderSceneList();
         this.registerOpenNoteListeners();
 
-        this.contentEl.createDiv({
-            cls: 'ert-timeline-tool-snapshot-note',
-            text: t('timelineScaffoldModal.review.snapshotAssurance')
-        });
+        renderWithYamlTokens(
+            this.contentEl.createDiv({ cls: 'ert-timeline-tool-snapshot-note' }),
+            t('timelineScaffoldModal.review.snapshotAssurance')
+        );
 
         // Action buttons. DOM order: audit-open first (pinned left via CSS),
         // then Back / Apply pinned right.
@@ -859,7 +876,7 @@ export class TimelineScaffoldModal extends Modal {
             .setButtonText(this.auditIncluded.size === 0
                 ? t('timelineScaffoldModal.review.openAuditButtonAll')
                 : t('timelineScaffoldModal.review.openAuditButton', { count: this.auditIncluded.size }))
-            .onClick(() => this.openFocusedAudit());
+            .onClick(() => { void this.openFocusedAudit(); });
         auditOpenBtn.buttonEl.addClass('ert-timeline-repair-audit-open-btn');
 
         new ButtonComponent(buttonRow)
@@ -974,7 +991,8 @@ export class TimelineScaffoldModal extends Modal {
         }
     }
 
-    private openFocusedAudit(): void {
+    private async openFocusedAudit(): Promise<void> {
+        if (!await this.confirmLeaveReview()) return;
         const focused = this.auditIncluded.size > 0 ? new Set(this.auditIncluded) : undefined;
         this.close();
         new TimelineAuditModal(this.app, this.plugin, focused ? { focusedPaths: focused } : {}).open();
@@ -1031,6 +1049,9 @@ export class TimelineScaffoldModal extends Modal {
         this.duplicateWhenIndices = new Set();
         const tsMap = new Map<number, number[]>();
         for (const e of this.session.entries) {
+            // Two scenes on the same day, neither with a clock time, do not
+            // share "an exact date and time": the noon they parse to is not real.
+            if (keepsDateOnly(e)) continue;
             const t = getEffectiveWhen(e).getTime();
             const list = tsMap.get(t);
             if (list) list.push(e.manuscriptIndex);
@@ -1109,6 +1130,8 @@ export class TimelineScaffoldModal extends Modal {
         const idx = entry.manuscriptIndex;
         const effectiveWhen = getEffectiveWhen(entry);
         const currentBucket = detectTimeBucket(effectiveWhen);
+        // A day with no clock time shows as a day: no "12:00", no "Noon".
+        const dateOnly = keepsDateOnly(entry);
 
         const card = this.sceneListEl.createDiv({ cls: 'ert-timeline-repair-scene-card' });
         card.setAttribute('data-ert-path', entry.file.path);
@@ -1217,8 +1240,13 @@ export class TimelineScaffoldModal extends Modal {
                 cueChip.addEventListener('click', (e) => {
                     e.stopPropagation();
                     e.preventDefault();
-                    void this.openCueInFreshTab(entry.file, cue.match);
-                    this.close();
+                    // Opening the note closes the review, so ask first when
+                    // the review holds changes that are not applied yet.
+                    void this.confirmLeaveReview().then(leave => {
+                        if (!leave) return;
+                        void this.openCueInFreshTab(entry.file, cue.match);
+                        this.close();
+                    });
                 });
             }
         }
@@ -1231,24 +1259,28 @@ export class TimelineScaffoldModal extends Modal {
 
         // Proposed When (primary, prominent)
         const proposedLine = whenArea.createDiv({ cls: 'ert-timeline-repair-proposed-when' });
+        const proposedDisplay = dateOnly ? formatWhenDate(effectiveWhen) : formatWhenForYaml(effectiveWhen);
         proposedLine.createSpan({
-            text: formatWhenForYaml(effectiveWhen),
+            text: proposedDisplay,
             cls: 'ert-timeline-repair-proposed-date'
         });
         proposedLine.createSpan({
-            text: ` · ${describeWhenLabel(effectiveWhen, currentBucket)}`,
+            text: ` · ${dateOnly ? describeWeekday(effectiveWhen) : describeWhenLabel(effectiveWhen, currentBucket)}`,
             cls: 'ert-timeline-repair-proposed-bucket'
         });
 
-        // Current When comparison (secondary, smaller) — only if different
-        if (entry.originalWhen && entry.source !== 'authored') {
-            const originalDisplay = formatWhenForYaml(entry.originalWhen);
-            const proposedDisplay = formatWhenForYaml(effectiveWhen);
-            const originalBucket = detectTimeBucket(entry.originalWhen);
+        // The date the scene has now, under the new one. Shown for every
+        // changed row, including a scaffolded date a Ripple has moved.
+        if (entry.originalWhen && entry.isChanged) {
+            const originalDateOnly = wasWrittenDateOnly(entry);
+            const originalDisplay = originalDateOnly ? formatWhenDate(entry.originalWhen) : formatWhenForYaml(entry.originalWhen);
+            const originalLabel = originalDateOnly
+                ? describeWeekday(entry.originalWhen)
+                : describeWhenLabel(entry.originalWhen, detectTimeBucket(entry.originalWhen));
 
-            if (originalDisplay !== proposedDisplay || originalBucket !== currentBucket) {
+            if (originalDisplay !== proposedDisplay) {
                 const comparisonLine = whenArea.createDiv({ cls: 'ert-timeline-repair-original-when' });
-                comparisonLine.setText(t('ui.timelineScaffoldModal.originalWhen', { date: originalDisplay, label: describeWhenLabel(entry.originalWhen, originalBucket) }));
+                comparisonLine.setText(t('ui.timelineScaffoldModal.originalWhen', { date: originalDisplay, label: originalLabel }));
             }
         }
 
@@ -1290,7 +1322,7 @@ export class TimelineScaffoldModal extends Modal {
             setIcon(pill, bucket.icon);
             setAccessibleLabel(pill, TIME_BUCKET_LABELS[bucket.id]);
 
-            if (bucket.id === currentBucket) {
+            if (!dateOnly && bucket.id === currentBucket) {
                 pill.addClass('ert-is-active');
             }
 
@@ -1663,33 +1695,58 @@ export class TimelineScaffoldModal extends Modal {
     }
 
     private showResetConfirmDialog(): Promise<boolean> {
+        return this.confirm({
+            title: t('timelineScaffoldModal.reset.title'),
+            body: t('timelineScaffoldModal.reset.body', { count: this.scenes.length }),
+            note: t('timelineScaffoldModal.reset.note'),
+            confirmLabel: t('timelineScaffoldModal.reset.confirmButton')
+        });
+    }
+
+    /**
+     * One confirmation dialog for every question this modal asks. Closing it
+     * any other way (Escape, the X) answers no.
+     */
+    private confirm(options: { title: string; body: string; note?: string; confirmLabel: string; cancelLabel?: string }): Promise<boolean> {
         return new Promise((resolve) => {
             const modal = new Modal(this.app);
-            modal.titleEl.setText(t('timelineScaffoldModal.reset.title'));
+            let confirmed = false;
+            modal.titleEl.setText(options.title);
 
-            const bodyEl = modal.contentEl.createDiv();
-            renderWithYamlTokens(bodyEl, t('timelineScaffoldModal.reset.body', { count: this.scenes.length }));
-            modal.contentEl.createDiv({
-                text: t('timelineScaffoldModal.reset.note'),
-                cls: 'ert-timeline-repair-confirm-warning'
-            });
+            renderWithYamlTokens(modal.contentEl.createDiv(), options.body);
+            if (options.note) {
+                modal.contentEl.createDiv({ text: options.note, cls: 'ert-timeline-repair-confirm-warning' });
+            }
 
             const buttonRow = modal.contentEl.createDiv({ cls: 'ert-modal-actions' });
             new ButtonComponent(buttonRow)
-                .setButtonText(t('timelineScaffoldModal.reset.confirmButton'))
+                .setButtonText(options.confirmLabel)
                 .setCta()
                 .onClick(() => {
+                    confirmed = true;
                     modal.close();
-                    resolve(true);
                 });
             new ButtonComponent(buttonRow)
-                .setButtonText(t('timelineScaffoldModal.confirm.cancelButton'))
-                .onClick(() => {
-                    modal.close();
-                    resolve(false);
-                });
+                .setButtonText(options.cancelLabel ?? t('timelineScaffoldModal.confirm.cancelButton')) // SAFE: every question but "leave the review" is answered with Cancel
+                .onClick(() => modal.close());
 
+            modal.onClose = () => resolve(confirmed);
             modal.open();
+        });
+    }
+
+    /**
+     * Ask before an action that closes the review while it holds date changes
+     * that have not been applied. With none, there is nothing to lose.
+     */
+    private async confirmLeaveReview(): Promise<boolean> {
+        const count = this.session ? getChangedCount(this.session) : 0;
+        if (count === 0) return true;
+        return this.confirm({
+            title: t('timelineScaffoldModal.review.leaveTitle'),
+            body: t('timelineScaffoldModal.review.leaveBody', { count }),
+            confirmLabel: t('timelineScaffoldModal.review.leaveButton'),
+            cancelLabel: t('timelineScaffoldModal.review.stayButton')
         });
     }
 
@@ -1721,6 +1778,17 @@ export class TimelineScaffoldModal extends Modal {
     }
 
     private async handleRestoreSnapshot(meta: SnapshotMeta): Promise<void> {
+        // Restore rewrites scene notes, so it asks first like Apply does.
+        const confirmed = await this.confirm({
+            title: t('timelineScaffoldModal.restore.confirmTitle'),
+            body: t('timelineScaffoldModal.restore.confirmBody', {
+                count: meta.snapshot.entries.length,
+                label: meta.snapshot.displayLabel
+            }),
+            confirmLabel: t('timelineScaffoldModal.restore.confirmButton')
+        });
+        if (!confirmed) return;
+
         try {
             const result = await restoreTimelineSnapshot(this.app, meta, await readWhenChangeLog(this.app));
             const sceneNames = (paths: string[]): string =>
@@ -1766,36 +1834,11 @@ export class TimelineScaffoldModal extends Modal {
     }
 
     private showConfirmDialog(changeCount: number): Promise<boolean> {
-        return new Promise((resolve) => {
-            const modal = new Modal(this.app);
-            modal.titleEl.setText(t('timelineScaffoldModal.confirm.title'));
-
-            modal.contentEl.createDiv({
-                text: t('timelineScaffoldModal.confirm.description', { count: changeCount })
-            });
-            modal.contentEl.createDiv({
-                text: t('timelineScaffoldModal.confirm.warning'),
-                cls: 'ert-timeline-repair-confirm-warning'
-            });
-
-            const buttonRow = modal.contentEl.createDiv({ cls: 'ert-modal-actions' });
-
-            new ButtonComponent(buttonRow)
-                .setButtonText(t('timelineScaffoldModal.confirm.applyButton'))
-                .setCta()
-                .onClick(() => {
-                    modal.close();
-                    resolve(true);
-                });
-
-            new ButtonComponent(buttonRow)
-                .setButtonText(t('timelineScaffoldModal.confirm.cancelButton'))
-                .onClick(() => {
-                    modal.close();
-                    resolve(false);
-                });
-
-            modal.open();
+        return this.confirm({
+            title: t('timelineScaffoldModal.confirm.title'),
+            body: t('timelineScaffoldModal.confirm.description', { count: changeCount }),
+            note: t('timelineScaffoldModal.confirm.warning'),
+            confirmLabel: t('timelineScaffoldModal.confirm.applyButton')
         });
     }
 }

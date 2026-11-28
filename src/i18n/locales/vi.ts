@@ -941,9 +941,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "aiSuggested": "AI-Đề xuất",
             "unresolved": "Chưa được giải quyết"
         },
-        "controls": {
-            "title": "Hành động kiểm toán"
-        },
         "bulk": {
             "acceptSafe": "Chấp nhận các đề xuất an toàn ({{count}})",
             "keepAll": "Giữ tất cả nguyên trạng",

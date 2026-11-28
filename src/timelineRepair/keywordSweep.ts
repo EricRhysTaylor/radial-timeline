@@ -9,6 +9,7 @@
 
 import type { RepairSceneEntry, TemporalCue, WhenConfidence, TimeBucket } from './types';
 import { TIME_BUCKET_HOURS } from './types';
+import { flagTemporalIssues } from './temporalFlags';
 import { parseWhenField, PROSE_ERA_SOURCE, PROSE_YEAR_SOURCE, proseDateWhen } from '../utils/date';
 
 // ============================================================================
@@ -265,8 +266,8 @@ export async function runKeywordSweep(
     }
     
     // Re-detect temporal issues after refinement
-    detectTemporalIssuesAfterSweep(entries);
-    
+    flagTemporalIssues(entries, entry => entry.proposedWhen);
+
     return entries;
 }
 
@@ -440,52 +441,5 @@ function applyTimeCue(date: Date, cue: TemporalCue): void {
         return;
     }
     date.setHours(TIME_BUCKET_HOURS[cue.value as TimeBucket], 0, 0, 0);
-}
-
-/**
- * Re-detect temporal issues after keyword sweep.
- */
-function detectTemporalIssuesAfterSweep(entries: RepairSceneEntry[]): void {
-    if (entries.length < 2) return;
-    
-    // Calculate median gap for large gap detection
-    const gaps: number[] = [];
-    for (let i = 1; i < entries.length; i++) {
-        const prev = entries[i - 1].proposedWhen;
-        const curr = entries[i].proposedWhen;
-        gaps.push(curr.getTime() - prev.getTime());
-    }
-    
-    if (gaps.length === 0) return;
-    
-    const sortedGaps = [...gaps].sort((a, b) => a - b);
-    const medianGap = sortedGaps[Math.floor(sortedGaps.length / 2)];
-    const largeGapThreshold = medianGap * 5;
-    
-    // Detect issues
-    for (let i = 1; i < entries.length; i++) {
-        // Reset flags first
-        entries[i].hasBackwardTime = false;
-        entries[i].hasLargeGap = false;
-        entries[i].needsReview = entries[i].needsReview || false;
-
-        // Flashback rows expect time jumps; suppress conflicting alerts.
-        if (entries[i].isFlashback || entries[i - 1].isFlashback) continue;
-
-        const prevWhen = entries[i - 1].proposedWhen;
-        const currWhen = entries[i].proposedWhen;
-        const gap = currWhen.getTime() - prevWhen.getTime();
-
-        // Backward time
-        if (gap < 0) {
-            entries[i].hasBackwardTime = true;
-            entries[i].needsReview = true;
-        }
-
-        // Large gap (only flag if threshold is meaningful)
-        if (largeGapThreshold > 0 && gap > largeGapThreshold) {
-            entries[i].hasLargeGap = true;
-        }
-    }
 }
 

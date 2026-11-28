@@ -10,7 +10,7 @@
 import type { PatternPresetId, TimeBucket } from './types';
 import { TIME_BUCKET_LABELS, SCAFFOLD_PATTERNS } from './types';
 import { getInitialBeatIndex } from './patternSync';
-import { getFormattingLocale } from '../i18n';
+import { getFormattingLocale, t, tCount } from '../i18n';
 import { formatStoryDate } from '../utils/date';
 
 export interface ScaffoldPreviewStep {
@@ -24,17 +24,33 @@ export interface ScaffoldPreviewModel {
     steps: ScaffoldPreviewStep[];
 }
 
+/**
+ * @param datedScenes How many scenes already have a date. With any, the
+ *   scaffold fills around those dates and the anchor is not where it starts,
+ *   so the preview says that instead of promising the anchor date.
+ */
 export function buildScaffoldPreview(
     patternPreset: PatternPresetId,
     anchorWhen: Date,
     totalScenes: number,
-    maxSteps = 5
+    maxSteps = 5,
+    datedScenes = 0
 ): ScaffoldPreviewModel {
     const visibleSteps = Math.max(1, Math.min(Math.max(totalScenes, 1), maxSteps));
+    const undatedScenes = totalScenes - datedScenes;
+
+    let startLabel = `Start: ${formatAnchorLabel(anchorWhen)}`;
+    let helperLabel = `Scaffolds ${totalScenes} ${totalScenes === 1 ? 'scene' : 'scenes'} in narrative order.`;
+    if (datedScenes > 0) {
+        startLabel = t('timelineScaffoldModal.preview.startFromDated');
+        helperLabel = undatedScenes > 0
+            ? t('timelineScaffoldModal.preview.helperFill', { undated: tCount('scene', undatedScenes), dated: datedScenes })
+            : t('timelineScaffoldModal.preview.helperNothing');
+    }
 
     return {
-        startLabel: `Start: ${formatAnchorLabel(anchorWhen)}`,
-        helperLabel: `Scaffolds ${totalScenes} ${totalScenes === 1 ? 'scene' : 'scenes'} in narrative order.`,
+        startLabel,
+        helperLabel,
         steps: buildPreviewLabels(patternPreset, anchorWhen, visibleSteps).map((spacingLabel, index) => ({
             sceneLabel: `S${index + 1}`,
             spacingLabel

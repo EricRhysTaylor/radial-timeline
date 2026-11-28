@@ -75,6 +75,8 @@ export class TimelineAuditModal extends Modal {
     private readonly findingCardEls = new Map<string, HTMLElement>();
     private focusedPaths: Set<string> | null = null;
     private aiScopeMode: TimelineAuditAiScopeMode = 'manuscript';
+    /** Whether the AI scan's description and scene choices are showing. */
+    private aiOptionsOpen = false;
     private aiRangeStart = 1;
     private aiRangeEnd = 0;
     private activeAiScope: TimelineAuditAiScope | null = null;
@@ -358,7 +360,15 @@ export class TimelineAuditModal extends Modal {
 
     private toggleFindingExpansion(path: string): void {
         this.expandedFindingPath = this.expandedFindingPath === path ? null : path;
+        // Opening a row closes the one that was open. If that one sat above,
+        // the list shortens and the clicked row would slide away from the
+        // pointer. Hold it where it was.
+        const before = this.findingCardEls.get(path)?.getBoundingClientRect().top;
         this.render();
+        const after = this.findingCardEls.get(path)?.getBoundingClientRect().top;
+        if (before !== undefined && after !== undefined) {
+            this.contentEl.scrollTop += after - before;
+        }
     }
 
     private expandFinding(path: string, scroll = false): void {
@@ -460,7 +470,8 @@ export class TimelineAuditModal extends Modal {
         this.createStat(statsGrid, t('timelineAuditModal.stats.contradictions'), String(displayedResult.stats.contradictions));
         this.createStat(statsGrid, t('timelineAuditModal.stats.missingWhen'), String(displayedResult.stats.missingWhen));
 
-        this.renderTimelineOverview(contentEl, findings);
+        // The findings list below already says when a filter matches nothing.
+        if (findings.length > 0) this.renderTimelineOverview(contentEl, findings);
         this.renderAuditActions(contentEl);
 
         const filterRow = contentEl.createDiv({ cls: 'ert-timeline-audit-filter-row' });
@@ -506,20 +517,26 @@ export class TimelineAuditModal extends Modal {
             }
         }
 
-        contentEl.createDiv({
-            cls: 'ert-timeline-tool-snapshot-note',
-            text: t('timelineAuditModal.actions.snapshotAssurance')
-        });
+        // The footer stays at the bottom of the dialog while the list scrolls,
+        // so Apply is one click away from any finding.
+        const footer = contentEl.createDiv({ cls: 'ert-timeline-audit-footer' });
+        renderWithYamlTokens(
+            footer.createDiv({ cls: 'ert-timeline-tool-snapshot-note' }),
+            t('timelineAuditModal.actions.snapshotAssurance')
+        );
 
-        const actionRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
+        const actionRow = footer.createDiv({ cls: 'ert-modal-actions' });
         new ButtonComponent(actionRow)
             .setButtonText(t('timelineAuditModal.actions.reRunAudit'))
             .onClick(() => {
                 void this.runAudit({ invalidateAi: true });
             });
 
+        const acceptedCount = buildAuditApplyPlan(displayedResult.findings).whenUpdates.length;
         new ButtonComponent(actionRow)
-            .setButtonText(t('timelineAuditModal.actions.applyAccepted'))
+            .setButtonText(acceptedCount > 0
+                ? t('timelineAuditModal.actions.applyAcceptedCount', { count: acceptedCount })
+                : t('timelineAuditModal.actions.applyAccepted'))
             .setCta()
             .onClick(() => {
                 void this.applyDecisions();
@@ -530,40 +547,63 @@ export class TimelineAuditModal extends Modal {
             .onClick(() => this.close());
     }
 
+    /**
+     * The optional AI scan, as one line: its name, where it stands, and its
+     * buttons. What it reads and the scene choices open under "Scan options",
+     * so the findings below start near the top of the dialog.
+     */
     private renderAuditActions(container: HTMLElement): void {
-        const actionsSection = container.createDiv({ cls: 'ert-timeline-audit-controls' });
-        actionsSection.createDiv({ cls: 'ert-timeline-audit-controls-title', text: t('timelineAuditModal.controls.title') });
+        const aiCard = container.createDiv({ cls: 'ert-panel ert-panel--glass ert-timeline-audit-action-card' });
+        const running = this.aiState.status === 'running';
 
-        const cards = actionsSection.createDiv({ cls: 'ert-timeline-audit-actions-grid' });
-
-        const aiCard = cards.createDiv({ cls: 'ert-panel ert-panel--glass ert-timeline-audit-action-card' });
-        const aiHeader = aiCard.createDiv({ cls: 'ert-timeline-audit-ai-card-header' });
+        const head = aiCard.createDiv({ cls: 'ert-timeline-audit-ai-head' });
+        const statusCol = head.createDiv({ cls: 'ert-timeline-audit-ai-status' });
+        const aiHeader = statusCol.createDiv({ cls: 'ert-timeline-audit-ai-card-header' });
         aiHeader.createDiv({ cls: 'ert-timeline-audit-action-card-title', text: t('timelineAuditModal.aiCard.title') });
         if (this.aiState.status === 'completed') {
             aiHeader.createDiv({ cls: 'ert-timeline-audit-ai-header-badge', text: t('timelineAuditModal.aiCard.aiEnhancedBadge') });
         }
-        aiCard.createDiv({
-            cls: 'ert-timeline-audit-action-card-copy',
-            text: t('timelineAuditModal.aiCard.description')
-        });
-
-        this.renderAiScopeControls(aiCard);
-
-        const statusCol = aiCard.createDiv({ cls: 'ert-timeline-audit-ai-status' });
+        // Before a scan this line says what a scan would read; after one
+        // starts it says how the scan is going.
         statusCol.createDiv({
-            cls: 'ert-timeline-audit-ai-status-title',
-            text: this.getAiStatusLabel()
+            cls: 'ert-timeline-audit-ai-status-meta',
+            text: this.aiState.status === 'not_started' ? this.getAiScopeLabel() : `${this.getAiStatusLabel()} · ${this.getAiStatusMeta()}`
         });
 
-        const meta = this.getAiStatusMeta();
-        if (meta) {
-            statusCol.createDiv({
-                cls: 'ert-timeline-audit-ai-status-meta',
-                text: meta
+        const aiRow = head.createDiv({ cls: 'ert-timeline-audit-ai-action-row' });
+        const markedCount = (this.getAiScopeSourceResult()?.findings ?? []) // SAFE: no audit result means no scenes have been marked
+            .filter(finding => finding.reviewAction === 'mark_review').length;
+        const optionsButton = new ButtonComponent(aiRow)
+            .setButtonText(markedCount > 0
+                ? t('timelineAuditModal.aiCard.optionsWithMarked', { count: markedCount })
+                : t('timelineAuditModal.aiCard.options'))
+            .onClick(() => {
+                this.aiOptionsOpen = !this.aiOptionsOpen;
+                this.render();
             });
+        optionsButton.buttonEl.setAttribute('aria-expanded', this.aiOptionsOpen ? 'true' : 'false');
+
+        if (running) {
+            new ButtonComponent(aiRow)
+                .setButtonText(t('timelineAuditModal.aiCard.actionStop'))
+                .setDestructive()
+                .onClick(() => this.stopAiAudit());
+        } else {
+            new ButtonComponent(aiRow)
+                .setButtonText(this.getAiActionLabel())
+                .setCta()
+                .onClick(() => this.startAiAudit());
         }
 
-        if (this.aiState.status === 'running') {
+        if (this.aiOptionsOpen) {
+            aiCard.createDiv({
+                cls: 'ert-timeline-audit-action-card-copy',
+                text: t('timelineAuditModal.aiCard.description')
+            });
+            this.renderAiScopeControls(aiCard);
+        }
+
+        if (running) {
             const progressWrap = aiCard.createDiv({ cls: 'ert-timeline-audit-ai-progress' });
             const progressBar = progressWrap.createDiv({ cls: 'ert-timeline-audit-ai-progress-bar' });
             const hasProgress = this.aiState.progressTotal > 0 && this.aiState.progressCurrent > 0;
@@ -575,16 +615,15 @@ export class TimelineAuditModal extends Modal {
                 progressBar.addClass('ert-is-indeterminate');
             }
         }
+    }
 
-        const aiRow = aiCard.createDiv({ cls: 'ert-timeline-audit-ai-action-row' });
-        const aiButton = new ButtonComponent(aiRow);
-        aiButton.setButtonText(this.getAiActionLabel());
-        if (this.aiState.status === 'running') {
-            aiButton.setDisabled(true);
-        } else {
-            aiButton.setCta();
-            aiButton.onClick(() => this.startAiAudit());
-        }
+    /** Stop the running AI scan. The audit on screen stays as it was before the scan. */
+    private stopAiAudit(): void {
+        if (!this.activeAiScopeKey) return;
+        this.plugin.getTimelineAuditAiService().cancel(this.activeAiScopeKey);
+        this.clearActiveAiScope();
+        this.aiState = this.plugin.getTimelineAuditAiService().getState(this.getAiScopeKey());
+        this.render();
     }
 
     private setAiScopeMode(mode: TimelineAuditAiScopeMode): void {
@@ -773,14 +812,6 @@ export class TimelineAuditModal extends Modal {
         const overviewCard = container.createDiv({ cls: 'ert-panel ert-panel--glass ert-timeline-audit-overview' });
         overviewCard.createDiv({ cls: 'ert-timeline-audit-overview-title', text: t('timelineAuditModal.overview.title') });
 
-        if (findings.length === 0) {
-            overviewCard.createDiv({
-                cls: 'ert-timeline-audit-overview-empty',
-                text: t('timelineAuditModal.empty.noFindings')
-            });
-            return;
-        }
-
         const strip = overviewCard.createDiv({ cls: 'ert-timeline-audit-overview-strip' });
         for (const entry of buildTimelineOverviewEntries(findings)) {
             const sceneNumber = entry.finding.manuscriptOrderIndex + 1;
@@ -938,6 +969,14 @@ export class TimelineAuditModal extends Modal {
             middle.createSpan({
                 cls: 'ert-timeline-audit-row-ai-queued-badge',
                 text: t('timelineAuditModal.detectionSource.aiQueued')
+            });
+        }
+        // An accepted suggestion shows on its row, so the author can see what
+        // Apply will write without opening each finding.
+        if (finding.reviewAction === 'apply' && finding.suggestedWhen) {
+            middle.createSpan({
+                cls: 'ert-timeline-audit-row-accepted-badge',
+                text: t('timelineAuditModal.detail.acceptedBadge', { when: this.formatWhen(finding.suggestedWhen, finding.suggestedDateOnly) })
             });
         }
 

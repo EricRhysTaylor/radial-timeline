@@ -164,6 +164,21 @@ export class TimelineAuditAiService {
         this.emit();
     }
 
+    /**
+     * Stop the running scan. The scene being read finishes or is abandoned by
+     * the provider, no further scenes are sent, and nothing from the stopped
+     * scan is kept. A scan that is not running is left as it is.
+     */
+    cancel(scopeKey: string): void {
+        if (this.state.scopeKey !== scopeKey || this.state.status !== 'running') {
+            return;
+        }
+
+        this.abortController?.abort();
+        this.state = createTimelineAuditAiJobState();
+        this.emit();
+    }
+
     async start(
         scopeKey: string,
         config: Pick<TimelineAuditPipelineConfig, 'runContinuityPass' | 'chronologyWindow' | 'bodyExcerptChars' | 'aiScope'> & {
@@ -176,7 +191,11 @@ export class TimelineAuditAiService {
 
         const frozenScope = freezeTimelineAuditAiScope(config.aiScope ?? { mode: 'manuscript' }); // SAFE: omitted scope means the documented whole-manuscript mode
         const contextKey = buildTimelineAuditAiContextKey(this.plugin, config.runContinuityPass);
-        this.abortController = new AbortController();
+        // This run's own controller. A stopped run keeps unwinding after a
+        // new one may have started, so it must never read the field again:
+        // it would see the new run's controller and report over it.
+        const controller = new AbortController();
+        this.abortController = controller;
         const startedAt = Date.now();
         this.state = createTimelineAuditAiJobState({
             status: 'running',
@@ -199,8 +218,9 @@ export class TimelineAuditAiService {
                 bodyExcerptChars: config.bodyExcerptChars,
                 aiScope: frozenScope
             }, {
-                abortSignal: this.abortController.signal,
+                abortSignal: controller.signal,
                 onStageChange: (stage) => {
+                    if (controller.signal.aborted) return;
                     if (stage === 'deterministic') {
                         this.state = { ...this.state, message: t('ui.timelineAuditAiService.refreshingAudit') };
                     } else if (stage === 'continuity') {
@@ -213,6 +233,7 @@ export class TimelineAuditAiService {
                     this.emit();
                 },
                 onAiQueue: (total) => {
+                    if (controller.signal.aborted) return;
                     this.state = {
                         ...this.state,
                         requestedSceneCount: total,
@@ -221,6 +242,7 @@ export class TimelineAuditAiService {
                     this.emit();
                 },
                 onAiProgress: (current, total, sceneName) => {
+                    if (controller.signal.aborted) return;
                     this.state = {
                         ...this.state,
                         message: t('timelineAuditModal.aiCard.actionRunning'),
@@ -232,7 +254,7 @@ export class TimelineAuditAiService {
                 }
             });
 
-            if (this.abortController.signal.aborted) {
+            if (controller.signal.aborted) {
                 return;
             }
 
@@ -262,7 +284,7 @@ export class TimelineAuditAiService {
             });
             this.emit();
         } catch (error) {
-            if (this.abortController.signal.aborted) {
+            if (controller.signal.aborted) {
                 return;
             }
 
@@ -280,7 +302,7 @@ export class TimelineAuditAiService {
             });
             this.emit();
         } finally {
-            this.abortController = null;
+            if (this.abortController === controller) this.abortController = null;
         }
     }
 

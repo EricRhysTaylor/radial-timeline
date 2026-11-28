@@ -955,9 +955,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             aiSuggested: 'AI 제안',
             unresolved: '미해결',
         },
-        controls: {
-            title: '감사 작업',
-        },
         bulk: {
             acceptSafe: '안전한 제안 승인 ({{count}})',
             keepAll: '모두 그대로 유지',

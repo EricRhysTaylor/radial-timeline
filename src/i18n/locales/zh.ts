@@ -957,9 +957,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             aiSuggested: 'AI 建议',
             unresolved: '未解决',
         },
-        controls: {
-            title: '审计操作',
-        },
         bulk: {
             acceptSafe: '接受安全建议 ({{count}})',
             keepAll: '全部保持不变',

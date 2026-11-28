@@ -13,10 +13,9 @@ import type {
     FrontmatterUpdate,
     FrontmatterWriteResult
 } from './types';
-import { getEffectiveWhen } from './types';
+import { getEffectiveWhen, keepsDateOnly } from './types';
 import { appendWhenChanges, type WhenChangeRecord } from './whenChangeLog';
 import { formatWhenForYaml, formatWhenDate, toRawWhenValue } from '../utils/date';
-import { whenTextHasClock } from '../utils/whenFormat';
 
 /** Thrown inside processFrontMatter to leave a note unwritten; never reaches the author. */
 class WhenChangedSinceReview extends Error {}
@@ -46,18 +45,6 @@ function formatDurationForYaml(durationMs: number): string {
 // Update Preparation
 // ============================================================================
 
-/**
- * True when the author wrote a day with no clock time and the change only
- * moves the day. `parseWhenField` reads a day-only When as noon; writing that
- * noon back would put a time in the note the author never chose.
- */
-function keepsDateOnly(entry: SessionDiffModel['entries'][number], effectiveWhen: Date): boolean {
-    if (!entry.originalWhen || !entry.originalWhenRaw) return false;
-    if (whenTextHasClock(entry.originalWhenRaw)) return false;
-    return effectiveWhen.getHours() === entry.originalWhen.getHours()
-        && effectiveWhen.getMinutes() === entry.originalWhen.getMinutes();
-}
-
 /** The When text an update writes: the single form the writer, the change log and a snapshot all use. */
 export function formatUpdateWhen(update: FrontmatterUpdate): string {
     return update.dateOnly ? formatWhenDate(update.when) : formatWhenForYaml(update.when);
@@ -78,7 +65,7 @@ export function prepareUpdates(session: SessionDiffModel): FrontmatterUpdate[] {
         const update: FrontmatterUpdate = {
             file: entry.file,
             when: effectiveWhen,
-            dateOnly: keepsDateOnly(entry, effectiveWhen),
+            dateOnly: keepsDateOnly(entry),
             // A date a past scaffold wrote is still machine-made after a Ripple
             // shift. Logging it as authored would pin it against the next Ripple.
             whenSource: entry.source === 'authored' && entry.stampedWhenSource

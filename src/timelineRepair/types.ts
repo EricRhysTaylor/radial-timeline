@@ -9,6 +9,7 @@
 import type { TFile } from 'obsidian';
 import type { TimelineItem } from '../types';
 import { getFormattingLocale, t, tCount } from '../i18n';
+import { whenTextHasClock } from '../utils/whenFormat';
 
 // ============================================================================
 // Pattern Presets
@@ -133,6 +134,11 @@ export function describeWhenLabel(date: Date, bucket: TimeBucket): string {
     return t('ui.types.whenLabel', { weekday, timeOfDay });
 }
 
+/** The weekday alone, for a date with no clock time ("Saturday"). */
+export function describeWeekday(date: Date): string {
+    return new Intl.DateTimeFormat(getFormattingLocale(), { weekday: 'long' }).format(date);
+}
+
 // ============================================================================
 // Provenance Metadata
 // ============================================================================
@@ -238,6 +244,26 @@ export interface RepairSceneEntry {
  */
 export function getEffectiveWhen(entry: RepairSceneEntry): Date {
     return entry.editedWhen ?? entry.proposedWhen;
+}
+
+/** True when the author wrote this scene's When as a day with no clock time. */
+export function wasWrittenDateOnly(entry: RepairSceneEntry): boolean {
+    return entry.originalWhen !== null
+        && typeof entry.originalWhenRaw === 'string'
+        && !whenTextHasClock(entry.originalWhenRaw);
+}
+
+/**
+ * True when the scene's date is still a day with no clock time: the author
+ * wrote it that way, and nothing in the review has given it a time.
+ * `parseWhenField` reads a day-only When as noon. Showing or writing that
+ * noon would put a time on the scene that the author never chose.
+ */
+export function keepsDateOnly(entry: RepairSceneEntry): boolean {
+    if (!wasWrittenDateOnly(entry) || !entry.originalWhen) return false;
+    const effectiveWhen = getEffectiveWhen(entry);
+    return effectiveWhen.getHours() === entry.originalWhen.getHours()
+        && effectiveWhen.getMinutes() === entry.originalWhen.getMinutes();
 }
 
 // ============================================================================

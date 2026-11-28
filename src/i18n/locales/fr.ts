@@ -941,9 +941,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "aiSuggested": "AI-suggéré",
             "unresolved": "Non résolu"
         },
-        "controls": {
-            "title": "Actions de vérification"
-        },
         "bulk": {
             "acceptSafe": "Acceptez des suggestions sûres ({{count}})",
             "keepAll": "Gardez tout tel quel",

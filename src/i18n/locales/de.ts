@@ -955,9 +955,6 @@ export const de: DeepPartial<TranslationKeys> = {
             aiSuggested: 'KI-Vorschlag',
             unresolved: 'Ungelöst',
         },
-        controls: {
-            title: 'Audit-Aktionen',
-        },
         bulk: {
             acceptSafe: 'Sichere Vorschläge akzeptieren ({{count}})',
             keepAll: 'Alle unverändert behalten',

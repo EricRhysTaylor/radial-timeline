@@ -523,6 +523,11 @@ function findingHasLargeJumpCue(finding: WorkingFinding): boolean {
 }
 
 function continuityIssueSummary(currentTitle: string, previousTitle: string, deltaMs: number): string {
+    // Two scenes on one day with no clock times parse to the same instant.
+    // "About a minute after" would invent a gap neither note states.
+    if (deltaMs === 0) {
+        return t('ui.auditPipeline.landsSameDate', { current: currentTitle, previous: previousTitle });
+    }
     if (deltaMs < 0) {
         return t('ui.auditPipeline.landsBefore', { current: currentTitle, gap: formatGapDuration(deltaMs), previous: previousTitle });
     }

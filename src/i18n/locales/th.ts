@@ -941,9 +941,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "aiSuggested": "ที่แนะนำโดย AI",
             "unresolved": "ไม่ตกลงใจ"
         },
-        "controls": {
-            "title": "การดำเนินการตรวจสอบ"
-        },
         "bulk": {
             "acceptSafe": "ยอมรับคำแนะนำที่ปลอดภัย ({{count}})",
             "keepAll": "เก็บทุกอย่างตามที่เป็นอยู่",

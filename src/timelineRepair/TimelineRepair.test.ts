@@ -1075,6 +1075,42 @@ describe('review edits', () => {
         expect(toIsoLocal(rippled.entries[1].editedWhen ?? rippled.entries[1].proposedWhen)).toBe('2085-04-02 08:00');
     });
 
+    it('keeps a flashback and the scene after it unflagged through edits, Ripple and undo', () => {
+        const dated = (path: string, index: number, when: Date) =>
+            ({ scene: makeScene(path, { when }), file: makeFile(path), manuscriptIndex: index });
+        const entries = runPatternSync([
+            dated('Book/01.md', 0, new Date(2085, 3, 1, 8)),
+            dated('Book/02.md', 1, new Date(2085, 3, 2, 8)),
+            dated('Book/03 Flashback.md', 2, new Date(2060, 5, 1, 8)),
+            dated('Book/04.md', 3, new Date(2085, 3, 3, 8)),
+            dated('Book/05.md', 4, new Date(2085, 3, 4, 8))
+        ], { anchorWhen: new Date(2085, 3, 1, 8), patternPreset: 'daily', preserveAuthoredDates: true });
+        expect(entries[2].isFlashback).toBe(true);
+
+        const flagged = (session: SessionDiffModel) => session.entries.filter(entry => entry.needsReview).map(entry => entry.file.path);
+        const session = sessionOf(entries);
+        expect(flagged(session)).toEqual([]);
+
+        const edited = shiftSceneDays(session, 4, 1);
+        expect(flagged(edited)).toEqual([]);
+        expect(flagged(undo(edited))).toEqual([]);
+        expect(flagged(shiftSceneDays({ ...session, rippleEnabled: true }, 0, 1))).toEqual([]);
+
+        // A real backward step is still caught: scene 5 moved before scene 4.
+        expect(flagged(shiftSceneDays(session, 4, -3))).toEqual(['Book/05.md']);
+    });
+
+    it('says in the preview that dated scenes, not the anchor, set where the scaffold starts', () => {
+        const anchor = new Date(1820, 0, 1, 12);
+        expect(buildScaffoldPreview('beats2', anchor, 61, 4).startLabel).toBe('Start: Jan 1, 1820 · 12:00 PM');
+
+        const partly = buildScaffoldPreview('beats2', anchor, 61, 4, 52);
+        expect(partly.startLabel).toBe('Starts from the scenes that already have dates.');
+        expect(partly.helperLabel).toBe('Fills 9 scenes around the 52 that already have dates.');
+
+        expect(buildScaffoldPreview('beats2', anchor, 61, 4, 61).helperLabel).toBe('Every scene has a date. There is nothing to fill.');
+    });
+
     it('reads a written clock time as that time, once', async () => {
         const entries = runPatternSync([
             { scene: makeScene('Book/01.md'), file: makeFile('Book/01.md'), manuscriptIndex: 0 },

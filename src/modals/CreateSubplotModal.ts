@@ -133,7 +133,8 @@ export class CreateSubplotModal extends ErtModal {
         const actions = this.mountActions();
         const cancel = actions.createEl('button', { text: t('common.cancel') });
         cancel.addEventListener('click', () => this.close());
-        const confirm = actions.createEl('button', { cls: 'ert-mod-cta', text: t('ui.createSubplot.create') });
+        // mod-cta: Obsidian's main-button colour, as ButtonComponent.setCta() gives the other dialogs.
+        const confirm = actions.createEl('button', { cls: ['ert-mod-cta', 'mod-cta'], text: t('ui.createSubplot.create') });
 
         let failure = '';
         const update = (): void => {

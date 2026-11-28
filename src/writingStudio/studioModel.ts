@@ -250,12 +250,12 @@ export function scopeRange(book: StudioBook, scope: StudioScope, current: number
     return { first: 0, last };
 }
 
-/** Every milestone marked by this scene, in manuscript order. */
+/** Every beat whose moment happens in this scene, in manuscript order. */
 export function beatsInScene(book: StudioBook, sceneIndex: number): StudioBeat[] {
     return book.beats.filter(beat => beat.afterScene === sceneIndex);
 }
 
-/** The last milestone reached by this scene, including any beats that follow it. */
+/** The last beat moment reached by this scene, including any beats that follow it. */
 export function beatAt(book: StudioBook, sceneIndex: number): StudioBeat | null {
     let found: StudioBeat | null = null;
     for (const beat of book.beats) {

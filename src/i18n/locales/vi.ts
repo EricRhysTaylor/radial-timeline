@@ -2706,7 +2706,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "manualName": "Thời lượng được chỉ định theo cách thủ công",
             "removeAssignment": "Xóa nhiệm vụ",
             "restoreCue": "Khôi phục tín hiệu",
-            "duplicate": "Đoạn văn giống hệt này xảy ra nhiều lần. làm cho từ ngữ của nó khác biệt trước khi đính kèm một quyết định đã lưu.",
             "contribution": "Sự đóng góp",
             "actionAdd": "trước bằng",
             "actionCheckpoint": "đã trôi qua kể từ khi bắt đầu",

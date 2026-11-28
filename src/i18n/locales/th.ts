@@ -2706,7 +2706,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "manualName": "ระยะเวลาที่กำหนดด้วยตนเอง",
             "removeAssignment": "ลบงาน",
             "restoreCue": "คืนค่าคิว",
-            "duplicate": "ย่อหน้าเดียวกันนี้เกิดขึ้นมากกว่าหนึ่งครั้ง ทำให้ถ้อยคำชัดเจนก่อนที่จะแนบการตัดสินใจที่บันทึกไว้",
             "contribution": "คุณูปการ",
             "actionAdd": "ก้าวหน้าโดย",
             "actionCheckpoint": "ผ่านไปตั้งแต่เริ่ม",

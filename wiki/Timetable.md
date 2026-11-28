@@ -89,7 +89,7 @@ In Narrative, each chapter has a heading above its scenes, with the number of sc
 <p align="center"><img src="images/release-8-3-timetable-chapters.webp" alt="The Pride &amp; Prejudice Timetable in Narrative: under Act 1, the chapter headings Netherfield Is Let (3), The Meryton Assembly (4) with its Read chapter button showing, and Jane at Netherfield (3), each above its scenes and beats" width="800"></p>
 
 - A chapter that runs past the end of an act shows its heading again in the next act, marked *(continued)*. Each heading counts the scenes under it.
-- A beat sits inside the chapter of the scene it follows in the same act. If you placed beats using the earlier guide, review their positions in Narrative and drag each beat below the scene that best marks its milestone.
+- A beat sits in the chapter of the scene it follows in the same act. To move a beat, drag it to just after the scene where its moment happens.
 - Headings appear when the table is in manuscript order. Sorting by a column hides them until you choose **Clear sort**.
 
 Chapters come from the **Chapter** property on your scenes, or from folders. Choose in **Settings → Advanced → Chapter source**; see [Settings → Advanced](Settings-Advanced#timeline-display).

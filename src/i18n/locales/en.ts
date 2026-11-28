@@ -2418,7 +2418,6 @@ export const en = {
             manualName: 'Manually assigned duration',
             removeAssignment: 'Remove assignment',
             restoreCue: 'Restore cue',
-            duplicate: 'This identical paragraph occurs more than once. Make its wording distinct before attaching a saved decision.',
             contribution: 'Contribution',
             actionAdd: 'Advance by',
             actionCheckpoint: 'Elapsed since start',

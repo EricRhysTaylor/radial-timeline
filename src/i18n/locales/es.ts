@@ -2706,7 +2706,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "manualName": "Duración asignada manualmente",
             "removeAssignment": "Eliminar tarea",
             "restoreCue": "Restaurar señal",
-            "duplicate": "Este párrafo idéntico ocurre más de una vez. Haga que su redacción sea distinta antes de adjuntar una decisión guardada.",
             "contribution": "Contribución",
             "actionAdd": "avanzar por",
             "actionCheckpoint": "transcurrido desde el inicio",

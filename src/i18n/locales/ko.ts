@@ -2699,7 +2699,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             manualName: '수동으로 지정한 시간',
             removeAssignment: '지정 제거',
             restoreCue: '단서 복원',
-            duplicate: '동일한 단락이 두 번 이상 나옵니다. 저장된 결정을 연결하기 전에 문구를 구별되게 바꾸세요.',
             contribution: '기여',
             actionAdd: '다음만큼 진행',
             actionCheckpoint: '시작 이후 경과',

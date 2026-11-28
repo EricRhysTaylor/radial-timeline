@@ -2700,7 +2700,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             manualName: '手動で割り当てた時間',
             removeAssignment: '割り当てを削除',
             restoreCue: 'キューを復元',
-            duplicate: 'これと同一の段落が複数あります。保存済みの判断を付ける前に、文言を区別できるようにしてください。',
             contribution: '寄与',
             actionAdd: '進める',
             actionCheckpoint: '開始からの経過',

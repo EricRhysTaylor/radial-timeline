@@ -2701,7 +2701,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             manualName: '手动指定的时长',
             removeAssignment: '移除指定',
             restoreCue: '恢复线索',
-            duplicate: '相同的段落出现了不止一次。请先让其措辞有所区别，再附加已保存的决定。',
             contribution: '计入方式',
             actionAdd: '推进',
             actionCheckpoint: '自开始以来经过',

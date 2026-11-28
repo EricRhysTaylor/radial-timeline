@@ -2699,7 +2699,6 @@ export const de: DeepPartial<TranslationKeys> = {
             manualName: 'Manuell zugewiesene Dauer',
             removeAssignment: 'Zuweisung entfernen',
             restoreCue: 'Hinweis wiederherstellen',
-            duplicate: 'Dieser Absatz kommt identisch mehrfach vor. Formulieren Sie ihn eindeutig, bevor Sie eine gespeicherte Entscheidung anhängen.',
             contribution: 'Beitrag',
             actionAdd: 'Vorrücken um',
             actionCheckpoint: 'Verstrichen seit Beginn',

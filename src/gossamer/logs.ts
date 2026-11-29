@@ -7,18 +7,9 @@ import {
     resolveAvailableLogPath,
     resolveGossamerArchiveRoot,
     resolveGossamerContentLogsRoot,
-    resolveGossamerLogsRoot
+    resolveGossamerLogsRoot,
+    sanitizeLogNameSegment
 } from '../ai/log';
-
-function sanitizeSegment(value: string | null | undefined): string {
-    if (!value) return '';
-    return value
-        .replace(/[<>:"/\\|?*]+/g, '-')
-        .replace(/\s+/g, ' ')
-        .replace(/-+/g, '-')
-        .trim()
-        .replace(/^-+|-+$/g, '');
-}
 
 async function readFrontmatterFromFile(app: App, file: TFile): Promise<Record<string, unknown> | null> {
     const content = await app.vault.read(file);
@@ -109,7 +100,7 @@ export async function archiveGossamerFrontmatterFields(
     const readableTimestamp = formatLogTimestamp(now);
     const operationLabel = humanizeOperation(options.operation);
     const title = `Gossamer Archive — ${operationLabel} ${readableTimestamp}`;
-    const baseName = `Gossamer Archive — ${sanitizeSegment(operationLabel)} ${sanitizeSegment(readableTimestamp)}`;
+    const baseName = `Gossamer Archive — ${sanitizeLogNameSegment(operationLabel)} ${sanitizeLogNameSegment(readableTimestamp)}`;
 
     const lines: string[] = [
         `# ${title}`,

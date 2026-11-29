@@ -20,6 +20,7 @@ import {
     formatLogTimestamp,
     resolveAvailableLogPath,
     resolvePulseLogsRoot,
+    sanitizeLogNameSegment,
     sanitizeLogPayload,
     type AiLogStatus
 } from '../ai/log';
@@ -52,16 +53,6 @@ type PulseLogPayload = {
     diagnostics?: unknown;
 };
 
-const sanitizeSegment = (value: string | null | undefined) => {
-    if (!value) return '';
-    return value
-        .replace(/[<>:"/\\|?*]+/g, '-')
-        .replace(/\s+/g, ' ')
-        .replace(/-+/g, '-')
-        .trim()
-        .replace(/^-+|-+$/g, '');
-};
-
 const extractEvidenceText = (prompt: string): string => {
     const match = prompt.match(/(^|\n)Scene [^\n]+:\n/);
     if (!match || match.index === undefined) return '';
@@ -77,7 +68,7 @@ async function writePulseLog(
     const timestampSource = payload.returnedAt ?? payload.submittedAt ?? new Date();
     const readableTimestamp = formatLogTimestamp(timestampSource);
     const sceneLabel = payload.sceneName?.trim() || 'Scene';
-    const safeSceneLabel = sanitizeSegment(sceneLabel) || 'Scene';
+    const safeSceneLabel = sanitizeLogNameSegment(sceneLabel) || 'Scene';
     const logType = 'Pulse';
 
     const scopeBits = [`Scene ${sceneLabel}`];

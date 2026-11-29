@@ -1,20 +1,10 @@
 import { normalizePath, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
-import { ensureMovesLogsRoot, resolveAvailableLogPath, resolveMovesLogsRoot } from '../ai/log';
+import { ensureMovesLogsRoot, resolveAvailableLogPath, resolveMovesLogsRoot, sanitizeLogNameSegment } from '../ai/log';
 import { openOrRevealFile, openOrRevealFileAtSubpath } from './fileUtils';
 import { getActiveBook, getActiveBookTitle } from './books';
 import { getActiveRecentStructuralMoves } from './recentStructuralMoves';
 import type { StructuralMoveHistoryEntry } from '../types/settings';
-
-function sanitizeSegment(value: string | null | undefined): string {
-    if (!value) return '';
-    return value
-        .replace(/[<>:"/\\|?*]+/g, '-')
-        .replace(/\s+/g, ' ')
-        .replace(/-+/g, '-')
-        .trim()
-        .replace(/^-+|-+$/g, '');
-}
 
 function formatBoolean(value: boolean | undefined): string {
     return value ? 'Yes' : 'No';
@@ -69,7 +59,7 @@ export async function openStructuralMoveHistoryLog(
     }
 
     const bookTitle = getActiveBookTitle(plugin.settings).trim() || 'Project';
-    const baseName = `Move History — ${sanitizeSegment(bookTitle)}`;
+    const baseName = `Move History — ${sanitizeLogNameSegment(bookTitle)}`;
     const preferredPath = normalizePath(`${logsRoot}/${baseName}.md`);
     const entries = getActiveRecentStructuralMoves(plugin.settings);
     const content = buildMoveHistoryMarkdown(plugin);

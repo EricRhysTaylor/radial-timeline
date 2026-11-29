@@ -13,7 +13,7 @@ import type {
     EditOperation,
     WhenSource
 } from './types';
-import { getEffectiveWhen } from './types';
+import { getEffectiveWhen, keepsDateOnly, keepsUnreadableWhen } from './types';
 import { calendarDayDelta } from '../utils/date';
 import { flagTemporalIssues } from './temporalFlags';
 
@@ -29,13 +29,22 @@ export function createSession(entries: RepairSceneEntry[]): SessionDiffModel {
     };
 }
 
-/** An entry with a new date in the review. `source` changes only when one is given. */
-function withWhen(entry: RepairSceneEntry, when: Date, source?: WhenSource): RepairSceneEntry {
+/**
+ * An entry with a new date in the review, and whether that date is a day with
+ * no clock time. `source` changes only when one is given.
+ */
+function withWhen(entry: RepairSceneEntry, when: Date, dateOnly: boolean, source?: WhenSource): RepairSceneEntry {
+    const nextSource = source ?? entry.source;
     return {
         ...entry,
         editedWhen: when,
-        ...(source ? { source } : {}),
-        isChanged: entry.originalWhen === null || when.getTime() !== entry.originalWhen.getTime()
+        editedDateOnly: dateOnly,
+        source: nextSource,
+        // A When the scaffold cannot read is written only once the author
+        // sets a date for that scene; undoing that leaves it as written.
+        isChanged: entry.whenUnreadable
+            ? nextSource !== 'authored'
+            : entry.originalWhen === null || when.getTime() !== entry.originalWhen.getTime()
     };
 }
 
@@ -50,27 +59,32 @@ function refreshFlags(entries: RepairSceneEntry[]): RepairSceneEntry[] {
 // ============================================================================
 
 /**
- * Set one scene's date. With Ripple on, moving the scene to another day moves
- * every later scene by the same number of days.
+ * Set one scene's date. `dateOnly` says the new date is a day with no clock
+ * time. With Ripple on, moving the scene to another day moves every later
+ * scene by the same number of days.
  */
 export function editSceneWhen(
     session: SessionDiffModel,
     sceneIndex: number,
-    newWhen: Date
+    newWhen: Date,
+    dateOnly: boolean
 ): SessionDiffModel {
     const entry = session.entries[sceneIndex];
     if (!entry) return session;
 
     const previousWhen = getEffectiveWhen(entry);
-    if (previousWhen.getTime() === newWhen.getTime()) return session;
+    const previousDateOnly = keepsDateOnly(entry);
+    if (previousWhen.getTime() === newWhen.getTime() && previousDateOnly === dateOnly) return session;
 
     const entries = [...session.entries];
-    entries[sceneIndex] = withWhen(entry, newWhen, 'manual');
+    entries[sceneIndex] = withWhen(entry, newWhen, dateOnly, 'manual');
 
     const operation: EditOperation = {
         sceneIndex,
         previousWhen,
         newWhen,
+        previousDateOnly,
+        newDateOnly: dateOnly,
         previousSource: entry.source,
         rippled: session.rippleEnabled ? rippleFrom(entries, sceneIndex, previousWhen, newWhen) : []
     };
@@ -94,7 +108,7 @@ export function shiftSceneDays(
 
     const newWhen = new Date(getEffectiveWhen(entry));
     newWhen.setDate(newWhen.getDate() + dayDelta);
-    return editSceneWhen(session, sceneIndex, newWhen);
+    return editSceneWhen(session, sceneIndex, newWhen, keepsDateOnly(entry));
 }
 
 /** Set a scene's time of day (morning, afternoon, evening or night) by its hour. */
@@ -108,7 +122,7 @@ export function setSceneTimeBucket(
 
     const newWhen = new Date(getEffectiveWhen(entry));
     newWhen.setHours(hour, 0, 0, 0);
-    return editSceneWhen(session, sceneIndex, newWhen);
+    return editSceneWhen(session, sceneIndex, newWhen, false);
 }
 
 // ============================================================================
@@ -126,9 +140,10 @@ export function toggleRippleMode(session: SessionDiffModel): SessionDiffModel {
  * time within one day moves nothing else.
  *
  * A flashback stays where it is: it belongs to another period of the story.
- * Every other later scene moves, whoever dated it, because "the story shifted
- * from here" means all of it. A cascaded scene keeps its `source`: the author
- * did not pick its date.
+ * So does a scene whose When cannot be read, until the author sets its date:
+ * its text is not a date to move. Every other later scene moves, whoever
+ * dated it, because "the story shifted from here" means all of it. A cascaded
+ * scene keeps its `source`: the author did not pick its date.
  *
  * Mutates `entries` and returns the cascaded changes for undo.
  */
@@ -144,14 +159,15 @@ function rippleFrom(
     const rippled: EditOperation['rippled'] = [];
     for (let i = fromIndex + 1; i < entries.length; i++) {
         const entry = entries[i];
-        if (entry.isFlashback) continue;
+        if (entry.isFlashback || keepsUnreadableWhen(entry)) continue;
 
         const before = getEffectiveWhen(entry);
         const after = new Date(before);
         after.setDate(after.getDate() + dayDelta);
 
         rippled.push({ sceneIndex: i, previousWhen: before, newWhen: after });
-        entries[i] = withWhen(entry, after);
+        // Whole days: a day-only date stays a day.
+        entries[i] = withWhen(entry, after, keepsDateOnly(entry));
     }
     return rippled;
 }
@@ -171,9 +187,10 @@ export function undo(session: SessionDiffModel): SessionDiffModel {
 
     const entries = [...session.entries];
     for (const change of operation.rippled) {
-        entries[change.sceneIndex] = withWhen(entries[change.sceneIndex], change.previousWhen);
+        const entry = entries[change.sceneIndex];
+        entries[change.sceneIndex] = withWhen(entry, change.previousWhen, keepsDateOnly(entry));
     }
-    entries[operation.sceneIndex] = withWhen(entries[operation.sceneIndex], operation.previousWhen, operation.previousSource);
+    entries[operation.sceneIndex] = withWhen(entries[operation.sceneIndex], operation.previousWhen, operation.previousDateOnly, operation.previousSource);
 
     return {
         ...session,
@@ -189,9 +206,10 @@ export function redo(session: SessionDiffModel): SessionDiffModel {
     if (!operation) return session;
 
     const entries = [...session.entries];
-    entries[operation.sceneIndex] = withWhen(entries[operation.sceneIndex], operation.newWhen, 'manual');
+    entries[operation.sceneIndex] = withWhen(entries[operation.sceneIndex], operation.newWhen, operation.newDateOnly, 'manual');
     for (const change of operation.rippled) {
-        entries[change.sceneIndex] = withWhen(entries[change.sceneIndex], change.newWhen);
+        const entry = entries[change.sceneIndex];
+        entries[change.sceneIndex] = withWhen(entry, change.newWhen, keepsDateOnly(entry));
     }
 
     return {

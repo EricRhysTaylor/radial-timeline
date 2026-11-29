@@ -320,6 +320,11 @@
     color: var(--color-purple);
 }
 
+.ert-timeline-repair-compliance-chip.ert-compliance-cant-read {
+    background: var(--background-modifier-border);
+    color: var(--text-muted);
+}
+
 .ert-timeline-repair-compliance-chip.ert-compliance-needs-review {
     background: color-mix(in srgb, var(--text-warning) 15%, transparent);
     color: var(--text-warning);

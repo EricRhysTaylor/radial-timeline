@@ -134,6 +134,15 @@ export class TimelineAuditAiService {
     }
 
     /**
+     * Drop this book's finished scan after another tool changed its dates:
+     * the scan read the dates as they were. A running scan is left alone.
+     */
+    invalidateBook(contextKey: string): void {
+        if (this.state.contextKey !== contextKey || !this.state.scopeKey) return;
+        this.invalidate(this.state.scopeKey);
+    }
+
+    /**
      * Stop the running scan. The scene being read finishes or is abandoned by
      * the provider, no further scenes are sent, and nothing from the stopped
      * scan is kept. A scan that is not running is left as it is.

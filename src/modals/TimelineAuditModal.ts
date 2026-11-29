@@ -57,6 +57,8 @@ export class TimelineAuditModal extends Modal {
     private aiScopeKey: string | null = null;
     /** The author's choice of scenes for the next scan; null until they choose. */
     private aiScopeChoice: TimelineAuditAiScopeMode | null = null;
+    /** This dialog's copy of a finished AI scan, which holds the author's choices. */
+    private aiReview: { source: TimelineAuditResult; result: TimelineAuditResult } | null = null;
     /** Dates the author accepted before a scan started (see reviewDecisions.ts). */
     private acceptedBeforeAi = new Map<string, AcceptedSuggestion>();
 
@@ -79,8 +81,9 @@ export class TimelineAuditModal extends Modal {
             () => {
                 const wasCompleted = this.aiState.status === 'completed';
                 this.syncAiState();
-                if (this.aiState.status === 'completed' && !wasCompleted && this.aiState.result) {
-                    restoreAcceptedSuggestions(this.aiState.result.findings, this.acceptedBeforeAi);
+                const scan = this.aiState.status === 'completed' && !wasCompleted && this.aiState.result ? this.getDisplayedResult() : null;
+                if (scan) {
+                    restoreAcceptedSuggestions(scan.findings, this.acceptedBeforeAi);
                     this.expandedFindingPath = null;
                 }
                 if (!this.running) this.render();
@@ -116,9 +119,19 @@ export class TimelineAuditModal extends Modal {
         this.aiState = this.aiScopeKey ? service.getState(this.aiScopeKey) : createTimelineAuditAiJobState();
     }
 
-    /** What is on screen: the AI scan's result once one has finished, otherwise the audit without AI. */
+    /**
+     * What is on screen: the AI scan's result once one has finished, otherwise
+     * the audit without AI. The dialog reviews its own copy of the scan's
+     * findings, so the dates accepted here end with the dialog, as they do for
+     * the audit without AI. The service keeps the scan as it came back.
+     */
     private getDisplayedResult(): TimelineAuditResult | null {
-        return this.aiState.status === 'completed' && this.aiState.result ? this.aiState.result : this.result;
+        const scan = this.aiState.status === 'completed' ? this.aiState.result : null;
+        if (!scan) return this.result;
+        if (this.aiReview?.source !== scan) {
+            this.aiReview = { source: scan, result: { ...scan, findings: scan.findings.map(finding => ({ ...finding })) } };
+        }
+        return this.aiReview.result;
     }
 
     private async runAudit(options: { discardAiScan?: boolean } = {}): Promise<void> {

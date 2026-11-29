@@ -11,7 +11,7 @@
  */
 
 import { calendarDayDelta } from '../utils/date';
-import { keepsDateOnly, type RepairSceneEntry } from './types';
+import { keepsDateOnly, keepsUnreadableWhen, type RepairSceneEntry } from './types';
 
 /** A gap this many times the book's median gap counts as large. */
 const LARGE_GAP_FACTOR = 5;
@@ -28,9 +28,21 @@ const LARGE_GAP_FACTOR = 5;
  * Timeline Date Audit reads book order the same way.
  */
 export function flagTemporalIssues(
-    entries: RepairSceneEntry[],
+    allEntries: RepairSceneEntry[],
     whenOf: (entry: RepairSceneEntry) => Date
 ): void {
+    // A When the scaffold cannot read has no date to compare, until the
+    // author sets one in the review.
+    const entries: RepairSceneEntry[] = [];
+    for (const entry of allEntries) {
+        if (keepsUnreadableWhen(entry)) {
+            entry.hasBackwardTime = false;
+            entry.hasLargeGap = false;
+            entry.needsReview = false;
+        } else {
+            entries.push(entry);
+        }
+    }
     if (entries.length < 2) return;
 
     const gaps: number[] = [];

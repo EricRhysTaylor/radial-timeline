@@ -88,7 +88,8 @@ export interface PatternSyncInput {
 /**
  * Propose a date for every scene, in manuscript order.
  *
- * A scene that has a readable When keeps it. Undated scenes are filled by
+ * A scene that has a readable When keeps it. So does a scene whose When
+ * cannot be read as a date: the author wrote it. Undated scenes are filled by
  * walking the pattern forward from the dated scene before them, passing over
  * flashbacks. Scenes before the first dated scene step back one day each from
  * it. A book with no dated scene starts at `anchorWhen`.
@@ -111,9 +112,11 @@ export function runPatternSync(
         originalWhenRaw?: string;
         /** The author wrote this scene's date as a day with no clock time. */
         dateOnly: boolean;
+        /** The scene has a When that is not a date the scaffold can read. */
+        unreadable: boolean;
     };
     const parsed: ParsedScene[] = scenes.map(s => {
-        const result: ParsedScene = { ...s, originalWhen: null, dateOnly: false };
+        const result: ParsedScene = { ...s, originalWhen: null, dateOnly: false, unreadable: false };
         const when = s.scene.when;
         // `date` carries the When exactly as the author wrote it.
         const raw = typeof s.scene.date === 'string' ? s.scene.date.trim() : '';
@@ -121,9 +124,13 @@ export function runPatternSync(
         if (when instanceof Date && !isNaN(when.getTime())) {
             result.originalWhen = when;
             result.dateOnly = raw !== '' && !whenTextHasClock(raw);
+        } else if (raw) {
+            result.unreadable = true;
         }
         return result;
     });
+    /** A scene the pattern gives no date: it has its own, or a When the author wrote that cannot be read. */
+    const keepsOwnWhen = (p: ParsedScene): boolean => p.originalWhen !== null || p.unreadable;
 
     type Proposal = { when: Date; dateOnly: boolean; source: 'pattern' | 'authored' };
     const proposed: Proposal[] = new Array<Proposal>(scenes.length);
@@ -149,7 +156,7 @@ export function runPatternSync(
         let beatIndex = getInitialBeatIndex(start, patternPreset);
         let currentDate = new Date(start);
         for (let i = from; i < to; i++) {
-            if (parsed[i].originalWhen) continue;
+            if (keepsOwnWhen(parsed[i])) continue;
             const next = getNextPatternDate(currentDate, beatIndex, patternPreset);
             proposed[i] = { when: next.date, dateOnly: startDateOnly && countsWholeDays, source: 'pattern' };
             beatIndex = next.beatIndex;
@@ -162,15 +169,18 @@ export function runPatternSync(
     }
 
     if (starts.length === 0) {
-        // No scene has a date: the first scene takes the anchor.
-        proposed[0] = { when: new Date(anchorWhen), dateOnly: false, source: 'pattern' };
-        walkForward(anchorWhen, false, 1, scenes.length);
+        // No scene has a date: the first undated scene takes the anchor.
+        const firstUndated = parsed.findIndex(p => !keepsOwnWhen(p));
+        if (firstUndated >= 0) {
+            proposed[firstUndated] = { when: new Date(anchorWhen), dateOnly: false, source: 'pattern' };
+            walkForward(anchorWhen, false, firstUndated + 1, scenes.length);
+        }
     } else {
         // Undated scenes before the first start: one day earlier each.
         const first = parsed[starts[0]];
         let daysBack = 0;
         for (let i = starts[0] - 1; i >= 0; i--) {
-            if (parsed[i].originalWhen) continue;
+            if (keepsOwnWhen(parsed[i])) continue;
             daysBack += 1;
             const d = new Date(first.originalWhen as Date);
             d.setDate(d.getDate() - daysBack);
@@ -185,6 +195,24 @@ export function runPatternSync(
         }
     }
 
+    // A scene whose When cannot be read keeps it. Its row starts from the
+    // date of the scene before it (or after it, at the start of the book),
+    // in case the author sets one. Nothing is written for it on its own.
+    const nearestProposal = (i: number): Proposal | undefined => {
+        for (let j = i - 1; j >= 0; j--) if (proposed[j]) return proposed[j];
+        for (let j = i + 1; j < proposed.length; j++) if (proposed[j]) return proposed[j];
+        return undefined;
+    };
+    parsed.forEach((p, i) => {
+        if (!p.unreadable) return;
+        const near = nearestProposal(i);
+        proposed[i] = {
+            when: new Date(near ? near.when : anchorWhen),
+            dateOnly: near ? near.dateOnly : false,
+            source: 'authored'
+        };
+    });
+
     // Pass 2: build entries.
     const entries: RepairSceneEntry[] = parsed.map((p, i) => {
         const slot = proposed[i];
@@ -196,6 +224,7 @@ export function runPatternSync(
 
             originalWhen: p.originalWhen,
             originalWhenRaw: p.originalWhenRaw,
+            whenUnreadable: p.unreadable,
             proposedWhen: slot.when,
             proposedDateOnly: slot.dateOnly,
             editedWhen: null,

@@ -153,6 +153,19 @@ describe('TimelineAuditAiService', () => {
         expect(service.getState(scopeKey).status).toBe('not_started');
     });
 
+    it('drops a book’s finished scan when another tool changes its dates, and only that book’s', async () => {
+        const { plugin } = makePlugin();
+        const service = new TimelineAuditAiService(plugin, async () => makeAiResult());
+        const scopeKey = buildTimelineAuditAiScopeKey(plugin, { mode: 'flagged', paths: ['Story/1.md'] });
+        await service.start(scopeKey, { aiScope: { mode: 'flagged', paths: ['Story/1.md'] }, aiScopeLabel: 'Scene 1' });
+
+        service.invalidateBook(buildTimelineAuditAiContextKey(makePlugin('book-2').plugin));
+        expect(service.getState(scopeKey).status).toBe('completed');
+
+        service.invalidateBook(buildTimelineAuditAiContextKey(plugin));
+        expect(service.getState(scopeKey).status).toBe('not_started');
+    });
+
     it('records why a scan failed', async () => {
         const { plugin } = makePlugin();
         const scopeKey = buildTimelineAuditAiScopeKey(plugin);

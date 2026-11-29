@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TFile } from 'obsidian';
 import type { TimelineItem } from '../types';
-import { parseWhenField } from '../utils/date';
+import { parseWhenField, toRawWhenValue } from '../utils/date';
 import { createInMemoryApp, type InMemoryApp } from '../../tests/helpers/inMemoryObsidian';
 import { runPatternSync, type PatternSyncInput } from './patternSync';
 import { findFlashbacks } from './flashbacks';
@@ -151,14 +151,45 @@ describe('scaffold: filling undated scenes', () => {
         expect(prepareUpdates(createSession(entries))).toEqual([]);
     });
 
-    it('treats a When it cannot read as no date, and remembers what was written', () => {
-        const entries = scaffold(['2026-01-10 08:00', 'tomorrow-ish']);
+    it('keeps a When it cannot read, and does not count it as a step of the pattern', () => {
+        const entries = scaffold(['2026-01-10 08:00', 'Spring 1811', null, 'Day 3']);
         expect(entries[1].originalWhen).toBeNull();
-        expect(entries[1].originalWhenRaw).toBe('tomorrow-ish');
-        expect(entries[1].source).toBe('pattern');
-        expect(proposedText(entries)[1]).toBe('2026-01-11 08:00');
+        expect(entries[1].originalWhenRaw).toBe('Spring 1811');
+        expect(entries.map(entry => entry.whenUnreadable)).toEqual([false, true, false, true]);
+        expect(entries.map(entry => entry.isChanged)).toEqual([false, false, true, false]);
+        expect(entries[1].source).toBe('authored');
+        // The undated scene continues from the dated one, as if the unreadable one were not there.
+        expect(proposedText(entries)[2]).toBe('2026-01-11 08:00');
+        // Apply writes only the undated scene.
+        expect(prepareUpdates(createSession(entries)).map(update => update.file.path)).toEqual(['Book/03.md']);
+        expect(getNeedsReviewCount(createSession(entries))).toBe(0);
+    });
+
+    it('fills a book whose only When values cannot be read from the start date', () => {
+        const entries = scaffold(['Spring 1811', null, null]);
+        expect(entries.map(entry => entry.isChanged)).toEqual([false, true, true]);
+        expect(proposedText(entries).slice(1)).toEqual(['2026-01-10 08:00', '2026-01-11 08:00']);
+    });
+
+    it('writes an unreadable When only when the author sets a date for it, and undo leaves it alone again', () => {
+        const session = createSession(scaffold(['2026-01-10 08:00', 'Spring 1811']));
+        const picked = setSceneTimeBucket(session, 1, 19);
+        expect(picked.entries[1].isChanged).toBe(true);
+        const [update] = prepareUpdates(picked);
+        expect(update.file.path).toBe('Book/02.md');
         // Apply replaces that exact text, and nothing else.
-        expect(prepareUpdates(createSession(entries))[0].expectedWhenRaw).toBe('tomorrow-ish');
+        expect(update.expectedWhenRaw).toBe('Spring 1811');
+
+        const undone = undo(picked);
+        expect(undone.entries[1].isChanged).toBe(false);
+        expect(prepareUpdates(undone)).toEqual([]);
+    });
+
+    it('Ripple passes over an unreadable When', () => {
+        const entries = scaffold(['2026-01-10 08:00', '2026-01-11 08:00', 'Spring 1811', '2026-01-12 08:00']);
+        const shifted = shiftSceneDays(rippleOn(entries), 0, 2);
+        expect(shifted.undoStack[0].rippled.map(change => change.sceneIndex)).toEqual([1, 3]);
+        expect(shifted.entries[2].isChanged).toBe(false);
     });
 
     it('counts whole days from a day-only date without adding a clock time', () => {
@@ -298,9 +329,23 @@ describe('scaffold: review edits', () => {
         const entries = runPatternSync(book([null, null, null, null]), { anchorWhen: new Date(2085, 3, 1, 8), patternPreset: 'daily' });
 
         // Scene 2 moves from April 2 08:00 back to April 1 20:00: twelve hours, one calendar day.
-        const shifted = editSceneWhen(rippleOn(entries), 1, new Date(2085, 3, 1, 20));
+        const shifted = editSceneWhen(rippleOn(entries), 1, new Date(2085, 3, 1, 20), false);
 
         expect(effectiveText(shifted)).toEqual(['2085-04-01 08:00', '2085-04-01 20:00', '2085-04-02 08:00', '2085-04-03 08:00']);
+    });
+
+    it('a day-only date put back from the history stays a day, even on a scene that has a time', () => {
+        const session = createSession(scaffold(['1811-11-17 09:00', '1811-11-19 20:00']));
+        // The history menu reads "1811-11-18" as noon and says it has no time.
+        const restored = editSceneWhen(session, 1, parseWhenField('1811-11-18') as Date, true);
+        const [update] = prepareUpdates(restored);
+        expect(formatUpdateWhen(update)).toBe('1811-11-18');
+
+        // Undo gives the scene its time back; redo the day again.
+        expect(prepareUpdates(undo(restored))).toEqual([]);
+        expect(formatUpdateWhen(prepareUpdates(redo(undo(restored)))[0])).toBe('1811-11-18');
+        // Picking a time of day afterwards gives it that time.
+        expect(formatUpdateWhen(prepareUpdates(setSceneTimeBucket(restored, 1, 19))[0])).toBe('1811-11-18 19:00');
     });
 
     it('Ripple moves nothing when a scene changes time within one day', () => {
@@ -362,12 +407,45 @@ describe('scaffold: Apply', () => {
 
         const result = await writeFrontmatterUpdates(app as never, prepareUpdates(createSession(entries)));
 
-        expect(result).toMatchObject({ success: 2, failed: 0, conflicts: [] });
+        expect(result).toMatchObject({ success: 1, failed: 0, conflicts: [] });
         const scene1 = await readFile(app, 'Book/01 Scene.md');
         expect(scene1).toContain('When: 2026-01-01 08:00');
         expect(scene1).not.toContain('WhenSource');
         expect(await readFile(app, 'Book/02 Scene.md')).toBe('---\nClass: Scene\nWhen: 2026-01-02 08:00\n---\nScene two');
-        expect(await readFile(app, 'Book/03 Scene.md')).toContain('When: 2026-01-03 08:00');
+        // A When it cannot read is the author's text: left as written.
+        expect(await readFile(app, 'Book/03 Scene.md')).toBe('---\nClass: Scene\nWhen: ???\n---\nScene three');
+    });
+
+    it('replaces an unreadable When only after the author sets a date for it', async () => {
+        const app = createInMemoryApp({
+            'Book/01 Scene.md': '---\nClass: Scene\nWhen: 2026-01-01 08:00\n---\nOne.',
+            'Book/02 Scene.md': '---\nClass: Scene\nWhen: Spring 1811\n---\nTwo.'
+        });
+        const entries = runPatternSync([
+            loadedScene(app, 'Book/01 Scene.md', '2026-01-01 08:00', 0),
+            loadedScene(app, 'Book/02 Scene.md', 'Spring 1811', 1)
+        ], { anchorWhen: ANCHOR, patternPreset: 'daily' });
+
+        const picked = shiftSceneDays(createSession(entries), 1, 1);
+        const result = await writeFrontmatterUpdates(app as never, prepareUpdates(picked));
+
+        expect(result).toMatchObject({ success: 1, failed: 0, conflicts: [] });
+        expect(await readFile(app, 'Book/02 Scene.md')).toContain('When: 2026-01-02 08:00');
+    });
+
+    it('leaves a When written as a YAML number alone and checks it before writing', async () => {
+        const app = createInMemoryApp({
+            'Book/01 Scene.md': '---\nClass: Scene\nWhen: 1811\n---\nOne.'
+        });
+        const file = app.vault.getAbstractFileByPath('Book/01 Scene.md') as TFile;
+        // What the dialog reads for this scene: the number as text.
+        expect(toRawWhenValue(1811)).toBe('1811');
+
+        const update = { file, when: new Date(2026, 0, 1, 8), dateOnly: false, whenSource: 'manual' as const, expectedWhenRaw: null };
+        const result = await writeFrontmatterUpdates(app as never, [update]);
+        // Expected no When, found 1811: the note is left as it is.
+        expect(result.conflicts).toEqual([file]);
+        expect(await readFile(app, 'Book/01 Scene.md')).toContain('When: 1811');
     });
 
     it('writes a day for a scene filled from a day-only date', async () => {
@@ -513,8 +591,8 @@ describe('snapshot and restore', () => {
             loadedScene(app, 'Book/02 Return.md', 'sometime in November', 1)
         ], { anchorWhen: ANCHOR, patternPreset: 'daily' });
 
-        // The author moves the dinner a day; the unreadable date is replaced.
-        const { snapshot } = await applySession(app, shiftSceneDays(createSession(entries), 0, 1));
+        // The author moves the dinner a day, and sets a date for the return in place of its text.
+        const { snapshot } = await applySession(app, setSceneTimeBucket(shiftSceneDays(createSession(entries), 0, 1), 1, 19));
         expect(snapshot.entries.map(entry => entry.previousWhenRaw)).toEqual(['"1812-03-30"', 'sometime in November']);
         expect(await readFile(app, 'Book/01 Dinner.md')).toContain('When: 1812-03-31');
 

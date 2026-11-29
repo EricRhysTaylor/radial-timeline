@@ -288,12 +288,14 @@ export function formatWhenForYaml(date: Date): string {
 
 /**
  * A frontmatter `When` as text, trimmed; null when the property is absent or
- * blank. Every reader that compares one When with another goes through this,
+ * blank. A number (`When: 1811`) is its digits. Every reader that compares one When with another goes through this,
  * so a value read when a review opens matches the same value read at write time.
  */
 export function toRawWhenValue(value: unknown): string | null {
     if (typeof value === 'string' && value.trim().length > 0) return value.trim();
     if (value instanceof Date && !Number.isNaN(value.getTime())) return formatWhenForYaml(value);
+    // `When: 1811` is a YAML number. It is still the author's When.
+    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
     return null;
 }
 

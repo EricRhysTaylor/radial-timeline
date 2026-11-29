@@ -182,8 +182,16 @@ export interface RepairSceneEntry {
      * time, and lets Apply check the note still holds this value.
      */
     originalWhenRaw?: string;
+    /**
+     * True when the scene has a When the scaffold cannot read as a date
+     * ("Spring 1811", "Day 3"). That text is the author's: Apply leaves it
+     * alone unless the author sets a date for the scene in the review.
+     */
+    whenUnreadable: boolean;
 
-    // Proposed state: the scene's own date, or the pattern's date for an undated scene
+    // Proposed state: the scene's own date, or the pattern's date for an undated scene.
+    // For a scene whose When cannot be read, the date of the scene before it,
+    // so the row's controls start somewhere near; it is never written on its own.
     proposedWhen: Date;
     /**
      * True when the proposed date is a day with no clock time: the author
@@ -195,6 +203,12 @@ export interface RepairSceneEntry {
 
     // Edited state (the author's changes in the review, and Ripple shifts)
     editedWhen: Date | null;
+    /**
+     * Set by an edit that says whether its date is a day with no clock time
+     * (a day-only date picked from the scene's history, or a time of day
+     * picked on the row). Absent: `keepsDateOnly` reads it from the proposal.
+     */
+    editedDateOnly?: boolean;
 
     source: WhenSource;
 
@@ -216,6 +230,11 @@ export function getEffectiveWhen(entry: RepairSceneEntry): Date {
     return entry.editedWhen ?? entry.proposedWhen;
 }
 
+/** True for a scene whose unreadable When the author has not replaced in the review. */
+export function keepsUnreadableWhen(entry: RepairSceneEntry): boolean {
+    return entry.whenUnreadable && entry.source === 'authored';
+}
+
 /** True when the author wrote this scene's When as a day with no clock time. */
 export function wasWrittenDateOnly(entry: RepairSceneEntry): boolean {
     return entry.originalWhen !== null
@@ -230,6 +249,7 @@ export function wasWrittenDateOnly(entry: RepairSceneEntry): boolean {
  * noon would put a time on the scene that the author never chose.
  */
 export function keepsDateOnly(entry: RepairSceneEntry): boolean {
+    if (entry.editedWhen && entry.editedDateOnly !== undefined) return entry.editedDateOnly;
     if (!entry.proposedDateOnly) return false;
     const effectiveWhen = getEffectiveWhen(entry);
     return effectiveWhen.getHours() === entry.proposedWhen.getHours()
@@ -248,6 +268,9 @@ export interface EditOperation {
     sceneIndex: number;
     previousWhen: Date;
     newWhen: Date;
+    /** Whether the edited scene's date was a day with no clock time, before and after. */
+    previousDateOnly: boolean;
+    newDateOnly: boolean;
     /** Provenance the edited scene had before the edit; undo puts it back. */
     previousSource: WhenSource;
     /** Later scenes moved by Ripple. Empty when Ripple was off or the day did not change. */

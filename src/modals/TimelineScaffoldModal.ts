@@ -27,6 +27,7 @@ import {
     describeWhenLabel,
     getEffectiveWhen,
     keepsDateOnly,
+    keepsUnreadableWhen,
     wasWrittenDateOnly
 } from '../timelineRepair/types';
 import { detectTimeBucket, runPatternSync } from '../timelineRepair/patternSync';
@@ -56,7 +57,9 @@ import {
 } from '../timelineRepair/timelineSnapshot';
 import { createLocalDate, formatWhenDate, formatWhenForYaml, parseWhenField } from '../utils/date';
 import { renderWithYamlTokens } from '../utils/yamlTokenRender';
+import { whenTextHasClock } from '../utils/whenFormat';
 import { confirmWithErtModal } from './ErtConfirmModal';
+import { buildTimelineAuditAiContextKey } from '../services/TimelineAuditAiService';
 import { ERT_CLASSES } from '../ui/classes';
 
 const TIME_OF_DAY_ICONS: Array<{ id: TimeBucket; icon: string }> = [
@@ -173,7 +176,9 @@ export class TimelineScaffoldModal extends Modal {
         contentEl.empty();
         if (!this.session) return;
 
-        const undatedCount = this.scenes.length - this.datedCount;
+        // A When that cannot be read as a date is the author's text: it is kept, not filled.
+        const unreadableCount = this.scenes.filter(scene => !(scene.when instanceof Date) && scene.date.trim() !== '').length;
+        const undatedCount = this.scenes.length - this.datedCount - unreadableCount;
 
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         const badgeRow = header.createDiv({ cls: 'ert-modal-badge-row' });
@@ -191,6 +196,12 @@ export class TimelineScaffoldModal extends Modal {
                 ? t('timelineScaffoldModal.header.subtitleFill', { undated: tCount('scene', undatedCount) })
                 : t('timelineScaffoldModal.header.subtitleAllDated')
         );
+        if (unreadableCount > 0) {
+            renderWithYamlTokens(
+                header.createDiv({ cls: 'ert-modal-subtitle' }),
+                t('timelineScaffoldModal.header.subtitleUnreadable', { scenes: tCount('scene', unreadableCount) })
+            );
+        }
 
         // Spacing only matters while there is something to fill.
         if (undatedCount > 0) this.renderSetup(contentEl);
@@ -393,7 +404,8 @@ export class TimelineScaffoldModal extends Modal {
         if (entry.isFlashback && !entry.isChanged) {
             return { label: entry.flashbackLabel ?? t('timelineScaffoldModal.list.chipFlashback'), className: 'flashback' }; // SAFE: a flashback is always given its label where it is detected
         }
-        if (entry.originalWhen === null) return { label: t('timelineScaffoldModal.list.chipNew'), className: 'new' };
+        if (keepsUnreadableWhen(entry)) return { label: t('timelineScaffoldModal.list.chipCantRead'), className: 'cant-read' };
+        if (entry.originalWhen === null && !entry.whenUnreadable) return { label: t('timelineScaffoldModal.list.chipNew'), className: 'new' };
         if (!entry.isChanged) return null;
         return entry.source === 'manual'
             ? { label: t('timelineScaffoldModal.list.chipEdited'), className: 'edited' }
@@ -431,16 +443,31 @@ export class TimelineScaffoldModal extends Modal {
             });
         }
 
-        const proposedDisplay = dateOnly ? formatWhenDate(effectiveWhen) : formatWhenForYaml(effectiveWhen);
         const proposedLine = whenArea.createDiv({ cls: 'ert-timeline-repair-proposed-when' });
-        proposedLine.createSpan({ text: proposedDisplay, cls: 'ert-timeline-repair-proposed-date' });
-        proposedLine.createSpan({
-            text: ` · ${dateOnly ? describeWeekday(effectiveWhen) : describeWhenLabel(effectiveWhen, currentBucket)}`,
-            cls: 'ert-timeline-repair-proposed-bucket'
-        });
+        if (keepsUnreadableWhen(entry)) {
+            // The author's own text, kept as written. The arrows and times of
+            // day below set a date for the scene in its place.
+            proposedLine.createSpan({ text: entry.originalWhenRaw ?? '', cls: 'ert-timeline-repair-proposed-date' }); // SAFE: an unreadable When always has its raw text
+            proposedLine.createSpan({
+                text: ` · ${t('timelineScaffoldModal.list.cantReadLabel')}`,
+                cls: 'ert-timeline-repair-proposed-bucket'
+            });
+        } else {
+            const proposedDisplay = dateOnly ? formatWhenDate(effectiveWhen) : formatWhenForYaml(effectiveWhen);
+            proposedLine.createSpan({ text: proposedDisplay, cls: 'ert-timeline-repair-proposed-date' });
+            proposedLine.createSpan({
+                text: ` · ${dateOnly ? describeWeekday(effectiveWhen) : describeWhenLabel(effectiveWhen, currentBucket)}`,
+                cls: 'ert-timeline-repair-proposed-bucket'
+            });
+        }
 
-        // The date the scene has now, under the one Apply would write.
-        if (entry.originalWhen && entry.isChanged) {
+        // The When the scene has now, under the one Apply would write.
+        if (entry.whenUnreadable && entry.isChanged) {
+            whenArea.createDiv({
+                cls: 'ert-timeline-repair-original-when',
+                text: t('timelineScaffoldModal.list.wasText', { text: entry.originalWhenRaw ?? '' }) // SAFE: an unreadable When always has its raw text
+            });
+        } else if (entry.originalWhen && entry.isChanged) {
             const originalDateOnly = wasWrittenDateOnly(entry);
             const originalDisplay = originalDateOnly ? formatWhenDate(entry.originalWhen) : formatWhenForYaml(entry.originalWhen);
             const originalLabel = originalDateOnly
@@ -469,7 +496,7 @@ export class TimelineScaffoldModal extends Modal {
         for (const bucket of TIME_OF_DAY_ICONS) {
             const button = iconButton(bucket.icon, TIME_BUCKET_LABELS[bucket.id], () =>
                 this.applyEdit(index, session => setSceneTimeBucket(session, index, TIME_BUCKET_HOURS[bucket.id])));
-            button.toggleClass('ert-is-active', !dateOnly && bucket.id === currentBucket);
+            button.toggleClass('ert-is-active', !dateOnly && !keepsUnreadableWhen(entry) && bucket.id === currentBucket);
         }
         iconButton('chevron-right', t('timelineScaffoldModal.list.dayForward'), () => this.applyEdit(index, session => shiftSceneDays(session, index, 1)));
         iconButton('history', t('timelineScaffoldModal.list.historyTooltip'), (evt) => {
@@ -560,9 +587,11 @@ export class TimelineScaffoldModal extends Modal {
                     prev: record.prev ?? '—', // SAFE: change-log display — the em dash marks "no previous value" in the before column
                     next: record.next
                 }));
-                if (earlier) {
+                if (earlier && record.prev) {
+                    // A day-only entry puts back a day, not that day at noon.
+                    const earlierDateOnly = !whenTextHasClock(record.prev);
                     item.setIcon('undo-2');
-                    item.onClick(() => this.applyEdit(entry.manuscriptIndex, session => editSceneWhen(session, entry.manuscriptIndex, earlier)));
+                    item.onClick(() => this.applyEdit(entry.manuscriptIndex, session => editSceneWhen(session, entry.manuscriptIndex, earlier, earlierDateOnly)));
                 } else {
                     item.setDisabled(true);
                 }
@@ -618,6 +647,7 @@ export class TimelineScaffoldModal extends Modal {
         } else if (result.success > 0) {
             new Notice(t('timelineScaffoldModal.apply.successNotice', { dates: tCount('date', result.success) }));
         }
+        if (result.success > 0) this.discardDateAuditScan();
         this.close();
     }
 
@@ -679,10 +709,19 @@ export class TimelineScaffoldModal extends Modal {
             new Notice(result.failed > 0
                 ? t('timelineScaffoldModal.restore.partialNotice', { scenes: tCount('scene', result.restored), failed: result.failed })
                 : t('timelineScaffoldModal.restore.successNotice', { restored: result.restored, scenes: tCount('scene', result.total) }));
+            if (result.restored > 0) this.discardDateAuditScan();
             this.close();
         } catch (error) {
             new Notice(t('timelineScaffoldModal.restore.failedNotice', { error: error instanceof Error ? error.message : String(error) }));
         }
+    }
+
+    /**
+     * A Timeline Date Audit AI scan of this book read the dates as they were.
+     * Once this dialog changes them, its suggestions no longer describe the book.
+     */
+    private discardDateAuditScan(): void {
+        this.plugin.getTimelineAuditAiService().invalidateBook(buildTimelineAuditAiContextKey(this.plugin));
     }
 
     /** Every question this modal asks. Closing the dialog any other way answers no. */

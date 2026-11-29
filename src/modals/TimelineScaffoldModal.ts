@@ -410,6 +410,7 @@ export class TimelineScaffoldModal extends Modal {
         const dateOnly = keepsDateOnly(entry);
 
         const card = this.sceneListEl.createDiv({ cls: 'ert-timeline-repair-scene-card' });
+        card.dataset.scaffoldSceneIndex = String(index);
         card.setAttribute('tabindex', '0'); // the row's buttons appear on hover, and on focus for the keyboard
         card.toggleClass('ert-needs-review', entry.needsReview);
         card.toggleClass('ert-is-unchanged', !entry.isChanged);
@@ -454,6 +455,7 @@ export class TimelineScaffoldModal extends Modal {
         const controls = card.createDiv({ cls: 'ert-timeline-repair-controls' });
         const iconButton = (icon: string, label: string, onClick: (evt: MouseEvent) => void): HTMLButtonElement => {
             const button = controls.createEl('button', { cls: 'ert-iconBtn ert-timeline-repair-row-btn' });
+            button.dataset.scaffoldControl = icon;
             setIcon(button, icon);
             setTooltip(button, label);
             button.addEventListener('click', (evt) => {
@@ -491,7 +493,7 @@ export class TimelineScaffoldModal extends Modal {
         const operation = this.session.undoStack[this.session.undoStack.length - 1];
         this.lastEditedIndex = index;
         this.lastRippledIndices = new Set(operation.rippled.map(change => change.sceneIndex));
-        this.refreshAfterSessionChange();
+        this.refreshAfterSessionChange(index);
     }
 
     private handleUndo(): boolean {
@@ -508,12 +510,25 @@ export class TimelineScaffoldModal extends Modal {
         return true;
     }
 
-    /** Redraw the list where it is scrolled, and the counts around it. */
-    private refreshAfterSessionChange(): void {
-        const scrollTop = this.sceneListEl?.scrollTop ?? 0; // SAFE: no list on screen means nothing is scrolled
+    /** Keep the focused row or button reachable when the list is rebuilt. */
+    private refreshAfterSessionChange(editedIndex?: number): void {
+        const list = this.sceneListEl;
+        const active = list?.ownerDocument.activeElement?.closest<HTMLElement>('[data-scaffold-scene-index]');
+        const focusedRow = active && list?.contains(active) ? active : null;
+        const index = focusedRow?.dataset.scaffoldSceneIndex ?? editedIndex?.toString();
+        const control = focusedRow
+            ? list?.ownerDocument.activeElement?.closest<HTMLElement>('[data-scaffold-control]')?.dataset.scaffoldControl
+            : undefined;
+        const scrollTop = list?.scrollTop ?? 0;
         this.renderSceneList();
-        if (this.sceneListEl) this.sceneListEl.scrollTop = scrollTop;
         this.refreshChrome();
+        if (list) list.scrollTop = scrollTop;
+        if (index === undefined || !list) return;
+
+        const row = list.querySelector<HTMLElement>(`[data-scaffold-scene-index="${index}"]`);
+        const button = control ? row?.querySelector<HTMLElement>(`[data-scaffold-control="${control}"]`) : null;
+        // A row that no longer needs review can leave the filtered list.
+        (button ?? row ?? this.needsReviewPillEl)?.focus({ preventScroll: true });
     }
 
     /**

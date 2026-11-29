@@ -477,7 +477,7 @@ describe('snapshot and restore', () => {
         ], { anchorWhen: ANCHOR, patternPreset: 'daily' });
 
         const { snapshot, written } = await applySession(app, shiftSceneDays(createSession(entries), 0, -1));
-        expect(snapshot.schema).toBe(3);
+        expect(snapshot.schema).toBe(4);
         // The scene that does not change is not in the snapshot.
         expect(snapshot.entries.map(entry => [entry.path, entry.previousWhenRaw, entry.appliedWhen])).toEqual([
             ['Book/01 Scene.md', '2085-04-01 08:00', '2085-03-31 08:00'],
@@ -563,6 +563,67 @@ describe('snapshot and restore', () => {
         expect(await readFile(app, 'Book/03 Unlogged.md')).toContain('When: 1811-10-10 19:00');
         expect(result.restored).toBe(2);
         expect(result.unverifiedPaths).toEqual(['Book/03 Unlogged.md']);
+    });
+
+    it('excludes unrelated, late and ambiguous writes from legacy recovery', async () => {
+        const paths = ['Book/Wrong tool.md', 'Book/Late.md', 'Book/Ambiguous.md', 'Book/Next batch.md'];
+        const original = '---\nClass: Scene\nWhen: 1812-04-05\n---\nScene.';
+        const app = createInMemoryApp(Object.fromEntries(paths.map(path => [path, original])));
+        const record = (path: string, ts: string, tool: 'chronologue' | 'scaffold' = 'scaffold') => ({
+            v: 1 as const, ts, path, title: path, prev: '1812-03-30', next: '1812-04-05', source: 'manual', tool
+        });
+        const snapshot: SnapshotMeta['snapshot'] = {
+            schema: 2, tool: 'scaffold', createdAt: '2026-11-28T17:00:00.000Z', displayLabel: 'Older Apply',
+            entries: paths.map(path => ({ path, title: path, previousWhenRaw: null }))
+        };
+        await saveTimelineSnapshot(app as never, {
+            ...snapshot, schema: 4, createdAt: '2026-11-28T17:00:02.000Z', entries: []
+        });
+        const result = await restoreTimelineSnapshot(app as never, { file: makeFile('legacy.json'), snapshot }, [
+            record(paths[0], '2026-11-28T17:00:00.100Z', 'chronologue'),
+            record(paths[1], '2026-11-29T17:00:00.000Z'),
+            record(paths[2], '2026-11-28T17:00:00.100Z'),
+            record(paths[2], '2026-11-28T17:00:00.200Z'),
+            record(paths[3], '2026-11-28T17:00:02.100Z')
+        ]);
+        expect(result.restored).toBe(0);
+        expect(result.unverifiedPaths).toEqual(paths);
+        for (const path of paths) expect(await readFile(app, path)).toBe(original);
+    });
+
+    it('repairs a schema-3 missing value only when the log confirms that Apply', async () => {
+        const path = 'Book/Dinner.md';
+        const applied = '---\nClass: Scene\nWhen: 1812-04-05\n---\nDinner.';
+        const app = createInMemoryApp({ [path]: applied });
+        const meta: SnapshotMeta = {
+            file: makeFile('legacy.json'),
+            snapshot: {
+                schema: 3, tool: 'scaffold', createdAt: '2026-11-28T17:00:00.000Z', displayLabel: 'Older Apply',
+                entries: [{ path, title: 'Dinner', previousWhenRaw: null, appliedWhen: '1812-04-05' }]
+            }
+        };
+        const unverified = await restoreTimelineSnapshot(app as never, meta, []);
+        expect(unverified.unverifiedPaths).toEqual([path]);
+        expect(await readFile(app, path)).toBe(applied);
+        const recovered = await restoreTimelineSnapshot(app as never, meta, [{
+            v: 1, ts: '2026-11-28T17:00:00.100Z', path, title: 'Dinner', prev: '1812-03-30', next: '1812-04-05',
+            source: 'manual', tool: 'scaffold'
+        }]);
+        expect(recovered.restored).toBe(1);
+        expect(await readFile(app, path)).toBe(applied.replace('1812-04-05', '1812-03-30'));
+    });
+
+    it('captures and restores When with a spaced colon and leaves a nested When alone', async () => {
+        const path = 'Book/Dinner.md';
+        const original = '---\r\n  Notes:\r\n    When: 1812-01-01\r\n  When : "1812-03-30"\r\n---\r\nDinner.\r\n';
+        const app = createInMemoryApp({ [path]: original });
+        const file = app.vault.getAbstractFileByPath(path) as TFile;
+        const snapshot = await buildSnapshotFromFiles(app as never, [{ file, appliedWhen: '1812-04-05' }], 'scaffold');
+        expect(snapshot.entries[0].previousWhenRaw).toBe('"1812-03-30"');
+        await app.vault.modify(file, original.replace('"1812-03-30"', '1812-04-05'));
+        const result = await restoreTimelineSnapshot(app as never, { file: makeFile('snapshot.json'), snapshot }, []);
+        expect(result.restored).toBe(1);
+        expect(await readFile(app, path)).toBe(original);
     });
 
     it('leaves a scene alone when its date was changed after Apply', async () => {
@@ -653,7 +714,7 @@ describe('snapshot and restore', () => {
         const meta: SnapshotMeta = {
             file: makeFile(`${TIMELINE_SNAPSHOT_FOLDER}/timeline-snapshot-test.json`),
             snapshot: {
-                schema: 3,
+                schema: 4,
                 createdAt: '2026-07-27T12:00:00.000Z',
                 displayLabel: 'Jul 27, 12:00 PM',
                 tool: 'scaffold',

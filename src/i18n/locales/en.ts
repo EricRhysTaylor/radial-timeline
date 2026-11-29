@@ -800,7 +800,7 @@ export const en = {
             partialNotice: 'Restored {{scenes}}. {{failed}} could not be written.',
             failedNotice: 'Restore failed: {{error}}',
             changedSinceNotice: 'Left as they are: {{names}}. Their dates changed after this snapshot was applied.',
-            unverifiedNotice: 'Left as they are: {{names}}. This older snapshot has no record of the dates it applied to them.',
+            unverifiedNotice: 'Left as they are: {{names}}. The original Apply could not be verified from this older snapshot and the date change log.',
             noFrontmatterNotice: 'Left as they are: {{names}}. These notes have no properties block.',
         },
     },

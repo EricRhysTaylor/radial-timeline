@@ -1,7 +1,9 @@
 import { makeFile } from '../../tests/helpers/obsidianFixtures';
 import { describe, expect, it } from 'vitest';
 import type { App, TFile } from 'obsidian';
-import { applyAuditFindings, buildAuditApplyPlan } from './apply';
+import { buildAuditApplyPlan } from './apply';
+import { writeFrontmatterUpdates } from '../timelineRepair/frontmatterWriter';
+import { createInMemoryApp } from '../../tests/helpers/inMemoryObsidian';
 import { captureAcceptedSuggestions, restoreAcceptedSuggestions } from './reviewDecisions';
 import type { TimelineAuditFinding } from './types';
 
@@ -29,7 +31,33 @@ function makeFinding(path: string, action: TimelineAuditFinding['reviewAction'],
     };
 }
 
+function applyAuditFindings(app: App, findings: TimelineAuditFinding[]) {
+    const { whenUpdates } = buildAuditApplyPlan(findings);
+    return writeFrontmatterUpdates(app, whenUpdates, { logTool: 'audit' });
+}
+
 describe('timeline audit apply adapter', () => {
+    it('keeps the same approved dates when findings change while Apply is pending', async () => {
+        const path1 = 'First.md';
+        const path2 = 'Second.md';
+        const note = '---\nWhen: 2026-01-01 08:00\n---\nA scene.';
+        const app = createInMemoryApp({ [path1]: note, [path2]: note });
+        const suggestion = new Date('2026-01-02T19:00:00');
+        const first = makeFinding(path1, 'apply', { suggestedWhen: suggestion });
+        const second = makeFinding(path2, 'keep', { suggestedWhen: suggestion, suggestedProvenance: 'keyword' });
+        const { whenUpdates } = buildAuditApplyPlan([first, second]);
+
+        // New approval and an edited suggestion cannot change the plan already being saved.
+        first.reviewAction = 'keep';
+        second.reviewAction = 'apply';
+        suggestion.setDate(12);
+        const result = await writeFrontmatterUpdates(app as never, whenUpdates, { logTool: 'audit' });
+
+        expect(result.success).toBe(1);
+        expect(await app.vault.read(first.file)).toContain('When: 2026-01-02 19:00');
+        expect(await app.vault.read(second.file)).toBe(note);
+    });
+
     it('writes accepted day-only evidence without adding a clock time and leaves an undated keep untouched', async () => {
         const docs: Record<string, Record<string, unknown>> = { 'day.md': { When: '2026-01-01' }, 'blank.md': { When: '' } };
         const touched: string[] = [];

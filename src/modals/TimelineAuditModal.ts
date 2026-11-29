@@ -14,9 +14,9 @@ import type RadialTimelinePlugin from '../main';
 import { formatWhenDate, formatWhenForYaml } from '../utils/date';
 import { t, tCount } from '../i18n';
 import { renderWithYamlTokens } from '../utils/yamlTokenRender';
-import { applyAuditFindings, buildAuditApplyPlan } from '../timelineAudit/apply';
+import { buildAuditApplyPlan } from '../timelineAudit/apply';
 import { captureAcceptedSuggestions, restoreAcceptedSuggestions, type AcceptedSuggestion } from '../timelineAudit/reviewDecisions';
-import { formatUpdateWhen } from '../timelineRepair/frontmatterWriter';
+import { formatUpdateWhen, writeFrontmatterUpdates } from '../timelineRepair/frontmatterWriter';
 import { buildSnapshotFromFiles, saveTimelineSnapshot } from '../timelineRepair/timelineSnapshot';
 import { runAuditPipeline } from '../timelineAudit/AuditPipeline';
 import { formatAuditStatusLabel, getAuditFindingReason, needsALook } from '../timelineAudit/presentation';
@@ -47,6 +47,7 @@ export class TimelineAuditModal extends Modal {
     /** The audit without AI, run when the dialog opens. */
     private result: TimelineAuditResult | null = null;
     private running = false;
+    private applying = false;
     private filter: FindingFilter = 'needs_look';
     private abortController: AbortController | null = null;
     private unsubscribeAiState: (() => void) | null = null;
@@ -509,6 +510,7 @@ export class TimelineAuditModal extends Modal {
                 .setButtonText(accepted
                     ? t('timelineAuditModal.detail.usingButton')
                     : t('timelineAuditModal.detail.useButton'))
+                .setDisabled(this.applying)
                 .onClick(() => {
                     finding.reviewAction = accepted ? 'keep' : 'apply';
                     this.render();
@@ -548,7 +550,7 @@ export class TimelineAuditModal extends Modal {
                 ? t('timelineAuditModal.actions.applyAcceptedCount', { dates: tCount('acceptedDate', acceptedCount) })
                 : t('timelineAuditModal.actions.applyAccepted'))
             .setCta()
-            .setDisabled(acceptedCount === 0)
+            .setDisabled(acceptedCount === 0 || this.applying)
             .onClick(() => { void this.applyAccepted(); });
     }
 
@@ -612,41 +614,47 @@ export class TimelineAuditModal extends Modal {
 
     private async applyAccepted(): Promise<void> {
         const displayed = this.getDisplayedResult();
-        if (!displayed) return;
-        const plan = buildAuditApplyPlan(displayed.findings);
-        if (plan.whenUpdates.length === 0) return;
+        if (!displayed || this.applying) return;
+        const { whenUpdates } = buildAuditApplyPlan(displayed.findings);
+        if (whenUpdates.length === 0) return;
 
-        // Capture the restore point BEFORE writing. If it cannot be saved,
-        // nothing is written.
+        this.applying = true;
         try {
-            const snapshot = await buildSnapshotFromFiles(
-                this.app,
-                plan.whenUpdates.map(update => ({ file: update.file, appliedWhen: formatUpdateWhen(update) })),
-                'audit'
-            );
-            await saveTimelineSnapshot(this.app, snapshot);
-        } catch (error) {
-            new Notice(t('timelineAuditModal.notices.snapshotFailed', {
-                message: error instanceof Error ? error.message : String(error)
-            }));
-            return;
-        }
+            this.render();
+            // Snapshot and write the same plan, even if an AI scan finishes during Apply.
+            try {
+                const snapshot = await buildSnapshotFromFiles(
+                    this.app,
+                    whenUpdates.map(update => ({ file: update.file, appliedWhen: formatUpdateWhen(update) })),
+                    'audit'
+                );
+                await saveTimelineSnapshot(this.app, snapshot);
+            } catch (error) {
+                new Notice(t('timelineAuditModal.notices.snapshotFailed', {
+                    message: error instanceof Error ? error.message : String(error)
+                }));
+                return;
+            }
 
-        const applied = await applyAuditFindings(this.app, displayed.findings, { logTool: 'audit' });
-        if (applied.conflicts.length > 0) {
-            new Notice(t('timelineAuditModal.notices.applyConflict', {
-                names: applied.conflicts.map(file => file.basename).join(', ')
-            }), 0);
-        }
-        if (applied.failed > 0) {
-            new Notice(t('timelineAuditModal.notices.applyPartial', { dates: tCount('date', applied.success), failed: applied.failed }), 0);
-        } else if (applied.success > 0) {
-            new Notice(t('timelineAuditModal.notices.applySuccess', { dates: tCount('date', applied.success) }));
-        }
+            const applied = await writeFrontmatterUpdates(this.app, whenUpdates, { logTool: 'audit' });
+            if (applied.conflicts.length > 0) {
+                new Notice(t('timelineAuditModal.notices.applyConflict', {
+                    names: applied.conflicts.map(file => file.basename).join(', ')
+                }), 0);
+            }
+            if (applied.failed > 0) {
+                new Notice(t('timelineAuditModal.notices.applyPartial', { dates: tCount('date', applied.success), failed: applied.failed }), 0);
+            } else if (applied.success > 0) {
+                new Notice(t('timelineAuditModal.notices.applySuccess', { dates: tCount('date', applied.success) }));
+            }
 
-        // The scan read the dates as they were; it no longer describes the book.
-        if (this.aiScopeKey) this.plugin.getTimelineAuditAiService().invalidate(this.aiScopeKey);
-        this.close();
+            // The scan read the dates as they were; it no longer describes the book.
+            if (this.aiScopeKey) this.plugin.getTimelineAuditAiService().invalidate(this.aiScopeKey);
+            this.close();
+        } finally {
+            this.applying = false;
+            if (this.containerEl.isConnected) this.render();
+        }
     }
 }
 

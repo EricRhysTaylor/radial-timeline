@@ -6,9 +6,7 @@
  * Timeline Auditor - Apply Adapter
  */
 
-import type { App } from 'obsidian';
-import { writeFrontmatterUpdates, type WriteOptions } from '../timelineRepair/frontmatterWriter';
-import type { FrontmatterUpdate, FrontmatterWriteResult } from '../timelineRepair/types';
+import type { FrontmatterUpdate } from '../timelineRepair/types';
 import type { TimelineAuditFinding } from './types';
 
 export interface TimelineAuditApplyPlan {
@@ -26,7 +24,7 @@ export function buildAuditApplyPlan(findings: TimelineAuditFinding[]): TimelineA
         if (finding.reviewAction === 'apply' && finding.suggestedWhen && finding.suggestedProvenance) {
             whenUpdates.push({
                 file: finding.file,
-                when: finding.suggestedWhen,
+                when: new Date(finding.suggestedWhen),
                 dateOnly: finding.suggestedDateOnly,
                 whenSource: finding.suggestedProvenance,
                 // The author accepted replacing the When the finding showed them.
@@ -36,13 +34,4 @@ export function buildAuditApplyPlan(findings: TimelineAuditFinding[]): TimelineA
     }
 
     return { whenUpdates };
-}
-
-export async function applyAuditFindings(
-    app: App,
-    findings: TimelineAuditFinding[],
-    options: WriteOptions = {}
-): Promise<FrontmatterWriteResult> {
-    const plan = buildAuditApplyPlan(findings);
-    return writeFrontmatterUpdates(app, plan.whenUpdates, options);
 }

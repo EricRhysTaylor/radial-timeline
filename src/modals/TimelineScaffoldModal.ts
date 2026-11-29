@@ -208,13 +208,20 @@ export class TimelineScaffoldModal extends Modal {
         const restoreBtn = new ButtonComponent(buttonRow)
             .setButtonText(t('timelineScaffoldModal.footer.restoreButton'))
             .setDisabled(true)
-            .onClick((evt) => { void this.openRestoreMenu(evt); });
+            .onClick((evt) => {
+                void this.openRestoreMenu(evt).catch((error: unknown) => {
+                    console.error('[TimelineScaffold] Could not open the restore menu:', error);
+                });
+            });
         restoreBtn.buttonEl.addClass('ert-timeline-repair-restore-btn');
         void getLatestTimelineSnapshot(this.app).then(meta => {
             restoreBtn.setDisabled(!meta);
             setTooltip(restoreBtn.buttonEl, meta
                 ? t('timelineScaffoldModal.footer.restoreTooltip', { label: meta.snapshot.displayLabel })
                 : t('timelineScaffoldModal.footer.restoreEmptyTooltip'));
+        }).catch((error: unknown) => {
+            // Restore stays disabled: with no list of restore points there is nothing to offer.
+            console.error('[TimelineScaffold] Could not read restore points:', error);
         });
 
         new ButtonComponent(buttonRow)
@@ -463,7 +470,11 @@ export class TimelineScaffoldModal extends Modal {
             button.toggleClass('ert-is-active', !dateOnly && bucket.id === currentBucket);
         }
         iconButton('chevron-right', t('timelineScaffoldModal.list.dayForward'), () => this.applyEdit(index, session => shiftSceneDays(session, index, 1)));
-        iconButton('history', t('timelineScaffoldModal.list.historyTooltip'), (evt) => { void this.openSceneHistoryMenu(evt, entry); });
+        iconButton('history', t('timelineScaffoldModal.list.historyTooltip'), (evt) => {
+            void this.openSceneHistoryMenu(evt, entry).catch((error: unknown) => {
+                console.error('[TimelineScaffold] Could not read the scene date history:', error);
+            });
+        });
     }
 
     // ========================================================================

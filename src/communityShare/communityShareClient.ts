@@ -91,6 +91,11 @@ export class CommunityShareError extends Error {
     }
 }
 
+/** The server's message for a Community Share failure, or `fallback` for anything else. */
+export function communityShareErrorText(error: unknown, fallback: string): string {
+    return error instanceof CommunityShareError ? error.message : fallback;
+}
+
 /** A refusal body's fields beside `error`, or undefined when it has none. */
 function refusalDetails(parsed: unknown): Record<string, unknown> | undefined {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;

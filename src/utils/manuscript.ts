@@ -102,6 +102,8 @@ export interface AssembleManuscriptOptions {
   modernClassicStructure?: ModernClassicStructureOptions;
   suppressMatterPageChrome?: boolean;
   chapterMarkersByScenePath?: Record<string, TimelineChapterMarker[]>;
+  /** When true, scenes' `Part` markers open no part heading (the author left chapters and parts out). */
+  omitPartHeadings?: boolean;
   /** When true, append each scene's SceneId to its TOC entry (default off in core; UI default on). */
   includeSceneIdInToc?: boolean;
   /** When true, append each scene's SceneId to its body heading. Default off — adds visual chrome to manuscript proper. */
@@ -1246,7 +1248,8 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
     });
   };
 
-  const hasNavigationParts = !options?.sourceNotes && sceneClassified.some(c => c.content && readPartMarker(extractFrontmatterObject(c.content) ?? undefined));
+  const readsPartMarkers = !options?.sourceNotes && options?.omitPartHeadings !== true;
+  const hasNavigationParts = readsPartMarkers && sceneClassified.some(c => c.content && readPartMarker(extractFrontmatterObject(c.content) ?? undefined));
   const hasNavigationChapters = !options?.sourceNotes && sceneClassified.some(c => (navigationChapters[c.file.path] || []).length > 0);
   const chapterLevel = hasNavigationParts ? 2 : 1;
   const sceneLevel = hasNavigationParts ? (hasNavigationChapters ? 3 : 2) : (hasNavigationChapters ? 2 : 1);
@@ -1287,7 +1290,7 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
     const sceneId = readSceneId(sceneFrontmatter);
     const wordCount = countWords(countableBodyText);
 
-    const navigationPartMarker = documentContents && !options?.sourceNotes ? readPartMarker(sceneFrontmatter ?? undefined) : null;
+    const navigationPartMarker = documentContents && readsPartMarkers ? readPartMarker(sceneFrontmatter ?? undefined) : null;
     if (navigationPartMarker) {
       navigationPart++;
       if (documentContents?.format === 'pdf') textParts.push(queueNavigation(1, partLabel(navigationPartMarker.title, navigationPart)));

@@ -673,6 +673,12 @@ export interface BookProfile {
      * chapters, a "Scene 12" heading when it has none (see wordManuscriptBlocks).
      */
     wordSceneDivider?: WordSceneDivider;
+    /**
+     * True when THIS book's Word export leaves out chapter and part headings,
+     * chosen in the export window (for chapters set up only to try things).
+     * Absent means the headings are exported.
+     */
+    wordOmitChapters?: true;
 }
 
 /** A `#` between scenes, or a heading on each scene with this text. */

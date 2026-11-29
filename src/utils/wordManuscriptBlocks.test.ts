@@ -2,6 +2,7 @@ import { makeFile } from '../../tests/helpers/obsidianFixtures';
 import { describe, expect, it } from 'vitest';
 import type { TFile, Vault } from 'obsidian';
 import { assembleManuscript } from './manuscript';
+import { normalizeBookProfile } from './books';
 import { buildWordSceneHeading, buildWordSceneMarker, buildWordTitlePage, hasStoryChapters, resolveWordSceneDivider, roundManuscriptWordCount } from './wordManuscriptBlocks';
 
 function makeVault(contents: Record<string, string>): Vault {
@@ -108,6 +109,37 @@ describe('assembleManuscript word-scene-break', () => {
         });
         expect(result.text).not.toContain('scn_');
         expect(result.text.match(/<w:t xml:space="preserve">#<\/w:t>/g)).toHaveLength(2);
+    });
+});
+
+describe('Word export without chapters and parts', () => {
+    const files = [makeFile('Scenes/1 Opening.md'), makeFile('Scenes/2 Turn.md')];
+    const vault = makeVault({
+        [files[0].path]: '---\nClass: Scene\nPart: The Coast\nid: scn_aaaa1111\n---\n\nOne.',
+        [files[1].path]: '---\nClass: Scene\nid: scn_bbbb2222\n---\n\nTwo.',
+    });
+    const assemble = (omitPartHeadings: boolean) => assembleManuscript(files, vault, undefined, false, undefined, false, undefined, undefined, {
+        documentContents: { format: 'docx', depth: 3, chapters: {} },
+        chapterMarkersByScenePath: {},
+        omitPartHeadings,
+        sceneHeadingMode: 'scene-number',
+    });
+
+    it('writes the part heading on the Word contents path by default', async () => {
+        expect((await assemble(false)).text).toContain('# Part I: The Coast');
+    });
+
+    it('leaves the part heading out, and scenes move up a level', async () => {
+        const text = (await assemble(true)).text;
+        expect(text).not.toContain('The Coast');
+        expect(text).toMatch(/^# Scene 1$/m);
+        expect(text).toMatch(/^# Scene 2$/m);
+    });
+
+    it('keeps only the choice to leave chapters out on the book', () => {
+        const base = { id: 'b', title: 'Book', sourceFolder: 'Book' };
+        expect(normalizeBookProfile({ ...base, wordOmitChapters: true }).wordOmitChapters).toBe(true);
+        expect('wordOmitChapters' in normalizeBookProfile({ ...base, wordOmitChapters: 'yes' as unknown as true })).toBe(false);
     });
 });
 

@@ -721,7 +721,11 @@ export class CommandRegistrar {
                     : { contactLines: (this.plugin.settings.wordTitlePageContact ?? '').split(/\r?\n/) }; // SAFE: no contact details saved yet, so the title page has only the word count corner
                 // Manuscript format marks scenes with a # between them; a book
                 // without chapters gets a heading per scene unless the author chose otherwise.
-                const wordSceneDivider = resolveWordSceneDivider(bookSnapshot?.wordSceneDivider, filteredSelection.chapterMarkersByScenePath ?? {});
+                // A book whose chapters are only a trial can leave chapters and
+                // parts out; the export then treats it as a book without them.
+                const omitChapters = !plainSource && bookSnapshot?.wordOmitChapters === true;
+                const wordChapters = omitChapters ? {} : filteredSelection.chapterMarkersByScenePath ?? {}; // SAFE: a selection with no chapter markers has no chapters
+                const wordSceneDivider = resolveWordSceneDivider(bookSnapshot?.wordSceneDivider, wordChapters);
 
                 new Notice(t('ui.commandRegistrar.runningPandoc'));
                 for (const range of partRanges) {
@@ -737,8 +741,9 @@ export class CommandRegistrar {
                         filteredSelection.matterMetaByPath,
                         {
                             sourceNotes: plainSource ? 'docx' : undefined,
-                            documentContents: result.tocMode === 'document' ? { format: 'docx', depth: contentsDepth(result.tocDepth), chapters: filteredSelection.chapterMarkersByScenePath } : undefined,
-                            chapterMarkersByScenePath: filteredSelection.chapterMarkersByScenePath,
+                            documentContents: result.tocMode === 'document' ? { format: 'docx', depth: contentsDepth(result.tocDepth), chapters: wordChapters } : undefined,
+                            chapterMarkersByScenePath: wordChapters,
+                            omitPartHeadings: omitChapters,
                             sceneHeadingRenderMode: wordSceneDivider === 'scene-break' ? 'word-scene-break' : 'word-scene-heading',
                             sceneHeadingMode: wordSceneDivider === 'scene-break' ? undefined : wordSceneDivider,
                             includeSceneIdInToc: result.includeSceneIdInToc === true,

@@ -146,7 +146,9 @@ export function normalizeBookProfile(profile: BookProfile): BookProfile {
     ...(normalizeRecentStructuralMoves(profile.recentStructuralMoves) ? { recentStructuralMoves: normalizeRecentStructuralMoves(profile.recentStructuralMoves) } : {}),
     ...(normalizedBookPageOrder && normalizedBookPageOrder.length > 0 ? { bookPageOrder: normalizedBookPageOrder } : {}),
     ...(chapterSource ? { chapterSource } : {}),
-    ...(wordSceneDivider ? { wordSceneDivider } : {})
+    ...(wordSceneDivider ? { wordSceneDivider } : {}),
+    // Only the choice to leave chapters out is stored; absent means they are exported.
+    ...(profile.wordOmitChapters === true ? { wordOmitChapters: true as const } : {})
   };
 }
 

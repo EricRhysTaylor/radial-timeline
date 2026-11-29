@@ -369,6 +369,9 @@ export class ManuscriptOptionsModal extends Modal {
     private wordSceneRowEl?: HTMLElement;
     private wordSceneDropdown?: DropdownComponent;
     private wordSceneNoteEl?: HTMLElement;
+    private wordChaptersRowEl?: HTMLElement;
+    private wordChaptersToggle?: ToggleComponent;
+    private wordChaptersNoteEl?: HTMLElement;
     private rangeCardContainer?: HTMLElement;
     private loadingEl?: HTMLElement;
     private actionButton?: ButtonComponent;
@@ -1486,6 +1489,21 @@ export class ManuscriptOptionsModal extends Modal {
         const publishingBody = this.publishingCard.createDiv({ cls: 'ert-manuscript-advanced-body' });
 
         this.pdfSettingsCard = publishingBody.createDiv({ cls: 'ert-manuscript-rule-block' });
+
+        // Chapter and part headings in a Word export, saved on the book. It
+        // comes first: the automatic scene choice below depends on it.
+        this.wordChaptersRowEl = this.pdfSettingsCard.createDiv({ cls: 'ert-manuscript-toggle-row' });
+        this.wordChaptersRowEl.createSpan({ cls: 'ert-manuscript-toggle-label', text: t('manuscriptModal.wordChaptersLabel') });
+        this.wordChaptersToggle = new ToggleComponent(this.wordChaptersRowEl)
+            .onChange(async (value) => {
+                const book = this.getActiveBookReference();
+                if (!book) return;
+                if (value) delete book.wordOmitChapters;
+                else book.wordOmitChapters = true;
+                await this.plugin.saveSettings();
+                this.syncWordSceneRow();
+            });
+        this.wordChaptersNoteEl = this.pdfSettingsCard.createDiv({ cls: 'ert-sub-card-note' });
 
         // What marks each scene in a Word export, saved on the book.
         this.wordSceneRowEl = this.pdfSettingsCard.createDiv({ cls: 'ert-manuscript-toggle-row' });
@@ -2697,6 +2715,8 @@ export class ManuscriptOptionsModal extends Modal {
         const showWordScenes = mode.isDocxManuscript && !plainSource;
         this.wordSceneRowEl?.toggleClass('ert-hidden', !showWordScenes);
         this.wordSceneNoteEl?.toggleClass('ert-hidden', !showWordScenes);
+        this.wordChaptersRowEl?.toggleClass('ert-hidden', !showWordScenes);
+        this.wordChaptersNoteEl?.toggleClass('ert-hidden', !showWordScenes);
         if (showWordScenes) this.syncWordSceneRow();
 
         this.syncOutputFormatPills();
@@ -4026,14 +4046,21 @@ export class ManuscriptOptionsModal extends Modal {
         this.updateBadgeSceneCount();
     }
 
-    /** Show the book's Word scene choice, and what it does for this book. */
+    /** Show the book's Word scene and chapter choices, and what they do for this book. */
     private syncWordSceneRow(): void {
-        const saved = this.getSourceBook()?.wordSceneDivider;
+        const book = this.getSourceBook();
+        const saved = book?.wordSceneDivider;
+        const omitChapters = book?.wordOmitChapters === true;
+        // Without chapters, the export treats the book as one that has none.
+        const chapters = omitChapters ? {} : this.chapterMarkersByScenePath;
+        this.wordChaptersToggle?.setValue(!omitChapters);
+        this.wordChaptersNoteEl?.setText(t(omitChapters ? 'manuscriptModal.wordChaptersNoteOff' : 'manuscriptModal.wordChaptersNoteOn'));
         this.wordSceneDropdown?.setValue(saved ?? 'auto'); // SAFE: no stored choice is the Automatic option
-        const divider = resolveWordSceneDivider(saved, this.chapterMarkersByScenePath);
+        const divider = resolveWordSceneDivider(saved, chapters);
         const lines: string[] = [];
         if (!saved) {
-            lines.push(t(hasStoryChapters(this.chapterMarkersByScenePath) ? 'manuscriptModal.wordScenesAutoChapters' : 'manuscriptModal.wordScenesAutoNoChapters'));
+            lines.push(t(omitChapters ? 'manuscriptModal.wordScenesAutoChaptersOff'
+                : hasStoryChapters(chapters) ? 'manuscriptModal.wordScenesAutoChapters' : 'manuscriptModal.wordScenesAutoNoChapters'));
         }
         lines.push(t(divider === 'scene-break' ? 'manuscriptModal.wordScenesNoteBreak'
             : divider === 'scene-number' ? 'manuscriptModal.wordScenesNoteNumber'

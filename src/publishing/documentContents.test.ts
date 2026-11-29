@@ -60,10 +60,16 @@ describe('document contents', () => {
     });
     it('creates real part, chapter and scene headings for Word without changing source notes', async () => {
         const { files, chapters, vault } = fixture();
-        const result = await assembleManuscript(files, vault, undefined, false, undefined, false, undefined, undefined, { documentContents: { format: 'docx', depth: 3, chapters } });
+        const result = await assembleManuscript(files, vault, undefined, false, undefined, false, undefined, undefined, {
+            documentContents: { format: 'docx', depth: 3, chapters },
+            chapterMarkersByScenePath: chapters,
+            sceneHeadingRenderMode: 'word-scene-heading',
+            sceneHeadingMode: 'scene-number-title',
+        });
         expect(result.text).toContain('# Part I: First crossing');
         expect(result.text).toContain('## Beginnings');
-        expect(result.text).toContain('### 1 Arrival');
+        // Scene headings are Word headings, under the part and chapter.
+        expect(result.text).toContain('<w:pStyle w:val="Heading3"/></w:pPr><w:r><w:t xml:space="preserve">1 Arrival</w:t>');
         expect(result.text).toContain('# Act II');
         expect(result.text).not.toContain('TABLE OF CONTENTS');
     });

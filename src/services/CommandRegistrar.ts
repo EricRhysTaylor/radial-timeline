@@ -13,7 +13,7 @@ import { checkExportDelivery, ensureExportDestination } from '../publishing/expo
 import * as path from 'path'; // SAFE: Node path normalizes published export filenames on every desktop platform.
 import type RadialTimelinePlugin from '../main';
 import type { BookLayoutOptions, BookProfile, ManuscriptExportCleanupOptions, PublishingValidationSnapshot } from '../types';
-import { assembleManuscript, getSceneFilesByOrder, ManuscriptSceneSelection, type AssembledManuscript, type ManuscriptSceneHeadingMode, updateSceneWordCounts } from '../utils/manuscript';
+import { assembleManuscript, countStoryWords, prependWordTitlePage, getSceneFilesByOrder, ManuscriptSceneSelection, type AssembledManuscript, type ManuscriptSceneHeadingMode, updateSceneWordCounts } from '../utils/manuscript';
 import { openGossamerScoreEntry, runGossamerAiAnalysis } from '../GossamerCommands';
 import { summarizePerfMeasurements, resetPerfMeasurements } from '../renderer/utils/Performance';
 import { registerRuntimeCommands } from '../RuntimeCommands';
@@ -729,6 +729,11 @@ export class CommandRegistrar {
                 const wordSceneDivider = resolveWordSceneDivider(bookSnapshot?.wordSceneDivider, wordChapters);
 
                 new Notice(t('ui.commandRegistrar.runningPandoc'));
+                // A manuscript split into parts opens with one title page, in
+                // Part 1, giving the whole book's word count. Every part is
+                // assembled first, so that count is known.
+                const assembledParts: Array<{ range: typeof partRanges[number]; text: string }> = [];
+                let bookStoryWords = 0;
                 for (const range of partRanges) {
                     const partSelection = this.sliceSelection(slicedSelection, range.start, range.end);
                     const assembled = await assembleManuscript(
@@ -751,7 +756,7 @@ export class CommandRegistrar {
                             includeSceneIdInHeading: result.includeSceneIdInHeading === true,
                             bookPageOrder,
                             includeMatterPages: includeMatter,
-                            wordTitlePage,
+                            wordTitlePage: isSplitRun ? undefined : wordTitlePage,
                         }
                     );
                     this.assertNoSceneReadFailures(assembled);
@@ -759,10 +764,17 @@ export class CommandRegistrar {
                     if (!isProof && result.updateWordCounts && !plainSource) {
                         await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes);
                     }
+                    bookStoryWords += countStoryWords(assembled.scenes);
+                    assembledParts.push({ range, text: assembled.text });
+                }
 
+                for (const [partIndex, { range, text }] of assembledParts.entries()) {
+                    const partText = isSplitRun && wordTitlePage && partIndex === 0
+                        ? prependWordTitlePage(text, wordTitlePage, bookStoryWords, bookMetaResolution.bookMeta)
+                        : text;
                     // Reader-facing cleanup posture (same as PDF): comments,
                     // links, callouts, task markers stripped per modal toggles.
-                    const sanitizedText = sanitizeCompiledManuscriptForPdf(assembled.text, cleanupOptions);
+                    const sanitizedText = sanitizeCompiledManuscriptForPdf(partText, cleanupOptions);
                     // Author queries kept for review become Word margin comments, so an
                     // editor can answer each one in its comment thread.
                     const docxText = convertAuthorQueriesToWordComments(sanitizedText, { author: commentAuthor });

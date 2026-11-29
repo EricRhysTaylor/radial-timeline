@@ -114,6 +114,18 @@ describe('manuscript export UI-to-runner contract', () => {
         expect(outputs[1]).not.toContain('1 First');
         expect(outputs[0]).not.toContain('private note');
     });
+    it('gives a split Word manuscript one title page, in Part 1, with the whole book’s word count', async () => {
+        const { registrar, options } = formattedFixture();
+        vi.spyOn(registrar as unknown as { ensureVaultFolderPath(path: string): Promise<void> }, 'ensureVaultFolderPath').mockResolvedValue(undefined);
+        await registrar['handleManuscriptExport']({ ...options, outputFormat: 'docx', splitMode: 'parts', splitParts: 2 });
+        const texts = vi.mocked(runPandocOnContent).mock.calls.map(call => call[0]);
+        expect(texts).toHaveLength(2);
+        expect(texts[0]).toContain('w:val="Title"');
+        expect(texts[1]).not.toContain('w:val="Title"');
+        // Six words across both parts; under 1,000 rounds to the nearest 100 (at least 100).
+        expect(texts[0]).toContain('About 100 words');
+        expect(texts[0].indexOf('w:val="Title"')).toBeLessThan(texts[0].indexOf('First scene prose'));
+    });
     it('attaches checks for completed outputs when a later split render fails', async () => {
         const { registrar, options, plugin } = formattedFixture();
         vi.spyOn(registrar as unknown as { ensureVaultFolderPath(path: string): Promise<void> }, 'ensureVaultFolderPath').mockResolvedValue(undefined);

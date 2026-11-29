@@ -61,11 +61,13 @@ export function buildWordSceneMarker(options: { sceneBreak: boolean; sceneId?: s
 /**
  * Chapter titles that frame the story rather than divide it. A book whose only
  * chapters are these (a Prologue and an Epilogue) counts as having no chapters.
+ * The word starts the title, alone or with more after it: "Epilogue",
+ * "EPILOGUE.", "Prologue: 1888", "Epilogue - Home".
  */
-const FRAMING_CHAPTER_TITLES = new Set(['prologue', 'epilogue', 'prelude', 'interlude', 'afterword']);
+const FRAMING_CHAPTER_TITLE = /^(?:prologue|epilogue|prelude|interlude|afterword)(?![\p{L}\p{N}])/iu;
 
 export function isFramingChapterTitle(title: string): boolean {
-    return FRAMING_CHAPTER_TITLES.has(title.trim().toLowerCase());
+    return FRAMING_CHAPTER_TITLE.test(title.trim());
 }
 
 /** True when any chapter marker is a real chapter, not only a Prologue or Epilogue. */
@@ -104,10 +106,10 @@ export function resolveWordSceneDivider(
  * A scene's heading: the scene's ID first, as a hidden paragraph Editorialist
  * reads, then the visible heading. The ID stays out of the heading so Word's
  * Navigation Pane shows only the heading text. Level 1 for a book without
- * chapters, level 2 under chapters. A scene heading never starts a new page;
- * only chapter headings do.
+ * chapters, level 2 under chapters, one lower under part headings. A scene
+ * heading never starts a new page; only chapter headings do.
  */
-export function buildWordSceneHeading(options: { text: string; level: 1 | 2; sceneId?: string }): string {
+export function buildWordSceneHeading(options: { text: string; level: 1 | 2 | 3; sceneId?: string }): string {
     const idParagraph = buildWordSceneMarker({ sceneBreak: false, sceneId: options.sceneId });
     const pageBreak = options.level === 1 ? '<w:pageBreakBefore w:val="0"/>' : '';
     const heading = `<w:p><w:pPr><w:pStyle w:val="Heading${options.level}"/>${pageBreak}</w:pPr>${textRun(options.text)}</w:p>`;

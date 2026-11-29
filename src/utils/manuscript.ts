@@ -1054,6 +1054,29 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
   const useRtChapterMacro = options?.useRtChapterMacro === true;
   // Word scene headings sit at level 1 in a book without chapters, under the chapter heading otherwise.
   const wordSceneHeadingLevel: 1 | 2 = hasStoryChapters(chapterMarkersByScenePath) ? 2 : 1;
+  /**
+   * How a scene opens in Word, with or without a contents page: its heading,
+   * or a `#` between scenes, the scene ID as hidden text either way. A
+   * Prologue or Epilogue heading names its scene already. A scene without a
+   * filename number gets the `#` instead of an invented number. `sceneBreak`
+   * is false for the first scene of the book, a part or a chapter.
+   */
+  const buildWordSceneOpening = (scene: {
+    publishTitle: string;
+    heading: string;
+    sceneId?: string;
+    level: 1 | 2 | 3;
+    framingOpened: boolean;
+    sceneBreak: boolean;
+  }): string => {
+    const headingText = sceneHeadingRenderMode !== 'word-scene-heading' || scene.framingOpened
+      ? null
+      : sceneHeadingMode === 'scene-number' ? resolveWordSceneNumber(scene.publishTitle) : scene.heading;
+    const wordSceneId = includeSceneIdInHeading ? scene.sceneId : undefined;
+    return headingText
+      ? buildWordSceneHeading({ text: headingText, level: scene.level, sceneId: wordSceneId })
+      : buildWordSceneMarker({ sceneBreak: scene.sceneBreak, sceneId: wordSceneId });
+  };
   // Chapter counter for the non-Modern-Classic + \rtChapter macro path.
   // Modern Classic tracks its own counter via modernClassicState.chapterIndex.
   let rtChapterCounter = 0;
@@ -1302,15 +1325,40 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
       totalWords += wordCount;
       textParts.push(`${bodyText}\n\n`);
     } else if (documentContents && documentContents.format !== 'pdf') {
-      if (navigationPartMarker) textParts.push(`# ${partLabel(navigationPartMarker.title, navigationPart)}\n\n`);
-      for (const marker of navigationChapters[file.path] || []) textParts.push(`${'#'.repeat(chapterLevel)} ${normalizeChapterHeadingText(marker.title)}\n\n`);
+      let sectionOpened = false;
+      if (navigationPartMarker) {
+        textParts.push(`# ${partLabel(navigationPartMarker.title, navigationPart)}\n\n`);
+        sectionOpened = true;
+      }
+      const contentsChapters = navigationChapters[file.path] || [];
+      for (const marker of contentsChapters) {
+        const chapterTitle = normalizeChapterHeadingText(marker.title);
+        textParts.push(`${'#'.repeat(chapterLevel)} ${chapterTitle}\n\n`);
+        if (chapterTitle) sectionOpened = true;
+      }
       const publishTitle = resolveSceneTitleForPublishing(title, sceneFrontmatter);
       const heading = (documentContents.format === 'docx' && sceneHeadingMode === 'scene-number' ? resolveWordSceneNumber(publishTitle) : null)
         ?? resolveSceneHeading(publishTitle, sceneHeadingMode, i + 1);
-      const suffix = includeSceneIdInHeading && sceneId ? ` ${formatSceneIdForManuscript(sceneId, sceneIdFormat)}` : '';
       scenes.push({ title: heading, bodyText, wordCount, sceneId, sourcePath: file.path });
       totalWords += wordCount;
-      textParts.push(`${'#'.repeat(sceneLevel)} ${heading}${suffix}\n\n${bodyText}\n\n`);
+      if (documentContents.format === 'docx') {
+        // Word builds its contents page from the headings, so a Word export
+        // with one marks scenes exactly as one without: the author's scene
+        // heading choice, and the scene ID as hidden text. A part heading
+        // sits above the chapters, so the scene headings go one level down.
+        const opening = buildWordSceneOpening({
+          publishTitle,
+          heading,
+          sceneId,
+          level: (wordSceneHeadingLevel + (hasNavigationParts ? 1 : 0)) as 1 | 2 | 3,
+          framingOpened: contentsChapters.some(marker => isFramingChapterTitle(marker.title)),
+          sceneBreak: i > 0 && !sectionOpened,
+        });
+        textParts.push(`${opening}${bodyText}\n\n`);
+      } else {
+        const suffix = includeSceneIdInHeading && sceneId ? ` ${formatSceneIdForManuscript(sceneId, sceneIdFormat)}` : '';
+        textParts.push(`${'#'.repeat(sceneLevel)} ${heading}${suffix}\n\n${bodyText}\n\n`);
+      }
     } else if (modernClassicState.enabled) {
       // RT terminology → structure mapping:
       //   Parts (from Part markers)        → \rtPart{Roman}{title}{quote}{attr} — Part page
@@ -1431,18 +1479,15 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
         // contract surface is always \rtSceneOpener.
         textParts.push(`\\rtSceneOpener{${latexHeading}}\n\\rtSetSceneRunningTitle{${latexRunningMark}}\n\n${bodyText}\n\n`);
       } else if (sceneHeadingRenderMode === 'word-scene-break' || sceneHeadingRenderMode === 'word-scene-heading') {
-        // A Prologue or Epilogue heading names its scene already. A scene
-        // without a filename number gets the `#` instead of an invented number.
-        const framingOpened = chapterMarkers.some(marker => isFramingChapterTitle(marker.title));
-        const headingText = sceneHeadingRenderMode !== 'word-scene-heading' || framingOpened
-          ? null
-          : sceneHeadingMode === 'scene-number' ? resolveWordSceneNumber(publishTitle) : heading;
-        const wordSceneId = includeSceneIdInHeading ? sceneId : undefined;
-        // The first scene of the book or of a chapter needs no break.
-        const marker = headingText
-          ? buildWordSceneHeading({ text: headingText, level: wordSceneHeadingLevel, sceneId: wordSceneId })
-          : buildWordSceneMarker({ sceneBreak: i > 0 && !chapterOpened, sceneId: wordSceneId });
-        textParts.push(`${marker}${bodyText}\n\n`);
+        const opening = buildWordSceneOpening({
+          publishTitle,
+          heading,
+          sceneId,
+          level: wordSceneHeadingLevel,
+          framingOpened: chapterMarkers.some(marker => isFramingChapterTitle(marker.title)),
+          sceneBreak: i > 0 && !chapterOpened,
+        });
+        textParts.push(`${opening}${bodyText}\n\n`);
       } else {
         const headingSuffix = includeSceneIdInHeading
           ? sceneId ? ` ${formatSceneIdForManuscript(sceneId, sceneIdFormat)}` : ''
@@ -1461,16 +1506,7 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
   const toc = includeToc ? generateTableOfContents(scenes, totalWords, useObsidianLinks, sortOrder, includeSceneIdInToc, sceneIdFormat) : '';
   const body = toc + textParts.join('');
   const manuscriptText = options?.wordTitlePage
-    ? buildWordTitlePage({
-      contactLines: options.wordTitlePage.contactLines,
-      // Story words only: Book Pages are not part of the count an agent reads.
-      wordCount: scenes.reduce((sum, scene) => sum + (scene.sourcePath ? scene.wordCount : 0), 0),
-      title: bookMeta?.title,
-      subtitle: bookMeta?.subtitle,
-      author: bookMeta?.author,
-      // A chapter heading (Word "Heading 1") already starts a new page.
-      pageBreak: !/^# /.test(body.trimStart()),
-    }) + body
+    ? prependWordTitlePage(body, options.wordTitlePage, countStoryWords(scenes), bookMeta)
     : body;
 
   return {
@@ -1481,6 +1517,32 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
     sortOrder,
     readFailures
   };
+}
+
+/** Story words only: Book Pages are not part of the count an agent reads. */
+export function countStoryWords(scenes: readonly SceneContent[]): number {
+  return scenes.reduce((sum, scene) => sum + (scene.sourcePath ? scene.wordCount : 0), 0);
+}
+
+/**
+ * A Word manuscript with its title page in front. `wordCount` is the whole
+ * book's story words, so a manuscript split into parts gives the book's count.
+ */
+export function prependWordTitlePage(
+  body: string,
+  titlePage: { contactLines: string[] },
+  wordCount: number,
+  bookMeta?: BookMeta | null
+): string {
+  return buildWordTitlePage({
+    contactLines: titlePage.contactLines,
+    wordCount,
+    title: bookMeta?.title,
+    subtitle: bookMeta?.subtitle,
+    author: bookMeta?.author,
+    // A chapter heading (Word "Heading 1") already starts a new page.
+    pageBreak: !/^# /.test(body.trimStart()),
+  }) + body;
 }
 
 /**

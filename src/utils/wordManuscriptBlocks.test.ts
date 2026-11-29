@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { TFile, Vault } from 'obsidian';
 import { assembleManuscript } from './manuscript';
 import { normalizeBookProfile } from './books';
-import { buildWordSceneHeading, buildWordSceneMarker, buildWordTitlePage, hasStoryChapters, resolveWordSceneDivider, roundManuscriptWordCount, wordChapterMarkers } from './wordManuscriptBlocks';
+import { buildWordSceneHeading, buildWordSceneMarker, buildWordTitlePage, hasStoryChapters, isFramingChapterTitle, resolveWordSceneDivider, roundManuscriptWordCount, wordChapterMarkers } from './wordManuscriptBlocks';
 
 function makeVault(contents: Record<string, string>): Vault {
     return { read: async (file: TFile) => contents[file.path] || '' } as unknown as Vault;
@@ -102,6 +102,29 @@ describe('assembleManuscript word-scene-break', () => {
         expect(result.text).toContain('<w:type w:val="continuous"/>');
     });
 
+    it('marks scenes the same way with a contents page: # between scenes, IDs hidden, no titles', async () => {
+        const result = await assembleManuscript(files, vault, undefined, false, undefined, false, undefined, undefined, {
+            documentContents: { format: 'docx', depth: 3, chapters: chapterMarkersByScenePath },
+            sceneHeadingRenderMode: 'word-scene-break',
+            includeSceneIdInHeading: true,
+            includeSceneIdInToc: true,
+            chapterMarkersByScenePath,
+        });
+        // Chapters stay headings, so Word's contents page lists them.
+        expect(result.text).toContain('# Chapter 1');
+        expect(result.text).toContain('# Epilogue');
+        expect(result.text).not.toMatch(/^##+ /m);
+        expect(result.text).not.toContain('Training at Academy Field');
+        expect(result.text).not.toContain('Murder');
+        expect(result.text.match(/<w:t xml:space="preserve">#<\/w:t>/g)).toHaveLength(1);
+        // Every ID is there, only as hidden text.
+        for (const id of ['scn_aaaa1111', 'scn_bbbb2222', 'scn_cccc3333']) {
+            expect(result.text).toContain(id);
+            expect(result.text).not.toContain(`\`${id}\``);
+            expect(result.text).toMatch(new RegExp(`<w:rPr><w:vanish/></w:rPr><w:t xml:space="preserve"> ?${id}</w:t>`));
+        }
+    });
+
     it('writes plain # breaks and no IDs for a reading copy', async () => {
         const result = await assembleManuscript(files, vault, undefined, false, undefined, false, undefined, undefined, {
             sceneHeadingRenderMode: 'word-scene-break',
@@ -122,18 +145,23 @@ describe('Word export without chapters and parts', () => {
         documentContents: { format: 'docx', depth: 3, chapters: {} },
         chapterMarkersByScenePath: {},
         omitPartHeadings,
+        sceneHeadingRenderMode: 'word-scene-heading',
         sceneHeadingMode: 'scene-number',
     });
+    const wordHeading = (level: number, text: string) =>
+        `<w:pStyle w:val="Heading${level}"/>${level === 1 ? '<w:pageBreakBefore w:val="0"/>' : ''}</w:pPr><w:r><w:t xml:space="preserve">${text}</w:t>`;
 
-    it('writes the part heading on the Word contents path by default', async () => {
-        expect((await assemble(false)).text).toContain('# Part I: The Coast');
+    it('writes the part heading on the Word contents path by default, scenes one level under it', async () => {
+        const text = (await assemble(false)).text;
+        expect(text).toContain('# Part I: The Coast');
+        expect(text).toContain(wordHeading(2, 'Scene 1'));
     });
 
     it('leaves the part heading out, and scenes move up a level', async () => {
         const text = (await assemble(true)).text;
         expect(text).not.toContain('The Coast');
-        expect(text).toMatch(/^# Scene 1$/m);
-        expect(text).toMatch(/^# Scene 2$/m);
+        expect(text).toContain(wordHeading(1, 'Scene 1'));
+        expect(text).toContain(wordHeading(1, 'Scene 2'));
     });
 
     it('keeps a Prologue and an Epilogue when chapters are left out', async () => {
@@ -176,6 +204,17 @@ describe('Word scene choice', () => {
         expect(hasStoryChapters({})).toBe(false);
         expect(hasStoryChapters(framingOnly)).toBe(false);
         expect(hasStoryChapters({ ...framingOnly, 'b.md': [chapterAt('b.md', 'Chapter 1')] })).toBe(true);
+    });
+
+    it('reads a Prologue or Epilogue title with more after it as framing', () => {
+        for (const title of ['Epilogue: Home', 'EPILOGUE.', 'Prologue: 1888', 'Epilogue - After', 'Afterword']) {
+            expect(isFramingChapterTitle(title)).toBe(true);
+        }
+        for (const title of ['Prologues and Ends', 'The Epilogue', 'Chapter 1', 'Interludes']) {
+            expect(isFramingChapterTitle(title)).toBe(false);
+        }
+        expect(wordChapterMarkers({ 'z.md': [chapterAt('z.md', 'Epilogue: Home')] }, true))
+            .toEqual({ 'z.md': [chapterAt('z.md', 'Epilogue: Home')] });
     });
 
     it('picks scene numbers without chapters and # with them, unless the author chose', () => {
@@ -255,6 +294,24 @@ describe('assembleManuscript word-scene-heading', () => {
         expect(result.text).toContain('# Chapter 1');
         expect(result.text).toContain('<w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t xml:space="preserve">Scene 1</w:t>');
         expect(result.text).not.toContain('Heading1');
+    });
+
+    it('with a contents page, numbers scenes from filenames and never makes a number up', async () => {
+        const result = await assembleManuscript(files, vault, undefined, false, undefined, false, undefined, undefined, {
+            documentContents: { format: 'docx', depth: 3, chapters: epilogue },
+            sceneHeadingRenderMode: 'word-scene-heading',
+            sceneHeadingMode: 'scene-number',
+            includeSceneIdInHeading: true,
+            chapterMarkersByScenePath: epilogue,
+        });
+        const text = result.text;
+        for (const heading of ['Scene 1', 'Scene 2', 'Scene 4']) {
+            expect(text).toContain(`<w:pStyle w:val="Heading1"/><w:pageBreakBefore w:val="0"/></w:pPr><w:r><w:t xml:space="preserve">${heading}</w:t>`);
+        }
+        expect(text).not.toContain('Scene 3');
+        expect(text).not.toContain('Scene 5');
+        expect(text.match(/<w:t xml:space="preserve">#<\/w:t>/g)).toHaveLength(1);
+        expect(text).not.toContain('Training at Academy Field');
     });
 
     it('shows the scene title when the author picks titles', async () => {

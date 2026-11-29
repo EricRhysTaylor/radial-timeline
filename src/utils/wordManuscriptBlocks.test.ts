@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { TFile, Vault } from 'obsidian';
 import { assembleManuscript } from './manuscript';
 import { normalizeBookProfile } from './books';
-import { buildWordSceneHeading, buildWordSceneMarker, buildWordTitlePage, hasStoryChapters, resolveWordSceneDivider, roundManuscriptWordCount } from './wordManuscriptBlocks';
+import { buildWordSceneHeading, buildWordSceneMarker, buildWordTitlePage, hasStoryChapters, resolveWordSceneDivider, roundManuscriptWordCount, wordChapterMarkers } from './wordManuscriptBlocks';
 
 function makeVault(contents: Record<string, string>): Vault {
     return { read: async (file: TFile) => contents[file.path] || '' } as unknown as Vault;
@@ -134,6 +134,29 @@ describe('Word export without chapters and parts', () => {
         expect(text).not.toContain('The Coast');
         expect(text).toMatch(/^# Scene 1$/m);
         expect(text).toMatch(/^# Scene 2$/m);
+    });
+
+    it('keeps a Prologue and an Epilogue when chapters are left out', async () => {
+        const markers = {
+            'Scenes/1 Opening.md': [chapterAt('Scenes/1 Opening.md', 'Chapter 1')],
+            'Scenes/2 Turn.md': [chapterAt('Scenes/2 Turn.md', 'Epilogue')],
+        };
+        expect(wordChapterMarkers(markers, false)).toBe(markers);
+        const kept = wordChapterMarkers(markers, true);
+        expect(kept).toEqual({ 'Scenes/2 Turn.md': [markers['Scenes/2 Turn.md'][0]] });
+        expect(hasStoryChapters(kept)).toBe(false);
+
+        const text = (await assembleManuscript(files, vault, undefined, false, undefined, false, undefined, undefined, {
+            sceneHeadingRenderMode: 'word-scene-heading',
+            sceneHeadingMode: 'scene-number',
+            chapterMarkersByScenePath: kept,
+            omitPartHeadings: true,
+        })).text;
+        expect(text).not.toContain('Chapter 1');
+        expect(text).toContain('<w:pStyle w:val="Heading1"/><w:pageBreakBefore w:val="0"/></w:pPr><w:r><w:t xml:space="preserve">Scene 1</w:t>');
+        // The Epilogue heading names its scene, so no "Scene 2" under it.
+        expect(text).toContain('# Epilogue');
+        expect(text).not.toContain('Scene 2');
     });
 
     it('keeps only the choice to leave chapters out on the book', () => {

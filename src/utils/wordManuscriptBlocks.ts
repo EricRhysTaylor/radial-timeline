@@ -74,6 +74,23 @@ export function hasStoryChapters(chapterMarkersByScenePath: Record<string, reado
         .some(markers => markers.some(marker => marker.title.trim() && !isFramingChapterTitle(marker.title)));
 }
 
+/**
+ * The chapter markers a Word export keeps. With chapters left out, only a
+ * Prologue or Epilogue stays: it names part of the story, not a trial chapter.
+ */
+export function wordChapterMarkers(
+    chapterMarkersByScenePath: Record<string, TimelineChapterMarker[]>,
+    omitChapters: boolean
+): Record<string, TimelineChapterMarker[]> {
+    if (!omitChapters) return chapterMarkersByScenePath;
+    const kept: Record<string, TimelineChapterMarker[]> = {};
+    for (const [path, markers] of Object.entries(chapterMarkersByScenePath)) {
+        const framing = markers.filter(marker => isFramingChapterTitle(marker.title));
+        if (framing.length) kept[path] = framing;
+    }
+    return kept;
+}
+
 /** The author's saved choice, or the automatic one for this book. */
 export function resolveWordSceneDivider(
     saved: WordSceneDivider | undefined,

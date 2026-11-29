@@ -63,7 +63,7 @@ import { buildSpreadValidationContext, collectSpreadWarningTooltips } from '../p
 import { getExportValidationIssues } from '../services/PublishingValidationService';
 import { openBookRenumber, planBookRenumber } from '../services/BookRenumberService';
 import { findSceneNumberingIssues, type SceneNumberingIssue } from '../utils/sceneNumbering';
-import { hasStoryChapters, resolveWordSceneDivider } from '../utils/wordManuscriptBlocks';
+import { hasStoryChapters, resolveWordSceneDivider, wordChapterMarkers } from '../utils/wordManuscriptBlocks';
 import type { TimelineChapterMarker } from '../utils/timelineChapters';
 import { fileStem } from '../utils/paths';
 import type {
@@ -4052,7 +4052,7 @@ export class ManuscriptOptionsModal extends Modal {
         const saved = book?.wordSceneDivider;
         const omitChapters = book?.wordOmitChapters === true;
         // Without chapters, the export treats the book as one that has none.
-        const chapters = omitChapters ? {} : this.chapterMarkersByScenePath;
+        const chapters = wordChapterMarkers(this.chapterMarkersByScenePath, omitChapters);
         this.wordChaptersToggle?.setValue(!omitChapters);
         this.wordChaptersNoteEl?.setText(t(omitChapters ? 'manuscriptModal.wordChaptersNoteOff' : 'manuscriptModal.wordChaptersNoteOn'));
         this.wordSceneDropdown?.setValue(saved ?? 'auto'); // SAFE: no stored choice is the Automatic option

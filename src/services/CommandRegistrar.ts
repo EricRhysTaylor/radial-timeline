@@ -49,7 +49,7 @@ import { refreshDesignedLayoutFontsForExport } from '../publishing/designedLayou
 import { defaultLayoutForPreset, getLayoutAbbreviation } from '../publishing/templateTiering';
 import { cleanupFormatForOutputFormat, getDefaultManuscriptCleanupOptions, normalizeManuscriptCleanupOptions, sanitizeCompiledManuscript, sanitizeCompiledManuscriptForPdf } from '../utils/manuscriptSanitize';
 import { convertAuthorQueriesToWordComments } from '../utils/authorQueryComments';
-import { resolveWordSceneDivider } from '../utils/wordManuscriptBlocks';
+import { resolveWordSceneDivider, wordChapterMarkers } from '../utils/wordManuscriptBlocks';
 import { buildLayoutAssemblyOptions } from '../utils/manuscriptLayoutExport';
 import { fontNameWithSpelling } from '../publishing/fontResolver';
 import { describeImportedTemplateBlock } from '../publishing/importedTemplateState';
@@ -723,8 +723,9 @@ export class CommandRegistrar {
                 // without chapters gets a heading per scene unless the author chose otherwise.
                 // A book whose chapters are only a trial can leave chapters and
                 // parts out; the export then treats it as a book without them.
+                // A Prologue or Epilogue keeps its heading.
                 const omitChapters = !plainSource && bookSnapshot?.wordOmitChapters === true;
-                const wordChapters = omitChapters ? {} : filteredSelection.chapterMarkersByScenePath ?? {}; // SAFE: a selection with no chapter markers has no chapters
+                const wordChapters = wordChapterMarkers(filteredSelection.chapterMarkersByScenePath ?? {}, omitChapters); // SAFE: a selection with no chapter markers has no chapters
                 const wordSceneDivider = resolveWordSceneDivider(bookSnapshot?.wordSceneDivider, wordChapters);
 
                 new Notice(t('ui.commandRegistrar.runningPandoc'));

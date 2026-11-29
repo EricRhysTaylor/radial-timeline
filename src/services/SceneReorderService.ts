@@ -1,6 +1,6 @@
 import { TFile, App, getFrontMatterInfo, parseYaml } from 'obsidian';
 import type { TimelineItem } from '../types';
-import { filterBeatsBySystem } from '../utils/gossamer';
+import { getActiveBeatPaths } from '../utils/gossamer';
 import {
     comparePrefixTokens,
     extractPrefixToken,
@@ -248,23 +248,6 @@ function extractBasename(path: string): string {
     return extensionMatch ? fileName.slice(0, -(extensionMatch[0].length)) : fileName;
 }
 
-function getActiveBeatPaths(items: TimelineItem[], options?: RippleRenamePlanOptions): Set<string> | undefined {
-    const beats = items.filter((item): item is TimelineItem & { path: string } =>
-        item.itemType === 'Beat' && typeof item.path === 'string' && item.path.length > 0
-    );
-    if (beats.length === 0) return undefined;
-
-    const filteredBeats = filterBeatsBySystem(
-        beats.map((item) => ({
-            path: item.path,
-            "Beat Model": typeof item["Beat Model"] === 'string' ? item["Beat Model"] : undefined
-        })),
-        options?.beatModel
-    );
-
-    return new Set(filteredBeats.map(beat => beat.path));
-}
-
 function dedupeAndCollectEligible(items: TimelineItem[], activeBeatPaths?: Set<string>): RippleCandidate[] {
     const byPath = new Map<string, RippleCandidate>();
     items.forEach((item, sourceIndex) => {
@@ -320,7 +303,7 @@ function buildCanonicalOrder(candidates: RippleCandidate[]): RippleCandidate[] {
  * Expects input already filtered to the active beat set.
  */
 export function buildRippleRenamePlan(items: TimelineItem[], options?: RippleRenamePlanOptions): RippleRenamePlan {
-    const activeBeatPaths = getActiveBeatPaths(items, options);
+    const activeBeatPaths = getActiveBeatPaths(items, options?.beatModel);
     const candidates = dedupeAndCollectEligible(items, activeBeatPaths);
     const ordered = buildCanonicalOrder(candidates);
     const updates: SceneUpdate[] = [];

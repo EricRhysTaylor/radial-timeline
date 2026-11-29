@@ -1,6 +1,8 @@
 import type { TFile } from 'obsidian';
 
 const IMAGE_EXTENSION = /^(png|jpe?g|gif|webp|avif)$/i;
+/** Whether a vault file is an image the story image matching can show. */
+export const isStoryImageFile = (file: TFile): boolean => IMAGE_EXTENSION.test(file.extension);
 const indexes = new WeakMap<readonly TFile[], Map<string, TFile[]>>();
 const normalized = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase();
 
@@ -9,7 +11,7 @@ function indexImages(files: readonly TFile[]): Map<string, TFile[]> {
     if (cached) return cached;
     const index = new Map<string, TFile[]>();
     for (const file of files) {
-        if (!IMAGE_EXTENSION.test(file.extension)) continue;
+        if (!isStoryImageFile(file)) continue;
         const name = normalized(file.basename);
         const variant = /^(.*?)(?:\s*)\d+$/.exec(name)?.[1]?.trimEnd();
         for (const key of new Set([name, ...(variant ? [variant] : [])])) {

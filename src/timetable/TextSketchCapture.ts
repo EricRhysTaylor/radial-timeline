@@ -9,6 +9,7 @@ import { authorKeyFor } from './timetableFiles';
 import { planCanvasSketchAppend } from './canvasSketchOrdering';
 import { bookPlacementItems } from './canvasBookCards';
 import { setAccessibleLabel } from '../utils/domTooltip';
+import { showWriteFailedNotice } from './writeFailedNotice';
 
 class TextSketchCaptureModal extends ErtModal {
     constructor(private readonly plugin: RadialTimelinePlugin, private readonly text: string, private readonly source: TFile) { super(plugin.app); }
@@ -59,7 +60,7 @@ class TextSketchCaptureModal extends ErtModal {
                 // layouts too, so the notice names the book, not the outline.
                 new Notice(t('ui.timetable.captureSketchAdded', { book: book.title || book.sourceFolder }));
                 this.plugin.refreshTimelineIfNeeded(null);
-            })().catch((error: unknown) => { submit.disabled = false; new Notice(t('ui.timetable.writeFailed', { message: error instanceof Error ? error.message : String(error) }), 8000); });
+            })().catch((error: unknown) => { submit.disabled = false; showWriteFailedNotice(error); });
         };
     }
 }

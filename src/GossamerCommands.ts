@@ -38,6 +38,7 @@ import {
   formatSummaryLogContent,
   formatLogTimestamp,
   resolveAvailableLogPath,
+  sanitizeLogNameSegment,
   sanitizeLogPayload
 } from './ai/log';
 import {
@@ -102,25 +103,15 @@ type GossamerLogPayload = {
   schemaWarnings?: string[];
 };
 
-function sanitizeSegment(value: string | null | undefined): string {
-  if (!value) return '';
-  return value
-    .replace(/[<>:"/\\|?*]+/g, '-')
-    .replace(/\s+/g, ' ')
-    .replace(/-+/g, '-')
-    .trim()
-    .replace(/^-+|-+$/g, '');
-}
-
 async function writeGossamerLog(
   plugin: RadialTimelinePlugin,
   payload: GossamerLogPayload
 ): Promise<TFile | null> {
   const timestampSource = payload.returnedAt ?? payload.submittedAt ?? new Date();
   const readableTimestamp = formatLogTimestamp(timestampSource);
-  const safeBeatSystem = sanitizeSegment(payload.beatSystemLabel) || 'Gossamer';
+  const safeBeatSystem = sanitizeLogNameSegment(payload.beatSystemLabel) || 'Gossamer';
   const signalLabel = GOSSAMER_SIGNAL_METADATA[payload.signal].label;
-  const safeSignal = sanitizeSegment(signalLabel) || 'Momentum';
+  const safeSignal = sanitizeLogNameSegment(signalLabel) || 'Momentum';
   const scopeTarget = `Manuscript · ${signalLabel} · ${payload.beatSystemLabel}`;
 
   const { sanitized: sanitizedPayload, hadRedactions } = sanitizeLogPayload(payload.requestPayload ?? null);

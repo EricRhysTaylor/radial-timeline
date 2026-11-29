@@ -2,7 +2,6 @@ import { App, TAbstractFile, TFile } from 'obsidian';
 import { TIMELINE_VIEW_TYPE } from '../view/TimeLineView';
 import { RadialTimelineView } from '../view/TimeLineView';
 import { ChangeType } from '../renderer/ChangeDetection';
-import type RadialTimelinePlugin from '../main';
 import type { Disposable } from '../core/disposable';
 
 const TIMELINE_REFRESH_DELAY_MS = 1000;
@@ -18,16 +17,14 @@ interface RenderRequest {
 
 export class TimelineService implements Disposable {
     private app: App;
-    private plugin: RadialTimelinePlugin;
     private refreshTimeout: number | null = null;
     private pendingRequest: RenderRequest | null = null;
     /** Batches of notes being written; while any is, timeline refreshes wait. */
     private holds = 0;
     private refreshWaiting = false;
 
-    constructor(app: App, plugin: RadialTimelinePlugin) {
+    constructor(app: App) {
         this.app = app;
-        this.plugin = plugin;
     }
 
     /**

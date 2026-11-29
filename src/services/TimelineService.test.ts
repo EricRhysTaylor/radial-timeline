@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
-import type RadialTimelinePlugin from '../main';
 import { TimelineService } from './TimelineService';
 
 describe('Holding timeline refreshes while a batch of notes is written', () => {
@@ -8,7 +7,7 @@ describe('Holding timeline refreshes while a batch of notes is written', () => {
 
     function service() {
         const app = { workspace: { getLeavesOfType: () => [], getActiveViewOfType: () => null } } as unknown as App;
-        const timeline = new TimelineService(app, {} as RadialTimelinePlugin);
+        const timeline = new TimelineService(app);
         const scheduled = vi.spyOn(timeline, 'scheduleRender');
         return { timeline, scheduled };
     }

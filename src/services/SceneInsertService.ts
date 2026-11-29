@@ -4,7 +4,7 @@ import { getSceneTemplate } from '../utils/yamlTemplateNormalize';
 import { generateSceneContent } from '../utils/sceneGenerator';
 import { ensureSceneTemplateFrontmatter } from '../utils/sceneIds';
 import { comparePrefixTokens, extractPrefixToken } from '../utils/prefixOrder';
-import { filterBeatsBySystem } from '../utils/gossamer';
+import { getActiveBeatPaths } from '../utils/gossamer';
 import { getActiveFrontmatterMappings } from '../utils/frontmatter';
 import { formatLocalDateKey, formatWhenDate, formatWhenForYaml } from '../utils/date';
 import { escapeRegExp } from '../utils/regex';
@@ -72,21 +72,6 @@ function normalizePrimarySubplot(primarySubplot?: string): string[] {
     const normalized = (primarySubplot ?? '').trim();
     if (!normalized || normalized === getMainPlotName()) return [];
     return [normalized];
-}
-
-function getActiveBeatPaths(items: TimelineItem[], beatModel?: string): Set<string> | undefined {
-    const beats = items.filter((item): item is TimelineItem & { path: string } =>
-        item.itemType === 'Beat' && typeof item.path === 'string' && item.path.length > 0
-    );
-    if (beats.length === 0) return undefined;
-    const filtered = filterBeatsBySystem(
-        beats.map((item) => ({
-            path: item.path,
-            'Beat Model': typeof item['Beat Model'] === 'string' ? item['Beat Model'] : undefined
-        })),
-        beatModel
-    );
-    return new Set(filtered.map((beat) => beat.path));
 }
 
 function collectCandidates(items: TimelineItem[], beatModel?: string): InsertionCandidate[] {

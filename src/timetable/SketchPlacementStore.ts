@@ -19,6 +19,7 @@ import { t } from '../i18n';
 import { readFrontmatterProperty } from '../utils/frontmatterKeys';
 import { buildTableRow } from './timetableModel';
 import { LEGACY_SKETCH_AFTER_SCENE, LEGACY_SKETCH_ORDER, type SketchPlacement } from './sketchPlacementFields';
+import { showWriteFailedNotice } from './writeFailedNotice';
 
 const ROOT_DIR = 'Radial Timeline';
 const STORE_DIR = `${ROOT_DIR}/Sketch Placement`;
@@ -155,7 +156,7 @@ export class SketchPlacementStore extends Component {
             });
         } catch (error) {
             console.error('[Sketch placement] Could not copy the sketch positions from the notes', error);
-            new Notice(t('ui.timetable.writeFailed', { message: error instanceof Error ? error.message : String(error) }), 8000);
+            showWriteFailedNotice(error);
         } finally {
             this.imported = true;
             this.importDone();

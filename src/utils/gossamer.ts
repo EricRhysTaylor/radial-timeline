@@ -401,6 +401,25 @@ export function filterBeatsBySystem<T extends object>(
   }
 }
 
+/**
+ * Paths of the timeline's beat notes that belong to the selected beat system,
+ * or undefined when the timeline has no beats.
+ */
+export function getActiveBeatPaths(items: TimelineItem[], beatModel?: string): Set<string> | undefined {
+  const beats = items.filter((item): item is TimelineItem & { path: string } =>
+    item.itemType === 'Beat' && typeof item.path === 'string' && item.path.length > 0
+  );
+  if (beats.length === 0) return undefined;
+  const filtered = filterBeatsBySystem(
+    beats.map((item) => ({
+      path: item.path,
+      'Beat Model': typeof item['Beat Model'] === 'string' ? item['Beat Model'] : undefined
+    })),
+    beatModel
+  );
+  return new Set(filtered.map((beat) => beat.path));
+}
+
 export function normalizeBeatName(name: string): string {
   // Strip score/range suffixes, then normalize via shared beat matcher.
   return toBeatMatchKey((name || '').replace(/\s*\d+(?:\s*-\s*\d+)?\s*%?\s*$/i, '')).replace(/\s+/g, '');

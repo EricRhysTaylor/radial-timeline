@@ -688,6 +688,17 @@ export function resolveRecoverSnapshotsRoot(): string {
     return normalizePath(`${DEFAULT_RECOVER_ROOT}/${RECOVER_SNAPSHOTS_FOLDER_NAME}`);
 }
 
+/** Make a label safe to use as part of a log file name. */
+export function sanitizeLogNameSegment(value: string | null | undefined): string {
+    if (!value) return '';
+    return value
+        .replace(/[<>:"/\\|?*]+/g, '-')
+        .replace(/\s+/g, ' ')
+        .replace(/-+/g, '-')
+        .trim()
+        .replace(/^-+|-+$/g, '');
+}
+
 export function resolveAvailableLogPath(vault: Vault, folderPath: string, baseName: string): string {
     const sanitizedFolder = normalizePath(folderPath);
     const cleanBase = baseName.replace(/\.md$/i, '');

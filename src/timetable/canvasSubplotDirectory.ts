@@ -4,7 +4,7 @@
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  */
 
-import type { WaitingSubplot } from './canvasSubplotMemory';
+import { sameName, type WaitingSubplot } from './canvasSubplotMemory';
 
 /*
  * The subplot directory a Canvas card color is chosen from.
@@ -24,10 +24,6 @@ export interface DirectoryEntry {
     hex: string;
     /** Named from a Canvas card menu; its scenes do not exist yet. */
     pending: boolean;
-}
-
-function sameName(a: string, b: string): boolean {
-    return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
 /** The book's subplots (`rings`, ring order with their colors now), then its new subplots (`waiting`) under names it does not have. */

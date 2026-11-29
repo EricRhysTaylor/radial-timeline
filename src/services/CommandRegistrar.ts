@@ -1203,6 +1203,13 @@ export class CommandRegistrar {
         return true;
     }
 
+    /** Create the folder when the vault lacks it; unlike ensureVaultFolderPath, this does not walk each parent. */
+    private async ensureFolder(path: string): Promise<void> {
+        if (!this.app.vault.getAbstractFileByPath(path)) {
+            await this.app.vault.createFolder(path);
+        }
+    }
+
     private async ensureVaultFolderPath(folderPath: string): Promise<void> {
         const parts = folderPath.split('/').filter(Boolean);
         let current = '';
@@ -1350,11 +1357,7 @@ export class CommandRegistrar {
             };
             const defaultName = nameMap[type] || 'Basic Scene.md';
             const filename = buildInitialSceneFilename(defaultName);
-            const folder = this.app.vault.getAbstractFileByPath(sanitizedPath);
-
-            if (!folder) {
-                await this.app.vault.createFolder(sanitizedPath);
-            }
+            await this.ensureFolder(sanitizedPath);
 
             const path = `${sanitizedPath}/${filename}`;
 
@@ -1426,11 +1429,7 @@ export class CommandRegistrar {
             const defaultLabel = isFront ? 'Front Matter' : 'Back Matter';
             const defaultName = `${defaultPrefix} ${defaultLabel}.md`;
             const filename = buildInitialSceneFilename(defaultName);
-            const folder = this.app.vault.getAbstractFileByPath(sanitizedPath);
-
-            if (!folder) {
-                await this.app.vault.createFolder(sanitizedPath);
-            }
+            await this.ensureFolder(sanitizedPath);
 
             const filePath = `${sanitizedPath}/${filename}`;
             const yaml = `Class: ${classValue}`;
@@ -1545,11 +1544,7 @@ export class CommandRegistrar {
         try {
             const sanitizedPath = sanitizeSourcePath(sourcePath);
             const filename = buildInitialBackdropFilename();
-            const folder = this.app.vault.getAbstractFileByPath(sanitizedPath);
-
-            if (!folder) {
-                await this.app.vault.createFolder(sanitizedPath);
-            }
+            await this.ensureFolder(sanitizedPath);
 
             const path = `${sanitizedPath}/${filename}`;
 
@@ -1584,10 +1579,7 @@ export class CommandRegistrar {
 
         try {
             const sanitizedPath = sanitizeSourcePath(sourcePath);
-            const folder = this.app.vault.getAbstractFileByPath(sanitizedPath);
-            if (!folder) {
-                await this.app.vault.createFolder(sanitizedPath);
-            }
+            await this.ensureFolder(sanitizedPath);
 
             const template = getTemplateParts('Beat', this.plugin.settings).merged;
             const content = template

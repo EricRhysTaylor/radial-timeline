@@ -3,20 +3,19 @@ import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { readFrontmatterProperty } from '../utils/frontmatterKeys';
 import { authorKeyFor } from './timetableFiles';
-import { imageSubjectName, matchingStoryImages, stableStoryImage } from './storyImageMatching';
+import { imageSubjectName, isStoryImageFile, matchingStoryImages, stableStoryImage } from './storyImageMatching';
 import { saveStoryImageChoice, storyImageChoice, type CanvasBackgroundShade, type StoryImageChoice } from './storyImageStore';
 import { notifyStoryImagesChanged } from './storyCardImages';
 import { addMenuChoices } from './menuChoices';
 import { panelPlaceImage, type PanelPlaceImage } from './panelPlaceImage';
 import { storyPortraitSource } from './storyPortrait';
 
-const isImage = (file: TFile) => /^(png|jpe?g|gif|webp|avif)$/i.test(file.extension);
 const fileName = (path: string) => path.split('/').pop() ?? path;
 
 export function explicitCardImage(plugin: RadialTimelinePlugin, file: TFile): TFile | null {
     const path = storyImageChoice(plugin, file.path).image;
     const image = path ? plugin.app.vault.getAbstractFileByPath(path) : null;
-    return image instanceof TFile && isImage(image) ? image : null;
+    return image instanceof TFile && isStoryImageFile(image) ? image : null;
 }
 
 /** Where a card's place image came from, for its menu and its tooltip. */
@@ -58,7 +57,7 @@ export function storyImageSources(plugin: RadialTimelinePlugin, file: TFile, fm:
 
 class StoryImagePicker extends FuzzySuggestModal<TFile> {
     constructor(app: RadialTimelinePlugin['app'], private readonly files: TFile[], private readonly choose: (file: TFile) => void) { super(app); }
-    getItems(): TFile[] { return this.files.filter(isImage); }
+    getItems(): TFile[] { return this.files.filter(isStoryImageFile); }
     getItemText(file: TFile): string { return file.path; }
     onChooseItem(file: TFile): void { this.choose(file); }
 }

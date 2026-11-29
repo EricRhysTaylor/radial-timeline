@@ -42,7 +42,8 @@ export interface CardNow { id: string; hex: string | null }
 /** A new subplot of a book: named from the card menu, no scenes yet. */
 export interface WaitingSubplot { name: string; color: string }
 
-function sameName(a: string, b: string): boolean {
+/** Subplot names match ignoring case and surrounding spaces. */
+export function sameName(a: string, b: string): boolean {
     return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 

@@ -517,7 +517,11 @@ export class TimelineAuditModal extends Modal {
         }
         new ButtonComponent(actions)
             .setButtonText(t('timelineAuditModal.detail.openSceneButton'))
-            .onClick(() => { void this.openScene(finding); });
+            .onClick(() => {
+                void this.openScene(finding).catch((error: unknown) => {
+                    console.error('[TimelineAudit] Could not open the scene:', error);
+                });
+            });
     }
 
     private renderFooter(container: HTMLElement, displayed: TimelineAuditResult | null): void {

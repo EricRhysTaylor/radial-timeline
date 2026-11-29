@@ -63,7 +63,11 @@ export class ManageSubplotsModal extends Modal {
         new ButtonComponent(actions)
             .setButtonText(t('ui.manageSubplotsModal.createButton'))
             .setCta()
-            .onClick(() => { void this.handleCreate(); });
+            .onClick(() => {
+                void this.handleCreate().catch((error: unknown) => {
+                    console.error('[ManageSubplots] Could not open Create subplot:', error);
+                });
+            });
         new ButtonComponent(actions)
             .setButtonText(t('common.cancel'))
             .onClick(() => this.close());

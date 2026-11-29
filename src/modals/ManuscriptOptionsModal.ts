@@ -1420,7 +1420,7 @@ export class ManuscriptOptionsModal extends Modal {
         renumberLink.onClickEvent(event => {
             event.preventDefault();
             void openBookRenumber(this.plugin, {
-                sourcePath: this.getSourceBook()?.sourceFolder,
+                book: this.getSourceBook() ?? undefined,
                 onDone: () => { void this.loadScenesForOrder(); },
             });
         });
@@ -4084,7 +4084,7 @@ export class ManuscriptOptionsModal extends Modal {
         }
         let issues: SceneNumberingIssue[];
         try {
-            const plan = await planBookRenumber(this.plugin, book.sourceFolder);
+            const plan = await planBookRenumber(this.plugin, book);
             issues = findSceneNumberingIssues(plan.scenePaths.map(fileStem));
         } catch (error) { // SAFE: an advisory hint; a book that cannot be read is reported by the export itself
             console.error('[Radial Timeline] Scene numbering check failed:', error);

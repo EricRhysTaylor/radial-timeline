@@ -928,7 +928,8 @@ export class OuterRingDragController {
                 summary: actionSummary,
                 renameCount: renumberUpdates.length,
                 crossedActs: actChanged,
-                rippleRename,
+                // A Timetable beat move runs no ripple rename, so none is logged.
+                rippleRename: followWithRipple,
             });
             new Notice(moveDescription, 2000);
             if (!beatDrop) await this.runRippleRenameIfEnabled((message) => modal.updateProgress(message));

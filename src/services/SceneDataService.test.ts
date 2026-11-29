@@ -36,4 +36,28 @@ describe('SceneDataService beat ingest', () => {
         expect(beat?.Purpose).toBe('Legacy purpose');
         expect('Description' in (beat ?? {})).toBe(false);
     });
+
+    it('keeps the beats of the beat system of the book it is asked to read', async () => {
+        const beatFile = makeFile('Other/1.01 Call to Adventure.md');
+        const app = {
+            vault: { getMarkdownFiles: () => [beatFile] },
+            metadataCache: {
+                getFileCache: () => ({ frontmatter: { Class: 'Beat', 'Beat Model': "Hero's Journey", Act: 1 } })
+            }
+        } as unknown as App;
+        const workspace = (name: string) => ({ loadedTabIds: ['tab'], activeTabId: 'tab', tabsById: { tab: { name } } });
+        const activeBook = { id: 'active', title: 'Active', sourceFolder: 'Active', beatWorkspace: workspace('Save the Cat') };
+        const otherBook = { id: 'other', title: 'Other', sourceFolder: 'Other', beatWorkspace: workspace("Hero's Journey") };
+        const service = new SceneDataService(app, {
+            ...DEFAULT_SETTINGS,
+            books: [activeBook, otherBook],
+            activeBookId: 'active',
+            sourcePath: 'Active',
+        } as never); // SAFE: test settings carry only the book fields the beat filter reads
+
+        // Read with the active book's beat system, the other book's beats drop out.
+        expect((await service.getSceneData({ sourcePath: 'Other' })).some(item => item.itemType === 'Beat')).toBe(false);
+        const items = await service.getSceneData({ sourcePath: 'Other', beatBook: otherBook as never }); // SAFE: as above
+        expect(items.some(item => item.itemType === 'Beat')).toBe(true);
+    });
 });

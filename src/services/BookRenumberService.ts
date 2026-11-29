@@ -8,12 +8,14 @@ import { Notice } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t, tCount } from '../i18n';
 import { DragConfirmModal } from '../modals/DragConfirmModal';
-import { resolveSelectedBeatModelFromSettings } from '../utils/beatSystemState';
+import { resolveBeatModelForBook, resolveSelectedBeatModelFromSettings } from '../utils/beatSystemState';
+import type { BookProfile } from '../types/settings';
 import { fileStem } from '../utils/paths';
 import {
     applySceneNumberUpdates,
     buildRippleRenamePlan,
     renamedBasename,
+    SceneRenameTargetTakenError,
     SceneReorderVerificationError,
     type RippleRenamePlan,
     type SceneReorderProgress,
@@ -42,11 +44,15 @@ export function formatRenameProgressLine(prefix: string, progress: SceneReorderP
     return t('ui.outerRingDragController.progressRenamed', { prefix, renamed: progress.totalFiles, total: progress.totalFiles });
 }
 
-/** The book's renumber plan. sourcePath picks a book other than the active one. */
-export async function planBookRenumber(plugin: RadialTimelinePlugin, sourcePath?: string): Promise<RippleRenamePlan> {
-    const sceneData = await plugin.getSceneData(sourcePath ? { sourcePath } : undefined);
+/**
+ * A book's renumber plan: the active book's, or the given book's. A book
+ * other than the active one is read from its own folder with its own beat
+ * system, so its beats are the ones numbered.
+ */
+export async function planBookRenumber(plugin: RadialTimelinePlugin, book?: BookProfile): Promise<RippleRenamePlan> {
+    const sceneData = await plugin.getSceneData(book ? { sourcePath: book.sourceFolder, beatBook: book } : undefined);
     return buildRippleRenamePlan(sceneData, {
-        beatModel: resolveSelectedBeatModelFromSettings(plugin.settings)
+        beatModel: book ? resolveBeatModelForBook(book) : resolveSelectedBeatModelFromSettings(plugin.settings)
     });
 }
 
@@ -71,6 +77,10 @@ async function applyBookRenumber(
 }
 
 function describeRenumberFailure(error: unknown): string {
+    if (error instanceof SceneRenameTargetTakenError) {
+        console.warn('Renumber stopped before renaming:', error);
+        return t('ui.bookRenumber.targetTaken', { names: error.takenPaths.map(fileStem).join(', ') });
+    }
     if (error instanceof SceneReorderVerificationError) {
         console.warn('Ripple rename verification warning:', error);
         return t('ui.outerRingDragController.rippleVerificationIssue');
@@ -102,8 +112,8 @@ export async function runRippleRenumber(plugin: RadialTimelinePlugin, onStatus?:
 }
 
 export interface OpenBookRenumberOptions {
-    /** A book other than the active one (its scene folder). */
-    sourcePath?: string;
+    /** A book other than the active one. */
+    book?: BookProfile;
     /** After the window closes on a finished renumber. */
     onDone?: () => void;
 }
@@ -112,11 +122,34 @@ export interface OpenBookRenumberOptions {
  * Renumber the book on demand: list every rename, ask, then rename. Works
  * whether or not Ripple rename is on, since the author asked for it.
  */
+/** True while a Renumber window is open. */
+let renumberOpen = false;
+
 export async function openBookRenumber(plugin: RadialTimelinePlugin, options: OpenBookRenumberOptions = {}): Promise<void> {
+    // One renumber window at a time: two would rename the same notes.
+    if (renumberOpen) {
+        new Notice(t('ui.bookRenumber.alreadyOpen'), 3000);
+        return;
+    }
+    renumberOpen = true;
+    try {
+        await reviewAndRenumber(plugin, options);
+    } finally {
+        renumberOpen = false;
+    }
+}
+
+/** Two plans rename the same notes to the same numbers. */
+function samePlan(a: RippleRenamePlan, b: RippleRenamePlan): boolean {
+    return a.updates.length === b.updates.length
+        && a.updates.every((update, index) => update.path === b.updates[index]?.path && update.newNumber === b.updates[index]?.newNumber);
+}
+
+async function reviewAndRenumber(plugin: RadialTimelinePlugin, options: OpenBookRenumberOptions): Promise<void> {
     // Callers fire this with `void`, so a failed count must surface here, not as an unhandled rejection.
     let plan: Awaited<ReturnType<typeof planBookRenumber>>;
     try {
-        plan = await planBookRenumber(plugin, options.sourcePath);
+        plan = await planBookRenumber(plugin, options.book);
     } catch (error) {
         new Notice(describeRenumberFailure(error), 5000);
         return;
@@ -145,6 +178,13 @@ export async function openBookRenumber(plugin: RadialTimelinePlugin, options: Op
     if (!await modal.waitForBegin()) return;
 
     try {
+        // The list was made when the window opened. If the book changed
+        // since, the author has not seen what would happen now.
+        const current = await planBookRenumber(plugin, options.book);
+        if (!samePlan(plan, current)) {
+            await modal.finishWithDismiss(t('ui.bookRenumber.changedSinceListed'), true);
+            return;
+        }
         await applyBookRenumber(plugin, plan, (message) => modal.updateProgress(message));
         plugin.refreshTimelineIfNeeded(null);
         await modal.finishWithDismiss(t('ui.bookRenumber.done', { notes: tCount('note', plan.needRename) }));

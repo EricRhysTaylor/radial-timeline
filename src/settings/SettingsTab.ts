@@ -771,7 +771,12 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     private isSectionVisibleWithinHost(target: HTMLElement, host: HTMLElement): boolean {
         const hostRect = host.getBoundingClientRect();
         const targetRect = target.getBoundingClientRect();
-        return targetRect.top >= hostRect.top - 8 && targetRect.top <= hostRect.top + hostRect.height / 3;
+        if (targetRect.top < hostRect.top - 8) return false;
+        if (targetRect.top <= hostRect.top + hostRect.height / 3) return true;
+        // A short section near the end of the page cannot scroll up that far.
+        // Once the page is scrolled to its end, a section whose top shows is in view.
+        const atEnd = host.scrollTop + host.clientHeight >= host.scrollHeight - 2;
+        return atEnd && targetRect.top < hostRect.bottom;
     }
 
     private markSettingsSectionRevealed(target: HTMLElement): void {

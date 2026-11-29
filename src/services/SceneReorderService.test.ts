@@ -30,6 +30,25 @@ describe('applySceneNumberUpdates', () => {
         expect(app.vault.getAbstractFileByPath('Book/02 First.md')).toBeInstanceOf(TFile);
     });
 
+    it('renames nothing when a new name belongs to a note outside the rename', async () => {
+        const app = createInMemoryApp({
+            'Book/01 First.md': '---\nClass: Scene\nAct: 1\n---\nBody 1',
+            'Book/03 Second.md': '---\nClass: Scene\n---\nBody 2',
+            // An inactive beat already holds the name the second scene would take.
+            'Book/02 Second.md': '---\nClass: Beat\n---\nOther',
+        });
+
+        await expect(applySceneNumberUpdates(app as never, [
+            { path: 'Book/01 First.md', newNumber: '05', actNumber: 2 },
+            { path: 'Book/03 Second.md', newNumber: '02' },
+        ])).rejects.toMatchObject({ name: 'SceneRenameTargetTakenError', takenPaths: ['Book/02 Second.md'] });
+
+        // Nothing was renamed or written.
+        expect(app.vault.getAbstractFileByPath('Book/01 First.md')).toBeInstanceOf(TFile);
+        expect(app.vault.getAbstractFileByPath('Book/03 Second.md')).toBeInstanceOf(TFile);
+        expect(await app.vault.read(app.vault.getAbstractFileByPath('Book/01 First.md') as TFile)).toContain('Act: 1');
+    });
+
     it('fails verification when expected numbering does not match the result', async () => {
         const app = createInMemoryApp({
             'Book/01 First.md': ['---', 'ID: scn_first', 'Class: Scene', '---', 'Body 1'].join('\n'),

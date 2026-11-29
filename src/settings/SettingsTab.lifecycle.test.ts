@@ -170,3 +170,24 @@ describe('settings panels that read the active book', () => {
         expect(body).toContain('this.settingsTab?.refreshActiveBookSections();');
     });
 });
+
+describe('opening Settings at a section', () => {
+    const rect = (top: number, height: number) => ({ top, bottom: top + height, height }) as DOMRect;
+    const host = (scrollTop: number, clientHeight: number, scrollHeight: number) =>
+        ({ getBoundingClientRect: () => rect(0, clientHeight), scrollTop, clientHeight, scrollHeight }) as unknown as HTMLElement;
+    const section = (top: number) => ({ getBoundingClientRect: () => rect(top, 120) }) as unknown as HTMLElement;
+
+    it('counts a short last section as shown once the page is scrolled to its end', () => {
+        const { tab } = mountPanels();
+        // SAFE: exercise the private visibility check the reveal loop uses.
+        const visible = (tab as unknown as { isSectionVisibleWithinHost(target: HTMLElement, host: HTMLElement): boolean }).isSectionVisibleWithinHost.bind(tab);
+        // In the top third: shown.
+        expect(visible(section(100), host(0, 900, 3000))).toBe(true);
+        // Lower on the page, with more page below to scroll: not yet.
+        expect(visible(section(700), host(1000, 900, 3000))).toBe(false);
+        // Lower on the page, but the page is at its end: shown.
+        expect(visible(section(700), host(2100, 900, 3000))).toBe(true);
+        // Scrolled past: not shown.
+        expect(visible(section(-200), host(2100, 900, 3000))).toBe(false);
+    });
+});

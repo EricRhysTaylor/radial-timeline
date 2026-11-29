@@ -12,7 +12,7 @@ import { ButtonComponent, Plugin, Notice, TAbstractFile, TFile, WorkspaceLeaf, a
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { getEmbeddedAssetBytes } from './utils/embeddedAssets';
 import { TimelineService } from './services/TimelineService';
-import { SceneDataService } from './services/SceneDataService';
+import { SceneDataService, type GetSceneDataOptions } from './services/SceneDataService';
 import { SceneTimeHeader } from './services/SceneTimeHeader';
 import { SceneTimeService } from './sceneTime/SceneTimeService';
 import { SketchPlacementStore } from './timetable/SketchPlacementStore';
@@ -154,10 +154,7 @@ function countTypedWordStarts(previousChar: string, inserted: string): number {
 
 // Search highlighting is centralized in TimeLineView.addHighlightRectangles() after SVG render.
 
-export interface GetSceneDataOptions {
-    filterBeatsBySystem?: boolean;
-    sourcePath?: string;  // Override the default source path (used for Social APR project targeting)
-}
+export type { GetSceneDataOptions } from './services/SceneDataService';
 
 /**
  * The three genuinely different states of the plugin's data.json, kept apart

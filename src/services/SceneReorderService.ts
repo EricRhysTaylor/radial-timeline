@@ -58,6 +58,14 @@ export class SceneReorderVerificationError extends Error {
     }
 }
 
+/** A rename's new name belongs to a note outside the rename. Thrown before anything is written. */
+export class SceneRenameTargetTakenError extends Error {
+    constructor(readonly takenPaths: string[]) {
+        super(`Rename target already exists: ${takenPaths.join(', ')}`);
+        this.name = 'SceneRenameTargetTakenError';
+    }
+}
+
 interface RenameOp {
     originalPath: string;
     tempPath: string;
@@ -121,16 +129,47 @@ export async function applySceneNumberUpdates(
 ): Promise<void> {
     const renameOps: RenameOp[] = [];
     const expectedReferenceIds = new Map<string, string>();
-    
-    // First pass: Update frontmatter and collect rename operations
+    const targets: Array<{ update: SceneUpdate; file: TFile }> = [];
+
+    // First pass: the rename each note needs. Nothing is written yet.
     for (const update of updates) {
         const file = app.vault.getAbstractFileByPath(update.path);
         if (!(file instanceof TFile)) continue;
+        targets.push({ update, file });
+
+        const currentBasename = file.basename;
+        const finalBasename = buildRenamedBasename(currentBasename, update.newNumber);
+        if (finalBasename !== currentBasename) {
+            const parentPath = file.parent?.path ?? '';
+            const prefix = parentPath ? `${parentPath}/` : '';
+            // Temporary name for breaking a loop: z + final basename (sorts to end, easy to spot)
+            const tempBasename = `z${finalBasename}`;
+
+            renameOps.push({
+                originalPath: file.path,
+                tempPath: `${prefix}${tempBasename}.${file.extension}`,
+                finalBasename,
+                finalPath: `${prefix}${finalBasename}.${file.extension}`
+            });
+        }
+    }
+
+    // A new name held by a note outside this rename (an inactive beat with
+    // the same title, a note that is not a scene) would stop the renames
+    // partway. Check every name first, so the book is renamed whole or not at all.
+    const leaving = new Set(renameOps.map(op => op.originalPath));
+    const taken = renameOps.filter(op =>
+        !leaving.has(op.finalPath) && app.vault.getAbstractFileByPath(op.finalPath) !== null
+    );
+    if (taken.length > 0) throw new SceneRenameTargetTakenError(taken.map(op => op.finalPath));
+
+    // Second pass: update frontmatter where asked, reading each note's ID first.
+    for (const { update, file } of targets) {
         const referenceId = await readReferenceIdFromFile(app, file);
         if (referenceId) {
             expectedReferenceIds.set(update.path, referenceId);
         }
-        
+
         // Update frontmatter only when explicitly requested.
         // Ripple rename passes number-only updates and should not touch file contents.
         const needsFrontmatterUpdate = update.actNumber !== undefined || update.subplots !== undefined;
@@ -146,24 +185,6 @@ export async function applySceneNumberUpdates(
                         fm['Subplot'] = update.subplots;
                     }
                 }
-            });
-        }
-
-        // Check if rename is needed
-        const currentBasename = file.basename;
-        const finalBasename = buildRenamedBasename(currentBasename, update.newNumber);
-        
-        if (finalBasename !== currentBasename) {
-            const parentPath = file.parent?.path ?? '';
-            const prefix = parentPath ? `${parentPath}/` : '';
-            // Temporary name for breaking a loop: z + final basename (sorts to end, easy to spot)
-            const tempBasename = `z${finalBasename}`;
-            
-            renameOps.push({ 
-                originalPath: file.path,
-                tempPath: `${prefix}${tempBasename}.${file.extension}`,
-                finalBasename,
-                finalPath: `${prefix}${finalBasename}.${file.extension}`
             });
         }
     }

@@ -23,13 +23,19 @@ import { clampActNumber, getConfiguredActCount } from '../utils/acts';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { readSceneId } from '../utils/sceneIds';
 import { isMatterClassValue, parseMatterMetaFromFrontmatter } from '../utils/matterMeta';
-import { resolveSelectedBeatModelFromSettings } from '../utils/beatSystemState';
+import { resolveBeatModelForBook, resolveSelectedBeatModelFromSettings } from '../utils/beatSystemState';
+import type { BookProfile } from '../types/settings';
 import { readSharedChapterTitle } from '../utils/timelineChapters';
 import { getMainPlotName } from '../utils/mainPlot';
 
 export interface GetSceneDataOptions {
     filterBeatsBySystem?: boolean;
     sourcePath?: string;  // Override the default source path (used for Social APR project targeting)
+    /**
+     * The book whose beat system picks the beats kept, for a read of a book
+     * other than the active one. Default: the active book's beat system.
+     */
+    beatBook?: BookProfile;
 }
 
 // [PULSE_FLAG_METADATA_KEYS and helper removed - normalization handles this]
@@ -405,7 +411,9 @@ export class SceneDataService {
         // Process plot/beat items
         // Filter by Beat Model if requested (use centralized helper - single source of truth)
         let beatsToProcess = plotsToProcess;
-        const selectedBeatModel = resolveSelectedBeatModelFromSettings(this.settings);
+        const selectedBeatModel = options?.beatBook
+            ? resolveBeatModelForBook(options.beatBook)
+            : resolveSelectedBeatModelFromSettings(this.settings);
         if (filterBeats && selectedBeatModel) {
             // Map to objects with "Beat Model" field for filtering
             const beatsWithModel = beatsToProcess.map(p => ({

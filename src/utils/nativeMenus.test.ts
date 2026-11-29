@@ -27,7 +27,10 @@ describe('native menus', () => {
         });
         onPlatform(true, true, () => {
             expect(usesNativeMenus(app(null))).toBe(true);
+            // A vault that never saved the setting has no key at all.
+            expect(usesNativeMenus(app(undefined))).toBe(true);
             expect(usesNativeMenus(app(false))).toBe(false);
+            expect(usesNativeMenus({ vault: {} } as never)).toBe(false);
         });
         onPlatform(false, false, () => expect(usesNativeMenus(app(true))).toBe(false));
     });

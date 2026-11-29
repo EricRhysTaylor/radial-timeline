@@ -9,15 +9,17 @@ import { Platform, type App } from 'obsidian';
 /**
  * Obsidian's Appearance → Native menus (desktop only). Menus then render
  * through the OS: titles as plain text, no icons, no DOM to hang a tooltip on.
- * Never set (null) means Obsidian's platform default, which is on for macOS
+ * Never set (null, or undefined in a vault whose config has no such key)
+ * means Obsidian's platform default, which is on for macOS
  * (App.updateUseNativeMenu).
  */
 export function usesNativeMenus(app: App): boolean {
     if (!Platform.isDesktopApp) return false;
     // SAFE: Vault.getConfig is not in Obsidian's public typings; 'nativeMenus' is the Appearance setting's config key. Absent getConfig reads as off (Obsidian's own menus).
     const vault = app.vault as unknown as { getConfig?: (key: string) => unknown };
-    const setting = vault.getConfig?.('nativeMenus');
-    return setting === true || (setting === null && Platform.isMacOS);
+    if (typeof vault.getConfig !== 'function') return false;
+    const setting = vault.getConfig('nativeMenus');
+    return setting === true || ((setting === null || setting === undefined) && Platform.isMacOS);
 }
 
 /**

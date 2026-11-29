@@ -1,4 +1,4 @@
-import type { BeatDefinition, RadialTimelineSettings, SavedBeatSystem } from '../types/settings';
+import type { BeatDefinition, BookProfile, RadialTimelineSettings, SavedBeatSystem } from '../types/settings';
 import { normalizeBeatNameInput, normalizeBeatSetNameInput } from './beatsInputNormalize';
 import { getActiveBook } from './books';
 
@@ -69,11 +69,16 @@ export function replaceSavedBeatSystem(
     settings.savedBeatSystems.unshift(normalized);
 }
 
+/** The active book's beat system. */
 export function resolveSelectedBeatModelFromSettings(
     settings: Pick<RadialTimelineSettings, 'books' | 'activeBookId'>
 ): string | undefined {
-    const activeBook = getActiveBook(settings);
-    const workspace = activeBook?.beatWorkspace;
+    return resolveBeatModelForBook(getActiveBook(settings));
+}
+
+/** A book's beat system: the beat set open in its Story beats settings. Undefined when none is. */
+export function resolveBeatModelForBook(book: Pick<BookProfile, 'beatWorkspace'> | null | undefined): string | undefined {
+    const workspace = book?.beatWorkspace;
     const activeTabId = workspace?.activeTabId;
     if (activeTabId && workspace?.tabsById?.[activeTabId]) {
         const activeTabName = normalizeBeatSetNameInput(workspace.tabsById[activeTabId].name, '');

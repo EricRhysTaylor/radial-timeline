@@ -44,16 +44,16 @@ Radial Timeline™ captures and visualizes all 4 critical timelines:
 
 <table>
 <tr>
-<td width="50%"><img src="images/mode-narrative.jpeg" alt="Narrative Mode: all scenes outer ring, subplot rings, and story beats (e.g., Save the Cat)"><br><b>Narrative Mode</b> — story beats + subplot rings (dominant subplot shown via folded corners)</td>
-<td width="50%"><img src="images/ui-synopsis.jpeg" alt="Hover synopsis: metadata + AI pulse triplet analysis (previous/current/next)"><br><b>Hover synopsis</b> — information-dense metadata + pulse triplet feedback</td>
+<td width="50%"><img src="images/mode-narrative.jpeg" alt="Pride &amp; Prejudice in manuscript order, with colored subplot rings and story beats around the rim"><br><b>Narrative Mode</b> — see story beats and subplot rings in manuscript order.</td>
+<td width="50%"><img src="images/ui-synopsis.jpeg" alt="Netherfield Dinner highlighted beside its synopsis, date, characters, and three groups of Pulse feedback"><br><b>Hover synopsis</b> — read a scene’s synopsis and saved Pulse feedback.</td>
 </tr>
 <tr>
-<td width="50%"><img src="images/mode-progress.png" alt="Progress Mode: author status (Todo/Working/Overdue/Complete) and progress stage colors"><br><b>Progress Mode</b> — schedule/status + progress stage view</td>
-<td width="50%"><img src="images/mode-chronologue.jpeg" alt="Chronologue Mode: scenes ordered by When/Duration with overlaps and adaptive time labeling"><br><b>Chronologue Mode</b> — story chronology with duration arcs and overlaps plus adaptive time scale</td>
+<td width="50%"><img src="images/mode-progress.png" alt="Subplot rings colored by writing status and revision stage, with a status grid in the center"><br><b>Progress Mode</b> — track writing status and revision stages across subplots.</td>
+<td width="50%"><img src="images/mode-chronologue.jpeg" alt="Scenes in story order, with calendar dates marked around the rim"><br><b>Chronologue Mode</b> — see when each scene happens in the story.</td>
 </tr>
 <tr>
-<td width="50%"><img src="images/mode-chronologue-shift.png" alt="Chronologue Shift mode: elapsed-time arc between selected scenes and infinity gap markers"><br><b>Chronologue Shift</b> — compare elapsed time between scenes and surface discontinuity gaps</td>
-<td width="50%"><img src="images/mode-gossamer.jpeg" alt="Gossamer Mode: beat-level scoring with multiple signals, saved traces, and momentum ranges"><br><b>Gossamer Mode</b> — compare Momentum, Tension, Activity, and Interiority across beats</td>
+<td width="50%"><img src="images/mode-chronologue-shift.png" alt="A purple arc measures five months and ten days between two scenes, with infinity symbols marking gaps"><br><b>Chronologue Shift</b> — measure the time between two scenes and spot gaps in the story timeline.</td>
+<td width="50%"><img src="images/mode-gossamer.jpeg" alt="A saved Momentum trace connects beat scores, with target ranges shown along the spokes"><br><b>Gossamer Mode</b> — compare Momentum, Tension, Activity, and Interiority across story beats.</td>
 </tr>
 </table>
 

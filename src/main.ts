@@ -729,7 +729,7 @@ export default class RadialTimelinePlugin extends Plugin {
         // All styles should live in styles.css so Obsidian can manage load/unload.
 
         // Initialize services and managers
-        this.timelineService = new TimelineService(this.app, this);
+        this.timelineService = new TimelineService(this.app);
         this.disposables.add(this.timelineService);
         this.inquiryService = new InquiryService(this.app, this);
         // Resolve real key presence (async) now that secret storage + Inquiry

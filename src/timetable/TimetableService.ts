@@ -41,6 +41,7 @@ import {
     type ColumnFill,
     type TimetableFileRecord,
 } from './timetableFiles';
+import { showWriteFailedNotice } from './writeFailedNotice';
 
 const TIMETABLE_ICON = 'table-2';
 const BASES_LEAF_TYPE = 'bases';
@@ -128,7 +129,7 @@ export class TimetableService {
             }
             new Notice(t('ui.timetable.restoreSuccess', { name: restored.name }));
         } catch (error) {
-            new Notice(t('ui.timetable.writeFailed', { message: error instanceof Error ? error.message : String(error) }), 8000);
+            showWriteFailedNotice(error);
         }
     }
 
@@ -299,7 +300,7 @@ export class TimetableService {
             return file;
         } catch (error) {
             console.error('[Timetable] Could not write the table file:', error);
-            new Notice(t('ui.timetable.writeFailed', { message: error instanceof Error ? error.message : String(error) }), 8000);
+            showWriteFailedNotice(error);
             return null;
         }
     }

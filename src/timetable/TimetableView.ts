@@ -185,6 +185,7 @@ import {
 import { applySubplotMembershipChangeToMany } from '../services/SubplotMembership';
 import { readSubplotColor, readSubplotColorValue, sharedOwnSubplotColors, subplotColorCss, SUBPLOT_COLOR_SLOTS } from '../renderer/utils/subplotColors';
 import type { BookProfile, PlanetaryProfile } from '../types/settings';
+import { showWriteFailedNotice } from './writeFailedNotice';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const RINGS_PER_LINE_DEFAULT = 5;
@@ -857,7 +858,7 @@ export class TimetableView extends BasesView {
             });
         } catch (error) {
             console.error('[Timetable] Could not reset the columns:', error);
-            new Notice(t('ui.timetable.writeFailed', { message: error instanceof Error ? error.message : String(error) }), 8000);
+            showWriteFailedNotice(error);
             return;
         }
         if (!found) {
@@ -1648,7 +1649,7 @@ export class TimetableView extends BasesView {
             this.openDrawers.delete(path);
             this.focusPath = null;
             console.error('[Timetable] Could not create the sketch:', error);
-            new Notice(t('ui.timetable.writeFailed', { message: error instanceof Error ? error.message : String(error) }), 8000);
+            showWriteFailedNotice(error);
         }
     }
 
@@ -1667,7 +1668,7 @@ export class TimetableView extends BasesView {
             await this.plugin.app.fileManager.renameFile(file, path);
         } catch (error) {
             console.error('[Timetable] Could not rename the sketch:', error);
-            new Notice(t('ui.timetable.writeFailed', { message: error instanceof Error ? error.message : String(error) }), 8000);
+            showWriteFailedNotice(error);
         }
     }
 
@@ -1705,7 +1706,7 @@ export class TimetableView extends BasesView {
             });
         } catch (error) {
             console.error('[Timetable] Could not change Due:', error);
-            new Notice(t('ui.timetable.writeFailed', { message: error instanceof Error ? error.message : String(error) }), 8000);
+            showWriteFailedNotice(error);
             return;
         }
         this.plugin.refreshTimelineIfNeeded(file, 100);
@@ -2904,7 +2905,7 @@ export class TimetableView extends BasesView {
             const placed = await createSketchNote(this.plugin, path, `---\n${stringifyYaml(fm)}---\n\n${text}\n`, { after: plan.anchorId ?? undefined, order: plan.rank });
             new Notice(placed ? t('ui.timetable.outlineSketchAdded') : t('ui.timetable.sketchCreatedWithoutPlacement', { path }), placed ? 4000 : 0);
         } catch (error) {
-            new Notice(t('ui.timetable.writeFailed', { message: error instanceof Error ? error.message : String(error) }), 8000);
+            showWriteFailedNotice(error);
         }
     }
 

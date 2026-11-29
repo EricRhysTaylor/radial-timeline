@@ -1,6 +1,6 @@
 import type { App, TFile } from 'obsidian';
 import { readFrontmatterProperty } from '../utils/frontmatterKeys';
-import { imageSubjectName, stableStoryImage } from './storyImageMatching';
+import { imageSubjectName, isStoryImageFile, stableStoryImage } from './storyImageMatching';
 
 /** A character's portrait and where it came from: the character note's Image, or a picture named after the character. */
 export interface StoryPortrait { file: TFile; source: 'note' | 'named' }
@@ -12,7 +12,7 @@ export function storyPortraitSource(app: App, scenePath: string, characterLink: 
     if (character && typeof value === 'string') {
         const link = value.trim().replace(/^!?\[\[/, '').replace(/\]\]$/, '').split('|')[0].trim();
         const image = app.metadataCache.getFirstLinkpathDest(link, character.path);
-        if (image && /^(png|jpe?g|gif|webp|avif)$/i.test(image.extension)) return { file: image, source: 'note' };
+        if (image && isStoryImageFile(image)) return { file: image, source: 'note' };
     }
     const subject = imageSubjectName(characterLink);
     const named = subject ? stableStoryImage(images, scenePath, subject) : null;

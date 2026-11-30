@@ -1516,9 +1516,11 @@
 /* Read paragraphs light, unread dim, the paragraph at the top of the view in the scene's subplot color. */
 .ert-timetable .ert-timetable-panels__reader-rail-tick { position: absolute; left: 2px; top: var(--ert-reader-rail-at); width: 7px; height: 2px; border-radius: 1px; background: var(--text-faint); opacity: .6; pointer-events: none; }
 .ert-timetable .ert-timetable-panels__reader-rail-tick.is-long { width: 14px; }
+.ert-timetable .ert-timetable-panels__reader-rail-tick.is-cap { width: 18px; }
 .ert-timetable .ert-timetable-panels__reader-rail-tick.is-read { background: var(--text-muted); opacity: 1; }
 .ert-timetable .ert-timetable-panels__reader-rail-tick.is-hovered { background: var(--text-normal); opacity: 1; }
 .ert-timetable .ert-timetable-panels__reader-rail-tick.is-current { width: 14px; height: 3px; background: var(--ert-reader-rail-color); opacity: 1; }
+.ert-timetable .ert-timetable-panels__reader-rail-tick.is-current.is-cap { width: 18px; }
 .ert-timetable .ert-timetable-panels__reader-rail-label { position: absolute; z-index: 3; top: var(--ert-reader-rail-label-top); right: calc(var(--ert-reader-scrollbar-room) + var(--ert-reader-rail-width) + 4px); max-width: 70%; overflow: hidden; padding: 2px 6px; border-radius: var(--radius-s); color: var(--text-muted); background: var(--background-secondary); font-size: var(--font-ui-smaller); white-space: nowrap; text-overflow: ellipsis; transform: translateY(-50%); opacity: 0; pointer-events: none; }
 .ert-timetable .ert-timetable-panels__reader-rail-label.is-visible { opacity: .95; }
 ::highlight(ert-reader-sentence) { background: color-mix(in srgb, var(--interactive-accent) 25%, transparent); }

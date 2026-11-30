@@ -128,9 +128,11 @@ export function mountReaderRail(frame: HTMLElement, reader: HTMLElement, color: 
         rail.empty();
         tickEls = [];
         ticks = scrollable ? railTicks(measure(reader, marks), reader.scrollHeight, rail.clientHeight, 5) : [];
-        for (const tick of ticks) {
+        for (const [index, tick] of ticks.entries()) {
             const el = rail.createDiv({ cls: 'ert-timetable-panels__reader-rail-tick' });
             el.toggleClass('is-long', tick.long);
+            // The first and last marks are the widest, capping the rail at both ends.
+            el.toggleClass('is-cap', index === 0 || index === ticks.length - 1);
             el.setCssProps({ '--ert-reader-rail-at': `${tick.at}px` });
             tickEls.push(el);
         }

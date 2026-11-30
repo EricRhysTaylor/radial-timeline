@@ -1,5 +1,6 @@
 import { createSketchNote } from './createSketchNote';
-import { highlightReaderSentence, openScenePopout, readerOffset, readerScale, readerSentence, renderReaderText, sceneBodyStart } from './sceneCardReader';
+import { highlightReaderSentence, openScenePopout, readerOffset, readerSentence, renderReaderText, sceneBodyStart } from './sceneCardReader';
+import { mountReaderRail } from './readerRail';
 import { applySketchPlacement } from './applySketchPlacement';
 import { getInquiryCorpusTier } from '../inquiry/corpus/inquiryCorpusStripSlotRenderer';
 import { registerTextSketchCapture, type DraggedSelection } from './TextSketchCapture';
@@ -183,7 +184,7 @@ import {
     STATUS_OPTIONS,
 } from '../view/interactions/SceneContextMenu';
 import { applySubplotMembershipChangeToMany } from '../services/SubplotMembership';
-import { readSubplotColor, readSubplotColorValue, sharedOwnSubplotColors, subplotColorCss, SUBPLOT_COLOR_SLOTS } from '../renderer/utils/subplotColors';
+import { readSubplotColor, readSubplotColorValue, sharedOwnSubplotColors, subplotColorCss, subplotColorOn, SUBPLOT_COLOR_SLOTS } from '../renderer/utils/subplotColors';
 import type { BookProfile, PlanetaryProfile } from '../types/settings';
 import { showWriteFailedNotice } from './writeFailedNotice';
 
@@ -3281,17 +3282,9 @@ export class TimetableView extends BasesView {
                     setTooltip(close, t('ui.timetable.panelShowFront'));
                     const readerFrame = back.createDiv({ cls: 'ert-timetable-panels__reader-frame' });
                     const reader = readerFrame.createDiv({ cls: 'ert-timetable-panels__reader-text', attr: { tabindex: '0' } });
-                    const scale = readerFrame.createDiv({ cls: 'ert-timetable-panels__reader-scale', attr: { 'aria-hidden': 'true' } });
-                    const indicator = scale.createDiv({ cls: 'ert-timetable-panels__reader-scale-position' });
-                    for (const position of ['start', 'middle', 'end']) scale.createDiv({ cls: `ert-timetable-panels__reader-tick is-${position}` });
-                    readerFrame.createDiv({ cls: 'ert-timetable-panels__reader-scroll-cue', text: t('ui.timetable.panelReaderScroll'), attr: { 'aria-hidden': 'true' } });
-                    const updateScale = () => {
-                        const geometry = readerScale(reader.clientHeight, reader.scrollHeight, reader.scrollTop);
-                        scale.toggleClass('is-visible', geometry !== null);
-                        readerFrame.toggleClass('is-scrollable', geometry !== null);
-                        if (geometry) indicator.setCssProps({ '--ert-reader-scale-top': `${geometry.top}%`, '--ert-reader-scale-size': `${geometry.size}%` });
-                    };
-                    const observer = new ResizeObserver(updateScale);
+                    // Like the Writing Studio wheel: gray, with only the current place in the scene's subplot color.
+                    const rail = this.panelEvents ? mountReaderRail(readerFrame, reader, subplotColorCss(subplotColorOn(layout?.colors ?? new Map(), row.subplots[0])), this.panelEvents) : null;
+                    const observer = new ResizeObserver(() => rail?.measure());
                     observer.observe(reader);
                     this.panelEvents?.register(() => observer.disconnect());
                     let snapshot = '';
@@ -3302,7 +3295,7 @@ export class TimetableView extends BasesView {
                         renderReaderText(reader, snapshot.slice(sceneBodyStart(snapshot)), this.plugin.app, entry.file);
                         ready = true;
                         reader.scrollTop = this.sceneReaderScroll.get(row.path) ?? 0;
-                        updateScale();
+                        rail?.load(reader.textContent ?? '');
                     };
                     const show = (visible: boolean) => {
                         highlightReaderSentence(reader, null);
@@ -3320,7 +3313,7 @@ export class TimetableView extends BasesView {
                     this.panelEvents?.registerDomEvent(flip, 'click', evt => { evt.stopPropagation(); show(true); });
                     this.panelEvents?.registerDomEvent(close, 'click', evt => { evt.stopPropagation(); show(false); flip.focus(); });
                     this.panelEvents?.registerDomEvent(openScene, 'click', evt => { evt.stopPropagation(); void openScenePopout(this.plugin.app, entry.file, panel.ownerDocument).catch((error: unknown) => console.error('[Timetable] Could not open this scene', error)); });
-                    this.panelEvents?.registerDomEvent(reader, 'scroll', () => { this.sceneReaderScroll.set(row.path, reader.scrollTop); updateScale(); });
+                    this.panelEvents?.registerDomEvent(reader, 'scroll', () => { this.sceneReaderScroll.set(row.path, reader.scrollTop); rail?.update(); });
                     this.panelEvents?.registerDomEvent(reader, 'pointermove', (evt: PointerEvent) => {
                         if (!ready || evt.pointerType === 'touch') return;
                         const offset = readerOffset(reader, evt.clientX, evt.clientY);

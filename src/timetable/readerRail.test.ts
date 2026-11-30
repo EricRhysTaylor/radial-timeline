@@ -10,6 +10,15 @@ describe('scene reader rail', () => {
         expect(marks[3].label).toBe('Part Two');
     });
 
+    it('marks paragraphs that open with a quotation mark or dialogue dash as dialogue', () => {
+        const text = '“Do you prefer reading to cards?” said he.\n"Yes."\n‘Quite.’\n«Oui.»\n— Hola.\n「はい」\nShe smiled.';
+        expect(readerMarks(text).map(mark => mark.kind)).toEqual(['dialogue', 'dialogue', 'dialogue', 'dialogue', 'dialogue', 'dialogue', 'paragraph']);
+    });
+
+    it('keeps a heading a break even when it opens with a quotation mark', () => {
+        expect(readerMarks('## “Part Two”\n***\n“Hello.”').map(mark => mark.kind)).toEqual(['break', 'break']);
+    });
+
     it('treats the common scene-break lines as rules, not paragraphs', () => {
         for (const rule of ['***', '* * *', '---', '___', '#']) {
             expect(readerMarks(`One.\n${rule}\nTwo.`).map(mark => mark.kind)).toEqual(['paragraph', 'break']);
@@ -23,12 +32,24 @@ describe('scene reader rail', () => {
         expect(label).toBe('The rain came down over the harbor all night…');
     });
 
-    it('places ticks in proportion and merges ones too close together, keeping a break long', () => {
-        const point = (y: number, kind: 'paragraph' | 'break' = 'paragraph') => ({ offset: y, kind, label: String(y), y });
+    it('places ticks in proportion and merges ones too close together, keeping a break', () => {
+        const point = (y: number, kind: 'paragraph' | 'dialogue' | 'break' = 'paragraph') => ({ offset: y, kind, label: String(y), y });
         const ticks = railTicks([point(0), point(10, 'break'), point(500), point(990)], 1000, 100, 5);
         expect(ticks.map(tick => tick.at)).toEqual([0, 50, 97]);
-        expect(ticks[0]).toMatchObject({ offset: 0, long: true, label: '0' });
-        expect(ticks[1].long).toBe(false);
+        expect(ticks[0]).toMatchObject({ offset: 0, kind: 'break', label: '0' });
+        expect(ticks[1].kind).toBe('paragraph');
+    });
+
+    it('makes a merged tick dialogue only when most of its paragraphs are dialogue', () => {
+        const point = (y: number, kind: 'paragraph' | 'dialogue') => ({ offset: y, kind, label: String(y), y });
+        const [mostlyTalk, half, alone] = railTicks([
+            point(0, 'dialogue'), point(10, 'dialogue'), point(20, 'paragraph'),
+            point(300, 'dialogue'), point(310, 'paragraph'),
+            point(600, 'dialogue'),
+        ], 1000, 100, 5);
+        expect(mostlyTalk.kind).toBe('dialogue');
+        expect(half.kind).toBe('paragraph');
+        expect(alone.kind).toBe('dialogue');
     });
 
     it('marks the paragraph at the top of the view, and the last one at the end of the scene', () => {

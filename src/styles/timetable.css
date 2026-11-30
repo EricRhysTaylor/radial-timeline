@@ -1515,6 +1515,7 @@
 .ert-timetable .ert-timetable-panels__reader-frame.is-scrollable .ert-timetable-panels__reader-rail { display: block; }
 /* Read paragraphs light, unread dim, the paragraph at the top of the view in the scene's subplot color. */
 .ert-timetable .ert-timetable-panels__reader-rail-tick { position: absolute; left: 2px; top: var(--ert-reader-rail-at); width: 7px; height: 2px; border-radius: 1px; background: var(--text-faint); opacity: .6; pointer-events: none; }
+.ert-timetable .ert-timetable-panels__reader-rail-tick.is-dialogue { width: 10px; }
 .ert-timetable .ert-timetable-panels__reader-rail-tick.is-long { width: 14px; }
 .ert-timetable .ert-timetable-panels__reader-rail-tick.is-cap { width: 18px; }
 .ert-timetable .ert-timetable-panels__reader-rail-tick.is-read { background: var(--text-muted); opacity: 1; }

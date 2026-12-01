@@ -99,6 +99,7 @@ import { judgeAbsentSettings, type SettingsHold } from './settings/missingSettin
 import { warnIfCommunityNotConnectedHere } from './communityShare/connectionHere';
 import { executeCommandById } from './utils/obsidianInternals';
 import { noticeFragment } from './utils/noticeFragment';
+import { isSameAsLastPersisted, persistedJson, replaceSettingsInPlace } from './settings/externalSettingsChange';
 import { DisposableRegistry } from './core/disposable';
 import { systemFolderPath } from './utils/systemFolder';
 import { syncMainPlotName, toSagaMainPlot } from './utils/mainPlot';
@@ -255,6 +256,12 @@ export default class RadialTimelinePlugin extends Plugin {
     private settingsBlockedNoticeShown = false;
     /** The persistent "no settings in this vault" Notice, closed when the author chooses or the file arrives. */
     private missingSettingsNotice: Notice | null = null;
+    /** data.json as this computer last wrote or loaded it (settings/externalSettingsChange.ts). */
+    private lastPersistedJson: string | null = null;
+    // While another computer's data.json is being loaded (onExternalSettingsChange),
+    // a save waits until it is in, then runs once.
+    private settingsReloading = false;
+    private saveDeferredByReload = false;
     // Rate limiter for the centralized save-failure Notice. A burst of failing
     // saves (rapid toggling against a read-only vault or a full disk) must
     // produce one Notice, not one per attempt.
@@ -1055,8 +1062,15 @@ export default class RadialTimelinePlugin extends Plugin {
         return { kind: 'loaded', data: parsed as Record<string, unknown> };
     }
 
-    async loadSettings() {
-        const read = await this.readPersistedSettings();
+    /**
+     * Load settings from data.json. `fromSync` is a file another computer
+     * wrote, already read by onExternalSettingsChange: it is loaded the same
+     * way, but nothing is saved, so two computers on different plugin versions
+     * never rewrite each other's file through Sync in a loop.
+     */
+    async loadSettings(fromSync?: { kind: 'loaded'; data: Record<string, unknown> }) {
+        const read = fromSync ?? await this.readPersistedSettings();
+        if (read.kind === 'loaded') this.lastPersistedJson = persistedJson(read.data);
         if (read.kind === 'unreadable') {
             // Blocked state: run on defaults so the UI is usable, but never
             // persist them. saveSettings() is latched off for this session so
@@ -1481,7 +1495,7 @@ export default class RadialTimelinePlugin extends Plugin {
             legacyKeysStripped = true;
         }
 
-        if (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset) {
+        if (!fromSync && (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset)) {
             await this.saveSettings();
         }
     }
@@ -1525,14 +1539,29 @@ export default class RadialTimelinePlugin extends Plugin {
 
     /**
      * Obsidian calls this when data.json changes on disk from outside Obsidian,
-     * usually Obsidian Sync. It matters while saving is held: the settings the
-     * vault was missing (or a repaired file) have arrived. Nothing in memory is
-     * worth keeping (saves were held), so the plugin asks for a reload, which
-     * loads the new file through the one load path.
+     * usually Obsidian Sync bringing another computer's settings.
+     *
+     * While saving works, the arriving file is loaded here at once, so this
+     * computer's next save can't write over the other computer's changes
+     * (settings/externalSettingsChange.ts). A file that matches what this
+     * computer last wrote is its own, coming back: nothing to do.
+     *
+     * While saving is held (the file was missing or unreadable), the settings
+     * the vault was waiting for have arrived. Nothing in memory is worth
+     * keeping, so the plugin asks for a reload, which runs the whole start-up
+     * with them.
      */
     async onExternalSettingsChange(): Promise<void> {
-        if (this.settingsHold === null) return;
-        if ((await this.readPersistedSettings()).kind !== 'loaded') return;
+        // A save of our own that is on its way finishes first, so it is not taken for the other computer's.
+        await this.saveInFlight?.catch(() => undefined); // SAFE: a failed save already raised its own Notice (notifySaveFailure)
+        const read = await this.readPersistedSettings();
+        // A file still arriving (empty or half written) is left alone: Obsidian calls again when it changes.
+        if (read.kind !== 'loaded') return;
+        if (this.settingsHold === null) {
+            if (isSameAsLastPersisted(this.lastPersistedJson, read.data)) return;
+            await this.loadSettingsFromAnotherComputer(read);
+            return;
+        }
         this.missingSettingsNotice?.hide();
         this.missingSettingsNotice = null;
         const fragment = noticeFragment();
@@ -1546,7 +1575,48 @@ export default class RadialTimelinePlugin extends Plugin {
         });
     }
 
+    /**
+     * Load the data.json another computer wrote into the settings this plugin
+     * already holds (same object), then redraw what shows them. Says so in a
+     * short Notice. A save asked for meanwhile runs once the new settings are in.
+     */
+    private async loadSettingsFromAnotherComputer(read: { kind: 'loaded'; data: Record<string, unknown> }): Promise<void> {
+        const live = this.settings;
+        const ownPersisted = this.lastPersistedJson;
+        this.settingsReloading = true;
+        try {
+            await this.loadSettings(read);
+            this.settings = replaceSettingsInPlace(live, this.settings);
+        } catch (error) {
+            // A half-loaded object must not be saved over the other computer's file.
+            this.settings = live;
+            this.lastPersistedJson = ownPersisted;
+            this.saveDeferredByReload = false;
+            console.error('[Radial Timeline] Could not load settings changed on another computer:', error);
+            new Notice(t('ui.main.settingsChangedElsewhereFailed'), 0);
+            return;
+        } finally {
+            this.settingsReloading = false;
+        }
+        this.searchState.options = readTimelineSearchSettings(this.settings.timelineSearch);
+        this.setCSSColorVariables();
+        this.sceneTimeHeader?.settingsChanged();
+        this.communityMailbox?.settingsChanged();
+        this.deskLamps?.settingsChanged();
+        this.refreshTimelineIfNeeded(null);
+        this.settingsTab?.redrawIfOpen();
+        new Notice(t('ui.main.settingsChangedElsewhere'), 8000);
+        if (this.saveDeferredByReload) {
+            this.saveDeferredByReload = false;
+            await this.saveSettings();
+        }
+    }
+
     async saveSettings(): Promise<void> {
+        if (this.settingsReloading) {
+            this.saveDeferredByReload = true;
+            return;
+        }
         syncMainPlotName(this.settings);
         syncSubplotPalette(subplotPaletteColors(this.settings.subplotColors));
         this.sceneTimeHeader?.settingsChanged();
@@ -1645,6 +1715,7 @@ export default class RadialTimelinePlugin extends Plugin {
         delete persistedSettings.inquirySessionCache;
         await saveSettingsVerified(persistedSettings, data => this.saveData(data),
             () => this.app.vault.adapter.read(this.getSettingsFilePath())); // SAFE: verify only this plugin's own settings file; Obsidian saveData suppresses write errors.
+        this.lastPersistedJson = persistedJson(persistedSettings);
     }
 
     // Helper method to validate and remember folder paths

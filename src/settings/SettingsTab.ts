@@ -176,6 +176,13 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     /** Narration names the active book's narration, so it redraws with the active book. */
     private _narrationSection?: HTMLElement;
 
+    /** Settings changed while this window is open (another computer's, through Sync): draw it again on the same tab. */
+    public redrawIfOpen(): void {
+        if (!this.dashboardEl?.isConnected) return;
+        this._hasExplicitTabRequest = true;
+        this.renderDashboard();
+    }
+
     /** Public method to set active tab before/after opening settings */
     public setActiveTab(tab: RadialTimelineSettingsTabId): void {
         this._activeTab = tab;

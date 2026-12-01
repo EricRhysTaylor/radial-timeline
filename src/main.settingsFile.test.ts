@@ -51,7 +51,7 @@ import { t } from './i18n';
 
 const DATA = '.obsidian/plugins/radial-timeline/data.json';
 
-function makePlugin(files: Map<string, string>, folders: Set<string>) {
+function makePlugin(files: Map<string, string>, folders: Set<string>, { realSave = false } = {}) {
     const writes: string[] = [];
     const adapter = {
         exists: async (path: string) => files.has(path) || folders.has(path),
@@ -83,10 +83,28 @@ function makePlugin(files: Map<string, string>, folders: Set<string>) {
         },
         manifest: { id: 'radial-timeline', dir: '.obsidian/plugins/radial-timeline', version: '8.5.0' },
     });
+    // Views and colours are not built in these tests; their redraws only need to be asked for.
+    const redraws = {
+        timeline: vi.spyOn(plugin, 'refreshTimelineIfNeeded').mockImplementation(() => undefined),
+        colours: vi.spyOn(plugin, 'setCSSColorVariables').mockImplementation(() => undefined),
+    };
+    if (realSave) {
+        // Obsidian's saveData writes data.json as the plugin's own (pretty-printed) file.
+        vi.spyOn(plugin, 'saveData').mockImplementation(async (data: unknown) => {
+            writes.push(DATA);
+            files.set(DATA, JSON.stringify(data, null, 2));
+        });
+        return { plugin, writes, redraws };
+    }
     // The save path under test is saveSettings' hold; what a real save writes is not.
-    const performSave = vi.spyOn(plugin as unknown as { performSave: () => Promise<void> }, 'performSave') // SAFE: spying on a private method to count real writes
+    vi.spyOn(plugin as unknown as { performSave: () => Promise<void> }, 'performSave') // SAFE: spying on a private method to count real writes
         .mockImplementation(async () => { writes.push(DATA); });
-    return { plugin, writes, performSave };
+    return { plugin, writes, redraws };
+}
+
+/** A data.json as a computer that has used Radial Timeline writes it. */
+function settingsFile(bookTitle: string): string {
+    return JSON.stringify({ books: [{ id: 'book-1', title: bookTitle, sourceFolder: 'Book' }], activeBookId: 'book-1', sourcePath: 'Book' }, null, 2);
 }
 
 beforeEach(() => {
@@ -94,6 +112,8 @@ beforeEach(() => {
     links.length = 0;
     // window is globalThis in tests (tests/setup/window-shim.ts).
     vi.stubGlobal('createFragment', fakeFragment);
+    // The build defines this; the real save path reads it.
+    vi.stubGlobal('__RT_DEV__', false);
 });
 
 describe('a missing data.json in a vault that has used Radial Timeline', () => {
@@ -153,13 +173,89 @@ describe('a missing data.json in a vault that has never used Radial Timeline', (
         expect(plugin.isSettingsPersistenceBlocked()).toBe(false);
         expect(notices).toHaveLength(0);
     });
+});
 
-    it('ignores a later external change: only a held session reacts to one', async () => {
-        const files = new Map<string, string>();
-        const { plugin } = makePlugin(files, new Set());
+/*
+ * The vault open on two computers: Sync brings the other computer's data.json
+ * while this one runs. The plugin used to keep its own settings in memory and
+ * write them over the other computer's at its next save.
+ */
+describe('data.json changed by another computer while this one runs', () => {
+    const elsewhere = () => t('ui.main.settingsChangedElsewhere');
+
+    it('loads it into the same settings object, redraws, says so, and saves nothing', async () => {
+        const files = new Map([[DATA, settingsFile('Written here')]]);
+        const { plugin, writes, redraws } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });
         await plugin.loadSettings();
-        files.set(DATA, JSON.stringify({ books: [] }));
+        const held = plugin.settings;
+        writes.length = 0;
+
+        files.set(DATA, settingsFile('Written on the other computer'));
+        await plugin.onExternalSettingsChange();
+
+        expect(plugin.settings).toBe(held);
+        expect(plugin.settings.books[0].title).toBe('Written on the other computer');
+        expect(writes).toEqual([]);
+        expect(notices.map(n => n.message)).toEqual([elsewhere()]);
+        expect(redraws.timeline).toHaveBeenCalled();
+        expect(redraws.colours).toHaveBeenCalled();
+    });
+
+    it('a later save here keeps the other computer’s change', async () => {
+        const files = new Map([[DATA, settingsFile('Written here')]]);
+        const { plugin } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });
+        await plugin.loadSettings();
+        files.set(DATA, settingsFile('Written on the other computer'));
+        await plugin.onExternalSettingsChange();
+
+        await plugin.saveSettings();
+        expect(JSON.parse(files.get(DATA)!).books[0].title).toBe('Written on the other computer');
+    });
+
+    it('the file this computer loaded, coming back unchanged, does nothing', async () => {
+        const files = new Map([[DATA, settingsFile('Written here')]]);
+        const { plugin } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });
+        await plugin.loadSettings();
         await plugin.onExternalSettingsChange();
         expect(notices).toHaveLength(0);
+    });
+
+    it('the file this computer just saved, coming back, does nothing', async () => {
+        const files = new Map([[DATA, settingsFile('Written here')]]);
+        const { plugin } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });
+        await plugin.loadSettings();
+        plugin.settings.books[0].title = 'Renamed here';
+        await plugin.saveSettings();
+        await plugin.onExternalSettingsChange();
+        expect(notices).toHaveLength(0);
+        expect(plugin.settings.books[0].title).toBe('Renamed here');
+    });
+
+    it('a save asked for during the load runs once, after the new settings are in', async () => {
+        const files = new Map([[DATA, settingsFile('Written here')]]);
+        const { plugin, writes } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });
+        await plugin.loadSettings();
+        writes.length = 0;
+        const load = plugin.loadSettings.bind(plugin);
+        vi.spyOn(plugin, 'loadSettings').mockImplementation(async read => {
+            void plugin.saveSettings();
+            await load(read);
+        });
+
+        files.set(DATA, settingsFile('Written on the other computer'));
+        await plugin.onExternalSettingsChange();
+
+        expect(writes).toEqual([DATA]);
+        expect(JSON.parse(files.get(DATA)!).books[0].title).toBe('Written on the other computer');
+    });
+
+    it('a file still arriving (half written) is left alone', async () => {
+        const files = new Map([[DATA, settingsFile('Written here')]]);
+        const { plugin } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });
+        await plugin.loadSettings();
+        files.set(DATA, '{"books": [');
+        await plugin.onExternalSettingsChange();
+        expect(notices).toHaveLength(0);
+        expect(plugin.settings.books[0].title).toBe('Written here');
     });
 });

@@ -5188,6 +5188,8 @@ export const en = {
             settingsStartedNew: 'Radial Timeline saved new settings for this vault.',
             settingsArrived: 'Your Radial Timeline settings have arrived. Reload Obsidian to use them.',
             settingsArrivedReload: 'Reload Obsidian',
+            settingsChangedElsewhere: 'Your Radial Timeline settings changed on another computer. They’re loaded here now.',
+            settingsChangedElsewhereFailed: 'Radial Timeline couldn’t load the settings changed on another computer. Reload Obsidian to load them. A change you make here before then replaces them.',
             settingsWriteNotConfirmed: "The settings file on disk does not match the saved changes",
             settingsSaveFailed: 'Radial Timeline could not save settings: {{reason}}. Your last change was NOT written to disk. Check that the vault is writable and has free space, then make the change again.',
             settingsUnreadable: 'Radial Timeline could not read its settings file (data.json). Your settings have NOT been loaded and nothing has been overwritten. Rename or repair {{path}}, then reload Obsidian.',

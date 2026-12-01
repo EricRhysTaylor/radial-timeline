@@ -12,6 +12,7 @@ type AnySecretStorage = {
     remove?: (key: string) => MaybePromise<void>;
     getSecret?: (key: string) => MaybePromise<string | null | undefined>;
     setSecret?: (key: string, value: string) => MaybePromise<void>;
+    deleteSecret?: (key: string) => MaybePromise<void>;
     listSecrets?: () => MaybePromise<string[]>;
 };
 
@@ -138,6 +139,11 @@ export async function deleteSecret(app: App, secretId: string): Promise<boolean>
     if (!ids.length) return false;
     for (const id of ids) {
         try {
+            // Obsidian's own secret storage (checked in 1.15.1) has deleteSecret, not delete or remove.
+            if (typeof storage.deleteSecret === 'function') {
+                await storage.deleteSecret(id);
+                return true;
+            }
             if (typeof storage.delete === 'function') {
                 await storage.delete(id);
                 return true;

@@ -51,7 +51,7 @@ function harness() {
             secretStorage: {
                 getSecret: (id: string) => secrets.get(id) ?? null,
                 setSecret: (id: string, value: string) => { secrets.set(id, value); },
-                delete: (id: string) => { secrets.delete(id); },
+                deleteSecret: (id: string) => { secrets.delete(id); },
                 listSecrets: () => Array.from(secrets.keys())
             }
         },

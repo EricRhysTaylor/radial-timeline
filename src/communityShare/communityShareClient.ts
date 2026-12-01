@@ -1061,7 +1061,12 @@ export async function syncCommunityProjects(
     try {
         parsed = await postCommunityProjects(plugin, options.shareAsNewBookKey);
     } catch (error) {
-        if (!(error instanceof CommunityShareError && BOOK_LIST_SYNC_NOT_DUE.has(error.code))) {
+        // A problem with this computer's key stops this computer only: the
+        // connection record travels to the vault's other computers, so it
+        // isn't written there (this computer's Community tab says it isn't
+        // connected, and its launch notice says so too).
+        if (!(error instanceof CommunityShareError
+            && (BOOK_LIST_SYNC_NOT_DUE.has(error.code) || isThisComputersKeyProblem(error.code)))) {
             await recordBookListSync(plugin, attemptConnectionId, { failed: error instanceof Error ? error.message : String(error) });
         }
         throw error;

@@ -65,7 +65,7 @@ function createPluginHarness(options: {
                     }
                     secrets.set(id, value);
                 },
-                delete: (id: string) => {
+                deleteSecret: (id: string) => {
                     secrets.delete(id);
                 },
                 listSecrets: () => Array.from(secrets.keys())
@@ -1711,13 +1711,27 @@ describe('Community Share activation without a book', () => {
             expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
         });
 
-        it('records a missing connection secret, but not a sync refused because the author chose Private', async () => {
+        it('records neither this computer\'s missing or removed key nor a sync refused because the author chose Private', async () => {
+            // The connection record syncs to the vault's other computers: a key
+            // problem here must not show there as a failed sync.
             const missing = createPluginHarness();
             connectUnbound(missing);
             missing.secrets.clear();
             vi.clearAllMocks();
             await expect(syncCommunityProjects(missing.plugin as never)).rejects.toMatchObject({ code: 'connection_secret_missing' });
-            expect(missing.plugin.settings.communityShare.connection.bookListSyncError).toBeTruthy();
+            expect(missing.plugin.settings.communityShare.connection.bookListSyncError).toBeUndefined();
+            expect(missing.plugin.saveSettings).not.toHaveBeenCalled();
+
+            const removed = createPluginHarness();
+            connectUnbound(removed);
+            vi.clearAllMocks();
+            vi.spyOn(obsidian, 'requestUrl').mockResolvedValueOnce({
+                status: 409,
+                text: JSON.stringify({ error: { code: 'computer_removed', message: 'This computer was removed from Community. Connect it again from My Share.' } })
+            } as never);
+            await expect(syncCommunityProjects(removed.plugin as never)).rejects.toMatchObject({ code: 'computer_removed' });
+            expect(removed.plugin.settings.communityShare.connection.bookListSyncError).toBeUndefined();
+            expect(removed.secrets.size).toBe(0);
 
             const privateLevel = createPluginHarness();
             connectUnbound(privateLevel).enabled = false;

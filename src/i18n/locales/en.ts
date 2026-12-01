@@ -3533,6 +3533,7 @@ export const en = {
             publishUnexpected: 'Community sharing returned an unexpected response.',
             secretMissing: 'The private connection secret is missing. Reconnect Community Share.',
             secretSaveFailed: 'The website connection was confirmed, but RT could not save it locally. Generate a new connection code and try again.',
+            addedComputerSecretSaveFailed: 'Community added this computer, but Radial Timeline couldn’t save its key here. Your other computers stay connected. On My Share, remove the newest computer, then make a new code and paste it here.',
             secretStorageUnavailable: 'Private secret storage is unavailable, so Community Share cannot connect safely.',
             shareContextFailed: 'Could not load your public profile from the website.',
             shareContextUnexpected: 'The website profile lookup returned an unexpected response.',

@@ -2130,8 +2130,8 @@ describe('Community daily season backfill', () => {
 describe('One vault on several computers', () => {
     const VAULT_CONNECTION = '0b4f1d0e-6a1c-4d55-9a37-1f3c9d2e7a10';
 
-    function connectedHarness(overrides: Record<string, unknown> = {}) {
-        const harness = createPluginHarness();
+    function connectedHarness(overrides: Record<string, unknown> = {}, options: Parameters<typeof createPluginHarness>[0] = {}) {
+        const harness = createPluginHarness(options);
         harness.plugin.settings.communityShare = normalizeCommunityShareSettings({
             ...harness.plugin.settings.communityShare,
             enabled: true,
@@ -2199,6 +2199,32 @@ describe('One vault on several computers', () => {
         expect(after.sharingPausedAt).toBe('2026-11-29T10:00:00.000Z');
         expect(after.connection.connectedAt).toBe('2026-11-01T00:00:00.000Z');
         expect(after.connection).toEqual((before as { connection: unknown }).connection);
+    });
+
+    it('a key this computer cannot save leaves the vault connected on its other computers', async () => {
+        const { plugin } = connectedHarness({}, { failConnectionSecretStorage: true });
+        const before = JSON.parse(JSON.stringify(plugin.settings.communityShare)) as Record<string, unknown>;
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(confirmAnswer(true));
+
+        await expect(confirmCommunityShareActivation(plugin as never, 'activation-token-from-website'))
+            .rejects.toMatchObject({ code: 'secret_storage_failed', message: expect.stringContaining('Your other computers stay connected') });
+
+        const urls = request.mock.calls.map(([options]) => (options as { url: string }).url);
+        expect(urls.some(url => url.endsWith('community-share-disconnect'))).toBe(false);
+        expect(plugin.settings.communityShare).toEqual(before);
+    });
+
+    it('a vault connected afresh whose key cannot be saved is disconnected again, as before', async () => {
+        const { plugin } = connectedHarness({}, { failConnectionSecretStorage: true });
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(confirmAnswer(false));
+
+        await expect(confirmCommunityShareActivation(plugin as never, 'activation-token-from-website'))
+            .rejects.toMatchObject({ code: 'secret_storage_failed' });
+
+        const urls = request.mock.calls.map(([options]) => (options as { url: string }).url);
+        expect(urls.some(url => url.endsWith('community-share-disconnect'))).toBe(true);
     });
 
     it('a vault connected afresh starts its settings over, as before', async () => {

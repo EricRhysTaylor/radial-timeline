@@ -487,6 +487,17 @@ describe('Another computer of the vault checks in once', () => {
         expect(timelineCatchUpDue()).toBe(false);
     });
 
+    it('a check-in refused while vault updates are paused goes again after Resume, at the same revision', async () => {
+        const h = await sentFromTheOtherComputer();
+        respondWith({ status: 409, body: { error: { code: 'vault_updates_paused', message: 'Paused.' }, paused_at: '2026-11-30T21:00:00.000Z', side: 'community' } });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        // Resumed on Community: the revision is still 3.
+        const request = respondWith({ body: answerAt(3) });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(timelineCalls(request)).toHaveLength(1);
+        expect(timelineCalls(request)[0]).toMatchObject({ check_in: true });
+    });
+
     it('a timeline shared again starts over at revision 1, and the computer checks in for it', async () => {
         const h = harness();
         // This computer saw the old timeline at revision 40.

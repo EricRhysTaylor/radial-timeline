@@ -467,6 +467,15 @@ export async function confirmCommunityShareActivation(
         if (priorSecret && priorSecret !== parsed.connection_secret) {
             await setSecret(plugin.app, secretId, priorSecret);
         }
+        // A computer added to the vault: disconnecting would stop the vault's
+        // other computers too. The unused key stays on Community, where the
+        // author removes it on My Share.
+        if (parsed.added_computer === true) {
+            throw new CommunityShareError(
+                'secret_storage_failed',
+                t('ui.communityShareClient.addedComputerSecretSaveFailed')
+            );
+        }
         await cleanupUnstoredConnection(plugin, parsed.connection_id, parsed.connection_secret);
         throw new CommunityShareError(
             'secret_storage_failed',
@@ -1881,12 +1890,14 @@ function needsCheckIn(standing: StandingHere, bookId: string, revision: number |
     return revision !== undefined && standing.seen[bookId] !== revision && standing.tried[bookId] !== revision;
 }
 
-/** Refusals that settle a check-in for its revision: asking again changes nothing. */
-const CHECK_IN_SETTLED: ReadonlySet<string> = new Set([
-    'timeline_check_in_differs',
-    'vault_updates_paused',
-    'timeline_edited_on_community',
-]);
+/**
+ * The one refusal that settles a check-in for its revision: Community's
+ * timeline isn't this one, and asking again at that revision changes nothing.
+ * A pause or an edit on Community is not settled: Resume, or the timeline
+ * coming back to the vault, leaves the revision as it was, and the check-in
+ * must go then.
+ */
+const CHECK_IN_SETTLED: ReadonlySet<string> = new Set(['timeline_check_in_differs']);
 
 /**
  * While this computer is behind on a book (Obsidian Sync still bringing it),

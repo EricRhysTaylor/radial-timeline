@@ -23,16 +23,16 @@ class ManualTimeModal extends ErtModal {
         let entry = '';
         let action: 'add' | 'clock' = 'add';
         // One row: label, choice, amount. It stacks on a narrow window (see scene-time-ruler.css).
-        const row = this.contentEl.createDiv({ cls: 'ert-time-assign__form' }).createDiv({ cls: 'ert-time-assign__row' });
-        const label = row.createEl('label', { cls: 'ert-time-assign__label', text: t('sceneTime.manual.choiceName') });
+        const row = this.contentEl.createDiv({ cls: 'ert-time-form' }).createDiv({ cls: 'ert-time-form__row' });
+        const label = row.createEl('label', { cls: 'ert-time-form__label', text: t('sceneTime.manual.choiceName') });
         const choice = new DropdownComponent(row)
             .addOption('add', t('sceneTime.manual.choiceAdd'))
             .addOption('clock', t('sceneTime.manual.choiceClock'))
             .setValue(action);
         const field = new TextComponent(row).setPlaceholder(t('sceneTime.manual.elapsedPlaceholder')).onChange(value => { entry = value; });
         field.inputEl.id = 'ert-time-assign-entry';
-        field.inputEl.addClass('ert-time-assign__entry');
-        choice.selectEl.addClass('ert-time-assign__choice');
+        field.inputEl.addClass('ert-time-form__entry');
+        choice.selectEl.addClass('ert-time-form__choice');
         label.htmlFor = field.inputEl.id;
         choice.onChange(value => {
             action = value === 'clock' ? 'clock' : 'add';

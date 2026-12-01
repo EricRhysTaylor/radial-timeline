@@ -2395,7 +2395,6 @@ export const fr: DeepPartial<TranslationKeys> = {
         },
         "modal": {
             "title": "Heure de la scène",
-            "subtitle": "La barre de repère vertical marque les phrases temporelles à côté de votre prose. Donnez une phrase incertaine telle que \"quelques minutes\" une durée fixe, puis confirmez Il doit inclure ce temps dans la barre de titre écoulée. Vos choix sont enregistrés pour cette scène, vous aidant à comparer le temps pris en compte dans la prose avec sa durée déclarée. Pour chronométrer l'action sans phrase de temps, cliquez sur la bande grise à côté de ce paragraphe et entrez son durée. Les marqueurs entre crochets bleus montrent ces affectations manuelles. Cette vérification est facultative.",
             "badge": "Vérification de l'heure facultative • {{scene}}",
             "summaryConfirmed": "{{elapsed}} Confirmé écoulé",
             "summaryEstimated": "~{{estimated}} Y compris les indices non confirmés",

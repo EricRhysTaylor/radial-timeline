@@ -19,6 +19,8 @@ export interface TimeCue {
     /** The amount and unit the prose wrote ("two weeks" → 2, 'wk'), so a marker can repeat them. */
     amount?: number;
     unit?: SpanUnit;
+    /** Spoken inside quotation marks ("Lunch at noon?"): a plan or a mention, so it moves nothing until the author confirms it. */
+    dialogue?: boolean;
     /** The schema-2 identity, shared by identical lines. */
     lineKey?: string;
     /** Lets a distinguishable occurrence keep its choice when the other copies are deleted. */
@@ -94,6 +96,45 @@ const numberWords: Record<string, number> = { a: 1, an: 1, zero: 0, one: 1, two:
     thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
     twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 const NUMBER_TAIL = new RegExp(`(?:${TENS}|hundred|thousand|million)(?:\\s+and)?[ \\t]+$`, 'i');
+
+const HOURS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+const HOUR_WORD = Object.keys(HOURS).join('|');
+const CLOCK_QUALIFIER = `o['’]clock|sharp|exactly|precisely|in the (?:morning|afternoon|evening)|at night|tonight`;
+const SPELLED_CLOCK = new RegExp(`\\b(?:at|by|until|till|around|about|after|before|past)\\s+(${HOUR_WORD})((?:[ \\t\\-‐‑]+(?:fifteen|thirty|forty[ \\t\\-‐‑]five))?)((?:\\s+(?:${CLOCK_QUALIFIER}))*)\\b`, 'gi');
+
+/** Inside an open quotation mark on this line: “…”, «…» or straight double quotes. */
+function insideDialogue(lineBefore: string): boolean {
+    let open = false;
+    for (const char of lineBefore) {
+        if (char === '“' || char === '«') open = true;
+        else if (char === '”' || char === '»') open = false;
+        else if (char === '"') open = !open;
+    }
+    return open;
+}
+
+/**
+ * A clock word's time of day. `ambiguous` when it names an hour without saying morning or evening ("at nine sharp"):
+ * `minutes` is then the morning reading, and the clock takes whichever of the two comes next.
+ */
+export function readClockQuote(quote: string): { minutes: number; ambiguous: boolean } | null {
+    const exact = parseCueClock(quote);
+    if (exact !== null) return { minutes: exact, ambiguous: false };
+    const match = new RegExp(`^(?:(?:at|by|until|till|around|about|after|before|past)\\s+)?(${HOUR_WORD})(?:[ \\t\\-‐‑]+(fifteen|thirty|forty[ \\t\\-‐‑]five))?(.*)$`, 'i').exec(quote.trim());
+    if (!match) return null;
+    const hour = HOURS[match[1].toLowerCase()] % 12;
+    const minute = !match[2] ? 0 : /^fif/i.test(match[2]) ? 15 : /^thi/i.test(match[2]) ? 30 : 45;
+    const rest = match[3].toLowerCase();
+    const morning = /in the morning/.test(rest);
+    const evening = /in the (?:afternoon|evening)|at night|tonight/.test(rest);
+    return { minutes: (hour + (evening ? 12 : 0)) * 60 + minute, ambiguous: !morning && !evening };
+}
+
+/** Where an ambiguous hour lands with no clock to follow: 7 to 11 in the morning, otherwise the afternoon or evening. */
+function guessHalf(minutes: number): number {
+    const hour = Math.floor(minutes / 60);
+    return hour >= 7 && hour <= 11 ? minutes : minutes + 720;
+}
 
 function readSpan(text: string): { minutes: number; amount: number; unit: SpanUnit } | null {
     const match = /^(.*?)\s+(seconds?|minutes?|hours?|days?|weeks?|months?|years?)$/i.exec(text);
@@ -185,7 +226,10 @@ export function scanSceneTime(source: string): SceneTimeScan {
     lines.forEach((line, index) => { if (line.trim()) proseLines.add(index); });
     const indices = Array.from(proseLines);
     const cues: TimeCue[] = [];
-    const patterns: Array<{ regex: RegExp; kind: CueKind; span?: boolean }> = [
+    const patterns: Array<{ regex: RegExp; kind: CueKind; span?: boolean; accept?: (match: RegExpExecArray, after: string) => boolean }> = [
+        // A spelled-out hour after a preposition: "at nine sharp", "by eleven," "until half past" is not one.
+        // Without a word like sharp or o'clock it counts only at the end of a clause ("arrived at two."), never "at two people".
+        { regex: SPELLED_CLOCK, kind: 'clock', accept: (match, after) => !!match[3]?.trim() || /^\s*(?:[,.;:!?)—–]|$)/.test(after) },
         { regex: new RegExp(`\\b(${SPAN})\\s+(?:(?:had|have|has)\\s+)?(?:passed|elapsed)\\s+since\\b`, 'gi'), kind: 'checkpoint', span: true },
         { regex: new RegExp(`\\b(${SPAN})\\s+(?:earlier|ago|before)\\b`, 'gi'), kind: 'backward', span: true },
         { regex: new RegExp(`\\b(${SPAN})\\s+(?:later|afterward|afterwards|on)\\b`, 'gi'), kind: 'advance', span: true },
@@ -208,6 +252,7 @@ export function scanSceneTime(source: string): SceneTimeScan {
             const before = text.slice(0, from);
             if (/[a-z0-9][-\u2010\u2011]$/i.test(before) || NUMBER_TAIL.test(before)) continue;
             if (cues.some(cue => cue.from < to && cue.to > from)) continue;
+            if (pattern.accept && !pattern.accept(match, text.slice(to, text.indexOf('\n', to) < 0 ? text.length : text.indexOf('\n', to)))) continue;
             const lineStart = source.lastIndexOf('\n', from - 1) + 1;
             const newline = source.indexOf('\n', to);
             const lineEnd = newline < 0 ? source.length : newline;
@@ -228,7 +273,8 @@ export function scanSceneTime(source: string): SceneTimeScan {
             const span = pattern.span ? readSpan(match[1]) : null;
             cues.push({ key: JSON.stringify([source.slice(lineStart, lineEnd), from - lineStart, match[0]]), from, to,
                 line: text.slice(0, from).split('\n').length - 1, quote: match[0], context, contextOffset: from - paragraphStart,
-                kind: pattern.kind, suggestedMinutes: span ? span.minutes : null, ...(span ? { amount: span.amount, unit: span.unit } : {}) });
+                kind: pattern.kind, suggestedMinutes: span ? span.minutes : null, ...(span ? { amount: span.amount, unit: span.unit } : {}),
+                ...(insideDialogue(source.slice(lineStart, from)) ? { dialogue: true } : {}) });
         }
     }
     cues.sort((a, b) => a.from - b.from);
@@ -268,8 +314,8 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
         let cueConflict = false;
         if (!decision) {
             pending++;
-            // Unconfirmed cues only estimate; backward references never advance the scene.
-            if (cue.suggestedMinutes !== null && cue.kind !== 'backward') {
+            // Unconfirmed cues only estimate; backward references and dialogue never advance the scene.
+            if (cue.suggestedMinutes !== null && cue.kind !== 'backward' && !cue.dialogue) {
                 if (cue.kind === 'checkpoint') estimate = Math.max(estimate, cue.suggestedMinutes);
                 else estimate += cue.suggestedMinutes;
             }
@@ -284,7 +330,8 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
             else { elapsed = decision.minutes; estimate = Math.max(estimate, decision.minutes); }
         }
         const resolved: ResolvedCue = { ...cue, decision, elapsed, estimated: estimate, conflict: cueConflict };
-        if (decision?.action === 'exclude') return resolved;
+        // A plan or a mention in dialogue leaves the clock where it is until the author confirms it.
+        if (decision?.action === 'exclude' || (cue.dialogue && !decision)) return resolved;
         if (cue.kind === 'backward' && !decision) {
             // A memory points back in time; the scene's clock stays where it was.
             if (clock !== null && cue.suggestedMinutes !== null) {
@@ -303,8 +350,14 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
             clock = clock === null ? decision.minutes : nextAt(clock, decision.minutes);
             estimatedClock = false;
         } else if (cue.kind === 'clock') {
-            const reading = parseCueClock(cue.quote);
-            clock = reading === null ? null : clock === null ? reading : nextAt(clock, reading);
+            const reading = readClockQuote(cue.quote);
+            if (!reading) clock = null;
+            else if (clock === null) clock = reading.ambiguous ? guessHalf(reading.minutes) : reading.minutes;
+            else {
+                const from = clock;
+                // "At nine" is whichever nine o'clock comes next.
+                clock = reading.ambiguous ? Math.min(nextAt(from, reading.minutes), nextAt(from, reading.minutes + 720)) : nextAt(from, reading.minutes);
+            }
             estimatedClock = true;
         } else if ((cue.kind === 'advance' || cue.kind === 'uncertain') && cue.suggestedMinutes !== null) {
             // Every key that shows an amount (+90m) moves the estimated clock, as it adds to the estimated total.
@@ -461,8 +514,10 @@ export function cueMarkerLabel(cue: ResolvedCue): string | null {
     if (cue.decision?.action === 'clock') return cue.kind === 'manual' ? `[${clockOfDay(cue.decision.minutes)}]` : clockOfDay(cue.decision.minutes);
     if (cue.kind === 'manual') return `[${elapsedLabel(cue.decision?.minutes ?? 0)}]`;
     if (cue.kind === 'clock' && (!cue.decision || cue.decision.action === 'exclude')) {
-        const reading = parseCueClock(cue.quote);
-        return reading === null ? cue.quote.trim().toLowerCase() : clockOfDay(reading);
+        // The time the clock landed on ("at nine" → 9p after an afternoon), else the words' own reading.
+        if (typeof cue.clockMinutes === 'number') return clockOfDay(cue.clockMinutes);
+        const reading = readClockQuote(cue.quote);
+        return reading === null ? cue.quote.trim().toLowerCase() : clockOfDay(reading.ambiguous ? guessHalf(reading.minutes) : reading.minutes);
     }
     const minutes = cue.decision?.action !== 'exclude' && cue.decision ? cue.decision.minutes : cue.suggestedMinutes;
     if (minutes === null) return null;

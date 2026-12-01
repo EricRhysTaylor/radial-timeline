@@ -2395,7 +2395,6 @@ export const es: DeepPartial<TranslationKeys> = {
         },
         "modal": {
             "title": "Tiempo de escena",
-            "subtitle": "La barra de referencia vertical marca frases de tiempo junto a su prosa. Dé una frase incierta como \"unos minutos\" una duración fija, luego confirme para incluir ese tiempo en el total transcurrido de la barra de título. Sus elecciones se guardan para esta escena, ayudándole a comparar el tiempo contabilizado en La prosa con su duración declarada. A la acción de tiempo sin una frase de tiempo, haga clic en la tira gris al lado de ese párrafo e ingrese su Duración. Los marcadores con corchetes azules muestran estas asignaciones manuales. Este cheque es opcional.",
             "badge": "Comprobación de tiempo opcional • {{scene}}",
             "summaryConfirmed": "{{elapsed}} Confirmado transcurrido",
             "summaryEstimated": "~{{estimated}} incluyendo señales no confirmadas",

@@ -2387,7 +2387,6 @@ export const de: DeepPartial<TranslationKeys> = {
         },
         modal: {
             title: 'Szenenzeit',
-            subtitle: 'Die senkrechte Hinweisleiste markiert Zeitangaben neben Ihrem Text. Geben Sie einer unbestimmten Angabe wie „a few minutes“ eine feste Dauer und bestätigen Sie sie, um diese Zeit in die verstrichene Gesamtzeit in der Titelleiste aufzunehmen. Ihre Entscheidungen werden für diese Szene gespeichert, damit Sie die im Text belegte Zeit mit der angegebenen Dauer vergleichen können. Um Handlung ohne Zeitangabe zu timen, klicken Sie auf den grauen Streifen neben dem Absatz und geben Sie die Dauer ein. Blaue Markierungen in eckigen Klammern zeigen diese manuellen Zuweisungen. Diese Prüfung ist optional.',
             badge: 'OPTIONALE ZEITPRÜFUNG • {{scene}}',
             summaryConfirmed: '{{elapsed}} bestätigt verstrichen',
             summaryEstimated: '~{{estimated}} einschließlich unbestätigter Hinweise',

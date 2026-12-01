@@ -167,25 +167,36 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
     scrollbar-width: thin;
 }
 .ert-ui .ert-time-assign__quote.is-clipped { mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent); }
-.ert-ui .ert-time-assign__form {
+.ert-ui .ert-time-form {
     container-type: inline-size;
     margin-top: var(--size-4-2);
 }
-.ert-ui .ert-time-assign__row {
+.ert-ui .ert-time-form__row {
     display: grid;
     grid-template-columns: max-content minmax(10em, max-content) minmax(8em, 1fr);
     align-items: center;
     gap: var(--ert-gap-sm) var(--ert-gap-md);
 }
-.ert-ui .ert-time-assign__label { white-space: nowrap; color: var(--text-normal); font-size: var(--font-ui-small); }
-.ert-ui .ert-time-assign__entry {
+/* A row with no choice: label and amount. */
+.ert-ui .ert-time-form__row.is-entry-only { grid-template-columns: max-content minmax(8em, 1fr); }
+.ert-ui .ert-time-form__label { white-space: nowrap; color: var(--text-normal); font-size: var(--font-ui-small); }
+.ert-ui .ert-time-form__entry {
     width: 100%;
     min-width: 0;
 }
+/* The review window's buttons, right-aligned under the row. */
+.ert-ui .ert-time-form__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--ert-gap-sm);
+    margin-top: var(--size-4-2);
+}
 /* A narrow window stacks the row: label, then choice, then amount, each full width. */
 @container (max-width: 440px) {
-    .ert-ui .ert-time-assign__row { grid-template-columns: minmax(0, 1fr); }
-    .ert-ui .ert-time-assign__choice { width: 100%; }
+    .ert-ui .ert-time-form__row,
+    .ert-ui .ert-time-form__row.is-entry-only { grid-template-columns: minmax(0, 1fr); }
+    .ert-ui .ert-time-form__choice { width: 100%; }
 }
 .ert-ui.ert-modal--scene-time-assign .ert-modal-actions { flex-wrap: wrap; }
 
@@ -199,9 +210,6 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
 .ert-ui .ert-time-legend { display: flex; gap: var(--ert-gap-md); flex-wrap: wrap; font-size: var(--font-ui-small); }
 .ert-ui .ert-time-legend-item { color: var(--ert-time-color); display: inline-flex; align-items: center; gap: var(--ert-gap-xs); }
 .ert-ui .ert-time-help { color: var(--text-muted); font-size: var(--font-ui-small); }
-.ert-ui .ert-time-contribution { flex-wrap: wrap; gap: var(--ert-gap-sm); }
-.ert-ui .ert-time-contribution .setting-item-control { flex-wrap: wrap; }
-.ert-ui .ert-time-contribution input { width: 120px; }
 
 .ert-ui .ert-time-backward-icon { display: inline-flex; width: 20px; height: 20px; flex-shrink: 0; }
 .ert-ui .ert-time-backward-icon svg { width: 20px; height: 20px; stroke-width: 2.5; }

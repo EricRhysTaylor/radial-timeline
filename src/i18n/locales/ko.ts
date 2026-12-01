@@ -2387,7 +2387,6 @@ export const ko: DeepPartial<TranslationKeys> = {
         },
         modal: {
             title: '장면 시간',
-            subtitle: '세로 단서 막대는 본문 옆에 시간 표현을 표시합니다. “a few minutes”처럼 불확실한 표현에 고정된 시간을 지정한 뒤 확정하면 그 시간이 제목 표시줄의 경과 시간 합계에 포함됩니다. 선택 내용은 이 장면에 저장되어, 본문에서 설명된 시간과 선언된 소요 시간을 비교하는 데 도움이 됩니다. 시간 표현이 없는 행동의 시간을 정하려면 해당 단락 옆의 회색 띠를 클릭하고 시간을 입력하세요. 파란색 대괄호 마커는 이러한 수동 지정을 나타냅니다. 이 점검은 선택 사항입니다.',
             badge: '선택적 시간 점검 • {{scene}}',
             summaryConfirmed: '확정된 경과 시간 {{elapsed}}',
             summaryEstimated: '미확정 단서 포함 ~{{estimated}}',

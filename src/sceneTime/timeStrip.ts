@@ -51,6 +51,64 @@ export function createCarryClock(parent: HTMLElement, carry: Carry, top?: number
     return clock;
 }
 
+/**
+ * Read, current and unread ticks for a scrolling view (Reading view, Writing Studio), as on the scene reader's rail:
+ * the paragraph at the reading line is current, those above it read, those below unread. At the end of the view the
+ * last tick is current.
+ */
+export function markReadingTicks(root: HTMLElement, readingLine: number, atEnd: boolean): void {
+    const ticks = Array.from(root.querySelectorAll<HTMLElement>('.ert-time-para-tick'));
+    if (!ticks.length) return;
+    let current = 0;
+    // A tick sits at the middle of its paragraph's first line, so a paragraph whose top has reached the line still counts.
+    ticks.forEach((tick, index) => { if (tick.getBoundingClientRect().top <= readingLine + 20) current = index; });
+    if (atEnd) current = ticks.length - 1;
+    ticks.forEach((tick, index) => {
+        tick.removeClass('is-plain');
+        tick.toggleClass('is-read', index < current);
+        tick.toggleClass('is-current', index === current);
+        tick.toggleClass('is-unread', index > current);
+    });
+}
+
+const followed = new WeakMap<HTMLElement, { update: () => void; stop: () => void; users: number }>();
+
+/**
+ * Keep the ticks inside `scroller` marked as it scrolls. Several strips in one view share one listener.
+ * Returns the update to call after drawing, and a release for when the strip goes away.
+ */
+export function followReading(scroller: HTMLElement, readingLine: () => number): { update: () => void; release: () => void } {
+    let entry = followed.get(scroller);
+    if (!entry) {
+        let frame = 0;
+        const win = scroller.ownerDocument.defaultView;
+        const mark = (): void => {
+            frame = 0;
+            markReadingTicks(scroller, readingLine(), scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2);
+        };
+        const update = (): void => { if (!frame && win) frame = win.requestAnimationFrame(mark); };
+        scroller.addEventListener('scroll', update, { passive: true });
+        entry = { update, stop: () => { scroller.removeEventListener('scroll', update); if (frame && win) win.cancelAnimationFrame(frame); }, users: 0 };
+        followed.set(scroller, entry);
+    }
+    const current = entry;
+    current.users++;
+    return {
+        update: current.update,
+        release: () => {
+            current.users--;
+            if (current.users > 0) return;
+            current.stop();
+            followed.delete(scroller);
+        },
+    };
+}
+
+/** The phrases the strip shows: an unconfirmed one in dialogue ("Lunch at noon?") stays in the review window only. */
+export function shownCues<T extends ResolvedCue>(cues: readonly T[]): T[] {
+    return cues.filter(cue => !(cue.dialogue && !cue.decision));
+}
+
 /** The scene's start day and year, under the first tick's clock: "Sat Mar 31 2085". */
 export function createStartDate(parent: HTMLElement, label: string, top?: number): HTMLElement {
     // The first tick's clock is where the scene starts, not a carried clock: show it solid.
@@ -123,9 +181,11 @@ export function drawRenderedStrip(strip: HTMLElement, options: {
     const rowHeight = first ? parseFloat(first.ownerDocument.defaultView?.getComputedStyle(first).lineHeight ?? '') || 24 : 24;
     strip.style.setProperty('--ert-time-row-h', `${rowHeight}px`); // SAFE: the prose's own line height sizes each strip row.
     const occurrences = new Map<string, number>();
+    // Occurrences count every phrase, so a hidden one in dialogue still keeps the next copy on its own words.
     const placed = options.cues.map(cue => {
         const occurrence = occurrences.get(cue.quote) ?? 0;
         occurrences.set(cue.quote, occurrence + 1);
+        if (!shownCues([cue]).length) return null;
         const rect = options.place(cue, occurrence)?.getBoundingClientRect();
         return rect ? { cue, top: rect.top - origin + rect.height / 2 - rowHeight / 2 } : null;
     }).filter((item): item is { cue: ResolvedCue; top: number } => item !== null);

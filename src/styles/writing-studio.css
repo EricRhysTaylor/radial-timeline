@@ -610,6 +610,18 @@
   padding-inline-end: calc(var(--ert-time-strip-w) + var(--size-4-8));
 }
 
+/* The sticky header also covers the strip's column, so ticks scroll away under it as the text does. */
+.ert-studio.has-time-strip .ert-studio__head::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: calc(var(--ert-time-strip-w) + var(--size-4-8));
+  background: inherit;
+  pointer-events: none;
+}
+
 .ert-studio__time-strip {
   position: absolute;
   top: 0;

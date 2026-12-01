@@ -2395,7 +2395,6 @@ export const vi: DeepPartial<TranslationKeys> = {
         },
         "modal": {
             "title": "thời gian cảnh",
-            "subtitle": "Thanh dấu hiệu dọc đánh dấu các cụm từ thời gian bên cạnh văn xuôi của bạn. Đưa ra một cụm từ không chắc chắn, chẳng hạn như “một vài phút” một khoảng thời gian cố định, sau đó xác nhận Nó bao gồm thời gian đó trong tổng số thanh tiêu đề đã trôi qua. Các lựa chọn của bạn được lưu cho cảnh này, giúp bạn so sánh thời gian được tính trong văn xuôi với thời lượng khai báo của nó. Để thời gian hành động mà không có cụm từ thời gian, hãy nhấp vào dải màu xám bên cạnh đoạn văn đó và nhập thời gian. Các điểm đánh dấu ngoặc màu xanh hiển thị các bài tập thủ công này. Kiểm tra này là tùy chọn.",
             "badge": "Kiểm tra thời gian tùy chọn • {{scene}}",
             "summaryConfirmed": "{{elapsed}} đã được xác nhận đã trôi qua",
             "summaryEstimated": "~ {{estimated}} bao gồm các tín hiệu chưa được xác nhận",

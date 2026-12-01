@@ -4,7 +4,7 @@ import type { SceneTimeService } from './SceneTimeService';
 import { clockBefore } from './model';
 import { openSceneLineTime } from './ManualTimeModal';
 import { SceneTimeModal } from './SceneTimeModal';
-import { drawRenderedStrip, lineKinds, stripClasses } from './timeStrip';
+import { drawRenderedStrip, followReading, lineKinds, stripClasses } from './timeStrip';
 import { t } from '../i18n';
 
 /** Find a rendered quote across emphasis/link text nodes without modifying prose. */
@@ -58,6 +58,7 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
     // Reading sections and Live Preview embeds share processors; the editor already has its own gutter.
     class ReadingRail extends MarkdownRenderChild {
         private rail: HTMLElement | undefined;
+        private follow: ReturnType<typeof followReading> | undefined;
         onload(): void {
             el.addClass('ert-time-reading-block');
             this.rail = el.createDiv({ cls: 'ert-time-reading-rail' });
@@ -108,6 +109,13 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
                     place: (cue, occurrence) => quoteRange(el, cue.quote, occurrence),
                     open: cue => review(cue.key),
                 });
+                // Read, current and unread ticks follow the scroll; the section joins its view once Obsidian attaches it.
+                const scroller = el.closest<HTMLElement>('.markdown-preview-view');
+                if (scroller && !this.follow) {
+                    this.follow = followReading(scroller, () => scroller.getBoundingClientRect().top + 8);
+                    this.register(() => { this.follow?.release(); this.follow = undefined; });
+                }
+                this.follow?.update();
             };
             const win = el.ownerDocument.defaultView;
             if (win) {

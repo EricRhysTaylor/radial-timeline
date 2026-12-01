@@ -36,6 +36,32 @@ describe('scene time clock: a scene shaped like Eric\'s "2 Repairing Char" (2026
     });
 });
 
+describe('scene time clock: dialogue and spelled-out hours (Eric, 2026-12-01)', () => {
+    it('leaves the clock alone for times spoken in dialogue until the author confirms one', () => {
+        const scan = scanSceneTime('By eleven, Holmes had found the line.\n\n“Lunch at noon?” Watson asked. “We leave in two hours.”\n\nForty minutes later they ate.');
+        const snapshot = resolveSceneTime(scan, {}, '2026-12-01T09:00:00');
+        expect(snapshot.cues.map(cue => [cue.quote, !!cue.dialogue])).toEqual([['By eleven', false], ['noon', true], ['in two hours', true], ['Forty minutes later', false]]);
+        expect(snapshot.cues.map(cue => cue.clockLabel)).toEqual(['11a', undefined, undefined, '11:40a']);
+        expect(snapshot.estimated).toBe(40);
+        const noon = scan.cues[1];
+        const confirmed = resolveSceneTime(scan, { [noon.key]: { action: 'clock', minutes: 720 } }, '2026-12-01T09:00:00');
+        expect(confirmed.cues.map(cue => cue.clockLabel)).toEqual(['11a', '12p', undefined, '12:40p']);
+    });
+    it('reads a spelled-out hour, taking whichever one comes next', () => {
+        const labels = (text: string, when: string) => resolveSceneTime(scanSceneTime(text), {}, when).cues.map(cue => [cueMarkerLabel(cue), cue.clockLabel]);
+        expect(labels('At nine sharp, Mara badged in.', '2026-12-01T08:30:00')).toEqual([['9a', '9a']]);
+        expect(labels('At nine sharp, Mara badged in.', '2026-12-01T15:00:00')).toEqual([['9p', '9p']]);
+        expect(labels('They met at half nine. The bell rang at nine in the evening.', '2026-12-01T08:00:00')).toEqual([['9p', '9p']]);
+        expect(labels('She left before ten.', '2026-12-01T08:00:00')).toEqual([['10a', '10a']]);
+        expect(labels('By eleven o’clock everything was ready.', '2026-12-01T08:00:00')).toEqual([['11a', '11a']]);
+        // No clock to follow: the morning for 7 to 11, otherwise the afternoon or evening.
+        expect(labels('At nine sharp, Mara badged in. At two, she ate.', '2026-12-01')).toEqual([['9a', '9a'], ['2p', '2p']]);
+    });
+    it('does not read a count as an hour', () => {
+        expect(scanSceneTime('She smiled at two people. He arrived at one point. They voted by nine votes.').cues).toHaveLength(0);
+    });
+});
+
 describe('scene time clock and units', () => {
     const when = '2026-12-01T09:00:00';
     it('runs a clock from the When time, keyed to the prose', () => {

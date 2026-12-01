@@ -6,7 +6,7 @@ import { clockBefore, type ResolvedCue, type SceneTimeSnapshot } from './model';
 import type { SceneTimeService } from './SceneTimeService';
 import { openSceneLineTime } from './ManualTimeModal';
 import { SceneTimeModal } from './SceneTimeModal';
-import { createCarryClock, createParagraphTick, createStartDate, createTimeKey, keyClock, lineKinds, stripClasses, type Carry, type TickState } from './timeStrip';
+import { createCarryClock, createParagraphTick, createStartDate, createTimeKey, keyClock, lineKinds, shownCues, stripClasses, type Carry, type TickState } from './timeStrip';
 import type { ReaderMark } from '../timetable/readerRail';
 import { t } from '../i18n';
 
@@ -145,7 +145,7 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
             const number = view.state.doc.lineAt(line.from).number - 1;
             if (!snapshot.proseLines.has(number)) return null;
             const tickState: TickState = number === plugin.cursor ? 'current' : number < plugin.cursor ? 'read' : 'unread';
-            return new Marker(snapshot.cues.filter(cue => cue.line === number), plugin.kinds.get(number) ?? 'paragraph',
+            return new Marker(shownCues(snapshot.cues.filter(cue => cue.line === number)), plugin.kinds.get(number) ?? 'paragraph',
                 number === snapshot.firstLine || number === snapshot.lastLine, tickState, clockBefore(snapshot, number),
                 line.from, number === snapshot.firstLine ? snapshot.clock.startDateLabel : null);
         },

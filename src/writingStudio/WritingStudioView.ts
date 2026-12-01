@@ -40,7 +40,7 @@ import { actStarts, beatAt, beatsInScene, buildOutline, buildStudioBook, chapter
 import { buildStudioWheel, wheelSubplotOrder, type StudioWheelHandle } from './studioWheel';
 import { SceneTimeModal } from '../sceneTime/SceneTimeModal';
 import { quoteRange } from '../sceneTime/readingRuler';
-import { drawRenderedStrip, storyTimeSpan, stripClasses, type StripBlock } from '../sceneTime/timeStrip';
+import { drawRenderedStrip, followReading, storyTimeSpan, stripClasses, type StripBlock } from '../sceneTime/timeStrip';
 import { paragraphMarkKind } from '../timetable/readerRail';
 
 interface StudioState {
@@ -83,6 +83,8 @@ export class WritingStudioView extends ItemView {
     private pendingScenePath: string | null = null;
     private loadToken = 0;
     private rendered = new Map<number, RenderedScene>();
+    /** Re-marks the Scene time ticks read, current or unread after the strips change. */
+    private timeFollow: () => void = () => {};
     /** Listeners on controls inside a region that is rebuilt; replaced with the region. */
     private regionEvents = new Map<'head' | 'details' | 'text', Component>();
     private range = { first: 0, last: -1 };
@@ -302,6 +304,10 @@ export class WritingStudioView extends ItemView {
     }
 
     private registerLiveUpdates(): void {
+        // Scene time ticks: read above the header's line, the paragraph under it current, unread below.
+        const follow = followReading(this.mainEl, () => this.headEl.getBoundingClientRect().bottom);
+        this.timeFollow = follow.update;
+        this.register(follow.release);
         // Scene time strips follow the author's decisions and the column's width.
         if (this.plugin.sceneTime) this.register(this.plugin.sceneTime.subscribe(() => { this.redrawTimeStrips(); this.renderDetails(); }));
         const win = this.contentEl.ownerDocument.defaultView;
@@ -680,6 +686,7 @@ export class WritingStudioView extends ItemView {
             place: (cue, occurrence) => quoteRange(entry.prose, cue.quote, occurrence),
             open: cue => new SceneTimeModal(service, file, () => source, cue.key).open(),
         });
+        this.timeFollow();
     }
 
     /** Room beside the reading column for the strips, sized by the "Time notation shows" setting. */

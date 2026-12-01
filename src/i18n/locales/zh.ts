@@ -2389,7 +2389,6 @@ export const zh: DeepPartial<TranslationKeys> = {
         },
         modal: {
             title: '场景时间',
-            subtitle: '竖向线索栏在正文旁标出时间短语。为“a few minutes”这类不确定的短语指定固定时长，确认后即可将该时间计入标题栏的经过时间总计。您的选择会保存在此场景中，帮助您比较正文中交代的时间与其声明的时长。若要为没有时间短语的动作计时，请点击该段落旁的灰色条并输入时长。蓝色方括号标记表示这些手动指定。此项检查为可选。',
             badge: '可选时间检查 • {{scene}}',
             summaryConfirmed: '已确认经过 {{elapsed}}',
             summaryEstimated: '含未确认线索 ~{{estimated}}',

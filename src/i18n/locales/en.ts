@@ -2328,7 +2328,7 @@ export const en = {
         },
         modal: {
             title: 'Scene time',
-            subtitle: 'The vertical time notation bar marks time phrases beside your prose. Give an uncertain phrase such as “a few minutes” a fixed duration, then confirm it to include that time in the title-bar elapsed total. Your choices are saved for this scene, helping you compare the time accounted for in the prose with its declared duration. To time action without a time phrase, click the gray strip beside that paragraph and enter its duration. Blue bracketed markers show these manual assignments. This check is optional.',
+            subtitle: 'Each time phrase in this scene, and what it counts as. Confirm one to count its time in the title bar, or give a vague phrase such as “a few minutes” an amount. Times spoken in dialogue count only once you confirm them. To set the time at a paragraph with no time phrase, click the tick beside it. This check is optional.',
             badge: 'OPTIONAL TIME CHECK • {{scene}}',
             summaryConfirmed: '{{elapsed}} confirmed elapsed',
             summaryEstimated: '~{{estimated}} including unconfirmed cues',

@@ -15,8 +15,8 @@
  *    commit (GitHub release bodies don't resolve relative paths). A patch may
  *    carry up to 5 too.
  *
- * 3. Every What's new item was checked in Obsidian Test (Decision 2026-12-01, "Every change has a check
- *    before it ships"): docs/releases/checked-<version>.md has a line for each item's bold label,
+ * 3. Every item in the notes, What's new and Fixes alike, was checked in Obsidian Test (Decision 2026-12-01,
+ *    "Every change has a check before it ships"): docs/releases/checked-<version>.md has a line for each item's bold label,
  *    naming at least one screenshot that exists and what it was compared with:
  *      - **Word export:** Command Center/Agent Runs/2026-12-01 x/word.png — compared with the approved mockup
  *    Paths are relative to the workspace (~/Documents/Radial Timeline LLC) or to this repo.
@@ -50,7 +50,8 @@ if (!body.trim()) {
     let section = '';
     let itemsOutsideFixes = 0;
     for (const line of body.split('\n')) {
-        const heading = /^###\s+(.*)/.exec(line);
+        // "## Fixes" (the release-notes guide's format) and "### Fixes" (older drafts) both count.
+        const heading = /^#{2,3}\s+(.*)/.exec(line);
         if (heading) { section = heading[1].trim(); continue; }
         if (/^- /.test(line) && !/^fix/i.test(section)) itemsOutsideFixes++;
     }
@@ -84,15 +85,13 @@ if (!body.trim()) {
         }
     }
 
-    // 3. Each What's new item was checked in Obsidian Test and compared with what Eric approved.
+    // 3. Every item, What's new and Fixes alike, was checked in Obsidian Test and compared with what Eric
+    //    approved (Eric, 2026-12-01: "All touched surfaces must be tested"; a fix round has no What's new).
     const labelOf = (line) => /^- \*\*([^*]+?):?\*\*/.exec(line)?.[1].replace(/:$/, '').trim().toLowerCase() ?? null;
-    let heading = '';
     const items = [];
     for (const line of body.split('\n')) {
-        const h = /^#{2,3}\s+(.*)/.exec(line);
-        if (h) { heading = h[1].trim(); continue; }
         const label = labelOf(line);
-        if (label && !/^fix/i.test(heading)) items.push(label);
+        if (label) items.push(label);
     }
     if (items.length > 0) {
         const checkedPath = `docs/releases/checked-${version}.md`;

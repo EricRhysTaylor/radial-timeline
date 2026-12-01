@@ -86,7 +86,7 @@ name, PASS or FAIL and its counts, and nothing else.
 
 **How to write them:** [release-notes-guide.md](release-notes-guide.md) gives the format, the wording and the screenshot steps, set with Eric on 2026-12-01 for 8.6.0. It covers Editorialist too. The rules below are what the scripts enforce.
 
-**Every What's new item is checked in Obsidian Test first** (Decision `Command Center/Decisions/2026-12-01 Every change has a check before it ships.md`). Before the release, write `docs/releases/checked-<version>.md` with one line per What's new item, using its bold label from the notes:
+**Every item in the notes is checked in Obsidian Test first**, What's new and Fixes alike (Decision `Command Center/Decisions/2026-12-01 Every change has a check before it ships.md`). Before the release, write `docs/releases/checked-<version>.md` with one line per item, using its bold label from the notes:
 
 ```markdown
 - **Word export:** Command Center/Agent Runs/2026-12-02 Word export check/dark.png, …/light.png — compared with the mockup Eric approved

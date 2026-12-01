@@ -43,18 +43,6 @@ export class SceneTimeModal extends ErtModal {
             if (state === 'backward') setIcon(item.createSpan({ cls: 'ert-time-backward-icon' }), 'undo-2');
             item.createSpan({ text: label });
         }
-        if (snapshot.duration) {
-            const key = summary.createDiv({ cls: 'ert-time-legend' });
-            for (const [swatches, label] of [[['line'], t('sceneTime.legend.declaredDuration')], [['over', 'provisional'], t('sceneTime.legend.durationOver')],
-                [['arrow', 'arrow-unquantified'], t('sceneTime.legend.durationShort')]] as const) {
-                const item = key.createSpan({ cls: 'ert-time-legend-item' });
-                for (const swatch of swatches) {
-                    const mark = item.createSpan({ cls: `ert-time-duration-key ert-time-duration-key-${swatch}` });
-                    if (swatch.startsWith('arrow')) setIcon(mark, 'arrow-down');
-                }
-                item.createSpan({ text: label });
-            }
-        }
         const eligible = snapshot.cues.filter(cue => !cue.decision && cue.suggestedMinutes !== null
             && (cue.kind === 'advance' || cue.kind === 'checkpoint'));
         new Setting(summary).setName(t('sceneTime.modal.confirmAllName'))

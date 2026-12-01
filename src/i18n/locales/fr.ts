@@ -2436,8 +2436,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "uncertain": "Incertain / Horloge",
             "backward": "Arriéré",
             "excluded": "Exclu",
-            "declaredDuration": "Durée déclarée",
-            "durationShort": "Prose échoue · Gris sans phrases de temps"
         },
         "cue": {
             "conflict": "Le point de contrôle est plus tôt que le temps écoulé confirmé. Examinez la séquence.",
@@ -2457,9 +2455,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "clickToReview": "Cliquez pour revoir",
             "storyClock": "Horloge d'histoire {{clock}}",
             "estimatedStoryClock": "Horloge d'histoire estimée {{clock}}",
-            "durationUsedUp": "Durée {{duration}} utilisé ici · Les signaux de temps continuent à {{reached}}",
-            "durationShortfall": "Durée {{duration}} · Les signaux de temps atteignent {{reached}} · {{missing}} Non pris en compte dans la prose",
-            "durationUnquantified": "Durée {{duration}} · Aucune phrase temporelle ne le quantifie pour le moment ; La prose peut utiliser le temps sans le nommer",
             "sceneStart": "Démarrage de la scène · écoulé 0",
             "sceneEnd": "Dernière prose · Fin de scène"
         },

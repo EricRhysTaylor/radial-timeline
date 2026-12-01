@@ -2436,8 +2436,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "uncertain": "không chắc chắn / đồng hồ",
             "backward": "Ngược",
             "excluded": "Loại trừ",
-            "declaredDuration": "Thời lượng khai báo",
-            "durationShort": "Văn xuôi ngắn · màu xám không có cụm từ thời gian"
         },
         "cue": {
             "conflict": "Điểm kiểm tra sớm hơn thời gian đã qua xác nhận. xem lại trình tự.",
@@ -2457,9 +2455,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "clickToReview": "Bấm để xem lại",
             "storyClock": "Đồng hồ câu chuyện {{clock}}",
             "estimatedStoryClock": "Đồng hồ câu chuyện ước tính {{clock}}",
-            "durationUsedUp": "Thời lượng {{duration}} đã sử dụng ở đây · Dấu hiệu thời gian tiếp tục đến {{reached}}",
-            "durationShortfall": "thời gian {{duration}} · tín hiệu thời gian đạt {{reached}} · {{missing}} không được tính trong văn xuôi",
-            "durationUnquantified": "thời lượng {{duration}} · Không có cụm từ thời gian định lượng nó; Văn xuôi có thể sử dụng thời gian mà không cần đặt tên cho nó",
             "sceneStart": "cảnh bắt đầu · đã trôi qua 0",
             "sceneEnd": "Văn xuôi cuối cùng · Kết thúc cảnh"
         },

@@ -50,6 +50,8 @@ export interface SceneClock {
     base: Date | null;
     start: number | null;
     startLabel: string | null;
+    /** The When day, abbreviated with its year, for the first tick: "Sat Mar 31 2085". Null without a When date. */
+    startDateLabel: string | null;
     /** The clock after the last cue: where the prose has reached. */
     end: number | null;
     endLabel: string | null;
@@ -80,17 +82,6 @@ export interface SceneDurationTrack {
     quantified: boolean;
     /** First cue whose provisional running total passes the declared duration; set only when over. */
     stop: { line: number; from: number; key: string } | null;
-}
-/** The stretch of the duration line beside prose lines first..last. */
-export interface DurationSegment {
-    status: SceneDurationTrack['status'];
-    planned: number;
-    reached: number;
-    confirmed: boolean;
-    /** The cue where the line stops, when it lies in this stretch. */
-    stop: { from: number; key: string } | null;
-    /** Down arrow beside the last prose line when the prose falls short. */
-    arrow: 'shortfall' | 'unquantified' | null;
 }
 
 const ONES = 'one|two|three|four|five|six|seven|eight|nine';
@@ -315,7 +306,8 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
             const reading = parseCueClock(cue.quote);
             clock = reading === null ? null : clock === null ? reading : nextAt(clock, reading);
             estimatedClock = true;
-        } else if (cue.kind === 'advance' && cue.suggestedMinutes !== null) {
+        } else if ((cue.kind === 'advance' || cue.kind === 'uncertain') && cue.suggestedMinutes !== null) {
+            // Every key that shows an amount (+90m) moves the estimated clock, as it adds to the estimated total.
             if (clock !== null) clock += cue.suggestedMinutes;
             estimatedClock = true;
         } else if (cue.kind === 'checkpoint' && cue.suggestedMinutes !== null) {
@@ -329,6 +321,7 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
         return resolved;
     });
     const sceneClock: SceneClock = { base, start: startMinutes, startLabel: startMinutes === null ? null : storyClockLabel(startMinutes, base),
+        startDateLabel: base ? base.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).replace(/,/g, '') : null,
         end: clock, endLabel: clock === null ? null : storyClockLabel(clock, base),
         endEstimated: cues.some(cue => cue.clockMinutes !== undefined && cue.clockEstimated) };
     return { ...scan, cues, elapsed, estimated: estimate, confirmed, pending, conflict, duration: durationTrack(cues, elapsed, estimate, duration), clock: sceneClock };
@@ -402,15 +395,6 @@ function durationTrack(cues: ResolvedCue[], elapsed: number, estimate: number, d
         stop: stop ? { line: stop.line, from: stop.from, key: stop.key } : null };
 }
 
-/** Null once the prose has already run past the declared duration before this stretch. */
-export function durationSegment(snapshot: SceneTimeSnapshot, first: number, last: number): DurationSegment | null {
-    const track = snapshot.duration;
-    if (!track || (track.stop && track.stop.line < first)) return null;
-    const holdsEnd = first <= snapshot.lastLine && snapshot.lastLine <= last;
-    return { status: track.status, planned: track.planned, reached: track.reached, confirmed: track.confirmed,
-        stop: track.stop && track.stop.line <= last ? { from: track.stop.from, key: track.stop.key } : null,
-        arrow: track.status === 'short' && holdsEnd ? (track.quantified ? 'shortfall' : 'unquantified') : null };
-}
 
 const oneDecimal = (value: number): string => String(Number(value.toFixed(1)));
 

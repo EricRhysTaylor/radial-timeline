@@ -95,6 +95,20 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
     opacity: .7;
 }
 
+.ert-time-carry.is-start { color: var(--text-normal); opacity: 1; }
+
+/* The scene's start day and year, small, under the first tick's clock. */
+.ert-time-start-date {
+    position: absolute;
+    left: calc(var(--ert-time-key-w) + var(--ert-time-tick-w));
+    top: calc(var(--ert-time-at, 0px) + var(--ert-time-row-h) - 4px);
+    font-size: 10px;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: var(--text-muted);
+    pointer-events: none;
+}
+
 /* Note editor: the strip is the gutter after the text. */
 .ert-ui .cm-gutter.ert-time-gutter { background: transparent; overflow: visible; }
 .ert-ui.ert-time-gutters {
@@ -128,54 +142,6 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
     pointer-events: auto;
     cursor: pointer;
 }
-
-/* Declared YAML Duration: one quiet line just left of the ticks, broken between paragraphs.
-   It never changes color: the only signal is a single mark where the duration runs out (or an arrow when the prose falls short). */
-.ert-time-duration {
-    position: absolute;
-    left: calc(var(--ert-time-key-w) + 1px);
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    background: var(--text-faint);
-    opacity: .6;
-    pointer-events: none;
-}
-.ert-time-duration.ert-time-duration-stop { bottom: auto; height: var(--ert-time-duration-stop, 0px); }
-/* Where the duration is used up: solid once confirmed time alone runs past it, hollow until then. */
-.ert-time-duration-cap {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    width: 10px;
-    height: 4px;
-    margin-top: -4px;
-    box-sizing: border-box;
-    background: var(--color-yellow);
-    pointer-events: auto;
-    cursor: pointer;
-}
-.ert-time-duration-provisional .ert-time-duration-cap { background: transparent; border: 1px solid var(--color-yellow); }
-.ert-time-duration-cap::after { content: ''; position: absolute; inset: -5px -2px; }
-.ert-time-duration-arrow {
-    position: absolute;
-    top: 100%;
-    left: -6px;
-    display: flex;
-    color: var(--text-error);
-    pointer-events: auto;
-    cursor: pointer;
-}
-.ert-time-duration-arrow svg { width: 14px; height: 14px; stroke-width: 3; }
-.ert-time-duration-arrow.ert-time-duration-arrow-unquantified { color: var(--text-faint); }
-
-.ert-ui .ert-time-duration-key { display: inline-flex; flex-shrink: 0; }
-.ert-ui .ert-time-duration-key-line { width: 3px; height: 14px; background: var(--text-faint); }
-.ert-ui .ert-time-duration-key-over { align-self: center; width: 10px; height: 4px; background: var(--color-yellow); }
-.ert-ui .ert-time-duration-key-provisional { align-self: center; width: 10px; height: 4px; box-sizing: border-box; border: 1px solid var(--color-yellow); }
-.ert-ui .ert-time-duration-key-arrow { color: var(--text-error); }
-.ert-ui .ert-time-duration-key-arrow-unquantified { color: var(--text-faint); }
-.ert-ui .ert-time-duration-key svg { width: 14px; height: 14px; stroke-width: 3; }
 
 .ert-ui .ert-time-cue { border-left: 3px solid var(--ert-time-color); }
 .ert-ui .ert-time-selected { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }

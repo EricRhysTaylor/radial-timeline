@@ -1,8 +1,7 @@
 import { setTooltip } from '../utils/domTooltip';
 import { MarkdownRenderChild, MarkdownView, TFile, type MarkdownPostProcessorContext } from 'obsidian';
 import type { SceneTimeService } from './SceneTimeService';
-import { createDurationLine } from './editorRuler';
-import { clockBefore, durationSegment } from './model';
+import { clockBefore } from './model';
 import { openSceneLineTime } from './ManualTimeModal';
 import { SceneTimeModal } from './SceneTimeModal';
 import { drawRenderedStrip, lineKinds, stripClasses } from './timeStrip';
@@ -105,15 +104,10 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
                     carry: clockBefore(current, section!.lineStart),
                     capFirst: prose.includes(current.firstLine),
                     capLast: prose.includes(current.lastLine),
+                    startDate: current.clock.startDateLabel,
                     place: (cue, occurrence) => quoteRange(el, cue.quote, occurrence),
                     open: cue => review(cue.key),
                 });
-                const segment = durationSegment(current, section!.lineStart, section!.lineEnd);
-                const durationLine = segment && createDurationLine(this.rail, segment, review);
-                const stop = segment?.stop;
-                const stopKey = stop && this.rail.querySelector<HTMLElement>(`.ert-time-marker[data-cue-from="${stop.from}"]`);
-                const stopTop = stopKey ? parseFloat(stopKey.style.getPropertyValue('--ert-time-at')) : NaN;
-                if (durationLine && Number.isFinite(stopTop)) durationLine.style.setProperty('--ert-time-duration-stop', `${Math.max(0, stopTop)}px`); // SAFE: duration line ends at its rendered stop cue.
             };
             const win = el.ownerDocument.defaultView;
             if (win) {

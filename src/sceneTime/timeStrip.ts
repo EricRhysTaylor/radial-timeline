@@ -51,6 +51,15 @@ export function createCarryClock(parent: HTMLElement, carry: Carry, top?: number
     return clock;
 }
 
+/** The scene's start day and year, under the first tick's clock: "Sat Mar 31 2085". */
+export function createStartDate(parent: HTMLElement, label: string, top?: number): HTMLElement {
+    // The first tick's clock is where the scene starts, not a carried clock: show it solid.
+    parent.querySelector('.ert-time-carry')?.addClass('is-start');
+    const date = parent.createSpan({ cls: 'ert-time-start-date', text: label });
+    if (top !== undefined) date.style.setProperty('--ert-time-at', `${top}px`); // SAFE: measured paragraph position in a reading surface.
+    return date;
+}
+
 /** The clock text a phrase shows beside its key: the new time when it moves the clock, or the moment a memory points to. */
 export function keyClock(cue: ResolvedCue): string {
     const backward = cue.kind === 'backward' && !cue.decision;
@@ -103,6 +112,8 @@ export function drawRenderedStrip(strip: HTMLElement, options: {
     carry: Carry;
     capFirst: boolean;
     capLast: boolean;
+    /** The scene's start day and year, shown under the first block's clock when `capFirst`. */
+    startDate: string | null;
     place: (cue: ResolvedCue, occurrence: number) => Range | null;
     open: (cue: ResolvedCue) => void;
 }): void {
@@ -131,6 +142,7 @@ export function drawRenderedStrip(strip: HTMLElement, options: {
         const cap = (index === 0 && options.capFirst) || (index === options.blocks.length - 1 && options.capLast);
         createParagraphTick(strip, block.kind, cap, 'plain', top);
         if (!inside.some(item => keyClock(item.cue))) createCarryClock(strip, carry, top);
+        if (index === 0 && options.capFirst && options.startDate) createStartDate(strip, options.startDate, top);
         const lanes = new Map<number, number>();
         for (const item of inside) {
             const row = Math.round(item.top);

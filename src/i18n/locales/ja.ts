@@ -2429,8 +2429,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             uncertain: '不確定 / 時刻',
             backward: '過去',
             excluded: '除外',
-            declaredDuration: '宣言された所要時間',
-            durationShort: '本文が不足 · 時間表現がなければ灰色',
         },
         cue: {
             conflict: 'チェックポイントが確定済みの経過時間より前にあります。順序を確認してください。',
@@ -2450,9 +2448,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             clickToReview: 'クリックして確認',
             storyClock: '物語の時刻 {{clock}}',
             estimatedStoryClock: '推定される物語の時刻 {{clock}}',
-            durationUsedUp: '所要時間 {{duration}} はここで使い切られます · 時間キューは {{reached}} まで続きます',
-            durationShortfall: '所要時間 {{duration}} · 時間キューは {{reached}} に到達 · {{missing}} は本文で示されていません',
-            durationUnquantified: '所要時間 {{duration}} · まだ数値化する時間表現がありません。本文は時間を明示せずに時間を使うことがあります',
             sceneStart: 'シーン開始 · 経過 0',
             sceneEnd: '本文の最後 · シーン終了',
         },

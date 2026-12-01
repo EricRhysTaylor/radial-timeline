@@ -2428,8 +2428,6 @@ export const de: DeepPartial<TranslationKeys> = {
             uncertain: 'Unsicher / Uhrzeit',
             backward: 'Rückwärts',
             excluded: 'Ausgeschlossen',
-            declaredDuration: 'Angegebene Dauer',
-            durationShort: 'Text bleibt darunter · grau ohne Zeitangaben',
         },
         cue: {
             conflict: 'Kontrollpunkt liegt vor der bestätigten verstrichenen Zeit. Prüfen Sie die Reihenfolge.',
@@ -2449,9 +2447,6 @@ export const de: DeepPartial<TranslationKeys> = {
             clickToReview: 'Zum Prüfen klicken',
             storyClock: 'Erzähluhr {{clock}}',
             estimatedStoryClock: 'Geschätzte Erzähluhr {{clock}}',
-            durationUsedUp: 'Dauer {{duration}} hier aufgebraucht · Zeithinweise reichen bis {{reached}}',
-            durationShortfall: 'Dauer {{duration}} · Zeithinweise erreichen {{reached}} · {{missing}} im Text nicht belegt',
-            durationUnquantified: 'Dauer {{duration}} · noch keine Zeitangaben beziffern sie; Text kann Zeit verbrauchen, ohne sie zu nennen',
             sceneStart: 'Szenenbeginn · verstrichen 0',
             sceneEnd: 'Letzter Text · Ende der Szene',
         },

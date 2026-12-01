@@ -1,8 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { clockBefore, clockOfDay, cueMarkerLabel, cueState, durationSegment, elapsedLabel, maskNonProse, parseClockText, resolveSceneTime, scanSceneTime, storyClockLabel, type TimeDecision } from './model';
+import { clockBefore, clockOfDay, cueMarkerLabel, cueState, elapsedLabel, maskNonProse, parseClockText, resolveSceneTime, scanSceneTime, storyClockLabel, type TimeDecision } from './model';
 
 const weekday = (date: string): string => new Date(`${date}T12:00:00`).toLocaleDateString([], { weekday: 'short' });
 const monthDay = (date: string): string => new Date(`${date}T12:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' });
+
+describe('scene time clock: a scene shaped like Eric\'s "2 Repairing Char" (2026-12-01 bug)', () => {
+    // When 9 pm; a vague "Ninety minutes to the concert" showed +90m but the clock stayed on 9p to the end.
+    const source = [
+        'The fire had burned low when Holmes set down his pipe.',
+        '“You have been watching the clock,” he said.',
+        'Ninety minutes to the concert. The clock on the mantel ticked.',
+        'Holmes fetched his violin, then thought better of it.',
+        'A second later, a knock came at the door.',
+        'Then the cab, and then a week in which every paper carried the story.',
+    ].join('\n\n');
+    const snapshot = resolveSceneTime(scanSceneTime(source), {}, '2085-03-31T21:00:00', '35 min');
+    it('moves the clock past every key that shows an amount', () => {
+        expect(snapshot.cues.map(cue => [cueMarkerLabel(cue), cue.clockLabel])).toEqual([
+            ['+90m', '10:30p'], ['+1s', '10:30p'], ['+1wk', `${monthDay('2085-04-07')} 10:30p`],
+        ]);
+        for (const cue of snapshot.cues) {
+            if (cueMarkerLabel(cue)?.startsWith('+') && (cue.suggestedMinutes ?? 0) >= 1) expect(cue.clockMoves).toBe(true);
+        }
+    });
+    it('carries the moved clock to the paragraphs after it', () => {
+        expect(clockBefore(snapshot, 0)).toEqual({ label: '9p', estimated: false });
+        expect(clockBefore(snapshot, 6)).toEqual({ label: '10:30p', estimated: true });
+        expect(snapshot.clock).toMatchObject({ startLabel: '9p', endEstimated: true });
+    });
+    it('names the start day and year for the first tick', () => {
+        const expected = new Date('2085-03-31T12:00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).replace(/,/g, '');
+        expect(snapshot.clock.startDateLabel).toBe(expected);
+        expect(snapshot.clock.startDateLabel).toContain('2085');
+        expect(resolveSceneTime(scanSceneTime('Prose.'), {}, undefined).clock.startDateLabel).toBeNull();
+    });
+});
 
 describe('scene time clock and units', () => {
     const when = '2026-12-01T09:00:00';
@@ -280,7 +312,7 @@ describe('author controlled elapsed time', () => {
     });
 });
 
-describe('declared duration line', () => {
+describe('declared duration check (title bar)', () => {
     const source = 'Two hours later, she arrives.\n\nShe sleeps for six hours.\n\nThe ship docks.';
     it('stops at the first cue whose running total passes the declared duration', () => {
         const scan = scanSceneTime(source);
@@ -288,9 +320,6 @@ describe('declared duration line', () => {
         expect(snapshot.cues.map(cue => cue.estimated)).toEqual([120, 480]);
         expect(snapshot.duration).toEqual({ planned: 180, reached: 480, status: 'over', confirmed: false, quantified: true,
             stop: { line: 2, from: scan.cues[1].from, key: scan.cues[1].key } });
-        expect(durationSegment(snapshot, 0, 0)).toMatchObject({ status: 'over', stop: null, arrow: null });
-        expect(durationSegment(snapshot, 2, 2)).toMatchObject({ status: 'over', stop: { from: scan.cues[1].from, key: scan.cues[1].key } });
-        expect(durationSegment(snapshot, 4, 4)).toBeNull();
     });
     it('turns solid only once confirmed time alone runs past the declared duration', () => {
         const scan = scanSceneTime(source);
@@ -300,21 +329,17 @@ describe('declared duration line', () => {
             [scan.cues[1].key]: { action: 'add', minutes: 360 } }, undefined, '3 hours');
         expect(both.duration).toMatchObject({ status: 'over', confirmed: true });
     });
-    it('runs the full rail and ends in a shortfall arrow at the last prose line when the prose falls short', () => {
+    it('falls short when the prose accounts for less than the declared duration', () => {
         const snapshot = resolveSceneTime(scanSceneTime(source), {}, undefined, '10 hours');
         expect(snapshot.duration).toMatchObject({ status: 'short', stop: null });
-        expect(durationSegment(snapshot, 0, 0)).toMatchObject({ status: 'short', stop: null, arrow: null });
-        expect(durationSegment(snapshot, 4, 4)).toMatchObject({ planned: 600, reached: 480, arrow: 'shortfall' });
     });
-    it('marks the arrow unquantified when no time phrase measures the scene', () => {
+    it('knows when no time phrase measures the scene', () => {
         const snapshot = resolveSceneTime(scanSceneTime('She waits by the airlock.\n\nNobody speaks.'), {}, undefined, '2 hours');
         expect(snapshot.duration).toMatchObject({ status: 'short', quantified: false });
-        expect(durationSegment(snapshot, 2, 2)).toMatchObject({ arrow: 'unquantified' });
     });
     it.each([['8 hours'], ['7.5 hours'], ['8.5 hours']])('treats prose within the leeway of %s as a match', duration => {
         const snapshot = resolveSceneTime(scanSceneTime(source), {}, undefined, duration);
         expect(snapshot.duration).toMatchObject({ status: 'match', stop: null });
-        expect(durationSegment(snapshot, 4, 4)).toMatchObject({ stop: null, arrow: null });
     });
     it.each([['7 hours', 'over'], ['9 hours', 'short']])('falls outside the leeway at %s', (duration, status) => {
         expect(resolveSceneTime(scanSceneTime(source), {}, undefined, duration).duration?.status).toBe(status);
@@ -324,9 +349,8 @@ describe('declared duration line', () => {
         const snapshot = resolveSceneTime(scan, { [scan.cues[1].key]: { action: 'add', minutes: 30 } }, undefined, '3 hours');
         expect(snapshot.duration).toMatchObject({ status: 'short', reached: 150, stop: null });
     });
-    it.each([undefined, '', '0', 'soon', 120])('draws no line without a positive declared duration: %s', duration => {
+    it.each([undefined, '', '0', 'soon', 120])('has no duration check without a positive declared duration: %s', duration => {
         const snapshot = resolveSceneTime(scanSceneTime(source), {}, undefined, duration);
         expect(snapshot.duration).toBeNull();
-        expect(durationSegment(snapshot, 0, 4)).toBeNull();
     });
 });

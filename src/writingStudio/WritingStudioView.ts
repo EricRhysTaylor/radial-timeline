@@ -676,6 +676,7 @@ export class WritingStudioView extends ItemView {
             carry: snapshot.clock.startLabel === null ? null : { label: snapshot.clock.startLabel, estimated: false },
             capFirst: true,
             capLast: true,
+            startDate: snapshot.clock.startDateLabel,
             place: (cue, occurrence) => quoteRange(entry.prose, cue.quote, occurrence),
             open: cue => new SceneTimeModal(service, file, () => source, cue.key).open(),
         });

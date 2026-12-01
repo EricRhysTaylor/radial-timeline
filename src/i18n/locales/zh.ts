@@ -2430,8 +2430,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             uncertain: '不确定 / 时钟',
             backward: '回溯',
             excluded: '已排除',
-            declaredDuration: '声明的时长',
-            durationShort: '正文不足 · 无时间短语时显示为灰色',
         },
         cue: {
             conflict: '检查点早于已确认的经过时间。请检查顺序。',
@@ -2451,9 +2449,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             clickToReview: '点击检查',
             storyClock: '故事时钟 {{clock}}',
             estimatedStoryClock: '估算故事时钟 {{clock}}',
-            durationUsedUp: '时长 {{duration}} 在此用尽 · 时间线索延续至 {{reached}}',
-            durationShortfall: '时长 {{duration}} · 时间线索达到 {{reached}} · 正文中有 {{missing}} 未交代',
-            durationUnquantified: '时长 {{duration}} · 尚无时间短语将其量化；正文可以不点明时间而消耗时间',
             sceneStart: '场景开始 · 经过 0',
             sceneEnd: '最后的正文 · 场景结束',
         },

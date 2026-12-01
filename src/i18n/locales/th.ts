@@ -2436,8 +2436,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "uncertain": "ไม่แน่นอน/นาฬิกา",
             "backward": "ล้าหลัง",
             "excluded": "ไม่รวม",
-            "declaredDuration": "ระยะเวลาที่ประกาศ",
-            "durationShort": "ร้อยแก้วสั้น · สีเทาไม่มีวลีเวลา"
         },
         "cue": {
             "conflict": "ด่านเร็วกว่าเวลาที่ยืนยัน ตรวจสอบลำดับ",
@@ -2457,9 +2455,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "clickToReview": "คลิกเพื่อรีวิว",
             "storyClock": "นาฬิกาเรื่อง {{clock}}",
             "estimatedStoryClock": "นาฬิกาเรื่องโดยประมาณ {{clock}}",
-            "durationUsedUp": "ระยะเวลา {{duration}} ใช้ที่นี่ · ตัวชี้นำเวลายังคง {{reached}}",
-            "durationShortfall": "Duration {{duration}} · ตัวชี้นำเวลาถึง {{reached}} · {{missing}} ไม่นับในร้อยแก้ว",
-            "durationUnquantified": "ระยะเวลา {{duration}} · ยังไม่มีวลีเกี่ยวกับเวลา ร้อยแก้วสามารถใช้เวลาโดยไม่ต้องตั้งชื่อ",
             "sceneStart": "เริ่มฉาก · ผ่านไปแล้ว 0",
             "sceneEnd": "ร้อยแก้วสุดท้าย · ฉากจบ"
         },

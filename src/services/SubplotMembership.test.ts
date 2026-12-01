@@ -109,12 +109,10 @@ describe('subplot mutation concurrency', () => {
     afterEach(() => vi.unstubAllGlobals());
 
     function appWithStaleCache(live: Record<string, unknown>, cached: Record<string, unknown>, writes?: Record<string, unknown>[]): App {
-        vi.stubGlobal('activeWindow', {
-            createFragment: () => ({
-                createSpan: () => {},
-                createEl: () => ({ onClickEvent: () => {} }),
-            }),
-        });
+        vi.stubGlobal('createFragment', () => ({
+            createSpan: () => {},
+            createEl: () => ({ onClickEvent: () => {} }),
+        }));
         return {
             metadataCache: { getFileCache: () => ({ frontmatter: cached }) },
             fileManager: {
@@ -200,12 +198,10 @@ describe('bulk membership changes (Timetable)', () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it('changes every note that needs it, skips the rest, and reports how many changed', async () => {
-        vi.stubGlobal('activeWindow', {
-            createFragment: () => ({
-                createSpan: () => {},
-                createEl: () => ({ onClickEvent: () => {} }),
-            }),
-        });
+        vi.stubGlobal('createFragment', () => ({
+            createSpan: () => {},
+            createEl: () => ({ onClickEvent: () => {} }),
+        }));
         const notes: Record<string, Record<string, unknown>> = {
             'Book/1 A.md': { Subplot: ['Main Plot'] },
             'Book/2 B.md': { Subplot: ['Main Plot', 'Trisan Arc'] },

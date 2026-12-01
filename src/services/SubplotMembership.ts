@@ -19,6 +19,7 @@ import { Notice, type App, type TFile } from 'obsidian';
 import { canonicalizeFrontmatterKey, frontmatterValueToText } from '../utils/frontmatter';
 import { t, tCount } from '../i18n';
 import { getMainPlotName } from '../utils/mainPlot';
+import { noticeFragment } from '../utils/noticeFragment';
 
 // Throwing from processFrontMatter aborts its YAML serialization/write.
 const SKIP_SUBPLOT_WRITE = new Error('Subplot write not required');
@@ -207,7 +208,7 @@ export async function applySubplotMembershipChangeToMany(
     if (changed.length === 0) return 0;
     options.onChanged?.();
 
-    const fragment = activeWindow.createFragment();
+    const fragment = noticeFragment();
     fragment.createSpan({ text: t('ui.subplotMembership.bulkChangedNotice', { change: describeSubplotMembershipChange(change), scenes: tCount('scene', changed.length) }) });
     const undo = fragment.createEl('a', { text: t('ui.subplotMembership.undo'), href: '#' });
     const notice = new Notice(fragment, 8000);
@@ -265,7 +266,7 @@ export async function applySubplotMembershipChange(
     }
     options.onChanged?.();
 
-    const fragment = activeWindow.createFragment();
+    const fragment = noticeFragment();
     fragment.createSpan({ text: t('ui.subplotMembership.changedNotice', { item: options.itemLabel, before: formatMemberships(before), after: formatMemberships(after) }) });
     if (options.note) fragment.createSpan({ text: `${options.note} ` });
     const undo = fragment.createEl('a', { text: t('ui.subplotMembership.undo'), href: '#' });

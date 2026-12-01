@@ -108,9 +108,7 @@ describe('subplotLosingLastScene', () => {
 
 describe('createSubplot', () => {
     beforeEach(() => {
-        vi.stubGlobal('activeWindow', {
-            createFragment: () => ({ createSpan: () => {}, createEl: () => ({ onClickEvent: () => {} }) }),
-        });
+        vi.stubGlobal('createFragment', () => ({ createSpan: () => {}, createEl: () => ({ onClickEvent: () => {} }) }));
     });
     afterEach(() => vi.unstubAllGlobals());
 

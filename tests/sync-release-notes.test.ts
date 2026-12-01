@@ -10,8 +10,10 @@ describe('release notes packaging', () => {
 
         runInNewContext(source, {
             execSync: (command: string) => {
-                if (command === 'gh release list --limit 50') {
-                    return '7.6.1\tLatest\t7.6.1\n7.0.0\t\t7.0.0';
+                if (command === 'gh release list --limit 50 --json tagName') {
+                    // The versions come from the tags. A title may carry a
+                    // headline ("7.6.1 — …") and must never be parsed.
+                    return JSON.stringify([{ tagName: '7.6.1' }, { tagName: '7.0.0' }]);
                 }
                 if (command.startsWith('gh release view ')) {
                     return JSON.stringify({

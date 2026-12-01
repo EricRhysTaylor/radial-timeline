@@ -3649,7 +3649,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             beginFailed: 'コミュニティへの共有に失敗しました。完全なプレビューを確認して、もう一度お試しください。',
             disconnectButton: '接続を解除',
             disconnectTitle: 'この保管庫の接続を解除しますか？',
-            disconnectMessage: '更新が停止し、保存された接続キーが削除されます。コミュニティアカウント上のものはすべてそのまま残ります。再接続には新しいワンタイムリンクキーが必要です。',
             disconnectingButton: '接続を解除中...',
             disconnectedNotice: '保管庫の接続を解除しました。コミュニティアカウントは変更されていません。再び共有するには、新しいワンタイムリンクキーを使用してください。',
             disconnectFailed: 'コミュニティ共有の接続を解除できませんでした。',

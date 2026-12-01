@@ -3655,7 +3655,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "beginFailed": "El intercambio de la comunidad falló. Revise la vista previa completa y vuelva a intentarlo.",
             "disconnectButton": "Desconectar",
             "disconnectTitle": "desconectar esta bóveda?",
-            "disconnectMessage": "Las actualizaciones se detendrán y se eliminará la clave de conexión guardada. Todo en su cuenta de la comunidad permanece como está. Reconectar requiere una Nueva clave de enlace de una sola vez.",
             "disconnectingButton": "Desconectando...",
             "disconnectedNotice": "Bóveda desconectada. Su cuenta de la comunidad no ha cambiado. Utilice una nueva clave de enlace de una sola vez para compartir nuevamente.",
             "disconnectFailed": "No se pudo desconectar la parte comunitaria.",

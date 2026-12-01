@@ -7094,7 +7094,7 @@ export const en = {
             figureScenes: 'Scenes',
             figureActs: 'Acts',
             figureSubplots: 'Subplots',
-            figureDrafts: 'Writing Studio drafts',
+            figureDrafts: 'Studio drafts',
             figureReleased: 'Released scenes',
             folderName: 'Folder',
             folderHelp: 'A new folder in your vault',

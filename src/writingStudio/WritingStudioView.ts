@@ -661,7 +661,7 @@ export class WritingStudioView extends ItemView {
         const blocks: StripBlock[] = [];
         let afterRule = false;
         for (const child of Array.from(entry.prose.children)) {
-            if (!(child instanceof HTMLElement) || child === entry.strip) continue;
+            if (!child.instanceOf(HTMLElement) || child === entry.strip) continue;
             if (child.matches('hr') || child.querySelector(':scope > hr')) { afterRule = true; continue; }
             const text = child.textContent?.trim() ?? '';
             if (!text) continue;

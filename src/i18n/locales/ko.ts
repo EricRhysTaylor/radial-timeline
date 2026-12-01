@@ -2379,7 +2379,6 @@ export const ko: DeepPartial<TranslationKeys> = {
     sceneTime: {
         manual: {
             title: '장면 시간 지정',
-            subtitle: '본문에 시간 표현이 없어도 이 행동에 경과 시간을 지정합니다. 옆에 파란색 [10h] 마커가 표시되고 제목 표시줄 합계에 더해집니다.',
             elapsedName: '경과 시간',
             // Durations are parsed in English only ("10 hours", "10h", "30 min").
             elapsedPlaceholder: '예: 10 hours',

@@ -1,7 +1,8 @@
-import { Notice, Setting, type Editor, type MarkdownView, type TFile } from 'obsidian';
+import { Notice, Setting, type Editor, type MarkdownView, type TextComponent, type TFile } from 'obsidian';
 import { SceneTimeModal } from './SceneTimeModal';
 import { ErtModal } from '../ui/ErtModal';
 import { parseDuration } from '../utils/date';
+import { parseClockText } from './model';
 import type { SceneTimeService } from './SceneTimeService';
 import { t } from '../i18n';
 
@@ -12,13 +13,29 @@ class ManualTimeModal extends ErtModal {
         this.applyShell({ width: 'min(600px, 96vw)', containerClasses: ['ert-manuscript-surface'] });
         this.mountHeader({ title: t('sceneTime.manual.title'), subtitle: t('sceneTime.manual.subtitle') });
         this.contentEl.createEl('p', { text: this.quote });
-        let duration = '';
-        new Setting(this.contentEl).setName(t('sceneTime.manual.elapsedName')).addText(input => input.setPlaceholder(t('sceneTime.manual.elapsedPlaceholder')).onChange(value => { duration = value; }))
+        let entry = '';
+        let action: 'add' | 'clock' = 'add';
+        let field: TextComponent | null = null;
+        new Setting(this.contentEl).setName(t('sceneTime.manual.choiceName'))
+            .addDropdown(dropdown => dropdown.addOption('add', t('sceneTime.manual.choiceAdd')).addOption('clock', t('sceneTime.manual.choiceClock'))
+                .setValue(action).onChange(value => {
+                    action = value === 'clock' ? 'clock' : 'add';
+                    field?.setPlaceholder(t(action === 'clock' ? 'sceneTime.manual.clockPlaceholder' : 'sceneTime.manual.elapsedPlaceholder'));
+                }))
+            .addText(input => { field = input; input.setPlaceholder(t('sceneTime.manual.elapsedPlaceholder')).onChange(value => { entry = value; }); })
             .addButton(button => button.setButtonText(t('sceneTime.manual.assignButton')).setCta().onClick(async () => {
-                const ms = parseDuration(duration);
-                if (ms === null || !Number.isFinite(ms) || ms <= 0) { new Notice(t('sceneTime.manual.invalidDuration')); return; }
+                let minutes: number;
+                if (action === 'clock') {
+                    const reading = parseClockText(entry);
+                    if (reading === null) { new Notice(t('sceneTime.manual.invalidClock')); return; }
+                    minutes = reading;
+                } else {
+                    const ms = parseDuration(entry);
+                    if (ms === null || !Number.isFinite(ms) || ms <= 0) { new Notice(t('sceneTime.manual.invalidDuration')); return; }
+                    minutes = ms / 60000;
+                }
                 button.setDisabled(true);
-                try { await this.service.assignSelection(this.file, this.source, this.quote, ms / 60000); this.close(); }
+                try { await this.service.assignSelection(this.file, this.source, this.quote, minutes, action); this.close(); }
                 catch (error) { new Notice(String(error)); button.setDisabled(false); }
             }));
     }

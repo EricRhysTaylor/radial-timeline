@@ -1,5 +1,67 @@
 import { describe, expect, it } from 'vitest';
-import { cueMarkerLabel, cueState, durationSegment, maskNonProse, resolveSceneTime, scanSceneTime, type TimeDecision } from './model';
+import { clockBefore, clockOfDay, cueMarkerLabel, cueState, durationSegment, elapsedLabel, maskNonProse, parseClockText, resolveSceneTime, scanSceneTime, storyClockLabel, type TimeDecision } from './model';
+
+const weekday = (date: string): string => new Date(`${date}T12:00:00`).toLocaleDateString([], { weekday: 'short' });
+const monthDay = (date: string): string => new Date(`${date}T12:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' });
+
+describe('scene time clock and units', () => {
+    const when = '2026-12-01T09:00:00';
+    it('runs a clock from the When time, keyed to the prose', () => {
+        const source = 'At 9 am sharp, Mara badged in.\n\nTwo hours later, the numbers balanced.\n\nShe thought of the interview, three weeks ago.\n\nForty minutes later she ate.';
+        const snapshot = resolveSceneTime(scanSceneTime(source), {}, when);
+        expect(snapshot.cues.map(cue => [cueMarkerLabel(cue), cue.clockLabel])).toEqual([
+            ['9a', '9a'], ['+2h', '11a'], ['−3wk', monthDay('2026-11-10')], ['+40m', '11:40a']
+        ]);
+        expect(snapshot.cues.map(cue => !!cue.clockMoves)).toEqual([false, true, false, true]);
+        expect(snapshot.clock).toMatchObject({ start: 540, startLabel: '9a', end: 700, endLabel: '11:40a', endEstimated: true });
+        // A paragraph with no time word carries the clock before it; a memory does not move it.
+        expect(clockBefore(snapshot, 4)).toEqual({ label: '11a', estimated: true });
+        expect(clockBefore(snapshot, 0)).toEqual({ label: '9a', estimated: false });
+    });
+    it('repeats the unit the prose used', () => {
+        const labels = (text: string) => resolveSceneTime(scanSceneTime(text), {}).cues.map(cueMarkerLabel);
+        expect(labels('Two weeks later.')).toEqual(['+2wk']);
+        expect(labels('Fourteen days later.')).toEqual(['+14d']);
+        expect(labels('Ninety minutes later.')).toEqual(['+90m']);
+        expect(labels('It happened 1.5 years ago.')).toEqual(['−1.5y']);
+        expect(labels('Two months later.')).toEqual(['+2mo']);
+    });
+    it('does not read an age as story time', () => {
+        expect(scanSceneTime('He was forty years old. A five-year-old ran past. The baby, three months old, slept.').cues).toHaveLength(0);
+    });
+    it('switches units past the thresholds for totals and typed durations', () => {
+        expect([90, 71 * 60, 72 * 60, 13 * 1440, 14 * 1440, 51 * 10080, 52 * 10080, 1.5 * 525960].map(elapsedLabel))
+            .toEqual(['1h 30m', '71h', '3d', '13d', '2wk', '51wk', '1y', '1.5y']);
+        const scan = scanSceneTime('Two weeks later.');
+        // The author's own figure, not the prose's, once they differ.
+        expect(cueMarkerLabel(resolveSceneTime(scan, { [scan.cues[0].key]: { action: 'add', minutes: 3 * 1440 } }).cues[0])).toBe('+3d');
+    });
+    it('shows the weekday nearby and the date further off', () => {
+        const base = new Date('2026-12-01T00:00:00');
+        expect(storyClockLabel(540, base)).toBe('9a');
+        expect(storyClockLabel(1440 + 540, base)).toBe(`${weekday('2026-12-02')} 9a`);
+        expect(storyClockLabel(14 * 1440 + 900, base)).toBe(`${monthDay('2026-12-15')} 3p`);
+        expect(storyClockLabel(-21 * 1440, base, true)).toBe(monthDay('2026-11-10'));
+        expect(storyClockLabel(1440 + 60, null)).toBe('+1d 1a');
+        expect([0, 720, 675, 1439].map(clockOfDay)).toEqual(['12a', '12p', '11:15a', '11:59p']);
+    });
+    it('starts the clock at the first clock word when When has only a date', () => {
+        const snapshot = resolveSceneTime(scanSceneTime('Two hours later.\n\nAt 11:15 am she found it.\n\nAn hour later.'), {}, '2026-12-01');
+        expect(snapshot.cues.map(cue => cue.clockLabel)).toEqual([undefined, '11:15a', '12:15p']);
+    });
+    it('sets the clock where the author says it reads, and counts the time to it', () => {
+        const scan = scanSceneTime('At 11:15 am she found it.\n\nTwo hours later.');
+        const snapshot = resolveSceneTime(scan, { [scan.cues[0].key]: { action: 'clock', minutes: 15 * 60 } }, when);
+        expect(cueMarkerLabel(snapshot.cues[0])).toBe('3p');
+        expect(snapshot.cues.map(cue => cue.clockLabel)).toEqual(['3p', '5p']);
+        expect(snapshot.cues[0].clockEstimated).toBe(false);
+        expect(snapshot.elapsed).toBe(360);
+    });
+    it.each([['3pm', 900], ['3 p.m.', 900], ['15:30', 930], ['11:15 am', 675], ['noon', 720], ['midnight', 0], ['3', null], ['25:00', null], ['13pm', null]])
+    ('reads a typed clock: %s', (text, minutes) => {
+        expect(parseClockText(text)).toBe(minutes);
+    });
+});
 
 describe('scene time detection', () => {
     it.each([
@@ -27,7 +89,7 @@ describe('scene time detection', () => {
         expect(scan.cues.map(cue => [cue.kind, cue.suggestedMinutes])).toEqual([
             ['advance', 21 * 1440], ['checkpoint', 31 * 1440], ['uncertain', null]
         ]);
-        expect(cueMarkerLabel(resolveSceneTime(scan, {}).cues[0])).toBe('+504h');
+        expect(cueMarkerLabel(resolveSceneTime(scan, {}).cues[0])).toBe('+21d');
     });
     it.each(['one-hundred-and-one days', 'one hundred and one days', 'one hundred thirty-one days'])('does not salvage a misleading suffix from unsupported quantities: %s', phrase => {
         expect(scanSceneTime(phrase).cues).toHaveLength(0);
@@ -37,7 +99,7 @@ describe('scene time detection', () => {
         const oldKey = JSON.stringify([source, source.indexOf('one days'), 'one days']);
         const result = resolveSceneTime(scanSceneTime(source), { [oldKey]: { action: 'add', minutes: 1440 } });
         expect(result.cues[0].quote).toBe('thirty-one days');
-        expect(cueMarkerLabel(result.cues[0])).toBe('+744h');
+        expect(cueMarkerLabel(result.cues[0])).toBe('+31d');
         expect(result.cues[0].decision).toBeUndefined();
         expect(result.elapsed).toBe(0);
     });
@@ -45,7 +107,7 @@ describe('scene time detection', () => {
         'One day, the timeouts rolled over instead of expiring.',
         'One day he left the city.',
         'Perhaps one day she would return.',
-        'Five years ago, he nearly died. One day, the timeouts rolled over.'
+        'Years ago, he nearly died. One day, the timeouts rolled over.'
     ])('does not quantify an unspecified occasion: %s', source => {
         const scan = scanSceneTime(source);
         expect(scan.cues).toHaveLength(1);
@@ -53,7 +115,7 @@ describe('scene time detection', () => {
         const snapshot = resolveSceneTime(scan, {}, '2085-04-21T17:00:00');
         expect(cueMarkerLabel(snapshot.cues[0])).toBeNull();
         expect(snapshot.elapsed).toBe(0);
-        expect(snapshot.cues[0].clockLabel).toBe('5pm');
+        expect(snapshot.cues[0].clockLabel).toBe('5p');
     });
     it.each([
         ['One day later, he returned.', 'advance'],
@@ -83,18 +145,19 @@ describe('scene time detection', () => {
         const unknown = resolveSceneTime(scanSceneTime('A few minutes later, she leaves.'), {});
         expect(cueMarkerLabel(unknown.cues[0])).toBeNull();
         const clock = resolveSceneTime(scanSceneTime('It is 3 am.'), {});
-        expect(cueMarkerLabel(clock.cues[0])).toBe('3am');
+        expect(cueMarkerLabel(clock.cues[0])).toBe('3a');
     });
     it('shows the story clock after confirmed advances and midnight rollover', () => {
         const scan = scanSceneTime('Three hours later, she leaves.\nShe sleeps for six hours.');
         const result = resolveSceneTime(scan, Object.fromEntries(scan.cues.map(cue => [cue.key, { action: 'add', minutes: cue.suggestedMinutes! }])), '2085-04-21T17:00:00');
-        expect(result.cues.map(cue => cue.clockLabel)).toEqual(['8pm', '2am']);
+        expect(result.cues.map(cue => cue.clockLabel)).toEqual(['8p', `${weekday('2085-04-22')} 2a`]);
         expect(result.cues.every(cue => !cue.clockEstimated)).toBe(true);
     });
     it('estimates forward from explicit clock anchors without changing confirmed accounting', () => {
         const scan = scanSceneTime('It is 3 am.\nTwo hours later, she leaves.');
         const result = resolveSceneTime(scan, {}, '2085-04-21T17:00:00');
-        expect(result.cues.map(cue => cue.clockLabel)).toEqual(['3am', '5am']);
+        // 3 am comes after 5 pm only on the next day: the clock never runs backward.
+        expect(result.cues.map(cue => cue.clockLabel)).toEqual([`${weekday('2085-04-22')} 3a`, `${weekday('2085-04-22')} 5a`]);
         expect(result.cues[1].clockEstimated).toBe(true);
         expect(result.elapsed).toBe(0);
     });

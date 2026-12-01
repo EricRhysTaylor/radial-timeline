@@ -93,7 +93,7 @@ describe('scene time decision persistence', () => {
         f.files.set('Scenes/Test.md', source);
         await f.service.initialize();
         const stored = parseTimeStore(f.files.get('Radial Timeline/Scene Time/decisions.json')!);
-        expect(stored.schemaVersion).toBe(3);
+        expect(stored.schemaVersion).toBe(4);
         expect(stored.scenes['Scenes/Test.md'][JSON.stringify(['Two hours later, she arrives.', 0, 'Two hours later'])]).toEqual({ action: 'add', minutes: 120 });
         expect(stored.scenes['Scenes/Test.md'][manual]).toEqual({ action: 'add', minutes: 5 });
         expect(stored.scenes['Scenes/Gone.md']).toEqual({
@@ -234,7 +234,7 @@ describe('scene time decision persistence', () => {
         const reloaded = new SceneTimeService(f.plugin);
         await reloaded.initialize();
         expect(reloaded.error).toBeNull();
-        expect(parseTimeStore(f.files.get(storePath)!).schemaVersion).toBe(3);
+        expect(parseTimeStore(f.files.get(storePath)!).schemaVersion).toBe(4);
         expect(reloaded.snapshot(f.file, source)!.elapsed).toBe(120);
     });
 
@@ -242,9 +242,13 @@ describe('scene time decision persistence', () => {
         expect(parseTimeStore('{"schemaVersion":1,"scenes":{}}')).toEqual({ schemaVersion: 1, scenes: {} });
         expect(parseTimeStore('{"schemaVersion":2,"scenes":{}}')).toEqual({ schemaVersion: 2, scenes: {} });
         expect(parseTimeStore('{"schemaVersion":3,"scenes":{}}')).toEqual({ schemaVersion: 3, scenes: {} });
-        for (const raw of ['{}', '{"schemaVersion":4,"scenes":{}}', '{"schemaVersion":1,"scenes":[]}',
+        expect(parseTimeStore('{"schemaVersion":4,"scenes":{"a":{"b":{"action":"clock","minutes":900}}}}').scenes.a.b).toEqual({ action: 'clock', minutes: 900 });
+        for (const raw of ['{}', '{"schemaVersion":5,"scenes":{}}', '{"schemaVersion":1,"scenes":[]}',
             '{"schemaVersion":1,"scenes":{"a":{"b":{"action":"add","minutes":-1}}}}',
-            '{"schemaVersion":1,"scenes":{"a":{"b":{"action":"guess","minutes":3}}}}']) {
+            '{"schemaVersion":1,"scenes":{"a":{"b":{"action":"guess","minutes":3}}}}',
+            // A clock reading needs version 4 and a time of day.
+            '{"schemaVersion":3,"scenes":{"a":{"b":{"action":"clock","minutes":900}}}}',
+            '{"schemaVersion":4,"scenes":{"a":{"b":{"action":"clock","minutes":1440}}}}']) {
             expect(() => parseTimeStore(raw)).toThrow();
         }
     });

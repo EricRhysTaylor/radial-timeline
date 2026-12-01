@@ -2380,7 +2380,6 @@ export const ja: DeepPartial<TranslationKeys> = {
     sceneTime: {
         manual: {
             title: 'シーン時間を割り当て',
-            subtitle: 'この動作に経過時間を割り当てます。本文に時間表現がなくても構いません。横に青い [10h] マーカーが表示され、タイトルバーの合計に加算されます。',
             elapsedName: '経過時間',
             // Durations are parsed in English only ("10 hours", "10h", "30 min").
             elapsedPlaceholder: '例: 10 hours',

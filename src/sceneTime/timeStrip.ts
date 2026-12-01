@@ -1,0 +1,151 @@
+import { setTooltip } from '../utils/domTooltip';
+import { paragraphMarkKind, isRuleLine, type ReaderMark } from '../timetable/readerRail';
+import { cueDescription, cueMarkerLabel, cueState, type ResolvedCue, type SceneTimeSnapshot } from './model';
+import { t } from '../i18n';
+
+/**
+ * The Scene time strip: one graduated tick per paragraph, as on the scene reader's rail, with the time the
+ * prose names on the tick's left (+2h, −3wk, 11:15a) and the story clock on its right (11a, Tue 9a, Nov 10).
+ * The note editor, Reading view and Writing Studio all build it from these pieces.
+ */
+export type StripShows = 'both' | 'time' | 'clock';
+/** Paragraphs above the cursor are read, the cursor's is current, the rest unread. Without a cursor every tick is plain. */
+export type TickState = 'read' | 'current' | 'unread' | 'plain';
+export type Carry = { label: string; estimated: boolean } | null;
+
+/** Classes for the element holding a strip: its columns follow the "Time notation shows" setting. */
+export function stripClasses(shows: StripShows | undefined): string[] {
+    return ['ert-time-strip', `ert-time-shows-${shows === 'time' || shows === 'clock' ? shows : 'both'}`];
+}
+
+/** Each prose line's tick: a break after a rule line, dialogue for an opening quotation mark, otherwise narration. */
+export function lineKinds(source: string, proseLines: ReadonlySet<number>): Map<number, ReaderMark['kind']> {
+    const kinds = new Map<number, ReaderMark['kind']>();
+    let afterRule = false;
+    source.split('\n').forEach((line, index) => {
+        const trimmed = line.trim();
+        if (isRuleLine(trimmed)) { afterRule = true; return; }
+        if (!trimmed) return;
+        if (proseLines.has(index)) kinds.set(index, paragraphMarkKind(trimmed, afterRule));
+        afterRule = false;
+    });
+    return kinds;
+}
+
+/** One paragraph's tick. The scene's first and last ticks are the widest and cap the strip. */
+export function createParagraphTick(parent: HTMLElement, kind: ReaderMark['kind'], cap: boolean, state: TickState, top?: number): HTMLElement {
+    const tick = parent.createSpan({ cls: `ert-time-para-tick is-${state}` });
+    tick.toggleClass('is-dialogue', kind === 'dialogue');
+    tick.toggleClass('is-long', kind === 'break');
+    tick.toggleClass('is-cap', cap);
+    if (top !== undefined) tick.style.setProperty('--ert-time-at', `${top}px`); // SAFE: measured paragraph position in a reading surface.
+    return tick;
+}
+
+/** The clock a paragraph carries from the one before it, shown faint. */
+export function createCarryClock(parent: HTMLElement, carry: Carry, top?: number): HTMLElement | null {
+    if (!carry) return null;
+    const clock = parent.createSpan({ cls: 'ert-time-carry', text: carry.label });
+    clock.toggleClass('is-estimated', carry.estimated);
+    if (top !== undefined) clock.style.setProperty('--ert-time-at', `${top}px`); // SAFE: measured paragraph position in a reading surface.
+    return clock;
+}
+
+/** The clock text a phrase shows beside its key: the new time when it moves the clock, or the moment a memory points to. */
+export function keyClock(cue: ResolvedCue): string {
+    const backward = cue.kind === 'backward' && !cue.decision;
+    return cue.clockLabel && (cue.clockMoves || backward) ? cue.clockLabel : '';
+}
+
+/**
+ * One time phrase: its key on the left, a gap over the tick, and the clock after it on the right. A memory
+ * ("three weeks ago") shows the moment it points to. Clicking opens the phrase's review.
+ */
+export function createTimeKey(doc: Document, cue: ResolvedCue, open: () => void, lane = 0): HTMLButtonElement {
+    const button = doc.win.createEl('button');
+    button.className = `ert-time-marker ert-time-${cueState(cue)}`;
+    button.type = 'button';
+    button.dataset.cueFrom = String(cue.from);
+    button.style.setProperty('--ert-time-lane', String(lane)); // SAFE: stable stack position for phrases on one line.
+    const backward = cue.kind === 'backward' && !cue.decision;
+    const clockNote = !cue.clockLabel ? ''
+        : ` · ${backward ? t('sceneTime.ruler.pointsBack', { clock: cue.clockLabel })
+            : t(cue.clockEstimated ? 'sceneTime.ruler.estimatedStoryClock' : 'sceneTime.ruler.storyClock', { clock: cue.clockLabel })}`;
+    setTooltip(button, `“${cue.quote}” · ${cueDescription(cue)}${clockNote} · ${t('sceneTime.ruler.clickToReview')}`);
+    button.createSpan({ cls: 'ert-time-key', text: cueMarkerLabel(cue) ?? '?' });
+    button.createSpan({ cls: 'ert-time-key-gap' });
+    const clock = button.createSpan({ cls: 'ert-time-clock', text: keyClock(cue) });
+    clock.toggleClass('is-estimated', !!cue.clockEstimated);
+    clock.toggleClass('is-back', backward);
+    button.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); open(); });
+    return button;
+}
+
+/** Story time for a scene, start to where the prose has reached: "9a → ~3p". Null without a clock. */
+export function storyTimeSpan(snapshot: SceneTimeSnapshot): string | null {
+    const { startLabel, endLabel, endEstimated } = snapshot.clock;
+    if (!endLabel) return startLabel;
+    const end = `${endEstimated ? '~' : ''}${endLabel}`;
+    return startLabel && startLabel !== endLabel ? `${startLabel} → ${end}` : end;
+}
+
+/** A block of rendered prose beside which the strip draws a tick. */
+export interface StripBlock { el: HTMLElement; kind: ReaderMark['kind'] }
+
+/**
+ * Draw the strip beside rendered prose (Reading view, Writing Studio): a tick at the top of each block, each
+ * time phrase where its words are, and the carried clock on blocks where the clock does not change.
+ * `place` finds a phrase's words in the rendered text; a phrase it cannot find gets no key rather than a wrong one.
+ */
+export function drawRenderedStrip(strip: HTMLElement, options: {
+    blocks: StripBlock[];
+    cues: ResolvedCue[];
+    carry: Carry;
+    capFirst: boolean;
+    capLast: boolean;
+    place: (cue: ResolvedCue, occurrence: number) => Range | null;
+    open: (cue: ResolvedCue) => void;
+}): void {
+    strip.empty();
+    const origin = strip.getBoundingClientRect().top;
+    const first = options.blocks[0]?.el;
+    const rowHeight = first ? parseFloat(first.ownerDocument.defaultView?.getComputedStyle(first).lineHeight ?? '') || 24 : 24;
+    strip.style.setProperty('--ert-time-row-h', `${rowHeight}px`); // SAFE: the prose's own line height sizes each strip row.
+    const occurrences = new Map<string, number>();
+    const placed = options.cues.map(cue => {
+        const occurrence = occurrences.get(cue.quote) ?? 0;
+        occurrences.set(cue.quote, occurrence + 1);
+        const rect = options.place(cue, occurrence)?.getBoundingClientRect();
+        return rect ? { cue, top: rect.top - origin + rect.height / 2 - rowHeight / 2 } : null;
+    }).filter((item): item is { cue: ResolvedCue; top: number } => item !== null);
+    let carry = options.carry;
+    let next = 0;
+    options.blocks.forEach((block, index) => {
+        const box = block.el.getBoundingClientRect();
+        const top = box.top - origin;
+        const bottom = box.bottom - origin;
+        const before = placed.filter((item, at) => at >= next && item.top < top - 1);
+        for (const item of before) carry = carryAfter(carry, item.cue);
+        next += before.length;
+        const inside = placed.filter((item, at) => at >= next && item.top < bottom);
+        const cap = (index === 0 && options.capFirst) || (index === options.blocks.length - 1 && options.capLast);
+        createParagraphTick(strip, block.kind, cap, 'plain', top);
+        if (!inside.some(item => keyClock(item.cue))) createCarryClock(strip, carry, top);
+        const lanes = new Map<number, number>();
+        for (const item of inside) {
+            const row = Math.round(item.top);
+            const lane = lanes.get(row) ?? 0;
+            lanes.set(row, lane + 1);
+            const key = createTimeKey(strip.ownerDocument, item.cue, () => options.open(item.cue), lane);
+            key.style.setProperty('--ert-time-at', `${item.top}px`); // SAFE: measured position of the phrase's words.
+            strip.appendChild(key);
+            carry = carryAfter(carry, item.cue);
+        }
+        next += inside.length;
+    });
+}
+
+function carryAfter(carry: Carry, cue: ResolvedCue): Carry {
+    if (cue.clockMinutes === undefined) return carry;
+    return cue.clockMinutes === null || !cue.clockLabel ? null : { label: cue.clockLabel, estimated: !!cue.clockEstimated };
+}

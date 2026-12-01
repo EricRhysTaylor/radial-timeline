@@ -2379,7 +2379,6 @@ export const de: DeepPartial<TranslationKeys> = {
     sceneTime: {
         manual: {
             title: 'Szenenzeit zuweisen',
-            subtitle: 'Geben Sie dieser Handlung eine verstrichene Dauer, auch wenn der Text keine Zeitangabe enthält. Daneben erscheint eine blaue [10h]-Markierung, die in die Gesamtzeit in der Titelleiste einfließt.',
             elapsedName: 'Verstrichene Zeit',
             // Durations are parsed in English only ("10 hours", "10h", "30 min").
             elapsedPlaceholder: 'z. B. 10 hours',

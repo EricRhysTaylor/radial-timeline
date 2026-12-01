@@ -2381,7 +2381,6 @@ export const zh: DeepPartial<TranslationKeys> = {
     sceneTime: {
         manual: {
             title: '指定场景时间',
-            subtitle: '为这段动作指定经过时长，即使正文中没有时间短语也可以。旁边会出现蓝色 [10h] 标记，并计入标题栏的总时长。',
             elapsedName: '经过时间',
             // Durations are parsed in English only ("10 hours", "10h", "30 min").
             elapsedPlaceholder: '例如 10 hours',

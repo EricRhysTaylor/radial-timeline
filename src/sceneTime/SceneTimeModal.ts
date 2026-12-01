@@ -1,8 +1,7 @@
 import { Notice, Setting, TFile, setIcon } from 'obsidian';
 import { ErtModal } from '../ui/ErtModal';
-import { parseDuration, parseWhenField } from '../utils/date';
-import { formatSceneWhen } from '../utils/whenFormat';
-import { cueDescription, cueState, elapsedLabel, type TimeDecision } from './model';
+import { parseDuration } from '../utils/date';
+import { clockOfDay, cueDescription, cueState, elapsedLabel, parseClockText, parseCueClock, type TimeDecision } from './model';
 import type { SceneTimeService } from './SceneTimeService';
 import { t } from '../i18n';
 
@@ -92,13 +91,22 @@ export class SceneTimeModal extends ErtModal {
             paragraph.createSpan({ cls: 'ert-time-context-match', text: cue.context.slice(cue.contextOffset, cue.contextOffset + cue.quote.length) });
             paragraph.createSpan({ text: cue.context.slice(cue.contextOffset + cue.quote.length) });
             if (cue.kind === 'manual') {
-                let duration = `${cue.decision?.minutes ?? 0} minutes`;
-                new Setting(card).setName(t('sceneTime.modal.manualName'))
+                const setsClock = cue.decision?.action === 'clock';
+                let duration = setsClock ? clockOfDay(cue.decision?.minutes ?? 0) : `${cue.decision?.minutes ?? 0} minutes`;
+                new Setting(card).setName(setsClock ? t('sceneTime.modal.actionClock') : t('sceneTime.modal.manualName'))
                     .addText(input => input.setValue(duration).onChange(value => { duration = value; }))
                     .addButton(button => button.setButtonText(t('common.save')).onClick(async () => {
-                        const ms = parseDuration(duration);
-                        if (ms === null || !Number.isFinite(ms) || ms <= 0) { new Notice(t('sceneTime.modal.positiveDuration')); return; }
-                        try { await this.service.decide(this.file, cue.key, { action: 'add', minutes: ms / 60000 }); this.render(cue.key); }
+                        let decision: TimeDecision;
+                        if (setsClock) {
+                            const minutes = parseClockText(duration);
+                            if (minutes === null) { new Notice(t('sceneTime.modal.invalidClock')); return; }
+                            decision = { action: 'clock', minutes };
+                        } else {
+                            const ms = parseDuration(duration);
+                            if (ms === null || !Number.isFinite(ms) || ms <= 0) { new Notice(t('sceneTime.modal.positiveDuration')); return; }
+                            decision = { action: 'add', minutes: ms / 60000 };
+                        }
+                        try { await this.service.decide(this.file, cue.key, decision); this.render(cue.key); }
                         catch (error) { new Notice(String(error)); }
                     }))
                     .addButton(button => button.setButtonText(t('sceneTime.modal.removeAssignment')).onClick(async () => {
@@ -115,22 +123,34 @@ export class SceneTimeModal extends ErtModal {
                 }));
                 continue;
             }
-            let action: TimeDecision['action'] = cue.decision?.action || (cue.kind === 'backward' ? 'exclude' : cue.kind === 'checkpoint' || cue.kind === 'clock' ? 'checkpoint' : 'add');
+            let action: TimeDecision['action'] = cue.decision?.action || (cue.kind === 'backward' ? 'exclude' : cue.kind === 'checkpoint' ? 'checkpoint' : cue.kind === 'clock' ? 'clock' : 'add');
             const minutes = cue.decision?.minutes ?? cue.suggestedMinutes;
-            let duration = minutes === null ? '' : minutes < 1 ? `${Number((minutes * 60).toFixed(6))} seconds`
-                : minutes % 60 === 0 ? `${minutes / 60} hours` : `${Number(minutes.toFixed(6))} minutes`;
+            // A clock reading is typed as a time of day; durations as an amount.
+            const reading = cue.decision?.action === 'clock' ? cue.decision.minutes : cue.kind === 'clock' ? parseCueClock(cue.quote) : null;
+            let duration = action === 'clock' ? (reading === null ? '' : clockOfDay(reading))
+                : minutes === null ? '' : minutes < 1 ? `${Number((minutes * 60).toFixed(6))} seconds`
+                    : minutes % 60 === 0 ? `${minutes / 60} hours` : `${Number(minutes.toFixed(6))} minutes`;
             const controls = new Setting(card).setName(t('sceneTime.modal.contribution'));
-            controls.addDropdown(dropdown => dropdown.addOption('add', t('sceneTime.modal.actionAdd')).addOption('checkpoint', t('sceneTime.modal.actionCheckpoint')).addOption('exclude', t('sceneTime.modal.exclude'))
+            controls.addDropdown(dropdown => dropdown.addOption('add', t('sceneTime.modal.actionAdd')).addOption('checkpoint', t('sceneTime.modal.actionCheckpoint'))
+                .addOption('clock', t('sceneTime.modal.actionClock')).addOption('exclude', t('sceneTime.modal.exclude'))
                 .setValue(action).onChange(value => { action = value as TimeDecision['action']; }));
             controls.addText(input => input.setPlaceholder(t('sceneTime.modal.contributionPlaceholder')).setValue(duration).onChange(value => { duration = value; }));
             const actions = controls;
             controls.settingEl.addClass('ert-time-contribution');
             actions.addButton(button => button.setButtonText(t('sceneTime.modal.confirm')).setCta().setDisabled(!!this.service.error).onClick(async () => {
-                const ms = action === 'exclude' ? 0 : parseDuration(duration);
-                if (ms === null || !Number.isFinite(ms) || ms < 0) { new Notice(t('sceneTime.modal.invalidDuration')); return; }
+                let decision: TimeDecision;
+                if (action === 'clock') {
+                    const clock = parseClockText(duration);
+                    if (clock === null) { new Notice(t('sceneTime.modal.invalidClock')); return; }
+                    decision = { action, minutes: clock };
+                } else {
+                    const ms = action === 'exclude' ? 0 : parseDuration(duration);
+                    if (ms === null || !Number.isFinite(ms) || ms < 0) { new Notice(t('sceneTime.modal.invalidDuration')); return; }
+                    decision = { action, minutes: ms / 60000 };
+                }
                 button.setDisabled(true);
                 try {
-                    await this.service.decide(this.file, cue.key, { action, minutes: ms / 60000 });
+                    await this.service.decide(this.file, cue.key, decision);
                     this.render();
                 } catch (error) { new Notice(String(error)); button.setDisabled(false); }
             }));
@@ -143,13 +163,8 @@ export class SceneTimeModal extends ErtModal {
                 try { await this.service.decide(this.file, cue.key, null); this.render(); }
                 catch (error) { new Notice(String(error)); }
             }));
-            if (cue.decision && typeof metadata.When === 'string') {
-                const start = parseWhenField(metadata.When);
-                if (start && /\d:\d|\d\s*[ap]m\b/i.test(metadata.When)) {
-                    const after = new Date(start.getTime() + cue.elapsed * 60000);
-                    // A BCE clock names its era; a CE one reads as it always has.
-                    card.createDiv({ text: t('sceneTime.modal.clockAfter', { clock: after.getFullYear() > 0 ? after.toLocaleString() : formatSceneWhen(after, true) }) });
-                }
+            if (cue.decision && cue.clockLabel && cue.clockMinutes !== undefined) {
+                card.createDiv({ text: t('sceneTime.modal.clockAfter', { clock: cue.clockLabel }) });
             }
 
         }

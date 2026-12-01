@@ -1,21 +1,22 @@
 import { setTooltip } from '../utils/domTooltip';
 import { MarkdownRenderChild, MarkdownView, TFile, type MarkdownPostProcessorContext } from 'obsidian';
 import type { SceneTimeService } from './SceneTimeService';
-import { createDurationLine, createTimeTick } from './editorRuler';
-import { durationSegment } from './model';
+import { createDurationLine } from './editorRuler';
+import { clockBefore, durationSegment } from './model';
 import { openSceneLineTime } from './ManualTimeModal';
 import { SceneTimeModal } from './SceneTimeModal';
+import { drawRenderedStrip, lineKinds, stripClasses } from './timeStrip';
 import { t } from '../i18n';
 
 /** Find a rendered quote across emphasis/link text nodes without modifying prose. */
-function quoteRange(el: HTMLElement, quote: string, occurrence: number): Range | null {
+export function quoteRange(el: HTMLElement, quote: string, occurrence: number): Range | null {
     const doc = el.ownerDocument;
     const walker = doc.createTreeWalker(el, 4 /* SHOW_TEXT */);
     const nodes: Text[] = [];
     let text = '';
     let node: Node | null;
     while ((node = walker.nextNode())) {
-        if (node.parentElement?.closest('.ert-time-reading-rail, code, pre, a, h1, h2, h3, h4, h5, h6')) continue;
+        if (node.parentElement?.closest('.ert-time-reading-rail, .ert-time-strip, code, pre, a, h1, h2, h3, h4, h5, h6')) continue;
         nodes.push(node as Text); // SAFE: SHOW_TEXT yields text nodes only.
         text += node.textContent;
     }
@@ -63,7 +64,7 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
             this.rail = el.createDiv({ cls: 'ert-time-reading-rail' });
             setTooltip(this.rail, t('sceneTime.ruler.railTitle'));
             this.rail.addEventListener('click', event => {
-                if (event.target !== this.rail) return;
+                if ((event.target as HTMLElement | null)?.closest('.ert-time-marker')) return; // SAFE: rail events come from our HTML strip elements.
                 const current = service.snapshot(sceneFile, source);
                 if (!current) return;
                 const lines = source.split('\n');
@@ -94,22 +95,25 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
                 if (this.rail.hidden) return;
                 const current = service.snapshot(sceneFile, source);
                 if (!current) return;
+                this.rail.className = ['ert-time-reading-rail', ...stripClasses(service.plugin.settings.sceneTimeShows)].join(' ');
+                const prose = Array.from(current.proseLines).filter(line => line >= section!.lineStart && line <= section!.lineEnd);
+                const kinds = lineKinds(source, current.proseLines);
+                // One tick for this rendered block, as the editor gives one per paragraph line.
+                drawRenderedStrip(this.rail, {
+                    blocks: [{ el, kind: kinds.get(prose[0]) ?? 'paragraph' }],
+                    cues: current.cues.filter(cue => cue.line >= section!.lineStart && cue.line <= section!.lineEnd),
+                    carry: clockBefore(current, section!.lineStart),
+                    capFirst: prose.includes(current.firstLine),
+                    capLast: prose.includes(current.lastLine),
+                    place: (cue, occurrence) => quoteRange(el, cue.quote, occurrence),
+                    open: cue => review(cue.key),
+                });
                 const segment = durationSegment(current, section!.lineStart, section!.lineEnd);
                 const durationLine = segment && createDurationLine(this.rail, segment, review);
-                const occurrences = new Map<string, number>();
-                for (const cue of current.cues.filter(cue => cue.line >= section!.lineStart && cue.line <= section!.lineEnd)) {
-                    const occurrence = occurrences.get(cue.quote) || 0;
-                    occurrences.set(cue.quote, occurrence + 1);
-                    const range = quoteRange(el, cue.quote, occurrence);
-                    if (!range) continue; // No rendered anchor: do not place a misleading marker.
-                    const rect = range.getBoundingClientRect();
-                    const top = rect.top - el.getBoundingClientRect().top;
-                    const tick = createTimeTick(el.ownerDocument, cue, () => review(cue.key), current.cues.filter(item => item.line === cue.line).indexOf(cue));
-                    // SAFE: measured prose-relative marker position; not a theme/style override.
-                    this.rail.appendChild(tick);
-                    tick.style.top = `${top}px`; // SAFE: exact rendered phrase anchor; same-line cues use stable vertical stack offsets.
-                    if (durationLine && cue.from === segment?.stop?.from) durationLine.style.setProperty('--ert-time-duration-stop', `${Math.max(0, top)}px`); // SAFE: duration line ends at its rendered stop cue.
-                }
+                const stop = segment?.stop;
+                const stopKey = stop && this.rail.querySelector<HTMLElement>(`.ert-time-marker[data-cue-from="${stop.from}"]`);
+                const stopTop = stopKey ? parseFloat(stopKey.style.getPropertyValue('--ert-time-at')) : NaN;
+                if (durationLine && Number.isFinite(stopTop)) durationLine.style.setProperty('--ert-time-duration-stop', `${Math.max(0, stopTop)}px`); // SAFE: duration line ends at its rendered stop cue.
             };
             const win = el.ownerDocument.defaultView;
             if (win) {

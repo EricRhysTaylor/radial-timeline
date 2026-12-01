@@ -9,7 +9,8 @@ const STORE_DIR = 'Radial Timeline/Scene Time';
 const STORE_PATH = `${STORE_DIR}/decisions.json`;
 type LegacyVersion = 1 | 2;
 type DecisionMap = Record<string, TimeDecision>;
-interface TimeStore { schemaVersion: LegacyVersion | 3; scenes: Record<string, DecisionMap> }
+/** Version 4 adds the `clock` decision ("Clock reads 3pm"). Version 3 files carry the same keys and load unchanged. */
+interface TimeStore { schemaVersion: LegacyVersion | 3 | 4; scenes: Record<string, DecisionMap> }
 
 /** Only unambiguous matches move. Preserve every detached legacy record with its source schema. */
 function migrateDecisionKeys(source: string | null, decisions: DecisionMap, version: LegacyVersion): DecisionMap {
@@ -36,7 +37,7 @@ function migrateDecisionKeys(source: string | null, decisions: DecisionMap, vers
 
 export function parseTimeStore(raw: string): TimeStore {
     const value: unknown = JSON.parse(raw);
-    if (!value || typeof value !== 'object' || !('schemaVersion' in value) || (value.schemaVersion !== 1 && value.schemaVersion !== 2 && value.schemaVersion !== 3)
+    if (!value || typeof value !== 'object' || !('schemaVersion' in value) || (value.schemaVersion !== 1 && value.schemaVersion !== 2 && value.schemaVersion !== 3 && value.schemaVersion !== 4)
         || !('scenes' in value) || !value.scenes || typeof value.scenes !== 'object' || Array.isArray(value.scenes)) {
         throw new Error(t('sceneTime.errors.unsupportedFile'));
     }
@@ -47,8 +48,9 @@ export function parseTimeStore(raw: string): TimeStore {
         for (const key of Object.keys(entries)) manualTimeQuote(key);
         for (const decision of Object.values(entries)) {
             if (!decision || typeof decision !== 'object' || !('action' in decision) || typeof decision.action !== 'string'
-                || !['add', 'checkpoint', 'exclude'].includes(decision.action) || !('minutes' in decision)
-                || typeof decision.minutes !== 'number' || !Number.isFinite(decision.minutes) || decision.minutes < 0) {
+                || !['add', 'checkpoint', 'clock', 'exclude'].includes(decision.action) || !('minutes' in decision)
+                || typeof decision.minutes !== 'number' || !Number.isFinite(decision.minutes) || decision.minutes < 0
+                || (decision.action === 'clock' && (value.schemaVersion !== 4 || decision.minutes >= 1440))) {
                 throw new Error(t('sceneTime.errors.invalidContribution'));
             }
         }
@@ -57,7 +59,7 @@ export function parseTimeStore(raw: string): TimeStore {
 }
 
 export class SceneTimeService extends Component {
-    private data: TimeStore = { schemaVersion: 3, scenes: {} };
+    private data: TimeStore = { schemaVersion: 4, scenes: {} };
     private revision = 0;
     private cache = new Map<string, { source: string; when: unknown; duration: unknown; revision: number; snapshot: SceneTimeSnapshot }>();
     private listeners = new Set<() => void>();
@@ -73,8 +75,9 @@ export class SceneTimeService extends Component {
             if (!(await io.exists(STORE_PATH))) return;
             const raw = await io.read(STORE_PATH);
             const stored = parseTimeStore(raw);
-            if (stored.schemaVersion === 3) {
-                this.data = stored;
+            if (stored.schemaVersion === 3 || stored.schemaVersion === 4) {
+                // A version 3 file is stamped 4 at its next save.
+                this.data = { ...stored, schemaVersion: 4 };
                 this.revision++;
                 this.error = null;
                 return;
@@ -92,7 +95,7 @@ export class SceneTimeService extends Component {
             }
 
             // Keep good decisions usable even when a scene read or the migration write fails.
-            const migrated: TimeStore = { schemaVersion: 3, scenes: Object.fromEntries(scenes) };
+            const migrated: TimeStore = { schemaVersion: 4, scenes: Object.fromEntries(scenes) };
             this.data = migrated;
             this.revision++;
             if (unreadable.length) throw new Error(unreadable.join(', '));
@@ -157,9 +160,10 @@ export class SceneTimeService extends Component {
             .map(key => ({ key, quote: manualTimeQuote(key)!, minutes: decisions[key].minutes }));
     }
 
-    async assignSelection(file: TFile, source: string, quote: string, minutes: number): Promise<void> {
+    /** `add`: this much time passes at the selection. `clock`: the clock reads `minutes` after midnight from the selection on. */
+    async assignSelection(file: TFile, source: string, quote: string, minutes: number, action: 'add' | 'clock' = 'add'): Promise<void> {
         if (!this.metadata(file)) throw new Error(t('sceneTime.errors.selectProse'));
-        if (!quote.trim() || /[\r\n]/.test(quote) || !Number.isFinite(minutes) || minutes <= 0)
+        if (!quote.trim() || /[\r\n]/.test(quote) || !Number.isFinite(minutes) || (action === 'add' ? minutes <= 0 : minutes < 0 || minutes >= 1440))
             throw new Error(t('sceneTime.errors.selectOneLine'));
         let current = await this.plugin.app.vault.cachedRead(file);
         this.plugin.app.workspace.iterateAllLeaves(leaf => {
@@ -169,7 +173,7 @@ export class SceneTimeService extends Component {
         const key = manualTimeKey(quote);
         await this.write(data => {
             const decisions = data.scenes[file.path] || {};
-            const next = { ...decisions, [key]: { action: 'add' as const, minutes } };
+            const next = { ...decisions, [key]: { action, minutes } };
             if (attachManualTimes(source, scanSceneTime(source), next).includes(key))
                 throw new Error(t('sceneTime.errors.notUnique'));
             data.scenes[file.path] = next;
@@ -202,7 +206,7 @@ export class SceneTimeService extends Component {
         const source = openSource !== null ? openSource : await this.plugin.app.vault.cachedRead(file);
         const cue = this.snapshot(file, source)?.cues.find(item => item.key === key);
         if (!cue) throw new Error(t('sceneTime.errors.markerChanged'));
-        if (decision && (!Number.isFinite(decision.minutes) || decision.minutes < 0)) throw new Error(t('sceneTime.errors.nonNegative'));
+        if (decision && (!Number.isFinite(decision.minutes) || decision.minutes < 0 || (decision.action === 'clock' && decision.minutes >= 1440))) throw new Error(t('sceneTime.errors.nonNegative'));
         await this.write(data => {
             const decisions = data.scenes[file.path] || {};
             const savedKey = savedDecisionKey(cue, decisions);

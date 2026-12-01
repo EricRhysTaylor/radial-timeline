@@ -2,7 +2,10 @@ import { parseDuration, parseWhenField } from '../utils/date';
 import { t } from '../i18n';
 
 export type CueKind = 'advance' | 'checkpoint' | 'clock' | 'uncertain' | 'backward' | 'manual';
-export type TimeDecision = { action: 'add' | 'checkpoint' | 'exclude'; minutes: number };
+/** `clock` sets the story clock to a time of day (`minutes` after midnight, 0–1439), the next time that hour comes round. */
+export type TimeDecision = { action: 'add' | 'checkpoint' | 'clock' | 'exclude'; minutes: number };
+/** Abbreviated units, as the prose names them. */
+export type SpanUnit = 's' | 'm' | 'h' | 'd' | 'wk' | 'mo' | 'y';
 export interface TimeCue {
     key: string;
     from: number;
@@ -13,6 +16,9 @@ export interface TimeCue {
     contextOffset: number;
     kind: CueKind;
     suggestedMinutes: number | null;
+    /** The amount and unit the prose wrote ("two weeks" → 2, 'wk'), so a marker can repeat them. */
+    amount?: number;
+    unit?: SpanUnit;
     /** The schema-2 identity, shared by identical lines. */
     lineKey?: string;
     /** Lets a distinguishable occurrence keep its choice when the other copies are deleted. */
@@ -31,8 +37,23 @@ export interface ResolvedCue extends TimeCue {
     /** Provisional running total after this cue; see SceneTimeSnapshot.estimated. */
     estimated: number;
     conflict: boolean;
+    /** The story clock after this cue; for a backward reference, the moment it points to. */
     clockLabel?: string;
     clockEstimated?: boolean;
+    /** Story clock after this cue in minutes from midnight of the When day; null once a vague anchor such as dawn loses it. Absent for backward and excluded cues. */
+    clockMinutes?: number | null;
+    /** This cue set the clock to a new time. */
+    clockMoves?: boolean;
+}
+export interface SceneClock {
+    /** Midnight of the When day; null without a When date. */
+    base: Date | null;
+    start: number | null;
+    startLabel: string | null;
+    /** The clock after the last cue: where the prose has reached. */
+    end: number | null;
+    endLabel: string | null;
+    endEstimated: boolean;
 }
 export interface SceneTimeSnapshot extends SceneTimeScan {
     cues: ResolvedCue[];
@@ -44,6 +65,7 @@ export interface SceneTimeSnapshot extends SceneTimeScan {
     conflict: boolean;
     /** Declared YAML Duration measured against the provisional running total; null without a positive Duration. */
     duration: SceneDurationTrack | null;
+    clock: SceneClock;
 }
 export interface SceneDurationTrack {
     /** Declared duration in minutes. */
@@ -74,14 +96,16 @@ export interface DurationSegment {
 const ONES = 'one|two|three|four|five|six|seven|eight|nine';
 const TENS = 'twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety';
 const NUMBER = `(?:\\d+(?:\\.\\d+)?|(?:${TENS})(?:[ \\t\\-\u2010\u2011]+(?:${ONES}))?|zero|${ONES}|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|an?|half an?)`;
-const SPAN = `${NUMBER}\\s+(?:seconds?|minutes?|hours?|days?|weeks?)`;
+// An age ("forty years old", "three months-old") is not a span of story time.
+const SPAN = `${NUMBER}\\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)(?![\\s\\-‐‑]+old\\b)`;
+const UNITS: Record<string, SpanUnit> = { second: 's', minute: 'm', hour: 'h', day: 'd', week: 'wk', month: 'mo', year: 'y' };
 const numberWords: Record<string, number> = { a: 1, an: 1, zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
     thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
     twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 const NUMBER_TAIL = new RegExp(`(?:${TENS}|hundred|thousand|million)(?:\\s+and)?[ \\t]+$`, 'i');
 
-function minutesFromSpan(text: string): number | null {
-    const match = /^(.*?)\s+(seconds?|minutes?|hours?|days?|weeks?)$/i.exec(text);
+function readSpan(text: string): { minutes: number; amount: number; unit: SpanUnit } | null {
+    const match = /^(.*?)\s+(seconds?|minutes?|hours?|days?|weeks?|months?|years?)$/i.exec(text);
     if (!match) return null;
     const amount = match[1].toLowerCase();
     const parts = amount.split(/[\s\-\u2010\u2011]+/);
@@ -89,7 +113,8 @@ function minutesFromSpan(text: string): number | null {
         : parts.every(part => part in numberWords) ? parts.reduce((sum, part) => sum + numberWords[part], 0) : Number(amount);
     if (!Number.isFinite(number)) return null;
     const ms = parseDuration(`${number} ${match[2]}`);
-    return ms !== null && Number.isFinite(ms) ? ms / 60000 : null;
+    if (ms === null || !Number.isFinite(ms)) return null;
+    return { minutes: ms / 60000, amount: number, unit: UNITS[match[2].toLowerCase().replace(/s$/, '')] };
 }
 
 /** Offset-preserving mask: metadata, comments, code, links and headings are not narrative evidence. */
@@ -179,7 +204,7 @@ export function scanSceneTime(source: string): SceneTimeScan {
         // Explicit elapsed/context patterns above take precedence; measured predicates remain quantities.
         { regex: new RegExp(`\\b(?:takes?|took|lasts?|lasted|spends?|spent)\\s+(${SPAN})\\b`, 'gi'), kind: 'uncertain', span: true },
         { regex: /\bone\s+day\b/gi, kind: 'uncertain' },
-        { regex: /\b(?:a few|several|some|a couple of)\s+(?:seconds?|minutes?|hours?|days?)\s*(?:later)?\b|\b(?:moments?|seconds?)\s+later\b|\b(?:the\s+)?(?:next|following)\s+(?:morning|evening|night|day|week)\b|\blater\s+that\s+(?:day|night|evening)\b/gi, kind: 'uncertain' },
+        { regex: /\b(?:a few|several|some|a couple of)\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)\s*(?:later)?\b|\b(?:moments?|seconds?)\s+later\b|\b(?:the\s+)?(?:next|following)\s+(?:morning|evening|night|day|week)\b|\blater\s+that\s+(?:day|night|evening)\b/gi, kind: 'uncertain' },
         { regex: /\b(?:\d{1,2}:\d{2}(?:\s*[ap]\.?m\.?)?|\d{1,2}\s*[ap]\.?m\.?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:o['’]clock|in the (?:morning|afternoon|evening)))\b|\b(?:midnight|noon|dawn|dusk|sunrise|sunset)\b/gi, kind: 'clock' },
         { regex: new RegExp(`\\b(${SPAN})\\b`, 'gi'), kind: 'uncertain', span: true }
     ];
@@ -209,9 +234,10 @@ export function scanSceneTime(source: string): SceneTimeScan {
                 paragraphEnd = next;
             }
             const context = source.slice(paragraphStart, paragraphEnd);
+            const span = pattern.span ? readSpan(match[1]) : null;
             cues.push({ key: JSON.stringify([source.slice(lineStart, lineEnd), from - lineStart, match[0]]), from, to,
                 line: text.slice(0, from).split('\n').length - 1, quote: match[0], context, contextOffset: from - paragraphStart,
-                kind: pattern.kind, suggestedMinutes: pattern.span ? minutesFromSpan(match[1]) : null });
+                kind: pattern.kind, suggestedMinutes: span ? span.minutes : null, ...(span ? { amount: span.amount, unit: span.unit } : {}) });
         }
     }
     cues.sort((a, b) => a.from - b.from);
@@ -226,13 +252,27 @@ export function savedDecisionKey(cue: TimeCue, decisions: Record<string, TimeDec
     return cue.key;
 }
 
+/** The next time the clock reads `minuteOfDay`, at or after `clock`: a clock never runs backward. */
+function nextAt(clock: number, minuteOfDay: number): number {
+    const day = Math.floor(clock / 1440);
+    const candidate = day * 1440 + minuteOfDay;
+    return candidate >= clock - MINUTE_EPSILON ? candidate : candidate + 1440;
+}
+
 export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, TimeDecision>, when?: unknown, duration?: unknown): SceneTimeSnapshot {
+    const parsedWhen = typeof when === 'string' ? parseWhenField(when) : null;
+    const base = parsedWhen ? new Date(parsedWhen.getTime()) : null;
+    base?.setHours(0, 0, 0, 0);
+    const startMinutes = parsedWhen && typeof when === 'string' && /\d:\d|\d\s*[ap]m\b/i.test(when)
+        ? parsedWhen.getHours() * 60 + parsedWhen.getMinutes() : null;
     let elapsed = 0;
     let estimate = 0;
     let confirmed = 0;
     let pending = 0;
     let conflict = false;
-    const cues = scan.cues.map(cue => {
+    let clock: number | null = startMinutes;
+    let estimatedClock = false;
+    const cues = scan.cues.map((cue): ResolvedCue => {
         const decision = decisions[savedDecisionKey(cue, decisions)];
         let cueConflict = false;
         if (!decision) {
@@ -245,38 +285,104 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
         } else if (decision.action !== 'exclude') {
             confirmed++;
             if (decision.action === 'add') { elapsed += decision.minutes; estimate += decision.minutes; }
+            else if (decision.action === 'clock') {
+                // A confirmed clock reading accounts for the time since the clock before it.
+                if (clock !== null) { const delta = nextAt(clock, decision.minutes) - clock; elapsed += delta; estimate += delta; }
+            }
             else if (decision.minutes < elapsed) { conflict = true; cueConflict = true; }
             else { elapsed = decision.minutes; estimate = Math.max(estimate, decision.minutes); }
         }
-        return { ...cue, decision, elapsed, estimated: estimate, conflict: cueConflict };
-    });
-    const start = typeof when === 'string' && /\d:\d|\d\s*[ap]m\b/i.test(when) ? parseWhenField(when) : null;
-    let clock = start ? start.getHours() * 60 + start.getMinutes() : null;
-    const startMinutes = clock;
-    let estimated = false;
-    const timedCues = cues.map(cue => {
-        let label: string | undefined;
-        if (cue.decision?.action !== 'exclude' && cue.kind !== 'backward') {
-            if (cue.decision?.action === 'checkpoint') {
-                clock = startMinutes === null ? null : startMinutes + cue.decision.minutes;
-                estimated = false;
-            } else if (cue.decision?.action === 'add') {
-                if (clock !== null) clock += cue.decision.minutes;
-            } else if (cue.kind === 'clock') {
-                clock = parseCueClock(cue.quote);
-                estimated = true;
-            } else if (cue.kind === 'advance' && cue.suggestedMinutes !== null) {
-                if (clock !== null) clock += cue.suggestedMinutes;
-                estimated = true;
-            } else if (cue.kind === 'checkpoint' && cue.suggestedMinutes !== null) {
-                clock = startMinutes === null ? null : startMinutes + cue.suggestedMinutes;
-                estimated = true;
-            } else estimated = true;
-            if (clock !== null) label = formatCueClock(clock);
+        const resolved: ResolvedCue = { ...cue, decision, elapsed, estimated: estimate, conflict: cueConflict };
+        if (decision?.action === 'exclude') return resolved;
+        if (cue.kind === 'backward' && !decision) {
+            // A memory points back in time; the scene's clock stays where it was.
+            if (clock !== null && cue.suggestedMinutes !== null) {
+                resolved.clockLabel = storyClockLabel(clock - cue.suggestedMinutes, base, true);
+                resolved.clockEstimated = true;
+            }
+            return resolved;
         }
-        return { ...cue, clockLabel: label, clockEstimated: estimated || cue.conflict };
+        const before = clock;
+        if (decision?.action === 'checkpoint') {
+            clock = startMinutes === null ? null : startMinutes + decision.minutes;
+            estimatedClock = false;
+        } else if (decision?.action === 'add') {
+            if (clock !== null) clock += decision.minutes;
+        } else if (decision?.action === 'clock') {
+            clock = clock === null ? decision.minutes : nextAt(clock, decision.minutes);
+            estimatedClock = false;
+        } else if (cue.kind === 'clock') {
+            const reading = parseCueClock(cue.quote);
+            clock = reading === null ? null : clock === null ? reading : nextAt(clock, reading);
+            estimatedClock = true;
+        } else if (cue.kind === 'advance' && cue.suggestedMinutes !== null) {
+            if (clock !== null) clock += cue.suggestedMinutes;
+            estimatedClock = true;
+        } else if (cue.kind === 'checkpoint' && cue.suggestedMinutes !== null) {
+            clock = startMinutes === null ? null : startMinutes + cue.suggestedMinutes;
+            estimatedClock = true;
+        } else estimatedClock = true;
+        resolved.clockMinutes = clock;
+        resolved.clockMoves = clock !== null && clock !== before;
+        resolved.clockEstimated = estimatedClock || cueConflict;
+        if (clock !== null) resolved.clockLabel = storyClockLabel(clock, base);
+        return resolved;
     });
-    return { ...scan, cues: timedCues, elapsed, estimated: estimate, confirmed, pending, conflict, duration: durationTrack(cues, elapsed, estimate, duration) };
+    const sceneClock: SceneClock = { base, start: startMinutes, startLabel: startMinutes === null ? null : storyClockLabel(startMinutes, base),
+        end: clock, endLabel: clock === null ? null : storyClockLabel(clock, base),
+        endEstimated: cues.some(cue => cue.clockMinutes !== undefined && cue.clockEstimated) };
+    return { ...scan, cues, elapsed, estimated: estimate, confirmed, pending, conflict, duration: durationTrack(cues, elapsed, estimate, duration), clock: sceneClock };
+}
+
+/** The clock a paragraph on `line` starts from: the last clock before it, or the scene's start. Null when unknown. */
+export function clockBefore(snapshot: SceneTimeSnapshot, line: number): { label: string; estimated: boolean } | null {
+    let result = snapshot.clock.startLabel === null ? null : { label: snapshot.clock.startLabel, estimated: false };
+    for (const cue of snapshot.cues) {
+        if (cue.line >= line) break;
+        if (cue.clockMinutes === undefined) continue;
+        result = cue.clockMinutes === null || !cue.clockLabel ? null : { label: cue.clockLabel, estimated: !!cue.clockEstimated };
+    }
+    return result;
+}
+
+/** A time of day, abbreviated: 9a, 11:15a, 3p. */
+export function clockOfDay(minutes: number): string {
+    const value = ((Math.round(minutes) % 1440) + 1440) % 1440;
+    const hour = Math.floor(value / 60), minute = value % 60;
+    return `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''}${hour < 12 ? 'a' : 'p'}`;
+}
+
+/**
+ * The story clock, abbreviated. The When day shows the time alone (9a); the week either side adds the weekday (Tue 9a);
+ * further off shows the date (Nov 10 9a). `dateOnly` drops the time away from the When day, for a memory such as "three weeks ago" (Nov 10).
+ */
+export function storyClockLabel(minutes: number, base: Date | null, dateOnly = false): string {
+    const rounded = Math.round(minutes);
+    const day = Math.floor(rounded / 1440);
+    const time = clockOfDay(rounded);
+    if (day === 0) return time;
+    if (!base) {
+        const offset = `${day > 0 ? '+' : '−'}${Math.abs(day)}d`;
+        return dateOnly ? offset : `${offset} ${time}`;
+    }
+    const date = new Date(base.getTime());
+    date.setDate(date.getDate() + day);
+    const name = Math.abs(day) < 7
+        ? date.toLocaleDateString([], { weekday: 'short' })
+        : date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    return dateOnly ? name : `${name} ${time}`;
+}
+
+/** Reads a typed time of day ("3pm", "15:30", "11:15 am", "noon") as minutes after midnight. */
+export function parseClockText(text: string): number | null {
+    const value = text.toLowerCase().replace(/\./g, '').trim();
+    if (value === 'noon' || value === 'midday') return 720;
+    if (value === 'midnight') return 0;
+    const match = /^(\d{1,2})(?::(\d{2}))?\s*([ap])?m?$/.exec(value);
+    if (!match || (!match[2] && !match[3])) return null;
+    const hour = Number(match[1]), minute = Number(match[2] || 0);
+    if (minute > 59 || hour > 23 || (match[3] && (hour < 1 || hour > 12))) return null;
+    return (match[3] ? hour % 12 + (match[3] === 'p' ? 12 : 0) : hour) * 60 + minute;
 }
 
 const MINUTE_EPSILON = 1e-6;
@@ -306,12 +412,21 @@ export function durationSegment(snapshot: SceneTimeSnapshot, first: number, last
         arrow: track.status === 'short' && holdsEnd ? (track.quantified ? 'shortfall' : 'unquantified') : null };
 }
 
+const oneDecimal = (value: number): string => String(Number(value.toFixed(1)));
+
+/** Abbreviated, in the unit a reader would use: hours up to 72, days up to 14, weeks up to 52, then years. */
 export function elapsedLabel(minutes: number): string {
     const rounded = Math.round(minutes * 100) / 100;
     if (rounded < 1 && rounded > 0) return `${Math.round(minutes * 60)}s`;
-    const hours = Math.floor(rounded / 60);
-    const remainder = Math.round((rounded - hours * 60) * 100) / 100;
-    return hours ? `${hours}h${remainder ? ` ${remainder}m` : ''}` : `${rounded}m`;
+    if (rounded < 72 * 60) {
+        const hours = Math.floor(rounded / 60);
+        const remainder = Math.round((rounded - hours * 60) * 100) / 100;
+        return hours ? `${hours}h${remainder ? ` ${remainder}m` : ''}` : `${rounded}m`;
+    }
+    const days = rounded / 1440;
+    if (days < 14) return `${oneDecimal(days)}d`;
+    if (days < 52 * 7) return `${oneDecimal(days / 7)}wk`;
+    return `${oneDecimal(days / 365.25)}y`;
 }
 
 export function cueState(cue: ResolvedCue): string {
@@ -328,6 +443,7 @@ export function cueDescription(cue: ResolvedCue): string {
     const state = cueState(cue);
     if (state === 'conflict') return t('sceneTime.cue.conflict');
     if (cue.decision?.action === 'exclude') return t('sceneTime.cue.excluded');
+    if (cue.decision?.action === 'clock') return t('sceneTime.cue.clockSet', { clock: clockOfDay(cue.decision.minutes) });
     if (cue.kind === 'manual') return t('sceneTime.cue.manual', { duration: elapsedLabel(cue.decision?.minutes ?? 0), elapsed: elapsedLabel(cue.elapsed) });
     if (cue.decision) return t(cue.decision.action === 'checkpoint' ? 'sceneTime.cue.checkpoint' : 'sceneTime.cue.advance', { duration: elapsedLabel(cue.decision.minutes), elapsed: elapsedLabel(cue.elapsed) });
     const kind = cue.kind === 'backward' ? 'sceneTime.cue.backwardCandidate' : cue.kind === 'clock' ? 'sceneTime.cue.clockCandidate'
@@ -336,7 +452,7 @@ export function cueDescription(cue: ResolvedCue): string {
 }
 
 /** Clock anchors are explicit; dawn/dusk and bare twelve-hour clocks stay unquantified. */
-function parseCueClock(quote: string): number | null {
+export function parseCueClock(quote: string): number | null {
     const text = quote.toLowerCase().replace(/\./g, '').trim();
     if (text === 'noon') return 720;
     if (text === 'midnight') return 0;
@@ -347,19 +463,26 @@ function parseCueClock(quote: string): number | null {
     if (!match[3] && hour <= 12) return null;
     return (match[3] ? hour % 12 + (match[3] === 'pm' ? 12 : 0) : hour) * 60 + minute;
 }
-function formatCueClock(minutes: number): string {
-    const value = ((Math.round(minutes) % 1440) + 1440) % 1440;
-    const hour = Math.floor(value / 60), minute = value % 60;
-    return `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''}${hour < 12 ? 'am' : 'pm'}`;
+
+/** The amount in the prose's own unit ("two weeks" → 2wk) while the minutes still match it; otherwise the reader's unit. */
+function amountLabel(cue: ResolvedCue, minutes: number): string {
+    if (cue.unit && cue.amount !== undefined && cue.suggestedMinutes !== null && Math.abs(minutes - cue.suggestedMinutes) < MINUTE_EPSILON) {
+        return `${Number(cue.amount.toFixed(2))}${cue.unit}`;
+    }
+    return elapsedLabel(minutes);
 }
 
-/** Marker text describes this cue; inferred clock-of-day remains in its tooltip. */
+/** The time key beside a cue, every unit abbreviated: +2h, −3wk, =8h, 11:15a, [10h], [3p]. */
 export function cueMarkerLabel(cue: ResolvedCue): string | null {
+    if (cue.decision?.action === 'clock') return cue.kind === 'manual' ? `[${clockOfDay(cue.decision.minutes)}]` : clockOfDay(cue.decision.minutes);
     if (cue.kind === 'manual') return `[${elapsedLabel(cue.decision?.minutes ?? 0)}]`;
-    if (cue.kind === 'clock') return cue.quote.trim().toLowerCase().replace(/(\d)\s*([ap])\.?m\.?$/i, '$1$2m');
+    if (cue.kind === 'clock' && (!cue.decision || cue.decision.action === 'exclude')) {
+        const reading = parseCueClock(cue.quote);
+        return reading === null ? cue.quote.trim().toLowerCase() : clockOfDay(reading);
+    }
     const minutes = cue.decision?.action !== 'exclude' && cue.decision ? cue.decision.minutes : cue.suggestedMinutes;
     if (minutes === null) return null;
     const prefix = cue.decision?.action === 'checkpoint' || (!cue.decision && cue.kind === 'checkpoint') ? '='
         : cue.kind === 'backward' && !cue.decision ? '−' : '+';
-    return `${prefix}${elapsedLabel(minutes)}`;
+    return `${prefix}${amountLabel(cue, minutes)}`;
 }

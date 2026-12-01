@@ -1,4 +1,4 @@
-/* Semantic colors are always paired with descriptions and distinct marker shapes. */
+/* Semantic colors are always paired with descriptions in tooltips and the review window. */
 .ert-time-detected { --ert-time-color: var(--interactive-accent); }
 .ert-time-manual { --ert-time-color: var(--color-blue); }
 .ert-time-confirmed { --ert-time-color: var(--text-success); }
@@ -16,83 +16,129 @@
 .view-header .ert-scene-time.ert-time-over { color: var(--text-error); }
 .view-header .ert-scene-time.ert-time-over-provisional { color: var(--color-yellow); }
 
+/* ── The strip: time keys | graduated ticks | story clock ──────────────────
+   Ticks follow the scene reader's rail: narration 7px, dialogue 10px, breaks 14px, the first and last 18px.
+   Read paragraphs light, unread dim, the cursor's paragraph in the scene color. */
+/* Writing Studio carries the widths too, to keep room for its strips beside the reading column. */
+:is(.ert-time-strip, .ert-studio.has-time-strip) {
+    --ert-time-key-w: 56px;
+    --ert-time-tick-w: 32px;
+    /* Room for the longest clock, a date with a time: "Mar 19 11:15a". */
+    --ert-time-clock-w: 96px;
+    --ert-time-strip-w: calc(var(--ert-time-key-w) + var(--ert-time-tick-w) + var(--ert-time-clock-w));
+}
+:is(.ert-time-strip, .ert-studio.has-time-strip).ert-time-shows-time { --ert-time-clock-w: 0px; }
+:is(.ert-time-strip, .ert-studio.has-time-strip).ert-time-shows-clock { --ert-time-key-w: 0px; }
+.ert-time-strip {
+    --ert-time-row-h: 24px;
+    --ert-time-current: var(--ert-studio-scene-color, var(--interactive-accent));
+    font-family: 'Radial Timeline JetBrains Mono', var(--font-monospace);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums slashed-zero;
+    font-feature-settings: 'zero' 1, 'tnum' 1;
+}
+.ert-time-shows-time :is(.ert-time-clock, .ert-time-carry) { display: none; }
+.ert-time-shows-clock .ert-time-key { display: none; }
+
+.ert-time-para-tick {
+    position: absolute;
+    left: calc(var(--ert-time-key-w) + 6px);
+    top: calc(var(--ert-time-at, 0px) + var(--ert-time-row-h) / 2 - 1.5px);
+    width: 7px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--text-faint);
+    pointer-events: none;
+}
+.ert-time-para-tick.is-dialogue { width: 10px; }
+.ert-time-para-tick.is-long { width: 14px; }
+.ert-time-para-tick.is-cap { width: 18px; }
+.ert-time-para-tick.is-read { background: var(--text-muted); }
+.ert-time-para-tick.is-unread { opacity: .55; }
+.ert-time-para-tick.is-current { width: 14px; background: var(--ert-time-current); }
+.ert-time-para-tick.is-current.is-cap { width: 18px; }
+:is(.ert-time-rail, .ert-time-reading-rail):hover .ert-time-para-tick { background: var(--text-normal); opacity: 1; }
+
+button.ert-time-marker {
+    position: absolute;
+    left: 0;
+    top: var(--ert-time-at, 0px);
+    transform: translateY(calc(var(--ert-time-lane, 0) * var(--ert-time-row-h)));
+    display: grid;
+    grid-template-columns: var(--ert-time-key-w) var(--ert-time-tick-w) var(--ert-time-clock-w);
+    align-items: center;
+    width: var(--ert-time-strip-w);
+    height: var(--ert-time-row-h);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-s);
+    box-shadow: none;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+}
+button.ert-time-marker:hover { background: var(--background-modifier-hover); }
+button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-accent); }
+.ert-time-key { justify-self: end; white-space: nowrap; color: var(--ert-time-color); }
+.ert-time-excluded .ert-time-key { text-decoration: line-through; }
+.ert-time-clock { white-space: nowrap; text-align: start; color: var(--text-normal); }
+.ert-time-clock.is-estimated { color: var(--text-muted); }
+.ert-time-clock.is-back { color: var(--text-muted); font-style: italic; }
+.ert-time-carry {
+    position: absolute;
+    left: calc(var(--ert-time-key-w) + var(--ert-time-tick-w));
+    top: var(--ert-time-at, 0px);
+    height: var(--ert-time-row-h);
+    line-height: var(--ert-time-row-h);
+    white-space: nowrap;
+    color: var(--text-faint);
+    opacity: .7;
+}
+
+/* Note editor: the strip is the gutter after the text. */
 .ert-ui .cm-gutter.ert-time-gutter { background: transparent; overflow: visible; }
 .ert-ui.ert-time-gutters {
     border: 0;
     background: transparent;
     margin: 0;
     left: auto;
-    width: 36px;
+    width: var(--ert-time-strip-w);
 }
 .ert-ui.ert-time-gutters.ert-time-gutters-empty { display: none; }
 .is-readable-line-width .ert-ui.ert-time-gutters {
     position: relative;
-    right: max(0px, calc((100% - var(--file-line-width)) / 2 - 72px));
+    right: max(0px, calc((100% - var(--file-line-width)) / 2 - var(--ert-time-strip-w) / 2 - var(--size-4-4)));
 }
 .ert-time-gutter .cm-gutterElement.ert-time-rail {
-    width: 28px;
-    margin-left: var(--size-4-2);
-    border-left: 10px solid var(--background-modifier-border);
+    width: var(--ert-time-strip-w);
     box-sizing: border-box;
     cursor: pointer;
     position: relative;
 }
-.ert-time-gutter .cm-gutterElement.ert-time-rail-confirmed {
-    border-left-style: solid;
-    border-left-color: var(--text-success);
-}
-.ert-time-marker-row { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; height: 100%; }
-.ert-time-marker-row .ert-time-marker { position: absolute; left: 18px; }
-.ert-time-boundary { color: var(--text-muted); margin-left: -11px; }
+.ert-time-marker-row { position: relative; height: 100%; }
 
-button.ert-time-marker {
-    transform: translateY(calc(var(--ert-time-lane, 0) * 28px));
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
-    width: 24px;
-    height: 28px;
-    padding: 0;
-    border: 0;
-    box-shadow: none;
-    background: transparent;
-    color: var(--ert-time-color);
-    cursor: pointer;
-}
-button.ert-time-marker:hover { background: var(--background-modifier-hover); }
-button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-accent); }
-.ert-time-tick { width: 10px; height: 4px; border: 1px solid currentColor; }
-.ert-time-confirmed .ert-time-tick { background: currentColor; }
-.ert-time-uncertain .ert-time-tick { border: 0; height: auto; font-family: 'Radial Timeline JetBrains Mono', var(--font-monospace); font-size: 20px; font-weight: 100; line-height: 1; text-align: center; }
-.ert-time-backward .ert-time-tick { width: 18px; height: 18px; border: 0; }
-.ert-time-excluded .ert-time-tick { height: 0; border-bottom: 0; }
-.ert-time-conflict .ert-time-tick { transform: rotate(45deg); width: 7px; height: 7px; }
-
+/* Reading view: the strip sits beside each rendered paragraph. */
 .ert-time-reading-block { position: relative; }
 .ert-time-reading-rail {
     position: absolute;
-    right: -20px;
+    left: calc(100% + var(--size-4-4));
     top: 0;
     bottom: 0;
-    width: 16px;
-    border-left: 10px solid var(--background-modifier-border);
+    width: var(--ert-time-strip-w);
     pointer-events: auto;
     cursor: pointer;
 }
-.ert-time-reading-rail .ert-time-marker {
-    position: absolute;
-    left: 18px;
-    pointer-events: auto;
-}
-/* Declared YAML Duration: one quiet line, 3px inside the left edge of the 10px rail, broken between paragraphs like the rail.
+
+/* Declared YAML Duration: one quiet line just left of the ticks, broken between paragraphs.
    It never changes color: the only signal is a single mark where the duration runs out (or an arrow when the prose falls short). */
 .ert-time-duration {
     position: absolute;
-    left: -10px;
+    left: calc(var(--ert-time-key-w) + 1px);
     top: 0;
     bottom: 0;
-    width: 3px;
+    width: 2px;
     background: var(--text-faint);
+    opacity: .6;
     pointer-events: none;
 }
 .ert-time-duration.ert-time-duration-stop { bottom: auto; height: var(--ert-time-duration-stop, 0px); }
@@ -114,7 +160,7 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
 .ert-time-duration-arrow {
     position: absolute;
     top: 100%;
-    left: -2px;
+    left: -6px;
     display: flex;
     color: var(--text-error);
     pointer-events: auto;
@@ -145,62 +191,11 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
 .ert-ui .ert-time-contribution .setting-item-control { flex-wrap: wrap; }
 .ert-ui .ert-time-contribution input { width: 120px; }
 
-.ert-time-backward .ert-time-tick svg { width: 18px; height: 18px; stroke-width: 2.5; }
 .ert-ui .ert-time-backward-icon { display: inline-flex; width: 20px; height: 20px; flex-shrink: 0; }
 .ert-ui .ert-time-backward-icon svg { width: 20px; height: 20px; stroke-width: 2.5; }
 .ert-ui .ert-time-cue-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ert-gap-sm); }
 
 .ert-ui .ert-time-context-match { color: var(--ert-time-color); font-weight: var(--font-semibold); }
 
-button.ert-time-clock-marker { width: max-content; min-width: 24px; padding-inline: 2px; }
-.ert-time-clock-marker .ert-time-tick {
-    width: auto;
-    height: auto;
-    border: 0;
-    background: transparent;
-    transform: none;
-    font-family: 'Radial Timeline JetBrains Mono', var(--font-monospace);
-    font-size: 20px;
-    font-weight: 100;
-    font-synthesis: none;
-    font-variant-numeric: tabular-nums slashed-zero;
-    font-feature-settings: 'zero' 1, 'tnum' 1;
-    letter-spacing: -0.025em;
-    line-height: 1;
-    white-space: nowrap;
-}
-
 .ert-ui .ert-time-cue.ert-time-excluded { color: var(--text-muted); opacity: 0.65; }
 .ert-ui .ert-time-cue.ert-time-excluded.ert-time-selected { outline-color: var(--background-modifier-border); }
-
-/* Braces reveal the click target without painting over prose or moving the rail. */
-:is(.ert-time-rail, .ert-time-reading-rail)::before,
-:is(.ert-time-rail, .ert-time-reading-rail)::after {
-    position: absolute;
-    content: '';
-    top: 0;
-    bottom: 0;
-    width: 10px;
-    background: var(--text-normal);
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 100' preserveAspectRatio='none'%3E%3Cpath d='M9 1 Q4 1 4 8 L4 42 Q4 50 1 50 Q4 50 4 58 L4 92 Q4 99 9 99' fill='none' stroke='black' stroke-width='1.5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
-    mask-size: 100% 100%;
-    mask-repeat: no-repeat;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 120ms ease;
-    z-index: 2;
-}
-.ert-time-rail::before,
-.ert-time-reading-rail::before { left: -23px; }
-.ert-time-rail::after,
-.ert-time-reading-rail::after { left: 3px; transform: scaleX(-1); }
-.ert-time-rail:hover::before,
-.ert-time-rail:hover::after,
-.ert-time-reading-rail:hover::before,
-.ert-time-reading-rail:hover::after { opacity: 1; }
-@media (prefers-reduced-motion: reduce) {
-    .ert-time-rail::before,
-    .ert-time-rail::after,
-    .ert-time-reading-rail::before,
-    .ert-time-reading-rail::after { transition: none; }
-}

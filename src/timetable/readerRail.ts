@@ -26,6 +26,14 @@ function snippet(line: string): string {
     return `${space > LABEL_LENGTH / 2 ? cut.slice(0, space) : cut}…`;
 }
 
+/** A paragraph's mark: a heading, or the paragraph after a rule, is a break; one that opens with a quotation mark or dialogue dash is dialogue. The Scene time strip uses the same marks. */
+export function paragraphMarkKind(trimmed: string, afterRule: boolean): ReaderMark['kind'] {
+    return HEADING.test(trimmed) || afterRule ? 'break' : DIALOGUE.test(trimmed) ? 'dialogue' : 'paragraph';
+}
+
+/** A rule line such as `***`: the paragraph after it opens a new section. */
+export const isRuleLine = (trimmed: string): boolean => RULE.test(trimmed);
+
 /** Each line with text is a paragraph; rule lines mark the next paragraph as a break. */
 export function readerMarks(text: string): ReaderMark[] {
     const marks: ReaderMark[] = [];
@@ -36,7 +44,7 @@ export function readerMarks(text: string): ReaderMark[] {
         if (RULE.test(trimmed)) afterRule = true;
         else if (trimmed) {
             const heading = HEADING.exec(trimmed);
-            const kind = heading || afterRule ? 'break' : DIALOGUE.test(trimmed) ? 'dialogue' : 'paragraph';
+            const kind = paragraphMarkKind(trimmed, afterRule);
             marks.push({ offset: offset + line.length - line.trimStart().length, kind, label: snippet(heading ? heading[1] : trimmed) });
             afterRule = false;
         }

@@ -2,39 +2,21 @@ import { setTooltip } from '../utils/domTooltip';
 import { StateEffect } from '@codemirror/state';
 import { EditorView, GutterMarker, ViewPlugin, gutter, type ViewUpdate } from '@codemirror/view';
 import { editorInfoField, setIcon } from 'obsidian';
-import { cueDescription, cueState, cueMarkerLabel, durationSegment, elapsedLabel, type DurationSegment, type ResolvedCue, type SceneTimeSnapshot } from './model';
+import { clockBefore, durationSegment, elapsedLabel, type DurationSegment, type ResolvedCue, type SceneTimeSnapshot } from './model';
 import type { SceneTimeService } from './SceneTimeService';
 import { openSceneLineTime } from './ManualTimeModal';
 import { SceneTimeModal } from './SceneTimeModal';
+import { createCarryClock, createParagraphTick, createTimeKey, keyClock, lineKinds, stripClasses, type Carry, type TickState } from './timeStrip';
+import type { ReaderMark } from '../timetable/readerRail';
 import { t } from '../i18n';
 
 const refreshRuler = StateEffect.define<null>();
 function editorFile(view: EditorView) {
     return view.state.field(editorInfoField, false)?.file;
 }
+const cursorLine = (view: { state: EditorView['state'] }): number => view.state.doc.lineAt(view.state.selection.main.head).number - 1;
 
-export function createTimeTick(doc: Document, cue: ResolvedCue, open: () => void, lane = 0): HTMLButtonElement {
-    const button = doc.win.createEl('button');
-    button.className = `ert-time-marker ert-time-${cueState(cue)}`;
-    button.type = 'button';
-    button.dataset.cueFrom = String(cue.from);
-    button.style.setProperty('--ert-time-lane', String(lane)); // SAFE: stable source-line stack position prevents marker overlap.
-    const clock = cue.clockLabel ? ` · ${t(cue.clockEstimated ? 'sceneTime.ruler.estimatedStoryClock' : 'sceneTime.ruler.storyClock', { clock: cue.clockLabel })}` : '';
-    setTooltip(button, `“${cue.quote}” · ${cueDescription(cue)}${clock} · ${t('sceneTime.ruler.clickToReview')}`);
-    const stroke = doc.win.createSpan();
-    stroke.className = 'ert-time-tick';
-    const label = cueMarkerLabel(cue);
-    if (label !== null) {
-        button.addClass('ert-time-clock-marker');
-        stroke.setText(label);
-    } else if (cueState(cue) === 'uncertain') stroke.setText('?');
-    else if (cueState(cue) === 'backward') setIcon(stroke, 'undo-2');
-    button.appendChild(stroke);
-    button.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); open(); });
-    return button;
-}
-
-/** Declared YAML Duration drawn inside the rail's left edge. A stop line is cut at its cue once measured. */
+/** Declared YAML Duration drawn beside the ticks. A stop line is cut at its cue once measured. */
 export function createDurationLine(parent: HTMLElement, segment: DurationSegment, open: (key?: string) => void): HTMLElement {
     const line = parent.createSpan({ cls: `ert-time-duration ert-time-duration-${segment.status}` });
     if (segment.status === 'over' && !segment.confirmed) line.addClass('ert-time-duration-provisional');
@@ -62,21 +44,28 @@ export function createDurationLine(parent: HTMLElement, segment: DurationSegment
 export function sceneTimeEditorExtension(service: SceneTimeService) {
     const state = ViewPlugin.fromClass(class {
         snapshot: SceneTimeSnapshot | null = null;
+        kinds = new Map<number, ReaderMark['kind']>();
+        cursor = -1;
         gutterEl: HTMLElement | null = null;
         unsubscribe: () => void;
         constructor(readonly view: EditorView) {
             this.read();
+            this.cursor = cursorLine(view);
             this.measure();
             this.unsubscribe = service.subscribe(() => view.dispatch({ effects: refreshRuler.of(null) }));
         }
         read(): void {
             const file = editorFile(this.view);
-            this.snapshot = file && service.plugin.settings.showSceneTimeCueBar !== false ? service.snapshot(file, this.view.state.doc.toString()) : null;
+            const source = this.view.state.doc.toString();
+            this.snapshot = file && service.plugin.settings.showSceneTimeCueBar !== false ? service.snapshot(file, source) : null;
+            this.kinds = this.snapshot ? lineKinds(source, this.snapshot.proseLines) : new Map();
         }
         update(update: ViewUpdate): void {
-            if (update.docChanged || update.startState.field(editorInfoField, false)?.file !== editorFile(this.view) || update.transactions.some(transaction => transaction.effects.some(effect => effect.is(refreshRuler)))) this.read();
+            const refreshed = update.transactions.some(transaction => transaction.effects.some(effect => effect.is(refreshRuler)));
+            if (update.docChanged || update.startState.field(editorInfoField, false)?.file !== editorFile(this.view) || refreshed) this.read();
             if (update.docChanged) service.scheduleRefresh();
-            if (update.geometryChanged || update.viewportChanged || update.transactions.some(transaction => transaction.effects.some(effect => effect.is(refreshRuler)))) this.measure();
+            this.cursor = cursorLine(this.view);
+            if (update.geometryChanged || update.viewportChanged || refreshed) this.measure();
         }
         measure(): void {
             this.view.requestMeasure({
@@ -96,16 +85,18 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
                     };
                     const ticks = Array.from(el.querySelectorAll<HTMLElement>('.ert-time-marker')).map(tick => ({ tick, top: offset(tick, Number(tick.dataset.cueFrom)) }));
                     const stops = Array.from(el.querySelectorAll<HTMLElement>('.ert-time-duration-stop')).map(line => ({ line, top: offset(line, Number(line.dataset.stopFrom)) }));
-                    return { el, padding, ticks, stops, empty: !gutter?.querySelector('.ert-time-rail') };
+                    return { el, padding, ticks, stops, rowHeight: rect ? rect.bottom - rect.top : null, empty: !gutter?.querySelector('.ert-time-rail') };
                 },
                 write: measurement => {
                     if (!measurement) return;
                     this.gutterEl = measurement.el;
-                    measurement.el.addClass('ert-ui', 'ert-time-gutters');
+                    measurement.el.removeClass('ert-time-shows-both', 'ert-time-shows-time', 'ert-time-shows-clock');
+                    measurement.el.addClass('ert-ui', 'ert-time-gutters', ...stripClasses(service.plugin.settings.sceneTimeShows));
                     measurement.el.toggleClass('ert-time-gutters-empty', measurement.empty);
-                    measurement.el.style.paddingTop = `${Math.max(0, measurement.padding)}px`; // SAFE: align rail with prose after Obsidian's metadata widget.
+                    measurement.el.style.paddingTop = `${Math.max(0, measurement.padding)}px`; // SAFE: align the strip with prose after Obsidian's metadata widget.
+                    if (measurement.rowHeight) measurement.el.style.setProperty('--ert-time-row-h', `${measurement.rowHeight}px`); // SAFE: one strip row per editor line height.
                     for (const { tick, top } of measurement.ticks) {
-                        if (top !== null) tick.style.top = `${top}px`; // SAFE: measured wrapped-line marker position.
+                        if (top !== null) tick.style.setProperty('--ert-time-at', `${top}px`); // SAFE: measured wrapped-line position of the phrase.
                     }
                     for (const { line, top } of measurement.stops) {
                         if (top !== null) line.style.setProperty('--ert-time-duration-stop', `${Math.max(0, top)}px`); // SAFE: duration line ends at its measured stop cue.
@@ -113,38 +104,36 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
                 }
             });
         }
-        destroy(): void { this.unsubscribe(); this.gutterEl?.removeClass('ert-ui', 'ert-time-gutters', 'ert-time-gutters-empty'); }
+        destroy(): void {
+            this.unsubscribe();
+            this.gutterEl?.removeClass('ert-ui', 'ert-time-gutters', 'ert-time-gutters-empty', 'ert-time-strip', 'ert-time-shows-both', 'ert-time-shows-time', 'ert-time-shows-clock');
+        }
     });
 
     class Marker extends GutterMarker {
-        elementClass: string;
-        constructor(readonly cues: ResolvedCue[], readonly boundary: string, readonly lineFrom: number, readonly duration: DurationSegment | null) {
-            super();
-            this.elementClass = `ert-time-rail${cues.some(cue => cue.decision && cue.decision.action !== 'exclude' && !cue.conflict) ? ' ert-time-rail-confirmed' : ''}`;
-        }
+        elementClass = 'ert-time-rail';
+        constructor(readonly cues: ResolvedCue[], readonly kind: ReaderMark['kind'], readonly cap: boolean, readonly tickState: TickState,
+            readonly carry: Carry, readonly lineFrom: number, readonly duration: DurationSegment | null) { super(); }
         eq(other: Marker): boolean {
-            return this.lineFrom === other.lineFrom && this.boundary === other.boundary && JSON.stringify(this.cues) === JSON.stringify(other.cues)
+            return this.lineFrom === other.lineFrom && this.kind === other.kind && this.cap === other.cap && this.tickState === other.tickState
+                && JSON.stringify(this.carry) === JSON.stringify(other.carry) && JSON.stringify(this.cues) === JSON.stringify(other.cues)
                 && JSON.stringify(this.duration) === JSON.stringify(other.duration);
         }
         toDOM(view: EditorView): HTMLElement {
             const row = view.dom.ownerDocument.win.createDiv();
             row.className = 'ert-time-marker-row';
             row.dataset.lineFrom = String(this.lineFrom);
-            if (this.duration) createDurationLine(row, this.duration, key => {
+            const review = (key?: string): void => {
                 const file = editorFile(view);
                 if (file) new SceneTimeModal(service, file, () => view.state.doc.toString(), key).open();
-            });
-            if (this.boundary) {
-                const cap = row.createSpan({ cls: 'ert-time-boundary', text: '━' });
-                setTooltip(cap, this.boundary);
+            };
+            if (this.duration) createDurationLine(row, this.duration, review);
+            createParagraphTick(row, this.kind, this.cap, this.tickState);
+            if (!this.cues.some(cue => keyClock(cue))) {
+                const carry = createCarryClock(row, this.carry);
+                if (carry) setTooltip(carry, t('sceneTime.ruler.paragraphClock', { clock: this.carry!.label }));
             }
-            for (const [lane, cue] of this.cues.entries()) {
-                const tick = createTimeTick(view.dom.ownerDocument, cue, () => {
-                    const file = editorFile(view);
-                    if (file) new SceneTimeModal(service, file, () => view.state.doc.toString(), cue.key).open();
-                }, lane);
-                row.appendChild(tick);
-            }
+            for (const [lane, cue] of this.cues.entries()) row.appendChild(createTimeKey(view.dom.ownerDocument, cue, () => review(cue.key), lane));
             return row;
         }
     }
@@ -155,7 +144,7 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
             mouseover: (_view, _line, event) => {
                 const target = event.target as HTMLElement | null; // SAFE: gutter events originate in our HTML marker elements.
                 const rail = target?.closest<HTMLElement>('.ert-time-rail');
-                if (rail) setTooltip(rail, t('sceneTime.ruler.railTitle'));
+                if (rail && !target?.closest('.ert-time-carry')) setTooltip(rail, t('sceneTime.ruler.railTitle'));
                 return false;
             },
             click: (view, line, event) => {
@@ -169,13 +158,18 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
             }
         },
         lineMarker: (view, line) => {
-            const snapshot = view.plugin(state)?.snapshot;
-            if (!snapshot) return null;
+            const plugin = view.plugin(state);
+            const snapshot = plugin?.snapshot;
+            if (!plugin || !snapshot) return null;
             const number = view.state.doc.lineAt(line.from).number - 1;
             if (!snapshot.proseLines.has(number)) return null;
-            const boundary = number === snapshot.firstLine ? t('sceneTime.ruler.sceneStart') : number === snapshot.lastLine ? t('sceneTime.ruler.sceneEnd') : '';
-            return new Marker(snapshot.cues.filter(cue => cue.line === number), boundary, line.from, durationSegment(snapshot, number, number));
+            const tickState: TickState = number === plugin.cursor ? 'current' : number < plugin.cursor ? 'read' : 'unread';
+            return new Marker(snapshot.cues.filter(cue => cue.line === number), plugin.kinds.get(number) ?? 'paragraph',
+                number === snapshot.firstLine || number === snapshot.lastLine, tickState, clockBefore(snapshot, number),
+                line.from, durationSegment(snapshot, number, number));
         },
-        lineMarkerChange: update => update.docChanged || update.geometryChanged || update.startState.field(editorInfoField, false)?.file !== editorFile(update.view) || update.transactions.some(transaction => transaction.effects.some(effect => effect.is(refreshRuler)))
+        lineMarkerChange: update => update.docChanged || update.geometryChanged || update.startState.field(editorInfoField, false)?.file !== editorFile(update.view)
+            || cursorLine({ state: update.startState }) !== cursorLine(update.view)
+            || update.transactions.some(transaction => transaction.effects.some(effect => effect.is(refreshRuler)))
     })];
 }

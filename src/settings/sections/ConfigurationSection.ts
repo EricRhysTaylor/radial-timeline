@@ -201,6 +201,22 @@ export function renderConfigurationSection(params: { app: App; plugin: RadialTim
         }
     });
     createDenseRow(displayContainer, {
+        title: t('ui.configurationSection.sceneTimeShowsName'),
+        description: t('ui.configurationSection.sceneTimeShowsDesc'),
+        icon: 'clock',
+        control: (setting) => {
+            setting.addDropdown(dropdown => dropdown
+                .addOption('both', t('ui.configurationSection.sceneTimeShowsBoth'))
+                .addOption('time', t('ui.configurationSection.sceneTimeShowsTime'))
+                .addOption('clock', t('ui.configurationSection.sceneTimeShowsClock'))
+                .setValue(plugin.settings.sceneTimeShows ?? 'both')
+                .onChange(async (value) => {
+                    plugin.settings.sceneTimeShows = value === 'time' || value === 'clock' ? value : 'both';
+                    await plugin.saveSettings();
+                }));
+        }
+    });
+    createDenseRow(displayContainer, {
         title: t('ui.configurationSection.communityMailboxName'),
         description: t('ui.configurationSection.communityMailboxDesc'),
         icon: 'mail',

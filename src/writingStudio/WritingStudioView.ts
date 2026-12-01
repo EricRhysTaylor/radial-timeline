@@ -38,6 +38,10 @@ import { assignSubplotColors, bookOwnSubplotColors, subplotColorCss, subplotColo
 import { WRITING_STUDIO_VIEW_TYPE } from './constants';
 import { actStarts, beatAt, beatsInScene, buildOutline, buildStudioBook, chapterAt, chapterTitleIsNumber, scopeRange, stepTarget, type OutlineLeaf, type StudioBook, type StudioScene, type StudioScope, type StudioUnit } from './studioModel';
 import { buildStudioWheel, wheelSubplotOrder, type StudioWheelHandle } from './studioWheel';
+import { SceneTimeModal } from '../sceneTime/SceneTimeModal';
+import { quoteRange } from '../sceneTime/readingRuler';
+import { drawRenderedStrip, storyTimeSpan, stripClasses, type StripBlock } from '../sceneTime/timeStrip';
+import { paragraphMarkKind } from '../timetable/readerRail';
 
 interface StudioState {
     scenePath?: string;
@@ -63,6 +67,9 @@ interface RenderedScene {
     prose: HTMLElement;
     component: Component | null;
     words: number | null;
+    /** The scene note's text as rendered, for its Scene time strip; null until read. */
+    source: string | null;
+    strip: HTMLElement | null;
 }
 
 export class WritingStudioView extends ItemView {
@@ -295,6 +302,18 @@ export class WritingStudioView extends ItemView {
     }
 
     private registerLiveUpdates(): void {
+        // Scene time strips follow the author's decisions and the column's width.
+        if (this.plugin.sceneTime) this.register(this.plugin.sceneTime.subscribe(() => { this.redrawTimeStrips(); this.renderDetails(); }));
+        const win = this.contentEl.ownerDocument.defaultView;
+        if (win) {
+            let width = 0;
+            const observer = new win.ResizeObserver(entries => {
+                const next = Math.round(entries[0]?.contentRect.width ?? 0);
+                if (next !== width) { width = next; this.redrawTimeStrips(); }
+            });
+            observer.observe(this.contentEl);
+            this.register(() => observer.disconnect());
+        }
         // Typing in the source split holds it on its scene: a pending switch is dropped.
         this.registerEvent(this.app.workspace.on('editor-change', (_editor, info) => {
             if (!(info instanceof MarkdownView) || info.leaf !== this.sourceLeaf) return;
@@ -539,6 +558,7 @@ export class WritingStudioView extends ItemView {
         const textEvents = this.regionEventsFor('text');
         const isCurrentRender = () => token === this.loadToken && this.regionEvents.get('text') === textEvents;
         this.range = scopeRange(book, this.readingScope, this.current);
+        this.markTimeStrips();
         this.renderHeader();
         this.renderDetails();
         this.rootEl.dataset.scope = this.readingScope;
@@ -562,7 +582,7 @@ export class WritingStudioView extends ItemView {
             const label = section.createDiv({ cls: 'ert-studio__scene-label' });
             label.setText(scene.prefix ? `${scene.prefix} · ${scene.name}` : scene.name);
             const prose = section.createDiv({ cls: 'ert-studio__prose markdown-rendered' });
-            this.rendered.set(index, { section, prose, component: null, words: null });
+            this.rendered.set(index, { section, prose, component: null, words: null, source: null, strip: null });
         }
         if (this.range.last < book.scenes.length - 1 || this.range.first > 0) {
             this.renderScopeEnd(textEvents);
@@ -623,6 +643,59 @@ export class WritingStudioView extends ItemView {
         const component = this.addChild(new Component());
         entry.component = component;
         await MarkdownRenderer.render(this.app, body, entry.prose, scene.path, component);
+        entry.source = raw;
+        entry.strip = null;
+        if (this.rendered.get(scene.index) === entry) this.drawTimeStrip(file, entry);
+    }
+
+    /**
+     * The Scene time strip beside a scene's prose: a tick per paragraph, the time each phrase names on the
+     * left and the story clock on the right, as in the scene note. Clicking a time opens its review.
+     */
+    private drawTimeStrip(file: TFile, entry: RenderedScene): void {
+        const service = this.plugin.sceneTime;
+        const snapshot = entry.source !== null && service && this.plugin.settings.showSceneTimeCueBar !== false ? service.snapshot(file, entry.source) : null;
+        if (!snapshot || !snapshot.proseLines.size) { entry.strip?.remove(); entry.strip = null; return; }
+        if (!entry.strip) entry.strip = entry.prose.createDiv({ attr: { 'aria-hidden': 'true' } });
+        entry.strip.className = ['ert-studio__time-strip', ...stripClasses(this.plugin.settings.sceneTimeShows)].join(' ');
+        const blocks: StripBlock[] = [];
+        let afterRule = false;
+        for (const child of Array.from(entry.prose.children)) {
+            if (!(child instanceof HTMLElement) || child === entry.strip) continue;
+            if (child.matches('hr') || child.querySelector(':scope > hr')) { afterRule = true; continue; }
+            const text = child.textContent?.trim() ?? '';
+            if (!text) continue;
+            const heading = child.matches('h1, h2, h3, h4, h5, h6') || !!child.querySelector(':scope > :is(h1, h2, h3, h4, h5, h6)');
+            blocks.push({ el: child, kind: heading ? 'break' : paragraphMarkKind(text, afterRule) });
+            afterRule = false;
+        }
+        const source = entry.source!;
+        drawRenderedStrip(entry.strip, {
+            blocks,
+            cues: snapshot.cues,
+            carry: snapshot.clock.startLabel === null ? null : { label: snapshot.clock.startLabel, estimated: false },
+            capFirst: true,
+            capLast: true,
+            place: (cue, occurrence) => quoteRange(entry.prose, cue.quote, occurrence),
+            open: cue => new SceneTimeModal(service, file, () => source, cue.key).open(),
+        });
+    }
+
+    /** Room beside the reading column for the strips, sized by the "Time notation shows" setting. */
+    private markTimeStrips(): void {
+        const on = this.plugin.settings.showSceneTimeCueBar !== false && !!this.plugin.sceneTime;
+        this.rootEl.removeClass('has-time-strip', 'ert-time-shows-both', 'ert-time-shows-time', 'ert-time-shows-clock');
+        if (on) this.rootEl.addClass('has-time-strip', stripClasses(this.plugin.settings.sceneTimeShows)[1]);
+    }
+
+    /** Redraw every strip, after a Scene time decision, a setting or a resize moves the prose. */
+    private redrawTimeStrips(): void {
+        this.markTimeStrips();
+        if (!this.book) return;
+        for (const [index, entry] of this.rendered) {
+            const file = this.app.vault.getAbstractFileByPath(this.book.scenes[index]?.path ?? '');
+            if (file instanceof TFile && entry.source !== null) this.drawTimeStrip(file, entry);
+        }
     }
 
     /** Run a change above or in the reading position without moving the text under the author's eyes. */
@@ -766,6 +839,11 @@ export class WritingStudioView extends ItemView {
         if (stage && !beats.includes(stage)) fact(t('ui.writingStudio.detailsBeatStage'), stage.name);
         fact(t('ui.writingStudio.detailsAct'), toRomanNumeral(scene.act));
         fact(t('ui.writingStudio.detailsWhen'), scene.when ? formatExportWhen(scene.when) : null);
+        // The story clock from the scene's start to where its prose has reached.
+        const rendered = this.rendered.get(this.current);
+        const sceneFile = this.app.vault.getAbstractFileByPath(scene.path);
+        const timing = rendered?.source != null && sceneFile instanceof TFile ? this.plugin.sceneTime?.snapshot(sceneFile, rendered.source) : null;
+        fact(t('ui.writingStudio.detailsStoryTime'), timing ? storyTimeSpan(timing) : null);
         fact(t('ui.writingStudio.detailsSubplots'), scene.subplots.join(', '));
         fact(t('ui.writingStudio.detailsStatus'), scene.status);
         fact(t('ui.writingStudio.detailsStage'), scene.stage);

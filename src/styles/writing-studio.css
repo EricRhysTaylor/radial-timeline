@@ -599,8 +599,23 @@
 }
 
 .ert-studio__prose {
+  position: relative;
   font-size: var(--font-text-size);
   line-height: var(--line-height-normal);
+}
+
+/* Scene time strip in the margin right of the prose: time keys, ticks, story clock.
+   The reading column moves left to make room for it. */
+.ert-studio.has-time-strip .ert-studio__main {
+  padding-inline-end: calc(var(--ert-time-strip-w) + var(--size-4-8));
+}
+
+.ert-studio__time-strip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% + var(--size-4-4));
+  width: var(--ert-time-strip-w);
 }
 
 .ert-studio__prose-empty,
@@ -722,6 +737,15 @@
 }
 
 @container ert-studio (max-width: 719px) {
+  /* No margin beside the prose at this width: the strip stays in the scene note. */
+  .ert-studio__time-strip {
+    display: none;
+  }
+
+  .ert-studio.has-time-strip .ert-studio__main {
+    padding-inline-end: var(--size-4-8);
+  }
+
   .ert-studio {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);

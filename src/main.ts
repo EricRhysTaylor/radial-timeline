@@ -277,6 +277,8 @@ export default class RadialTimelinePlugin extends Plugin {
     private outputProfileStore!: OutputProfileStore;
     private sceneDataService!: SceneDataService;
     private sceneTimeHeader!: SceneTimeHeader;
+    /** Scene time: time phrases, the author's decisions and the story clock. Writing Studio draws its strip from it. */
+    sceneTime!: SceneTimeService;
     /** Where each sketch sits among the scenes (the placement sidecar). */
     sketchPlacements!: SketchPlacementStore;
     private searchService!: import('./services/SearchService').SearchService;
@@ -775,6 +777,7 @@ export default class RadialTimelinePlugin extends Plugin {
         this.sceneDataService = new SceneDataService(this.app, this.settings);
         registerTimeReferences(this);
         const sceneTimeService = this.addChild(new SceneTimeService(this));
+        this.sceneTime = sceneTimeService;
         await sceneTimeService.initialize();
         registerManualTime(sceneTimeService);
         this.sceneTimeHeader = this.addChild(new SceneTimeHeader(this, sceneTimeService));

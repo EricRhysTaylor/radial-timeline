@@ -64,7 +64,10 @@ export class SceneTimeHeader extends Component {
             if (snapshot) {
                 const provisional = snapshot.estimated !== snapshot.elapsed;
                 const total = provisional ? `~${elapsedLabel(snapshot.estimated)}` : snapshot.confirmed ? elapsedLabel(snapshot.elapsed) : '—';
-                label.text += ` · ${t('sceneTime.header.elapsed', { total })}${snapshot.pending ? ` · ${t('sceneTime.header.cues', { count: snapshot.pending })}` : ''}`;
+                // Where the prose has reached on the story clock, once it differs from the start.
+                const { endLabel, endEstimated, startLabel } = snapshot.clock;
+                const writtenTo = endLabel && endLabel !== startLabel ? ` · ${t('sceneTime.header.writtenTo', { clock: `${endEstimated ? '~' : ''}${endLabel}` })}` : '';
+                label.text += ` · ${t('sceneTime.header.elapsed', { total })}${writtenTo}${snapshot.pending ? ` · ${t('sceneTime.header.cues', { count: snapshot.pending })}` : ''}`;
                 label.description += ` · ${t(provisional ? 'sceneTime.header.descriptionProvisional' : 'sceneTime.header.description',
                     { elapsed: elapsedLabel(snapshot.elapsed), estimated: elapsedLabel(snapshot.estimated), count: snapshot.pending })}`;
                 // Same leeway as the cue bar's duration line: red once confirmed time runs over, yellow while it rests on unconfirmed cues.

@@ -1402,6 +1402,8 @@ export interface RadialTimelineSettings {
     enableSceneTitleAutoExpand?: boolean;
     /** Show the scene-note cue ruler; header timing remains visible. */
     showSceneTimeCueBar?: boolean;
+    /** What sits beside each paragraph tick: the prose's time key, the story clock, or both. Default both. */
+    sceneTimeShows?: 'both' | 'time' | 'clock';
     /** Title-bar Community mailbox (connected vaults only). Default on. */
     showCommunityMailbox?: boolean;
     /** Desk Lamps: the title-bar lamp and the session panel's sharing choice (connected vaults only). Default on. */

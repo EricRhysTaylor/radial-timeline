@@ -74,6 +74,8 @@ function makePlugin(files: Map<string, string>, folders: Set<string>) {
                 getFiles: () => [],
                 getAbstractFileByPath: () => null,
                 getRoot: () => ({ children: [] }),
+                // As in onload: the file list is not ready yet, so only the adapter sees folders.
+                getFolderByPath: () => null,
                 on: () => ({}),
             },
             metadataCache: { getFileCache: () => null, on: () => ({}) },

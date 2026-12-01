@@ -1078,7 +1078,7 @@ export default class RadialTimelinePlugin extends Plugin {
         // computer. Load defaults in memory as a fresh install would, but hold
         // every save, so a default file never replaces the real one, and say
         // so. onExternalSettingsChange and "Start with new settings" end it.
-        if (isFreshInstall && await judgeAbsentSettings(this.app.vault.adapter) === 'missing_from_used_vault') {
+        if (isFreshInstall && await judgeAbsentSettings(this.app.vault.adapter) === 'missing_from_used_vault') { // SAFE: the vault's file list is not ready in onload, so only the adapter sees the Radial Timeline folder (missingSettingsGuard.ts)
             this.settingsHold = 'missing_from_used_vault';
             this.showMissingSettingsNotice();
         }

@@ -31,7 +31,12 @@ export type AbsentSettingsVerdict =
     /** A vault that has used Radial Timeline: hold saving and tell the author. */
     | 'missing_from_used_vault';
 
-/** The one adapter call this check needs. */
+/**
+ * The one adapter call this check needs. It must be the adapter: settings load
+ * in onload, before the vault's file list is ready, and there the Vault API
+ * (getFolderByPath) does not see the folder yet. Checked in Obsidian 1.15.1 on
+ * 2026-11-30: with the Vault API the plugin took a used vault for a fresh one.
+ */
 export interface FolderExists {
     exists(path: string): Promise<boolean>;
 }

@@ -3302,6 +3302,8 @@ export class TimetableView extends BasesView {
                         if (visible) {
                             this.rootEl.querySelectorAll('.ert-timetable-panels__panel.is-reader-open').forEach(other => other.removeClass('is-reader-open'));
                             this.flippedScenePath = row.path;
+                            // The back lies over the card's box; a front scrolled within the card would offset it.
+                            panel.scrollTop = 0;
                             panel.addClass('is-reader-open');
                             void load().catch((error: unknown) => console.error('[Timetable] Could not read this scene for the card reader', error));
                         } else {

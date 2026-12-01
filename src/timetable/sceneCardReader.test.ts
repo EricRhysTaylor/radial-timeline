@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { MarkdownView, type App, type TFile } from 'obsidian';
 import { openScenePopout, readerOffset, readerSentence } from './sceneCardReader';
 
@@ -49,5 +51,27 @@ describe('scene card navigation', () => {
         } } as unknown as HTMLElement;
         expect(readerOffset(reader, 10, 20)).toBe(18);
         expect(before.setEnd).toHaveBeenCalledWith(node, 18);
+    });
+});
+
+describe('the back of a turned-over panel', () => {
+    // Eric, 2026-12-01: the back shows only the scene text, its two buttons and the paragraph rail.
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/timetable.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(match => ({ selectors: match[1].split(',').map(s => s.trim()), body: match[2] }));
+    const turned = '.ert-timetable .ert-timetable-panels__panel.is-reader-open';
+    const back = `${turned} > .ert-timetable-panels__reader`;
+
+    it('hides the whole front in one rule, whatever the panel size, picture or state', () => {
+        expect(rules.find(rule => rule.selectors.includes(turned))?.body).toMatch(/visibility:\s*hidden/);
+        expect(rules.find(rule => rule.selectors.includes(back))?.body).toMatch(/visibility:\s*visible/);
+        // No case-by-case patches: the turned-over state styles nothing but the panel and its back.
+        const turnedRules = rules.flatMap(rule => rule.selectors).filter(selector => selector.includes('is-reader-open'));
+        expect(turnedRules.sort()).toEqual([turned, back].sort());
+    });
+
+    it('lets nothing but the back opt back into view', () => {
+        // The Table's hover controls are the only other elements that do, and they never appear in a panel.
+        const visible = rules.filter(rule => /visibility:\s*visible/.test(rule.body)).flatMap(rule => rule.selectors);
+        expect(visible.filter(selector => selector !== back && !/ \.ert-timetable__(due-steps|select)$/.test(selector))).toEqual([]);
     });
 });

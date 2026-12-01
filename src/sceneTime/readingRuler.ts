@@ -92,7 +92,12 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
                 this.rail.empty();
                 this.rail.hidden = service.plugin.settings.showSceneTimeCueBar === false || !service.metadata(sceneFile) || !el.closest('.markdown-preview-view');
                 el.toggleClass('ert-time-reading-block', !this.rail.hidden);
-                if (this.rail.hidden) return;
+                if (this.rail.hidden) {
+                    // No strip here: give the view back its room once no section shows one.
+                    this.follow?.release();
+                    this.follow = undefined;
+                    return;
+                }
                 const current = service.snapshot(sceneFile, source);
                 if (!current) return;
                 this.rail.className = ['ert-time-reading-rail', ...stripClasses(service.plugin.settings.sceneTimeShows)].join(' ');
@@ -114,6 +119,11 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
                 if (scroller && !this.follow) {
                     this.follow = followReading(scroller, () => scroller.getBoundingClientRect().top + 8);
                     this.register(() => { this.follow?.release(); this.follow = undefined; });
+                }
+                // The view keeps room on the right of the text for the strip (scene-time-ruler.css), sized by the setting.
+                if (scroller) {
+                    scroller.removeClass('ert-time-shows-both', 'ert-time-shows-time', 'ert-time-shows-clock');
+                    scroller.addClass('ert-time-reading', stripClasses(service.plugin.settings.sceneTimeShows)[1]);
                 }
                 this.follow?.update();
             };

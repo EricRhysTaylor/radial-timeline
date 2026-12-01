@@ -100,6 +100,8 @@ export function followReading(scroller: HTMLElement, readingLine: () => number):
             if (current.users > 0) return;
             current.stop();
             followed.delete(scroller);
+            // Reading view kept room for the strip while any section showed one.
+            scroller.removeClass('ert-time-reading', 'ert-time-shows-both', 'ert-time-shows-time', 'ert-time-shows-clock');
         },
     };
 }

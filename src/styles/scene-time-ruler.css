@@ -19,16 +19,16 @@
 /* ── The strip: time keys | graduated ticks | story clock ──────────────────
    Ticks follow the scene reader's rail: narration 7px, dialogue 10px, breaks 14px, the first and last 18px.
    Read paragraphs light, unread dim, the cursor's paragraph in the scene color. */
-/* Writing Studio carries the widths too, to keep room for its strips beside the reading column. */
-:is(.ert-time-strip, .ert-studio.has-time-strip) {
+/* Writing Studio and Reading view carry the widths too, to keep room for the strip beside the text. */
+:is(.ert-time-strip, .ert-studio.has-time-strip, .markdown-preview-view.ert-time-reading) {
     --ert-time-key-w: 56px;
     --ert-time-tick-w: 32px;
     /* Room for the longest clock, a date with a time: "Mar 19 11:15a". */
     --ert-time-clock-w: 96px;
     --ert-time-strip-w: calc(var(--ert-time-key-w) + var(--ert-time-tick-w) + var(--ert-time-clock-w));
 }
-:is(.ert-time-strip, .ert-studio.has-time-strip).ert-time-shows-time { --ert-time-clock-w: 0px; }
-:is(.ert-time-strip, .ert-studio.has-time-strip).ert-time-shows-clock { --ert-time-key-w: 0px; }
+:is(.ert-time-strip, .ert-studio.has-time-strip, .markdown-preview-view.ert-time-reading).ert-time-shows-time { --ert-time-clock-w: 0px; }
+:is(.ert-time-strip, .ert-studio.has-time-strip, .markdown-preview-view.ert-time-reading).ert-time-shows-clock { --ert-time-key-w: 0px; }
 .ert-time-strip {
     --ert-time-row-h: 24px;
     --ert-time-current: var(--ert-studio-scene-color, var(--interactive-accent));
@@ -141,6 +141,15 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
     width: var(--ert-time-strip-w);
     pointer-events: auto;
     cursor: pointer;
+}
+/* A scene in Reading view keeps room for the strip right of the text, as the editor does for its gutter:
+   the text keeps its width when the pane is wide, moves left by half the strip, and narrows only when the pane must. */
+.markdown-preview-view.ert-time-reading {
+    --ert-time-room: calc(var(--ert-time-strip-w) + var(--size-4-4) + var(--size-4-2));
+}
+.markdown-preview-view.ert-time-reading .markdown-preview-sizer { padding-inline-end: var(--ert-time-room); }
+.markdown-preview-view.ert-time-reading.is-readable-line-width .markdown-preview-sizer {
+    max-width: calc(var(--file-line-width) + var(--ert-time-room));
 }
 
 /* Assign scene time: the paragraph as a quote, then one row (label, choice, amount), then Assign time and Cancel. */

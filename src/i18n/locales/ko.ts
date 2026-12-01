@@ -3648,7 +3648,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             beginFailed: '커뮤니티 공유에 실패했습니다. 전체 미리보기를 검토한 후 다시 시도하세요.',
             disconnectButton: '연결 해제',
             disconnectTitle: '이 보관함의 연결을 해제할까요?',
-            disconnectMessage: '업데이트가 중지되고 저장된 연결 키가 제거됩니다. 커뮤니티 계정의 모든 항목은 그대로 유지됩니다. 다시 연결하려면 새 일회용 연결 키가 필요합니다.',
             disconnectingButton: '연결 해제 중...',
             disconnectedNotice: '보관함 연결이 해제되었습니다. 커뮤니티 계정은 변경되지 않았습니다. 다시 공유하려면 새 일회용 연결 키를 사용하세요.',
             disconnectFailed: 'Community Share 연결을 해제할 수 없습니다.',

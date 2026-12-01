@@ -3655,7 +3655,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "beginFailed": "Le partage communautaire a échoué. Passez en revue l'aperçu complet et réessayez.",
             "disconnectButton": "Couper",
             "disconnectTitle": "Déconnecter ce coffre ?",
-            "disconnectMessage": "Les mises à jour s'arrêteront et la clé de connexion enregistrée sera supprimée. Tout ce qui se trouve sur votre compte communautaire reste tel qu'il est. La reconnexion nécessite un Nouvelle clé de liaison ponctuelle.",
             "disconnectingButton": "Déconnexion...",
             "disconnectedNotice": "Coffre déconnecté. Votre compte communautaire est inchangé. Utilisez une nouvelle clé de liaison ponctuelle pour partager à nouveau.",
             "disconnectFailed": "Impossible de déconnecter la communauté.",

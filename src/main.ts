@@ -256,6 +256,8 @@ export default class RadialTimelinePlugin extends Plugin {
     private settingsBlockedNoticeShown = false;
     /** The persistent "no settings in this vault" Notice, closed when the author chooses or the file arrives. */
     private missingSettingsNotice: Notice | null = null;
+    /** The one "settings arrived, reload" Notice, replaced when Sync writes data.json again. */
+    private settingsArrivedNotice: Notice | null = null;
     /** data.json as this computer last wrote or loaded it (settings/externalSettingsChange.ts). */
     private lastPersistedJson: string | null = null;
     // While another computer's data.json is being loaded (onExternalSettingsChange),
@@ -1577,7 +1579,10 @@ export default class RadialTimelinePlugin extends Plugin {
         const fragment = noticeFragment();
         fragment.createDiv({ text: t('ui.main.settingsArrived') });
         const reload = fragment.createEl('a', { text: t('ui.main.settingsArrivedReload'), href: '#' });
+        // Sync can write data.json several times: keep one Notice, not a stack of them.
+        this.settingsArrivedNotice?.hide();
         const notice = new Notice(fragment, 0);
+        this.settingsArrivedNotice = notice;
         reload.onClickEvent(event => {
             event.preventDefault();
             notice.hide();

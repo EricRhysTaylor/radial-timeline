@@ -3650,7 +3650,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             beginFailed: '社区分享失败。请检查完整预览后重试。',
             disconnectButton: '断开连接',
             disconnectTitle: '断开此仓库的连接？',
-            disconnectMessage: '更新将停止，已保存的连接密钥将被移除。您社区账户中的一切保持原样。重新连接需要新的一次性关联密钥。',
             disconnectingButton: '正在断开连接...',
             disconnectedNotice: '仓库已断开连接。您的社区账户未受影响。请使用新的一次性关联密钥重新分享。',
             disconnectFailed: '无法断开社区分享的连接。',

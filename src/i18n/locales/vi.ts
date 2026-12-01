@@ -3655,7 +3655,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "beginFailed": "Chia sẻ cộng đồng không thành công. Xem lại bản xem trước hoàn chỉnh và thử lại.",
             "disconnectButton": "Ngắt kết nối",
             "disconnectTitle": "Ngắt kết nối kho này?",
-            "disconnectMessage": "Các bản cập nhật sẽ dừng và khóa kết nối đã lưu sẽ bị xóa. Mọi thứ trên tài khoản cộng đồng của bạn vẫn như hiện tại. kết nối lại yêu cầu a Khóa liên kết một lần mới.",
             "disconnectingButton": "Ngắt kết nối ...",
             "disconnectedNotice": "Kho bị ngắt kết nối. Tài khoản cộng đồng của bạn không thay đổi. Sử dụng khóa liên kết một lần mới để chia sẻ lại.",
             "disconnectFailed": "Không thể ngắt kết nối chia sẻ cộng đồng.",

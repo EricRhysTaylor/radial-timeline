@@ -3648,7 +3648,6 @@ export const de: DeepPartial<TranslationKeys> = {
             beginFailed: 'Teilen mit der Community fehlgeschlagen. Prüfen Sie die vollständige Vorschau und versuchen Sie es erneut.',
             disconnectButton: 'Trennen',
             disconnectTitle: 'Diesen Vault trennen?',
-            disconnectMessage: 'Aktualisierungen werden gestoppt und der gespeicherte Verbindungsschlüssel wird entfernt. Alles in Ihrem Community-Konto bleibt, wie es ist. Für eine erneute Verbindung ist ein neuer einmaliger Verknüpfungsschlüssel erforderlich.',
             disconnectingButton: 'Wird getrennt...',
             disconnectedNotice: 'Vault getrennt. Ihr Community-Konto ist unverändert. Verwenden Sie einen neuen einmaligen Verknüpfungsschlüssel, um erneut zu teilen.',
             disconnectFailed: 'Community Share konnte nicht getrennt werden.',

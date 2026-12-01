@@ -36,4 +36,6 @@ Choose how scenes begin in a Word manuscript, leave trial chapters out of it, an
 - **Export window buttons sit beside their boxes.** **Create preset**, **Delete preset** and the saved selection buttons now sit to the right of their boxes.
 - **Safer colors in settings.** Colors and custom patterns read from your settings file are checked before the timeline draws them.
 - **Renumber says when it can't count the notes.** If Radial Timeline couldn't read the vault while counting the notes to renumber, nothing happened. Now a notice says the renumber failed. In Settings, **Renumber now** comes back so you can try again.
+- **One "settings have arrived" notice.** When Obsidian Sync brings your settings from another computer, you now see one notice that says "Your Radial Timeline settings have arrived." Before, Sync could stack several copies of it on screen.
+- **The Disconnect message is current in every language.** In German, Spanish, French, Japanese, Korean, Thai, Vietnamese and Chinese, the Community Share **Disconnect** window now shows the current English text. The old translation didn't say that updates stop on all your computers.
 - **Failed reads are recorded.** If Radial Timeline couldn't read the vault, some actions in the date tools and the Subplot Manager failed without a trace. Now the error is written to the developer console.

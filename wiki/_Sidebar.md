@@ -3,6 +3,7 @@
     *   [Import a manuscript](Onboard-Existing-Manuscript)
     *   [Story Vault: Pride & Prejudice](Sample-Vault)
     *   [Story Vault: The Odyssey](Odyssey-Demo-Vault)
+    *   [Writing on several computers](Writing-On-Several-Computers)
 *   [How to](How-to)
 *   [FAQ](FAQ)
 *   [Settings](Settings)

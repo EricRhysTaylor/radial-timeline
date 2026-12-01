@@ -98,7 +98,7 @@ What comes down: the book's timeline and, by your choice, its released text. Wha
 *   **Begin sharing / Pause sharing / Resume sharing**, in Vault → Community, puts your level on Community and keeps it current. While paused, only one notice goes up, saying that this vault paused and when; what you already shared stays visible. The row reads "Paused in Radial Timeline on" with the date. Resume tells Community too.
 *   **Keep timeline updated**, turned off or on, also tells Community that it changed and when, and nothing else.
 *   **Level 1 — Private** takes your current activity share offline. Your profile, books and posts on the website stay as they are; manage them on My Share.
-*   **Disconnect**, in the Connection row, stops updates and removes this vault's connection key. Your Community account stays as it is. Reconnecting needs a new one-time code.
+*   **Disconnect**, in the Connection row, stops updates on all your computers and removes this computer's connection key. Your Community account stays as it is. Reconnecting needs a new one-time code. To stop one computer only, choose **Remove** beside it on My Share. See [New Mac, Reinstall, Or Synced Vault](#new-mac-reinstall-or-synced-vault).
 *   View, download or delete your Community content on the website.
 
 ### Who Paused, And When
@@ -114,14 +114,22 @@ Each side says what the other did, with the date:
 
 ## New Mac, Reinstall, Or Synced Vault
 
-The connection key is stored in Obsidian's private, per-device secure storage and stays on the device: Obsidian Sync, iCloud, git, a vault copy or a fresh install bring your settings across without it. The Connection row then shows **Reconnect**. To reconnect:
+> [!NOTE]
+> **Coming in the next release.** This section describes Radial Timeline after its next update.
 
-1. On the website, open **My Share** (signed in with the email on your author profile) and generate a new one-time code.
-2. In the Connection row, choose **Reconnect**, paste the code into **Connection code**, and choose **Connect**.
+Each computer needs its own key to share with Community. Radial Timeline keeps the key in Obsidian's private storage on that computer. Obsidian Sync, iCloud, git or a copy of the vault brings your Community settings across, but not the key. A vault can have up to 3 computers.
 
-Every device you write from needs its own connection, made the same way.
+On a computer without a key, Radial Timeline says "This computer isn’t connected to Community" when it starts. The badge reads **Community: Reconnect this computer**. To connect it:
 
-From the next release, each computer gets its own key with **Add a computer to this vault** on My Share, and your other computers stay connected. See [Writing on several computers](Writing-On-Several-Computers).
+1. Let the vault finish syncing on this computer.
+2. On the website, open **My Share** (signed in with the email on your author profile). Under **Plugin connection**, choose **Add a computer to this vault** and copy the code.
+3. In the Connection row, choose **Reconnect**, paste the code into **Connection code**, and choose **Connect**.
+
+Your other computers stay connected. My Share lists each one under **Computers**, with its Radial Timeline version and when it last synced. **Remove** beside a computer stops that one only.
+
+A reinstall or a new Mac adds a computer to the list. Remove the one you no longer use. A copy of the vault that you connect, such as a test copy, counts as a computer too.
+
+If a computer sends an older timeline before Sync has caught up, Community holds it on the book's Share page for your review. See [Writing on several computers](Writing-On-Several-Computers).
 
 ## Sharing An APR
 

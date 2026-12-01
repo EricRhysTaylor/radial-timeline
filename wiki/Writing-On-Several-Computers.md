@@ -1,5 +1,5 @@
 > [!NOTE]
-> **Coming in the next release.** This page describes Radial Timeline after its next update. Until then, a second computer connects to Community as [New Mac, Reinstall, Or Synced Vault](Settings-Community#new-mac-reinstall-or-synced-vault) describes.
+> **Coming in the next release.** This page describes Radial Timeline after its next update. Until then, each computer connects to Community with a new one-time code from My Share, and connecting one disconnects the others.
 
 You can keep one Radial Timeline vault on two or three computers, kept in step by Obsidian Sync or iCloud. Your scene notes and Radial Timeline's settings travel with the vault. Each computer keeps its own Community connection key.
 

@@ -121,6 +121,8 @@ The connection key is stored in Obsidian's private, per-device secure storage an
 
 Every device you write from needs its own connection, made the same way.
 
+From the next release, each computer gets its own key with **Add a computer to this vault** on My Share, and your other computers stay connected. See [Writing on several computers](Writing-On-Several-Computers).
+
 ## Sharing An APR
 
 From Level 2 upward, an [Author Progress Report](Author-Progress-Report) campaign can send its graphic to Community, where it arrives privately on My Share. See [Send a campaign to Community](Author-Progress-Report#send-a-campaign-to-community).

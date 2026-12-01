@@ -321,6 +321,9 @@ function normalizeTimelineShares(value: unknown): Record<string, CommunityTimeli
             enabled: record.enabled === true,
             ...(typeof record.lastSentHash === 'string' ? { lastSentHash: record.lastSentHash } : {}),
             ...(typeof record.lastSentAt === 'string' ? { lastSentAt: record.lastSentAt } : {}),
+            ...(Number.isInteger(record.documentRevision) && (record.documentRevision as number) >= 1
+                ? { documentRevision: record.documentRevision }
+                : {}),
             ...(typeof record.lastError === 'string' ? { lastError: record.lastError } : {}),
             ...(Array.isArray(record.droppedReveals)
                 ? { droppedReveals: record.droppedReveals.filter((n): n is number => Number.isInteger(n)) }

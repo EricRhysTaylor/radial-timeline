@@ -37,8 +37,14 @@ const FUNCTIONS_BASE_URL = 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/functions/v
 const INSTALLATION_SECRET_ID = 'rt.community-share.installation-id';
 const CONNECTION_SECRET_ID = 'rt.community-share.connection-secret';
 
-interface ActivationConfirmSuccess {
+export interface ActivationConfirmSuccess {
     connection_id: string;
+    /**
+     * True when Community added this computer to the vault's existing
+     * connection: the vault's other computers stay connected. Absent from a
+     * server older than 30 November 2026 (read as false).
+     */
+    added_computer?: boolean;
     connection_secret: string;
     secret_expires_at: string | null;
     profile_id: string;
@@ -197,6 +203,13 @@ async function postCommunityFunction<T>(
         if (code === 'connection_disconnected' && typeof body.connection_id === 'string') {
             await recordServerDisconnect(plugin, body.connection_id, details);
         }
+        // This computer was removed on My Share: its key opens nothing now, so
+        // it goes from this computer. The vault's settings, shared with its
+        // other computers, stay as they are; this computer then reads as not
+        // connected and offers to connect it again.
+        if (code === 'computer_removed' && typeof body.connection_id === 'string') {
+            await forgetThisComputersKey(plugin, body.connection_id);
+        }
         throw new CommunityShareError(
             code,
             refusalMessage(code, details)
@@ -335,6 +348,34 @@ async function recordServerDisconnect(plugin: RadialTimelinePlugin, connectionId
     await plugin.saveSettings();
 }
 
+/** Delete this computer's key for the vault's connection. Nothing in the vault's settings changes. */
+async function forgetThisComputersKey(plugin: RadialTimelinePlugin, connectionId: string): Promise<void> {
+    const live = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    if (live.connection.connectionId !== connectionId || !live.connection.secretId) return;
+    if (!await deleteSecret(plugin.app, live.connection.secretId)) {
+        console.warn('Community Share: the removed computer\'s connection key could not be deleted.');
+    }
+}
+
+/**
+ * The connection a connected vault's synced settings name, sent with a new
+ * connection code so Community can add this computer to that vault instead of
+ * replacing it. Null when the vault is not connected.
+ */
+export function connectedVaultConnectionId(settings: CommunityShareSettings): string | null {
+    const id = settings.connection.connectionId;
+    return settings.connection.status === 'connected' && typeof id === 'string' && COMMUNITY_UUID_RE.test(id) ? id : null;
+}
+
+/**
+ * True when Community added this computer to the connection the vault already
+ * had (`added_computer`), and that is the connection the vault's settings name.
+ */
+export function joinedVaultConnection(settings: CommunityShareSettings, confirmed: ActivationConfirmSuccess): boolean {
+    return confirmed.added_computer === true
+        && connectedVaultConnectionId(settings)?.toLowerCase() === confirmed.connection_id.toLowerCase();
+}
+
 async function getOrCreateInstallationId(plugin: RadialTimelinePlugin): Promise<string> {
     const existing = await getSecret(plugin.app, INSTALLATION_SECRET_ID);
     if (existing) return existing;
@@ -380,6 +421,10 @@ export async function confirmCommunityShareActivation(
 
     const installationId = await getOrCreateInstallationId(plugin);
     const pluginInstallationIdHash = await sha256Hex(installationId);
+    // The connection this vault already belongs to, from its synced settings.
+    // When the code is for that very connection, Community adds this computer
+    // to the vault and the vault's other computers stay connected.
+    const vaultConnectionId = connectedVaultConnectionId(normalizeCommunityShareSettings(plugin.settings.communityShare));
     const parsed = await postCommunityFunction(
         plugin,
         'community-activation-confirm',
@@ -389,7 +434,8 @@ export async function confirmCommunityShareActivation(
             // Declares that this client accepts a null-project confirm. The
             // server refuses a project-less token to clients that omit this
             // (409 plugin_update_required) instead of consuming the token.
-            supports_projectless_activation: true
+            supports_projectless_activation: true,
+            ...(vaultConnectionId ? { vault_connection_id: vaultConnectionId } : {})
         },
         isActivationConfirmSuccess,
         { code: 'activation_failed', message: t('ui.communityShareClient.activationFailed') },
@@ -417,6 +463,18 @@ export async function confirmCommunityShareActivation(
     }
 
     const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    // This computer joined the vault's own connection: the vault's record
+    // (shared with its other computers through Sync) stays as it is. Only the
+    // key, kept on this computer, is new.
+    if (joinedVaultConnection(current, parsed)) {
+        plugin.settings.communityShare = normalizeCommunityShareSettings({
+            ...current,
+            connection: { ...current.connection, secretId },
+            lastError: undefined
+        });
+        await plugin.saveSettings();
+        return parsed;
+    }
     // A new connection starts each book's timeline record afresh too: an error from the old
     // connection (a missing or rejected key, say) is not this one's, and the next send reports
     // anything still wrong.
@@ -1296,6 +1354,25 @@ export async function resumeCommunitySharing(plugin: RadialTimelinePlugin): Prom
     await syncCommunityTimelinesIfDue(plugin);
 }
 
+/**
+ * Problems with THIS computer's key. Each computer of a vault holds its own
+ * key, and the vault's settings travel to its other computers through Sync,
+ * so these stop this computer only: nothing is written into those settings
+ * (no "Sharing stopped", no error, no schedule turned off), and the other
+ * computers carry on. Settings → Community says this computer isn't
+ * connected and offers to connect it.
+ */
+const THIS_COMPUTER_KEY_CODES: ReadonlySet<string> = new Set([
+    'connection_secret_missing',
+    'connection_secret_invalid',
+    'connection_secret_expired',
+    'computer_removed'
+]);
+
+export function isThisComputersKeyProblem(code: string): boolean {
+    return THIS_COMPUTER_KEY_CODES.has(code);
+}
+
 // Error codes that mean the standing authorization itself is broken; continuing
 // to retry syncs would violate the contract's auto-stop rule.
 const SYNC_STOP_CODES = new Set([
@@ -1435,7 +1512,9 @@ export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin)
     } catch (error) {
         const code = error instanceof CommunityShareError ? error.code : 'daily_sync_failed';
         const message = error instanceof Error ? error.message : t('ui.communityShareClient.dailySyncFailed');
-        if (SYNC_STOP_CODES.has(code)) {
+        if (isThisComputersKeyProblem(code)) {
+            console.warn('Community daily activity sync: this computer is not connected.', code);
+        } else if (SYNC_STOP_CODES.has(code)) {
             const at = new Date().toISOString();
             commitCommunityShare(plugin, live => ({
                 ...live,
@@ -1522,6 +1601,7 @@ async function runShareSync(plugin: RadialTimelinePlugin): Promise<'synced' | 's
     } catch (error) {
         const code = error instanceof CommunityShareError ? error.code : 'sync_failed';
         const message = error instanceof Error ? error.message : t('ui.communityShareClient.shareSyncFailed');
+        if (isThisComputersKeyProblem(code)) return 'failed';
         const stopped = SYNC_STOP_CODES.has(code);
         const at = new Date().toISOString();
         // A disconnect Community reported is already recorded, with its own note.
@@ -1552,6 +1632,14 @@ export interface TimelineShareSummary {
     revealed_count: number;
     hidden_scene_fields: TimelineSceneDetail[];
     generic_subplot_names: boolean;
+    /** Community's revision of the timeline; read only when it is a whole number. */
+    document_revision?: number;
+}
+
+/** The revision a push answer reports, or undefined when it carries none. */
+export function answeredRevision(answer: TimelineShareAnswer): number | undefined {
+    const revision = answer.share?.document_revision;
+    return Number.isInteger(revision) && (revision as number) >= 1 ? revision : undefined;
 }
 
 export type TimelineSceneDetail = 'title' | 'synopsis' | 'characters' | 'povMode' | 'when';
@@ -1667,7 +1755,14 @@ async function saveTimelineRecord(
         // The author may have reconnected as someone else while this was out.
         if (live.connection.profileId !== profileId) return live;
         const base = timelineShareFor(live, bookId) ?? { profileId, enabled: false };
-        return { ...live, timelineShares: { ...live.timelineShares, [bookId]: update(base) } };
+        const next = update(base);
+        // The revision this vault last saw stays until a newer one is known,
+        // whatever else an update rebuilds (see documentRevision).
+        const documentRevision = next.documentRevision ?? base.documentRevision;
+        return {
+            ...live,
+            timelineShares: { ...live.timelineShares, [bookId]: { ...next, ...(documentRevision ? { documentRevision } : {}) } },
+        };
     });
     await plugin.saveSettings();
 }
@@ -1791,13 +1886,19 @@ async function pushTimeline(plugin: RadialTimelinePlugin, book: BookProfile, cre
         plugin_book_key: book.id,
         export: payload,
         ...(create ? { create: true } : {}),
+        // The revision this vault last saw (it travels with the vault): when
+        // another computer of the vault has sent since and this vault has not
+        // caught up, Community holds the send for the author.
+        ...(previous?.documentRevision ? { base_revision: previous.documentRevision } : {}),
     });
+    const revision = answeredRevision(answer);
 
     await saveTimelineRecord(plugin, book.id, profileId, record => ({
         profileId,
         enabled: create || record.enabled,
         lastSentHash: hash,
         lastSentAt: new Date().toISOString(),
+        ...(revision ? { documentRevision: revision } : {}),
         droppedReveals: answer.summary?.reveals_dropped ?? [], // SAFE: the share summary is optional in the response; absent = nothing dropped
         scenesWithoutStableId: answer.summary?.scenes_without_stable_id ?? 0, // SAFE: the share summary is optional in the response; absent = none
         sceneIdPaths: holders,
@@ -1954,6 +2055,8 @@ async function runTimelineSync(plugin: RadialTimelinePlugin): Promise<void> {
             // Pause or Disconnect landing mid-run is a clean stop, not a failure;
             // a disconnect Community reported is recorded with its own note.
             if (code === 'sharing_paused' || code === 'connection_changed' || code === 'connection_disconnected') return;
+            // This computer's key: the vault's other computers keep sending.
+            if (isThisComputersKeyProblem(code)) return;
             // A book that cannot be read whole yet is held here, with nothing
             // sent and nothing recorded, and tried again on the next cycle.
             if (code === TIMELINE_SCAN_HELD) continue;

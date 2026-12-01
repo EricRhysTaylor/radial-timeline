@@ -15,8 +15,11 @@ import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } f
 import { COMMUNITY_DAILY_BACKFILL_VERSION, buildCommunitySharePreview } from './communitySharePreview';
 import type { CommunityDailyBackfillRecord } from '../types/settings';
 import {
+    answeredRevision,
     beginCommunitySharing,
     canPostSessionsToFeed,
+    connectedVaultConnectionId,
+    isThisComputersKeyProblem,
     confirmCommunityShareActivation,
     disconnectCommunityShare,
     postSessionToCommunityFeed,
@@ -2117,5 +2120,185 @@ describe('Community daily season backfill', () => {
         expect(sentDays(mockedRequestUrl).map(days => days.length)).toEqual([84, 14]);
         expect(plugin.settings.communityShare.dailyBackfill).toEqual(CONFIRMED_CONN_1);
         expect(plugin.settings.communityShare).not.toHaveProperty('dailyBackfillVersion');
+    });
+});
+
+// One vault on several computers (Community migration *_connection_computers):
+// one connection, a key per computer. The vault's settings travel between the
+// computers through Sync; a key never does.
+describe('One vault on several computers', () => {
+    const VAULT_CONNECTION = '0b4f1d0e-6a1c-4d55-9a37-1f3c9d2e7a10';
+
+    function connectedHarness(overrides: Record<string, unknown> = {}) {
+        const harness = createPluginHarness();
+        harness.plugin.settings.communityShare = normalizeCommunityShareSettings({
+            ...harness.plugin.settings.communityShare,
+            enabled: true,
+            sharingPaused: true,
+            sharingPausedAt: '2026-11-29T10:00:00.000Z',
+            connection: {
+                status: 'connected',
+                connectionId: VAULT_CONNECTION,
+                profileId: 'profile-1',
+                projectId: 'project-1',
+                connectedAt: '2026-11-01T00:00:00.000Z',
+                secretId: 'rt.community-share.connection-secret'
+            },
+            ...overrides
+        });
+        return harness;
+    }
+
+    function confirmAnswer(addedComputer: boolean | undefined) {
+        return {
+            status: 201,
+            text: JSON.stringify({
+                connection_id: VAULT_CONNECTION, connection_secret: 'rtcs_this-computer', secret_expires_at: null,
+                profile_id: 'profile-1', project_id: 'project-1', profile_display: 'Eric', project_title: 'Book 1',
+                ...(addedComputer === undefined ? {} : { added_computer: addedComputer })
+            })
+        } as never;
+    }
+
+    it('names the vault\'s own connection when this computer connects', async () => {
+        const { plugin } = connectedHarness();
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(confirmAnswer(true));
+
+        await confirmCommunityShareActivation(plugin as never, 'activation-token-from-website');
+
+        const body = JSON.parse((request.mock.calls[0]?.[0] as { body: string }).body) as Record<string, unknown>;
+        expect(body.vault_connection_id).toBe(VAULT_CONNECTION);
+    });
+
+    it('sends no vault connection from a vault that is not connected', async () => {
+        const { plugin } = createPluginHarness();
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(confirmAnswer(false));
+
+        await confirmCommunityShareActivation(plugin as never, 'activation-token-from-website');
+
+        const body = JSON.parse((request.mock.calls[0]?.[0] as { body: string }).body) as Record<string, unknown>;
+        expect(body).not.toHaveProperty('vault_connection_id');
+    });
+
+    it('a computer added to the vault keeps the vault\'s settings as they are and stores only its key', async () => {
+        const { plugin, secrets } = connectedHarness();
+        const before = JSON.parse(JSON.stringify(plugin.settings.communityShare)) as Record<string, unknown>;
+        vi.clearAllMocks();
+        vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(confirmAnswer(true));
+
+        await confirmCommunityShareActivation(plugin as never, 'activation-token-from-website');
+
+        expect(secrets.get('rt-community-share-connection-secret')).toBe('rtcs_this-computer');
+        const after = plugin.settings.communityShare;
+        // A pause made on the other computer stands.
+        expect(after.sharingPaused).toBe(true);
+        expect(after.sharingPausedAt).toBe('2026-11-29T10:00:00.000Z');
+        expect(after.connection.connectedAt).toBe('2026-11-01T00:00:00.000Z');
+        expect(after.connection).toEqual((before as { connection: unknown }).connection);
+    });
+
+    it('a vault connected afresh starts its settings over, as before', async () => {
+        const { plugin } = connectedHarness();
+        vi.clearAllMocks();
+        vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(confirmAnswer(false));
+
+        await confirmCommunityShareActivation(plugin as never, 'activation-token-from-website');
+
+        expect(plugin.settings.communityShare.sharingPaused).toBe(false);
+        expect(plugin.settings.communityShare.connection.connectedAt).not.toBe('2026-11-01T00:00:00.000Z');
+    });
+
+    it('a removed computer forgets its key and leaves the vault\'s settings alone', async () => {
+        const harness = createPluginHarness();
+        const { plugin, secrets } = harness;
+        vi.clearAllMocks();
+        await armReadyToPublish(harness);
+        plugin.settings.communityShare.scheduledPublishEnabled = true;
+        plugin.settings.communityShare.connection.connectionId = VAULT_CONNECTION;
+        vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({
+            status: 409,
+            text: JSON.stringify({
+                error: { code: 'computer_removed', message: 'This computer was removed from Community. Connect it again from My Share.' },
+                removed_at: '2026-11-30T20:00:00.000Z',
+                side: 'community'
+            })
+        } as never);
+
+        await expect(syncCommunityShareIfDue(plugin as never)).resolves.toBe('failed');
+
+        const after = plugin.settings.communityShare;
+        expect(secrets.get('rt-community-share-connection-secret')).toBeUndefined();
+        expect(after.connection.status).toBe('connected');
+        expect(after.connection.connectionId).toBe(VAULT_CONNECTION);
+        expect(after.scheduledPublishEnabled).toBe(true);
+        expect(after.lastError).toBeUndefined();
+        expect(after.publishHistory.filter(entry => entry.status === 'failed')).toEqual([]);
+    });
+
+    it('a key problem on this computer does not stop the daily sync for the other computers', async () => {
+        const { plugin, secrets } = createPluginHarness();
+        vi.clearAllMocks();
+        const settings = plugin.settings.communityShare;
+        settings.enabled = true;
+        settings.tier = 4;
+        settings.audience = 'public';
+        settings.scheduledPublishEnabled = true;
+        settings.connection = {
+            status: 'connected',
+            connectionId: 'conn-1',
+            profileId: 'profile-1',
+            projectId: 'project-1',
+            secretId: 'rt.community-share.connection-secret'
+        };
+        secrets.set('rt-community-share-connection-secret', 'rtcs_old-secret');
+        (plugin as { getWritingSessionService: unknown }).getWritingSessionService = () => ({
+            getSettings: () => ({ records: [] })
+        });
+        vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({
+            status: 401,
+            text: JSON.stringify({ error: { code: 'connection_secret_invalid', message: 'The current connection secret is not valid.' } })
+        } as never);
+
+        await expect(syncCommunityDailyIfEligible(plugin as never)).resolves.toBeUndefined();
+
+        expect(plugin.settings.communityShare.scheduledPublishEnabled).toBe(true);
+        expect(plugin.settings.communityShare.publishHistory).toEqual([]);
+        expect(plugin.saveSettings).not.toHaveBeenCalled();
+    });
+
+    it('names the codes that belong to this computer only', () => {
+        expect(['connection_secret_missing', 'connection_secret_invalid', 'connection_secret_expired', 'computer_removed']
+            .every(isThisComputersKeyProblem)).toBe(true);
+        expect(isThisComputersKeyProblem('connection_disconnected')).toBe(false);
+        expect(isThisComputersKeyProblem('connection_not_active')).toBe(false);
+    });
+
+    it('reads the vault connection only from a connected vault with a real id', () => {
+        const settings = normalizeCommunityShareSettings(buildDefaultCommunityShareSettings());
+        expect(connectedVaultConnectionId(settings)).toBeNull();
+        expect(connectedVaultConnectionId({ ...settings, connection: { status: 'connected', connectionId: 'conn-1' } })).toBeNull();
+        expect(connectedVaultConnectionId({ ...settings, connection: { status: 'disconnected', connectionId: VAULT_CONNECTION } })).toBeNull();
+        expect(connectedVaultConnectionId({ ...settings, connection: { status: 'connected', connectionId: VAULT_CONNECTION } })).toBe(VAULT_CONNECTION);
+    });
+
+    it('takes a timeline revision only when it is a whole number', () => {
+        const answer = { ok: true, shared: true, project_id: 'p' } as const;
+        expect(answeredRevision({ ...answer, share: { status: 'private', scene_count: 1, revealed_count: 0, hidden_scene_fields: [], generic_subplot_names: false, document_revision: 7 } })).toBe(7);
+        expect(answeredRevision({ ...answer, share: { status: 'private', scene_count: 1, revealed_count: 0, hidden_scene_fields: [], generic_subplot_names: false, document_revision: 1.5 } })).toBeUndefined();
+        expect(answeredRevision(answer)).toBeUndefined();
+    });
+
+    it('keeps the revision a vault last saw in its synced settings', () => {
+        const settings = normalizeCommunityShareSettings({
+            ...buildDefaultCommunityShareSettings(),
+            timelineShares: {
+                'book-1': { profileId: 'profile-1', enabled: true, documentRevision: 12 },
+                'book-2': { profileId: 'profile-1', enabled: true, documentRevision: 0 },
+            }
+        });
+        expect(settings.timelineShares?.['book-1']?.documentRevision).toBe(12);
+        expect(settings.timelineShares?.['book-2']).not.toHaveProperty('documentRevision');
     });
 });

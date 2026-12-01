@@ -1228,6 +1228,13 @@ export interface CommunityTimelineShareRecord {
     /** Fingerprint hash of the last timeline the website accepted. */
     lastSentHash?: string;
     lastSentAt?: string;
+    /**
+     * Community's revision of this timeline after the last send it took from
+     * this vault. Travels with the vault, so a second computer sends it back
+     * as `base_revision`: a computer whose vault had not caught up is held on
+     * Community instead of replacing a newer timeline.
+     */
+    documentRevision?: number;
     /** Why the last send failed. Cleared by the next success. */
     lastError?: string;
     /** Old scene numbers whose reveal could not follow its scene in the last send. */

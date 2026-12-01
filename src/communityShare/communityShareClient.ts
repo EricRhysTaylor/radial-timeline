@@ -203,12 +203,12 @@ async function postCommunityFunction<T>(
         if (code === 'connection_disconnected' && typeof body.connection_id === 'string') {
             await recordServerDisconnect(plugin, body.connection_id, details);
         }
-        // This computer was removed on My Share: its key opens nothing now, so
-        // it goes from this computer. The vault's settings, shared with its
-        // other computers, stay as they are; this computer then reads as not
-        // connected and offers to connect it again.
-        if (code === 'computer_removed' && typeof body.connection_id === 'string') {
-            await forgetThisComputersKey(plugin, body.connection_id);
+        // This computer was removed on My Share: the key this request carried
+        // opens nothing now, so it goes from this computer. The vault's
+        // settings, shared with its other computers, stay as they are; this
+        // computer then reads as not connected and offers to connect it again.
+        if (code === 'computer_removed' && typeof body.connection_id === 'string' && typeof body.current_secret === 'string') {
+            await forgetThisComputersKey(plugin, body.connection_id, body.current_secret);
         }
         throw new CommunityShareError(
             code,
@@ -348,19 +348,26 @@ async function recordServerDisconnect(plugin: RadialTimelinePlugin, connectionId
     await plugin.saveSettings();
 }
 
-/** Delete this computer's key for the vault's connection. Nothing in the vault's settings changes. */
-async function forgetThisComputersKey(plugin: RadialTimelinePlugin, connectionId: string): Promise<void> {
+/**
+ * Delete this computer's key for the vault's connection, only when it is still
+ * the key Community refused: an answer that arrives after this computer was
+ * connected again must not take its new key. Nothing in the vault's settings
+ * changes.
+ */
+async function forgetThisComputersKey(plugin: RadialTimelinePlugin, connectionId: string, refusedSecret: string): Promise<void> {
     const live = normalizeCommunityShareSettings(plugin.settings.communityShare);
     if (live.connection.connectionId !== connectionId || !live.connection.secretId) return;
+    if (await getSecret(plugin.app, live.connection.secretId) !== refusedSecret) return;
     if (!await deleteSecret(plugin.app, live.connection.secretId)) {
         console.warn('Community Share: the removed computer\'s connection key could not be deleted.');
     }
 }
 
 /**
- * The connection a connected vault's synced settings name, sent with a new
- * connection code so Community can add this computer to that vault instead of
- * replacing it. Null when the vault is not connected.
+ * The connection a connected vault's synced settings name, sent with a
+ * connection code: Community uses a code from "Add a computer to this vault"
+ * only when it names the vault the code was made for. Null when the vault is
+ * not connected.
  */
 export function connectedVaultConnectionId(settings: CommunityShareSettings): string | null {
     const id = settings.connection.connectionId;
@@ -435,6 +442,11 @@ export async function confirmCommunityShareActivation(
             // server refuses a project-less token to clients that omit this
             // (409 plugin_update_required) instead of consuming the token.
             supports_projectless_activation: true,
+            // This plugin can take a code from "Add a computer to this vault".
+            // Community uses such a code only for the vault it was made for,
+            // and refuses it (every key as it was) when this computer doesn't
+            // have the vault's settings yet.
+            supports_add_computer: true,
             ...(vaultConnectionId ? { vault_connection_id: vaultConnectionId } : {})
         },
         isActivationConfirmSuccess,
@@ -1821,6 +1833,86 @@ export function timelineHeldNote(plugin: RadialTimelinePlugin, book: Pick<BookPr
  * Checked again immediately before the request leaves: reading the book awaits,
  * and Pause or Disconnect can land in that window.
  */
+/**
+ * What this computer knows about its own standing on Community, per book:
+ * `seen`, the timeline revision Community last answered to ITS key, and
+ * `tried`, a revision it checked in for and was refused (the timeline changed
+ * on Community, or is paused or edited there), so it doesn't ask again until
+ * the revision moves. Kept in Obsidian's local storage for this vault, which
+ * stays on this computer (data.json travels to the vault's other computers).
+ * Named after the key, so a computer connected again starts afresh.
+ */
+interface StandingHere {
+    seen: Record<string, number>;
+    tried: Record<string, number>;
+}
+
+async function standingHereStorageKey(currentSecret: string): Promise<string> {
+    return `rt-community-seen-${(await sha256Hex(currentSecret)).slice(0, 16)}`;
+}
+
+function revisionsIn(value: unknown): Record<string, number> {
+    const revisions: Record<string, number> = {};
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return revisions;
+    for (const [bookId, revision] of Object.entries(value)) {
+        if (typeof revision === 'number' && Number.isInteger(revision) && revision >= 1) revisions[bookId] = revision;
+    }
+    return revisions;
+}
+
+function readStandingHere(plugin: RadialTimelinePlugin, storageKey: string): StandingHere {
+    const stored: unknown = plugin.app.loadLocalStorage(storageKey);
+    const record = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored as Record<string, unknown> : {};
+    return { seen: revisionsIn(record.seen), tried: revisionsIn(record.tried) };
+}
+
+function writeStandingHere(plugin: RadialTimelinePlugin, storageKey: string, part: keyof StandingHere, bookId: string, revision: number): void {
+    const standing = readStandingHere(plugin, storageKey);
+    plugin.app.saveLocalStorage(storageKey, { ...standing, [part]: { ...standing[part], [bookId]: revision } });
+}
+
+/**
+ * True when this computer should check in for a book: the vault last saw
+ * revision `revision` (synced settings), and this computer neither has that
+ * revision on Community nor was refused a check-in for it. "Not equal", not
+ * "below": a timeline shared again starts its revisions afresh.
+ */
+function needsCheckIn(standing: StandingHere, bookId: string, revision: number | undefined): boolean {
+    return revision !== undefined && standing.seen[bookId] !== revision && standing.tried[bookId] !== revision;
+}
+
+/** Refusals that settle a check-in for its revision: asking again changes nothing. */
+const CHECK_IN_SETTLED: ReadonlySet<string> = new Set([
+    'timeline_check_in_differs',
+    'vault_updates_paused',
+    'timeline_edited_on_community',
+]);
+
+/**
+ * While this computer is behind on a book (Obsidian Sync still bringing it),
+ * the timeline sync runs every minute (main.ts) so it checks in as soon as
+ * its scenes match, before the author's edits make that impossible. Thirty
+ * tries for the same books, then it waits for the regular sync.
+ */
+const CATCH_UP_TRIES = 30;
+let catchUp: { behind: string; triesLeft: number } | null = null;
+
+function noteBehind(behind: string[]): void {
+    const signature = behind.sort().join('|');
+    if (!signature) {
+        catchUp = null;
+    } else if (catchUp?.behind === signature) {
+        catchUp.triesLeft = Math.max(0, catchUp.triesLeft - 1);
+    } else {
+        catchUp = { behind: signature, triesLeft: CATCH_UP_TRIES };
+    }
+}
+
+/** True while this computer should try its timeline sync again soon (see noteBehind). */
+export function timelineCatchUpDue(): boolean {
+    return (catchUp?.triesLeft ?? 0) > 0;
+}
+
 async function pushTimeline(plugin: RadialTimelinePlugin, book: BookProfile, create: boolean): Promise<TimelineShareAnswer | null> {
     const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin);
     const profileId = connection.profileId;
@@ -1865,7 +1957,18 @@ async function pushTimeline(plugin: RadialTimelinePlugin, book: BookProfile, cre
     if (previous?.updatesNoticeOwed?.action === 'resume') await tellOwedUpdatesNotice(plugin, book.id);
 
     const hash = await sha256Hex(timelinePayloadFingerprint(payload));
-    if (!create && previous?.lastSentHash === hash) {
+    // Community holds a changed send from a computer it hasn't seen with the
+    // timeline as it stands (another computer of this vault sent since). So a
+    // computer whose scenes match what this vault last sent checks in once,
+    // sending that same timeline: Community installs nothing and records this
+    // computer as caught up. Scenes that haven't finished syncing don't match,
+    // so a computer that is behind never checks in by mistake.
+    // A check-in that isn't the timeline Community has is refused with nothing
+    // stored, so it can never put an update on hold.
+    const standingKey = await standingHereStorageKey(currentSecret);
+    const checkIn = !create && previous?.lastSentHash === hash
+        && needsCheckIn(readStandingHere(plugin, standingKey), book.id, previous.documentRevision);
+    if (!create && previous?.lastSentHash === hash && !checkIn) {
         // Nothing the website reads changed, but a note that holds an id may have
         // been renamed: remember it under its new path, or a later duplicate could
         // take the id from it.
@@ -1879,19 +1982,28 @@ async function pushTimeline(plugin: RadialTimelinePlugin, book: BookProfile, cre
     if (!canShareTimelineToCommunity(live)) {
         throw new CommunityShareError('sharing_level_required', t('ui.communityShareClient.timelineLevelRequired'));
     }
-    const answer = await postTimelineShare(plugin, {
-        connection_id: connectionId,
-        current_secret: currentSecret,
-        action: 'push',
-        plugin_book_key: book.id,
-        export: payload,
-        ...(create ? { create: true } : {}),
-        // The revision this vault last saw (it travels with the vault): when
-        // another computer of the vault has sent since and this vault has not
-        // caught up, Community holds the send for the author.
-        ...(previous?.documentRevision ? { base_revision: previous.documentRevision } : {}),
-    });
+    let answer: TimelineShareAnswer;
+    try {
+        answer = await postTimelineShare(plugin, {
+            connection_id: connectionId,
+            current_secret: currentSecret,
+            action: 'push',
+            plugin_book_key: book.id,
+            export: payload,
+            ...(create ? { create: true } : {}),
+            ...(checkIn ? { check_in: true } : {}),
+        });
+    } catch (error) {
+        if (checkIn && previous?.documentRevision !== undefined
+            && error instanceof CommunityShareError && CHECK_IN_SETTLED.has(error.code)) {
+            writeStandingHere(plugin, standingKey, 'tried', book.id, previous.documentRevision);
+            // Nothing was sent that the author needs to know about.
+            if (error.code === 'timeline_check_in_differs') return null;
+        }
+        throw error;
+    }
     const revision = answeredRevision(answer);
+    if (revision) writeStandingHere(plugin, standingKey, 'seen', book.id, revision);
 
     await saveTimelineRecord(plugin, book.id, profileId, record => ({
         profileId,
@@ -2032,7 +2144,7 @@ let timelineSyncInflight: Promise<void> | null = null;
  */
 export function syncCommunityTimelinesIfDue(plugin: RadialTimelinePlugin): Promise<void> {
     if (timelineSyncInflight) return timelineSyncInflight;
-    timelineSyncInflight = runTimelineSync(plugin).finally(() => {
+    timelineSyncInflight = runTimelineSync(plugin).then(() => noteStandingHere(plugin)).finally(() => {
         timelineSyncInflight = null;
     });
     return timelineSyncInflight;
@@ -2080,6 +2192,32 @@ async function runTimelineSync(plugin: RadialTimelinePlugin): Promise<void> {
             if (SYNC_STOP_CODES.has(code)) return;
         }
     }
+}
+
+/**
+ * After a timeline sync: which shared books this computer is still behind on
+ * (it hasn't checked in at the revision the vault last saw). Drives the
+ * minute-by-minute catch-up (timelineCatchUpDue). Never throws.
+ */
+async function noteStandingHere(plugin: RadialTimelinePlugin): Promise<void> {
+    const behind: string[] = [];
+    try {
+        const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
+        const secret = canShareTimelineToCommunity(current) && hasCommunityConnection(current) && current.connection.secretId
+            ? await getSecret(plugin.app, current.connection.secretId)
+            : null;
+        if (secret) {
+            const standing = readStandingHere(plugin, await standingHereStorageKey(secret));
+            for (const [bookId, record] of Object.entries(current.timelineShares ?? {})) { // SAFE: a vault with no timeline records shares no timeline
+                if (record?.enabled && needsCheckIn(standing, bookId, record.documentRevision)) {
+                    behind.push(`${bookId}:${record.documentRevision}`);
+                }
+            }
+        }
+    } catch (error) {
+        console.warn('Community timeline sync could not read this computer\'s standing:', error instanceof Error ? error.message : error);
+    }
+    noteBehind(behind);
 }
 
 // -- Book from Community (Settings → Community) -------------------------------

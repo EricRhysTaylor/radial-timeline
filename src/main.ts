@@ -743,6 +743,16 @@ export default class RadialTimelinePlugin extends Plugin {
             this.registerInterval(window.setInterval(() => {
                 void scheduleCommunityProjectSync(this).finally(runCommunitySync);
             }, COMMUNITY_AUTO_SYNC_INTERVAL_MS));
+            // A computer behind on a shared timeline (Obsidian Sync still
+            // bringing the vault from another computer) tries again every
+            // minute, for a while, so it checks in with Community as soon as its
+            // scenes match. Does nothing otherwise (timelineCatchUpDue).
+            this.registerInterval(window.setInterval(() => {
+                void import('./communityShare/communityShareClient')
+                    .then(({ timelineCatchUpDue, syncCommunityTimelinesIfDue }) => {
+                        if (timelineCatchUpDue()) void syncCommunityTimelinesIfDue(this);
+                    });
+            }, 60_000));
             this.communitySyncIntervalStartedAt = Date.now();
         });
 

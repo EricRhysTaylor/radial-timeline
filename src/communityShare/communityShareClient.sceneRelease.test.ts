@@ -100,6 +100,7 @@ const releaseAnswer = () => ({
 
 function harness() {
     const secrets = new Map<string, string>([[SECRET_KEY, 'rtcs_current-secret']]);
+    const local = new Map<string, unknown>();
     const book = { id: 'book-1', title: 'Private Title', publicLabel: 'Public Name', sourceFolder: 'Books/Private Path' };
     const scenes = [{
         title: '1 Scene', date: '', path: 'Books/Private Path/1 Scene.md', sceneId: 'scn_a1b2c3d4',
@@ -137,6 +138,9 @@ function harness() {
                 getMarkdownFiles: () => [{ path: 'Books/Private Path/1 Scene.md' }],
             },
             metadataCache: { getFileCache: () => ({ frontmatter: {} }) },
+            // Obsidian's local storage for the vault (this computer only).
+            loadLocalStorage: (key: string) => local.get(key) ?? null,
+            saveLocalStorage: (key: string, data: unknown) => { local.set(key, data); },
             workspace: { layoutReady: true }
         },
         settings: { activeBookId: 'book-1', books: [book], actCount: 3, communityShare: settings },

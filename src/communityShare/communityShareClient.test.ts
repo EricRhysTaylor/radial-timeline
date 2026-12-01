@@ -1495,6 +1495,7 @@ describe('Community Share activation without a book', () => {
         expect(Object.keys(body).sort()).toEqual([
             'activation_token',
             'plugin_installation_id_hash',
+            'supports_add_computer',
             'supports_projectless_activation'
         ]);
     });
@@ -2169,6 +2170,7 @@ describe('One vault on several computers', () => {
 
         const body = JSON.parse((request.mock.calls[0]?.[0] as { body: string }).body) as Record<string, unknown>;
         expect(body.vault_connection_id).toBe(VAULT_CONNECTION);
+        expect(body.supports_add_computer).toBe(true);
     });
 
     it('sends no vault connection from a vault that is not connected', async () => {
@@ -2235,6 +2237,27 @@ describe('One vault on several computers', () => {
         expect(after.scheduledPublishEnabled).toBe(true);
         expect(after.lastError).toBeUndefined();
         expect(after.publishHistory.filter(entry => entry.status === 'failed')).toEqual([]);
+    });
+
+    it('a refusal that arrives after this computer was connected again leaves its new key alone', async () => {
+        const harness = createPluginHarness();
+        const { plugin, secrets } = harness;
+        vi.clearAllMocks();
+        await armReadyToPublish(harness);
+        plugin.settings.communityShare.scheduledPublishEnabled = true;
+        plugin.settings.communityShare.connection.connectionId = VAULT_CONNECTION;
+        vi.spyOn(obsidian, 'requestUrl').mockImplementation((async () => {
+            // While the request was out, this computer was connected again.
+            secrets.set('rt-community-share-connection-secret', 'rtcs_the-new-key');
+            return {
+                status: 409,
+                text: JSON.stringify({ error: { code: 'computer_removed', message: 'This computer was removed from Community.' } })
+            };
+        }) as never);
+
+        await expect(syncCommunityShareIfDue(plugin as never)).resolves.toBe('failed');
+
+        expect(secrets.get('rt-community-share-connection-secret')).toBe('rtcs_the-new-key');
     });
 
     it('a key problem on this computer does not stop the daily sync for the other computers', async () => {

@@ -21,6 +21,7 @@ import {
     stopTimelineSharing,
     syncCommunityProjectsIfConnected,
     syncCommunityTimelinesIfDue,
+    timelineCatchUpDue,
     timelineHeldNote
 } from './communityShareClient';
 
@@ -38,6 +39,8 @@ const answer = (status: 'private' | 'active' = 'private', extra: Record<string, 
 
 function harness() {
     const secrets = new Map<string, string>([[SECRET_KEY, 'rtcs_current-secret']]);
+    // Obsidian's local storage for the vault: on this computer only.
+    const local = new Map<string, unknown>();
     const book = { id: 'book-1', title: 'Private Title', publicLabel: 'Public Name', sourceFolder: 'Books/Private Path' };
     const scenes = [{
         title: '1 Scene', date: '', path: 'Books/Private Path/1 Scene.md', sceneId: 'scn_a1b2c3d4',
@@ -71,6 +74,8 @@ function harness() {
                 delete: (id: string) => { secrets.delete(id); },
                 listSecrets: () => Array.from(secrets.keys())
             },
+            loadLocalStorage: (key: string) => local.get(key) ?? null,
+            saveLocalStorage: (key: string, data: unknown) => { local.set(key, data); },
             workspace: { layoutReady: true },
             vault: {
                 getFolderByPath: (path: string) => (vault.folders.has(path) ? { path } : null),
@@ -87,7 +92,7 @@ function harness() {
         getWritingSessionService: () => ({ getRangeStats: async () => ({}) }),
         saveSettings: vi.fn(async () => undefined)
     };
-    return { plugin, book, scenes, sceneData, vault };
+    return { plugin, book, scenes, sceneData, vault, secrets, local };
 }
 
 function respondWith(...bodies: Array<{ status?: number; body: unknown }>) {
@@ -389,6 +394,128 @@ describe('Timeline updates with the book sync', () => {
         const request = respondWith({ body: answer() });
         await syncCommunityTimelinesIfDue(h.plugin as never);
         expect(request).not.toHaveBeenCalled();
+    });
+});
+
+// One vault on several computers (Community migration *_connection_computers):
+// Community holds a changed send from a computer it hasn't seen with the
+// timeline as it stands. A computer shows it once, by sending the same timeline.
+describe('Another computer of the vault checks in once', () => {
+    beforeEach(() => vi.clearAllMocks());
+
+    const answerAt = (revision: number) => answer('private', {
+        share: { ...answer().share, document_revision: revision },
+    });
+
+    /** The vault sent the book at revision 3 from one computer; now it opens on another (its own key). */
+    async function sentFromTheOtherComputer() {
+        const h = harness();
+        respondToProjectSyncAndTimeline(answerAt(3));
+        await startTimelineSharing(h.plugin as never, h.book as never);
+        expect(timelineShareFor(h.plugin.settings.communityShare, 'book-1')?.documentRevision).toBe(3);
+        h.secrets.set(SECRET_KEY, 'rtcs_this-computers-own-key');
+        return h;
+    }
+
+    it('the computer that sent it sends nothing more', async () => {
+        const h = harness();
+        respondToProjectSyncAndTimeline(answerAt(3));
+        await startTimelineSharing(h.plugin as never, h.book as never);
+        const request = respondWith({ body: answerAt(3) });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(request).not.toHaveBeenCalled();
+    });
+
+    it('a computer whose scenes match sends the same timeline once, then nothing', async () => {
+        const h = await sentFromTheOtherComputer();
+        const request = respondWith({ body: answerAt(3) });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        const [body] = timelineCalls(request);
+        expect(body).toMatchObject({ action: 'push', current_secret: 'rtcs_this-computers-own-key' });
+        expect(body).not.toHaveProperty('create');
+        expect(body).not.toHaveProperty('base_revision');
+
+        const again = respondWith({ body: answerAt(3) });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(again).not.toHaveBeenCalled();
+    });
+
+    it('a held answer leaves the computer unchecked, so it checks in again next time', async () => {
+        const h = await sentFromTheOtherComputer();
+        respondWith({ status: 409, body: { error: { code: 'update_held', message: 'Held.' }, held_at: '2026-11-30T21:00:00.000Z' } });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        const request = respondWith({ body: answerAt(3) });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(timelineCalls(request)).toHaveLength(1);
+    });
+
+    it('keeps what it has seen on this computer only, never in the vault\'s settings', async () => {
+        const h = await sentFromTheOtherComputer();
+        respondWith({ body: answerAt(3) });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        // One entry per key: the computer that sent it, and this one.
+        expect([...h.local.values()]).toEqual([
+            { seen: { 'book-1': 3 }, tried: {} },
+            { seen: { 'book-1': 3 }, tried: {} },
+        ]);
+        expect(JSON.stringify(h.plugin.settings.communityShare)).not.toContain('rt-community-seen');
+    });
+
+    it('says the send is a check-in, so Community stores nothing that differs', async () => {
+        const h = await sentFromTheOtherComputer();
+        const request = respondWith({ body: answerAt(3) });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(timelineCalls(request)[0]).toMatchObject({ check_in: true });
+    });
+
+    it('a change is a normal send, never a check-in', async () => {
+        const h = await sentFromTheOtherComputer();
+        h.scenes[0].synopsis = 'Changed here.';
+        const request = respondWith({ body: answerAt(4) });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(timelineCalls(request)[0]).not.toHaveProperty('check_in');
+    });
+
+    it('a check-in Community refuses (the timeline changed there) is quiet and not asked again at that revision', async () => {
+        const h = await sentFromTheOtherComputer();
+        respondWith({ status: 409, body: { error: { code: 'timeline_check_in_differs', message: 'Differs.' } } });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(timelineShareFor(h.plugin.settings.communityShare, 'book-1')?.lastError).toBeUndefined();
+        const again = respondWith({ body: answerAt(3) });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(again).not.toHaveBeenCalled();
+        expect(timelineCatchUpDue()).toBe(false);
+    });
+
+    it('a timeline shared again starts over at revision 1, and the computer checks in for it', async () => {
+        const h = harness();
+        // This computer saw the old timeline at revision 40.
+        h.secrets.set(SECRET_KEY, 'rtcs_this-computers-own-key');
+        respondToProjectSyncAndTimeline(answerAt(40));
+        await startTimelineSharing(h.plugin as never, h.book as never);
+        // The other computer shares the book again: a new timeline, revision 1.
+        h.secrets.set(SECRET_KEY, 'rtcs_current-secret');
+        respondToProjectSyncAndTimeline(answerAt(1));
+        await startTimelineSharing(h.plugin as never, h.book as never);
+        // Back on this computer: 40 is not 1, so it checks in.
+        h.secrets.set(SECRET_KEY, 'rtcs_this-computers-own-key');
+        const request = respondWith({ body: answerAt(1) });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(timelineCalls(request)).toHaveLength(1);
+        expect(timelineCalls(request)[0]).toMatchObject({ check_in: true });
+    });
+
+    it('while this computer is behind, it asks to sync again soon; once caught up, it stops', async () => {
+        const h = await sentFromTheOtherComputer();
+        h.scenes[0].synopsis = 'Sync has not brought this yet.';
+        respondWith({ status: 409, body: { error: { code: 'update_held', message: 'Held.' }, held_at: '2026-11-30T21:00:00.000Z' } });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(timelineCatchUpDue()).toBe(true);
+
+        h.scenes[0].synopsis = 'A synopsis.';
+        respondWith({ body: answerAt(3) });
+        await syncCommunityTimelinesIfDue(h.plugin as never);
+        expect(timelineCatchUpDue()).toBe(false);
     });
 });
 

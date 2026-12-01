@@ -67,8 +67,25 @@ describe('the back of a turned-over panel', () => {
         // Being read, it stays at full strength when the subplot key fades the panels around it.
         expect(rules.find(rule => rule.selectors.includes(turned))?.body).toMatch(/opacity:\s*1\b/);
         // No case-by-case patches: the turned-over state styles nothing but the panel and its back.
+        // The one exception: a drop on a turned-over panel marks its back (border and bar), without showing any front layer.
+        const dropOnBack = ['before', 'after'].map(side => `${turned}.ert-timetable__drop-${side} > .ert-timetable-panels__reader`);
         const turnedRules = rules.flatMap(rule => rule.selectors).filter(selector => selector.includes('is-reader-open'));
-        expect(turnedRules.sort()).toEqual([turned, back].sort());
+        expect(turnedRules.sort()).toEqual([turned, back, ...dropOnBack].sort());
+        for (const selector of dropOnBack) {
+            const body = rules.find(rule => rule.selectors.includes(selector))?.body ?? '';
+            expect(body).toMatch(/border-color:\s*var\(--interactive-accent\)/);
+            expect(body).not.toMatch(/visibility|display/);
+        }
+    });
+
+    it('marks a drop target with a bar in the gap, at full strength even when faded', () => {
+        // Eric, 2026-12-01: "dragging should make it clear where the drop is taking place."
+        for (const [side, sign] of [['before', '-'], ['after', '']] as const) {
+            const selector = `.ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel.ert-timetable__drop-${side}`;
+            const body = rules.find(rule => rule.selectors.includes(selector))?.body ?? '';
+            expect(body).toMatch(new RegExp(`box-shadow:\\s*${sign}9px 0 0 -3px var\\(--interactive-accent\\)`));
+            expect(body).toMatch(/opacity:\s*1\b/);
+        }
     });
 
     it('lets nothing but the back opt back into view', () => {

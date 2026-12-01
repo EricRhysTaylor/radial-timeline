@@ -60,15 +60,21 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
                     if (!el?.classList.contains('cm-gutters-after') || el.children.length !== 1) return null;
                     const first = el.querySelector<HTMLElement>('.ert-time-marker-row');
                     const position = first ? Number(first.dataset.lineFrom) : NaN;
-                    const rect = Number.isFinite(position) && position <= this.view.state.doc.length ? this.view.coordsAtPos(position) : null;
-                    const delta = rect && first ? rect.top - first.getBoundingClientRect().top : 0;
+                    // The first row's line box: its top aligns the gutter; every strip row is one line tall.
+                    const line = Number.isFinite(position) && position <= this.view.state.doc.length ? this.view.lineBlockAt(position) : null;
+                    const lineTop = line ? line.top + this.view.documentTop : null;
+                    const delta = lineTop !== null && first ? lineTop - first.getBoundingClientRect().top : 0;
                     const padding = (parseFloat(el.style.paddingTop) || 0) + delta;
+                    const rowHeight = this.view.defaultLineHeight;
+                    // A key centres on its words, as the tick and the carried clock centre on the line:
+                    // the words' own box starts below the line box, so placing a key by its top left it low.
                     const offset = (item: HTMLElement, from: number): number | null => {
                         const anchor = from <= this.view.state.doc.length ? this.view.coordsAtPos(from) : null;
-                        return anchor && item.parentElement ? anchor.top - item.parentElement.getBoundingClientRect().top - delta : null;
+                        return anchor && item.parentElement
+                            ? (anchor.top + anchor.bottom) / 2 - rowHeight / 2 - item.parentElement.getBoundingClientRect().top - delta : null;
                     };
                     const ticks = Array.from(el.querySelectorAll<HTMLElement>('.ert-time-marker')).map(tick => ({ tick, top: offset(tick, Number(tick.dataset.cueFrom)) }));
-                    return { el, padding, ticks, rowHeight: rect ? rect.bottom - rect.top : null, empty: !gutter?.querySelector('.ert-time-rail') };
+                    return { el, padding, ticks, rowHeight, empty: !gutter?.querySelector('.ert-time-rail') };
                 },
                 write: measurement => {
                     if (!measurement) return;

@@ -1211,6 +1211,13 @@ export interface CommunityBookTransferRecord {
     /** Each note written so far, scene id → vault path. A scene listed here is never written again. */
     notes: Record<string, string>;
     /**
+     * The Writing Studio drafts the notes carry, scene and revision, as the
+     * plan made them. Named back to Community when the notes are done; empty
+     * for a book with no drafts (and for a record from before drafts, whose
+     * book had none: Community refused such a plugin a book with drafts).
+     */
+    drafts: Array<{ sceneId: string; revision: number }>;
+    /**
      * `writing` until every note is written and checked on disk; `written`
      * until Community answers; `cancelled` when Community cancelled it after
      * notes were written, kept until the author has been told.

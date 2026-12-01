@@ -42,7 +42,7 @@ import { createBookId, getOverlappingBook } from '../utils/books';
 import { frontmatterValues, readFrontmatterText } from '../utils/frontmatterText';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { readSceneId } from '../utils/sceneIds';
-import type { BookTransferDone, BookTransferState } from './bookTransferDocument';
+import type { BookTransferDone, BookTransferState, TransferDraftWritten } from './bookTransferDocument';
 import { transferNotePath, type PlannedSceneNote } from './bookTransferPlan';
 import {
     BOOK_TRANSFER_FAILED,
@@ -73,7 +73,7 @@ export interface BookTransferVault {
 }
 
 export interface BookTransferServer {
-    done(transferId: string, done: { pluginBookKey: string; sceneIds: string[] }): Promise<BookTransferDone>;
+    done(transferId: string, done: { pluginBookKey: string; sceneIds: string[]; drafts: readonly TransferDraftWritten[] }): Promise<BookTransferDone>;
     state(transferId: string): Promise<BookTransferState>;
 }
 
@@ -104,6 +104,8 @@ export interface BookTransferStart {
     transferId: string;
     /** The planned notes, in manuscript order. Needed until every note is written and checked. */
     notes?: readonly PlannedSceneNote[];
+    /** The Writing Studio drafts those notes carry (the plan's). Kept in the record when it is made. */
+    drafts?: readonly TransferDraftWritten[];
     /** The folder the author chose. Used only when no record exists yet. */
     folder: string;
     title: string;
@@ -195,6 +197,7 @@ async function runOnce(
             title: start.title,
             folderCreated: false,
             notes: {},
+            drafts: (start.drafts ?? []).map(draft => ({ sceneId: draft.sceneId, revision: draft.revision })), // SAFE: a book with no Writing Studio drafts names none
             phase: 'writing',
             startedAt: deps.now(),
         };
@@ -420,7 +423,7 @@ async function tellCommunity(
     const sceneIds = notes ? notes.map(note => note.sceneId) : Object.keys(record.notes);
     let doneError: unknown = null;
     try {
-        await deps.server.done(transferId, { pluginBookKey: record.bookId, sceneIds });
+        await deps.server.done(transferId, { pluginBookKey: record.bookId, sceneIds, drafts: record.drafts });
     } catch (error) {
         doneError = error;
     }

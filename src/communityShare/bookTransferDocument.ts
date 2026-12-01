@@ -57,6 +57,21 @@ export interface TransferReleasedText {
     textHash: string;
 }
 
+/**
+ * One scene's Writing Studio draft, written on Community: the scene's text as
+ * the author last saved it there, Markdown, `%%` notes included. It becomes the
+ * note's body, ahead of any released text (Eric, 2026-12-01).
+ */
+export interface TransferDraft {
+    sceneId: string;
+    /** The draft's revision on Community, named back when the notes are done. */
+    revision: number;
+    body: string;
+}
+
+/** A draft as `done` names it: which scene, at which revision. */
+export type TransferDraftWritten = Pick<TransferDraft, 'sceneId' | 'revision'>;
+
 /** A book waiting for this vault, as the list answers it. */
 export interface BookTransferOffer {
     transferId: string;
@@ -68,12 +83,13 @@ export interface BookTransferOffer {
     expiresAt: string;
 }
 
-/** A waiting book's timeline and, by the author's choice, its released text. */
+/** A waiting book's timeline, its Writing Studio drafts and, by the author's choice, its released text. */
 export interface BookTransferRead {
     transferId: string;
     expiresAt: string;
     document: TransferDocument;
     releasedText: TransferReleasedText[];
+    drafts: TransferDraft[];
 }
 
 export interface BookTransferDone {
@@ -221,6 +237,23 @@ function readReleasedText(value: unknown, document: TransferDocument): TransferR
     return released;
 }
 
+/** The Writing Studio drafts: each for a scene of this book's timeline, once, with its revision and text. */
+function readDrafts(value: unknown, document: TransferDocument): TransferDraft[] | null {
+    if (!Array.isArray(value)) return null;
+    const sceneIds = new Set(document.scenes.map(scene => scene.id));
+    const seen = new Set<string>();
+    const drafts: TransferDraft[] = [];
+    for (const raw of value) {
+        if (!isRecord(raw)) return null;
+        const { scene_id: sceneId, revision, body } = raw;
+        if (typeof sceneId !== 'string' || !sceneIds.has(sceneId) || seen.has(sceneId)) return null;
+        if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1 || typeof body !== 'string') return null;
+        seen.add(sceneId);
+        drafts.push({ sceneId, revision, body });
+    }
+    return drafts;
+}
+
 function readOffer(value: unknown): BookTransferOffer | null {
     if (!isRecord(value)) return null;
     const { transfer_id: transferId, title, scene_count: sceneCount, released_text_count: releasedTextCount,
@@ -250,7 +283,10 @@ export function readBookTransferRead(value: unknown, transferId: string): BookTr
     if (!document) return null;
     const releasedText = readReleasedText(value.released_text, document);
     if (!releasedText) return null;
-    return { transferId: transferId.toLowerCase(), expiresAt: value.expires_at, document, releasedText };
+    // Always asked for (readBookTransfer sends with_drafts), so always answered.
+    const drafts = readDrafts(value.drafts, document);
+    if (!drafts) return null;
+    return { transferId: transferId.toLowerCase(), expiresAt: value.expires_at, document, releasedText, drafts };
 }
 
 /** The answer to `done`: Community now follows the vault for this book, under this book key. */

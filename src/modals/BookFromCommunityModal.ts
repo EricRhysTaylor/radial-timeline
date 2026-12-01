@@ -118,7 +118,9 @@ export class BookFromCommunityModal extends ErtModal {
         if (!record || record.phase === 'writing') {
             try {
                 this.read = await readBookTransfer(this.plugin, this.transferId);
-                this.plan = await planBookTransfer({ document: this.read.document, releasedText: this.read.releasedText, settings: this.plugin.settings });
+                this.plan = await planBookTransfer({
+                    document: this.read.document, releasedText: this.read.releasedText, drafts: this.read.drafts, settings: this.plugin.settings,
+                });
                 this.folder = this.suggestFolder(this.plan.title);
             } catch (error) {
                 this.loadError = errorText(error, t('ui.communityShareClient.bookTransferFailed'));
@@ -254,6 +256,7 @@ export class BookFromCommunityModal extends ErtModal {
             [t('ui.bookFromCommunity.figureActs'), acts.blocked ? acts.book : acts.vault],
             [t('ui.bookFromCommunity.figureSubplots'), transferSubplotCount(read.document)],
         ];
+        if (plan.drafts.length > 0) figures.push([t('ui.bookFromCommunity.figureDrafts'), plan.drafts.length]);
         if (plan.releasedTextCount > 0) figures.push([t('ui.bookFromCommunity.figureReleased'), plan.releasedTextCount]);
         this.mountFigures(figures);
 
@@ -332,6 +335,7 @@ export class BookFromCommunityModal extends ErtModal {
             const outcome = await runBookTransfer(obsidianBookTransferDeps(this.plugin), {
                 transferId: this.transferId,
                 notes: this.plan?.notes,
+                drafts: this.plan?.drafts,
                 folder,
                 title,
                 profileId: connection.profileId,

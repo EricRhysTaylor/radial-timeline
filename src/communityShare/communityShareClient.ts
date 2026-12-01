@@ -18,6 +18,7 @@ import {
     type BookTransferOffer,
     type BookTransferRead,
     type BookTransferState,
+    type TransferDraftWritten,
 } from './bookTransferDocument';
 import { isPathInFolderScope } from '../utils/pathScope';
 import {
@@ -2289,23 +2290,31 @@ export function listBookTransfers(plugin: RadialTimelinePlugin): Promise<BookTra
     return postBookTransfer(plugin, { action: 'list' }, readBookTransferList);
 }
 
-/** One waiting book: its timeline, and its released text when the author ticked that on the website. */
+/**
+ * One waiting book: its timeline, its Writing Studio drafts, and its released
+ * text when the author ticked that on the website. Asks for the drafts: Community
+ * refuses a book with drafts to a plugin that does not, so no note is written without its draft.
+ */
 export function readBookTransfer(plugin: RadialTimelinePlugin, transferId: string): Promise<BookTransferRead> {
-    return postBookTransfer(plugin, { action: 'read', transfer_id: transferId }, value => readBookTransferRead(value, transferId));
+    return postBookTransfer(plugin, { action: 'read', transfer_id: transferId, with_drafts: true }, value => readBookTransferRead(value, transferId));
 }
 
 /**
- * Tell Community the notes are written. Carries the new book's id and the scene
- * ids, no text. A repeat gets the same answer, so it is safe to send again.
+ * Tell Community the notes are written. Carries the new book's id, the scene
+ * ids, and the drafts written (scene and revision), no text. A repeat gets the
+ * same answer, so it is safe to send again.
  */
 export function finishBookTransfer(
     plugin: RadialTimelinePlugin,
     transferId: string,
-    done: { pluginBookKey: string; sceneIds: string[] }
+    done: { pluginBookKey: string; sceneIds: string[]; drafts: readonly TransferDraftWritten[] }
 ): Promise<BookTransferDone> {
     return postBookTransfer(
         plugin,
-        { action: 'done', transfer_id: transferId, plugin_book_key: done.pluginBookKey, scene_ids: done.sceneIds },
+        {
+            action: 'done', transfer_id: transferId, plugin_book_key: done.pluginBookKey, scene_ids: done.sceneIds,
+            drafts: done.drafts.map(draft => ({ scene_id: draft.sceneId, revision: draft.revision })),
+        },
         value => readBookTransferDone(value, done.pluginBookKey)
     );
 }

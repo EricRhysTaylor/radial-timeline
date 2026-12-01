@@ -32,7 +32,15 @@ import { formatYamlField, yamlKey } from '../utils/frontmatterText';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { isNarrationValue } from '../utils/pov';
 import { extractPrefixToken } from '../utils/prefixOrder';
-import type { TransferDocument, TransferPublishStage, TransferReleasedText, TransferScene, TransferSceneStatus } from './bookTransferDocument';
+import type {
+    TransferDocument,
+    TransferDraft,
+    TransferDraftWritten,
+    TransferPublishStage,
+    TransferReleasedText,
+    TransferScene,
+    TransferSceneStatus,
+} from './bookTransferDocument';
 import { sceneBlocksFromNote, sceneTextHash, sceneTextJson, type SceneBlock, type SceneRun } from './sceneReleaseText';
 
 // ── File names ───────────────────────────────────────────────────────────────
@@ -284,44 +292,65 @@ export interface PlannedSceneNote {
     /** The whole note: frontmatter, then the body. */
     content: string;
     /**
-     * `none`: no released text. `exact`: the note reads back as the released
-     * text, with the hash Community reports. `differs`: the released text
-     * holds something a note reads differently (a link, a comment mark), so
-     * the scene will show as changed since release.
+     * `draft`: the body is the scene's Writing Studio draft, as written there.
+     * `none`: no draft and no released text. `exact`: the note reads back as
+     * the released text, with the hash Community reports. `differs`: the
+     * released text holds something a note reads differently (a link, a
+     * comment mark), so the scene will show as changed since release.
      */
-    text: 'none' | 'exact' | 'differs';
+    text: 'draft' | 'none' | 'exact' | 'differs';
 }
 
 export interface BookTransferPlan {
     title: string;
     /** One note per scene, in manuscript order. */
     notes: PlannedSceneNote[];
+    /** The drafts written into notes, to name back to Community when the notes are done. */
+    drafts: TransferDraftWritten[];
     releasedTextCount: number;
     textDiffersCount: number;
     /** Scenes whose story date or narration is kept as text the timeline does not read. */
     detailsKeptCount: number;
 }
 
+/**
+ * A Writing Studio draft as a note body: the author's Markdown as saved, with
+ * the blank lines at its start and end left off. Empty for a draft of nothing
+ * but blank lines, which Community does not send.
+ */
+export function draftMarkdown(body: string): string {
+    return body.replace(/^(?:[ \t]*\r?\n)+/, '').replace(/\s+$/, '');
+}
+
 /** Plan every note of a book. Reads the settings for the scene template and property mappings only. */
 export async function planBookTransfer(input: {
     document: TransferDocument;
     releasedText: readonly TransferReleasedText[];
+    drafts: readonly TransferDraft[];
     settings: RadialTimelineSettings;
 }): Promise<BookTransferPlan> {
     const { document, settings } = input;
     const released = new Map(input.releasedText.map(text => [text.sceneId, text]));
+    const drafts = new Map(input.drafts.map(draft => [draft.sceneId, draft]));
     const width = sceneNumberWidth(document.scenes);
     const notes: PlannedSceneNote[] = [];
+    const written: TransferDraftWritten[] = [];
     let detailsKeptCount = 0;
 
     for (const scene of document.scenes) {
         const { lines, detailKept } = sceneFrontmatterLines(scene, settings);
         if (detailKept) detailsKeptCount += 1;
-        const text = released.get(scene.id);
-        const body = text ? sceneBlocksToMarkdown(text.blocks) : '';
+        // A scene's Writing Studio draft is its manuscript, and goes in ahead of released text (Eric, 2026-12-01).
+        const draft = drafts.get(scene.id);
+        const draftBody = draft ? draftMarkdown(draft.body) : '';
+        const text = draftBody ? undefined : released.get(scene.id);
+        const body = draftBody || (text ? sceneBlocksToMarkdown(text.blocks) : '');
         const content = completeImportedScene(`---\n${lines.join('\n')}\n---\n\n${body ? `${body}\n` : ''}`, settings);
         let state: PlannedSceneNote['text'] = 'none';
-        if (text) {
+        if (draftBody && draft) {
+            state = 'draft';
+            written.push({ sceneId: draft.sceneId, revision: draft.revision });
+        } else if (text) {
             const readBack = sceneBlocksFromNote(content);
             const exact = sceneTextJson(readBack) === sceneTextJson(text.blocks) && await sceneTextHash(readBack) === text.textHash;
             state = exact ? 'exact' : 'differs';
@@ -332,7 +361,8 @@ export async function planBookTransfer(input: {
     return {
         title: document.book.title,
         notes,
-        releasedTextCount: notes.filter(note => note.text !== 'none').length,
+        drafts: written,
+        releasedTextCount: notes.filter(note => note.text === 'exact' || note.text === 'differs').length,
         textDiffersCount: notes.filter(note => note.text === 'differs').length,
         detailsKeptCount,
     };

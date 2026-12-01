@@ -23,6 +23,7 @@ import type { BookProfile, RadialTimelineSettings } from '../types/settings';
 import { buildTimelineSharePayload, type TimelineSharePayload } from './timelineSharePayload';
 import {
     checkTransferFolder,
+    draftMarkdown,
     nameProblem,
     planBookTransfer,
     sceneBlocksToMarkdown,
@@ -32,7 +33,7 @@ import {
     transferSubplotCount,
     transferNotePath,
 } from './bookTransferPlan';
-import type { TransferDocument, TransferReleasedText, TransferScene } from './bookTransferDocument';
+import type { TransferDocument, TransferDraft, TransferReleasedText, TransferScene } from './bookTransferDocument';
 import { sceneBlocksFromNote, sceneTextHash, sceneTextJson, type SceneBlock, type SceneRun } from './sceneReleaseText';
 
 // ── The engine's conversion, for scenes ─────────────────────────────────────
@@ -179,9 +180,10 @@ function frontmatterOf(content: string): Record<string, unknown> {
 async function roundTrip(
     document: TransferDocument,
     settings: RadialTimelineSettings = DEFAULT_SETTINGS,
-    releasedText: TransferReleasedText[] = []
+    releasedText: TransferReleasedText[] = [],
+    drafts: TransferDraft[] = []
 ): Promise<{ document: TransferDocument; payload: TimelineSharePayload; plan: Awaited<ReturnType<typeof planBookTransfer>> }> {
-    const plan = await planBookTransfer({ document, releasedText, settings });
+    const plan = await planBookTransfer({ document, releasedText, drafts, settings });
     const files = plan.notes.map(note => ({ file: new TFile(transferNotePath(FOLDER, note.fileName)), frontmatter: frontmatterOf(note.content) }));
     const app = {
         vault: { getMarkdownFiles: () => files.map(entry => entry.file) },
@@ -370,7 +372,7 @@ describe('released text becomes the note body, and reads back as the stored bloc
     it.each(exact)('%s', async (_case, blocks) => {
         const textHash = await sceneTextHash(blocks);
         const document = book([scene({ id: 'scn_0a1b2c3d', order: 1, title: '01 One' })]);
-        const plan = await planBookTransfer({ document, releasedText: [{ sceneId: 'scn_0a1b2c3d', blocks, textHash }], settings: DEFAULT_SETTINGS });
+        const plan = await planBookTransfer({ document, releasedText: [{ sceneId: 'scn_0a1b2c3d', blocks, textHash }], drafts: [], settings: DEFAULT_SETTINGS });
         const [note] = plan.notes;
         expect(note.text).toBe('exact');
         expect(sceneTextJson(sceneBlocksFromNote(note.content))).toBe(sceneTextJson(blocks));
@@ -391,7 +393,7 @@ describe('released text becomes the note body, and reads back as the stored bloc
     it.each(differs)('reports %s, which a note reads differently, as changed since release', async (_case, blocks) => {
         const textHash = await sceneTextHash(blocks);
         const document = book([scene({ id: 'scn_0a1b2c3d', order: 1, title: '01 One' })]);
-        const plan = await planBookTransfer({ document, releasedText: [{ sceneId: 'scn_0a1b2c3d', blocks, textHash }], settings: DEFAULT_SETTINGS });
+        const plan = await planBookTransfer({ document, releasedText: [{ sceneId: 'scn_0a1b2c3d', blocks, textHash }], drafts: [], settings: DEFAULT_SETTINGS });
         expect(plan.notes[0].text).toBe('differs');
         expect(plan.textDiffersCount).toBe(1);
         expect(plan.releasedTextCount).toBe(1);
@@ -400,7 +402,7 @@ describe('released text becomes the note body, and reads back as the stored bloc
     it('a note with no released text has an empty body, and released text goes only to its own scene', async () => {
         const blocks = [p('Only the second scene.')];
         const document = book([scene({ id: 'scn_0a1b2c3d', order: 1 }), scene({ id: 'scn_0a1b2c3e', order: 2 })]);
-        const plan = await planBookTransfer({ document, releasedText: [{ sceneId: 'scn_0a1b2c3e', blocks, textHash: await sceneTextHash(blocks) }], settings: DEFAULT_SETTINGS });
+        const plan = await planBookTransfer({ document, releasedText: [{ sceneId: 'scn_0a1b2c3e', blocks, textHash: await sceneTextHash(blocks) }], drafts: [], settings: DEFAULT_SETTINGS });
         expect(plan.notes[0].content.endsWith('---\n\n')).toBe(true);
         expect(sceneBlocksFromNote(plan.notes[0].content)).toEqual([]);
         expect(sceneBlocksFromNote(plan.notes[1].content)).toEqual(blocks);
@@ -411,6 +413,52 @@ describe('released text becomes the note body, and reads back as the stored bloc
         const document = book([scene({ id: 'scn_0a1b2c3d', order: 1, title: '01 One', synopsis: 'Cold.' })]);
         const withText = await roundTrip(document, DEFAULT_SETTINGS, [{ sceneId: 'scn_0a1b2c3d', blocks, textHash: await sceneTextHash(blocks) }]);
         expect(withText.document).toEqual(document);
+    });
+});
+
+// Eric, 2026-12-01: "Add to my vault" carries each scene's Writing Studio draft into its note, ahead of released text.
+describe('Writing Studio drafts', () => {
+    const draft = (sceneId: string, body: string, revision = 4): TransferDraft => ({ sceneId, revision, body });
+
+    it('writes a draft as the note body, as written, and names it back', async () => {
+        const document = book([scene({ id: 'scn_0a1b2c3d', order: 1, title: '01 One' }), scene({ id: 'scn_0a1b2c3e', order: 2, title: '02 Two' })]);
+        const body = 'The storm came in.\n\n"Leave them," he said.\n\n%% check the tide table %%';
+        const plan = await planBookTransfer({ document, releasedText: [], drafts: [draft('scn_0a1b2c3d', `\n\n${body}\n\n`)], settings: DEFAULT_SETTINGS });
+        expect(plan.notes[0].text).toBe('draft');
+        expect(plan.notes[0].content.endsWith(`---\n\n${body}\n`)).toBe(true);
+        expect(plan.notes[1].text).toBe('none');
+        expect(plan.drafts).toEqual([{ sceneId: 'scn_0a1b2c3d', revision: 4 }]);
+        expect(plan.releasedTextCount).toBe(0);
+    });
+
+    it('a draft wins over released text for its scene; released text still fills a scene with no draft', async () => {
+        const blocks: SceneBlock[] = [{ kind: 'p', runs: ['Released.'] }];
+        const textHash = await sceneTextHash(blocks);
+        const document = book([scene({ id: 'scn_0a1b2c3d', order: 1 }), scene({ id: 'scn_0a1b2c3e', order: 2 })]);
+        const plan = await planBookTransfer({
+            document,
+            releasedText: [{ sceneId: 'scn_0a1b2c3d', blocks, textHash }, { sceneId: 'scn_0a1b2c3e', blocks, textHash }],
+            drafts: [draft('scn_0a1b2c3d', 'The draft.')],
+            settings: DEFAULT_SETTINGS,
+        });
+        expect(plan.notes.map(note => note.text)).toEqual(['draft', 'exact']);
+        expect(plan.notes[0].content).toContain('The draft.');
+        expect(plan.notes[0].content).not.toContain('Released.');
+        expect(plan.releasedTextCount).toBe(1);
+    });
+
+    it('a draft of blank lines counts as no draft', async () => {
+        const document = book([scene({ id: 'scn_0a1b2c3d', order: 1 })]);
+        const plan = await planBookTransfer({ document, releasedText: [], drafts: [draft('scn_0a1b2c3d', '  \n\n ')], settings: DEFAULT_SETTINGS });
+        expect(plan.notes[0].text).toBe('none');
+        expect(plan.drafts).toEqual([]);
+        expect(draftMarkdown('\n  \n')).toBe('');
+    });
+
+    it('the timeline is the same with a draft as without', async () => {
+        const document = book([scene({ id: 'scn_0a1b2c3d', order: 1, title: '01 One', synopsis: 'Cold.' })]);
+        const withDraft = await roundTrip(document, DEFAULT_SETTINGS, [], [draft('scn_0a1b2c3d', 'It was cold.')]);
+        expect(withDraft.document).toEqual(document);
     });
 });
 
@@ -460,7 +508,7 @@ describe('file names', () => {
 
     it('every planned note name is unique, even for repeated titles', async () => {
         const document = book([scene({ id: 'scn_0a1b2c3d', order: 1, title: 'Chapter' }), scene({ id: 'scn_0a1b2c3e', order: 2, title: 'Chapter' }), scene({ id: 'scn_0a1b2c3f', order: 10, title: '10 Chapter' })]);
-        const plan = await planBookTransfer({ document, releasedText: [], settings: DEFAULT_SETTINGS });
+        const plan = await planBookTransfer({ document, releasedText: [], drafts: [], settings: DEFAULT_SETTINGS });
         expect(plan.notes.map(note => note.fileName)).toEqual(['01 Chapter.md', '02 Chapter.md', '10 Chapter.md']);
     });
 });

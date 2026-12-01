@@ -389,6 +389,18 @@ function normalizeBookTransfers(value: unknown): Record<string, CommunityBookTra
                 if (sceneId && text(path)) notes[sceneId] = path;
             }
         }
+        // Absent on a record from before Writing Studio drafts: its book had none.
+        const drafts: CommunityBookTransferRecord['drafts'] = [];
+        if (record.drafts !== undefined) {
+            if (!Array.isArray(record.drafts)) continue;
+            for (const draft of record.drafts as unknown[]) {
+                const { sceneId, revision } = (draft ?? {}) as { sceneId?: unknown; revision?: unknown };
+                if (!text(sceneId) || typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1) continue;
+                drafts.push({ sceneId, revision });
+            }
+            // A draft that did not read back would be named to Community wrongly: the record goes, as for any field missing.
+            if (drafts.length !== record.drafts.length) continue;
+        }
         records[transferId.toLowerCase()] = {
             schemaVersion: COMMUNITY_BOOK_TRANSFER_SCHEMA_VERSION,
             profileId: record.profileId,
@@ -398,6 +410,7 @@ function normalizeBookTransfers(value: unknown): Record<string, CommunityBookTra
             title: record.title,
             folderCreated: record.folderCreated === true,
             notes,
+            drafts,
             phase: record.phase as CommunityBookTransferRecord['phase'], // SAFE: checked against BOOK_TRANSFER_PHASES above
             startedAt: record.startedAt,
         };

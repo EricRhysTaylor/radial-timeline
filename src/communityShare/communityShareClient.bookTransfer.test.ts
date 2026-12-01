@@ -102,6 +102,7 @@ const readAnswer = (extra: Record<string, unknown> = {}) => ({
         scenes: [storedScene(), storedScene({ id: 'scn_0a1b2c3e', order: 2, title: 'Night Watch' })],
     },
     released_text: [{ scene_id: 'scn_0a1b2c3d', blocks: [{ kind: 'p', runs: ['It was ', { em: 'cold' }, '.'] }], text_hash: 'b'.repeat(64) }],
+    drafts: [{ scene_id: 'scn_0a1b2c3e', revision: 3, body: 'The watch began at nine.\n\n%% check the tide %%' }],
     ...extra,
 });
 
@@ -125,24 +126,28 @@ describe('Book from Community: what each call sends', () => {
         }]);
     });
 
-    it('read sends the transfer id and keeps only the timeline\'s own fields', async () => {
+    it('read sends the transfer id, asks for Writing Studio drafts, and keeps only the timeline\'s own fields', async () => {
         const h = harness();
         const request = respondWith(200, readAnswer());
         const read = await readBookTransfer(h.plugin as never, TRANSFER_ID);
-        expect(sentBodies(request)).toEqual([{ ...CREDENTIALS, action: 'read', transfer_id: TRANSFER_ID }]);
+        expect(sentBodies(request)).toEqual([{ ...CREDENTIALS, action: 'read', transfer_id: TRANSFER_ID, with_drafts: true }]);
         expect(read.document.scenes[0]).toEqual({
             id: 'scn_0a1b2c3d', order: 1, title: 'The Docks', act: 1, subplots: ['Main Plot'],
             status: 'todo', publishStage: 'zero', characters: ['Mira'],
         });
         expect(read.releasedText).toEqual([{ sceneId: 'scn_0a1b2c3d', blocks: [{ kind: 'p', runs: ['It was ', { em: 'cold' }, '.'] }], textHash: 'b'.repeat(64) }]);
+        expect(read.drafts).toEqual([{ sceneId: 'scn_0a1b2c3e', revision: 3, body: 'The watch began at nine.\n\n%% check the tide %%' }]);
     });
 
-    it('done sends the book id and the scene ids, and no text', async () => {
+    it('done sends the book id, the scene ids and the drafts written, and no text', async () => {
         const h = harness();
         const request = respondWith(200, { ok: true, state: 'done', project_id: PROJECT_ID, plugin_book_key: 'book-new', edited_in: 'vault' });
-        const done = await finishBookTransfer(h.plugin as never, TRANSFER_ID, { pluginBookKey: 'book-new', sceneIds: ['scn_0a1b2c3d', 'scn_0a1b2c3e'] });
+        const done = await finishBookTransfer(h.plugin as never, TRANSFER_ID, {
+            pluginBookKey: 'book-new', sceneIds: ['scn_0a1b2c3d', 'scn_0a1b2c3e'], drafts: [{ sceneId: 'scn_0a1b2c3e', revision: 3 }],
+        });
         expect(sentBodies(request)).toEqual([{
             ...CREDENTIALS, action: 'done', transfer_id: TRANSFER_ID, plugin_book_key: 'book-new', scene_ids: ['scn_0a1b2c3d', 'scn_0a1b2c3e'],
+            drafts: [{ scene_id: 'scn_0a1b2c3e', revision: 3 }],
         }]);
         expect(done).toEqual({ projectId: PROJECT_ID, pluginBookKey: 'book-new' });
     });
@@ -171,6 +176,11 @@ describe('Book from Community: every answer is checked before anything is writte
         ['a block of an unknown kind', { released_text: [{ scene_id: 'scn_0a1b2c3d', blocks: [{ kind: 'h1', runs: ['x'] }], text_hash: 'b'.repeat(64) }] }],
         ['a run with an extra mark', { released_text: [{ scene_id: 'scn_0a1b2c3d', blocks: [{ kind: 'p', runs: [{ em: 'x', strong: true }] }], text_hash: 'b'.repeat(64) }] }],
         ['a malformed hash', { released_text: [{ scene_id: 'scn_0a1b2c3d', blocks: [], text_hash: 'nope' }] }],
+        ['no drafts list', { drafts: undefined }],
+        ['a draft for a scene the timeline does not name', { drafts: [{ scene_id: 'scn_99999999', revision: 1, body: 'x' }] }],
+        ['two drafts for one scene', { drafts: [{ scene_id: 'scn_0a1b2c3e', revision: 1, body: 'x' }, { scene_id: 'scn_0a1b2c3e', revision: 2, body: 'y' }] }],
+        ['a draft with no revision', { drafts: [{ scene_id: 'scn_0a1b2c3e', revision: 0, body: 'x' }] }],
+        ['a draft with no text', { drafts: [{ scene_id: 'scn_0a1b2c3e', revision: 1 }] }],
     ];
 
     it.each(badReads)('refuses a read holding %s', async (_case, extra) => {
@@ -182,7 +192,7 @@ describe('Book from Community: every answer is checked before anything is writte
     it('refuses a done answer for another book id', async () => {
         const h = harness();
         respondWith(200, { ok: true, state: 'done', project_id: PROJECT_ID, plugin_book_key: 'someone-else', edited_in: 'vault' });
-        await expect(finishBookTransfer(h.plugin as never, TRANSFER_ID, { pluginBookKey: 'book-new', sceneIds: ['scn_0a1b2c3d'] }))
+        await expect(finishBookTransfer(h.plugin as never, TRANSFER_ID, { pluginBookKey: 'book-new', sceneIds: ['scn_0a1b2c3d'], drafts: [] }))
             .rejects.toMatchObject({ code: 'invalid_response' });
     });
 
@@ -205,6 +215,8 @@ describe('Book from Community: refusals are shown as the website sent them', () 
         ['book_key_in_use', 409],
         ['transfer_done_with_other_book', 409],
         ['book_deleted', 409],
+        ['update_needed', 409],
+        ['drafts_changed', 409],
         ['a_code_this_plugin_has_never_seen', 409],
     ];
 
@@ -212,7 +224,7 @@ describe('Book from Community: refusals are shown as the website sent them', () 
         const h = harness();
         const sentence = `Community sentence for ${code}. Open the book's Share page to choose again.`;
         respondWith(status, { error: { code, message: sentence } });
-        await expect(finishBookTransfer(h.plugin as never, TRANSFER_ID, { pluginBookKey: 'book-new', sceneIds: ['scn_0a1b2c3d'] }))
+        await expect(finishBookTransfer(h.plugin as never, TRANSFER_ID, { pluginBookKey: 'book-new', sceneIds: ['scn_0a1b2c3d'], drafts: [] }))
             .rejects.toMatchObject({ code, message: sentence });
     });
 

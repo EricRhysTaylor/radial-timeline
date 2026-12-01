@@ -169,10 +169,26 @@ describe('writing a book from Community', () => {
                 scn_0a1b2c3e: `${FOLDER}/02 Night Watch.md`,
                 scn_0a1b2c3f: `${FOLDER}/03 Landfall.md`,
             },
+            drafts: [],
             phase: 'written',
             startedAt: '2026-11-21T12:00:00Z',
         });
         expect(JSON.stringify(seen)).not.toContain('It was cold');
+    });
+
+    it('names the Writing Studio drafts the notes carry when telling Community, also after a restart', async () => {
+        const w = world();
+        const sent: Array<readonly unknown[]> = [];
+        const done = w.deps.server.done;
+        w.deps.server.done = async (transferId, body) => { sent.push(body.drafts); return done(transferId, body); };
+        w.server.done = async () => { throw new Error('offline'); };
+        const drafts = [{ sceneId: 'scn_0a1b2c3e', revision: 4 }];
+        expect(await runBookTransfer(w.deps, start({ drafts }))).toMatchObject({ kind: 'stopped' });
+        expect(w.records.get(TRANSFER_ID)?.drafts).toEqual(drafts);
+        // Continue after a restart has no plan: the record names the drafts.
+        w.server.done = async () => undefined;
+        expect(await runBookTransfer(w.deps, start({ notes: undefined, drafts: undefined }))).toMatchObject({ kind: 'done' });
+        expect(sent).toEqual([drafts, drafts]);
     });
 
     it('a second run of the same book while the first is writing writes nothing', async () => {
@@ -706,6 +722,7 @@ describe('a book that can no longer be read from Community', () => {
             title: 'The Lighthouse',
             folderCreated: true,
             notes: { scn_0a1b2c3d: `${FOLDER}/01 The Docks.md` },
+            drafts: [],
             phase,
             startedAt: '2026-11-21T12:00:00Z',
         });

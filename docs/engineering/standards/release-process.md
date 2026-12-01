@@ -86,6 +86,14 @@ name, PASS or FAIL and its counts, and nothing else.
 
 **How to write them:** [release-notes-guide.md](release-notes-guide.md) gives the format, the wording and the screenshot steps, set with Eric on 2026-12-01 for 8.6.0. It covers Editorialist too. The rules below are what the scripts enforce.
 
+**Every What's new item is checked in Obsidian Test first** (Decision `Command Center/Decisions/2026-12-01 Every change has a check before it ships.md`). Before the release, write `docs/releases/checked-<version>.md` with one line per What's new item, using its bold label from the notes:
+
+```markdown
+- **Word export:** Command Center/Agent Runs/2026-12-02 Word export check/dark.png, …/light.png — compared with the mockup Eric approved
+```
+
+Each line names at least one screenshot that exists, relative to the workspace or this repo, and says what it was compared with: the approved mockup, the design note or Eric's words. Capture every size and both themes where the feature has them. `scripts/check-release-notes.mjs` refuses the release when an item has no line, no screenshot that exists, or no "compared with".
+
 Eric's standing rules (2026-11-20). They were added after 8.0.5 shipped the Chronologue Time scale, the PDF style designer and LaTeX template import as a patch release with no screenshots, and was re-released as 8.1.0.
 
 - **The version says what changed.** Choose it from the notes, not from the last tag.

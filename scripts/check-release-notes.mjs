@@ -15,11 +15,18 @@
  *    commit (GitHub release bodies don't resolve relative paths). A patch may
  *    carry up to 5 too.
  *
+ * 3. Every What's new item was checked in Obsidian Test (Decision 2026-12-01, "Every change has a check
+ *    before it ships"): docs/releases/checked-<version>.md has a line for each item's bold label,
+ *    naming at least one screenshot that exists and what it was compared with:
+ *      - **Word export:** Command Center/Agent Runs/2026-12-01 x/word.png — compared with the approved mockup
+ *    Paths are relative to the workspace (~/Documents/Radial Timeline LLC) or to this repo.
+ *
  * Full rule: docs/engineering/standards/release-process.md, "Release notes".
  *
  * Usage: node scripts/check-release-notes.mjs <version>
  */
 import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 
 const MAX_PATCH_ITEMS = 6;
 const MAX_SCREENSHOTS = 5;
@@ -74,6 +81,37 @@ if (!body.trim()) {
         }
         if (alt.trim().length < 20) {
             problems.push(`Screenshot needs alt text that says what it shows: ${src || img}`);
+        }
+    }
+
+    // 3. Each What's new item was checked in Obsidian Test and compared with what Eric approved.
+    const labelOf = (line) => /^- \*\*([^*]+?):?\*\*/.exec(line)?.[1].replace(/:$/, '').trim().toLowerCase() ?? null;
+    let heading = '';
+    const items = [];
+    for (const line of body.split('\n')) {
+        const h = /^#{2,3}\s+(.*)/.exec(line);
+        if (h) { heading = h[1].trim(); continue; }
+        const label = labelOf(line);
+        if (label && !/^fix/i.test(heading)) items.push(label);
+    }
+    if (items.length > 0) {
+        const checkedPath = `docs/releases/checked-${version}.md`;
+        const checked = existsSync(checkedPath) ? readFileSync(checkedPath, 'utf8') : '';
+        if (!checked.trim()) {
+            problems.push(`${checkedPath} is missing: list each What's new item with its Obsidian Test screenshots and what they were compared with.`);
+        } else {
+            const workspace = path.resolve('..', '..');
+            const lines = new Map(checked.split('\n').map(line => [labelOf(line), line]).filter(([label]) => label));
+            for (const label of new Set(items)) {
+                const line = lines.get(label);
+                if (!line) { problems.push(`${checkedPath} has no line for "${label}".`); continue; }
+                const rest = line.replace(/^- \*\*[^*]+\*\*\s*/, '');
+                const [paths, compared] = rest.split(/\s+[—-]\s+compared with\s+/i);
+                if (!compared?.trim()) problems.push(`${checkedPath}, "${label}": say what the screenshots were compared with ("— compared with …").`);
+                const files = (paths ?? '').split(',').map(p => p.trim().replace(/^`|`$/g, '')).filter(Boolean);
+                const found = files.filter(p => existsSync(path.resolve(workspace, p)) || existsSync(p));
+                if (found.length === 0) problems.push(`${checkedPath}, "${label}": no screenshot found (${files.join(', ') || 'none named'}).`);
+            }
         }
     }
 }

@@ -56,6 +56,7 @@ One or two sentences per feature. If it needs more, it is two features, or the e
 
 ## Before you ask Eric
 
-1. `node scripts/check-release-notes.mjs <version>` passes.
-2. The draft is pushed to `main` as `docs/releases/draft-for-release-<version>.md`, so he can open it on his phone.
-3. Ask with a dedicated question: the version, why it is a patch, minor or major release, the link and the title.
+1. Every What's new item was checked in Obsidian Test: `docs/releases/checked-<version>.md` lists each one with its screenshots and what they were compared with ([release-process.md](release-process.md), "Release notes"). A release screenshot shows a feature. It doesn't prove the feature was checked: capture the check separately, at every size and in both themes.
+2. `node scripts/check-release-notes.mjs <version>` passes. It checks the notes and that list.
+3. The draft is pushed to `main` as `docs/releases/draft-for-release-<version>.md`, so he can open it on his phone.
+4. Ask with a dedicated question: the version, why it is a patch, minor or major release, the link and the title.

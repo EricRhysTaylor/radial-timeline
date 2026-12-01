@@ -143,6 +143,52 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
     cursor: pointer;
 }
 
+/* Assign scene time: the paragraph as a quote, then one row (label, choice, amount), then Assign time and Cancel. */
+/* Outranks the shared shell width (.ert-ui.ert-modal-shell.modal, 600px), which loads after this file. */
+.ert-ui.ert-modal-shell.ert-modal--scene-time-assign.modal {
+    width: 640px;
+    max-width: 92vw;
+}
+.ert-ui .ert-time-assign__quote {
+    margin: 0;
+    padding: var(--size-4-3) var(--size-4-4);
+    border-inline-start: 3px solid color-mix(in srgb, var(--interactive-accent) 55%, transparent);
+    border-radius: var(--radius-m);
+    background: var(--background-secondary);
+    color: var(--text-normal);
+    font-family: var(--font-text);
+    font-size: var(--font-ui-medium);
+    line-height: var(--line-height-normal);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    /* A long paragraph scrolls inside the quote, so the dialog never outgrows the window. */
+    max-height: min(11em, 30vh);
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+.ert-ui .ert-time-assign__quote.is-clipped { mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent); }
+.ert-ui .ert-time-assign__form {
+    container-type: inline-size;
+    margin-top: var(--size-4-2);
+}
+.ert-ui .ert-time-assign__row {
+    display: grid;
+    grid-template-columns: max-content minmax(10em, max-content) minmax(8em, 1fr);
+    align-items: center;
+    gap: var(--ert-gap-sm) var(--ert-gap-md);
+}
+.ert-ui .ert-time-assign__label { white-space: nowrap; color: var(--text-normal); font-size: var(--font-ui-small); }
+.ert-ui .ert-time-assign__entry {
+    width: 100%;
+    min-width: 0;
+}
+/* A narrow window stacks the row: label, then choice, then amount, each full width. */
+@container (max-width: 440px) {
+    .ert-ui .ert-time-assign__row { grid-template-columns: minmax(0, 1fr); }
+    .ert-ui .ert-time-assign__choice { width: 100%; }
+}
+.ert-ui.ert-modal--scene-time-assign .ert-modal-actions { flex-wrap: wrap; }
+
 .ert-ui .ert-time-cue { border-left: 3px solid var(--ert-time-color); }
 .ert-ui .ert-time-selected { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
 

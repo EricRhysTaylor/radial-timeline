@@ -1,4 +1,4 @@
-import { Notice, Setting, type Editor, type MarkdownView, type TextComponent, type TFile } from 'obsidian';
+import { ButtonComponent, DropdownComponent, Notice, TextComponent, type Editor, type MarkdownView, type TFile } from 'obsidian';
 import { SceneTimeModal } from './SceneTimeModal';
 import { ErtModal } from '../ui/ErtModal';
 import { parseDuration } from '../utils/date';
@@ -10,34 +10,58 @@ class ManualTimeModal extends ErtModal {
     constructor(private service: SceneTimeService, private file: TFile,
         private source: string, private quote: string) { super(service.plugin.app); }
     onOpen(): void {
-        this.applyShell({ width: 'min(600px, 96vw)', containerClasses: ['ert-manuscript-surface'] });
+        this.contentEl.empty();
+        this.applyShell({ shellClasses: ['ert-modal--scene-time-assign'], containerClasses: ['ert-manuscript-surface', 'ert-time-assign'] });
         this.mountHeader({ title: t('sceneTime.manual.title'), subtitle: t('sceneTime.manual.subtitle') });
-        this.contentEl.createEl('p', { text: this.quote });
+        // The paragraph the time belongs to, set off as a quote. A long one scrolls inside the block.
+        const quote = this.contentEl.createEl('blockquote', { cls: 'ert-time-assign__quote', text: this.quote });
+        // While more of the paragraph is below, its last visible line fades out.
+        const fade = (): void => { quote.toggleClass('is-clipped', quote.scrollTop + quote.clientHeight < quote.scrollHeight - 2); };
+        quote.addEventListener('scroll', fade);
+        window.requestAnimationFrame(fade);
+
         let entry = '';
         let action: 'add' | 'clock' = 'add';
-        let field: TextComponent | null = null;
-        new Setting(this.contentEl).setName(t('sceneTime.manual.choiceName'))
-            .addDropdown(dropdown => dropdown.addOption('add', t('sceneTime.manual.choiceAdd')).addOption('clock', t('sceneTime.manual.choiceClock'))
-                .setValue(action).onChange(value => {
-                    action = value === 'clock' ? 'clock' : 'add';
-                    field?.setPlaceholder(t(action === 'clock' ? 'sceneTime.manual.clockPlaceholder' : 'sceneTime.manual.elapsedPlaceholder'));
-                }))
-            .addText(input => { field = input; input.setPlaceholder(t('sceneTime.manual.elapsedPlaceholder')).onChange(value => { entry = value; }); })
-            .addButton(button => button.setButtonText(t('sceneTime.manual.assignButton')).setCta().onClick(async () => {
-                let minutes: number;
-                if (action === 'clock') {
-                    const reading = parseClockText(entry);
-                    if (reading === null) { new Notice(t('sceneTime.manual.invalidClock')); return; }
-                    minutes = reading;
-                } else {
-                    const ms = parseDuration(entry);
-                    if (ms === null || !Number.isFinite(ms) || ms <= 0) { new Notice(t('sceneTime.manual.invalidDuration')); return; }
-                    minutes = ms / 60000;
-                }
-                button.setDisabled(true);
-                try { await this.service.assignSelection(this.file, this.source, this.quote, minutes, action); this.close(); }
-                catch (error) { new Notice(String(error)); button.setDisabled(false); }
-            }));
+        // One row: label, choice, amount. It stacks on a narrow window (see scene-time-ruler.css).
+        const row = this.contentEl.createDiv({ cls: 'ert-time-assign__form' }).createDiv({ cls: 'ert-time-assign__row' });
+        const label = row.createEl('label', { cls: 'ert-time-assign__label', text: t('sceneTime.manual.choiceName') });
+        const choice = new DropdownComponent(row)
+            .addOption('add', t('sceneTime.manual.choiceAdd'))
+            .addOption('clock', t('sceneTime.manual.choiceClock'))
+            .setValue(action);
+        const field = new TextComponent(row).setPlaceholder(t('sceneTime.manual.elapsedPlaceholder')).onChange(value => { entry = value; });
+        field.inputEl.id = 'ert-time-assign-entry';
+        field.inputEl.addClass('ert-time-assign__entry');
+        choice.selectEl.addClass('ert-time-assign__choice');
+        label.htmlFor = field.inputEl.id;
+        choice.onChange(value => {
+            action = value === 'clock' ? 'clock' : 'add';
+            field.setPlaceholder(t(action === 'clock' ? 'sceneTime.manual.clockPlaceholder' : 'sceneTime.manual.elapsedPlaceholder'));
+        });
+
+        const actions = this.mountActions();
+        const assign = new ButtonComponent(actions).setButtonText(t('sceneTime.manual.assignButton')).setCta();
+        assign.onClick(async () => {
+            let minutes: number;
+            if (action === 'clock') {
+                const reading = parseClockText(entry);
+                if (reading === null) { new Notice(t('sceneTime.manual.invalidClock')); return; }
+                minutes = reading;
+            } else {
+                const ms = parseDuration(entry);
+                if (ms === null || !Number.isFinite(ms) || ms <= 0) { new Notice(t('sceneTime.manual.invalidDuration')); return; }
+                minutes = ms / 60000;
+            }
+            assign.setDisabled(true);
+            try { await this.service.assignSelection(this.file, this.source, this.quote, minutes, action); this.close(); }
+            catch (error) { new Notice(String(error)); assign.setDisabled(false); }
+        });
+        new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => this.close());
+        field.inputEl.focus();
+    }
+
+    onClose(): void {
+        this.contentEl.empty();
     }
 }
 

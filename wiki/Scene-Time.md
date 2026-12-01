@@ -61,6 +61,19 @@ Some action takes time even when the prose never says so, like a long climb or a
 
 A blue bracketed marker appears beside the paragraph, and the time counts toward the title-bar total. You can also select a line of prose and run the command **Scene time assignment**.
 
+## Notes in a scene
+
+To keep notes in a scene without counting them as prose, put them between `%%` marks. This is an Obsidian comment. A good place is right below the properties:
+
+```
+%%
+Mara still has the key from scene 12.
+Check the tide table.
+%%
+```
+
+Radial Timeline leaves comments out of the scene's word count and out of Scene Time. A time phrase in your notes never appears on the time notation bar. Obsidian shows comments while you edit and hides them in Reading view and in Writing Studio.
+
 ## Turning the time notation bar off
 
 Go to **Settings → Advanced → Timeline display** and turn off **Show time notation bar in scene notes**. The title-bar summary stays visible. See [Advanced settings](Settings-Advanced).

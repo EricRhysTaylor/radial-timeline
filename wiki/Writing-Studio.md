@@ -15,7 +15,7 @@ Writing Studio shows the active book. Choose another book in the timeline, and t
 
 - **The wheel** lights the scene you are reading. The other scenes stay gray. Click a scene on the wheel to go to it.
 - **Contents** lists the book in outline form: acts, then chapters with their scene counts, then scenes and beats. Click a scene to go to it. Click a chapter's arrow to fold it.
-- **Scene details**, on the right, show the scene's chapter, beat, act, date, subplots, status, publish stage, word count and synopsis. **Story beats** names each beat that happens in the scene: each beat note placed right after it. **Beat stage** names the run the scene is in, such as Debate or Fun and Games. A run lasts until the next run's scene; see [Narrative Mode](Narrative-Mode).
+- **Scene details**, on the right, show the scene's chapter, beat, act, date, subplots, status, publish stage, word count and synopsis. The word count leaves out notes between `%%` marks; see [Notes in a scene](Scene-Time#notes-in-a-scene). **Story beats** names each beat that happens in the scene: each beat note placed right after it. **Beat stage** names the run the scene is in, such as Debate or Fun and Games. A run lasts until the next run's scene; see [Narrative Mode](Narrative-Mode).
 
 As you scroll, the wheel lights the scene you are reading, and the details follow. The wheel stays in place; only the contents list scrolls, and it keeps the scene you are reading in view.
 

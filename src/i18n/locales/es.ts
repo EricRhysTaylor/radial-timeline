@@ -4888,7 +4888,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "adoptedBeats": "Adoptó beats \"{{name}}\" de su manuscrito.",
             "sagaNeedsTwoBooks": "Agregue al menos dos libros en el Administrador de libros para usar la línea de tiempo de Saga.",
             "sceneIdsAdded": "🔑 ID de escena agregados a {{scenes}}. No se requiere ninguna acción.",
-            "settingsSaveBlocked": "Radial Timeline no está guardando la configuración de esta sesión: no se pudo leer su archivo de configuración (data.json). reparar o cambiar el nombre del archivo y volver a cargar Obsidian — Cualquier cambio que hagas ahora se perderá.",
             settingsWriteNotConfirmed: "El archivo de ajustes del disco no coincide con los cambios guardados",
             "settingsSaveFailed": "Radial Timeline No se pudo guardar la configuración: {{reason}}. Su último cambio no fue escrito en el disco. Verifique que la bóveda sea grabable y tenga espacio libre, luego realice el cambio nuevamente.",
             "settingsUnreadable": "Radial Timeline No se pudo leer su archivo de configuración (data.json). Su configuración no se ha cargado y no se ha sobrescrito nada. Renombrar o reparar {{path}}, luego recargar Obsidian."

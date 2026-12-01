@@ -4883,7 +4883,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             adoptedBeats: '已从您的手稿中采用“{{name}}”节拍。',
             sagaNeedsTwoBooks: '请在 Book Manager 中至少添加两本书，才能使用 Saga 时间轴。',
             sceneIdsAdded: '🔑 已为 {{scenes}}添加场景 ID。无需任何操作。',
-            settingsSaveBlocked: 'Radial Timeline 本次会话不会保存设置：无法读取其设置文件（data.json）。请修复或重命名该文件并重新加载 Obsidian — 您现在所做的任何更改都将丢失。',
             settingsWriteNotConfirmed: "磁盘上的设置文件与保存的更改不一致。",
             settingsSaveFailed: 'Radial Timeline 无法保存设置：{{reason}}。您的最后一次更改未写入磁盘。请检查仓库是否可写且有可用空间，然后重新进行更改。',
             settingsUnreadable: 'Radial Timeline 无法读取其设置文件（data.json）。您的设置未被加载，也没有任何内容被覆盖。请重命名或修复 {{path}}，然后重新加载 Obsidian。',

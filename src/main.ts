@@ -95,6 +95,10 @@ import type { GossamerHistoricalRunOverlay, GossamerMinMaxBand, GossamerRun, Gos
 import { coerceGossamerSignal, DEFAULT_GOSSAMER_SIGNAL, type GossamerSignalType } from './types/gossamerSignals';
 import type { GossamerCacheEntry } from './gossamer/cacheWindow';
 import { detectBetaFeatures } from './settings/featureGate';
+import { judgeAbsentSettings, type SettingsHold } from './settings/missingSettingsGuard';
+import { warnIfCommunityNotConnectedHere } from './communityShare/connectionHere';
+import { executeCommandById } from './utils/obsidianInternals';
+import { noticeFragment } from './utils/noticeFragment';
 import { DisposableRegistry } from './core/disposable';
 import { systemFolderPath } from './utils/systemFolder';
 import { syncMainPlotName, toSagaMainPlot } from './utils/mainPlot';
@@ -240,11 +244,17 @@ export default class RadialTimelinePlugin extends Plugin {
     // mutation is guaranteed to be covered by a save that starts after its call.
     private saveInFlight: Promise<void> | null = null;
     private saveRequested = false;
-    // Set when data.json exists but could not be parsed. While true every save
-    // path is suppressed: the in-memory settings are DEFAULT_SETTINGS, and
-    // writing them would destroy the user's only copy of their real settings.
-    private settingsPersistenceBlocked = false;
+    // Why saving is held this session (settings/missingSettingsGuard.ts):
+    // 'unreadable' when data.json exists but could not be parsed;
+    // 'missing_from_used_vault' when data.json is absent from a vault that has
+    // used Radial Timeline before (its settings are still on their way through
+    // Sync, or on another computer). While held, every save path is suppressed:
+    // the in-memory settings are defaults, and writing them would replace the
+    // author's real settings.
+    private settingsHold: SettingsHold = null;
     private settingsBlockedNoticeShown = false;
+    /** The persistent "no settings in this vault" Notice, closed when the author chooses or the file arrives. */
+    private missingSettingsNotice: Notice | null = null;
     // Rate limiter for the centralized save-failure Notice. A burst of failing
     // saves (rapid toggling against a read-only vault or a full disk) must
     // produce one Notice, not one per attempt.
@@ -709,6 +719,11 @@ export default class RadialTimelinePlugin extends Plugin {
                         await syncCommunityTimelinesIfDue(this);
                     });
             };
+            // A vault connected to Community on another computer arrives with its
+            // record and no key: say so once per launch, rather than letting
+            // every sync stop without a word. Not while saving is held: those
+            // settings are defaults, not the vault's own.
+            if (this.settingsHold === null) void warnIfCommunityNotConnectedHere(this);
             const communitySyncKickoff = window.setTimeout(runCommunitySync, 20_000);
             this.register(() => window.clearTimeout(communitySyncKickoff));
             // Every 6 hours the book list goes too (throttled, a no-op when not
@@ -1046,7 +1061,7 @@ export default class RadialTimelinePlugin extends Plugin {
             // Blocked state: run on defaults so the UI is usable, but never
             // persist them. saveSettings() is latched off for this session so
             // the damaged file keeps the user's only copy of their settings.
-            this.settingsPersistenceBlocked = true;
+            this.settingsHold = 'unreadable';
             this.settings = Object.assign({}, DEFAULT_SETTINGS);
             console.error('[Radial Timeline] Could not parse settings file:', read.error);
             new Notice(
@@ -1058,6 +1073,15 @@ export default class RadialTimelinePlugin extends Plugin {
         // isFreshInstall means exactly "no data.json on disk" — used below to
         // suppress the backlog of upgrade alerts for brand-new vaults.
         const isFreshInstall = read.kind === 'absent';
+        // No data.json in a vault that has used Radial Timeline before: its
+        // settings are still on their way through Sync, or on another
+        // computer. Load defaults in memory as a fresh install would, but hold
+        // every save, so a default file never replaces the real one, and say
+        // so. onExternalSettingsChange and "Start with new settings" end it.
+        if (isFreshInstall && await judgeAbsentSettings(this.app.vault.adapter) === 'missing_from_used_vault') {
+            this.settingsHold = 'missing_from_used_vault';
+            this.showMissingSettingsNotice();
+        }
         const loadedSettings = read.kind === 'loaded' ? read.data : {};
         this.settings = Object.assign({}, DEFAULT_SETTINGS, loadedSettings);
         const storedSceneTemplates = this.settings.sceneYamlTemplates ?? DEFAULT_SETTINGS.sceneYamlTemplates!;
@@ -1462,9 +1486,64 @@ export default class RadialTimelinePlugin extends Plugin {
         }
     }
 
-    /** True when data.json was unreadable at load and no save may touch it. */
+    /** True while saving is held: data.json was unreadable, or is missing from a vault that has used Radial Timeline. */
     isSettingsPersistenceBlocked(): boolean {
-        return this.settingsPersistenceBlocked;
+        return this.settingsHold !== null;
+    }
+
+    /**
+     * The persistent Notice for a vault whose settings file is missing: what
+     * happened, and one way out, "Start with new settings". Waiting needs no
+     * button: onExternalSettingsChange picks the file up when Sync delivers it.
+     */
+    private showMissingSettingsNotice(): void {
+        const fragment = noticeFragment();
+        fragment.createDiv({ text: t('ui.main.settingsMissingTitle') });
+        fragment.createDiv({ text: t('ui.main.settingsMissingBody') });
+        const startNew = fragment.createEl('a', { text: t('ui.main.settingsMissingStartNew'), href: '#' });
+        this.missingSettingsNotice = new Notice(fragment, 0);
+        startNew.onClickEvent(event => {
+            event.preventDefault();
+            void this.startWithNewSettings();
+        });
+    }
+
+    /** The author chose new settings for a vault whose old ones are missing: save the defaults now in use. */
+    private async startWithNewSettings(): Promise<void> {
+        if (this.settingsHold !== 'missing_from_used_vault') return;
+        // The file may have arrived since the Notice opened: never write over it.
+        if ((await this.readPersistedSettings()).kind !== 'absent') {
+            await this.onExternalSettingsChange();
+            return;
+        }
+        this.settingsHold = null;
+        this.missingSettingsNotice?.hide();
+        this.missingSettingsNotice = null;
+        await this.saveSettings();
+        new Notice(t('ui.main.settingsStartedNew'));
+    }
+
+    /**
+     * Obsidian calls this when data.json changes on disk from outside Obsidian,
+     * usually Obsidian Sync. It matters while saving is held: the settings the
+     * vault was missing (or a repaired file) have arrived. Nothing in memory is
+     * worth keeping (saves were held), so the plugin asks for a reload, which
+     * loads the new file through the one load path.
+     */
+    async onExternalSettingsChange(): Promise<void> {
+        if (this.settingsHold === null) return;
+        if ((await this.readPersistedSettings()).kind !== 'loaded') return;
+        this.missingSettingsNotice?.hide();
+        this.missingSettingsNotice = null;
+        const fragment = noticeFragment();
+        fragment.createDiv({ text: t('ui.main.settingsArrived') });
+        const reload = fragment.createEl('a', { text: t('ui.main.settingsArrivedReload'), href: '#' });
+        const notice = new Notice(fragment, 0);
+        reload.onClickEvent(event => {
+            event.preventDefault();
+            notice.hide();
+            executeCommandById(this.app, 'app:reload');
+        });
     }
 
     async saveSettings(): Promise<void> {
@@ -1477,8 +1556,9 @@ export default class RadialTimelinePlugin extends Plugin {
         // plugin — including the fire-and-forget `void plugin.saveSettings()`
         // sites — funnels through here, so latching it off here is what makes
         // "we did not overwrite your damaged settings file" actually true.
-        if (this.settingsPersistenceBlocked) {
-            if (!this.settingsBlockedNoticeShown) {
+        if (this.settingsHold !== null) {
+            // A missing settings file already has its own Notice, with the way out.
+            if (this.settingsHold === 'unreadable' && !this.settingsBlockedNoticeShown) {
                 this.settingsBlockedNoticeShown = true;
                 new Notice(
                     t('ui.main.settingsSaveBlocked'),

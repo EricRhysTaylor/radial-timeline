@@ -299,14 +299,14 @@ describe('Community sync row', () => {
         const missing = share({ bookListSyncError: 'The private connection secret is missing. Reconnect Community Share.' });
         expect(rowFor(missing)).toEqual({
             text: 'Reconnect Community',
-            detail: 'This vault’s connection key is missing. Click to open settings and paste a new connection code.',
+            detail: 'This computer isn’t connected to Community. Click to open settings and paste a new connection code.',
             warning: true,
             canSync: false,
             reconnect: true
         });
         const state = communitySyncState(missing, NOW, true)!;
         expect(communitySyncTooltip(state, NOW + MIN, NOW)).toBeNull();
-        expect(communitySyncNativeText(state, NOW + MIN, NOW)).toBe('Reconnect Community. This vault’s connection key is missing; open settings to paste a new code.');
+        expect(communitySyncNativeText(state, NOW + MIN, NOW)).toBe('Reconnect Community. This computer isn’t connected: open settings to paste a new code.');
     });
 
     it('stays healthy at exactly 7 days and turns red once a sync is more than 7 days old', () => {

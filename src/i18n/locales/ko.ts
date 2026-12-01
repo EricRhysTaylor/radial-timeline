@@ -4881,7 +4881,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             adoptedBeats: '원고에서 "{{name}}" 비트를 가져왔습니다.',
             sagaNeedsTwoBooks: 'Saga 타임라인을 사용하려면 Book Manager에서 책을 두 권 이상 추가하세요.',
             sceneIdsAdded: '🔑 {{scenes}}에 장면 ID가 추가되었습니다. 별도 조치는 필요 없습니다.',
-            settingsSaveBlocked: '이번 세션에서 Radial Timeline이 설정을 저장하지 않습니다: 설정 파일(data.json)을 읽을 수 없습니다. 파일을 복구하거나 이름을 바꾼 뒤 Obsidian을 다시 로드하세요 — 지금 변경하는 내용은 모두 손실됩니다.',
             settingsWriteNotConfirmed: "디스크의 설정 파일이 저장한 변경 사항과 일치하지 않습니다.",
             settingsSaveFailed: 'Radial Timeline이 설정을 저장할 수 없습니다: {{reason}}. 마지막 변경 사항이 디스크에 기록되지 않았습니다. 보관함에 쓰기 권한과 여유 공간이 있는지 확인한 다음 다시 변경하세요.',
             settingsUnreadable: 'Radial Timeline이 설정 파일(data.json)을 읽을 수 없습니다. 설정이 로드되지 않았으며 아무것도 덮어쓰지 않았습니다. {{path}}의 이름을 바꾸거나 복구한 뒤 Obsidian을 다시 로드하세요.',

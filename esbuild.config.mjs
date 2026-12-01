@@ -5,6 +5,7 @@ import fs from "fs";
 import path from "path";
 import { bundleCSS } from './scripts/bundle-css.mjs';
 import { generateEmbeddedAssets } from './scripts/embed-plugin-assets.mjs';
+import { describeSkippedTarget, selectBuildTargets } from './scripts/lib/vault-plugin-targets.mjs';
 
 // Regenerate src/generated/embeddedAssets.ts before bundling — main.js imports
 // it, and it is a gitignored build artifact like styles.css. Throws (failing
@@ -94,6 +95,14 @@ if (isReleaseBuild) {
 		// verification finds the artifact.
 		{ path: "./build", name: "build" }
 	];
+}
+
+// Never create a plugin folder in a vault that has used Radial Timeline: its
+// settings come with that folder (scripts/lib/vault-plugin-targets.mjs).
+{
+	const { write, skipped } = selectBuildTargets(destDirs, fs.existsSync);
+	skipped.forEach(target => console.warn(describeSkippedTarget(target)));
+	destDirs = write;
 }
 
 destDirs.forEach(dest => verifyWritableDir(dest.path));

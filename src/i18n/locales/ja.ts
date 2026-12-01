@@ -4882,7 +4882,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             adoptedBeats: '原稿から「{{name}}」のビートを取り込みました。',
             sagaNeedsTwoBooks: 'Saga タイムラインを使用するには、ブックマネージャーで 2 冊以上の書籍を追加してください。',
             sceneIdsAdded: '🔑 {{scenes}} にシーン ID を追加しました。操作は不要です。',
-            settingsSaveBlocked: 'Radial Timeline はこのセッションで設定を保存していません：設定ファイル（data.json）を読み込めませんでした。ファイルを修復するか名前を変更して Obsidian を再読み込みしてください — 今行った変更はすべて失われます。',
             settingsWriteNotConfirmed: "ディスク上の設定ファイルが保存した変更と一致しません。",
             settingsSaveFailed: 'Radial Timeline は設定を保存できませんでした：{{reason}}。直前の変更はディスクに書き込まれていません。保管庫が書き込み可能で空き容量があることを確認してから、もう一度変更してください。',
             settingsUnreadable: 'Radial Timeline は設定ファイル（data.json）を読み込めませんでした。設定は読み込まれておらず、何も上書きされていません。{{path}} の名前を変更するか修復してから、Obsidian を再読み込みしてください。',

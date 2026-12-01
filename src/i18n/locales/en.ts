@@ -1175,7 +1175,7 @@ export const en = {
         wordScenesNoteNumber: 'Each scene starts with a heading like "Scene 12", the number in its filename. Word\'s Navigation Pane lists every scene.',
         wordScenesNoteBreak: 'A centered # goes between scenes, the standard manuscript format.',
         wordChaptersLabel: 'Chapter and part headings',
-        wordChaptersNoteOn: 'Each chapter starts a new page with its heading. Turn this off while your chapters are only a trial.',
+        wordChaptersNoteOn: 'Each chapter starts a new page with its heading. Turn this off to leave chapters out, for example while you\'re still deciding where they break.',
         wordChaptersNoteOff: 'Word exports of this book leave out chapter and part headings. A Prologue or Epilogue keeps its heading. Turn this on before you send a finished manuscript.',
         wordScenesNoteTitle: 'Each scene starts with a heading that shows its title. Pick this when your scene titles are written for readers.',
         actionCancel: 'Cancel',

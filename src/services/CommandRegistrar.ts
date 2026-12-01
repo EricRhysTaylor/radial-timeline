@@ -721,7 +721,7 @@ export class CommandRegistrar {
                     : { contactLines: (this.plugin.settings.wordTitlePageContact ?? '').split(/\r?\n/) }; // SAFE: no contact details saved yet, so the title page has only the word count corner
                 // Manuscript format marks scenes with a # between them; a book
                 // without chapters gets a heading per scene unless the author chose otherwise.
-                // A book whose chapters are only a trial can leave chapters and
+                // A book whose author is still deciding where chapters break can leave chapters and
                 // parts out; the export then treats it as a book without them.
                 // A Prologue or Epilogue keeps its heading.
                 const omitChapters = !plainSource && bookSnapshot?.wordOmitChapters === true;

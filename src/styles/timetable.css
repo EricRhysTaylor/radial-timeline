@@ -1503,8 +1503,9 @@
 .ert-timetable .ert-timetable-panels__reader { display: none; padding: var(--size-4-5); }
 /* Turned over, a panel hides its whole front in this one rule: every picture, title, overlay and gradient inside it,
    and its own outline, tint and drag marks. Only the back opts back in, laid over the card, so no size, image choice
-   or state can show through. Nothing else inside a panel may set visibility: visible. */
-.ert-timetable .ert-timetable-panels__panel.is-reader-open { visibility: hidden; }
+   or state can show through. Nothing else inside a panel may set visibility: visible. A turned-over panel is being
+   read, so it stays at full strength when the subplot key fades the panels around it (Eric, 2026-12-01). */
+.ert-timetable .ert-timetable-panels__panel.is-reader-open { visibility: hidden; opacity: 1; }
 .ert-timetable .ert-timetable-panels__panel.is-reader-open > .ert-timetable-panels__reader {
     visibility: visible; position: absolute; inset: 0; box-sizing: border-box;
     display: flex; flex-direction: column; min-height: 0; gap: var(--size-4-2);

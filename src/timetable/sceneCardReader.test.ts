@@ -64,6 +64,8 @@ describe('the back of a turned-over panel', () => {
     it('hides the whole front in one rule, whatever the panel size, picture or state', () => {
         expect(rules.find(rule => rule.selectors.includes(turned))?.body).toMatch(/visibility:\s*hidden/);
         expect(rules.find(rule => rule.selectors.includes(back))?.body).toMatch(/visibility:\s*visible/);
+        // Being read, it stays at full strength when the subplot key fades the panels around it.
+        expect(rules.find(rule => rule.selectors.includes(turned))?.body).toMatch(/opacity:\s*1\b/);
         // No case-by-case patches: the turned-over state styles nothing but the panel and its back.
         const turnedRules = rules.flatMap(rule => rule.selectors).filter(selector => selector.includes('is-reader-open'));
         expect(turnedRules.sort()).toEqual([turned, back].sort());

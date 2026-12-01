@@ -37,17 +37,10 @@ function fetchRelease(tag) {
 
 function fetchAllReleases() {
     try {
-        const output = execSync('gh release list --limit 50', { encoding: 'utf8' });
-        const lines = output.trim().split('\n');
-        const releases = [];
-        for (const line of lines) {
-            const parts = line.split('\t');
-            if (parts.length > 0) {
-                const version = parts[0].trim().replace(/^v/i, '');
-                releases.push(version);
-            }
-        }
-        return releases;
+        // The tag is the version. The release title can carry a headline
+        // ("8.6.0 — One vault on several computers"), so never parse the title.
+        const output = execSync('gh release list --limit 50 --json tagName', { encoding: 'utf8' });
+        return JSON.parse(output).map(release => String(release.tagName).trim().replace(/^v/i, ''));
     } catch (error) {
         console.error(`❌ Failed to list releases: ${error.message}`);
         return [];

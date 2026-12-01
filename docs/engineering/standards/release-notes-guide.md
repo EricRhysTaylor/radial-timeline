@@ -1,0 +1,61 @@
+# How to write release notes
+
+The format for every Radial Timeline and Editorialist release. It follows the Editorialist notes, with the changes Eric made while releasing Radial Timeline 8.6.0 on 1 December 2026: "this is very good". The model is the [8.6.0 release](https://github.com/EricRhysTaylor/radial-timeline/releases/tag/8.6.0).
+
+The rules for versions, screenshots and approval are in [release-process.md](release-process.md), "Release notes". This guide is about what the notes say and how they look. Write every sentence with the `plain-writing` skill.
+
+## The shape
+
+```markdown
+## What's new
+
+- **Area:** you can now do the thing. Where to find it. Before, what used to happen.
+
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/<commit>/wiki/images/<file>.webp" alt="…" width="…"></p>
+
+- **Area:** the next feature, in one or two sentences.
+
+<p align="center"><img …></p>
+
+## Fixes
+
+- **Area:** what now works. One sentence.
+```
+
+- **Title:** `<version> — <headline in a few words>`, for example "8.6.0 — One vault on several computers, and Word manuscripts your way". The release script names the release with the bare version, so set the title with `gh release edit <version> --title "…"` before you finish the release.
+- **What's new:** about five features, the ones an author would want to hear about.
+- **Fixes:** five or six lines at most. Leave out the rest; the commits keep them.
+- No introduction paragraph, no heading with the plugin name, no Screenshots section at the end.
+
+## Each feature
+
+1. **Start with the area the author knows:** **Community**, **Word export**, **Export window**, **Scene reader**, **Timeline Date Scaffold**. Use the name on screen.
+2. **Say what they can now do**, in the reader's words: "you can now choose how each scene begins".
+3. **Say where to find it** if that isn't obvious from the area: "under **Scenes in Word**", "On My Share, click **Add a computer to this vault**".
+4. **Give context in one short sentence when it helps:** "Before, the Scaffold replaced it." Skip it when the feature is plainly new.
+5. **Put its screenshot right after it.** Almost every feature gets one. Radial Timeline allows five at most, so five features with pictures is the usual release.
+
+One or two sentences per feature. If it needs more, it is two features, or the extra belongs in the wiki.
+
+## Words
+
+- **Name the real case.** "A missing or expired key", not "a key problem". "While you're still deciding where your chapters break", not "while your chapters are only a trial".
+- **Bold the names on screen**, spelled as the app spells them.
+- **Say what it does, never what it doesn't.** Leave out reassurances nobody asked for.
+- **Read the screenshots too.** A cryptic label or note in a picture is a bug: fix the string in the plugin, retake the picture, then release. (8.6.0 changed the note under **Chapter and part headings** this way.)
+
+## Screenshots
+
+- Capture in Obsidian Test on a copy of a demo vault, never Eric's Obsidian: `Video/tools/capture/README.md`, "Background capture".
+- Build only with the release target so nothing reaches Eric's vaults: `RT_RELEASE_BUILD=1 node esbuild.config.mjs production`, then copy `release/` into the vault copy. A plain `npm run build` copies into his own vaults.
+- Crop to the panel that shows the feature, not the whole window.
+- WebP at 2x, sRGB, about 12 px rounded corners baked in (24 px at 2x), quality around 90, in `wiki/images/release-<major>-<minor>-<what>.webp`.
+- Commit the images first, then pin each `src` to that commit. Set `width` to half the image's pixel width, so it shows at 1x.
+- Alt text says exactly what is shown: the book, the panel and the labels you can read.
+- A screen built from a native menu (a dropdown's open list) can't be captured. Show the control closed and name the choices in the text.
+
+## Before you ask Eric
+
+1. `node scripts/check-release-notes.mjs <version>` passes.
+2. The draft is pushed to `main` as `docs/releases/draft-for-release-<version>.md`, so he can open it on his phone.
+3. Ask with a dedicated question: the version, why it is a patch, minor or major release, the link and the title.

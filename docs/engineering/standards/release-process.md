@@ -84,6 +84,8 @@ name, PASS or FAIL and its counts, and nothing else.
 
 ## Release notes
 
+**How to write them:** [release-notes-guide.md](release-notes-guide.md) gives the format, the wording and the screenshot steps, set with Eric on 2026-12-01 for 8.6.0. It covers Editorialist too. The rules below are what the scripts enforce.
+
 Eric's standing rules (2026-11-20). They were added after 8.0.5 shipped the Chronologue Time scale, the PDF style designer and LaTeX template import as a patch release with no screenshots, and was re-released as 8.1.0.
 
 - **The version says what changed.** Choose it from the notes, not from the last tag.

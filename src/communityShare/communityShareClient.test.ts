@@ -3,6 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('obsidian', () => ({
     requestUrl: vi.fn()
 }));
+// The key notice needs Obsidian's Notice and a window; here only whether it is asked for.
+vi.mock('./connectionHere', async (importOriginal) => ({
+    ...await importOriginal<typeof import('./connectionHere')>(),
+    warnIfCommunityNotConnectedHere: vi.fn(async () => 'key_refused_here'),
+}));
 // Real preview builder behind a spy so a test can interleave an author action
 // (Pause) into the await window between "preview built" and "request sent".
 vi.mock('./communitySharePreview', async (importOriginal) => {
@@ -11,6 +16,7 @@ vi.mock('./communitySharePreview', async (importOriginal) => {
 });
 
 import * as obsidian from 'obsidian';
+import { checkCommunityConnectionHere, warnIfCommunityNotConnectedHere } from './connectionHere';
 import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } from './communityShareSettings';
 import { COMMUNITY_DAILY_BACKFILL_VERSION, buildCommunitySharePreview } from './communitySharePreview';
 import type { CommunityDailyBackfillRecord } from '../types/settings';
@@ -42,9 +48,13 @@ function createPluginHarness(options: {
     poisonConnectionSecretValue?: string;
 } = {}) {
     const secrets = new Map<string, string>();
+    /** This computer's local storage (Obsidian's loadLocalStorage), never synced. */
+    const local = new Map<string, unknown>();
     const plugin = {
         manifest: { version: '7.3.2' },
         app: {
+            loadLocalStorage: (key: string) => local.get(key) ?? null,
+            saveLocalStorage: (key: string, value: unknown) => { if (value === null) local.delete(key); else local.set(key, value); },
             secretStorage: {
                 getSecret: (id: string) => secrets.get(id) ?? null,
                 setSecret: (id: string, value: string) => {
@@ -104,7 +114,7 @@ function createPluginHarness(options: {
         getSceneData: async () => [],
         saveSettings: vi.fn(async () => undefined)
     };
-    return { plugin, secrets };
+    return { plugin, secrets, local };
 }
 
 async function armReadyToPublish(harness: ReturnType<typeof createPluginHarness>, tier = 3) {
@@ -2329,6 +2339,41 @@ describe('One vault on several computers', () => {
         expect(plugin.settings.communityShare.scheduledPublishEnabled).toBe(true);
         expect(plugin.settings.communityShare.publishHistory).toEqual([]);
         expect(plugin.saveSettings).not.toHaveBeenCalled();
+    });
+
+    it('an invalid or expired key is recorded on this computer, said once, and cleared when Community accepts the key', async () => {
+        for (const code of ['connection_secret_invalid', 'connection_secret_expired']) {
+            const { plugin, secrets, local } = createPluginHarness();
+            vi.clearAllMocks();
+            const settings = plugin.settings.communityShare;
+            settings.enabled = true;
+            settings.connection = {
+                status: 'connected',
+                connectionId: 'conn-1',
+                profileId: 'profile-1',
+                projectId: 'project-1',
+                secretId: 'rt.community-share.connection-secret'
+            };
+            secrets.set('rt-community-share-connection-secret', 'rtcs_old-secret');
+            const synced = JSON.stringify(plugin.settings);
+            const refused = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({
+                status: 401,
+                text: JSON.stringify({ error: { code, message: 'The current connection secret is not valid.' } })
+            } as never);
+            await expect(fetchCommunityShareContext(plugin as never)).rejects.toMatchObject({ code });
+            await expect(fetchCommunityShareContext(plugin as never)).rejects.toMatchObject({ code });
+            expect(await checkCommunityConnectionHere(plugin.app as never, normalizeCommunityShareSettings(plugin.settings.communityShare))).toBe('key_refused_here');
+            expect(warnIfCommunityNotConnectedHere).toHaveBeenCalledTimes(1);
+            // data.json travels to the vault's other computers: it is untouched.
+            expect(JSON.stringify(plugin.settings)).toBe(synced);
+            expect(plugin.saveSettings).not.toHaveBeenCalled();
+            expect(local.size).toBe(1);
+
+            refused.mockResolvedValue({ status: 200, text: JSON.stringify({ ok: true, profile: null, projects: [] }) } as never);
+            await fetchCommunityShareContext(plugin as never);
+            expect(await checkCommunityConnectionHere(plugin.app as never, normalizeCommunityShareSettings(plugin.settings.communityShare))).toBe('connected_here');
+            expect(local.size).toBe(0);
+        }
     });
 
     it('names the codes that belong to this computer only', () => {

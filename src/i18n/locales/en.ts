@@ -3707,6 +3707,8 @@ export const en = {
             reconnectHelp: 'This computer isn’t connected to Community. Each computer needs its own key. On My Share, click Add a computer to this vault, then paste the code here. Your other computers stay connected.',
             notConnectedHereNotice: 'This computer isn’t connected to Community. Your vault’s Community settings came with it, but each computer needs its own key.',
             notConnectedHereOpen: 'Connect this computer in Community settings',
+            keyRefusedHereNotice: 'Community no longer accepts this computer’s key, so this computer has stopped sharing.',
+            keyRefusedHelp: 'Community no longer accepts this computer’s key, so this computer has stopped sharing. On My Share, click Add a computer to this vault, then paste the code here. Your other computers stay connected.',
             reconnectWebsite: ' Open My Share',
             cancelReplace: 'Cancel replace',
             sharingLevelName: 'Sharing level',

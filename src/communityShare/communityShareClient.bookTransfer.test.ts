@@ -48,6 +48,7 @@ function harness() {
     const plugin = {
         manifest: { version: '8.1.0' },
         app: {
+            loadLocalStorage: () => null, saveLocalStorage: () => {}, 
             secretStorage: {
                 getSecret: (id: string) => secrets.get(id) ?? null,
                 setSecret: (id: string, value: string) => { secrets.set(id, value); },

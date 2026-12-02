@@ -44,6 +44,7 @@ import { fitSelectToSelectedLabel } from '../selectSizing';
 import { t, tCount } from '../../i18n';
 import { docsUrl } from '../../utils/docsUrl';
 import { getSecret } from '../../ai/credentials/secretStorage';
+import { isKeyRefusedHere } from '../../communityShare/connectionHere';
 import { connectWithCode } from '../../communityShare/pickVault';
 import { pickVaultWithModal } from '../../modals/VaultPickerModal';
 import { answerSameBook, declineBookMatch, openBookMatches } from '../../communityShare/bookRecognition';
@@ -578,7 +579,9 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
             renderState(true);
             const secretId = settings.connection.secretId;
             const connectionId = settings.connection.connectionId;
-            void (secretId && connectionId ? getSecret(plugin.app, secretId) : Promise.resolve(null)).then(secret => {
+            void (secretId && connectionId ? getSecret(plugin.app, secretId) : Promise.resolve(null)).then(async secret => {
+                // Community no longer accepts this computer's key (recorded on this computer only).
+                const refused = secret ? await isKeyRefusedHere(plugin.app, secret) : false;
                 // This render may have been replaced while the keychain was being read.
                 if (!section.isConnected) return;
                 // A key in the keychain is not proof the connection stands: Community
@@ -607,11 +610,11 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                     statusRow.descEl.createDiv({ cls: [ERT_CLASSES.FIELD_NOTE, 'ert-field-note--paragraph'], text: accountPausedNote(accountPaused) });
                 }
                 checked = true;
-                connectionHealthy = Boolean(secret);
+                connectionHealthy = Boolean(secret) && !refused;
                 badgeText.setText(t('ui.communityShareSection.badgeLabel', { status: t(connectionHealthy ? 'ui.communityShareSection.statusConnected' : 'ui.communityShareSection.badgeReconnect') }));
                 renderState(replacementContainer.classList.contains('ert-hidden'));
                 if (!connectionHealthy) {
-                    const help = statusRow.descEl.createDiv({ cls: [ERT_CLASSES.FIELD_NOTE, 'ert-field-note--paragraph'], text: t('ui.communityShareSection.reconnectHelp') });
+                    const help = statusRow.descEl.createDiv({ cls: [ERT_CLASSES.FIELD_NOTE, 'ert-field-note--paragraph'], text: t(refused ? 'ui.communityShareSection.keyRefusedHelp' : 'ui.communityShareSection.reconnectHelp') });
                     help.createEl('a', { text: t('ui.communityShareSection.reconnectWebsite'), href: COMMUNITY_MY_SHARE_URL, attr: { target: '_blank', rel: 'noopener' } });
                 }
             });

@@ -115,7 +115,7 @@ describe('Desk Lamp exit: syncDeskLamps sends the lamp and the credentials only'
         };
         return {
             manifest: { version: '7.3.2' },
-            app: { secretStorage: { getSecret: () => 'rtcs_current-secret', setSecret: () => {}, delete: () => {}, listSecrets: () => [] } },
+            app: { loadLocalStorage: () => null, saveLocalStorage: () => {}, secretStorage: { getSecret: () => 'rtcs_current-secret', setSecret: () => {}, delete: () => {}, listSecrets: () => [] } },
             settings: { communityShare }
         };
     }

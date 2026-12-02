@@ -163,7 +163,7 @@ function harness(notes: Record<string, string>) {
     const plugin = {
         manifest: { version: '8.0.4' },
         app: {
-            secretStorage: { getSecret: () => 'rtcs_current-secret' },
+            loadLocalStorage: () => null, saveLocalStorage: () => {}, secretStorage: { getSecret: () => 'rtcs_current-secret' },
             vault: {
                 getAbstractFileByPath: (path: string) => (path in notes ? new TFile(path) : null),
                 read

@@ -57,7 +57,7 @@ function harness(options: { content?: string; request?: Partial<SceneTextRequest
         secretId: 'rt.community-share.connection-secret'
     };
     const app = {
-        secretStorage: { getSecret: () => 'rtcs_current-secret' },
+        loadLocalStorage: () => null, saveLocalStorage: () => {}, secretStorage: { getSecret: () => 'rtcs_current-secret' },
         vault: {
             getAbstractFileByPath: (path: string) => (path === PATH ? new TFile(path) : null),
             read: vi.fn(async () => note.content)

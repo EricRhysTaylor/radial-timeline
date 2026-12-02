@@ -56,7 +56,7 @@ function harness() {
     const plugin = {
         manifest: { version: '8.1.0' },
         app: {
-            secretStorage: { getSecret: () => 'rtcs_current-secret' },
+            loadLocalStorage: () => null, saveLocalStorage: () => {}, secretStorage: { getSecret: () => 'rtcs_current-secret' },
             vault: {
                 getAbstractFileByPath: (path: string) => (path in NOTES ? new TFile(path) : null),
                 read: vi.fn(async (file: TFile) => NOTES[file.path]),

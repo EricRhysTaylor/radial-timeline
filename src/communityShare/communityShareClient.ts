@@ -2,6 +2,7 @@ import { isTimelinePreviewDocument, type TimelinePreviewDocument } from './timel
 import { SCENE_AUTHOR_AGREEMENT_VERSION } from './sceneAgreement';
 import { apiVersion, normalizePath, Notice, Platform, requestUrl } from 'obsidian';
 import { checkBookRecognitionQuietly, recognitionHoldFor } from './bookRecognition';
+import { clearKeyRefusedHere, recordKeyRefusedHere, warnIfCommunityNotConnectedHere } from './connectionHere';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { deleteSecret, getSecret, isSecretStorageAvailable, setSecret } from '../ai/credentials/secretStorage';
@@ -212,6 +213,12 @@ export async function postCommunityFunction<T>(
         if (code === 'computer_removed' && typeof body.connection_id === 'string' && typeof body.current_secret === 'string') {
             await forgetThisComputersKey(plugin, body.connection_id, body.current_secret);
         }
+        // Community no longer accepts this key: recorded on this computer only
+        // (its Community tab and launch notice say so), and said once now.
+        if ((code === 'connection_secret_invalid' || code === 'connection_secret_expired') && typeof body.current_secret === 'string'
+            && await recordKeyRefusedHere(plugin.app, body.current_secret)) {
+            warnIfCommunityNotConnectedHere(plugin).catch((notShown: unknown) => console.warn('Community: the key notice could not be shown.', notShown));
+        }
         throw new CommunityShareError(
             code,
             refusalMessage(code, details)
@@ -219,6 +226,7 @@ export async function postCommunityFunction<T>(
             details
         );
     }
+    if (typeof body.current_secret === 'string') await clearKeyRefusedHere(plugin.app, body.current_secret);
     if (!isSuccess(parsed)) {
         throw new CommunityShareError('invalid_response', unexpectedMessage);
     }

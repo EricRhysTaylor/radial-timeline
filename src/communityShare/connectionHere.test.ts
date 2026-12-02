@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import type { App } from 'obsidian';
 import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } from './communityShareSettings';
-import { checkCommunityConnectionHere } from './connectionHere';
+import { checkCommunityConnectionHere, clearKeyRefusedHere, recordKeyRefusedHere } from './connectionHere';
 import type { CommunityShareSettings } from '../types/settings';
 
 /** The shape of the record the Mac Studio wrote (2026-11-23 snapshot), with made-up ids. */
@@ -32,9 +32,11 @@ function connectedRecord(): CommunityShareSettings {
     });
 }
 
-function appWithSecrets(secrets: Record<string, string> | null): App {
+function appWithSecrets(secrets: Record<string, string> | null, local = new Map<string, unknown>()): App {
     if (secrets === null) return {} as App;
     return {
+        loadLocalStorage: (key: string) => local.get(key) ?? null,
+        saveLocalStorage: (key: string, value: unknown) => { if (value === null) local.delete(key); else local.set(key, value); },
         secretStorage: {
             getSecret: async (id: string) => secrets[id] ?? null,
             setSecret: async () => undefined,
@@ -61,6 +63,27 @@ describe('is this computer connected to Community', () => {
     it('the computer that connected holds the key', async () => {
         const app = appWithSecrets({ 'radial-timeline-community-connection': 'secret' });
         expect(await checkCommunityConnectionHere(app, connectedRecord())).toBe('connected_here');
+    });
+
+    it('a key Community refused is key_refused_here, kept on this computer only, until Community accepts it or a new key comes', async () => {
+        const local = new Map<string, unknown>();
+        const secrets = { 'radial-timeline-community-connection': 'rtcs_refused' };
+        const app = appWithSecrets(secrets, local);
+        const record = connectedRecord();
+        const before = JSON.stringify(record);
+        expect(await recordKeyRefusedHere(app, 'rtcs_refused')).toBe(true);
+        expect(await recordKeyRefusedHere(app, 'rtcs_refused')).toBe(false); // said once
+        expect(await checkCommunityConnectionHere(app, record)).toBe('key_refused_here');
+        // Nothing goes into the vault's synced settings, and the key itself is not stored.
+        expect(JSON.stringify(record)).toBe(before);
+        expect(JSON.stringify([...local.values()])).not.toContain('rtcs_refused');
+        // A new key from Reconnect is a different key.
+        secrets['radial-timeline-community-connection'] = 'rtcs_new';
+        expect(await checkCommunityConnectionHere(app, record)).toBe('connected_here');
+        // Community accepting the old key again ends its refusal.
+        secrets['radial-timeline-community-connection'] = 'rtcs_refused';
+        await clearKeyRefusedHere(app, 'rtcs_refused');
+        expect(await checkCommunityConnectionHere(app, record)).toBe('connected_here');
     });
 
     it('an Obsidian without secret storage says so instead', async () => {

@@ -132,6 +132,11 @@ export async function setSecret(app: App, secretId: string, secretValue: string)
     return false;
 }
 
+/**
+ * Remove a secret under every spelling a read would find it by, then read
+ * again: true only when none remains. An Obsidian without a delete method has
+ * the secret emptied, which every read here treats as no secret.
+ */
 export async function deleteSecret(app: App, secretId: string): Promise<boolean> {
     const storage = getStorage(app);
     if (!storage) return false;
@@ -139,22 +144,20 @@ export async function deleteSecret(app: App, secretId: string): Promise<boolean>
     if (!ids.length) return false;
     for (const id of ids) {
         try {
-            // Obsidian's own secret storage (checked in 1.15.1) has deleteSecret, not delete or remove.
-            if (typeof storage.deleteSecret === 'function') {
-                await storage.deleteSecret(id);
-                return true;
-            }
-            if (typeof storage.delete === 'function') {
-                await storage.delete(id);
-                return true;
-            }
-            if (typeof storage.remove === 'function') {
-                await storage.remove(id);
-                return true;
-            }
-        } catch {
+            await removeOne(storage, id);
+        } catch { // SAFE: Obsidian refuses a spelling it never stores (a dotted id); the read below decides whether any remains
             continue;
         }
     }
-    return false;
+    return (await getSecret(app, secretId)) === null;
+}
+
+async function removeOne(storage: AnySecretStorage, id: string): Promise<void> {
+    // Obsidian's own secret storage (checked in 1.15.1) has deleteSecret, not delete or remove.
+    if (typeof storage.deleteSecret === 'function') return storage.deleteSecret(id);
+    if (typeof storage.delete === 'function') return storage.delete(id);
+    if (typeof storage.remove === 'function') return storage.remove(id);
+    if (typeof storage.setSecret === 'function') return storage.setSecret(id, '');
+    if (typeof storage.set === 'function') return storage.set(id, '');
+    if (typeof storage.store === 'function') return storage.store(id, '');
 }

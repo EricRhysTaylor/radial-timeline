@@ -92,6 +92,37 @@ describe('deleteSecret', () => {
         expect(await getSecret(app, 'rt.openai.api-key')).toBeNull();
     });
 
+    it('removes the secret under every spelling, not only the first', async () => {
+        // An older storage that kept the dotted id as well as the kebab-case one.
+        const store = new Map<string, string>([
+            ['rt-community-share-connection-secret', 'rtcs_new'],
+            ['rt.community-share.connection-secret', 'rtcs_old'],
+        ]);
+        const app = appWith({
+            getSecret: (id: string) => store.get(id) ?? null,
+            setSecret: (id: string, value: string) => { store.set(id, value); },
+            deleteSecret: (id: string) => { store.delete(id); },
+        });
+        expect(await deleteSecret(app, 'rt.community-share.connection-secret')).toBe(true);
+        expect(store.size).toBe(0);
+        expect(await getSecret(app, 'rt.community-share.connection-secret')).toBeNull();
+    });
+
+    it('empties the secret on an Obsidian without deleteSecret', async () => {
+        const store = new Map<string, string>([['rt-community-share-connection-secret', 'rtcs_removed-computer']]);
+        const app = appWith({
+            getSecret: (id: string) => store.get(id) ?? null,
+            setSecret: (id: string, value: string) => { store.set(id, value); },
+        });
+        expect(await deleteSecret(app, 'rt.community-share.connection-secret')).toBe(true);
+        expect(await getSecret(app, 'rt.community-share.connection-secret')).toBeNull();
+    });
+
+    it('answers false when the secret is still there afterwards', async () => {
+        const app = appWith({ getSecret: () => 'value', setSecret: () => undefined, deleteSecret: () => undefined });
+        expect(await deleteSecret(app, 'rt.openai.api-key')).toBe(false);
+    });
+
     it('answers false when the storage has no way to delete', async () => {
         const app = appWith({ getSecret: () => 'value', setSecret: () => undefined });
         expect(await deleteSecret(app, 'rt.openai.api-key')).toBe(false);

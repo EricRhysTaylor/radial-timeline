@@ -9,7 +9,6 @@ import { buildTimelineSharePayload, hasAmbiguousSceneIdHolders, sceneIdHolders, 
 import type { SceneTextProblem } from './sceneReleaseText';
 import { readBookSharingState, readServerDisconnect, readVaultSharingState, type BookSharingState, type VaultSharingState } from './sharingState';
 import { bookDisconnectedNote, refusalMessage } from './sharingWords';
-import { clearDevicePairing, communityConnectionKeyId, CONNECTION_SECRET_ID, devicePairing, devicePairingSecretId, readCommunityConnectionKey, saveDevicePairing } from './devicePairing';
 import {
     readBookTransferDone,
     readBookTransferList,
@@ -37,6 +36,7 @@ import type { SessionFeedPost } from '../services/WritingSessionLog';
 
 const FUNCTIONS_BASE_URL = 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/functions/v1';
 const INSTALLATION_SECRET_ID = 'rt.community-share.installation-id';
+const CONNECTION_SECRET_ID = 'rt.community-share.connection-secret';
 
 export interface ActivationConfirmSuccess {
     connection_id: string;
@@ -264,7 +264,7 @@ async function getConnectedSecret(plugin: RadialTimelinePlugin, settings: Commun
     if (!settings.connection.connectionId || !settings.connection.secretId) {
         throw new CommunityShareError('connection_required', t('ui.communityShareClient.connectFirst'));
     }
-    const secret = (await readCommunityConnectionKey(plugin.app, settings.connection))?.secret;
+    const secret = await getSecret(plugin.app, settings.connection.secretId);
     if (!secret) {
         throw new CommunityShareError('connection_secret_missing', t('ui.communityShareClient.secretMissing'));
     }
@@ -309,7 +309,7 @@ async function recordServerDisconnect(plugin: RadialTimelinePlugin, connectionId
     if (before.connection.connectionId !== connectionId || before.connection.status !== 'connected') return;
     const disconnect = readServerDisconnect(details);
     const at = disconnect.at ?? new Date().toISOString();
-    const secretId = communityConnectionKeyId(plugin.app, before.connection);
+    const secretId = before.connection.secretId;
     let recorded = false;
     commitCommunityShare(plugin, live => {
         if (live.connection.connectionId !== connectionId || live.connection.status !== 'connected') return live;
@@ -346,7 +346,6 @@ async function recordServerDisconnect(plugin: RadialTimelinePlugin, connectionId
     if (secretId && !await deleteSecret(plugin.app, secretId)) {
         console.warn('Community Share: the disconnected connection secret could not be deleted.');
     }
-    clearDevicePairing(plugin.app, connectionId);
     await plugin.saveSettings();
 }
 
@@ -359,9 +358,8 @@ async function recordServerDisconnect(plugin: RadialTimelinePlugin, connectionId
 async function forgetThisComputersKey(plugin: RadialTimelinePlugin, connectionId: string, refusedSecret: string): Promise<void> {
     const live = normalizeCommunityShareSettings(plugin.settings.communityShare);
     if (live.connection.connectionId !== connectionId || !live.connection.secretId) return;
-    const key = await readCommunityConnectionKey(plugin.app, live.connection);
-    if (key?.secret !== refusedSecret) return;
-    if (!await deleteSecret(plugin.app, key.id)) {
+    if (await getSecret(plugin.app, live.connection.secretId) !== refusedSecret) return;
+    if (!await deleteSecret(plugin.app, live.connection.secretId)) {
         console.warn('Community Share: the removed computer\'s connection key could not be deleted.');
     }
 }
@@ -419,8 +417,7 @@ async function cleanupUnstoredConnection(plugin: RadialTimelinePlugin, connectio
 
 export async function confirmCommunityShareActivation(
     plugin: RadialTimelinePlugin,
-    activationToken: string,
-    confirmUnlinkedVault = false
+    activationToken: string
 ): Promise<ActivationConfirmSuccess> {
     const token = activationToken.trim();
     if (token.length < 16) {
@@ -447,9 +444,10 @@ export async function confirmCommunityShareActivation(
             // (409 plugin_update_required) instead of consuming the token.
             supports_projectless_activation: true,
             // This plugin can take a code from "Add a computer to this vault".
-            // A missing vault connection needs the author's confirmation.
+            // Community uses such a code only for the vault it was made for,
+            // and refuses it (every key as it was) when this computer doesn't
+            // have the vault's settings yet.
             supports_add_computer: true,
-            ...(confirmUnlinkedVault && !vaultConnectionId ? { confirm_unlinked_vault: true } : {}),
             ...(vaultConnectionId ? { vault_connection_id: vaultConnectionId } : {})
         },
         isActivationConfirmSuccess,
@@ -457,13 +455,7 @@ export async function confirmCommunityShareActivation(
         t('ui.communityShareClient.activationUnexpected')
     );
 
-    const deviceOnly = parsed.added_computer === true && !vaultConnectionId;
-    if (deviceOnly && !COMMUNITY_UUID_RE.test(parsed.connection_id)) {
-        throw new CommunityShareError('invalid_response', t('ui.communityShareClient.activationUnexpected'));
-    }
-    const pending = devicePairing(plugin.app);
-    const useDeviceKey = deviceOnly || pending?.connectionId === parsed.connection_id;
-    const secretId = useDeviceKey ? devicePairingSecretId(parsed.connection_id) : connectionSecretId();
+    const secretId = connectionSecretId();
     // The connection secret lives under a fixed key, so a reconnect/replace
     // overwrites whatever is already stored. Capture the prior value first and,
     // if the new write fails to verify, restore it (best effort) before we
@@ -492,10 +484,6 @@ export async function confirmCommunityShareActivation(
         );
     }
 
-    if (deviceOnly) {
-        saveDevicePairing(plugin.app, { connectionId: parsed.connection_id, checkedIn: false });
-        return parsed;
-    }
     const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
     // This computer joined the vault's own connection: the vault's record
     // (shared with its other computers through Sync) stays as it is. Only the
@@ -503,14 +491,11 @@ export async function confirmCommunityShareActivation(
     if (joinedVaultConnection(current, parsed)) {
         plugin.settings.communityShare = normalizeCommunityShareSettings({
             ...current,
-            connection: { ...current.connection, secretId: connectionSecretId() },
+            connection: { ...current.connection, secretId },
             lastError: undefined
         });
         await plugin.saveSettings();
         return parsed;
-    }
-    if (parsed.added_computer === true) {
-        throw new CommunityShareError('connection_changed', t('ui.communityShareClient.connectBeforeSync'));
     }
     // A new connection starts each book's timeline record afresh too: an error from the old
     // connection (a missing or rejected key, say) is not this one's, and the next send reports
@@ -533,7 +518,7 @@ export async function confirmCommunityShareActivation(
             projectId: parsed.project_id,
             connectedAt: new Date().toISOString(),
             lastSyncedAt: new Date().toISOString(),
-            secretId: connectionSecretId(),
+            secretId,
             // A new connection starts its own book-list sync record.
             bookListSyncedAt: undefined,
             bookListSyncError: undefined,
@@ -547,32 +532,6 @@ export async function confirmCommunityShareActivation(
     });
     await plugin.saveSettings();
     return parsed;
-}
-
-/** Confirm that Community accepts this computer's own key. No books are sent. */
-export async function checkCommunityComputer(plugin: RadialTimelinePlugin, connectionId: string): Promise<void> {
-    const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
-    const pending = devicePairing(plugin.app);
-    const secret = current.connection.connectionId === connectionId && hasCommunityConnection(current)
-        ? (await readCommunityConnectionKey(plugin.app, current.connection))?.secret
-        : pending?.connectionId === connectionId ? await getSecret(plugin.app, devicePairingSecretId(connectionId)) : null;
-    let checkedIn = false;
-    try {
-        if (!secret) throw new CommunityShareError('connection_secret_missing', t('ui.communityShareClient.secretMissing'));
-        await postCommunityFunction(
-            plugin,
-            'community-share-context',
-            { action: 'history', connection_id: connectionId, current_secret: secret },
-            isVaultSharingAnswer,
-            { code: 'computer_check_failed', message: t('ui.communityShareSection.computerCheckFailed') },
-            t('ui.communityShareClient.sharingNoticeUnexpected')
-        );
-        checkedIn = true;
-    } finally {
-        if (pending?.connectionId === connectionId && devicePairing(plugin.app)?.connectionId === connectionId) {
-            saveDevicePairing(plugin.app, { connectionId, checkedIn });
-        }
-    }
 }
 
 function assertReportPublishAllowed(settings: CommunityShareSettings, mode: 'manual' | 'scheduled'): void {
@@ -602,7 +561,7 @@ export async function publishCommunityShareReport(
         throw new CommunityShareError('preview_required', t('ui.communityShareClient.previewRequired'));
     }
 
-    const currentSecret = (await readCommunityConnectionKey(plugin.app, current.connection))?.secret;
+    const currentSecret = await getSecret(plugin.app, current.connection.secretId);
     if (!currentSecret) {
         throw new CommunityShareError('connection_secret_missing', t('ui.communityShareClient.secretMissing'));
     }
@@ -808,7 +767,7 @@ async function requireActiveConnection(plugin: RadialTimelinePlugin, anyLevel = 
     if (!hasCommunityConnection(current) || (!anyLevel && !current.enabled)) {
         throw new CommunityShareError('connection_required', t('ui.communityShareClient.connectBeforeSync'));
     }
-    const currentSecret = (await readCommunityConnectionKey(plugin.app, current.connection))?.secret;
+    const currentSecret = await getSecret(plugin.app, current.connection.secretId);
     if (!currentSecret) {
         throw new CommunityShareError('connection_secret_missing', t('ui.communityShareClient.secretMissing'));
     }
@@ -1509,7 +1468,7 @@ export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin)
     if (current.audience !== 'public' || current.tier !== 4) return;
 
     try {
-        const currentSecret = (await readCommunityConnectionKey(plugin.app, current.connection))?.secret;
+        const currentSecret = await getSecret(plugin.app, current.connection.secretId);
         if (!currentSecret) return;
 
         const backfillDue = isDailyBackfillDue(current);
@@ -2262,7 +2221,7 @@ async function noteStandingHere(plugin: RadialTimelinePlugin): Promise<void> {
     try {
         const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
         const secret = canShareTimelineToCommunity(current) && hasCommunityConnection(current) && current.connection.secretId
-            ? (await readCommunityConnectionKey(plugin.app, current.connection))?.secret
+            ? await getSecret(plugin.app, current.connection.secretId)
             : null;
         if (secret) {
             const standing = readStandingHere(plugin, await standingHereStorageKey(secret));
@@ -2654,7 +2613,9 @@ export async function disconnectCommunityShare(plugin: RadialTimelinePlugin): Pr
     // that lost its secret must still be able to escape "Connected" rather than
     // being stranded forever. A missing secret skips the server call; an
     // existing secret keeps the normal disconnect_only behavior.
-    const secret = (await readCommunityConnectionKey(plugin.app, current.connection))?.secret;
+    const secret = current.connection.secretId
+        ? await getSecret(plugin.app, current.connection.secretId)
+        : null;
     // disconnect_only: stop updates and drop the local connection key, but
     // leave already-published content live. This matches the website's own
     // disconnect behavior — content management lives on the website. The server
@@ -2677,14 +2638,12 @@ export async function disconnectCommunityShare(plugin: RadialTimelinePlugin): Pr
         }
     }
     const at = result?.disconnected_at || new Date().toISOString();
-    const secretId = communityConnectionKeyId(plugin.app, current.connection);
-    if (secretId) {
-        const deleted = await deleteSecret(plugin.app, secretId);
+    if (current.connection.secretId) {
+        const deleted = await deleteSecret(plugin.app, current.connection.secretId);
         if (!deleted) {
             console.warn('Community Share disconnect: local connection secret could not be deleted.');
         }
     }
-    clearDevicePairing(plugin.app, current.connection.connectionId);
     commitCommunityShare(plugin, live => ({
         ...live,
         enabled: false,

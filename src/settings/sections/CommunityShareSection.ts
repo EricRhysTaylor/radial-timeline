@@ -6,7 +6,6 @@ import {
     buildCommunityShareModeUpdate,
     canShareTimelineToCommunity,
     deriveCommunityShareMode,
-    expectsBookListSync,
     modeIncludesActivity,
     normalizeCommunityShareSettings,
     sendsDailyActivity,
@@ -17,11 +16,8 @@ import {
     CommunityShareError,
     beginCommunitySharing,
     commitCommunityShare,
-    checkCommunityComputer,
     confirmCommunityShareActivation,
-    syncCommunityProjects,
     syncCommunityProjectsIfConnected,
-    syncCommunityTimelinesIfDue,
     disconnectCommunityShare,
     fetchCommunityShareContext,
     fetchVaultSharingState,
@@ -48,7 +44,7 @@ import { renderCommunityDirection } from './communityDirectionRow';
 import { fitSelectToSelectedLabel } from '../selectSizing';
 import { t, tCount } from '../../i18n';
 import { docsUrl } from '../../utils/docsUrl';
-import { devicePairing, readCommunityConnectionKey } from '../../communityShare/devicePairing';
+import { getSecret } from '../../ai/credentials/secretStorage';
 
 export interface CommunityShareSectionProps {
     app: App;
@@ -398,7 +394,6 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
     const settings = getCommunitySettings(plugin);
     const activeBook = getActiveBook(plugin);
     const isConnected = settings.connection.status === 'connected';
-    const pairing = isConnected ? null : devicePairing(plugin.app);
     const mode = deriveCommunityShareMode(settings);
     const selectedFields = getSelectedFieldLabels(settings);
     const communityAprCampaigns = (plugin.settings.authorProgress?.campaigns ?? []) // SAFE: no campaigns configured means none of them are community-bound
@@ -438,9 +433,7 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
     const badgeRow = hero.createDiv({ cls: ERT_CLASSES.INLINE });
     const badge = badgeRow.createSpan({ cls: ERT_CLASSES.BADGE_PILL });
     setIcon(badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_ICON }), isConnected ? 'satellite-dish' : settings.connection.serverDisconnect ? 'unplug' : settings.enabled ? 'shield-check' : 'shield');
-    const status = isConnected ? t('ui.communityShareSection.badgeChecking')
-        : pairing?.checkedIn ? t('ui.communityShareSection.statusConnected') : formatStatus(settings);
-    const badgeText = badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_TEXT, text: t('ui.communityShareSection.badgeLabel', { status }) });
+    const badgeText = badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_TEXT, text: t('ui.communityShareSection.badgeLabel', { status: isConnected ? t('ui.communityShareSection.badgeChecking') : formatStatus(settings) }) });
     const wikiLink = withAccessibleLabel(badge.createEl('a', {
         href: docsUrl('Settings-Community'),
         cls: ERT_CLASSES.BADGE_PILL_WIKI,
@@ -480,7 +473,7 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
     hero.createEl('p', { cls: ERT_CLASSES.FIELD_NOTE, text: t('ui.communityShareSection.pricingPromise') });
 
     const activationSection = section.createDiv({ cls: ERT_CLASSES.STACK });
-    if (!isConnected && !pairing) {
+    if (!isConnected) {
         const connectionHeading = new Setting(activationSection)
             .setName(t('ui.communityShareSection.connectHeading'))
             .setHeading()
@@ -492,15 +485,14 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
     const renderConnectionCodeSetting = (targetEl: HTMLElement): Setting => {
         let tokenValue = '';
         let connectButton: ButtonComponent | null = null;
-        let submitting = false;
-        const setting = new Setting(targetEl)
+        return new Setting(targetEl)
             .setName(t('ui.communityShareSection.connectionCodeName'))
             .setDesc(t('ui.communityShareSection.connectionCodeDesc'))
             .addText(text => {
                 text.setPlaceholder(t('ui.communityShareSection.connectionCodePlaceholder'));
                 text.onChange(value => {
                     tokenValue = value.trim();
-                    connectButton?.setDisabled(submitting || tokenValue.length < 16);
+                    connectButton?.setDisabled(tokenValue.length < 16);
                 });
             })
             .addButton(button => {
@@ -509,68 +501,35 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                     .setButtonText(t('ui.communityShareSection.connectButton'))
                     .setDisabled(true)
                     .onClick(async () => {
-                        if (submitting) return;
-                        submitting = true;
-                        const code = tokenValue;
-                        errorNote.setText('');
                         button.setDisabled(true);
                         button.setButtonText(t('ui.communityShareSection.connectingButton'));
-                        let paired = false;
-                        let checkedIn = false;
                         try {
-                            let result;
-                            try {
-                                result = await confirmCommunityShareActivation(plugin, code);
-                            } catch (error) {
-                                if (!(error instanceof CommunityShareError) || error.code !== 'vault_settings_missing') throw error;
-                                const confirmed = await confirmWithErtModal(plugin.app, {
-                                    title: t('ui.communityShareSection.addComputerTitle'),
-                                    message: t('ui.communityShareSection.addComputerConfirm'),
-                                    confirmText: t('ui.communityShareSection.connectButton')
-                                });
-                                if (!confirmed) return;
-                                result = await confirmCommunityShareActivation(plugin, code, true);
-                            }
-                            paired = true;
-                            if (result.added_computer) {
-                                await checkCommunityComputer(plugin, result.connection_id);
-                                checkedIn = true;
-                                const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
-                                const sync = current.connection.connectionId === result.connection_id && expectsBookListSync(current)
-                                    ? await syncCommunityProjects(plugin)
-                                    : null;
-                                new Notice(t(sync?.projects.length
-                                    ? 'ui.communityShareSection.computerBooksSynced'
-                                    : 'ui.communityShareSection.computerCheckedIn'));
-                                if (sync && plugin.app.workspace.layoutReady) void syncCommunityTimelinesIfDue(plugin);
-                            } else {
-                                new Notice(result.project_id === null
-                                    ? t('ui.communityShareSection.connectedProfileNotice')
-                                    : t('ui.communityShareSection.connectedProjectNotice', { project: result.project_title || t('ui.communityShareSection.yourWebsiteProject') })); // SAFE: UX label for a bound project whose title the server left blank
-                                void syncCommunityProjectsIfConnected(plugin);
-                            }
+                            const result = await confirmCommunityShareActivation(plugin, tokenValue);
+                            new Notice(result.project_id === null
+                                ? t('ui.communityShareSection.connectedProfileNotice')
+                                : t('ui.communityShareSection.connectedProjectNotice', { project: result.project_title || t('ui.communityShareSection.yourWebsiteProject') })); // SAFE: UX label for a bound project whose title the server left blank
+                            // Sync the vault's books right away so a connection
+                            // activated without a book binds now, not on the next
+                            // plugin load. Fire-and-forget: failures only log.
+                            void syncCommunityProjectsIfConnected(plugin);
+                            containerEl.empty();
+                            renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
                         } catch (error) {
                             const message = error instanceof CommunityShareError
                                 ? error.message
                                 : t('ui.communityShareSection.connectFailed');
-                            if (paired) new Notice(t(checkedIn
-                                ? 'ui.communityShareSection.computerBookSyncFailed'
-                                : 'ui.communityShareSection.computerCheckFailed') + ' ' + message);
-                            else errorNote.setText(message);
-                        } finally {
-                            submitting = false;
-                            if (paired && section.isConnected) {
-                                containerEl.empty();
-                                renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
-                            } else {
-                                button.setButtonText(t('ui.communityShareSection.connectButton'));
-                                button.setDisabled(tokenValue.length < 16);
-                            }
+                            const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
+                            plugin.settings.communityShare = normalizeCommunityShareSettings({
+                                ...current,
+                                lastError: message
+                            });
+                            void plugin.saveSettings();
+                            new Notice(message);
+                            button.setButtonText(t('ui.communityShareSection.connectButton'));
+                            button.setDisabled(tokenValue.length < 16);
                         }
                     });
             });
-        const errorNote = setting.descEl.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, attr: { role: 'status' } });
-        return setting;
     };
 
     if (isConnected) {
@@ -596,9 +555,9 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
             };
             button.buttonEl.addClass('ert-btn--icon-left');
             renderState(true);
+            const secretId = settings.connection.secretId;
             const connectionId = settings.connection.connectionId;
-            void readCommunityConnectionKey(plugin.app, settings.connection).then(key => {
-                const secret = key?.secret;
+            void (secretId && connectionId ? getSecret(plugin.app, secretId) : Promise.resolve(null)).then(secret => {
                 // This render may have been replaced while the keychain was being read.
                 if (!section.isConnected) return;
                 // A key in the keychain is not proof the connection stands: Community
@@ -672,32 +631,12 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
             statusRow.descEl.createDiv({ cls: [ERT_CLASSES.FIELD_NOTE, 'ert-field-note--paragraph'], text: settings.lastError });
         }
     } else {
-        if (pairing) {
-            const check = new Setting(activationSection)
-                .setName(t('ui.communityShareSection.computerPairingHeading'))
-                .setDesc(t(pairing.checkedIn
-                    ? 'ui.communityShareSection.computerWaitingForBooks'
-                    : 'ui.communityShareSection.computerCheckFailed'));
-            check.addButton(button => button.setButtonText(t('ui.communityShareSection.computerCheckButton')).onClick(async () => {
-                button.setDisabled(true);
-                try {
-                    await checkCommunityComputer(plugin, pairing.connectionId);
-                    check.setDesc(t('ui.communityShareSection.computerWaitingForBooks'));
-                    badgeText.setText(t('ui.communityShareSection.badgeLabel', { status: t('ui.communityShareSection.statusConnected') }));
-                } catch (error) {
-                    check.setDesc(error instanceof CommunityShareError ? error.message : t('ui.communityShareSection.computerCheckFailed'));
-                    badgeText.setText(t('ui.communityShareSection.badgeLabel', { status: formatStatus(settings) }));
-                } finally {
-                    button.setDisabled(false);
-                }
-            }));
-        }
         const codeRow = renderConnectionCodeSetting(activationSection);
         // Community said who disconnected this vault and when; the code row is the next step.
         if (settings.connection.serverDisconnect) {
             codeRow.descEl.createDiv({ cls: [ERT_CLASSES.FIELD_NOTE, 'ert-field-note--paragraph'], text: serverDisconnectNote(settings.connection.serverDisconnect) });
         }
-        if (!pairing && settings.lastError) {
+        if (settings.lastError) {
             codeRow.descEl.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: settings.lastError });
         }
     }

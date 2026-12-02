@@ -74,7 +74,6 @@ import { migrateAuthorProgressSettings } from './authorProgress/authorProgressCo
 import { sanitizePublishStageColors, sanitizeSubplotColors } from './utils/cssColorSafety';
 import { sanitizeStoredHeroPatterns } from './renderer/components/heroPatternValidator';
 import { scheduleCommunityProjectSync, cancelPendingCommunityProjectSync } from './communityShare/communityShareClient';
-import { devicePairing } from './communityShare/devicePairing';
 import { COMMUNITY_AUTO_SYNC_INTERVAL_MS, CommunityMailbox } from './communityShare/communityMailbox';
 import { DeskLamps } from './communityShare/deskLamps';
 import { TimetableService } from './timetable/TimetableService';
@@ -1601,7 +1600,6 @@ export default class RadialTimelinePlugin extends Plugin {
      */
     private async loadSettingsFromAnotherComputer(read: { kind: 'loaded'; data: Record<string, unknown> }): Promise<void> {
         const live = this.settings;
-        const previousConnection = live.communityShare?.connection.connectionId;
         const ownPersisted = this.lastPersistedJson;
         this.settingsReloading = true;
         try {
@@ -1625,11 +1623,6 @@ export default class RadialTimelinePlugin extends Plugin {
         this.deskLamps?.settingsChanged();
         this.refreshTimelineIfNeeded(null);
         this.settingsTab?.redrawIfOpen();
-        const connection = this.settings.communityShare?.connection;
-        if (connection?.status === 'connected' && connection.connectionId !== previousConnection
-            && connection.connectionId === devicePairing(this.app)?.connectionId) {
-            void scheduleCommunityProjectSync(this);
-        }
         new Notice(t('ui.main.settingsChangedElsewhere'), 8000);
         if (this.saveDeferredByReload) {
             this.saveDeferredByReload = false;

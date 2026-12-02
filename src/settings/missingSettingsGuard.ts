@@ -15,15 +15,24 @@
  * notice. (Command Center/Agent Runs/2026-11-30 Lost Community connection on
  * a new Mac.md)
  *
- * The Radial Timeline folder at the vault root is the plugin's own folder
- * (utils/systemFolder.ts) and Sync carries it like any note. If it is there,
- * the vault has used the plugin, so its settings exist somewhere: still on
- * their way, or on another computer. The plugin then runs on defaults, saves
+ * Two things in the vault itself show that it has used the plugin, and Sync
+ * carries both like any note:
+ * - the Radial Timeline folder at the vault root, the plugin's own folder
+ *   (utils/systemFolder.ts);
+ * - a scene note: properties with a Radial Timeline scene id (`ID: scn_…`) or
+ *   `Class: Scene`. A vault that never made the folder has these, and Sync may
+ *   bring them before the folder (code review 2026-11-30, item 8).
+ * If either is there, the vault's settings exist somewhere: still on their
+ * way, or on another computer. The plugin then runs on defaults, saves
  * nothing and says so, until the file arrives or the author chooses to start
  * with new settings.
+ *
+ * Other plugins' settings are not evidence: a vault that has never used
+ * Radial Timeline has them too, and its first install must not be held.
  */
 
 import { RT_SYSTEM_FOLDER } from '../utils/systemFolder';
+import { SCENE_ID_PREFIX } from '../utils/sceneIds';
 
 export type AbsentSettingsVerdict =
     /** A vault that has never used Radial Timeline: seed and save defaults. */
@@ -32,18 +41,60 @@ export type AbsentSettingsVerdict =
     | 'missing_from_used_vault';
 
 /**
- * The one adapter call this check needs. It must be the adapter: settings load
- * in onload, before the vault's file list is ready, and there the Vault API
- * (getFolderByPath) does not see the folder yet. Checked in Obsidian 1.15.1 on
- * 2026-11-30: with the Vault API the plugin took a used vault for a fresh one.
+ * The adapter calls this check needs. It must be the adapter: settings load
+ * in onload, before the vault's file list and metadata cache are ready, and
+ * there the Vault API (getFolderByPath) does not see the folder yet. Checked
+ * in Obsidian 1.15.1 on 2026-11-30: with the Vault API the plugin took a used
+ * vault for a fresh one.
  */
-export interface FolderExists {
+export interface VaultFiles {
     exists(path: string): Promise<boolean>;
+    list(path: string): Promise<{ files: string[]; folders: string[] }>;
+    read(path: string): Promise<string>;
 }
 
-/** What a missing data.json means in this vault. */
-export async function judgeAbsentSettings(adapter: FolderExists): Promise<AbsentSettingsVerdict> {
-    return await adapter.exists(RT_SYSTEM_FOLDER) ? 'missing_from_used_vault' : 'fresh_install';
+/**
+ * The most notes the check reads. Numbered notes ("12 The Ball.md", how
+ * scene notes are named) are read first, so a used vault's scenes are found
+ * early; a large vault that never used Radial Timeline stops here. The check
+ * runs only while data.json is missing, so once per vault on a new install.
+ */
+export const NOTE_READ_LIMIT = 400;
+
+/** What a missing data.json means in this vault. `configDir` is Obsidian's folder (.obsidian), never searched. */
+export async function judgeAbsentSettings(adapter: VaultFiles, configDir: string): Promise<AbsentSettingsVerdict> {
+    if (await adapter.exists(RT_SYSTEM_FOLDER)) return 'missing_from_used_vault';
+    return await holdsSceneNote(adapter, configDir) ? 'missing_from_used_vault' : 'fresh_install';
+}
+
+/** A note whose properties carry a Radial Timeline scene id or `Class: Scene`. */
+export function isSceneNote(text: string): boolean {
+    const properties = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1];
+    if (properties === undefined) return false;
+    return new RegExp(`^id:[ \\t]*["']?${SCENE_ID_PREFIX}`, 'im').test(properties)
+        || /^class:[ \t]*["']?scene["']?[ \t]*$/im.test(properties);
+}
+
+async function holdsSceneNote(adapter: VaultFiles, configDir: string): Promise<boolean> {
+    const numbered: string[] = [];
+    const others: string[] = [];
+    const folders = ['/'];
+    for (let folder = folders.shift(); folder !== undefined; folder = folders.shift()) {
+        const listing = await adapter.list(folder);
+        for (const path of listing.folders) {
+            const name = path.slice(path.lastIndexOf('/') + 1);
+            // Obsidian's own folder, the trash and other hidden folders hold no scenes.
+            if (path !== configDir && !name.startsWith('.')) folders.push(path);
+        }
+        for (const path of listing.files) {
+            if (!path.endsWith('.md')) continue;
+            (/^\d/.test(path.slice(path.lastIndexOf('/') + 1)) ? numbered : others).push(path);
+        }
+    }
+    for (const path of [...numbered.sort(), ...others.sort()].slice(0, NOTE_READ_LIMIT)) {
+        if (isSceneNote(await adapter.read(path))) return true;
+    }
+    return false;
 }
 
 /** Why saving is held this session; null while saving works. */

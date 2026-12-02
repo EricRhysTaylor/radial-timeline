@@ -1,14 +1,74 @@
 import { describe, expect, it } from 'vitest';
-import { judgeAbsentSettings } from './missingSettingsGuard';
+import { NOTE_READ_LIMIT, isSceneNote, judgeAbsentSettings } from './missingSettingsGuard';
 
-const adapterWith = (folders: string[]) => ({ exists: async (path: string) => folders.includes(path) });
+/** A vault on disk as Obsidian's adapter sees it: folder paths and file contents. */
+function vault(folders: string[], files: Record<string, string> = {}) {
+    const reads: string[] = [];
+    const parent = (path: string): string => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '/');
+    const adapter = {
+        exists: async (path: string) => folders.includes(path) || path in files,
+        list: async (path: string) => ({
+            folders: folders.filter(folder => parent(folder) === path),
+            files: Object.keys(files).filter(file => parent(file) === path),
+        }),
+        read: async (path: string) => { reads.push(path); return files[path]; },
+    };
+    return { adapter, reads };
+}
+
+const SCENE = '---\nID: scn_e50a782a\nClass: Scene\nAct: 1\n---\nWatson meets Holmes.';
 
 describe('what a missing data.json means', () => {
     it('a vault with the Radial Timeline folder has used the plugin: its settings are missing', async () => {
-        expect(await judgeAbsentSettings(adapterWith(['Radial Timeline']))).toBe('missing_from_used_vault');
+        expect(await judgeAbsentSettings(vault(['Radial Timeline']).adapter, '.obsidian')).toBe('missing_from_used_vault');
     });
 
-    it('a vault without it is a fresh install', async () => {
-        expect(await judgeAbsentSettings(adapterWith(['Book 1']))).toBe('fresh_install');
+    it('a vault without the folder but with a scene note has used the plugin (Sync brought the notes first)', async () => {
+        const { adapter } = vault(['Book', 'Book/Act 1'], { 'Book/Act 1/1 Mr. Sherlock Holmes.md': SCENE, 'Notes.md': 'Ideas.' });
+        expect(await judgeAbsentSettings(adapter, '.obsidian')).toBe('missing_from_used_vault');
+    });
+
+    it('a vault with notes, other plugins and their settings, and no scene, is a fresh install', async () => {
+        const { adapter } = vault(['Book 1', '.obsidian', '.obsidian/plugins', '.obsidian/plugins/dataview'], {
+            'Book 1/1 Opening.md': '---\ntags: draft\n---\nIt begins.',
+            'Book 1/Outline.md': 'No properties.',
+            '.obsidian/plugins/dataview/data.json': '{}',
+        });
+        expect(await judgeAbsentSettings(adapter, '.obsidian')).toBe('fresh_install');
+    });
+
+    it('never reads Obsidian\'s folder or hidden folders', async () => {
+        const { adapter, reads } = vault(['.obsidian', '.trash'], { '.obsidian/1 Scene.md': SCENE, '.trash/2 Scene.md': SCENE });
+        expect(await judgeAbsentSettings(adapter, '.obsidian')).toBe('fresh_install');
+        expect(reads).toEqual([]);
+    });
+
+    it('reads numbered notes first, and stops at the read limit', async () => {
+        const files: Record<string, string> = {};
+        for (let i = 0; i < NOTE_READ_LIMIT + 50; i++) files[`Notes/Note ${i}.md`] = 'A note.';
+        files['Notes/1 Scene.md'] = SCENE;
+        const { adapter, reads } = vault(['Notes'], files);
+        expect(await judgeAbsentSettings(adapter, '.obsidian')).toBe('missing_from_used_vault');
+        expect(reads).toEqual(['Notes/1 Scene.md']);
+
+        delete files['Notes/1 Scene.md'];
+        const fresh = vault(['Notes'], files);
+        expect(await judgeAbsentSettings(fresh.adapter, '.obsidian')).toBe('fresh_install');
+        expect(fresh.reads).toHaveLength(NOTE_READ_LIMIT);
+    });
+});
+
+describe('a scene note', () => {
+    it('carries a scene id or Class: Scene in its properties', () => {
+        expect(isSceneNote(SCENE)).toBe(true);
+        expect(isSceneNote('---\nid: "scn_1a2b3c4d"\n---\n')).toBe(true);
+        expect(isSceneNote('---\nTitle: Ball\nclass: scene\n---\nText')).toBe(true);
+        expect(isSceneNote('---\r\nClass: Scene\r\n---\r\nText')).toBe(true);
+    });
+
+    it('is not a note that only mentions them in its text, or another class', () => {
+        expect(isSceneNote('Class: Scene\nID: scn_1a2b3c4d')).toBe(false);
+        expect(isSceneNote('---\nClass: Beat\n---\nClass: Scene')).toBe(false);
+        expect(isSceneNote('---\nClass: Scenery\n---\n')).toBe(false);
     });
 });

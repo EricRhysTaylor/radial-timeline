@@ -1604,7 +1604,9 @@ export default class RadialTimelinePlugin extends Plugin {
             this.settingsReloading = false;
             if (this.saveDeferredByReload) {
                 this.saveDeferredByReload = false;
-                await this.saveSettings();
+                // A failed save already raised its own Notice (notifySaveFailure); a throw here would
+                // replace this read's own error and reject Obsidian's un-awaited onExternalSettingsChange.
+                await this.saveSettings().catch(() => undefined); // SAFE: notifySaveFailure already told the author
             }
         }
     }

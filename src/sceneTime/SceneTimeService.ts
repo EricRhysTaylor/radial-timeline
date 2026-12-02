@@ -9,8 +9,41 @@ const STORE_DIR = 'Radial Timeline/Scene Time';
 const STORE_PATH = `${STORE_DIR}/decisions.json`;
 type LegacyVersion = 1 | 2;
 type DecisionMap = Record<string, TimeDecision>;
-/** Version 4 adds the `clock` decision ("Clock reads 3pm"). Version 3 files carry the same keys and load unchanged. */
+/**
+ * Version 4 adds the `clock` decision ("Clock reads 3pm"). Version 3 files
+ * carry the same keys and load unchanged. A file is stamped 4 only while it
+ * holds a clock decision, so a computer still on 8.6.0 (which reads 3) can
+ * read every file without one.
+ */
 interface TimeStore { schemaVersion: LegacyVersion | 3 | 4; scenes: Record<string, DecisionMap> }
+
+function currentVersion(scenes: Record<string, DecisionMap>): 3 | 4 {
+    return Object.values(scenes).some(decisions => Object.values(decisions).some(decision => decision.action === 'clock')) ? 4 : 3;
+}
+
+/**
+ * `next` is `before` with this computer's change; `disk` is the file as it is
+ * now, which another computer may have written through Obsidian Sync. Each
+ * scene and key this computer changed takes its new value (or goes); every
+ * other one stays as the file has it.
+ */
+function mergeChanges(before: TimeStore, next: TimeStore, disk: TimeStore): TimeStore {
+    const scenes: Record<string, DecisionMap> = Object.fromEntries(
+        Object.entries(disk.scenes).map(([path, decisions]) => [path, { ...decisions }]));
+    for (const path of new Set([...Object.keys(before.scenes), ...Object.keys(next.scenes)])) {
+        const was = before.scenes[path] ?? {};
+        const now = next.scenes[path];
+        for (const key of new Set([...Object.keys(was), ...Object.keys(now ?? {})])) {
+            const value = now?.[key];
+            if (JSON.stringify(was[key]) === JSON.stringify(value)) continue;
+            if (value) scenes[path] = { ...scenes[path], [key]: value };
+            else if (scenes[path]) delete scenes[path][key];
+        }
+        // A scene this computer removed (a rename) goes once nothing else is kept for it.
+        if (!now && scenes[path] && Object.keys(scenes[path]).length === 0) delete scenes[path];
+    }
+    return { schemaVersion: currentVersion(scenes), scenes };
+}
 
 /** Only unambiguous matches move. Preserve every detached legacy record with its source schema. */
 function migrateDecisionKeys(source: string | null, decisions: DecisionMap, version: LegacyVersion): DecisionMap {
@@ -59,7 +92,8 @@ export function parseTimeStore(raw: string): TimeStore {
 }
 
 export class SceneTimeService extends Component {
-    private data: TimeStore = { schemaVersion: 4, scenes: {} };
+    /** The file as this computer last read or wrote it. */
+    private data: TimeStore = { schemaVersion: 3, scenes: {} };
     private revision = 0;
     private cache = new Map<string, { source: string; when: unknown; duration: unknown; revision: number; snapshot: SceneTimeSnapshot }>();
     private listeners = new Set<() => void>();
@@ -76,8 +110,7 @@ export class SceneTimeService extends Component {
             const raw = await io.read(STORE_PATH);
             const stored = parseTimeStore(raw);
             if (stored.schemaVersion === 3 || stored.schemaVersion === 4) {
-                // A version 3 file is stamped 4 at its next save.
-                this.data = { ...stored, schemaVersion: 4 };
+                this.data = stored;
                 this.revision++;
                 this.error = null;
                 return;
@@ -95,7 +128,7 @@ export class SceneTimeService extends Component {
             }
 
             // Keep good decisions usable even when a scene read or the migration write fails.
-            const migrated: TimeStore = { schemaVersion: 4, scenes: Object.fromEntries(scenes) };
+            const migrated: TimeStore = { schemaVersion: 3, scenes: Object.fromEntries(scenes) };
             this.data = migrated;
             this.revision++;
             if (unreadable.length) throw new Error(unreadable.join(', '));
@@ -250,11 +283,15 @@ export class SceneTimeService extends Component {
             const next = parseTimeStore(JSON.stringify(this.data));
             update(next);
             const io = this.plugin.app.vault.adapter; // SAFE: serialized JSON sidecar writes avoid file-index races; no note content is modified.
+            // Read again before writing: another computer may have saved its decisions since.
+            const disk = (await io.exists(STORE_PATH)) ? parseTimeStore(await io.read(STORE_PATH)) : { schemaVersion: 3 as const, scenes: {} };
+            if (disk.schemaVersion !== 3 && disk.schemaVersion !== 4) throw new Error(t('sceneTime.errors.unsupportedFile'));
+            const merged = mergeChanges(this.data, next, disk);
             const root = normalizePath('Radial Timeline');
             if (!(await io.exists(root))) await io.mkdir(root);
             if (!(await io.exists(STORE_DIR))) await io.mkdir(STORE_DIR);
-            await io.write(STORE_PATH, JSON.stringify(next, null, 2));
-            this.data = next;
+            await io.write(STORE_PATH, JSON.stringify(merged, null, 2));
+            this.data = merged;
             this.revision++;
             this.scheduleRefresh();
         });

@@ -93,7 +93,8 @@ describe('scene time decision persistence', () => {
         f.files.set('Scenes/Test.md', source);
         await f.service.initialize();
         const stored = parseTimeStore(f.files.get('Radial Timeline/Scene Time/decisions.json')!);
-        expect(stored.schemaVersion).toBe(4);
+        // No clock decision, so a computer still on 8.6.0 can read it.
+        expect(stored.schemaVersion).toBe(3);
         expect(stored.scenes['Scenes/Test.md'][JSON.stringify(['Two hours later, she arrives.', 0, 'Two hours later'])]).toEqual({ action: 'add', minutes: 120 });
         expect(stored.scenes['Scenes/Test.md'][manual]).toEqual({ action: 'add', minutes: 5 });
         expect(stored.scenes['Scenes/Gone.md']).toEqual({
@@ -234,7 +235,7 @@ describe('scene time decision persistence', () => {
         const reloaded = new SceneTimeService(f.plugin);
         await reloaded.initialize();
         expect(reloaded.error).toBeNull();
-        expect(parseTimeStore(f.files.get(storePath)!).schemaVersion).toBe(4);
+        expect(parseTimeStore(f.files.get(storePath)!).schemaVersion).toBe(3);
         expect(reloaded.snapshot(f.file, source)!.elapsed).toBe(120);
     });
 
@@ -286,6 +287,53 @@ describe('scene time decision persistence', () => {
         f.setSource('Three hours later, she arrives.');
         await expect(f.service.decide(f.file, cue.key, { action: 'add', minutes: 120 })).rejects.toThrow('changed');
         expect(f.adapter.write).not.toHaveBeenCalled();
+    });
+});
+
+describe('decisions from two computers (Obsidian Sync)', () => {
+    const storePath = 'Radial Timeline/Scene Time/decisions.json';
+    const stored = (f: ReturnType<typeof fixture>) => parseTimeStore(f.files.get(storePath)!);
+
+    it('keeps the other computer\'s decisions, and changes only what this one changed', async () => {
+        const f = fixture(); await f.service.initialize();
+        const [first, second] = f.service.snapshot(f.file, f.source())!.cues;
+        await f.service.decide(f.file, second.key, { action: 'add', minutes: 300 });
+        // The other computer, through Sync: its own answer for the second cue, and another scene.
+        const other = stored(f);
+        other.scenes['Scenes/Test.md'][second.key] = { action: 'add', minutes: 360 };
+        other.scenes['Scenes/Other.md'] = { [first.key]: { action: 'exclude', minutes: 0 } };
+        f.files.set(storePath, JSON.stringify(other));
+
+        await f.service.decide(f.file, first.key, { action: 'add', minutes: 120 });
+
+        const after = stored(f);
+        expect(after.scenes['Scenes/Test.md'][first.key]).toEqual({ action: 'add', minutes: 120 });
+        expect(after.scenes['Scenes/Test.md'][second.key]).toEqual({ action: 'add', minutes: 360 });
+        expect(after.scenes['Scenes/Other.md']).toEqual({ [first.key]: { action: 'exclude', minutes: 0 } });
+        expect(f.service.snapshot(f.file, f.source())!.elapsed).toBe(480);
+    });
+
+    it('a removal here removes only that key', async () => {
+        const f = fixture(); await f.service.initialize();
+        const [first] = f.service.snapshot(f.file, f.source())!.cues;
+        await f.service.decide(f.file, first.key, { action: 'add', minutes: 120 });
+        const other = stored(f);
+        other.scenes['Scenes/Test.md']['manual-selection-v1:"She sleeps"'] = { action: 'add', minutes: 5 };
+        f.files.set(storePath, JSON.stringify(other));
+        await f.service.decide(f.file, first.key, null);
+        expect(stored(f).scenes['Scenes/Test.md']).toEqual({ 'manual-selection-v1:"She sleeps"': { action: 'add', minutes: 5 } });
+    });
+
+    it('stamps the file version 4 only while it holds a clock decision', async () => {
+        const f = fixture(JSON.stringify({ schemaVersion: 3, scenes: {} })); await f.service.initialize();
+        f.setSource('She arrives.');
+        await f.service.assignSelection(f.file, f.source(), 'She arrives.', 30);
+        expect(stored(f).schemaVersion).toBe(3);
+        await f.service.assignSelection(f.file, f.source(), 'She arrives.', 900, 'clock');
+        expect(stored(f).schemaVersion).toBe(4);
+        const [cue] = f.service.snapshot(f.file, f.source())!.cues;
+        await f.service.removeManualTime(f.file, cue.key);
+        expect(stored(f).schemaVersion).toBe(3);
     });
 });
 

@@ -161,11 +161,11 @@ export function storyTimeSpan(snapshot: SceneTimeSnapshot): string | null {
 }
 
 /**
- * The strip beside rendered prose, for drawRenderedStrip. A named group, never
- * aria-hidden: its time marks are buttons a keyboard reaches.
+ * The strip beside rendered prose, for drawRenderedStrip. Never aria-hidden:
+ * its time marks are buttons a keyboard reaches, each named by its tooltip.
  */
 export function createRenderedStrip(parent: HTMLElement): HTMLElement {
-    return parent.createDiv({ attr: { role: 'group', 'aria-label': t('sceneTime.modal.title') } });
+    return parent.createDiv();
 }
 
 /** A block of rendered prose beside which the strip draws a tick. */

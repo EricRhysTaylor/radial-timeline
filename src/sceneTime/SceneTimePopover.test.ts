@@ -6,7 +6,6 @@ import { amountText } from './cueForm';
 import { closeCuePopover, cuePopoverPosition, liveSceneSource, openCuePopover } from './SceneTimePopover';
 import { SceneTimeService } from './SceneTimeService';
 import { createParagraphTick, createRenderedStrip } from './timeStrip';
-import { t } from '../i18n';
 
 // The popover's form and label are drawn by their own modules; here only its life is tested.
 vi.mock('./cueForm', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), renderCueForm: vi.fn() }));
@@ -155,9 +154,9 @@ describe('a popover checks its phrase against the note as it is now', () => {
 });
 
 describe('the time strip beside rendered prose', () => {
-    it('is a named group a keyboard can reach, never aria-hidden', () => {
+    it('is never aria-hidden: its time marks are buttons a keyboard reaches', () => {
         const strip = createRenderedStrip(new FakeEl(new FakeDoc()) as unknown as HTMLElement) as unknown as FakeEl;
-        expect(strip.attrs).toEqual({ role: 'group', 'aria-label': t('sceneTime.modal.title') });
+        expect(strip.attrs['aria-hidden']).toBeUndefined();
     });
 
     it('hides only its drawn ticks from a screen reader', () => {

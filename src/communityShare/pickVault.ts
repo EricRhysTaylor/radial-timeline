@@ -145,11 +145,6 @@ export function orderedVaults(look: VaultLook): VaultChoice[] {
     return [...suggested, ...look.vaults.filter(v => v.connection_id !== look.suggested_connection_id)];
 }
 
-/**
- * Connect this computer with a code: look, decide, ask when needed, then use
- * the code. `ask` shows the question and answers the picked connection id,
- * 'new' for "A new vault", or null when the author closed it (nothing used).
- */
 /** The old server's refusal of a look: its own words, which start with the missing field's name. */
 const OLD_SERVER_REFUSAL = 'plugin_installation_id_hash is required';
 
@@ -157,6 +152,11 @@ function isOldServerRefusal(error: unknown): boolean {
     return error instanceof CommunityShareError && error.code === 'invalid_request' && error.message.startsWith(OLD_SERVER_REFUSAL);
 }
 
+/**
+ * Connect this computer with a code: look, decide, ask when needed, then use
+ * the code. `ask` shows the question and answers the picked connection id,
+ * 'new' for "A new vault", or null when the author closed it (nothing used).
+ */
 export async function connectWithCode(
     plugin: RadialTimelinePlugin,
     activationToken: string,

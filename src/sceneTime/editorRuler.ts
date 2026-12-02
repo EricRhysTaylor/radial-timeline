@@ -5,7 +5,7 @@ import { editorInfoField } from 'obsidian';
 import { clockBefore, type ResolvedCue, type SceneTimeSnapshot } from './model';
 import type { SceneTimeService } from './SceneTimeService';
 import { openSceneLineTime } from './ManualTimeModal';
-import { SceneTimeModal } from './SceneTimeModal';
+import { openCuePopover } from './SceneTimePopover';
 import { createCarryClock, createParagraphTick, createStartDate, createTimeKey, keyClock, lineKinds, shownCues, stripClasses, type Carry, type TickState } from './timeStrip';
 import type { ReaderMark } from '../timetable/readerRail';
 import { t } from '../i18n';
@@ -110,9 +110,9 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
             const row = view.dom.ownerDocument.win.createDiv();
             row.className = 'ert-time-marker-row';
             row.dataset.lineFrom = String(this.lineFrom);
-            const review = (key?: string): void => {
+            const review = (key: string, anchor: HTMLElement): void => {
                 const file = editorFile(view);
-                if (file) new SceneTimeModal(service, file, () => view.state.doc.toString(), key).open();
+                if (file) openCuePopover(service, file, () => view.state.doc.toString(), key, anchor);
             };
             createParagraphTick(row, this.kind, this.cap, this.tickState);
             if (!this.cues.some(cue => keyClock(cue))) {
@@ -120,7 +120,7 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
                 if (carry) setTooltip(carry, t('sceneTime.ruler.paragraphClock', { clock: this.carry!.label }));
             }
             if (this.startDate) createStartDate(row, this.startDate);
-            for (const [lane, cue] of this.cues.entries()) row.appendChild(createTimeKey(view.dom.ownerDocument, cue, () => review(cue.key), lane));
+            for (const [lane, cue] of this.cues.entries()) row.appendChild(createTimeKey(view.dom.ownerDocument, cue, anchor => review(cue.key, anchor), lane));
             return row;
         }
     }
@@ -138,9 +138,10 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
                 const target = event.target as HTMLElement | null; // SAFE: this gutter renders only HTML rows, spans and buttons, including in popout windows.
                 if (!target || target.closest('.ert-time-marker')) return false;
                 const file = editorFile(view);
-                if (!file || !target.closest('.ert-time-rail')) return false;
+                const rail = target.closest<HTMLElement>('.ert-time-rail');
+                if (!file || !rail) return false;
                 event.preventDefault();
-                openSceneLineTime(service, file, view.state.doc.toString(), view.state.doc.lineAt(line.from).number - 1);
+                openSceneLineTime(service, file, view.state.doc.toString(), view.state.doc.lineAt(line.from).number - 1, rail);
                 return true;
             }
         },

@@ -38,7 +38,7 @@ import { assignSubplotColors, bookOwnSubplotColors, subplotColorCss, subplotColo
 import { WRITING_STUDIO_VIEW_TYPE } from './constants';
 import { actStarts, beatAt, beatsInScene, buildOutline, buildStudioBook, chapterAt, chapterTitleIsNumber, scopeRange, stepTarget, type OutlineLeaf, type StudioBook, type StudioScene, type StudioScope, type StudioUnit } from './studioModel';
 import { buildStudioWheel, wheelSubplotOrder, type StudioWheelHandle } from './studioWheel';
-import { SceneTimeModal } from '../sceneTime/SceneTimeModal';
+import { openCuePopover } from '../sceneTime/SceneTimePopover';
 import { quoteRange } from '../sceneTime/readingRuler';
 import { drawRenderedStrip, followReading, storyTimeSpan, stripClasses, type StripBlock } from '../sceneTime/timeStrip';
 import { paragraphMarkKind } from '../timetable/readerRail';
@@ -684,7 +684,7 @@ export class WritingStudioView extends ItemView {
             capLast: true,
             startDate: snapshot.clock.startDateLabel,
             place: (cue, occurrence) => quoteRange(entry.prose, cue.quote, occurrence),
-            open: cue => new SceneTimeModal(service, file, () => source, cue.key).open(),
+            open: (cue, anchor) => openCuePopover(service, file, () => source, cue.key, anchor),
         });
         this.timeFollow();
     }

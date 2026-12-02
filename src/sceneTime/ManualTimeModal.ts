@@ -1,5 +1,5 @@
 import { ButtonComponent, DropdownComponent, Notice, TextComponent, type Editor, type MarkdownView, type TFile } from 'obsidian';
-import { SceneTimeModal } from './SceneTimeModal';
+import { openCuePopover } from './SceneTimePopover';
 import { ErtModal } from '../ui/ErtModal';
 import { parseDuration } from '../utils/date';
 import { parseClockText } from './model';
@@ -79,11 +79,11 @@ export function registerManualTime(service: SceneTimeService): void {
         } });
 }
 
-/** Dots address a source line; existing cues keep their review/edit workflow. */
-export function openSceneLineTime(service: SceneTimeService, file: TFile, source: string, line: number): void {
+/** A click beside a paragraph: a paragraph with a time phrase opens that phrase's popover, any other assigns time. */
+export function openSceneLineTime(service: SceneTimeService, file: TFile, source: string, line: number, anchor: HTMLElement): void {
     const snapshot = service.snapshot(file, source);
     if (!snapshot?.proseLines.has(line) || service.plugin.settings.showSceneTimeCueBar === false) return;
     const cue = snapshot.cues.find(item => item.line === line);
-    if (cue) new SceneTimeModal(service, file, () => source, cue.key).open();
+    if (cue) openCuePopover(service, file, () => source, cue.key, anchor);
     else new ManualTimeModal(service, file, source, source.split('\n')[line].trim()).open();
 }

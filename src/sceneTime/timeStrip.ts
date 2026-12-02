@@ -130,7 +130,7 @@ export function keyClock(cue: ResolvedCue): string {
  * One time phrase: its key on the left, a gap over the tick, and the clock after it on the right. A memory
  * ("three weeks ago") shows the moment it points to. Clicking opens the phrase's review.
  */
-export function createTimeKey(doc: Document, cue: ResolvedCue, open: () => void, lane = 0): HTMLButtonElement {
+export function createTimeKey(doc: Document, cue: ResolvedCue, open: (anchor: HTMLElement) => void, lane = 0): HTMLButtonElement {
     const button = doc.win.createEl('button');
     button.className = `ert-time-marker ert-time-${cueState(cue)}`;
     button.type = 'button';
@@ -147,7 +147,7 @@ export function createTimeKey(doc: Document, cue: ResolvedCue, open: () => void,
     const clock = button.createSpan({ cls: 'ert-time-clock', text: keyClock(cue) });
     clock.toggleClass('is-estimated', !!cue.clockEstimated);
     clock.toggleClass('is-back', backward);
-    button.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); open(); });
+    button.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); open(button); });
     return button;
 }
 
@@ -176,7 +176,8 @@ export function drawRenderedStrip(strip: HTMLElement, options: {
     /** The scene's start day and year, shown under the first block's clock when `capFirst`. */
     startDate: string | null;
     place: (cue: ResolvedCue, occurrence: number) => Range | null;
-    open: (cue: ResolvedCue) => void;
+    /** A click on a phrase's mark, with the mark to place a popover by. */
+    open: (cue: ResolvedCue, anchor: HTMLElement) => void;
 }): void {
     strip.empty();
     const origin = strip.getBoundingClientRect().top;
@@ -211,7 +212,7 @@ export function drawRenderedStrip(strip: HTMLElement, options: {
             const row = Math.round(item.top);
             const lane = lanes.get(row) ?? 0;
             lanes.set(row, lane + 1);
-            const key = createTimeKey(strip.ownerDocument, item.cue, () => options.open(item.cue), lane);
+            const key = createTimeKey(strip.ownerDocument, item.cue, anchor => options.open(item.cue, anchor), lane);
             key.style.setProperty('--ert-time-at', `${item.top}px`); // SAFE: measured position of the phrase's words.
             strip.appendChild(key);
             carry = carryAfter(carry, item.cue);

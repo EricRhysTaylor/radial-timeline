@@ -3,7 +3,7 @@ import { MarkdownRenderChild, MarkdownView, TFile, type MarkdownPostProcessorCon
 import type { SceneTimeService } from './SceneTimeService';
 import { clockBefore } from './model';
 import { openSceneLineTime } from './ManualTimeModal';
-import { SceneTimeModal } from './SceneTimeModal';
+import { openCuePopover } from './SceneTimePopover';
 import { drawRenderedStrip, followReading, lineKinds, stripClasses } from './timeStrip';
 import { t } from '../i18n';
 
@@ -45,7 +45,7 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
     if (!section) return;
     const snapshot = service.snapshot(file, source);
     if (!snapshot || !Array.from(snapshot.proseLines).some(line => line >= section.lineStart && line <= section.lineEnd)) return;
-    const review = (key?: string): void => {
+    const review = (key: string, anchor: HTMLElement): void => {
         const currentSource = (): string => {
             let value = source;
             service.plugin.app.workspace.iterateAllLeaves(leaf => {
@@ -53,7 +53,7 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
             });
             return value;
         };
-        new SceneTimeModal(service, sceneFile, currentSource, key).open();
+        openCuePopover(service, sceneFile, currentSource, key, anchor);
     };
     // Reading sections and Live Preview embeds share processors; the editor already has its own gutter.
     class ReadingRail extends MarkdownRenderChild {
@@ -61,9 +61,10 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
         private follow: ReturnType<typeof followReading> | undefined;
         onload(): void {
             el.addClass('ert-time-reading-block');
-            this.rail = el.createDiv({ cls: 'ert-time-reading-rail' });
-            setTooltip(this.rail, t('sceneTime.ruler.railTitle'));
-            this.rail.addEventListener('click', event => {
+            const rail = el.createDiv({ cls: 'ert-time-reading-rail' });
+            this.rail = rail;
+            setTooltip(rail, t('sceneTime.ruler.railTitle'));
+            rail.addEventListener('click', event => {
                 if ((event.target as HTMLElement | null)?.closest('.ert-time-marker')) return; // SAFE: rail events come from our HTML strip elements.
                 const current = service.snapshot(sceneFile, source);
                 if (!current) return;
@@ -84,7 +85,7 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
                 if (closest) {
                     event.preventDefault();
                     event.stopPropagation();
-                    openSceneLineTime(service, sceneFile, source, closest.line);
+                    openSceneLineTime(service, sceneFile, source, closest.line, rail);
                 }
             });
             const render = (): void => {
@@ -112,7 +113,7 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
                     capLast: prose.includes(current.lastLine),
                     startDate: current.clock.startDateLabel,
                     place: (cue, occurrence) => quoteRange(el, cue.quote, occurrence),
-                    open: cue => review(cue.key),
+                    open: (cue, anchor) => review(cue.key, anchor),
                 });
                 // Read, current and unread ticks follow the scroll; the section joins its view once Obsidian attaches it.
                 const scroller = el.closest<HTMLElement>('.markdown-preview-view');

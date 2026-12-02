@@ -198,6 +198,8 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
 }
 /* A row with no choice: label and amount. */
 .ert-ui .ert-time-form__row.is-entry-only { grid-template-columns: max-content minmax(8em, 1fr); }
+/* A phrase's row in Scene time: the choice and the amount, no label (the dropdown names itself). */
+.ert-ui .ert-time-form__row.is-choice-only { grid-template-columns: minmax(10em, max-content) minmax(8em, 1fr); }
 .ert-ui .ert-time-form__label { white-space: nowrap; color: var(--text-normal); font-size: var(--font-ui-small); }
 .ert-ui .ert-time-form__entry {
     width: 100%;
@@ -214,7 +216,8 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
 /* A narrow window stacks the row: label, then choice, then amount, each full width. */
 @container (max-width: 440px) {
     .ert-ui .ert-time-form__row,
-    .ert-ui .ert-time-form__row.is-entry-only { grid-template-columns: minmax(0, 1fr); }
+    .ert-ui .ert-time-form__row.is-entry-only,
+    .ert-ui .ert-time-form__row.is-choice-only { grid-template-columns: minmax(0, 1fr); }
     .ert-ui .ert-time-form__choice { width: 100%; }
 }
 .ert-ui.ert-modal--scene-time-assign .ert-modal-actions { flex-wrap: wrap; }
@@ -225,14 +228,33 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
 .ert-ui .ert-scene-time-modal { display: flex; flex-direction: column; max-height: 85vh; min-height: 0; }
 .ert-ui .ert-scene-time-modal > .ert-card-stack { overflow-y: auto; min-height: 0; padding: var(--ert-pad-xs); }
 .ert-ui .ert-scene-time-modal .ert-time-cue { border-left: 3px solid var(--ert-time-color); }
-.ert-ui .ert-scene-time-modal .ert-time-cue-meta { font-size: var(--font-ui-smaller); color: var(--text-muted); }
-.ert-ui .ert-time-legend { display: flex; gap: var(--ert-gap-md); flex-wrap: wrap; font-size: var(--font-ui-small); }
-.ert-ui .ert-time-legend-item { color: var(--ert-time-color); display: inline-flex; align-items: center; gap: var(--ert-gap-xs); }
+.ert-ui .ert-time-cue-meta { font-size: var(--font-ui-smaller); color: var(--text-muted); }
 .ert-ui .ert-time-help { color: var(--text-muted); font-size: var(--font-ui-small); }
-
-.ert-ui .ert-time-backward-icon { display: inline-flex; width: 20px; height: 20px; flex-shrink: 0; }
-.ert-ui .ert-time-backward-icon svg { width: 20px; height: 20px; stroke-width: 2.5; }
+/* The total on one line, Confirm all at its end when any phrase has a clear amount. */
+.ert-ui .ert-time-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ert-gap-sm) var(--ert-gap-md); }
+.ert-ui .ert-time-form__note { margin-top: var(--size-4-1); color: var(--text-muted); font-size: var(--font-ui-small); }
 .ert-ui .ert-time-cue-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ert-gap-sm); }
+.ert-ui .ert-time-cue-context > summary { color: var(--text-muted); font-size: var(--font-ui-small); cursor: pointer; }
+
+/* A time mark's popover: the phrase, what it counts as and its controls, beside the mark. */
+.ert-ui.ert-time-popover {
+    position: fixed; z-index: var(--layer-popover); left: var(--ert-popover-left, 0); top: var(--ert-popover-top, 0);
+    box-sizing: border-box; width: min(480px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto;
+    padding: var(--size-4-3) var(--size-4-4);
+    border: 1px solid var(--background-modifier-border); border-inline-start: 3px solid var(--ert-time-color); border-radius: var(--radius-m);
+    background: var(--background-primary); box-shadow: var(--shadow-l); color: var(--text-normal);
+    font-size: var(--font-ui-small);
+}
+.ert-ui .ert-time-popover__heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ert-gap-xs) var(--ert-gap-sm); }
+.ert-ui .ert-time-popover__heading strong { font-size: var(--font-ui-medium); }
+.ert-ui.ert-time-popover .ert-time-form { margin-top: var(--size-4-2); }
+.ert-ui.ert-time-popover .ert-time-form__actions { margin-top: var(--size-4-2); }
+.ert-ui .ert-time-popover__all {
+    display: block; margin: var(--size-4-2) 0 0 auto; padding: 0; height: auto;
+    border: 0; background: transparent; box-shadow: none;
+    color: var(--text-accent); font-size: var(--font-ui-small); cursor: pointer;
+}
+.ert-ui .ert-time-popover__all:hover { text-decoration: underline; }
 
 .ert-ui .ert-time-context-match { color: var(--ert-time-color); font-weight: var(--font-semibold); }
 

@@ -90,6 +90,9 @@ describe('scene time clock and units', () => {
     it('switches units past the thresholds for totals and typed durations', () => {
         expect([90, 71 * 60, 72 * 60, 13 * 1440, 14 * 1440, 51 * 10080, 52 * 10080, 1.5 * 525960].map(elapsedLabel))
             .toEqual(['1h 30m', '71h', '3d', '13d', '2wk', '51wk', '1y', '1.5y']);
+        // Under an hour, seconds instead of a decimal: "for a second" and "after a minute" together read 1m 1s, not 1.02m.
+        expect([0, 0.75, 1, 61 / 60, 40, 59 + 59.6 / 60, 60 + 0.5 / 60].map(elapsedLabel))
+            .toEqual(['0m', '45s', '1m', '1m 1s', '40m', '1h', '1h']);
         const scan = scanSceneTime('Two weeks later.');
         // The author's own figure, not the prose's, once they differ.
         expect(cueMarkerLabel(resolveSceneTime(scan, { [scan.cues[0].key]: { action: 'add', minutes: 3 * 1440 } }).cues[0])).toBe('+3d');

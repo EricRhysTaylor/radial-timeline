@@ -454,11 +454,17 @@ const oneDecimal = (value: number): string => String(Number(value.toFixed(1)));
 /** Abbreviated, in the unit a reader would use: hours up to 72, days up to 14, weeks up to 52, then years. */
 export function elapsedLabel(minutes: number): string {
     const rounded = Math.round(minutes * 100) / 100;
-    if (rounded < 1 && rounded > 0) return `${Math.round(minutes * 60)}s`;
     if (rounded < 72 * 60) {
-        const hours = Math.floor(rounded / 60);
-        const remainder = Math.round((rounded - hours * 60) * 100) / 100;
-        return hours ? `${hours}h${remainder ? ` ${remainder}m` : ''}` : `${rounded}m`;
+        // Seconds show only under an hour: 45s, 1m 1s, 40m, 1h 30m.
+        const seconds = Math.round(minutes * 60);
+        if (seconds <= 0) return `${rounded}m`;
+        if (seconds < 3600) {
+            const whole = Math.floor(seconds / 60), rest = seconds % 60;
+            return whole ? `${whole}m${rest ? ` ${rest}s` : ''}` : `${rest}s`;
+        }
+        const total = Math.round(seconds / 60);
+        const hours = Math.floor(total / 60), remainder = total % 60;
+        return `${hours}h${remainder ? ` ${remainder}m` : ''}`;
     }
     const days = rounded / 1440;
     if (days < 14) return `${oneDecimal(days)}d`;
@@ -476,7 +482,8 @@ export function cueState(cue: ResolvedCue): string {
     return 'detected';
 }
 
-export function cueDescription(cue: ResolvedCue): string {
+/** What a phrase counts as. `withStatus` adds "Not confirmed" to an unconfirmed phrase, for a tooltip that stands alone. */
+export function cueDescription(cue: ResolvedCue, withStatus = true): string {
     const state = cueState(cue);
     if (state === 'conflict') return t('sceneTime.cue.conflict');
     if (cue.decision?.action === 'exclude') return t('sceneTime.cue.excluded');
@@ -485,7 +492,7 @@ export function cueDescription(cue: ResolvedCue): string {
     if (cue.decision) return t(cue.decision.action === 'checkpoint' ? 'sceneTime.cue.checkpoint' : 'sceneTime.cue.advance', { duration: elapsedLabel(cue.decision.minutes), elapsed: elapsedLabel(cue.elapsed) });
     const kind = cue.kind === 'backward' ? 'sceneTime.cue.backwardCandidate' : cue.kind === 'clock' ? 'sceneTime.cue.clockCandidate'
         : cue.kind === 'checkpoint' ? 'sceneTime.cue.checkpointCandidate' : cue.kind === 'uncertain' ? 'sceneTime.cue.uncertainCandidate' : 'sceneTime.cue.advanceCandidate';
-    return `${t(kind)}${cue.suggestedMinutes !== null ? ` · ${elapsedLabel(cue.suggestedMinutes)}` : ''} · ${t('sceneTime.cue.notConfirmed')}`;
+    return `${t(kind)}${cue.suggestedMinutes !== null ? ` · ${elapsedLabel(cue.suggestedMinutes)}` : ''}${withStatus ? ` · ${t('sceneTime.cue.notConfirmed')}` : ''}`;
 }
 
 /** Clock anchors are explicit; dawn/dusk and bare twelve-hour clocks stay unquantified. */

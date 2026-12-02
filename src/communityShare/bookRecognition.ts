@@ -22,12 +22,16 @@
  *
  * While a question is open, the book's timeline is not sent: a timeline on the
  * new card would give it a history of its own, and Community could no longer
- * join the two.
+ * join the two. Nor is it sent before a check has read the book whole and had
+ * Community's answer in this session (recognitionHoldFor): a check that ran
+ * before Obsidian opened the vault, or failed offline, proves nothing. Open
+ * questions are kept in Obsidian's local storage for this vault, so a restart
+ * doesn't forget them.
  */
 
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
-import { CommunityShareError, postCommunityFunction, requireActiveConnection, syncCommunityProjects } from './communityShareClient';
+import { CommunityShareError, postCommunityFunction, requireActiveConnection, syncCommunityProjects, timelineScanHold } from './communityShareClient';
 import { COMMUNITY_UUID_RE } from './communityShareSettings';
 import { vaultBookSceneIds } from './pickVault';
 
@@ -43,7 +47,15 @@ export interface BookMatch {
 }
 
 const DECLINED_STORAGE = 'rt.community-share.declined-book-matches';
-const openMatches = new WeakMap<RadialTimelinePlugin, BookMatch[]>();
+/** Open questions, per vault and per computer (Obsidian's local storage). */
+const OPEN_STORAGE = 'rt.community-share.open-book-matches';
+/**
+ * The books a check has settled in this session: read whole after Obsidian
+ * opened the vault, and answered by Community. Memory only, so each session
+ * starts with every book held.
+ */
+const settledBooks = new WeakMap<RadialTimelinePlugin, Set<string>>();
+const checkInflight = new WeakMap<RadialTimelinePlugin, Promise<void>>();
 
 function isBookMatch(value: unknown): value is BookMatch {
     const v = value as Partial<BookMatch> | null;
@@ -68,9 +80,14 @@ function declinedPairs(plugin: RadialTimelinePlugin): Set<string> {
     return new Set(Array.isArray(stored) ? stored.filter((x): x is string => typeof x === 'string') : []);
 }
 
+function saveOpenMatches(plugin: RadialTimelinePlugin, open: BookMatch[]): void {
+    plugin.app.saveLocalStorage(OPEN_STORAGE, open);
+}
+
 /** The questions waiting for this vault's books. */
 export function openBookMatches(plugin: RadialTimelinePlugin): BookMatch[] {
-    return openMatches.get(plugin) ?? [];
+    const stored: unknown = plugin.app.loadLocalStorage?.(OPEN_STORAGE);
+    return Array.isArray(stored) ? stored.filter(isBookMatch) : [];
 }
 
 /** The open question for one book, if any: its timeline waits for the answer. */
@@ -81,27 +98,39 @@ export function openBookMatchFor(plugin: RadialTimelinePlugin, bookKey: string):
 /**
  * Ask Community which of this vault's books it may already hold under another
  * key. Answers the questions that are new since the last check.
+ *
+ * A book read whole after Obsidian opened the vault takes Community's answer
+ * and is settled for this session. A book read in part keeps any question it
+ * had: a partial read that finds no match proves nothing.
  */
 export async function checkBookRecognition(plugin: RadialTimelinePlugin): Promise<BookMatch[]> {
     const { connectionId, currentSecret } = await requireActiveConnection(plugin, true);
+    // Before the read: a note read into Obsidian stays read.
+    const readWhole = new Set(plugin.app.workspace?.layoutReady
+        ? (plugin.settings.books ?? []) // SAFE: a vault with no books settles none
+            .filter(book => book.id && book.sourceFolder && !timelineScanHold(plugin, book))
+            .map(book => book.id)
+        : []);
     const books = (await vaultBookSceneIds(plugin)).filter(book => book.scene_ids.length > 0);
-    if (!books.length) {
-        openMatches.set(plugin, []);
-        return [];
-    }
-    const answer = await postCommunityFunction(
+    const matches = books.length ? (await postCommunityFunction(
         plugin,
         'community-book-recognize',
         { connection_id: connectionId, current_secret: currentSecret, action: 'match', books },
         isMatchAnswer,
         { code: 'book_recognize_failed', message: t('ui.communityShareSection.bookMatchFailed') },
         t('ui.communityShareSection.bookMatchFailed')
-    );
+    )).matches : [];
     const declined = declinedPairs(plugin);
-    const before = new Set(openBookMatches(plugin).map(pairKey));
-    const open = answer.matches.filter(match => !declined.has(pairKey(match)));
-    openMatches.set(plugin, open);
-    return open.filter(match => !before.has(pairKey(match)));
+    const before = openBookMatches(plugin);
+    const answered = new Set(matches.map(pairKey));
+    const open = [...matches, ...before.filter(match => !readWhole.has(match.key) && !answered.has(pairKey(match)))]
+        .filter(match => !declined.has(pairKey(match)));
+    saveOpenMatches(plugin, open);
+    const settled = settledBooks.get(plugin) ?? new Set<string>();
+    readWhole.forEach(key => settled.add(key));
+    settledBooks.set(plugin, settled);
+    const known = new Set(before.map(pairKey));
+    return open.filter(match => !known.has(pairKey(match)));
 }
 
 /** Book recognition after a book-list sync: never fails the sync, and notes a new question once. */
@@ -113,6 +142,30 @@ export async function checkBookRecognitionQuietly(plugin: RadialTimelinePlugin, 
     } catch (error) {
         console.warn('Community book recognition skipped:', error instanceof Error ? error.message : error);
     }
+}
+
+/**
+ * Why this book's timeline waits for book recognition, or null when it can go.
+ * Runs the check first when none has settled the book this session; callers
+ * at the same time share one check. A check that fails leaves the book held,
+ * and the next sync tries again.
+ */
+export async function recognitionHoldFor(
+    plugin: RadialTimelinePlugin,
+    bookKey: string,
+    notify: (text: string) => void
+): Promise<{ kind: 'question'; match: BookMatch } | { kind: 'unchecked' } | null> {
+    if (!settledBooks.get(plugin)?.has(bookKey)) {
+        let inflight = checkInflight.get(plugin);
+        if (!inflight) {
+            inflight = checkBookRecognitionQuietly(plugin, notify).finally(() => checkInflight.delete(plugin));
+            checkInflight.set(plugin, inflight);
+        }
+        await inflight;
+    }
+    const match = openBookMatchFor(plugin, bookKey);
+    if (match) return { kind: 'question', match };
+    return settledBooks.get(plugin)?.has(bookKey) ? null : { kind: 'unchecked' };
 }
 
 /** "Yes, same book": Community joins this vault's new card to the original. */
@@ -133,7 +186,7 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
         { code: 'book_join_failed', message: t('ui.communityShareSection.bookJoinFailed') },
         t('ui.communityShareSection.bookJoinFailed')
     );
-    openMatches.set(plugin, openBookMatches(plugin).filter(open => open.key !== match.key));
+    saveOpenMatches(plugin, openBookMatches(plugin).filter(open => open.key !== match.key));
     // The book list again, so this vault's record of its books follows the join.
     await syncCommunityProjects(plugin);
     return answer.project.title;
@@ -144,5 +197,5 @@ export function declineBookMatch(plugin: RadialTimelinePlugin, match: BookMatch)
     const declined = declinedPairs(plugin);
     declined.add(pairKey(match));
     plugin.app.saveLocalStorage(DECLINED_STORAGE, [...declined]);
-    openMatches.set(plugin, openBookMatches(plugin).filter(open => open.key !== match.key));
+    saveOpenMatches(plugin, openBookMatches(plugin).filter(open => open.key !== match.key));
 }

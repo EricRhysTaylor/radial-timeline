@@ -11,6 +11,7 @@ import * as obsidian from 'obsidian';
 import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings, timelineShareFor } from './communityShareSettings';
 import { formatCommunityDate } from './sharingWords';
 import { t } from '../i18n';
+import { openBookMatchFor } from './bookRecognition';
 import {
     fetchTimelineShareStatus,
     fetchVaultSharingState,
@@ -95,11 +96,19 @@ function harness() {
     return { plugin, book, scenes, sceneData, vault, secrets, local };
 }
 
+/**
+ * "Is this book on Community?" (bookRecognition.ts): Community knows no other
+ * card for these books, so each session's first send goes once it has asked.
+ */
+const isRecognize = (options: { url: string }) => options.url.endsWith('community-book-recognize');
+const RECOGNIZE_NONE = { status: 200, text: JSON.stringify({ matches: [] }) };
+
 function respondWith(...bodies: Array<{ status?: number; body: unknown }>) {
     const request = vi.spyOn(obsidian, 'requestUrl');
     request.mockReset();
     let index = 0;
-    request.mockImplementation((async () => {
+    request.mockImplementation((async (options: { url: string }) => {
+        if (isRecognize(options)) return RECOGNIZE_NONE;
         const next = bodies[Math.min(index, bodies.length - 1)];
         index += 1;
         return { status: next.status ?? 200, text: JSON.stringify(next.body) };
@@ -111,7 +120,7 @@ function respondWith(...bodies: Array<{ status?: number; body: unknown }>) {
 function respondToProjectSyncAndTimeline(timeline: unknown) {
     const request = vi.spyOn(obsidian, 'requestUrl');
     request.mockReset();
-    request.mockImplementation((async (options: { url: string }) => ({
+    request.mockImplementation((async (options: { url: string }) => isRecognize(options) ? RECOGNIZE_NONE : ({
         status: 200,
         text: JSON.stringify(options.url.endsWith('community-project-sync')
             ? { ok: true, created: 0, updated: 1, projects: [] }
@@ -132,6 +141,7 @@ function heldTimelineRequest(matches: (body: Record<string, unknown>) => boolean
     const request = vi.spyOn(obsidian, 'requestUrl');
     request.mockReset();
     request.mockImplementation((async (options: { url: string; body: string }) => {
+        if (isRecognize(options)) return RECOGNIZE_NONE;
         if (options.url.endsWith('community-project-sync')) {
             return { status: 200, text: JSON.stringify({ ok: true, created: 0, updated: 1, projects: [] }) };
         }
@@ -454,7 +464,8 @@ describe('Another computer of the vault checks in once', () => {
         respondWith({ body: answerAt(3) });
         await syncCommunityTimelinesIfDue(h.plugin as never);
         // One entry per key: the computer that sent it, and this one.
-        expect([...h.local.values()]).toEqual([
+        const seen = [...h.local.entries()].filter(([key]) => key.startsWith('rt-community-seen-')).map(([, value]) => value);
+        expect(seen).toEqual([
             { seen: { 'book-1': 3 }, tried: {} },
             { seen: { 'book-1': 3 }, tried: {} },
         ]);
@@ -712,7 +723,8 @@ describe('a timeline the vault has not finished reading is held in the vault (sp
         await syncCommunityTimelinesIfDue(h.plugin as never);
         expect(timelineCalls(request)).toEqual([]);
         expect(JSON.stringify(timelineShareFor(h.plugin.settings.communityShare, 'book-1'))).toBe(before);
-        expect(h.sceneData).toHaveBeenCalledTimes(1);
+        // Turning it on read the book twice (book recognition, then the send); the held update read nothing.
+        expect(h.sceneData).toHaveBeenCalledTimes(2);
     });
 
     it('says why updates are held, with the next step, for as long as the hold lasts', async () => {
@@ -792,6 +804,7 @@ function respondByAction(replies: Record<string, Reply | Reply[]>) {
             return { status: reply.status ?? 200, text: JSON.stringify(reply.body) };
         }
         if (endpoint === 'community-project-sync') return { status: 200, text: JSON.stringify({ ok: true, created: 0, updated: 1, projects: [] }) };
+        if (isRecognize(options)) return RECOGNIZE_NONE;
         return { status: 200, text: JSON.stringify(answer()) };
     }) as never);
     return request;
@@ -802,6 +815,67 @@ const calls = (request: ReturnType<typeof vi.spyOn>) =>
         const { url, body } = options as unknown as { url: string; body: string };
         return { endpoint: url.split('/').pop()!, body: JSON.parse(body) as Record<string, unknown> };
     });
+
+describe('"Is this book on Community?" holds the timeline until a check this session succeeds', () => {
+    beforeEach(() => vi.clearAllMocks());
+
+    const OTHER_CARD = '44444444-4444-4444-8444-444444444444';
+    const question = { key: 'book-1', project_id: OTHER_CARD, title: 'Private Title', matched: 1, total: 1 };
+    const recognizeDown = { 'community-book-recognize:match': { status: 503, body: { error: { code: 'unavailable', message: 'Down.' } } } };
+    /** The same vault on the same computer, after Obsidian restarts. */
+    const restart = (h: ReturnType<typeof harness>) => ({ ...h.plugin });
+
+    it('a check that fails holds the timeline quietly, and the next sync asks again', async () => {
+        const h = harness();
+        await started(h);
+        h.scenes[0].synopsis = 'Changed.';
+        const plugin = restart(h);
+        const before = JSON.stringify(timelineShareFor(h.plugin.settings.communityShare, 'book-1'));
+        const down = respondByAction(recognizeDown);
+        await syncCommunityTimelinesIfDue(plugin as never);
+        expect(timelineCalls(down)).toEqual([]);
+        expect(JSON.stringify(timelineShareFor(h.plugin.settings.communityShare, 'book-1'))).toBe(before);
+
+        const up = respondWith({ body: answer('active') });
+        await syncCommunityTimelinesIfDue(plugin as never);
+        expect(timelineCalls(up)).toHaveLength(1);
+    });
+
+    it('a check before Obsidian opened the vault does not count', async () => {
+        const h = harness();
+        await started(h);
+        h.scenes[0].synopsis = 'Changed.';
+        const plugin = restart(h);
+        h.plugin.app.workspace.layoutReady = false;
+        respondToProjectSyncAndTimeline(answer('active'));
+        await syncCommunityProjectsIfConnected(plugin as never);
+        h.plugin.app.workspace.layoutReady = true;
+        const down = respondByAction(recognizeDown);
+        await syncCommunityTimelinesIfDue(plugin as never);
+        expect(timelineCalls(down)).toEqual([]);
+    });
+
+    it('an open question survives a restart, and its book stays held', async () => {
+        const h = harness();
+        await started(h);
+        h.scenes[0].synopsis = 'Changed.';
+        const asked = respondByAction({ 'community-book-recognize:match': { body: { matches: [question] } } });
+        await syncCommunityTimelinesIfDue(restart(h) as never);
+        expect(timelineCalls(asked)).toEqual([]);
+
+        const plugin = restart(h);
+        expect(openBookMatchFor(plugin as never, 'book-1')).toEqual(question);
+        const down = respondByAction(recognizeDown);
+        await syncCommunityTimelinesIfDue(plugin as never);
+        expect(timelineCalls(down)).toEqual([]);
+        // A check while Obsidian is still reading the book keeps the question too.
+        h.sceneData.mockResolvedValue({ items: [], bookMeta: null });
+        h.plugin.app.workspace.layoutReady = false;
+        respondToProjectSyncAndTimeline(answer('active'));
+        await syncCommunityProjectsIfConnected(plugin as never);
+        expect(openBookMatchFor(plugin as never, 'book-1')).toEqual(question);
+    });
+});
 
 describe('Pause and Resume tell Community who paused, and when', () => {
     beforeEach(() => vi.clearAllMocks());

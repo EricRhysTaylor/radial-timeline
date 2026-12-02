@@ -34,7 +34,10 @@ function harness(options: { connected?: string } = {}) {
             },
             loadLocalStorage: (key: string) => local.get(key) ?? null,
             saveLocalStorage: (key: string, value: unknown) => { local.set(key, value); },
-            workspace: { layoutReady: true }
+            workspace: { layoutReady: true },
+            // Every note read into Obsidian's metadata cache.
+            vault: { getFolderByPath: (path: string) => ({ path }), getMarkdownFiles: () => [] },
+            metadataCache: { getFileCache: () => ({ frontmatter: {} }) }
         },
         settings: {
             activeBookId: 'new-key-1',

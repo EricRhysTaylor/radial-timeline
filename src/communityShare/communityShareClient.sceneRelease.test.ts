@@ -163,6 +163,9 @@ function respond(sceneRelease: { status?: number; body: unknown }) {
         if (options.url.endsWith('community-project-sync')) {
             return { status: 200, text: JSON.stringify({ ok: true, created: 0, updated: 1, projects: [] }) };
         }
+        if (options.url.endsWith('community-book-recognize')) {
+            return { status: 200, text: JSON.stringify({ matches: [] }) };
+        }
         if (options.url.endsWith('timeline-share-sync')) {
             return {
                 status: 200,

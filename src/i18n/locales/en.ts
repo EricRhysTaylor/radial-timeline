@@ -3694,6 +3694,7 @@ export const en = {
             bookMatchNotice: 'Radial Timeline found {{title}} on Community. Open Settings \u2192 Community to say whether it\u2019s the same book.',
             bookMatchHold: 'Is this {{title}} on Community? Answer in Settings \u2192 Community first. Until then, this book\u2019s timeline waits.',
             bookMatchFailed: 'Couldn\u2019t compare your books with Community. Radial Timeline tries again at the next sync.',
+            bookMatchUnchecked: 'Radial Timeline couldn\u2019t check whether this book is already on Community. Turn Keep timeline updated on again in a moment.',
             bookMatchGone: 'That book isn\u2019t in this vault any more.',
             bookJoinFailed: 'Couldn\u2019t join the books. Nothing was changed. Try again.',
             yourWebsiteProject: 'your website project',

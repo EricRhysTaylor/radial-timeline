@@ -1,7 +1,7 @@
 import { isTimelinePreviewDocument, type TimelinePreviewDocument } from './timelinePreview';
 import { SCENE_AUTHOR_AGREEMENT_VERSION } from './sceneAgreement';
 import { apiVersion, normalizePath, Notice, Platform, requestUrl } from 'obsidian';
-import { checkBookRecognitionQuietly, openBookMatchFor } from './bookRecognition';
+import { checkBookRecognitionQuietly, recognitionHoldFor } from './bookRecognition';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { deleteSecret, getSecret, isSecretStorageAvailable, setSecret } from '../ai/credentials/secretStorage';
@@ -1966,12 +1966,15 @@ async function pushTimeline(plugin: RadialTimelinePlugin, book: BookProfile, cre
             ? 'ui.communityShareClient.timelineFolderMissing'
             : 'ui.communityShareClient.timelineStillReading'));
     }
-    // "Is this <book> on Community?" is waiting: a timeline now would give the
-    // new card a history, and Community could no longer join it to the
-    // original (bookRecognition.ts). Held like a book still being read.
-    const question = openBookMatchFor(plugin, book.id);
-    if (question) {
-        throw new CommunityShareError(TIMELINE_SCAN_HELD, t('ui.communityShareSection.bookMatchHold', { title: question.title }));
+    // "Is this <book> on Community?" is waiting, or no check has settled it
+    // this session: a timeline now could give a new card a history, and
+    // Community could no longer join it to the original (bookRecognition.ts).
+    // Held like a book still being read.
+    const recognition = await recognitionHoldFor(plugin, book.id, text => new Notice(text, 12000));
+    if (recognition) {
+        throw new CommunityShareError(TIMELINE_SCAN_HELD, recognition.kind === 'question'
+            ? t('ui.communityShareSection.bookMatchHold', { title: recognition.match.title })
+            : t('ui.communityShareSection.bookMatchUnchecked'));
     }
 
     // This book's metadata comes from the same read as its scenes: the plugin-wide

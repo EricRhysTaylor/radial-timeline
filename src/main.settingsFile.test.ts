@@ -201,6 +201,69 @@ describe('data.json changed by another computer while this one runs', () => {
         expect(redraws.colours).toHaveBeenCalled();
     });
 
+    /** Two books, the timeline on Chronologue showing book 1, and a Community send stamp. */
+    function viewFile(): string {
+        return JSON.stringify({
+            books: [{ id: 'book-1', title: 'First', sourceFolder: 'Book' }, { id: 'book-2', title: 'Second', sourceFolder: 'Second' }],
+            activeBookId: 'book-1', sourcePath: 'Book', currentMode: 'chronologue', timelineScope: 'book',
+            communityShare: { connection: { status: 'connected', lastSyncedAt: '2026-12-01T10:00:00.000Z' },
+                timelineShares: { 'book-1': { profileId: 'p', enabled: true, lastSentAt: '2026-12-01T10:00:00.000Z', documentRevision: 3 } } },
+        }, null, 2);
+    }
+    /** The other computer's save: this computer's file, as loaded and saved here, with its changes. */
+    function savedElsewhere(files: Map<string, string>, change: (data: Record<string, any>) => void): string { // SAFE: the file is plain JSON
+        const data = JSON.parse(files.get(DATA)!) as Record<string, any>; // SAFE: the file is plain JSON
+        change(data);
+        return JSON.stringify(data, null, 2);
+    }
+
+    it('a mode switch, another book and a send on the other computer load quietly, and this timeline stays where it is', async () => {
+        const files = new Map([[DATA, viewFile()]]);
+        const { plugin, writes, redraws } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });
+        await plugin.loadSettings();
+        writes.length = 0;
+
+        files.set(DATA, savedElsewhere(files, data => {
+            data.currentMode = 'narrative';
+            data.activeBookId = 'book-2';
+            data.sourcePath = 'Second';
+            data.timelineScope = 'saga';
+            data.communityShare.connection.lastSyncedAt = '2026-12-01T11:00:00.000Z';
+            data.communityShare.timelineShares['book-1'].lastSentAt = '2026-12-01T11:00:00.000Z';
+            data.communityShare.timelineShares['book-1'].documentRevision = 4;
+        }));
+        await plugin.onExternalSettingsChange();
+
+        expect(notices.map(n => n.message)).toEqual([]);
+        expect(redraws.timeline).not.toHaveBeenCalled();
+        expect(writes).toEqual([]);
+        // This computer's view.
+        expect(plugin.settings.currentMode).toBe('chronologue');
+        expect(plugin.settings.activeBookId).toBe('book-1');
+        expect(plugin.settings.sourcePath).toBe('Book');
+        expect(plugin.settings.timelineScope).toBe('book');
+        // The other computer's send, so this one doesn't send it again.
+        expect(plugin.settings.communityShare?.connection.lastSyncedAt).toBe('2026-12-01T11:00:00.000Z');
+        expect(plugin.settings.communityShare?.timelineShares?.['book-1'].documentRevision).toBe(4);
+    });
+
+    it('a setting the author changed on the other computer says so, and this timeline still stays where it is', async () => {
+        const files = new Map([[DATA, viewFile()]]);
+        const { plugin, redraws } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });
+        await plugin.loadSettings();
+
+        files.set(DATA, savedElsewhere(files, data => {
+            data.currentMode = 'narrative';
+            data.books[1].title = 'Second, renamed';
+        }));
+        await plugin.onExternalSettingsChange();
+
+        expect(notices.map(n => n.message)).toEqual([elsewhere()]);
+        expect(redraws.timeline).toHaveBeenCalled();
+        expect(plugin.settings.books[1].title).toBe('Second, renamed');
+        expect(plugin.settings.currentMode).toBe('chronologue');
+    });
+
     it('a later save here keeps the other computer’s change', async () => {
         const files = new Map([[DATA, settingsFile('Written here')]]);
         const { plugin } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });

@@ -99,7 +99,7 @@ import { judgeAbsentSettings, type SettingsHold } from './settings/missingSettin
 import { warnIfCommunityNotConnectedHere } from './communityShare/connectionHere';
 import { executeCommandById } from './utils/obsidianInternals';
 import { noticeFragment } from './utils/noticeFragment';
-import { isSameAsLastPersisted, persistedJson, replaceSettingsInPlace } from './settings/externalSettingsChange';
+import { changesAuthorSettings, isSameAsLastPersisted, persistedJson, replaceSettingsInPlace, withViewStateOf } from './settings/externalSettingsChange';
 import { DisposableRegistry } from './core/disposable';
 import { systemFolderPath } from './utils/systemFolder';
 import { syncMainPlotName, toSagaMainPlot } from './utils/mainPlot';
@@ -1631,15 +1631,20 @@ export default class RadialTimelinePlugin extends Plugin {
 
     /**
      * Load the data.json another computer wrote into the settings this plugin
-     * already holds (same object), then redraw what shows them. Says so in a
-     * short Notice. Runs while saves are held (takeExternalSettings): a save
-     * asked for meanwhile runs once the new settings are in.
+     * already holds (same object), keeping this computer's own view (its
+     * timeline mode and book). When a setting the author would notice changed,
+     * redraw what shows them and say so in a short Notice; send stamps and sync
+     * times load quietly. Runs while saves are held (takeExternalSettings): a
+     * save asked for meanwhile runs once the new settings are in.
      */
     private async loadSettingsFromAnotherComputer(read: { kind: 'loaded'; data: Record<string, unknown> }): Promise<void> {
         const live = this.settings;
         const ownPersisted = this.lastPersistedJson;
+        const noticeable = changesAuthorSettings(ownPersisted, read.data);
         try {
-            await this.loadSettings(read);
+            await this.loadSettings({ kind: 'loaded', data: withViewStateOf(live, read.data) });
+            // What this computer last read is the other computer's file, as it arrived.
+            this.lastPersistedJson = persistedJson(read.data);
             this.settings = replaceSettingsInPlace(live, this.settings);
         } catch (error) {
             // A half-loaded object must not be saved over the other computer's file.
@@ -1650,11 +1655,12 @@ export default class RadialTimelinePlugin extends Plugin {
             new Notice(t('ui.main.settingsChangedElsewhereFailed'), 0);
             return;
         }
+        this.communityMailbox?.settingsChanged();
+        this.deskLamps?.settingsChanged();
+        if (!noticeable) return;
         this.searchState.options = readTimelineSearchSettings(this.settings.timelineSearch);
         this.setCSSColorVariables();
         this.sceneTimeHeader?.settingsChanged();
-        this.communityMailbox?.settingsChanged();
-        this.deskLamps?.settingsChanged();
         this.refreshTimelineIfNeeded(null);
         this.settingsTab?.redrawIfOpen();
         new Notice(t('ui.main.settingsChangedElsewhere'), 8000);

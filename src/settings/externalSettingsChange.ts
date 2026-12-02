@@ -17,7 +17,96 @@
  * The settings are loaded into the same object the plugin already holds, so a
  * service that kept a reference to it (SceneDataService, ReleaseNotesService)
  * sees the new values without being told.
+ *
+ * data.json also holds each computer's view (the timeline's mode, the book it
+ * shows) and records the plugin writes as it works (Community send stamps,
+ * sync times). Those are not settings the author changed: this computer keeps
+ * its own view, and an arriving file that differs only in them loads without
+ * a Notice (code review 2026-11-30, item 7).
  */
+
+/**
+ * This computer's view: kept as this computer has it when another computer's
+ * file loads, so a mode switch there never moves the timeline here.
+ * `sourcePath` follows `activeBookId` (loadSettings sets it from the book).
+ */
+export const VIEW_STATE_KEYS = ['currentMode', 'activeBookId', 'timelineScope', 'sourcePath', 'lastSettingsTab'] as const;
+
+/**
+ * Records the plugin writes as it works, not choices the author made: they
+ * load with the rest of the file, without a Notice. Dotted paths into the
+ * settings; `*` stands for every key at that level (each book's record).
+ */
+export const BOOKKEEPING_PATHS: readonly string[] = [
+    'communityShare.connection.lastSyncedAt',
+    'communityShare.connection.lastSyncedPayloadHash',
+    'communityShare.connection.bookListSyncedAt',
+    'communityShare.connection.bookListSyncError',
+    'communityShare.connection.bookListSyncFailedAt',
+    'communityShare.preview',
+    'communityShare.publishHistory',
+    'communityShare.lastError',
+    'communityShare.dailyBackfill',
+    'communityShare.sharingNoticeOwed',
+    'communityShare.timelineShares.*.lastSentHash',
+    'communityShare.timelineShares.*.lastSentAt',
+    'communityShare.timelineShares.*.documentRevision',
+    'communityShare.timelineShares.*.lastError',
+    'communityShare.timelineShares.*.droppedReveals',
+    'communityShare.timelineShares.*.scenesWithoutStableId',
+    'communityShare.timelineShares.*.sceneIdPaths',
+    'communityShare.timelineShares.*.updatesNoticeOwed',
+    'writingSessions.active.lastSeenAt',
+    'writingSessions.active.lastActivityAt',
+];
+
+/** The arriving file with this computer's view in place of the other computer's. */
+export function withViewStateOf(here: object, arriving: Record<string, unknown>): Record<string, unknown> {
+    const kept: Record<string, unknown> = { ...arriving };
+    const view = here as Record<string, unknown>; // SAFE: settings are a plain object; only the view keys are read
+    for (const key of VIEW_STATE_KEYS) {
+        if (view[key] === undefined) delete kept[key];
+        else kept[key] = view[key];
+    }
+    return kept;
+}
+
+function removePath(value: unknown, path: readonly string[]): void {
+    if (!value || typeof value !== 'object' || path.length === 0) return;
+    const record = value as Record<string, unknown>; // SAFE: checked to be an object above
+    const [head, ...rest] = path;
+    const keys = head === '*' ? Object.keys(record) : [head];
+    for (const key of keys) {
+        if (rest.length === 0) delete record[key];
+        else removePath(record[key], rest);
+    }
+}
+
+/** JSON with every object's keys sorted, so two computers' files compare by content, not key order. */
+function canonicalJson(value: unknown): string {
+    return JSON.stringify(value, (_key, item: unknown) => item && typeof item === 'object' && !Array.isArray(item)
+        ? Object.fromEntries(Object.entries(item as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) // SAFE: checked to be a plain object
+        : item);
+}
+
+function settingsPart(data: unknown): string {
+    const copy: unknown = JSON.parse(JSON.stringify(data));
+    if (copy && typeof copy === 'object') {
+        for (const key of VIEW_STATE_KEYS) delete (copy as Record<string, unknown>)[key]; // SAFE: checked to be an object
+        for (const path of BOOKKEEPING_PATHS) removePath(copy, path.split('.'));
+    }
+    return canonicalJson(copy);
+}
+
+/**
+ * True when the arriving file changes a setting the author would notice:
+ * anything besides the view and the bookkeeping. `lastPersisted` is the file
+ * as this computer last wrote or loaded it; without one, every change counts.
+ */
+export function changesAuthorSettings(lastPersisted: string | null, arriving: unknown): boolean {
+    if (lastPersisted === null) return true;
+    return settingsPart(JSON.parse(lastPersisted)) !== settingsPart(arriving);
+}
 
 /** The text this computer last wrote to, or read from, data.json, for comparing. */
 export function persistedJson(data: unknown): string {

@@ -9,6 +9,11 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('./communityShare/communityShareClient', async importOriginal => ({
+    ...await importOriginal<typeof import('./communityShare/communityShareClient')>(),
+    syncCommunityProjectsIfConnected: vi.fn(async () => undefined),
+}));
+
 const notices: Array<{ message: unknown; timeout?: number; hidden: boolean }> = [];
 
 vi.mock('../tests/mocks/obsidian.ts', async importOriginal => {
@@ -47,6 +52,7 @@ function fakeFragment() {
 }
 
 import RadialTimelinePlugin from './main';
+import { syncCommunityProjectsIfConnected } from './communityShare/communityShareClient';
 import { t } from './i18n';
 
 const DATA = '.obsidian/plugins/radial-timeline/data.json';
@@ -182,6 +188,23 @@ describe('a missing data.json in a vault that has never used Radial Timeline', (
  */
 describe('data.json changed by another computer while this one runs', () => {
     const elsewhere = () => t('ui.main.settingsChangedElsewhere');
+
+    it('starts book sync immediately when the paired connection arrives with the vault settings', async () => {
+        const connectionId = '0b4f1d0e-6a1c-4d55-9a37-1f3c9d2e7a10';
+        const files = new Map([[DATA, settingsFile('Written here')]]);
+        const { plugin } = makePlugin(files, new Set(['Radial Timeline']));
+        Object.assign(plugin.app, { loadLocalStorage: () => ({ connectionId, checkedIn: true }) });
+        vi.mocked(syncCommunityProjectsIfConnected).mockClear();
+        await plugin.loadSettings();
+        files.set(DATA, JSON.stringify({
+            ...JSON.parse(settingsFile('Written elsewhere')),
+            communityShare: { connection: { status: 'connected', connectionId } },
+        }));
+
+        await plugin.onExternalSettingsChange();
+
+        expect(syncCommunityProjectsIfConnected).toHaveBeenCalledExactlyOnceWith(plugin);
+    });
 
     it('loads it into the same settings object, redraws, says so, and saves nothing', async () => {
         const files = new Map([[DATA, settingsFile('Written here')]]);

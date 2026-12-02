@@ -5,6 +5,7 @@ import { COMMUNITY_UUID_RE } from './communityShareSettings';
 
 export const CONNECTION_SECRET_ID = 'rt.community-share.connection-secret';
 const DEVICE_PAIRING_STORAGE = `${CONNECTION_SECRET_ID}.device-pairing`;
+const DEVICE_KEY_PREFIX = CONNECTION_SECRET_ID.replace('.connection-secret', '.device').replace(/\./g, '-');
 
 export interface DevicePairing {
     connectionId: string;
@@ -31,7 +32,9 @@ export function clearDevicePairing(app: App, connectionId: string | undefined): 
 }
 
 export function devicePairingSecretId(connectionId: string): string {
-    return `${CONNECTION_SECRET_ID}.${connectionId.toLowerCase()}`;
+    // Obsidian accepts at most 64 characters in a secret ID. Use the short
+    // environment-specific prefix so the full connection UUID fits.
+    return `${DEVICE_KEY_PREFIX}-${connectionId.toLowerCase()}`;
 }
 
 /** Use this vault's device key once the same connection arrives with its book settings. */

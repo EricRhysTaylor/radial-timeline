@@ -73,7 +73,7 @@ import type { AIProviderId } from './ai/types';
 import { migrateAuthorProgressSettings } from './authorProgress/authorProgressConfig';
 import { sanitizePublishStageColors, sanitizeSubplotColors } from './utils/cssColorSafety';
 import { sanitizeStoredHeroPatterns } from './renderer/components/heroPatternValidator';
-import { scheduleCommunityProjectSync, cancelPendingCommunityProjectSync } from './communityShare/communityShareClient';
+import { scheduleCommunityProjectSync, cancelPendingCommunityProjectSync, syncCommunityProjectsIfConnected } from './communityShare/communityShareClient';
 import { devicePairing } from './communityShare/devicePairing';
 import { COMMUNITY_AUTO_SYNC_INTERVAL_MS, CommunityMailbox } from './communityShare/communityMailbox';
 import { DeskLamps } from './communityShare/deskLamps';
@@ -1628,7 +1628,9 @@ export default class RadialTimelinePlugin extends Plugin {
         const connection = this.settings.communityShare?.connection;
         if (connection?.status === 'connected' && connection.connectionId !== previousConnection
             && connection.connectionId === devicePairing(this.app)?.connectionId) {
-            void scheduleCommunityProjectSync(this);
+            // A paired computer can send its first book list as soon as it has
+            // the vault's settings, even during the startup sync cooldown.
+            void syncCommunityProjectsIfConnected(this);
         }
         new Notice(t('ui.main.settingsChangedElsewhere'), 8000);
         if (this.saveDeferredByReload) {

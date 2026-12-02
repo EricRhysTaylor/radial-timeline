@@ -204,6 +204,21 @@ describe('writing a book from Community', () => {
         expect(sent).toEqual([drafts, drafts]);
     });
 
+    it('Continue names the plan\'s newer draft revisions for the notes still to write', async () => {
+        const w = world();
+        const sent: Array<readonly unknown[]> = [];
+        const done = w.deps.server.done;
+        w.deps.server.done = async (transferId, body) => { sent.push(body.drafts); return done(transferId, body); };
+        // The app closes once the first note is written and recorded.
+        w.closeAppOnPut = record => Object.keys(record.notes).length === 2;
+        const first = [{ sceneId: 'scn_0a1b2c3d', revision: 1 }, { sceneId: 'scn_0a1b2c3f', revision: 2 }];
+        await expect(runBookTransfer(w.deps, start({ drafts: first }))).rejects.toThrow('The app closed.');
+        // The author edited both drafts on Community before choosing Continue.
+        const plan = [{ sceneId: 'scn_0a1b2c3d', revision: 3 }, { sceneId: 'scn_0a1b2c3f', revision: 7 }];
+        expect(await runBookTransfer(w.deps, start({ drafts: plan }))).toMatchObject({ kind: 'done' });
+        expect(sent).toEqual([[{ sceneId: 'scn_0a1b2c3d', revision: 1 }, { sceneId: 'scn_0a1b2c3f', revision: 7 }]]);
+    });
+
     it('a second run of the same book while the first is writing writes nothing', async () => {
         const w = world();
         let release: () => void = () => undefined;

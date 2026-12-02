@@ -211,6 +211,16 @@ async function runOnce(
         await store.put(transferId, record);
     }
 
+    if (record.phase === 'writing' && start.drafts) {
+        // Continue reads the plan again, and a draft may have moved on since
+        // the first run. The notes still to write carry the plan's revisions.
+        const drafts = draftsCarried(record, start.drafts);
+        if (JSON.stringify(drafts) !== JSON.stringify(record.drafts)) {
+            record = { ...record, drafts };
+            await store.put(transferId, record);
+        }
+    }
+
     if (record.phase === 'writing') {
         const notes = start.notes;
         if (!notes) throw new Error('A transfer still writing needs its planned notes.');
@@ -230,6 +240,16 @@ async function runOnce(
     if (duplicate) return { kind: 'stopped', message: duplicate };
 
     return tellCommunity(deps, transferId, record, start.notes, onProgress);
+}
+
+/**
+ * The drafts the book's notes carry: a note already written keeps the revision
+ * it was written with; every other note takes the plan's.
+ */
+function draftsCarried(record: CommunityBookTransferRecord, planned: readonly TransferDraftWritten[]): CommunityBookTransferRecord['drafts'] {
+    const written = (draft: TransferDraftWritten) => Boolean(record.notes[draft.sceneId]);
+    return [...record.drafts.filter(written), ...planned.filter(draft => !written(draft))]
+        .map(draft => ({ sceneId: draft.sceneId, revision: draft.revision }));
 }
 
 /**

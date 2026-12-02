@@ -80,6 +80,16 @@ button.ert-time-marker {
 button.ert-time-marker:hover { background: var(--background-modifier-hover); }
 button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-accent); }
 .ert-time-key { justify-self: end; white-space: nowrap; color: var(--ert-time-color); }
+/* A time phrase's own tick, on the line where the phrase is, between its key and its clock (Eric, 2026-12-01).
+   In the key's color and wider than a narration tick, so it reads apart from the paragraph's tick. */
+.ert-time-key-tick {
+    justify-self: start;
+    margin-left: 6px;
+    width: 12px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--ert-time-color);
+}
 .ert-time-excluded .ert-time-key { text-decoration: line-through; }
 .ert-time-clock { white-space: nowrap; text-align: start; color: var(--text-normal); }
 .ert-time-clock.is-estimated { color: var(--text-muted); }

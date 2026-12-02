@@ -142,7 +142,8 @@ export function createTimeKey(doc: Document, cue: ResolvedCue, open: () => void,
             : t(cue.clockEstimated ? 'sceneTime.ruler.estimatedStoryClock' : 'sceneTime.ruler.storyClock', { clock: cue.clockLabel })}`;
     setTooltip(button, `“${cue.quote}” · ${cueDescription(cue)}${clockNote} · ${t('sceneTime.ruler.clickToReview')}`);
     button.createSpan({ cls: 'ert-time-key', text: cueMarkerLabel(cue) ?? '?' });
-    button.createSpan({ cls: 'ert-time-key-gap' });
+    // The phrase's own tick, on its line, between the key and the clock (Eric, 2026-12-01).
+    button.createSpan({ cls: 'ert-time-key-tick' });
     const clock = button.createSpan({ cls: 'ert-time-clock', text: keyClock(cue) });
     clock.toggleClass('is-estimated', !!cue.clockEstimated);
     clock.toggleClass('is-back', backward);

@@ -74,6 +74,28 @@ Front & back matter Book Pages can be included, and the export cleanup toggles (
 
 Pages are US Letter with 1" margins, and Word opens the file as a current document rather than in Compatibility Mode. A scene break written as `---` or `***` becomes a centered `#`.
 
+### Title page
+
+Every Word export opens with a title page. Your contact details go top left and the word count top right. The title and author sit in the middle. Type your contact details under **Settings → Publish → Word title page**, one line each: your name, address, phone and email. They print as you type them.
+
+### Scenes in Word
+
+In the export window, with **Word** chosen, **Scenes in Word** sets how each scene begins:
+
+- **Scene numbers:** each scene starts with a heading like "Scene 12", the number in its filename. Word's Navigation Pane lists every scene.
+- **# between scenes:** a centered `#` goes between scenes, the standard manuscript format.
+- **Number and title:** each scene starts with its number and title.
+- **Title:** each scene starts with its title. Pick this when your scene titles are written for readers.
+- **Automatic:** a book with chapters gets a `#` between scenes. A book without chapters, or with chapter headings turned off, gets scene numbers.
+
+### Chapter and part headings
+
+With **Chapter and part headings** on, each chapter starts a new page with its heading. Turn it off to leave chapters out, for example while you're still deciding where they break. A Prologue or Epilogue keeps its heading. Turn it back on before you send a finished manuscript.
+
+### Scene numbering check
+
+Exports use the numbers in your scene filenames as they are. With **Word** chosen, the export window lists anything odd in them: a decimal number, scenes with no number, two scenes with one number, a first number other than 1, a gap, or a scene out of book order. **Renumber now** fixes the numbers.
+
 If you write scenes with a single return between paragraphs, turn on **Every line is a paragraph**: each line break then starts a new indented paragraph, in Word and PDF. Leave it off for hard-wrapped text.
 
 ### Author queries as Word comments

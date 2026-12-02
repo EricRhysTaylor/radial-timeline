@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { t } from '../i18n';
 import { CommunityShareError } from './communityShareClient';
 import { obsidianBookTransferDeps, runBookTransfer, settleUnreadableTransfer, type BookTransferDeps, type BookTransferStart } from './bookTransferWriter';
 import type { PlannedSceneNote } from './bookTransferPlan';
@@ -49,6 +50,8 @@ interface World {
     registered: CommunityBookTransferRecord[];
     /** What Book Manager says against the folder becoming a book (a book added since the preview overlaps it). */
     registerProblem: string | null;
+    /** Settings saves are held: this vault's settings file is missing or unreadable. */
+    settingsHeld?: boolean;
     /** Make the next plugin-data save throw, as if the app closed there. */
     closeAppOnPut?: (record: CommunityBookTransferRecord) => boolean;
 }
@@ -121,6 +124,7 @@ function world(folders: string[] = ['Books']): World {
             w.registered.push(record);
         },
         registered: record => w.registered.some(book => book.bookId === record.bookId),
+        settingsHeld: () => w.settingsHeld === true,
         now: () => '2026-11-21T12:00:00Z',
     };
     return w;
@@ -129,6 +133,15 @@ function world(folders: string[] = ['Books']): World {
 const insideFolder = (path: string) => path === FOLDER || path.startsWith(`${FOLDER}/`);
 
 describe('writing a book from Community', () => {
+    it('while settings saves are held, writes nothing and says why', async () => {
+        const w = world();
+        w.settingsHeld = true;
+        const outcome = await runBookTransfer(w.deps, start());
+        expect(outcome).toEqual({ kind: 'stopped', message: t('ui.bookFromCommunity.settingsHeld') });
+        expect(w.log).toEqual([]);
+        expect(w.records.size).toBe(0);
+    });
+
     it('saves its record first, writes one note per scene in a new folder, checks, tells Community, then registers', async () => {
         const w = world();
         const outcome = await runBookTransfer(w.deps, start());

@@ -97,6 +97,12 @@ export interface BookTransferDeps {
     register(record: CommunityBookTransferRecord): Promise<void>;
     /** Whether Book Manager already holds the record's book, under its book id. */
     registered(record: CommunityBookTransferRecord): boolean;
+    /**
+     * True while settings saves are held (this vault's settings file is
+     * missing or unreadable). The record and the new book would be lost on
+     * reload, after Community had been told, so nothing runs.
+     */
+    settingsHeld(): boolean;
     now(): string;
 }
 
@@ -155,6 +161,7 @@ export async function runBookTransfer(
     onProgress: (progress: BookTransferProgress) => void = () => undefined
 ): Promise<BookTransferOutcome> {
     const transferId = start.transferId.toLowerCase();
+    if (deps.settingsHeld()) return { kind: 'stopped', message: t('ui.bookFromCommunity.settingsHeld') };
     if (writing.has(transferId)) return { kind: 'stopped', message: t('ui.bookFromCommunity.alreadyWriting') };
     writing.add(transferId);
     try {
@@ -587,6 +594,7 @@ export function obsidianBookTransferDeps(plugin: RadialTimelinePlugin): BookTran
         },
         register: record => registerTransferredBook(plugin, record),
         registered: record => (plugin.settings.books ?? []).some(book => book.id === record.bookId), // SAFE: a vault with no books holds none
+        settingsHeld: () => plugin.isSettingsPersistenceBlocked(),
         now: () => new Date().toISOString(),
     };
 }

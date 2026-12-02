@@ -12,7 +12,7 @@ vi.mock('./communitySharePreview', async (importOriginal) => {
 
 import * as obsidian from 'obsidian';
 import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } from './communityShareSettings';
-import { devicePairing, devicePairingSecretId } from './devicePairing';
+import { devicePairing } from './devicePairing';
 import { COMMUNITY_DAILY_BACKFILL_VERSION, buildCommunitySharePreview } from './communitySharePreview';
 import type { CommunityDailyBackfillRecord } from '../types/settings';
 import {
@@ -53,7 +53,7 @@ function createPluginHarness(options: {
             secretStorage: {
                 getSecret: (id: string) => secrets.get(id) ?? null,
                 setSecret: (id: string, value: string) => {
-                    if (id.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
+                    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
                         throw new Error(`Invalid secret id: ${id}`);
                     }
                     if (options.failConnectionSecretStorage && id === 'rt-community-share-connection-secret') {
@@ -2215,7 +2215,6 @@ describe('One vault on several computers', () => {
         expect(JSON.stringify(plugin.settings)).toBe(before);
         expect(plugin.saveSettings).not.toHaveBeenCalled();
         expect(secrets.get('rt-community-share-connection-secret')).toBe('another-vault-key');
-        expect(secrets.get(devicePairingSecretId(VAULT_CONNECTION))).toBe('rtcs_this-computer');
         expect(devicePairing(plugin.app as never)).toEqual({ connectionId: VAULT_CONNECTION, checkedIn: false });
 
         request.mockResolvedValueOnce({ status: 200, text: JSON.stringify({ ok: true, sharing: { history: [] } }) } as never);

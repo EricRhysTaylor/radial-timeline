@@ -17,11 +17,12 @@
 import { Notice, type App } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
-import { getSecret, isSecretStorageAvailable } from '../ai/credentials/secretStorage';
+import { isSecretStorageAvailable } from '../ai/credentials/secretStorage';
 import { openSettingsTab } from '../utils/obsidianInternals';
 import { noticeFragment } from '../utils/noticeFragment';
 import type { CommunityShareSettings } from '../types/settings';
 import { hasCommunityConnection, normalizeCommunityShareSettings } from './communityShareSettings';
+import { readCommunityConnectionKey } from './devicePairing';
 
 export type CommunityConnectionHere =
     /** The vault holds no Community connection. */
@@ -36,7 +37,7 @@ export type CommunityConnectionHere =
 export async function checkCommunityConnectionHere(app: App, share: CommunityShareSettings): Promise<CommunityConnectionHere> {
     if (!hasCommunityConnection(share)) return 'no_connection';
     if (!isSecretStorageAvailable(app)) return 'secret_storage_unavailable';
-    return await getSecret(app, share.connection.secretId) ? 'connected_here' : 'key_missing_here';
+    return await readCommunityConnectionKey(app, share.connection) ? 'connected_here' : 'key_missing_here';
 }
 
 /** Open Settings on the Community tab (the tab is set again once the pane has opened). */

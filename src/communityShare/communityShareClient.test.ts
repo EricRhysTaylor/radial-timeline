@@ -12,12 +12,14 @@ vi.mock('./communitySharePreview', async (importOriginal) => {
 
 import * as obsidian from 'obsidian';
 import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } from './communityShareSettings';
+import { devicePairing } from './devicePairing';
 import { COMMUNITY_DAILY_BACKFILL_VERSION, buildCommunitySharePreview } from './communitySharePreview';
 import type { CommunityDailyBackfillRecord } from '../types/settings';
 import {
     answeredRevision,
     beginCommunitySharing,
     canPostSessionsToFeed,
+    checkCommunityComputer,
     connectedVaultConnectionId,
     isThisComputersKeyProblem,
     confirmCommunityShareActivation,
@@ -42,9 +44,12 @@ function createPluginHarness(options: {
     poisonConnectionSecretValue?: string;
 } = {}) {
     const secrets = new Map<string, string>();
+    const local = new Map<string, unknown>();
     const plugin = {
         manifest: { version: '7.3.2' },
         app: {
+            loadLocalStorage: (key: string) => local.get(key),
+            saveLocalStorage: (key: string, value: unknown) => local.set(key, value),
             secretStorage: {
                 getSecret: (id: string) => secrets.get(id) ?? null,
                 setSecret: (id: string, value: string) => {
@@ -2196,6 +2201,41 @@ describe('One vault on several computers', () => {
 
         const body = JSON.parse((request.mock.calls[0]?.[0] as { body: string }).body) as Record<string, unknown>;
         expect(body).not.toHaveProperty('vault_connection_id');
+        expect(body).not.toHaveProperty('confirm_unlinked_vault');
+    });
+
+    it('pairs and checks in before the vault settings arrive, then syncs with the same key once they do', async () => {
+        const { plugin, secrets } = createPluginHarness();
+        secrets.set('rt-community-share-connection-secret', 'another-vault-key');
+        const before = JSON.stringify(plugin.settings);
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValueOnce(confirmAnswer(true));
+        await confirmCommunityShareActivation(plugin as never, 'activation-token-from-website', true);
+        expect(JSON.parse((request.mock.calls[0][0] as { body: string }).body)).toMatchObject({ confirm_unlinked_vault: true });
+        expect(JSON.stringify(plugin.settings)).toBe(before);
+        expect(plugin.saveSettings).not.toHaveBeenCalled();
+        expect(secrets.get('rt-community-share-connection-secret')).toBe('another-vault-key');
+        expect(devicePairing(plugin.app as never)).toEqual({ connectionId: VAULT_CONNECTION, checkedIn: false });
+
+        request.mockResolvedValueOnce({ status: 200, text: JSON.stringify({ ok: true, sharing: { history: [] } }) } as never);
+        await checkCommunityComputer(plugin as never, VAULT_CONNECTION);
+        expect(devicePairing(plugin.app as never)?.checkedIn).toBe(true);
+        expect(request.mock.calls[1][0]).toMatchObject({ url: expect.stringMatching(/community-share-context$/) });
+        expect(JSON.parse((request.mock.calls[1][0] as { body: string }).body)).toEqual({
+            action: 'history', connection_id: VAULT_CONNECTION, current_secret: 'rtcs_this-computer'
+        });
+        await syncCommunityProjectsIfConnected(plugin as never);
+        expect(request).toHaveBeenCalledTimes(2);
+
+        plugin.settings.communityShare = normalizeCommunityShareSettings({
+            ...connectedHarness().plugin.settings.communityShare, sharingPaused: false
+        });
+        const project = { id: 'project-1', book_key: 'book-1', title: 'Book 1', visibility: 'private' };
+        request.mockResolvedValueOnce({ status: 200, text: JSON.stringify({ ok: true, projects: [project], created: 0, updated: 1 }) } as never);
+        expect((await syncCommunityProjects(plugin as never)).projects).toEqual([project]);
+        expect(request.mock.calls[2][0]).toMatchObject({ url: expect.stringMatching(/community-project-sync$/) });
+        const body = JSON.parse((request.mock.calls[2][0] as { body: string }).body);
+        expect(body).toMatchObject({ connection_id: VAULT_CONNECTION, current_secret: 'rtcs_this-computer', projects: [{ book_key: 'book-1' }] });
     });
 
     it('a computer added to the vault keeps the vault\'s settings as they are and stores only its key', async () => {

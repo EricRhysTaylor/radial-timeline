@@ -188,6 +188,15 @@ describe('Pick your vault: the requests', () => {
         expect(typeof body.plugin_installation_id_hash).toBe('string');
     });
 
+    it('any other invalid request is shown, and nothing is used', async () => {
+        const { plugin } = harness({ connected: VAULT_A });
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl')
+            .mockResolvedValueOnce(answer(400, { error: { code: 'invalid_request', message: 'scene_ids must be an array of scene IDs.' } }));
+        await expect(connectWithCode(plugin as never, TOKEN, async () => VAULT_A)).rejects.toThrow('scene_ids must be an array');
+        expect(request).toHaveBeenCalledTimes(1);
+    });
+
     it('a refused look stops before anything is used, in Community\'s words', async () => {
         const { plugin } = harness();
         vi.clearAllMocks();

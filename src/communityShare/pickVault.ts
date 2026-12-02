@@ -150,6 +150,13 @@ export function orderedVaults(look: VaultLook): VaultChoice[] {
  * the code. `ask` shows the question and answers the picked connection id,
  * 'new' for "A new vault", or null when the author closed it (nothing used).
  */
+/** The old server's refusal of a look: its own words, which start with the missing field's name. */
+const OLD_SERVER_REFUSAL = 'plugin_installation_id_hash is required';
+
+function isOldServerRefusal(error: unknown): boolean {
+    return error instanceof CommunityShareError && error.code === 'invalid_request' && error.message.startsWith(OLD_SERVER_REFUSAL);
+}
+
 export async function connectWithCode(
     plugin: RadialTimelinePlugin,
     activationToken: string,
@@ -160,10 +167,11 @@ export async function connectWithCode(
         look = await lookAtVaults(plugin, activationToken);
     } catch (error) {
         // A Community from before Pick your vault has no look: it refuses the
-        // request (invalid_request) before touching the code. The code then
-        // connects as it always has. Remove once the platform change is live
-        // everywhere this plugin version runs.
-        if (error instanceof CommunityShareError && error.code === 'invalid_request') {
+        // request for its missing installation hash before touching the code.
+        // The code then connects as it always has. Any other refusal is shown.
+        // Remove once the platform change is live everywhere this plugin
+        // version runs.
+        if (isOldServerRefusal(error)) {
             return confirmCommunityShareActivation(plugin, activationToken);
         }
         throw error;

@@ -16,7 +16,6 @@ import {
     CommunityShareError,
     beginCommunitySharing,
     commitCommunityShare,
-    confirmCommunityShareActivation,
     syncCommunityProjectsIfConnected,
     disconnectCommunityShare,
     fetchCommunityShareContext,
@@ -45,6 +44,9 @@ import { fitSelectToSelectedLabel } from '../selectSizing';
 import { t, tCount } from '../../i18n';
 import { docsUrl } from '../../utils/docsUrl';
 import { getSecret } from '../../ai/credentials/secretStorage';
+import { connectWithCode } from '../../communityShare/pickVault';
+import { pickVaultWithModal } from '../../modals/VaultPickerModal';
+import { answerSameBook, declineBookMatch, openBookMatches } from '../../communityShare/bookRecognition';
 
 export interface CommunityShareSectionProps {
     app: App;
@@ -504,14 +506,29 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                         button.setDisabled(true);
                         button.setButtonText(t('ui.communityShareSection.connectingButton'));
                         try {
-                            const result = await confirmCommunityShareActivation(plugin, tokenValue);
-                            new Notice(result.project_id === null
+                            // Pick your vault: join the vault these settings
+                            // name, or ask which one this is.
+                            const result = await connectWithCode(plugin, tokenValue, look => pickVaultWithModal(plugin.app, look));
+                            if (!result) {
+                                button.setButtonText(t('ui.communityShareSection.connectButton'));
+                                button.setDisabled(tokenValue.length < 16);
+                                return;
+                            }
+                            new Notice(result.added_computer === true
+                                ? t('ui.communityShareSection.joinedVaultNotice')
+                                : result.project_id === null
                                 ? t('ui.communityShareSection.connectedProfileNotice')
                                 : t('ui.communityShareSection.connectedProjectNotice', { project: result.project_title || t('ui.communityShareSection.yourWebsiteProject') })); // SAFE: UX label for a bound project whose title the server left blank
                             // Sync the vault's books right away so a connection
                             // activated without a book binds now, not on the next
                             // plugin load. Fire-and-forget: failures only log.
-                            void syncCommunityProjectsIfConnected(plugin);
+                            // The section is drawn again once the books have
+                            // synced, so a "Same book?" question shows at once.
+                            void syncCommunityProjectsIfConnected(plugin).finally(() => {
+                                if (!containerEl.isConnected) return;
+                                containerEl.empty();
+                                renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
+                            });
                             containerEl.empty();
                             renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
                         } catch (error) {
@@ -533,6 +550,10 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
     };
 
     if (isConnected) {
+        renderBookMatchQuestions(activationSection, plugin, () => {
+            containerEl.empty();
+            renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
+        });
         const connectedAt = settings.connection.connectedAt ? formatCommunityDate(settings.connection.connectedAt) : '';
         // Connection: the link, Replace connection and Disconnect together.
         const statusRow = new Setting(activationSection)
@@ -1024,4 +1045,41 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
         }
     }
     renderCommunityBookFromCommunityBlock({ plugin, viewEl: containerEl, containerEl: section, rerender });
+}
+
+/**
+ * "Is this <book> on Community?" for each book Community holds under an older
+ * key (bookRecognition.ts). Yes joins the two; No keeps them apart.
+ */
+function renderBookMatchQuestions(targetEl: HTMLElement, plugin: RadialTimelinePlugin, redraw: () => void): void {
+    for (const match of openBookMatches(plugin)) {
+        const local = (plugin.settings.books ?? []).find(book => book.id === match.key); // SAFE: no books configured means no question to show
+        const row = new Setting(targetEl)
+            .setName(t('ui.communityShareSection.bookMatchQuestion', { title: match.title }))
+            .setDesc(t('ui.communityShareSection.bookMatchDesc', {
+                matched: String(match.matched),
+                total: String(match.total),
+                book: local?.title || match.title
+            }));
+        row.settingEl.addClass('ert-book-match');
+        row.addButton(button => button
+            .setButtonText(t('ui.communityShareSection.bookMatchNo'))
+            .onClick(() => {
+                declineBookMatch(plugin, match);
+                redraw();
+            }));
+        row.addButton(button => button
+            .setButtonText(t('ui.communityShareSection.bookMatchYes'))
+            .setCta()
+            .onClick(async () => {
+                button.setDisabled(true);
+                try {
+                    const title = await answerSameBook(plugin, match);
+                    new Notice(t('ui.communityShareSection.bookMatchJoined', { title }));
+                } catch (error) {
+                    new Notice(error instanceof CommunityShareError ? error.message : t('ui.communityShareSection.bookJoinFailed'));
+                }
+                redraw();
+            }));
+    }
 }

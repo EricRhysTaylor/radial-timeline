@@ -1,6 +1,7 @@
 import { isTimelinePreviewDocument, type TimelinePreviewDocument } from './timelinePreview';
 import { SCENE_AUTHOR_AGREEMENT_VERSION } from './sceneAgreement';
-import { apiVersion, normalizePath, Platform, requestUrl } from 'obsidian';
+import { apiVersion, normalizePath, Notice, Platform, requestUrl } from 'obsidian';
+import { checkBookRecognitionQuietly, openBookMatchFor } from './bookRecognition';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { deleteSecret, getSecret, isSecretStorageAvailable, setSecret } from '../ai/credentials/secretStorage';
@@ -178,7 +179,7 @@ function clientPlatform(): 'macos' | 'windows' | 'linux' | 'ios' | 'android' | n
  * when it sent them and `failure` otherwise; a 2xx body that fails `isSuccess`
  * is an invalid_response. Callers check consent (assertStillSendable) first.
  */
-async function postCommunityFunction<T>(
+export async function postCommunityFunction<T>(
     plugin: RadialTimelinePlugin,
     endpoint: string,
     body: Record<string, unknown>,
@@ -415,9 +416,16 @@ async function cleanupUnstoredConnection(plugin: RadialTimelinePlugin, connectio
     }
 }
 
+/**
+ * Use a code from My Share. With `joinConnectionId` (Pick your vault: the
+ * vault the author picked, or the one this vault's settings name), this
+ * computer joins that vault with its own key and the vault's other computers
+ * keep theirs. Without it, the code connects the vault as before.
+ */
 export async function confirmCommunityShareActivation(
     plugin: RadialTimelinePlugin,
-    activationToken: string
+    activationToken: string,
+    options: { joinConnectionId?: string } = {}
 ): Promise<ActivationConfirmSuccess> {
     const token = activationToken.trim();
     if (token.length < 16) {
@@ -433,6 +441,12 @@ export async function confirmCommunityShareActivation(
     // When the code is for that very connection, Community adds this computer
     // to the vault and the vault's other computers stay connected.
     const vaultConnectionId = connectedVaultConnectionId(normalizeCommunityShareSettings(plugin.settings.communityShare));
+    const join = options.joinConnectionId;
+    // Community refuses a join that names another vault than the one these
+    // settings name. The vault's own connection is sent only when it is the
+    // one joined; a picked vault replaces a connection Community no longer
+    // lists as live.
+    const namedVault = join ? (vaultConnectionId === join ? join : null) : vaultConnectionId;
     const parsed = await postCommunityFunction(
         plugin,
         'community-activation-confirm',
@@ -448,7 +462,8 @@ export async function confirmCommunityShareActivation(
             // and refuses it (every key as it was) when this computer doesn't
             // have the vault's settings yet.
             supports_add_computer: true,
-            ...(vaultConnectionId ? { vault_connection_id: vaultConnectionId } : {})
+            ...(join ? { supports_pick_vault: true, join_connection_id: join } : {}),
+            ...(namedVault ? { vault_connection_id: namedVault } : {})
         },
         isActivationConfirmSuccess,
         { code: 'activation_failed', message: t('ui.communityShareClient.activationFailed') },
@@ -757,7 +772,7 @@ function assertStillSendable(plugin: RadialTimelinePlugin, expected: CommunitySh
  * `requireBoundProject`. `anyLevel` (Desk Lamps and the Mailbox read) accepts
  * a connection at every sharing level, Private included.
  */
-async function requireActiveConnection(plugin: RadialTimelinePlugin, anyLevel = false): Promise<{
+export async function requireActiveConnection(plugin: RadialTimelinePlugin, anyLevel = false): Promise<{
     connectionId: string;
     currentSecret: string;
     connection: CommunityShareConnectionSettings;
@@ -1205,6 +1220,9 @@ export async function syncCommunityProjectsIfConnected(plugin: RadialTimelinePlu
         console.warn('Community project sync skipped:', error instanceof Error ? error.message : error);
         return;
     }
+    // A book Community holds under an older key is asked about before any
+    // timeline goes (bookRecognition.ts).
+    await checkBookRecognitionQuietly(plugin, text => new Notice(text, 12000));
     // The load-time sync runs before the vault is indexed, and a partial read
     // would drop the reveals of every scene it missed. The 20 s kickoff in
     // main.ts covers that first send.
@@ -1947,6 +1965,13 @@ async function pushTimeline(plugin: RadialTimelinePlugin, book: BookProfile, cre
         throw new CommunityShareError(TIMELINE_SCAN_HELD, t(hold.kind === 'folder'
             ? 'ui.communityShareClient.timelineFolderMissing'
             : 'ui.communityShareClient.timelineStillReading'));
+    }
+    // "Is this <book> on Community?" is waiting: a timeline now would give the
+    // new card a history, and Community could no longer join it to the
+    // original (bookRecognition.ts). Held like a book still being read.
+    const question = openBookMatchFor(plugin, book.id);
+    if (question) {
+        throw new CommunityShareError(TIMELINE_SCAN_HELD, t('ui.communityShareSection.bookMatchHold', { title: question.title }));
     }
 
     // This book's metadata comes from the same read as its scenes: the plugin-wide

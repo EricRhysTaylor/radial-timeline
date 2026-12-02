@@ -2755,3 +2755,42 @@
 }
 
 .ert-bookFromCommunity__progress:empty { display: none; }
+
+/* Which vault is this? (modals/VaultPickerModal.ts) */
+.ert-vault-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 12px 0 4px;
+}
+.ert-vault-picker__row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    height: auto;
+    padding: 10px 12px;
+    text-align: left;
+    white-space: normal;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-m);
+    background: var(--background-primary);
+    box-shadow: none;
+    cursor: pointer;
+}
+.ert-vault-picker__row:hover {
+    background: var(--background-modifier-hover);
+}
+.ert-vault-picker__row.is-chosen {
+    border-color: var(--interactive-accent);
+    box-shadow: 0 0 0 1px var(--interactive-accent);
+}
+.ert-vault-picker__title {
+    font-weight: var(--font-semibold);
+    color: var(--text-normal);
+}
+.ert-vault-picker__detail {
+    font-size: var(--font-ui-small);
+    color: var(--text-muted);
+}

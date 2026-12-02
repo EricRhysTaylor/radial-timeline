@@ -1,0 +1,244 @@
+import { describe, expect, it, vi } from 'vitest';
+
+// obsidian is the shared test mock (tests/mocks/obsidian.ts); each test routes requestUrl itself.
+import * as obsidian from 'obsidian';
+import { buildDefaultCommunityShareSettings } from './communityShareSettings';
+import { connectWithCode, decideVault, orderedVaults, vaultBookSceneIds, vaultChoiceLabel, type VaultLook } from './pickVault';
+import { answerSameBook, checkBookRecognition, declineBookMatch, openBookMatchFor, openBookMatches } from './bookRecognition';
+
+const VAULT_A = '77777777-7777-4777-8777-777777777777';
+const VAULT_B = '88888888-8888-4888-8888-888888888888';
+const ORIGINAL = 'aaaaaaaa-0000-4000-8000-000000000001';
+const TOKEN = 'activation-token-from-website';
+
+function harness(options: { connected?: string } = {}) {
+    const secrets = new Map<string, string>();
+    const local = new Map<string, unknown>();
+    const communityShare = buildDefaultCommunityShareSettings();
+    if (options.connected) {
+        communityShare.enabled = true;
+        communityShare.connection = {
+            status: 'connected', connectionId: options.connected, profileId: 'profile-1', projectId: null,
+            secretId: 'rt.community-share.connection-secret'
+        } as never;
+        secrets.set('rt-community-share-connection-secret', 'rtcs_this-computer-secret');
+    }
+    const plugin = {
+        manifest: { version: '8.7.0' },
+        app: {
+            secretStorage: {
+                getSecret: (id: string) => secrets.get(id) ?? null,
+                setSecret: (id: string, value: string) => { secrets.set(id, value); },
+                deleteSecret: (id: string) => { secrets.delete(id); },
+                listSecrets: () => Array.from(secrets.keys())
+            },
+            loadLocalStorage: (key: string) => local.get(key) ?? null,
+            saveLocalStorage: (key: string, value: unknown) => { local.set(key, value); },
+            workspace: { layoutReady: true }
+        },
+        settings: {
+            activeBookId: 'new-key-1',
+            books: [
+                { id: 'new-key-1', title: 'Book 1 Shail + Trisan', sourceFolder: 'Book 1' },
+                { id: 'key-2', title: 'Book 2 Saturn & Jupiter', sourceFolder: 'Book 2' },
+                { id: 'key-3', title: 'Empty book', sourceFolder: '' }
+            ],
+            communityShare
+        },
+        getSceneDataService: () => ({
+            getSceneDataWithBookMeta: async ({ sourcePath }: { sourcePath: string }) => ({
+                bookMeta: null,
+                items: sourcePath === 'Book 1'
+                    ? [
+                        { itemType: 'Scene', path: 'Book 1/1 Opening.md', title: 'Opening', sceneId: 'scn_0123abcd' },
+                        { itemType: 'Scene', path: 'Book 1/2 Flyer.md', title: 'Flyer', sceneId: 'scn_4567ef01' },
+                        { itemType: 'Scene', path: 'Book 1/3 Typed.md', title: 'Typed', sceneId: 'Chapter one' },
+                        { itemType: 'Beat', path: 'Book 1/Beat.md', title: 'Beat', sceneId: 'scn_99999999' }
+                    ]
+                    : [{ itemType: 'Scene', path: 'Book 2/1.md', title: 'One', sceneId: 'scn_abcdef01' }]
+            })
+        }),
+        saveSettings: vi.fn(async () => undefined)
+    };
+    return { plugin, secrets };
+}
+
+const look = (overrides: Partial<VaultLook> = {}): VaultLook => ({
+    vaults: [
+        { connection_id: VAULT_A, books: [{ title: 'Book 1 Shail + Trisan' }, { title: 'Book 2 Saturn & Jupiter' }], book_count: 2, computers: 2, last_synced_at: '2026-11-23T10:00:00.000Z', matched_scenes: 3 },
+        { connection_id: VAULT_B, books: [{ title: 'Pride and Prejudice' }], book_count: 1, computers: 1, last_synced_at: '2026-11-20T10:00:00.000Z', matched_scenes: 0 }
+    ],
+    suggested_connection_id: VAULT_A,
+    code_vault_connection_id: null,
+    ...overrides
+});
+
+const answer = (status: number, body: unknown) => ({ status, text: JSON.stringify(body) } as never);
+const confirmAnswer = (connectionId: string, addedComputer: boolean) => answer(201, {
+    connection_id: connectionId, connection_secret: 'rtcs_new-computer-secret', secret_expires_at: null,
+    profile_id: 'profile-1', project_id: null, profile_display: 'Eric', project_title: null, added_computer: addedComputer
+});
+const bodyOf = (request: ReturnType<typeof vi.spyOn>, call: number) =>
+    JSON.parse((request.mock.calls[call]?.[0] as { body: string }).body) as Record<string, unknown>;
+
+describe('Pick your vault: deciding', () => {
+    it('joins the vault these settings name when Community lists it, asking nothing', () => {
+        expect(decideVault(look(), VAULT_B)).toEqual({ kind: 'join', connectionId: VAULT_B });
+    });
+    it('asks when the settings name no listed vault', () => {
+        expect(decideVault(look(), null)).toEqual({ kind: 'ask' });
+        expect(decideVault(look(), '12121212-1212-4212-8212-121212121212')).toEqual({ kind: 'ask' });
+    });
+    it('connects a new vault for an account with none, and an add-computer code joins its own', () => {
+        expect(decideVault(look({ vaults: [], suggested_connection_id: null }), null)).toEqual({ kind: 'new' });
+        expect(decideVault(look({ code_vault_connection_id: VAULT_B }), null)).toEqual({ kind: 'join', connectionId: VAULT_B });
+    });
+    it('names a vault by its books, the suggested one first', () => {
+        const [first, second] = orderedVaults(look({ suggested_connection_id: VAULT_B }));
+        expect(first.connection_id).toBe(VAULT_B);
+        expect(vaultChoiceLabel(first)).toBe('The vault with Pride and Prejudice');
+        expect(vaultChoiceLabel(second)).toBe('The vault with Book 1 Shail + Trisan and 1 other book');
+        expect(vaultChoiceLabel({ ...second, book_count: 4 })).toBe('The vault with Book 1 Shail + Trisan and 3 other books');
+        expect(vaultChoiceLabel({ ...second, books: [], book_count: 0 })).toBe('A vault with no books yet');
+    });
+});
+
+describe('Pick your vault: the requests', () => {
+    it('sends each book\'s own scene IDs, skipping typed ids, beats and books without a folder', async () => {
+        const { plugin } = harness();
+        expect(await vaultBookSceneIds(plugin as never)).toEqual([
+            { key: 'new-key-1', scene_ids: ['scn_0123abcd', 'scn_4567ef01'] },
+            { key: 'key-2', scene_ids: ['scn_abcdef01'] }
+        ]);
+    });
+
+    it('a fresh vault looks without an installation hash, asks, and joins the vault picked', async () => {
+        const { plugin, secrets } = harness();
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl')
+            .mockResolvedValueOnce(answer(200, look()))
+            .mockResolvedValueOnce(confirmAnswer(VAULT_A, true));
+        const ask = vi.fn(async () => VAULT_A);
+
+        const result = await connectWithCode(plugin as never, TOKEN, ask);
+
+        expect(ask).toHaveBeenCalledTimes(1);
+        const lookBody = bodyOf(request, 0);
+        expect(lookBody).toMatchObject({ action: 'look', supports_pick_vault: true, activation_token: TOKEN });
+        expect(lookBody).not.toHaveProperty('plugin_installation_id_hash');
+        expect(lookBody.scene_ids).toEqual(['scn_0123abcd', 'scn_4567ef01', 'scn_abcdef01']);
+        const confirmBody = bodyOf(request, 1);
+        expect(confirmBody).toMatchObject({ supports_pick_vault: true, join_connection_id: VAULT_A });
+        expect(confirmBody).not.toHaveProperty('vault_connection_id');
+        expect(confirmBody).not.toHaveProperty('action');
+        expect(result?.added_computer).toBe(true);
+        // The joined vault is now this vault's connection, so its settings name it.
+        expect(plugin.settings.communityShare.connection.connectionId).toBe(VAULT_A);
+        expect(plugin.settings.communityShare.connection.status).toBe('connected');
+        expect(secrets.get('rt-community-share-connection-secret')).toBe('rtcs_new-computer-secret');
+    });
+
+    it('a vault whose settings name a listed vault joins it without asking, naming it', async () => {
+        const { plugin } = harness({ connected: VAULT_A });
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl')
+            .mockResolvedValueOnce(answer(200, look()))
+            .mockResolvedValueOnce(confirmAnswer(VAULT_A, true));
+        const ask = vi.fn(async () => null);
+
+        await connectWithCode(plugin as never, TOKEN, ask);
+
+        expect(ask).not.toHaveBeenCalled();
+        expect(bodyOf(request, 1)).toMatchObject({ join_connection_id: VAULT_A, vault_connection_id: VAULT_A });
+    });
+
+    it('A new vault connects as before; closing the window uses nothing', async () => {
+        const { plugin } = harness();
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl')
+            .mockResolvedValueOnce(answer(200, look()))
+            .mockResolvedValueOnce(confirmAnswer(VAULT_B, false));
+        await connectWithCode(plugin as never, TOKEN, async () => 'new');
+        expect(bodyOf(request, 1)).not.toHaveProperty('join_connection_id');
+        expect(bodyOf(request, 1)).not.toHaveProperty('supports_pick_vault');
+
+        // Closing the window, on a vault that names no vault yet.
+        const fresh = harness().plugin;
+        vi.clearAllMocks();
+        const closed = vi.spyOn(obsidian, 'requestUrl').mockResolvedValueOnce(answer(200, look()));
+        expect(await connectWithCode(fresh as never, TOKEN, async () => null)).toBeNull();
+        expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it('a Community without look yet: the code connects as it always has', async () => {
+        const { plugin } = harness({ connected: VAULT_A });
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl')
+            .mockResolvedValueOnce(answer(400, { error: { code: 'invalid_request', message: 'plugin_installation_id_hash is required and must be a 64-character sha256 hex string.' } }))
+            .mockResolvedValueOnce(confirmAnswer(VAULT_A, false));
+        const ask = vi.fn(async () => VAULT_B);
+        await connectWithCode(plugin as never, TOKEN, ask);
+        expect(ask).not.toHaveBeenCalled();
+        const body = bodyOf(request, 1);
+        expect(body).not.toHaveProperty('join_connection_id');
+        expect(body.vault_connection_id).toBe(VAULT_A);
+        expect(typeof body.plugin_installation_id_hash).toBe('string');
+    });
+
+    it('a refused look stops before anything is used, in Community\'s words', async () => {
+        const { plugin } = harness();
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl')
+            .mockResolvedValueOnce(answer(400, { error: { code: 'activation_token_expired', message: 'This activation code has expired. Generate a new one.' } }));
+        await expect(connectWithCode(plugin as never, TOKEN, async () => VAULT_A)).rejects.toThrow('This activation code has expired');
+        expect(request).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('Is this book on Community?', () => {
+    const match = { key: 'new-key-1', project_id: ORIGINAL, title: 'Book 1 Shail + Trisan', matched: 2, total: 2 };
+
+    it('asks with every book\'s scene IDs and keeps the question until answered', async () => {
+        const { plugin } = harness({ connected: VAULT_A });
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValueOnce(answer(200, { matches: [match] }));
+
+        const fresh = await checkBookRecognition(plugin as never);
+
+        expect(fresh).toEqual([match]);
+        expect(bodyOf(request, 0)).toMatchObject({
+            action: 'match', connection_id: VAULT_A, current_secret: 'rtcs_this-computer-secret',
+            books: [{ key: 'new-key-1', scene_ids: ['scn_0123abcd', 'scn_4567ef01'] }, { key: 'key-2', scene_ids: ['scn_abcdef01'] }]
+        });
+        expect(openBookMatchFor(plugin as never, 'new-key-1')).toEqual(match);
+        expect(openBookMatchFor(plugin as never, 'key-2')).toBeUndefined();
+    });
+
+    it('No, a new book is not asked again on this computer', async () => {
+        const { plugin } = harness({ connected: VAULT_A });
+        vi.clearAllMocks();
+        vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(answer(200, { matches: [match] }));
+        await checkBookRecognition(plugin as never);
+        declineBookMatch(plugin as never, match);
+        expect(openBookMatches(plugin as never)).toEqual([]);
+        expect(await checkBookRecognition(plugin as never)).toEqual([]);
+        expect(openBookMatches(plugin as never)).toEqual([]);
+    });
+
+    it('Yes, same book sends the pair with every book, then syncs the book list', async () => {
+        const { plugin } = harness({ connected: VAULT_A });
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl')
+            .mockResolvedValueOnce(answer(200, { matches: [match] }))
+            .mockResolvedValueOnce(answer(200, { ok: true, project: { id: ORIGINAL, title: 'Book 1 Shail + Trisan' } }))
+            .mockResolvedValueOnce(answer(200, { ok: true, created: 0, updated: 2, projects: [] }));
+        await checkBookRecognition(plugin as never);
+
+        expect(await answerSameBook(plugin as never, match)).toBe('Book 1 Shail + Trisan');
+
+        expect(bodyOf(request, 1)).toMatchObject({ action: 'same_book', key: 'new-key-1', project_id: ORIGINAL });
+        expect((bodyOf(request, 1).books as unknown[]).length).toBe(2);
+        expect((request.mock.calls[2]?.[0] as { url: string }).url).toContain('community-project-sync');
+        expect(openBookMatches(plugin as never)).toEqual([]);
+    });
+});

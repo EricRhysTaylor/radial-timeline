@@ -38,9 +38,9 @@ import { assignSubplotColors, bookOwnSubplotColors, subplotColorCss, subplotColo
 import { WRITING_STUDIO_VIEW_TYPE } from './constants';
 import { actStarts, beatAt, beatsInScene, buildOutline, buildStudioBook, chapterAt, chapterTitleIsNumber, scopeRange, stepTarget, type OutlineLeaf, type StudioBook, type StudioScene, type StudioScope, type StudioUnit } from './studioModel';
 import { buildStudioWheel, wheelSubplotOrder, type StudioWheelHandle } from './studioWheel';
-import { openCuePopover } from '../sceneTime/SceneTimePopover';
+import { closeCuePopover, liveSceneSource, openCuePopover } from '../sceneTime/SceneTimePopover';
 import { quoteRange } from '../sceneTime/readingRuler';
-import { drawRenderedStrip, followReading, storyTimeSpan, stripClasses, type StripBlock } from '../sceneTime/timeStrip';
+import { createRenderedStrip, drawRenderedStrip, followReading, storyTimeSpan, stripClasses, type StripBlock } from '../sceneTime/timeStrip';
 import { paragraphMarkKind } from '../timetable/readerRail';
 
 interface StudioState {
@@ -181,6 +181,8 @@ export class WritingStudioView extends ItemView {
     }
 
     async onClose(): Promise<void> {
+        // A time mark's popover lives on document.body: it closes with the view whose mark opened it.
+        closeCuePopover(this.containerEl);
         this.loadToken++;
         this.unloadRendered();
         if (this.modelTimer !== null) window.clearTimeout(this.modelTimer);
@@ -662,7 +664,7 @@ export class WritingStudioView extends ItemView {
         const service = this.plugin.sceneTime;
         const snapshot = entry.source !== null && service && this.plugin.settings.showSceneTimeCueBar !== false ? service.snapshot(file, entry.source) : null;
         if (!snapshot || !snapshot.proseLines.size) { entry.strip?.remove(); entry.strip = null; return; }
-        if (!entry.strip) entry.strip = entry.prose.createDiv({ attr: { 'aria-hidden': 'true' } });
+        if (!entry.strip) entry.strip = createRenderedStrip(entry.prose);
         entry.strip.className = ['ert-studio__time-strip', ...stripClasses(this.plugin.settings.sceneTimeShows)].join(' ');
         const blocks: StripBlock[] = [];
         let afterRule = false;
@@ -675,7 +677,7 @@ export class WritingStudioView extends ItemView {
             blocks.push({ el: child, kind: heading ? 'break' : paragraphMarkKind(text, afterRule) });
             afterRule = false;
         }
-        const source = entry.source!;
+        const source = liveSceneSource(this.app, file, () => entry.source ?? '');
         drawRenderedStrip(entry.strip, {
             blocks,
             cues: snapshot.cues,
@@ -684,7 +686,7 @@ export class WritingStudioView extends ItemView {
             capLast: true,
             startDate: snapshot.clock.startDateLabel,
             place: (cue, occurrence) => quoteRange(entry.prose, cue.quote, occurrence),
-            open: (cue, anchor) => openCuePopover(service, file, () => source, cue.key, anchor),
+            open: (cue, anchor) => openCuePopover(service, file, source, cue.key, anchor),
         });
         this.timeFollow();
     }

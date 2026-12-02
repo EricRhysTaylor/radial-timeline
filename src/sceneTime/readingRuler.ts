@@ -1,9 +1,9 @@
 import { setTooltip } from '../utils/domTooltip';
-import { MarkdownRenderChild, MarkdownView, TFile, type MarkdownPostProcessorContext } from 'obsidian';
+import { MarkdownRenderChild, TFile, type MarkdownPostProcessorContext } from 'obsidian';
 import type { SceneTimeService } from './SceneTimeService';
 import { clockBefore } from './model';
 import { openSceneLineTime } from './ManualTimeModal';
-import { openCuePopover } from './SceneTimePopover';
+import { liveSceneSource, openCuePopover } from './SceneTimePopover';
 import { drawRenderedStrip, followReading, lineKinds, stripClasses } from './timeStrip';
 import { t } from '../i18n';
 
@@ -45,16 +45,8 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
     if (!section) return;
     const snapshot = service.snapshot(file, source);
     if (!snapshot || !Array.from(snapshot.proseLines).some(line => line >= section.lineStart && line <= section.lineEnd)) return;
-    const review = (key: string, anchor: HTMLElement): void => {
-        const currentSource = (): string => {
-            let value = source;
-            service.plugin.app.workspace.iterateAllLeaves(leaf => {
-                if (leaf.view instanceof MarkdownView && leaf.view.file === file) value = leaf.view.getViewData();
-            });
-            return value;
-        };
-        openCuePopover(service, sceneFile, currentSource, key, anchor);
-    };
+    const currentSource = liveSceneSource(service.plugin.app, sceneFile, () => source);
+    const review = (key: string, anchor: HTMLElement): void => openCuePopover(service, sceneFile, currentSource, key, anchor);
     // Reading sections and Live Preview embeds share processors; the editor already has its own gutter.
     class ReadingRail extends MarkdownRenderChild {
         private rail: HTMLElement | undefined;
@@ -85,7 +77,7 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
                 if (closest) {
                     event.preventDefault();
                     event.stopPropagation();
-                    openSceneLineTime(service, sceneFile, source, closest.line, rail);
+                    openSceneLineTime(service, sceneFile, currentSource, closest.line, rail);
                 }
             });
             const render = (): void => {

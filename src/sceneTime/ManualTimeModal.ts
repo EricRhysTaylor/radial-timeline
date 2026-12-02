@@ -80,10 +80,11 @@ export function registerManualTime(service: SceneTimeService): void {
 }
 
 /** A click beside a paragraph: a paragraph with a time phrase opens that phrase's popover, any other assigns time. */
-export function openSceneLineTime(service: SceneTimeService, file: TFile, source: string, line: number, anchor: HTMLElement): void {
-    const snapshot = service.snapshot(file, source);
+export function openSceneLineTime(service: SceneTimeService, file: TFile, source: () => string, line: number, anchor: HTMLElement): void {
+    const text = source();
+    const snapshot = service.snapshot(file, text);
     if (!snapshot?.proseLines.has(line) || service.plugin.settings.showSceneTimeCueBar === false) return;
     const cue = snapshot.cues.find(item => item.line === line);
-    if (cue) openCuePopover(service, file, () => source, cue.key, anchor);
-    else new ManualTimeModal(service, file, source, source.split('\n')[line].trim()).open();
+    if (cue) openCuePopover(service, file, source, cue.key, anchor);
+    else new ManualTimeModal(service, file, text, text.split('\n')[line].trim()).open();
 }

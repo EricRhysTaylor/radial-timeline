@@ -4,6 +4,7 @@ import type RadialTimelinePlugin from '../main';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { resolveSceneTime, savedDecisionKey, scanSceneTime, type SceneTimeSnapshot, type TimeDecision } from './model';
 import { t } from '../i18n';
+import { closeCuePopover } from './SceneTimePopover';
 
 const STORE_DIR = 'Radial Timeline/Scene Time';
 const STORE_PATH = `${STORE_DIR}/decisions.json`;
@@ -164,6 +165,8 @@ export class SceneTimeService extends Component {
             }).catch(error => new Notice(String(error)));
         }));
         this.register(() => { if (this.timer !== undefined) window.clearTimeout(this.timer); this.listeners.clear(); this.cache.clear(); });
+        // A time mark's popover lives on document.body: it goes with the plugin.
+        this.register(() => closeCuePopover());
     }
 
     metadata(file: TFile): Record<string, unknown> | null {

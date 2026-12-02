@@ -1,4 +1,4 @@
-import type { TFile } from 'obsidian';
+import { MarkdownView, type App, type TFile } from 'obsidian';
 import { cueDescription, cueState } from './model';
 import { renderCueForm } from './cueForm';
 import { setAccessibleLabel } from '../utils/domTooltip';
@@ -11,10 +11,28 @@ import { t } from '../i18n';
  * one mark opened the whole scene's review). "Review all" opens the Scene time window at this phrase.
  * One popover at a time. It closes on Escape, a click outside it, a decision, or when its phrase or mark is gone.
  */
-let open: { el: HTMLElement; close: () => void } | null = null;
+let open: { el: HTMLElement; anchor: HTMLElement; close: () => void } | null = null;
 
-export function closeCuePopover(): void {
-    open?.close();
+/** Close the open popover; with `within`, only one whose mark is inside it (a view that is closing). */
+export function closeCuePopover(within?: Node): void {
+    if (!open || (within && !within.contains(open.anchor))) return;
+    open.close();
+}
+
+/**
+ * The note's text as the author sees it now, for a popover to check its phrase
+ * against: an open editor's text, else `saved()`, the text last read from the
+ * file. A text captured once goes stale, and the popover would never see its
+ * phrase go.
+ */
+export function liveSceneSource(app: App, file: TFile, saved: () => string): () => string {
+    return () => {
+        let value: string | null = null;
+        app.workspace.iterateAllLeaves(leaf => {
+            if (value === null && leaf.view instanceof MarkdownView && leaf.view.file === file) value = leaf.view.getViewData();
+        });
+        return value ?? saved();
+    };
 }
 
 /** Where the popover goes: under the mark, or above it when there is no room below; kept inside the window. */
@@ -76,6 +94,6 @@ export function openCuePopover(service: SceneTimeService, file: TFile, source: (
     };
     doc.addEventListener('pointerdown', outside, true);
     doc.addEventListener('keydown', keydown, true);
-    open = { el, close: () => close() };
+    open = { el, anchor, close: () => close() };
     el.querySelector<HTMLButtonElement>('.ert-time-form__actions button.mod-cta')?.focus();
 }

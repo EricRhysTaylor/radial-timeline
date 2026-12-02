@@ -34,7 +34,8 @@ export function lineKinds(source: string, proseLines: ReadonlySet<number>): Map<
 
 /** One paragraph's tick. The scene's first and last ticks are the widest and cap the strip. */
 export function createParagraphTick(parent: HTMLElement, kind: ReaderMark['kind'], cap: boolean, state: TickState, top?: number): HTMLElement {
-    const tick = parent.createSpan({ cls: `ert-time-para-tick is-${state}` });
+    // Drawing only: a screen reader has the prose itself.
+    const tick = parent.createSpan({ cls: `ert-time-para-tick is-${state}`, attr: { 'aria-hidden': 'true' } });
     tick.toggleClass('is-dialogue', kind === 'dialogue');
     tick.toggleClass('is-long', kind === 'break');
     tick.toggleClass('is-cap', cap);
@@ -157,6 +158,14 @@ export function storyTimeSpan(snapshot: SceneTimeSnapshot): string | null {
     if (!endLabel) return startLabel;
     const end = `${endEstimated ? '~' : ''}${endLabel}`;
     return startLabel && startLabel !== endLabel ? `${startLabel} → ${end}` : end;
+}
+
+/**
+ * The strip beside rendered prose, for drawRenderedStrip. A named group, never
+ * aria-hidden: its time marks are buttons a keyboard reaches.
+ */
+export function createRenderedStrip(parent: HTMLElement): HTMLElement {
+    return parent.createDiv({ attr: { role: 'group', 'aria-label': t('sceneTime.modal.title') } });
 }
 
 /** A block of rendered prose beside which the strip draws a tick. */

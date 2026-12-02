@@ -141,7 +141,7 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
                 const rail = target.closest<HTMLElement>('.ert-time-rail');
                 if (!file || !rail) return false;
                 event.preventDefault();
-                openSceneLineTime(service, file, view.state.doc.toString(), view.state.doc.lineAt(line.from).number - 1, rail);
+                openSceneLineTime(service, file, () => view.state.doc.toString(), view.state.doc.lineAt(line.from).number - 1, rail);
                 return true;
             }
         },

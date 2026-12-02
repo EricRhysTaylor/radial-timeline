@@ -1,10 +1,10 @@
 import { setTooltip } from '../utils/domTooltip';
 import { MarkdownRenderChild, TFile, type MarkdownPostProcessorContext } from 'obsidian';
-import type { SceneTimeService } from './SceneTimeService';
+import { sceneTimeTouches, type SceneTimeService } from './SceneTimeService';
 import { clockBefore } from './model';
 import { openSceneLineTime } from './ManualTimeModal';
 import { liveSceneSource, openCuePopover } from './SceneTimePopover';
-import { drawRenderedStrip, followReading, lineKinds, stripClasses } from './timeStrip';
+import { drawRenderedStrip, followReading, stripClasses } from './timeStrip';
 import { t } from '../i18n';
 
 /** Find a rendered quote across emphasis/link text nodes without modifying prose. */
@@ -80,8 +80,11 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
                     openSceneLineTime(service, sceneFile, currentSource, closest.line, rail);
                 }
             });
+            /** What this section's strip was drawn from besides its text; null until drawn. */
+            let drawn: string | null = null;
             const render = (): void => {
                 if (!this.rail) return;
+                drawn = service.stamp(sceneFile);
                 this.rail.empty();
                 this.rail.hidden = service.plugin.settings.showSceneTimeCueBar === false || !service.metadata(sceneFile) || !el.closest('.markdown-preview-view');
                 el.toggleClass('ert-time-reading-block', !this.rail.hidden);
@@ -95,10 +98,10 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
                 if (!current) return;
                 this.rail.className = ['ert-time-reading-rail', ...stripClasses(service.plugin.settings.sceneTimeShows)].join(' ');
                 const prose = Array.from(current.proseLines).filter(line => line >= section!.lineStart && line <= section!.lineEnd);
-                const kinds = lineKinds(source, current.proseLines);
+                const kinds = service.paragraphKinds(sceneFile, source);
                 // One tick for this rendered block, as the editor gives one per paragraph line.
                 drawRenderedStrip(this.rail, {
-                    blocks: [{ el, kind: kinds.get(prose[0]) ?? 'paragraph' }],
+                    blocks: [{ el, kind: kinds?.get(prose[0]) ?? 'paragraph' }],
                     cues: current.cues.filter(cue => cue.line >= section!.lineStart && cue.line <= section!.lineEnd),
                     carry: clockBefore(current, section!.lineStart),
                     capFirst: prose.includes(current.firstLine),
@@ -126,7 +129,10 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
                 observer.observe(el);
                 this.register(() => observer.disconnect());
             }
-            this.register(service.subscribe(render));
+            // Another note's change, or a keystroke that left this note's time alone, leaves the strip as drawn.
+            this.register(service.subscribe(change => {
+                if (change === null || (sceneTimeTouches(change, sceneFile.path) && service.stamp(sceneFile) !== drawn)) render();
+            }));
             render();
         }
         onunload(): void { this.rail?.remove(); this.rail = undefined; el.removeClass('ert-time-reading-block'); }

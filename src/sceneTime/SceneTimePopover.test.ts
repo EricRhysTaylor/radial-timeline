@@ -144,7 +144,11 @@ describe('a popover checks its phrase against the note as it is now', () => {
             let saved = 'Two hours later, she arrives.';
             f.open(liveSceneSource(f.plugin.app, f.file, () => saved));
             saved = 'She arrives.';
-            f.service.scheduleRefresh();
+            // Another note's change leaves it open; its own note's closes it.
+            f.service.scheduleRefresh('Scenes/Other.md');
+            vi.runAllTimers();
+            expect(f.popovers()).toHaveLength(1);
+            f.service.scheduleRefresh(f.file.path);
             vi.runAllTimers();
             expect(f.popovers()).toHaveLength(0);
         } finally {

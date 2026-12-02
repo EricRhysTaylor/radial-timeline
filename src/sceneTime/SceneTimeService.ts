@@ -5,6 +5,8 @@ import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils
 import { resolveSceneTime, savedDecisionKey, scanSceneTime, type SceneTimeSnapshot, type TimeDecision } from './model';
 import { t } from '../i18n';
 import { closeCuePopover } from './SceneTimePopover';
+import { lineKinds } from './timeStrip';
+import type { ReaderMark } from '../timetable/readerRail';
 
 const STORE_DIR = 'Radial Timeline/Scene Time';
 const STORE_PATH = `${STORE_DIR}/decisions.json`;
@@ -17,6 +19,27 @@ type DecisionMap = Record<string, TimeDecision>;
  * read every file without one.
  */
 interface TimeStore { schemaVersion: LegacyVersion | 3 | 4; scenes: Record<string, DecisionMap> }
+
+/** Snapshots kept, least recently used dropped first: room for every scene of a long book in Writing Studio. */
+export const SNAPSHOT_CACHE_SIZE = 600;
+
+/**
+ * The notes whose Scene time may have changed since the last notice, by path;
+ * null when every note's may have (a Scene time setting changed).
+ */
+export type SceneTimeChange = ReadonlySet<string> | null;
+
+export function sceneTimeTouches(change: SceneTimeChange, path: string): boolean {
+    return change === null || change.has(path);
+}
+
+interface CachedSnapshot {
+    source: string;
+    stamp: string;
+    snapshot: SceneTimeSnapshot;
+    /** Each prose line's tick kind, read from `source` the first time a ruler asks. */
+    kinds: Map<number, ReaderMark['kind']> | null;
+}
 
 function currentVersion(scenes: Record<string, DecisionMap>): 3 | 4 {
     return Object.values(scenes).some(decisions => Object.values(decisions).some(decision => decision.action === 'clock')) ? 4 : 3;
@@ -95,9 +118,11 @@ export function parseTimeStore(raw: string): TimeStore {
 export class SceneTimeService extends Component {
     /** The file as this computer last read or wrote it. */
     private data: TimeStore = { schemaVersion: 3, scenes: {} };
-    private revision = 0;
-    private cache = new Map<string, { source: string; when: unknown; duration: unknown; revision: number; snapshot: SceneTimeSnapshot }>();
-    private listeners = new Set<() => void>();
+    /** By note path; a Map keeps insertion order, so the first key is the least recently used. */
+    private cache = new Map<string, CachedSnapshot>();
+    private listeners = new Set<(change: SceneTimeChange) => void>();
+    /** Notes changed since the last notice; null once every note has. */
+    private pending: Set<string> | null = new Set();
     private pendingWrite: Promise<void> = Promise.resolve();
     private timer: number | undefined;
     error: string | null = null;
@@ -112,7 +137,6 @@ export class SceneTimeService extends Component {
             const stored = parseTimeStore(raw);
             if (stored.schemaVersion === 3 || stored.schemaVersion === 4) {
                 this.data = stored;
-                this.revision++;
                 this.error = null;
                 return;
             }
@@ -131,7 +155,6 @@ export class SceneTimeService extends Component {
             // Keep good decisions usable even when a scene read or the migration write fails.
             const migrated: TimeStore = { schemaVersion: 3, scenes: Object.fromEntries(scenes) };
             this.data = migrated;
-            this.revision++;
             if (unreadable.length) throw new Error(unreadable.join(', '));
 
             // Retain the original, including any records that cannot be safely attached.
@@ -153,8 +176,8 @@ export class SceneTimeService extends Component {
     }
 
     onload(): void {
-        this.registerEvent(this.plugin.app.workspace.on('file-open', () => this.scheduleRefresh()));
-        this.registerEvent(this.plugin.app.metadataCache.on('changed', () => this.scheduleRefresh()));
+        this.registerEvent(this.plugin.app.workspace.on('file-open', file => { if (file) this.scheduleRefresh(file.path); }));
+        this.registerEvent(this.plugin.app.metadataCache.on('changed', file => this.scheduleRefresh(file.path)));
         this.registerEvent(this.plugin.app.vault.on('rename', (file, oldPath) => {
             if (!(file instanceof TFile) || !this.data.scenes[oldPath]) return;
             const newPath = file.path;
@@ -176,18 +199,49 @@ export class SceneTimeService extends Component {
         return metadata.Class === 'Scene' ? metadata : null;
     }
 
+    /**
+     * What a scene's Scene time depends on besides its text: its When, its Duration and its saved decisions.
+     * A view that drew a strip from the same text can skip redrawing it while this stays the same.
+     */
+    stamp(file: TFile): string | null {
+        const metadata = this.metadata(file);
+        return metadata ? this.stampOf(file, metadata) : null;
+    }
+
+    private stampOf(file: TFile, metadata: Record<string, unknown>): string {
+        return JSON.stringify([metadata.When ?? null, metadata.Duration ?? null, this.data.scenes[file.path] ?? {}]);
+    }
+
     snapshot(file: TFile, source: string): SceneTimeSnapshot | null {
+        return this.cached(file, source)?.snapshot ?? null;
+    }
+
+    /** Each prose line's tick kind (narration, dialogue, a break after a rule), read once per snapshot. */
+    paragraphKinds(file: TFile, source: string): ReadonlyMap<number, ReaderMark['kind']> | null {
+        const entry = this.cached(file, source);
+        if (!entry) return null;
+        entry.kinds ??= lineKinds(source, entry.snapshot.proseLines);
+        return entry.kinds;
+    }
+
+    private cached(file: TFile, source: string): CachedSnapshot | null {
         const metadata = this.metadata(file);
         if (!metadata) return null;
-        const cached = this.cache.get(file.path);
-        if (cached && cached.source === source && cached.when === metadata.When && cached.duration === metadata.Duration
-            && cached.revision === this.revision) return cached.snapshot;
+        const stamp = this.stampOf(file, metadata);
+        const hit = this.cache.get(file.path);
+        this.cache.delete(file.path);
+        if (hit && hit.source === source && hit.stamp === stamp) {
+            this.cache.set(file.path, hit);
+            return hit;
+        }
+        const decisions = this.data.scenes[file.path] || {};
         const scan = scanSceneTime(source);
-        attachManualTimes(source, scan, this.data.scenes[file.path] || {});
-        const snapshot = resolveSceneTime(scan, this.data.scenes[file.path] || {}, metadata.When, metadata.Duration);
-        if (this.cache.size >= 32 && !this.cache.has(file.path)) this.cache.delete(Array.from(this.cache.keys())[0]);
-        this.cache.set(file.path, { source, when: metadata.When, duration: metadata.Duration, revision: this.revision, snapshot });
-        return snapshot;
+        attachManualTimes(source, scan, decisions);
+        const entry: CachedSnapshot = { source, stamp, snapshot: resolveSceneTime(scan, decisions, metadata.When, metadata.Duration), kinds: null };
+        const oldest = this.cache.keys().next();
+        if (this.cache.size >= SNAPSHOT_CACHE_SIZE && !oldest.done) this.cache.delete(oldest.value);
+        this.cache.set(file.path, entry);
+        return entry;
     }
 
     detachedManualTimes(file: TFile, source: string): Array<{ key: string; quote: string; minutes: number }> {
@@ -221,16 +275,31 @@ export class SceneTimeService extends Component {
         await this.write(data => { if (data.scenes[file.path]) delete data.scenes[file.path][key]; });
     }
 
-    subscribe(listener: () => void): () => void {
+    /** Called 160 ms after the last change, with every note changed since the last call. */
+    subscribe(listener: (change: SceneTimeChange) => void): () => void {
         this.listeners.add(listener);
         return () => this.listeners.delete(listener);
     }
 
-    scheduleRefresh(): void {
+    /** This note's text, properties or decisions changed. */
+    scheduleRefresh(path: string): void {
+        this.pending?.add(path);
+        this.notifySoon();
+    }
+
+    /** A Scene time setting changed: every note's strip and badge follows it. */
+    scheduleRefreshAll(): void {
+        this.pending = null;
+        this.notifySoon();
+    }
+
+    private notifySoon(): void {
         if (this.timer !== undefined) window.clearTimeout(this.timer);
         this.timer = window.setTimeout(() => {
             this.timer = undefined;
-            this.listeners.forEach(listener => listener());
+            const change = this.pending;
+            this.pending = new Set();
+            this.listeners.forEach(listener => listener(change));
         }, 160);
     }
 
@@ -294,9 +363,12 @@ export class SceneTimeService extends Component {
             if (!(await io.exists(root))) await io.mkdir(root);
             if (!(await io.exists(STORE_DIR))) await io.mkdir(STORE_DIR);
             await io.write(STORE_PATH, JSON.stringify(merged, null, 2));
+            const before = this.data;
             this.data = merged;
-            this.revision++;
-            this.scheduleRefresh();
+            // Every scene whose decisions changed, this computer's or another's that the file brought.
+            for (const path of new Set([...Object.keys(before.scenes), ...Object.keys(merged.scenes)])) {
+                if (JSON.stringify(before.scenes[path] ?? {}) !== JSON.stringify(merged.scenes[path] ?? {})) this.scheduleRefresh(path);
+            }
         });
         // The caller receives the failure; release the queue so a later explicit retry can run.
         this.pendingWrite = operation.catch(() => {}); // SAFE: failure is returned to the caller for a visible Notice.

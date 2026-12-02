@@ -296,6 +296,10 @@ export class Component {
   }
 }
 
+export class MarkdownRenderChild extends Component {
+  constructor(readonly containerEl: HTMLElement) { super(); }
+}
+
 // ItemView for custom views
 export class ItemView extends Component {
   app: unknown;

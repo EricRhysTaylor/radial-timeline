@@ -79,9 +79,9 @@ export function openCuePopover(service: SceneTimeService, file: TFile, source: (
         event.stopPropagation();
         close(true);
     };
-    // The service refreshes when any note changes; close only when this phrase or its mark is gone.
-    const unsubscribe = service.subscribe(() => {
-        if (!anchor.isConnected || !service.snapshot(file, source())?.cues.some(item => item.key === key)) close();
+    // Close only when this phrase or its mark is gone.
+    const unsubscribe = service.subscribe(change => {
+        if (!anchor.isConnected || ((change === null || change.has(file.path)) && !service.snapshot(file, source())?.cues.some(item => item.key === key))) close();
     });
     const close = (returnFocus = false): void => {
         if (open?.el !== el) return;

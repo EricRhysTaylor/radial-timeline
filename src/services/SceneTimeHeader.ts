@@ -97,7 +97,7 @@ export class SceneTimeHeader extends Component {
 
     settingsChanged(): void {
         this.refresh();
-        this.timing.scheduleRefresh();
+        this.timing.scheduleRefreshAll();
     }
 
     onunload(): void {

@@ -6,7 +6,7 @@ import { clockBefore, type ResolvedCue, type SceneTimeSnapshot } from './model';
 import type { SceneTimeService } from './SceneTimeService';
 import { openSceneLineTime } from './ManualTimeModal';
 import { openCuePopover } from './SceneTimePopover';
-import { createCarryClock, createParagraphTick, createStartDate, createTimeKey, keyClock, lineKinds, shownCues, stripClasses, type Carry, type TickState } from './timeStrip';
+import { createCarryClock, createParagraphTick, createStartDate, createTimeKey, keyClock, shownCues, stripClasses, type Carry, type TickState } from './timeStrip';
 import type { ReaderMark } from '../timetable/readerRail';
 import { t } from '../i18n';
 
@@ -19,7 +19,7 @@ const cursorLine = (view: { state: EditorView['state'] }): number => view.state.
 export function sceneTimeEditorExtension(service: SceneTimeService) {
     const state = ViewPlugin.fromClass(class {
         snapshot: SceneTimeSnapshot | null = null;
-        kinds = new Map<number, ReaderMark['kind']>();
+        kinds: ReadonlyMap<number, ReaderMark['kind']> = new Map();
         cursor = -1;
         gutterEl: HTMLElement | null = null;
         unsubscribe: () => void;
@@ -28,7 +28,13 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
             this.read();
             this.cursor = cursorLine(view);
             this.measure();
-            this.unsubscribe = service.subscribe(() => view.dispatch({ effects: refreshRuler.of(null) }));
+            this.unsubscribe = service.subscribe(change => {
+                // A keystroke here has already redrawn this strip: redraw again only when this note's time changed
+                // (a decision, its When or Duration) or a setting did.
+                const file = editorFile(view);
+                if (change !== null && (!file || !change.has(file.path) || service.snapshot(file, view.state.doc.toString()) === this.snapshot)) return;
+                view.dispatch({ effects: refreshRuler.of(null) });
+            });
             // Obsidian draws Properties above the text, outside the editor's own layout. Folding, showing or
             // hiding them moves the text without telling the gutter, so watch the area that holds both.
             const sizer = view.contentDOM.closest('.cm-sizer') ?? view.contentDOM.parentElement;
@@ -41,13 +47,15 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
         read(): void {
             const file = editorFile(this.view);
             const source = this.view.state.doc.toString();
-            this.snapshot = file && service.plugin.settings.showSceneTimeCueBar !== false ? service.snapshot(file, source) : null;
-            this.kinds = this.snapshot ? lineKinds(source, this.snapshot.proseLines) : new Map();
+            const shown = file && service.plugin.settings.showSceneTimeCueBar !== false ? file : null;
+            this.snapshot = shown ? service.snapshot(shown, source) : null;
+            this.kinds = (shown && service.paragraphKinds(shown, source)) || new Map();
         }
         update(update: ViewUpdate): void {
             const refreshed = update.transactions.some(transaction => transaction.effects.some(effect => effect.is(refreshRuler)));
             if (update.docChanged || update.startState.field(editorInfoField, false)?.file !== editorFile(this.view) || refreshed) this.read();
-            if (update.docChanged) service.scheduleRefresh();
+            const file = editorFile(this.view);
+            if (update.docChanged && file) service.scheduleRefresh(file.path);
             this.cursor = cursorLine(this.view);
             if (update.geometryChanged || update.viewportChanged || refreshed) this.measure();
         }

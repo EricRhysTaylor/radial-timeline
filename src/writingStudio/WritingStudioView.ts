@@ -42,6 +42,7 @@ import { closeCuePopover, liveSceneSource, openCuePopover } from '../sceneTime/S
 import { quoteRange } from '../sceneTime/readingRuler';
 import { createRenderedStrip, drawRenderedStrip, followReading, storyTimeSpan, stripClasses, type StripBlock } from '../sceneTime/timeStrip';
 import { paragraphMarkKind } from '../timetable/readerRail';
+import type { SceneTimeChange } from '../sceneTime/SceneTimeService';
 
 interface StudioState {
     scenePath?: string;
@@ -70,6 +71,8 @@ interface RenderedScene {
     /** The scene note's text as rendered, for its Scene time strip; null until read. */
     source: string | null;
     strip: HTMLElement | null;
+    /** The When, Duration and decisions its strip was drawn from (SceneTimeService.stamp); null until drawn. */
+    stamp: string | null;
 }
 
 export class WritingStudioView extends ItemView {
@@ -311,7 +314,7 @@ export class WritingStudioView extends ItemView {
         this.timeFollow = follow.update;
         this.register(follow.release);
         // Scene time strips follow the author's decisions and the column's width.
-        if (this.plugin.sceneTime) this.register(this.plugin.sceneTime.subscribe(() => { this.redrawTimeStrips(); this.renderDetails(); }));
+        if (this.plugin.sceneTime) this.register(this.plugin.sceneTime.subscribe(change => this.sceneTimeChanged(change)));
         const win = this.contentEl.ownerDocument.defaultView;
         if (win) {
             let width = 0;
@@ -590,7 +593,7 @@ export class WritingStudioView extends ItemView {
             const label = section.createDiv({ cls: 'ert-studio__scene-label' });
             label.setText(scene.prefix ? `${scene.prefix} · ${scene.name}` : scene.name);
             const prose = section.createDiv({ cls: 'ert-studio__prose markdown-rendered' });
-            this.rendered.set(index, { section, prose, component: null, words: null, source: null, strip: null });
+            this.rendered.set(index, { section, prose, component: null, words: null, source: null, strip: null, stamp: null });
         }
         if (this.range.last < book.scenes.length - 1 || this.range.first > 0) {
             this.renderScopeEnd(textEvents);
@@ -663,6 +666,7 @@ export class WritingStudioView extends ItemView {
     private drawTimeStrip(file: TFile, entry: RenderedScene): void {
         const service = this.plugin.sceneTime;
         const snapshot = entry.source !== null && service && this.plugin.settings.showSceneTimeCueBar !== false ? service.snapshot(file, entry.source) : null;
+        entry.stamp = service?.stamp(file) ?? null;
         if (!snapshot || !snapshot.proseLines.size) { entry.strip?.remove(); entry.strip = null; return; }
         if (!entry.strip) entry.strip = createRenderedStrip(entry.prose);
         entry.strip.className = ['ert-studio__time-strip', ...stripClasses(this.plugin.settings.sceneTimeShows)].join(' ');
@@ -698,7 +702,29 @@ export class WritingStudioView extends ItemView {
         if (on) this.rootEl.addClass('has-time-strip', stripClasses(this.plugin.settings.sceneTimeShows)[1]);
     }
 
-    /** Redraw every strip, after a Scene time decision, a setting or a resize moves the prose. */
+    /**
+     * Scene time changed for some notes, or with null for every note (a setting). A scene's strip is redrawn only
+     * when its When, Duration or decisions changed: its text changing re-renders the scene (refreshProse), and a
+     * keystroke in its note leaves the text shown here, the last saved, as it is.
+     */
+    private sceneTimeChanged(change: SceneTimeChange): void {
+        if (change === null) { this.redrawTimeStrips(); this.renderDetails(); return; }
+        const book = this.book;
+        const service = this.plugin.sceneTime;
+        if (!book || !service) return;
+        let current = false;
+        for (const [index, entry] of this.rendered) {
+            const path = book.scenes[index]?.path;
+            if (!path || !change.has(path) || this.proseTimers.has(path) || entry.source === null) continue;
+            const file = this.app.vault.getAbstractFileByPath(path);
+            if (!(file instanceof TFile) || service.stamp(file) === entry.stamp) continue;
+            this.drawTimeStrip(file, entry);
+            if (index === this.current) current = true;
+        }
+        if (current) this.renderDetails();
+    }
+
+    /** Redraw every strip, after a setting or a resize moves the prose. */
     private redrawTimeStrips(): void {
         this.markTimeStrips();
         if (!this.book) return;

@@ -264,6 +264,8 @@ export default class RadialTimelinePlugin extends Plugin {
     // a save waits until it is in, then runs once.
     private settingsReloading = false;
     private saveDeferredByReload = false;
+    /** The arriving data.json being taken in, so a second one waits for it. */
+    private externalSettingsChange: Promise<void> | null = null;
     // Rate limiter for the centralized save-failure Notice. A burst of failing
     // saves (rapid toggling against a read-only vault or a full disk) must
     // produce one Notice, not one per attempt.
@@ -1567,16 +1569,48 @@ export default class RadialTimelinePlugin extends Plugin {
      * with them.
      */
     async onExternalSettingsChange(): Promise<void> {
-        // A save of our own that is on its way finishes first, so it is not taken for the other computer's.
-        await this.saveInFlight?.catch(() => undefined); // SAFE: a failed save already raised its own Notice (notifySaveFailure)
-        const read = await this.readPersistedSettings();
-        // A file still arriving (empty or half written) is left alone: Obsidian calls again when it changes.
-        if (read.kind !== 'loaded') return;
-        if (this.settingsHold === null) {
-            if (isSameAsLastPersisted(this.lastPersistedJson, read.data)) return;
-            await this.loadSettingsFromAnotherComputer(read);
-            return;
+        // One arriving file at a time: Sync can write data.json twice in quick succession.
+        const previous = this.externalSettingsChange;
+        const run = (async () => {
+            await previous?.catch(() => undefined); // SAFE: the earlier run raised its own Notice; this one reads the file afresh
+            await this.takeExternalSettings();
+        })();
+        this.externalSettingsChange = run;
+        try {
+            await run;
+        } finally {
+            if (this.externalSettingsChange === run) this.externalSettingsChange = null;
         }
+    }
+
+    private async takeExternalSettings(): Promise<void> {
+        // From before the read: a save asked for meanwhile waits until the
+        // arriving file is in, so it can't write over it. A save of our own
+        // already on its way finishes first, so it is not taken for the other
+        // computer's.
+        this.settingsReloading = true;
+        try {
+            await this.saveInFlight?.catch(() => undefined); // SAFE: a failed save already raised its own Notice (notifySaveFailure)
+            const read = await this.readPersistedSettings();
+            // A file still arriving (empty or half written) is left alone: Obsidian calls again when it changes.
+            if (read.kind !== 'loaded') return;
+            if (this.settingsHold === null) {
+                if (isSameAsLastPersisted(this.lastPersistedJson, read.data)) return;
+                await this.loadSettingsFromAnotherComputer(read);
+                return;
+            }
+            this.showSettingsArrivedNotice();
+        } finally {
+            this.settingsReloading = false;
+            if (this.saveDeferredByReload) {
+                this.saveDeferredByReload = false;
+                await this.saveSettings();
+            }
+        }
+    }
+
+    /** The settings a held vault was waiting for have arrived: one Notice asks for a reload. */
+    private showSettingsArrivedNotice(): void {
         this.missingSettingsNotice?.hide();
         this.missingSettingsNotice = null;
         const fragment = noticeFragment();
@@ -1596,12 +1630,12 @@ export default class RadialTimelinePlugin extends Plugin {
     /**
      * Load the data.json another computer wrote into the settings this plugin
      * already holds (same object), then redraw what shows them. Says so in a
-     * short Notice. A save asked for meanwhile runs once the new settings are in.
+     * short Notice. Runs while saves are held (takeExternalSettings): a save
+     * asked for meanwhile runs once the new settings are in.
      */
     private async loadSettingsFromAnotherComputer(read: { kind: 'loaded'; data: Record<string, unknown> }): Promise<void> {
         const live = this.settings;
         const ownPersisted = this.lastPersistedJson;
-        this.settingsReloading = true;
         try {
             await this.loadSettings(read);
             this.settings = replaceSettingsInPlace(live, this.settings);
@@ -1613,8 +1647,6 @@ export default class RadialTimelinePlugin extends Plugin {
             console.error('[Radial Timeline] Could not load settings changed on another computer:', error);
             new Notice(t('ui.main.settingsChangedElsewhereFailed'), 0);
             return;
-        } finally {
-            this.settingsReloading = false;
         }
         this.searchState.options = readTimelineSearchSettings(this.settings.timelineSearch);
         this.setCSSColorVariables();
@@ -1624,10 +1656,6 @@ export default class RadialTimelinePlugin extends Plugin {
         this.refreshTimelineIfNeeded(null);
         this.settingsTab?.redrawIfOpen();
         new Notice(t('ui.main.settingsChangedElsewhere'), 8000);
-        if (this.saveDeferredByReload) {
-            this.saveDeferredByReload = false;
-            await this.saveSettings();
-        }
     }
 
     async saveSettings(): Promise<void> {

@@ -249,6 +249,31 @@ describe('data.json changed by another computer while this one runs', () => {
         expect(JSON.parse(files.get(DATA)!).books[0].title).toBe('Written on the other computer');
     });
 
+    it('a save asked for while the arriving file is read waits, and never writes over it', async () => {
+        const files = new Map([[DATA, settingsFile('Written here')]]);
+        const { plugin, writes } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });
+        await plugin.loadSettings();
+        writes.length = 0;
+        const adapter = (plugin.app.vault as unknown as { adapter: { read: (path: string) => Promise<string> } }).adapter;
+        const read = adapter.read;
+        let saved = false;
+        adapter.read = async (path: string) => {
+            // A background save on this computer, while Obsidian reads the file Sync brought.
+            if (!saved) {
+                saved = true;
+                await plugin.saveSettings();
+            }
+            return read(path);
+        };
+
+        files.set(DATA, settingsFile('Written on the other computer'));
+        await plugin.onExternalSettingsChange();
+
+        expect(JSON.parse(files.get(DATA)!).books[0].title).toBe('Written on the other computer');
+        expect(plugin.settings.books[0].title).toBe('Written on the other computer');
+        expect(writes).toEqual([DATA]);
+    });
+
     it('a file still arriving (half written) is left alone', async () => {
         const files = new Map([[DATA, settingsFile('Written here')]]);
         const { plugin } = makePlugin(files, new Set(['Radial Timeline']), { realSave: true });

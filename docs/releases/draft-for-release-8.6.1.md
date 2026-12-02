@@ -2,11 +2,11 @@
 
 - **Timetable panels:** a panel you turn over to read now shows only its scene text, its two buttons and the paragraph ticks, at every panel size. Before, a Small panel kept its picture and title behind the text. A turned-over panel also stays at full strength when the subplot key fades the others.
 
-<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/ba9ba7903ebcb5328e91c60c2188efe3a62f6fd0/wiki/images/release-8-6-1-panel-back.webp" alt="A Small Timetable panel for Pride &amp; Prejudice scene 1, Bingley Arrives: the front with its portrait and title, and the back turned over, showing only Chapter I's opening text, the two buttons and the paragraph ticks" width="556"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/cb7d598a5d8b0081bed81f766e42e035d143ccb4/wiki/images/release-8-6-1-panel-back.webp" alt="Small Timetable panels for Pride &amp; Prejudice: scene 1, Bingley Arrives, with its portrait and title, the beat Opening Image, and scene 2 turned over, showing only Chapter II's text, the two buttons and the paragraph ticks" width="730"></p>
 
 - **Timetable panels:** when you drag a scene, a bar now shows where it will land, also on a turned-over panel.
 
-<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/ba9ba7903ebcb5328e91c60c2188efe3a62f6fd0/wiki/images/release-8-6-1-drop-mark.webp" alt="A scene dragged over two Medium Timetable panels: a purple bar along the left edge of Bingley Arrives, and a purple border and bar on a turned-over panel showing Chapter I" width="495"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/cb7d598a5d8b0081bed81f766e42e035d143ccb4/wiki/images/release-8-6-1-drop-mark.webp" alt="Medium Timetable panels for Pride &amp; Prejudice while a scene is dragged: Bingley Arrives, the beat Opening Image, and scene 2 turned over to Chapter II with a purple border and a purple bar down its left edge where the scene will land" width="800"></p>
 
 - **Scene time:** the margin now shows the story's clock beside each time phrase, in short units: 9p, +90m, 10:30p, Apr 7. The first paragraph shows the start date. A time someone mentions in dialogue no longer moves the clock.
 

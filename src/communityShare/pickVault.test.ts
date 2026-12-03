@@ -121,7 +121,7 @@ describe('Pick your vault: the requests', () => {
         const request = vi.spyOn(obsidian, 'requestUrl')
             .mockResolvedValueOnce(answer(200, look()))
             .mockResolvedValueOnce(confirmAnswer(VAULT_A, true));
-        const ask = vi.fn(async () => VAULT_A);
+        const ask = vi.fn(async () => ({ kind: 'join' as const, connectionId: VAULT_A }));
 
         const result = await connectWithCode(plugin as never, TOKEN, ask);
 
@@ -161,7 +161,7 @@ describe('Pick your vault: the requests', () => {
         const request = vi.spyOn(obsidian, 'requestUrl')
             .mockResolvedValueOnce(answer(200, look()))
             .mockResolvedValueOnce(confirmAnswer(VAULT_B, false));
-        await connectWithCode(plugin as never, TOKEN, async () => 'new');
+        await connectWithCode(plugin as never, TOKEN, async () => ({ kind: 'new' as const }));
         expect(bodyOf(request, 1)).not.toHaveProperty('join_connection_id');
         expect(bodyOf(request, 1)).not.toHaveProperty('supports_pick_vault');
 
@@ -179,7 +179,7 @@ describe('Pick your vault: the requests', () => {
         const request = vi.spyOn(obsidian, 'requestUrl')
             .mockResolvedValueOnce(answer(400, { error: { code: 'invalid_request', message: 'plugin_installation_id_hash is required and must be a 64-character sha256 hex string.' } }))
             .mockResolvedValueOnce(confirmAnswer(VAULT_A, false));
-        const ask = vi.fn(async () => VAULT_B);
+        const ask = vi.fn(async () => ({ kind: 'join' as const, connectionId: VAULT_B }));
         await connectWithCode(plugin as never, TOKEN, ask);
         expect(ask).not.toHaveBeenCalled();
         const body = bodyOf(request, 1);
@@ -193,7 +193,7 @@ describe('Pick your vault: the requests', () => {
         vi.clearAllMocks();
         const request = vi.spyOn(obsidian, 'requestUrl')
             .mockResolvedValueOnce(answer(400, { error: { code: 'invalid_request', message: 'scene_ids must be an array of scene IDs.' } }));
-        await expect(connectWithCode(plugin as never, TOKEN, async () => VAULT_A)).rejects.toThrow('scene_ids must be an array');
+        await expect(connectWithCode(plugin as never, TOKEN, async () => ({ kind: 'join' as const, connectionId: VAULT_A }))).rejects.toThrow('scene_ids must be an array');
         expect(request).toHaveBeenCalledTimes(1);
     });
 
@@ -202,7 +202,7 @@ describe('Pick your vault: the requests', () => {
         vi.clearAllMocks();
         const request = vi.spyOn(obsidian, 'requestUrl')
             .mockResolvedValueOnce(answer(400, { error: { code: 'activation_token_expired', message: 'This activation code has expired. Generate a new one.' } }));
-        await expect(connectWithCode(plugin as never, TOKEN, async () => VAULT_A)).rejects.toThrow('This activation code has expired');
+        await expect(connectWithCode(plugin as never, TOKEN, async () => ({ kind: 'join' as const, connectionId: VAULT_A }))).rejects.toThrow('This activation code has expired');
         expect(request).toHaveBeenCalledTimes(1);
     });
 });

@@ -7,27 +7,30 @@
 /**
  * "Which vault is this?" (Pick your vault). Lists the author's vaults on
  * Community, each named by its books, the likely one first and chosen, and
- * "A new vault" last. Resolves the picked connection id, 'new', or null when
- * closed (the code is then still unused).
+ * "A new vault" last. Resolves the author's pick, or null when closed (the
+ * code is then still unused).
  */
 
 import { App, ButtonComponent } from 'obsidian';
 import { t } from '../i18n';
 import { ErtModal } from '../ui/ErtModal';
 import { formatCommunityDate } from '../communityShare/sharingWords';
-import { orderedVaults, vaultChoiceLabel, type VaultChoice, type VaultLook } from '../communityShare/pickVault';
+import { orderedVaults, vaultChoiceLabel, type VaultChoice, type VaultLook, type VaultPick } from '../communityShare/pickVault';
+
+/** A row's key in the list: the vault's connection id, or 'new' for "A new vault". */
+const rowKey = (pick: VaultPick): string => (pick.kind === 'join' ? pick.connectionId : 'new');
 
 class VaultPickerModal extends ErtModal {
     private resolved = false;
-    private picked: string | 'new';
+    private picked: VaultPick;
 
     constructor(
         app: App,
         private readonly look: VaultLook,
-        private readonly onResolve: (picked: string | 'new' | null) => void
+        private readonly onResolve: (picked: VaultPick | null) => void
     ) {
         super(app);
-        this.picked = look.suggested_connection_id ?? 'new';
+        this.picked = look.suggested_connection_id ? { kind: 'join', connectionId: look.suggested_connection_id } : { kind: 'new' };
     }
 
     onOpen(): void {
@@ -40,26 +43,26 @@ class VaultPickerModal extends ErtModal {
 
         const list = this.contentEl.createDiv({ cls: 'ert-vault-picker', attr: { role: 'radiogroup' } });
         const rows: HTMLElement[] = [];
-        const select = (id: string | 'new') => {
-            this.picked = id;
+        const select = (pick: VaultPick) => {
+            this.picked = pick;
             for (const row of rows) {
-                const chosen = row.dataset.vault === id;
+                const chosen = row.dataset.vault === rowKey(pick);
                 row.toggleClass('is-chosen', chosen);
                 row.setAttr('aria-checked', chosen ? 'true' : 'false');
             }
         };
-        const addRow = (id: string | 'new', title: string, details: string[]) => {
-            const row = list.createEl('button', { cls: 'ert-vault-picker__row', attr: { type: 'button', role: 'radio', 'data-vault': id } });
+        const addRow = (pick: VaultPick, title: string, details: string[]) => {
+            const row = list.createEl('button', { cls: 'ert-vault-picker__row', attr: { type: 'button', role: 'radio', 'data-vault': rowKey(pick) } });
             row.createDiv({ cls: 'ert-vault-picker__title', text: title });
             for (const detail of details) row.createDiv({ cls: 'ert-vault-picker__detail', text: detail });
-            row.addEventListener('click', () => select(id));
+            row.addEventListener('click', () => select(pick));
             rows.push(row);
         };
 
         for (const vault of orderedVaults(this.look)) {
-            addRow(vault.connection_id, vaultChoiceLabel(vault), this.details(vault));
+            addRow({ kind: 'join', connectionId: vault.connection_id }, vaultChoiceLabel(vault), this.details(vault));
         }
-        addRow('new', t('ui.communityShareSection.vaultPickerNew'), [t('ui.communityShareSection.vaultPickerNewDetail')]);
+        addRow({ kind: 'new' }, t('ui.communityShareSection.vaultPickerNew'), [t('ui.communityShareSection.vaultPickerNewDetail')]);
         select(this.picked);
 
         const actions = this.mountActions();
@@ -87,7 +90,7 @@ class VaultPickerModal extends ErtModal {
         return lines;
     }
 
-    private finish(picked: string | 'new' | null): void {
+    private finish(picked: VaultPick | null): void {
         this.resolved = true;
         this.close();
         this.onResolve(picked);
@@ -102,6 +105,6 @@ class VaultPickerModal extends ErtModal {
     }
 }
 
-export function pickVaultWithModal(app: App, look: VaultLook): Promise<string | 'new' | null> {
+export function pickVaultWithModal(app: App, look: VaultLook): Promise<VaultPick | null> {
     return new Promise(resolve => new VaultPickerModal(app, look, resolve).open());
 }

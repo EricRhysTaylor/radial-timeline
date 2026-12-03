@@ -152,15 +152,18 @@ function isOldServerRefusal(error: unknown): boolean {
     return error instanceof CommunityShareError && error.code === 'invalid_request' && error.message.startsWith(OLD_SERVER_REFUSAL);
 }
 
+/** The author's answer to "Which vault is this?": a listed vault, or "A new vault". */
+export type VaultPick = { kind: 'join'; connectionId: string } | { kind: 'new' };
+
 /**
  * Connect this computer with a code: look, decide, ask when needed, then use
- * the code. `ask` shows the question and answers the picked connection id,
- * 'new' for "A new vault", or null when the author closed it (nothing used).
+ * the code. `ask` shows the question and answers the author's pick, or null
+ * when the author closed it (nothing used).
  */
 export async function connectWithCode(
     plugin: RadialTimelinePlugin,
     activationToken: string,
-    ask: (look: VaultLook) => Promise<string | 'new' | null>
+    ask: (look: VaultLook) => Promise<VaultPick | null>
 ): Promise<ActivationConfirmSuccess | null> {
     let look: VaultLook;
     try {
@@ -184,7 +187,7 @@ export async function connectWithCode(
     } else if (decision.kind === 'ask') {
         const picked = await ask(look);
         if (picked === null) return null;
-        join = picked === 'new' ? undefined : picked;
+        join = picked.kind === 'join' ? picked.connectionId : undefined;
     }
     return confirmCommunityShareActivation(plugin, activationToken, join ? { joinConnectionId: join } : {});
 }

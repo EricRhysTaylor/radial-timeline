@@ -137,7 +137,7 @@ export function shownCues<T extends ResolvedCue>(cues: readonly T[]): T[] {
     return cues.filter(cue => !(cue.dialogue && !cue.decision));
 }
 
-/** The scene's start day and year, under the first tick's clock: "Sat Mar 31 2085". */
+/** The scene's start day and year, above the first tick's clock: "Sat Mar 31 2085". */
 export function createStartDate(parent: HTMLElement, label: string, top?: number): HTMLElement {
     // The first tick's clock is where the scene starts, not a carried clock: show it solid.
     parent.querySelector('.ert-time-carry')?.addClass('is-start');
@@ -208,7 +208,7 @@ export function drawRenderedStrip(strip: HTMLElement, options: {
     capFirst: boolean;
     /** The scene's end, drawn below the last block; null when these blocks are not the scene's last. */
     end: SceneEnd | null;
-    /** The scene's start day and year, shown under the first block's clock when `capFirst`. */
+    /** The scene's start day and year, shown above the first block's clock when `capFirst`. */
     startDate: string | null;
     place: (cue: ResolvedCue, occurrence: number) => Range | null;
     /** A click on a phrase's mark, with the mark to place a popover by. */

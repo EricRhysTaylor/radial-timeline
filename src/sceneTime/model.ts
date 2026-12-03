@@ -52,7 +52,7 @@ export interface SceneClock {
     base: Date | null;
     start: number | null;
     startLabel: string | null;
-    /** The When day, abbreviated with its year, for the first tick: "Sat Mar 31 2085". Null without a When date. */
+    /** The When day, abbreviated with its year, above the first tick's clock: "Sat Mar 31 2085". Null without a When date. */
     startDateLabel: string | null;
     /** The clock after the last cue: where the prose has reached. */
     end: number | null;
@@ -414,7 +414,9 @@ export function clockOfDay(minutes: number): string {
 
 /**
  * The story clock, abbreviated. The When day shows the time alone (9a); the week either side adds the weekday (Tue 9a);
- * further off shows the date (Nov 10 9a). `dateOnly` drops the time away from the When day, for a memory such as "three weeks ago" (Nov 10).
+ * further off shows the date (Nov 10 9a). In another year than the When's, the date carries its year and the time is
+ * dropped to keep the label short (May 7 1882). `dateOnly` drops the time away from the When day, for a memory such as
+ * "three weeks ago" (Nov 10).
  */
 export function storyClockLabel(minutes: number, base: Date | null, dateOnly = false): string {
     const rounded = Math.round(minutes);
@@ -427,6 +429,8 @@ export function storyClockLabel(minutes: number, base: Date | null, dateOnly = f
     }
     const date = new Date(base.getTime());
     date.setDate(date.getDate() + day);
+    // "May 7" alone, 35 years on, would read as the When's own year.
+    if (date.getFullYear() !== base.getFullYear()) return date.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }).replace(/,/g, '');
     const name = Math.abs(day) < 7
         ? date.toLocaleDateString([], { weekday: 'short' })
         : date.toLocaleDateString([], { month: 'short', day: 'numeric' });

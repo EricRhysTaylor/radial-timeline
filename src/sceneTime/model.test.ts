@@ -114,6 +114,16 @@ describe('scene time clock and units', () => {
         expect(storyClockLabel(14 * 1440 + 900, base)).toBe(`${monthDay('2026-12-15')} 3p`);
         expect(storyClockLabel(-21 * 1440, base, true)).toBe(monthDay('2026-11-10'));
         expect(storyClockLabel(1440 + 60, null)).toBe('+1d 1a');
+    });
+    it('names the year when the clock reaches another year than the When (Eric, 2026-12-03)', () => {
+        const base = new Date('1847-05-04T00:00:00');
+        const yearOf = (date: string): string => new Date(`${date}T12:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }).replace(/,/g, '');
+        // Thirty-five years on: "May 7 3p" alone read as 1847.
+        const later = Math.round((new Date('1882-05-07T15:00:00').getTime() - base.getTime()) / 60000);
+        expect(storyClockLabel(later, base)).toBe(yearOf('1882-05-07'));
+        expect(storyClockLabel(later, base, true)).toBe(yearOf('1882-05-07'));
+        // Weeks into the same year keep the short date and time.
+        expect(storyClockLabel(14 * 1440 + 900, base)).toBe(`${monthDay('1847-05-18')} 3p`);
         expect([0, 720, 675, 1439].map(clockOfDay)).toEqual(['12a', '12p', '11:15a', '11:59p']);
     });
     it('starts the clock at the first clock word when When has only a date', () => {

@@ -122,7 +122,12 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
     white-space: nowrap;
     pointer-events: none;
 }
-.ert-time-day.is-start { color: var(--ert-time-start-color); }
+/* The start day sits above the start time, where the strip draws nothing: below it, the next paragraph's clock can
+   be one line down. The dates bracket the strip, start above and end below. */
+.ert-time-day.is-start {
+    top: calc(var(--ert-time-at, 0px) + var(--ert-time-row-h) / 2 - 20px);
+    color: var(--ert-time-start-color);
+}
 
 /* The end row, one line below the scene's last line: a wide tick, the end time, the end day under it. */
 .ert-time-end {

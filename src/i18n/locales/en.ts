@@ -3709,7 +3709,7 @@ export const en = {
             notConnectedHereOpen: 'Connect this computer in Community settings',
             keyRefusedHereNotice: 'Community no longer accepts this computer’s key, so this computer has stopped sharing.',
             keyRefusedHelp: 'Community no longer accepts this computer’s key, so this computer has stopped sharing. On My Books, under Plugin connection, click Add a computer to this vault, then paste the code here. Your other computers stay connected.',
-            reconnectWebsite: ' Open Plugin connection',
+            reconnectWebsite: 'Open Plugin connection',
             cancelReplace: 'Cancel replace',
             sharingLevelName: 'Sharing level',
             sendTitle: 'Vault → Community',

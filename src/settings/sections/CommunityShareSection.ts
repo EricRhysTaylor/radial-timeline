@@ -615,6 +615,7 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                 renderState(replacementContainer.classList.contains('ert-hidden'));
                 if (!connectionHealthy) {
                     const help = statusRow.descEl.createDiv({ cls: [ERT_CLASSES.FIELD_NOTE, 'ert-field-note--paragraph'], text: t(refused ? 'ui.communityShareSection.keyRefusedHelp' : 'ui.communityShareSection.reconnectHelp') });
+                    help.appendText(' ');
                     help.createEl('a', { text: t('ui.communityShareSection.reconnectWebsite'), href: COMMUNITY_PLUGIN_CONNECTION_URL, attr: { target: '_blank', rel: 'noopener' } });
                 }
             });

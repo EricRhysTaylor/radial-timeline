@@ -66,8 +66,11 @@ export async function isKeyRefusedHere(app: App, secret: string): Promise<boolea
  * time for this key, so the caller says so once rather than on every sync.
  */
 export async function recordKeyRefusedHere(app: App, secret: string): Promise<boolean> {
-    if (await isKeyRefusedHere(app, secret)) return false;
-    app.saveLocalStorage(KEY_REFUSED_STORAGE, await keyFingerprint(secret));
+    // Fingerprint first, then check and record with no await between them, so
+    // two refusals arriving together still say so only once.
+    const fingerprint = await keyFingerprint(secret);
+    if (app.loadLocalStorage(KEY_REFUSED_STORAGE) === fingerprint) return false;
+    app.saveLocalStorage(KEY_REFUSED_STORAGE, fingerprint);
     return true;
 }
 

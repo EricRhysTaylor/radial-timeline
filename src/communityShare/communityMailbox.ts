@@ -46,10 +46,12 @@ import { fetchCommunityMailbox, syncCommunityProjects, type CommunityMailboxAnsw
 import { expectsBookListSync, hasCommunityConnection, normalizeCommunityShareSettings } from './communityShareSettings';
 
 export const COMMUNITY_SITE_URL = 'https://community.radialtimeline.com';
-/** My Share: where a member manages what they share, blocks, and Desk Lamps. */
-export const COMMUNITY_MY_SHARE_URL = `${COMMUNITY_SITE_URL}/me`;
-/** My Share's Desk Lamps section, where invites are answered. */
-export const COMMUNITY_DESK_LAMPS_URL = `${COMMUNITY_MY_SHARE_URL}#desk-lamps`;
+/** My Books (called My Share until 2026-12-02): where a member manages their books, what they share, blocks, and Desk Lamps. */
+export const COMMUNITY_MY_BOOKS_URL = `${COMMUNITY_SITE_URL}/me`;
+/** My Books' Desk Lamps section, where invites are answered. */
+export const COMMUNITY_DESK_LAMPS_URL = `${COMMUNITY_MY_BOOKS_URL}#desk-lamps`;
+/** My Books' Plugin tab, where a vault's computers are added and removed. */
+export const COMMUNITY_PLUGIN_CONNECTION_URL = `${COMMUNITY_MY_BOOKS_URL}#plugin-connection`;
 
 const POLL_MS = 60 * 60e3;
 const JITTER_MS = 5 * 60e3; // 0–5 min added to every hourly check

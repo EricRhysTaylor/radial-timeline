@@ -28,7 +28,7 @@ import {
     type CommunityShareContextProject
 } from '../../communityShare/communityShareClient';
 import { buildCommunitySharePreview } from '../../communityShare/communitySharePreview';
-import { COMMUNITY_MY_SHARE_URL } from '../../communityShare/communityMailbox';
+import { COMMUNITY_MY_BOOKS_URL, COMMUNITY_PLUGIN_CONNECTION_URL } from '../../communityShare/communityMailbox';
 import type { CommunityShareFieldKey, CommunityShareSettings } from '../../types/settings';
 import { ERT_CLASSES } from '../../ui/classes';
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
@@ -615,7 +615,7 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                 renderState(replacementContainer.classList.contains('ert-hidden'));
                 if (!connectionHealthy) {
                     const help = statusRow.descEl.createDiv({ cls: [ERT_CLASSES.FIELD_NOTE, 'ert-field-note--paragraph'], text: t(refused ? 'ui.communityShareSection.keyRefusedHelp' : 'ui.communityShareSection.reconnectHelp') });
-                    help.createEl('a', { text: t('ui.communityShareSection.reconnectWebsite'), href: COMMUNITY_MY_SHARE_URL, attr: { target: '_blank', rel: 'noopener' } });
+                    help.createEl('a', { text: t('ui.communityShareSection.reconnectWebsite'), href: COMMUNITY_PLUGIN_CONNECTION_URL, attr: { target: '_blank', rel: 'noopener' } });
                 }
             });
             button.onClick(() => {
@@ -822,14 +822,14 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
         editOnWebsiteNote.appendText(t('ui.communityShareSection.editOnWebsite'));
         editOnWebsiteNote.createEl('a', {
             text: t('ui.communityShareSection.myShareLink'),
-            href: COMMUNITY_MY_SHARE_URL,
+            href: COMMUNITY_MY_BOOKS_URL,
             attr: { target: '_blank', rel: 'noopener' }
         });
 
         addDivider();
         previewFrame.createDiv({ cls: 'ert-kicker', text: t('ui.communityShareSection.fromVaultKicker') });
         // Publishing targets ride along with project sync (active book), but
-        // stay hidden on the website until revealed in My Share.
+        // stay hidden on the website until revealed in My Books.
         previewFrame.createDiv({
             cls: 'ert-communityPreview__note',
             text: t('ui.communityShareSection.targetDatesNote')

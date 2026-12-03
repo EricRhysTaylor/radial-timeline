@@ -1,5 +1,5 @@
 > [!NOTE]
-> **Coming in the next release.** This page describes Radial Timeline after its next update. Until then, each computer connects to Community with a new one-time code from My Share, and connecting one disconnects the others.
+> **Coming in the next release.** This page describes Radial Timeline after its next update. Until then, each computer connects to Community with a new one-time code from My Books, and connecting one disconnects the others.
 
 You can keep one Radial Timeline vault on two or three computers, kept in step by Obsidian Sync or iCloud. Your scene notes and Radial Timeline's settings travel with the vault. Each computer keeps its own Community connection key.
 
@@ -59,16 +59,16 @@ The Community tab's badge reads **Community: Reconnect this computer**. To conne
 
 1. Install the latest Radial Timeline on it, and let the vault finish syncing.
 2. Click **Connect this computer in Community settings** in the Notice, or open **Settings → Community Plugins → Radial Timeline → Community**.
-3. On the website, open **My Share**. Under **Plugin connection**, choose **Add a computer to this vault** and copy the code.
+3. On the website, open **My Books**. On the **Plugin** tab, choose **Add a computer to this vault** and copy the code.
 4. In Radial Timeline's Connection row, choose **Reconnect**. Paste the code into **Connection code** and choose **Connect**.
 
-Your other computers stay connected. The new computer appears under **Computers** on My Share once it connects. Each row shows the computer's name, its Radial Timeline version and when it last synced. A computer you haven't named reads like "Mac, added 30 November".
+Your other computers stay connected. The new computer appears under **Computers** on the **Plugin** tab once it connects. Each row shows the computer's name, its Radial Timeline version and when it last synced. A computer you haven't named reads like "Mac, added 30 November".
 
-If the vault hasn't sent a book to Community yet, My Share says: "This vault hasn’t synced a book yet. Open it in Obsidian on a connected computer, then add a computer." With 3 computers listed, it says: "This vault has 3 computers, the most it can have. Remove one to add another."
+If the vault hasn't sent a book to Community yet, the **Plugin** tab says: "This vault hasn’t synced a book yet. Open it in Obsidian on a connected computer, then add a computer." With 3 computers listed, it says: "This vault has 3 computers, the most it can have. Remove one to add another."
 
 ### Removing A Computer
 
-On My Share, choose **Remove** beside a computer you no longer use. That computer stops sharing, and your other computers carry on. The next time the removed computer reaches Community, it forgets its key. Its badge then reads **Community: Reconnect this computer**, and you can connect it again the same way.
+On the **Plugin** tab of My Books, choose **Remove** beside a computer you no longer use. That computer stops sharing, and your other computers carry on. The next time the removed computer reaches Community, it forgets its key. Its badge then reads **Community: Reconnect this computer**, and you can connect it again the same way.
 
 **Disconnect**, in Radial Timeline's Connection row, stops sharing on all your computers. Use **Remove** to stop just one. The last computer on the list has no **Remove**: disconnect it instead.
 
@@ -76,7 +76,7 @@ On My Share, choose **Remove** beside a computer you no longer use. That compute
 
 Say your laptop has been shut for a week. You open it, and Radial Timeline sends your book's timeline before Sync has brought the week's changes. Community holds that older timeline instead of showing it to readers.
 
-The book's card on My Share says "A vault update is waiting for your review." On the book's Share page, the notice **Your vault sent a different timeline** says why:
+The book's card on My Books says "A vault update is waiting for your review." On the book's Share page, the notice **Your vault sent a different timeline** says why:
 
 > It came from another computer with this vault. That computer’s vault may not have finished syncing.
 

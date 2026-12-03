@@ -1,7 +1,7 @@
 /**
  * Campaign → Community book binding.
  *
- * My Share stores exactly one APR per book (community_apr_reports carries a
+ * My Books stores exactly one APR per book (community_apr_reports carries a
  * UNIQUE constraint on project_id). Two campaigns pointed at the same book
  * therefore do not get two cards — they overwrite each other's row, and the
  * label, reveal level, and cadence shown publicly belong to whichever campaign

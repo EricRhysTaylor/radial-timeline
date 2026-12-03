@@ -119,8 +119,8 @@ For each report:
 
 1. Choose the report's book.
 2. Enable **Send to Community**.
-3. Click **Send now** to upload the current APR directly to your private My Share area, or use the report's Daily, Weekly, or Monthly posting mode.
-4. Review the exact image on **My Share**, then activate it when you are ready. Its book must be public first.
+3. Click **Send now** to upload the current APR directly privately to My Books, or use the report's Daily, Weekly, or Monthly posting mode.
+4. Review the exact image on **My Books**, then activate it when you are ready. Its book must be public first.
 
 **Publish** writes the report's PNG or SVG file and, with Send to Community on, uploads it too. **Send now** renders and uploads without writing the local file. A scheduled report does both when it becomes due.
 

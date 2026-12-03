@@ -504,7 +504,7 @@ function renderReportDetails(
             if (campaign.sendToCommunity) {
                 // "Active book" would let a book switch silently change what
                 // publishes, and a book already claimed by another sharing
-                // campaign would overwrite its APR on My Share.
+                // campaign would overwrite its APR on My Books.
                 if (!val) {
                     new Notice(t('ui.campaignManagerSection.explicitBookNotice'));
                     bookDropdown.setValue(campaign.targetBookId ?? ''); // SAFE: the empty option is 'follow the active book'
@@ -630,7 +630,7 @@ function renderReportDetails(
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // COMMUNITY: Level 2+ authors can send this report to My Share without
+    // COMMUNITY: Level 2+ authors can send this report to My Books without
     // enabling writing-activity summaries.
     // ─────────────────────────────────────────────────────────────────────────
     const communitySettings = normalizeCommunityShareSettings(plugin.settings.communityShare);
@@ -671,7 +671,7 @@ function renderReportDetails(
                     }
                     const conflict = findCommunityBookConflict(plugin.settings, campaign);
                     if (conflict) {
-                        // My Share keeps one APR per book: offer to move sending
+                        // My Books keeps one APR per book: offer to move sending
                         // here rather than refuse. Both flags flip in one save.
                         // Cancelling leaves both campaigns as they were.
                         const confirmed = await confirmWithErtModal(plugin.app, {

@@ -14,20 +14,20 @@ A row opens by itself when it needs you: Vault → Community while sharing has n
 
 ## Basic Setup
 
-1. On the website, sign in, then open **My Share** and generate a one-time connection code.
+1. On the website, sign in, then open **My Books**. On the **Plugin** tab, generate a one-time connection code.
 2. In Obsidian, open **Settings → Community Plugins → Radial Timeline → Community**.
 3. Paste the code into **Connection code** and choose **Connect**.
 4. Open **Vault → Community** and choose a **Sharing level**.
 5. Open **Review sharing details** to see what goes up.
 6. Choose **Begin sharing**.
 
-Connecting lists each of your Book Manager books on your **private** My Share page as a project shell: the book's public label (or its working title), logline, stage target dates and order. Shells stay private until you switch a project on from My Share. Choosing **Level 1 — Private** stops this sync.
+Connecting lists each of your Book Manager books privately on **My Books** as a project shell: the book's public label (or its working title), logline, stage target dates and order. Shells stay private until you switch a project on from My Books. Choosing **Level 1 — Private** stops this sync.
 
 A writing session you post goes under the book you were writing in, when that book is public on Community. Other progress posts go to one book you choose on the website with **Post to another book…**.
 
 ## Sharing Levels
 
-*   **Level 1 — Private** — your profile and activity stay in this vault, and your book list stops syncing to My Share. The [Mailbox](Radial-Timeline-View#community-mailbox) and [Desk Lamps](Desk-Lamps) still work.
+*   **Level 1 — Private** — your profile and activity stay in this vault, and your book list stops syncing to My Books. The [Mailbox](Radial-Timeline-View#community-mailbox) and [Desk Lamps](Desk-Lamps) still work.
 *   **Level 2 — Profile, books + APR** — your public profile and project shells, plus a campaign's visual progress report for one selected book if you send one.
 *   **Level 3 — Profile, books + writing activity** — Level 2 plus two activity feeds: a daily feed (writing days, rounded minutes and word totals, and a coarse mode mix) and the **Working Clock** rollup, your writing minutes over the last 28 days by the hour you started each session and by mode.
 *   **Level 4 — Everything above, plus scene text you send** — Level 3 plus the text of each scene you send when Community asks for it. See [Scenes Asked For On Community](#scenes-asked-for-on-community). The first time you choose Level 4, Radial Timeline shows the release terms once.
@@ -97,8 +97,8 @@ What comes down: the book's timeline and, by your choice, its released text. Wha
 
 *   **Begin sharing / Pause sharing / Resume sharing**, in Vault → Community, puts your level on Community and keeps it current. While paused, only one notice goes up, saying that this vault paused and when; what you already shared stays visible. The row reads "Paused in Radial Timeline on" with the date. Resume tells Community too.
 *   **Keep timeline updated**, turned off or on, also tells Community that it changed and when, and nothing else.
-*   **Level 1 — Private** takes your current activity share offline. Your profile, books and posts on the website stay as they are; manage them on My Share.
-*   **Disconnect**, in the Connection row, stops updates on all your computers and removes this computer's connection key. Your Community account stays as it is. Reconnecting needs a new one-time code. To stop one computer only, choose **Remove** beside it on My Share. See [New Mac, Reinstall, Or Synced Vault](#new-mac-reinstall-or-synced-vault).
+*   **Level 1 — Private** takes your current activity share offline. Your profile, books and posts on the website stay as they are; manage them on My Books.
+*   **Disconnect**, in the Connection row, stops updates on all your computers and removes this computer's connection key. Your Community account stays as it is. Reconnecting needs a new one-time code. To stop one computer only, choose **Remove** beside it on the **Plugin** tab of My Books. See [New Mac, Reinstall, Or Synced Vault](#new-mac-reinstall-or-synced-vault).
 *   View, download or delete your Community content on the website.
 
 ### Who Paused, And When
@@ -122,10 +122,10 @@ Each computer needs its own key to share with Community. Radial Timeline keeps t
 On a computer without a key, Radial Timeline says "This computer isn’t connected to Community" when it starts. The badge reads **Community: Reconnect this computer**. To connect it:
 
 1. Let the vault finish syncing on this computer.
-2. On the website, open **My Share** (signed in with the email on your author profile). Under **Plugin connection**, choose **Add a computer to this vault** and copy the code.
+2. On the website, open **My Books** (signed in with the email on your author profile). On the **Plugin** tab, choose **Add a computer to this vault** and copy the code.
 3. In the Connection row, choose **Reconnect**, paste the code into **Connection code**, and choose **Connect**.
 
-Your other computers stay connected. My Share lists each one under **Computers**, with its Radial Timeline version and when it last synced. **Remove** beside a computer stops that one only.
+Your other computers stay connected. The **Plugin** tab of My Books lists each one under **Computers**, with its Radial Timeline version and when it last synced. **Remove** beside a computer stops that one only.
 
 A reinstall or a new Mac adds a computer to the list. Remove the one you no longer use. A copy of the vault that you connect, such as a test copy, counts as a computer too.
 
@@ -133,4 +133,4 @@ If a computer sends an older timeline before Sync has caught up, Community holds
 
 ## Sharing An APR
 
-From Level 2 upward, an [Author Progress Report](Author-Progress-Report) campaign can send its graphic to Community, where it arrives privately on My Share. See [Send a campaign to Community](Author-Progress-Report#send-a-campaign-to-community).
+From Level 2 upward, an [Author Progress Report](Author-Progress-Report) campaign can send its graphic to Community, where it arrives privately on My Books. See [Send a campaign to Community](Author-Progress-Report#send-a-campaign-to-community).

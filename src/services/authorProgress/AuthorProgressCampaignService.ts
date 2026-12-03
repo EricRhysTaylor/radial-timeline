@@ -70,7 +70,7 @@ export class AuthorProgressCampaignService {
         }
 
         // Community share surface: send the portable APR to the website.
-        // It arrives private on My Share; activation is website-only.
+        // It arrives private on My Books; activation is website-only.
         if (report.sendToCommunity) {
             try {
                 await this.uploadCampaignReport(result, options);
@@ -148,7 +148,7 @@ export class AuthorProgressCampaignService {
         if (!bookKey) {
             throw new Error(t('ui.authorProgressCampaignService.chooseCampaignBook'));
         }
-        // My Share keeps one APR per book, so a second campaign on the same
+        // My Books keeps one APR per book, so a second campaign on the same
         // book would overwrite the first instead of publishing alongside it.
         // Settings written before the Send-to-Community guard can still hold
         // that pair, so refuse here rather than let the newer upload win.

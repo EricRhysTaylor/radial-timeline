@@ -6,7 +6,7 @@
 
 /**
  * Pick your vault (design: Command Center/Agent Runs/2026-12-01 Pick your
- * vault - design.md). A code from My Share is the author's login. Before it is
+ * vault - design.md). A code from My Books is the author's login. Before it is
  * used, Radial Timeline looks at the vaults that login can join (read-only on
  * Community) and:
  *   - joins the vault these settings already name, when Community lists it;

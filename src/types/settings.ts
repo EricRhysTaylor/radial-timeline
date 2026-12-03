@@ -835,7 +835,7 @@ export interface AuthorProgressCampaign {
     lastPublishedDate?: string;      // ISO string - when last updated
 
     // Community share surface: also send this report to the author's
-    // My Share page on the community website. It arrives private there; the
+    // My Books page on the community website. It arrives private there; the
     // author activates public display on the website (never from the plugin).
     sendToCommunity?: boolean;
     lastCommunityUploadAttemptAt?: string;
@@ -1051,7 +1051,7 @@ export interface CommunityShareConnectionSettings {
      * (decision 2026-09-23): the server binds it on the first successful
      * project sync. Every project sync stores the server's
      * `connection_project_id` here when it differs, so a book changed on the
-     * website (My Share "Change book") reaches the plugin on the next sync.
+     * website (My Books "Change book") reaches the plugin on the next sync.
      */
     projectId?: string | null;
     publicSlug?: string;

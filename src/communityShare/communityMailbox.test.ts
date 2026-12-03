@@ -10,6 +10,7 @@ import { buildDefaultCommunityShareSettings } from './communityShareSettings';
 import type { CommunityShareSettings } from '../types/settings';
 import {
     COMMUNITY_DESK_LAMPS_URL,
+    COMMUNITY_PLUGIN_CONNECTION_URL,
     COMMUNITY_SITE_URL,
     COMMUNITY_SYNC_OVERDUE_MS,
     CommunityMailbox,
@@ -91,12 +92,14 @@ describe('mailboxMenuEntries mirrors the website account menu', () => {
         ]);
     });
 
-    it('lists Desk Lamp invites while some wait, opening My Share\'s Desk Lamps section', () => {
+    it('lists Desk Lamp invites while some wait, opening the Desk Lamps section of My Books', () => {
         expect(mailboxMenuEntries(answer({ desk_lamp_invites: 2 }))).toEqual([
             { label: 'Requests', icon: 'mail', url: `${COMMUNITY_SITE_URL}/requests`, badge: null },
             { label: 'Desk Lamp invites', icon: 'lamp-ceiling', url: COMMUNITY_DESK_LAMPS_URL, badge: { tone: 'new', count: 2 } }
         ]);
         expect(COMMUNITY_DESK_LAMPS_URL).toBe(`${COMMUNITY_SITE_URL}/me#desk-lamps`);
+        // The reconnect link opens My Books' Plugin tab, where computers are added (Community usability batch 5).
+        expect(COMMUNITY_PLUGIN_CONNECTION_URL).toBe(`${COMMUNITY_SITE_URL}/me#plugin-connection`);
         expect(mailboxTooltip({ visible: true, answer: answer({ desk_lamp_invites: 1 }), error: null, sync: null, nextAutoSyncAt: null })).toBe('Mailbox: a Desk Lamp invite waiting');
     });
 

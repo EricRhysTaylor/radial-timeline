@@ -154,7 +154,7 @@ interface CommunityCallFailure {
  * The client this installation runs, sent as ONE header on every community
  * call: `X-RT-Client: plugin=<manifest version>; obsidian=<apiVersion>;
  * platform=<macos|windows|linux|ios|android>`. The platform records it on the
- * connection (support reads it for bug reports; My Share shows it). Coarse by
+ * connection (support reads it for bug reports; My Books shows it). Coarse by
  * design: versions and an OS family, never a hostname, user name, device name
  * or vault path.
  */
@@ -206,7 +206,7 @@ export async function postCommunityFunction<T>(
         if (code === 'connection_disconnected' && typeof body.connection_id === 'string') {
             await recordServerDisconnect(plugin, body.connection_id, details);
         }
-        // This computer was removed on My Share: the key this request carried
+        // This computer was removed on My Books: the key this request carried
         // opens nothing now, so it goes from this computer. The vault's
         // settings, shared with its other computers, stay as they are; this
         // computer then reads as not connected and offers to connect it again.
@@ -425,7 +425,7 @@ async function cleanupUnstoredConnection(plugin: RadialTimelinePlugin, connectio
 }
 
 /**
- * Use a code from My Share. With `joinConnectionId` (Pick your vault: the
+ * Use a code from My Books. With `joinConnectionId` (Pick your vault: the
  * vault the author picked, or the one this vault's settings name), this
  * computer joins that vault with its own key and the vault's other computers
  * keep theirs. Without it, the code connects the vault as before.
@@ -493,7 +493,7 @@ export async function confirmCommunityShareActivation(
         }
         // A computer added to the vault: disconnecting would stop the vault's
         // other computers too. The unused key stays on Community, where the
-        // author removes it on My Share.
+        // author removes it on My Books.
         if (parsed.added_computer === true) {
             throw new CommunityShareError(
                 'secret_storage_failed',
@@ -816,7 +816,7 @@ function requireBoundProject(connection: CommunityShareConnectionSettings): stri
 
 /**
  * Send a campaign's rendered APR (portable SVG) to the community website.
- * The artifact arrives PRIVATE on the author's My Share page; activating
+ * The artifact arrives PRIVATE on the author's My Books page; activating
  * public display is a website-only action per the share-surfaces contract.
  */
 export async function uploadAprToCommunity(
@@ -902,7 +902,7 @@ export interface CommunityMailboxAnswer {
     support_unread: number;
     /** The member's questions with unread replies; latest_post_id is the newest (null when count is 0). */
     replies: { count: number; latest_post_id: string | null };
-    /** Desk Lamp invites waiting on the member (answered on My Share). */
+    /** Desk Lamp invites waiting on the member (answered on My Books). */
     desk_lamp_invites: number;
     /** Community admins only: unread requests and requests awaiting a reply. */
     admin: { unread: number; awaiting: number } | null;
@@ -1179,7 +1179,7 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, shareAsNewBoo
     // book sends its own four dates — value or null, so a cleared date clears
     // the server copy too. Zero-draft mode is still a vault-global working
     // mode, so it rides along on the active book only. All of it stays private
-    // server-side until the author reveals it in My Share.
+    // server-side until the author reveals it in My Books.
     const targetDate = (value?: string): string | null =>
         value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
     const activeBookId = plugin.settings.activeBookId;

@@ -1737,7 +1737,7 @@ describe('Community Share activation without a book', () => {
             vi.clearAllMocks();
             vi.spyOn(obsidian, 'requestUrl').mockResolvedValueOnce({
                 status: 409,
-                text: JSON.stringify({ error: { code: 'computer_removed', message: 'This computer was removed from Community. Connect it again from My Share.' } })
+                text: JSON.stringify({ error: { code: 'computer_removed', message: 'This computer was removed from Community. On My Books, under Plugin connection, choose Add a computer to this vault.' } })
             } as never);
             await expect(syncCommunityProjects(removed.plugin as never)).rejects.toMatchObject({ code: 'computer_removed' });
             expect(removed.plugin.settings.communityShare.connection.bookListSyncError).toBeUndefined();
@@ -2272,7 +2272,7 @@ describe('One vault on several computers', () => {
         vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({
             status: 409,
             text: JSON.stringify({
-                error: { code: 'computer_removed', message: 'This computer was removed from Community. Connect it again from My Share.' },
+                error: { code: 'computer_removed', message: 'This computer was removed from Community. On My Books, under Plugin connection, choose Add a computer to this vault.' },
                 removed_at: '2026-11-30T20:00:00.000Z',
                 side: 'community'
             })

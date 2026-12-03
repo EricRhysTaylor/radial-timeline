@@ -52,7 +52,8 @@ class VaultPickerModal extends ErtModal {
             }
         };
         const addRow = (pick: VaultPick, title: string, details: string[]) => {
-            const row = list.createEl('button', { cls: 'ert-vault-picker__row', attr: { type: 'button', role: 'radio', 'data-vault': rowKey(pick) } });
+            // ert-modal-choice: the shared choice card, with its padding and border.
+            const row = list.createEl('button', { cls: 'ert-modal-choice ert-vault-picker__row', attr: { type: 'button', role: 'radio', 'data-vault': rowKey(pick) } });
             row.createDiv({ cls: 'ert-vault-picker__title', text: title });
             for (const detail of details) row.createDiv({ cls: 'ert-vault-picker__detail', text: detail });
             row.addEventListener('click', () => select(pick));

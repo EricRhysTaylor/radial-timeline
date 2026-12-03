@@ -16,10 +16,8 @@ export function renderReaderText(reader: HTMLElement, source: string, app: App, 
     for (const match of source.matchAll(links)) {
         const index = match.index;
         reader.appendChild(reader.ownerDocument.createTextNode(source.slice(start, index)));
-        const anchor = reader.ownerDocument.createElement('a');
-        anchor.textContent = match[0];
         const target = match[1]?.split('|')[0] ?? match[3];
-        anchor.setAttribute('href', target);
+        const anchor = reader.createEl('a', { text: match[0], attr: { href: target } });
         if (/^https?:\/\//i.test(target)) {
             anchor.setAttribute('target', '_blank');
             anchor.setAttribute('rel', 'noopener noreferrer');
@@ -31,7 +29,6 @@ export function renderReaderText(reader: HTMLElement, source: string, app: App, 
                 void app.workspace.openLinkText(target, file.path);
             }
         };
-        reader.appendChild(anchor);
         start = index + match[0].length;
     }
     reader.appendChild(reader.ownerDocument.createTextNode(source.slice(start)));

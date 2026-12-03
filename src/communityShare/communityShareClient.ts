@@ -226,7 +226,12 @@ export async function postCommunityFunction<T>(
             details
         );
     }
-    if (typeof body.current_secret === 'string') await clearKeyRefusedHere(plugin.app, body.current_secret);
+    // Clearing the refusal record is bookkeeping: a failure there must not turn
+    // Community's successful answer into an error.
+    if (typeof body.current_secret === 'string') {
+        await clearKeyRefusedHere(plugin.app, body.current_secret)
+            .catch((notCleared: unknown) => console.warn('Community: the key refusal record could not be cleared.', notCleared));
+    }
     if (!isSuccess(parsed)) {
         throw new CommunityShareError('invalid_response', unexpectedMessage);
     }

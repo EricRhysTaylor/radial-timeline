@@ -49,6 +49,10 @@
     *   [Book Designer](Book-Designer)
     *   [Manuscript export](Manuscript-Export)
     *   [Author progress report (APR)](Author-Progress-Report)
+*   **Community website**
+    *   [Writing Studio on Community](Writing-Studio-on-Community)
+    *   [Release a scene](Release-a-scene)
+    *   [Reader feedback](Reader-feedback)
 *   **Reference**
     *   [Scene Properties (Core + Advanced)](YAML-Frontmatter)
     *   [Beat Audit and Repair](Settings-Core#beat-audit-and-repair)

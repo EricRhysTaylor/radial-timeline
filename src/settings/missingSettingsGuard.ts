@@ -80,7 +80,11 @@ async function holdsSceneNote(adapter: VaultFiles, configDir: string): Promise<b
     const others: string[] = [];
     const folders = ['/'];
     for (let folder = folders.shift(); folder !== undefined; folder = folders.shift()) {
-        const listing = await adapter.list(folder);
+        // On a new computer Sync is still moving notes and folders while this runs: one that is gone, or
+        // can't be opened, by the time it is read holds no evidence. Read the rest. An error thrown from
+        // here would stop the plugin loading (loadSettings runs in onload).
+        const listing = await adapter.list(folder).catch(() => null);
+        if (!listing) continue;
         for (const path of listing.folders) {
             const name = path.slice(path.lastIndexOf('/') + 1);
             // Obsidian's own folder, the trash and other hidden folders hold no scenes.
@@ -92,7 +96,8 @@ async function holdsSceneNote(adapter: VaultFiles, configDir: string): Promise<b
         }
     }
     for (const path of [...numbered.sort(), ...others.sort()].slice(0, NOTE_READ_LIMIT)) {
-        if (isSceneNote(await adapter.read(path))) return true;
+        const text = await adapter.read(path).catch(() => null);
+        if (text !== null && isSceneNote(text)) return true;
     }
     return false;
 }

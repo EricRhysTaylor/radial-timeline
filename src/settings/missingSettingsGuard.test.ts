@@ -43,6 +43,20 @@ describe('what a missing data.json means', () => {
         expect(reads).toEqual([]);
     });
 
+    it('a note or folder Sync moved away during the check is passed over, and the rest is still read', async () => {
+        const { adapter } = vault(['Book', 'Moved'], { 'Book/1 Gone.md': SCENE, 'Book/2 A Study in Scarlet.md': SCENE });
+        const gone = (path: string) => Promise.reject(new Error(`ENOENT: no such file or directory, '${path}'`));
+        const syncing = {
+            ...adapter,
+            list: (path: string) => (path === 'Moved' ? gone(path) : adapter.list(path)),
+            read: (path: string) => (path === 'Book/1 Gone.md' ? gone(path) : adapter.read(path)),
+        };
+        expect(await judgeAbsentSettings(syncing, '.obsidian')).toBe('missing_from_used_vault');
+
+        const fresh = { ...syncing, read: (path: string) => gone(path) };
+        expect(await judgeAbsentSettings(fresh, '.obsidian')).toBe('fresh_install');
+    });
+
     it('reads numbered notes first, and stops at the read limit', async () => {
         const files: Record<string, string> = {};
         for (let i = 0; i < NOTE_READ_LIMIT + 50; i++) files[`Notes/Note ${i}.md`] = 'A note.';

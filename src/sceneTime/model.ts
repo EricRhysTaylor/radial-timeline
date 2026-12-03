@@ -58,6 +58,17 @@ export interface SceneClock {
     end: number | null;
     endLabel: string | null;
     endEstimated: boolean;
+    /** The end's time of day alone, for the strip's end row, where the date sits below it: "10:15p". */
+    endTimeLabel: string | null;
+    /** The day the scene ends, as `startDateLabel`: the next day when the prose runs past midnight. */
+    endDateLabel: string | null;
+}
+
+/** A day of the scene, abbreviated with its year: "Sat Mar 31 2085". `minutes` count from midnight of the When day. */
+function sceneDayLabel(base: Date, minutes: number): string {
+    const date = new Date(base.getTime());
+    date.setDate(date.getDate() + Math.floor(Math.round(minutes) / 1440));
+    return date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).replace(/,/g, '');
 }
 export interface SceneTimeSnapshot extends SceneTimeScan {
     cues: ResolvedCue[];
@@ -374,9 +385,12 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
         return resolved;
     });
     const sceneClock: SceneClock = { base, start: startMinutes, startLabel: startMinutes === null ? null : storyClockLabel(startMinutes, base),
-        startDateLabel: base ? base.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).replace(/,/g, '') : null,
+        startDateLabel: base ? sceneDayLabel(base, 0) : null,
         end: clock, endLabel: clock === null ? null : storyClockLabel(clock, base),
-        endEstimated: cues.some(cue => cue.clockMinutes !== undefined && cue.clockEstimated) };
+        endEstimated: cues.some(cue => cue.clockMinutes !== undefined && cue.clockEstimated),
+        endTimeLabel: clock === null ? null : clockOfDay(clock),
+        // A When with no time and no clock in the prose ends on its own day; a clock the prose lost has no end day.
+        endDateLabel: !base ? null : clock !== null ? sceneDayLabel(base, clock) : startMinutes === null ? sceneDayLabel(base, 0) : null };
     return { ...scan, cues, elapsed, estimated: estimate, confirmed, pending, conflict, duration: durationTrack(cues, elapsed, estimate, duration), clock: sceneClock };
 }
 

@@ -40,7 +40,7 @@ import { actStarts, beatAt, beatsInScene, buildOutline, buildStudioBook, chapter
 import { buildStudioWheel, wheelSubplotOrder, type StudioWheelHandle } from './studioWheel';
 import { closeCuePopover, liveSceneSource, openCuePopover } from '../sceneTime/SceneTimePopover';
 import { quoteRange } from '../sceneTime/readingRuler';
-import { createRenderedStrip, drawRenderedStrip, followReading, storyTimeSpan, stripClasses, type StripBlock } from '../sceneTime/timeStrip';
+import { createRenderedStrip, drawRenderedStrip, followReading, sceneEnd, storyTimeSpan, stripClasses, type StripBlock } from '../sceneTime/timeStrip';
 import { paragraphMarkKind } from '../timetable/readerRail';
 import type { SceneTimeChange } from '../sceneTime/SceneTimeService';
 
@@ -687,7 +687,7 @@ export class WritingStudioView extends ItemView {
             cues: snapshot.cues,
             carry: snapshot.clock.startLabel === null ? null : { label: snapshot.clock.startLabel, estimated: false },
             capFirst: true,
-            capLast: true,
+            end: sceneEnd(snapshot),
             startDate: snapshot.clock.startDateLabel,
             place: (cue, occurrence) => quoteRange(entry.prose, cue.quote, occurrence),
             open: (cue, anchor) => openCuePopover(service, file, source, cue.key, anchor),

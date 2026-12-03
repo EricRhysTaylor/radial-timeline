@@ -34,6 +34,16 @@ describe('scene time clock: a scene shaped like Eric\'s "2 Repairing Char" (2026
         expect(snapshot.clock.startDateLabel).toContain('2085');
         expect(resolveSceneTime(scanSceneTime('Prose.'), {}, undefined).clock.startDateLabel).toBeNull();
     });
+    it('names the end time and the actual end day for the end row (Eric, 2026-12-03)', () => {
+        const day = (date: string): string => new Date(`${date}T12:00:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).replace(/,/g, '');
+        // "a week in which every paper carried the story" ends the scene a week after its When.
+        expect(snapshot.clock).toMatchObject({ endTimeLabel: '10:30p', endDateLabel: day('2085-04-07'), endEstimated: true });
+        const pastMidnight = resolveSceneTime(scanSceneTime('They talked.\n\nThree hours later the fire was out.'), {}, '2085-03-31T22:00:00');
+        expect(pastMidnight.clock).toMatchObject({ endTimeLabel: '1a', endDateLabel: day('2085-04-01') });
+        const noTime = resolveSceneTime(scanSceneTime('Prose.'), {}, '2085-03-31');
+        expect(noTime.clock).toMatchObject({ endTimeLabel: null, endDateLabel: day('2085-03-31') });
+        expect(resolveSceneTime(scanSceneTime('Prose.'), {}, undefined).clock).toMatchObject({ endTimeLabel: null, endDateLabel: null });
+    });
 });
 
 describe('scene time clock: dialogue and spelled-out hours (Eric, 2026-12-01)', () => {

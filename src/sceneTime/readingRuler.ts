@@ -4,7 +4,7 @@ import { sceneTimeTouches, type SceneTimeService } from './SceneTimeService';
 import { clockBefore } from './model';
 import { openSceneLineTime } from './ManualTimeModal';
 import { liveSceneSource, openCuePopover } from './SceneTimePopover';
-import { drawRenderedStrip, followReading, stripClasses } from './timeStrip';
+import { drawRenderedStrip, followReading, sceneEnd, stripClasses } from './timeStrip';
 import { t } from '../i18n';
 
 /** Find a rendered quote across emphasis/link text nodes without modifying prose. */
@@ -97,6 +97,10 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
                 const current = service.snapshot(sceneFile, source);
                 if (!current) return;
                 this.rail.className = ['ert-time-reading-rail', ...stripClasses(service.plugin.settings.sceneTimeShows)].join(' ');
+                const rail = this.rail;
+                void service.sceneColor(sceneFile).then(color => {
+                    if (color) rail.style.setProperty('--ert-time-current', color); // SAFE: the scene's subplot color, read from its book's timeline.
+                }).catch((error: unknown) => console.error('[Scene time] Could not read the scene\'s subplot color', error));
                 const prose = Array.from(current.proseLines).filter(line => line >= section!.lineStart && line <= section!.lineEnd);
                 const kinds = service.paragraphKinds(sceneFile, source);
                 // One tick for this rendered block, as the editor gives one per paragraph line.
@@ -105,7 +109,7 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
                     cues: current.cues.filter(cue => cue.line >= section!.lineStart && cue.line <= section!.lineEnd),
                     carry: clockBefore(current, section!.lineStart),
                     capFirst: prose.includes(current.firstLine),
-                    capLast: prose.includes(current.lastLine),
+                    end: prose.includes(current.lastLine) ? sceneEnd(current) : null,
                     startDate: current.clock.startDateLabel,
                     place: (cue, occurrence) => quoteRange(el, cue.quote, occurrence),
                     open: (cue, anchor) => review(cue.key, anchor),

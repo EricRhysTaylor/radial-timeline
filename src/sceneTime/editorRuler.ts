@@ -6,7 +6,7 @@ import { clockBefore, type ResolvedCue, type SceneTimeSnapshot } from './model';
 import type { SceneTimeService } from './SceneTimeService';
 import { openSceneLineTime } from './ManualTimeModal';
 import { openCuePopover } from './SceneTimePopover';
-import { createCarryClock, createParagraphTick, createStartDate, createTimeKey, keyClock, shownCues, stripClasses, type Carry, type TickState } from './timeStrip';
+import { createCarryClock, createParagraphTick, createSceneEnd, createStartDate, createTimeKey, keyClock, sceneEnd, shownCues, stripClasses, type Carry, type SceneEnd, type TickState } from './timeStrip';
 import type { ReaderMark } from '../timetable/readerRail';
 import { t } from '../i18n';
 
@@ -21,6 +21,8 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
         snapshot: SceneTimeSnapshot | null = null;
         kinds: ReadonlyMap<number, ReaderMark['kind']> = new Map();
         cursor = -1;
+        /** The scene's subplot color for the cursor's paragraph; null until read. */
+        color: string | null = null;
         gutterEl: HTMLElement | null = null;
         unsubscribe: () => void;
         resize: ResizeObserver | null = null;
@@ -50,6 +52,13 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
             const shown = file && service.plugin.settings.showSceneTimeCueBar !== false ? file : null;
             this.snapshot = shown ? service.snapshot(shown, source) : null;
             this.kinds = (shown && service.paragraphKinds(shown, source)) || new Map();
+            if (shown) {
+                void service.sceneColor(shown).then(color => {
+                    if (editorFile(this.view) !== shown || color === this.color) return;
+                    this.color = color;
+                    this.measure();
+                }).catch((error: unknown) => console.error('[Scene time] Could not read the scene\'s subplot color', error));
+            }
         }
         update(update: ViewUpdate): void {
             const refreshed = update.transactions.some(transaction => transaction.effects.some(effect => effect.is(refreshRuler)));
@@ -92,6 +101,7 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
                     measurement.el.toggleClass('ert-time-gutters-empty', measurement.empty);
                     measurement.el.style.paddingTop = `${Math.max(0, measurement.padding)}px`; // SAFE: align the strip with prose after Obsidian's Properties.
                     if (measurement.rowHeight) measurement.el.style.setProperty('--ert-time-row-h', `${measurement.rowHeight}px`); // SAFE: one strip row per editor line height.
+                    if (this.color) measurement.el.style.setProperty('--ert-time-current', this.color); // SAFE: the scene's subplot color, read from its book's timeline.
                     for (const { tick, top } of measurement.ticks) {
                         if (top !== null) tick.style.setProperty('--ert-time-at', `${top}px`); // SAFE: measured wrapped-line position of the phrase.
                     }
@@ -102,17 +112,18 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
             this.unsubscribe();
             this.resize?.disconnect();
             this.gutterEl?.removeClass('ert-ui', 'ert-time-gutters', 'ert-time-gutters-empty', 'ert-time-strip', 'ert-time-shows-both', 'ert-time-shows-time', 'ert-time-shows-clock');
+            this.gutterEl?.style.removeProperty('--ert-time-current');
         }
     });
 
     class Marker extends GutterMarker {
         elementClass = 'ert-time-rail';
-        constructor(readonly cues: ResolvedCue[], readonly kind: ReaderMark['kind'], readonly cap: boolean, readonly tickState: TickState,
-            readonly carry: Carry, readonly lineFrom: number, readonly startDate: string | null) { super(); }
+        constructor(readonly cues: ResolvedCue[], readonly kind: ReaderMark['kind'], readonly start: boolean, readonly tickState: TickState,
+            readonly carry: Carry, readonly lineFrom: number, readonly startDate: string | null, readonly end: SceneEnd | null) { super(); }
         eq(other: Marker): boolean {
-            return this.lineFrom === other.lineFrom && this.kind === other.kind && this.cap === other.cap && this.tickState === other.tickState
+            return this.lineFrom === other.lineFrom && this.kind === other.kind && this.start === other.start && this.tickState === other.tickState
                 && this.startDate === other.startDate && JSON.stringify(this.carry) === JSON.stringify(other.carry)
-                && JSON.stringify(this.cues) === JSON.stringify(other.cues);
+                && JSON.stringify(this.end) === JSON.stringify(other.end) && JSON.stringify(this.cues) === JSON.stringify(other.cues);
         }
         toDOM(view: EditorView): HTMLElement {
             const row = view.dom.ownerDocument.win.createDiv();
@@ -122,13 +133,15 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
                 const file = editorFile(view);
                 if (file) openCuePopover(service, file, () => view.state.doc.toString(), key, anchor);
             };
-            createParagraphTick(row, this.kind, this.cap, this.tickState);
+            createParagraphTick(row, this.kind, this.start, this.tickState);
             if (!this.cues.some(cue => keyClock(cue))) {
                 const carry = createCarryClock(row, this.carry);
                 if (carry) setTooltip(carry, t('sceneTime.ruler.paragraphClock', { clock: this.carry!.label }));
             }
             if (this.startDate) createStartDate(row, this.startDate);
             for (const [lane, cue] of this.cues.entries()) row.appendChild(createTimeKey(view.dom.ownerDocument, cue, anchor => review(cue.key, anchor), lane));
+            // Under the last line's row, however many lines it wraps to.
+            if (this.end) createSceneEnd(row, this.end);
             return row;
         }
     }
@@ -161,8 +174,9 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
             if (!snapshot.proseLines.has(number)) return null;
             const tickState: TickState = number === plugin.cursor ? 'current' : number < plugin.cursor ? 'read' : 'unread';
             return new Marker(shownCues(snapshot.cues.filter(cue => cue.line === number)), plugin.kinds.get(number) ?? 'paragraph',
-                number === snapshot.firstLine || number === snapshot.lastLine, tickState, clockBefore(snapshot, number),
-                line.from, number === snapshot.firstLine ? snapshot.clock.startDateLabel : null);
+                number === snapshot.firstLine, tickState, clockBefore(snapshot, number),
+                line.from, number === snapshot.firstLine ? snapshot.clock.startDateLabel : null,
+                number === snapshot.lastLine ? sceneEnd(snapshot) : null);
         },
         lineMarkerChange: update => update.docChanged || update.geometryChanged || update.startState.field(editorInfoField, false)?.file !== editorFile(update.view)
             || cursorLine({ state: update.startState }) !== cursorLine(update.view)

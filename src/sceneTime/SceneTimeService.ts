@@ -7,6 +7,10 @@ import { t } from '../i18n';
 import { closeCuePopover } from './SceneTimePopover';
 import { lineKinds } from './timeStrip';
 import type { ReaderMark } from '../timetable/readerRail';
+import { bookRingColors } from '../timetable/canvasBookCards';
+import { buildTableRow } from '../timetable/timetableModel';
+import { getBookIdForPath } from '../utils/books';
+import { SUBPLOT_COLORS_CHANGED_EVENT, subplotColorCss, subplotColorOn, type SubplotColor } from '../renderer/utils/subplotColors';
 
 const STORE_DIR = 'Radial Timeline/Scene Time';
 const STORE_PATH = `${STORE_DIR}/decisions.json`;
@@ -120,6 +124,8 @@ export class SceneTimeService extends Component {
     private data: TimeStore = { schemaVersion: 3, scenes: {} };
     /** By note path; a Map keeps insertion order, so the first key is the least recently used. */
     private cache = new Map<string, CachedSnapshot>();
+    /** Each book's ring colors, by book id; read again after any note's properties change. */
+    private ringColors = new Map<string, Promise<Map<string, SubplotColor>>>();
     private listeners = new Set<(change: SceneTimeChange) => void>();
     /** Notes changed since the last notice; null once every note has. */
     private pending: Set<string> | null = new Set();
@@ -177,7 +183,9 @@ export class SceneTimeService extends Component {
 
     onload(): void {
         this.registerEvent(this.plugin.app.workspace.on('file-open', file => { if (file) this.scheduleRefresh(file.path); }));
-        this.registerEvent(this.plugin.app.metadataCache.on('changed', file => this.scheduleRefresh(file.path)));
+        this.registerEvent(this.plugin.app.metadataCache.on('changed', file => { this.ringColors.clear(); this.scheduleRefresh(file.path); }));
+        // A subplot's own color or the palette changed: every strip's current paragraph follows it.
+        this.registerDomEvent(window, SUBPLOT_COLORS_CHANGED_EVENT, () => { this.ringColors.clear(); this.scheduleRefreshAll(); });
         this.registerEvent(this.plugin.app.vault.on('rename', (file, oldPath) => {
             if (!(file instanceof TFile) || !this.data.scenes[oldPath]) return;
             const newPath = file.path;
@@ -210,6 +218,24 @@ export class SceneTimeService extends Component {
 
     private stampOf(file: TFile, metadata: Record<string, unknown>): string {
         return JSON.stringify([metadata.When ?? null, metadata.Duration ?? null, this.data.scenes[file.path] ?? {}]);
+    }
+
+    /**
+     * The scene's subplot color, as its book's timeline paints it, for the strip's current paragraph
+     * (Eric, 2026-12-03: never the theme accent). A scene outside any book takes the main plot's color.
+     */
+    async sceneColor(file: TFile): Promise<string | null> {
+        if (!this.metadata(file)) return null;
+        const { settings } = this.plugin;
+        const subplot = buildTableRow(file.path, file.basename, this.plugin.app.metadataCache.getFileCache(file)?.frontmatter, settings).subplots[0];
+        const book = settings.books.find(profile => profile.id === getBookIdForPath(settings.books, file.path));
+        if (!book) return subplotColorCss(subplotColorOn(new Map(), subplot));
+        let colors = this.ringColors.get(book.id);
+        if (!colors) {
+            colors = bookRingColors(this.plugin, book);
+            this.ringColors.set(book.id, colors);
+        }
+        return subplotColorCss(subplotColorOn(await colors, subplot));
     }
 
     snapshot(file: TFile, source: string): SceneTimeSnapshot | null {

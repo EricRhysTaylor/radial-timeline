@@ -32,15 +32,40 @@ export function lineKinds(source: string, proseLines: ReadonlySet<number>): Map<
     return kinds;
 }
 
-/** One paragraph's tick. The scene's first and last ticks are the widest and cap the strip. */
-export function createParagraphTick(parent: HTMLElement, kind: ReaderMark['kind'], cap: boolean, state: TickState, top?: number): HTMLElement {
+/**
+ * One paragraph's tick. The scene's first paragraph (`start`) has the widest tick, in the Zero stage color,
+ * as Chronologue's first date is; the end row below the last paragraph caps the strip in the Press color.
+ */
+export function createParagraphTick(parent: HTMLElement, kind: ReaderMark['kind'], start: boolean, state: TickState, top?: number): HTMLElement {
     // Drawing only: a screen reader has the prose itself.
     const tick = parent.createSpan({ cls: `ert-time-para-tick is-${state}`, attr: { 'aria-hidden': 'true' } });
     tick.toggleClass('is-dialogue', kind === 'dialogue');
     tick.toggleClass('is-long', kind === 'break');
-    tick.toggleClass('is-cap', cap);
+    tick.toggleClass('is-cap', start);
+    tick.toggleClass('is-start', start);
     if (top !== undefined) tick.style.setProperty('--ert-time-at', `${top}px`); // SAFE: measured paragraph position in a reading surface.
     return tick;
+}
+
+/** Where the scene ends: the end time ("~" when estimated) over the end day. Either can be unknown. */
+export interface SceneEnd { time: string | null; estimated: boolean; date: string | null }
+
+export function sceneEnd(snapshot: SceneTimeSnapshot): SceneEnd {
+    const { endTimeLabel, endEstimated, endDateLabel } = snapshot.clock;
+    return { time: endTimeLabel, estimated: endEstimated, date: endDateLabel };
+}
+
+/**
+ * The end row, one line below the scene's last line: a wide tick, the end time and the end day under it, in the
+ * Press stage color. `top` places it in a rendered strip; in the editor it sits under its row.
+ */
+export function createSceneEnd(parent: HTMLElement, end: SceneEnd, top?: number): HTMLElement {
+    const row = parent.createDiv({ cls: 'ert-time-end' });
+    if (top !== undefined) row.style.setProperty('--ert-time-end-at', `${top}px`); // SAFE: measured bottom of the scene's last paragraph.
+    row.createSpan({ cls: 'ert-time-para-tick is-cap', attr: { 'aria-hidden': 'true' } });
+    if (end.time) row.createSpan({ cls: 'ert-time-carry', text: `${end.estimated ? '~' : ''}${end.time}` });
+    if (end.date) row.createSpan({ cls: 'ert-time-day', text: end.date });
+    return row;
 }
 
 /** The clock a paragraph carries from the one before it, shown faint. */
@@ -116,7 +141,7 @@ export function shownCues<T extends ResolvedCue>(cues: readonly T[]): T[] {
 export function createStartDate(parent: HTMLElement, label: string, top?: number): HTMLElement {
     // The first tick's clock is where the scene starts, not a carried clock: show it solid.
     parent.querySelector('.ert-time-carry')?.addClass('is-start');
-    const date = parent.createSpan({ cls: 'ert-time-start-date', text: label });
+    const date = parent.createSpan({ cls: 'ert-time-day is-start', text: label });
     if (top !== undefined) date.style.setProperty('--ert-time-at', `${top}px`); // SAFE: measured paragraph position in a reading surface.
     return date;
 }
@@ -181,7 +206,8 @@ export function drawRenderedStrip(strip: HTMLElement, options: {
     cues: ResolvedCue[];
     carry: Carry;
     capFirst: boolean;
-    capLast: boolean;
+    /** The scene's end, drawn below the last block; null when these blocks are not the scene's last. */
+    end: SceneEnd | null;
     /** The scene's start day and year, shown under the first block's clock when `capFirst`. */
     startDate: string | null;
     place: (cue: ResolvedCue, occurrence: number) => Range | null;
@@ -212,8 +238,7 @@ export function drawRenderedStrip(strip: HTMLElement, options: {
         for (const item of before) carry = carryAfter(carry, item.cue);
         next += before.length;
         const inside = placed.filter((item, at) => at >= next && item.top < bottom);
-        const cap = (index === 0 && options.capFirst) || (index === options.blocks.length - 1 && options.capLast);
-        createParagraphTick(strip, block.kind, cap, 'plain', top);
+        createParagraphTick(strip, block.kind, index === 0 && options.capFirst, 'plain', top);
         if (!inside.some(item => keyClock(item.cue))) createCarryClock(strip, carry, top);
         if (index === 0 && options.capFirst && options.startDate) createStartDate(strip, options.startDate, top);
         const lanes = new Map<number, number>();
@@ -227,6 +252,7 @@ export function drawRenderedStrip(strip: HTMLElement, options: {
             carry = carryAfter(carry, item.cue);
         }
         next += inside.length;
+        if (index === options.blocks.length - 1 && options.end) createSceneEnd(strip, options.end, bottom);
     });
 }
 

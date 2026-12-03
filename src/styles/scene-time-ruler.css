@@ -31,7 +31,11 @@
 :is(.ert-time-strip, .ert-studio.has-time-strip, .ert-time-reading.markdown-preview-view).ert-time-shows-clock { --ert-time-key-w: 0px; }
 .ert-time-strip {
     --ert-time-row-h: 24px;
-    --ert-time-current: var(--ert-studio-scene-color, var(--interactive-accent));
+    /* The scene's subplot color, set by each surface; until it is read, the main plot's. Never the theme accent. */
+    --ert-time-current: var(--ert-studio-scene-color, var(--rt-subplot-colors-0));
+    /* Where the scene starts and ends, in Chronologue's first and last date colors (Eric, 2026-12-03). */
+    --ert-time-start-color: var(--rt-publishStageColors-Zero);
+    --ert-time-end-color: var(--rt-publishStageColors-Press);
     font-family: 'Radial Timeline JetBrains Mono', var(--font-monospace);
     font-size: 12px;
     font-variant-numeric: tabular-nums slashed-zero;
@@ -55,9 +59,10 @@
 .ert-time-para-tick.is-cap { width: 18px; }
 .ert-time-para-tick.is-read { background: var(--text-muted); }
 .ert-time-para-tick.is-unread { opacity: .55; }
+.ert-time-para-tick.is-start:not(.is-current) { background: var(--ert-time-start-color); opacity: 1; }
 .ert-time-para-tick.is-current { width: 14px; background: var(--ert-time-current); }
 .ert-time-para-tick.is-current.is-cap { width: 18px; }
-:is(.ert-time-rail, .ert-time-reading-rail):hover .ert-time-para-tick { background: var(--text-normal); opacity: 1; }
+:is(.ert-time-rail, .ert-time-reading-rail):hover .ert-time-para-tick:not(.is-start, .ert-time-end > *) { background: var(--text-normal); opacity: 1; }
 
 button.ert-time-marker {
     position: absolute;
@@ -105,19 +110,32 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
     opacity: .7;
 }
 
-.ert-time-carry.is-start { color: var(--text-normal); opacity: 1; }
+.ert-time-carry.is-start { color: var(--ert-time-start-color); opacity: 1; }
 
-/* The scene's start day and year, small, under the first tick's clock. */
-.ert-time-start-date {
+/* A scene's start or end day and year, small, under that row's clock. */
+.ert-time-day {
     position: absolute;
     left: calc(var(--ert-time-key-w) + var(--ert-time-tick-w));
     top: calc(var(--ert-time-at, 0px) + var(--ert-time-row-h) - 4px);
     font-size: 10px;
     line-height: 1.2;
     white-space: nowrap;
-    color: var(--text-muted);
     pointer-events: none;
 }
+.ert-time-day.is-start { color: var(--ert-time-start-color); }
+
+/* The end row, one line below the scene's last line: a wide tick, the end time, the end day under it. */
+.ert-time-end {
+    --ert-time-at: 0px;
+    position: absolute;
+    left: 0;
+    top: var(--ert-time-end-at, 100%);
+    width: var(--ert-time-strip-w);
+    height: var(--ert-time-row-h);
+    pointer-events: none;
+}
+.ert-time-end .ert-time-para-tick { background: var(--ert-time-end-color); opacity: 1; }
+.ert-time-end :is(.ert-time-carry, .ert-time-day) { color: var(--ert-time-end-color); opacity: 1; }
 
 /* Note editor: the strip is the gutter after the text. */
 .ert-ui .cm-gutter.ert-time-gutter { background: transparent; overflow: visible; }

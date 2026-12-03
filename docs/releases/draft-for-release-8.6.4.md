@@ -1,4 +1,4 @@
-This is a polish round. It irons out bugs as Community grows into a place where you can write and share on your own, with or without Radial Timeline in Obsidian. These fixes help a vault you use on several computers stay connected.
+This is a polish round that irons out bugs as we integrate Community as an independent author environment, one that works with or without the Obsidian plugin. These fixes help a vault you use on several computers stay connected.
 
 ## Fixes
 

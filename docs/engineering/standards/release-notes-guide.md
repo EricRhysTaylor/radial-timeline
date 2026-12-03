@@ -7,6 +7,8 @@ The rules for versions, screenshots and approval are in [release-process.md](rel
 ## The shape
 
 ```markdown
+A short summary: what kind of release this is, and where Radial Timeline is heading. Two or three sentences.
+
 ## What's new
 
 - **Area:** you can now do the thing. Where to find it. Before, what used to happen.
@@ -23,9 +25,20 @@ The rules for versions, screenshots and approval are in [release-process.md](rel
 ```
 
 - **Title:** `<version> — <headline in a few words>`, for example "8.6.0 — One vault on several computers, and Word manuscripts your way". The release script names the release with the bare version, so set the title with `gh release edit <version> --title "…"` before you finish the release.
+- **Summary first:** see below. Every release has one, a fix round too.
 - **What's new:** about five features, the ones an author would want to hear about.
 - **Fixes:** five or six lines at most. Leave out the rest; the commits keep them.
-- No introduction paragraph, no heading with the plugin name, no Screenshots section at the end.
+- No heading with the plugin name, no Screenshots section at the end.
+
+## The summary
+
+Before the details, tell the author where they are. Say what kind of release this is (a new feature, a polish round, a step in a larger change) and what it is working towards. Then the list gives the specifics. Eric asked for this on 3 December 2026, to move away from notes that read as a list of cryptic changes. His example:
+
+> This is a polish round that irons out bugs as we move to better integrate Community as an independent author environment that can live with or without the Obsidian plugin.
+
+- Two or three sentences, no heading, above **What's new**.
+- Name the direction in the author's terms: what they will be able to do, not which part of the code changed.
+- The title stays short; the summary is where the big picture goes.
 
 ## Each feature
 

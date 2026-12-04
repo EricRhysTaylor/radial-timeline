@@ -71,7 +71,9 @@ its terms and the author's subscription. Applied jobs and their answers are
 deleted; the author can empty the folder at any time.
 
 The request link `obsidian://radial-timeline-ai-jobs` can prepare these vault
-files and switch the active book. The author runs the AI client separately.
+files and switch the active book, but only after the author confirms in a
+dialog that names the book and the jobs. Cancelling changes nothing. The
+author runs the AI client separately.
 
 ## Desktop integration (Pandoc export)
 

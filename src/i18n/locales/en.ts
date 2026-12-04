@@ -2262,7 +2262,14 @@ export const en = {
             cancel: 'Cancel',
             prepare: 'Prepare',
         },
+        confirm: {
+            title: 'Prepare AI jobs from a link?',
+            message: 'A link asks Radial Timeline to prepare AI jobs for {{book}}: {{jobs}}.',
+            switchesBook: 'Preparing makes {{book}} the active book.',
+            onlyIfYours: 'Continue only if you or your AI client opened this link.',
+        },
         notices: {
+            requestCancelled: 'AI job request cancelled. Nothing was changed.',
             prepared: 'AI jobs for {{book}}:\n{{lines}}\nAsk your AI client to work through the jobs in {{folder}}.',
             nothingSelected: 'Nothing was selected, so no AI jobs were prepared.',
             featureWritten: '{{feature}}: {{count}} job(s)',

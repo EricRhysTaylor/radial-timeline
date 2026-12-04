@@ -7,7 +7,8 @@
  * analysis, Gossamer scoring and Inquiry, written for an AI client the author
  * runs themselves. Prepared from "Prepare AI jobs…", or from a request link
  * the client opens itself (obsidian://radial-timeline-ai-jobs), so the client
- * can prepare a book, answer every job and move on to the next book.
+ * can prepare a book, answer every job and move on to the next book. The link
+ * asks the author to confirm before it changes anything.
  *
  * Inquiry can read scene Summaries, so while Summary jobs for the book are
  * pending its jobs wait (Waiting.json) and are written after the pass that
@@ -26,8 +27,9 @@ import { createSummaryRefreshJobHandler, prepareSummaryRefreshJobs } from '../sc
 import { createPulseJobHandler, preparePulseJobs } from '../sceneAnalysis/pulseJobs';
 import { createGossamerJobHandler, prepareGossamerJobs } from '../gossamer/gossamerJobs';
 import { createInquiryJobHandler, prepareInquiryJobs } from '../inquiry/inquiryJobs';
-import { GOSSAMER_SIGNAL_TYPES, type GossamerSignalType } from '../types/gossamerSignals';
+import { GOSSAMER_SIGNAL_METADATA, GOSSAMER_SIGNAL_TYPES, type GossamerSignalType } from '../types/gossamerSignals';
 import { PrepareAiJobsModal } from '../modals/PrepareAiJobsModal';
+import { confirmWithErtModal } from '../modals/ErtConfirmModal';
 
 export const AI_JOBS_PROTOCOL_ACTION = 'radial-timeline-ai-jobs';
 
@@ -128,6 +130,28 @@ export function parseAiJobRequest(params: Record<string, string | undefined>): {
     if (selected.includes('inquiry')) plan.inquiry = scope === 'all' ? 'all' : 'missing';
     const book = params.book?.trim();
     return book ? { plan, book } : { plan };
+}
+
+/** What a plan prepares, one line per feature, in the words of the Prepare AI jobs modal. */
+export function describeAiJobPlan(plan: AiJobPlan): string[] {
+    const lines: string[] = [];
+    const scopeLabel = (feature: 'summary' | 'pulse', scope: AiJobScope): string => {
+        if (scope === 'all') return t('aiJobs.modal.allScenes');
+        if (feature === 'summary') return scope === 'flagged' ? t('aiJobs.modal.summaryFlagged') : t('aiJobs.modal.summaryMissing');
+        return scope === 'flagged' ? t('aiJobs.modal.pulseFlagged') : t('aiJobs.modal.pulseMissing');
+    };
+    if (plan.summary) lines.push(`${t('aiJobs.features.summary')} (${scopeLabel('summary', plan.summary)})`);
+    if (plan.pulse) lines.push(`${t('aiJobs.features.pulse')} (${scopeLabel('pulse', plan.pulse)})`);
+    if (plan.gossamer?.length) {
+        const signals = plan.gossamer.length === GOSSAMER_SIGNAL_TYPES.length
+            ? t('aiJobs.modal.allSignals')
+            : plan.gossamer.map(signal => GOSSAMER_SIGNAL_METADATA[signal].label).join(', ');
+        lines.push(`${t('aiJobs.features.gossamer')} (${signals})`);
+    }
+    if (plan.inquiry) {
+        lines.push(`${t('aiJobs.features.inquiry')} (${plan.inquiry === 'all' ? t('aiJobs.modal.inquiryAll') : t('aiJobs.modal.inquiryMissing')})`);
+    }
+    return lines;
 }
 
 /** One feature's preparation as an outcome; its error becomes the reason it was blocked. */
@@ -296,6 +320,11 @@ export class AiJobsService {
         new Notice(t('aiJobs.notices.prepared', { book: this.plugin.getActiveBookTitle(), lines: lines.join('\n'), folder: AI_JOBS_DIR }), 15000);
     }
 
+    /**
+     * A request link can be opened by any web page or note, not only by the
+     * author's AI client, so nothing changes until the author confirms: not
+     * the active book, and no jobs are written.
+     */
     private async handleRequest(params: ObsidianProtocolData): Promise<void> {
         const { plugin } = this;
         if (!plugin.settings.enableAiSceneAnalysis) {
@@ -307,9 +336,10 @@ export class AiJobsService {
             new Notice(t('aiJobs.notices.requestRejected', { problem: request.problem }), 10000);
             return;
         }
+        let book: BookProfile | undefined;
         if (request.book) {
             const wanted = request.book.toLowerCase();
-            const book = plugin.settings.books.find(candidate =>
+            book = plugin.settings.books.find(candidate =>
                 candidate.id === request.book
                 || candidate.title.trim().toLowerCase() === wanted
                 || normalizePath(candidate.sourceFolder.trim()).toLowerCase() === normalizePath(wanted)
@@ -318,8 +348,26 @@ export class AiJobsService {
                 new Notice(t('aiJobs.notices.requestRejected', { problem: t('aiJobs.notices.unknownBook', { book: request.book }) }), 10000);
                 return;
             }
-            await plugin.setActiveBookId(book.id);
         }
+        const switchesBook = book !== undefined && book.id !== getActiveBook(plugin.settings)?.id;
+        const bookTitle = book?.title ?? plugin.getActiveBookTitle();
+        const message = [
+            t('aiJobs.confirm.message', { book: bookTitle, jobs: describeAiJobPlan(request.plan).join('; ') }),
+            switchesBook ? t('aiJobs.confirm.switchesBook', { book: bookTitle }) : '',
+            t('aiJobs.confirm.onlyIfYours')
+        ].filter(Boolean).join(' ');
+        const confirmed = await confirmWithErtModal(plugin.app, {
+            title: t('aiJobs.confirm.title'),
+            message,
+            badge: { text: t('aiJobs.modal.badge') },
+            confirmText: t('aiJobs.modal.prepare'),
+            cancelText: t('aiJobs.modal.cancel')
+        });
+        if (!confirmed) {
+            new Notice(t('aiJobs.notices.requestCancelled'));
+            return;
+        }
+        if (book && switchesBook) await plugin.setActiveBookId(book.id);
         await this.prepareAndReport(request.plan);
     }
 }

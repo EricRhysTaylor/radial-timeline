@@ -232,8 +232,11 @@ export class SceneTimeService extends Component {
         if (!book) return subplotColorCss(subplotColorOn(new Map(), subplot));
         let colors = this.ringColors.get(book.id);
         if (!colors) {
-            colors = bookRingColors(this.plugin, book);
-            this.ringColors.set(book.id, colors);
+            const read = bookRingColors(this.plugin, book);
+            this.ringColors.set(book.id, read);
+            // A failed read must not stay cached: the next call reads the book again.
+            void read.catch(() => { if (this.ringColors.get(book.id) === read) this.ringColors.delete(book.id); });
+            colors = read;
         }
         return subplotColorCss(subplotColorOn(await colors, subplot));
     }

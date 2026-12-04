@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLocalOrPrivateHost, isUnencryptedOffNetworkUrl } from './networkLocality';
+import { isLocalOrPrivateHost, isLoopbackUrl, isUnencryptedNetworkUrl, isUnencryptedOffNetworkUrl } from './networkLocality';
 
 describe('isLocalOrPrivateHost', () => {
     it.each([
@@ -60,5 +60,55 @@ describe('isUnencryptedOffNetworkUrl', () => {
         expect(isUnencryptedOffNetworkUrl('http://192.168.1.4:1234/v1')).toBe(false);
         expect(isUnencryptedOffNetworkUrl('localhost:11434')).toBe(false);
         expect(isUnencryptedOffNetworkUrl('')).toBe(false);
+    });
+});
+
+describe('isLoopbackUrl', () => {
+    it.each([
+        'http://localhost:11434/v1',
+        'http://LOCALHOST./v1',
+        'http://ollama.localhost:11434',
+        'http://127.0.0.1:11434',
+        'http://127.255.10.3',
+        'http://[::1]:11434/v1',
+        'http://[0:0:0:0:0:0:0:1]',
+        'http://[::ffff:127.0.0.1]',
+        'http://[::ffff:7f00:1]',
+    ])('treats %s as this computer', (url) => {
+        expect(isLoopbackUrl(url)).toBe(true);
+    });
+
+    it.each([
+        'http://0.0.0.0:11434',
+        'http://studio.local:1234/v1',
+        'http://192.168.1.20:1234/v1',
+        'http://10.0.0.5:8080',
+        'http://[fe80::1]',
+        'http://[fd12:3456:789a::1]:8080',
+        'http://[::ffff:192.168.0.2]',
+        'http://[::2]',
+        'http://localhost.example.com',
+        'http://127.0.0.1.example.com',
+        'http://example.com',
+        'not a url',
+        '',
+    ])('does not treat %s as this computer', (url) => {
+        expect(isLoopbackUrl(url)).toBe(false);
+    });
+});
+
+describe('isUnencryptedNetworkUrl', () => {
+    it('flags plain http to anything but this computer, including the local network', () => {
+        expect(isUnencryptedNetworkUrl('http://192.168.1.4:1234/v1')).toBe(true);
+        expect(isUnencryptedNetworkUrl('http://studio.local:1234/v1')).toBe(true);
+        expect(isUnencryptedNetworkUrl('http://llm.example.com/v1')).toBe(true);
+    });
+
+    it('does not flag https, this computer, or text that is not a URL', () => {
+        expect(isUnencryptedNetworkUrl('https://192.168.1.4:1234/v1')).toBe(false);
+        expect(isUnencryptedNetworkUrl('http://localhost:11434/v1')).toBe(false);
+        expect(isUnencryptedNetworkUrl('http://127.0.0.1:1234/v1')).toBe(false);
+        expect(isUnencryptedNetworkUrl('http://[::1]:8080/v1')).toBe(false);
+        expect(isUnencryptedNetworkUrl('localhost:11434')).toBe(false);
     });
 });

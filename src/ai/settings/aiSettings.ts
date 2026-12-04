@@ -64,7 +64,8 @@ export const DEFAULT_LOCAL_LLM_SETTINGS: LocalLlmSettings = {
     jsonMode: 'response_format',
     declaredCapabilities: [],
     capabilitiesByModel: {},
-    contextWindowByModel: {}
+    contextWindowByModel: {},
+    allowUnencryptedNetwork: false
 };
 export const BUILTIN_ROLE_TEMPLATES: AIRoleTemplate[] = [
     {

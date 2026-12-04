@@ -79,6 +79,7 @@ A server on the same machine keeps manuscript text on-device and uses your own h
 
 *   **Local server**: Select the runtime behind the Local LLM path — **Ollama**, **LM Studio**, or a generic **OpenAI-Compatible** server.
 *   **Base URL**: Endpoint for the selected server. Defaults differ per runtime — see the setup blocks below.
+*   **Allow unencrypted connections**: Appears when the **Base URL** is a plain `http://` address that isn't this computer, such as Ollama on another machine on your network. Radial Timeline sends plain http only to this computer (`localhost`, `127.0.0.1`, `::1`) unless you turn this on. With it on, your prompts and manuscript text travel unencrypted, so turn it on only for a network you trust, or give the server an `https://` address instead.
 *   **Manual model ID (fallback)**: Enter a model ID when automatic discovery misses it.
 *   **Structured JSON mode**: Choose server-enforced **Response format** or **Prompt only**. Radial Timeline validates replies in both modes.
 *   **Context window (tokens)**: How many tokens your server holds for the selected model. Local servers don't report this reliably, so Radial Timeline plans for 32,000 until you set it; each model keeps its own value. Match your server's setting. Ollama uses a small window unless you raise `OLLAMA_CONTEXT_LENGTH` or the model's `num_ctx`, and a number above what the server actually uses gets prompts cut off without warning. A larger window lets Gossamer and Inquiry send a manuscript in one pass instead of several.
@@ -97,7 +98,7 @@ This section is the health check for local AI.
 
 1. Install and run [Ollama](https://ollama.com) on the same machine as Obsidian (or a machine reachable from it).
 2. Pull a model with Ollama's own tooling, then select **Ollama** as the local server.
-3. **Base URL** defaults to `http://localhost:11434/v1`. Leave it as-is for a local install; change the host if Ollama runs elsewhere on your network.
+3. **Base URL** defaults to `http://localhost:11434/v1`. Leave it as-is for a local install; change the host if Ollama runs elsewhere on your network, then turn on **Allow unencrypted connections** (or use an `https://` address).
 4. Use **Load Models** to confirm Radial Timeline can see your pulled models, then **Validate Local LLM**.
 
 ### Setting Up LM Studio

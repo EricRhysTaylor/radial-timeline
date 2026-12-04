@@ -36,6 +36,10 @@ while the switch is off.
 Model metadata and pricing refreshes follow the network settings in the AI
 panel, and run only while AI is on.
 **Local LLM** sends analysis requests to the server the author configures.
+Plain `http://` goes only to this computer (`localhost`, `127.0.0.0/8`, `::1`).
+A server elsewhere on the network needs an `https://` address, or the author
+turns on **Allow unencrypted connections**, which warns that prompts and
+manuscript text then travel unencrypted.
 
 ### Caching and provider policies
 

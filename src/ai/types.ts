@@ -260,6 +260,12 @@ export interface LocalLlmSettings {
      * registry default (32k).
      */
     contextWindowByModel: Record<string, number>;
+    /**
+     * Allow unencrypted connections: plain http to a Local server that is not
+     * this computer (another machine on the network). Off by default; plain
+     * http to localhost needs no opt-in. Set only by the author in Settings.
+     */
+    allowUnencryptedNetwork: boolean;
 }
 
 export interface AIRoleTemplate {

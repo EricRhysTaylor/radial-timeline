@@ -80,7 +80,8 @@ export async function runLocalLlmDiagnostics(
     const transport = {
         baseUrl: localLlm.baseUrl,
         timeoutMs: getLocalLlmDiagnosticTimeoutMs(Math.max(localLlm.timeoutMs, configuredTimeoutMs)),
-        apiKey
+        apiKey,
+        allowUnencryptedNetwork: localLlm.allowUnencryptedNetwork
     };
 
     let reachable: LocalLlmDiagnosticCheck = { ok: false, message: t('ui.diagnostics.connectionNotTested') };

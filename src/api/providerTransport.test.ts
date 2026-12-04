@@ -74,6 +74,16 @@ describe('cloud transport lifecycle', () => {
         expect(await requestProvider(localOptions, control(), { allowHttp: true })).toMatchObject({ status: 200 });
     });
 
+    it('sends plain HTTP beyond this computer only with the unencrypted-network opt-in', async () => {
+        const lanOptions = { ...options, url: 'http://192.168.1.20:11434/v1/chat/completions' };
+        await expect(requestProvider(lanOptions, control(), { allowHttp: true })).rejects.toThrow('only for a Local server on this computer');
+        await expect(requestProvider({ ...lanOptions, url: 'http://llm.example.com/v1/models' }, control(), { allowHttp: true }))
+            .rejects.toThrow('only for a Local server on this computer');
+        expect(requestMock).not.toHaveBeenCalled();
+        mockRequest(200, { answer: 'fixture' });
+        expect(await requestProvider(lanOptions, control(), { allowHttp: true, allowNetworkHttp: true })).toMatchObject({ status: 200 });
+    });
+
     it('closes a socket that exceeds the configured response bound', async () => {
         const req = mockRequest(200, { answer: 'long fixture response' });
         await expect(requestProvider(options, control(), { maxResponseBytes: 5 })).rejects.toThrow('response size limit');

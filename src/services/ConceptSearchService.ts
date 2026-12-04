@@ -295,7 +295,7 @@ export class ConceptSearchService {
         const requestControl: AIRequestControl = { assertActive, timeoutMs: localLlm.timeoutMs,
             retryPolicy: { maxAttempts: 1, baseDelayMs: 0 } };
         const transport: LocalLlmTransportRequest = { baseUrl: localLlm.baseUrl, timeoutMs: localLlm.timeoutMs,
-            apiKey, signal: cancel.signal, requestControl };
+            apiKey, signal: cancel.signal, requestControl, allowUnencryptedNetwork: localLlm.allowUnencryptedNetwork };
         const common = { backend, transport, localLlm, budget };
         let failures = 0;
         const failed = (path: string, error: string) => {

@@ -25,7 +25,7 @@ import { resolveCitationsEnabled } from '../../ai/caps/computeCaps';
 import { getModelUiSignals } from '../../ai/caps/engineCapabilities';
 import { getAIClient } from '../../ai/runtime/aiClient';
 import { getLocalLlmClient } from '../../ai/localLlm/client';
-import { isUnencryptedOffNetworkUrl } from '../../ai/localLlm/networkLocality';
+import { isUnencryptedNetworkUrl, isUnencryptedOffNetworkUrl } from '../../ai/localLlm/networkLocality';
 import {
     migrateLegacyKeysToSecretStorage,
     needsLegacyKeyMigration
@@ -2681,13 +2681,41 @@ export function renderAiSection(params: {
             params.setOllamaConnectionInputs({ baseInput: text.inputEl });
         });
     localLlmBaseUrlSetting.settingEl.addClass('ert-setting-full-width-input');
-    // Plain http is allowed (local servers serve nothing else); warn, never block, when it leaves the network.
+    // Plain http goes to this computer without asking (local servers serve
+    // nothing else). Anywhere else it needs Allow unencrypted connections, and
+    // an address off the local network keeps its warning once allowed.
+    const baseUrlUnencryptedBlocked = localLlmBaseUrlSetting.descEl.createDiv({
+        cls: 'ert-section-desc ert-section-desc--alert',
+        text: t('settings.ai.localLlmConfig.unencryptedBlocked')
+    });
     const baseUrlPlainTextWarning = localLlmBaseUrlSetting.descEl.createDiv({
         cls: 'ert-section-desc ert-section-desc--alert',
         text: t('settings.ai.localLlmConfig.baseUrlPlainTextWarning')
     });
+    let typedBaseUrl = getOllamaBaseUrl();
+    const allowUnencryptedSetting = new Settings(localLlmConfigSection)
+        .setName(t('settings.ai.localLlmConfig.allowUnencryptedName'))
+        .setDesc(t('settings.ai.localLlmConfig.allowUnencryptedDesc'))
+        .addToggle(toggle => toggle
+            .setValue(getLocalLlmSettings(ensureCanonicalAiSettings()).allowUnencryptedNetwork)
+            .onChange(async (value) => {
+                const aiSettings = ensureCanonicalAiSettings();
+                aiSettings.localLlm = { ...getLocalLlmSettings(aiSettings), allowUnencryptedNetwork: value };
+                updateBaseUrlPlainTextWarning(typedBaseUrl);
+                markLocalLlmConfigurationDirty();
+                await persistCanonical();
+                params.scheduleKeyValidation('ollama');
+                localValidation.queue();
+            }));
+    allowUnencryptedSetting.settingEl.addClass(ERT_CLASSES.ROW);
     function updateBaseUrlPlainTextWarning(url: string): void {
-        baseUrlPlainTextWarning.toggleClass('ert-settings-hidden', !isUnencryptedOffNetworkUrl(url));
+        typedBaseUrl = url;
+        const allowed = getLocalLlmSettings(ensureCanonicalAiSettings()).allowUnencryptedNetwork;
+        const network = isUnencryptedNetworkUrl(url);
+        baseUrlUnencryptedBlocked.toggleClass('ert-settings-hidden', !network || allowed);
+        baseUrlPlainTextWarning.toggleClass('ert-settings-hidden', !allowed || !isUnencryptedOffNetworkUrl(url));
+        // Shown while it matters, and while on, so it can be turned off again.
+        allowUnencryptedSetting.settingEl.toggleClass('ert-settings-hidden', !network && !allowed);
     }
     updateBaseUrlPlainTextWarning(getOllamaBaseUrl());
 

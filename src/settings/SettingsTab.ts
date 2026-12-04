@@ -390,7 +390,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
                     const models = await backend.listModels({
                         baseUrl,
                         timeoutMs: localLlm.timeoutMs,
-                        apiKey
+                        apiKey,
+                        allowUnencryptedNetwork: localLlm.allowUnencryptedNetwork
                     });
                     reachable = true;
                     hasModel = models.some(model => model.id === modelId);

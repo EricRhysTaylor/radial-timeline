@@ -5,3 +5,4 @@ This is a polish round that irons out bugs as we integrate Community as an indep
 - **Community:** when Community stops accepting this computer's key, the notice now shows once, even when two syncs are refused at the same moment. A sync that Community accepts can no longer end in an error.
 - **A new computer:** Radial Timeline now loads while Sync is still bringing your notes across. Before, a note moved during startup could stop the plugin from loading.
 - **Which vault is this?:** the vault choices now have room around their text.
+- **Scene time:** if a book's ring colors fail to load once, Scene time now tries again. Before, it failed on every keystroke until you restarted Obsidian.

@@ -31,7 +31,7 @@
 
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
-import { CommunityShareError, postCommunityFunction, requireActiveConnection, syncCommunityProjects, timelineScanHold } from './communityShareClient';
+import { CommunityShareError, assertStillSendable, postCommunityFunction, requireActiveConnection, syncCommunityProjects, timelineScanHold } from './communityShareClient';
 import { COMMUNITY_UUID_RE } from './communityShareSettings';
 import { vaultBookSceneIds } from './pickVault';
 
@@ -104,7 +104,7 @@ export function openBookMatchFor(plugin: RadialTimelinePlugin, bookKey: string):
  * had: a partial read that finds no match proves nothing.
  */
 export async function checkBookRecognition(plugin: RadialTimelinePlugin): Promise<BookMatch[]> {
-    const { connectionId, currentSecret } = await requireActiveConnection(plugin, true);
+    const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin, true);
     // Before the read: a note read into Obsidian stays read.
     const readWhole = new Set(plugin.app.workspace?.layoutReady
         ? (plugin.settings.books ?? []) // SAFE: a vault with no books settles none
@@ -112,6 +112,8 @@ export async function checkBookRecognition(plugin: RadialTimelinePlugin): Promis
             .map(book => book.id)
         : []);
     const books = (await vaultBookSceneIds(plugin)).filter(book => book.scene_ids.length > 0);
+    // Disconnect can land while the books are read.
+    if (books.length) assertStillSendable(plugin, connection, true, true);
     const matches = books.length ? (await postCommunityFunction(
         plugin,
         'community-book-recognize',
@@ -170,11 +172,13 @@ export async function recognitionHoldFor(
 
 /** "Yes, same book": Community joins this vault's new card to the original. */
 export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMatch): Promise<string> {
-    const { connectionId, currentSecret } = await requireActiveConnection(plugin, true);
+    const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin, true);
     const books = await vaultBookSceneIds(plugin);
     if (!books.some(book => book.key === match.key)) {
         throw new CommunityShareError('book_not_in_vault', t('ui.communityShareSection.bookMatchGone'));
     }
+    // Disconnect can land while the books are read.
+    assertStillSendable(plugin, connection, true, true);
     const answer = await postCommunityFunction(
         plugin,
         'community-book-recognize',

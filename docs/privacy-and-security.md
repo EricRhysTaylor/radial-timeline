@@ -149,6 +149,21 @@ External requests occur in these areas:
   record of it (the folder, the new book's id and which notes are written),
   never the timeline or any text. After that the book's timeline is sent like
   any book with **Keep timeline updated** on.
+- **Same book on Community?** — on a connected vault, after each book-list
+  sync and before a book's first timeline send: the `community-book-recognize`
+  call. It sends the connection id and secret and, for each Book Manager book,
+  its Book Manager id and the scene IDs of its scene notes (the random
+  `scn_…` codes, up to 10,000 in all), so Community can say whether a book
+  matches one it already holds under another id. No titles, text or paths
+  are sent. When the author answers **Yes, same book** in Settings →
+  Community, the same call sends that pair with the same lists.
+- **Connecting with a code** — when the author presses **Connect** with a
+  code from My Books: the `community-activation-confirm` call. Before the
+  code is used, it sends the code and the scene IDs of this vault's scene
+  notes (the random `scn_…` codes, up to 10,000 in all) so Community can list
+  the vaults the account can join and put the one holding those scenes first.
+  No titles, text or paths are sent. Using the code then sends it once more,
+  with a fingerprint of this installation.
 - **Community mailbox** — on a connected vault only, while a timeline view
   is open: a `community-mailbox` check about once an hour and when Obsidian
   regains focus. It sends the connection id and secret (plus the plugin,

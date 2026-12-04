@@ -763,7 +763,7 @@ function isSameConnection(live: CommunityShareConnectionSettings, expected: Comm
         && live.profileId === expected.profileId;
 }
 
-function assertStillSendable(plugin: RadialTimelinePlugin, expected: CommunityShareConnectionSettings, allowPaused = false, anyLevel = false): CommunityShareSettings {
+export function assertStillSendable(plugin: RadialTimelinePlugin, expected: CommunityShareConnectionSettings, allowPaused = false, anyLevel = false): CommunityShareSettings {
     const live = normalizeCommunityShareSettings(plugin.settings.communityShare);
     if ((!live.enabled && !anyLevel) || live.connection.status !== 'connected' || !live.connection.connectionId) {
         throw new CommunityShareError('connection_required', t('ui.communityShareClient.disconnectedBeforeSend'));

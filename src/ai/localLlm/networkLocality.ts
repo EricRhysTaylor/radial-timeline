@@ -9,10 +9,11 @@
  * network.
  *
  * Local servers are reached over plain http on purpose (Ollama and LM Studio
- * serve nothing else), so the transport allows it. That is safe only while the
- * traffic stays off the internet. Settings uses this to warn, never to block,
- * when an http address points anywhere else, since the manuscript text in each
- * request would then cross the internet unencrypted.
+ * serve nothing else). The transport sends plain http without asking only to
+ * this computer (isLoopbackUrl). A server elsewhere on the network over plain
+ * http needs the author's opt-in (Allow unencrypted connections), because the
+ * manuscript text in each request crosses the network unencrypted. Settings
+ * warns as well when such an address leaves the local network entirely.
  *
  * Local or private: `localhost` and `*.localhost`, `*.local` (mDNS), the
  * unspecified address 0.0.0.0 (which reaches this computer), IPv4 loopback
@@ -75,15 +76,53 @@ function isLocalIpv6(groups: number[]): boolean {
     return (groups[0] & 0xfe00) === 0xfc00 || (groups[0] & 0xffc0) === 0xfe80;
 }
 
-/** True when the URL's host is this computer or a private or link-local network address. */
-export function isLocalOrPrivateHost(url: string): boolean {
+/** The URL's host, lower-case, without IPv6 brackets, zone or trailing dot; null when it does not parse. */
+function hostOf(url: string): string | null {
     let hostname: string;
     try {
         hostname = new URL(url.trim()).hostname.toLowerCase();
     } catch {
-        return false;
+        return null;
     }
     const host = hostname.replace(/^\[|\]$/g, '').replace(/%.*$/, '').replace(/\.$/, '');
+    return host || null;
+}
+
+/**
+ * True when the URL's host is this computer by name or address: `localhost`
+ * and `*.localhost`, IPv4 127.0.0.0/8 (also written as IPv4-mapped IPv6) and
+ * IPv6 ::1. No lookups: every other name could resolve anywhere.
+ */
+export function isLoopbackUrl(url: string): boolean {
+    const host = hostOf(url);
+    if (!host) return false;
+    if (host === 'localhost' || host.endsWith('.localhost')) return true;
+    const octets = ipv4Octets(host);
+    if (octets) return octets[0] === 127;
+    const groups = ipv6Groups(host);
+    if (!groups || !groups.slice(0, 5).every(group => group === 0)) return false;
+    if (groups[5] === 0 && groups[6] === 0 && groups[7] === 1) return true; // ::1
+    return groups[5] === 0xffff && (groups[6] >> 8) === 127;
+}
+
+/**
+ * True for a plain-http address that is not this computer: the transport
+ * sends to it only when the author has turned on Allow unencrypted
+ * connections for the Local server.
+ */
+export function isUnencryptedNetworkUrl(url: string): boolean {
+    let protocol: string;
+    try {
+        protocol = new URL(url.trim()).protocol;
+    } catch {
+        return false;
+    }
+    return protocol === 'http:' && !isLoopbackUrl(url);
+}
+
+/** True when the URL's host is this computer or a private or link-local network address. */
+export function isLocalOrPrivateHost(url: string): boolean {
+    const host = hostOf(url);
     if (!host) return false;
     if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return true;
     const octets = ipv4Octets(host);

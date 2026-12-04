@@ -253,4 +253,22 @@ describe('Is this book on Community?', () => {
         expect((request.mock.calls[2]?.[0] as { url: string }).url).toContain('community-project-sync');
         expect(openBookMatches(plugin as never)).toEqual([]);
     });
+
+    it('sends nothing when the vault is disconnected while its books are read', async () => {
+        const { plugin } = harness({ connected: VAULT_A });
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(answer(200, { matches: [match] }));
+        const read = plugin.getSceneDataService().getSceneDataWithBookMeta;
+        plugin.getSceneDataService = () => ({
+            getSceneDataWithBookMeta: async (args: { sourcePath: string }) => {
+                plugin.settings.communityShare.connection = { ...plugin.settings.communityShare.connection, status: 'disconnected' } as never;
+                return read(args);
+            }
+        });
+
+        await expect(checkBookRecognition(plugin as never)).rejects.toMatchObject({ code: 'connection_required' });
+        plugin.settings.communityShare.connection = { ...plugin.settings.communityShare.connection, status: 'connected' } as never;
+        await expect(answerSameBook(plugin as never, match)).rejects.toMatchObject({ code: 'connection_required' });
+        expect(request).not.toHaveBeenCalled();
+    });
 });

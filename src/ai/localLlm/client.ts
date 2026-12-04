@@ -36,7 +36,8 @@ export class LocalLlmClient {
                 baseUrl: localLlm.baseUrl,
                 timeoutMs: localLlm.timeoutMs,
                 apiKey,
-                requestControl
+                requestControl,
+                allowUnencryptedNetwork: localLlm.allowUnencryptedNetwork
             }
         };
     }

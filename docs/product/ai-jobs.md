@@ -33,7 +33,7 @@ points authors to "the Radial Timeline wiki, Commands".
 
 ### Letting the client prepare a book itself
 
-Your AI client can prepare jobs itself by opening a request link, so it can prepare a book, answer every job and move on to the next book without you:
+Your AI client can prepare jobs itself by opening a request link, so it can prepare a book, answer every job and move on to the next book. Radial Timeline first asks you to confirm, naming the book and the jobs; nothing changes until you choose Prepare:
 
 `obsidian://radial-timeline-ai-jobs?vault=<vault name>&book=<book title>&prepare=all&scope=missing`
 
@@ -44,6 +44,6 @@ Your AI client can prepare jobs itself by opening a request link, so it can prep
 
 A link Radial Timeline cannot read is refused with a notice, never guessed at. On a Mac the client opens a link with `open "<link>"`.
 
-For example, to prep three demo novels, tell Claude Code: "For each of Pride and Prejudice, Frankenstein and Dracula: open `obsidian://radial-timeline-ai-jobs?vault=Demo&book=<title>&prepare=all`, then work through every job in `Radial Timeline/AI Jobs`, including those that appear after the summaries are applied, before moving to the next book."
+For example, to prep three demo novels, tell Claude Code: "For each of Pride and Prejudice, Frankenstein and Dracula: open `obsidian://radial-timeline-ai-jobs?vault=Demo&book=<title>&prepare=all`, then work through every job in `Radial Timeline/AI Jobs`, including those that appear after the summaries are applied, before moving to the next book." Confirm each book's request in Obsidian as it arrives.
 
 Related: [Summary refresh](#summary-refresh), [Gossamer analysis](#gossamer-analysis), [Inquiry View](Inquiry), [AI Pulse Triplet Analysis](AI-Pulse-Analysis).

@@ -6,6 +6,7 @@ import type { AIRequestControl } from '../ai/types';
 import { redactSensitiveValue } from '../ai/credentials/redactSensitive';
 import { classifyProviderError } from './providerErrors';
 import { extractBalancedObject } from '../ai/localLlm/structuredJson';
+import { isLoopbackUrl } from '../ai/localLlm/networkLocality';
 import { validateJsonResponse } from '../ai/runtime/jsonValidator';
 import { assertAiNetworkAllowed } from '../ai/runtime/aiNetworkGate';
 
@@ -18,8 +19,16 @@ export interface ProviderHttpResponse {
 }
 
 export interface ProviderTransportOptions {
-    /** Local LLM endpoints support HTTP; cloud calls remain HTTPS-only. */
+    /**
+     * Local LLM endpoints may use plain HTTP to this computer (localhost,
+     * 127.0.0.0/8, ::1); cloud calls remain HTTPS-only.
+     */
     allowHttp?: boolean;
+    /**
+     * Plain HTTP to a Local LLM server elsewhere on the network, only when the
+     * author turned on Allow unencrypted connections. Requires allowHttp.
+     */
+    allowNetworkHttp?: boolean;
     signal?: AbortSignal;
     maxResponseBytes?: number;
     /** Local structured tasks may stop after their complete validated object, before model commentary. */
@@ -111,6 +120,9 @@ function sendProviderRequest(options: RequestUrlParam, control: AIRequestControl
     control?.assertActive();
     const url = new URL(options.url);
     if (url.protocol !== 'https:' && !(transport.allowHttp && url.protocol === 'http:')) throw new ProviderTransportError('Cloud provider requests require HTTPS.');
+    if (url.protocol === 'http:' && !transport.allowNetworkHttp && !isLoopbackUrl(options.url)) {
+        throw new ProviderTransportError('Plain http is allowed only for a Local server on this computer. Use an https address, or turn on Allow unencrypted connections for the Local server.');
+    }
     const body = typeof options.body === 'string' ? Buffer.from(options.body, 'utf8') : options.body ? Buffer.from(options.body) : undefined;
     if (url.hostname === 'api.anthropic.com' && body && body.byteLength > 32 * 1024 * 1024) {
         throw new ProviderTransportError('Anthropic request exceeds the 32 MB request limit.', 413);

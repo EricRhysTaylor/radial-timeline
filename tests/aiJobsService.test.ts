@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type RadialTimelinePlugin from '../src/main';
 import { AI_JOBS_WAITING_PATH, AI_JOB_SCHEMA_VERSION, ensureAiJobMailbox, removeAiJob, writeAiJob } from '../src/ai/jobs/aiJobStore';
-import { AiJobsService, parseAiJobRequest } from '../src/services/AiJobsService';
+import { AiJobsService, describeAiJobPlan, parseAiJobRequest } from '../src/services/AiJobsService';
+import { confirmWithErtModal } from '../src/modals/ErtConfirmModal';
 import { createInMemoryApp, type InMemoryApp } from './helpers/inMemoryObsidian';
 
 // Each feature's own preparation is covered by its own tests; here they are
@@ -18,6 +19,7 @@ vi.mock('../src/sceneAnalysis/summaryRefreshJobs', () => ({
 }));
 vi.mock('../src/sceneAnalysis/pulseJobs', () => ({ createPulseJobHandler: vi.fn(), preparePulseJobs: prep.pulse }));
 vi.mock('../src/gossamer/gossamerJobs', () => ({ createGossamerJobHandler: vi.fn(), prepareGossamerJobs: prep.gossamer }));
+vi.mock('../src/modals/ErtConfirmModal', () => ({ confirmWithErtModal: vi.fn() }));
 vi.mock('../src/inquiry/inquiryJobs', () => ({ createInquiryJobHandler: vi.fn(), prepareInquiryJobs: prep.inquiry }));
 
 const books = [
@@ -48,17 +50,25 @@ function setup() {
         offref: vi.fn()
     };
     const settings = { activeBookId: 'book-1', books, enableAiSceneAnalysis: true };
+    const setActiveBookId = vi.fn(async (id: string) => { settings.activeBookId = id; });
     const plugin = {
         app: { ...app, vault: app.vault, metadataCache },
         settings,
-        getActiveBookTitle: () => 'Pride and Prejudice'
+        setActiveBookId,
+        getActiveBookTitle: () => books.find(book => book.id === settings.activeBookId)?.title ?? ''
     } as unknown as RadialTimelinePlugin;
     const service = new AiJobsService(plugin);
-    const internals = service as unknown as { writeWaitingJobs(): Promise<void>; releaseWaitingJobs(): Promise<void> };
+    const internals = service as unknown as {
+        writeWaitingJobs(): Promise<void>;
+        releaseWaitingJobs(): Promise<void>;
+        handleRequest(params: Record<string, string>): Promise<void>;
+    };
     return {
         app,
         settings,
         service,
+        setActiveBookId,
+        handleRequest: (params: Record<string, string>) => internals.handleRequest(params),
         writeWaitingJobs: () => internals.writeWaitingJobs(),
         releaseWaitingJobs: () => internals.releaseWaitingJobs(),
         metadataWaiting: () => resolvedListeners.length > 0,
@@ -197,5 +207,65 @@ describe('The AI job request link', () => {
         expect(parseAiJobRequest({ prepare: 'summary,synopsis' })).toEqual({ problem: expect.stringContaining('synopsis') });
         expect(parseAiJobRequest({ prepare: 'all', scope: 'some' })).toEqual({ problem: expect.stringContaining('some') });
         expect(parseAiJobRequest({ prepare: 'gossamer', signals: 'tension,dread' })).toEqual({ problem: expect.stringContaining('dread') });
+    });
+});
+
+describe('Opening the AI job request link', () => {
+    const confirm = vi.mocked(confirmWithErtModal);
+
+    beforeEach(() => {
+        Object.values(prep).forEach(mock => mock.mockReset());
+        prep.pulse.mockResolvedValue(3);
+        confirm.mockReset();
+    });
+
+    it('asks the author first, naming the book and the jobs', async () => {
+        const { handleRequest } = setup();
+        confirm.mockResolvedValue(false);
+        await handleRequest({ action: 'radial-timeline-ai-jobs', prepare: 'pulse', scope: 'all', book: 'Frankenstein' });
+
+        expect(confirm).toHaveBeenCalledTimes(1);
+        const message = confirm.mock.calls[0][1].message;
+        expect(message).toContain('Frankenstein');
+        expect(message).toContain('Pulse triplet analysis (All scenes)');
+        expect(message).toContain('the active book');
+    });
+
+    it('changes nothing when the author cancels: same active book, no jobs', async () => {
+        const { handleRequest, settings, setActiveBookId } = setup();
+        confirm.mockResolvedValue(false);
+        await handleRequest({ action: 'radial-timeline-ai-jobs', prepare: 'pulse', book: 'Frankenstein' });
+
+        expect(setActiveBookId).not.toHaveBeenCalled();
+        expect(settings.activeBookId).toBe('book-1');
+        expect(prep.pulse).not.toHaveBeenCalled();
+    });
+
+    it('switches the book and prepares only after the author confirms', async () => {
+        const { handleRequest, settings, setActiveBookId } = setup();
+        confirm.mockResolvedValue(true);
+        await handleRequest({ action: 'radial-timeline-ai-jobs', prepare: 'pulse', book: 'Frankenstein' });
+
+        expect(setActiveBookId).toHaveBeenCalledWith('book-2');
+        expect(settings.activeBookId).toBe('book-2');
+        expect(prep.pulse).toHaveBeenCalledWith(expect.anything(), 'missing');
+    });
+
+    it('does not ask about a request it refuses anyway', async () => {
+        const { handleRequest, setActiveBookId } = setup();
+        await handleRequest({ action: 'radial-timeline-ai-jobs', prepare: 'pulse', book: 'Dracula' });
+        await handleRequest({ action: 'radial-timeline-ai-jobs', prepare: 'synopsis' });
+
+        expect(confirm).not.toHaveBeenCalled();
+        expect(setActiveBookId).not.toHaveBeenCalled();
+        expect(prep.pulse).not.toHaveBeenCalled();
+    });
+
+    it('describes every job a plan prepares', () => {
+        expect(describeAiJobPlan({ summary: 'flagged', gossamer: ['tension'], inquiry: 'all' })).toEqual([
+            'Scene summaries (Scenes flagged Summary Update: Yes)',
+            'Gossamer scoring (Tension)',
+            'Inquiry (All enabled questions)'
+        ]);
     });
 });

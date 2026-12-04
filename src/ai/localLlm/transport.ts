@@ -1,5 +1,7 @@
 import type { AIRequestControl } from '../types';
 import { requestProvider } from '../../api/providerTransport';
+import { t } from '../../i18n';
+import { isUnencryptedNetworkUrl } from './networkLocality';
 
 export interface LocalLlmTransportRequest {
     baseUrl: string;
@@ -14,6 +16,18 @@ export interface LocalLlmTransportRequest {
      */
     signal?: AbortSignal;
     requestControl?: AIRequestControl;
+    /**
+     * The author's Allow unencrypted connections setting. Without it, plain
+     * http goes only to this computer (localhost, 127.0.0.0/8, ::1).
+     */
+    allowUnencryptedNetwork?: boolean;
+}
+
+/** Refuse plain http beyond this computer unless the author opted in, before any socket opens. */
+function assertAddressAllowed(request: LocalLlmTransportRequest): void {
+    if (request.allowUnencryptedNetwork !== true && isUnencryptedNetworkUrl(request.baseUrl)) {
+        throw new Error(t('settings.ai.localLlmConfig.unencryptedRefused'));
+    }
 }
 
 /** Raised when the caller cancelled, as distinct from a timeout. */
@@ -275,6 +289,7 @@ export async function fetchOpenAiCompatibleLocalModels(
         if (request.signal?.aborted) throw new Error(LOCAL_LLM_CANCELLED);
     };
     assertActive();
+    assertAddressAllowed(request);
     const response = await requestProvider({
         url: normalizeBaseUrl(request.baseUrl, '/models'),
         method: 'GET',
@@ -284,7 +299,7 @@ export async function fetchOpenAiCompatibleLocalModels(
         assertActive,
         timeoutMs: request.timeoutMs,
         retryPolicy: { maxAttempts: 1, baseDelayMs: 0 }
-    }, { allowHttp: true, signal: request.signal, maxResponseBytes: MODEL_LIST_MAX_BYTES });
+    }, { allowHttp: true, allowNetworkHttp: request.allowUnencryptedNetwork === true, signal: request.signal, maxResponseBytes: MODEL_LIST_MAX_BYTES });
     assertActive();
     const responseData = response.json as ModelListResponse;
     if (response.status >= 400) {
@@ -352,6 +367,7 @@ export async function callOpenAiCompatibleLocalCompletion(input: {
         // failure must never cause a second, non-abortable manuscript POST.
         input.transport.requestControl?.assertActive();
         if (input.transport.signal?.aborted) throw new Error(LOCAL_LLM_CANCELLED);
+        assertAddressAllowed(input.transport);
         const response = await requestProvider({
             url,
             method: 'POST',
@@ -365,7 +381,7 @@ export async function callOpenAiCompatibleLocalCompletion(input: {
             },
             timeoutMs: input.transport.timeoutMs,
             retryPolicy: { maxAttempts: 1, baseDelayMs: 0 }
-        }, { allowHttp: true, signal: input.transport.signal, maxResponseBytes: COMPLETION_MAX_BYTES, streamJsonSchema: input.expectedJsonSchema });
+        }, { allowHttp: true, allowNetworkHttp: input.transport.allowUnencryptedNetwork === true, signal: input.transport.signal, maxResponseBytes: COMPLETION_MAX_BYTES, streamJsonSchema: input.expectedJsonSchema });
         input.transport.requestControl?.assertActive();
         if (input.transport.signal?.aborted) throw new Error(LOCAL_LLM_CANCELLED);
         return interpret(response.status, response.json);

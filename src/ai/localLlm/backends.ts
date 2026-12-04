@@ -74,7 +74,8 @@ function createOpenAiCompatibleBackend(id: LocalLlmBackendId): LocalLlmBackend {
                 timeoutMs: request.timeoutMs,
                 apiKey: request.apiKey,
                 signal: request.signal,
-                requestControl: request.requestControl
+                requestControl: request.requestControl,
+                allowUnencryptedNetwork: request.allowUnencryptedNetwork
             },
             modelId: request.modelId,
             systemPrompt: request.systemPrompt,

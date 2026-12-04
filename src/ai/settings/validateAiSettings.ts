@@ -146,6 +146,8 @@ export function validateAiSettings(input?: AiSettingsV1 | null): AiSettingsValid
     }
 
     value.localLlm.enabled = value.localLlm.enabled !== false;
+    // Only an explicit true from the author's toggle opts in.
+    value.localLlm.allowUnencryptedNetwork = value.localLlm.allowUnencryptedNetwork === true;
 
     if (typeof value.localLlm.timeoutMs !== 'number' || !Number.isFinite(value.localLlm.timeoutMs)) {
         value.localLlm.timeoutMs = defaults.localLlm.timeoutMs;

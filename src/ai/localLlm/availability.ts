@@ -111,7 +111,8 @@ export async function probeLocalLlmServer(
         const models = await backend.listModels({
             baseUrl: localLlm.baseUrl,
             timeoutMs: localLlm.timeoutMs,
-            apiKey
+            apiKey,
+            allowUnencryptedNetwork: localLlm.allowUnencryptedNetwork
         });
         modelIds = models.map(model => model.id);
     } catch (error) {

@@ -21,19 +21,35 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: write
-  id-token: write
-  attestations: write
+# Nothing by default; the one job below asks for exactly what it uses.
+permissions: {}
 
 jobs:
   build-attest-upload:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write      # upload the assets to the release
+      id-token: write      # sign the build-provenance attestation
+      attestations: write  # store that attestation
     steps:
+      # Dispatch inputs reach the shell only through env, quoted, never
+      # pasted into a script.
+      - name: Check the version input
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::version must be a bare release tag such as 6.2.2"
+            exit 1
+          fi
+
+      # The upload below uses gh with GH_TOKEN, not git, so the checkout keeps
+      # no credentials on disk for npm install scripts or the build to read.
       - name: Checkout
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref != '' && inputs.ref || inputs.version }}
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -84,4 +100,5 @@ jobs:
         if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ inputs.version }}" release/main.js release/manifest.json release/styles.css --clobber
+          VERSION: ${{ inputs.version }}
+        run: gh release upload "$VERSION" release/main.js release/manifest.json release/styles.css --clobber

@@ -36,6 +36,10 @@ while the switch is off.
 Model metadata and pricing refreshes follow the network settings in the AI
 panel, and run only while AI is on.
 **Local LLM** sends analysis requests to the server the author configures.
+Plain `http://` goes only to this computer (`localhost`, `127.0.0.0/8`, `::1`).
+A server elsewhere on the network needs an `https://` address, or the author
+turns on **Allow unencrypted connections**, which warns that prompts and
+manuscript text then travel unencrypted.
 
 ### Caching and provider policies
 
@@ -71,7 +75,9 @@ its terms and the author's subscription. Applied jobs and their answers are
 deleted; the author can empty the folder at any time.
 
 The request link `obsidian://radial-timeline-ai-jobs` can prepare these vault
-files and switch the active book. The author runs the AI client separately.
+files and switch the active book, but only after the author confirms in a
+dialog that names the book and the jobs. Cancelling changes nothing. The
+author runs the AI client separately.
 
 ## Desktop integration (Pandoc export)
 
@@ -147,6 +153,21 @@ External requests occur in these areas:
   record of it (the folder, the new book's id and which notes are written),
   never the timeline or any text. After that the book's timeline is sent like
   any book with **Keep timeline updated** on.
+- **Same book on Community?** — on a connected vault, after each book-list
+  sync and before a book's first timeline send: the `community-book-recognize`
+  call. It sends the connection id and secret and, for each Book Manager book,
+  its Book Manager id and the scene IDs of its scene notes (the random
+  `scn_…` codes, up to 10,000 in all), so Community can say whether a book
+  matches one it already holds under another id. No titles, text or paths
+  are sent. When the author answers **Yes, same book** in Settings →
+  Community, the same call sends that pair with the same lists.
+- **Connecting with a code** — when the author presses **Connect** with a
+  code from My Books: the `community-activation-confirm` call. Before the
+  code is used, it sends the code and the scene IDs of this vault's scene
+  notes (the random `scn_…` codes, up to 10,000 in all) so Community can list
+  the vaults the account can join and put the one holding those scenes first.
+  No titles, text or paths are sent. Using the code then sends it once more,
+  with a fingerprint of this installation.
 - **Community mailbox** — on a connected vault only, while a timeline view
   is open: a `community-mailbox` check about once an hour and when Obsidian
   regains focus. It sends the connection id and secret (plus the plugin,

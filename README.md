@@ -81,28 +81,28 @@ If you want the "how-to" details (setup, sets, properties, reordering, advanced 
 
 Ongoing series on the [Radial Timeline YouTube channel](https://www.youtube.com/@RadialTimeline):
 
-- **Volume 2 — Chronologue Mode**: [Chronologue Mode Volume 2](https://youtu.be/5DsKdFLLeOU)
-- **Volume 3 — Release 6 Overview**: [Overview of New Features](https://youtu.be/YO6hWevwSWc?si=SilQ6xgnQYReGgd0)
-- **Volume 4 — Inquiry View**: [Inquiry View Volume 4](https://youtu.be/xfX0rP4-Hv4?si=gSTRnPwbM0wsnlEZ)
-- **Volume 5 — Author Progress Report (APR)**: [Author Progress Report (APR) Volume 5](https://youtu.be/euJ2qOUZgco?si=hjx3aegx7bka7Z61)
-- **Volume 6 — Gossamer Mode**: [Gossamer Mode Volume 6](https://youtu.be/DOUVYXFwigM?si=vBuzvxPteXVjVFmM)
-- **Volume 8 — Community**: [Radial Timeline Community Volume 8](https://youtu.be/2srEjNRs6X4)
-- **Volume 9 — Editorialist**: [Turn Your Editor's Notes Into a Revision Schedule](https://youtu.be/uoGUkF6RQ2E)
-- **Volume 10 — Quick Start**: [Quick Start Volume 10](https://youtu.be/n53fYUejH44)
-- **Volume 11 — Manuscript Export**: [Obsidian Writers: Turn Your Notes into a Finished Manuscript](https://radialtimeline.com/go/readme-manuscript-export-video)
-- **Volume 13 — November Writers' Month**: [Writing a Novel This November? Come Write With Me](https://radialtimeline.com/go/readme-november-video)
 - **Volume 14 — The full tour**: [A Tour of Radial Timeline](https://radialtimeline.com/go/readme-tour-video)
+- **Volume 13 — November Writers' Month**: [Writing a Novel This November? Come Write With Me](https://radialtimeline.com/go/readme-november-video)
+- **Volume 11 — Manuscript Export**: [Obsidian Writers: Turn Your Notes into a Finished Manuscript](https://radialtimeline.com/go/readme-manuscript-export-video)
+- **Volume 10 — Quick Start**: [Quick Start Volume 10](https://youtu.be/n53fYUejH44)
+- **Volume 9 — Editorialist**: [Turn Your Editor's Notes Into a Revision Schedule](https://youtu.be/uoGUkF6RQ2E)
+- **Volume 8 — Community**: [Radial Timeline Community Volume 8](https://youtu.be/2srEjNRs6X4)
+- **Volume 6 — Gossamer Mode**: [Gossamer Mode Volume 6](https://youtu.be/DOUVYXFwigM?si=vBuzvxPteXVjVFmM)
+- **Volume 5 — Author Progress Report (APR)**: [Author Progress Report (APR) Volume 5](https://youtu.be/euJ2qOUZgco?si=hjx3aegx7bka7Z61)
+- **Volume 4 — Inquiry View**: [Inquiry View Volume 4](https://youtu.be/xfX0rP4-Hv4?si=gSTRnPwbM0wsnlEZ)
+- **Volume 3 — Release 6 Overview**: [Overview of New Features](https://youtu.be/YO6hWevwSWc?si=SilQ6xgnQYReGgd0)
+- **Volume 2 — Chronologue Mode**: [Chronologue Mode Volume 2](https://youtu.be/5DsKdFLLeOU)
 
 How-tos:
 
-- **Beat Manager**: [Put Your Story's Beats on Your Timeline](https://radialtimeline.com/go/readme-beat-manager-video)
 - **Pandoc setup**: [Export Your Manuscript to Word and PDF](https://radialtimeline.com/go/readme-pandoc-setup-video)
+- **Beat Manager**: [Put Your Story's Beats on Your Timeline](https://radialtimeline.com/go/readme-beat-manager-video)
 
 Shorts:
 
-- **Book Designer**: [Build Your Novel Structure Instantly](https://youtu.be/0vkLaI_LewM)
-- **Timelapse**: [Watch a Novel Progress Across Scenes & Subplots](https://youtu.be/tBErpewO1wQ)
 - **Beats Update**: [Keep Your Story Beats in Order as Your Book Changes](https://radialtimeline.com/go/readme-beats-update-short)
+- **Timelapse**: [Watch a Novel Progress Across Scenes & Subplots](https://youtu.be/tBErpewO1wQ)
+- **Book Designer**: [Build Your Novel Structure Instantly](https://youtu.be/0vkLaI_LewM)
 
 ## Installation
 

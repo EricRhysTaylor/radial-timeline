@@ -7,22 +7,22 @@ Radial Timeline maps your manuscript in Obsidian. Explore scenes, subplots, stor
 
 | Volume | Video | Guide |
 |---|---|---|
-| 2 | [Chronologue Mode](https://youtu.be/5DsKdFLLeOU) | [Chronologue Mode](Chronologue-Mode) |
-| 3 | [Release 6 Overview](https://youtu.be/YO6hWevwSWc) | |
-| 4 | [Inquiry View](https://youtu.be/xfX0rP4-Hv4) | [Inquiry](Inquiry) |
-| 5 | [Author Progress Report](https://youtu.be/euJ2qOUZgco) | [Author Progress Report](Author-Progress-Report) |
-| 6 | [Gossamer Mode](https://youtu.be/DOUVYXFwigM) | [Gossamer Mode](Gossamer-Mode) |
-| 8 | [Radial Timeline Community](https://youtu.be/2srEjNRs6X4) | [Community](Settings-Community) |
-| 9 | [Turn Your Editor's Notes Into a Revision Schedule](https://youtu.be/uoGUkF6RQ2E) | |
-| 10 | [Quick Start](https://youtu.be/n53fYUejH44) | [Getting Started](Getting-Started) |
-| 11 | [Turn Your Notes into a Finished Manuscript](https://radialtimeline.com/go/wiki-manuscript-export-video) | [Manuscript export](Manuscript-Export) |
-| 13 | [Writing a Novel This November? Come Write With Me](https://radialtimeline.com/go/wiki-november-video) | [Community](Settings-Community) |
 | 14 | [A Tour of Radial Timeline](https://radialtimeline.com/go/wiki-tour-video) | [Getting Started](Getting-Started) |
-| Short | [Build Your Novel Structure Instantly](https://youtu.be/0vkLaI_LewM) | [Book Designer](Book-Designer) |
-| Short | [Watch a Novel Progress Across Scenes & Subplots](https://youtu.be/tBErpewO1wQ) | |
+| 13 | [Writing a Novel This November? Come Write With Me](https://radialtimeline.com/go/wiki-november-video) | [Community](Settings-Community) |
+| 11 | [Turn Your Notes into a Finished Manuscript](https://radialtimeline.com/go/wiki-manuscript-export-video) | [Manuscript export](Manuscript-Export) |
+| 10 | [Quick Start](https://youtu.be/n53fYUejH44) | [Getting Started](Getting-Started) |
+| 9 | [Turn Your Editor's Notes Into a Revision Schedule](https://youtu.be/uoGUkF6RQ2E) | |
+| 8 | [Radial Timeline Community](https://youtu.be/2srEjNRs6X4) | [Community](Settings-Community) |
+| 6 | [Gossamer Mode](https://youtu.be/DOUVYXFwigM) | [Gossamer Mode](Gossamer-Mode) |
+| 5 | [Author Progress Report](https://youtu.be/euJ2qOUZgco) | [Author Progress Report](Author-Progress-Report) |
+| 4 | [Inquiry View](https://youtu.be/xfX0rP4-Hv4) | [Inquiry](Inquiry) |
+| 3 | [Release 6 Overview](https://youtu.be/YO6hWevwSWc) | |
+| 2 | [Chronologue Mode](https://youtu.be/5DsKdFLLeOU) | [Chronologue Mode](Chronologue-Mode) |
+| How-to | [Export Your Manuscript to Word and PDF](https://radialtimeline.com/go/wiki-pandoc-setup-video) | [Installing Pandoc and LaTeX](Publishing#installing-pandoc-and-latex) |
 | How-to | [Put Your Story's Beats on Your Timeline](https://radialtimeline.com/go/wiki-beat-manager-video) | [Story Beats System](Settings-Core#story-beats-system) |
 | Short | [Keep Your Story Beats in Order as Your Book Changes](https://radialtimeline.com/go/wiki-beats-update-short) | [Story Beats System](Settings-Core#story-beats-system) |
-| How-to | [Export Your Manuscript to Word and PDF](https://radialtimeline.com/go/wiki-pandoc-setup-video) | [Installing Pandoc and LaTeX](Publishing#installing-pandoc-and-latex) |
+| Short | [Watch a Novel Progress Across Scenes & Subplots](https://youtu.be/tBErpewO1wQ) | |
+| Short | [Build Your Novel Structure Instantly](https://youtu.be/0vkLaI_LewM) | [Book Designer](Book-Designer) |
 
 ## What It Does
 Arrange scenes by act, subplot, and manuscript or chronological order. Hover for a synopsis and saved Pulse feedback; highlight a scene across its subplots to follow connected story threads.

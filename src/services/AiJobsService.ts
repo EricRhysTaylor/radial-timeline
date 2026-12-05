@@ -349,6 +349,9 @@ export class AiJobsService {
                 return;
             }
         }
+        // The book the dialog names. The author may switch books while it is
+        // open, so the jobs go to this book, not to whichever is active at confirm.
+        const targetId = book?.id ?? getActiveBook(plugin.settings)?.id;
         const switchesBook = book !== undefined && book.id !== getActiveBook(plugin.settings)?.id;
         const bookTitle = book?.title ?? plugin.getActiveBookTitle();
         const message = [
@@ -367,7 +370,13 @@ export class AiJobsService {
             new Notice(t('aiJobs.notices.requestCancelled'));
             return;
         }
-        if (book && switchesBook) await plugin.setActiveBookId(book.id);
+        if (targetId && targetId !== getActiveBook(plugin.settings)?.id) {
+            if (!plugin.settings.books.some(candidate => candidate.id === targetId)) {
+                new Notice(t('aiJobs.notices.requestCancelled'));
+                return;
+            }
+            await plugin.setActiveBookId(targetId);
+        }
         await this.prepareAndReport(request.plan);
     }
 }

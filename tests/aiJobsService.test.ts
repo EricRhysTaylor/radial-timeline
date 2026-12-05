@@ -251,6 +251,16 @@ describe('Opening the AI job request link', () => {
         expect(prep.pulse).toHaveBeenCalledWith(expect.anything(), 'missing');
     });
 
+    it('prepares the book the author confirmed, even if they switched books while the dialog was open', async () => {
+        const { handleRequest, settings, setActiveBookId } = setup();
+        confirm.mockImplementation(async () => { settings.activeBookId = 'book-2'; return true; });
+        await handleRequest({ action: 'radial-timeline-ai-jobs', prepare: 'pulse' });
+
+        expect(setActiveBookId).toHaveBeenCalledWith('book-1');
+        expect(settings.activeBookId).toBe('book-1');
+        expect(prep.pulse).toHaveBeenCalled();
+    });
+
     it('does not ask about a request it refuses anyway', async () => {
         const { handleRequest, setActiveBookId } = setup();
         await handleRequest({ action: 'radial-timeline-ai-jobs', prepare: 'pulse', book: 'Dracula' });

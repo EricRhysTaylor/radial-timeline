@@ -32,6 +32,7 @@ import {
     resumeCommunitySharing,
     fetchCommunityMailbox,
     fetchCommunityShareContext,
+    fileBugReportToCommunity,
     pauseCommunitySharing,
     publishCommunityShareReport,
     revokeCommunityShareReport,
@@ -1316,6 +1317,87 @@ describe('syncDeskLamps', () => {
             text: JSON.stringify({ error: { code: 'sharing_paused', message: "Sharing is paused, so your lamp can't be lit." } })
         } as never);
         await expect(syncDeskLamps(plugin as never, LIGHT)).rejects.toMatchObject({ code: 'sharing_paused' });
+    });
+});
+
+describe('fileBugReportToCommunity', () => {
+    const REQUEST_ID = '44444444-4444-4444-8444-444444444444';
+    const answer = { request: { id: REQUEST_ID, kind: 'bug' }, screenshots: 1 };
+
+    // A connected vault at the Private level (Community off), sharing paused:
+    // a bug report shares nothing, so it still goes.
+    function privatePausedHarness() {
+        const harness = createPluginHarness();
+        vi.clearAllMocks();
+        harness.plugin.settings.communityShare.connection = {
+            status: 'connected',
+            connectionId: 'conn-1',
+            profileId: 'profile-1',
+            projectId: null,
+            secretId: 'rt.community-share.connection-secret'
+        };
+        harness.plugin.settings.communityShare.sharingPaused = true;
+        harness.secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
+        return harness;
+    }
+
+    it('files the report with its view, error text and screenshot, at the Private level while paused', async () => {
+        const { plugin } = privatePausedHarness();
+        const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({ status: 201, text: JSON.stringify(answer) } as never);
+        const filed = await fileBugReportToCommunity(plugin as never, {
+            description: '  Spacing is lost after a sync.  ',
+            errorText: '  TypeError: spacing  ',
+            view: 'inquiry',
+            screenshot: { type: 'image/png', base64: 'iVBORw0KGgo=' }
+        });
+        expect(filed).toEqual({ requestId: REQUEST_ID, screenshots: 1 });
+        const call = request.mock.calls[0]?.[0] as { url: string; body: string; headers: Record<string, string> };
+        expect(call.url).toContain('/community-support-plugin');
+        expect(call.headers['X-RT-Client']).toContain('plugin=7.3.2');
+        expect(JSON.parse(call.body)).toEqual({
+            connection_id: 'conn-1',
+            current_secret: 'rtcs_current-secret',
+            description: 'Spacing is lost after a sync.',
+            error_text: 'TypeError: spacing',
+            view: 'inquiry',
+            screenshot: { type: 'image/png', data: 'iVBORw0KGgo=' }
+        });
+    });
+
+    it('leaves out an empty error text and a missing screenshot', async () => {
+        const { plugin } = privatePausedHarness();
+        const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({ status: 201, text: JSON.stringify({ ...answer, screenshots: 0 }) } as never);
+        await fileBugReportToCommunity(plugin as never, { description: 'Blank timeline.', errorText: '   ', view: 'timeline', screenshot: null });
+        const body = JSON.parse((request.mock.calls[0]?.[0] as { body: string }).body) as Record<string, unknown>;
+        expect(body).not.toHaveProperty('error_text');
+        expect(body).not.toHaveProperty('screenshot');
+        expect(body.view).toBe('timeline');
+    });
+
+    it('never calls the server for a vault that is not connected', async () => {
+        const { plugin } = createPluginHarness();
+        const request = vi.spyOn(obsidian, 'requestUrl');
+        request.mockClear();
+        await expect(fileBugReportToCommunity(plugin as never, { description: 'Blank timeline.', errorText: '', view: 'timeline', screenshot: null }))
+            .rejects.toMatchObject({ code: 'connection_required' });
+        expect(request).not.toHaveBeenCalled();
+    });
+
+    it('passes the server refusal and its message through', async () => {
+        const { plugin } = privatePausedHarness();
+        vi.spyOn(obsidian, 'requestUrl').mockResolvedValueOnce({
+            status: 409,
+            text: JSON.stringify({ error: { code: 'duplicate', message: 'You already sent this.' } })
+        } as never);
+        await expect(fileBugReportToCommunity(plugin as never, { description: 'Blank timeline.', errorText: '', view: 'timeline', screenshot: null }))
+            .rejects.toMatchObject({ code: 'duplicate', message: 'You already sent this.' });
+    });
+
+    it('rejects an answer without the request id', async () => {
+        const { plugin } = privatePausedHarness();
+        vi.spyOn(obsidian, 'requestUrl').mockResolvedValueOnce({ status: 201, text: JSON.stringify({ request: {}, screenshots: 0 }) } as never);
+        await expect(fileBugReportToCommunity(plugin as never, { description: 'Blank timeline.', errorText: '', view: 'timeline', screenshot: null }))
+            .rejects.toMatchObject({ code: 'invalid_response' });
     });
 });
 

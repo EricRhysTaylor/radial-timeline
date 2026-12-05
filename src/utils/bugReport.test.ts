@@ -4,7 +4,40 @@ import { resolve } from 'node:path';
 
 vi.mock('obsidian', () => ({ Platform: {} }));
 
-import { BUG_FORM_FIELDS, BUG_FORM_TEMPLATE, buildIssueUrl, buildMailtoUrl, type BugReportPayload } from './bugReport';
+import {
+    BUG_FORM_FIELDS,
+    BUG_FORM_TEMPLATE,
+    COMMUNITY_SCREENSHOT_MAX_BYTES,
+    buildIssueUrl,
+    buildMailtoUrl,
+    bytesToBase64,
+    needsCommunityReencode,
+    screenshotForCommunity,
+    type BugReportPayload,
+} from './bugReport';
+
+describe('screenshot for Community', () => {
+    it('keeps PNG, JPEG and WebP up to 5 MB as they are; anything else is redrawn', () => {
+        expect(needsCommunityReencode('image/png', COMMUNITY_SCREENSHOT_MAX_BYTES)).toBe(false);
+        expect(needsCommunityReencode('image/jpeg', 1000)).toBe(false);
+        expect(needsCommunityReencode('image/webp', 1000)).toBe(false);
+        expect(needsCommunityReencode('image/png', COMMUNITY_SCREENSHOT_MAX_BYTES + 1)).toBe(true);
+        expect(needsCommunityReencode('image/gif', 1000)).toBe(true);
+        expect(needsCommunityReencode('image/heic', 1000)).toBe(true);
+    });
+
+    it('encodes bytes as base64, past one chunk too', () => {
+        expect(bytesToBase64(new Uint8Array([137, 80, 78, 71]))).toBe('iVBORw==');
+        const big = new Uint8Array(0x8000 * 2 + 3).map((_, i) => i % 256);
+        expect(Buffer.from(bytesToBase64(big), 'base64')).toEqual(Buffer.from(big));
+    });
+
+    it('sends a PNG within the limit unchanged', async () => {
+        const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+        const shot = await screenshotForCommunity(new Blob([bytes], { type: 'image/png' }));
+        expect(shot).toEqual({ type: 'image/png', base64: bytesToBase64(bytes) });
+    });
+});
 
 const payload = (extra: Partial<BugReportPayload> = {}): BugReportPayload => ({
     description: 'Timeline goes blank after switching books\nSecond line',

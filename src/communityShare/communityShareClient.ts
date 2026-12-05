@@ -1056,6 +1056,56 @@ export async function syncDeskLamps(plugin: RadialTimelinePlugin, light?: DeskLa
     );
 }
 
+export type CommunityBugReportView = 'timeline' | 'inquiry';
+
+export interface CommunityBugReport {
+    description: string;
+    errorText: string;
+    view: CommunityBugReportView;
+    /** One screenshot, already PNG, JPEG or WebP and at most 5 MB (screenshotForCommunity). */
+    screenshot: { type: string; base64: string } | null;
+}
+
+export interface CommunityBugReportFiled {
+    requestId: string;
+    screenshots: number;
+}
+
+function isBugReportAnswer(value: unknown): value is { request: { id: string }; screenshots: number } {
+    const body = value as { request?: { id?: unknown }; screenshots?: unknown } | null;
+    return typeof body?.request?.id === 'string' && typeof body.screenshots === 'number';
+}
+
+/**
+ * Report a bug to Radial Timeline through Community (community-support-plugin):
+ * it is filed for this vault's member, privately, and shows on their Requests
+ * page and in the support inbox. Works at every sharing level, Private
+ * included, and while sharing is paused: a bug report shares nothing.
+ * Community records the plugin version, Obsidian version and platform from
+ * the client header this call carries.
+ */
+export async function fileBugReportToCommunity(plugin: RadialTimelinePlugin, report: CommunityBugReport): Promise<CommunityBugReportFiled> {
+    const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin, true);
+    assertStillSendable(plugin, connection, true, true);
+    const body: Record<string, unknown> = {
+        connection_id: connectionId,
+        current_secret: currentSecret,
+        description: report.description.trim(),
+        view: report.view
+    };
+    if (report.errorText.trim()) body.error_text = report.errorText.trim();
+    if (report.screenshot) body.screenshot = { type: report.screenshot.type, data: report.screenshot.base64 };
+    const answer = await postCommunityFunction(
+        plugin,
+        'community-support-plugin',
+        body,
+        isBugReportAnswer,
+        { code: 'bug_report_failed', message: t('ui.communityShareClient.bugReportFailed') },
+        t('ui.communityShareClient.bugReportUnexpected')
+    );
+    return { requestId: answer.request.id, screenshots: answer.screenshots };
+}
+
 /**
  * Refusals raised because the vault stopped sharing, or changed connection,
  * before the send. The sync was no longer due, so they are not a failed sync

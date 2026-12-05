@@ -14,9 +14,13 @@ import {
     captureScreenshot,
     copyImageToClipboard,
     gatherEnv,
+    screenshotForCommunity,
     type BugReportSource,
 } from '../utils/bugReport';
 import { t } from '../i18n';
+import { communityShareErrorText, fileBugReportToCommunity } from '../communityShare/communityShareClient';
+import { hasCommunityConnection, normalizeCommunityShareSettings } from '../communityShare/communityShareSettings';
+import { COMMUNITY_SITE_URL } from '../communityShare/communityMailbox';
 
 const PREVIEW_MAX_BYTES = 8 * 1024 * 1024;
 
@@ -28,7 +32,9 @@ export class BugReportModal extends ErtModal {
     private errorEl?: HTMLTextAreaElement;
     private previewEl?: HTMLDivElement;
     private statusEl?: HTMLDivElement;
-    private sendButton?: ButtonComponent;
+    /** Buttons that need a description before they do anything. */
+    private readonly sendButtons: ButtonComponent[] = [];
+    private communitySending = false;
     private dragbarEl?: HTMLDivElement;
     private screenshotBlob: Blob | null = null;
     private screenshotPreviewUrl: string | null = null;
@@ -149,17 +155,38 @@ export class BugReportModal extends ErtModal {
         this.previewEl.toggleClass('ert-bug-report-preview--empty', true);
         this.previewEl.setText(t('ui.bugReportModal.previewEmptyHint'));
 
+        if (!this.isCommunityConnected()) {
+            body.createDiv({ cls: 'ert-bug-report-hint', text: t('ui.bugReportModal.communityHint') });
+        }
+
         this.statusEl = body.createDiv({ cls: 'ert-bug-report-status' });
+    }
+
+    private isCommunityConnected(): boolean {
+        return hasCommunityConnection(normalizeCommunityShareSettings(this.plugin.settings.communityShare));
     }
 
     protected mountActions(): HTMLElement {
         const actions = this.contentEl.createDiv({ cls: 'ert-modal-actions ert-bug-report-actions' });
 
-        const send = new ButtonComponent(actions)
+        const connected = this.isCommunityConnected();
+        if (connected) {
+            const community = withTooltip(new ButtonComponent(actions)
+                .setButtonText(t('ui.bugReportModal.communityButton'))
+                .setCta(), t('ui.bugReportModal.communityTooltip'))
+                .onClick(() => void this.handleSendToCommunity());
+            this.sendButtons.push(community);
+        }
+
+        const github = new ButtonComponent(actions)
             .setButtonText(t('ui.bugReportModal.postGithubButton'))
-            .setCta()
             .onClick(() => void this.handleSend('github'));
-        this.sendButton = send;
+        if (connected) {
+            github.buttonEl.addClass('ert-btn', 'ert-btn--standard-pro', 'ert-bug-report-secondary');
+        } else {
+            github.setCta();
+        }
+        this.sendButtons.push(github);
         this.updateSendEnabled();
 
         const emailBtn = withTooltip(new ButtonComponent(actions)
@@ -177,8 +204,47 @@ export class BugReportModal extends ErtModal {
 
     private updateSendEnabled(): void {
         const hasText = (this.descriptionEl?.value.trim().length ?? 0) > 0;
-        if (this.sendButton) {
-            this.sendButton.buttonEl.disabled = !hasText;
+        for (const button of this.sendButtons) {
+            button.buttonEl.disabled = !hasText || this.communitySending;
+        }
+    }
+
+    private async handleSendToCommunity(): Promise<void> {
+        const description = this.descriptionEl?.value ?? '';
+        if (!description.trim()) {
+            this.setStatus(t('ui.bugReportModal.describeFirstStatus'), 'error');
+            return;
+        }
+        this.communitySending = true;
+        this.updateSendEnabled();
+        this.setStatus(t('ui.bugReportModal.communitySendingStatus'), 'info');
+        try {
+            let screenshot: { type: string; base64: string } | null = null;
+            if (this.screenshotBlob) {
+                screenshot = await screenshotForCommunity(this.screenshotBlob);
+                if (!screenshot) {
+                    this.setStatus(t('ui.bugReportModal.communityScreenshotFailedStatus'), 'error');
+                    return;
+                }
+            }
+            const filed = await fileBugReportToCommunity(this.plugin, {
+                description,
+                errorText: this.errorEl?.value ?? '',
+                view: this.source === 'inquiry' ? 'inquiry' : 'timeline',
+                screenshot,
+            });
+            new Notice(t('ui.bugReportModal.communitySentNotice'));
+            this.setStatus(t('ui.bugReportModal.communitySentStatus'), 'success');
+            this.statusEl?.appendText(' ');
+            this.statusEl?.createEl('a', {
+                text: t('ui.bugReportModal.communityOpenRequests'),
+                href: `${COMMUNITY_SITE_URL}/requests#request-${encodeURIComponent(filed.requestId)}`,
+            });
+        } catch (error) {
+            this.setStatus(communityShareErrorText(error, t('ui.communityShareClient.bugReportFailed')), 'error');
+        } finally {
+            this.communitySending = false;
+            this.updateSendEnabled();
         }
     }
 

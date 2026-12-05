@@ -144,6 +144,16 @@
     border-color: var(--text-muted);
 }
 
+.ert-bug-report-hint {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.ert-bug-report-status a {
+    color: inherit;
+    text-decoration: underline;
+}
+
 .ert-bug-report-status {
     min-height: 18px;
     font-size: 12px;

@@ -169,6 +169,65 @@ export async function copyImageToClipboard(blob: Blob): Promise<boolean> {
     }
 }
 
+/** Community keeps a screenshot of at most 5 MB, as PNG, JPEG or WebP. */
+export const COMMUNITY_SCREENSHOT_MAX_BYTES = 5 * 1024 * 1024;
+const COMMUNITY_SCREENSHOT_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
+/** True when Community would refuse the image as it is: another type, or over 5 MB. */
+export function needsCommunityReencode(type: string, size: number): boolean {
+    return !COMMUNITY_SCREENSHOT_TYPES.has(type) || size > COMMUNITY_SCREENSHOT_MAX_BYTES;
+}
+
+export function bytesToBase64(bytes: Uint8Array): string {
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+}
+
+/** Redraw the image as a JPEG, shrinking it until it fits in 5 MB. */
+async function reencodeAsJpeg(blob: Blob): Promise<Blob | null> {
+    const bitmap = await createImageBitmap(blob);
+    try {
+        let scale = 1;
+        for (let attempt = 0; attempt < 6; attempt++) {
+            const canvas = activeWindow.createEl('canvas');
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return null;
+            ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+            if (!jpeg) return null;
+            if (jpeg.size <= COMMUNITY_SCREENSHOT_MAX_BYTES) return jpeg;
+            scale *= 0.7;
+        }
+        return null;
+    } finally {
+        bitmap.close();
+    }
+}
+
+/**
+ * The screenshot as Community takes it: PNG, JPEG or WebP, at most 5 MB, as
+ * base64. Anything else is redrawn as a JPEG first. Null when the image
+ * cannot be read or made small enough.
+ */
+export async function screenshotForCommunity(blob: Blob): Promise<{ type: string; base64: string } | null> {
+    let image: Blob | null = blob;
+    if (needsCommunityReencode(blob.type, blob.size)) {
+        try {
+            image = await reencodeAsJpeg(blob);
+        } catch {
+            return null;
+        }
+    }
+    if (!image) return null;
+    return { type: image.type, base64: bytesToBase64(new Uint8Array(await image.arrayBuffer())) };
+}
+
 /**
  * The GitHub bug form (.github/ISSUE_TEMPLATE/bug_report.yml). Blank issues
  * are disabled on the repo, so the prefilled URL must name the form and fill

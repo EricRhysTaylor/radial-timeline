@@ -194,10 +194,13 @@ export class BugReportModal extends ErtModal {
             .onClick(() => void this.handleSend('email'));
         emailBtn.buttonEl.addClass('ert-btn', 'ert-btn--standard-pro', 'ert-bug-report-secondary');
 
-        const cancelBtn = new ButtonComponent(actions)
-            .setButtonText(t('ui.bugReportModal.closeButton'))
-            .onClick(() => this.close());
-        cancelBtn.buttonEl.addClass('ert-btn', 'ert-btn--standard-pro');
+        // Connected, the row holds three sends; the window's X closes it (Eric, 2026-12-05).
+        if (!connected) {
+            const cancelBtn = new ButtonComponent(actions)
+                .setButtonText(t('ui.bugReportModal.closeButton'))
+                .onClick(() => this.close());
+            cancelBtn.buttonEl.addClass('ert-btn', 'ert-btn--standard-pro');
+        }
 
         return actions;
     }

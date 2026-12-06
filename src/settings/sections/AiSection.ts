@@ -392,6 +392,8 @@ export function renderAiSection(params: {
             backend,
             baseUrl: normalizeLocalLlmServerBaseUrl(baseUrl)
         };
+        // The Base URL alerts and Allow unencrypted connections follow the picked server's address.
+        updateBaseUrlPlainTextWarning(aiSettings.localLlm.baseUrl);
     };
 
     const getLocalLlmBackendId = (): LocalLlmBackendId => getLocalLlmSettings(ensureCanonicalAiSettings()).backend;

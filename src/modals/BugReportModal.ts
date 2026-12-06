@@ -35,6 +35,9 @@ export class BugReportModal extends ErtModal {
     /** Buttons that need a description before they do anything. */
     private readonly sendButtons: ButtonComponent[] = [];
     private communitySending = false;
+    private communityButton?: ButtonComponent;
+    /** The description last sent through Community: the button stays off until the report changes, so it goes once. */
+    private communitySentDescription: string | null = null;
     private dragbarEl?: HTMLDivElement;
     private screenshotBlob: Blob | null = null;
     private screenshotPreviewUrl: string | null = null;
@@ -175,6 +178,7 @@ export class BugReportModal extends ErtModal {
                 .setButtonText(t('ui.bugReportModal.communityButton'))
                 .setCta(), t('ui.bugReportModal.communityTooltip'))
                 .onClick(() => void this.handleSendToCommunity());
+            this.communityButton = community;
             this.sendButtons.push(community);
         }
 
@@ -206,9 +210,12 @@ export class BugReportModal extends ErtModal {
     }
 
     private updateSendEnabled(): void {
-        const hasText = (this.descriptionEl?.value.trim().length ?? 0) > 0;
+        const description = this.descriptionEl?.value.trim() ?? '';
         for (const button of this.sendButtons) {
-            button.buttonEl.disabled = !hasText || this.communitySending;
+            button.buttonEl.disabled = !description || this.communitySending;
+        }
+        if (this.communityButton && description === this.communitySentDescription) {
+            this.communityButton.buttonEl.disabled = true;
         }
     }
 
@@ -236,6 +243,7 @@ export class BugReportModal extends ErtModal {
                 view: this.source === 'inquiry' ? 'inquiry' : 'timeline',
                 screenshot,
             });
+            this.communitySentDescription = description.trim();
             new Notice(t('ui.bugReportModal.communitySentNotice'));
             this.setStatus(t('ui.bugReportModal.communitySentStatus'), 'success');
             this.statusEl?.appendText(' ');

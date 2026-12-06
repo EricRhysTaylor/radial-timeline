@@ -57,7 +57,8 @@ export class LocalLlmClient {
             baseUrl: localLlm.baseUrl,
             defaultModelId: localLlm.defaultModelId,
             maxRetries: localLlm.maxRetries,
-            jsonMode: localLlm.jsonMode
+            jsonMode: localLlm.jsonMode,
+            allowUnencryptedNetwork: localLlm.allowUnencryptedNetwork
         });
         const existing = this.diagnosticsByConfiguration.get(key);
         if (existing) return existing;

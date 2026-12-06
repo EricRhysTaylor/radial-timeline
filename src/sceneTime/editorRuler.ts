@@ -52,13 +52,19 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
             const shown = file && service.plugin.settings.showSceneTimeCueBar !== false ? file : null;
             this.snapshot = shown ? service.snapshot(shown, source) : null;
             this.kinds = (shown && service.paragraphKinds(shown, source)) || new Map();
-            if (shown) {
-                void service.sceneColor(shown).then(color => {
-                    if (editorFile(this.view) !== shown || color === this.color) return;
-                    this.color = color;
+            // A note without a strip keeps no color from the scene before it.
+            if (!shown) {
+                if (this.color !== null) {
+                    this.color = null;
                     this.measure();
-                }).catch((error: unknown) => console.error('[Scene time] Could not read the scene\'s subplot color', error));
+                }
+                return;
             }
+            void service.sceneColor(shown).then(color => {
+                if (editorFile(this.view) !== shown || color === this.color) return;
+                this.color = color;
+                this.measure();
+            }).catch((error: unknown) => console.error('[Scene time] Could not read the scene\'s subplot color', error));
         }
         update(update: ViewUpdate): void {
             const refreshed = update.transactions.some(transaction => transaction.effects.some(effect => effect.is(refreshRuler)));
@@ -102,6 +108,7 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
                     measurement.el.style.paddingTop = `${Math.max(0, measurement.padding)}px`; // SAFE: align the strip with prose after Obsidian's Properties.
                     if (measurement.rowHeight) measurement.el.style.setProperty('--ert-time-row-h', `${measurement.rowHeight}px`); // SAFE: one strip row per editor line height.
                     if (this.color) measurement.el.style.setProperty('--ert-time-current', this.color); // SAFE: the scene's subplot color, read from its book's timeline.
+                    else measurement.el.style.removeProperty('--ert-time-current');
                     for (const { tick, top } of measurement.ticks) {
                         if (top !== null) tick.style.setProperty('--ert-time-at', `${top}px`); // SAFE: measured wrapped-line position of the phrase.
                     }

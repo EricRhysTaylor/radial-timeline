@@ -73,6 +73,8 @@ let cached: CacheEntry | null = null;
 function cacheKey(localLlm: LocalLlmSettings): string {
     return [
         localLlm.enabled ? 'on' : 'off',
+        // Turning Allow unencrypted connections off must not leave a network server "available".
+        localLlm.allowUnencryptedNetwork ? 'network-http' : 'local-http',
         buildLocalLlmModelIdentity(localLlm.backend, localLlm.baseUrl, localLlm.defaultModelId)
     ].join('|');
 }

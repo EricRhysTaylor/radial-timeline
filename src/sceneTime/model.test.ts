@@ -126,6 +126,12 @@ describe('scene time clock and units', () => {
         expect(storyClockLabel(14 * 1440 + 900, base)).toBe(`${monthDay('1847-05-18')} 3p`);
         expect([0, 720, 675, 1439].map(clockOfDay)).toEqual(['12a', '12p', '11:15a', '11:59p']);
     });
+    it('keeps the weekday and time across New Year: a Dec 31 scene that runs past midnight', () => {
+        // When 2085-12-31 10p, "Three hours later": Jan 1 1a is the next day, not a far-off date.
+        const base = new Date('2085-12-31T00:00:00');
+        expect(storyClockLabel(22 * 60 + 180, base)).toBe(`${weekday('2086-01-01')} 1a`);
+        expect(storyClockLabel(-1440 + 600, new Date('2086-01-01T00:00:00'))).toBe(`${weekday('2085-12-31')} 10a`);
+    });
     it('starts the clock at the first clock word when When has only a date', () => {
         const snapshot = resolveSceneTime(scanSceneTime('Two hours later.\n\nAt 11:15 am she found it.\n\nAn hour later.'), {}, '2026-12-01');
         expect(snapshot.cues.map(cue => cue.clockLabel)).toEqual([undefined, '11:15a', '12:15p']);

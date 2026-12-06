@@ -545,6 +545,11 @@
   align-items: start;
 }
 
+/* A hidden row stays hidden: the row rule above, and the toggle row's grid, outrank .ert-settings-hidden. */
+:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-row.ert-settings-hidden {
+  display: none;
+}
+
 /* Stack modifier: label/description on top, full-width control below */
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-row.ert-row--stack {
   grid-template-columns: minmax(0, 1fr);

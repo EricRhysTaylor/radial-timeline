@@ -9,6 +9,7 @@ import { extractBalancedObject } from '../ai/localLlm/structuredJson';
 import { isLoopbackUrl } from '../ai/localLlm/networkLocality';
 import { validateJsonResponse } from '../ai/runtime/jsonValidator';
 import { assertAiNetworkAllowed } from '../ai/runtime/aiNetworkGate';
+import { t } from '../i18n';
 
 export interface ProviderHttpResponse {
     status: number;
@@ -121,7 +122,7 @@ function sendProviderRequest(options: RequestUrlParam, control: AIRequestControl
     const url = new URL(options.url);
     if (url.protocol !== 'https:' && !(transport.allowHttp && url.protocol === 'http:')) throw new ProviderTransportError('Cloud provider requests require HTTPS.');
     if (url.protocol === 'http:' && !transport.allowNetworkHttp && !isLoopbackUrl(options.url)) {
-        throw new ProviderTransportError('Plain http is allowed only for a Local server on this computer. Use an https address, or turn on Allow unencrypted connections for the Local server.');
+        throw new ProviderTransportError(t('settings.ai.localLlmConfig.unencryptedRefused'));
     }
     const body = typeof options.body === 'string' ? Buffer.from(options.body, 'utf8') : options.body ? Buffer.from(options.body) : undefined;
     if (url.hostname === 'api.anthropic.com' && body && body.byteLength > 32 * 1024 * 1024) {

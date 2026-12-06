@@ -126,6 +126,8 @@ export class SceneTimeService extends Component {
     private cache = new Map<string, CachedSnapshot>();
     /** Each book's ring colors, by book id; read again after any note's properties change. */
     private ringColors = new Map<string, Promise<Map<string, SubplotColor>>>();
+    /** Each changed note's properties as last seen, so a prose-only save keeps the ring colors. */
+    private propertiesSeen = new Map<string, string>();
     private listeners = new Set<(change: SceneTimeChange) => void>();
     /** Notes changed since the last notice; null once every note has. */
     private pending: Set<string> | null = new Set();
@@ -183,7 +185,16 @@ export class SceneTimeService extends Component {
 
     onload(): void {
         this.registerEvent(this.plugin.app.workspace.on('file-open', file => { if (file) this.scheduleRefresh(file.path); }));
-        this.registerEvent(this.plugin.app.metadataCache.on('changed', file => { this.ringColors.clear(); this.scheduleRefresh(file.path); }));
+        this.registerEvent(this.plugin.app.metadataCache.on('changed', (file, _data, cache) => {
+            // Ring colors come from scenes' properties. An autosave of typed prose leaves them as they were, and
+            // reading them again scans the whole book on the next keystroke (code review 2026-12-06).
+            const properties = JSON.stringify(cache.frontmatter ?? null);
+            if (this.propertiesSeen.get(file.path) !== properties) {
+                this.propertiesSeen.set(file.path, properties);
+                this.ringColors.clear();
+            }
+            this.scheduleRefresh(file.path);
+        }));
         // A subplot's own color or the palette changed: every strip's current paragraph follows it.
         this.registerDomEvent(window, SUBPLOT_COLORS_CHANGED_EVENT, () => { this.ringColors.clear(); this.scheduleRefreshAll(); });
         this.registerEvent(this.plugin.app.vault.on('rename', (file, oldPath) => {

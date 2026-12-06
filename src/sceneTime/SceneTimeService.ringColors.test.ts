@@ -1,0 +1,85 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TFile } from 'obsidian';
+import type RadialTimelinePlugin from '../main';
+
+const bookRingColors = vi.fn(async () => new Map());
+vi.mock('../timetable/canvasBookCards', () => ({ bookRingColors: () => bookRingColors() }));
+vi.mock('../timetable/timetableModel', () => ({ buildTableRow: () => ({ subplots: ['Main Plot'] }) }));
+
+const { SceneTimeService } = await import('./SceneTimeService');
+
+type Handler = (...args: unknown[]) => void;
+
+/** A service with its vault and metadata events captured, so a test can fire them as Obsidian would. */
+function fixture() {
+    const handlers = new Map<string, Handler>();
+    const on = (source: string) => (name: string, handler: Handler) => { handlers.set(`${source}:${name}`, handler); return {}; };
+    const plugin = {
+        settings: { books: [{ id: 'book-1', title: 'The Moth Atlas', sourceFolder: 'Book' }] },
+        app: {
+            vault: { adapter: {}, on: on('vault') },
+            metadataCache: { on: on('metadata'), getFileCache: () => ({ frontmatter: { Class: 'Scene', Subplot: 'Main Plot' } }) },
+            workspace: { on: on('workspace'), iterateAllLeaves: () => {} }
+        }
+    } as unknown as RadialTimelinePlugin;
+    const note = (path: string) => Object.assign(Object.create(TFile.prototype), { path, basename: path.split('/').pop()!.replace(/\.md$/, '') }) as TFile;
+    const service = new SceneTimeService(plugin);
+    service.load();
+    const fire = (event: string, ...args: unknown[]) => handlers.get(event)!(...args);
+    return { service, note, fire };
+}
+
+describe('Scene time ring colors follow the book', () => {
+    beforeEach(() => bookRingColors.mockClear());
+
+    it('reads the colors once while nothing changes', async () => {
+        const f = fixture();
+        const scene = f.note('Book/1 Arrival.md');
+        await f.service.sceneColor(scene);
+        await f.service.sceneColor(scene);
+        expect(bookRingColors).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads them again after a scene note is deleted', async () => {
+        const f = fixture();
+        const scene = f.note('Book/1 Arrival.md');
+        await f.service.sceneColor(scene);
+        f.fire('vault:delete', f.note('Book/2 The Ferry.md'));
+        await f.service.sceneColor(scene);
+        expect(bookRingColors).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads them again after a scene note moves into or out of the book folder', async () => {
+        const f = fixture();
+        const scene = f.note('Book/1 Arrival.md');
+        await f.service.sceneColor(scene);
+        f.fire('vault:rename', f.note('Archive/2 The Ferry.md'), 'Book/2 The Ferry.md');
+        await f.service.sceneColor(scene);
+        expect(bookRingColors).toHaveBeenCalledTimes(2);
+    });
+
+    it('treats a new note at a deleted note\'s path as new', async () => {
+        const f = fixture();
+        const scene = f.note('Book/1 Arrival.md');
+        const frontmatter = { Class: 'Scene', Subplot: 'Main Plot' };
+        f.fire('metadata:changed', f.note('Book/2 The Ferry.md'), '', { frontmatter });
+        f.fire('vault:delete', f.note('Book/2 The Ferry.md'));
+        await f.service.sceneColor(scene);
+        expect(bookRingColors).toHaveBeenCalledTimes(1);
+        // A scene note made again at the same path, with the same properties, adds a scene to the book.
+        f.fire('metadata:changed', f.note('Book/2 The Ferry.md'), '', { frontmatter });
+        await f.service.sceneColor(scene);
+        expect(bookRingColors).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the colors through a save that changes only prose', async () => {
+        const f = fixture();
+        const scene = f.note('Book/1 Arrival.md');
+        const frontmatter = { Class: 'Scene', Subplot: 'Main Plot' };
+        f.fire('metadata:changed', scene, '', { frontmatter });
+        await f.service.sceneColor(scene);
+        f.fire('metadata:changed', scene, '', { frontmatter });
+        await f.service.sceneColor(scene);
+        expect(bookRingColors).toHaveBeenCalledTimes(1);
+    });
+});

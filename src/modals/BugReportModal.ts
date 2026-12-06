@@ -24,6 +24,17 @@ import { COMMUNITY_SITE_URL } from '../communityShare/communityMailbox';
 
 const PREVIEW_MAX_BYTES = 8 * 1024 * 1024;
 
+/** A report as Send to Radial Timeline sent it. The screenshot is compared by identity: a new capture is a new report. */
+interface SentReport {
+    description: string;
+    errorText: string;
+    screenshot: Blob | null;
+}
+
+function sameReport(a: SentReport, b: SentReport): boolean {
+    return a.description === b.description && a.errorText === b.errorText && a.screenshot === b.screenshot;
+}
+
 export class BugReportModal extends ErtModal {
     private readonly plugin: RadialTimelinePlugin;
     private readonly source: BugReportSource;
@@ -36,8 +47,8 @@ export class BugReportModal extends ErtModal {
     private readonly sendButtons: ButtonComponent[] = [];
     private communitySending = false;
     private communityButton?: ButtonComponent;
-    /** The description last sent through Community: the button stays off until the report changes, so it goes once. */
-    private communitySentDescription: string | null = null;
+    /** The report last sent through Community: the button stays off until the description, error text or screenshot changes, so it goes once. */
+    private communitySent: SentReport | null = null;
     private dragbarEl?: HTMLDivElement;
     private screenshotBlob: Blob | null = null;
     private screenshotPreviewUrl: string | null = null;
@@ -116,6 +127,7 @@ export class BugReportModal extends ErtModal {
             attr: { rows: '4', placeholder: t('ui.bugReportModal.errorPlaceholder') },
         });
         this.errorEl = errorBox;
+        errorBox.addEventListener('input', () => this.updateSendEnabled());
 
         const screenshotRow = body.createDiv({ cls: 'ert-bug-report-row' });
         const captureBtn = new ButtonComponent(screenshotRow)
@@ -214,9 +226,17 @@ export class BugReportModal extends ErtModal {
         for (const button of this.sendButtons) {
             button.buttonEl.disabled = !description || this.communitySending;
         }
-        if (this.communityButton && description === this.communitySentDescription) {
+        if (this.communityButton && this.communitySent && sameReport(this.communitySent, this.currentReport())) {
             this.communityButton.buttonEl.disabled = true;
         }
+    }
+
+    private currentReport(): SentReport {
+        return {
+            description: this.descriptionEl?.value.trim() ?? '',
+            errorText: this.errorEl?.value.trim() ?? '',
+            screenshot: this.screenshotBlob,
+        };
     }
 
     private async handleSendToCommunity(): Promise<void> {
@@ -225,13 +245,16 @@ export class BugReportModal extends ErtModal {
             this.setStatus(t('ui.bugReportModal.describeFirstStatus'), 'error');
             return;
         }
+        // What goes out is what the window holds now, before any await.
+        const sending = this.currentReport();
+        const errorText = this.errorEl?.value ?? '';
         this.communitySending = true;
         this.updateSendEnabled();
         this.setStatus(t('ui.bugReportModal.communitySendingStatus'), 'info');
         try {
             let screenshot: { type: string; base64: string } | null = null;
-            if (this.screenshotBlob) {
-                screenshot = await screenshotForCommunity(this.screenshotBlob);
+            if (sending.screenshot) {
+                screenshot = await screenshotForCommunity(sending.screenshot);
                 if (!screenshot) {
                     this.setStatus(t('ui.bugReportModal.communityScreenshotFailedStatus'), 'error');
                     return;
@@ -239,11 +262,11 @@ export class BugReportModal extends ErtModal {
             }
             const filed = await fileBugReportToCommunity(this.plugin, {
                 description,
-                errorText: this.errorEl?.value ?? '',
+                errorText,
                 view: this.source === 'inquiry' ? 'inquiry' : 'timeline',
                 screenshot,
             });
-            this.communitySentDescription = description.trim();
+            this.communitySent = sending;
             new Notice(t('ui.bugReportModal.communitySentNotice'));
             this.setStatus(t('ui.bugReportModal.communitySentStatus'), 'success');
             this.statusEl?.appendText(' ');
@@ -296,6 +319,7 @@ export class BugReportModal extends ErtModal {
             });
             clear.addEventListener('click', () => this.clearScreenshot());
         }
+        this.updateSendEnabled();
     }
 
     private clearScreenshot(): void {
@@ -309,6 +333,7 @@ export class BugReportModal extends ErtModal {
             this.previewEl.toggleClass('ert-bug-report-preview--empty', true);
             this.previewEl.setText(t('ui.bugReportModal.previewEmpty'));
         }
+        this.updateSendEnabled();
         this.setStatus(t('ui.bugReportModal.screenshotRemovedStatus'), 'info');
     }
 

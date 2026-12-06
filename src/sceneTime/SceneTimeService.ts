@@ -124,9 +124,9 @@ export class SceneTimeService extends Component {
     private data: TimeStore = { schemaVersion: 3, scenes: {} };
     /** By note path; a Map keeps insertion order, so the first key is the least recently used. */
     private cache = new Map<string, CachedSnapshot>();
-    /** Each book's ring colors, by book id; read again after any note's properties change. */
+    /** Each book's ring colors, by book id; read again after a note's properties change or a note is deleted or moved. */
     private ringColors = new Map<string, Promise<Map<string, SubplotColor>>>();
-    /** Each changed note's properties as last seen, so a prose-only save keeps the ring colors. */
+    /** Each changed note's properties as last seen, so a prose-only save keeps the ring colors. A deleted or moved note's entry goes. */
     private propertiesSeen = new Map<string, string>();
     private listeners = new Set<(change: SceneTimeChange) => void>();
     /** Notes changed since the last notice; null once every note has. */
@@ -197,7 +197,15 @@ export class SceneTimeService extends Component {
         }));
         // A subplot's own color or the palette changed: every strip's current paragraph follows it.
         this.registerDomEvent(window, SUBPLOT_COLORS_CHANGED_EVENT, () => { this.ringColors.clear(); this.scheduleRefreshAll(); });
+        // A note deleted, or moved into or out of a book's folder, changes that book's subplot scene counts,
+        // and so its ring colors. Neither sends 'changed' for the old path (fresh review 2026-12-06).
+        this.registerEvent(this.plugin.app.vault.on('delete', file => {
+            this.propertiesSeen.delete(file.path);
+            this.ringColors.clear();
+        }));
         this.registerEvent(this.plugin.app.vault.on('rename', (file, oldPath) => {
+            this.propertiesSeen.delete(oldPath);
+            this.ringColors.clear();
             if (!(file instanceof TFile) || !this.data.scenes[oldPath]) return;
             const newPath = file.path;
             void this.write(data => {

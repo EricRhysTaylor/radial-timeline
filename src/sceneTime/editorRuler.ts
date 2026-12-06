@@ -108,7 +108,7 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
                     measurement.el.style.paddingTop = `${Math.max(0, measurement.padding)}px`; // SAFE: align the strip with prose after Obsidian's Properties.
                     if (measurement.rowHeight) measurement.el.style.setProperty('--ert-time-row-h', `${measurement.rowHeight}px`); // SAFE: one strip row per editor line height.
                     if (this.color) measurement.el.style.setProperty('--ert-time-current', this.color); // SAFE: the scene's subplot color, read from its book's timeline.
-                    else measurement.el.style.removeProperty('--ert-time-current');
+                    else measurement.el.style.removeProperty('--ert-time-current'); // SAFE: no subplot color, so the strip's own default shows.
                     for (const { tick, top } of measurement.ticks) {
                         if (top !== null) tick.style.setProperty('--ert-time-at', `${top}px`); // SAFE: measured wrapped-line position of the phrase.
                     }

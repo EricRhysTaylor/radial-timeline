@@ -198,14 +198,17 @@ export class SceneTimeService extends Component {
         // A subplot's own color or the palette changed: every strip's current paragraph follows it.
         this.registerDomEvent(window, SUBPLOT_COLORS_CHANGED_EVENT, () => { this.ringColors.clear(); this.scheduleRefreshAll(); });
         // A note deleted, or moved into or out of a book's folder, changes that book's subplot scene counts,
-        // and so its ring colors. Neither sends 'changed' for the old path (fresh review 2026-12-06).
+        // and so its ring colors. Neither sends 'changed' for the old path (fresh review 2026-12-06). Strips already
+        // open redraw only for their own note, so every strip is told to read its color again.
         this.registerEvent(this.plugin.app.vault.on('delete', file => {
             this.propertiesSeen.delete(file.path);
             this.ringColors.clear();
+            this.scheduleRefreshAll();
         }));
         this.registerEvent(this.plugin.app.vault.on('rename', (file, oldPath) => {
             this.propertiesSeen.delete(oldPath);
             this.ringColors.clear();
+            this.scheduleRefreshAll();
             if (!(file instanceof TFile) || !this.data.scenes[oldPath]) return;
             const newPath = file.path;
             void this.write(data => {

@@ -72,6 +72,24 @@ describe('Scene time ring colors follow the book', () => {
         expect(bookRingColors).toHaveBeenCalledTimes(2);
     });
 
+    it.each([
+        ['deleted', (f: ReturnType<typeof fixture>) => f.fire('vault:delete', f.note('Book/2 The Ferry.md'))],
+        ['moved', (f: ReturnType<typeof fixture>) => f.fire('vault:rename', f.note('Archive/2 The Ferry.md'), 'Book/2 The Ferry.md')],
+    ])('tells every open strip to redraw when another scene note is %s', (_, change) => {
+        vi.useFakeTimers();
+        try {
+            const f = fixture();
+            const heard = vi.fn();
+            f.service.subscribe(heard);
+            change(f);
+            vi.advanceTimersByTime(200);
+            // null means every note: a strip open on Book/1 Arrival.md reads its color again without a keystroke.
+            expect(heard).toHaveBeenCalledWith(null);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('keeps the colors through a save that changes only prose', async () => {
         const f = fixture();
         const scene = f.note('Book/1 Arrival.md');

@@ -94,6 +94,20 @@ name, PASS or FAIL and its counts, and nothing else.
 
 Each line names at least one screenshot that exists, relative to the workspace or this repo, and says what it was compared with: the approved mockup, the design note or Eric's words. Capture every size and both themes where the feature has them. `scripts/check-release-notes.mjs` refuses the release when an item has no line, no screenshot that exists, or no "compared with".
 
+**A fresh reviewer reads the release** (Decision `Command Center/Decisions/2026-12-05 Fresh reviewer and one-way doors.md`). Run `/code-review high` on everything since the last release tag. Its reviewers never saw the code being built. Fix each real finding, then add one line to the same checked file:
+
+```markdown
+Reviewed by: /code-review high on 8.6.3..main, 3 findings fixed, 1 answered below
+```
+
+**One-way doors.** If the release adds code that writes, renames or deletes notes in an author's vault, the check prints `ONE-WAY DOOR · The plugin changing an author's files` and the files. Test that change on a copy of a real book: several acts, long scenes, real frontmatter. Then add a line to the checked file:
+
+```markdown
+One-way doors: author files. <What it writes, renames or deletes, in which notes>; tested on a copy of <demo vault>, <how many scenes and acts>
+```
+
+Put that sentence in the release question to Eric. The door list is `Platform/Community Test Environment/one-way-doors.json` in the workspace, shared with the Community release train. `scripts/check-release-notes.mjs` refuses the release with no `Reviewed by:` line, or with a door and no `One-way doors:` line.
+
 Eric's standing rules (2026-11-20). They were added after 8.0.5 shipped the Chronologue Time scale, the PDF style designer and LaTeX template import as a patch release with no screenshots, and was re-released as 8.1.0.
 
 - **The version says what changed.** Choose it from the notes, not from the last tag.
@@ -110,7 +124,8 @@ Eric's standing rules (2026-11-20). They were added after 8.0.5 shipped the Chro
   - a patch whose draft lists more than 6 items outside its Fixes section (since 8.0, patches held at most 5);
   - a minor or major release with no screenshots;
   - more than 5 screenshots;
-  - a Markdown image, an unpinned `src` or missing alt text.
+  - a Markdown image, an unpinned `src` or missing alt text;
+  - a checked file with no `Reviewed by:` line, or a one-way door with no `One-way doors:` line.
   It reads `docs/releases/draft-for-release-<version>.md`, so write the draft, with its screenshots, before running `npm run release`.
 - **Eric approves the version and the notes before Step 1.**
   - Ask with a dedicated question, not inside a report, giving the version and why it is a patch, minor or major release.

@@ -21,15 +21,27 @@
  *      - **Word export:** Command Center/Agent Runs/2026-12-01 x/word.png — compared with the approved mockup
  *    Paths are relative to the workspace (~/Documents/Radial Timeline LLC) or to this repo.
  *
+ * 4. A fresh review read the release (Decision 2026-12-05, "Fresh reviewer and one-way doors"): the same
+ *    checked file has a "Reviewed by:" line naming the /code-review that read everything since the last
+ *    release tag, by agents that never saw it built, and what it found:
+ *      Reviewed by: /code-review high on 8.6.3..main, 3 findings fixed, 1 answered in the notes
+ * 5. One-way doors: when code since the last tag adds a call that writes, renames or deletes files in an
+ *    author's vault (the "author-files" door in Platform/Community Test Environment/one-way-doors.json),
+ *    the checked file has a "One-way doors:" line saying which notes it changes and which copy of a real
+ *    book it was tested on. The agent puts that line in the release question to Eric.
+ *
  * Full rule: docs/engineering/standards/release-process.md, "Release notes".
  *
  * Usage: node scripts/check-release-notes.mjs <version>
  */
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { pluginDoorsOpened } from './lib/one-way-doors.mjs';
 
 const MAX_PATCH_ITEMS = 6;
 const MAX_SCREENSHOTS = 5;
+const DOORS_PATH = path.resolve('..', '..', 'Platform/Community Test Environment/one-way-doors.json');
 
 const version = process.argv[2] ?? '';
 const parts = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
@@ -111,6 +123,32 @@ if (!body.trim()) {
                 const found = files.filter(p => existsSync(path.resolve(workspace, p)) || existsSync(p));
                 if (found.length === 0) problems.push(`${checkedPath}, "${label}": no screenshot found (${files.join(', ') || 'none named'}).`);
             }
+        }
+    }
+}
+
+// 4 and 5. A fresh review read the release, and its one-way doors are named (Decision 2026-12-05).
+{
+    const checkedPath = `docs/releases/checked-${version}.md`;
+    const checked = existsSync(checkedPath) ? readFileSync(checkedPath, 'utf8') : '';
+    const lineAfter = (label) => new RegExp(`^\\W*${label}\\W*:\\W*(.+)$`, 'im').exec(checked)?.[1].trim() ?? '';
+    const lastTag = execFileSync('git', ['describe', '--tags', '--abbrev=0'], { encoding: 'utf8' }).trim();
+    if (lineAfter('reviewed[ -]by').length < 10) {
+        problems.push(`${checkedPath} needs a "Reviewed by:" line: run /code-review on ${lastTag}..HEAD (fresh agents) and say what it found, `
+            + `e.g. "Reviewed by: /code-review high on ${lastTag}..main, 2 findings fixed".`);
+    }
+    if (!existsSync(DOORS_PATH)) {
+        problems.push(`The one-way doors list is missing: ${DOORS_PATH}.`);
+    } else {
+        const diff = execFileSync('git', ['diff', '--unified=0', '--no-color', lastTag, 'HEAD'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+        const opened = pluginDoorsOpened(diff, readFileSync(DOORS_PATH, 'utf8'));
+        for (const { door, files } of opened) {
+            console.log(`[release-notes] ONE-WAY DOOR · ${door.name} · since ${lastTag}: ${files.join(', ')}`);
+            console.log(`[release-notes]   Ask Eric in the release question: ${door.ask}`);
+        }
+        if (opened.length > 0 && lineAfter('one-way doors').length < 10) {
+            problems.push(`${checkedPath} needs a "One-way doors:" line: this release opens ${opened.map(o => o.door.name).join(', ')}. `
+                + 'Say which notes it writes, renames or deletes, and which copy of a real book it was tested on.');
         }
     }
 }

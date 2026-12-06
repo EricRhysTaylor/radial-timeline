@@ -79,12 +79,15 @@ async function holdsSceneNote(adapter: VaultFiles, configDir: string): Promise<b
     const numbered: string[] = [];
     const others: string[] = [];
     const folders = ['/'];
+    // On a new computer Sync is still moving notes and folders while this runs. One that is gone, or can't
+    // be opened, may be the very note that shows the vault was used, so it counts as that evidence: the
+    // plugin then holds saving and says so, and never writes defaults over settings still on their way
+    // (the 2026-11-26 loss). An error thrown from here would stop the plugin loading (loadSettings runs in
+    // onload), so the rest are still read.
+    let unreadable = false;
     for (let folder = folders.shift(); folder !== undefined; folder = folders.shift()) {
-        // On a new computer Sync is still moving notes and folders while this runs: one that is gone, or
-        // can't be opened, by the time it is read holds no evidence. Read the rest. An error thrown from
-        // here would stop the plugin loading (loadSettings runs in onload).
         const listing = await adapter.list(folder).catch(() => null);
-        if (!listing) continue;
+        if (!listing) { unreadable = true; continue; }
         for (const path of listing.folders) {
             const name = path.slice(path.lastIndexOf('/') + 1);
             // Obsidian's own folder, the trash and other hidden folders hold no scenes.
@@ -97,9 +100,10 @@ async function holdsSceneNote(adapter: VaultFiles, configDir: string): Promise<b
     }
     for (const path of [...numbered.sort(), ...others.sort()].slice(0, NOTE_READ_LIMIT)) {
         const text = await adapter.read(path).catch(() => null);
-        if (text !== null && isSceneNote(text)) return true;
+        if (text === null) unreadable = true;
+        else if (isSceneNote(text)) return true;
     }
-    return false;
+    return unreadable;
 }
 
 /** Why saving is held this session; null while saving works. */

@@ -429,8 +429,9 @@ export function storyClockLabel(minutes: number, base: Date | null, dateOnly = f
     }
     const date = new Date(base.getTime());
     date.setDate(date.getDate() + day);
-    // "May 7" alone, 35 years on, would read as the When's own year.
-    if (date.getFullYear() !== base.getFullYear()) return date.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }).replace(/,/g, '');
+    // "May 7" alone, 35 years on, would read as the When's own year. Within the week the weekday is clear,
+    // so a scene on Dec 31 that runs past midnight still reads "Thu 1a", not "Jan 1 2086".
+    if (Math.abs(day) >= 7 && date.getFullYear() !== base.getFullYear()) return date.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }).replace(/,/g, '');
     const name = Math.abs(day) < 7
         ? date.toLocaleDateString([], { weekday: 'short' })
         : date.toLocaleDateString([], { month: 'short', day: 'numeric' });

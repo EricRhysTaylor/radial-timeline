@@ -74,12 +74,15 @@ describe('isLoopbackUrl', () => {
         'http://[0:0:0:0:0:0:0:1]',
         'http://[::ffff:127.0.0.1]',
         'http://[::ffff:7f00:1]',
+        // The unspecified address connects to this computer; it worked in 8.6.3 (OLLAMA_HOST=0.0.0.0).
+        'http://0.0.0.0:11434/v1',
+        'http://[::]:11434',
     ])('treats %s as this computer', (url) => {
         expect(isLoopbackUrl(url)).toBe(true);
     });
 
     it.each([
-        'http://0.0.0.0:11434',
+        'http://0.0.0.1:11434',
         'http://studio.local:1234/v1',
         'http://192.168.1.20:1234/v1',
         'http://10.0.0.5:8080',

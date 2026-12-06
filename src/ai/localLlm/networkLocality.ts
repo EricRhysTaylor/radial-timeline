@@ -16,7 +16,7 @@
  * warns as well when such an address leaves the local network entirely.
  *
  * Local or private: `localhost` and `*.localhost`, `*.local` (mDNS), the
- * unspecified address 0.0.0.0 (which reaches this computer), IPv4 loopback
+ * unspecified addresses 0.0.0.0 and :: (which reach this computer), IPv4 loopback
  * 127.0.0.0/8, private 10/8, 172.16/12, 192.168/16 and link-local 169.254/16,
  * and IPv6 loopback ::1, unique-local fc00::/7 and link-local fe80::/10,
  * including IPv4 addresses written as IPv4-mapped IPv6. Any other name is
@@ -69,7 +69,7 @@ function ipv6Groups(host: string): number[] | null {
 
 function isLocalIpv6(groups: number[]): boolean {
     const leadingZero = groups.slice(0, 5).every(group => group === 0);
-    if (leadingZero && groups[5] === 0 && groups[6] === 0 && groups[7] === 1) return true; // ::1
+    if (leadingZero && groups[5] === 0 && groups[6] === 0 && (groups[7] === 1 || groups[7] === 0)) return true; // ::1 and ::
     if (leadingZero && groups[5] === 0xffff) {
         return isLocalIpv4([groups[6] >> 8, groups[6] & 0xff, groups[7] >> 8, groups[7] & 0xff]);
     }
@@ -90,18 +90,20 @@ function hostOf(url: string): string | null {
 
 /**
  * True when the URL's host is this computer by name or address: `localhost`
- * and `*.localhost`, IPv4 127.0.0.0/8 (also written as IPv4-mapped IPv6) and
- * IPv6 ::1. No lookups: every other name could resolve anywhere.
+ * and `*.localhost`, IPv4 127.0.0.0/8 (also written as IPv4-mapped IPv6),
+ * IPv6 ::1, and the unspecified addresses 0.0.0.0 and ::, which connect to
+ * this computer (an Ollama set up with OLLAMA_HOST=0.0.0.0 is often entered
+ * that way). No lookups: every other name could resolve anywhere.
  */
 export function isLoopbackUrl(url: string): boolean {
     const host = hostOf(url);
     if (!host) return false;
     if (host === 'localhost' || host.endsWith('.localhost')) return true;
     const octets = ipv4Octets(host);
-    if (octets) return octets[0] === 127;
+    if (octets) return octets[0] === 127 || octets.every(octet => octet === 0);
     const groups = ipv6Groups(host);
     if (!groups || !groups.slice(0, 5).every(group => group === 0)) return false;
-    if (groups[5] === 0 && groups[6] === 0 && groups[7] === 1) return true; // ::1
+    if (groups[5] === 0 && groups[6] === 0 && (groups[7] === 1 || groups[7] === 0)) return true; // ::1 and ::
     return groups[5] === 0xffff && (groups[6] >> 8) === 127;
 }
 

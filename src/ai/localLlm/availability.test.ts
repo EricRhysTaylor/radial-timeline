@@ -123,4 +123,18 @@ describe('availability cache', () => {
         expect(result.available).toBe(true);
         expect(listModels).toHaveBeenCalled();
     });
+
+    it('does not reuse an answer from before Allow unencrypted connections was turned off', async () => {
+        const network = { baseUrl: 'http://192.168.1.20:1234/v1' };
+        primeLocalLlmAvailability(settings({ ...network, allowUnencryptedNetwork: true }), {
+            available: true, modelId: 'qwen3', checkedAt: Date.now()
+        });
+        listModels.mockRejectedValue(new Error('Not sent: plain http'));
+
+        const config = settings({ ...network, allowUnencryptedNetwork: false });
+        const result = await getLocalLlmAvailability({ settings: { aiSettings: { localLlm: config } } } as never);
+
+        expect(listModels).toHaveBeenCalled();
+        expect(result.available).toBe(false);
+    });
 });

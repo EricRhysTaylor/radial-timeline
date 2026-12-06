@@ -52,9 +52,22 @@ describe('what a missing data.json means', () => {
             read: (path: string) => (path === 'Book/1 Gone.md' ? gone(path) : adapter.read(path)),
         };
         expect(await judgeAbsentSettings(syncing, '.obsidian')).toBe('missing_from_used_vault');
+    });
 
-        const fresh = { ...syncing, read: (path: string) => gone(path) };
-        expect(await judgeAbsentSettings(fresh, '.obsidian')).toBe('fresh_install');
+    it('a folder or note it could not read counts as a used vault, so defaults never overwrite settings on their way', async () => {
+        const gone = (path: string) => Promise.reject(new Error(`ENOENT: no such file or directory, '${path}'`));
+        // The only scene notes sit in a folder Sync moved away mid-check.
+        const { adapter } = vault(['Notes', 'Book'], { 'Notes/Shopping.md': 'Milk.', 'Book/1 The Ball.md': SCENE });
+        const folderGone = { ...adapter, list: (path: string) => (path === 'Book' ? gone(path) : adapter.list(path)) };
+        expect(await judgeAbsentSettings(folderGone, '.obsidian')).toBe('missing_from_used_vault');
+
+        // Every note listed, none readable yet.
+        const notesGone = { ...adapter, read: (path: string) => gone(path) };
+        expect(await judgeAbsentSettings(notesGone, '.obsidian')).toBe('missing_from_used_vault');
+
+        // Everything readable and no scene note: a fresh install still seeds and saves.
+        const plain = vault(['Notes'], { 'Notes/Shopping.md': 'Milk.' });
+        expect(await judgeAbsentSettings(plain.adapter, '.obsidian')).toBe('fresh_install');
     });
 
     it('reads numbered notes first, and stops at the read limit', async () => {

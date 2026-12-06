@@ -545,6 +545,16 @@
   align-items: start;
 }
 
+/*
+ * A hidden row stays hidden, whatever kind of row it is. Each row kind sets display (grid for .ert-row and
+ * toggles, flex for full-width inputs and plain rows), and the plain-row rule's :not() chain weighs (0,10,0).
+ * :is() takes the weight of its heaviest argument, so the never-used id gives this one rule an id's weight
+ * while it still matches by the class alone.
+ */
+.ert-ui.ert-scope--settings .setting-item:is(.ert-settings-hidden, #ert-hidden-row-weight) {
+  display: none;
+}
+
 /* Stack modifier: label/description on top, full-width control below */
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-row.ert-row--stack {
   grid-template-columns: minmax(0, 1fr);

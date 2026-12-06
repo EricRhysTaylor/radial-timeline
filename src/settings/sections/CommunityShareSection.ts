@@ -107,8 +107,31 @@ interface WebsiteContextCache {
     context?: CommunityShareContext;
     error?: string;
 }
+/**
+ * One read at a time, shared by every draw of this section that waits for it.
+ * Each draw that waits leaves its own redraw, and the last one runs when the
+ * read finishes. Settings may have been closed and opened again meanwhile: the
+ * window that started the read is gone, and the open one must still be drawn
+ * with the answer, not left on "Checking…".
+ */
+export function createSharedRead(): (read: () => Promise<void>, redraw: () => void) => void {
+    let inflight = false;
+    let latestRedraw: (() => void) | null = null;
+    return (read, redraw) => {
+        latestRedraw = redraw;
+        if (inflight) return;
+        inflight = true;
+        void read().finally(() => {
+            inflight = false;
+            const next = latestRedraw;
+            latestRedraw = null;
+            next?.();
+        });
+    };
+}
+
 let websiteContextCache: WebsiteContextCache | null = null;
-let websiteContextInflight = false;
+const readWebsiteContext = createSharedRead();
 let sharingDetailsOpen = false;
 const WEBSITE_CONTEXT_TTL_MS = 5 * 60 * 1000;
 
@@ -122,7 +145,7 @@ interface VaultStateCache {
     error?: string;
 }
 let vaultStateCache: VaultStateCache | null = null;
-let vaultStateInflight = false;
+const readVaultState = createSharedRead();
 
 function knownVaultSharingState(connectionId: string): VaultStateCache | null {
     return vaultStateCache?.connectionId === connectionId && Date.now() - vaultStateCache.fetchedAt < WEBSITE_CONTEXT_TTL_MS
@@ -589,20 +612,18 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                 // client, which turns this vault Disconnected).
                 const known = secret && connectionId ? knownVaultSharingState(connectionId) : null;
                 if (secret && connectionId && !known) {
-                    if (!vaultStateInflight) {
-                        vaultStateInflight = true;
-                        void fetchVaultSharingState(plugin)
+                    // Whichever window is open when the read finishes is drawn again.
+                    readVaultState(
+                        () => fetchVaultSharingState(plugin)
                             .then(state => { vaultStateCache = { connectionId, fetchedAt: Date.now(), state }; })
                             .catch((error: unknown) => {
                                 vaultStateCache = { connectionId, fetchedAt: Date.now(), error: error instanceof Error ? error.message : String(error) };
-                            })
-                            .finally(() => {
-                                vaultStateInflight = false;
-                                if (!containerEl.isConnected) return;
-                                containerEl.empty();
-                                renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
-                            });
-                    }
+                            }),
+                        () => {
+                            if (!containerEl.isConnected) return;
+                            containerEl.empty();
+                            renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
+                        });
                     return;
                 }
                 const accountPaused = known?.state?.accountPaused;
@@ -948,24 +969,22 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
         && websiteContextCache.connectionId === contextConnectionId
         && websiteContextCache.projectId === contextProjectId
         && Date.now() - websiteContextCache.fetchedAt < WEBSITE_CONTEXT_TTL_MS;
-    if (mode !== 'private' && isConnected && contextConnectionId && !contextFresh && !websiteContextInflight) {
-        websiteContextInflight = true;
-        void fetchCommunityShareContext(plugin)
-            .then(context => {
-                websiteContextCache = { connectionId: contextConnectionId, projectId: contextProjectId, fetchedAt: Date.now(), context };
-            })
-            .catch(error => {
-                websiteContextCache = {
-                    connectionId: contextConnectionId,
-                    projectId: contextProjectId,
-                    fetchedAt: Date.now(),
-                    error: error instanceof Error ? error.message : t('ui.communityShareSection.profileLoadFailed')
-                };
-            })
-            .finally(() => {
-                websiteContextInflight = false;
-                rerender();
-            });
+    if (mode !== 'private' && isConnected && contextConnectionId && !contextFresh) {
+        // Whichever window is open when the read finishes is drawn again.
+        readWebsiteContext(
+            () => fetchCommunityShareContext(plugin)
+                .then(context => {
+                    websiteContextCache = { connectionId: contextConnectionId, projectId: contextProjectId, fetchedAt: Date.now(), context };
+                })
+                .catch(error => {
+                    websiteContextCache = {
+                        connectionId: contextConnectionId,
+                        projectId: contextProjectId,
+                        fetchedAt: Date.now(),
+                        error: error instanceof Error ? error.message : t('ui.communityShareSection.profileLoadFailed')
+                    };
+                }),
+            rerender);
     }
 
     void (async () => {

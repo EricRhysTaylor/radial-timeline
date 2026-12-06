@@ -4,11 +4,12 @@
  * (or the last level sent), and the row says so.
  */
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildCommunityShareModeUpdate, buildDefaultCommunityShareSettings } from '../../communityShare/communityShareSettings';
 import { t, tCount } from '../../i18n';
 import type { CommunityShareSettings } from '../../types/settings';
-import { describeCommunitySharingState, describeVaultToCommunity } from './CommunityShareSection';
+import { createSharedRead, describeCommunitySharingState, describeVaultToCommunity } from './CommunityShareSection';
 import { formatCommunityDate } from '../../communityShare/sharingWords';
 
 function connected(next: Partial<CommunityShareSettings> = {}): CommunityShareSettings {
@@ -134,5 +135,40 @@ describe('the sharing level row', () => {
             expect(text).not.toMatch(/\b(never|nothing|unless|won't|can't|isn't|doesn't|only when|tick)\b/i);
             expect(text).not.toMatch(/readers you name/i);
         }
+    });
+});
+
+// CR-2026-11-22, check 4: Settings → Community closed and opened again while
+// the first sharing-state read is out must still leave "Checking…" when the
+// read finishes. Until now the read redrew only the window that started it.
+describe('a read the section waits for', () => {
+    it('draws again the window open when the read finishes, not the one that started it', async () => {
+        const wait = createSharedRead();
+        let finish: () => void = () => undefined;
+        let reads = 0;
+        const read = () => {
+            reads += 1;
+            return new Promise<void>(resolve => { finish = resolve; });
+        };
+        const drawn: string[] = [];
+        wait(read, () => drawn.push('first window'));
+        wait(read, () => drawn.push('reopened window'));
+        expect(reads).toBe(1);
+        expect(drawn).toEqual([]);
+        finish();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(drawn).toEqual(['reopened window']);
+        // The next draw after it starts a fresh read.
+        wait(read, () => drawn.push('later window'));
+        expect(reads).toBe(2);
+    });
+
+    it('the badge read and the website read both go through it', () => {
+        const source = readFileSync(new URL('./CommunityShareSection.ts', import.meta.url), 'utf8');
+        expect(source).not.toMatch(/vaultStateInflight|websiteContextInflight/);
+        expect(source).toMatch(/const readVaultState = createSharedRead\(\);/);
+        expect(source).toMatch(/const readWebsiteContext = createSharedRead\(\);/);
+        expect(source).toMatch(/readVaultState\(\s*\(\) => fetchVaultSharingState\(plugin\)/);
+        expect(source).toMatch(/readWebsiteContext\(\s*\(\) => fetchCommunityShareContext\(plugin\)/);
     });
 });

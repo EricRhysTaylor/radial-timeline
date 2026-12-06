@@ -121,17 +121,15 @@ External requests occur in these areas:
 - **Community Share** — report publishing and the `community-daily-sync`
   call, sent only after the author connects to Community and selects a
   sharing level above Private. See below.
-- **Private scenes** — on a connected vault, with **Share scene body** on
-  for a book (Settings → Community, off by default): the `scene-release-sync`
-  call. It sends the text of one scene only when the author presses
-  **Release** or **Update** in that scene's preview, which shows exactly what
-  is sent. Reading the book's released scenes, recording agreement to the
-  release terms and taking a scene down use the same call and carry no scene
-  text. See below. The Release scenes link from the website,
-  `obsidian://radial-timeline-release?book=<book id>&scene=<scene id>`, runs
-  only when the author opens it: it reads the connection's book list
-  (`community-share-context`) and that book's release status, carries no text,
-  and never turns **Share scene body** on.
+- **Scenes sent to Community** — on a connected vault at Level 4: the
+  `scene-release-sync` call. It lists the scenes the author asked for on
+  Community, and sends one scene's text only when the author presses
+  **Send** in **Send scene to Community**, which shows exactly what is sent.
+  Declining a request, reading the book's released scenes and recording
+  agreement to the release terms use the same call and carry only ids. See
+  below. The website's link,
+  `obsidian://radial-timeline-release?book=<book id>&scene=<scene id>&request=<request id>`,
+  opens that dialog for one request, and only when the author opens it.
 - **Book from Community** — on a connected vault at a sharing level above
   Private, while sharing is not paused: the `timeline-transfer-sync` call.
   While Settings → Community is open, it asks at most once a minute whether

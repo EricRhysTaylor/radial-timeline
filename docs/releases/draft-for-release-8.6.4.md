@@ -1,5 +1,9 @@
 This is a polish round that irons out bugs as we integrate Community as an independent author environment, one that works with or without the Obsidian plugin. These fixes help a vault you use on several computers stay connected.
 
+## New
+
+- **Local LLM API key:** a Local server that asks for a key, such as LocalAI, now works with Radial Timeline. Paste its key into **API key (optional)** in Settings → AI → Local LLM Configuration. The key is saved in Obsidian's secret storage and sent with every request to that server. Requested in [issue #78](https://github.com/EricRhysTaylor/radial-timeline/issues/78).
+
 ## Fixes
 
 - **Community:** when Community stops accepting this computer's key, the notice now shows once, even when two syncs are refused at the same moment. A sync that Community accepts can no longer end in an error.

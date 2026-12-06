@@ -6,7 +6,7 @@ import { renderAiLocalLlmValidation } from './AiLocalLlmValidation';
 import { renderAiCredentialPanel, type ProviderKeyUiState } from './AiCredentialPanel';
 import { renderAiConfiguration } from './AiConfiguration';
 import { Component, Setting as Settings, Notice, DropdownComponent,setIcon} from 'obsidian';
-import type { App, TextComponent } from 'obsidian';
+import type { App, ButtonComponent, TextComponent } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { buildCostComparisonRows, costComparisonRowKey, listCostComparisonModels, type CostComparisonRow } from '../../ai/cost/costComparison';
 import { chooseAutoLocalModel, chooseAutoLocalServer, type DetectedLocalServer } from '../../ai/localLlm/detection';
@@ -31,6 +31,7 @@ import {
     needsLegacyKeyMigration
 } from '../../ai/credentials/credentials';
 import { isSecretStorageAvailable } from '../../ai/credentials/secretStorage';
+import { hasLocalLlmKey, removeLocalLlmKey, saveLocalLlmKey } from '../../ai/credentials/localLlmKey';
 import type { AccessTier, AIProviderId, Capability, LocalLlmConfigurationMode, LocalLlmSettings, ModelInfo } from '../../ai/types';
 import {
     getLocalLlmDiagnosticTimeoutMs
@@ -787,8 +788,9 @@ export function renderAiSection(params: {
      * The colour classes below are a redundant cue; they cannot be the only
      * one. Two reasons: colour alone fails WCAG 1.4.1 (use of colour), and an
      * author who cannot see why a provider is unusable has no way to act on
-     * it. `ollama` is local — it needs a reachable server, never an API key —
-     * so it gets connection wording rather than key wording.
+     * it. `ollama` is local — it needs a reachable server, and a key only when
+     * that server asks for one — so it gets connection wording rather than key
+     * wording.
      */
     const PROVIDER_KEY_SUFFIX: Record<string, string> = {
         ready: '',
@@ -2708,6 +2710,80 @@ export function renderAiSection(params: {
                 localValidation.queue();
             }));
     allowUnencryptedSetting.settingEl.addClass(ERT_CLASSES.ROW);
+
+    // An optional key for a Local server that asks for one (issue #78). The
+    // request path already sends it; this row saves it in secret storage.
+    const localKeySetting = new Settings(localLlmConfigSection)
+        .setName(t('settings.ai.localLlmConfig.apiKeyName'))
+        .setDesc(t('settings.ai.localLlmConfig.apiKeyDesc'));
+    localKeySetting.settingEl.addClass('ert-setting-full-width-input');
+    const localKeyState = localKeySetting.descEl.createDiv({ cls: 'ert-field-note' });
+    let localKeyRemoveButton: ButtonComponent | null = null;
+    const afterLocalKeyChange = async (): Promise<void> => {
+        markLocalLlmConfigurationDirty();
+        params.scheduleKeyValidation('ollama');
+        localValidation.queue();
+        await renderLocalKeyState();
+        void detectLocalLlmServers({ quiet: true });
+    };
+    const renderLocalKeyState = async (): Promise<void> => {
+        if (!secretStorageAvailable) {
+            localKeyState.setText(t('settings.ai.localLlmConfig.apiKeyNoSecretStorage'));
+            localKeyRemoveButton?.buttonEl.toggleClass('ert-settings-hidden', true);
+            return;
+        }
+        const saved = await hasLocalLlmKey(app, ensureCanonicalAiSettings());
+        if (aiSectionDisposed) return;
+        localKeyState.setText(saved ? t('settings.ai.localLlmConfig.apiKeySaved') : t('settings.ai.localLlmConfig.apiKeyNone'));
+        localKeyRemoveButton?.buttonEl.toggleClass('ert-settings-hidden', !saved);
+    };
+    localKeySetting.addText(text => {
+        text.inputEl.addClass('ert-input--full');
+        text.inputEl.type = 'password';
+        text.inputEl.autocomplete = 'new-password';
+        text.inputEl.spellcheck = false;
+        text.setPlaceholder(t('settings.ai.localLlmConfig.apiKeyPlaceholder'));
+        text.setDisabled(!secretStorageAvailable);
+        localLlmScope.registerDomEvent(text.inputEl, 'keydown', (evt: KeyboardEvent) => {
+            if (evt.key === 'Enter') {
+                evt.preventDefault();
+                text.inputEl.blur();
+            }
+        });
+        localLlmScope.registerDomEvent(text.inputEl, 'blur', () => {
+            const value = text.getValue().trim();
+            if (!value) return;
+            text.setValue('');
+            void (async () => {
+                const aiSettings = ensureCanonicalAiSettings();
+                const result = await saveLocalLlmKey(app, aiSettings, value);
+                if (!result.saved) {
+                    new Notice(t('settings.ai.localLlmConfig.apiKeySaveFailedNotice'));
+                    return;
+                }
+                if (result.settingsChanged) await persistCanonical();
+                new Notice(t('settings.ai.localLlmConfig.apiKeySavedNotice'));
+                await afterLocalKeyChange();
+            })();
+        });
+    });
+    localKeySetting.addButton(button => {
+        localKeyRemoveButton = button;
+        button.setButtonText(t('settings.ai.localLlmConfig.apiKeyRemove'));
+        button.buttonEl.addClass('ert-settings-hidden');
+        button.onClick(async () => {
+            button.setDisabled(true);
+            try {
+                const removed = await removeLocalLlmKey(app, ensureCanonicalAiSettings());
+                if (removed) new Notice(t('settings.ai.localLlmConfig.apiKeyRemovedNotice'));
+                await afterLocalKeyChange();
+            } finally {
+                button.setDisabled(false);
+            }
+        });
+    });
+    void renderLocalKeyState();
+
     function updateBaseUrlPlainTextWarning(url: string): void {
         typedBaseUrl = url;
         const allowed = getLocalLlmSettings(ensureCanonicalAiSettings()).allowUnencryptedNetwork;

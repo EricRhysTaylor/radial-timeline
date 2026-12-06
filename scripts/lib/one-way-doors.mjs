@@ -26,8 +26,13 @@ export function pluginDoorsOpened(diff, doorsJson) {
         const pattern = door.added ? new RegExp(caseless ? door.added.slice(4) : door.added, caseless ? 'i' : '') : null;
         const files = new Set();
         let file = null;
+        // A "+++ " line is a file header only before the file's first hunk; inside a hunk it is
+        // an added line whose text starts with "++ ", and must not end the current file.
+        let inHeader = false;
         for (const line of diff.split('\n')) {
-            if (line.startsWith('+++ ')) {
+            if (line.startsWith('diff --git ')) { inHeader = true; continue; }
+            if (line.startsWith('@@')) { inHeader = false; continue; }
+            if (inHeader && line.startsWith('+++ ')) {
                 file = line === '+++ /dev/null' ? null : line.slice(4).replace(/^b\//, '');
                 if (file && matchesAny(file, data.exclude ?? [])) file = null;
                 if (file && matchesAny(file, door.paths ?? [])) files.add(file);

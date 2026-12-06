@@ -38,6 +38,11 @@ describe('one-way doors for a plugin release (Decision 2026-12-05)', () => {
         expect(pluginDoorsOpened(text, DOORS)).toEqual([]);
     });
 
+    it('keeps reading the file after an added line that starts with "++ "', () => {
+        const opened = pluginDoorsOpened(diff('src/a.ts', '+++ i;', '+ await app.vault.delete(f);'), DOORS);
+        expect(opened[0]?.files).toEqual(['src/a.ts']);
+    });
+
     it("ignores other repos' doors", () => {
         expect(pluginDoorsOpened(diff('supabase/functions/x.ts', '+ x'), DOORS)).toEqual([]);
     });

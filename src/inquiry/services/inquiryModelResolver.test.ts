@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_MODELS } from '../../ai/registry/builtinModels';
 import { buildDefaultAiSettings } from '../../ai/settings/aiSettings';
+import { buildLocalLlmModelIdentity } from '../../ai/localLlm/identity';
+import type { DeclarableLocalCapability } from '../../ai/types';
 import { resolveInquiryEngine } from './inquiryModelResolver';
 
 describe('resolveInquiryEngine', () => {
@@ -110,5 +112,71 @@ describe('resolveInquiryEngine', () => {
         expect(resolved.hasCredential).toBe(false);
         expect(resolved.blocked).toBe(true);
         expect(resolved.blockReason).toContain('invalid provider');
+    });
+
+    // Seth, issue #78: Inquiry showed a Local model as blocked whatever he
+    // declared in Settings. Inquiry must read the declared model.
+    describe('Local LLM', () => {
+        const localPlugin = (declared: DeclarableLocalCapability[], extra: Record<string, unknown> = {}) => {
+            const defaults = buildDefaultAiSettings();
+            const localLlm = {
+                ...defaults.localLlm,
+                backend: 'openaiCompatible' as const,
+                baseUrl: 'http://localhost:8080/v1',
+                defaultModelId: 'qwen3-235b-a22b-thinking',
+                ...extra
+            };
+            const identity = buildLocalLlmModelIdentity(localLlm.backend, localLlm.baseUrl, localLlm.defaultModelId);
+            return {
+                settings: {
+                    aiSettings: {
+                        ...defaults,
+                        provider: 'ollama',
+                        localLlm: {
+                            ...localLlm,
+                            capabilitiesByModel: { [identity]: declared },
+                            contextWindowByModel: { [identity]: 131072 },
+                            maxOutputByModel: { [identity]: 32000 }
+                        }
+                    }
+                }
+            } as any;
+        };
+
+        it('runs a Local model with every Inquiry capability declared', () => {
+            const resolved = resolveInquiryEngine(
+                localPlugin(['reasoningStrong', 'longContext', 'highOutputCap']),
+                BUILTIN_MODELS
+            );
+
+            expect(resolved.blocked).toBeUndefined();
+            expect(resolved.provider).toBe('ollama');
+            expect(resolved.providerLabel).toBe('OpenAI-Compatible');
+            expect(resolved.modelId).toBe('qwen3-235b-a22b-thinking');
+            expect(resolved.contextWindow).toBe(131072);
+            expect(resolved.maxOutput).toBe(32000);
+        });
+
+        it('blocks a Local model missing a capability and names it', () => {
+            const resolved = resolveInquiryEngine(
+                localPlugin(['reasoningStrong', 'longContext']),
+                BUILTIN_MODELS
+            );
+
+            expect(resolved.blocked).toBe(true);
+            expect(resolved.modelLabel).toBe('qwen3-235b-a22b-thinking');
+            expect(resolved.blockReason).toContain('High output ceiling');
+            expect(resolved.blockReason).not.toContain('Extended reasoning');
+            expect(resolved.blockReason).toContain('Model capabilities');
+        });
+
+        it('does not carry one model\'s declarations to another model on the same server', () => {
+            const plugin = localPlugin(['reasoningStrong', 'longContext', 'highOutputCap']);
+            plugin.settings.aiSettings.localLlm.defaultModelId = 'llama3.2:3b';
+
+            const resolved = resolveInquiryEngine(plugin, BUILTIN_MODELS);
+
+            expect(resolved.blocked).toBe(true);
+        });
     });
 });

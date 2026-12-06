@@ -53,18 +53,44 @@ export function isValidLocalContextWindow(value: unknown): value is number {
         && value <= LOCAL_CONTEXT_WINDOW_MAX;
 }
 
+/** Bounds for an operator-declared local answer limit (output tokens). */
+export const LOCAL_ANSWER_LIMIT_MIN = 256;
+export const LOCAL_ANSWER_LIMIT_MAX = LOCAL_CONTEXT_WINDOW_MAX;
+
+export function isValidLocalAnswerLimit(value: unknown): value is number {
+    return typeof value === 'number'
+        && Number.isInteger(value)
+        && value >= LOCAL_ANSWER_LIMIT_MIN
+        && value <= LOCAL_ANSWER_LIMIT_MAX;
+}
+
+/**
+ * How long a Local answer may take, in minutes. Large local reasoning models
+ * produce 60 to 120 tokens a minute, so one answer can take several minutes.
+ */
+export const LOCAL_WAIT_MINUTES_MIN = 1;
+export const LOCAL_WAIT_MINUTES_MAX = 60;
+export const LOCAL_WAIT_DEFAULT_MS = 10 * 60_000;
+/**
+ * Raises a Local wait saved before the author could set it (45 seconds by
+ * default, never more than 2 minutes) to the new default, once per vault.
+ * New vaults start with this id recorded, so a wait the author sets is kept.
+ */
+export const LOCAL_WAIT_MIGRATION = 'local-llm-wait-10-minutes-2026-12-06';
+
 export const DEFAULT_LOCAL_LLM_SETTINGS: LocalLlmSettings = {
     enabled: true,
     configurationMode: 'auto',
     backend: 'ollama',
     baseUrl: 'http://localhost:11434/v1',
     defaultModelId: 'llama3',
-    timeoutMs: 45000,
+    timeoutMs: LOCAL_WAIT_DEFAULT_MS,
     maxRetries: 1,
     jsonMode: 'response_format',
     declaredCapabilities: [],
     capabilitiesByModel: {},
     contextWindowByModel: {},
+    maxOutputByModel: {},
     allowUnencryptedNetwork: false
 };
 export const BUILTIN_ROLE_TEMPLATES: AIRoleTemplate[] = [
@@ -115,7 +141,8 @@ export function cloneDefaultLocalLlmSettings(): LocalLlmSettings {
         ...DEFAULT_LOCAL_LLM_SETTINGS,
         declaredCapabilities: [...DEFAULT_LOCAL_LLM_SETTINGS.declaredCapabilities],
         capabilitiesByModel: { ...DEFAULT_LOCAL_LLM_SETTINGS.capabilitiesByModel },
-        contextWindowByModel: { ...DEFAULT_LOCAL_LLM_SETTINGS.contextWindowByModel }
+        contextWindowByModel: { ...DEFAULT_LOCAL_LLM_SETTINGS.contextWindowByModel },
+        maxOutputByModel: { ...DEFAULT_LOCAL_LLM_SETTINGS.maxOutputByModel }
     };
 }
 
@@ -149,6 +176,7 @@ export function buildDefaultAiSettings(): AiSettingsV1 {
         connections: {},
         citationsEnabled: false,
         migrationWarnings: [],
+        appliedMigrations: [LOCAL_WAIT_MIGRATION],
         upgradedBannerPending: false
     };
 }

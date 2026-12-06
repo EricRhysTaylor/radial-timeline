@@ -18,6 +18,7 @@ import type {
     AIProviderId,
     AiSettingsV1,
     Capability,
+    DeclarableLocalCapability,
     ModelInfo,
     ModelPolicy
 } from '../../ai/types';
@@ -25,7 +26,8 @@ import { selectModel } from '../../ai/router/selectModel';
 import { resolveRetiredAlias } from '../../ai/registry/retiredModels';
 import { buildDefaultAiSettings } from '../../ai/settings/aiSettings';
 import { validateAiSettings } from '../../ai/settings/validateAiSettings';
-import { getLocalLlmSettings } from '../../ai/localLlm/settings';
+import { findMissingLocalCapabilities, getLocalLlmSettings, LOCAL_LLM_BACKEND_LABELS, LOCAL_LLM_CAPABILITY_LABEL_KEYS, resolveLocalLlmModelInfo } from '../../ai/localLlm/settings';
+import { t } from '../../i18n';
 import { resolveAccessTier } from '../../ai/runtime/runtimeSelection';
 
 // ── Types ──────────────────────────────────────────────────────────
@@ -209,6 +211,12 @@ export function resolveInquiryEngine(
         };
     }
 
+    if (provider === 'ollama') {
+        // Name the server type the author chose (LocalAI runs as OpenAI-Compatible), not "Ollama".
+        const serverLabel = LOCAL_LLM_BACKEND_LABELS[getLocalLlmSettings(aiSettings).backend];
+        return resolveLocalInquiryEngine(aiSettings, serverLabel, policySource);
+    }
+
     try {
         const selection = selectModel(models, {
             provider,
@@ -254,7 +262,7 @@ export function resolveInquiryEngine(
             ...(substitution ? { substitution } : {})
         };
     } catch {
-        // Provider cannot satisfy Inquiry's capability floor (e.g. ollama/local).
+        // Provider cannot satisfy Inquiry's capability floor.
         // Return a blocked DTO with honest zeros — no fabricated numbers.
         return {
             provider,
@@ -271,4 +279,58 @@ export function resolveInquiryEngine(
             blockReason: `${providerLabel} has no model meeting Inquiry requirements.`
         };
     }
+}
+
+/**
+ * Inquiry on a Local model.
+ *
+ * A Local model is the one the author chose in Settings, with what they
+ * declared for it (capabilities, context window, answer limit). The registry's
+ * Local entries carry only the strict-JSON baseline, so running the cloud
+ * model picker over them blocked every Local model, whatever the author
+ * declared. Check the floor against the same resolved model the run uses
+ * (aiClient's Local capability floor), so Inquiry's badge and the run agree.
+ */
+function resolveLocalInquiryEngine(
+    aiSettings: AiSettingsV1,
+    providerLabel: string,
+    policySource: PolicySource
+): ResolvedInquiryEngine {
+    const model = resolveLocalLlmModelInfo(aiSettings);
+    const missing = findMissingLocalCapabilities(model, INQUIRY_REQUIRED_CAPABILITIES);
+    if (missing.length > 0) {
+        return {
+            provider: 'ollama',
+            modelId: model.id,
+            modelAlias: model.alias,
+            modelLabel: model.label,
+            providerLabel,
+            hasCredential: true,
+            contextWindow: 0,
+            maxOutput: 0,
+            selectionReason: `Local model "${model.label}" lacks Inquiry capabilities: ${missing.join(', ')}.`,
+            policySource,
+            blocked: true,
+            blockReason: t('ui.inquiryEngineRenderer.localLlmMissingCapabilities', {
+                model: model.label,
+                // The names on the Model capabilities toggles. jsonStrict is the
+                // Local baseline, so it is never missing.
+                capabilities: missing
+                    .map(capability => t(LOCAL_LLM_CAPABILITY_LABEL_KEYS[capability as DeclarableLocalCapability].name))
+                    .join(', ')
+            })
+        };
+    }
+    return {
+        provider: 'ollama',
+        modelId: model.id,
+        modelAlias: model.alias,
+        modelLabel: model.label,
+        providerLabel,
+        hasCredential: true,
+        contextWindow: model.contextWindow,
+        maxOutput: model.maxOutput,
+        selectionReason: `Local model "${model.label}" with the capabilities declared in Settings → AI → Local LLM.`,
+        policySource
+    };
 }

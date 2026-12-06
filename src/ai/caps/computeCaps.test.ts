@@ -99,4 +99,32 @@ describe('computeCaps', () => {
         expect(tier3.maxOutputTokens).toBeGreaterThan(tier1.maxOutputTokens);
         expect(tier3.maxOutputTokens).toBe(128000);
     });
+
+    // Seth, issue #78: llama.cpp counts a reasoning model's thinking as
+    // output, so a clamped cap stops it mid-thought before the answer.
+    describe('Local models', () => {
+        const local = BUILTIN_MODELS.find(entry => entry.provider === 'ollama' && entry.id === 'local-model')!;
+
+        it('sends the declared answer limit, whatever the feature or mode', () => {
+            const model = { ...local, contextWindow: 131072, maxOutput: 32000 };
+            for (const feature of ['InquiryMode', 'SceneAnalysis', 'RuntimeEstimate', 'Gossamer']) {
+                for (const maxOutputMode of ['auto', 'high', 'max'] as const) {
+                    const caps = computeCaps({ provider: 'ollama', model, accessTier: 1, feature, overrides: { maxOutputMode } });
+                    expect(caps.maxOutputTokens).toBe(32000);
+                }
+            }
+        });
+
+        it('gives an undeclared Local model its registry limit, not a cloud tier share', () => {
+            const caps = computeCaps({ provider: 'ollama', model: local, accessTier: 1, feature: 'SceneAnalysis' });
+            expect(caps.maxOutputTokens).toBe(4000);
+        });
+
+        it('keeps at most half the context window for the answer', () => {
+            const model = { ...local, contextWindow: 32000, maxOutput: 64000 };
+            const caps = computeCaps({ provider: 'ollama', model, accessTier: 1, feature: 'InquiryMode' });
+            expect(caps.maxOutputTokens).toBe(16000);
+        });
+    });
 });
+

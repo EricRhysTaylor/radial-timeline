@@ -1189,7 +1189,6 @@ export class InquiryView extends ItemView {
             readinessMessageEl: this.enginePanelReadinessMessageEl,
             readinessActionsEl: this.enginePanelReadinessActionsEl,
             readinessScopeEl: this.enginePanelReadinessScopeEl,
-            providerLabel: engine.provider === 'ollama' ? 'Local LLM' : engine.providerLabel,
             popoverState: resolveEnginePopoverState(readinessUi),
             blocked: !!engine.blocked,
             readOnly: this.isInquiryReadOnly(),
@@ -5052,6 +5051,10 @@ export class InquiryView extends ItemView {
     private getInquiryReadOnlyMessage(): string {
         if (!this.plugin.settings.enableAiSceneAnalysis) return t('notices.aiTurnedOff');
         if (this.isInquiryApiKeyMissing()) return t('inquiry.interaction.noApiKey');
+        // A Local model that reaches here is blocked by a Model capability the
+        // author has not turned on in Settings: name it and where to turn it on.
+        const engine = this.getResolvedEngine();
+        if (engine.provider === 'ollama' && engine.blockReason) return engine.blockReason;
         return t('ui.inquiryView.readOnlyEngineUnavailable');
     }
 

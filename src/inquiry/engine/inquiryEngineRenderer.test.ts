@@ -4,12 +4,15 @@ import { resolve } from 'node:path';
 import { computeActualCostPillState, computeCachePillState, computeCitationPillState, computeTtlPillState } from './inquiryEngineRenderer';
 
 describe('inquiryEngineRenderer wording', () => {
-    it('uses eligible/validation wording for blocked Local LLM Inquiry state', () => {
+    it('shows the engine\'s own reason for a blocked Local LLM Inquiry state', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/inquiry/engine/inquiryEngineRenderer.ts'), 'utf8');
         expect(source.includes("t('ui.inquiryEngineRenderer.statusNoEligibleModel')")).toBe(true);
-        expect(source.includes("t('ui.inquiryEngineRenderer.localLlmConnected')")).toBe(true);
-        expect(source.includes("t('ui.inquiryEngineRenderer.localLlmBasicValidation')")).toBe(true);
-        expect(source.includes("t('ui.inquiryEngineRenderer.localLlmNotEligible')")).toBe(true);
+        // A blocked engine is always read-only; the read-only message carries the reason.
+        const view = readFileSync(resolve(process.cwd(), 'src/inquiry/InquiryView.ts'), 'utf8');
+        expect(view.includes("if (engine.provider === 'ollama' && engine.blockReason) return engine.blockReason;")).toBe(true);
+        // It never claims a connection or a validation it did not check.
+        expect(source.includes('localLlmConnected')).toBe(false);
+        expect(source.includes('localLlmBasicValidation')).toBe(false);
         expect(source.includes('No working model')).toBe(false);
     });
 });

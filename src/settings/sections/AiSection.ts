@@ -15,7 +15,7 @@ import { AiContextModal } from '../AiContextModal';
 import { addHeadingIcon, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
 import { ERT_CLASSES } from '../../ui/classes';
 import { IMPACT_FULL } from '../SettingImpact';
-import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, DECLARABLE_LOCAL_CAPABILITIES, isValidLocalContextWindow, LOCAL_CONTEXT_WINDOW_MAX, LOCAL_CONTEXT_WINDOW_MIN } from '../../ai/settings/aiSettings';
+import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, DECLARABLE_LOCAL_CAPABILITIES, isValidLocalAnswerLimit, isValidLocalContextWindow, LOCAL_ANSWER_LIMIT_MAX, LOCAL_ANSWER_LIMIT_MIN, LOCAL_CONTEXT_WINDOW_MAX, LOCAL_CONTEXT_WINDOW_MIN, LOCAL_WAIT_DEFAULT_MS, LOCAL_WAIT_MINUTES_MAX, LOCAL_WAIT_MINUTES_MIN } from '../../ai/settings/aiSettings';
 import { formatProviderCacheWindowLabel } from '../../ai/settings/cacheWindows';
 import { formatGossamerCacheClock, formatGossamerCacheCostHint, getGossamerCacheContext, resolveGossamerCacheWindow } from '../../gossamer/cacheWindow';
 import { validateAiSettings } from '../../ai/settings/validateAiSettings';
@@ -58,7 +58,9 @@ import {
     LOCAL_LLM_JSON_MODE_LABEL_KEYS,
     withDeclaredCapabilitiesForActiveModel,
     normalizeLocalLlmServerBaseUrl,
+    getDeclaredAnswerLimitForActiveModel,
     getDeclaredContextWindowForActiveModel,
+    withAnswerLimitForActiveModel,
     withContextWindowForActiveModel
 } from '../../ai/localLlm/settings';
 import { inferLocalLlmCapability } from '../../ai/localLlm/capabilityInference';
@@ -371,6 +373,15 @@ export function renderAiSection(params: {
         return stableModel ? stableModel : 'llama3';
     };
 
+    // Context window, Answer limit and the capability toggles belong to the
+    // active model. Each registers how to re-read itself, so choosing another
+    // model or server shows that model's values instead of saving the last
+    // model's numbers onto it.
+    const modelScopedFieldRefreshers: Array<() => void> = [];
+    const refreshModelScopedFields = (): void => {
+        for (const refresh of modelScopedFieldRefreshers) refresh();
+    };
+
     const setOllamaModelId = (modelId: string): void => {
         const aiSettings = ensureCanonicalAiSettings();
         const normalized = modelId.trim();
@@ -384,6 +395,7 @@ export function renderAiSection(params: {
         aiSettings.modelPolicy = model
             ? { type: 'pinned', pinnedAlias: model.alias }
             : { type: 'latestStable' };
+        refreshModelScopedFields();
     };
     const setLocalServerSelection = (backend: LocalLlmBackendId, baseUrl: string): void => {
         const aiSettings = ensureCanonicalAiSettings();
@@ -394,6 +406,7 @@ export function renderAiSection(params: {
         };
         // The Base URL alerts and Allow unencrypted connections follow the picked server's address.
         updateBaseUrlPlainTextWarning(aiSettings.localLlm.baseUrl);
+        refreshModelScopedFields();
     };
 
     const getLocalLlmBackendId = (): LocalLlmBackendId => getLocalLlmSettings(ensureCanonicalAiSettings()).backend;
@@ -2676,6 +2689,7 @@ export function renderAiSection(params: {
                         baseUrl: text.getValue().trim() || 'http://localhost:11434/v1'
                     };
                     updateBaseUrlPlainTextWarning(getLocalLlmSettings(aiSettings).baseUrl);
+                    refreshModelScopedFields();
                     markLocalLlmConfigurationDirty();
                     await persistCanonical();
                     params.scheduleKeyValidation('ollama');
@@ -2853,6 +2867,42 @@ export function renderAiSection(params: {
         });
     localLlmJsonModeSetting.settingEl.addClass(ERT_CLASSES.ROW);
 
+    // One limit for the server, not per model. Shown in whole minutes; stored
+    // in milliseconds. Model-list checks keep their own short limit.
+    const localWaitSetting = new Settings(localLlmConfigSection)
+        .setName(t('settings.ai.localLlmConfig.waitName'))
+        .setDesc(t('settings.ai.localLlmConfig.waitDesc'))
+        .addText(text => {
+            text.inputEl.addClass('ert-input--sm');
+            text.inputEl.inputMode = 'numeric';
+            const minutes = Math.round(getLocalLlmSettings(ensureCanonicalAiSettings()).timeoutMs / 60_000);
+            text.setPlaceholder(String(LOCAL_WAIT_DEFAULT_MS / 60_000)).setValue(String(minutes));
+            text.onChange(() => {
+                text.inputEl.removeClass('ert-setting-input-success');
+                text.inputEl.removeClass('ert-setting-input-error');
+            });
+            localLlmScope.registerDomEvent(text.inputEl, 'blur', () => {
+                void (async () => {
+                    const raw = text.getValue().trim();
+                    const minutes = raw === '' ? LOCAL_WAIT_DEFAULT_MS / 60_000 : Number(raw);
+                    if (!Number.isInteger(minutes) || minutes < LOCAL_WAIT_MINUTES_MIN || minutes > LOCAL_WAIT_MINUTES_MAX) {
+                        text.inputEl.addClass('ert-setting-input-error');
+                        new Notice(t('settings.ai.localLlmConfig.waitInvalid', {
+                            min: LOCAL_WAIT_MINUTES_MIN,
+                            max: LOCAL_WAIT_MINUTES_MAX
+                        }));
+                        return;
+                    }
+                    const aiSettings = ensureCanonicalAiSettings();
+                    aiSettings.localLlm = { ...getLocalLlmSettings(aiSettings), timeoutMs: minutes * 60_000 };
+                    await persistCanonical();
+                    text.setValue(String(minutes));
+                    text.inputEl.addClass('ert-setting-input-success');
+                })();
+            });
+        });
+    localWaitSetting.settingEl.addClass(ERT_CLASSES.ROW);
+
     // Model capabilities. Local backends publish no capability manifest, so RT
     // treats every local model as `jsonStrict`-only until the author says
     // otherwise. Features with a higher floor (Summary refresh, Pulse, Runtime,
@@ -2867,6 +2917,14 @@ export function renderAiSection(params: {
         text: t('settings.ai.localLlmConfig.capabilitiesDesc')
     });
 
+    // A token count as typed: separators allowed, digits only otherwise.
+    // Empty means the default (null); anything else that is not digits is NaN.
+    const parseTokenCount = (value: string): number | null => {
+        const raw = value.replace(/[,_\s]/g, '');
+        if (raw === '') return null;
+        return /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
+    };
+
     // Scoped to the active model like the capability toggles below. Empty means
     // the registry default; an invalid entry is flagged and not saved.
     const contextWindowSetting = new Settings(localLlmConfigSection)
@@ -2875,16 +2933,22 @@ export function renderAiSection(params: {
         .addText(text => {
             text.inputEl.addClass('ert-input--md');
             text.inputEl.inputMode = 'numeric';
-            const declared = getDeclaredContextWindowForActiveModel(getLocalLlmSettings(ensureCanonicalAiSettings()));
-            text.setPlaceholder('32000').setValue(declared === null ? '' : String(declared));
+            const showDeclared = (): void => {
+                const declared = getDeclaredContextWindowForActiveModel(getLocalLlmSettings(ensureCanonicalAiSettings()));
+                text.setValue(declared === null ? '' : String(declared));
+                text.inputEl.removeClass('ert-setting-input-success');
+                text.inputEl.removeClass('ert-setting-input-error');
+            };
+            text.setPlaceholder('32000');
+            showDeclared();
+            modelScopedFieldRefreshers.push(showDeclared);
             text.onChange(() => {
                 text.inputEl.removeClass('ert-setting-input-success');
                 text.inputEl.removeClass('ert-setting-input-error');
             });
             localLlmScope.registerDomEvent(text.inputEl, 'blur', () => {
                 void (async () => {
-                    const raw = text.getValue().replace(/[,_\s]/g, '');
-                    const tokens = raw === '' ? null : Number(raw);
+                    const tokens = parseTokenCount(text.getValue());
                     if (tokens !== null && !isValidLocalContextWindow(tokens)) {
                         text.inputEl.addClass('ert-setting-input-error');
                         new Notice(t('settings.ai.localLlmConfig.contextWindowInvalid', {
@@ -2904,6 +2968,48 @@ export function renderAiSection(params: {
         });
     contextWindowSetting.settingEl.addClass(ERT_CLASSES.ROW);
 
+    // Scoped to the active model like Context window. Empty means the registry
+    // default. Sent as the request's token limit; see computeCaps.
+    const answerLimitSetting = new Settings(localLlmConfigSection)
+        .setName(t('settings.ai.localLlmConfig.answerLimitName'))
+        .setDesc(t('settings.ai.localLlmConfig.answerLimitDesc'))
+        .addText(text => {
+            text.inputEl.addClass('ert-input--md');
+            text.inputEl.inputMode = 'numeric';
+            const showDeclared = (): void => {
+                const declared = getDeclaredAnswerLimitForActiveModel(getLocalLlmSettings(ensureCanonicalAiSettings()));
+                text.setValue(declared === null ? '' : String(declared));
+                text.inputEl.removeClass('ert-setting-input-success');
+                text.inputEl.removeClass('ert-setting-input-error');
+            };
+            text.setPlaceholder('4000');
+            showDeclared();
+            modelScopedFieldRefreshers.push(showDeclared);
+            text.onChange(() => {
+                text.inputEl.removeClass('ert-setting-input-success');
+                text.inputEl.removeClass('ert-setting-input-error');
+            });
+            localLlmScope.registerDomEvent(text.inputEl, 'blur', () => {
+                void (async () => {
+                    const tokens = parseTokenCount(text.getValue());
+                    if (tokens !== null && !isValidLocalAnswerLimit(tokens)) {
+                        text.inputEl.addClass('ert-setting-input-error');
+                        new Notice(t('settings.ai.localLlmConfig.answerLimitInvalid', {
+                            min: LOCAL_ANSWER_LIMIT_MIN,
+                            max: LOCAL_ANSWER_LIMIT_MAX
+                        }));
+                        return;
+                    }
+                    const aiSettings = ensureCanonicalAiSettings();
+                    aiSettings.localLlm = withAnswerLimitForActiveModel(getLocalLlmSettings(aiSettings), tokens);
+                    await persistCanonical();
+                    text.inputEl.addClass('ert-setting-input-success');
+                    void refreshRoutingUi();
+                })();
+            });
+        });
+    answerLimitSetting.settingEl.addClass(ERT_CLASSES.ROW);
+
     // One toggle per capability, deliberately NOT collapsed. longContext and
     // highOutputCap look interchangeable in the requiredCapabilities gates, but
     // longContext has independent runtime consumers that read it alone:
@@ -2915,9 +3021,15 @@ export function renderAiSection(params: {
         const capabilitySetting = new Settings(localLlmConfigSection)
             .setName(t(LOCAL_LLM_CAPABILITY_LABEL_KEYS[capability].name))
             .setDesc(t(LOCAL_LLM_CAPABILITY_LABEL_KEYS[capability].desc))
-            .addToggle(toggle => toggle
-                .setValue(getLocalLlmSettings(ensureCanonicalAiSettings()).declaredCapabilities.includes(capability))
+            .addToggle(toggle => {
+                const isDeclared = (): boolean => getLocalLlmSettings(ensureCanonicalAiSettings()).declaredCapabilities.includes(capability);
+                modelScopedFieldRefreshers.push(() => toggle.setValue(isDeclared()));
+                return toggle
+                .setValue(isDeclared())
                 .onChange(async (value) => {
+                    // setValue fires onChange too: showing another model's
+                    // declaration is not a change to save.
+                    if (value === isDeclared()) return;
                     const aiSettings = ensureCanonicalAiSettings();
                     const current = getLocalLlmSettings(aiSettings);
                     const next = new Set(current.declaredCapabilities);
@@ -2934,7 +3046,8 @@ export function renderAiSection(params: {
                     renderLocalLlmModelList();
                     renderLocalLlmStatus();
                     void refreshRoutingUi();
-                }));
+                });
+            });
         capabilitySetting.settingEl.addClass(ERT_CLASSES.ROW);
     }
 

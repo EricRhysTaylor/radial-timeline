@@ -11,6 +11,14 @@ import { validateJsonResponse } from '../ai/runtime/jsonValidator';
 import { assertAiNetworkAllowed } from '../ai/runtime/aiNetworkGate';
 import { t } from '../i18n';
 
+/**
+ * How often an in-flight request checks that it may continue (AI still on,
+ * run not cancelled). A Local answer can take most of an hour (issue #78),
+ * so the wait checks twice a second rather than ten times; Stop still
+ * closes the connection within half a second.
+ */
+export const PERMISSION_CHECK_INTERVAL_MS = 500;
+
 export interface ProviderHttpResponse {
     status: number;
     headers: Record<string, string>;
@@ -231,7 +239,7 @@ function sendProviderRequest(options: RequestUrlParam, control: AIRequestControl
         const permissionPoll = control ? window.setInterval(() => { // SAFE: request-scoped poll cleared by finish() on completion, error, cancellation, and timeout
             try { control?.assertActive(); }
             catch (error) { stop(error instanceof Error ? error : new Error(String(error))); }
-        }, 100) : undefined;
+        }, PERMISSION_CHECK_INTERVAL_MS) : undefined;
         try {
             // Credential resolution and request construction may have awaited work.
             control?.assertActive();

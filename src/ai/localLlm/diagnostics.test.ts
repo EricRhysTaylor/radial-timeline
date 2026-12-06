@@ -69,6 +69,42 @@ describe('runLocalLlmDiagnostics', () => {
         });
     });
 
+    // Issue #78: a reasoning model on llama.cpp spends its first tokens
+    // thinking, so a 64-token check always failed for it.
+    it('gives the check the Answer limit declared for the model', async () => {
+        listModels.mockResolvedValue([{ id: 'local-model' }]);
+        complete.mockResolvedValue({ success: true, content: '{"status":"ok"}', responseData: {}, requestPayload: {} });
+        const { runLocalLlmDiagnostics } = await import('./diagnostics');
+        const { buildLocalLlmModelIdentity } = await import('./identity');
+        const base = (await import('../settings/aiSettings')).buildDefaultAiSettings();
+        const identity = buildLocalLlmModelIdentity(base.localLlm.backend, base.localLlm.baseUrl, 'local-model');
+        base.localLlm = {
+            ...base.localLlm,
+            defaultModelId: 'local-model',
+            contextWindowByModel: { [identity]: 131072 },
+            maxOutputByModel: { [identity]: 24000 }
+        };
+
+        await runLocalLlmDiagnostics({ app: {}, settings: { aiSettings: base } } as any, { timeoutMs: 10_000 });
+
+        expect(complete.mock.calls[0][0]).toMatchObject({ maxOutputTokens: 24000 });
+    });
+
+    it('caps the check at half the context window, as a real run is capped', async () => {
+        listModels.mockResolvedValue([{ id: 'local-model' }]);
+        complete.mockResolvedValue({ success: true, content: '{"status":"ok"}', responseData: {}, requestPayload: {} });
+        const { runLocalLlmDiagnostics } = await import('./diagnostics');
+        const { buildLocalLlmModelIdentity } = await import('./identity');
+        const base = (await import('../settings/aiSettings')).buildDefaultAiSettings();
+        const identity = buildLocalLlmModelIdentity(base.localLlm.backend, base.localLlm.baseUrl, 'local-model');
+        // The registry gives local-model a 32,000-token context window.
+        base.localLlm = { ...base.localLlm, defaultModelId: 'local-model', maxOutputByModel: { [identity]: 64000 } };
+
+        await runLocalLlmDiagnostics({ app: {}, settings: { aiSettings: base } } as any, { timeoutMs: 10_000 });
+
+        expect(complete.mock.calls[0][0]).toMatchObject({ maxOutputTokens: 16000 });
+    });
+
     it('preserves a configured timeout that is already above the cold-start floor', async () => {
         listModels.mockResolvedValue([{ id: 'local-model' }]);
         complete.mockResolvedValue({

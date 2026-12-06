@@ -153,8 +153,8 @@ describe('AI client local LLM capability floor', () => {
 
     it("checks requiredCapabilities against the local model's declared capabilities", () => {
         expect(code).toMatch(/if\s*\(\s*provider\s*===\s*['"]ollama['"]\s*&&\s*requiredCapabilities\.length\s*>\s*0\s*\)/);
-        expect(code).toContain('initialSelection.model.capabilities');
-        expect(code).toContain('requiredCapabilities.filter');
+        // One shared check, also used by Inquiry's engine, so the badge and the run agree.
+        expect(code).toContain('findMissingLocalCapabilities(initialSelection.model, requiredCapabilities)');
     });
 
     it('throws with a remediation message when a required capability is missing', () => {

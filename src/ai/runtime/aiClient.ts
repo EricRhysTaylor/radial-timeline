@@ -17,7 +17,7 @@ import { selectModel } from '../router/selectModel';
 import { resolveActiveRoleTemplate, buildNeutralRoleTemplate } from '../roleTemplate';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
-import { resolveLocalLlmSelection } from '../localLlm/settings';
+import { findMissingLocalCapabilities, resolveLocalLlmSelection } from '../localLlm/settings';
 import type {
     AIProvider,
     AIRequestControl,
@@ -687,8 +687,7 @@ export class AIClient {
         // resolveLocalLlmModelInfo). Respect that declaration rather than
         // silently overrunning it.
         if (provider === 'ollama' && requiredCapabilities.length > 0) {
-            const localCaps = new Set(initialSelection.model.capabilities ?? []);
-            const missing = requiredCapabilities.filter(cap => !localCaps.has(cap));
+            const missing = findMissingLocalCapabilities(initialSelection.model, requiredCapabilities);
             if (missing.length > 0) {
                 throw new Error(
                     `Local model "${initialSelection.model.label}" lacks required capabilit${missing.length === 1 ? 'y' : 'ies'}: ${missing.join(', ')}. ` +

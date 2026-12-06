@@ -280,6 +280,13 @@ function normalizeModelList(responseData: ModelListResponse): LocalLlmModelEntry
         .filter((entry): entry is LocalLlmModelEntry => !!entry);
 }
 
+/**
+ * A model list is a small, quick reply. It never waits as long as an answer
+ * (the author's Time limit per answer, up to an hour), so a hung server is
+ * reported in seconds wherever the list is checked.
+ */
+export const LOCAL_LLM_MODEL_LIST_TIMEOUT_MS = 30_000;
+
 /** Reuse the completion transport's CORS-independent, cancellable, bounded socket. */
 export async function fetchOpenAiCompatibleLocalModels(
     request: LocalLlmTransportRequest
@@ -297,7 +304,7 @@ export async function fetchOpenAiCompatibleLocalModels(
         throw: false
     }, {
         assertActive,
-        timeoutMs: request.timeoutMs,
+        timeoutMs: Math.min(request.timeoutMs, LOCAL_LLM_MODEL_LIST_TIMEOUT_MS),
         retryPolicy: { maxAttempts: 1, baseDelayMs: 0 }
     }, { allowHttp: true, allowNetworkHttp: request.allowUnencryptedNetwork === true, signal: request.signal, maxResponseBytes: MODEL_LIST_MAX_BYTES });
     assertActive();

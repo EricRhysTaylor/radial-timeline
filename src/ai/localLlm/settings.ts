@@ -131,15 +131,49 @@ export function withContextWindowForActiveModel(localLlm: LocalLlmSettings, toke
     return { ...localLlm, contextWindowByModel };
 }
 
+/** The answer limit (output tokens) the operator declared for the ACTIVE model, if any. */
+export function getDeclaredAnswerLimitForActiveModel(localLlm: LocalLlmSettings): number | null {
+    const identity = buildLocalLlmModelIdentity(localLlm.backend, localLlm.baseUrl, localLlm.defaultModelId);
+    return localLlm.maxOutputByModel[identity] ?? null;
+}
+
+/** Record (or clear, with null) the answer limit for the ACTIVE model identity. */
+export function withAnswerLimitForActiveModel(localLlm: LocalLlmSettings, tokens: number | null): LocalLlmSettings {
+    const identity = buildLocalLlmModelIdentity(localLlm.backend, localLlm.baseUrl, localLlm.defaultModelId);
+    const maxOutputByModel = { ...localLlm.maxOutputByModel };
+    if (tokens === null) delete maxOutputByModel[identity];
+    else maxOutputByModel[identity] = tokens;
+    return { ...localLlm, maxOutputByModel };
+}
+
+/**
+ * The Local model as Radial Timeline runs it: the registry entry, plus what the
+ * operator declared for the ACTIVE model (capabilities, context window, answer
+ * limit). Every Local consumer (the run's capability floor and token caps,
+ * Inquiry's engine) reads the model through here.
+ */
 export function resolveLocalLlmModelInfo(aiSettings: AiSettingsV1): ModelInfo {
-    const localLlm = getLocalLlmSettings(aiSettings);
+    return resolveLocalLlmModelInfoFor(getLocalLlmSettings(aiSettings));
+}
+
+/** The same model, from Local settings alone (Settings' checks pass unsaved overrides). */
+export function resolveLocalLlmModelInfoFor(localLlm: LocalLlmSettings): ModelInfo {
     const target = localLlm.defaultModelId.trim() || cloneDefaultLocalLlmSettings().defaultModelId;
     const matched = BUILTIN_MODELS.find(model =>
         model.provider === 'ollama' && (model.id === target || model.alias === target)
     );
     const model = applyDeclaredCapabilities(matched ?? buildCustomLocalModelInfo(target), localLlm.declaredCapabilities);
-    const declaredContextWindow = getDeclaredContextWindowForActiveModel(localLlm);
-    return declaredContextWindow === null ? model : { ...model, contextWindow: declaredContextWindow };
+    return {
+        ...model,
+        contextWindow: getDeclaredContextWindowForActiveModel(localLlm) ?? model.contextWindow,
+        maxOutput: getDeclaredAnswerLimitForActiveModel(localLlm) ?? model.maxOutput
+    };
+}
+
+/** Capabilities a feature needs that the resolved Local model lacks. */
+export function findMissingLocalCapabilities(model: ModelInfo, required: readonly Capability[]): Capability[] {
+    const available = new Set(model.capabilities);
+    return required.filter(capability => !available.has(capability));
 }
 
 export function resolveLocalLlmSelection(aiSettings: AiSettingsV1): ModelSelectionResult {

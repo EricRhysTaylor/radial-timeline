@@ -41,7 +41,9 @@ import { pluginDoorsOpened } from './lib/one-way-doors.mjs';
 
 const MAX_PATCH_ITEMS = 6;
 const MAX_SCREENSHOTS = 5;
-const DOORS_PATH = path.resolve('..', '..', 'Platform/Community Test Environment/one-way-doors.json');
+// The main checkout's folder (Plugin/radial-timeline), also from a git worktree: the workspace is two folders up.
+const MAIN_CHECKOUT = path.dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim());
+const DOORS_PATH = path.resolve(MAIN_CHECKOUT, '..', '..', 'Platform/Community Test Environment/one-way-doors.json');
 
 const version = process.argv[2] ?? '';
 const parts = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
@@ -131,15 +133,23 @@ if (!body.trim()) {
 {
     const checkedPath = `docs/releases/checked-${version}.md`;
     const checked = existsSync(checkedPath) ? readFileSync(checkedPath, 'utf8') : '';
-    const lineAfter = (label) => new RegExp(`^\\W*${label}\\W*:\\W*(.+)$`, 'im').exec(checked)?.[1].trim() ?? '';
-    const lastTag = execFileSync('git', ['describe', '--tags', '--abbrev=0'], { encoding: 'utf8' }).trim();
-    if (lineAfter('reviewed[ -]by').length < 10) {
+    // [^\w\n] keeps the match on one line: a blank "Reviewed by:" never borrows the line below it.
+    const lineAfter = (label) => new RegExp(`^[^\\w\\n]*${label}[^\\w\\n]*:[^\\w\\n]*(.+)$`, 'im').exec(checked)?.[1].trim() ?? '';
+    let lastTag = '';
+    try {
+        // Version tags only: the repo also has tags like archive/… and pre-spec-export-stable.
+        lastTag = execFileSync('git', ['describe', '--tags', '--abbrev=0', '--match', '[0-9]*.[0-9]*.[0-9]*'],
+            { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch {
+        problems.push('No earlier release tag (x.y.z) is reachable from HEAD, so there is nothing to compare this release with. Fetch the tags.');
+    }
+    if (lastTag && lineAfter('reviewed[ -]by').length < 10) {
         problems.push(`${checkedPath} needs a "Reviewed by:" line: run /code-review on ${lastTag}..HEAD (fresh agents) and say what it found, `
             + `e.g. "Reviewed by: /code-review high on ${lastTag}..main, 2 findings fixed".`);
     }
     if (!existsSync(DOORS_PATH)) {
         problems.push(`The one-way doors list is missing: ${DOORS_PATH}.`);
-    } else {
+    } else if (lastTag) {
         const diff = execFileSync('git', ['diff', '--unified=0', '--no-color', lastTag, 'HEAD'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
         const opened = pluginDoorsOpened(diff, readFileSync(DOORS_PATH, 'utf8'));
         for (const { door, files } of opened) {

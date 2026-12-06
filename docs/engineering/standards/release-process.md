@@ -130,7 +130,7 @@ Eric's standing rules (2026-11-20). They were added after 8.0.5 shipped the Chro
 - **Eric approves the version and the notes before Step 1.**
   - Ask with a dedicated question, not inside a report, giving the version and why it is a patch, minor or major release.
   - Include a GitHub link to the pushed draft that he can open on his phone.
-  - Run the release only after his yes. Ask again if either changes. See the repo `CLAUDE.md`, "Releases".
+  - Run the release only after his yes. Ask again if either changes. Until he answers, end each reply by naming the open release question (workspace Decision 2026-12-01, rule 11). See the repo `CLAUDE.md`, "Releases".
 
 ## Announce on the Obsidian forum
 

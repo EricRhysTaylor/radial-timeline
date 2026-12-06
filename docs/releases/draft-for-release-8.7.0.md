@@ -2,7 +2,7 @@ This release irons out bugs as we integrate Community as an independent author e
 
 ## What's new
 
-- **Report a bug:** with this vault connected to Community, press **Send to Radial Timeline** to file a report from inside Obsidian. It sends what you write, any screenshots you attach of the view you were in, and your Radial Timeline and Obsidian versions. The report is routed through the Community mailbox and appears on your **Requests** page in Community, and replies come back there. Open it from the bug button at the top of the timeline or Inquiry.
+- **Report a bug:** with this vault connected to Community, press **Send to Radial Timeline** to file a report from inside Obsidian. It sends what you write, one screenshot if you add one, the view you were in, and your Radial Timeline, Obsidian and operating system versions. The report appears on your **Requests** page in Community, and replies come back there and show on the **Mailbox** button. Open it from the bug button at the top of the timeline or Inquiry.
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/43f892b35a8abe71b9d3294fc2c040a3c3b066b6/wiki/images/release-8-7-report-bug.webp" alt="The Report a bug window, dark theme: a description of the Chronologue ring staying empty after a book switch, steps in Error text or log, a captured window screenshot with Remove, and the buttons Send to Radial Timeline, Post on GitHub and Email client" width="549"></p>
 

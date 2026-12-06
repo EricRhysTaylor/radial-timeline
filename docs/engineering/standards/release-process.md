@@ -106,7 +106,7 @@ Reviewed by: /code-review high on 8.6.3..main, 3 findings fixed, 1 answered belo
 One-way doors: author files. <What it writes, renames or deletes, in which notes>; tested on a copy of <demo vault>, <how many scenes and acts>
 ```
 
-Put that sentence in the release question to Eric. The door list is `Platform/Community Test Environment/one-way-doors.json` in the workspace, shared with the Community release train. `scripts/check-release-notes.mjs` refuses the release with no `Reviewed by:` line, or with a door and no `One-way doors:` line.
+Put that sentence in the release question to Eric, with Obsidian Test screenshots of what the author sees when it happens. Eric never reviews code: never show him a diff or file list. The door list is `Platform/Community Test Environment/one-way-doors.json` in the workspace, shared with the Community release train. `scripts/check-release-notes.mjs` refuses the release with no `Reviewed by:` line, or with a door and no `One-way doors:` line.
 
 Eric's standing rules (2026-11-20). They were added after 8.0.5 shipped the Chronologue Time scale, the PDF style designer and LaTeX template import as a patch release with no screenshots, and was re-released as 8.1.0.
 

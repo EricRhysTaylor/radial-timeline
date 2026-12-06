@@ -126,7 +126,10 @@ export class SceneTimeService extends Component {
     private cache = new Map<string, CachedSnapshot>();
     /** Each book's ring colors, by book id; read again after a note's properties change or a note is deleted or moved. */
     private ringColors = new Map<string, Promise<Map<string, SubplotColor>>>();
-    /** Each changed note's properties as last seen, so a prose-only save keeps the ring colors. A deleted or moved note's entry goes. */
+    /**
+     * Each note's properties as last seen, by a ring-color read of its book or a change, so a prose-only save keeps
+     * the ring colors. A deleted or moved note's entry goes.
+     */
     private propertiesSeen = new Map<string, string>();
     private listeners = new Set<(change: SceneTimeChange) => void>();
     /** Notes changed since the last notice; null once every note has. */
@@ -189,9 +192,17 @@ export class SceneTimeService extends Component {
             // Ring colors come from scenes' properties. An autosave of typed prose leaves them as they were, and
             // reading them again scans the whole book on the next keystroke (code review 2026-12-06).
             const properties = JSON.stringify(cache.frontmatter ?? null);
-            if (this.propertiesSeen.get(file.path) !== properties) {
+            const seen = this.propertiesSeen.get(file.path);
+            if (seen !== properties) {
                 this.propertiesSeen.set(file.path, properties);
                 this.ringColors.clear();
+                // A book note whose properties changed since its colors were read (another scene's Subplot, say)
+                // can recolor the book: strips open on other notes follow it. An autosave of prose redraws only
+                // its own strip, and so does a note no color read has seen.
+                if (seen !== undefined) {
+                    this.scheduleRefreshAll();
+                    return;
+                }
             }
             this.scheduleRefresh(file.path);
         }));
@@ -254,6 +265,12 @@ export class SceneTimeService extends Component {
         if (!book) return subplotColorCss(subplotColorOn(new Map(), subplot));
         let colors = this.ringColors.get(book.id);
         if (!colors) {
+            // The colors are built on these properties: a later change to any of them is a change to the colors.
+            const { app } = this.plugin;
+            for (const note of app.vault.getMarkdownFiles()) {
+                if (getBookIdForPath(settings.books, note.path) !== book.id) continue;
+                this.propertiesSeen.set(note.path, JSON.stringify(app.metadataCache.getFileCache(note)?.frontmatter ?? null));
+            }
             const read = bookRingColors(this.plugin, book);
             this.ringColors.set(book.id, read);
             // A failed read must not stay cached: the next call reads the book again.

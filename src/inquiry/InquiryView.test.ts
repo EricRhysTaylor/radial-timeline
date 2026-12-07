@@ -95,7 +95,6 @@ describe('InquiryView payload accounting', () => {
         expect(constantsSource.includes('columnGapExtra: 4')).toBe(true);
         expect(corpusSource.includes('const corpusTitleY = -24;')).toBe(true);
         expect(corpusSource.includes('const scopeLabelY = -4;')).toBe(true);
-        expect(corpusSource.includes('const columnStep = pageWidth + columnGap;')).toBe(true);
         expect(cssSource.includes('.ert-inquiry-cc-class-label {\n  font-size: 12px;')).toBe(true);
     });
 

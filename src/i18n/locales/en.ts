@@ -4853,6 +4853,9 @@ export const en = {
             cycleAllScopesTooltip: 'Cycle all corpus scopes.',
             noCorpusData: 'No corpus data',
             corpusTooLarge: 'Corpus too large',
+            previousPage: 'Previous corpus page',
+            nextPage: 'Next corpus page',
+            pageNumber: '{{current}} / {{total}}',
         },
         inquiryDomFactory: {
             toggleScopeTooltip: 'Toggle scope',

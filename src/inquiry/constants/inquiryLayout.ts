@@ -88,7 +88,6 @@ export const INQUIRY_SCENE_DOSSIER_LAYOUT = {
 export const INQUIRY_CORPUS_CC_LAYOUT = {
     cellSize: 20,
     pageBaseSize: 16,
-    pageMinSize: 7,
     headerIconSize: 12,
     headerIconGap: 2,
     headerIconOffset: 1,
@@ -175,7 +174,6 @@ export const SCENE_DOSSIER_FOCUS_RADIUS = INQUIRY_SCENE_DOSSIER_LAYOUT.focusRadi
 export const SCENE_DOSSIER_BRACE_SIZE = INQUIRY_SCENE_DOSSIER_LAYOUT.braceSize;
 export const SCENE_DOSSIER_BRACE_INSET = INQUIRY_SCENE_DOSSIER_LAYOUT.braceInset;
 export const CC_PAGE_BASE_SIZE = INQUIRY_CORPUS_CC_LAYOUT.pageBaseSize;
-export const CC_PAGE_MIN_SIZE = INQUIRY_CORPUS_CC_LAYOUT.pageMinSize;
 export const CC_HEADER_ICON_SIZE = INQUIRY_CORPUS_CC_LAYOUT.headerIconSize;
 export const CC_HEADER_ICON_GAP = INQUIRY_CORPUS_CC_LAYOUT.headerIconGap;
 export const CC_HEADER_ICON_OFFSET = INQUIRY_CORPUS_CC_LAYOUT.headerIconOffset;

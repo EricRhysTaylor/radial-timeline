@@ -215,7 +215,7 @@ import { resolveActiveRoleTemplate } from '../ai/roleTemplate';
 import type { OmnibusRecentQuestionResult } from './runner/omnibusRecentResults';
 import { tokenEstimateFromMethod } from '../ai/estimates';
 import { resolveInquirySourceRoots } from './utils/sourceRoots';
-import { renderInquiryCorpusStrip } from './corpus/inquiryCorpusStripRenderer';
+import { renderInquiryCorpusStrip, type InquiryCorpusStripRefs } from './corpus/inquiryCorpusStripRenderer';
 import { applyInquiryCorpusCcSlotViewModel, buildInquiryCorpusCcSlotViewModel } from './corpus/inquiryCorpusStripSlotRenderer';
 import { createInquirySceneDossierLayer, renderInquirySceneDossier } from './render/inquiryDossierRenderer';
 import { createInquiryEngineActionButtons } from './engine/inquiryEngineDom';
@@ -554,7 +554,9 @@ export class InquiryView extends ItemView {
     private ccLegendPanel?: SVGGElement;
     private ccLabelHint?: SVGGElement;
     private ccLabelHintIcon?: SVGUseElement;
-    private ccEmptyText?: SVGTextElement;
+    private ccPager?: InquiryCorpusStripRefs['ccPager'];
+    private ccPage = 0;
+    private ccPageScope?: string;
     private ccClassLabels: CorpusCcHeader[] = [];
     private ccEntries: CorpusCcEntry[] = [];
     private ccSlots: CorpusCcSlot[] = [];
@@ -3733,6 +3735,11 @@ export class InquiryView extends ItemView {
             items.sort((a, b) => this.compareCorpusCcEntries(a, b));
         });
         const classGroups = this.getCorpusCcClassGroups(entriesByClass);
+        const scope = this.getCorpusCcScopeLabel();
+        if (scope !== this.ccPageScope) {
+            this.ccPageScope = scope;
+            this.ccPage = 0;
+        }
         const rendered = renderInquiryCorpusStrip({
             rootSvg: this.rootSvg,
             refs: {
@@ -3746,15 +3753,21 @@ export class InquiryView extends ItemView {
                 ccLegendPanel: this.ccLegendPanel,
                 ccLabelHint: this.ccLabelHint,
                 ccLabelHintIcon: this.ccLabelHintIcon,
-                ccEmptyText: this.ccEmptyText,
+                ccPager: this.ccPager,
                 ccClassLabels: this.ccClassLabels,
                 ccSlots: this.ccSlots
             },
             entries,
             classGroups,
+            page: this.ccPage,
+            onPageStep: delta => {
+                if (this.state.isRunning) return;
+                this.ccPage += delta;
+                this.renderCorpusCcStrip();
+            },
             createIconUse: this.createIconUse.bind(this),
             registerSvgEvent: this.registerSvgEvent.bind(this),
-            getScopeLabel: this.getCorpusCcScopeLabel.bind(this),
+            getScopeLabel: () => scope,
             getModeMeta: this.getCorpusCcModeMeta.bind(this),
             getHeaderLabel: this.getCorpusCcHeaderLabel.bind(this),
             getHeaderTooltip: this.getCorpusCcHeaderTooltip.bind(this),
@@ -3787,13 +3800,12 @@ export class InquiryView extends ItemView {
         this.ccLegendPanel = rendered.ccLegendPanel;
         this.ccLabelHint = rendered.ccLabelHint;
         this.ccLabelHintIcon = rendered.ccLabelHintIcon;
-        this.ccEmptyText = rendered.ccEmptyText;
+        this.ccPager = rendered.ccPager;
+        this.ccPage = rendered.page;
         this.ccClassLabels = rendered.ccClassLabels;
         this.ccSlots = rendered.ccSlots;
-        this.ccEntries = rendered.ccEntries;
-        if (rendered.ccEntries.length) {
-            void this.updateCorpusCcData(rendered.ccEntries);
-        }
+        this.ccEntries = classGroups.flatMap(group => group.items);
+        void this.updateCorpusCcData(rendered.visibleEntries);
     }
 
     private getCorpusCcScopeLabel(): string {

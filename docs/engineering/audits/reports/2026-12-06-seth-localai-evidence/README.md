@@ -176,9 +176,14 @@ Eric, 2026-12-06: "Yes, fix all three." Same Obsidian Test copy, same Qwen3-4B s
 3. When no book text fits beside Inquiry's instructions, Settings now says so instead of a pass
 count: the Local preview's Inquiry pill reads "Inquiry (no room for book text)", the cloud cost
 table reads "Won't run", and the capacity panel reads "Execution: no room for book text beside the
-instructions". Covered by unit tests only. At a 2,048-token Context window the Local server check
-restarts every few seconds (the loop below), so the preview never stays on screen long enough to
-draw its pills. The Inquiry readiness strip at 2,048 tokens did say "no book text fits beside them".
+instructions".
+
+| File | What it shows |
+|---|---|
+| `real-model/43-settings-no-room-pill-*.png` | 3. Context window 4,096, Answer limit 16,000: the preview reads "Inquiry (no room for book text)", and the status line ends the same way. At 2,048 tokens the preview never stayed on Connected long enough to draw its pills. The capacity panel line is in the page but hidden for a Local model. |
+
+The **Context · 33k tokens** pill beside it shows the window the server reports (32,768), not the
+4,096 set in **Context window**. 8.6.4 shows it the same way; not changed here.
 
 ## Found along the way (not changed here)
 

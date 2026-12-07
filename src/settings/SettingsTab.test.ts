@@ -67,7 +67,10 @@ describe('settings section navigation anchors', () => {
         expect(settingsSource.includes("if (tab === 'ai') this._aiTabActivationHandler?.();")).toBe(true);
         expect(settingsSource.includes("isAiTabActive: () => this._activeTab === 'ai'")).toBe(true);
         expect(aiSource.includes('params.setAiTabActivationHandler(onAiTabActivated);')).toBe(true);
-        expect(aiSource.includes('if (params.isAiTabActive()) onAiTabActivated();')).toBe(true);
+        expect(aiSource.includes('if (!params.isAiTabActive() || aiSectionDisposed) return;')).toBe(true);
+        // A redraw of Settings with the Local settings unchanged asks the server nothing.
+        expect(aiSource.includes('checkPanel(!localValidation.isCurrent());')).toBe(true);
+        expect(settingsSource.includes("if (tab === 'ai' && arriving) this._aiTabActivationHandler?.();")).toBe(true);
     });
 
     it('re-checks cloud provider keys on AI tab activation and on provider switch', () => {
@@ -84,8 +87,9 @@ describe('settings section navigation anchors', () => {
         const settingsSource = readFileSync(resolve(process.cwd(), 'src/settings/SettingsTab.ts'), 'utf8');
         const aiSource = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
         const panelSource = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiCredentialPanel.ts'), 'utf8');
-        const activation = aiSource.slice(aiSource.indexOf('const onAiTabActivated = (): void => {'));
-        const firstStatement = activation.split('\n').map(line => line.trim()).find(line => line && !line.startsWith('//') && !line.startsWith('const onAiTabActivated'));
+        const activation = aiSource.slice(aiSource.indexOf('const checkPanel = (askLocalServer: boolean): void => {'));
+        const firstStatement = activation.split('\n').map(line => line.trim()).find(line => line && !line.startsWith('//') && !line.startsWith('const checkPanel'));
+        expect(aiSource.includes('const onAiTabActivated = (): void => checkPanel(true);')).toBe(true);
 
         // Opening the AI tab: no detection, model list, diagnostics or key check.
         expect(firstStatement).toBe('if (plugin.settings.enableAiSceneAnalysis !== true) return;');

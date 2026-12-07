@@ -205,6 +205,10 @@ export function renderCompletionEstimatePreview(params: {
     }
 
     const saveExpandedState = (next: boolean) => {
+        // Saved only when it changes. The finished-book card asks for this on
+        // every draw, and each save rewrites data.json, which can make Obsidian
+        // draw the open Settings page again: a save on every draw never stops.
+        if (plugin.settings.coreCompletionPreviewExpanded === next) return;
         plugin.settings.coreCompletionPreviewExpanded = next;
         void plugin.saveSettings();
     };

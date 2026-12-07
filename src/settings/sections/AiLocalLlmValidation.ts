@@ -9,9 +9,28 @@ interface ValidationState {
     lastValidatedAt: string | null;
     pending: boolean;
 }
+/**
+ * The last check's result and the Local settings it was made with. Settings
+ * owns it, so it outlives a redraw of the Settings page: a redraw shows this
+ * result instead of asking the server again. Settings forgets it when closed.
+ */
+export interface LocalCheckMemory {
+    settingsKey: string | null;
+    report: LocalLlmDiagnosticsReport | null;
+    error: string | null;
+    lastValidatedAt: string | null;
+}
+
+export function createLocalCheckMemory(): LocalCheckMemory {
+    return { settingsKey: null, report: null, error: null, lastValidatedAt: null };
+}
+
 interface ValidationOptions {
     container: HTMLElement;
     scope: Component;
+    memory: LocalCheckMemory;
+    /** The Local settings a check depends on, as one string. */
+    getSettingsKey: () => string;
     isLocalActive: () => boolean;
     getDeadlineMs: () => number;
     detect: () => Promise<void>;
@@ -24,12 +43,18 @@ interface ValidationOptions {
 /** Owns the validation action, its single in-flight chain, and its debounce timer. */
 export function renderAiLocalLlmValidation(options: ValidationOptions) {
     const scope = options.scope.addChild(new Component());
-    const state: ValidationState = { report: null, error: null, lastValidatedAt: null, pending: false };
+    const { memory } = options;
+    // A redraw of Settings shows the last result made with these settings.
+    const state: ValidationState = isCurrent()
+        ? { report: memory.report, error: memory.error, lastValidatedAt: memory.lastValidatedAt, pending: false }
+        : { report: null, error: null, lastValidatedAt: null, pending: false };
     let disposed = false;
     let inFlight: Promise<void> | null = null;
     let timer: number | null = null;
     let revision = 0;
     let activeRevision = 0;
+    /** The Local settings when the running check started. */
+    let activeKey: string | null = null;
     let rerunRequested = false;
     const clearTimer = (): void => {
         if (timer !== null) window.clearTimeout(timer);
@@ -41,6 +66,23 @@ export function renderAiLocalLlmValidation(options: ValidationOptions) {
         state.report = null;
         state.error = null;
         state.lastValidatedAt = null;
+        Object.assign(memory, createLocalCheckMemory());
+    }
+
+    function remember(): void {
+        Object.assign(memory, {
+            // A change made during the check gets its own check next, so this
+            // result is not taken for the new settings in the meantime.
+            settingsKey: rerunRequested ? null : options.getSettingsKey(),
+            report: state.report,
+            error: state.error,
+            lastValidatedAt: state.lastValidatedAt
+        });
+    }
+
+    /** Whether the shown result was made with the Local settings as they are now. */
+    function isCurrent(): boolean {
+        return memory.settingsKey !== null && memory.settingsKey === options.getSettingsKey();
     }
 
     async function run(quiet = false): Promise<void> {
@@ -52,6 +94,7 @@ export function renderAiLocalLlmValidation(options: ValidationOptions) {
         options.onStateChange();
         const runRevision = revision;
         activeRevision = revision;
+        activeKey = options.getSettingsKey();
         let active = true;
         inFlight = (async () => {
             try {
@@ -68,12 +111,14 @@ export function renderAiLocalLlmValidation(options: ValidationOptions) {
                 state.report = report;
                 state.error = null;
                 state.lastValidatedAt = new Date().toISOString();
+                remember();
                 if (!quiet) new Notice(t('ui.aiLocalLlmValidation.completeNotice'));
             } catch (error) {
                 if (disposed || revision !== runRevision) return;
                 state.report = null;
                 state.error = error instanceof Error ? error.message : String(error);
                 state.lastValidatedAt = new Date().toISOString();
+                remember();
                 if (!quiet) new Notice(t('ui.aiLocalLlmValidation.failedNotice', { error: state.error }));
             } finally {
                 active = false;
@@ -91,7 +136,11 @@ export function renderAiLocalLlmValidation(options: ValidationOptions) {
 
     function queue(): void {
         if (disposed || !options.isLocalActive()) return;
-        if (inFlight) { if (revision !== activeRevision) rerunRequested = true; return; }
+        if (inFlight) {
+            // Asked again during a check: check again after it only if something changed.
+            if (revision !== activeRevision || options.getSettingsKey() !== activeKey) rerunRequested = true;
+            return;
+        }
         clearTimer();
         timer = window.setTimeout(() => {
             timer = null;
@@ -114,5 +163,5 @@ export function renderAiLocalLlmValidation(options: ValidationOptions) {
             });
         });
 
-    return { state: state as Readonly<ValidationState>, reset, invalidate: () => { revision++; reset(); }, queue, run };
+    return { state: state as Readonly<ValidationState>, reset, invalidate: () => { revision++; reset(); }, queue, run, isCurrent };
 }

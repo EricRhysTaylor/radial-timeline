@@ -10,7 +10,8 @@ import type {
     InquiryPromptConfig,
     InquiryPromptSlot,
     SceneInclusion,
-    InquirySourcesPreset
+    InquirySourcesPreset,
+    InquirySourcesSettings
 } from '../../types/settings';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../../utils/frontmatter';
 import { addHeadingIcon, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
@@ -142,6 +143,16 @@ const validateCorpusThresholds = (next: InquiryCorpusThresholds): string | null 
     }
     return null;
 };
+
+/** The Inquiry sources as one string, without the scan time and in any key order: equal when a scan found nothing new. */
+export const inquirySourcesContent = (sources: InquirySourcesSettings | undefined): string =>
+    JSON.stringify(sources ?? null, (key, value: unknown) => {
+        if (key === 'lastScanAt') return undefined;
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+            return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
+        }
+        return value;
+    });
 
 export function renderInquirySection(params: SectionParams): void {
     const { app, plugin, containerEl } = params;
@@ -794,7 +805,7 @@ export function renderInquirySection(params: SectionParams): void {
 
         const merged = mergeClassConfigs(inquirySources.classes || [], rulesClasses);
         const effectivePreset = inquirySources.preset ?? inferPresetFromClasses(merged) ?? undefined;
-        inquirySources = {
+        const scanned: InquirySourcesSettings = {
             preset: effectivePreset,
             scanRoots: rawRoots,
             bookInclusion: {},
@@ -804,9 +815,15 @@ export function renderInquirySection(params: SectionParams): void {
             resolvedScanRoots: rootResolution.supportResolvedRoots,
             lastScanAt: new Date().toISOString()
         };
+        // Every draw of Settings scans. Save only what is new: a save on every
+        // draw rewrites data.json, which can make Obsidian draw Settings again.
+        const changed = inquirySourcesContent(scanned) !== inquirySourcesContent(plugin.settings.inquirySources);
+        inquirySources = changed ? scanned : { ...scanned, lastScanAt: plugin.settings.inquirySources?.lastScanAt };
         plugin.settings.inquirySources = inquirySources;
-        await plugin.saveSettings();
-        plugin.getInquiryService().notifySourcesSettingsChanged();
+        if (changed) {
+            await plugin.saveSettings();
+            plugin.getInquiryService().notifySourcesSettingsChanged();
+        }
         renderClassTable(merged, rulesCounts, supportScan.classSources);
         syncPresetButtons();
         renderBooksForInquiry(resolvedBookCache, fullScan.containerClassCounts);

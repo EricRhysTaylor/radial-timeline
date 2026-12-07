@@ -95,7 +95,9 @@ export const DEFAULT_LOCAL_LLM_SETTINGS: LocalLlmSettings = {
     capabilitiesByModel: {},
     contextWindowByModel: {},
     maxOutputByModel: {},
-    allowUnencryptedNetwork: false
+    allowUnencryptedNetwork: false,
+    hiddenDeveloperCountries: [],
+    memoryTierGB: null
 };
 export const BUILTIN_ROLE_TEMPLATES: AIRoleTemplate[] = [
     {
@@ -146,7 +148,8 @@ export function cloneDefaultLocalLlmSettings(): LocalLlmSettings {
         declaredCapabilities: [...DEFAULT_LOCAL_LLM_SETTINGS.declaredCapabilities],
         capabilitiesByModel: { ...DEFAULT_LOCAL_LLM_SETTINGS.capabilitiesByModel },
         contextWindowByModel: { ...DEFAULT_LOCAL_LLM_SETTINGS.contextWindowByModel },
-        maxOutputByModel: { ...DEFAULT_LOCAL_LLM_SETTINGS.maxOutputByModel }
+        maxOutputByModel: { ...DEFAULT_LOCAL_LLM_SETTINGS.maxOutputByModel },
+        hiddenDeveloperCountries: [...DEFAULT_LOCAL_LLM_SETTINGS.hiddenDeveloperCountries]
     };
 }
 

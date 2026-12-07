@@ -63,6 +63,15 @@ describe('detectChanges', () => {
     expect(result.updateStrategy).toBe('full');
   });
 
+  it('redraws the whole timeline when Heatmap is turned on or off', () => {
+    for (const [before, after] of [[false, true], [true, false]]) {
+      const result = detectChanges(makeSnapshot({ pulseHeatmap: before }), makeSnapshot({ pulseHeatmap: after, timestamp: 2 }));
+
+      expect(result.changeTypes.has(ChangeType.SETTINGS)).toBe(true);
+      expect(result.updateStrategy).toBe('full');
+    }
+  });
+
   it('uses a selective update when per-stage target dates change', () => {
     const prev = makeSnapshot();
     const current = makeSnapshot({

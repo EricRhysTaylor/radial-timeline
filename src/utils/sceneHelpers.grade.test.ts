@@ -21,7 +21,13 @@ describe('saved pulse grades on the number squares', () => {
             expect(readFileSync(resolve(process.cwd(), file), 'utf8'), file).not.toContain('enableAiSceneAnalysis');
         }
         const helpers = readFileSync(resolve(process.cwd(), 'src/utils/sceneHelpers.ts'), 'utf8');
-        const extract = helpers.slice(helpers.indexOf('export function extractGradeFromScene'), helpers.indexOf('const analysisText', helpers.indexOf('export function extractGradeFromScene')));
+        // Both the number squares' reader and the one grade reading it calls.
+        const start = helpers.indexOf('export function extractGradeFromScene');
+        const end = helpers.indexOf('\n}\n', helpers.indexOf('export function readPulseGrade'));
+        expect(start).toBeGreaterThan(-1);
+        expect(end).toBeGreaterThan(start);
+        const extract = helpers.slice(start, end);
+        expect(extract).toContain('const analysisText');
         expect(extract).not.toContain('enableAiSceneAnalysis');
     });
 });

@@ -1,9 +1,9 @@
 # Daily Control Tower
 
-- Version: 8.6.4
+- Version: 8.7.0
 - Branch: main
 - Upstream: origin/main
-- Baseline: upstream merge-base (1da2d509)
+- Baseline: upstream merge-base (312cab98)
 - Risk Level: Low
 
 ## Files Changed
@@ -11,37 +11,37 @@
 - Major systems touched: src(1)
 
 ## Recent Commits
-- 065014a0 2026-12-06 docs: sync release notes for 8.6.4
-- 1da2d509 2026-12-06 Release version 8.6.4
-- f38f7ea5 2026-12-06 Merge pull request #102 from EricRhysTaylor/release-prep/8.7.0
-- d038e114 2026-12-06 Release notes and check renamed to 8.6.4
-- 2367a7fb 2026-12-06 Revert 7c17946a: open strips redraw on any property change
-- eab58c7a 2026-12-06 8.7.0 notes: Eric's corrected Report a bug text
-- 7c17946a 2026-12-06 8.7.0: open strips redraw when another scene's properties change
-- f44d7d48 2026-12-06 8.7.0: open strips redraw after a scene note is deleted or moved
+- 5ccd5e80 2026-12-06 docs: sync release notes for 8.7.0
+- 312cab98 2026-12-06 Release version 8.7.0
+- e69df1ab 2026-12-06 Merge pull request #108 from EricRhysTaylor/revert/pr-107-for-8.7.0
+- d0cf5f5f 2026-12-06 Revert PR 107 until 8.7.0 is tagged
+- a36bd6c1 2026-12-06 Merge pull request #107 from EricRhysTaylor/feat/local-model-list
+- 32c55fe0 2026-12-06 fix: read the Mac's memory through Obsidian's Platform check
+- 6e47f82f 2026-12-06 feat: Recommended models for Local LLM, with a Developer country filter
+- 40bcb5b0 2026-12-06 docs: 8.7.0 draft release notes and checked file
 
 ## Validation Gates
-- CSS duplicates: Pass (142ms)
-- Production build: Pass (15.2s)
-  Build copied to: Author/New/Fresh/Sherlock Holmes/P&P/Model Onboarding/Timelapse/P&P Demo/Sherlock Demo/Faerie Queene Demo/Odyssey Demo/Miki Projects/Scrivener/release/build
+- CSS duplicates: Pass (138ms)
+- Production build: Pass (14.5s)
+  Build copied to: build
   Production build complete!
-- Code quality: Pass (661ms)
+- Code quality: Pass (653ms)
   ✅ Code quality check passed!
   📖 See docs/engineering/standards/code-standards.md for full guidelines.
-- Obsidian review: Pass (826ms)
+- Obsidian review: Pass (828ms)
   - Runtime network/platform/filesystem checks passed.
   - No eslint-disable directives in shipped source.
   - Release eyeball checklist is present.
-- Obsidian lint baseline: Pass (13.2s)
+- Obsidian lint baseline: Pass (12.5s)
     - obsidianmd/prefer-active-doc: 0 (baseline 0, delta 0)
     - obsidianmd/no-tfile-tfolder-cast: 0 (baseline 0, delta 0)
   [obsidian-lint-enforced] PASS: selected Obsidian lint debt did not increase.
-- Obsidian lint (report-only): Pass (29.2s)
-  [obsidian-lint] 0 problems (0 errors, 0 warnings) across 0 files — report-only
-- Unit tests: Pass (19.9s)
-        Tests  7222 passed | 2 expected fail | 56 skipped (7280)
-     Start at  13:15:33
-     Duration  19.36s (transform 15.93s, setup 2.22s, import 104.95s, tests 23.73s, environment 40ms)
+- Obsidian lint (report-only): Pass (26.3s)
+  Obsidian lint (report-only): 1 problems total, 0 from obsidianmd rules — top: none. See .gate-logs/eslint-obsidian.json.
+- Unit tests: Pass (19.7s)
+        Tests  7286 passed | 2 expected fail | 56 skipped (7344)
+     Start at  21:42:54
+     Duration  19.20s (transform 15.27s, setup 2.28s, import 103.02s, tests 25.66s, environment 40ms)
 
 ## Changed-Code Scope
 - 1 changed file(s) across: src(1).
@@ -60,6 +60,6 @@
 ### Do Now
 - None.
 ### Schedule Later
-- None.
+- Obsidian lint (report-only): 1 problems total, 0 from obsidianmd rules — top: none. See .gate-logs/eslint-obsidian.json.
 ### Ignore
-- No follow-up work surfaced from this audit.
+- None.

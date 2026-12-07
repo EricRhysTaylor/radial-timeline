@@ -1202,7 +1202,6 @@
   height: 18px;
 }
 
-.ert-ui.ert-scope--modal .ert-pulse-progress-hero,
 .ert-ui.ert-scope--modal .ert-pulse-progress-bar,
 .ert-ui.ert-scope--modal .ert-pulse-ruler-item,
 .ert-ui.ert-scope--modal .ert-manuscript-range-card,
@@ -1210,7 +1209,6 @@
 .ert-ui.ert-scope--modal .ert-gossamer-score-item-container,
 .ert-ui.ert-scope--modal .ert-gossamer-score-input,
 .ert-ui.ert-scope--modal .rt-tooltip,
-.ert-ui .ert-scope--modal .ert-pulse-progress-hero,
 .ert-ui .ert-scope--modal .ert-pulse-progress-bar,
 .ert-ui .ert-scope--modal .ert-pulse-ruler-item,
 .ert-ui .ert-scope--modal .ert-manuscript-range-card,

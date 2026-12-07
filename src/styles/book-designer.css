@@ -4,7 +4,6 @@
 .ert-manuscript-surface {
     /* Grid column defaults (overridable in media queries) */
     --ert-duo-grid-cols: repeat(2, minmax(0, 1fr));
-    --ert-trio-grid-cols: minmax(0, 1fr) minmax(0, 1fr) 200px;
 }
 
 .ert-manuscript-surface .ert-card-stack {
@@ -220,14 +219,6 @@
     gap: var(--ert-gap-lg) 0;
 }
 
-.ert-manuscript-surface .ert-manuscript-trio-grid {
-    display: grid;
-    gap: 0;
-    align-items: start;
-    width: 100%;
-    grid-template-columns: var(--ert-trio-grid-cols);
-}
-
 /* Book Designer content grid: left (form) / right (preview) */
 .ert-book-designer-modal .ert-manuscript-content-grid {
     display: grid;
@@ -302,7 +293,6 @@
     /* Collapse Grids via custom properties to avoid duplicate selectors */
     .ert-manuscript-surface {
         --ert-duo-grid-cols: 1fr;
-        --ert-trio-grid-cols: 1fr;
     }
 
     .ert-book-designer-modal .ert-manuscript-content-grid {
@@ -310,8 +300,7 @@
     }
 
     /* Reset borders and spacing for stack */
-.ert-manuscript-surface .ert-manuscript-duo-grid > div,
-.ert-manuscript-surface .ert-manuscript-trio-grid > div {
+.ert-manuscript-surface .ert-manuscript-duo-grid > div {
         border-right: none;
         border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         padding: 0 0 var(--ert-pad-sm) 0;
@@ -319,8 +308,7 @@
     }
 
     /* Remove border from last item in stack */
-    .ert-manuscript-surface .ert-manuscript-duo-grid > div:last-child,
-    .ert-manuscript-surface .ert-manuscript-trio-grid > div:last-child {
+    .ert-manuscript-surface .ert-manuscript-duo-grid > div:last-child {
         border-bottom: none;
         padding-bottom: 0;
         margin-bottom: 0;

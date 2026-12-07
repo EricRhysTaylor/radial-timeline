@@ -1081,19 +1081,6 @@
 }
 
 /* Gossamer / Pulse modal overrides */
-.ert-gossamer-score-modal .ert-pulse-progress-hero {
-  padding: var(--ert-pad-sm) var(--ert-pad-loose);
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  box-shadow: none;
-  border-radius: 12px;
-  margin-bottom: 12px;
-}
-
-.ert-gossamer-score-modal .ert-pulse-progress-hero::after {
-  display: none;
-}
-
 .ert-gossamer-score-modal .ert-pulse-progress-body {
   gap: var(--ert-gap-cozy);
   margin-top: 12px;
@@ -1740,22 +1727,6 @@
   color: var(--text-muted);
 }
 
-.ert-ui.ert-scope--modal .ert-apr-status-file {
-  grid-column: 1 / -1;
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-normal);
-}
-
-.ert-ui.ert-scope--modal .ert-apr-status-fileLabel {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-}
-
 .ert-ui.ert-scope--modal .ert-badgePill--sm {
   min-height: 24px;
 }
@@ -2103,18 +2074,6 @@
 }
 
 /* Density tip note */
-
-/* Identity Section */
-
-.ert-apr-identity-section .setting-item {
-  padding: var(--ert-pad-cozy) 0;
-  border-top: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.ert-apr-identity-section .setting-item:last-child {
-  border-bottom: none;
-}
 
 /* Actions Section */
 
@@ -2876,3 +2835,86 @@
     font-size: var(--font-ui-small);
     color: var(--text-muted);
 }
+
+/* Light theme: section edges in modals.
+   The cards, option boxes, stat boxes, rows, dividers, badges, pills, chips and inputs
+   below draw their edge in translucent white, often over a translucent white fill. That
+   reads as a light gray line in the dark theme, but on a light background both disappear
+   and everything floats. In the light theme they take Obsidian's own border colour
+   instead. Each selector repeats the element's own rule with .theme-light in front, so it
+   outranks that rule; the dark theme never matches. Hover and chosen states take
+   Obsidian's hover border, and a focused search box its focus border. State colours set in
+   files that load after this one (a grade or error on a scene tile, the accent on a
+   hovered score, an input error, a coloured badge) still win. */
+.theme-light .ert-scene-analysis-modal .ert-glass-card,
+.theme-light .ert-scene-analysis-modal .ert-pulse-summary-tip,
+.theme-light .ert-pulse-mode-option,
+.theme-light .ert-pulse-ruler-item,
+.theme-light .ert-pulse-ruler-item.ert-synopsis-pending,
+.theme-light .ert-glass-card.ert-sub-card,
+.theme-light .ert-manuscript-surface .ert-glass-card.ert-sub-card,
+.theme-light .ert-manuscript-surface .ert-manuscript-card-block,
+.theme-light .ert-manuscript-surface .ert-manuscript-checkbox-item,
+.theme-light .ert-manuscript-output-status,
+.theme-light .ert-manuscript-range-card,
+.theme-light .ert-manage-subplots-row,
+.theme-light .ert-subplot-picker-hero-stat,
+.theme-light .ert-subplot-picker-stats,
+.theme-light .ert-gossamer-proc-stat-item,
+.theme-light .ert-gossamer-score-entry,
+.theme-light .ert-gossamer-score-item-container,
+.theme-light .ert-planetary-modal-result,
+.theme-light .ert-drag-confirm-history-item,
+.theme-light .ert-inquiry-purge-list-container,
+.theme-light .ert-ui .ert-modal-badge,
+.theme-light .ert-ui .ert-modal-meta-item,
+.theme-light .ert-scene-analysis-badge,
+.theme-light .ert-subplot-picker-badge,
+.theme-light .ert-scene-analysis-meta-item,
+.theme-light .ert-manuscript-scene-chip,
+.theme-light .ert-manuscript-range-track,
+.theme-light .ert-pulse-ruler-chip,
+.theme-light .ert-manuscript-pill.ert-manuscript-pill-pro.is-disabled,
+.theme-light .ert-manuscript-pill.ert-manuscript-pill-pro.is-disabled:hover,
+.theme-light .ert-purge-list code,
+.theme-light .ert-synopsis-control-input:not(:focus),
+.theme-light .ert-gossamer-score-input,
+.theme-light .ert-ui .ert-modal-shell input[type="date"],
+.theme-light .ert-ui .ert-modal-shell input[type="time"],
+.theme-light .ert-ui.ert-scope--modal .ert-search-input {
+  border-color: var(--background-modifier-border);
+}
+
+.theme-light .ert-pulse-mode-option:hover,
+.theme-light .ert-manuscript-range-card-active,
+.theme-light .ert-manuscript-pill.is-active,
+.theme-light .ert-drag-confirm-history-item:hover,
+.theme-light .ert-drag-confirm-history-item:focus-visible,
+.theme-light .ert-ui .ert-modal-meta-item:hover {
+  border-color: var(--background-modifier-border-hover);
+}
+
+.theme-light .ert-ui.ert-scope--modal .ert-search-input:focus:not(.ert-input-error) {
+  border-color: var(--background-modifier-border-focus);
+}
+
+.theme-light .ert-pulse-ruler-block,
+.theme-light .ert-synopsis-control-divider,
+.theme-light .ert-planetary-modal .setting-item + .setting-item,
+.theme-light .ert-ui.ert-scope--modal .ert-omnibus-group {
+  border-top-color: var(--background-modifier-border);
+}
+
+.theme-light .ert-gossamer-justification-container {
+  border-left-color: var(--background-modifier-border);
+  border-right-color: var(--background-modifier-border);
+}
+
+.theme-light .ert-book-designer-modal .ert-manuscript-duo-grid > .ert-manuscript-group-setting:first-child {
+  border-right-color: var(--background-modifier-border);
+}
+
+.theme-light .ert-manuscript-surface .ert-manuscript-duo-grid > div {
+  border-bottom-color: var(--background-modifier-border);
+}
+/* End light theme: section edges in modals. */

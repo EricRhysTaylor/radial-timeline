@@ -13,7 +13,7 @@
  */
 
 interface CreateOptions {
-    cls?: string;
+    cls?: string | string[];
     text?: string;
     href?: string;
     type?: string;
@@ -72,7 +72,7 @@ export class FakeElement {
     private add(tag: string, options: CreateOptions | string = {}): FakeElement {
         const el = new FakeElement(tag);
         const o = typeof options === 'string' ? { cls: options } : options;
-        if (o.cls) el.cls = o.cls;
+        if (o.cls) el.cls = Array.isArray(o.cls) ? o.cls.join(' ') : o.cls;
         if (o.text) el.text = o.text;
         if (o.href) el.href = o.href;
         if (o.type) el.type = o.type;
@@ -88,6 +88,7 @@ export class FakeElement {
     setText(text: string): void { this.text = text; this.children = []; }
     empty(): void { this.children = []; this.text = ''; }
     addClass(...names: string[]): void { this.classList.add(...names); }
+    removeClass(...names: string[]): void { this.classList.remove(...names); }
     toggleClass(name: string, on: boolean): void { this.classList.toggle(name, on); }
     setAttribute(name: string, value: string): void { this.attributes[name] = value; }
     getAttribute(name: string): string | null { return this.attributes[name] ?? null; }

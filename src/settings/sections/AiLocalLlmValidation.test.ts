@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Component } from 'obsidian';
-import { renderAiLocalLlmValidation } from './AiLocalLlmValidation';
+import { createLocalCheckMemory, renderAiLocalLlmValidation, type LocalCheckMemory } from './AiLocalLlmValidation';
 import type { LocalLlmDiagnosticsReport } from '../../ai/localLlm/diagnostics';
 
 interface ButtonStub { buttonEl: EventTarget; disabled: boolean; setDisabled(value: boolean): ButtonStub; }
@@ -31,13 +31,20 @@ const report: LocalLlmDiagnosticsReport = {
     reachable: { ok: true, message: 'Connected' }, modelAvailable: { ok: true, message: 'Found' },
     basicCompletion: { ok: true, message: 'Passed' }, structuredJson: { ok: true, message: 'Passed' }
 };
-function render() {
+function render(memory: LocalCheckMemory = createLocalCheckMemory(), settings = { key: 'qwen3-4b|16000' }) {
     const scope = new Component(); scope.load();
-    const options = { scope, container: {} as HTMLElement, isLocalActive: vi.fn(() => true), getDeadlineMs: () => 125_000,
+    const options = { scope, container: {} as HTMLElement, memory, getSettingsKey: () => settings.key,
+        isLocalActive: vi.fn(() => true), getDeadlineMs: () => 125_000,
         detect: vi.fn(async () => {}), load: vi.fn(async () => {}), diagnose: vi.fn(async () => report),
         onStateChange: vi.fn(), onSettled: vi.fn() };
     const control = renderAiLocalLlmValidation(options);
     return { scope, options, control, button: ui.button! };
+}
+/** Settings → AI as the author sees it: a panel that checks on arrival and draws itself again on a redraw. */
+function drawAiTab(memory: LocalCheckMemory, settings: { key: string }) {
+    const p = render(memory, settings);
+    if (!p.control.isCurrent()) p.control.queue();
+    return p;
 }
 beforeEach(() => { ui.notices = []; ui.assimilated.mockClear(); });
 afterEach(() => { vi.useRealTimers(); });
@@ -124,6 +131,43 @@ describe('Local LLM validation action', () => {
         await vi.advanceTimersByTimeAsync(150);
         expect(p.options.diagnose).toHaveBeenCalledTimes(2); expect(p.control.state.report).toBe(report);
         expect(ui.assimilated).not.toHaveBeenCalled(); p.scope.unload();
+    });
+    it('asks the server once while Settings redraws itself, and shows that result on every redraw', async () => {
+        // On a finished book Settings redrew about once a second (data.json
+        // saved on every draw). Each redraw builds the AI panel anew.
+        vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-06T21:00:00Z'));
+        const memory = createLocalCheckMemory(); const settings = { key: 'qwen3-4b|16000' };
+        const opened = drawAiTab(memory, settings);
+        await vi.advanceTimersByTimeAsync(150); await Promise.resolve();
+        expect(opened.options.diagnose).toHaveBeenCalledOnce();
+        opened.scope.unload();
+        const redraws = [];
+        for (let second = 0; second < 30; second += 1) {
+            const redrawn = drawAiTab(memory, settings); redraws.push(redrawn);
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(redrawn.control.state).toMatchObject({ pending: false, report, lastValidatedAt: '2026-12-06T21:00:00.150Z' });
+            redrawn.scope.unload();
+        }
+        expect(redraws.every(r => r.options.detect.mock.calls.length === 0 && r.options.diagnose.mock.calls.length === 0)).toBe(true);
+    });
+    it('checks again after a real change: other settings, the Validate button, or Settings closed and opened', async () => {
+        vi.useFakeTimers();
+        const memory = createLocalCheckMemory(); const settings = { key: 'qwen3-4b|16000' };
+        const first = drawAiTab(memory, settings); await vi.advanceTimersByTimeAsync(150); first.scope.unload();
+        // Answer limit changed (on this computer or synced from another): the redraw checks once.
+        settings.key = 'qwen3-4b|8000';
+        const changed = drawAiTab(memory, settings); await vi.advanceTimersByTimeAsync(150);
+        expect(changed.options.diagnose).toHaveBeenCalledOnce();
+        // Validate Local LLM always asks.
+        changed.button.buttonEl.dispatchEvent(new Event('click')); await changed.control.run(); await Promise.resolve();
+        expect(changed.options.diagnose).toHaveBeenCalledTimes(2); changed.scope.unload();
+        // A server, model or key change clears the kept result before it queues a check.
+        const invalidated = drawAiTab(memory, settings); invalidated.control.invalidate();
+        expect(invalidated.control.isCurrent()).toBe(false); invalidated.scope.unload();
+        // Settings closed (SettingsTab.hide clears the memory) and opened again: one new check.
+        Object.assign(memory, createLocalCheckMemory());
+        const reopened = drawAiTab(memory, settings); await vi.advanceTimersByTimeAsync(150);
+        expect(reopened.options.diagnose).toHaveBeenCalledOnce(); reopened.scope.unload();
     });
 
 });

@@ -167,6 +167,106 @@
   line-height: 1.45;
 }
 
+/* Processing details: the box that lists a run's errors and warnings when it ends. */
+.ert-scene-analysis-modal .ert-pulse-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-md);
+  margin-top: var(--ert-gap-md);
+  padding: var(--ert-pad-md) var(--ert-pad-lg);
+}
+
+.ert-scene-analysis-modal .ert-pulse-summary-title {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.ert-scene-analysis-modal .ert-pulse-summary-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-lg);
+}
+
+.ert-scene-analysis-modal .ert-pulse-summary-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ert-gap-tight);
+  font-weight: 600;
+}
+
+.ert-scene-analysis-modal .ert-pulse-summary-error {
+  color: var(--ert-alert-critical-color);
+}
+
+.ert-scene-analysis-modal .ert-pulse-summary-warning {
+  color: var(--ert-alert-warning-color);
+}
+
+.ert-scene-analysis-modal .ert-pulse-summary-icon {
+  display: inline-flex;
+}
+
+.ert-scene-analysis-modal .ert-pulse-summary-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ert-scene-analysis-modal .ert-pulse-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-sm);
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.ert-scene-analysis-modal .ert-pulse-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-xs);
+  padding: var(--ert-pad-xs) var(--ert-pad-sm);
+  border-left: 3px solid var(--ert-alert-critical-color);
+  border-radius: 8px;
+  background: var(--ert-alert-critical-bg);
+  line-height: 1.45;
+}
+
+.ert-scene-analysis-modal .ert-pulse-summary-item-warning {
+  border-left-color: var(--ert-alert-warning-color);
+  background: var(--ert-alert-warning-bg);
+}
+
+/* A suggested fix, set apart from the error above it. */
+.ert-scene-analysis-modal .ert-pulse-summary-hint,
+.ert-scene-analysis-modal .ert-pulse-error-hint {
+  margin-top: var(--ert-gap-xs);
+  font-size: 0.9em;
+  font-style: italic;
+  color: var(--text-normal);
+}
+
+/* An issue's scene line, then what went wrong (summary box and live list alike). */
+.ert-scene-analysis-modal .ert-pulse-issue-title {
+  font-weight: 600;
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+
+.ert-scene-analysis-modal .ert-pulse-issue-detail {
+  color: var(--text-muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* In the live list a warning keeps its amber text. */
+.ert-scene-analysis-modal .ert-pulse-warning-item .ert-pulse-issue-title,
+.ert-scene-analysis-modal .ert-pulse-warning-item .ert-pulse-issue-detail {
+  color: var(--ert-alert-warning-color);
+}
+
 .ert-pulse-modal-shell.modal {
   width: min(760px, 92vw);
   max-height: 92vh;

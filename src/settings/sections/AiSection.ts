@@ -3,6 +3,7 @@ import { createLocalLlmDiscovery } from './LocalLlmDiscovery';
 import { buildLocalStatus, formatLocalLlmUiError, formatLocalTimestamp } from './aiLocalStatus';
 import { createLocalLlmModelPills, abbreviateLocalModelId, buildLocalFeatureLabels } from './AiLocalLlmModelPills';
 import { renderAiLocalLlmValidation } from './AiLocalLlmValidation';
+import { createLocalModelRecommendations, outsideCountryFilterNote } from './AiLocalModelRecommendations';
 import { renderAiCredentialPanel, type ProviderKeyUiState } from './AiCredentialPanel';
 import { renderAiConfiguration } from './AiConfiguration';
 import { Component, Setting as Settings, Notice, DropdownComponent,setIcon} from 'obsidian';
@@ -1093,6 +1094,7 @@ export function renderAiSection(params: {
     // Forward-declared; populated after credential helpers are defined.
     let localLlmConfigSectionEl: HTMLElement | null = null;
     let localLlmStatusSectionEl: HTMLElement | null = null;
+    let localModelRecommendations: ReturnType<typeof createLocalModelRecommendations> | null = null;
 
     applyStrategyRowCopyLayout(providerSetting, t('ui.aiSection.providerStrategyCopy'));
     applyStrategyRowCopyLayout(modelOverrideSetting, t('ui.aiSection.modelStrategyCopy'));
@@ -2081,6 +2083,7 @@ export function renderAiSection(params: {
             localLlmStatusSectionEl.toggleClass('ert-settings-hidden', !showLocalLlmStatusDetails);
             localLlmStatusSectionEl.toggleClass('ert-settings-visible', showLocalLlmStatusDetails);
         }
+        localModelRecommendations?.setVisible(isOllama);
         // A cloud provider without a usable key cannot run anything, so the
         // card must say exactly that instead of dressing a stored certificate,
         // last-run cost, and forecasts up as if a run were possible. The
@@ -2558,6 +2561,19 @@ export function renderAiSection(params: {
     const localLlmModelsList = localLlmStatusSection.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-ai-local-llm-model-list` });
     const localLlmModelsLegend = localLlmStatusSection.createDiv({ cls: 'ert-field-note ert-ai-local-llm-model-legend' });
     const modelPills = createLocalLlmModelPills(localLlmModelsList, localLlmModelsLegend, localLlmScope, selectLocalLlmModel);
+    localModelRecommendations = createLocalModelRecommendations({
+        container: quickSetupPreviewSection,
+        scope: localLlmScope,
+        getSettings: () => getLocalLlmSettings(ensureCanonicalAiSettings()),
+        saveSettings: async patch => {
+            const aiSettings = ensureCanonicalAiSettings();
+            aiSettings.localLlm = { ...getLocalLlmSettings(aiSettings), ...patch };
+            await persistCanonical();
+        },
+        getInstalledModelIds: () => localLlmLoadedModels.map(model => model.id),
+        onFilterChange: () => renderLocalLlmModelList()
+    });
+    localModelRecommendations.setVisible(false);
     const localLlmActionsRow = localLlmStatusSection.createDiv({
         cls: `${ERT_CLASSES.STACK_TIGHT} ert-card-subtle ert-ai-local-llm-actions-row ert-settings-hidden`
     });
@@ -3033,6 +3049,7 @@ export function renderAiSection(params: {
     answerLimitSetting.settingEl.addClass(ERT_CLASSES.ROW);
 
     const renderLocalLlmModelList = (): void => {
+        localModelRecommendations?.render();
         if (aiSectionDisposed) return;
         const selectedModelId = getOllamaModelId().trim();
         const selectedModelKey = buildLocalLlmModelIdentity(getLocalLlmBackendId(), getOllamaBaseUrl(), selectedModelId);
@@ -3076,8 +3093,11 @@ export function renderAiSection(params: {
         // The healthy state is already covered by the status grid and the pills; only surface the mismatch warning.
         localLlmModelsSummary.setText(selectedExists ? '' : t('ui.aiSection.selectedModelMissing'));
         localLlmModelsSummary.toggleClass('ert-settings-hidden', selectedExists);
+        const hiddenCountries = getLocalLlmSettings(ensureCanonicalAiSettings()).hiddenDeveloperCountries;
         modelPills.render(localLlmLoadedModels.map(model => ({
-            id: model.id, capability: getLocalCapabilityAssessment(model.id, model)
+            id: model.id,
+            capability: getLocalCapabilityAssessment(model.id, model),
+            note: outsideCountryFilterNote(model.id, hiddenCountries)
         })), selectedModelId);
     };
 

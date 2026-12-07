@@ -1399,6 +1399,11 @@
   padding: var(--ert-pad-md) var(--ert-pad-md) var(--ert-pad-md) var(--ert-pad-lg);
 }
 
+/* The red stripe again inside Scene pulse analysis, whose card edge rules in modal.css outrank the plain one. */
+.ert-ui.ert-scope--modal .ert-scene-analysis-modal .ert-glass-card.ert-pulse-error-list {
+  border-left: 3px solid var(--text-error);
+}
+
 .ert-pulse-error-list.ert-hidden {
   display: none;
 }

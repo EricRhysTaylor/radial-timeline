@@ -245,12 +245,13 @@ button.ert-time-marker:focus-visible { outline: 2px solid var(--interactive-acce
 }
 .ert-ui.ert-modal--scene-time-assign .ert-modal-actions { flex-wrap: wrap; }
 
-.ert-ui .ert-time-cue { border-left: 3px solid var(--ert-time-color); }
 .ert-ui .ert-time-selected { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
 
 .ert-ui .ert-scene-time-modal { display: flex; flex-direction: column; max-height: 85vh; min-height: 0; }
 .ert-ui .ert-scene-time-modal > .ert-card-stack { overflow-y: auto; min-height: 0; padding: var(--ert-pad-xs); }
-.ert-ui .ert-scene-time-modal .ert-time-cue { border-left: 3px solid var(--ert-time-color); }
+/* Each cue's coloured stripe. The cue is also a section card, and card edge rules in files that load
+   later (book-designer.css, modal.css) would otherwise win, so this names both card classes. */
+.ert-ui .ert-scene-time-modal .ert-glass-card.ert-sub-card.ert-time-cue { border-left: 3px solid var(--ert-time-color); }
 .ert-ui .ert-time-cue-meta { font-size: var(--font-ui-smaller); color: var(--text-muted); }
 .ert-ui .ert-time-help { color: var(--text-muted); font-size: var(--font-ui-small); }
 /* The total on one line, Confirm all at its end when any phrase has a clear amount. */

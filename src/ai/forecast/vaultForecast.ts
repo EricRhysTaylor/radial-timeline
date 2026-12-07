@@ -48,6 +48,8 @@ export type FeatureForecast = {
     breakdown: RTCorpusTokenBreakdown;
     promptBreakdown: PromptRequestBreakdown;
     expectedPassCount?: number;
+    /** No book text fits beside the instructions; there is no pass count. */
+    noRoomForBookText?: boolean;
 };
 
 export type VaultForecasts = { inquiry: FeatureForecast; gossamer: FeatureForecast };
@@ -57,6 +59,7 @@ export interface InquiryExecutionEstimate {
     method: TokenEstimateMethod;
     expectedPassCount?: number;
     maxOutputTokens?: number;
+    noRoomForBookText?: boolean;
 }
 
 /** First sentence and the rest; the Gossamer instruction's lead is counted as the request. */
@@ -149,7 +152,9 @@ export async function forecastVaultFeatures(params: {
                 outputContractTokens: inquiryOutputContractTokens,
                 transformTokens: 0
             },
-            expectedPassCount: inquiryExecutionEstimate?.expectedPassCount ?? corpus?.expectedPassCount ?? 1
+            ...(inquiryExecutionEstimate?.noRoomForBookText
+                ? { noRoomForBookText: true }
+                : { expectedPassCount: inquiryExecutionEstimate?.expectedPassCount ?? corpus?.expectedPassCount ?? 1 })
         },
         gossamer: {
             available: true,

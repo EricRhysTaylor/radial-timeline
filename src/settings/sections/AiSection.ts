@@ -1,7 +1,7 @@
 import { setTooltip, withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
 import { createLocalLlmDiscovery } from './LocalLlmDiscovery';
 import { buildLocalStatus, formatLocalLlmUiError, formatLocalTimestamp } from './aiLocalStatus';
-import { createLocalLlmModelPills, abbreviateLocalModelId, buildLocalFeatureSummary } from './AiLocalLlmModelPills';
+import { createLocalLlmModelPills, abbreviateLocalModelId, buildLocalFeatureLabels } from './AiLocalLlmModelPills';
 import { renderAiLocalLlmValidation } from './AiLocalLlmValidation';
 import { renderAiCredentialPanel, type ProviderKeyUiState } from './AiCredentialPanel';
 import { renderAiConfiguration } from './AiConfiguration';
@@ -1168,6 +1168,9 @@ export function renderAiSection(params: {
         pills: PreviewPill[];
     };
     let lastLocalPreviewCertificate: LocalPreviewCertificate | null = null;
+    // Set by the preview refresh from the Inquiry estimate for the selected
+    // Local model: no book text fits beside the instructions at its Context window.
+    let localInquiryNoRoomForBookText = false;
 
     const getInquirySessionStoreSnapshot = (): InquirySessionStore => new InquirySessionStore(plugin);
 
@@ -1568,9 +1571,7 @@ export function renderAiSection(params: {
             text: `${capability.tierSummary} (${capability.tierName})`,
             extraCls: `ert-ai-pill--active ert-ai-local-model-pill--tier${capability.tier}`
         }];
-        buildLocalFeatureSummary(capability)
-            .split(' · ')
-            .filter(Boolean)
+        buildLocalFeatureLabels(capability, { inquiryNoRoomForBookText: localInquiryNoRoomForBookText })
             .forEach(feature => pills.push({ text: feature }));
         const contextWindow = liveEntry?.contextWindow;
         if (typeof contextWindow === 'number' && Number.isFinite(contextWindow) && contextWindow > 0) {
@@ -2152,13 +2153,17 @@ export function renderAiSection(params: {
                 isPreview: estimate.model.status === 'preview'
             };
             const currentCorpus = getCurrentCorpusContext();
+            localInquiryNoRoomForBookText = false;
             if (currentCorpus) {
                 const executionEstimate = await buildCurrentInquiryExecutionEstimate({
                     provider,
                     modelId: estimate.model.id,
                     questionText: INQUIRY_CANONICAL_ESTIMATE_QUESTION
                 });
-                if (executionEstimate && executionEstimate.estimatedTokens > 0) {
+                localInquiryNoRoomForBookText = isOllama && executionEstimate?.noRoomForBookText === true;
+                if (executionEstimate?.noRoomForBookText) {
+                    previewState.passBehaviorLabel = { text: 'Context · No room for book text beside the instructions' };
+                } else if (executionEstimate && executionEstimate.estimatedTokens > 0) {
                     const passes = executionEstimate.expectedPassCount ?? 1;
                     previewState.passBehaviorLabel = passes <= 1
                         ? { text: 'Context · Single-pass at this corpus' }
@@ -2190,7 +2195,8 @@ export function renderAiSection(params: {
                       safeInputBudget: safeBudgetTokens,
                       providerKnownPassCount: forecasts.inquiry.providerCount.source === 'provider_count'
                           ? forecasts.inquiry.expectedPassCount
-                          : undefined
+                          : undefined,
+                      noRoomForBookText: forecasts.inquiry.noRoomForBookText
                   }
                 : { kind: 'pending', reason: t('ui.aiSection.corpusContextNotLoaded') };
             const inquiryViewModel = buildPanelViewModel({
@@ -3146,7 +3152,7 @@ export function renderAiSection(params: {
             ? `${LOCAL_LLM_BACKEND_LABELS[localLlm.backend]} · ${getOllamaBaseUrl()}`
             : t('ui.aiSection.noServerDetectedValue'));
         appendStatusItem(localLlmStatusCapabilityCol, t('ui.aiSection.capabilityLabel'), selectedModelId
-            ? `${selectedCapability.tierSummary} (${selectedCapability.tierName})${selectedCapability.confidence === 'heuristic' ? t('ui.aiSection.heuristicSuffix') : ''} — ${buildLocalFeatureSummary(selectedCapability)}`
+            ? `${selectedCapability.tierSummary} (${selectedCapability.tierName})${selectedCapability.confidence === 'heuristic' ? t('ui.aiSection.heuristicSuffix') : ''} — ${buildLocalFeatureLabels(selectedCapability, { inquiryNoRoomForBookText: localInquiryNoRoomForBookText }).join(' · ')}`
             : t('ui.aiSection.noLocalModelSelected'));
 
         const checks: Array<[string, { ok: boolean; message: string } | null]> = [

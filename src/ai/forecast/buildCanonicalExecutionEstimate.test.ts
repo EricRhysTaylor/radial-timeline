@@ -118,6 +118,46 @@ describe('buildCanonicalExecutionEstimate', () => {
 
         expect(result?.method).toBe('heuristic_chars');
         expect(result?.expectedPassCount).toBe(2);
+        expect(result?.noRoomForBookText).toBeUndefined();
+    });
+
+    it('gives no pass count when no book text fits beside the instructions', async () => {
+        buildInquiryEstimateTrace.mockResolvedValue({
+            systemPrompt: 'system',
+            userPrompt: 'user prompt',
+            evidenceText: 'evidence',
+            tokenEstimate: {
+                inputTokens: 40000,
+                outputTokens: 1024,
+                totalTokens: 41024,
+                inputChars: 0,
+                estimationMethod: 'heuristic_chars',
+                uncertaintyTokens: 3000,
+                effectiveInputCeiling: 6000,
+                expectedPassCount: 7
+            },
+            outputTokenCap: 2048,
+            response: null,
+            sanitizationNotes: [],
+            notes: []
+        });
+        // The runner's chunk plan found no room: the run stops before sending.
+        estimateExecutionPassCountFromPrompt.mockReturnValue(null);
+
+        const result = await buildCanonicalExecutionEstimate({
+            plugin: {} as never,
+            provider: 'ollama',
+            modelId: 'qwen3-4b',
+            questionText: 'Analyze this manuscript.',
+            scope: 'book',
+            scopeLabel: 'Book 1',
+            manifestEntries: [],
+            vault: {} as never,
+            metadataCache: {} as never
+        });
+
+        expect(result?.noRoomForBookText).toBe(true);
+        expect(result?.expectedPassCount).toBeUndefined();
     });
 });
 

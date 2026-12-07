@@ -1,7 +1,7 @@
 import { TooltipElement } from '../../../tests/mocks/tooltipDom';
 import { describe, expect, it, vi } from 'vitest';
 import { Component, setTooltip } from 'obsidian';
-import { abbreviateLocalModelId, buildLocalFeatureSummary, createLocalLlmModelPills } from './AiLocalLlmModelPills';
+import { abbreviateLocalModelId, buildLocalFeatureLabels, createLocalLlmModelPills } from './AiLocalLlmModelPills';
 import type { LocalLlmCapabilityAssessment } from '../../ai/localLlm/capabilityInference';
 vi.mock('../../../tests/mocks/obsidian.ts', async original => ({
     ...await original<typeof import('obsidian')>(), setTooltip: vi.fn()
@@ -39,7 +39,16 @@ describe('Local LLM model choices', () => {
         expect(pill.attributes.get('role')).toBe('button'); expect(pill.attributes.get('tabindex')).toBe('0');
         expect(p.legend.children).toHaveLength(4);
         expect(setTooltip).toHaveBeenLastCalledWith(pill, expect.stringContaining('Gossamer — ✗ Unlikely to work'), { placement: 'top' });
-        expect(buildLocalFeatureSummary(capability)).toBe('Summary · Pulses (may struggle) · Inquiry (may struggle)'); p.scope.unload();
+        expect(buildLocalFeatureLabels(capability).join(' · ')).toBe('Summary · Pulses (may struggle) · Gossamer (unlikely to work) · Inquiry (may struggle)'); p.scope.unload();
+    });
+    it('names every feature in the summary, since every feature runs on a Local model', () => {
+        // A Tier 2 model such as Qwen3-4B: Inquiry is unlikely to work but still runs.
+        const tier2 = { ...capability, featureSupport: { summary: 'yes', pulses: 'yes', gossamer: 'partial', inquiry: 'no' } } as typeof capability;
+        expect(buildLocalFeatureLabels(tier2).join(' · ')).toBe('Summary · Pulses · Gossamer (may struggle) · Inquiry (unlikely to work)');
+    });
+    it('says Inquiry has no room for book text when the instructions fill the Context window', () => {
+        expect(buildLocalFeatureLabels(capability, { inquiryNoRoomForBookText: true }))
+            .toEqual(['Summary', 'Pulses (may struggle)', 'Gossamer (unlikely to work)', 'Inquiry (no room for book text)']);
     });
     it('selects the full model id by click, Enter, and Space, but ignores other keys', () => {
         const p = setup(); const id = '/models/Example-Model'; p.renderer.render([{ id, capability }], 'another');

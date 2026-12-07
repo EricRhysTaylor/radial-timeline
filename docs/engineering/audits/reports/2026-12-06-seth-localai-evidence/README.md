@@ -161,8 +161,24 @@ installed in the same Obsidian Test copy, and the stored capability declarations
 | `real-model/14-settings-preview-pills-dark.png` | Qwen3-4B validated as Tier 2: Summary, Pulses, Gossamer (may struggle). |
 | `real-model/15-inquiry-ready-no-declarations-*.png` | Inquiry with nothing declared: "Ready — can run". |
 
-The tier pills now only guess how well a feature will go. A Tier 2 model lists no Inquiry pill,
-though Inquiry runs.
+The tier pills now only guess how well a feature will go.
+
+## Eric's three follow-ups (fixed)
+
+Eric, 2026-12-06: "Yes, fix all three." Same Obsidian Test copy, same Qwen3-4B server.
+
+| File | What it shows |
+|---|---|
+| `real-model/40-settings-inquiry-pill-*.png` | 1. Qwen3-4B validated as Tier 2. The preview now lists every feature: Summary · Pulses · Gossamer (may struggle) · Inquiry (unlikely to work). Before, Inquiry was missing. |
+| `real-model/41-inquiry-eta-first-pass-dark.png` | 2. A Local Inquiry starts with "Rough ETA 11-17 minutes. Pass 1 of 14." A 25-second cloud time was saved from another model and is no longer used. Before, the estimate used the last run's time on any model. |
+| `real-model/42-inquiry-eta-after-pass-1-*.png` | 2. After pass 1 (about 2 minutes), the note updates to "Rough ETA 23-35 minutes. Pass 2 of 14." Before, the note kept its first estimate. |
+
+3. When no book text fits beside Inquiry's instructions, Settings now says so instead of a pass
+count: the Local preview's Inquiry pill reads "Inquiry (no room for book text)", the cloud cost
+table reads "Won't run", and the capacity panel reads "Execution: no room for book text beside the
+instructions". Covered by unit tests only. At a 2,048-token Context window the Local server check
+restarts every few seconds (the loop below), so the preview never stays on screen long enough to
+draw its pills. The Inquiry readiness strip at 2,048 tokens did say "no book text fits beside them".
 
 ## Found along the way (not changed here)
 
@@ -172,3 +188,8 @@ second. `ProgressSection.ts` saves the settings every time it draws the completi
 page when `data.json` changes. Each redraw also starts a new Local server check: four model-list
 requests a second while Settings stays open. A Local check started from **Validate Local LLM** in that
 state never shows its result, because the panel that started it is redrawn. This is on `main` too.
+
+Measured again during the follow-ups: with Settings open on the AI tab, the llama.cpp server log
+recorded about 1,184 short generations in 47 minutes, one every 5 to 8 seconds. Each Local check
+ends by redrawing the routing panel (`onSettled` in `AiSection.ts`). What starts the next check
+was not traced.

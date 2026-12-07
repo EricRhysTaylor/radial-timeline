@@ -37,16 +37,27 @@ export function getInquiryTimingSample(
     return { passDurationMs: durationMs / passCount };
 }
 
-/** The saved observation; anything written before schema 2 scaled by input size and is ignored. */
+/** Which model a timing observation belongs to. */
+export function buildTimingModelKey(provider: string | undefined, modelId: string | undefined): string | undefined {
+    return provider && modelId ? `${provider}::${modelId}` : undefined;
+}
+
+/**
+ * The saved observation for this model. Schema 1 scaled by input size and
+ * schema 2 named no model; both are ignored, as is an observation from
+ * another model.
+ */
 export function getLatestTimingEntry(
-    history: { latest?: InquiryTimingHistoryEntry } | undefined
+    history: { latest?: InquiryTimingHistoryEntry } | undefined,
+    modelKey: string | undefined
 ): InquiryTimingHistoryEntry | null {
     const entry: unknown = history?.latest;
     if (!entry || typeof entry !== 'object') return null;
     const candidate = entry as Partial<InquiryTimingHistoryEntry>;
-    if (candidate.schemaVersion !== 2
+    if (candidate.schemaVersion !== 3
         || typeof candidate.passDurationMs !== 'number'
         || !Number.isFinite(candidate.passDurationMs) || candidate.passDurationMs <= 0) return null;
+    if (!modelKey || candidate.modelKey !== modelKey) return null;
     return entry as InquiryTimingHistoryEntry;
 }
 

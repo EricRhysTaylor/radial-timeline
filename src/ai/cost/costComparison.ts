@@ -115,6 +115,7 @@ export interface CostComparisonExecutionEstimate {
     method: TokenEstimateMethod;
     expectedPassCount?: number;
     maxOutputTokens?: number;
+    noRoomForBookText?: boolean;
 }
 
 export interface CostComparisonDeps {
@@ -135,6 +136,10 @@ function passesLabel(count: number): string {
 export async function buildCostComparisonRows(models: CostComparisonModel[], deps: CostComparisonDeps): Promise<CostComparisonRow[]> {
     return Promise.all(models.map(async model => {
         const executionEstimate = await deps.estimateExecution(model.provider, model.modelId);
+        // A run on this model would stop before sending: nothing to price or count.
+        if (executionEstimate?.noRoomForBookText) {
+            return { model, freshText: 'Won\'t run', cachedText: 'Won\'t run', passesText: 'No room for book text' };
+        }
         if (!executionEstimate?.expectedPassCount || !executionEstimate.maxOutputTokens) {
             throw new Error(`Canonical execution estimate unavailable for ${model.modelLabel}.`);
         }

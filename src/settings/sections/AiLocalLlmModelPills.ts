@@ -37,16 +37,23 @@ const buildLocalCapabilityTooltip = (assessment: LocalLlmCapabilityAssessment): 
         `${label} — ${formatLocalCapabilitySymbol(assessment.featureSupport[key])} ${formatLocalCapabilitySupportLabel(assessment.featureSupport[key])}`),
     assessment.explanation
 ].join('\n');
-/** The features this model will likely handle well, for the pills beside it. */
-export const buildLocalFeatureSummary = (assessment: LocalLlmCapabilityAssessment): string => {
-    const parts = LOCAL_FEATURES.flatMap(([key, label]) => {
+/**
+ * Every feature, with how well this model will likely handle it, for the pills
+ * beside it. Every feature runs on a Local model, so none is left out. When no
+ * book text fits beside Inquiry's instructions, Inquiry's label says so.
+ */
+export const buildLocalFeatureLabels = (
+    assessment: LocalLlmCapabilityAssessment,
+    options: { inquiryNoRoomForBookText?: boolean } = {}
+): string[] =>
+    LOCAL_FEATURES.map(([key, label]) => {
+        if (key === 'inquiry' && options.inquiryNoRoomForBookText) return t('ui.aiSection.localInquiryNoRoomPill');
         const support = assessment.featureSupport[key];
-        if (support === 'yes') return [label];
-        if (support === 'partial') return [`${label} (may struggle)`];
-        return [];
+        if (support === 'yes') return label;
+        if (support === 'partial') return `${label} (may struggle)`;
+        return `${label} (unlikely to work)`;
     });
-    return parts.length ? parts.join(' · ') : 'Features may not work';
-};
+
 
 /** Renders model choices; each redraw releases the previous pills' listeners. */
 export function createLocalLlmModelPills(

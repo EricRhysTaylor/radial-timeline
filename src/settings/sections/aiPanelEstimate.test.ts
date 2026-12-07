@@ -129,6 +129,20 @@ describe('aiPanelEstimate — invariants', () => {
             .toContain('ui.aiPanelEstimate.expectedPassesLocal');
     });
 
+    it('says no book text fits instead of a pass count when the instructions fill the budget', () => {
+        // Seen with Qwen3-4B on a small Context window: the run stops before
+        // sending, so "Execution: 1 pass" would promise a run that never happens.
+        const vm = buildPanelViewModel(buildInput({
+            providerCount: { source: 'provider_count', tokens: 140_000 },
+            noRoomForBookText: true
+        }));
+        expect(vm.header.expectedPasses.kind).toBe('no_room');
+        expect(formatExpectedPassesLabel(vm.header.expectedPasses)).toBe('ui.aiPanelEstimate.expectedPassesNoRoom');
+        const processing = vm.sections.find(s => s.title === 'ui.aiPanelEstimate.processingTitle')!;
+        const execLine = processing.items.find(item => item.kind === 'plain_text');
+        expect(execLine?.kind === 'plain_text' ? execLine.text : null).toBe('ui.aiPanelEstimate.executionNoRoom');
+    });
+
     it('overhead row is omitted unless known and positive', () => {
         // Case 1: provider count is exactly equal to local sum → no overhead.
         const localSum = sumLocalEstimateTokens(135_200, 11, 92, 1100, 964);

@@ -3670,6 +3670,9 @@ export class InquiryView extends ItemView {
         const targetY = this.minimap.getPreviewPanelTargetY();
         if (!Number.isFinite(targetY)) return;
         this.previewGroup.setAttribute('transform', `translate(0 ${targetY})`);
+        if (this.minimap.layoutLength !== undefined) {
+            this.previewRunningNote?.setAttribute('x', String(-this.minimap.layoutLength / 2));
+        }
         this.updateResultsFooterPosition(targetY);
     }
 
@@ -3683,6 +3686,7 @@ export class InquiryView extends ItemView {
 
     private updateMinimapPressureGauge(): void {
         const readinessUi = this.buildReadinessUiState();
+        const progress = this.state.isRunning ? this.currentRunProgress : null;
         // While the estimate is pending, reset the gauge — never show stale data.
         // Force reuse state to idle so endcaps aren't painted green from a persisted
         // cache session whose fingerprint hasn't yet been validated against the
@@ -3691,11 +3695,11 @@ export class InquiryView extends ItemView {
         // real estimate to show, and a missing key is calm, not an alert.
         if (readinessUi.pending || this.isInquiryReadOnly()) {
             this.minimap.resetPressureGauge();
+            if (progress) this.minimap.updateExecutionPassSegments(null, progress);
             this.minimap.updateReuseStatus(null);
             return;
         }
-        const basePassPlan = this.getCurrentPassPlan(readinessUi);
-        const passPlan = this.getDisplayedPassPlan(basePassPlan);
+        const passPlan = this.getCurrentPassPlan(readinessUi);
         const styleSource = this.getStyleSource();
         const advancedContext = this.getEffectiveReuseAdvancedContext();
         this.minimap.updatePressureGauge(
@@ -3703,33 +3707,12 @@ export class InquiryView extends ItemView {
             passPlan,
             styleSource,
             advancedContext,
-            this.currentRunProgress,
+            progress,
             this.getRTCorpusEstimate().estimatedTokens,
             (value) => formatTokenEstimate(value),
             balanceTooltipText
         );
         this.updateMinimapReuseStatus();
-    }
-
-    private getDisplayedPassPlan(passPlan: PassPlanResult): PassPlanResult {
-        const progress = this.currentRunProgress;
-        if (!this.state.isRunning || !progress || progress.totalPasses <= 1) {
-            return passPlan;
-        }
-        return {
-            ...passPlan,
-            multiPassExpected: true,
-            recentExactPassCount: progress.totalPasses,
-            displayPassCount: progress.totalPasses,
-            multiPassTriggerReason: this.describeRunningPassPlan(progress)
-        };
-    }
-
-    private describeRunningPassPlan(progress: InquiryRunProgressEvent): string {
-        if (progress.phase === 'finalizing') {
-            return t('ui.inquiryView.finalizingAfterPass', { total: progress.totalPasses });
-        }
-        return t('ui.inquiryView.passInProgress', { current: progress.currentPass, total: progress.totalPasses });
     }
 
     private updateMinimapReuseStatus(): void {
@@ -9249,6 +9232,7 @@ export class InquiryView extends ItemView {
 
     private updateRunningHud(): void {
         const contextLabel = this.state.isRunning ? null : this.buildContextCountdownLabel();
+        this.minimap.updateRunClock(this.state.isRunning ? formatElapsedRunClock(this.currentRunElapsedMs) : '');
         const hasWarmContextCountdown = !this.state.isRunning && !!this.getActiveCacheWindowExpiry();
         const hasLiveContextCountdown = !this.state.isRunning && !!this.getActiveCacheWindowExpiry();
         renderInquiryRunningHud({
@@ -9260,10 +9244,8 @@ export class InquiryView extends ItemView {
             currentRunProgress: this.currentRunProgress,
             formatElapsedRunClock,
             buildRunningStageLabel: this.buildRunningStageLabel.bind(this),
-            engineTimerText: this.state.isRunning
-                ? formatElapsedRunClock(this.currentRunElapsedMs)
-                : (contextLabel ?? ''), // SAFE: no warm-context label — engine timer text renders empty
-            engineTimerVisible: this.state.isRunning || !!contextLabel,
+            engineTimerText: contextLabel ?? '',
+            engineTimerVisible: !!contextLabel,
             engineTimerIconVisible: hasWarmContextCountdown,
             setTextIfChanged: (el, text) => this.setTextIfChanged(el, text, 'hudTextWrites'),
             toggleClassIfChanged: (el, cls, force) => this.toggleClassIfChanged(el, cls, force, 'hudAttrWrites')

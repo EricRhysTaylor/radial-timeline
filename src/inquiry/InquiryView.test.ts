@@ -227,11 +227,8 @@ describe('InquiryView payload accounting', () => {
         expect(viewSource.includes('...this.getVisibleTargetSceneIdsForBook(bookId),')).toBe(true);
     });
 
-    it('uses a single plus for predicted multi-pass and lets CSS own the token-cap endcap fill', () => {
-        const readinessSource = readFileSync(resolve(process.cwd(), 'src/inquiry/services/readiness.ts'), 'utf8');
+    it('lets CSS own the token-cap endcap fill', () => {
         const minimapSource = readFileSync(resolve(process.cwd(), 'src/inquiry/minimap/InquiryMinimapRenderer.ts'), 'utf8');
-        expect(readinessSource.includes("marks: '+'")).toBe(true);
-        expect(readinessSource.includes('const visibleCount = 1;')).toBe(true);
         // Endcap fill is now driven by CSS (over-capacity / warning-capacity
         // classes + the [data-reuse-state] cache-armed rule). The renderer
         // must NOT set an inline `fill` on the endcaps — inline styles beat

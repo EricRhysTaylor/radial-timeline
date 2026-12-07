@@ -226,7 +226,8 @@ export function createInquiryPromptPreviewPanel(args: {
     panel.appendChild(clickTarget);
 
     const runningNote = createSvgText(panel, 'ert-inquiry-preview-running-note ert-hidden', '', 0, -24);
-    runningNote.setAttribute('text-anchor', 'middle');
+    runningNote.setAttribute('text-anchor', 'start');
+    runningNote.setAttribute('dy', '12');
     runningNote.setAttribute('dominant-baseline', 'hanging');
 
     const hero = createSvgText(panel, 'ert-inquiry-preview-hero', '', 0, PREVIEW_PANEL_PADDING_Y);

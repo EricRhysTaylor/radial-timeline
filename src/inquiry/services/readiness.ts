@@ -1,3 +1,6 @@
+import type { InquiryRunProgressEvent } from '../runner/types';
+import type { PassPlanResult } from '../types';
+
 export type InquiryReadinessState = 'ready' | 'large' | 'blocked';
 export type InquiryPressureTone = 'normal' | 'amber' | 'red';
 export type InquiryReadinessCause =
@@ -21,16 +24,6 @@ export interface InquiryReadinessResult {
     pressureTone: InquiryPressureTone;
     exceedsBudget: boolean;
     materiallyExceedsBudget: boolean;
-}
-
-export interface PassIndicatorResult {
-    visible: boolean;
-    marks: string;
-    visibleCount: number;
-    totalPassCount: number | null;
-    extraPassCount: number | null;
-    exactCount: number | null;
-    expectedOnly: boolean;
 }
 
 function toPressureTone(ratio: number): InquiryPressureTone {
@@ -94,53 +87,19 @@ export function evaluateInquiryReadiness(input: EvaluateInquiryReadinessInput): 
     };
 }
 
-export function buildPassIndicator(
-    passCount?: number,
-    multiPassExpected?: boolean,
-    estimatedPassCount?: number
-): PassIndicatorResult {
-    const normalizedPassCount = Number.isFinite(passCount) ? Math.max(0, Math.round(passCount as number)) : 0;
-    if (normalizedPassCount > 1) {
-        const extraPassCount = normalizedPassCount - 1;
-        const visibleCount = Math.min(5, normalizedPassCount);
-        return {
-            visible: true,
-            marks: '+'.repeat(visibleCount),
-            visibleCount,
-            totalPassCount: normalizedPassCount,
-            extraPassCount,
-            exactCount: normalizedPassCount,
-            expectedOnly: false
-        };
-    }
-
-    if (multiPassExpected) {
-        const normalizedEstimate = Number.isFinite(estimatedPassCount)
-            ? Math.max(2, Math.round(estimatedPassCount as number))
-            : 2;
-        const extraPassCount = normalizedEstimate - 1;
-        // Predicted multi-pass is not an exact observed pass count. Keep the
-        // glyph to a single marker so it reads as "multi-pass expected"
-        // instead of implying a confirmed number of passes.
-        const visibleCount = 1;
-        return {
-            visible: true,
-            marks: '+',
-            visibleCount,
-            totalPassCount: normalizedEstimate,
-            extraPassCount,
-            exactCount: null,
-            expectedOnly: true
-        };
-    }
-
-    return {
-        visible: false,
-        marks: '',
-        visibleCount: 0,
-        totalPassCount: null,
-        extraPassCount: null,
-        exactCount: null,
-        expectedOnly: false
-    };
+/** Show individual passes where they fit. For long runs, group adjacent passes. */
+export function buildPassSegments(
+    plan: PassPlanResult | null,
+    progress: InquiryRunProgressEvent | null
+): Array<'queued' | 'active' | 'complete'> {
+    const count = progress?.totalPasses ?? plan?.displayPassCount ?? 0;
+    if (!Number.isSafeInteger(count) || count < (progress ? 1 : 2)) return [];
+    const visibleCount = Math.min(count, 48);
+    const activePass = progress ? progress.currentPass - 1 : -1;
+    return Array.from({ length: visibleCount }, (_, index) => {
+        const end = Math.floor((index + 1) * count / visibleCount);
+        if (progress?.phase === 'finalizing' || end <= activePass) return 'complete';
+        const start = Math.floor(index * count / visibleCount);
+        return activePass >= start ? 'active' : 'queued';
+    });
 }

@@ -5050,6 +5050,8 @@ export const en = {
             minimapLastRunPasses: 'Last run: {{count}} passes',
             minimapEstimatedPasses: 'Est. {{count}} passes',
             minimapMultiplePasses: 'Multiple passes expected',
+            previousMinimapPage: 'Previous minimap page',
+            nextMinimapPage: 'Next minimap page',
             evidenceSummary: 'Summary evidence',
             evidenceFullScene: 'Full Scene evidence',
             evidenceMixed: 'Mixed evidence',

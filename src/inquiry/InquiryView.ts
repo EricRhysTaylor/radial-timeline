@@ -76,6 +76,7 @@ import { renderInquiryBriefingSessionItem } from './briefing/inquiryBriefingRend
 import { HoverPopoverController } from './dom/hoverPopoverController';
 import { anchorPanelNearTrigger } from './dom/panelAnchoring';
 import { createInquiryTitleBar, type InquiryTitleBar } from './dom/inquiryTitleBar';
+import { getDefaultMinimapWidth } from './minimap/inquiryMinimapLayout';
 import { deriveBriefingArtifactClassFlags } from './briefing/briefingArtifactStatus';
 import { DisposableRegistry, clearTrackedTimer } from '../core/disposable';
 import { SceneDossierController } from './render/sceneDossierController';
@@ -482,6 +483,8 @@ export class InquiryView extends ItemView {
     private activeOmnibusModal?: InquiryOmnibusModal;
     private activeCancelRunModal?: InquiryCancelRunModal;
     private readonly minimap = new InquiryMinimapRenderer();
+    private minimapPage = 0;
+    private minimapPageScope?: string;
     private wasRunning = false;
     private zonePromptElements = new Map<InquiryZone, {
         group: SVGGElement;
@@ -961,11 +964,11 @@ export class InquiryView extends ItemView {
                 this.handleRingClick('depth');
             },
             onModeIconClick: () => {
-                if (this.isInquiryGuidanceLockout()) return;
+                if (this.isInquiryGuidanceLockout() || this.isModeIconCovered()) return;
                 this.handleModeIconToggleClick();
             },
             onModeIconEnter: () => {
-                if (this.isInquiryGuidanceLockout() || this.state.isRunning) return;
+                if (this.isInquiryGuidanceLockout() || this.state.isRunning || this.isModeIconCovered()) return;
                 this.setModeIconHoverState(true);
                 this.setHoverText(this.buildModeToggleHoverText());
             },
@@ -975,7 +978,7 @@ export class InquiryView extends ItemView {
                 this.clearHoverText();
             },
             onModeIconKeydown: (event: KeyboardEvent) => {
-                if (this.isInquiryGuidanceLockout()) return;
+                if (this.isInquiryGuidanceLockout() || this.isModeIconCovered()) return;
                 if (event.key !== 'Enter' && event.key !== ' ') return;
                 event.preventDefault();
                 this.handleModeIconToggleClick();
@@ -2923,6 +2926,7 @@ export class InquiryView extends ItemView {
         const iconX = Math.round(-iconSize / 2);
         const viewBoxHalf = MODE_ICON_VIEWBOX / 2;
         const iconGroup = createSvgGroup(parent, 'ert-inquiry-mode-icons', 0, iconOffsetY);
+        parent.insertBefore(iconGroup, parent.querySelector('.ert-inquiry-minimap-ticks'));
 
         const createIcon = (cls: string, paths: string[], rotateDeg = 0): SVGSVGElement => {
             const group = createSvgElement('svg');
@@ -3579,8 +3583,33 @@ export class InquiryView extends ItemView {
 
     private renderMinimapTicks(): void {
         const items = this.getCurrentItems();
-        const result = this.minimap.renderTicks(items, this.state.scope, VIEWBOX_SIZE, this.buildMinimapRenderCallbacks());
+        const scope = this.getCorpusCcScopeLabel();
+        if (this.minimapPageScope !== scope) {
+            this.minimapPageScope = scope;
+            this.minimapPage = 0;
+        }
+        const result = this.minimap.renderTicks(items, this.state.scope, VIEWBOX_SIZE, this.buildMinimapRenderCallbacks(), this.minimapPage);
+        this.minimapPage = result?.page ?? 0;
+        this.updateModeIconOverlap(result?.topTickY);
         this.applyMinimapRenderOutcome(items, result);
+    }
+
+    private isModeIconCovered(): boolean {
+        return this.rootSvg?.classList.contains('is-mode-icon-covered') ?? false;
+    }
+
+    private updateModeIconOverlap(topTickY: number | undefined): void {
+        const hit = this.modeIconToggleHit;
+        if (!hit || !this.rootSvg) return;
+        const hitBottom = MODE_ICON_OFFSET_Y + Number(hit.getAttribute('y')) + Number(hit.getAttribute('height'));
+        const covered = topTickY !== undefined && topTickY < hitBottom;
+        this.rootSvg.classList.toggle('is-mode-icon-covered', covered);
+        hit.setAttribute('tabindex', covered ? '-1' : '0');
+        hit.setAttribute('aria-disabled', covered ? 'true' : 'false');
+        if (covered && this.rootSvg.classList.contains('is-mode-icon-hover')) {
+            this.setModeIconHoverState(false);
+            this.clearHoverText();
+        }
     }
 
     private buildMinimapRenderCallbacks(): Parameters<InquiryMinimapRenderer['renderTicks']>[3] {
@@ -3631,6 +3660,11 @@ export class InquiryView extends ItemView {
             onTickHover: (item, label, fullLabel) => {
                 if (this.state.isRunning) return;
                 this.handleMinimapHover(item, label, fullLabel);
+            },
+            onPageStep: delta => {
+                if (this.state.isRunning) return;
+                this.minimapPage += delta;
+                this.renderMinimapTicks();
             },
             onTickLeave: () => {
                 this.clearHoverText();
@@ -9348,7 +9382,7 @@ export class InquiryView extends ItemView {
             metaOverride,
             hideEmpty: layoutOptions?.hideEmpty,
             isRunning: this.state.isRunning,
-            minimapLayoutLength: this.minimap.layoutLength,
+            minimapLayoutLength: getDefaultMinimapWidth(VIEWBOX_SIZE),
             setBalancedHeroText: this.setBalancedHeroText.bind(this),
             setWrappedSvgText: this.setWrappedSvgText.bind(this),
             onSvgClear: () => {

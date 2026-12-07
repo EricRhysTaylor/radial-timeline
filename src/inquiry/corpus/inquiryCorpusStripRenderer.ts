@@ -1,7 +1,7 @@
 import type { SceneInclusion } from '../../types/settings';
 import { t } from '../../i18n';
 import { addTooltipData, balanceTooltipText } from '../../utils/tooltip';
-import { setAccessibleLabel } from '../../utils/domTooltip';
+import { createInquiryPager, updateInquiryPager, type InquiryPager } from '../dom/inquiryPager';
 import {
     CC_BOTTOM_MARGIN,
     CC_HEADER_ICON_GAP,
@@ -25,13 +25,6 @@ import {
     sizeCorpusPageGlyph
 } from './inquiryCorpusPageGlyph';
 
-type InquiryCorpusPager = {
-    frame: SVGForeignObjectElement;
-    previous: HTMLButtonElement;
-    next: HTMLButtonElement;
-    counter: HTMLSpanElement;
-};
-
 export type InquiryCorpusStripRefs = {
     ccGroup?: SVGGElement;
     ccLabelGroup?: SVGGElement;
@@ -43,7 +36,7 @@ export type InquiryCorpusStripRefs = {
     ccLegendPanel?: SVGGElement;
     ccLabelHint?: SVGGElement;
     ccLabelHintIcon?: SVGUseElement;
-    ccPager?: InquiryCorpusPager;
+    ccPager?: InquiryPager;
     ccClassLabels: CorpusCcHeader[];
     ccSlots: CorpusCcSlot[];
 };
@@ -569,30 +562,13 @@ export function renderInquiryCorpusStrip(args: {
     }
 
     if (layout.pageCount > 1 && !refs.ccPager) {
-        const frame = createSvgElement('foreignObject');
-        frame.classList.add('ert-inquiry-cc-pager-frame');
-        frame.setAttribute('width', '144');
-        frame.setAttribute('height', '44');
-        const controls = args.rootSvg.ownerDocument.win.createDiv({ cls: 'ert-inquiry-cc-pager' });
-        const previous = controls.createEl('button', { text: '‹', attr: { type: 'button' } });
-        const counter = controls.createSpan({ attr: { 'aria-live': 'polite' } });
-        const next = controls.createEl('button', { text: '›', attr: { type: 'button' } });
-        setAccessibleLabel(previous, t('ui.inquiryCorpusStripRenderer.previousPage'));
-        setAccessibleLabel(next, t('ui.inquiryCorpusStripRenderer.nextPage'));
-        previous.addEventListener('click', () => args.onPageStep(-1));
-        next.addEventListener('click', () => args.onPageStep(1));
-        frame.appendChild(controls);
-        refs.ccGroup.appendChild(frame);
-        refs.ccPager = { frame, previous, counter, next };
+        refs.ccPager = createInquiryPager(refs.ccGroup, 'ert-inquiry-cc-pager-frame', {
+            previous: t('ui.inquiryCorpusStripRenderer.previousPage'),
+            next: t('ui.inquiryCorpusStripRenderer.nextPage')
+        }, args.onPageStep);
     }
     if (refs.ccPager) {
-        const { frame, previous, next, counter } = refs.ccPager;
-        frame.classList.toggle('ert-hidden', layout.pageCount <= 1);
-        frame.setAttribute('x', String(stripCenterX - 72));
-        frame.setAttribute('y', String(VIEWBOX_MAX - CC_BOTTOM_MARGIN - layout.top + 3));
-        counter.textContent = t('ui.inquiryCorpusStripRenderer.pageNumber', { current: layout.page + 1, total: layout.pageCount });
-        previous.disabled = layout.page === 0;
-        next.disabled = layout.page + 1 >= layout.pageCount;
+        updateInquiryPager(refs.ccPager, layout.page, layout.pageCount, stripCenterX - 72, VIEWBOX_MAX - CC_BOTTOM_MARGIN - layout.top + 3);
     }
 
     while (refs.ccSlots.length < layout.placements.length) {

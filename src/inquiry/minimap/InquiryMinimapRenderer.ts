@@ -26,6 +26,8 @@ import { addTooltipData, balanceTooltipText } from '../../utils/tooltip';
 import { buildPassSegments } from '../services/readiness';
 import { t } from '../../i18n';
 import { buildMinimapSubsetResult } from '../services/minimapSubset';
+import { createInquiryPager, updateInquiryPager, type InquiryPager } from '../dom/inquiryPager';
+import { buildMinimapTickLayout, getDefaultMinimapWidth, MINIMAP_MAX_ROWS, MINIMAP_TICK_SIZE } from './inquiryMinimapLayout';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -47,7 +49,6 @@ export const MINIMAP_TOKEN_CAP_Y = 7;
 export const MINIMAP_TOKEN_CAP_BAR_HEIGHT = 4;
 export const MINIMAP_TOKEN_CAP_ENDCAP_HEIGHT = 10;
 export const MINIMAP_BACKBONE_ENDCAP_OFFSET_Y = 2;
-export const MINIMAP_EXTRA_WIDTH = 200;
 
 export const SWEEP_RANDOM_CYCLE_MS = 1800;
 export const MIN_PROCESSING_MS = 5000;
@@ -58,7 +59,6 @@ export const BACKBONE_FADE_OUT_MS = 800;
 const PREVIEW_PANEL_MINIMAP_GAP = 60;
 const PREVIEW_PANEL_PADDING_Y = 20;
 const MINIMAP_LUCIDE_VIEWBOX_SIZE = 24;
-const MINIMAP_LUCIDE_24PX_EQUIVALENT_SIZE = 24;
 const MINIMAP_LUCIDE_FILE_BOTTOM_INSET = 2;
 const MINIMAP_BOTTOM_ROW_BACKBONE_EXTRA_GAP = 2;
 
@@ -252,6 +252,7 @@ export class InquiryMinimapRenderer {
     private minimapTicks: SVGGElement[] = [];
     private minimapGroup?: SVGGElement;
     private minimapLayout?: { startX: number; length: number };
+    private tickPager?: InquiryPager;
     private lastTokenCapFillRatio = 0;
 
     // ── Backbone ─────────────────────────────────────────────────────
@@ -311,7 +312,7 @@ export class InquiryMinimapRenderer {
      *  Called once during InquiryView.buildSvg. */
     initElements(parentGroup: SVGGElement, viewboxSize: number): void {
         this.minimapGroup = parentGroup;
-        const baselineLength = (viewboxSize / 2) + MINIMAP_EXTRA_WIDTH;
+        const baselineLength = getDefaultMinimapWidth(viewboxSize);
         const baselineStartX = -(baselineLength / 2);
         this.minimapLayout = { startX: baselineStartX, length: baselineLength };
 
@@ -1146,7 +1147,8 @@ export class InquiryMinimapRenderer {
             includedPaths
         );
 
-        this.minimapTicks.forEach((tick, index) => {
+        this.minimapTicks.forEach(tick => {
+            const index = Number(tick.getAttribute('data-index')) - 1;
             const included = subset.included[index] ?? true;
             tick.classList.toggle('is-excluded', subset.hasSubset && !included);
             tick.classList.toggle('is-included', subset.hasSubset && included);
@@ -1162,10 +1164,9 @@ export class InquiryMinimapRenderer {
     // ── Empty-state styling ─────────────────────────────────────────
 
     applyEmptyStates(wordCounts: number[], emptyMax: number): void {
-        wordCounts.forEach((wordCount, idx) => {
-            const tick = this.minimapTicks[idx];
-            if (!tick) return;
-            const isEmpty = wordCount <= emptyMax;
+        this.minimapTicks.forEach(tick => {
+            const index = Number(tick.getAttribute('data-index')) - 1;
+            const isEmpty = wordCounts[index] <= emptyMax;
             tick.classList.toggle('is-empty', isEmpty);
             tick.setAttribute('data-is-empty', isEmpty ? 'true' : 'false');
             if (isEmpty) {
@@ -1202,52 +1203,51 @@ export class InquiryMinimapRenderer {
             onTickContextMenu: (item: InquiryCorpusItem, event: MouseEvent) => void;
             onTickHover: (item: InquiryCorpusItem, label: string, fullLabel: string) => void;
             onTickLeave: () => void;
-        }
-    ): { tickLayouts: Array<{ x: number; y: number; width: number; height: number; rowIndex: number }>; tickWidth: number } | null {
-        if (!this.minimapTicksEl || !this.minimapLayout || !this.minimapBaseline) return null;
+            onPageStep: (delta: number) => void;
+        },
+        page: number
+    ): {
+        tickLayouts: Array<{ x: number; y: number; width: number; height: number; rowIndex: number }>;
+        tickWidth: number;
+        topTickY: number;
+        page: number;
+    } | null {
+        if (!this.minimapGroup || !this.minimapTicksEl || !this.minimapLayout || !this.minimapBaseline) return null;
         clearSvgChildren(this.minimapTicksEl);
         this.minimapTicks = [];
         this.minimapSweepTicks = [];
         this.pendingSweepLayout = undefined;
 
-        const count = items.length;
-        const length = this.minimapLayout.length;
-        const tickWidth = MINIMAP_LUCIDE_24PX_EQUIVALENT_SIZE;
-        const tickHeight = MINIMAP_LUCIDE_24PX_EQUIVALENT_SIZE;
-        const iconFootprint = tickWidth;
-        const tickGap = 9;
+        const layout = buildMinimapTickLayout(items.length, viewboxSize, page);
+        const { length, rowCount, columnCount } = layout;
+        const visibleItems = items.slice(layout.firstIndex, layout.firstIndex + layout.visibleCount);
+        const tickWidth = MINIMAP_TICK_SIZE;
+        const tickHeight = MINIMAP_TICK_SIZE;
         const capWidth = 2;
         const capHalfWidth = Math.round(capWidth / 2);
-        const edgeScenePadding = iconFootprint;
-        const tickInset = capWidth + (iconFootprint / 2) + 4 + edgeScenePadding;
-        const availableLength = Math.max(0, length - (tickInset * 2));
-        const maxRowWidth = viewboxSize * 0.75;
-        const minStep = iconFootprint + tickGap;
         const isSaga = scope === 'saga';
-        const maxRows = isSaga ? 1 : 4;
-        let rowCount = 1;
-        if (count > 1) {
-            for (let rows = 1; rows <= maxRows; rows += 1) {
-                const columns = Math.ceil(count / rows);
-                const requiredWidth = columns > 1 ? (columns - 1) * minStep : 0;
-                rowCount = rows;
-                if (requiredWidth <= availableLength && (columns * minStep) <= maxRowWidth) {
-                    break;
-                }
-            }
-        }
-        const columnCount = Math.ceil(count / rowCount);
-        const rawColumnStep = columnCount > 1 ? (availableLength / (columnCount - 1)) : 0;
-        const columnStep = columnCount > 1 ? Math.max(1, Math.floor(rawColumnStep)) : 0;
-        const usedLength = columnStep * Math.max(0, columnCount - 1);
-        const extraSpace = Math.max(0, availableLength - usedLength);
-        const startOffset = Math.floor(extraSpace / 2);
         const rowGap = 9;
         const baselineGap = rowGap + MINIMAP_LUCIDE_FILE_BOTTOM_INSET + MINIMAP_BOTTOM_ROW_BACKBONE_EXTRA_GAP;
-        const capHeight = Math.max(30, baselineGap + (tickHeight * rowCount) + (rowGap * Math.max(0, rowCount - 1)) + 8);
+        const topTickY = -(baselineGap + tickHeight * rowCount + rowGap * (rowCount - 1));
+        const capHeight = Math.max(30, -topTickY + 8);
 
-        const baselineStart = Math.round(this.minimapLayout.startX);
-        const baselineEnd = Math.round(this.minimapLayout.startX + length);
+        const baselineStart = -Math.round(length / 2);
+        const baselineEnd = baselineStart + length;
+        if (length !== this.minimapLayout.length && this.minimapStagesGroup) {
+            clearSvgChildren(this.minimapStagesGroup);
+        }
+        this.minimapLayout = { startX: baselineStart, length };
+        this.runClockFrame?.setAttribute('x', String(baselineEnd - 185));
+        if (layout.pageCount > 1 && !this.tickPager) {
+            this.tickPager = createInquiryPager(this.minimapGroup, 'ert-inquiry-minimap-pager-frame', {
+                previous: t('ui.inquiryView.previousMinimapPage'),
+                next: t('ui.inquiryView.nextMinimapPage')
+            }, callbacks.onPageStep);
+        }
+        if (this.tickPager) {
+            const pagerY = -(baselineGap + (tickHeight + rowGap) * MINIMAP_MAX_ROWS + 50);
+            updateInquiryPager(this.tickPager, layout.page, layout.pageCount, baselineStart, pagerY);
+        }
         this.minimapBaseline.setAttribute('x1', String(baselineStart));
         this.minimapBaseline.setAttribute('y1', '0');
         this.minimapBaseline.setAttribute('x2', String(baselineEnd));
@@ -1297,7 +1297,7 @@ export class InquiryMinimapRenderer {
         this.minimapTicksEl.setAttribute('transform', `translate(${baselineStart} 0)`);
         this.renderBackbone(baselineStart, length);
 
-        if (!count) {
+        if (!visibleItems.length) {
             this.minimapBackboneGroup?.setAttribute('display', 'none');
             return null;
         }
@@ -1308,13 +1308,11 @@ export class InquiryMinimapRenderer {
         const targetLetterY = Math.round(tickHeight / 2) + 3;
         const tickLayouts: Array<{ x: number; y: number; width: number; height: number; rowIndex: number }> = [];
 
-        for (let i = 0; i < count; i += 1) {
-            const item = items[i];
-            const rowIndex = Math.min(rowCount - 1, Math.floor(i / columnCount));
-            const colIndex = i - (rowIndex * columnCount);
-            const pos = columnCount > 1
-                ? tickInset + startOffset + (columnStep * colIndex)
-                : tickInset + startOffset + (availableLength / 2);
+        for (let i = 0; i < visibleItems.length; i += 1) {
+            const item = visibleItems[i];
+            const rowIndex = Math.floor(i / columnCount);
+            const colIndex = i % columnCount;
+            const pos = layout.firstCenter + layout.columnStep * colIndex;
             const rowY = -(baselineGap + tickHeight + ((rowCount - 1 - rowIndex) * (tickHeight + rowGap)));
             const x = Math.round(pos - (tickWidth / 2));
             const y = Math.round(rowY);
@@ -1340,7 +1338,7 @@ export class InquiryMinimapRenderer {
             targetLetter.setAttribute('aria-hidden', 'true');
             const label = item.displayLabel;
             const fullLabel = callbacks.getItemTitle(item) || label;
-            tick.setAttribute('data-index', String(i + 1));
+            tick.setAttribute('data-index', String(layout.firstIndex + i + 1));
             tick.setAttribute('data-id', item.id);
             tick.setAttribute('data-label', label);
             tick.setAttribute('data-full-label', fullLabel);
@@ -1369,7 +1367,7 @@ export class InquiryMinimapRenderer {
             tickLayouts.push({ x, y, width: tickWidth, height: tickHeight, rowIndex });
         }
 
-        return { tickLayouts, tickWidth };
+        return { tickLayouts, tickWidth, topTickY, page: layout.page };
     }
 
     // ── Finding states ───────────────────────────────────────────────
@@ -1395,8 +1393,8 @@ export class InquiryMinimapRenderer {
             return;
         }
 
-        this.minimapTicks.forEach((tick, idx) => {
-            const label = tick.getAttribute('data-label') || `T${idx + 1}`;
+        this.minimapTicks.forEach(tick => {
+            const label = tick.getAttribute('data-label') || `T${tick.getAttribute('data-index')}`;
             const finding = findingMap.get(label);
             tick.classList.toggle('is-finding', !!finding);
             tick.classList.toggle('is-target-finding', finding?.role === 'target');

@@ -136,7 +136,7 @@ Eric's standing rules (2026-11-20). They were added after 8.0.5 shipped the Chro
 
 Eric's standing rule (2026-12-06): the forum gets one reply a month, not one per minor release. The decision is in `Command Center/Decisions/2026-12-06 Forum posts once a month.md`. It replaces the rule of 2026-11-21, one reply for every minor and major release. Releasing a version no longer includes a forum step.
 
-- **When:** the Daily brief on the first Monday of each month drafts the reply. If that brief is missed, the next brief that month drafts it. The module is `Command Center/Routines/modules/monthly-forum-reply.md`.
+- **When:** the end of each month. The Daily brief on the last Monday of the month drafts the reply. If that brief is missed, the next brief that month drafts it. (Eric, 2026-12-07: "we're running the forum reply at the end of the month".) The module is `Command Center/Routines/modules/monthly-forum-reply.md`.
 - **What it covers:** every minor and major release since the last reply. Patches are never announced on their own.
 - **A big release** can still get its own reply the day it ships, if Eric asks for one.
 - **Where:** a reply on the plugin's own showcase thread, [Radial Timeline — see your novel's structure at a glance](https://forum.obsidian.md/t/radial-timeline-see-your-novels-structure-at-a-glance/117880), Eric's account ERTaylor. Reply rather than start a new topic: the forum prefers one thread per plugin, and a reply moves the thread back to the top of Share & showcase.

@@ -169,5 +169,26 @@ describe('Local LLM validation action', () => {
         const reopened = drawAiTab(memory, settings); await vi.advanceTimersByTimeAsync(150);
         expect(reopened.options.diagnose).toHaveBeenCalledOnce(); reopened.scope.unload();
     });
+    it('checks again when Context window or Answer limit changes while a check is running', async () => {
+        vi.useFakeTimers();
+        const memory = createLocalCheckMemory(); const settings = { key: 'qwen3-4b|32768' };
+        const p = drawAiTab(memory, settings); const running = deferred<LocalLlmDiagnosticsReport>();
+        p.options.diagnose.mockReturnValueOnce(running.promise);
+        await vi.advanceTimersByTimeAsync(150); expect(p.options.diagnose).toHaveBeenCalledOnce();
+        // The author sets Context window to 2,048 while the first check waits on the server.
+        settings.key = 'qwen3-4b|2048'; p.control.queue();
+        running.resolve(report); await vi.advanceTimersByTimeAsync(0);
+        // The first result was made with 32,768: a redraw now must not take it for the 2,048 result.
+        expect(p.control.isCurrent()).toBe(false);
+        await vi.advanceTimersByTimeAsync(150);
+        expect(p.options.diagnose).toHaveBeenCalledTimes(2); expect(p.control.isCurrent()).toBe(true);
+        // A tab switch during a check, with nothing changed, still adds no check.
+        const q = render(createLocalCheckMemory(), settings); const again = deferred<LocalLlmDiagnosticsReport>();
+        q.options.diagnose.mockReturnValueOnce(again.promise);
+        void q.control.run(); await vi.advanceTimersByTimeAsync(0); q.control.queue();
+        again.resolve(report); await vi.advanceTimersByTimeAsync(200);
+        expect(q.options.diagnose).toHaveBeenCalledOnce(); expect(q.control.isCurrent()).toBe(true);
+        p.scope.unload(); q.scope.unload();
+    });
 
 });

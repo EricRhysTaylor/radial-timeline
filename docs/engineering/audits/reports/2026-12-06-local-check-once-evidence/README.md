@@ -42,7 +42,7 @@ Settings open on the AI tab, nothing touched. Counts from the plugin and from th
 |---|---|---|---|---|
 | `main` (a36bd6c1) | 132 s | 24 | 73 | 10 |
 | This branch | 2 min after opening | 2 (opening) | 0 | 1 (opening) |
-| This branch | 3 min idle | see PR | see PR | see PR |
+| This branch | 4 min 32 s idle, later | 0 | 0 | 0 |
 
 Each real change, one at a time, with the fixed build (server checks before → after):
 
@@ -54,6 +54,7 @@ Each real change, one at a time, with the fixed build (server checks before → 
 | Clicked **Core**, then **AI** | 70 → 71 |
 | Changed **Context window** from 32768 to 2048 | 71 → 72 |
 | Closed Settings, opened Inquiry, opened Settings again | 72 → 73 |
+| Reopened Settings, then changed **Context window** from 2048 to 4096 1.6 s later, while the opening check was still running | 73 → 75: the opening check, then one more for 4096 |
 
 Each count was read 25 to 30 seconds after the check, so a second check would have shown.
 
@@ -71,5 +72,7 @@ Each count was read 25 to 30 seconds after the check, so a second check would ha
   Settings once. That redraw no longer saves and no longer checks the Local model, so it stops there.
 - A redraw still re-reads the cloud provider keys, as it did before. With the loop gone this happens
   only on a real redraw.
+- If Obsidian redraws Settings while the opening check is still running, that check's result is
+  dropped and the redrawn page checks once more. It did not happen in these runs.
 - Each draw of the tab bar registers its click listeners on the plugin, not on the page, so they are
   only released when the plugin unloads. Small; left for the overhead audit after 8.7.0.

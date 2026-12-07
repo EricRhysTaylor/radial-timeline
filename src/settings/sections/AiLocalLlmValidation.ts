@@ -53,6 +53,8 @@ export function renderAiLocalLlmValidation(options: ValidationOptions) {
     let timer: number | null = null;
     let revision = 0;
     let activeRevision = 0;
+    /** The Local settings when the running check started. */
+    let activeKey: string | null = null;
     let rerunRequested = false;
     const clearTimer = (): void => {
         if (timer !== null) window.clearTimeout(timer);
@@ -69,7 +71,9 @@ export function renderAiLocalLlmValidation(options: ValidationOptions) {
 
     function remember(): void {
         Object.assign(memory, {
-            settingsKey: options.getSettingsKey(),
+            // A change made during the check gets its own check next, so this
+            // result is not taken for the new settings in the meantime.
+            settingsKey: rerunRequested ? null : options.getSettingsKey(),
             report: state.report,
             error: state.error,
             lastValidatedAt: state.lastValidatedAt
@@ -90,6 +94,7 @@ export function renderAiLocalLlmValidation(options: ValidationOptions) {
         options.onStateChange();
         const runRevision = revision;
         activeRevision = revision;
+        activeKey = options.getSettingsKey();
         let active = true;
         inFlight = (async () => {
             try {
@@ -131,7 +136,11 @@ export function renderAiLocalLlmValidation(options: ValidationOptions) {
 
     function queue(): void {
         if (disposed || !options.isLocalActive()) return;
-        if (inFlight) { if (revision !== activeRevision) rerunRequested = true; return; }
+        if (inFlight) {
+            // Asked again during a check: check again after it only if something changed.
+            if (revision !== activeRevision || options.getSettingsKey() !== activeKey) rerunRequested = true;
+            return;
+        }
         clearTimer();
         timer = window.setTimeout(() => {
             timer = null;

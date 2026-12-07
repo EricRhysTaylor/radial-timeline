@@ -28,7 +28,7 @@ import { extractTokenUsage } from '../../ai/usage/providerUsage';
 import { readSceneId } from '../../utils/sceneIds';
 import { buildSceneRefIndex, isStableSceneId, normalizeSceneId, normalizeSceneRef } from '../../ai/references/sceneRefNormalizer';
 import { cleanEvidenceBody } from '../utils/evidenceCleaning';
-import { estimateHeuristicInputTokens, estimateTokensFromChars, estimateUncertaintyTokens, type TokenEstimateMethod } from '../../ai/tokens/inputTokenEstimate';
+import { DEFAULT_CHARS_PER_TOKEN, estimateHeuristicInputTokens, estimateUncertaintyTokens, nonAsciiTokenCost, type TokenEstimateMethod } from '../../ai/tokens/inputTokenEstimate';
 import { logCountingForensics } from '../../ai/diagnostics/countingForensics';
 import { buildInquiryJsonSchema, buildInquiryOmnibusJsonSchema } from '../jsonSchema';
 import { buildInquiryPromptParts, INQUIRY_EVIDENCE_HEADING, INQUIRY_ROLE_TEMPLATE_GUARDRAIL } from '../promptScaffold';
@@ -42,6 +42,75 @@ const BOOK_FOLDER_REGEX = /^Book\s+(\d+)/i;
 
 /** Where multi-pass splits a prompt: its evidence starts on the line after this. */
 const EVIDENCE_MARKER = `\n${INQUIRY_EVIDENCE_HEADING}\n`;
+
+/** The prompt before the evidence heading, and the book text after it. */
+function splitEvidencePrompt(userPrompt: string): { prefix: string; evidence: string } | null {
+    const splitAt = userPrompt.indexOf(EVIDENCE_MARKER);
+    if (splitAt < 0) return null;
+    const evidence = userPrompt.slice(splitAt + EVIDENCE_MARKER.length).trim();
+    if (!evidence) return null;
+    return { prefix: userPrompt.slice(0, splitAt + EVIDENCE_MARKER.length), evidence };
+}
+
+/** Smallest chunk of book text worth a pass. */
+const MIN_CHUNK_TOKENS = 1200;
+
+/**
+ * Book text one chunk request can carry: the safe input budget, less what
+ * every pass sends besides the book, less headroom.
+ */
+function chunkRoomTokens(safeInputTokens: number, overheadTokens: number): number {
+    const headroomTokens = Math.max(1500, Math.floor(safeInputTokens * 0.15));
+    return safeInputTokens - overheadTokens - headroomTokens;
+}
+
+/**
+ * What to change when a run's input budget is too small. A Local author sets
+ * the budget in Settings; a cloud author picks a larger model.
+ */
+function budgetAdvice(provider: string): string {
+    return provider === 'ollama'
+        ? 'Raise Context window or lower Answer limit in Settings → AI → Local LLM Configuration.'
+        : 'Pick a model with a larger context window in Settings → AI.';
+}
+
+/**
+ * Cuts text into pieces that each measure at most `budgetTokens` by the
+ * request guard's count (estimateHeuristicInputTokens: ASCII at four
+ * characters a token, rounded up; any other character by its UTF-8 bytes).
+ * A cut lands on the last space of a piece when there is one.
+ */
+function sliceToTokenBudget(text: string, budgetTokens: number): string[] {
+    const budget = Math.max(1, Math.floor(budgetTokens));
+    const pieces: string[] = [];
+    let start = 0;
+    let ascii = 0;
+    let bytes = 0;
+    let lastSpace = -1;
+    let i = 0;
+    while (i < text.length) {
+        const codePoint = text.codePointAt(i) ?? 0; // SAFE: i < text.length, so codePointAt always returns a number
+        const width = codePoint > 0xffff ? 2 : 1;
+        const nextAscii = ascii + (codePoint <= 0x7f ? 1 : 0);
+        const nextBytes = bytes + nonAsciiTokenCost(codePoint);
+        if (i > start && Math.ceil(nextAscii / DEFAULT_CHARS_PER_TOKEN) + nextBytes > budget) {
+            const cut = lastSpace > start ? lastSpace + 1 : i;
+            pieces.push(text.slice(start, cut));
+            start = cut;
+            i = cut;
+            ascii = 0;
+            bytes = 0;
+            lastSpace = -1;
+            continue;
+        }
+        ascii = nextAscii;
+        bytes = nextBytes;
+        if (codePoint === 0x20) lastSpace = i;
+        i += width;
+    }
+    if (start < text.length) pieces.push(text.slice(start));
+    return pieces;
+}
 
 /**
  * Corpus entries in path order (UTF-16 code units, as the default sort
@@ -196,6 +265,8 @@ type MultiPassExecutionResult =
         ok: false;
         failureStage: 'preflight' | 'chunk_execution' | 'synthesis';
         failureReason: string;
+        /** What went wrong, for the author's screen; failureReason goes to the log. */
+        authorMessage?: string;
         tokenUsageKnown: boolean;
         tokenUsageScope?: InquiryTokenUsageScope;
         usage?: InquiryRunTrace['usage'];
@@ -614,8 +685,10 @@ export class InquiryRunnerService implements InquiryRunner {
         options?: {
             estimatedInputTokens?: number;
             safeInputTokens?: number;
+            /** Counted in every pass, so part of the least a pass can cost. */
+            systemPrompt?: string;
         }
-    ): number {
+    ): number | null {
         // As a run decides (decideExecutionPlan): one pass unless the input
         // overflows the safe budget. The chunk plan always splits at least in
         // two, so it only counts passes for a prompt that would be split.
@@ -624,14 +697,30 @@ export class InquiryRunnerService implements InquiryRunner {
         const overflows = typeof estimated === 'number' && typeof safe === 'number'
             && Number.isFinite(estimated) && Number.isFinite(safe) && safe > 0 && estimated > safe;
         if (!overflows) return 1;
+        // A forecast, and a minimum: the run may add passes to combine
+        // results that together exceed the budget. What each pass sends
+        // besides the book is the whole request less its book text, so the
+        // role, guardrail and output instructions count as they do in a run.
+        // A provider may count the book text lower than the plugin does (one
+        // token a character for Japanese, where the plugin counts the bytes),
+        // so never count less than the system prompt and instructions themselves.
+        const split = splitEvidencePrompt(userPrompt);
         const chunkPlan = this.buildEvidenceChunkPrompts(userPrompt, {
             maxChunkTokens: 12000,
             estimatedInputTokens: estimated,
-            safeInputTokens: safe
+            safeInputTokens: safe,
+            overheadTokens: split
+                ? Math.max(
+                    estimateHeuristicInputTokens({ systemPrompt: options?.systemPrompt, userPrompt: split.prefix }),
+                    estimated - estimateHeuristicInputTokens({ userPrompt: split.evidence })
+                )
+                : undefined
         });
-        const chunkCount = chunkPlan ? chunkPlan.prompts.length : 0;
-        if (chunkCount <= 1) return 1;
-        return chunkCount + 1;
+        // No plan: the instructions leave no room for book text, and the run
+        // stops before sending. Give no pass count rather than "one pass".
+        if (!chunkPlan) return null;
+        if (chunkPlan.prompts.length <= 1) return 1;
+        return chunkPlan.prompts.length + 1;
     }
 
     private async buildEvidenceBlocks(input: InquiryRunSubject): Promise<EvidenceBlock[]> {
@@ -1159,7 +1248,8 @@ export class InquiryRunnerService implements InquiryRunner {
                 multiPass.failureStage,
                 multiPass.tokenUsageKnown,
                 multiPass.usage,
-                multiPass.tokenUsageScope
+                multiPass.tokenUsageScope,
+                multiPass.authorMessage
             );
         }
 
@@ -1198,7 +1288,10 @@ export class InquiryRunnerService implements InquiryRunner {
 
         // Inquiry specialization: if the response STILL truncates even at the
         // full output ceiling, the findings genuinely exceed one response —
-        // package and synthesize across chunks.
+        // package and synthesize across chunks. A Local answer cut off at the
+        // author's Answer limit ('answer_limit') is not split: every chunk
+        // gets the same limit, and a reasoning model spends it thinking, so
+        // the run stops and tells the author to raise Answer limit instead.
         if (run.aiReason === 'truncated') {
             {
                 const multiPass = await this.runChunkedInquiry(aiClient, {
@@ -1226,7 +1319,8 @@ export class InquiryRunnerService implements InquiryRunner {
                         multiPass.failureStage,
                         multiPass.tokenUsageKnown,
                         multiPass.usage,
-                        multiPass.tokenUsageScope
+                        multiPass.tokenUsageScope,
+                        multiPass.authorMessage
                     );
                 }
             }
@@ -1511,7 +1605,8 @@ export class InquiryRunnerService implements InquiryRunner {
         failureStage: InquiryFailureStage,
         tokenUsageKnown: boolean,
         usage?: InquiryRunTrace['usage'],
-        tokenUsageScope?: InquiryTokenUsageScope
+        tokenUsageScope?: InquiryTokenUsageScope,
+        authorMessage?: string
     ): ProviderResult {
         const stageLabel = failureStage === 'chunk_execution'
             ? t('ui.inquiryRunnerService.stageChunkExecution')
@@ -1529,7 +1624,9 @@ export class InquiryRunnerService implements InquiryRunner {
             aiModelResolved: ai.modelId,
             aiStatus: 'rejected',
             aiReason: 'multi_pass_failed',
-            error: t('inquiry.runner.multiPassFailureGeneric', { stageLabel }),
+            error: authorMessage
+                ? t('inquiry.runner.multiPassFailureWithReason', { stageLabel, reason: authorMessage })
+                : t('inquiry.runner.multiPassFailureGeneric', { stageLabel }),
             executionPassCount: 1,
             multiPassTriggerReason: reason,
             executionState: 'multi_pass_failed',
@@ -1633,10 +1730,50 @@ export class InquiryRunnerService implements InquiryRunner {
             };
         }
     ): Promise<MultiPassExecutionResult> {
+        // What one pass sends besides its book text, counted by the same
+        // estimate the request guard applies to the composed request (system
+        // prompt, role template, instructions, schema, question). Chunks and
+        // the summary are sized against it.
+        const safeInputTokens = options.executionPrecheck?.safeInputTokens;
+        const split = splitEvidencePrompt(options.userPrompt);
+        let passOverheadTokens: number | undefined;
+        if (split && typeof safeInputTokens === 'number' && Number.isFinite(safeInputTokens) && safeInputTokens > 0) {
+            const overheadEstimate = await this.prepareInquiryRunEstimate(aiClient, {
+                task: 'MeasurePassOverhead',
+                systemPrompt: options.systemPrompt,
+                userPrompt: split.prefix,
+                userQuestion: options.userQuestion,
+                ai: options.ai,
+                jsonSchema: options.jsonSchema,
+                temperature: options.temperature,
+                maxTokens: options.maxTokens
+            });
+            if (!overheadEstimate) {
+                return {
+                    ok: false,
+                    failureStage: 'preflight',
+                    failureReason: 'The size of one analysis pass could not be measured.',
+                    authorMessage: 'No pass was sent: the size of one pass could not be measured. Open Inquiry Log for details.',
+                    tokenUsageKnown: false
+                };
+            }
+            passOverheadTokens = overheadEstimate.tokenEstimateInput;
+            if (chunkRoomTokens(safeInputTokens, passOverheadTokens) < MIN_CHUNK_TOKENS) {
+                const noRoom = `The model's input budget (${safeInputTokens} tokens) leaves no room for book text: the question and instructions alone take ${passOverheadTokens}. ${budgetAdvice(options.ai.provider)}`;
+                return {
+                    ok: false,
+                    failureStage: 'preflight',
+                    failureReason: noRoom,
+                    authorMessage: noRoom,
+                    tokenUsageKnown: false
+                };
+            }
+        }
         const chunkPlan = this.buildEvidenceChunkPrompts(options.userPrompt, {
             maxChunkTokens: 12000,
             estimatedInputTokens: options.executionPrecheck?.inputTokens,
-            safeInputTokens: options.executionPrecheck?.safeInputTokens
+            safeInputTokens,
+            overheadTokens: passOverheadTokens
         });
         if (!chunkPlan || chunkPlan.prompts.length <= 1) {
             console.warn('[Inquiry] Chunked execution aborted: evidence could not be split into multiple chunks.');
@@ -1649,7 +1786,7 @@ export class InquiryRunnerService implements InquiryRunner {
         }
 
         const chunkOutputs: string[] = [];
-        const totalPasses = chunkPlan.prompts.length + 1;
+        let totalPasses = chunkPlan.prompts.length + 1;
         const usageAccumulator = this.createUsageAccumulator(totalPasses);
         const sceneRefLedger = this.buildSceneRefLedger(options.evidenceBlocks);
         for (let i = 0; i < chunkPlan.prompts.length; i += 1) {
@@ -1694,6 +1831,7 @@ export class InquiryRunnerService implements InquiryRunner {
                     ok: false,
                     failureStage: 'chunk_execution',
                     failureReason,
+                    authorMessage: chunkRun.error,
                     tokenUsageKnown: usageSummary.tokenUsageKnown,
                     tokenUsageScope: usageSummary.tokenUsageScope,
                     usage: usageSummary.usage
@@ -1729,14 +1867,106 @@ export class InquiryRunnerService implements InquiryRunner {
             };
         }
         const prefix = options.userPrompt.slice(0, splitAt + EVIDENCE_MARKER.length);
-        const synthesisEvidence = [
+        const synthesisEvidence = (results: string[]): string => [
             sceneRefLedger.synthesisBlock,
-            chunkOutputs
+            results
                 .map((output, index) => `## Pass ${index + 1} result\n${output}`)
                 .join('\n\n')
         ]
             .filter(Boolean)
             .join('\n\n');
+        const buildSynthesisPrompt = (results: string[]): string => `${prefix}${synthesisEvidence(results)}`;
+
+        // The summary request must fit the same input budget as each chunk.
+        // When the pass results together are too long (a small context with a
+        // large Answer limit), combine them in groups that fit, round by round,
+        // and summarize what remains. Results that fit go straight through.
+        // Strictly under the budget: the request carries a newline between the
+        // instructions and the results that the overhead count leaves out.
+        const fitsOneRequest = (results: string[]): boolean => passOverheadTokens === undefined
+            || typeof safeInputTokens !== 'number'
+            || passOverheadTokens + estimateHeuristicInputTokens({ userPrompt: synthesisEvidence(results) }) < safeInputTokens;
+        const cannotSummarize = (reason: string): MultiPassExecutionResult => {
+            const usageSummary = this.finalizeUsageAccumulator(usageAccumulator);
+            return {
+                ok: false,
+                failureStage: 'synthesis',
+                failureReason: `[Inquiry] ${reason} ${budgetAdvice(options.ai.provider)}`,
+                authorMessage: `${reason} ${budgetAdvice(options.ai.provider)}`,
+                tokenUsageKnown: usageSummary.tokenUsageKnown,
+                tokenUsageScope: usageSummary.tokenUsageScope,
+                usage: usageSummary.usage
+            };
+        };
+        let results = chunkOutputs;
+        let currentPass = chunkPlan.prompts.length;
+        while (!fitsOneRequest(results)) {
+            // A result too long on its own can never be summarized: stop now,
+            // before paying for passes that combine the others.
+            if (results.some(output => !fitsOneRequest([output]))) {
+                return cannotSummarize(`One pass result is too long to summarize within the model's ${safeInputTokens}-token input budget.`);
+            }
+            const groups: string[][] = [];
+            for (const output of results) {
+                const last = groups[groups.length - 1];
+                if (last && fitsOneRequest([...last, output])) last.push(output);
+                else groups.push([output]);
+            }
+            if (groups.every(group => group.length === 1)) {
+                return cannotSummarize(`Pass results cannot be combined: no result fits in one request with the next one, within the model's ${safeInputTokens}-token input budget.`);
+            }
+            totalPasses += groups.filter(group => group.length > 1).length;
+            usageAccumulator.totalPasses = totalPasses;
+            const combined: string[] = [];
+            for (const group of groups) {
+                if (group.length === 1) {
+                    combined.push(group[0]);
+                    continue;
+                }
+                this.throwIfAborted(options.executionOptions?.shouldAbort);
+                currentPass += 1;
+                options.executionOptions?.onProgress?.({
+                    phase: 'synthesis',
+                    currentPass,
+                    totalPasses,
+                    chunkTotal: chunkPlan.prompts.length,
+                    detail: t('ui.inquiryRunnerService.waitingForPass', { current: currentPass, total: totalPasses })
+                });
+                const combineRun = await this.runInquiryRequest(aiClient, {
+                    task: `CombinePassResults${currentPass}`,
+                    systemPrompt: options.systemPrompt,
+                    userPrompt: buildSynthesisPrompt(group),
+                    userQuestion: options.userQuestion,
+                    ai: options.ai,
+                    jsonSchema: options.jsonSchema,
+                    temperature: options.temperature,
+                    maxTokens: options.maxTokens,
+                    shouldAbort: options.executionOptions?.shouldAbort,
+                    forceFreshRun: options.executionOptions?.forceFreshRun
+                });
+                this.recordUsage(usageAccumulator, this.extractUsage(options.ai.provider, combineRun.responseData), 'chunk');
+                this.throwIfAborted(options.executionOptions?.shouldAbort);
+                if (combineRun.aiStatus !== 'success' || !combineRun.content) {
+                    const failureReason = `[Inquiry] Combining ${group.length} pass results failed (pass ${currentPass} of ${totalPasses}):`
+                        + ` status=${combineRun.aiStatus}`
+                        + (combineRun.aiReason ? `, reason=${combineRun.aiReason}` : '')
+                        + (combineRun.error ? `, error=${combineRun.error}` : '');
+                    console.warn(failureReason);
+                    const usageSummary = this.finalizeUsageAccumulator(usageAccumulator);
+                    return {
+                        ok: false,
+                        failureStage: 'synthesis',
+                        failureReason,
+                        authorMessage: combineRun.error,
+                        tokenUsageKnown: usageSummary.tokenUsageKnown,
+                        tokenUsageScope: usageSummary.tokenUsageScope,
+                        usage: usageSummary.usage
+                    };
+                }
+                combined.push(combineRun.content);
+            }
+            results = combined;
+        }
 
         this.throwIfAborted(options.executionOptions?.shouldAbort);
         options.executionOptions?.onProgress?.({
@@ -1749,7 +1979,7 @@ export class InquiryRunnerService implements InquiryRunner {
         let synthesisRun = await this.runInquiryRequest(aiClient, {
             task: 'SynthesizeChunkAnalyses',
             systemPrompt: options.systemPrompt,
-            userPrompt: `${prefix}${synthesisEvidence}`,
+            userPrompt: buildSynthesisPrompt(results),
             userQuestion: options.userQuestion,
             ai: options.ai,
             jsonSchema: options.jsonSchema,
@@ -1771,6 +2001,7 @@ export class InquiryRunnerService implements InquiryRunner {
                 ok: false,
                 failureStage: 'synthesis',
                 failureReason,
+                authorMessage: synthesisRun.error,
                 tokenUsageKnown: usageSummary.tokenUsageKnown,
                 tokenUsageScope: usageSummary.tokenUsageScope,
                 usage: usageSummary.usage
@@ -1806,28 +2037,37 @@ export class InquiryRunnerService implements InquiryRunner {
             maxChunkTokens: number;
             estimatedInputTokens?: number;
             safeInputTokens?: number;
+            /**
+             * Everything one pass sends besides its book text, counted by the
+             * request guard: system prompt, role template, instructions,
+             * schema, question and the prompt before the evidence heading.
+             */
+            overheadTokens?: number;
         }
     ): ChunkPromptPlan | null {
-        const splitAt = userPrompt.indexOf(EVIDENCE_MARKER);
-        if (splitAt < 0) return null;
-        const prefix = userPrompt.slice(0, splitAt + EVIDENCE_MARKER.length);
-        const evidence = userPrompt.slice(splitAt + EVIDENCE_MARKER.length).trim();
-        if (!evidence) return null;
+        const split = splitEvidencePrompt(userPrompt);
+        if (!split) return null;
+        const { prefix, evidence } = split;
 
+        // Chunks are measured as the request guard measures a pass
+        // (estimateHeuristicInputTokens): curly quotes and dashes count by
+        // their UTF-8 bytes. A chars/4 measure let a chunk pass here and
+        // fail the guard.
+        const measure = (text: string): number => estimateHeuristicInputTokens({ userPrompt: text });
         const maxChunkTokens = this.resolveChunkTokenBudget({
             defaultChunkTokens: options.maxChunkTokens,
             estimatedInputTokens: options.estimatedInputTokens,
             safeInputTokens: options.safeInputTokens,
-            prefixChars: prefix.length,
-            evidenceChars: evidence.length
+            overheadTokens: options.overheadTokens ?? measure(prefix),
+            evidenceTokens: measure(evidence)
         });
-        const maxChars = Math.max(1200, maxChunkTokens * 4);
+        if (maxChunkTokens === null) return null;
+        const maxChars = Math.max(1200, maxChunkTokens * DEFAULT_CHARS_PER_TOKEN);
 
         // Cascade through splitting strategies until we get multiple sections,
-        // then fall back to character-bounded hard-chop. The chunker must
-        // produce >= 2 chunks when the multi-pass fallback calls it — even
-        // if the evidence has no `## `-heading structure or paragraph breaks
-        // for it to lean on.
+        // then fall back to a hard chop. The chunker must produce >= 2 chunks
+        // when the multi-pass fallback calls it — even if the evidence has no
+        // `## `-heading structure or paragraph breaks for it to lean on.
         let sections: string[] = [evidence];
         for (const splitter of [/\n\n(?=##\s)/g, /\n{2,}/g]) {
             if (sections.length > 1) break;
@@ -1835,52 +2075,56 @@ export class InquiryRunnerService implements InquiryRunner {
             if (candidate.length > 1) sections = candidate;
         }
         if (sections.length <= 1) {
-            // Last resort: hard-chop by character count so multi-pass can
-            // proceed when the evidence is one giant unbroken blob. The
-            // resulting chunks are uglier than heading/paragraph splits but
-            // ship the run instead of failing preflight.
-            const sliceSize = Math.max(1200, Math.floor(maxChars * 0.9));
-            sections = [];
-            for (let i = 0; i < evidence.length; i += sliceSize) {
-                sections.push(evidence.slice(i, i + sliceSize));
-            }
+            // Last resort: hard-chop so multi-pass can proceed when the
+            // evidence is one giant unbroken blob. The resulting chunks are
+            // uglier than heading/paragraph splits but ship the run instead
+            // of failing preflight.
+            sections = sliceToTokenBudget(evidence, Math.max(300, Math.floor(maxChunkTokens * 0.9)));
         }
         if (!sections.length) return null;
 
+        const separatorTokens = measure('\n\n');
         const chunks: string[] = [];
         let current = '';
+        let currentTokens = 0;
 
         const pushChunk = (text: string): void => {
             const trimmed = text.trim();
             if (trimmed.length > 0) chunks.push(trimmed);
         };
 
-        const pushSection = (section: string): void => {
-            const candidate = current ? `${current}\n\n${section}` : section;
-            if (candidate.length <= maxChars) {
-                current = candidate;
-                return;
-            }
-            if (current) {
+        // Token counts add up section by section; each part rounds up, so the
+        // sum never undercounts the joined chunk.
+        const append = (piece: string, pieceTokens: number): void => {
+            const candidateTokens = current ? currentTokens + separatorTokens + pieceTokens : pieceTokens;
+            if (current && candidateTokens > maxChunkTokens) {
                 pushChunk(current);
-                current = '';
-            }
-            if (section.length <= maxChars) {
-                current = section;
+                current = piece;
+                currentTokens = pieceTokens;
                 return;
             }
-            const paragraphs = section.split(/\n{2,}/g).filter(Boolean);
-            let subCurrent = '';
-            paragraphs.forEach(paragraph => {
-                const subCandidate = subCurrent ? `${subCurrent}\n\n${paragraph}` : paragraph;
-                if (subCandidate.length <= maxChars) {
-                    subCurrent = subCandidate;
-                } else {
-                    pushChunk(subCurrent || paragraph.slice(0, maxChars));
-                    subCurrent = paragraph.length > maxChars ? paragraph.slice(0, maxChars) : paragraph;
+            current = current ? `${current}\n\n${piece}` : piece;
+            currentTokens = candidateTokens;
+        };
+
+        const pushSection = (section: string): void => {
+            const sectionTokens = measure(section);
+            if (sectionTokens <= maxChunkTokens) {
+                append(section, sectionTokens);
+                return;
+            }
+            // Too long for one pass: split by paragraph, and cut a paragraph
+            // that is itself too long into pieces. Nothing is dropped.
+            for (const paragraph of section.split(/\n{2,}/g).filter(Boolean)) {
+                const paragraphTokens = measure(paragraph);
+                if (paragraphTokens <= maxChunkTokens) {
+                    append(paragraph, paragraphTokens);
+                    continue;
                 }
-            });
-            if (subCurrent) pushChunk(subCurrent);
+                for (const piece of sliceToTokenBudget(paragraph, maxChunkTokens)) {
+                    append(piece, measure(piece));
+                }
+            }
         };
 
         sections.forEach(pushSection);
@@ -1910,31 +2154,36 @@ export class InquiryRunnerService implements InquiryRunner {
         defaultChunkTokens: number;
         estimatedInputTokens?: number;
         safeInputTokens?: number;
-        prefixChars: number;
-        evidenceChars: number;
-    }): number {
-        const defaultChunkTokens = Math.max(1200, Math.floor(params.defaultChunkTokens));
+        /** Everything a pass sends besides its evidence, measured as the guard measures it. */
+        overheadTokens: number;
+        evidenceTokens: number;
+    }): number | null {
+        const defaultChunkTokens = Math.max(MIN_CHUNK_TOKENS, Math.floor(params.defaultChunkTokens));
         const safeInputTokens = Number.isFinite(params.safeInputTokens)
             ? Math.max(0, Math.floor(params.safeInputTokens as number))
             : 0;
         if (safeInputTokens <= 0) return defaultChunkTokens;
 
-        const evidenceTokens = Math.max(1, estimateTokensFromChars(params.evidenceChars));
-        const prefixTokens = Math.max(1, estimateTokensFromChars(params.prefixChars));
-        const headroomTokens = Math.max(1500, Math.floor(safeInputTokens * 0.15));
-        const safeEvidenceBudget = Math.max(1200, safeInputTokens - prefixTokens - headroomTokens);
-        let targetChunkTokens = Math.max(defaultChunkTokens, safeEvidenceBudget);
+        const evidenceTokens = Math.max(1, params.evidenceTokens);
+        const overheadTokens = Math.max(1, params.overheadTokens);
+        // A known budget is the limit. The default chunk size applies only
+        // when there is none: raising a small budget (a 32k-context Local
+        // model) made passes the guard then refused. Too little room for a
+        // useful chunk is no plan at all; the caller says why.
+        const roomTokens = chunkRoomTokens(safeInputTokens, overheadTokens);
+        if (roomTokens < MIN_CHUNK_TOKENS) return null;
+        let targetChunkTokens = roomTokens;
 
         const estimatedInputTokens = Number.isFinite(params.estimatedInputTokens)
             ? Math.max(0, Math.floor(params.estimatedInputTokens as number))
             : 0;
         if (estimatedInputTokens > 0) {
             const targetPasses = Math.max(2, Math.ceil(estimatedInputTokens / safeInputTokens));
-            const targetPerPassEvidence = Math.max(1200, Math.ceil(evidenceTokens / targetPasses));
+            const targetPerPassEvidence = Math.max(MIN_CHUNK_TOKENS, Math.ceil(evidenceTokens / targetPasses));
             targetChunkTokens = Math.min(targetChunkTokens, targetPerPassEvidence);
         }
 
-        return Math.max(1200, Math.min(120000, targetChunkTokens));
+        return Math.min(120000, targetChunkTokens);
     }
 
     private isChunkDebugEnabled(): boolean {

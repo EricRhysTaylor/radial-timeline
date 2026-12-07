@@ -38,8 +38,8 @@ describe('Local LLM model choices', () => {
         expect(p.list.children.find(child => child.id === pill.attributes.get('aria-labelledby'))?.textContent).toContain(id);
         expect(pill.attributes.get('role')).toBe('button'); expect(pill.attributes.get('tabindex')).toBe('0');
         expect(p.legend.children).toHaveLength(4);
-        expect(setTooltip).toHaveBeenLastCalledWith(pill, expect.stringContaining('Gossamer — ✗ Not supported'), { placement: 'top' });
-        expect(buildLocalFeatureSummary(capability)).toBe('Summary · Pulses (limited) · Inquiry (possibly eligible)'); p.scope.unload();
+        expect(setTooltip).toHaveBeenLastCalledWith(pill, expect.stringContaining('Gossamer — ✗ Unlikely to work'), { placement: 'top' });
+        expect(buildLocalFeatureSummary(capability)).toBe('Summary · Pulses (may struggle) · Inquiry (may struggle)'); p.scope.unload();
     });
     it('selects the full model id by click, Enter, and Space, but ignores other keys', () => {
         const p = setup(); const id = '/models/Example-Model'; p.renderer.render([{ id, capability }], 'another');

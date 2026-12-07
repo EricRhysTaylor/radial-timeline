@@ -157,26 +157,25 @@ describe('resolveInquiryEngine', () => {
             expect(resolved.maxOutput).toBe(32000);
         });
 
-        it('blocks a Local model missing a capability and names it', () => {
-            const resolved = resolveInquiryEngine(
-                localPlugin(['reasoningStrong', 'longContext']),
-                BUILTIN_MODELS
-            );
+        // Eric, 2026-12-06: every feature may run on a Local model.
+        it('runs a Local model with no Model capabilities declared', () => {
+            const resolved = resolveInquiryEngine(localPlugin([]), BUILTIN_MODELS);
 
-            expect(resolved.blocked).toBe(true);
-            expect(resolved.modelLabel).toBe('qwen3-235b-a22b-thinking');
-            expect(resolved.blockReason).toContain('High output ceiling');
-            expect(resolved.blockReason).not.toContain('Extended reasoning');
-            expect(resolved.blockReason).toContain('Model capabilities');
+            expect(resolved.blocked).toBeUndefined();
+            expect(resolved.blockReason).toBeUndefined();
+            expect(resolved.modelId).toBe('qwen3-235b-a22b-thinking');
+            expect(resolved.contextWindow).toBe(131072);
+            expect(resolved.maxOutput).toBe(32000);
         });
 
-        it('does not carry one model\'s declarations to another model on the same server', () => {
-            const plugin = localPlugin(['reasoningStrong', 'longContext', 'highOutputCap']);
+        it('runs a small Local model too', () => {
+            const plugin = localPlugin([]);
             plugin.settings.aiSettings.localLlm.defaultModelId = 'llama3.2:3b';
 
             const resolved = resolveInquiryEngine(plugin, BUILTIN_MODELS);
 
-            expect(resolved.blocked).toBe(true);
+            expect(resolved.blocked).toBeUndefined();
+            expect(resolved.modelId).toBe('llama3.2:3b');
         });
     });
 });

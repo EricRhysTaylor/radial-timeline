@@ -4,7 +4,7 @@ import { getCredential } from '../credentials/credentials';
 import { getLocalLlmBackend } from './backends';
 import { getCanonicalLocalLlmSettings, getDeclaredAnswerLimitForActiveModel, LOCAL_LLM_BACKEND_LABELS, resolveLocalLlmModelInfoFor } from './settings';
 import { resolveLocalOutputTokens } from '../caps/computeCaps';
-import { runStructuredJsonPipeline } from './structuredJson';
+import { runStructuredJsonPipeline, stoppedAtAnswerLimit } from './structuredJson';
 import { primeLocalLlmAvailability, probeLocalLlmServer } from './availability';
 import type { LocalLlmJsonMode, LocalLlmSettings } from '../types';
 
@@ -28,6 +28,8 @@ export function getLocalLlmDiagnosticTimeoutMs(configuredTimeoutMs: number): num
 export interface LocalLlmDiagnosticCheck {
     ok: boolean;
     message: string;
+    /** The server answered, but with nothing, or cut off at the token limit. */
+    noAnswer?: boolean;
 }
 
 export interface LocalLlmDiagnosticsReport {
@@ -179,7 +181,9 @@ export async function runLocalLlmDiagnostics(
         ? { ok: true, message: t('ui.diagnostics.basicSucceeded') }
         : {
             ok: false,
-            message: generationAttempt?.error || t('ui.diagnostics.noCompletion')
+            message: generationAttempt?.error || t('ui.diagnostics.noCompletion'),
+            ...(generationAttempt && ((!generationAttempt.error && !generationAttempt.content)
+                || stoppedAtAnswerLimit(generationAttempt.responseData)) ? { noAnswer: true } : {})
         };
 
     const modeLabel = (mode: LocalLlmJsonMode) =>

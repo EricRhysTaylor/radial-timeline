@@ -538,6 +538,7 @@ export const formatAuthorFacingErrorHero = (result: InquiryResult): string => {
     if (status === 'rejected' && reason === 'invalid_response') return 'Briefing received with errors.';
     if (status === 'rejected' && reason === 'citation_binding_failed') return 'AI response could not be matched to this corpus.';
     if (status === 'rejected' && reason === 'multi_pass_failed') return 'Multi-pass analysis could not complete.';
+    if (status === 'rejected' && reason === 'answer_limit') return 'The answer was cut off.';
     if (status === 'rejected' && reason === 'unsupported_param') return 'Request rejected by provider.';
     if (status === 'rejected') return 'Request rejected by provider.';
     if (status === 'auth') return 'Authentication failed.';

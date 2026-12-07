@@ -77,6 +77,19 @@ export function mapProviderFailureToError(input: {
     return new AIBaseError(message, { aiStatus, aiReason, provider: input.provider });
 }
 
+/**
+ * Every feature may run on a Local model (Eric, 2026-12-06), so a small model
+ * that can't write the JSON a feature needs is the usual way a Local run
+ * fails. Say so, and what to try.
+ */
+export const LOCAL_MALFORMED_JSON_MESSAGE = 'The Local model\'s answer was not the JSON this feature needs. Small models often fail at this. Try again, or try a larger model. If Structured JSON mode is set to Prompt only, set it to Response format in Settings → AI → Local LLM Configuration.';
+
+/**
+ * A Local server slower than the author's time limit is not a network fault.
+ * Say which setting decides how long Radial Timeline waits.
+ */
+export const LOCAL_TIMEOUT_MESSAGE = 'The Local model did not answer within Time limit per answer. A large or reasoning model can take many minutes. Raise Time limit per answer in Settings → AI → Local LLM Configuration, or try a smaller model.';
+
 export function mapErrorToUserMessage(error: unknown): string {
     if (error instanceof AIBaseError && error.aiReason === 'spend_cap') {
         return 'Monthly spend cap reached in the Anthropic Console (Limits → Spend limits). Raise the cap or wait for the reset date.';
@@ -90,11 +103,17 @@ export function mapErrorToUserMessage(error: unknown): string {
     if (error instanceof RateLimitError) {
         return 'Rate limit reached. Try again shortly.';
     }
+    if (error instanceof ProviderUnavailableError && error.provider === 'ollama' && error.aiStatus === 'timeout') {
+        return LOCAL_TIMEOUT_MESSAGE;
+    }
     if (error instanceof ProviderUnavailableError) {
         return 'Provider unavailable or network blocked. Check connectivity and provider status.';
     }
     if (error instanceof ContextTooLongError) {
         return 'Context too long for the selected model. Reduce corpus size or switch to a model with a larger context window.';
+    }
+    if (error instanceof MalformedJsonError && error.provider === 'ollama') {
+        return LOCAL_MALFORMED_JSON_MESSAGE;
     }
     if (error instanceof MalformedJsonError) {
         return 'Model returned output that did not satisfy the required JSON structure. Retry and open the Inquiry Log for details.';

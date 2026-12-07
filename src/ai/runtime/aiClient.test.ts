@@ -136,35 +136,22 @@ describe('AI client model-availability gate', () => {
 });
 
 /**
- * Local-LLM capability floor (regression guard added 2026-05-23).
+ * No Local capability floor (Eric, 2026-12-06: "The doors are open").
  *
- * Cloud providers go through selectModel's capability filter; the Ollama
- * path bypassed it by resolving from live backend probes. That meant a
- * feature requiring longContext / reasoningStrong / highOutputCap could
- * dispatch to a local model declaring only ['jsonStrict'] and silently
- * produce degraded results. This guard pins the post-selection capability
- * check that throws when the local model lacks any required capability.
+ * A Local model may try every feature. Cloud providers still pick a model
+ * through selectModel's capability filter. The behaviour is tested in
+ * aiClient.localOpenDoors.test.ts; this guard keeps the old refusal from
+ * coming back.
  */
-describe('AI client local LLM capability floor', () => {
+describe('AI client has no Local LLM capability floor', () => {
     const rawSource = readFileSync(resolve(process.cwd(), 'src/ai/runtime/aiClient.ts'), 'utf8');
     const code = rawSource
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/(^|[^:])\/\/.*$/gm, '$1');
 
-    it("checks requiredCapabilities against the local model's declared capabilities", () => {
-        expect(code).toMatch(/if\s*\(\s*provider\s*===\s*['"]ollama['"]\s*&&\s*requiredCapabilities\.length\s*>\s*0\s*\)/);
-        // One shared check, also used by Inquiry's engine, so the badge and the run agree.
-        expect(code).toContain('findMissingLocalCapabilities(initialSelection.model, requiredCapabilities)');
-    });
-
-    it('throws with a remediation message when a required capability is missing', () => {
-        expect(code).toMatch(/Local model[\s\S]{0,80}lacks required capabilit/);
-        // Both remediations must be reachable. Pointing only at cloud providers
-        // made the local path a dead end: local models carry a fixed
-        // ['jsonStrict'] baseline, so nothing the author could do would satisfy
-        // a reasoningStrong floor. The settings path is that missing door.
-        expect(code).toContain('Settings → AI → Local LLM → Model capabilities');
-        expect(code).toContain('switch to a cloud provider');
+    it('never refuses a Local model for a missing capability', () => {
+        expect(code).not.toMatch(/lacks required capabilit/);
+        expect(code).not.toContain('findMissingLocalCapabilities');
     });
 });
 

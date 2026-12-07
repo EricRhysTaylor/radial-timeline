@@ -323,7 +323,8 @@ export const buildCanonicalExecutionEstimate = async (
     const estimatedTokens = trace.tokenEstimate.inputTokens;
     const chunkPlanPassCount = runner.estimateExecutionPassCountFromPrompt(trace.userPrompt, {
         estimatedInputTokens: estimatedTokens,
-        safeInputTokens: trace.tokenEstimate.effectiveInputCeiling
+        safeInputTokens: trace.tokenEstimate.effectiveInputCeiling,
+        systemPrompt: trace.systemPrompt
     });
     const expectedPassCount = chunkPlanPassCount
         ?? trace.tokenEstimate.expectedPassCount

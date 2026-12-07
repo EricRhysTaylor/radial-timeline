@@ -105,6 +105,23 @@ describe('runLocalLlmDiagnostics', () => {
         expect(complete.mock.calls[0][0]).toMatchObject({ maxOutputTokens: 16000 });
     });
 
+    it.each([
+        ['cut off at the token limit', { success: false, content: '', responseData: { choices: [{ finish_reason: 'length' }] }, requestPayload: {}, error: 'Model returned an empty response.' }, true],
+        ['empty', { success: true, content: '', responseData: { choices: [{ finish_reason: 'stop' }] }, requestPayload: {} }, true],
+        ['timed out', { success: false, content: null, responseData: null, requestPayload: {}, error: 'Provider request timed out; it was not automatically resubmitted.' }, false]
+    ] as const)('marks an answer that came back %s', async (_label, attempt, noAnswer) => {
+        listModels.mockResolvedValue([{ id: 'local-model' }]);
+        complete.mockResolvedValue(attempt);
+        const { runLocalLlmDiagnostics } = await import('./diagnostics');
+        const base = (await import('../settings/aiSettings')).buildDefaultAiSettings();
+        base.localLlm = { ...base.localLlm, defaultModelId: 'local-model' };
+
+        const report = await runLocalLlmDiagnostics({ app: {}, settings: { aiSettings: base } } as any, { timeoutMs: 10_000 }); // SAFE: fixture plugin carries only settings
+
+        expect(report.basicCompletion.ok).toBe(false);
+        expect(report.basicCompletion.noAnswer === true).toBe(noAnswer);
+    });
+
     it('preserves a configured timeout that is already above the cold-start floor', async () => {
         listModels.mockResolvedValue([{ id: 'local-model' }]);
         complete.mockResolvedValue({

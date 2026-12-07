@@ -227,6 +227,8 @@ export class OnboardingModal extends Modal {
   private useAi = false;
   /** Which AI drives the run: local model (default) or the configured cloud provider. */
   private engine: 'local' | 'cloud' = 'local';
+  /** Set once the author picks an engine in "Run AI with"; their pick then stands. */
+  private engineChosenByAuthor = false;
   /**
    * Manuscript size and structure, captured at ingest, for the spend forecast
    * in the header pill. Scene count stays null until the split stage has run —
@@ -594,19 +596,22 @@ export class OnboardingModal extends Modal {
     // Best-effort canonical-prompt refresh (throttled daily; never blocks).
     if (this.useAi) void refreshOnboardingPrompt(this.plugin);
 
-    let preflightReason = '';
+    let preflightWarning: string | undefined;
+    let preflightAdvice: string | undefined;
     let preflightOk = false;
     let tier = 0;
     try {
       const preflight = this.useAi ? await this.service.preflight() : null;
       if (preflight) {
         preflightOk = preflight.ok;
-        preflightReason = preflight.reason;
+        preflightWarning = preflight.warning;
+        preflightAdvice = preflight.advice;
         tier = preflight.tier;
         if (preflight.modelId) this.modelLabel = abbreviateModelId(preflight.modelId);
       }
     } catch (error) {
-      preflightReason = error instanceof Error ? error.message : String(error);
+      // A server that throws during the check shows as "not connected" below.
+      console.warn('[Onboarding] Local model check failed', error);
     }
 
     let ingestReason = '';
@@ -634,7 +639,10 @@ export class OnboardingModal extends Modal {
     const cloud = this.useAi
       ? await this.service.cloudAvailability()
       : { ok: false, provider: 'none' as const, label: '', modelId: undefined, modelLabel: undefined, substitutedFromAlias: undefined };
-    if (this.engine === 'local' && !preflightOk && cloud.ok) this.engine = 'cloud';
+    // A working cloud key wins over a Local model that can't run, or one that
+    // failed its JSON check unless the author picked Local in "Run AI with".
+    const localWarned = !!preflightWarning && !this.engineChosenByAuthor;
+    if (this.engine === 'local' && (!preflightOk || localWarned) && cloud.ok) this.engine = 'cloud';
     if (this.engine === 'cloud' && !cloud.ok) this.engine = 'local';
     this.costProvider = cloud.ok ? cloud.provider : null;
     this.costModelId = cloud.ok ? (cloud.modelId ?? null) : null;
@@ -653,14 +661,12 @@ export class OnboardingModal extends Modal {
     this.renderStageHeader(1, t('ui.onboardingModal.prepareTitle'), t('ui.onboardingModal.prepareSubtitle', { folder: book.sourceFolder }));
 
     const status = contentEl.createDiv({ cls: 'ert-panel ert-stack' });
-    // Raw diagnostics text ("Structured JSON path not tested") is engineer-speak
-    // — authors get a plain state; the tier reason stays since it is actionable.
-    const localUnavailable = /tier/i.test(preflightReason)
-      ? t('ui.onboardingModal.localModelNotAvailable', { reason: preflightReason.toLowerCase() })
-      : t('ui.onboardingModal.localModelNotConnected');
+    // Raw diagnostics text ("Structured JSON path not tested") is engineer-speak:
+    // authors get a plain state, and a plain warning when the JSON check failed.
     const engineValue = this.engine === 'cloud'
       ? t('ui.onboardingModal.cloudEngine', { provider: cloud.label })
-      : preflightOk ? t('ui.onboardingModal.localModelReady', { tier }) : localUnavailable;
+      : preflightOk ? t('ui.onboardingModal.localModelReady', { tier })
+        : preflightAdvice ? t('ui.onboardingModal.localModelNoAnswer') : t('ui.onboardingModal.localModelNotConnected');
     const modeRow = status.createDiv({ cls: 'ert-row ert-onb-stagerow' });
     modeRow.createSpan({ text: t('ui.onboardingModal.importModeLabel'), cls: 'ert-section-desc' });
     new DropdownComponent(modeRow)
@@ -672,6 +678,15 @@ export class OnboardingModal extends Modal {
         void this.showPreflight();
       });
     if (this.useAi) this.renderStatusRow(status, t('ui.onboardingModal.aiEngineLabel'), engineValue, this.aiAvailable);
+    if (this.useAi && this.engine === 'local' && preflightOk && preflightWarning) {
+      status.createDiv({ cls: 'ert-onb-warn', text: preflightWarning });
+    }
+    if (this.useAi && this.engine === 'cloud' && preflightOk && preflightWarning && !this.engineChosenByAuthor) {
+      status.createDiv({ cls: 'ert-onb-warn', text: t('ui.onboardingModal.localWarnedUsingCloud') });
+    }
+    if (this.useAi && this.engine === 'local' && !preflightOk && preflightAdvice) {
+      status.createDiv({ cls: 'ert-onb-warn', text: preflightAdvice });
+    }
 
     // Offer the switch whenever the OTHER engine is also viable.
     const engineChoices: Array<['local' | 'cloud', string]> = [];
@@ -685,6 +700,7 @@ export class OnboardingModal extends Modal {
         .setValue(this.engine)
         .onChange((value) => {
           this.engine = value as 'local' | 'cloud'; // SAFE: options are exactly local|cloud
+          this.engineChosenByAuthor = true;
           void this.showPreflight();
         });
     }

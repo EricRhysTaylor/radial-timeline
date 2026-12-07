@@ -149,3 +149,10 @@ export async function runStructuredJsonPipeline(input: {
         repairCount: 0
     };
 }
+
+/** True when the server stopped the answer at the token limit: OpenAI-compatible `finish_reason`, or Ollama's `done_reason`. */
+export function stoppedAtAnswerLimit(responseData: unknown): boolean {
+    if (!responseData || typeof responseData !== 'object') return false;
+    const data = responseData as { choices?: Array<{ finish_reason?: unknown }>; done_reason?: unknown };
+    return (Array.isArray(data.choices) && data.choices[0]?.finish_reason === 'length') || data.done_reason === 'length';
+}

@@ -17,7 +17,7 @@ import { selectModel } from '../router/selectModel';
 import { resolveActiveRoleTemplate, buildNeutralRoleTemplate } from '../roleTemplate';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
-import { findMissingLocalCapabilities, resolveLocalLlmSelection } from '../localLlm/settings';
+import { resolveLocalLlmSelection } from '../localLlm/settings';
 import type {
     AIProvider,
     AIRequestControl,
@@ -675,26 +675,11 @@ export class AIClient {
                 outputTokensNeeded: 0
             });
 
-        // Capability floor for local LLMs. Cloud providers run capability
-        // filtering inside selectModel; the Ollama path skips that filter
-        // because models come from a live backend probe, not the registry.
-        // Without this check, a feature that requires longContext /
-        // reasoningStrong / highOutputCap could dispatch to a local model
-        // declaring only ['jsonStrict'] and produce garbage results. Local
-        // backends publish no capability manifest, so anything above the
-        // `jsonStrict` baseline comes from the operator's declaration in
-        // Settings → AI → Local LLM (merged into the model by
-        // resolveLocalLlmModelInfo). Respect that declaration rather than
-        // silently overrunning it.
-        if (provider === 'ollama' && requiredCapabilities.length > 0) {
-            const missing = findMissingLocalCapabilities(initialSelection.model, requiredCapabilities);
-            if (missing.length > 0) {
-                throw new Error(
-                    `Local model "${initialSelection.model.label}" lacks required capabilit${missing.length === 1 ? 'y' : 'ies'}: ${missing.join(', ')}. ` +
-                    `If your local model supports ${missing.length === 1 ? 'it' : 'them'}, declare ${missing.length === 1 ? 'it' : 'them'} under Settings → AI → Local LLM → Model capabilities. Otherwise switch to a cloud provider for this feature.`
-                );
-            }
-        }
+        // A Local model may try every feature, whatever Model capabilities the
+        // author turned on (Eric, 2026-12-06). If it can't do the job, the run
+        // fails and says why: an answer that isn't the JSON asked for, or one
+        // cut off at the Answer limit. Cloud providers still pick a model
+        // through selectModel's capability filter.
 
         const overrides = mergeOverrides(aiSettings.overrides, request, featureProfile?.overrides);
         const caps = computeCaps({
@@ -838,7 +823,10 @@ export class AIClient {
 
         if (tokenEstimateInput > effectiveInputCeiling) {
             // Always expose the guard; Inquiry-specific chunking should happen in feature orchestration.
-            const message = `Input token estimate ${tokenEstimateInput} exceeds safe threshold (${effectiveInputCeiling}).`;
+            const localAdvice = provider === 'ollama'
+                ? ' Raise Context window or lower Answer limit in Settings → AI → Local LLM Configuration.'
+                : '';
+            const message = `Input token estimate ${tokenEstimateInput} exceeds safe threshold (${effectiveInputCeiling}).${localAdvice}`;
             return withRunValidation(request, estimate, {
                 content: null,
                 responseData: null,

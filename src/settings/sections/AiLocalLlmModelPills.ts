@@ -18,43 +18,34 @@ const formatLocalCapabilitySymbol = (support: LocalLlmFeatureSupport): string =>
     if (support === 'partial') return '~';
     return '✗';
 };
-const formatLocalCapabilitySupportLabel = (
-    feature: 'summary' | 'pulses' | 'gossamer' | 'inquiry',
-    support: LocalLlmFeatureSupport
-): string => {
-    if (feature === 'inquiry') {
-        if (support === 'yes') return 'Eligible';
-        if (support === 'partial') return 'Possibly eligible';
-        return 'Not eligible';
-    }
-    if (support === 'yes') return 'Supported';
-    if (support === 'partial') return 'Limited';
-    return 'Not supported';
+// A guess from the model's size and its check results. Every feature still
+// runs on a Local model (Eric, 2026-12-06); these labels only set expectations.
+const formatLocalCapabilitySupportLabel = (support: LocalLlmFeatureSupport): string => {
+    if (support === 'yes') return 'Likely to work';
+    if (support === 'partial') return 'May struggle';
+    return 'Unlikely to work';
 };
+const LOCAL_FEATURES = [
+    ['summary', 'Summary'],
+    ['pulses', 'Pulses'],
+    ['gossamer', 'Gossamer'],
+    ['inquiry', 'Inquiry']
+] as const;
 const buildLocalCapabilityTooltip = (assessment: LocalLlmCapabilityAssessment): string => [
     `${assessment.tierName} — ${assessment.tierSummary}`,
-    `Summary — ${formatLocalCapabilitySymbol(assessment.featureSupport.summary)} ${formatLocalCapabilitySupportLabel('summary', assessment.featureSupport.summary)}`,
-    `Pulses — ${formatLocalCapabilitySymbol(assessment.featureSupport.pulses)} ${formatLocalCapabilitySupportLabel('pulses', assessment.featureSupport.pulses)}`,
-    `Gossamer — ${formatLocalCapabilitySymbol(assessment.featureSupport.gossamer)} ${formatLocalCapabilitySupportLabel('gossamer', assessment.featureSupport.gossamer)}`,
-    `Inquiry — ${formatLocalCapabilitySymbol(assessment.featureSupport.inquiry)} ${formatLocalCapabilitySupportLabel('inquiry', assessment.featureSupport.inquiry)}`,
+    ...LOCAL_FEATURES.map(([key, label]) =>
+        `${label} — ${formatLocalCapabilitySymbol(assessment.featureSupport[key])} ${formatLocalCapabilitySupportLabel(assessment.featureSupport[key])}`),
     assessment.explanation
 ].join('\n');
+/** The features this model will likely handle well, for the pills beside it. */
 export const buildLocalFeatureSummary = (assessment: LocalLlmCapabilityAssessment): string => {
-    const parts: string[] = [];
-    if (assessment.featureSupport.summary === 'yes') parts.push('Summary');
-    else if (assessment.featureSupport.summary === 'partial') parts.push('Summary (limited)');
-
-    if (assessment.featureSupport.pulses === 'yes') parts.push('Pulses');
-    else if (assessment.featureSupport.pulses === 'partial') parts.push('Pulses (limited)');
-
-    if (assessment.featureSupport.gossamer === 'yes') parts.push('Gossamer');
-    else if (assessment.featureSupport.gossamer === 'partial') parts.push('Gossamer (limited)');
-
-    if (assessment.featureSupport.inquiry === 'yes') parts.push('Inquiry eligible');
-    else if (assessment.featureSupport.inquiry === 'partial') parts.push('Inquiry (possibly eligible)');
-
-    const summary = parts.join(' · ');
-    return summary ? summary : 'Summary not supported';
+    const parts = LOCAL_FEATURES.flatMap(([key, label]) => {
+        const support = assessment.featureSupport[key];
+        if (support === 'yes') return [label];
+        if (support === 'partial') return [`${label} (may struggle)`];
+        return [];
+    });
+    return parts.length ? parts.join(' · ') : 'Features may not work';
 };
 
 /** Renders model choices; each redraw releases the previous pills' listeners. */

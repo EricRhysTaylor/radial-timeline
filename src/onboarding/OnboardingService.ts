@@ -1,6 +1,6 @@
 /*
  * OnboardingService — orchestrates the existing-vault onboarding spine:
- *   preflight (local model ready, tier >= 2)
+ *   preflight (local model answers; a failed JSON check only warns)
  *   -> ingest (md adapter -> Manuscript Model)
  *   -> survey (one aiClient.run)
  *   -> per-scene extract (sequential aiClient.run, abortable)
@@ -95,6 +95,10 @@ export interface PreflightResult {
   reason: string;
   /** The active local model id (for the modal's header pill), when reachable. */
   modelId?: string;
+  /** Set when the model may run but failed its JSON check: AI steps may fail. */
+  warning?: string;
+  /** Set when the server answered but the model gave no answer: what to try. */
+  advice?: string;
 }
 
 /** The four import lanes (see the plan's "Import flows" section). */
@@ -312,7 +316,12 @@ export class OnboardingService {
     return { ok: true, provider, label, modelId, modelLabel, substitutedFromAlias };
   }
 
-  /** Gate: the local model must produce strict JSON and reach capability tier >= 2. */
+  /**
+   * Can the Local model take onboarding's AI steps? The server must answer,
+   * have the model loaded, and the model must answer a plain question. A model
+   * that fails the JSON check still tries, with a warning (Eric, 2026-12-06:
+   * every feature may run on a Local model).
+   */
   async preflight(): Promise<PreflightResult> {
     // The preflight runs a real completion on the local server; AI off contacts nothing.
     if (this.plugin.settings.enableAiSceneAnalysis !== true) {
@@ -320,23 +329,21 @@ export class OnboardingService {
     }
     const client = getLocalLlmClient(this.plugin);
     const diagnostics = await client.runDiagnostics();
-    if (!diagnostics.structuredJson.ok) {
-      return {
-        ok: false,
-        tier: 0,
-        reason: diagnostics.structuredJson.message || 'The local model could not produce strict JSON.', // SAFE: names the diagnostic when the validator reported a failure without a message
-      };
+    const notReady = [diagnostics.reachable, diagnostics.modelAvailable, diagnostics.basicCompletion].find(check => !check.ok);
+    if (notReady) {
+      // The server and model answered but no answer came back: usually a
+      // reasoning model cut off mid-thought. Say what to try.
+      const advice = notReady === diagnostics.basicCompletion && notReady.noAnswer ? t('ui.onboardingModal.localNoAnswer') : undefined;
+      return { ok: false, tier: 0, reason: notReady.message, ...(advice ? { advice } : {}) };
     }
     const capability = inferLocalLlmCapability({ modelId: diagnostics.modelId, diagnostics });
-    if (capability.tier < 2) {
-      return {
-        ok: false,
-        tier: capability.tier,
-        reason: `Local model is ${capability.tierName} — onboarding needs tier 2 or higher.`,
-        modelId: diagnostics.modelId,
-      };
-    }
-    return { ok: true, tier: capability.tier, reason: capability.tierSummary, modelId: diagnostics.modelId };
+    return {
+      ok: true,
+      tier: capability.tier,
+      reason: capability.tierSummary,
+      modelId: diagnostics.modelId,
+      ...(diagnostics.structuredJson.ok ? {} : { warning: t('ui.onboardingModal.localJsonWarning') }),
+    };
   }
 
   /**

@@ -77,6 +77,9 @@ describe('buildCanonicalExecutionEstimate', () => {
             expectedPassCount: 3,
             maxOutputTokens: 4096
         });
+        // The pass forecast measures from the whole request, system prompt
+        // included, as the run does.
+        expect(estimateExecutionPassCountFromPrompt).toHaveBeenCalledWith('user prompt', { estimatedInputTokens: 54321, safeInputTokens: 90000, systemPrompt: 'system' });
     });
 
     it('keeps non-Anthropic traces on the existing heuristic method', async () => {

@@ -15,7 +15,7 @@ import { AiContextModal } from '../AiContextModal';
 import { addHeadingIcon, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
 import { ERT_CLASSES } from '../../ui/classes';
 import { IMPACT_FULL } from '../SettingImpact';
-import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, DECLARABLE_LOCAL_CAPABILITIES, isValidLocalAnswerLimit, isValidLocalContextWindow, LOCAL_ANSWER_LIMIT_MAX, LOCAL_ANSWER_LIMIT_MIN, LOCAL_CONTEXT_WINDOW_MAX, LOCAL_CONTEXT_WINDOW_MIN, LOCAL_WAIT_DEFAULT_MS, LOCAL_WAIT_MINUTES_MAX, LOCAL_WAIT_MINUTES_MIN } from '../../ai/settings/aiSettings';
+import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, isValidLocalAnswerLimit, isValidLocalContextWindow, LOCAL_ANSWER_LIMIT_MAX, LOCAL_ANSWER_LIMIT_MIN, LOCAL_CONTEXT_WINDOW_MAX, LOCAL_CONTEXT_WINDOW_MIN, LOCAL_WAIT_DEFAULT_MS, LOCAL_WAIT_MINUTES_MAX, LOCAL_WAIT_MINUTES_MIN } from '../../ai/settings/aiSettings';
 import { formatProviderCacheWindowLabel } from '../../ai/settings/cacheWindows';
 import { formatGossamerCacheClock, formatGossamerCacheCostHint, getGossamerCacheContext, resolveGossamerCacheWindow } from '../../gossamer/cacheWindow';
 import { validateAiSettings } from '../../ai/settings/validateAiSettings';
@@ -54,9 +54,7 @@ import {
     buildLocalLlmServerKey,
     getLocalLlmSettings,
     LOCAL_LLM_BACKEND_LABELS,
-    LOCAL_LLM_CAPABILITY_LABEL_KEYS,
     LOCAL_LLM_JSON_MODE_LABEL_KEYS,
-    withDeclaredCapabilitiesForActiveModel,
     normalizeLocalLlmServerBaseUrl,
     getDeclaredAnswerLimitForActiveModel,
     getDeclaredContextWindowForActiveModel,
@@ -2465,8 +2463,7 @@ export function renderAiSection(params: {
             modelId,
             contextWindow: liveEntry?.contextWindow ?? canonical?.contextWindow ?? null,
             maxOutput: liveEntry?.maxOutput ?? canonical?.maxOutput ?? null,
-            diagnostics,
-            declaredCapabilities: getLocalLlmSettings(ensureCanonicalAiSettings()).declaredCapabilities
+            diagnostics
         });
     };
 
@@ -2903,11 +2900,10 @@ export function renderAiSection(params: {
         });
     localWaitSetting.settingEl.addClass(ERT_CLASSES.ROW);
 
-    // Model capabilities. Local backends publish no capability manifest, so RT
-    // treats every local model as `jsonStrict`-only until the author says
-    // otherwise. Features with a higher floor (Summary refresh, Pulse, Runtime,
-    // Timeline audit, Gossamer) refuse to dispatch to a local model that has not
-    // declared what they need — these toggles are how that declaration is made.
+    // Model capabilities: the context window and Answer limit the author's
+    // server really uses. Local servers don't report them. There are no
+    // feature toggles here: every feature may run on a Local model (Eric,
+    // 2026-12-06).
     localLlmConfigSection.createDiv({
         cls: 'ert-section-title',
         text: t('settings.ai.localLlmConfig.capabilitiesTitle')
@@ -3009,47 +3005,6 @@ export function renderAiSection(params: {
             });
         });
     answerLimitSetting.settingEl.addClass(ERT_CLASSES.ROW);
-
-    // One toggle per capability, deliberately NOT collapsed. longContext and
-    // highOutputCap look interchangeable in the requiredCapabilities gates, but
-    // longContext has independent runtime consumers that read it alone:
-    // ConceptSearchService.chunkBudgetFor() doubles the per-chunk input budget on
-    // it, and engineCapabilities grades an engine 'standard' on it. Combining the
-    // two would force an author who only wants larger concept-search chunks to
-    // also declare an output ceiling they may not have verified.
-    for (const capability of DECLARABLE_LOCAL_CAPABILITIES) {
-        const capabilitySetting = new Settings(localLlmConfigSection)
-            .setName(t(LOCAL_LLM_CAPABILITY_LABEL_KEYS[capability].name))
-            .setDesc(t(LOCAL_LLM_CAPABILITY_LABEL_KEYS[capability].desc))
-            .addToggle(toggle => {
-                const isDeclared = (): boolean => getLocalLlmSettings(ensureCanonicalAiSettings()).declaredCapabilities.includes(capability);
-                modelScopedFieldRefreshers.push(() => toggle.setValue(isDeclared()));
-                return toggle
-                .setValue(isDeclared())
-                .onChange(async (value) => {
-                    // setValue fires onChange too: showing another model's
-                    // declaration is not a change to save.
-                    if (value === isDeclared()) return;
-                    const aiSettings = ensureCanonicalAiSettings();
-                    const current = getLocalLlmSettings(aiSettings);
-                    const next = new Set(current.declaredCapabilities);
-                    if (value) next.add(capability); else next.delete(capability);
-                    // Scoped to the active model: reads resolve from capabilitiesByModel,
-                    // so assigning declaredCapabilities directly would be discarded.
-                    aiSettings.localLlm = withDeclaredCapabilitiesForActiveModel(
-                        current,
-                        DECLARABLE_LOCAL_CAPABILITIES.filter(entry => next.has(entry))
-                    );
-                    await persistCanonical();
-                    // The tier pills and their feature tooltips report what RT
-                    // will actually run, so they have to re-read the declaration.
-                    renderLocalLlmModelList();
-                    renderLocalLlmStatus();
-                    void refreshRoutingUi();
-                });
-            });
-        capabilitySetting.settingEl.addClass(ERT_CLASSES.ROW);
-    }
 
     const renderLocalLlmModelList = (): void => {
         if (aiSectionDisposed) return;

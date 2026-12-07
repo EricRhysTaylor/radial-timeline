@@ -442,6 +442,7 @@ describe('inquiryViewText', () => {
             expect(hero('rejected', 'invalid_response')).toBe('Briefing received with errors.');
             expect(hero('rejected', 'citation_binding_failed')).toBe('AI response could not be matched to this corpus.');
             expect(hero('rejected', 'multi_pass_failed')).toBe('Multi-pass analysis could not complete.');
+            expect(hero('rejected', 'answer_limit')).toBe('The answer was cut off.');
             expect(hero('rejected', 'unsupported_param')).toBe('Request rejected by provider.');
             expect(hero('rejected')).toBe('Request rejected by provider.');
             expect(hero('auth')).toBe('Authentication failed.');

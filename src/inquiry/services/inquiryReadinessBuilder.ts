@@ -349,6 +349,10 @@ export function buildReadinessUiState(input: BuildReadinessUiStateInput): Inquir
         reason = t('ui.inquiryReadinessBuilder.keyMissing', { provider: providerLabel });
     } else if (readiness.cause === 'capability_floor') {
         reason = t('ui.inquiryReadinessBuilder.capabilityFloor', { provider: providerLabel });
+    } else if (snapshot.estimate.noRoomForBookText) {
+        reason = resolvedEngine.provider === 'ollama'
+            ? t('ui.inquiryReadinessBuilder.noRoomForBookTextLocal')
+            : t('ui.inquiryReadinessBuilder.noRoomForBookText');
     } else if (readiness.state === 'large') {
         reason = t('ui.inquiryReadinessBuilder.multiplePasses');
     }

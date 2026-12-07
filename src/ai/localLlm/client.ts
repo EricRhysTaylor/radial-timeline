@@ -7,7 +7,7 @@ import {
     getCanonicalLocalLlmSettings,
     LOCAL_LLM_BACKEND_LABELS
 } from './settings';
-import { runStructuredJsonPipeline } from './structuredJson';
+import { runStructuredJsonPipeline, stoppedAtAnswerLimit } from './structuredJson';
 import type {
     GenerateJsonRequest,
     GenerateTextRequest,
@@ -151,6 +151,9 @@ export class LocalLlmClient {
             error: structured.error,
             responseData: structured.responseData
         });
+        // A reasoning model can spend the whole Answer limit thinking. Say so,
+        // rather than blame the JSON: the author can raise the limit.
+        const cutOff = stoppedAtAnswerLimit(structured.responseData);
         return {
             success: false,
             content: structured.content,
@@ -166,15 +169,22 @@ export class LocalLlmClient {
                     repairedContent: structured.repairedContent ?? null
                 }
             },
-            aiStatus: classification.aiStatus,
-            aiReason: classification.aiReason ?? 'invalid_response',
+            aiStatus: cutOff ? 'rejected' : classification.aiStatus,
+            aiReason: cutOff ? 'answer_limit' : classification.aiReason ?? 'invalid_response',
             aiProvider: 'ollama',
             aiModelRequested: req.modelId,
             aiModelResolved: modelId,
-            error: structured.error,
+            error: cutOff ? answerLimitMessage(req.maxOutputTokens) : structured.error,
             retryCount: structured.repairCount
         };
     }
+}
+
+function answerLimitMessage(maxOutputTokens: number | undefined): string {
+    const limit = typeof maxOutputTokens === 'number' ? ` (limit: ${maxOutputTokens} tokens)` : '';
+    // The limit sent is the smaller of Answer limit and half the Context
+    // window; a server whose own context is smaller also stops with "length".
+    return `The model ran out of room before it finished its answer${limit}. In Settings → AI → Local LLM Configuration, raise Answer limit. An answer can use at most half of Context window, so you may need to raise that too, but never past the server's own context size.`;
 }
 
 export function getLocalLlmClient(plugin: RadialTimelinePlugin): LocalLlmClient {

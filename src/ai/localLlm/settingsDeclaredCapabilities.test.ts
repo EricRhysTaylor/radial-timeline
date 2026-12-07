@@ -4,12 +4,10 @@ import { buildDefaultAiSettings } from '../settings/aiSettings';
 import type { AiSettingsV1 } from '../types';
 
 /*
- * The registry gives every local model a fixed ['jsonStrict'] baseline because
- * no local backend reports what its model can do. That made features with a
- * higher floor (Summary refresh, Pulse, Runtime, Timeline audit, Gossamer)
- * permanently unreachable on the local path — the thrown error told authors to
- * "run a local model that declares these capabilities" when no declaration
- * mechanism existed. These tests pin the mechanism.
+ * Earlier versions let the author declare a Local model's capabilities, and a
+ * missing one blocked features. Every feature now runs on a Local model (Eric,
+ * 2026-12-06) and Settings no longer asks. Declarations saved before stay in
+ * the settings file but no longer change what the model is said to support.
  */
 const buildSettings = (declared: AiSettingsV1['localLlm']['declaredCapabilities']): AiSettingsV1 => {
     const settings = buildDefaultAiSettings();
@@ -21,23 +19,16 @@ const buildSettings = (declared: AiSettingsV1['localLlm']['declaredCapabilities'
     return settings;
 };
 
-describe('resolveLocalLlmModelInfo declared capabilities', () => {
+describe('resolveLocalLlmModelInfo and old capability declarations', () => {
     it('keeps the jsonStrict-only baseline when nothing is declared', () => {
         const model = resolveLocalLlmModelInfo(buildSettings([]));
         expect(model.capabilities).toEqual(['jsonStrict']);
     });
 
-    it('merges declared capabilities on top of the baseline', () => {
-        const model = resolveLocalLlmModelInfo(buildSettings(['reasoningStrong']));
-        expect(model.capabilities).toContain('jsonStrict');
-        expect(model.capabilities).toContain('reasoningStrong');
-    });
-
-    it('never drops the baseline, whatever is declared', () => {
+    it('ignores capabilities declared in an earlier version', () => {
         const model = resolveLocalLlmModelInfo(
             buildSettings(['reasoningStrong', 'longContext', 'highOutputCap'])
         );
-        expect(model.capabilities).toContain('jsonStrict');
-        expect(new Set(model.capabilities).size).toBe(model.capabilities.length);
+        expect(model.capabilities).toEqual(['jsonStrict']);
     });
 });

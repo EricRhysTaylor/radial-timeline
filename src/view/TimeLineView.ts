@@ -214,6 +214,7 @@ export class RadialTimelineView extends ItemView {
     private chronologueSubNavBtns?: { shift: HTMLButtonElement; alt: HTMLButtonElement };
     private narrativeSubNavEl?: HTMLElement;
     private narrativeRuntimeBtn?: HTMLButtonElement;
+    private narrativeHeatmapBtn?: HTMLButtonElement;
     private alignmentToggleEl?: HTMLElement;
     private alignmentToggleBtn?: HTMLButtonElement;
     // Populated by ChronologueShiftController each render (the single source of
@@ -1215,11 +1216,50 @@ export class RadialTimelineView extends ItemView {
             this.narrativeSubNav?.toggleRuntime();
         });
 
+        // Heatmap is a saved view preference, so the chip reads the setting
+        // rather than any per-render controller state.
+        const heatmap = this.makeSubNavButton(doc, 'heatmap', t('ui.timeLineView.subNavHeatmap'), '', t('ui.timeLineView.subNavHeatmapAria'), 'flame');
+        applyTooltip(heatmap, t('ui.timeLineView.subNavHeatmapAria'), 'bottom');
+        this.registerDomEvent(heatmap, 'click', (evt: MouseEvent) => {
+            evt.preventDefault();
+            evt.stopPropagation();
+            void this.setPulseHeatmap(this.plugin.settings.pulseHeatmap !== true);
+        });
+
         subNav.appendChild(runtime);
+        subNav.appendChild(heatmap);
         this.insertSubNav(modeNav, subNav, anchorBtn);
 
         this.narrativeSubNavEl = subNav;
         this.narrativeRuntimeBtn = runtime;
+        this.narrativeHeatmapBtn = heatmap;
+        this.syncHeatmapChip();
+    }
+
+    /** Reflect the saved heatmap choice on its Narrative chip. */
+    private syncHeatmapChip(): void {
+        const btn = this.narrativeHeatmapBtn;
+        if (!btn) return;
+        const on = this.plugin.settings.pulseHeatmap === true;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+
+    /**
+     * Turn the Narrative heatmap on or off. Saved in the plugin's settings and
+     * re-rendered; ChangeDetection carries pulseHeatmap so the render runs.
+     */
+    private async setPulseHeatmap(on: boolean): Promise<void> {
+        if ((this.plugin.settings.pulseHeatmap === true) === on) return;
+        this.plugin.settings.pulseHeatmap = on;
+        await this.plugin.saveSettings();
+        this.syncHeatmapChip();
+        // Every open timeline shares the setting, so refresh them all (a
+        // settings refresh reaches only the active one); each re-syncs its
+        // own chip when it shows the Narrative sub-nav.
+        this.app.workspace.getLeavesOfType(TIMELINE_VIEW_TYPE).forEach(leaf => {
+            if (leaf.view instanceof RadialTimelineView) leaf.view.refreshTimeline();
+        });
     }
 
     /**
@@ -1233,6 +1273,7 @@ export class RadialTimelineView extends ItemView {
         if (!el || !btn) return;
         el.hidden = false;
         btn.classList.toggle('is-no-data', opts.runtimeNoData);
+        this.syncHeatmapChip();
     }
 
     /** Hide the Narrative sub-nav and clear its active state. */
@@ -1244,6 +1285,7 @@ export class RadialTimelineView extends ItemView {
         if (!btn) return;
         btn.classList.remove('is-active');
         btn.setAttribute('aria-pressed', 'false');
+        this.narrativeHeatmapBtn?.classList.remove('is-under-runtime');
     }
 
     /** Mirror the runtime view's state onto the Narrative sub-nav. */
@@ -1253,6 +1295,7 @@ export class RadialTimelineView extends ItemView {
         if (!btn) return;
         btn.classList.toggle('is-active', state.runtime);
         btn.setAttribute('aria-pressed', state.runtime ? 'true' : 'false');
+        this.narrativeHeatmapBtn?.classList.toggle('is-under-runtime', state.runtime);
     }
 
     /**

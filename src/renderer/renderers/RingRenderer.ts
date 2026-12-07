@@ -16,7 +16,7 @@ import {
 } from '../layout/LayoutConstants';
 import { alignPositionsToOuterRing, computePositions, computeVoidSpans, type PositionInfo } from '../utils/SceneLayout';
 import { buildOuterRingSequence } from '../utils/OuterRingSequence';
-import { getFillForScene } from '../utils/SceneFill';
+import { getFillForScene, isPulseHeatmapOn } from '../utils/SceneFill';
 import { toBeatRingLabel } from '../utils/LabelMetrics';
 import { estimateBeatLabelWidth } from '../utils/FontMetricsCache';
 import { sceneArcPath, renderVoidCellPath } from '../components/SceneArcs';
@@ -102,6 +102,7 @@ export function renderRings(ctx: RingRenderContext): string {
     // Check if we need to force subplot fill colors
     const currentMode = plugin.settings.currentMode || 'narrative';
     const forceSubplotFillColors = currentMode === 'narrative' || currentMode === 'chronologue';
+    const pulseHeatmap = isPulseHeatmapOn(plugin.settings);
     const isSagaScope = getTimelineScope(plugin.settings) === 'saga';
     const isSequenceAlignment = usesSequenceAlignment(plugin);
 
@@ -200,7 +201,7 @@ export function renderRings(ctx: RingRenderContext): string {
                     const textPathRadius = Math.max(innerR, outerR - sceneTitleInset);
                     const titleFlipped = isTitleFlipped(sceneStartAngle, sceneEndAngle);
 
-                    const color = getFillForScene(scene, PUBLISH_STAGE_COLORS, subplotColorFor, true, forceSubplotFillColors);
+                    const color = getFillForScene(scene, PUBLISH_STAGE_COLORS, subplotColorFor, true, forceSubplotFillColors, false, pulseHeatmap);
                     const arcPathStr = sceneArcPath(innerR, effectiveOuterR, sceneStartAngle, sceneEndAngle);
                     const sceneUniqueKey = sceneKey(scene);
                     const sceneId = makeSceneId(act, ring, idx, true, true, sceneUniqueKey);
@@ -354,7 +355,9 @@ export function renderRings(ctx: RingRenderContext): string {
                         PUBLISH_STAGE_COLORS,
                         subplotColorFor,
                         isAllScenesMode,
-                        forceSubplotFillColors
+                        forceSubplotFillColors,
+                        false,
+                        pulseHeatmap
                     );
 
                     const arcPathStr = sceneArcPath(innerR, outerR, sceneStartAngle, sceneEndAngle);

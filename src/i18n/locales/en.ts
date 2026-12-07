@@ -7595,6 +7595,8 @@ export const en = {
             subNavAltAria: 'Alt — planetary calendar',
             subNavRuntime: 'Runtime',
             subNavRuntimeAria: 'Runtime overlay',
+            subNavHeatmap: 'Heatmap',
+            subNavHeatmapAria: 'Color each scene by its Pulse grade: A green, B amber, C red. Scenes with no grade turn gray.',
             minTarget: '{{minutes}} min target',
             wordTarget: '{{words}} word target',
             wordsPlusMinutes: '{{words}} words + {{minutes}} min',

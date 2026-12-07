@@ -1,5 +1,5 @@
 import type { TimelineItem } from '../../types';
-import { isBeatNote } from '../../utils/sceneHelpers';
+import { isBeatNote, readPulseGrade, type PulseGrade } from '../../utils/sceneHelpers';
 import { normalizeStatus } from '../../utils/text';
 import { isOverdueDateString } from '../../utils/date';
 import { STATUS_COLORS, STATUS_HEX } from '../../utils/constants';
@@ -9,13 +9,30 @@ import { getMainPlotName } from '../../utils/mainPlot';
 // (STATUS_COLORS) shares the same hex as its fallback, so timeline + APR stay locked together.
 const PORTABLE_STATUS_COLORS = STATUS_HEX;
 
+/**
+ * Narrative heatmap fills. The same muted sage, amber and crimson the scene
+ * number wears (variables.css), so a wedge and its number always match.
+ */
+export const PULSE_GRADE_FILLS: Record<PulseGrade, string> = {
+    A: 'var(--rt-grade-a-color)',
+    B: 'var(--rt-grade-b-color)',
+    C: 'var(--rt-grade-c-color)',
+};
+export const PULSE_UNGRADED_FILL = 'var(--rt-grade-none-color)';
+
+/** The heatmap is a Narrative-mode view, saved in the plugin's settings. */
+export function isPulseHeatmapOn(settings: { currentMode?: string; pulseHeatmap?: boolean }): boolean {
+    return (settings.currentMode || 'narrative') === 'narrative' && settings.pulseHeatmap === true;
+}
+
 export function getFillForScene(
     scene: TimelineItem,
     publishStageColors: Record<string, string>,
     subplotColorResolver?: (subplot: string) => string,
     isOuterAllScenes?: boolean,
     forceSubplotColor?: boolean,
-    portableSvg?: boolean
+    portableSvg?: boolean,
+    pulseHeatmap?: boolean
 ): string {
     // Use portable colors (direct hex) or CSS variable colors
     const statusColors = portableSvg ? PORTABLE_STATUS_COLORS : STATUS_COLORS;
@@ -31,6 +48,11 @@ export function getFillForScene(
 
     if (isBeatNote(scene)) {
         return '#FFFFFF';
+    }
+
+    if (pulseHeatmap) {
+        const grade = readPulseGrade(scene);
+        return grade ? PULSE_GRADE_FILLS[grade] : PULSE_UNGRADED_FILL;
     }
 
     const subplotName = scene.subplot && scene.subplot.trim().length > 0 ? scene.subplot : getMainPlotName();

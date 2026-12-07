@@ -7,7 +7,7 @@
 import type { TimelineItem } from '../../types';
 import type { PluginRendererFacade } from '../../utils/sceneHelpers';
 import { getMostAdvancedStageColor } from '../../utils/colour';
-import { getFillForScene } from '../utils/SceneFill';
+import { getFillForScene, isPulseHeatmapOn } from '../utils/SceneFill';
 
 /**
  * Updates scene fills in the DOM without regenerating SVG.
@@ -22,6 +22,7 @@ export function updateSceneFills(
         const publishStageColors = plugin.settings.publishStageColors || {};
         const currentMode = plugin.settings.currentMode || 'narrative';
         const forceSubplotFillColors = currentMode === 'narrative' || currentMode === 'chronologue';
+        const pulseHeatmap = isPulseHeatmapOn(plugin.settings);
         
         let updated = false;
         
@@ -44,7 +45,9 @@ export function updateSceneFills(
                     publishStageColors,
                     subplotColorResolver,
                     false,
-                    forceSubplotFillColors
+                    forceSubplotFillColors,
+                    false,
+                    pulseHeatmap
                 );
                 
                 if (arc.getAttribute('fill') !== fill) {

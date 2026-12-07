@@ -1439,6 +1439,12 @@ export interface RadialTimelineSettings {
      * all-scenes outer ring to align against.
      */
     subplotAlignment?: SubplotAlignment;
+    /**
+     * Narrative mode's Heatmap: each scene wedge takes its Pulse grade colour
+     * (A sage, B amber, C crimson, ungraded grey) instead of its status and
+     * subplot colours. A view preference only; nothing is written to scenes.
+     */
+    pulseHeatmap?: boolean;
     chronologueDurationCapSelection?: string;
     chronologueCalendarDefault?: ChronologueCalendarDefault;
     chronologueLastCalendarView?: ChronologueCalendarView;

@@ -1135,7 +1135,8 @@
    neutrals instead, still clearly on vs the dashed idle. */
 .ert-timeline-subnav__btn[data-submode="shift"].is-active,
 .ert-timeline-subnav__btn[data-alignment].is-active,
-.ert-timeline-subnav__btn[data-submode="time"].is-active {
+.ert-timeline-subnav__btn[data-submode="time"].is-active,
+.ert-timeline-subnav__btn[data-submode="heatmap"].is-active {
   background: var(--background-modifier-hover);
   border-color: var(--text-normal);
   color: var(--text-normal);
@@ -1149,6 +1150,12 @@
 /* No-data Runtime: keep the blue association but dim it to read "unavailable"
    (mirrors the in-view keycap's no-data state); still clickable. */
 .ert-timeline-subnav__btn.is-no-data {
+  opacity: 0.5;
+}
+
+/* The Runtime view paints every wedge its own blue, so a chosen Heatmap
+   waits underneath: dim its chip while Runtime is on. */
+.ert-timeline-subnav__btn[data-submode="heatmap"].is-under-runtime {
   opacity: 0.5;
 }
 

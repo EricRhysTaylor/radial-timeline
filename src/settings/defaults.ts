@@ -115,6 +115,7 @@ export const DEFAULT_SETTINGS: RadialTimelineSettings = {
     enableHoverDebugLogging: false,
     sortByWhenDate: false, // Default: manuscript order (backward compatible)
     subplotAlignment: 'fill', // Default: subplot rings spread to fill their segment
+    pulseHeatmap: false, // Default: wedges wear status and subplot colours
     chronologueDurationCapSelection: 'auto',
     chronologueCalendarDefault: 'earth',
     chronologueLastCalendarView: 'earth',

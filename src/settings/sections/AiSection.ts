@@ -270,6 +270,7 @@ export function renderAiSection(params: {
         }
     };
 
+    heroToggleInput.setAttribute('data-ert-role', 'ai-setting:enable-features');
     heroToggleInput.checked = plugin.settings.enableAiSceneAnalysis;
     plugin.registerDomEvent(heroToggleInput, 'change', () => {
         void onAiToggleChanged(heroToggleInput.checked);

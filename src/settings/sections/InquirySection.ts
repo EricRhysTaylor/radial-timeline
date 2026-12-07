@@ -273,6 +273,7 @@ export function renderInquirySection(params: SectionParams): void {
         .setName(t('settings.inquiry.materialRules.name'))
         .setDesc(t('settings.inquiry.materialRules.desc'));
     materialRulesHeader.setHeading();
+    materialRulesHeader.settingEl.setAttribute('data-ert-role', 'inquiry-setting:material-rules');
     applyErtHeaderLayout(materialRulesHeader);
 
     const scanRootsSetting = new Settings(sourcesBody)

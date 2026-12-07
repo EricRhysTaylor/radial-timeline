@@ -33,6 +33,31 @@ export type InquiryDesktopShellRefs = {
     navSessionLabel: SVGTextElement;
 };
 
+type InquirySetupStep = {
+    element: HTMLDivElement;
+    title: HTMLDivElement;
+    detail: HTMLParagraphElement;
+    button: HTMLButtonElement;
+};
+
+export function createInquirySetupPanel(contentEl: HTMLElement) {
+    const headingId = `ert-inquiry-setup-${crypto.randomUUID()}`;
+    const element = contentEl.createEl('section', {
+        cls: 'ert-inquiry-setup',
+        attr: { hidden: '', 'aria-labelledby': headingId }
+    });
+    element.createEl('h2', { text: t('ui.inquiryView.setupTitle'), attr: { id: headingId } });
+    const createStep = (): InquirySetupStep => {
+        const row = element.createDiv({ cls: 'ert-inquiry-setup-step', attr: { hidden: '' } });
+        const copy = row.createDiv();
+        const title = copy.createDiv({ cls: 'ert-inquiry-setup-step-title' });
+        const detail = copy.createEl('p');
+        const button = row.createEl('button', { attr: { type: 'button' } });
+        return { element: row, title, detail, button };
+    };
+    return { element, sources: createStep(), ai: createStep() };
+}
+
 export type InquiryPromptPreviewPanelRefs = {
     previewGroup: SVGGElement;
     previewRunningNote: SVGTextElement;

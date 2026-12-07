@@ -59,7 +59,8 @@ import {
     createInquiryBriefingPanel,
     createInquiryDesktopShell,
     createInquiryEnginePanel,
-    createInquiryPromptPreviewPanel
+    createInquiryPromptPreviewPanel,
+    createInquirySetupPanel
 } from './dom/inquiryDomFactory';
 import {
     bindInquiryBriefingPanelEvents,
@@ -244,9 +245,6 @@ import {
     GLYPH_EMPTY_STATE_STUB,
     GLYPH_PLACEHOLDER_DEPTH,
     GLYPH_PLACEHOLDER_FLOW,
-    GUIDANCE_ALERT_LINE_HEIGHT,
-    GUIDANCE_LINE_HEIGHT,
-    GUIDANCE_TEXT_Y,
     MODE_ICON_OFFSET_Y,
     MODE_ICON_VIEWBOX,
     SCENE_DOSSIER_CANVAS_Y,
@@ -435,6 +433,7 @@ export class InquiryView extends ItemView {
 
     private rootSvg?: SVGSVGElement;
     private titleBar?: InquiryTitleBar;
+    private setupPanel?: ReturnType<typeof createInquirySetupPanel>;
     private modeToggleButton?: SVGGElement;
     private modeToggleIcon?: SVGUseElement;
     private artifactButton?: HTMLButtonElement;
@@ -890,6 +889,9 @@ export class InquiryView extends ItemView {
         });
         this.rootSvg = shell.rootSvg;
         this.buildTitleBar();
+        this.setupPanel = createInquirySetupPanel(this.contentEl);
+        this.registerDomEvent(this.setupPanel.sources.button, 'click', () => this.openInquirySetupSources());
+        this.registerDomEvent(this.setupPanel.ai.button, 'click', () => this.openInquirySetupAi());
         this.engineTimerIcon = shell.engineTimerIcon;
         this.engineTimerLabel = shell.engineTimerLabel;
         this.navPrevButton = shell.navPrevButton;
@@ -5144,8 +5146,11 @@ export class InquiryView extends ItemView {
 
     private isInquiryConfigured(): boolean {
         const sources = this.normalizeInquirySources(this.settingsAccessor.getSources());
-        const hasBooks = (this.plugin.settings.books || []).some(book => (book.sourceFolder || '').trim().length > 0); // SAFE: settings without books or sourceFolder count as not configured
-        return hasBooks && (sources.classScope?.length ?? 0) > 0; // SAFE: missing classScope means no classes selected — not configured
+        return this.hasInquiryBookFolders() && (sources.classScope?.length ?? 0) > 0; // SAFE: missing classScope means no classes selected — not configured
+    }
+
+    private hasInquiryBookFolders(): boolean {
+        return this.plugin.settings.books?.some(book => !!book.sourceFolder?.trim()) ?? false;
     }
 
     private getInquirySceneCount(): number {
@@ -5241,100 +5246,57 @@ export class InquiryView extends ItemView {
             this.enginePopover?.hide(true);
         }
 
-        this.updateGuidanceText(state);
+        this.updateSetupPanel(state);
         this.updateGuidanceHelpTooltip(state);
         this.updateNavigationIcons();
     }
 
-    private updateGuidanceText(state: InquiryGuidanceState): void {
-        if (!this.hoverTextEl) return;
-        if (state === 'running') {
-            this.hoverTextEl.classList.add('ert-hidden');
-            this.hoverTextEl.classList.remove('is-guidance', 'is-guidance-alert', 'is-guidance-results');
-            clearSvgChildren(this.hoverTextEl);
-            return;
+    private updateSetupPanel(state: InquiryGuidanceState): void {
+        if (!this.setupPanel) return;
+        const { element, sources, ai } = this.setupPanel;
+        const needsSources = state === 'not-configured' || state === 'no-scenes';
+        const needsAi = (needsSources || state === 'read-only') && this.isInquiryReadOnly();
+        element.hidden = !needsSources && !needsAi;
+        sources.element.hidden = !needsSources;
+        ai.element.hidden = !needsAi;
+
+        if (needsSources) {
+            if (!this.hasInquiryBookFolders()) {
+                sources.title.textContent = t('ui.inquiryView.setupBookTitle');
+                sources.detail.textContent = t('ui.inquiryView.setupBookDetail');
+                sources.button.textContent = t('settings.inquiry.booksForInquiry.buttonText');
+            } else {
+                const config = this.normalizeInquirySources(this.settingsAccessor.getSources());
+                const sceneEnabled = config.classes?.some(entry => entry.className === 'scene' && entry.enabled);
+                const sceneNotesMissing = sceneEnabled && state === 'no-scenes';
+                sources.title.textContent = t(state === 'not-configured'
+                    ? 'ui.inquiryView.setupMaterialRulesTitle'
+                    : sceneNotesMissing ? 'ui.inquiryView.setupNoScenesTitle' : 'ui.inquiryView.setupSceneRuleTitle');
+                sources.detail.textContent = t(sceneNotesMissing
+                    ? 'ui.inquiryView.setupNoScenesDetail'
+                    : 'ui.inquiryView.setupSceneRuleDetail');
+                sources.button.textContent = t('ui.inquiryView.setupOpenMaterialRules');
+            }
         }
-
-        if (state === 'read-only') {
-            // Calm read-only message — uses `is-guidance` (text-normal fill), not
-            // `is-guidance-alert` (red). No reopen needed: cleared live when a key
-            // is added via onAiSettingsChanged().
-            this.hoverTextEl.classList.remove('ert-hidden');
-            this.hoverTextEl.classList.toggle('is-guidance', true);
-            this.hoverTextEl.classList.toggle('is-guidance-alert', false);
-            this.hoverTextEl.classList.toggle('is-guidance-results', false);
-            this.hoverTextEl.setAttribute('x', '0');
-            this.hoverTextEl.setAttribute('y', String(GUIDANCE_TEXT_Y));
-            this.hoverTextEl.setAttribute('text-anchor', 'middle');
-            this.setGuidanceTextLines(
-                this.isInquiryDemoMode()
-                    ? [t('ui.inquiryView.guidanceDemoVault', { vault: this.getDemoVaultLabel() }), t('ui.inquiryView.guidanceSelectBriefing')]
-                    : [t('ui.inquiryView.guidanceBrowsing'), this.getInquiryReadOnlyMessage()],
-                GUIDANCE_LINE_HEIGHT
-            );
-            return;
+        if (needsAi) {
+            const aiEnabled = this.plugin.settings.enableAiSceneAnalysis;
+            ai.title.textContent = t(aiEnabled ? 'ui.inquiryView.setupEngineTitle' : 'ui.inquiryView.setupAiOffTitle');
+            ai.detail.textContent = aiEnabled ? this.getInquiryReadOnlyMessage() : t('ui.inquiryView.setupAiOffDetail');
+            ai.button.textContent = t('ui.inquiryView.setupOpenAi');
         }
-
-        const isNoScenes = state === 'no-scenes';
-        const isAlert = state === 'not-configured' || isNoScenes;
-        if (!isAlert) {
-            this.hoverTextEl.classList.add('ert-hidden');
-            this.hoverTextEl.classList.remove('is-guidance', 'is-guidance-alert', 'is-guidance-results');
-            clearSvgChildren(this.hoverTextEl);
-            return;
-        }
-
-        const guidanceLines = state === 'not-configured'
-            ? [t('inquiry.preview.inquiryNotConfiguredHero'), t('inquiry.preview.inquiryNotConfiguredHelp')]
-            : [t('ui.inquiryView.guidanceNoScenesHero'), t('ui.inquiryView.guidanceNoScenesHelp')];
-        const lineHeight = isAlert
-            ? (isNoScenes ? GUIDANCE_ALERT_LINE_HEIGHT + 14 : GUIDANCE_ALERT_LINE_HEIGHT)
-            : GUIDANCE_LINE_HEIGHT;
-
-        this.hoverTextEl.classList.remove('ert-hidden');
-        this.hoverTextEl.classList.toggle('is-guidance', true);
-        this.hoverTextEl.classList.toggle('is-guidance-alert', isAlert);
-        this.hoverTextEl.classList.toggle('is-guidance-results', false);
-        this.hoverTextEl.setAttribute('x', '0');
-        this.hoverTextEl.setAttribute('y', String(GUIDANCE_TEXT_Y));
-        this.hoverTextEl.setAttribute('text-anchor', 'middle');
-        this.setGuidanceTextLines(
-            guidanceLines,
-            lineHeight,
-            isNoScenes
-                ? { primaryClass: 'ert-inquiry-guidance-primary', primarySize: 40, primaryWeight: 800 }
-                : undefined
-        );
     }
 
-    private setGuidanceTextLines(
-        lines: string[],
-        lineHeight: number,
-        options?: { primaryClass?: string; primarySize?: number; primaryWeight?: number }
-    ): void {
-        const hoverTextEl = this.hoverTextEl;
-        if (!hoverTextEl) return;
-        clearSvgChildren(hoverTextEl);
-        const x = hoverTextEl.getAttribute('x') ?? '0'; // SAFE: text element without an x attribute anchors tspans at 0
-        const primaryClass = options?.primaryClass;
-        const primarySize = options?.primarySize;
-        const primaryWeight = options?.primaryWeight;
-        lines.forEach((line, index) => {
-            const tspan = createSvgElement('tspan');
-            tspan.setAttribute('x', x);
-            tspan.setAttribute('dy', index === 0 ? '0' : String(lineHeight));
-            if (index === 0 && primaryClass) {
-                tspan.classList.add(primaryClass);
-                if (primarySize) {
-                    tspan.setAttribute('font-size', String(primarySize));
-                }
-                if (primaryWeight) {
-                    tspan.setAttribute('font-weight', String(primaryWeight));
-                }
-            }
-            tspan.textContent = line;
-            hoverTextEl.appendChild(tspan);
-        });
+    private openInquirySetupSources(): void {
+        if (this.hasInquiryBookFolders()) {
+            this.openInquirySettings('material-rules');
+            return;
+        }
+        this.plugin.settingsTab?.setActiveTab('core');
+        openSettingsTab(this.app);
+    }
+
+    private openInquirySetupAi(): void {
+        this.openAiSettings([this.plugin.settings.enableAiSceneAnalysis ? 'provider' : 'enable-features']);
     }
 
     private updateGuidanceHelpTooltip(state: InquiryGuidanceState): void {
@@ -5373,25 +5335,26 @@ export class InquiryView extends ItemView {
         if (state === 'running') {
             return;
         }
-        if (state === 'not-configured') {
-            this.openInquirySettings('sources');
+        if (state === 'not-configured' || state === 'no-scenes') {
+            this.openInquirySetupSources();
             return;
         }
-        if (state === 'no-scenes') {
-            this.openInquirySettings('sources');
+        if (state === 'read-only') {
+            this.openInquirySetupAi();
             return;
         }
         window.open(INQUIRY_GUIDANCE_DOC_URL, '_blank');
     }
 
     private openInquirySettings(
-        focus: 'overview' | 'sources' | 'class-scope' | 'scan-roots' | 'class-presets'
+        focus: 'overview' | 'sources' | 'class-scope' | 'scan-roots' | 'class-presets' | 'material-rules'
     ): void {
         if (this.plugin.settingsTab) {
             this.plugin.settingsTab.setActiveTab('inquiry');
         }
         openSettingsTab(this.app);
         window.setTimeout(() => {
+            this.plugin.settingsTab?.setActiveTab('inquiry');
             if (focus === 'overview') {
                 return;
             }
@@ -5403,7 +5366,7 @@ export class InquiryView extends ItemView {
         }, 160);
     }
 
-    private scrollInquirySetting(target: 'sources-heading' | 'class-scope' | 'scan-roots' | 'class-presets'): void {
+    private scrollInquirySetting(target: 'sources-heading' | 'class-scope' | 'scan-roots' | 'class-presets' | 'material-rules'): void {
         const el = activeDocument.querySelector(`[data-ert-role="inquiry-setting:${target}"]`);
         if (!el?.instanceOf(HTMLElement)) return;
         el.scrollIntoView({ block: 'start' });

@@ -433,6 +433,7 @@ export class InquiryView extends ItemView {
 
     private rootSvg?: SVGSVGElement;
     private titleBar?: InquiryTitleBar;
+    private readonly simulateAction?: HTMLElement;
     private setupPanel?: ReturnType<typeof createInquirySetupPanel>;
     private modeToggleButton?: SVGGElement;
     private modeToggleIcon?: SVGUseElement;
@@ -610,6 +611,12 @@ export class InquiryView extends ItemView {
     constructor(leaf: WorkspaceLeaf, plugin: RadialTimelinePlugin) {
         super(leaf);
         this.plugin = plugin;
+        if (plugin.betaFeatures) {
+            this.simulateAction = this.addAction('activity', t('ui.inquiryDomFactory.simulateApiRunTooltip'), () => {
+                this.startApiSimulation();
+            });
+            this.simulateAction.addClass('ert-inquiry-simulate-action');
+        }
         this.addAction('bug', t('ui.inquiryView.reportBug'), () => {
             new BugReportModal(this.app, this.plugin, 'inquiry').open();
         });
@@ -1013,7 +1020,6 @@ export class InquiryView extends ItemView {
 
         this.registerDomEvent(titleBar.scope, 'click', () => this.showTitleBarScopeMenu(titleBar.scope));
         this.registerDomEvent(titleBar.mode, 'click', () => this.showTitleBarLensMenu(titleBar.mode));
-        this.registerDomEvent(titleBar.simulate, 'click', () => this.startApiSimulation());
         this.registerDomEvent(titleBar.help, 'click', () => this.handleGuidanceHelpClick());
         this.registerDomEvent(titleBar.briefing, 'pointerenter', () => {
             if (!titleBar.briefing.disabled) this.briefingPopover.show();
@@ -5230,8 +5236,8 @@ export class InquiryView extends ItemView {
         if (this.titleBar) {
             this.titleBar.scope.disabled = lockout || running || singleBook;
             this.titleBar.mode.disabled = lockout || running;
-            this.titleBar.simulate.disabled = runDisabled || running;
         }
+        this.simulateAction?.toggleAttribute('disabled', runDisabled || running);
         // The engine button opens AI settings, so keep it clickable during setup
         // (not-configured / no-scenes) — only mute it while a query is running.
         if (this.engineBadgeGroup) this.engineBadgeGroup.disabled = running;

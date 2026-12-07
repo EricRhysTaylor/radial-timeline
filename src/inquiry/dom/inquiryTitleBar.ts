@@ -1,7 +1,7 @@
 import { setIcon } from 'obsidian';
 import { t } from '../../i18n';
 import { INQUIRY_VIEW_DISPLAY_TEXT } from '../constants';
-import { setAccessibleLabel, setTooltip } from '../../utils/domTooltip';
+import { setAccessibleLabel } from '../../utils/domTooltip';
 
 export type InquiryTitleBar = {
     element: HTMLDivElement;
@@ -14,7 +14,6 @@ export type InquiryTitleBar = {
     engine: HTMLButtonElement;
     engineProvider: HTMLSpanElement;
     engineModel: HTMLSpanElement;
-    simulate: HTMLButtonElement;
     help: HTMLButtonElement;
     briefing: HTMLButtonElement;
     dispose: () => void;
@@ -47,10 +46,6 @@ export function createInquiryTitleBar(container: HTMLElement, content: HTMLEleme
     const engine = button('engine', 'cpu');
     const engineProvider = engine.createSpan({ cls: 'ert-inquiry-titlebar-provider' });
     const engineModel = engine.createSpan({ cls: 'ert-inquiry-titlebar-model' });
-    const simulate = button('simulate', 'activity');
-    const simulateLabel = t('ui.inquiryDomFactory.simulateApiRunTooltip');
-    setAccessibleLabel(simulate, simulateLabel);
-    setTooltip(simulate, simulateLabel, { placement: 'bottom' });
 
     const help = button('help', 'help-circle');
     const helpLabel = t('ui.inquiryView.titleBarHelp');
@@ -77,7 +72,7 @@ export function createInquiryTitleBar(container: HTMLElement, content: HTMLEleme
     if (header) observer?.observe(header);
 
     return {
-        element, mode, modeLabel, scope, scopeIcon, scopeLabel, compactScopeLabel, engine, engineProvider, engineModel, simulate, help, briefing,
+        element, mode, modeLabel, scope, scopeIcon, scopeLabel, compactScopeLabel, engine, engineProvider, engineModel, help, briefing,
         dispose: () => {
             observer?.disconnect();
             element.remove();

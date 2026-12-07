@@ -1,6 +1,6 @@
 # Local model curation and guidance — plan
 
-Status: **proposal, waiting for Eric's decisions** (2026-12-06). Nothing is built.
+Status: **approved 2026-12-06** (decisions at the end). Nothing is built; the plugin work starts after PR #103 merges.
 
 ## The problem
 
@@ -185,10 +185,11 @@ Researched 2026-12-06 from Hugging Face model cards, the Ollama library and deve
 - **Mistral Large 4**, **Nemotron 3 Ultra**: no verified downloadable weights; Ollama lists them as cloud-only.
 - **Muse Spark Open** (Meta, 816B): fits 512 GB only at about 3-bit; no published scores for the open version.
 
-## Open questions for Eric
+## Eric's decisions (2026-12-06)
 
-1. **Filter shape.** A neutral **Developer country** checklist (recommended) or a direct "Hide models from China" switch?
-2. **Default.** Show all countries by default (recommended), or ask the author once during setup?
-3. **Installed models from a hidden country.** Show a plain note and still run (recommended), or refuse to run them, for authors under a publisher's rule?
-4. **Untested picks.** Show models we haven't tested ourselves, labelled **Not yet tested by us** (recommended), or only tested ones? Tested-only means nothing above 64 GB.
-5. **Scope of the first release.** Steps 1–3 together (recommended), or the wiki page alone first?
+Recorded in `Command Center/Decisions/2026-12-06 Local model list, memory tiers and developer-country filter.md`.
+
+1. **Filter:** the neutral **Developer country** checklist, every country shown at first. No China-specific switch.
+2. **Installed model from a hidden country:** a plain note on its pill; it still runs.
+3. **Untested picks:** shown, labelled **Not yet tested by us**.
+4. **First build:** steps 1–3 as one plugin release, after PR #103 merges.

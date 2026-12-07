@@ -1,5 +1,5 @@
 import * as os from 'os'; // SAFE: Node os for this Mac's memory size only (totalmem); no identity or environment reads
-import { Component, Notice, Setting, setIcon } from 'obsidian';
+import { Component, Notice, Platform, Setting, setIcon } from 'obsidian';
 import {
     getLocalModelList,
     isHiddenByCountry,
@@ -37,7 +37,7 @@ const EDITORIALIST_KEYS: Record<LocalModelEntry['editorialist'], string> = {
  * decides, and the author picks the size.
  */
 export function readAppleSiliconMemoryGB(): number | null {
-    if (process.platform !== 'darwin' || process.arch !== 'arm64') return null;
+    if (!Platform.isMacOS || process.arch !== 'arm64') return null;
     return os.totalmem() / (1024 ** 3);
 }
 

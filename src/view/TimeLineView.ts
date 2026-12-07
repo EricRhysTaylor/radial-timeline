@@ -1285,6 +1285,7 @@ export class RadialTimelineView extends ItemView {
         if (!btn) return;
         btn.classList.remove('is-active');
         btn.setAttribute('aria-pressed', 'false');
+        this.narrativeHeatmapBtn?.classList.remove('is-under-runtime');
     }
 
     /** Mirror the runtime view's state onto the Narrative sub-nav. */
@@ -1294,6 +1295,7 @@ export class RadialTimelineView extends ItemView {
         if (!btn) return;
         btn.classList.toggle('is-active', state.runtime);
         btn.setAttribute('aria-pressed', state.runtime ? 'true' : 'false');
+        this.narrativeHeatmapBtn?.classList.toggle('is-under-runtime', state.runtime);
     }
 
     /**

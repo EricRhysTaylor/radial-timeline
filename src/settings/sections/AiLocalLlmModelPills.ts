@@ -70,7 +70,7 @@ export function createLocalLlmModelPills(
         list.empty();
         legend.empty();
     }
-    function render(models: ReadonlyArray<{ id: string; capability: LocalLlmCapabilityAssessment }>, selectedModelId: string): void {
+    function render(models: ReadonlyArray<{ id: string; capability: LocalLlmCapabilityAssessment; note?: string }>, selectedModelId: string): void {
         if (disposed) return;
         clear();
         renderScope.load();
@@ -99,10 +99,15 @@ export function createLocalLlmModelPills(
             if (isActiveModel) {
                 pill.createSpan({ cls: 'ert-ai-local-model-pill-active', text: t('settings.ai.localLlm.modelActive') });
             }
+            // A model outside the Developer country filter still runs (Eric, 2026-12-06); the pill only says so.
+            if (model.note) {
+                pill.addClass('ert-ai-local-model-pill--noted');
+                pill.createSpan({ cls: 'ert-ai-local-model-pill-note', text: model.note });
+            }
             pill.setAttribute('role', 'button');
             pill.setAttribute('tabindex', '0');
-            setAccessibleLabel(pill, `Use local model ${model.id}. ${capability.tierName} ${capability.tierSummary}.`);
-            setTooltip(pill, buildLocalCapabilityTooltip(capability), { placement: 'top' });
+            setAccessibleLabel(pill, `Use local model ${model.id}. ${capability.tierName} ${capability.tierSummary}.${model.note ? ` ${model.note}.` : ''}`);
+            setTooltip(pill, [model.note, buildLocalCapabilityTooltip(capability)].filter(Boolean).join('\n'), { placement: 'top' });
             const applyModel = (): void => { void onSelect(model.id); };
             renderScope.registerDomEvent(pill, 'click', applyModel);
             renderScope.registerDomEvent(pill, 'keydown', (event: KeyboardEvent) => {

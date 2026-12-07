@@ -577,9 +577,10 @@ export class SceneInteractionManager {
                 const squareX = squareRadius * Math.cos(result.newStartAngle);
                 const squareY = squareRadius * Math.sin(result.newStartAngle);
 
+                // Today's size while the act is squeezed; the reset restores the fitted size.
                 const view = this.getView();
                 if (view) {
-                    view.setNumberSquareGroupPosition(this.svg, sceneId, squareX, squareY);
+                    view.setNumberSquareGroupPosition(this.svg, sceneId, squareX, squareY, true);
                 }
             }
         });

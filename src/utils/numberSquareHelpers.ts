@@ -42,6 +42,12 @@ export const NUMBER_SQUARE_FIT = {
     maxScale: 2,
     /** Neighbouring squares on a ring keep this share of the arc between them. */
     arcShare: 0.9,
+    /**
+     * Half the width of a mark drawn at the middle of a scene's cell (the
+     * open-query icon, up to 22.4px; Chronologue's ∞ discontinuity marker),
+     * plus a little air. A grown square stops short of it.
+     */
+    midMarkHalf: 12,
 } as const;
 
 export interface NumberSquareFitInput {
@@ -61,14 +67,18 @@ export interface NumberSquareFitInput {
  * - the ring-share limit (square height vs ring width),
  * - the room beside its nearest neighbour on the ring (the square is
  *   axis-aligned, so its reach along the ring is up to half its diagonal),
+ * - the room short of a mark at the middle of the scene's cell (midMarkHalf),
  * - the room between the square and the scene title band (`titleClearance`
  *   from the ring's outer edge, so the square never reaches the titles),
  * - maxScale,
- * and never below 1. Returns one scale per input, in input order.
+ * and never below 1. A square with a non-finite position or size stays at 1
+ * and is left out of its ring's fit. Returns one scale per input, in input order.
  */
 export function fitNumberSquareScales(squares: NumberSquareFitInput[], titleClearance: number): number[] {
     const byRing = new Map<number, number[]>();
     squares.forEach((sq, i) => {
+        const values = [sq.ringInner, sq.ringWidth, sq.radius, sq.angle, sq.width, sq.height];
+        if (!values.every(Number.isFinite) || sq.width <= 0 || sq.height <= 0) return;
         const key = Math.round(sq.ringInner * 100) / 100;
         const list = byRing.get(key);
         if (list) list.push(i); else byRing.set(key, [i]);
@@ -95,9 +105,12 @@ export function fitNumberSquareScales(squares: NumberSquareFitInput[], titleClea
                 if (i === byAngle.length - 1) gap += 2 * Math.PI;
                 const arc = Math.min(p.radius, q.radius) * gap;
                 scale = Math.min(scale, (NUMBER_SQUARE_FIT.arcShare * arc) / (halfDiagonal(p) + halfDiagonal(q)));
+                // Both squares bounding p's cell stop short of its middle.
+                const halfCell = arc / 2 - NUMBER_SQUARE_FIT.midMarkHalf;
+                scale = Math.min(scale, halfCell / Math.max(halfDiagonal(p), halfDiagonal(q)));
             }
         }
-        const finalScale = Math.max(1, scale);
+        const finalScale = Number.isFinite(scale) ? Math.max(1, scale) : 1;
         indices.forEach(i => { scales[i] = finalScale; });
     });
     return scales;

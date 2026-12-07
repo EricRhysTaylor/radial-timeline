@@ -21,7 +21,7 @@ import type { SceneNumberInfo } from '../../utils/constants';
 import { getTimelineScope } from '../../utils/books';
 import { getTimelineSegmentCount } from '../utils/TimelineSegments';
 import { getReadabilityMultiplier } from '../../utils/readability';
-import { SCENE_TITLE_INSET } from '../layout/LayoutConstants';
+import { sceneTitleInset } from '../layout/LayoutConstants';
 
 /**
  * How far in from a ring's outer edge the scene titles reach: the title
@@ -30,8 +30,7 @@ import { SCENE_TITLE_INSET } from '../layout/LayoutConstants';
  */
 function sceneTitleClearance(plugin: PluginRendererFacade): number {
     const fontScale = getReadabilityMultiplier(plugin.settings);
-    const titleInset = SCENE_TITLE_INSET + ((fontScale - 1) * 18);
-    return titleInset + 18 * fontScale * 0.8;
+    return sceneTitleInset(fontScale) + 18 * fontScale * 0.8;
 }
 
 // Define the interface for the number square visual resolver logic

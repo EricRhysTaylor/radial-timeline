@@ -59,6 +59,25 @@ describe('fitNumberSquareScales', () => {
         expect(Math.min(...fitNumberSquareScales(crowded, TITLE_CLEARANCE))).toBe(1);
     });
 
+    it('leaves room for a mark at the middle of each scene’s cell', () => {
+        // 8 cells of ~70px: neighbours alone would allow about 2×.
+        const squares = ring(300, 300, 36, { width: 26, height: 18 });
+        const [scale] = fitNumberSquareScales(squares, TITLE_CLEARANCE);
+        const arc = squares[0].radius * ((2 * Math.PI) / 36);
+        const reach = (Math.hypot(26, 18) / 2) * scale;
+        expect(reach + NUMBER_SQUARE_FIT.midMarkHalf).toBeLessThanOrEqual(arc / 2 + 1e-9);
+        expect(scale).toBeGreaterThan(1);
+    });
+
+    it('keeps a ring’s squares when one square has a broken position', () => {
+        const squares = ring(200, 260, 8);
+        squares[3] = { ...squares[3], angle: Number.NaN };
+        const scales = fitNumberSquareScales(squares, TITLE_CLEARANCE);
+        expect(scales.every(Number.isFinite)).toBe(true);
+        expect(scales[3]).toBe(1);
+        expect(scales[0]).toBe(2);
+    });
+
     it('sizes each ring on its own', () => {
         const scales = fitNumberSquareScales([...ring(100, 80, 5), ...ring(180, 260, 5)], TITLE_CLEARANCE);
         expect(scales.slice(0, 5)).toEqual([1, 1, 1, 1, 1]);

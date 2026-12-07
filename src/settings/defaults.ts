@@ -130,6 +130,7 @@ export const DEFAULT_SETTINGS: RadialTimelineSettings = {
     aiSettings: buildDefaultAiSettings(),
     aiProviderSnapshotCacheJson: '',
     aiPricingCacheJson: '',
+    aiLocalModelsCacheJson: '',
     enablePlanetaryTime: false,
     planetarySectionExpanded: true,
     planetaryProfiles: [],

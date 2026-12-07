@@ -1252,14 +1252,21 @@ export class RadialTimelineView extends ItemView {
     private async setPulseHeatmap(on: boolean): Promise<void> {
         if ((this.plugin.settings.pulseHeatmap === true) === on) return;
         this.plugin.settings.pulseHeatmap = on;
-        await this.plugin.saveSettings();
-        this.syncHeatmapChip();
-        // Every open timeline shares the setting, so refresh them all (a
-        // settings refresh reaches only the active one); each re-syncs its
-        // own chip when it shows the Narrative sub-nav.
-        this.app.workspace.getLeavesOfType(TIMELINE_VIEW_TYPE).forEach(leaf => {
-            if (leaf.view instanceof RadialTimelineView) leaf.view.refreshTimeline();
-        });
+        try {
+            await this.plugin.saveSettings();
+        } catch {
+            // SAFE: saveSettings has already shown and logged the failure (notifySaveFailure).
+            // The choice was not saved, so the screen goes back to the saved one.
+            this.plugin.settings.pulseHeatmap = !on;
+        } finally {
+            this.syncHeatmapChip();
+            // Every open timeline shares the setting, so refresh them all (a
+            // settings refresh reaches only the active one); each re-syncs its
+            // own chip when it shows the Narrative sub-nav.
+            this.app.workspace.getLeavesOfType(TIMELINE_VIEW_TYPE).forEach(leaf => {
+                if (leaf.view instanceof RadialTimelineView) leaf.view.refreshTimeline();
+            });
+        }
     }
 
     /**

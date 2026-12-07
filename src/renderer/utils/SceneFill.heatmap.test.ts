@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../../types';
 import type { PluginRendererFacade } from '../../utils/sceneHelpers';
@@ -81,5 +83,13 @@ describe('Narrative heatmap: the quick redraw after an edit', () => {
         const plugin = { settings: { currentMode: 'narrative', pulseHeatmap: heatmap, publishStageColors: STAGES } } as unknown as PluginRendererFacade; // SAFE: the quick redraw reads only these settings
         updateSceneFills(svg, plugin, [scene('8 B / Pace sags', { status: 'Working' })]);
         expect(currentFill()).toBe(fill);
+    });
+});
+
+describe('the Heatmap button when the settings cannot be saved', () => {
+    it('goes back to the saved choice and still redraws, so button and wheel agree', () => {
+        const view = readFileSync(resolve(process.cwd(), 'src/view/TimeLineView.ts'), 'utf8');
+        const body = view.slice(view.indexOf('private async setPulseHeatmap'), view.indexOf('public showNarrativeSubNav'));
+        expect(body).toMatch(/catch \{[\s\S]*this\.plugin\.settings\.pulseHeatmap = !on;[\s\S]*\} finally \{[\s\S]*this\.syncHeatmapChip\(\);[\s\S]*refreshTimeline\(\)/);
     });
 });

@@ -12,7 +12,7 @@ import {
     TEXTPATH_START_OFFSET_PX,
     BEAT_TEXT_RADIUS,
     PADDING_RENDER_PX,
-    SCENE_TITLE_INSET
+    sceneTitleInset
 } from '../layout/LayoutConstants';
 import { alignPositionsToOuterRing, computePositions, computeVoidSpans, type PositionInfo } from '../utils/SceneLayout';
 import { buildOuterRingSequence } from '../utils/OuterRingSequence';
@@ -197,8 +197,8 @@ export function renderRings(ctx: RingRenderContext): string {
                         });
                     }
 
-                    const sceneTitleInset = SCENE_TITLE_INSET + ((fontScale - 1) * 18);
-                    const textPathRadius = Math.max(innerR, outerR - sceneTitleInset);
+                    const titleInset = sceneTitleInset(fontScale);
+                    const textPathRadius = Math.max(innerR, outerR - titleInset);
                     const titleFlipped = isTitleFlipped(sceneStartAngle, sceneEndAngle);
 
                     const color = getFillForScene(scene, PUBLISH_STAGE_COLORS, subplotColorFor, true, forceSubplotFillColors, false, pulseHeatmap);
@@ -280,7 +280,7 @@ export function renderRings(ctx: RingRenderContext): string {
                             endAngle: sceneEndAngle,
                             subplotIdxAttr,
                             subplotColor,
-                            titleInset: sceneTitleInset
+                            titleInset
                         })}
                             <path id="${sceneId}"
                                   d="${arcPathStr}" 
@@ -346,8 +346,8 @@ export function renderRings(ctx: RingRenderContext): string {
 
                     const sceneStartAngle = position.startAngle;
                     const sceneEndAngle = position.endAngle;
-                    const sceneTitleInset = SCENE_TITLE_INSET + ((fontScale - 1) * 18);
-                    const textPathRadius = Math.max(innerR, outerR - sceneTitleInset);
+                    const titleInset = sceneTitleInset(fontScale);
+                    const textPathRadius = Math.max(innerR, outerR - titleInset);
                     const titleFlipped = isTitleFlipped(sceneStartAngle, sceneEndAngle);
 
                     const color = getFillForScene(
@@ -386,7 +386,7 @@ export function renderRings(ctx: RingRenderContext): string {
                             endAngle: sceneEndAngle,
                             subplotIdxAttr,
                             subplotColor,
-                            titleInset: sceneTitleInset,
+                            titleInset,
                             aligned: isAlignedRing
                         })}
                             <path id="${sceneId}"

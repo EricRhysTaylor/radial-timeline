@@ -370,6 +370,15 @@ export function shouldDisplayMissingWhenWarning(scene?: TimelineItem): boolean {
     return STATUSES_REQUIRING_WHEN.has(normalizedStatus.toLowerCase());
 }
 
+/**
+ * The red Missing When fill on a scene's number square shows in Chronologue
+ * only, the mode that places scenes by When. The hover warning
+ * (shouldDisplayMissingWhenWarning) still shows in every mode.
+ */
+export function shouldFillMissingWhenSquare(scene: TimelineItem | undefined, currentMode: string | undefined): boolean {
+    return currentMode === 'chronologue' && shouldDisplayMissingWhenWarning(scene);
+}
+
 /** Display placement only. These keys never become a scene's When or elapsed time. */
 export function buildChronologicalPlacements(scenes: TimelineItem[]) {
     const books = new Map<string, TimelineItem[]>();

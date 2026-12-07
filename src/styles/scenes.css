@@ -205,7 +205,8 @@
 .rt-number-text {
   fill: var(--rt-legacy-black);
   pointer-events: none;
-  font-size: calc(16px * var(--rt-number-font-scale, 1));
+  /* --rt-number-square-scale: the square's fitted size (fitNumberSquareScales), set on its group */
+  font-size: calc(16px * var(--rt-number-font-scale, 1) * var(--rt-number-square-scale, 1));
 }
 
 /* .rt-scene-title.rt-selected carries no halo and no filter: rt-selected is
@@ -591,6 +592,33 @@
 .rt-number-text.rt-non-selected.rt-grade-A,
 .rt-number-text.rt-non-selected.rt-grade-B,
 .rt-number-text.rt-non-selected.rt-grade-C {
+  fill: var(--rt-color-empty);
+}
+
+/* Graded number squares (Eric, 2026-12-06): the square takes its Pulse grade
+   colour, with a dark border and a white number. Open, search, Pending Edits
+   and Missing When keep their own fill and a grade-coloured number (above).
+   :where() keeps these rules light, so the hover fade and the Shift, Alien
+   and Runtime views still mute them. */
+.rt-number-square.rt-grade-A:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
+  fill: var(--rt-grade-a-color);
+}
+
+.rt-number-square.rt-grade-B:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
+  fill: var(--rt-grade-b-color);
+}
+
+.rt-number-square.rt-grade-C:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
+  fill: var(--rt-grade-c-color);
+}
+
+/* The hovered square keeps its subplot outline instead of the border. */
+.rt-number-square:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected, .rt-selected)) {
+  stroke: var(--rt-number-grade-border);
+  stroke-width: calc(2px * var(--rt-number-square-scale, 1));
+}
+
+.rt-number-text:is(.rt-grade-A, .rt-grade-B, .rt-grade-C):where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
   fill: var(--rt-color-empty);
 }
 

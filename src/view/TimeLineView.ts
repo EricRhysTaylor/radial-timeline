@@ -3028,11 +3028,18 @@ export class RadialTimelineView extends ItemView {
         return group;
     }
 
-    public setNumberSquareGroupPosition(svg: SVGSVGElement, sceneId: string, x: number, y: number): void {
+    /**
+     * Move a number square. `atBaseSize` draws it at today's size while the
+     * scenes around it are squeezed (hover title expansion): a square grown to
+     * its ring's room (fitNumberSquareScales) would hit its neighbours.
+     */
+    public setNumberSquareGroupPosition(svg: SVGSVGElement, sceneId: string, x: number, y: number, atBaseSize = false): void {
         const group = this.getSquareGroupForSceneId(svg, sceneId);
         if (group) {
             // Only translate on the outer group; orientation is handled by inner wrapper
-            group.setAttribute('transform', `translate(${x}, ${y})`);
+            const fitted = parseFloat(group.style.getPropertyValue('--rt-number-square-scale')) || 1;
+            const shrink = atBaseSize && fitted > 1 ? ` scale(${Number((1 / fitted).toFixed(4))})` : '';
+            group.setAttribute('transform', `translate(${x}, ${y})${shrink}`);
         }
     }
 

@@ -11,13 +11,28 @@ import { buildOuterRingSequence } from '../utils/OuterRingSequence';
 import { shouldRenderStoryBeats, shouldShowAllScenesInOuterRing, usesSequenceAlignment } from '../modules/ModeRenderingHelpers';
 import type { PositionInfo } from '../utils/SceneLayout';
 import {
-    renderOuterRingNumberSquares,
-    renderInnerRingsNumberSquaresAllScenes,
-    renderNumberSquaresStandard
+    collectOuterRingNumberSquares,
+    collectInnerRingsNumberSquaresAllScenes,
+    collectNumberSquaresStandard,
+    renderNumberSquareSpecs,
+    type NumberSquareSpec
 } from '../components/NumberSquares';
 import type { SceneNumberInfo } from '../../utils/constants';
 import { getTimelineScope } from '../../utils/books';
 import { getTimelineSegmentCount } from '../utils/TimelineSegments';
+import { getReadabilityMultiplier } from '../../utils/readability';
+import { SCENE_TITLE_INSET } from '../layout/LayoutConstants';
+
+/**
+ * How far in from a ring's outer edge the scene titles reach: the title
+ * baseline inset (RingRenderer) plus the title's own height, so a square
+ * stays clear whichever way the title faces.
+ */
+function sceneTitleClearance(plugin: PluginRendererFacade): number {
+    const fontScale = getReadabilityMultiplier(plugin.settings);
+    const titleInset = SCENE_TITLE_INSET + ((fontScale - 1) * 18);
+    return titleInset + 18 * fontScale * 0.8;
+}
 
 // Define the interface for the number square visual resolver logic
 export type NumberSquareVisualResolver = (scene: TimelineItem) => { subplotColor: string };
@@ -50,15 +65,13 @@ export function renderNumberSquares(ctx: NumberSquareRenderContext): string {
         shouldApplyNumberSquareColors
     } = ctx;
 
-    let svg = '';
+    const specs: NumberSquareSpec[] = [];
     const isSagaScope = getTimelineScope(plugin.settings) === 'saga';
     const NUM_RINGS = masterSubplotOrder.length;
     const totalSegments = getTimelineSegmentCount(plugin.settings);
 
     if (shouldShowAllScenesInOuterRing(plugin)) {
         // In outer-ring-narrative mode, draw number squares for ALL rings
-
-        svg += `<g class="rt-number-squares">`;
 
         // Sequence alignment: subplot squares follow their arcs to the outer
         // ring, so collect every segment's angles as the outer pass builds them.
@@ -69,7 +82,6 @@ export function renderNumberSquares(ctx: NumberSquareRenderContext): string {
         const ringOuter = NUM_RINGS - 1;
         const innerROuter = ringStartRadii[ringOuter];
         const outerROuter = innerROuter + ringWidths[ringOuter];
-        const squareRadiusOuter = (innerROuter + outerROuter) / 2;
 
         // Determine number of acts to iterate based on sorting method
         const isChronologueMode = (plugin.settings.currentMode || 'narrative') === 'chronologue';
@@ -119,22 +131,23 @@ export function renderNumberSquares(ctx: NumberSquareRenderContext): string {
             });
 
             // Draw squares for non-Plot scenes that have a number
-            svg += renderOuterRingNumberSquares({
+            specs.push(...collectOuterRingNumberSquares({
                 plugin,
                 act,
                 ringOuter,
-                squareRadiusOuter,
+                ringInner: innerROuter,
+                ringWidth: ringWidths[ringOuter],
                 positions,
                 combined: sortedCombined,
                 sceneGrades,
                 enableSubplotColors: shouldApplyNumberSquareColors,
                 resolveSubplotVisual: numberSquareVisualResolver || undefined
-            });
+            }));
         }
 
         // Then, draw squares for inner subplot rings (excluding the outermost
         // subplot, whose ring is the all-scenes ring squared above)
-        svg += renderInnerRingsNumberSquaresAllScenes({
+        specs.push(...collectInnerRingsNumberSquaresAllScenes({
             plugin,
             NUM_RINGS,
             masterSubplotOrder,
@@ -146,11 +159,9 @@ export function renderNumberSquares(ctx: NumberSquareRenderContext): string {
             enableSubplotColors: shouldApplyNumberSquareColors,
             resolveSubplotVisual: numberSquareVisualResolver || undefined,
             outerPositionByKey: isSequenceAlignment ? outerPositionByKey : undefined
-        });
-
-        svg += `</g>`;
-    } else if (!shouldShowAllScenesInOuterRing(plugin)) {
-        svg += renderNumberSquaresStandard({
+        }));
+    } else {
+        specs.push(...collectNumberSquaresStandard({
             plugin,
             NUM_RINGS,
             masterSubplotOrder,
@@ -159,11 +170,10 @@ export function renderNumberSquares(ctx: NumberSquareRenderContext): string {
             scenesByActAndSubplot,
             scenes,
             sceneGrades,
-            sceneNumbersMap,
             enableSubplotColors: shouldApplyNumberSquareColors,
             resolveSubplotVisual: numberSquareVisualResolver || undefined
-        });
+        }));
     }
 
-    return svg;
+    return renderNumberSquareSpecs(specs, sceneTitleClearance(plugin), sceneNumbersMap);
 }

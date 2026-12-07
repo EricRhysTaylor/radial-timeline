@@ -11,6 +11,7 @@ import {
     normalizeBooleanValue,
     sceneKey,
     shouldDisplayMissingWhenWarning,
+    shouldFillMissingWhenSquare,
     sortByManuscriptOrder,
     sortScenesChronologically
 } from './sceneHelpers';
@@ -58,6 +59,18 @@ describe('shouldDisplayMissingWhenWarning', () => {
         expect(shouldDisplayMissingWhenWarning(item({ missingWhen: true, status: 'Todo' }))).toBe(false);
         expect(shouldDisplayMissingWhenWarning(item({ missingWhen: false, status: 'Working' }))).toBe(false);
         expect(shouldDisplayMissingWhenWarning(undefined)).toBe(false);
+    });
+});
+
+describe('shouldFillMissingWhenSquare', () => {
+    it('fills the number square red in Chronologue only; the hover warning is unaffected', () => {
+        const missing = item({ missingWhen: true, status: 'Working' });
+        expect(shouldFillMissingWhenSquare(missing, 'chronologue')).toBe(true);
+        for (const mode of ['narrative', 'progress', 'gossamer', undefined]) {
+            expect(shouldFillMissingWhenSquare(missing, mode)).toBe(false);
+        }
+        expect(shouldFillMissingWhenSquare(item({ missingWhen: true, status: 'Todo' }), 'chronologue')).toBe(false);
+        expect(shouldDisplayMissingWhenWarning(missing)).toBe(true);
     });
 });
 

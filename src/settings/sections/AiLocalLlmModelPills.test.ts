@@ -50,19 +50,6 @@ describe('Local LLM model choices', () => {
         expect(buildLocalFeatureLabels(capability, { inquiryNoRoomForBookText: true }))
             .toEqual(['Summary', 'Pulses (may struggle)', 'Gossamer (unlikely to work)', 'Inquiry (no room for book text)']);
     });
-    it('notes a model outside the Developer country filter, and it can still be chosen', () => {
-        const p = setup(); const note = 'Outside your Developer country filter';
-        p.renderer.render([{ id: 'qwen3.8:27b', capability, note }], 'another');
-        const pill = p.list.children[0];
-        expect(pill.classes.has('ert-ai-local-model-pill--noted')).toBe(true);
-        expect(pill.allText()).toContain(note);
-        expect(setTooltip).toHaveBeenLastCalledWith(pill, expect.stringMatching(new RegExp(`^${note}\\n`)), { placement: 'top' });
-        pill.dispatchEvent(new Event('click')); expect(p.select).toHaveBeenCalledExactlyOnceWith('qwen3.8:27b'); p.scope.unload();
-    });
-    it('adds no note when the model is inside the filter', () => {
-        const p = setup(); p.renderer.render([{ id: 'gemma4:31b', capability }], 'another');
-        expect(p.list.children[0].classes.has('ert-ai-local-model-pill--noted')).toBe(false); p.scope.unload();
-    });
     it('selects the full model id by click, Enter, and Space, but ignores other keys', () => {
         const p = setup(); const id = '/models/Example-Model'; p.renderer.render([{ id, capability }], 'another');
         const pill = p.list.children[0]; expect(pill.children).toHaveLength(1);

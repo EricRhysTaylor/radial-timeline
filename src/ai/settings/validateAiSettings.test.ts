@@ -32,40 +32,6 @@ describe('validateAiSettings', () => {
         expect(result.value.localLlm.maxOutputByModel).toEqual({ 'beta-small': 512, 'kept': 16000 });
     });
 
-    it('starts with every developer country shown and the memory size read from the computer', () => {
-        const result = validateAiSettings(buildDefaultAiSettings());
-        expect(result.value.localLlm.hiddenDeveloperCountries).toEqual([]);
-        expect(result.value.localLlm.memoryTierGB).toBeNull();
-    });
-
-    it('keeps country codes and Not recorded in the filter, sorted, and drops anything else', () => {
-        const defaults = buildDefaultAiSettings();
-        const result = validateAiSettings({
-            ...defaults,
-            localLlm: {
-                ...defaults.localLlm,
-                hiddenDeveloperCountries: ['US', 'unknown', 'CN', 'china', 7 as unknown as string, 'CN'],
-                memoryTierGB: 48
-            }
-        });
-        expect(result.value.localLlm.hiddenDeveloperCountries).toEqual(['CN', 'US', 'unknown']);
-        expect(result.value.localLlm.memoryTierGB).toBeNull();
-    });
-
-    it('keeps a memory size from the list of sizes', () => {
-        const defaults = buildDefaultAiSettings();
-        const result = validateAiSettings({ ...defaults, localLlm: { ...defaults.localLlm, memoryTierGB: 128 } });
-        expect(result.value.localLlm.memoryTierGB).toBe(128);
-    });
-
-    it('fills both in for settings saved before they existed', () => {
-        const defaults = buildDefaultAiSettings();
-        const { hiddenDeveloperCountries: _h, memoryTierGB: _m, ...older } = defaults.localLlm;
-        const result = validateAiSettings({ ...defaults, localLlm: older as typeof defaults.localLlm });
-        expect(result.value.localLlm.hiddenDeveloperCountries).toEqual([]);
-        expect(result.value.localLlm.memoryTierGB).toBeNull();
-    });
-
     it('moves a pin on a retired model to its same-lane successor and reports it', () => {
         const result = validateAiSettings({
             schemaVersion: 1,

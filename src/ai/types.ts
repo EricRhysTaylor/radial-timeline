@@ -280,18 +280,6 @@ export interface LocalLlmSettings {
      * http to localhost needs no opt-in. Set only by the author in Settings.
      */
     allowUnencryptedNetwork: boolean;
-    /**
-     * Developer country filter for Recommended models: ISO country codes,
-     * plus 'unknown' for models the list doesn't know. Empty shows every
-     * country. Hiding a country never stops an installed model from running
-     * (Eric, 2026-12-06).
-     */
-    hiddenDeveloperCountries: string[];
-    /**
-     * The memory size the author picked for Recommended models (32 to 512 GB).
-     * Null uses the size read from this Mac, or 32 GB where it can't be read.
-     */
-    memoryTierGB: number | null;
 }
 
 export interface AIRoleTemplate {

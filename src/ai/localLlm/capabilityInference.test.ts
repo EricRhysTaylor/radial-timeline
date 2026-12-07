@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inferLocalLlmCapability, LOCAL_LLM_TIER_FEATURES } from './capabilityInference';
 import type { LocalLlmDiagnosticsReport } from './diagnostics';
-import { matchLocalModel } from './localModelList';
 
 const buildDiagnostics = (overrides: Partial<LocalLlmDiagnosticsReport> = {}): LocalLlmDiagnosticsReport => ({
     backend: 'Ollama',
@@ -15,38 +14,6 @@ const buildDiagnostics = (overrides: Partial<LocalLlmDiagnosticsReport> = {}): L
 });
 
 describe('inferLocalLlmCapability', () => {
-    it('takes a listed model\'s tier from the model list instead of the size in its name', () => {
-        const listed = matchLocalModel('gpt-oss:20b');
-        expect(listed?.tier).toBe(3);
-        // By name alone, 20b reads as Tier 4.
-        expect(inferLocalLlmCapability({ modelId: 'gpt-oss:20b', listed: null }).tier).toBe(4);
-        const assessment = inferLocalLlmCapability({ modelId: 'gpt-oss:20b', listed });
-        expect(assessment.tier).toBe(3);
-        expect(assessment.explanation).toContain("Radial Timeline's model list");
-        expect(assessment.explanation).toContain('Not yet tested by us');
-    });
-
-    it('looks the model up in the list when the caller does not, so onboarding and Settings agree', () => {
-        expect(inferLocalLlmCapability({ modelId: 'gpt-oss:20b' }).tier).toBe(3);
-        expect(inferLocalLlmCapability({ modelId: 'gpt-oss:20b', diagnostics: buildDiagnostics({ modelId: 'gpt-oss:20b' }) }).tier).toBe(3);
-    });
-
-    it('names where a tested listed model was tested, before and after a passed check', () => {
-        expect(inferLocalLlmCapability({ modelId: 'qwen3-next:80b' }).explanation).toContain('Tested by Radial Timeline');
-        const validated = inferLocalLlmCapability({ modelId: 'qwen3-next:80b', diagnostics: buildDiagnostics({ modelId: 'qwen3-next:80b' }) });
-        expect(validated.explanation).toContain('Structured JSON validated cleanly');
-        expect(validated.explanation).toContain('Tested by Radial Timeline');
-    });
-
-    it('lets a failed check override the list', () => {
-        const assessment = inferLocalLlmCapability({
-            modelId: 'gemma4:31b',
-            listed: matchLocalModel('gemma4:31b'),
-            diagnostics: buildDiagnostics({ structuredJson: { ok: false, message: 'bad json' } })
-        });
-        expect(assessment.tier).toBe(1);
-    });
-
     it('returns tier 0 when backend validation fails', () => {
         const assessment = inferLocalLlmCapability({
             modelId: 'llama3.1:8b',

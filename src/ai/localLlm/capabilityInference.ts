@@ -1,5 +1,4 @@
 import type { LocalLlmDiagnosticsReport } from './diagnostics';
-import { matchLocalModel, type LocalModelEntry } from './localModelList';
 
 export type LocalLlmCapabilityTier = 0 | 1 | 2 | 3 | 4;
 export type LocalLlmFeatureSupport = 'yes' | 'partial' | 'no';
@@ -25,12 +24,6 @@ export interface InferLocalLlmCapabilityInput {
     contextWindow?: number | null;
     maxOutput?: number | null;
     diagnostics?: LocalLlmDiagnosticsReport | null;
-    /**
-     * The model's entry in Radial Timeline's local model list. Its tier replaces
-     * the guess from the name. Left out, it is looked up from the model id, so
-     * Settings and onboarding agree; `null` means the model is not listed.
-     */
-    listed?: LocalModelEntry | null;
 }
 
 const TIER_LABELS: Record<LocalLlmCapabilityTier, { name: string; summary: string }> = {
@@ -106,8 +99,7 @@ function buildHeuristicExplanation(modelId: string, tier: LocalLlmCapabilityTier
 function buildValidatedExplanation(
     tier: LocalLlmCapabilityTier,
     diagnostics: LocalLlmDiagnosticsReport,
-    heuristicTier: LocalLlmCapabilityTier,
-    listed: LocalModelEntry | null
+    heuristicTier: LocalLlmCapabilityTier
 ): string {
     if (!diagnostics.reachable.ok) return `Backend check failed: ${diagnostics.reachable.message}`;
     if (!diagnostics.modelAvailable.ok) return diagnostics.modelAvailable.message;
@@ -115,7 +107,6 @@ function buildValidatedExplanation(
     if (!diagnostics.structuredJson.ok) {
         return `Basic completion worked, but structured JSON failed: ${diagnostics.structuredJson.message}`;
     }
-    if (listed) return `Structured JSON validated cleanly. ${buildListedExplanation(listed)}`;
     if (tier >= 4) {
         return `Structured JSON validated cleanly. Model hints${heuristicTier >= 4 ? '' : ' and runtime limits'} make Inquiry a reasonable candidate.`;
     }
@@ -125,17 +116,8 @@ function buildValidatedExplanation(
     return 'Structured JSON validated cleanly. Keep this model on lighter structured analysis paths.';
 }
 
-function buildListedExplanation(entry: LocalModelEntry): string {
-    return entry.evidence === 'tested' && entry.testedOn
-        ? `From Radial Timeline's model list (${entry.name}). Tested by Radial Timeline: ${entry.testedOn}.`
-        : `From Radial Timeline's model list (${entry.name}). Not yet tested by us.`;
-}
-
 export function inferLocalLlmCapability(input: InferLocalLlmCapabilityInput): LocalLlmCapabilityAssessment {
-    const listed = input.listed === undefined ? matchLocalModel(input.modelId) : input.listed;
-    const heuristicTier = listed
-        ? listed.tier
-        : inferHeuristicTier(input.modelId, input.contextWindow, input.maxOutput);
+    const heuristicTier = inferHeuristicTier(input.modelId, input.contextWindow, input.maxOutput);
     let tier: LocalLlmCapabilityTier = heuristicTier;
     let confidence: 'validated' | 'heuristic' = 'heuristic';
 
@@ -166,9 +148,7 @@ export function inferLocalLlmCapability(input: InferLocalLlmCapabilityInput): Lo
         confidence,
         featureSupport: { ...LOCAL_LLM_TIER_FEATURES[tier] },
         explanation: input.diagnostics
-            ? buildValidatedExplanation(tier, input.diagnostics, heuristicTier, listed)
-            : listed
-                ? buildListedExplanation(listed)
-                : buildHeuristicExplanation(input.modelId, tier, input.contextWindow, input.maxOutput)
+            ? buildValidatedExplanation(tier, input.diagnostics, heuristicTier)
+            : buildHeuristicExplanation(input.modelId, tier, input.contextWindow, input.maxOutput)
     };
 }

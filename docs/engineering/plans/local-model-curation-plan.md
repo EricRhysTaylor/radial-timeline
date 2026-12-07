@@ -1,6 +1,6 @@
 # Local model curation and guidance — plan
 
-Status: **approved 2026-12-06** (decisions at the end). Nothing is built; the plugin work starts after PR #103 merges.
+Status: **approved 2026-12-06** (decisions at the end). Nothing is built yet. PR #103 has merged, so the plugin work can start.
 
 ## The problem
 
@@ -13,9 +13,9 @@ Today an author who picks **Local LLM** gets no help choosing a model.
 - Nothing records who made a model or where. Some authors and publishers have rules about this. Some authors work in China, where the Chinese-made models are often the easiest to download.
 - The weekly **Models** scan (`Command Center/Routines/modules/weekly-models.md`) watches only Anthropic, OpenAI and Google.
 
-## Builds on PR #103 (open, 2026-12-06)
+## Builds on PR #103 (merged 2026-12-06)
 
-[PR #103](https://github.com/EricRhysTaylor/radial-timeline/pull/103) changes what the list is for. After it merges:
+[PR #103](https://github.com/EricRhysTaylor/radial-timeline/pull/103) changes what the list is for:
 
 - Every feature runs on any Local model. The **Model capabilities** toggles are gone.
 - The tier pills only guess: **Likely to work**, **May struggle**, **Unlikely to work**.
@@ -27,7 +27,7 @@ So the list never blocks a feature. It does three things:
 2. **Settings filled in.** Choosing a listed model offers its **Context window**, **Answer limit** and sampling (for example Qwen's advice against temperature 0.2 when thinking, a blind spot PR #103 lists). The author can still change them.
 3. **Advice before download.** The **Recommended models** panel below.
 
-In the schema below, `features` holds those guesses (`likely` | `may-struggle` | `unlikely`), not yes/no. Build this after #103 merges.
+In the schema below, `features` holds those guesses (`likely` | `may-struggle` | `unlikely`), not yes/no.
 
 ## The proposal in one paragraph
 

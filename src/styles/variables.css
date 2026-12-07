@@ -124,10 +124,13 @@
   --rt-color-muted-gray: #c0c0c0;
   /* Light gray for de-emphasized scene states (pending edits, gossamer historical runs) */
 
-  /* Pulse AI grade colors (applied to scene number text) */
-  --rt-grade-a-color: #00ff48;
-  --rt-grade-b-color: #ffbb00;
-  --rt-grade-c-color: #ff0000;
+  /* Pulse grade colors: the scene number text and the Narrative heatmap wedges.
+     Muted sage, amber and crimson, the same family as Community's craft signals
+     (Eric, 2026-12-06). Ungraded wedges take the quiet gray. */
+  --rt-grade-a-color: #6f9a6a;
+  --rt-grade-b-color: #c99a3e;
+  --rt-grade-c-color: #b0524b;
+  --rt-grade-none-color: #8c8c8c;
 
   /* Dot Sizes */
   --rt-gossamer-dot-current: 7px;

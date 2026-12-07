@@ -64,6 +64,7 @@ export interface TimelineSnapshot {
     // Settings that affect rendering
     sortByWhen: boolean;
     subplotAlignment: string;
+    pulseHeatmap: boolean;
     aiEnabled: boolean;
     stageTargetDatesHash: string;
     chronologueDurationCap: string | undefined;
@@ -266,6 +267,7 @@ export function createSnapshot(
         currentDate: now.toISOString().split('T')[0],
         sortByWhen: settings.sortByWhenDate ?? false,
         subplotAlignment: settings.subplotAlignment ?? 'fill',
+        pulseHeatmap: settings.pulseHeatmap === true,
         aiEnabled: settings.enableAiSceneAnalysis,
         stageTargetDatesHash,
         chronologueDurationCap: settings.chronologueDurationCapSelection,
@@ -356,6 +358,7 @@ export function detectChanges(
     // Detect settings changes (excluding dominant subplots and target ticks - handled separately)
     if (prev.sortByWhen !== current.sortByWhen || 
         prev.subplotAlignment !== current.subplotAlignment ||
+        prev.pulseHeatmap !== current.pulseHeatmap ||
         prev.aiEnabled !== current.aiEnabled ||
         prev.chronologueDurationCap !== current.chronologueDurationCap ||
         prev.chronologueCalendarDefault !== current.chronologueCalendarDefault ||

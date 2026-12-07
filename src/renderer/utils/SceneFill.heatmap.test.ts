@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import type { TimelineItem } from '../../types';
+import type { PluginRendererFacade } from '../../utils/sceneHelpers';
+import { getFillForScene, isPulseHeatmapOn } from './SceneFill';
+import { updateSceneFills } from '../dom/SceneDOMUpdater';
+
+/*
+ * Narrative heatmap (Reader Feedback Wave 1, piece D): with the Heatmap chip
+ * on, a scene wedge wears its Pulse grade instead of its status and subplot
+ * colours. Off, nothing changes. The colours are the plugin's CSS variables,
+ * the same ones the scene number uses.
+ */
+
+const STAGES = { Zero: '#9E70CF', Author: '#5E85CF', House: '#DA7847', Press: '#6FB971' };
+const subplotColor = () => 'var(--rt-subplot-colors-0)';
+
+function scene(analysis: string | undefined, extra: Partial<TimelineItem> = {}): TimelineItem {
+    return {
+        title: '8 Netherfield Dinner',
+        path: 'Book/8 Netherfield Dinner.md',
+        subplot: 'Main Plot',
+        status: 'Complete',
+        'Publish Stage': 'Author',
+        currentSceneAnalysis: analysis,
+        ...extra,
+    } as TimelineItem;
+}
+
+/** Narrative mode's own call: outer ring, subplot colours forced. */
+function narrativeFill(item: TimelineItem, heatmap: boolean): string {
+    return getFillForScene(item, STAGES, subplotColor, true, true, false, heatmap);
+}
+
+describe('Narrative heatmap: Pulse grade → wedge fill', () => {
+    it.each([
+        ['8 A / Netherfield dinner lands', 'var(--rt-grade-a-color)'],
+        ['- 8 B / Pace sags after the toast', 'var(--rt-grade-b-color)'],
+        ['8 c / The letter arrives too early', 'var(--rt-grade-c-color)'],
+    ])('fills a scene graded "%s" with %s', (analysis, fill) => {
+        expect(narrativeFill(scene(analysis), true)).toBe(fill);
+    });
+
+    it('fills a scene with no grade with the quiet gray', () => {
+        expect(narrativeFill(scene(undefined), true)).toBe('var(--rt-grade-none-color)');
+        expect(narrativeFill(scene('Needs a second pass'), true)).toBe('var(--rt-grade-none-color)');
+    });
+
+    it('leaves beat notes as they are', () => {
+        const beat = scene('8 A / ignored', { itemType: 'Beat', title: 'Midpoint' });
+        expect(narrativeFill(beat, true)).toBe(narrativeFill(beat, false));
+    });
+
+    it('off, a graded scene keeps its subplot colour', () => {
+        expect(narrativeFill(scene('8 A / Netherfield dinner lands'), false)).toBe('var(--rt-subplot-colors-0)');
+    });
+
+    it('is on only in Narrative mode, and only when chosen', () => {
+        expect(isPulseHeatmapOn({ currentMode: 'narrative', pulseHeatmap: true })).toBe(true);
+        expect(isPulseHeatmapOn({ currentMode: 'narrative', pulseHeatmap: false })).toBe(false);
+        expect(isPulseHeatmapOn({ currentMode: 'narrative' })).toBe(false);
+        expect(isPulseHeatmapOn({ currentMode: 'chronologue', pulseHeatmap: true })).toBe(false);
+        expect(isPulseHeatmapOn({ currentMode: 'progress', pulseHeatmap: true })).toBe(false);
+    });
+});
+
+describe('Narrative heatmap: the quick redraw after an edit', () => {
+    /** The one wedge the quick redraw touches, with just the DOM calls it makes. */
+    function wedgeSvg() {
+        const attrs = new Map<string, string>([['fill', 'var(--rt-subplot-colors-0)']]);
+        const arc = { getAttribute: (k: string) => attrs.get(k) ?? null, setAttribute: (k: string, v: string) => attrs.set(k, v) };
+        const group = { querySelector: () => arc, getAttribute: (k: string) => (k === 'data-subplot-color' ? 'var(--rt-subplot-colors-0)' : null) };
+        const svg = { querySelectorAll: (sel: string) => (sel.startsWith('.rt-scene-group') ? [group] : []), ownerDocument: undefined };
+        return { svg: svg as unknown as SVGSVGElement, fill: () => attrs.get('fill') }; // SAFE: stub carries only what updateSceneFills reads
+    }
+
+    it.each([
+        [true, 'var(--rt-grade-b-color)'],
+        [false, 'var(--rt-subplot-colors-0)'],
+    ])('a status edit with the heatmap %s leaves the wedge at %s', (heatmap, fill) => {
+        const { svg, fill: currentFill } = wedgeSvg();
+        const plugin = { settings: { currentMode: 'narrative', pulseHeatmap: heatmap, publishStageColors: STAGES } } as unknown as PluginRendererFacade; // SAFE: the quick redraw reads only these settings
+        updateSceneFills(svg, plugin, [scene('8 B / Pace sags', { status: 'Working' })]);
+        expect(currentFill()).toBe(fill);
+    });
+});

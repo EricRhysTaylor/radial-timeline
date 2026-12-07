@@ -284,26 +284,25 @@ export function extractGradeFromScene(
     plugin: PluginRendererFacade
 ): void {
     if (!gradeKey) return;
-    
+    const grade = readPulseGrade(scene);
+    if (grade) sceneGrades.set(gradeKey, grade);
+}
+
+export type PulseGrade = 'A' | 'B' | 'C';
+
+/**
+ * The one reading of a scene's saved pulse grade: the first line of its
+ * current analysis, "[Number] [Grade] / [Comment]", with an optional YAML
+ * list marker. The number squares and the Narrative heatmap both use it.
+ */
+export function readPulseGrade(scene: TimelineItem): PulseGrade | undefined {
     const analysisText = scene["currentSceneAnalysis"];
-    if (!analysisText) return;
-    
-    try {
-        // Optimize: only split once and get first line
-        const firstLine = typeof analysisText === 'string' 
-            ? analysisText.substring(0, analysisText.indexOf('\n') > -1 ? analysisText.indexOf('\n') : analysisText.length).trim()
-            : '';
-        
-        if (!firstLine) return;
-        
-        // Updated regex to match "[Number] [GradeLetter] / [Comment]" with optional YAML list marker
-        const gradeMatch = firstLine.match(/^-?\s*(?:\d+(?:\.\d+)?\s+)?([ABC])(?![A-Za-z0-9])/i);
-        if (gradeMatch && gradeMatch[1]) {
-            sceneGrades.set(gradeKey, gradeMatch[1].toUpperCase());
-        }
-    } catch {
-        // Silently handle errors per plugin guidelines
-    }
+    if (typeof analysisText !== 'string' || !analysisText) return undefined;
+    const newline = analysisText.indexOf('\n');
+    const firstLine = (newline > -1 ? analysisText.substring(0, newline) : analysisText).trim();
+    if (!firstLine) return undefined;
+    const gradeMatch = firstLine.match(/^-?\s*(?:\d+(?:\.\d+)?\s+)?([ABC])(?![A-Za-z0-9])/i);
+    return gradeMatch?.[1] ? gradeMatch[1].toUpperCase() as PulseGrade : undefined;
 }
 
 /**

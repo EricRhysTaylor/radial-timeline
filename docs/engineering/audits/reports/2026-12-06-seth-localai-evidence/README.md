@@ -185,6 +185,19 @@ instructions".
 The **Context · 33k tokens** pill beside it shows the window the server reports (32,768), not the
 4,096 set in **Context window**. 8.6.4 shows it the same way; not changed here.
 
+### After the release review
+
+A fresh review of everything since 8.6.4 found two places that still disagreed. Both are fixed
+and seen in Obsidian Test with qwen3-4b on llama-server.
+
+| File | What it shows |
+|---|---|
+| `real-model/44-inquiry-no-room-panel.png` | Context window 4,096, Answer limit 16,000. The Inquiry **AI Engine** panel reads **Exceeds limits** and gives the reason: no book text fits, raise **Context window** or lower **Answer limit**. Before the fix it read "Estimated execution: N passes", which can never run. |
+| `real-model/45-settings-status-after-context-raised.png` | The same vault after typing 32,768 in **Context window**. The **Capability** line drops "(no room for book text)" at once, with Settings still open. Before the fix it kept the old label until Settings was reopened. |
+
+Also checked there: with Local LLM turned off, Inquiry says "Configure and enable Local LLM in AI
+settings before using Inquiry." Before the fix it said to add an API key.
+
 ## Found along the way (not changed here)
 
 With Settings open on a finished book (the Sherlock demo), Settings redraws itself about once a

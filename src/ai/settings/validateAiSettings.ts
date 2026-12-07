@@ -1,5 +1,5 @@
 import type { AiSettingsV1, AIProviderId, AnthropicCacheTtl, DeclarableLocalCapability, LocalLlmBackendId, LocalLlmConfigurationMode, LocalLlmJsonMode } from '../types';
-import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, cloneBuiltInRoleTemplates, DECLARABLE_LOCAL_CAPABILITIES, isValidLocalAnswerLimit, isValidLocalContextWindow, LOCAL_WAIT_MINUTES_MAX, LOCAL_WAIT_MINUTES_MIN } from './aiSettings';
+import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, cloneBuiltInRoleTemplates, DECLARABLE_LOCAL_CAPABILITIES, isValidLocalAnswerLimit, isValidLocalContextWindow, LOCAL_ANSWER_LIMIT_MIN, LOCAL_WAIT_MINUTES_MAX, LOCAL_WAIT_MINUTES_MIN } from './aiSettings';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
 import { resolveRetiredAlias } from '../registry/retiredModels';
 import { buildLocalLlmModelIdentity } from '../localLlm/identity';
@@ -228,6 +228,12 @@ export function validateAiSettings(input?: AiSettingsV1 | null): AiSettingsValid
         value.localLlm.maxOutputByModel = {};
     }
     for (const [identity, tokens] of Object.entries(value.localLlm.maxOutputByModel)) {
+        // A limit saved below the floor every Local request sends (beta builds
+        // accepted 256) is raised to the floor, so the author keeps a small limit.
+        if (typeof tokens === 'number' && Number.isInteger(tokens) && tokens > 0 && tokens < LOCAL_ANSWER_LIMIT_MIN) {
+            value.localLlm.maxOutputByModel[identity] = LOCAL_ANSWER_LIMIT_MIN;
+            continue;
+        }
         if (!isValidLocalAnswerLimit(tokens)) {
             delete value.localLlm.maxOutputByModel[identity];
             warnings.push(`Ignoring invalid Local LLM answer limit for ${identity}.`);

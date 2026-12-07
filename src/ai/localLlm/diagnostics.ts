@@ -2,14 +2,11 @@ import type RadialTimelinePlugin from '../../main';
 import { t, tCount } from '../../i18n';
 import { getCredential } from '../credentials/credentials';
 import { getLocalLlmBackend } from './backends';
-import { getCanonicalLocalLlmSettings, getDeclaredAnswerLimitForActiveModel, LOCAL_LLM_BACKEND_LABELS, resolveLocalLlmModelInfoFor } from './settings';
+import { getCanonicalLocalLlmSettings, LOCAL_LLM_BACKEND_LABELS, resolveLocalLlmModelInfoFor } from './settings';
 import { resolveLocalOutputTokens } from '../caps/computeCaps';
 import { runStructuredJsonPipeline, stoppedAtAnswerLimit } from './structuredJson';
 import { primeLocalLlmAvailability, probeLocalLlmServer } from './availability';
 import type { LocalLlmJsonMode, LocalLlmSettings } from '../types';
-
-/** Enough for {"status":"ok"} from a model that does not think first. */
-export const DIAGNOSTIC_PROBE_TOKENS = 64;
 
 /** Above this, server-enforced JSON is slow enough to be worth mentioning. */
 const SLOW_STRUCTURED_MS = 2_500;
@@ -158,12 +155,10 @@ export async function runLocalLlmDiagnostics(
                     userPrompt,
                     // A reasoning model thinks before it writes the object, and
                     // llama.cpp counts the thinking as output: with only 64 tokens
-                    // the check always failed for it (issue #78). Use the Answer
-                    // limit the author set for this model, capped as a real run
-                    // caps it (computeCaps); with none set, stay small.
-                    maxOutputTokens: getDeclaredAnswerLimitForActiveModel(localLlm) === null
-                        ? DIAGNOSTIC_PROBE_TOKENS
-                        : resolveLocalOutputTokens(resolveLocalLlmModelInfoFor(localLlm)),
+                    // the check always failed for it (issue #78). Send what a real
+                    // run sends (computeCaps): the Answer limit, or the default
+                    // when none is set, so the check passes when a run would.
+                    maxOutputTokens: resolveLocalOutputTokens(resolveLocalLlmModelInfoFor(localLlm)),
                     responseFormat: useResponseFormat
                         ? { type: 'json_object', schema, schemaName: 'diagnostic' }
                         : undefined

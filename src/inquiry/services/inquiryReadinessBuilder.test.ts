@@ -257,6 +257,20 @@ describe('resolveEnginePopoverState', () => {
         }))).toBe('multi-pass');
     });
 
+    it('shows the reason, not a pass count, when no book text fits', () => {
+        expect(resolveEnginePopoverState(makeReadinessUi({
+            noRoomForBookText: true,
+            readiness: {
+                state: 'large',
+                cause: 'multi_pass_expected',
+                pressureRatio: 25,
+                pressureTone: 'red',
+                exceedsBudget: true,
+                materiallyExceedsBudget: true
+            }
+        }))).toBe('exceeds');
+    });
+
     it('returns exceeds when blocked', () => {
         expect(resolveEnginePopoverState(makeReadinessUi({
             readiness: {
@@ -550,6 +564,7 @@ describe('buildReadinessUiState', () => {
         const input = makeBaseInput({ snapshot });
         const local = buildReadinessUiState({ ...input, resolvedEngine: { ...input.resolvedEngine, provider: 'ollama' } });
         expect(local.reason).toContain('Raise Context window or lower Answer limit');
+        expect(resolveEnginePopoverState(local)).toBe('exceeds');
     });
 
     it('sets canSwitchToSummaries when body evidence exists and summaries fit', () => {

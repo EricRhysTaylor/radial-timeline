@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeCaps } from './computeCaps';
+import { isValidLocalAnswerLimit, LOCAL_ANSWER_LIMIT_MIN } from '../settings/aiSettings';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
 
 describe('computeCaps', () => {
@@ -124,6 +125,16 @@ describe('computeCaps', () => {
             const model = { ...local, contextWindow: 32000, maxOutput: 64000 };
             const caps = computeCaps({ provider: 'ollama', model, accessTier: 1, feature: 'InquiryMode' });
             expect(caps.maxOutputTokens).toBe(16000);
+        });
+
+        it('sends any Answer limit Settings accepts as it is', () => {
+            // Settings refuses a limit below the floor every request uses,
+            // so the number the author saved is the number the request carries.
+            expect(isValidLocalAnswerLimit(300)).toBe(false);
+            const lowest = { ...local, contextWindow: 32000, maxOutput: LOCAL_ANSWER_LIMIT_MIN };
+            const caps = computeCaps({ provider: 'ollama', model: lowest, accessTier: 1, feature: 'SceneAnalysis' });
+            expect(caps.maxOutputTokens).toBe(LOCAL_ANSWER_LIMIT_MIN);
+            expect(isValidLocalAnswerLimit(LOCAL_ANSWER_LIMIT_MIN)).toBe(true);
         });
     });
 });

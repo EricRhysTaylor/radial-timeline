@@ -410,7 +410,7 @@ describe('AI settings models table', () => {
         expect(source.includes("t('settings.ai.localLlm.statusDesc')")).toBe(true);
         // The Local preview names a no-room Inquiry from the estimate for the selected model.
         expect(source.includes('buildLocalFeatureLabels(capability, { inquiryNoRoomForBookText: localInquiryNoRoomForBookText })')).toBe(true);
-        expect(source.includes('localInquiryNoRoomForBookText = isOllama && executionEstimate?.noRoomForBookText === true;')).toBe(true);
+        expect(source.includes('setNoRoomIfCurrent(isOllama && executionEstimate?.noRoomForBookText === true);')).toBe(true);
         expect(source.includes('if (localLlmModelText) localLlmModelText.setValue(value);')).toBe(true);
         expect(source.includes("t('settings.ai.localLlm.modelsLoading')")).toBe(true);
         expect(source.includes("t('ui.aiSection.selectedModelMissing')")).toBe(true);
@@ -435,6 +435,22 @@ describe('AI settings models table', () => {
         expect(source.includes('Math.max(4000, Math.min(getLocalLlmSettings(ensureCanonicalAiSettings()).timeoutMs, 10000))')).toBe(true);
         expect(source.includes('getLocalLlmDiagnosticTimeoutMs(configured) + (3 * getLocalLlmUiTimeoutMs()) + 5_000')).toBe(true);
         expect(source.includes('void detectLocalLlmServers({ quiet: true }).then(() => validateLocalLlm({ quiet: true }))')).toBe(false);
+    });
+
+    it('redraws the Local status line when "no room for book text" changes, and clears it when the book cannot be estimated', () => {
+        const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
+        // The only writer of the flag is the setter, and the setter redraws the status line.
+        const writes = source.match(/localInquiryNoRoomForBookText = /g) ?? [];
+        expect(writes.length).toBe(2); // the declaration and the setter
+        expect(source).toMatch(/localInquiryNoRoomForBookText = value;\s*renderLocalLlmStatus\(\);/);
+        // No server, no book, or a failed estimate: the flag is cleared.
+        expect(source).toMatch(/if \(!localLlmDetectedServers\.length\) \{\s*setNoRoomIfCurrent\(false\);/);
+        expect(source).toMatch(/if \(!currentCorpus\) setNoRoomIfCurrent\(false\);/);
+        expect(source).toMatch(/\} catch \(error\) \{\s*setNoRoomIfCurrent\(false\);/);
+        // Only the newest of overlapping refreshes may set it.
+        expect(source).toMatch(/const refreshId = \+\+routingRefreshId;/);
+        expect(source).toMatch(/if \(refreshId === routingRefreshId\) setLocalInquiryNoRoom\(value\);/);
+        expect((source.match(/setLocalInquiryNoRoom\(/g) ?? []).length).toBe(1); // only the guard calls it
     });
 
     it('shows an animated validation heartbeat and clears UI-owned timers when the section leaves', () => {

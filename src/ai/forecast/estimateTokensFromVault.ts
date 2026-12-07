@@ -79,6 +79,8 @@ export interface InquiryTokenEstimate {
         promptEnvelopeCharsAdded: number;
         expectedPassCount?: number;
         maxOutputTokens?: number;
+        /** The instructions leave no room for book text: a run stops before sending. */
+        noRoomForBookText?: boolean;
     };
 }
 
@@ -323,18 +325,23 @@ export const buildCanonicalExecutionEstimate = async (
     const estimatedTokens = trace.tokenEstimate.inputTokens;
     const chunkPlanPassCount = runner.estimateExecutionPassCountFromPrompt(trace.userPrompt, {
         estimatedInputTokens: estimatedTokens,
-        safeInputTokens: trace.tokenEstimate.effectiveInputCeiling
+        safeInputTokens: trace.tokenEstimate.effectiveInputCeiling,
+        systemPrompt: trace.systemPrompt
     });
-    const expectedPassCount = chunkPlanPassCount
-        ?? trace.tokenEstimate.expectedPassCount
-        ?? 1;
+    // No chunk plan: no book text fits beside the instructions, and a run
+    // stops before sending. Say so instead of counting passes.
+    const noRoomForBookText = chunkPlanPassCount === null;
+    const expectedPassCount = noRoomForBookText
+        ? undefined
+        : chunkPlanPassCount ?? trace.tokenEstimate.expectedPassCount ?? 1;
 
     return {
         estimatedTokens,
         method: trace.tokenEstimate.estimationMethod ?? 'heuristic_chars',
         promptEnvelopeCharsAdded: (trace.systemPrompt?.length ?? 0) + (trace.userPrompt?.length ?? 0),
         expectedPassCount,
-        maxOutputTokens: trace.outputTokenCap
+        maxOutputTokens: trace.outputTokenCap,
+        ...(noRoomForBookText ? { noRoomForBookText: true } : {})
     };
 };
 

@@ -117,6 +117,25 @@ function resolveDefaultTemperature(feature: string, reasoningDepth?: 'standard' 
     return 0.25;
 }
 
+/**
+ * A Local model gets its whole answer limit on every request.
+ *
+ * The cloud clamps (access tier, mode and feature multipliers) model a
+ * provider's rate limits and bill. A local server has neither, so a lower
+ * limit saves nothing; it only cuts answers off. That matters most for
+ * reasoning models on llama.cpp, which count their thinking as output: with
+ * the cloud clamps a Local request got as few as 512 tokens, and the model
+ * ran out mid-thought before writing the answer.
+ *
+ * The limit is the operator's declared answer limit for the model (Settings →
+ * AI → Local LLM), or the registry default. Prompt and answer share the
+ * context window, so the answer keeps at most half of it.
+ */
+export function resolveLocalOutputTokens(model: Pick<ModelInfo, 'contextWindow' | 'maxOutput'>): number {
+    const halfContext = Math.floor((model.contextWindow || PROVIDER_CAPS.ollama.defaultInputTokens) / 2);
+    return Math.max(512, Math.min(model.maxOutput || PROVIDER_CAPS.ollama.providerMaxOutputTokens, halfContext));
+}
+
 export function computeCaps(input: ComputeCapsInput): ComputedCaps {
     if (input.provider === 'none') {
         return {
@@ -153,9 +172,11 @@ export function computeCaps(input: ComputeCapsInput): ComputedCaps {
     // and a lower cap saves nothing on cost — it only truncates large
     // structured replies. Still bounded by the provider/model hard maximum.
     const ceilingOutput = Math.max(512, Math.min(providerCaps.providerMaxOutputTokens, modelMaxOutput));
-    const maxOutputTokens = input.overrides?.forceMaxOutputCeiling
-        ? ceilingOutput
-        : Math.min(baseOutput, targetOutput);
+    const maxOutputTokens = input.provider === 'ollama'
+        ? resolveLocalOutputTokens(input.model)
+        : input.overrides?.forceMaxOutputCeiling
+            ? ceilingOutput
+            : Math.min(baseOutput, targetOutput);
     const safeChunkThreshold = tierCaps.safeUtilization;
     const maxInputTokens = Math.max(1024, Math.floor((input.model.contextWindow || providerCaps.defaultInputTokens) * safeChunkThreshold));
 

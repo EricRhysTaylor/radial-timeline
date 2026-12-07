@@ -5,7 +5,9 @@ import type { AIProviderId, AiSettingsV1, AIRoleTemplate,
 import {
     buildDefaultAiSettings,
     cloneBuiltInRoleTemplates,
-    DEFAULT_CANONICAL_PROVIDER
+    DEFAULT_CANONICAL_PROVIDER,
+    LOCAL_WAIT_DEFAULT_MS,
+    LOCAL_WAIT_MIGRATION
 } from './aiSettings';
 import { findBuiltinByAlias, findBuiltinByProviderModel } from '../registry/builtinModels';
 import { validateAiSettings } from './validateAiSettings';
@@ -207,12 +209,38 @@ export function applyWithdrawnOnboardingPinMigration(
     return { aiSettings: next, changed: true };
 }
 
+/**
+ * The Local wait had no setting before 2026-12-06: every saved value is the old
+ * 45-second default (or a hand edit capped at 2 minutes), too short for a large
+ * local reasoning model. Raise it to the new default once; afterwards the
+ * author's own choice in Settings is kept.
+ */
+export function applyLocalWaitMigration(
+    aiSettings: AiSettingsV1
+): { aiSettings: AiSettingsV1; changed: boolean } {
+    const applied = aiSettings.appliedMigrations ?? [];
+    if (applied.includes(LOCAL_WAIT_MIGRATION)) {
+        return { aiSettings, changed: false };
+    }
+    return {
+        aiSettings: {
+            ...aiSettings,
+            localLlm: {
+                ...aiSettings.localLlm,
+                timeoutMs: Math.max(aiSettings.localLlm.timeoutMs, LOCAL_WAIT_DEFAULT_MS)
+            },
+            appliedMigrations: [...applied, LOCAL_WAIT_MIGRATION]
+        },
+        changed: true
+    };
+}
+
 export function migrateAiSettings(settings: RadialTimelineSettings): MigrationResult {
     const legacy = readLegacy(settings);
     const existing = settings.aiSettings;
     if (existing && typeof existing === 'object' && existing.schemaVersion === 1) {
         const validated = validateAiSettings(existing);
-        const migrated = applyWithdrawnOnboardingPinMigration(validated.value);
+        const migrated = applyLocalWaitMigration(applyWithdrawnOnboardingPinMigration(validated.value).aiSettings);
         return {
             aiSettings: migrated.aiSettings,
             // Deep comparison against the ORIGINAL input, so any normalisation

@@ -43,6 +43,16 @@ export function describeTokenEstimateMethod(method: TokenEstimateMethod): string
 export { estimateTokensFromChars };
 
 /**
+ * Tokens reserved for one non-ASCII code point: its UTF-8 byte count.
+ * ASCII (0 here) is counted separately, four characters a token.
+ * A lone surrogate counts as U+FFFD (3 bytes), as TextEncoder writes it.
+ */
+export function nonAsciiTokenCost(codePoint: number): number {
+    if (codePoint <= 0x7f) return 0;
+    return codePoint <= 0x7ff ? 2 : codePoint <= 0xffff ? 3 : 4;
+}
+
+/**
  * Local execution estimate, separate from the UI corpus chars/4 metric.
  * Non-ASCII text reserves its UTF-8 byte count: chars/4 badly undercounts
  * CJK and other scripts. No provider tokenizer or network request is used.
@@ -53,8 +63,7 @@ function estimateExecutionTextTokens(text: string, charsPerToken = DEFAULT_CHARS
     for (const char of text) {
         const codePoint = char.codePointAt(0) ?? 0;
         if (codePoint <= 0x7f) asciiChars += 1;
-        // UTF-8 width; a lone surrogate counts as U+FFFD (3 bytes), as TextEncoder writes it.
-        else unicodeBytes += codePoint <= 0x7ff ? 2 : codePoint <= 0xffff ? 3 : 4;
+        else unicodeBytes += nonAsciiTokenCost(codePoint);
     }
     return estimateTokensFromChars(asciiChars, charsPerToken) + unicodeBytes;
 }

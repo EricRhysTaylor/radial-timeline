@@ -524,7 +524,7 @@ describe('InquiryView payload accounting', () => {
         // The view records and reads one observation; pure timing math stays in the service.
         expect(viewSource.includes("from './services/inquiryTimingPrediction'")).toBe(true);
         expect(viewSource.includes('getInquiryTimingSample(result.roundTripMs, passCount)')).toBe(true);
-        expect(viewSource.includes('getLatestTimingEntry(this.settingsAccessor.getTimingHistory())')).toBe(true);
+        expect(viewSource.includes('getLatestTimingEntry(this.settingsAccessor.getTimingHistory(), buildTimingModelKey(engine.provider, engine.modelId))')).toBe(true);
         expect(viewSource.includes('this.buildReadinessUiState().expectedPassCount')).toBe(true);
         expect(viewSource.includes('this.plugin.settings.inquiryTimingHistory = {\n            latest: {')).toBe(true);
         // Input size no longer scales the prediction.

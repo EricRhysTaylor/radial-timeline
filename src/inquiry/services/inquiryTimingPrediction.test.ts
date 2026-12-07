@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    buildTimingModelKey,
     FIRST_RUN_PASS_MS,
     getInquiryTimingSample,
     getLatestTimingEntry,
@@ -9,9 +10,12 @@ import {
 } from './inquiryTimingPrediction';
 import type { InquiryTimingHistory, InquiryTimingHistoryEntry } from '../../types/settings';
 
+const KEY = 'anthropic::claude-sonnet-5-5';
+
 const observation = (passDurationMs: number): InquiryTimingHistoryEntry => ({
-    schemaVersion: 2,
+    schemaVersion: 3,
     passDurationMs,
+    modelKey: KEY,
     updatedAt: '2026-10-04T19:46:43Z'
 });
 
@@ -32,21 +36,33 @@ describe('Inquiry timing sample', () => {
 });
 
 describe('saved observation', () => {
-    it('reads the latest schema-2 observation', () => {
+    it('reads the latest schema-3 observation', () => {
         const latest = observation(45_370);
-        expect(getLatestTimingEntry({ latest })).toBe(latest);
+        expect(getLatestTimingEntry({ latest }, latest.modelKey)).toBe(latest);
     });
 
     it('ignores input-scaled observations and malformed JSON', () => {
         // SAFE: persisted JSON can violate the TypeScript settings shape.
         const legacy = (value: unknown) => ({ latest: value }) as unknown as InquiryTimingHistory;
-        expect(getLatestTimingEntry(legacy({ schemaVersion: 1, lastDurationMs: 84_930, lastInputTokens: 85_216, updatedAt: '2026-10-04T19:48:33Z' }))).toBeNull();
-        expect(getLatestTimingEntry(legacy({ lastDurationMs: 74_719, lastInputTokens: 301_652, updatedAt: '2026-04-28T00:41:40Z' }))).toBeNull();
-        expect(getLatestTimingEntry(legacy(null))).toBeNull();
-        expect(getLatestTimingEntry(legacy({ schemaVersion: 2, passDurationMs: 0, updatedAt: 'x' }))).toBeNull();
-        expect(getLatestTimingEntry(legacy({ schemaVersion: 2, passDurationMs: NaN, updatedAt: 'x' }))).toBeNull();
-        expect(getLatestTimingEntry({})).toBeNull();
-        expect(getLatestTimingEntry(undefined)).toBeNull();
+        expect(getLatestTimingEntry(legacy({ schemaVersion: 1, lastDurationMs: 84_930, lastInputTokens: 85_216, updatedAt: '2026-10-04T19:48:33Z' }), KEY)).toBeNull();
+        expect(getLatestTimingEntry(legacy({ lastDurationMs: 74_719, lastInputTokens: 301_652, updatedAt: '2026-04-28T00:41:40Z' }), KEY)).toBeNull();
+        expect(getLatestTimingEntry(legacy(null), KEY)).toBeNull();
+        expect(getLatestTimingEntry(legacy({ schemaVersion: 3, passDurationMs: 0, updatedAt: 'x', modelKey: KEY }), KEY)).toBeNull();
+        expect(getLatestTimingEntry(legacy({ schemaVersion: 3, passDurationMs: NaN, updatedAt: 'x', modelKey: KEY }), KEY)).toBeNull();
+        expect(getLatestTimingEntry({}, KEY)).toBeNull();
+        expect(getLatestTimingEntry(undefined, KEY)).toBeNull();
+    });
+
+    it('uses an observation only for the model that made it', () => {
+        const entry: InquiryTimingHistoryEntry = { schemaVersion: 3, passDurationMs: 2_000, updatedAt: 'x', modelKey: 'ollama::stand-in' };
+        expect(getLatestTimingEntry({ latest: entry }, buildTimingModelKey('ollama', 'stand-in'))).toBe(entry);
+        expect(getLatestTimingEntry({ latest: entry }, buildTimingModelKey('ollama', 'qwen3-4b'))).toBeNull();
+        // Schema 2, saved before observations named their model, even if a key was added by hand.
+        // SAFE: persisted JSON can violate the TypeScript settings shape.
+        const schema2 = { latest: { schemaVersion: 2, passDurationMs: 2_000, updatedAt: 'x', modelKey: KEY } } as unknown as InquiryTimingHistory;
+        expect(getLatestTimingEntry(schema2, KEY)).toBeNull();
+        expect(getLatestTimingEntry({ latest: entry }, undefined)).toBeNull();
+        expect(buildTimingModelKey('ollama', undefined)).toBeUndefined();
     });
 });
 

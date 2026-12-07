@@ -104,6 +104,15 @@ describe('buildCostComparisonRows', () => {
         expect(row.passesText).toBe('2 passes');
     });
 
+    it('says no book text fits instead of a pass count or a price', async () => {
+        const [row] = await buildCostComparisonRows([anthropic], deps({
+            estimateExecution: async () => ({ estimatedTokens: 9_000, method: 'heuristic_chars', maxOutputTokens: 8_000, noRoomForBookText: true })
+        }));
+        expect(row.passesText).toBe('No room for book text');
+        expect(row.freshText).toBe('Won\'t run');
+        expect(row.cachedText).toBe('Won\'t run');
+    });
+
     it('throws when the canonical execution estimate is missing', async () => {
         await expect(buildCostComparisonRows([anthropic], deps({ estimateExecution: async () => null }))).rejects.toThrow(/Canonical execution estimate unavailable/);
     });

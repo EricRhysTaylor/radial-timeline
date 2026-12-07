@@ -20,6 +20,7 @@ vi.mock('../../ai/runtime/aiClient', async (importOriginal) => ({
 import { InquiryRunnerService } from './InquiryRunnerService';
 import { buildInquiryPromptParts } from '../promptScaffold';
 import type { AIRunResult } from '../../ai/types';
+import { estimateHeuristicInputTokens } from '../../ai/tokens/inputTokenEstimate';
 
 const scenes = Array.from({ length: 6 }, (_, index) => ({
     label: `Scene ${index + 1} (scn_0000000${index}) (Full)`,
@@ -41,9 +42,10 @@ const prefix = userPrompt.slice(0, userPrompt.indexOf(evidenceText));
 
 type Runner = {
     buildEvidenceChunkPrompts(prompt: string, options: { maxChunkTokens: number; estimatedInputTokens?: number; safeInputTokens?: number }): { prompts: string[] } | null;
-    estimateExecutionPassCountFromPrompt(prompt: string, options?: { estimatedInputTokens?: number; safeInputTokens?: number }): number;
+    estimateExecutionPassCountFromPrompt(prompt: string, options?: { estimatedInputTokens?: number; safeInputTokens?: number }): number | null;
     runChunkedInquiry(client: unknown, options: Record<string, unknown>): Promise<{ ok: boolean; failureReason?: string }>;
     runInquiryRequest: (client: unknown, options: { task: string; userPrompt: string }) => Promise<AIRunResult>;
+    prepareInquiryRunEstimate: (client: unknown, options: { systemPrompt: string; userPrompt: string; jsonSchema?: Record<string, unknown> }) => Promise<{ tokenEstimateInput: number } | null>;
 };
 
 function runner(): Runner {
@@ -76,6 +78,10 @@ describe('Multi-pass Inquiry on real prompts', () => {
             requests.push(options);
             return pass(options.task);
         });
+        // The run measures one pass without its book text before it splits.
+        service.prepareInquiryRunEstimate = vi.fn(async (_client, options) => ({
+            tokenEstimateInput: estimateHeuristicInputTokens({ systemPrompt: options.systemPrompt, userPrompt: options.userPrompt, jsonSchema: options.jsonSchema })
+        }));
 
         const outcome = await service.runChunkedInquiry({}, {
             systemPrompt,
@@ -102,5 +108,39 @@ describe('Multi-pass Inquiry on real prompts', () => {
         expect(service.estimateExecutionPassCountFromPrompt(userPrompt, { estimatedInputTokens: 15000, safeInputTokens: 20000 })).toBe(1);
         expect(service.estimateExecutionPassCountFromPrompt(userPrompt)).toBe(1);
         expect(service.estimateExecutionPassCountFromPrompt(userPrompt, { estimatedInputTokens: 40000, safeInputTokens: 20000 })).toBeGreaterThanOrEqual(3);
+    });
+
+    it('gives no pass count when the instructions leave no room for book text', () => {
+        const service = runner();
+        // The whole request is the book text plus 20,000 tokens of
+        // instructions (a long role template, say). With a 20,000-token
+        // budget no chunk of book text fits beside them, and the run will
+        // stop before sending: the forecast must not say "one pass".
+        const heavy = service.estimateExecutionPassCountFromPrompt(userPrompt, {
+            estimatedInputTokens: 20000 + estimateHeuristicInputTokens({ userPrompt: evidenceText }),
+            safeInputTokens: 20000
+        });
+        expect(heavy).toBeNull();
+    });
+
+    it('counts the instructions even when the provider counts the book text lower', () => {
+        // Japanese prose: a cloud provider counts about one token a
+        // character, the plugin's own count about three. The instructions
+        // still take their room in every pass, so with a budget only a
+        // little larger than them the forecast must say no book text fits.
+        const japanese = 'Scene 1. ' + '駅の灯りが消えると、二人は黙って歩き出した。'.repeat(2000);
+        const jp = buildInquiryPromptParts({
+            task: 'Is the premise set up before it pays off?',
+            scope: 'book', lens: 'flow', selectionMode: 'discover', targetSceneIds: [],
+            corpusManifestLines: ['ref_id=scn_00000000 | ref_label=Scene 1.md | ref_path=Book 1/1 Scene.md | class=scene | mode=full'],
+            evidenceText: `## Scene 1 (scn_00000000) (Full)\n${japanese}`
+        }).userPrompt;
+        const jpPrefix = jp.slice(0, jp.indexOf('## Scene 1 (scn_00000000)'));
+        const instructions = estimateHeuristicInputTokens({ userPrompt: jpPrefix });
+        const forecast = runner().estimateExecutionPassCountFromPrompt(jp, {
+            estimatedInputTokens: instructions + japanese.length,
+            safeInputTokens: instructions + 2000
+        });
+        expect(forecast).toBeNull();
     });
 });

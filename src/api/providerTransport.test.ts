@@ -109,11 +109,26 @@ describe('cloud transport lifecycle', () => {
         const result = requestProvider(options, control({ assertActive: () => { if (!allowed) throw new Error('AI request cancelled'); } }));
         const rejected = expect(result).rejects.toThrow('AI request cancelled');
         allowed = false;
-        await vi.advanceTimersByTimeAsync(100);
+        await vi.advanceTimersByTimeAsync(500);
         await rejected;
         expect(req.destroy).toHaveBeenCalledOnce();
         expect(requestMock).toHaveBeenCalledOnce();
         expect(vi.getTimerCount()).toBe(0);
+    });
+
+    // Issue #78: a Local answer can take most of an hour. Waiting for it
+    // checks permission twice a second, not ten times.
+    it('checks permission twice a second while a long answer is pending', async () => {
+        vi.useFakeTimers();
+        mockRequest();
+        const assertActive = vi.fn();
+        const result = requestProvider(options, control({ assertActive, timeoutMs: 60_000 }));
+        const rejected = expect(result).rejects.toThrow('timed out');
+        const before = assertActive.mock.calls.length;
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(assertActive.mock.calls.length - before).toBeLessThanOrEqual(20);
+        await vi.advanceTimersByTimeAsync(50_000);
+        await rejected;
     });
 
     it('closes a timed-out connection without resubmitting its manuscript', async () => {

@@ -540,6 +540,18 @@ describe('buildReadinessUiState', () => {
         expect(result.readiness.cause).toBe('multi_pass_expected');
     });
 
+    it('says before the run when no book text fits beside the instructions', () => {
+        const base = makeSnapshot({ estimatedInputTokens: 300000, effectiveInputCeiling: 12000 });
+        const snapshot = { ...base, estimate: { ...base.estimate, noRoomForBookText: true } };
+        const cloud = buildReadinessUiState(makeBaseInput({ snapshot }));
+        expect(cloud.reason).toContain('no book text fits');
+        expect(cloud.reason).toContain('Pick a model with a larger context window');
+
+        const input = makeBaseInput({ snapshot });
+        const local = buildReadinessUiState({ ...input, resolvedEngine: { ...input.resolvedEngine, provider: 'ollama' } });
+        expect(local.reason).toContain('Raise Context window or lower Answer limit');
+    });
+
     it('sets canSwitchToSummaries when body evidence exists and summaries fit', () => {
         const result = buildReadinessUiState(makeBaseInput({
             hasAnyBodyEvidence: true,

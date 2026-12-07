@@ -404,11 +404,13 @@ describe('AI settings models table', () => {
         expect(source.includes("t('ui.aiSection.allChecksPassed')")).toBe(true);
         expect(source.includes('getLocalStrategyModelOptions')).toBe(true);
         expect(source.includes("appendStatusItem(localLlmStatusCapabilityCol, t('ui.aiSection.capabilityLabel'), selectedModelId")).toBe(true);
-        expect(source.includes(' — ${buildLocalFeatureSummary(selectedCapability)}')).toBe(true);
+        expect(source.includes(" — ${buildLocalFeatureLabels(selectedCapability, { inquiryNoRoomForBookText: localInquiryNoRoomForBookText }).join(' · ')}")).toBe(true);
         expect(source.includes('Likely fit for Radial Timeline tasks.')).toBe(false);
         expect(source.includes('const allChecksPassed = modelReady')).toBe(true);
         expect(source.includes("t('settings.ai.localLlm.statusDesc')")).toBe(true);
-        expect(source.includes('buildLocalFeatureSummary')).toBe(true);
+        // The Local preview names a no-room Inquiry from the estimate for the selected model.
+        expect(source.includes('buildLocalFeatureLabels(capability, { inquiryNoRoomForBookText: localInquiryNoRoomForBookText })')).toBe(true);
+        expect(source.includes('localInquiryNoRoomForBookText = isOllama && executionEstimate?.noRoomForBookText === true;')).toBe(true);
         expect(source.includes('if (localLlmModelText) localLlmModelText.setValue(value);')).toBe(true);
         expect(source.includes("t('settings.ai.localLlm.modelsLoading')")).toBe(true);
         expect(source.includes("t('ui.aiSection.selectedModelMissing')")).toBe(true);

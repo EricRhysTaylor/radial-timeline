@@ -140,6 +140,7 @@ import { computeInquiryAdvisoryContext, type InquiryAdvisoryContext } from './se
 import {
     getInquiryTimingSample,
     getLatestTimingEntry,
+    buildTimingModelKey,
     getRunDurationRange,
     predictRunDuration
 } from './services/inquiryTimingPrediction';
@@ -1189,7 +1190,6 @@ export class InquiryView extends ItemView {
             readinessMessageEl: this.enginePanelReadinessMessageEl,
             readinessActionsEl: this.enginePanelReadinessActionsEl,
             readinessScopeEl: this.enginePanelReadinessScopeEl,
-            providerLabel: engine.provider === 'ollama' ? 'Local LLM' : engine.providerLabel,
             popoverState: resolveEnginePopoverState(readinessUi),
             blocked: !!engine.blocked,
             readOnly: this.isInquiryReadOnly(),
@@ -5052,6 +5052,10 @@ export class InquiryView extends ItemView {
     private getInquiryReadOnlyMessage(): string {
         if (!this.plugin.settings.enableAiSceneAnalysis) return t('notices.aiTurnedOff');
         if (this.isInquiryApiKeyMissing()) return t('inquiry.interaction.noApiKey');
+        // A Local model that reaches here is blocked by a Model capability the
+        // author has not turned on in Settings: name it and where to turn it on.
+        const engine = this.getResolvedEngine();
+        if (engine.provider === 'ollama' && engine.blockReason) return engine.blockReason;
         return t('ui.inquiryView.readOnlyEngineUnavailable');
     }
 
@@ -8809,11 +8813,15 @@ export class InquiryView extends ItemView {
         const passCount = Math.max(1, trace?.executionPassCount ?? 1); // SAFE: a trace without a pass count ran one pass
         const sample = getInquiryTimingSample(result.roundTripMs, passCount);
         if (!sample) return;
+        // A time that names no model could never be used; keep the last one.
+        const modelKey = buildTimingModelKey(result.aiProvider, result.aiModelRequested);
+        if (!modelKey) return;
 
         this.plugin.settings.inquiryTimingHistory = {
             latest: {
-                schemaVersion: 2,
+                schemaVersion: 3,
                 passDurationMs: sample.passDurationMs,
+                modelKey,
                 updatedAt: new Date().toISOString()
             }
         };
@@ -8862,10 +8870,11 @@ export class InquiryView extends ItemView {
     }
 
 
-    /** One question on the current corpus: the latest run's time per pass, times the passes it needs. */
+    /** One question on the current corpus: the latest run's time per pass on this model, times the passes it needs. */
     private predictNextRunDuration(): RunDurationEstimate {
+        const engine = this.getResolvedEngine();
         return predictRunDuration(
-            getLatestTimingEntry(this.settingsAccessor.getTimingHistory()),
+            getLatestTimingEntry(this.settingsAccessor.getTimingHistory(), buildTimingModelKey(engine.provider, engine.modelId)),
             this.buildReadinessUiState().expectedPassCount
         );
     }
@@ -8896,13 +8905,18 @@ export class InquiryView extends ItemView {
 
     private cachedRunningStatusStatic?: string;
     private cachedRunningStatusQuestion?: string;
+    private cachedRunningStatusEstimate?: string;
 
     private buildRunningStatusNote(questionText: string): string {
-        if (!this.cachedRunningStatusStatic || this.cachedRunningStatusQuestion !== questionText) {
-            const estimateLabel = this.formatCurrentRunEstimateLabel();
+        // The estimate follows the passes as they finish (reconcileRunningEstimate),
+        // so rebuild the note when it changes, not only for a new question.
+        const estimateLabel = this.formatCurrentRunEstimateLabel();
+        if (!this.cachedRunningStatusStatic || this.cachedRunningStatusQuestion !== questionText
+            || this.cachedRunningStatusEstimate !== estimateLabel) {
             const evidenceMode = this.describeRunEvidenceMode();
             this.cachedRunningStatusStatic = t('inquiry.runner.running', { evidenceMode, estimateLabel });
             this.cachedRunningStatusQuestion = questionText;
+            this.cachedRunningStatusEstimate = estimateLabel;
         }
 
         const progressLabel = this.buildRunningProgressLabel(this.currentRunProgress);

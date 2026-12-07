@@ -884,10 +884,19 @@ export interface InquirySourcesSettings {
 }
 
 export interface InquiryTimingHistoryEntry {
-    /** 2: time per provider pass, not scaled by input size. Earlier observations are ignored. */
-    schemaVersion: 2;
+    /**
+     * 3: time per provider pass on one named model. 2 named no model and 1
+     * scaled by input size; both are ignored.
+     */
+    schemaVersion: 3;
     /** Wall time of one provider pass in the latest completed Inquiry question. */
     passDurationMs: number;
+    /**
+     * The model that ran it ("provider::modelId"). A question on another model
+     * starts from the default: a Local pass can take minutes where a cloud
+     * pass takes seconds.
+     */
+    modelKey: string;
     updatedAt: string;
 }
 

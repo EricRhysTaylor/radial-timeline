@@ -1,5 +1,5 @@
 import type { AiSettingsV1, AIProviderId, AnthropicCacheTtl, DeclarableLocalCapability, LocalLlmBackendId, LocalLlmConfigurationMode, LocalLlmJsonMode } from '../types';
-import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, cloneBuiltInRoleTemplates, DECLARABLE_LOCAL_CAPABILITIES, isValidLocalContextWindow } from './aiSettings';
+import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, cloneBuiltInRoleTemplates, DECLARABLE_LOCAL_CAPABILITIES, isValidLocalAnswerLimit, isValidLocalContextWindow, LOCAL_WAIT_MINUTES_MAX, LOCAL_WAIT_MINUTES_MIN } from './aiSettings';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
 import { resolveRetiredAlias } from '../registry/retiredModels';
 import { buildLocalLlmModelIdentity } from '../localLlm/identity';
@@ -152,7 +152,10 @@ export function validateAiSettings(input?: AiSettingsV1 | null): AiSettingsValid
     if (typeof value.localLlm.timeoutMs !== 'number' || !Number.isFinite(value.localLlm.timeoutMs)) {
         value.localLlm.timeoutMs = defaults.localLlm.timeoutMs;
     } else {
-        value.localLlm.timeoutMs = Math.max(1000, Math.min(120000, Math.floor(value.localLlm.timeoutMs)));
+        value.localLlm.timeoutMs = Math.max(
+            LOCAL_WAIT_MINUTES_MIN * 60_000,
+            Math.min(LOCAL_WAIT_MINUTES_MAX * 60_000, Math.floor(value.localLlm.timeoutMs))
+        );
     }
 
     if (typeof value.localLlm.maxRetries !== 'number' || !Number.isFinite(value.localLlm.maxRetries)) {
@@ -217,6 +220,17 @@ export function validateAiSettings(input?: AiSettingsV1 | null): AiSettingsValid
         if (!isValidLocalContextWindow(tokens)) {
             delete value.localLlm.contextWindowByModel[identity];
             warnings.push(`Ignoring invalid Local LLM context window for ${identity}.`);
+        }
+    }
+
+    if (!value.localLlm.maxOutputByModel || typeof value.localLlm.maxOutputByModel !== 'object'
+        || Array.isArray(value.localLlm.maxOutputByModel)) {
+        value.localLlm.maxOutputByModel = {};
+    }
+    for (const [identity, tokens] of Object.entries(value.localLlm.maxOutputByModel)) {
+        if (!isValidLocalAnswerLimit(tokens)) {
+            delete value.localLlm.maxOutputByModel[identity];
+            warnings.push(`Ignoring invalid Local LLM answer limit for ${identity}.`);
         }
     }
 

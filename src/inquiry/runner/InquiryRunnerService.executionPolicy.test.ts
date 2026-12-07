@@ -11,6 +11,7 @@ import { getAIClient } from '../../ai/runtime/aiClient';
 import { InquiryRunnerService } from './InquiryRunnerService';
 import { buildSceneRefIndex } from '../../ai/references/sceneRefNormalizer';
 import { INQUIRY_EVIDENCE_HEADING } from '../promptScaffold';
+import { estimateHeuristicInputTokens } from '../../ai/tokens/inputTokenEstimate';
 
 /** A prompt shaped as the prompt builders shape it: evidence under the shared heading. */
 const EVIDENCE_PROMPT = `Question\n${INQUIRY_EVIDENCE_HEADING}\n## Scene A\nFull`;
@@ -930,6 +931,150 @@ describe('InquiryRunnerService execution policy', () => {
         expect(warnings && warnings.length).toBeGreaterThan(0);
         expect(warnings?.[0].stage).toBe('unresolved_ref');
         expect(warnings?.[0].message).toContain('scn_00000011');
+    });
+
+    it('combines pass results in groups when together they exceed the input budget', async () => {
+        // A 32k-context Local model with a large Answer limit: four pass
+        // results of ~1,500 tokens each cannot go into one summary request.
+        const service = createService();
+        const buildEvidenceChunkPrompts = vi.fn().mockReturnValue({
+            prompts: ['chunk-1', 'chunk-2', 'chunk-3', 'chunk-4'],
+            maxChunkTokens: 3000,
+            maxChunkChars: 12000,
+            evidenceChars: 48000,
+            prefixChars: 200,
+            targetPasses: 4
+        });
+        const passResult = (n: number): string => JSON.stringify({ summaryFlow: `Pass ${n} flow`, findings: [{ headline: 'h'.repeat(7000) }] });
+        const runInquiryRequest = vi.fn()
+            .mockResolvedValueOnce(buildRunResult({ content: passResult(1) }))
+            .mockResolvedValueOnce(buildRunResult({ content: passResult(2) }))
+            .mockResolvedValueOnce(buildRunResult({ content: passResult(3) }))
+            .mockResolvedValueOnce(buildRunResult({ content: passResult(4) }))
+            .mockResolvedValueOnce(buildRunResult({ content: '{"summaryFlow":"Passes 1 and 2"}' }))
+            .mockResolvedValueOnce(buildRunResult({ content: '{"summaryFlow":"Passes 3 and 4"}' }))
+            .mockResolvedValueOnce({ ...buildChunkedSuccessRun(), content: '{"summaryFlow":"Whole book"}' });
+        const onProgress = vi.fn();
+        // The run measures one pass without its book text, as the request guard counts it.
+        const prefix = EVIDENCE_PROMPT.slice(0, EVIDENCE_PROMPT.indexOf(INQUIRY_EVIDENCE_HEADING) + INQUIRY_EVIDENCE_HEADING.length + 1);
+        const prepareInquiryRunEstimate = vi.fn().mockResolvedValue({
+            tokenEstimateInput: estimateHeuristicInputTokens({ systemPrompt: 'system', userPrompt: prefix, jsonSchema: { type: 'object' } })
+        });
+        Object.assign(service, { buildEvidenceChunkPrompts, runInquiryRequest, prepareInquiryRunEstimate });
+        const SAFE_INPUT_TOKENS = 5000;
+
+        const result = await (service.runChunkedInquiry as (...args: unknown[]) => Promise<Record<string, unknown>>) (
+            {} as never,
+            {
+                systemPrompt: 'system',
+                userPrompt: EVIDENCE_PROMPT,
+                ai: TEST_AI,
+                jsonSchema: { type: 'object' },
+                temperature: 0.2,
+                maxTokens: 4000,
+                executionPrecheck: { inputTokens: 20000, safeInputTokens: SAFE_INPUT_TOKENS, onePassFit: 'overflows' },
+                executionOptions: { onProgress }
+            }
+        );
+
+        expect(result.ok).toBe(true);
+        expect(runInquiryRequest).toHaveBeenCalledTimes(7);
+        for (const call of runInquiryRequest.mock.calls.slice(4)) {
+            const request = call[1] as { systemPrompt: string; userPrompt: string; jsonSchema: Record<string, unknown> };
+            expect(estimateHeuristicInputTokens(request)).toBeLessThanOrEqual(SAFE_INPUT_TOKENS);
+        }
+        const finalPrompt = String(runInquiryRequest.mock.calls[6]?.[1]?.userPrompt);
+        expect(finalPrompt).toContain('Passes 1 and 2');
+        expect(finalPrompt).toContain('Passes 3 and 4');
+        expect(onProgress).toHaveBeenLastCalledWith(expect.objectContaining({ phase: 'synthesis', currentPass: 7, totalPasses: 7 }));
+        expect((result.run as { advancedContext?: { executionPassCount?: number } }).advancedContext?.executionPassCount).toBe(7);
+    });
+
+    it('stops before any combine pass when one pass result is too long to summarize', async () => {
+        // One result alone overflows the budget, so no grouping can help.
+        // The run must not pay for combining the others first.
+        const service = createService();
+        const buildEvidenceChunkPrompts = vi.fn().mockReturnValue({
+            prompts: ['chunk-1', 'chunk-2', 'chunk-3', 'chunk-4'],
+            maxChunkTokens: 3000,
+            maxChunkChars: 12000,
+            evidenceChars: 48000,
+            prefixChars: 200,
+            targetPasses: 4
+        });
+        const passResult = (n: number, size: number): string => JSON.stringify({ summaryFlow: `Pass ${n} flow`, findings: [{ headline: 'h'.repeat(size) }] });
+        const runInquiryRequest = vi.fn()
+            .mockResolvedValueOnce(buildRunResult({ content: passResult(1, 30000) }))
+            .mockResolvedValueOnce(buildRunResult({ content: passResult(2, 7000) }))
+            .mockResolvedValueOnce(buildRunResult({ content: passResult(3, 7000) }))
+            .mockResolvedValueOnce(buildRunResult({ content: passResult(4, 7000) }));
+        const prefix = EVIDENCE_PROMPT.slice(0, EVIDENCE_PROMPT.indexOf(INQUIRY_EVIDENCE_HEADING) + INQUIRY_EVIDENCE_HEADING.length + 1);
+        const prepareInquiryRunEstimate = vi.fn().mockResolvedValue({
+            tokenEstimateInput: estimateHeuristicInputTokens({ systemPrompt: 'system', userPrompt: prefix, jsonSchema: { type: 'object' } })
+        });
+        Object.assign(service, { buildEvidenceChunkPrompts, runInquiryRequest, prepareInquiryRunEstimate });
+
+        const result = await (service.runChunkedInquiry as (...args: unknown[]) => Promise<Record<string, unknown>>) (
+            {} as never,
+            {
+                systemPrompt: 'system',
+                userPrompt: EVIDENCE_PROMPT,
+                ai: TEST_AI,
+                jsonSchema: { type: 'object' },
+                temperature: 0.2,
+                maxTokens: 4000,
+                executionPrecheck: { inputTokens: 20000, safeInputTokens: 5000, onePassFit: 'overflows' }
+            }
+        );
+
+        expect(result.ok).toBe(false);
+        expect(result.failureStage).toBe('synthesis');
+        expect(String(result.failureReason)).toContain('One pass result is too long to summarize');
+        // A cloud run is told to pick a larger model, not to edit Local settings.
+        expect(String(result.failureReason)).toContain('Pick a model with a larger context window');
+        expect(String(result.failureReason)).not.toContain('Local LLM');
+        expect(runInquiryRequest).toHaveBeenCalledTimes(4);
+        // The author's screen gets the reason, not a generic parsing message.
+        expect(String(result.authorMessage)).toContain('One pass result is too long to summarize');
+    });
+
+    it('shows the author why a multi-pass run stopped', () => {
+        const service = createService();
+        const build = (service as unknown as { buildMultiPassFailedResult: (...args: unknown[]) => { error?: string } }).buildMultiPassFailedResult.bind(service); // SAFE: reaches a private builder to check the text an author sees
+        const local = 'The Local model\'s answer was not the JSON this feature needs.';
+
+        const withReason = build(TEST_AI, '[Inquiry] Chunk 2/4 failed: status=rejected', 'chunk_execution', false, undefined, undefined, local);
+        const without = build(TEST_AI, '[Inquiry] Chunk 2/4 failed: status=rejected', 'chunk_execution', false);
+
+        expect(withReason.error).toContain(local);
+        expect(withReason.error).not.toContain('did not receive valid structured output');
+        expect(without.error).toContain('did not receive valid structured output');
+    });
+
+    it('stops before sending when the instructions leave no room for book text', async () => {
+        // A small context: the question and instructions alone nearly fill the input budget.
+        const service = createService();
+        const runInquiryRequest = vi.fn();
+        const prepareInquiryRunEstimate = vi.fn().mockResolvedValue({ tokenEstimateInput: 3000 });
+        Object.assign(service, { runInquiryRequest, prepareInquiryRunEstimate });
+
+        const result = await (service.runChunkedInquiry as (...args: unknown[]) => Promise<Record<string, unknown>>) (
+            {} as never,
+            {
+                systemPrompt: 'system',
+                userPrompt: `${EVIDENCE_PROMPT}\n\n${'## Scene B\nMore text. '.repeat(2000)}`,
+                ai: TEST_AI,
+                jsonSchema: { type: 'object' },
+                temperature: 0.2,
+                maxTokens: 4000,
+                executionPrecheck: { inputTokens: 20000, safeInputTokens: 5000, onePassFit: 'overflows' }
+            }
+        );
+
+        expect(result.ok).toBe(false);
+        expect(result.failureStage).toBe('preflight');
+        expect(String(result.failureReason)).toContain('leaves no room for book text');
+        expect(runInquiryRequest).not.toHaveBeenCalled();
     });
 
     it('emits exact chunk and synthesis progress for multi-pass execution', async () => {

@@ -1,7 +1,7 @@
 import { setTooltip, withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
 import { createLocalLlmDiscovery } from './LocalLlmDiscovery';
 import { buildLocalStatus, formatLocalLlmUiError, formatLocalTimestamp } from './aiLocalStatus';
-import { createLocalLlmModelPills, abbreviateLocalModelId, buildLocalFeatureSummary } from './AiLocalLlmModelPills';
+import { createLocalLlmModelPills, abbreviateLocalModelId, buildLocalFeatureLabels } from './AiLocalLlmModelPills';
 import { renderAiLocalLlmValidation } from './AiLocalLlmValidation';
 import { renderAiCredentialPanel, type ProviderKeyUiState } from './AiCredentialPanel';
 import { renderAiConfiguration } from './AiConfiguration';
@@ -15,7 +15,7 @@ import { AiContextModal } from '../AiContextModal';
 import { addHeadingIcon, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
 import { ERT_CLASSES } from '../../ui/classes';
 import { IMPACT_FULL } from '../SettingImpact';
-import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, DECLARABLE_LOCAL_CAPABILITIES, isValidLocalContextWindow, LOCAL_CONTEXT_WINDOW_MAX, LOCAL_CONTEXT_WINDOW_MIN } from '../../ai/settings/aiSettings';
+import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, isValidLocalAnswerLimit, isValidLocalContextWindow, LOCAL_ANSWER_LIMIT_MAX, LOCAL_ANSWER_LIMIT_MIN, LOCAL_CONTEXT_WINDOW_MAX, LOCAL_CONTEXT_WINDOW_MIN, LOCAL_WAIT_DEFAULT_MS, LOCAL_WAIT_MINUTES_MAX, LOCAL_WAIT_MINUTES_MIN } from '../../ai/settings/aiSettings';
 import { formatProviderCacheWindowLabel } from '../../ai/settings/cacheWindows';
 import { formatGossamerCacheClock, formatGossamerCacheCostHint, getGossamerCacheContext, resolveGossamerCacheWindow } from '../../gossamer/cacheWindow';
 import { validateAiSettings } from '../../ai/settings/validateAiSettings';
@@ -54,11 +54,11 @@ import {
     buildLocalLlmServerKey,
     getLocalLlmSettings,
     LOCAL_LLM_BACKEND_LABELS,
-    LOCAL_LLM_CAPABILITY_LABEL_KEYS,
     LOCAL_LLM_JSON_MODE_LABEL_KEYS,
-    withDeclaredCapabilitiesForActiveModel,
     normalizeLocalLlmServerBaseUrl,
+    getDeclaredAnswerLimitForActiveModel,
     getDeclaredContextWindowForActiveModel,
+    withAnswerLimitForActiveModel,
     withContextWindowForActiveModel
 } from '../../ai/localLlm/settings';
 import { inferLocalLlmCapability } from '../../ai/localLlm/capabilityInference';
@@ -371,6 +371,15 @@ export function renderAiSection(params: {
         return stableModel ? stableModel : 'llama3';
     };
 
+    // Context window, Answer limit and the capability toggles belong to the
+    // active model. Each registers how to re-read itself, so choosing another
+    // model or server shows that model's values instead of saving the last
+    // model's numbers onto it.
+    const modelScopedFieldRefreshers: Array<() => void> = [];
+    const refreshModelScopedFields = (): void => {
+        for (const refresh of modelScopedFieldRefreshers) refresh();
+    };
+
     const setOllamaModelId = (modelId: string): void => {
         const aiSettings = ensureCanonicalAiSettings();
         const normalized = modelId.trim();
@@ -384,6 +393,7 @@ export function renderAiSection(params: {
         aiSettings.modelPolicy = model
             ? { type: 'pinned', pinnedAlias: model.alias }
             : { type: 'latestStable' };
+        refreshModelScopedFields();
     };
     const setLocalServerSelection = (backend: LocalLlmBackendId, baseUrl: string): void => {
         const aiSettings = ensureCanonicalAiSettings();
@@ -394,6 +404,7 @@ export function renderAiSection(params: {
         };
         // The Base URL alerts and Allow unencrypted connections follow the picked server's address.
         updateBaseUrlPlainTextWarning(aiSettings.localLlm.baseUrl);
+        refreshModelScopedFields();
     };
 
     const getLocalLlmBackendId = (): LocalLlmBackendId => getLocalLlmSettings(ensureCanonicalAiSettings()).backend;
@@ -1157,6 +1168,9 @@ export function renderAiSection(params: {
         pills: PreviewPill[];
     };
     let lastLocalPreviewCertificate: LocalPreviewCertificate | null = null;
+    // Set by the preview refresh from the Inquiry estimate for the selected
+    // Local model: no book text fits beside the instructions at its Context window.
+    let localInquiryNoRoomForBookText = false;
 
     const getInquirySessionStoreSnapshot = (): InquirySessionStore => new InquirySessionStore(plugin);
 
@@ -1557,9 +1571,7 @@ export function renderAiSection(params: {
             text: `${capability.tierSummary} (${capability.tierName})`,
             extraCls: `ert-ai-pill--active ert-ai-local-model-pill--tier${capability.tier}`
         }];
-        buildLocalFeatureSummary(capability)
-            .split(' · ')
-            .filter(Boolean)
+        buildLocalFeatureLabels(capability, { inquiryNoRoomForBookText: localInquiryNoRoomForBookText })
             .forEach(feature => pills.push({ text: feature }));
         const contextWindow = liveEntry?.contextWindow;
         if (typeof contextWindow === 'number' && Number.isFinite(contextWindow) && contextWindow > 0) {
@@ -2141,13 +2153,17 @@ export function renderAiSection(params: {
                 isPreview: estimate.model.status === 'preview'
             };
             const currentCorpus = getCurrentCorpusContext();
+            localInquiryNoRoomForBookText = false;
             if (currentCorpus) {
                 const executionEstimate = await buildCurrentInquiryExecutionEstimate({
                     provider,
                     modelId: estimate.model.id,
                     questionText: INQUIRY_CANONICAL_ESTIMATE_QUESTION
                 });
-                if (executionEstimate && executionEstimate.estimatedTokens > 0) {
+                localInquiryNoRoomForBookText = isOllama && executionEstimate?.noRoomForBookText === true;
+                if (executionEstimate?.noRoomForBookText) {
+                    previewState.passBehaviorLabel = { text: 'Context · No room for book text beside the instructions' };
+                } else if (executionEstimate && executionEstimate.estimatedTokens > 0) {
                     const passes = executionEstimate.expectedPassCount ?? 1;
                     previewState.passBehaviorLabel = passes <= 1
                         ? { text: 'Context · Single-pass at this corpus' }
@@ -2179,7 +2195,8 @@ export function renderAiSection(params: {
                       safeInputBudget: safeBudgetTokens,
                       providerKnownPassCount: forecasts.inquiry.providerCount.source === 'provider_count'
                           ? forecasts.inquiry.expectedPassCount
-                          : undefined
+                          : undefined,
+                      noRoomForBookText: forecasts.inquiry.noRoomForBookText
                   }
                 : { kind: 'pending', reason: t('ui.aiSection.corpusContextNotLoaded') };
             const inquiryViewModel = buildPanelViewModel({
@@ -2452,8 +2469,7 @@ export function renderAiSection(params: {
             modelId,
             contextWindow: liveEntry?.contextWindow ?? canonical?.contextWindow ?? null,
             maxOutput: liveEntry?.maxOutput ?? canonical?.maxOutput ?? null,
-            diagnostics,
-            declaredCapabilities: getLocalLlmSettings(ensureCanonicalAiSettings()).declaredCapabilities
+            diagnostics
         });
     };
 
@@ -2676,6 +2692,7 @@ export function renderAiSection(params: {
                         baseUrl: text.getValue().trim() || 'http://localhost:11434/v1'
                     };
                     updateBaseUrlPlainTextWarning(getLocalLlmSettings(aiSettings).baseUrl);
+                    refreshModelScopedFields();
                     markLocalLlmConfigurationDirty();
                     await persistCanonical();
                     params.scheduleKeyValidation('ollama');
@@ -2853,11 +2870,46 @@ export function renderAiSection(params: {
         });
     localLlmJsonModeSetting.settingEl.addClass(ERT_CLASSES.ROW);
 
-    // Model capabilities. Local backends publish no capability manifest, so RT
-    // treats every local model as `jsonStrict`-only until the author says
-    // otherwise. Features with a higher floor (Summary refresh, Pulse, Runtime,
-    // Timeline audit, Gossamer) refuse to dispatch to a local model that has not
-    // declared what they need — these toggles are how that declaration is made.
+    // One limit for the server, not per model. Shown in whole minutes; stored
+    // in milliseconds. Model-list checks keep their own short limit.
+    const localWaitSetting = new Settings(localLlmConfigSection)
+        .setName(t('settings.ai.localLlmConfig.waitName'))
+        .setDesc(t('settings.ai.localLlmConfig.waitDesc'))
+        .addText(text => {
+            text.inputEl.addClass('ert-input--sm');
+            text.inputEl.inputMode = 'numeric';
+            const minutes = Math.round(getLocalLlmSettings(ensureCanonicalAiSettings()).timeoutMs / 60_000);
+            text.setPlaceholder(String(LOCAL_WAIT_DEFAULT_MS / 60_000)).setValue(String(minutes));
+            text.onChange(() => {
+                text.inputEl.removeClass('ert-setting-input-success');
+                text.inputEl.removeClass('ert-setting-input-error');
+            });
+            localLlmScope.registerDomEvent(text.inputEl, 'blur', () => {
+                void (async () => {
+                    const raw = text.getValue().trim();
+                    const minutes = raw === '' ? LOCAL_WAIT_DEFAULT_MS / 60_000 : Number(raw);
+                    if (!Number.isInteger(minutes) || minutes < LOCAL_WAIT_MINUTES_MIN || minutes > LOCAL_WAIT_MINUTES_MAX) {
+                        text.inputEl.addClass('ert-setting-input-error');
+                        new Notice(t('settings.ai.localLlmConfig.waitInvalid', {
+                            min: LOCAL_WAIT_MINUTES_MIN,
+                            max: LOCAL_WAIT_MINUTES_MAX
+                        }));
+                        return;
+                    }
+                    const aiSettings = ensureCanonicalAiSettings();
+                    aiSettings.localLlm = { ...getLocalLlmSettings(aiSettings), timeoutMs: minutes * 60_000 };
+                    await persistCanonical();
+                    text.setValue(String(minutes));
+                    text.inputEl.addClass('ert-setting-input-success');
+                })();
+            });
+        });
+    localWaitSetting.settingEl.addClass(ERT_CLASSES.ROW);
+
+    // Model capabilities: the context window and Answer limit the author's
+    // server really uses. Local servers don't report them. There are no
+    // feature toggles here: every feature may run on a Local model (Eric,
+    // 2026-12-06).
     localLlmConfigSection.createDiv({
         cls: 'ert-section-title',
         text: t('settings.ai.localLlmConfig.capabilitiesTitle')
@@ -2867,6 +2919,14 @@ export function renderAiSection(params: {
         text: t('settings.ai.localLlmConfig.capabilitiesDesc')
     });
 
+    // A token count as typed: separators allowed, digits only otherwise.
+    // Empty means the default (null); anything else that is not digits is NaN.
+    const parseTokenCount = (value: string): number | null => {
+        const raw = value.replace(/[,_\s]/g, '');
+        if (raw === '') return null;
+        return /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
+    };
+
     // Scoped to the active model like the capability toggles below. Empty means
     // the registry default; an invalid entry is flagged and not saved.
     const contextWindowSetting = new Settings(localLlmConfigSection)
@@ -2875,16 +2935,22 @@ export function renderAiSection(params: {
         .addText(text => {
             text.inputEl.addClass('ert-input--md');
             text.inputEl.inputMode = 'numeric';
-            const declared = getDeclaredContextWindowForActiveModel(getLocalLlmSettings(ensureCanonicalAiSettings()));
-            text.setPlaceholder('32000').setValue(declared === null ? '' : String(declared));
+            const showDeclared = (): void => {
+                const declared = getDeclaredContextWindowForActiveModel(getLocalLlmSettings(ensureCanonicalAiSettings()));
+                text.setValue(declared === null ? '' : String(declared));
+                text.inputEl.removeClass('ert-setting-input-success');
+                text.inputEl.removeClass('ert-setting-input-error');
+            };
+            text.setPlaceholder('32000');
+            showDeclared();
+            modelScopedFieldRefreshers.push(showDeclared);
             text.onChange(() => {
                 text.inputEl.removeClass('ert-setting-input-success');
                 text.inputEl.removeClass('ert-setting-input-error');
             });
             localLlmScope.registerDomEvent(text.inputEl, 'blur', () => {
                 void (async () => {
-                    const raw = text.getValue().replace(/[,_\s]/g, '');
-                    const tokens = raw === '' ? null : Number(raw);
+                    const tokens = parseTokenCount(text.getValue());
                     if (tokens !== null && !isValidLocalContextWindow(tokens)) {
                         text.inputEl.addClass('ert-setting-input-error');
                         new Notice(t('settings.ai.localLlmConfig.contextWindowInvalid', {
@@ -2904,39 +2970,47 @@ export function renderAiSection(params: {
         });
     contextWindowSetting.settingEl.addClass(ERT_CLASSES.ROW);
 
-    // One toggle per capability, deliberately NOT collapsed. longContext and
-    // highOutputCap look interchangeable in the requiredCapabilities gates, but
-    // longContext has independent runtime consumers that read it alone:
-    // ConceptSearchService.chunkBudgetFor() doubles the per-chunk input budget on
-    // it, and engineCapabilities grades an engine 'standard' on it. Combining the
-    // two would force an author who only wants larger concept-search chunks to
-    // also declare an output ceiling they may not have verified.
-    for (const capability of DECLARABLE_LOCAL_CAPABILITIES) {
-        const capabilitySetting = new Settings(localLlmConfigSection)
-            .setName(t(LOCAL_LLM_CAPABILITY_LABEL_KEYS[capability].name))
-            .setDesc(t(LOCAL_LLM_CAPABILITY_LABEL_KEYS[capability].desc))
-            .addToggle(toggle => toggle
-                .setValue(getLocalLlmSettings(ensureCanonicalAiSettings()).declaredCapabilities.includes(capability))
-                .onChange(async (value) => {
+    // Scoped to the active model like Context window. Empty means the registry
+    // default. Sent as the request's token limit; see computeCaps.
+    const answerLimitSetting = new Settings(localLlmConfigSection)
+        .setName(t('settings.ai.localLlmConfig.answerLimitName'))
+        .setDesc(t('settings.ai.localLlmConfig.answerLimitDesc'))
+        .addText(text => {
+            text.inputEl.addClass('ert-input--md');
+            text.inputEl.inputMode = 'numeric';
+            const showDeclared = (): void => {
+                const declared = getDeclaredAnswerLimitForActiveModel(getLocalLlmSettings(ensureCanonicalAiSettings()));
+                text.setValue(declared === null ? '' : String(declared));
+                text.inputEl.removeClass('ert-setting-input-success');
+                text.inputEl.removeClass('ert-setting-input-error');
+            };
+            text.setPlaceholder('4000');
+            showDeclared();
+            modelScopedFieldRefreshers.push(showDeclared);
+            text.onChange(() => {
+                text.inputEl.removeClass('ert-setting-input-success');
+                text.inputEl.removeClass('ert-setting-input-error');
+            });
+            localLlmScope.registerDomEvent(text.inputEl, 'blur', () => {
+                void (async () => {
+                    const tokens = parseTokenCount(text.getValue());
+                    if (tokens !== null && !isValidLocalAnswerLimit(tokens)) {
+                        text.inputEl.addClass('ert-setting-input-error');
+                        new Notice(t('settings.ai.localLlmConfig.answerLimitInvalid', {
+                            min: LOCAL_ANSWER_LIMIT_MIN,
+                            max: LOCAL_ANSWER_LIMIT_MAX
+                        }));
+                        return;
+                    }
                     const aiSettings = ensureCanonicalAiSettings();
-                    const current = getLocalLlmSettings(aiSettings);
-                    const next = new Set(current.declaredCapabilities);
-                    if (value) next.add(capability); else next.delete(capability);
-                    // Scoped to the active model: reads resolve from capabilitiesByModel,
-                    // so assigning declaredCapabilities directly would be discarded.
-                    aiSettings.localLlm = withDeclaredCapabilitiesForActiveModel(
-                        current,
-                        DECLARABLE_LOCAL_CAPABILITIES.filter(entry => next.has(entry))
-                    );
+                    aiSettings.localLlm = withAnswerLimitForActiveModel(getLocalLlmSettings(aiSettings), tokens);
                     await persistCanonical();
-                    // The tier pills and their feature tooltips report what RT
-                    // will actually run, so they have to re-read the declaration.
-                    renderLocalLlmModelList();
-                    renderLocalLlmStatus();
+                    text.inputEl.addClass('ert-setting-input-success');
                     void refreshRoutingUi();
-                }));
-        capabilitySetting.settingEl.addClass(ERT_CLASSES.ROW);
-    }
+                })();
+            });
+        });
+    answerLimitSetting.settingEl.addClass(ERT_CLASSES.ROW);
 
     const renderLocalLlmModelList = (): void => {
         if (aiSectionDisposed) return;
@@ -3078,7 +3152,7 @@ export function renderAiSection(params: {
             ? `${LOCAL_LLM_BACKEND_LABELS[localLlm.backend]} · ${getOllamaBaseUrl()}`
             : t('ui.aiSection.noServerDetectedValue'));
         appendStatusItem(localLlmStatusCapabilityCol, t('ui.aiSection.capabilityLabel'), selectedModelId
-            ? `${selectedCapability.tierSummary} (${selectedCapability.tierName})${selectedCapability.confidence === 'heuristic' ? t('ui.aiSection.heuristicSuffix') : ''} — ${buildLocalFeatureSummary(selectedCapability)}`
+            ? `${selectedCapability.tierSummary} (${selectedCapability.tierName})${selectedCapability.confidence === 'heuristic' ? t('ui.aiSection.heuristicSuffix') : ''} — ${buildLocalFeatureLabels(selectedCapability, { inquiryNoRoomForBookText: localInquiryNoRoomForBookText }).join(' · ')}`
             : t('ui.aiSection.noLocalModelSelected'));
 
         const checks: Array<[string, { ok: boolean; message: string } | null]> = [

@@ -84,7 +84,8 @@ A server on the same machine keeps manuscript text on-device and uses your own h
 *   **Manual model ID (fallback)**: Enter a model ID when automatic discovery misses it.
 *   **Structured JSON mode**: Choose server-enforced **Response format** or **Prompt only**. Radial Timeline validates replies in both modes.
 *   **Context window (tokens)**: How many tokens your server holds for the selected model. Local servers don't report this reliably, so Radial Timeline plans for 32,000 until you set it; each model keeps its own value. Match your server's setting. Ollama uses a small window unless you raise `OLLAMA_CONTEXT_LENGTH` or the model's `num_ctx`, and a number above what the server actually uses gets prompts cut off without warning. A larger window lets Gossamer and Inquiry send a manuscript in one pass instead of several.
-*   **Model capabilities**: Declare **Extended reasoning**, **Long context**, and **High output ceiling** to match your model; these settings determine feature eligibility.
+*   **Answer limit (tokens)**: The most tokens the model may write in one answer. Leave it empty for 4,000. Reasoning models count their thinking toward this limit, so raise it if answers stop partway. An answer can use at most half of **Context window**.
+*   **Every AI feature runs on a Local model.** Scene pulse analysis, Gossamer and Inquiry all try, whatever the model. A small model may fail at the larger ones. When it does, the run stops and says why, for example that the answer was not the JSON the feature needs. The pills under **Model capabilities** guess how well each feature will go: **Likely to work**, **May struggle** or **Unlikely to work**.
 
 ### Local LLM Status And Validation
 

@@ -86,6 +86,12 @@ export interface InquiryEstimateSnapshot {
         readonly effectiveInputCeiling: number;
         readonly maxOutputTokens: number;
         readonly expectedPassCount: number;
+        /**
+         * True when the question and instructions alone fill the model's input
+         * budget: no chunk of book text fits beside them, and a run stops
+         * before sending. Readiness says so, with what to change.
+         */
+        readonly noRoomForBookText?: boolean;
         readonly estimationMethod: TokenEstimateMethod;
         readonly uncertaintyTokens: number;
         /**
@@ -255,10 +261,15 @@ export async function buildInquiryEstimateSnapshot(
     const effectiveInputCeiling = trace.tokenEstimate.effectiveInputCeiling;
     const estimationMethod = trace.tokenEstimate.estimationMethod;
     const uncertaintyTokens = trace.tokenEstimate.uncertaintyTokens;
-    const expectedPassCount = params.runner.estimateExecutionPassCountFromPrompt(trace.userPrompt, {
+    // No count means the instructions leave no room for book text: readiness
+    // says so (noRoomForBookText), and the trace's own count stands in.
+    const forecastPassCount = params.runner.estimateExecutionPassCountFromPrompt(trace.userPrompt, {
         estimatedInputTokens,
-        safeInputTokens: effectiveInputCeiling
+        safeInputTokens: effectiveInputCeiling,
+        systemPrompt: trace.systemPrompt
     });
+    const noRoomForBookText = forecastPassCount === null;
+    const expectedPassCount = forecastPassCount ?? trace.tokenEstimate.expectedPassCount; // SAFE: flagged by noRoomForBookText, as buildCanonicalExecutionEstimate does
     // Extract the most recent countTokens failure message from the
     // trace's notes (populated by buildTokenEstimate's notesSink) so UI
     // surfaces can show *why* the count is unavailable, not just *that*.
@@ -302,6 +313,7 @@ export async function buildInquiryEstimateSnapshot(
                 ? (PROVIDER_MAX_OUTPUT_TOKENS[params.engine.provider] ?? INQUIRY_MAX_OUTPUT_TOKENS)
                 : INQUIRY_MAX_OUTPUT_TOKENS,
             expectedPassCount,
+            ...(noRoomForBookText ? { noRoomForBookText } : {}),
             estimationMethod,
             uncertaintyTokens,
             tokenCountFailureMessage,

@@ -71,6 +71,7 @@ export interface PanelHeader {
 
 export type ExpectedPassesLabel =
     | { kind: 'known'; passes: number; source: PanelTokenEstimate['source'] }
+    | { kind: 'no_room' }
     | { kind: 'unavailable' };
 
 export type ProviderInputSummary =
@@ -129,6 +130,8 @@ export type FeatureForecastInput =
            * provenance when present.
            */
           providerKnownPassCount?: number;
+          /** No book text fits beside the instructions; a run stops before sending. */
+          noRoomForBookText?: boolean;
       }
     | { kind: 'pending'; reason: string };
 
@@ -280,10 +283,12 @@ function buildProcessingSection(
     headline: PanelTokenEstimate,
     visibleSum: number
 ): PanelSection {
-    const passes = computePassesFromHeadline(headline, input.safeInputBudget, input.providerKnownPassCount);
+    const passes = computePassesFromHeadline(headline, input.safeInputBudget, input.providerKnownPassCount, input.noRoomForBookText);
     const passesText = passes.kind === 'known'
         ? t('ui.aiPanelEstimate.execution', { passes: tCount('pass', passes.passes) })
-        : t('ui.aiPanelEstimate.executionUnavailable');
+        : passes.kind === 'no_room'
+            ? t('ui.aiPanelEstimate.executionNoRoom')
+            : t('ui.aiPanelEstimate.executionUnavailable');
     const items: PanelSectionItem[] = [{ kind: 'plain_text', text: passesText }];
     // Overhead row only when the headline is known AND the headline exceeds
     // the visible local sum (i.e. provider wrappers/overhead are genuinely
@@ -304,8 +309,10 @@ function buildProcessingSection(
 function computePassesFromHeadline(
     headline: PanelTokenEstimate,
     safeInputBudget: number | undefined,
-    providerKnownPassCount: number | undefined
+    providerKnownPassCount: number | undefined,
+    noRoomForBookText?: boolean
 ): ExpectedPassesLabel {
+    if (noRoomForBookText) return { kind: 'no_room' };
     if (typeof providerKnownPassCount === 'number' && providerKnownPassCount > 0) {
         return { kind: 'known', passes: providerKnownPassCount, source: 'provider_count' };
     }
@@ -356,7 +363,7 @@ export function buildPanelViewModel(input: BuildPanelInput): PanelViewModel {
     sections.push(buildOutputSection(fc, input.feature));
     sections.push(buildProcessingSection(fc, headline, localTotal));
 
-    const expectedPasses = computePassesFromHeadline(headline, fc.safeInputBudget, fc.providerKnownPassCount);
+    const expectedPasses = computePassesFromHeadline(headline, fc.safeInputBudget, fc.providerKnownPassCount, fc.noRoomForBookText);
     const providerInputSummary: ProviderInputSummary = (headline.source === 'unavailable' || headline.source === 'pending')
         ? { kind: 'unavailable' }
         : { kind: 'known', tokens: headline.tokens, source: headline.source };
@@ -376,6 +383,7 @@ export function buildPanelViewModel(input: BuildPanelInput): PanelViewModel {
 
 export function formatExpectedPassesLabel(label: ExpectedPassesLabel): string {
     if (label.kind === 'unavailable') return t('ui.aiPanelEstimate.expectedPassesUnavailable');
+    if (label.kind === 'no_room') return t('ui.aiPanelEstimate.expectedPassesNoRoom');
     if (label.source === 'provider_count') {
         return t('ui.aiPanelEstimate.expectedPasses', { passes: label.passes });
     }

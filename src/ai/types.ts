@@ -231,6 +231,12 @@ export interface LocalLlmSettings {
     backend: LocalLlmBackendId;
     baseUrl: string;
     defaultModelId: string;
+    /**
+     * How long one answer may take, set by the author in Settings (shown in
+     * minutes). Large local reasoning models can take several minutes per
+     * answer. A model-list check never waits this long: see
+     * LOCAL_LLM_MODEL_LIST_TIMEOUT_MS.
+     */
     timeoutMs: number;
     maxRetries: number;
     jsonMode: LocalLlmJsonMode;
@@ -260,6 +266,14 @@ export interface LocalLlmSettings {
      * registry default (32k).
      */
     contextWindowByModel: Record<string, number>;
+    /**
+     * Operator-declared answer limit (output tokens), scoped like
+     * contextWindowByModel. Sent as the request's token limit. Reasoning
+     * models served by llama.cpp count their thinking against it, so the
+     * author raises it until answers finish. Absent means the registry
+     * default for the model.
+     */
+    maxOutputByModel: Record<string, number>;
     /**
      * Allow unencrypted connections: plain http to a Local server that is not
      * this computer (another machine on the network). Off by default; plain

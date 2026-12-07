@@ -5,13 +5,14 @@ const getCredential = vi.fn();
 const resolveLocalLlmSelection = vi.fn();
 const getCanonicalLocalLlmSettings = vi.fn();
 const runLocalLlmDiagnostics = vi.fn();
+const complete = vi.fn();
 
 vi.mock('./backends', () => ({
     getLocalLlmBackend: () => ({
         id: 'ollama',
         label: 'Ollama',
         listModels,
-        complete: vi.fn()
+        complete
     })
 }));
 
@@ -110,5 +111,71 @@ describe('LocalLlmClient diagnostic ownership', () => {
         await expect(first).resolves.toEqual({ id: 'first' });
         await expect(second).resolves.toEqual({ id: 'second' });
         expect(runLocalLlmDiagnostics).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('LocalLlmClient answer cut off at the Answer limit', () => {
+    beforeEach(() => {
+        complete.mockReset();
+        getCredential.mockReset();
+        getCanonicalLocalLlmSettings.mockReset();
+        getCredential.mockResolvedValue('');
+        getCanonicalLocalLlmSettings.mockReturnValue({
+            enabled: true,
+            backend: 'openaiCompatible',
+            baseUrl: 'http://127.0.0.1:8091/v1',
+            defaultModelId: 'qwen3-4b',
+            timeoutMs: 1_200_000,
+            maxRetries: 1,
+            jsonMode: 'response_format'
+        });
+    });
+
+    it('says the model used its whole Answer limit, not that the JSON was wrong', async () => {
+        // What Qwen3-4B on llama.cpp sent back for an Inquiry summary: 16,000 tokens
+        // of thinking, then the limit, and no answer.
+        complete.mockResolvedValue({
+            success: false,
+            content: null,
+            responseData: {
+                choices: [{ index: 0, finish_reason: 'length', message: { role: 'assistant', content: '', reasoning_content: 'Okay, let me think…' } }],
+                usage: { completion_tokens: 16000, prompt_tokens: 5736 }
+            },
+            error: 'Local LLM backend returned no completion content.'
+        });
+        const plugin = { settings: { aiSettings: {} } } as any; // SAFE: the client reads only plugin.settings.aiSettings
+        const { LocalLlmClient } = await import('./client');
+        const client = new LocalLlmClient(plugin);
+
+        const result = await client.generateJson({
+            modelId: 'qwen3-4b',
+            systemPrompt: 'system',
+            userPrompt: 'Summarize the passes.',
+            maxOutputTokens: 16000,
+            jsonSchema: { type: 'object' }
+        } as any); // SAFE: a backend response double with only the fields the client reads
+
+        expect(result.success).toBe(false);
+        expect(result.aiReason).toBe('answer_limit');
+        expect(result.error).toBe('The model ran out of room before it finished its answer (limit: 16000 tokens). In Settings → AI → Local LLM Configuration, raise Answer limit. An answer can use at most half of Context window, so you may need to raise that too, but never past the server\'s own context size.');
+    });
+
+    it('keeps the JSON message when the model finished on its own', async () => {
+        complete.mockResolvedValue({
+            success: true,
+            content: 'Not JSON at all.',
+            responseData: { choices: [{ index: 0, finish_reason: 'stop', message: { content: 'Not JSON at all.' } }] }
+        });
+        const plugin = { settings: { aiSettings: {} } } as any; // SAFE: the client reads only plugin.settings.aiSettings
+        const { LocalLlmClient } = await import('./client');
+        const result = await new LocalLlmClient(plugin).generateJson({
+            modelId: 'qwen3-4b',
+            userPrompt: 'Summarize the passes.',
+            maxOutputTokens: 16000,
+            jsonSchema: { type: 'object' }
+        } as any); // SAFE: a backend response double with only the fields the client reads
+
+        expect(result.success).toBe(false);
+        expect(result.aiReason).toBe('invalid_response');
     });
 });

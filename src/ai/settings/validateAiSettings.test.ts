@@ -151,7 +151,7 @@ describe('validateAiSettings', () => {
                 backend: 'unknown-backend' as any,
                 baseUrl: '   ',
                 defaultModelId: '',
-                timeoutMs: 999999,
+                timeoutMs: 99_999_999,
                 maxRetries: -2,
                 jsonMode: 'bad-mode' as any
             },
@@ -164,7 +164,9 @@ describe('validateAiSettings', () => {
         expect(result.value.localLlm.configurationMode).toBe('auto');
         expect(result.value.localLlm.baseUrl).toBe('http://localhost:11434/v1');
         expect(result.value.localLlm.defaultModelId).toBeTruthy();
-        expect(result.value.localLlm.timeoutMs).toBeLessThanOrEqual(120000);
+        // Time limit per answer: 1 to 60 minutes (issue #78: large local
+        // reasoning models take several minutes per answer).
+        expect(result.value.localLlm.timeoutMs).toBe(60 * 60_000);
         expect(result.value.localLlm.maxRetries).toBe(0);
         expect(result.value.localLlm.jsonMode).toBe('response_format');
     });

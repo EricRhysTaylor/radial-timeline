@@ -57,7 +57,6 @@ export function renderInquiryEngineReadinessStrip(args: {
     readinessMessageEl?: HTMLDivElement;
     readinessActionsEl?: HTMLDivElement;
     readinessScopeEl?: HTMLDivElement;
-    providerLabel: string;
     popoverState: InquiryEnginePopoverState;
     blocked: boolean;
     corpusSummary: string;
@@ -117,7 +116,6 @@ export function renderInquiryEngineReadinessStrip(args: {
         return;
     }
 
-    const isLocalLlm = args.providerLabel === 'Ollama' || args.providerLabel === 'Local LLM';
     const statusText = args.blocked
         ? t('ui.inquiryEngineRenderer.statusNoEligibleModel')
         : args.popoverState === 'ready'
@@ -130,11 +128,9 @@ export function renderInquiryEngineReadinessStrip(args: {
 
     const cacheSuffix = args.cacheTtlLabel ? ` ${t('ui.inquiryEngineRenderer.providerCacheTtl', { ttl: args.cacheTtlLabel })}` : '';
 
-    if (args.blocked && isLocalLlm) {
-        args.readinessCorpusEl.setText(t('ui.inquiryEngineRenderer.localLlmConnected'));
-        args.readinessMessageEl.setText(t('ui.inquiryEngineRenderer.localLlmBasicValidation'));
-        args.readinessScopeEl.setText(t('ui.inquiryEngineRenderer.localLlmNotEligible'));
-    } else if (args.popoverState === 'ready') {
+    // A blocked engine always arrives read-only (InquiryView.isInquiryReadOnly),
+    // so its reason is shown above with the read-only message.
+    if (args.popoverState === 'ready') {
         args.readinessMessageEl.setText(`${t('ui.inquiryEngineRenderer.executionOnePass')}${cacheSuffix}`);
         args.readinessScopeEl.setText(args.runScopeLabel);
     } else if (args.popoverState === 'multi-pass') {

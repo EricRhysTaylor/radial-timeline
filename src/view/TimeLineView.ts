@@ -1254,7 +1254,12 @@ export class RadialTimelineView extends ItemView {
         this.plugin.settings.pulseHeatmap = on;
         await this.plugin.saveSettings();
         this.syncHeatmapChip();
-        this.refreshTimeline();
+        // Every open timeline shares the setting, so refresh them all (a
+        // settings refresh reaches only the active one); each re-syncs its
+        // own chip when it shows the Narrative sub-nav.
+        this.app.workspace.getLeavesOfType(TIMELINE_VIEW_TYPE).forEach(leaf => {
+            if (leaf.view instanceof RadialTimelineView) leaf.view.refreshTimeline();
+        });
     }
 
     /**
@@ -1268,6 +1273,7 @@ export class RadialTimelineView extends ItemView {
         if (!el || !btn) return;
         el.hidden = false;
         btn.classList.toggle('is-no-data', opts.runtimeNoData);
+        this.syncHeatmapChip();
     }
 
     /** Hide the Narrative sub-nav and clear its active state. */

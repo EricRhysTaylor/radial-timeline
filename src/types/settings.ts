@@ -1402,8 +1402,6 @@ export interface RadialTimelineSettings {
     aiSettings?: AiSettingsV1;
     aiProviderSnapshotCacheJson?: string;
     aiPricingCacheJson?: string;
-    /** Last local-models.json downloaded from `main` (see aiClient.refreshLocalModels). */
-    aiLocalModelsCacheJson?: string;
     /**
      * Last canonical onboarding prompt adopted from Supabase (the plugin's
      * bundled snapshot is the offline fallback). Adopted only when

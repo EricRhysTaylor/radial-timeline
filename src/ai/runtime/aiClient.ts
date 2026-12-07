@@ -12,8 +12,6 @@ import { modelSupportsExplicitCache } from '../registry/modelRequestProfiles';
 import { findSnapshotModel, loadProviderSnapshot, type ProviderSnapshotLoadResult } from '../registry/providerSnapshot';
 import { loadRemotePricing, type RemotePricingLoadResult } from '../cost/remotePricing';
 import { mergeRemotePricing } from '../cost/providerPricing';
-import { loadRemoteDataFile, type RemoteDataFileResult } from '../registry/remoteDataFile';
-import { LOCAL_MODEL_LIST_SCHEMA, parseLocalModelFile, useRemoteLocalModelList, type LocalModelList } from '../localLlm/localModelList';
 import { cacheResolvedModel } from '../../utils/modelResolver';
 import { selectModel } from '../router/selectModel';
 import { resolveActiveRoleTemplate, buildNeutralRoleTemplate } from '../roleTemplate';
@@ -53,7 +51,6 @@ import { t } from '../../i18n';
 
 const DEFAULT_REMOTE_PROVIDER_SNAPSHOT_URL = 'https://raw.githubusercontent.com/ericrhystaylor/radial-timeline/HEAD/scripts/models/latest-models.json';
 const DEFAULT_REMOTE_PRICING_URL = 'https://raw.githubusercontent.com/ericrhystaylor/radial-timeline/main/scripts/models/pricing.json';
-const DEFAULT_REMOTE_LOCAL_MODELS_URL = 'https://raw.githubusercontent.com/ericrhystaylor/radial-timeline/main/scripts/models/local-models.json';
 
 interface PluginWithAiDebug extends RadialTimelinePlugin {
     _aiLastRunAdvancedByFeature?: Record<string, AIRunAdvancedContext>;
@@ -506,53 +503,6 @@ export class AIClient {
         return result;
     }
 
-    /**
-     * The local models Radial Timeline recommends, refreshed like pricing and
-     * under the same consent. Without it, the list that shipped with the
-     * plugin is used.
-     */
-    async refreshLocalModels(): Promise<RemoteDataFileResult<LocalModelList>> {
-        const result = await loadRemoteDataFile({
-            enabled: this.isProviderSnapshotAllowed(),
-            url: DEFAULT_REMOTE_LOCAL_MODELS_URL,
-            label: 'local model list',
-            parse: payload => parseLocalModelFile(payload).list,
-            readCache: async () => this.plugin.settings.aiLocalModelsCacheJson ?? null,
-            writeCache: async (content: string) => {
-                this.plugin.settings.aiLocalModelsCacheJson = content;
-                await this.plugin.saveSettings();
-            }
-        });
-        if (result.table) this.adoptLocalModelList(result.table);
-        return result;
-    }
-
-    /** A cached copy written by an older plugin may not parse any more; then the bundled list stays. */
-    private adoptLocalModelList(table: unknown): void {
-        if (!table || typeof table !== 'object') return;
-        const { list } = parseLocalModelFile({ ...table, schema: LOCAL_MODEL_LIST_SCHEMA });
-        if (list) useRemoteLocalModelList(list);
-    }
-
-    /**
-     * On a load where model data is fresh, nothing is downloaded, so the list
-     * cached by an earlier download is put to use here. With no cache yet
-     * (the first load after an update), the list is downloaded now.
-     */
-    private applyCachedLocalModelList(): void {
-        if (!this.isProviderSnapshotAllowed()) return;
-        const raw = this.plugin.settings.aiLocalModelsCacheJson;
-        if (!raw) {
-            void this.refreshLocalModels().catch(() => undefined); // SAFE: a background download; offline keeps the bundled list, as on any failed refresh
-            return;
-        }
-        try {
-            this.adoptLocalModelList((JSON.parse(raw) as { table?: unknown }).table);
-        } catch {
-            // SAFE: an unreadable cache leaves the bundled list in use; the next daily refresh rewrites it
-        }
-    }
-
     private parseCacheFetchedAt(raw: string | null | undefined): string | null {
         if (!raw) return null;
         try {
@@ -581,20 +531,17 @@ export class AIClient {
         registry: RegistryRefreshResult;
         snapshot: ProviderSnapshotLoadResult;
         pricing: RemotePricingLoadResult;
-        localModels: RemoteDataFileResult<LocalModelList>;
         lastUpdatedAt: string | null;
     }> {
-        const [registry, snapshot, pricing, localModels] = await Promise.all([
+        const [registry, snapshot, pricing] = await Promise.all([
             this.refreshRegistry(),
             this.refreshProviderSnapshot(forceRemote),
-            this.refreshPricing(),
-            this.refreshLocalModels()
+            this.refreshPricing()
         ]);
         return {
             registry,
             snapshot,
             pricing,
-            localModels,
             lastUpdatedAt: this.getLastModelUpdateAt()
         };
     }
@@ -603,10 +550,7 @@ export class AIClient {
         const lastUpdatedAt = this.getLastModelUpdateAt();
         const lastUpdateTs = lastUpdatedAt ? Date.parse(lastUpdatedAt) : Number.NaN;
         const isStale = !Number.isFinite(lastUpdateTs) || (Date.now() - lastUpdateTs) > maxAgeMs;
-        if (!isStale) {
-            this.applyCachedLocalModelList();
-            return false;
-        }
+        if (!isStale) return false;
         try {
             await this.updateModelData(true);
         } catch {

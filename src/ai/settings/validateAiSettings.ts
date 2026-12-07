@@ -3,7 +3,6 @@ import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, cloneBuiltInRole
 import { BUILTIN_MODELS } from '../registry/builtinModels';
 import { resolveRetiredAlias } from '../registry/retiredModels';
 import { buildLocalLlmModelIdentity } from '../localLlm/identity';
-import { isLocalMemoryTier, UNKNOWN_COUNTRY } from '../localLlm/localModelList';
 import {
     GEMINI_CACHE_TTL_DEFAULT_SECONDS,
     normalizeGeminiCacheTtlSeconds
@@ -239,13 +238,6 @@ export function validateAiSettings(input?: AiSettingsV1 | null): AiSettingsValid
             delete value.localLlm.maxOutputByModel[identity];
             warnings.push(`Ignoring invalid Local LLM answer limit for ${identity}.`);
         }
-    }
-
-    const hidden = Array.isArray(value.localLlm.hiddenDeveloperCountries) ? value.localLlm.hiddenDeveloperCountries : [];
-    value.localLlm.hiddenDeveloperCountries = [...new Set(hidden.filter((code): code is string =>
-        typeof code === 'string' && (/^[A-Z]{2}$/.test(code) || code === UNKNOWN_COUNTRY)))].sort();
-    if (!isLocalMemoryTier(value.localLlm.memoryTierGB)) {
-        value.localLlm.memoryTierGB = null;
     }
 
     if (typeof value.roleTemplateId !== 'string' || !value.roleTemplateId.trim()) {

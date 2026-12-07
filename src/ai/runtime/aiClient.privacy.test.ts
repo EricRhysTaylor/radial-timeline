@@ -1,6 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import bundledLocalModels from '../../../scripts/models/local-models.json';
-import { getLocalModelList, parseLocalModelFile, resetLocalModelListForTests } from '../localLlm/localModelList';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { AIProvider, AIProviderId, AIRunRequest } from '../types';
@@ -47,16 +45,12 @@ const request: AIRunRequest = {
 beforeEach(() => { vi.mocked(requestProvider).mockClear(); vi.mocked(requestJson).mockClear(); });
 
 describe('model data follows the master switch', () => {
-    it.each([false, true])('fetches pricing, the provider snapshot and the local model list only while AI is on (AI on: %s)', async enabled => {
+    it.each([false, true])('fetches pricing and the provider snapshot only while AI is on (AI on: %s)', async enabled => {
         const { plugin } = makePlugin('openai', enabled);
         const unbind = bindAiNetworkGate(() => plugin.settings.enableAiSceneAnalysis === true);
         try {
             await new AIClient(plugin).updateModelData(true);
-            expect(requestJson).toHaveBeenCalledTimes(enabled ? 3 : 0);
-            if (enabled) {
-                expect(vi.mocked(requestJson).mock.calls.map(call => String(call[0])))
-                    .toContainEqual(expect.stringContaining('radial-timeline/main/scripts/models/local-models.json'));
-            }
+            expect(requestJson).toHaveBeenCalledTimes(enabled ? 2 : 0);
         } finally {
             unbind();
         }
@@ -84,7 +78,7 @@ describe('model data follows the master switch', () => {
             expect(requestJson).not.toHaveBeenCalled();
             plugin.settings.enableAiSceneAnalysis = true;
             expect(await client.refreshModelDataForAiOn()).toBe(true);
-            expect(requestJson).toHaveBeenCalledTimes(3);
+            expect(requestJson).toHaveBeenCalledTimes(2);
         } finally {
             unbind();
         }
@@ -94,7 +88,6 @@ describe('model data follows the master switch', () => {
         const { plugin } = makePlugin('openai', false);
         // Fresh pricing makes the stale check pass, so only the reset can bring the snapshot back.
         plugin.settings.aiPricingCacheJson = JSON.stringify({ fetchedAt: new Date().toISOString(), table: {} });
-        plugin.settings.aiLocalModelsCacheJson = cachedLocalList(bundledLocalModels.models.length);
         const unbind = bindAiNetworkGate(() => plugin.settings.enableAiSceneAnalysis === true);
         try {
             const client = new AIClient(plugin);
@@ -104,52 +97,6 @@ describe('model data follows the master switch', () => {
             expect(requestJson).not.toHaveBeenCalled();
             await client.getProviderSnapshot(false);
             expect(requestJson).toHaveBeenCalledOnce();
-        } finally {
-            unbind();
-        }
-    });
-});
-
-/** A cached local model list holding the first `count` bundled models, dated with the bundled list. */
-function cachedLocalList(count: number): string {
-    const list = parseLocalModelFile({ ...bundledLocalModels, models: bundledLocalModels.models.slice(0, count) }).list!;
-    return JSON.stringify({ fetchedAt: new Date().toISOString(), table: list });
-}
-
-describe('the local model list on a load with fresh model data', () => {
-    afterEach(() => resetLocalModelListForTests());
-
-    it('uses the cached list without downloading', async () => {
-        const { plugin } = makePlugin('ollama');
-        plugin.settings.aiPricingCacheJson = JSON.stringify({ fetchedAt: new Date().toISOString(), table: {} });
-        plugin.settings.aiLocalModelsCacheJson = cachedLocalList(1);
-        expect(await new AIClient(plugin).refreshModelDataIfStale()).toBe(false);
-        expect(getLocalModelList().models).toHaveLength(1);
-        expect(requestJson).not.toHaveBeenCalled();
-    });
-
-    it('downloads the list once when none is cached yet', async () => {
-        const { plugin } = makePlugin('ollama');
-        plugin.settings.aiPricingCacheJson = JSON.stringify({ fetchedAt: new Date().toISOString(), table: {} });
-        const unbind = bindAiNetworkGate(() => plugin.settings.enableAiSceneAnalysis === true);
-        try {
-            await new AIClient(plugin).refreshModelDataIfStale();
-            await vi.waitFor(() => expect(requestJson).toHaveBeenCalledOnce());
-            expect(String(vi.mocked(requestJson).mock.calls[0][0])).toContain('local-models.json');
-        } finally {
-            unbind();
-        }
-    });
-
-    it('leaves the cache unused while model data may not be fetched', async () => {
-        const { plugin } = makePlugin('ollama', false);
-        plugin.settings.aiPricingCacheJson = JSON.stringify({ fetchedAt: new Date().toISOString(), table: {} });
-        plugin.settings.aiLocalModelsCacheJson = cachedLocalList(1);
-        const unbind = bindAiNetworkGate(() => plugin.settings.enableAiSceneAnalysis === true);
-        try {
-            await new AIClient(plugin).refreshModelDataIfStale();
-            expect(getLocalModelList().models.length).toBeGreaterThan(1);
-            expect(requestJson).not.toHaveBeenCalled();
         } finally {
             unbind();
         }

@@ -13,6 +13,22 @@ Today an author who picks **Local LLM** gets no help choosing a model.
 - Nothing records who made a model or where. Some authors and publishers have rules about this. Some authors work in China, where the Chinese-made models are often the easiest to download.
 - The weekly **Models** scan (`Command Center/Routines/modules/weekly-models.md`) watches only Anthropic, OpenAI and Google.
 
+## Builds on PR #103 (open, 2026-12-06)
+
+[PR #103](https://github.com/EricRhysTaylor/radial-timeline/pull/103) changes what the list is for. After it merges:
+
+- Every feature runs on any Local model. The **Model capabilities** toggles are gone.
+- The tier pills only guess: **Likely to work**, **May struggle**, **Unlikely to work**.
+- Each model has its own **Context window** and **Answer limit**, and there is a **Time limit per answer**.
+
+So the list never blocks a feature. It does three things:
+
+1. **Better guesses.** A recognised model's pills come from the list, not from the size in its name.
+2. **Settings filled in.** Choosing a listed model offers its **Context window**, **Answer limit** and sampling (for example Qwen's advice against temperature 0.2 when thinking, a blind spot PR #103 lists). The author can still change them.
+3. **Advice before download.** The **Recommended models** panel below.
+
+In the schema below, `features` holds those guesses (`likely` | `may-struggle` | `unlikely`), not yes/no. Build this after #103 merges.
+
 ## The proposal in one paragraph
 
 Keep one curated list of local models, `scripts/models/local-models.json`, shaped like `pricing.json`: bundled into the plugin at build time and refreshed from `main` (`aiClient.ts` already does this for prices). Each entry says what memory it needs, which features it handles, who made it and in which country, and whether we tested it ourselves. Settings → AI → Local LLM gains a **Recommended models** panel that reads the computer's memory and shows two or three picks. A **Developer country** filter lets an author hide or show models by origin; it starts with everything shown. One wiki page, **Choosing a local model**, serves both plugins. The weekly Models scan gains a local section that proposes list changes for Eric to approve.
@@ -46,7 +62,8 @@ One file, the single source of truth for local recommendations. Schema-stamped (
         "huggingFace": "Qwen/Qwen3-Next-80B-A3B-Instruct",
         "modelScope": "Qwen/Qwen3-Next-80B-A3B-Instruct"
       },
-      "features": { "summary": "yes", "pulses": "yes", "gossamer": "yes", "inquiry": "yes" },
+      "features": { "summary": "likely", "pulses": "likely", "gossamer": "likely", "inquiry": "likely" },
+      "defaults": { "contextWindow": 131072, "answerLimit": 16000, "temperature": 0.7, "thinking": "off-for-json" },
       "editorialist": "good",                      // good | fair | not-recommended
       "evidence": "tested",                        // tested | researched
       "testedOn": "Mac Studio M4 Max 64 GB, MLX 4-bit, 2026-07",

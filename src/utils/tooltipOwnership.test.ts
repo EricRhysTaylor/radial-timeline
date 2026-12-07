@@ -39,5 +39,5 @@ describe('tooltip ownership across production UI', () => {
             if (/<title[ >]/.test(raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''))) violations.push(`${file}: SVG native title`);
         }
         expect(violations).toEqual([]);
-    });
+    }, 30_000); // Parses every source file with the TypeScript parser; ~5.5s alone, longer under the full suite.
 });

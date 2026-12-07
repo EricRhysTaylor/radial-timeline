@@ -1,4 +1,5 @@
 import { PROVIDER_CAPS } from './providerCaps';
+import { LOCAL_ANSWER_LIMIT_MIN } from '../settings/aiSettings';
 import type { AccessTier, AIProviderId, AIOverrides, ModelInfo } from '../types';
 
 /**
@@ -133,7 +134,7 @@ function resolveDefaultTemperature(feature: string, reasoningDepth?: 'standard' 
  */
 export function resolveLocalOutputTokens(model: Pick<ModelInfo, 'contextWindow' | 'maxOutput'>): number {
     const halfContext = Math.floor((model.contextWindow || PROVIDER_CAPS.ollama.defaultInputTokens) / 2);
-    return Math.max(512, Math.min(model.maxOutput || PROVIDER_CAPS.ollama.providerMaxOutputTokens, halfContext));
+    return Math.max(LOCAL_ANSWER_LIMIT_MIN, Math.min(model.maxOutput || PROVIDER_CAPS.ollama.providerMaxOutputTokens, halfContext));
 }
 
 export function computeCaps(input: ComputeCapsInput): ComputedCaps {

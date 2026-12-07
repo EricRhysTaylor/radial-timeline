@@ -5051,11 +5051,12 @@ export class InquiryView extends ItemView {
 
     private getInquiryReadOnlyMessage(): string {
         if (!this.plugin.settings.enableAiSceneAnalysis) return t('notices.aiTurnedOff');
-        if (this.isInquiryApiKeyMissing()) return t('inquiry.interaction.noApiKey');
-        // A Local model that reaches here is blocked by a Model capability the
-        // author has not turned on in Settings: name it and where to turn it on.
+        // A Local LLM that is turned off or has no server address reads as
+        // having no credential, so its own reason comes before the API-key
+        // message: it says to configure and enable Local LLM.
         const engine = this.getResolvedEngine();
         if (engine.provider === 'ollama' && engine.blockReason) return engine.blockReason;
+        if (this.isInquiryApiKeyMissing()) return t('inquiry.interaction.noApiKey');
         return t('ui.inquiryView.readOnlyEngineUnavailable');
     }
 

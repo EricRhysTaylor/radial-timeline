@@ -124,6 +124,9 @@ export function buildEnginePayloadSummary(input: BuildEnginePayloadSummaryInput)
 
 export function resolveEnginePopoverState(readinessUi: InquiryReadinessUiState): InquiryEnginePopoverState {
     if (readinessUi.readiness.state === 'ready') return 'ready';
+    // Splitting into passes cannot help when no book text fits at all, so the
+    // panel shows the reason (what to change) instead of a pass count.
+    if (readinessUi.noRoomForBookText) return 'exceeds';
     if (readinessUi.readiness.state === 'large') return 'multi-pass';
     return 'exceeds';
 }
@@ -372,6 +375,7 @@ export function buildReadinessUiState(input: BuildReadinessUiStateInput): Inquir
         provider,
         providerLabel,
         reason,
+        ...(snapshot.estimate.noRoomForBookText ? { noRoomForBookText: true } : {}),
         model,
         runScopeLabel: buildRunScopeLabel(payloadStats, selectedSceneOverrideCount, scope, scopeLabel),
         canSwitchToSummaries,

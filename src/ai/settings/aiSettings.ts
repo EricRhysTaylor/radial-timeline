@@ -53,8 +53,12 @@ export function isValidLocalContextWindow(value: unknown): value is number {
         && value <= LOCAL_CONTEXT_WINDOW_MAX;
 }
 
-/** Bounds for an operator-declared local answer limit (output tokens). */
-export const LOCAL_ANSWER_LIMIT_MIN = 256;
+/**
+ * Bounds for an operator-declared local answer limit (output tokens). The
+ * minimum is the floor every Local request uses (resolveLocalOutputTokens),
+ * so a limit Settings accepts is the limit the request carries.
+ */
+export const LOCAL_ANSWER_LIMIT_MIN = 512;
 export const LOCAL_ANSWER_LIMIT_MAX = LOCAL_CONTEXT_WINDOW_MAX;
 
 export function isValidLocalAnswerLimit(value: unknown): value is number {

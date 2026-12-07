@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateAiSettings } from './validateAiSettings';
 import type { AiSettingsV1 } from '../types';
-import { ANTHROPIC_REQUESTED_CACHE_TTL } from './aiSettings';
+import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings } from './aiSettings';
 
 describe('validateAiSettings', () => {
     it('falls back invalid provider and bad pinned alias', () => {
@@ -17,6 +17,19 @@ describe('validateAiSettings', () => {
         expect(result.value.provider).toBe('ollama');
         expect(result.value.modelPolicy.type).toBe('latestStable');
         expect(result.warnings.length).toBeGreaterThan(0);
+    });
+
+    it('raises a saved Answer limit below 512 to 512, and drops one that is not a number', () => {
+        const defaults = buildDefaultAiSettings();
+        const result = validateAiSettings({
+            ...defaults,
+            localLlm: {
+                ...defaults.localLlm,
+                maxOutputByModel: { 'beta-small': 300, 'kept': 16000, 'broken': 'lots' as unknown as number }
+            }
+        });
+
+        expect(result.value.localLlm.maxOutputByModel).toEqual({ 'beta-small': 512, 'kept': 16000 });
     });
 
     it('moves a pin on a retired model to its same-lane successor and reports it', () => {

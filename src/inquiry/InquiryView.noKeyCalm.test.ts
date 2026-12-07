@@ -42,6 +42,16 @@ describe('Inquiry: no-key is calm, not an error (invariant guard)', () => {
         expect(code).toContain('readinessUi.pending || this.isInquiryReadOnly()');
     });
 
+    it('a Local model with no server set says to set up Local LLM, never to add an API key', () => {
+        // The resolver reports an unconfigured Local LLM as having no credential,
+        // so its own reason must be checked before the API-key message.
+        const localIdx = code.indexOf("if (engine.provider === 'ollama' && engine.blockReason) return engine.blockReason;");
+        const keyIdx = code.indexOf("if (this.isInquiryApiKeyMissing()) return t('inquiry.interaction.noApiKey');");
+        expect(localIdx).toBeGreaterThan(-1);
+        expect(keyIdx).toBeGreaterThan(-1);
+        expect(localIdx).toBeLessThan(keyIdx);
+    });
+
     it('engine readiness strip calm state is driven by no-key, not demo-only', () => {
         expect(code).toContain('readOnly: this.isInquiryReadOnly()');
     });

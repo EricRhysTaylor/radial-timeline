@@ -112,6 +112,8 @@ export type InquiryReadinessUiState = {
     provider: AIProviderId;
     providerLabel: string;
     reason: string;
+    /** No book text fits beside the instructions; reason says what to change. */
+    noRoomForBookText?: boolean;
     model?: ModelInfo;
     runScopeLabel: string;
     canSwitchToSummaries: boolean;

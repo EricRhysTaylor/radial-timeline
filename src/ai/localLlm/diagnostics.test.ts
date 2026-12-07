@@ -63,9 +63,14 @@ describe('runLocalLlmDiagnostics', () => {
         expect(report.basicCompletion.ok).toBe(true);
         expect(report.structuredJson.ok).toBe(true);
         expect(complete).toHaveBeenCalledTimes(1);
+        // With no Answer limit set, the check sends what a real run sends.
+        const { resolveLocalOutputTokens } = await import('../caps/computeCaps');
+        const { resolveLocalLlmModelInfoFor } = await import('./settings');
+        const runLimit = resolveLocalOutputTokens(resolveLocalLlmModelInfoFor(base.localLlm));
+        expect(runLimit).toBeGreaterThan(64);
         expect(complete.mock.calls[0][0]).toMatchObject({
             timeoutMs: 90_000,
-            maxOutputTokens: 64
+            maxOutputTokens: runLimit
         });
     });
 
@@ -85,7 +90,7 @@ describe('runLocalLlmDiagnostics', () => {
             maxOutputByModel: { [identity]: 24000 }
         };
 
-        await runLocalLlmDiagnostics({ app: {}, settings: { aiSettings: base } } as any, { timeoutMs: 10_000 });
+        await runLocalLlmDiagnostics({ app: {}, settings: { aiSettings: base } } as any, { timeoutMs: 10_000 }); // SAFE: fixture plugin carries only settings
 
         expect(complete.mock.calls[0][0]).toMatchObject({ maxOutputTokens: 24000 });
     });
@@ -100,7 +105,7 @@ describe('runLocalLlmDiagnostics', () => {
         // The registry gives local-model a 32,000-token context window.
         base.localLlm = { ...base.localLlm, defaultModelId: 'local-model', maxOutputByModel: { [identity]: 64000 } };
 
-        await runLocalLlmDiagnostics({ app: {}, settings: { aiSettings: base } } as any, { timeoutMs: 10_000 });
+        await runLocalLlmDiagnostics({ app: {}, settings: { aiSettings: base } } as any, { timeoutMs: 10_000 }); // SAFE: fixture plugin carries only settings
 
         expect(complete.mock.calls[0][0]).toMatchObject({ maxOutputTokens: 16000 });
     });

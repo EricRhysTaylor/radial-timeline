@@ -1938,7 +1938,25 @@ export function renderAiSection(params: {
         transformTokens: b.transformTokens ?? 0
     });
 
+    /**
+     * The status line reads this flag too, so it is redrawn whenever the
+     * flag changes. A refresh that cannot estimate the book clears it.
+     */
+    const setLocalInquiryNoRoom = (value: boolean): void => {
+        if (localInquiryNoRoomForBookText === value) return;
+        localInquiryNoRoomForBookText = value;
+        renderLocalLlmStatus();
+    };
+    // Refreshes overlap (a field change, a blur, a finished check). Only the
+    // newest may set the flag, so an older one that read the settings before
+    // the author changed them cannot put a stale label back.
+    let routingRefreshId = 0;
+
     const runRefreshRoutingUi = async (): Promise<void> => {
+        const refreshId = ++routingRefreshId;
+        const setNoRoomIfCurrent = (value: boolean): void => {
+            if (refreshId === routingRefreshId) setLocalInquiryNoRoom(value);
+        };
         const aiSettings = ensureCanonicalAiSettings();
         const provider = aiSettings.provider === 'none' ? 'openai' : aiSettings.provider;
         const providerAllowedAliases = getProviderAllowedAliases(provider);
@@ -2110,6 +2128,7 @@ export function renderAiSection(params: {
                 return;
             }
             if (!localLlmDetectedServers.length) {
+                setNoRoomIfCurrent(false);
                 renderPreviewUnavailable(t('ui.aiSection.noServerTitle'), t('ui.aiSection.noServerDetail'));
                 setActiveCostComparisonRow(null, null);
                 return;
@@ -2153,14 +2172,14 @@ export function renderAiSection(params: {
                 isPreview: estimate.model.status === 'preview'
             };
             const currentCorpus = getCurrentCorpusContext();
-            localInquiryNoRoomForBookText = false;
+            if (!currentCorpus) setNoRoomIfCurrent(false);
             if (currentCorpus) {
                 const executionEstimate = await buildCurrentInquiryExecutionEstimate({
                     provider,
                     modelId: estimate.model.id,
                     questionText: INQUIRY_CANONICAL_ESTIMATE_QUESTION
                 });
-                localInquiryNoRoomForBookText = isOllama && executionEstimate?.noRoomForBookText === true;
+                setNoRoomIfCurrent(isOllama && executionEstimate?.noRoomForBookText === true);
                 if (executionEstimate?.noRoomForBookText) {
                     previewState.passBehaviorLabel = { text: 'Context · No room for book text beside the instructions' };
                 } else if (executionEstimate && executionEstimate.estimatedTokens > 0) {
@@ -2238,6 +2257,7 @@ export function renderAiSection(params: {
             });
             renderPanelViewModelSections(capacityGossamerSections, gossamerViewModel);
         } catch (error) {
+            setNoRoomIfCurrent(false);
             const message = error instanceof Error ? error.message : String(error);
             if (isOllama) {
                 // The cost/capacity forecast is cloud-oriented and can't resolve a

@@ -134,21 +134,24 @@ Eric's standing rules (2026-11-20). They were added after 8.0.5 shipped the Chro
 
 ## Announce on the Obsidian forum
 
-Eric's standing rule (2026-11-21): every minor (`x.y.0`) and major (`x.0.0`) release gets an update on the Obsidian forum the day it is published. Patches don't.
+Eric's standing rule (2026-12-06): the forum gets one reply a month, not one per minor release. The decision is in `Command Center/Decisions/2026-12-06 Forum posts once a month.md`. It replaces the rule of 2026-11-21, one reply for every minor and major release. Releasing a version no longer includes a forum step.
 
+- **When:** the Daily brief on the first Monday of each month drafts the reply. If that brief is missed, the next brief that month drafts it. The module is `Command Center/Routines/modules/monthly-forum-reply.md`.
+- **What it covers:** every minor and major release since the last reply. Patches are never announced on their own.
+- **A big release** can still get its own reply the day it ships, if Eric asks for one.
 - **Where:** a reply on the plugin's own showcase thread, [Radial Timeline — see your novel's structure at a glance](https://forum.obsidian.md/t/radial-timeline-see-your-novels-structure-at-a-glance/117880), Eric's account ERTaylor. Reply rather than start a new topic: the forum prefers one thread per plugin, and a reply moves the thread back to the top of Share & showcase.
 - **Why:** Obsidian users read the forum. Backlinks, Mike Schmitz's weekly Obsidian roundup, gathers its items with a Claude-built tool, and the forum is probably one of its sources.
 - **What, built from the release notes:**
-  1. A first line that stands on its own: "**Radial Timeline x.y.0 is out**", then the headline in one clause. Roundup tools read the title and first lines.
-  2. Two to four headline features, each a short section with the release notes' own pinned screenshots.
+  1. A first line that stands on its own: "**Radial Timeline x.y.0 is out**" (or the range, "**Radial Timeline 8.7 and 8.8 are out**"), then the headline in one clause. Roundup tools read the title and first lines.
+  2. Three or four of the best features from those releases, each a short section with its release's own pinned picture and a link to that release's notes on GitHub.
   3. **Videos:** new or relevant tutorials. A YouTube link on a line by itself shows as a player.
-  4. A link to the full release notes on GitHub.
-  5. Any current call (a beta, a survey) with its own `/go/` link (`forum-…`).
+  4. Any current call (a beta, a survey) with its own `/go/` link (`forum-…`).
 - **How:**
-  - The agent writes the reply in Eric's Chrome: the thread's Reply composer, switched to the Markdown editor so images and links come through exactly.
-  - It checks that every image loads in the preview.
+  - The brief writes the draft to `Command Center/Agent Runs/Forum/`.
+  - An attended session puts it in Eric's Chrome: the thread's Reply composer, switched to the Markdown editor so pictures and links come through exactly.
+  - It checks that every picture loads in the preview.
   - **Eric reads it and clicks Reply himself. Agents never post.**
-  - First done for 8.1.0 (post #2 on the thread).
+  - 8.7.0 got no reply of its own. Its draft, `Command Center/Agent Runs/2026-12-06 Forum reply - 8.7.0 (draft).md`, feeds the first monthly reply.
 
 ## Three files ship. Nothing else.
 

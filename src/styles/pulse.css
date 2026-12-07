@@ -1594,6 +1594,13 @@
   -webkit-text-fill-color: #ffe0e5;
 }
 
+/* Light theme: the pale pink text above disappears on the pale pink tile, so write it in a deep red. */
+.theme-light .ert-pulse-ruler-item.ert-status-error .ert-pulse-ruler-value,
+.theme-light .ert-pulse-ruler-item.ert-status-error .ert-pulse-ruler-label {
+  color: color-mix(in srgb, var(--text-error) 50%, var(--text-normal));
+  -webkit-text-fill-color: color-mix(in srgb, var(--text-error) 50%, var(--text-normal));
+}
+
 /* ========================================
    Grade-based Hero Card Styling
    ======================================== */

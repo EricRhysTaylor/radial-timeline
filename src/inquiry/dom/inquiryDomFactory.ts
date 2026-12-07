@@ -9,7 +9,6 @@ import {
     PREVIEW_PILL_PADDING_X,
     PREVIEW_SHIMMER_OVERHANG,
     PREVIEW_SHIMMER_WIDTH,
-    VIEWBOX_MAX,
     VIEWBOX_MIN,
     VIEWBOX_SIZE
 } from '../constants/inquiryLayout';
@@ -25,12 +24,6 @@ export type InquiryDesktopShellRefs = {
     canvasGroup: SVGGElement;
     minimapGroup: SVGGElement;
     glyphAnchor: SVGGElement;
-    scopeToggleButton: SVGGElement;
-    scopeToggleIcon?: SVGUseElement;
-    artifactButton: SVGGElement;
-    apiSimulationButton: SVGGElement;
-    helpToggleButton: SVGGElement;
-    engineBadgeGroup: SVGGElement;
     engineTimerIcon: SVGUseElement;
     engineTimerLabel: SVGTextElement;
     navPrevButton: SVGGElement;
@@ -140,37 +133,7 @@ export function createInquiryDesktopShell(args: {
 
     const iconSize = 56;
     const iconGap = 16;
-    const hudMargin = 40;
-
-    const scopeToggleButton = args.createIconButton(hudGroup, 0, 0, iconSize, 'columns-2', 'Toggle scope');
-    const scopeToggleIcon = scopeToggleButton.querySelector('.ert-inquiry-icon') as SVGUseElement | undefined;
-    scopeToggleButton.querySelector('title')?.remove();
-    addTooltipData(scopeToggleButton, balanceTooltipText(t('ui.inquiryDomFactory.toggleScopeTooltip')), 'left');
-
-    const artifactX = (VIEWBOX_MAX - hudMargin - iconSize) - hudOffsetX;
-    const helpX = artifactX - (iconSize + iconGap);
-    const simulateX = helpX - (iconSize + iconGap);
-    const apiSimulationButton = args.createIconButton(hudGroup, simulateX, 0, iconSize, 'activity', 'Simulate API run');
-    addTooltipData(apiSimulationButton, balanceTooltipText(t('ui.inquiryDomFactory.simulateApiRunTooltip')), 'left');
-
-    const helpToggleButton = args.createIconButton(
-        hudGroup,
-        helpX,
-        0,
-        iconSize,
-        'help-circle',
-        'Inquiry help',
-        'ert-inquiry-help-btn'
-    );
-    helpToggleButton.querySelector('title')?.remove();
-
-    const artifactButton = args.createIconButton(hudGroup, artifactX, 0, iconSize, 'aperture', 'Briefing');
-    artifactButton.querySelector('title')?.remove();
-
     const engineBadgeX = iconSize + iconGap;
-    const engineBadgeGroup = args.createIconButton(hudGroup, engineBadgeX, 0, iconSize, 'cpu', 'AI engine', 'ert-inquiry-engine-btn');
-    engineBadgeGroup.querySelector('title')?.remove();
-
     const engineTimerIcon = createSvgElement('use');
     engineTimerIcon.classList.add('ert-inquiry-engine-timer-icon', 'ert-hidden');
     engineTimerIcon.setAttribute('x', String(engineBadgeX + iconSize + 9));
@@ -215,12 +178,6 @@ export function createInquiryDesktopShell(args: {
         canvasGroup,
         minimapGroup,
         glyphAnchor,
-        scopeToggleButton,
-        scopeToggleIcon,
-        artifactButton,
-        apiSimulationButton,
-        helpToggleButton,
-        engineBadgeGroup,
         engineTimerIcon,
         engineTimerLabel,
         navPrevButton,

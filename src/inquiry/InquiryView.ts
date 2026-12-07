@@ -1,4 +1,4 @@
-import { setAccessibleLabel } from '../utils/domTooltip';
+import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { openSettingsTab } from '../utils/obsidianInternals';
 import { sleep } from '../utils/sleep';
 import { isImportedStoryBook, storyBookInquirySources } from './storyVaultSources';
@@ -74,6 +74,7 @@ import { buildInquiryBriefingSections } from './briefing/inquiryBriefingGrouping
 import { renderInquiryBriefingSessionItem } from './briefing/inquiryBriefingRenderer';
 import { HoverPopoverController } from './dom/hoverPopoverController';
 import { anchorPanelNearTrigger } from './dom/panelAnchoring';
+import { createInquiryTitleBar, type InquiryTitleBar } from './dom/inquiryTitleBar';
 import { deriveBriefingArtifactClassFlags } from './briefing/briefingArtifactStatus';
 import { DisposableRegistry, clearTrackedTimer } from '../core/disposable';
 import { SceneDossierController } from './render/sceneDossierController';
@@ -433,12 +434,10 @@ export class InquiryView extends ItemView {
     private settingsAccessor!: InquirySettingsAccessor;
 
     private rootSvg?: SVGSVGElement;
-    private scopeToggleButton?: SVGGElement;
-    private scopeToggleIcon?: SVGUseElement;
+    private titleBar?: InquiryTitleBar;
     private modeToggleButton?: SVGGElement;
     private modeToggleIcon?: SVGUseElement;
-    private artifactButton?: SVGGElement;
-    private apiSimulationButton?: SVGGElement;
+    private artifactButton?: HTMLButtonElement;
     private briefingPanelEl?: HTMLDivElement;
     private briefingListEl?: HTMLDivElement;
     private briefingFooterEl?: HTMLDivElement;
@@ -461,7 +460,7 @@ export class InquiryView extends ItemView {
         scanForActionItems: (scenes) => this.scanForInquiryActionItems(scenes),
         onStateChange: () => this.updateBriefingFooterActionStates(),
     });
-    private engineBadgeGroup?: SVGGElement;
+    private engineBadgeGroup?: HTMLButtonElement;
     private enginePanelEl?: HTMLDivElement;
     private enginePanelGuardEl?: HTMLDivElement;
     private enginePanelGuardNoteEl?: HTMLDivElement;
@@ -579,7 +578,7 @@ export class InquiryView extends ItemView {
     private navSessionLabel?: SVGTextElement;
     private engineTimerIcon?: SVGUseElement;
     private engineTimerLabel?: SVGTextElement;
-    private helpToggleButton?: SVGGElement;
+    private helpToggleButton?: HTMLButtonElement;
     private svgDefs?: SVGDefsElement;
     private startupFreshMode = false;
     private freshModeTouchedBookIds = new Set<string>();
@@ -799,6 +798,17 @@ export class InquiryView extends ItemView {
         this.inquiryRecoveryPollHandle = handle;
     }
 
+    onResize(): void {
+        for (const [panel, trigger] of [
+            [this.enginePanelEl, this.engineBadgeGroup],
+            [this.briefingPanelEl, this.artifactButton],
+        ] as const) {
+            if (panel && trigger && !panel.classList.contains('ert-hidden')) {
+                anchorPanelNearTrigger(panel, trigger, this.contentEl, 'right');
+            }
+        }
+    }
+
     async onClose(): Promise<void> {
         // The run promise is owned by this instance but is NOT aborted on
         // close — it keeps running and persists its session. Tell the user
@@ -879,12 +889,7 @@ export class InquiryView extends ItemView {
             buildDebugOverlay: this.buildDebugOverlay.bind(this)
         });
         this.rootSvg = shell.rootSvg;
-        this.scopeToggleButton = shell.scopeToggleButton;
-        this.scopeToggleIcon = shell.scopeToggleIcon;
-        this.artifactButton = shell.artifactButton;
-        this.apiSimulationButton = shell.apiSimulationButton;
-        this.helpToggleButton = shell.helpToggleButton;
-        this.engineBadgeGroup = shell.engineBadgeGroup;
+        this.buildTitleBar();
         this.engineTimerIcon = shell.engineTimerIcon;
         this.engineTimerLabel = shell.engineTimerLabel;
         this.navPrevButton = shell.navPrevButton;
@@ -920,11 +925,6 @@ export class InquiryView extends ItemView {
             registerDomEvent: (element, event, handler, options) => this.registerBoundDomEvent(element, event, handler, options),
             registerSvgEvent: this.registerSvgEvent.bind(this),
             contentEl: this.contentEl,
-            scopeToggleButton: this.scopeToggleButton,
-            apiSimulationButton: this.apiSimulationButton,
-            helpToggleButton: this.helpToggleButton,
-            artifactButton: this.artifactButton,
-            engineBadgeGroup: this.engineBadgeGroup,
             glyphHit: this.glyphHit,
             flowRingHit: this.flowRingHit,
             depthRingHit: this.depthRingHit,
@@ -937,19 +937,6 @@ export class InquiryView extends ItemView {
                 if (!backgroundTarget) return;
                 this.dismissError();
             },
-            onScopeToggle: () => this.handleScopeChange(this.state.scope === 'book' ? 'saga' : 'book'),
-            onApiSimulation: () => this.startApiSimulation(),
-            onHelpToggle: () => this.handleGuidanceHelpClick(),
-            onArtifactEnter: () => this.briefingPopover.show(),
-            onArtifactLeave: () => this.briefingPopover.scheduleHide(),
-            onArtifactClick: () => this.briefingPopover.toggle(),
-            onEngineEnter: () => this.enginePopover.show(),
-            onEngineLeave: () => this.enginePopover.scheduleHide(),
-            // Open the engine popover (which carries the readiness strip — incl.
-            // the "key is missing, add one in AI settings" state — and an explicit
-            // Open AI Settings button) rather than jumping straight to Settings.
-            // Mirrors the sibling artifact button's toggle interaction.
-            onEngineClick: () => this.enginePopover.toggle(),
             onGlyphClick: () => {
                 if (this.isInquiryGuidanceLockout()) return;
                 this.handleGlyphClick();
@@ -1012,6 +999,91 @@ export class InquiryView extends ItemView {
 
         this.buildBriefingPanel();
         this.buildEnginePanel();
+    }
+
+    private buildTitleBar(): void {
+        const titleBar = createInquiryTitleBar(this.containerEl, this.contentEl);
+        this.titleBar = titleBar;
+        this.artifactButton = titleBar.briefing;
+        this.helpToggleButton = titleBar.help;
+        this.engineBadgeGroup = titleBar.engine;
+        this.viewDisposables.add(titleBar.dispose);
+
+        this.registerDomEvent(titleBar.scope, 'click', () => this.showTitleBarScopeMenu(titleBar.scope));
+        this.registerDomEvent(titleBar.mode, 'click', () => this.showTitleBarLensMenu(titleBar.mode));
+        this.registerDomEvent(titleBar.simulate, 'click', () => this.startApiSimulation());
+        this.registerDomEvent(titleBar.help, 'click', () => this.handleGuidanceHelpClick());
+        this.registerDomEvent(titleBar.briefing, 'pointerenter', () => {
+            if (!titleBar.briefing.disabled) this.briefingPopover.show();
+        });
+        this.registerDomEvent(titleBar.briefing, 'pointerleave', () => this.briefingPopover.scheduleHide());
+        this.registerDomEvent(titleBar.briefing, 'click', () => this.briefingPopover.toggle());
+        this.registerDomEvent(titleBar.engine, 'pointerenter', () => {
+            if (!titleBar.engine.disabled) this.enginePopover.show();
+        });
+        this.registerDomEvent(titleBar.engine, 'pointerleave', () => this.enginePopover.scheduleHide());
+        this.registerDomEvent(titleBar.engine, 'click', () => this.enginePopover.toggle());
+        this.registerDomEvent(this.containerEl, 'keydown', (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+            for (const [trigger, panel, popover] of [
+                [titleBar.engine, this.enginePanelEl, this.enginePopover],
+                [titleBar.briefing, this.briefingPanelEl, this.briefingPopover],
+            ] as const) {
+                if (!panel || panel.classList.contains('ert-hidden')) continue;
+                if (event.target === trigger || panel.contains(elementOf(event.target))) {
+                    popover.unpin();
+                    popover.hide(true);
+                    trigger.focus();
+                    event.preventDefault();
+                    event.stopPropagation();
+                    return;
+                }
+            }
+        });
+    }
+
+    private updateTitleBarScope(): void {
+        if (!this.titleBar) return;
+        const saga = this.state.scope === 'saga';
+        const scope = t(saga ? 'settings.inquiry.classTable.saga' : 'settings.inquiry.classTable.book');
+        const label = saga ? scope : this.getActiveBookTitleForMessages() || scope;
+        const bookLabel = this.getActiveBookLabel();
+        this.titleBar.scopeLabel.textContent = label;
+        this.titleBar.compactScopeLabel.textContent = !saga && bookLabel !== '?'
+            ? t('ui.inquiryView.titleBarBookShort', { book: bookLabel })
+            : scope;
+        setIcon(this.titleBar.scopeIcon, saga ? 'sigma' : 'book-open');
+        setAccessibleLabel(this.titleBar.scope, t('ui.inquiryView.titleBarScope', { scope: label }));
+    }
+
+    private showTitleBarScopeMenu(anchor: HTMLButtonElement): void {
+        const menu = new Menu();
+        for (const scope of ['book', 'saga'] as const) {
+            menu.addItem(item => item
+                .setTitle(t(scope === 'book' ? 'settings.inquiry.classTable.book' : 'settings.inquiry.classTable.saga'))
+                .setIcon(scope === 'book' ? 'book-open' : 'sigma')
+                .setChecked(this.state.scope === scope)
+                .onClick(() => this.handleScopeChange(scope)));
+        }
+        const rect = anchor.getBoundingClientRect();
+        menu.showAtPosition({ x: rect.left, y: rect.bottom }, anchor.ownerDocument);
+    }
+
+    private getLensLabel(lens: InquiryLens): string {
+        return t(lens === 'flow' ? 'ui.inquiryView.lensFlow' : 'ui.inquiryView.lensDepth');
+    }
+
+    private showTitleBarLensMenu(anchor: HTMLButtonElement): void {
+        const menu = new Menu();
+        for (const lens of ['flow', 'depth'] as const) {
+            menu.addItem(item => item.setTitle(this.getLensLabel(lens))
+                .setChecked(this.state.mode === lens)
+                .onClick(() => {
+                    if (this.state.mode !== lens) this.handleModeIconToggleClick();
+                }));
+        }
+        const rect = anchor.getBoundingClientRect();
+        menu.showAtPosition({ x: rect.left, y: rect.bottom }, anchor.ownerDocument);
     }
 
     private buildPromptPreviewPanel(parent: SVGGElement): void {
@@ -1083,7 +1155,7 @@ export class InquiryView extends ItemView {
                 }
             }
         }, BRIEFING_HIDE_DELAY_MS);
-        this.briefingPopover.attach(this.briefingPanelEl);
+        this.briefingPopover.attach(this.briefingPanelEl, this.artifactButton);
 
         bindInquiryBriefingPanelEvents({
             registerDomEvent: (element, event, handler, options) => this.registerBoundDomEvent(element, event, handler, options),
@@ -1139,11 +1211,11 @@ export class InquiryView extends ItemView {
             beforeShow: () => this.refreshEnginePanel(),
             positionPanel: () => {
                 if (this.engineBadgeGroup && this.enginePanelEl) {
-                    anchorPanelNearTrigger(this.enginePanelEl, this.engineBadgeGroup, this.contentEl, 'left');
+                    anchorPanelNearTrigger(this.enginePanelEl, this.engineBadgeGroup, this.contentEl, 'right');
                 }
             }
         }, BRIEFING_HIDE_DELAY_MS);
-        this.enginePopover.attach(this.enginePanelEl);
+        this.enginePopover.attach(this.enginePanelEl, this.engineBadgeGroup);
 
         bindInquiryEnginePanelEvents({
             registerDomEvent: (element, event, handler, options) => this.registerBoundDomEvent(element, event, handler, options),
@@ -3144,7 +3216,7 @@ export class InquiryView extends ItemView {
     }
 
     private refreshPrimaryChrome(): void {
-        this.updateScopeToggle();
+        this.updateTitleBarScope();
         this.updateModeToggle();
         this.updateModeClass();
         this.updateActiveZoneStyling();
@@ -3222,6 +3294,7 @@ export class InquiryView extends ItemView {
         if (!this.rootSvg) return;
         this.rootSvg.classList.toggle('is-mode-flow', this.state.mode === 'flow');
         this.rootSvg.classList.toggle('is-mode-depth', this.state.mode === 'depth');
+        if (this.titleBar) this.titleBar.modeLabel.textContent = this.getLensLabel(this.state.mode);
     }
 
     private setModeIconHoverState(active: boolean): void {
@@ -3241,17 +3314,8 @@ export class InquiryView extends ItemView {
         const zone = this.state.activeZone ?? 'setup'; // SAFE: no active zone on first render — setup is the default zone
         const zoneColor = this.getZoneColorVar(zone);
         this.rootSvg.style.setProperty('--ert-inquiry-active-zone-color', zoneColor);
+        this.titleBar?.element.style.setProperty('--ert-inquiry-active-zone-color', zoneColor);
         this.rootSvg.style.setProperty('--ert-inquiry-finding-color', zoneColor);
-    }
-
-    private updateScopeToggle(): void {
-        this.updateToggleButton(this.scopeToggleButton, this.state.scope === 'saga');
-        if (this.scopeToggleIcon) {
-            const icon = this.state.scope === 'saga' ? 'sigma' : 'columns-2';
-            if (this.scopeToggleIcon.instanceOf(SVGUseElement)) {
-                this.setIconUse(this.scopeToggleIcon, icon);
-            }
-        }
     }
 
     private updateModeToggle(): void {
@@ -3280,6 +3344,15 @@ export class InquiryView extends ItemView {
         const engine = this.getResolvedEngine();
         const modelLabel = engine.modelLabel;
         const providerLabel = engine.providerLabel;
+        if (this.titleBar) {
+            const provider = engine.provider === 'ollama' ? t('ui.inquiryView.titleBarLocal') : providerLabel;
+            this.titleBar.engineProvider.textContent = provider;
+            this.titleBar.engineModel.textContent = modelLabel;
+            this.titleBar.engineModel.hidden = !modelLabel;
+            this.titleBar.engine.classList.toggle('is-local', engine.provider === 'ollama');
+            setAccessibleLabel(this.titleBar.engine,
+                [t('ui.inquiryDomFactory.engineTitle'), provider, modelLabel].filter(Boolean).join(' · '));
+        }
         if (this.enginePanelMetaEl) {
             const payloadSummary = this.buildEnginePayloadSummary();
             this.enginePanelMetaEl.setText(t('ui.inquiryView.engineMetaActive', { provider: providerLabel, model: modelLabel, payload: payloadSummary.text }));
@@ -5148,17 +5221,22 @@ export class InquiryView extends ItemView {
             group.setAttribute('tabindex', disabled ? '-1' : '0');
         });
 
-        this.setIconButtonDisabled(this.apiSimulationButton, runDisabled || running);
         const singleBook = (this.corpus?.books ?? []).length <= 1; // SAFE: corpus not loaded yet — treat as single book and disable scope toggle
-        this.setIconButtonDisabled(this.scopeToggleButton, lockout || running || singleBook);
+        if (this.titleBar) {
+            this.titleBar.scope.disabled = lockout || running || singleBook;
+            this.titleBar.mode.disabled = lockout || running;
+            this.titleBar.simulate.disabled = runDisabled || running;
+        }
         // The engine button opens AI settings, so keep it clickable during setup
         // (not-configured / no-scenes) — only mute it while a query is running.
-        this.setIconButtonDisabled(this.engineBadgeGroup, running);
-        this.setIconButtonDisabled(this.artifactButton, lockout || running);
+        if (this.engineBadgeGroup) this.engineBadgeGroup.disabled = running;
+        if (this.artifactButton) this.artifactButton.disabled = lockout || running;
         this.setIconButtonDisabled(this.detailsToggle, lockout || running);
 
         this.updateBriefingFooterActionStates();
         if (lockout || running) {
+            this.briefingPopover?.unpin();
+            this.enginePopover?.unpin();
             this.briefingPopover?.hide(true);
             this.enginePopover?.hide(true);
         }
@@ -5282,11 +5360,11 @@ export class InquiryView extends ItemView {
         const balancedTooltip = balanceTooltipText(tooltip);
 
         this.helpToggleButton.removeAttribute('aria-pressed');
-        this.helpToggleButton.setAttribute('aria-disabled', isRunning ? 'true' : 'false');
+        this.helpToggleButton.disabled = isRunning;
         this.helpToggleButton.classList.toggle('is-help-onboarding', !hasSessions && !isAlert && !isResults);
         this.helpToggleButton.classList.toggle('is-help-results', isResults && !corpusAlert);
         this.helpToggleButton.classList.toggle('is-guidance-alert', isAlert);
-        addTooltipData(this.helpToggleButton, balancedTooltip, 'left');
+        setTooltip(this.helpToggleButton, balancedTooltip, { placement: 'bottom' });
     }
 
     private handleGuidanceHelpClick(): void {

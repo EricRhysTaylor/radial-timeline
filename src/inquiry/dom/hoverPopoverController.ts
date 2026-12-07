@@ -32,6 +32,7 @@ export interface HoverPopoverHooks {
  */
 export class HoverPopoverController implements Disposable {
     private panel: HTMLElement | null = null;
+    private trigger?: HTMLButtonElement;
     private pinned = false;
     private hideTimer: number | undefined;
 
@@ -40,16 +41,19 @@ export class HoverPopoverController implements Disposable {
         private readonly hideDelayMs: number
     ) {}
 
-    attach(panel: HTMLElement): void {
+    attach(panel: HTMLElement, trigger?: HTMLButtonElement): void {
         this.panel = panel;
+        this.trigger = trigger;
+        this.trigger?.setAttribute('aria-expanded', 'false');
     }
 
     show(): void {
         if (!this.panel) return;
         this.cancelHide();
         this.hooks.beforeShow?.();
-        this.hooks.positionPanel?.();
         this.panel.classList.remove('ert-hidden');
+        this.hooks.positionPanel?.();
+        this.trigger?.setAttribute('aria-expanded', 'true');
     }
 
     hide(force = false): void {
@@ -57,6 +61,7 @@ export class HoverPopoverController implements Disposable {
         if (this.pinned && !force) return;
         this.cancelHide();
         this.panel.classList.add('ert-hidden');
+        this.trigger?.setAttribute('aria-expanded', 'false');
     }
 
     toggle(): void {
@@ -97,5 +102,6 @@ export class HoverPopoverController implements Disposable {
         this.cancelHide();
         this.pinned = false;
         this.panel = null;
+        this.trigger = undefined;
     }
 }

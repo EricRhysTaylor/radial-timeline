@@ -16,11 +16,6 @@ export function bindInquiryDesktopShellEvents(args: {
     registerDomEvent: InquiryDomEventRegistrar;
     registerSvgEvent: InquirySvgEventRegistrar;
     contentEl: HTMLElement;
-    scopeToggleButton?: SVGGElement;
-    apiSimulationButton?: SVGGElement;
-    helpToggleButton?: SVGGElement;
-    artifactButton?: SVGGElement;
-    engineBadgeGroup?: SVGGElement;
     glyphHit?: SVGRectElement;
     flowRingHit?: SVGCircleElement;
     depthRingHit?: SVGCircleElement;
@@ -28,15 +23,6 @@ export function bindInquiryDesktopShellEvents(args: {
     navPrevButton?: SVGGElement;
     navNextButton?: SVGGElement;
     onBackgroundClick: (event: MouseEvent) => void;
-    onScopeToggle: () => void;
-    onApiSimulation: () => void;
-    onHelpToggle: () => void;
-    onArtifactEnter: () => void;
-    onArtifactLeave: () => void;
-    onArtifactClick: () => void;
-    onEngineEnter: () => void;
-    onEngineLeave: () => void;
-    onEngineClick: () => void;
     onGlyphClick: () => void;
     onFlowRingClick: () => void;
     onDepthRingClick: () => void;
@@ -57,15 +43,6 @@ export function bindInquiryDesktopShellEvents(args: {
         args.onBackgroundClick(event as MouseEvent);
     }, { capture: true });
 
-    args.registerSvgEvent(args.scopeToggleButton, 'click', () => args.onScopeToggle());
-    args.registerSvgEvent(args.apiSimulationButton, 'click', () => args.onApiSimulation());
-    args.registerSvgEvent(args.helpToggleButton, 'click', () => args.onHelpToggle());
-    args.registerSvgEvent(args.artifactButton, 'pointerenter', () => args.onArtifactEnter());
-    args.registerSvgEvent(args.artifactButton, 'pointerleave', () => args.onArtifactLeave());
-    args.registerSvgEvent(args.artifactButton, 'click', () => args.onArtifactClick());
-    args.registerSvgEvent(args.engineBadgeGroup, 'pointerenter', () => args.onEngineEnter());
-    args.registerSvgEvent(args.engineBadgeGroup, 'pointerleave', () => args.onEngineLeave());
-    args.registerSvgEvent(args.engineBadgeGroup, 'click', () => args.onEngineClick());
     args.registerSvgEvent(args.glyphHit, 'click', () => args.onGlyphClick());
     args.registerSvgEvent(args.flowRingHit, 'click', () => args.onFlowRingClick());
     args.registerSvgEvent(args.depthRingHit, 'click', () => args.onDepthRingClick());

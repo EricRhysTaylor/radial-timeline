@@ -3337,3 +3337,197 @@ body.rt-modal-open .ert-inquiry-svg {
     height: 42px;
   }
 }
+
+/* Desktop Inquiry uses the native view header, independently of the scaled canvas. */
+.view-header.ert-inquiry-view-header .view-header-title-container {
+  display: none;
+}
+
+.view-header.ert-inquiry-view-header .view-header-left,
+.view-header.ert-inquiry-view-header .view-actions {
+  flex: 0 0 auto;
+}
+
+.ert-inquiry-titlebar {
+  container-type: inline-size;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 8px;
+  padding: 0 8px;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+}
+
+.ert-inquiry-root > .ert-inquiry-titlebar {
+  position: absolute;
+  inset: 8px 8px auto;
+  z-index: 4;
+}
+
+.ert-inquiry-titlebar-title,
+.ert-inquiry-titlebar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  white-space: nowrap;
+}
+
+.ert-inquiry-titlebar-title {
+  font-weight: var(--font-semibold);
+}
+
+.ert-inquiry-titlebar-separator {
+  color: var(--text-muted);
+}
+
+.ert-inquiry-titlebar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  min-width: 24px;
+  gap: var(--size-2-2);
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-s);
+  font-size: inherit;
+  line-height: 1;
+}
+
+.ert-inquiry-titlebar .ert-inquiry-titlebar-simulate {
+  flex: 0 0 24px;
+  width: 24px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.ert-inquiry-titlebar .ert-inquiry-titlebar-simulate:enabled:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.ert-inquiry-titlebar button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.ert-inquiry-titlebar .ert-inquiry-titlebar-mode {
+  color: var(--text-accent);
+  background: transparent;
+  box-shadow: none;
+  font-weight: inherit;
+}
+
+.ert-inquiry-titlebar-icon,
+.ert-inquiry-titlebar-chevron {
+  display: inline-flex;
+  flex: none;
+}
+
+.ert-inquiry-titlebar-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ert-inquiry-titlebar-scope .ert-inquiry-titlebar-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ert-inquiry-titlebar-chevron svg {
+  width: 10px;
+  height: 10px;
+}
+
+.ert-inquiry-titlebar-scope .ert-inquiry-titlebar-label {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ert-inquiry-titlebar-model {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-inline-start: 1px solid var(--background-modifier-border);
+  padding-inline-start: 6px;
+  color: var(--text-muted);
+}
+
+.ert-inquiry-titlebar-engine.is-local .ert-inquiry-titlebar-provider {
+  color: color-mix(in srgb, var(--text-success) 44%, var(--text-normal));
+}
+
+.ert-inquiry-titlebar-button.is-engine-pulse-red,
+.ert-inquiry-titlebar-button.is-briefing-error,
+.ert-inquiry-titlebar-button.is-guidance-alert {
+  color: color-mix(in srgb, var(--text-error) 44%, var(--text-normal));
+}
+
+.ert-inquiry-titlebar-button.is-help-onboarding,
+.ert-inquiry-titlebar-button.is-help-results,
+.ert-inquiry-titlebar-button.is-briefing-saved,
+.ert-inquiry-titlebar-button.is-briefing-pulse,
+.ert-inquiry-titlebar-button.is-rehydrate-pulse {
+  color: color-mix(in srgb, var(--ert-inquiry-active-zone-color) 44%, var(--text-normal));
+}
+
+.ert-inquiry-titlebar-compact-scope {
+  display: none;
+}
+
+@container (max-width: 760px) {
+  .ert-inquiry-titlebar .ert-inquiry-titlebar-help {
+    padding: 0;
+  }
+
+  .ert-inquiry-titlebar-help .ert-inquiry-titlebar-label,
+  .ert-inquiry-titlebar-scope .ert-inquiry-titlebar-label {
+    display: none;
+  }
+
+  .ert-inquiry-titlebar-compact-scope {
+    display: inline;
+  }
+}
+
+@container (max-width: 660px) {
+  .ert-inquiry-titlebar-model {
+    max-width: 110px;
+  }
+}
+
+@container (max-width: 490px) {
+  .ert-inquiry-titlebar .ert-inquiry-titlebar-briefing {
+    padding: 0;
+  }
+
+  .ert-inquiry-titlebar-briefing .ert-inquiry-titlebar-label,
+  .ert-inquiry-titlebar-model {
+    display: none;
+  }
+}
+
+@container (max-width: 360px) {
+  .ert-inquiry-titlebar-compact-scope,
+  .ert-inquiry-titlebar-provider,
+  .ert-inquiry-titlebar-title > span {
+    display: none;
+  }
+}
+
+.ert-inquiry-root .ert-inquiry-engine-panel,
+.ert-inquiry-root .ert-inquiry-briefing-panel {
+  top: 4px;
+  max-width: 100%;
+}
+
+.ert-inquiry-root.has-inquiry-titlebar-in-canvas .ert-inquiry-engine-panel,
+.ert-inquiry-root.has-inquiry-titlebar-in-canvas .ert-inquiry-briefing-panel {
+  top: 42px;
+  max-height: calc(100% - 52px);
+}

@@ -1,5 +1,7 @@
 # Failed scene tiles in the light theme, 2026-12-07
 
+> Later the same day, every tile was fixed for the light theme: see `../2026-12-07-faint-tiles-light/`. The failed tile's red there is deeper, and the other tiles fade less in light than in dark. `src/styles/pulseTileText.css.test.ts` replaces the test named below.
+
 In **Scene pulse analysis**, a scene that fails turns its tile pink. Its number and title were written in pale pink on top. In the light theme that text all but vanished on the pink tile.
 
 The text on a failed tile is now a deep red in the light theme. It is mixed half and half from Obsidian's error colour and its text colour, so it follows the author's theme. The dark theme keeps its pale pink text.

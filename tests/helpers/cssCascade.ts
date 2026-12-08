@@ -53,6 +53,13 @@ function rulesOf(css: string): { selectors: string[]; body: string }[] {
     }));
 }
 
+/** The bundle's files and their rules, read once per test run. */
+let bundle: { file: string; rules: { selectors: string[]; body: string }[] }[] | null = null;
+function bundleRules(): { file: string; rules: { selectors: string[]; body: string }[] }[] {
+    bundle ??= bundleFiles().map(file => ({ file, rules: rulesOf(readFileSync(resolve(STYLES, file), 'utf8')) }));
+    return bundle;
+}
+
 interface Compound { text: string; combinator: string }
 
 /** `.a > .b .c` → compounds with the combinator that links each to the one before it. */
@@ -225,8 +232,8 @@ export function cascade(chain: CascadeNode[], properties: string[]): { won: Reco
     const wanted = new Set(properties);
     const wins: Record<string, Win> = {};
     const undecided: string[] = [];
-    bundleFiles().forEach((file, fileIndex) => {
-        rulesOf(readFileSync(resolve(STYLES, file), 'utf8')).forEach((rule, ruleIndex) => {
+    bundleRules().forEach(({ file, rules }, fileIndex) => {
+        rules.forEach((rule, ruleIndex) => {
             const sets = [...rule.body.matchAll(/(?:^|;)\s*(--[\w-]+|-?[\w-]+)\s*:\s*([^;]*)/g)]
                 .map(([, property, raw]) => ({
                     important: /!important\s*$/.test(raw),

@@ -7,6 +7,7 @@ export type InquiryTitleBar = {
     element: HTMLDivElement;
     mode: HTMLButtonElement;
     modeLabel: HTMLSpanElement;
+    status: HTMLSpanElement;
     scope: HTMLButtonElement;
     scopeIcon: HTMLSpanElement;
     scopeLabel: HTMLSpanElement;
@@ -30,6 +31,7 @@ export function createInquiryTitleBar(container: HTMLElement, content: HTMLEleme
     const modeLabel = mode.createSpan();
     setIcon(mode.createSpan({ cls: 'ert-inquiry-titlebar-chevron', attr: { 'aria-hidden': 'true' } }), 'chevron-down');
 
+    const status = element.createSpan({ cls: 'ert-inquiry-titlebar-status' });
     const actions = element.createDiv({ cls: 'ert-inquiry-titlebar-actions' });
     const button = (name: string, icon: string): HTMLButtonElement => {
         const el = actions.createEl('button', { cls: `ert-inquiry-titlebar-button ert-inquiry-titlebar-${name}`, attr: { type: 'button' } });
@@ -72,7 +74,7 @@ export function createInquiryTitleBar(container: HTMLElement, content: HTMLEleme
     if (header) observer?.observe(header);
 
     return {
-        element, mode, modeLabel, scope, scopeIcon, scopeLabel, compactScopeLabel, engine, engineProvider, engineModel, help, briefing,
+        element, mode, modeLabel, status, scope, scopeIcon, scopeLabel, compactScopeLabel, engine, engineProvider, engineModel, help, briefing,
         dispose: () => {
             observer?.disconnect();
             element.remove();

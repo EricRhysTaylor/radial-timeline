@@ -1997,27 +1997,6 @@
   fill: var(--text-normal);
 }
 
-.ert-inquiry-nav {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 160ms ease;
-}
-
-.ert-inquiry-svg:hover .ert-inquiry-nav {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.ert-inquiry-nav-session-label {
-  font-size: 18px;
-  font-weight: 200;
-  letter-spacing: 0.01em;
-  fill: var(--text-normal);
-  font-family: var(--font-interface);
-  user-select: none;
-  pointer-events: none;
-}
-
 .ert-inquiry-engine-timer {
   font-size: 18px;
   fill: var(--text-normal);
@@ -3495,6 +3474,7 @@ body.rt-modal-open .ert-inquiry-svg {
 .ert-inquiry-titlebar-title,
 .ert-inquiry-titlebar-actions {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: var(--size-4-1);
   white-space: nowrap;
@@ -3505,6 +3485,16 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 .ert-inquiry-titlebar-separator {
+  color: var(--text-muted);
+}
+
+.ert-inquiry-titlebar-status {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-inline-end: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-muted);
 }
 
@@ -3612,7 +3602,7 @@ body.rt-modal-open .ert-inquiry-svg {
   }
 }
 
-@container (max-width: 490px) {
+@container (max-width: 600px) {
   .ert-inquiry-titlebar .ert-inquiry-titlebar-briefing {
     padding: 0;
   }

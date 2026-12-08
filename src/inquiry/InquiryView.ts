@@ -576,11 +576,6 @@ export class InquiryView extends ItemView {
     private corpusService = new InquiryCorpusService(path => getBookIdForPath(this.plugin.settings.books, path));
     private corpusWarningActive = false;
     private apiSimulationTimer?: number;
-    private navPrevButton?: SVGGElement;
-    private navNextButton?: SVGGElement;
-    private navPrevIcon?: SVGUseElement;
-    private navNextIcon?: SVGUseElement;
-    private navSessionLabel?: SVGTextElement;
     private engineTimerIcon?: SVGUseElement;
     private engineTimerLabel?: SVGTextElement;
     private helpToggleButton?: HTMLButtonElement;
@@ -785,11 +780,7 @@ export class InquiryView extends ItemView {
         }
 
         // Passive in-progress status (no spinner, no run state change).
-        this.setTextIfChanged(
-            this.navSessionLabel,
-            t('inquiry.nav.backgroundRunInProgress'),
-            'hudTextWrites'
-        );
+        this.setTitleBarStatus(t('inquiry.nav.backgroundRunInProgress'));
         if (this.inquiryRecoveryPollHandle !== undefined) {
             window.clearInterval(this.inquiryRecoveryPollHandle);
         }
@@ -895,7 +886,6 @@ export class InquiryView extends ItemView {
                 buildZoneGradients(defs, { styleSource: this.getStyleSource(), minimap: this.minimap });
                 buildSceneDossierResources(defs);
             },
-            createIconButton: this.createIconButton.bind(this),
             getBackgroundHref: () => this.getInquiryAssetHref('images/radial_texture.png'),
             buildDebugOverlay: this.buildDebugOverlay.bind(this)
         });
@@ -906,11 +896,6 @@ export class InquiryView extends ItemView {
         this.registerDomEvent(this.setupPanel.ai.button, 'click', () => this.openInquirySetupAi());
         this.engineTimerIcon = shell.engineTimerIcon;
         this.engineTimerLabel = shell.engineTimerLabel;
-        this.navPrevButton = shell.navPrevButton;
-        this.navNextButton = shell.navNextButton;
-        this.navPrevIcon = shell.navPrevIcon;
-        this.navNextIcon = shell.navNextIcon;
-        this.navSessionLabel = shell.navSessionLabel;
 
         this.registerSvgEvent(this.engineTimerIcon, 'click', () => this.clearContextWindow());
         this.registerSvgEvent(this.engineTimerLabel, 'click', () => this.clearContextWindow());
@@ -943,8 +928,6 @@ export class InquiryView extends ItemView {
             flowRingHit: this.flowRingHit,
             depthRingHit: this.depthRingHit,
             modeIconToggleHit: this.modeIconToggleHit,
-            navPrevButton: this.navPrevButton,
-            navNextButton: this.navNextButton,
             onBackgroundClick: (event: MouseEvent) => {
                 if (!this.isErrorState()) return;
                 const backgroundTarget = elementOf(event.target)?.closest('.ert-inquiry-bg, .ert-inquiry-bg-image');
@@ -1006,9 +989,7 @@ export class InquiryView extends ItemView {
             onDepthRingLeave: () => {
                 if (this.isInquiryGuidanceLockout()) return;
                 this.clearHoverText();
-            },
-            onNavPrev: () => this.shiftFocus(-1),
-            onNavNext: () => this.shiftFocus(1)
+            }
         });
 
         this.buildBriefingPanel();
@@ -1077,6 +1058,25 @@ export class InquiryView extends ItemView {
                 .setIcon(scope === 'book' ? 'book-open' : 'sigma')
                 .setChecked(this.state.scope === scope)
                 .onClick(() => this.handleScopeChange(scope)));
+        }
+        const books = this.getNavigationBooks();
+        if (books.length > 1) {
+            const current = this.getNavigationBookIndex(books);
+            menu.addSeparator();
+            for (const delta of [-1, 1]) {
+                const previous = delta < 0;
+                const book = books[current + delta];
+                const label = book
+                    ? t(previous ? 'ui.inquiryView.previousBookTooltip' : 'ui.inquiryView.nextBookTooltip', {
+                        book: this.getBookTitleForId(book.id) || book.displayLabel || t('ui.inquiryView.bookFallback')
+                    })
+                    : t(previous ? 'inquiry.nav.noPreviousBook' : 'inquiry.nav.noNextBook');
+                menu.addItem(item => item
+                    .setTitle(label)
+                    .setIcon(previous ? 'chevron-left' : 'chevron-right')
+                    .setDisabled(!book)
+                    .onClick(() => this.shiftFocus(delta)));
+            }
         }
         const rect = anchor.getBoundingClientRect();
         menu.showAtPosition({ x: rect.left, y: rect.bottom }, anchor.ownerDocument);
@@ -2402,33 +2402,6 @@ export class InquiryView extends ItemView {
         return symbolId;
     }
 
-    private createIconButton(
-        parent: SVGElement,
-        x: number,
-        y: number,
-        size: number,
-        iconName: string,
-        label: string,
-        extraClass = ''
-    ): SVGGElement {
-        const group = createSvgGroup(parent, `ert-inquiry-icon-btn ${extraClass}`.trim(), x, y);
-        group.setAttribute('role', 'button');
-        group.setAttribute('tabindex', '0');
-        setAccessibleLabel(group, label);
-        const rect = createSvgElement('rect');
-        rect.classList.add('ert-inquiry-icon-btn-bg');
-        rect.setAttribute('width', String(size));
-        rect.setAttribute('height', String(size));
-        rect.setAttribute('rx', String(Math.round(size * 0.3)));
-        rect.setAttribute('ry', String(Math.round(size * 0.3)));
-        group.appendChild(rect);
-        const iconSize = Math.round(size * 0.5);
-        const icon = this.createIconUse(iconName, (size - iconSize) / 2, (size - iconSize) / 2, iconSize);
-        icon.classList.add('ert-inquiry-icon');
-        group.appendChild(icon);
-        return group;
-    }
-
     private createIconUse(iconName: string, x: number, y: number, size: number): SVGUseElement {
         const use = createSvgElement('use');
         use.setAttribute('x', String(x));
@@ -3240,8 +3213,7 @@ export class InquiryView extends ItemView {
 
     private refreshSessionChrome(): void {
         this.updateFooterStatus();
-        this.updateNavigationIcons();
-        this.updateNavSessionLabel();
+        this.updateTitleBarStatus();
         this.updateRunningState();
     }
 
@@ -4964,65 +4936,35 @@ export class InquiryView extends ItemView {
         this.updateFooterStatus();
     }
 
-    private updateNavigationIcons(): void {
-        if (!(this.navPrevButton && this.navNextButton && this.navPrevIcon && this.navNextIcon)) return;
-        this.setIconUse(this.navPrevIcon, 'chevron-left');
-        this.setIconUse(this.navNextIcon, 'chevron-right');
-
-        const books = this.getNavigationBooks();
-        const current = this.getNavigationBookIndex(books);
-        const hasPrev = books.length > 1 && current > 0;
-        const hasNext = books.length > 1 && current >= 0 && current < books.length - 1;
-        const lockout = this.isInquiryGuidanceLockout();
-        const running = this.state.isRunning;
-
-        this.setIconButtonDisabled(this.navPrevButton, running || lockout || !hasPrev);
-        this.setIconButtonDisabled(this.navNextButton, running || lockout || !hasNext);
-
-        const prevBook = hasPrev ? books[current - 1] : undefined;
-        const nextBook = hasNext ? books[current + 1] : undefined;
-        const prevTooltip = prevBook
-            ? t('ui.inquiryView.previousBookTooltip', { book: this.getBookTitleForId(prevBook.id) || prevBook.displayLabel || t('ui.inquiryView.bookFallback') }) // SAFE: display fallback chain for the book tooltip label
-            : t('inquiry.nav.noPreviousBook');
-        const nextTooltip = nextBook
-            ? t('ui.inquiryView.nextBookTooltip', { book: this.getBookTitleForId(nextBook.id) || nextBook.displayLabel || t('ui.inquiryView.bookFallback') }) // SAFE: display fallback chain for the book tooltip label
-            : t('inquiry.nav.noNextBook');
-
-        addTooltipData(this.navPrevButton, balanceTooltipText(prevTooltip), 'top');
-        addTooltipData(this.navNextButton, balanceTooltipText(nextTooltip), 'top');
+    private setTitleBarStatus(text: string): void {
+        const label = this.titleBar?.status;
+        if (!label || label.textContent === text) return;
+        this.setTextIfChanged(label, text, 'hudTextWrites');
+        setTooltip(label, t('ui.inquiryView.titleBarStatusTooltip', { status: text }), { placement: 'bottom' });
     }
 
-    private updateNavSessionLabel(): void {
-        if (!this.navSessionLabel) return;
+    private updateTitleBarStatus(): void {
+        if (!this.titleBar) return;
         if (this.state.scope === 'book' && this.corpus && !this.corpus.bookResolved) {
-            this.setTextIfChanged(this.navSessionLabel, t('inquiry.nav.bookUnresolved'), 'hudTextWrites');
+            this.setTitleBarStatus(t('inquiry.nav.bookUnresolved'));
             return;
         }
         if (this.state.isRunning) {
-            this.setTextIfChanged(this.navSessionLabel, this.buildRunningStageLabel(this.currentRunProgress) || t('inquiry.nav.waitingForProvider'), 'hudTextWrites');
+            this.setTitleBarStatus(this.buildRunningStageLabel(this.currentRunProgress) || t('inquiry.nav.waitingForProvider'));
             return;
         }
         const sessionId = this.state.activeSessionId;
-        if (!sessionId) {
-            const glyphSeed = this.resolveGlyphSeed();
-            if (glyphSeed.source === 'session' && glyphSeed.session) {
-                this.setTextIfChanged(this.navSessionLabel, this.formatSessionNavLabel(glyphSeed.session), 'hudTextWrites');
-                return;
-            }
-            this.setTextIfChanged(this.navSessionLabel, this.buildWelcomeNavLabel(), 'hudTextWrites');
+        const activeSession = sessionId ? this.sessionStore.peekSession(sessionId) : undefined;
+        if (activeSession) {
+            this.setTitleBarStatus(this.formatSessionNavLabel(activeSession));
             return;
         }
-        const session = this.sessionStore.peekSession(sessionId);
-        if (!session) {
-            const glyphSeed = this.resolveGlyphSeed();
-            if (glyphSeed.source === 'session' && glyphSeed.session) {
-                this.setTextIfChanged(this.navSessionLabel, this.formatSessionNavLabel(glyphSeed.session), 'hudTextWrites');
-                return;
-            }
-            this.setTextIfChanged(this.navSessionLabel, this.buildWelcomeNavLabel(), 'hudTextWrites');
-            return;
+        const glyphSeed = this.resolveGlyphSeed();
+        if (glyphSeed.source === 'session' && glyphSeed.session) {
+            this.setTitleBarStatus(this.formatSessionNavLabel(glyphSeed.session));
+        } else {
+            this.setTitleBarStatus(this.buildWelcomeNavLabel());
         }
-        this.setTextIfChanged(this.navSessionLabel, this.formatSessionNavLabel(session), 'hudTextWrites');
     }
 
     private formatSessionNavLabel(session: InquirySession): string {
@@ -5121,7 +5063,7 @@ export class InquiryView extends ItemView {
         }
         this.reconcileEngineTimerInterval();
         this.updateRunningHud();
-        this.updateNavSessionLabel();
+        this.updateTitleBarStatus();
     }
 
     private reconcileEngineTimerInterval(hasCacheCountdown?: boolean): void {
@@ -5283,7 +5225,6 @@ export class InquiryView extends ItemView {
 
         this.updateSetupPanel(state);
         this.updateGuidanceHelpTooltip(state);
-        this.updateNavigationIcons();
     }
 
     private updateSetupPanel(state: InquiryGuidanceState): void {
@@ -9284,12 +9225,9 @@ export class InquiryView extends ItemView {
         renderInquiryRunningHud({
             engineTimerIcon: this.engineTimerIcon,
             engineTimerLabel: this.engineTimerLabel,
-            navSessionLabel: this.navSessionLabel,
             isRunning: this.state.isRunning,
             currentRunElapsedMs: this.currentRunElapsedMs,
-            currentRunProgress: this.currentRunProgress,
             formatElapsedRunClock,
-            buildRunningStageLabel: this.buildRunningStageLabel.bind(this),
             engineTimerText: contextLabel ?? '',
             engineTimerVisible: !!contextLabel,
             engineTimerIconVisible: hasWarmContextCountdown,
@@ -9304,7 +9242,9 @@ export class InquiryView extends ItemView {
             this.toggleClassIfChanged(this.engineTimerLabel, 'is-context-countdown', !!contextLabel, 'hudAttrWrites');
             this.toggleClassIfChanged(this.engineTimerLabel, 'is-context-warm', hasWarmContextCountdown, 'hudAttrWrites');
         }
-        if (!this.state.isRunning) {
+        if (this.state.isRunning) {
+            this.updateTitleBarStatus();
+        } else {
             this.reconcileEngineTimerInterval(hasLiveContextCountdown);
         }
     }

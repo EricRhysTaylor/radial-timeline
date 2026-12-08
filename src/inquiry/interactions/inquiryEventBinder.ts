@@ -20,8 +20,6 @@ export function bindInquiryDesktopShellEvents(args: {
     flowRingHit?: SVGCircleElement;
     depthRingHit?: SVGCircleElement;
     modeIconToggleHit?: SVGRectElement;
-    navPrevButton?: SVGGElement;
-    navNextButton?: SVGGElement;
     onBackgroundClick: (event: MouseEvent) => void;
     onGlyphClick: () => void;
     onFlowRingClick: () => void;
@@ -36,8 +34,6 @@ export function bindInquiryDesktopShellEvents(args: {
     onFlowRingLeave: () => void;
     onDepthRingEnter: () => void;
     onDepthRingLeave: () => void;
-    onNavPrev: () => void;
-    onNavNext: () => void;
 }): void {
     args.registerDomEvent(args.contentEl, 'click', (event: Event) => {
         args.onBackgroundClick(event as MouseEvent);
@@ -52,8 +48,6 @@ export function bindInquiryDesktopShellEvents(args: {
     args.registerSvgEvent(args.flowRingHit, 'pointerleave', () => args.onFlowRingLeave());
     args.registerSvgEvent(args.depthRingHit, 'pointerenter', () => args.onDepthRingEnter());
     args.registerSvgEvent(args.depthRingHit, 'pointerleave', () => args.onDepthRingLeave());
-    args.registerSvgEvent(args.navPrevButton, 'click', () => args.onNavPrev());
-    args.registerSvgEvent(args.navNextButton, 'click', () => args.onNavNext());
 
     if (!args.modeIconToggleHit) return;
     args.registerSvgEvent(args.modeIconToggleHit, 'click', () => args.onModeIconClick());

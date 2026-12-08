@@ -52,6 +52,29 @@ type InquiryCorpusStripModeMeta = {
 
 // ── Legend panel builder ────────────────────────────────────────────
 
+const LEGEND_PANEL_MIN_WIDTH = 324;
+const LEGEND_PANEL_PADDING = 14;
+const LEGEND_BORDER_INSET = 2;
+
+function fitCorpusLegendWidth(panel: SVGGElement): void {
+    const bg = panel.querySelector<SVGRectElement>('.ert-inquiry-cc-legend-bg');
+    const border = panel.querySelector<SVGRectElement>('.ert-inquiry-cc-legend-border');
+    if (!bg || !border || !panel.transform.baseVal.numberOfItems) return;
+    let textRight = 0;
+    panel.querySelectorAll<SVGTextElement>('.ert-inquiry-cc-legend-label, .ert-inquiry-cc-legend-section-title').forEach(label => {
+        const bounds = label.getBBox();
+        textRight = Math.max(textRight, bounds.x + bounds.width);
+    });
+    const width = Math.max(LEGEND_PANEL_MIN_WIDTH, Math.ceil(textRight + LEGEND_PANEL_PADDING));
+    const previousWidth = bg.width.baseVal.value;
+    if (width === previousWidth) return;
+    const { e: x, f: y } = panel.transform.baseVal.getItem(0).matrix;
+    bg.setAttribute('width', String(width));
+    border.setAttribute('width', String(width - LEGEND_BORDER_INSET * 2));
+    // Keep the panel's right edge beside the key as it grows leftward.
+    panel.setAttribute('transform', `translate(${x + previousWidth - width} ${y})`);
+}
+
 type LegendRow = {
     label: string;
     buildIcon: (group: SVGGElement, cx: number, cy: number, size: number) => void;
@@ -75,7 +98,7 @@ function buildCorpusLegendPanel(
         sizeCorpusPageGlyph(page, legendPageW);
         setCorpusPageLowSubstance(page, lowSubstance);
     };
-    const padding = 14;
+    const padding = LEGEND_PANEL_PADDING;
     const questionR = 9;
     const questionProText = 'var(--ert-pro-accent-color)';
     const questionZone = 'var(--ert-inquiry-zone-setup)';
@@ -322,8 +345,7 @@ function buildCorpusLegendPanel(
     }
     const panelHeight = (sections.length * (titleHeight + sectionGap)) + (totalRows * rowHeight) + padding * 2;
 
-    // Width: labelColX + longest label (~28 chars × ~9 units at 16px) + right padding
-    const panelWidth = labelColX + 252 + padding;
+    const panelWidth = LEGEND_PANEL_MIN_WIDTH;
     const panelLeft = 0;
 
     // Background — fully opaque, matches viewbox bg
@@ -337,7 +359,7 @@ function buildCorpusLegendPanel(
     bg.setAttribute('ry', '5');
     panel.appendChild(bg);
     // Inset dashed border — drawn on top of bg so dash gaps show bg, not scene behind
-    const inset = 2;
+    const inset = LEGEND_BORDER_INSET;
     const border = createSvgElement('rect');
     border.classList.add('ert-inquiry-cc-legend-border');
     border.setAttribute('x', String(panelLeft + inset));
@@ -483,7 +505,10 @@ export function renderInquiryCorpusStrip(args: {
         // JS hover: toggle visibility class since panel is a sibling, not child, of trigger
         const legendPanel = refs.ccLegendPanel;
         const legendTrigger = refs.ccLegendTrigger;
-        legendTrigger.addEventListener('mouseenter', () => legendPanel.classList.add('is-legend-visible'));
+        legendTrigger.addEventListener('mouseenter', () => {
+            fitCorpusLegendWidth(legendPanel);
+            legendPanel.classList.add('is-legend-visible');
+        });
         legendTrigger.addEventListener('mouseleave', () => {
             // Short delay so user can move mouse to the panel itself
             window.setTimeout(() => {
@@ -535,7 +560,8 @@ export function renderInquiryCorpusStrip(args: {
 
     // Legend panel: top-right corner aligns to top-left of [?] icon minus 5px
     if (refs.ccLegendPanel) {
-        const legendPanelW = 324; // must match panelWidth in buildCorpusLegendPanel
+        const legendPanelW = refs.ccLegendPanel.querySelector<SVGRectElement>('.ert-inquiry-cc-legend-bg')?.width.baseVal.value
+            ?? LEGEND_PANEL_MIN_WIDTH;
         const qTopLeftX = rightColCenterX - layout.pageWidth / 2;
         const legendX = Math.round(qTopLeftX - 5 - legendPanelW);
         const qTopY = qY - layout.pageHeight / 2;

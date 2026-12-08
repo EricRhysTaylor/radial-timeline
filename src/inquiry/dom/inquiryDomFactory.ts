@@ -26,11 +26,6 @@ export type InquiryDesktopShellRefs = {
     glyphAnchor: SVGGElement;
     engineTimerIcon: SVGUseElement;
     engineTimerLabel: SVGTextElement;
-    navPrevButton: SVGGElement;
-    navNextButton: SVGGElement;
-    navPrevIcon?: SVGUseElement;
-    navNextIcon?: SVGUseElement;
-    navSessionLabel: SVGTextElement;
 };
 
 type InquirySetupStep = {
@@ -96,20 +91,9 @@ export type InquiryEnginePanelRefs = {
     enginePanelListEl: HTMLDivElement;
 };
 
-type InquiryCreateIconButton = (
-    parent: SVGGElement,
-    x: number,
-    y: number,
-    size: number,
-    iconName: string,
-    label: string,
-    cls?: string
-) => SVGGElement;
-
 export function createInquiryDesktopShell(args: {
     contentEl: HTMLElement;
     populateDefs: (defs: SVGDefsElement) => void;
-    createIconButton: InquiryCreateIconButton;
     getBackgroundHref: () => string;
     buildDebugOverlay: (svg: SVGSVGElement) => void;
 }): InquiryDesktopShellRefs {
@@ -180,22 +164,6 @@ export function createInquiryDesktopShell(args: {
     const minimapGroup = createSvgGroup(canvasGroup, 'ert-inquiry-minimap', 0, MINIMAP_GROUP_Y);
     const glyphAnchor = createSvgGroup(canvasGroup, 'ert-inquiry-focus-area', 0, GLYPH_OFFSET_Y);
 
-    const hudFooterY = 1360;
-    const navGroup = createSvgGroup(hudGroup, 'ert-inquiry-nav', 0, hudFooterY);
-    const navPrevButton = args.createIconButton(navGroup, 0, -18, 44, 'chevron-left', 'Previous book', 'ert-inquiry-nav-btn');
-    const navPrevIcon = navPrevButton.querySelector('.ert-inquiry-icon') as SVGUseElement | undefined;
-    const navNextButton = args.createIconButton(navGroup, 54, -18, 44, 'chevron-right', 'Next book', 'ert-inquiry-nav-btn');
-    const navNextIcon = navNextButton.querySelector('.ert-inquiry-icon') as SVGUseElement | undefined;
-
-    const navSessionLabel = createSvgElement('text');
-    navSessionLabel.classList.add('ert-inquiry-nav-session-label');
-    navSessionLabel.setAttribute('x', '108');
-    navSessionLabel.setAttribute('y', '4');
-    navSessionLabel.setAttribute('dominant-baseline', 'central');
-    navSessionLabel.setAttribute('text-anchor', 'start');
-    navSessionLabel.textContent = '';
-    navGroup.appendChild(navSessionLabel);
-
     return {
         rootSvg: svg,
         svgDefs: defs,
@@ -204,12 +172,7 @@ export function createInquiryDesktopShell(args: {
         minimapGroup,
         glyphAnchor,
         engineTimerIcon,
-        engineTimerLabel,
-        navPrevButton,
-        navNextButton,
-        navPrevIcon,
-        navNextIcon,
-        navSessionLabel
+        engineTimerLabel
     };
 }
 

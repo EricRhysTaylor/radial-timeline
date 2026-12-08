@@ -218,7 +218,7 @@ describe('InquiryView payload accounting', () => {
         // Welcome label string lives in i18n catalog and is composed via t() at render time.
         expect(enLocale.includes('Welcome to Inquiry. {{weekday}} {{month}} {{day}}{{ordinal}}.')).toBe(true);
         expect(viewSource.includes("t('inquiry.nav.welcome'")).toBe(true);
-        expect(viewSource.includes("this.setTextIfChanged(this.navSessionLabel, this.buildWelcomeNavLabel(), 'hudTextWrites');")).toBe(true);
+        expect(viewSource.includes("this.setTitleBarStatus(this.buildWelcomeNavLabel());")).toBe(true);
         // Slice 2b: state.targetSceneIds write is routed through the
         // InquirySelectionState controller. The same visible-scenes
         // lookup feeds it.

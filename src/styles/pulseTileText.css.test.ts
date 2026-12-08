@@ -6,9 +6,9 @@ import { cascade, cascadeNode, modalChain, splitTop, type CascadeNode } from '..
  * a grade badge once graded, and a faint icon behind. The text must read on every kind of tile:
  * still to come, current, passed; graded A, B or C; failed; and in summary mode waiting or done.
  *
- * In the light theme it must read as the author sees it, after the tile's fade: 4.5:1 on the tile
- * and where the text crosses the icon. The dark theme keeps its own colours and fade: a snapshot
- * pins every style this test reads there, taken from main before the light-theme fix.
+ * In both themes it must read as the author sees it, after the tile's fade: 4.5:1 on the tile, where
+ * the text crosses the icon, and on the grade badge. A snapshot pins every style this test reads in the
+ * light theme, taken from main when the dark theme was fixed, after Eric had approved the light one.
  *
  * This works out the winning styles with the cascade helper and measures them in Obsidian's default
  * colours, read from Obsidian Test (Obsidian 1.15.1, 2026-12-07). The modal is taken as the page
@@ -126,7 +126,7 @@ function measure(theme: Theme, tile: string[], text: Text, badge?: string) {
         color: textStyle.won.color,
         fill: textStyle.won['-webkit-text-fill-color'],
         opacity: tileStyle.won.opacity,
-        /** Everything this test reads, to pin the dark theme. */
+        /** Everything this test reads, to pin the light theme. */
         styles: {
             tileBackground: tileStyle.won.background, opacity: tileStyle.won.opacity,
             iconColor: icon.won.color, iconOpacity: icon.won.opacity, iconHolderOpacity: holder.won.opacity,
@@ -158,12 +158,14 @@ describe('Scene pulse analysis tiles: the text reads', { timeout: 60_000 }, () =
             const tile = [BASE, ...kind.classes, ...placeClasses];
             const texts: Text[] = ['ert-pulse-ruler-value', 'ert-pulse-ruler-label', ...(kind.badge ? ['grade badge' as const] : [])];
             for (const text of texts) {
-                it(`${kind.name}, ${place}, ${text}: light theme as seen at least 4.5:1`, () => {
-                    const result = measure('theme-light', tile, text, kind.badge);
-                    expect(result.undecided, 'rules this check cannot decide').toEqual([]);
-                    if (result.fill && result.fill !== 'transparent') expect(result.color, 'color and text fill agree').toBe(result.fill);
-                    expect(result.seen).toBeGreaterThanOrEqual(4.5);
-                });
+                for (const theme of ['theme-light', 'theme-dark'] as const) {
+                    it(`${kind.name}, ${place}, ${text}: ${theme} as seen at least 4.5:1`, () => {
+                        const result = measure(theme, tile, text, kind.badge);
+                        expect(result.undecided, 'rules this check cannot decide').toEqual([]);
+                        if (result.fill && result.fill !== 'transparent') expect(result.color, 'color and text fill agree').toBe(result.fill);
+                        expect(result.seen).toBeGreaterThanOrEqual(4.5);
+                    });
+                }
             }
         }
     }
@@ -199,21 +201,15 @@ describe('Scene pulse analysis tiles: the text reads', { timeout: 60_000 }, () =
         }
     });
 
-    it('the dark theme keeps every colour, shadow and fade it had', () => {
+    it('the light theme keeps every colour, shadow and fade Eric approved', () => {
         const pinned: Record<string, unknown> = {};
         for (const kind of KINDS) {
             for (const [place, placeClasses] of PLACES) {
                 for (const text of ['ert-pulse-ruler-value', 'ert-pulse-ruler-label', ...(kind.badge ? ['grade badge' as const] : [])] as Text[]) {
-                    pinned[`${kind.name}, ${place}, ${text}`] = measure('theme-dark', [BASE, ...kind.classes, ...placeClasses], text, kind.badge).styles;
+                    pinned[`${kind.name}, ${place}, ${text}`] = measure('theme-light', [BASE, ...kind.classes, ...placeClasses], text, kind.badge).styles;
                 }
             }
         }
         expect(pinned).toMatchSnapshot();
-    });
-
-    it('the dark failed tile still reads at 4.5:1 before the fade', () => {
-        for (const [place, placeClasses] of PLACES) {
-            expect(measure('theme-dark', [BASE, 'ert-status-error', ...placeClasses], 'ert-pulse-ruler-value').full, place).toBeGreaterThanOrEqual(4.5);
-        }
     });
 });

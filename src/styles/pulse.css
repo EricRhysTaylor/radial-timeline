@@ -1555,6 +1555,20 @@
   overflow: hidden;
 }
 
+/* Light theme: the near-white text above vanishes on a light tile, so tiles take Obsidian's text
+   colour. Tiles other than the current one fade less than in dark, so their titles still read;
+   the current one still stands out by its size, tint and edge. */
+.theme-light .ert-pulse-ruler-item {
+  opacity: 0.85;
+}
+
+.theme-light .ert-pulse-ruler-value,
+.theme-light .ert-pulse-ruler-label {
+  background: none;
+  color: var(--text-normal);
+  -webkit-text-fill-color: var(--text-normal);
+}
+
 .ert-pulse-ruler-item.ert-is-active {
   opacity: 1;
   background: rgba(255, 153, 0, 0.15);
@@ -1597,8 +1611,8 @@
 /* Light theme: the pale pink text above disappears on the pale pink tile, so write it in a deep red. */
 .theme-light .ert-pulse-ruler-item.ert-status-error .ert-pulse-ruler-value,
 .theme-light .ert-pulse-ruler-item.ert-status-error .ert-pulse-ruler-label {
-  color: color-mix(in srgb, var(--text-error) 50%, var(--text-normal));
-  -webkit-text-fill-color: color-mix(in srgb, var(--text-error) 50%, var(--text-normal));
+  color: color-mix(in srgb, var(--text-error) 35%, var(--text-normal));
+  -webkit-text-fill-color: color-mix(in srgb, var(--text-error) 35%, var(--text-normal));
 }
 
 /* ========================================
@@ -1709,6 +1723,11 @@
   border-color: rgba(255, 255, 255, 0.1);
 }
 
+/* Light theme: the same lighter fade as the other tiles (the current tile's rule below still wins). */
+.theme-light .ert-pulse-ruler-item.ert-synopsis-pending {
+  opacity: 0.85;
+}
+
 .ert-pulse-ruler-item.ert-synopsis-pending .ert-pulse-card-icon-bg {
   opacity: 0.3;
   overflow: hidden;
@@ -1760,6 +1779,34 @@
   -webkit-text-fill-color: #2ecc71;
 }
 
+/* Light theme: the bright grade colours above vanish on their pale tiles, so each is Obsidian's own
+   green, orange or red, one part in three, mixed into Obsidian's text colour (as the failed tile's red). */
+.theme-light .ert-pulse-ruler-item.ert-grade-a .ert-pulse-ruler-value,
+.theme-light .ert-pulse-ruler-item.ert-grade-a .ert-pulse-ruler-label,
+.theme-light .ert-pulse-ruler-item.ert-synopsis-complete .ert-pulse-ruler-value,
+.theme-light .ert-pulse-ruler-item.ert-synopsis-complete .ert-pulse-ruler-label,
+.theme-light .ert-pulse-grade-a {
+  color: color-mix(in srgb, var(--color-green) 35%, var(--text-normal));
+  -webkit-text-fill-color: color-mix(in srgb, var(--color-green) 35%, var(--text-normal));
+  text-shadow: none;
+}
+
+.theme-light .ert-pulse-ruler-item.ert-grade-b .ert-pulse-ruler-value,
+.theme-light .ert-pulse-ruler-item.ert-grade-b .ert-pulse-ruler-label,
+.theme-light .ert-pulse-grade-b {
+  color: color-mix(in srgb, var(--color-orange) 35%, var(--text-normal));
+  -webkit-text-fill-color: color-mix(in srgb, var(--color-orange) 35%, var(--text-normal));
+  text-shadow: none;
+}
+
+.theme-light .ert-pulse-ruler-item.ert-grade-c .ert-pulse-ruler-value,
+.theme-light .ert-pulse-ruler-item.ert-grade-c .ert-pulse-ruler-label,
+.theme-light .ert-pulse-grade-c {
+  color: color-mix(in srgb, var(--color-red) 35%, var(--text-normal));
+  -webkit-text-fill-color: color-mix(in srgb, var(--color-red) 35%, var(--text-normal));
+  text-shadow: none;
+}
+
 /* Synopsis Preview - Inline Layout */
 .ert-synopsis-preview-line {
   font-size: 0.9rem;
@@ -1781,6 +1828,10 @@
 
 .ert-pulse-ruler-item.ert-is-complete {
   opacity: 0.55;
+}
+
+.theme-light .ert-pulse-ruler-item.ert-is-complete {
+  opacity: 0.92;
 }
 
 /* Scene grade display in queue items - now styled as hero badge */

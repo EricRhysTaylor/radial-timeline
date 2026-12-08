@@ -150,7 +150,9 @@ const KINDS: { name: string; classes: string[]; badge?: string }[] = [
     { name: 'summary done', classes: ['ert-synopsis-complete'] },
 ];
 
-describe('Scene pulse analysis tiles: the text reads', () => {
+// Some checks below measure a whole row of tiles: each measure works out the cascade four times, so
+// give them time when the full suite runs alongside.
+describe('Scene pulse analysis tiles: the text reads', { timeout: 60_000 }, () => {
     for (const kind of KINDS) {
         for (const [place, placeClasses] of PLACES) {
             const tile = [BASE, ...kind.classes, ...placeClasses];

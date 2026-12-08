@@ -5,7 +5,7 @@ Applies to all coding agents (Claude Code, Codex — AGENTS.md is a symlink to t
 ## Working Directory
 
 Always work directly in the main repository at:
-`/Users/ericrhystaylor/Documents/Radial Timeline LLC/Plugin/radial-timeline`
+`/Users/ericrhystaylor/Developer/radial-timeline` (moved out of iCloud's Documents folder on 2026-12-07)
 
 Do NOT use git worktrees. Do NOT work from agent worktree directories (e.g. `~/.claude-worktrees/`). If you find yourself in a worktree path, switch to the main repo path above before making any changes.
 

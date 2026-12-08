@@ -36,14 +36,15 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { pluginDoorsOpened } from './lib/one-way-doors.mjs';
 
 const MAX_PATCH_ITEMS = 6;
 const MAX_SCREENSHOTS = 5;
-// The main checkout's folder (Plugin/radial-timeline), also from a git worktree: the workspace is two folders up.
-const MAIN_CHECKOUT = path.dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim());
-const DOORS_PATH = path.resolve(MAIN_CHECKOUT, '..', '..', 'Platform/Community Test Environment/one-way-doors.json');
+// The company folder. The repo lives in ~/Developer since 2026-12-07, so this is not a parent of the checkout.
+const WORKSPACE = path.join(os.homedir(), 'Documents/Radial Timeline LLC');
+const DOORS_PATH = path.join(WORKSPACE, 'Platform/Community Test Environment/one-way-doors.json');
 
 const version = process.argv[2] ?? '';
 const parts = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
@@ -113,7 +114,6 @@ if (!body.trim()) {
         if (!checked.trim()) {
             problems.push(`${checkedPath} is missing: list each What's new item with its Obsidian Test screenshots and what they were compared with.`);
         } else {
-            const workspace = path.resolve('..', '..');
             const lines = new Map(checked.split('\n').map(line => [labelOf(line), line]).filter(([label]) => label));
             for (const label of new Set(items)) {
                 const line = lines.get(label);
@@ -122,7 +122,7 @@ if (!body.trim()) {
                 const [paths, compared] = rest.split(/\s+[—-]\s+compared with\s+/i);
                 if (!compared?.trim()) problems.push(`${checkedPath}, "${label}": say what the screenshots were compared with ("— compared with …").`);
                 const files = (paths ?? '').split(',').map(p => p.trim().replace(/^`|`$/g, '')).filter(Boolean);
-                const found = files.filter(p => existsSync(path.resolve(workspace, p)) || existsSync(p));
+                const found = files.filter(p => existsSync(path.resolve(WORKSPACE, p)) || existsSync(p));
                 if (found.length === 0) problems.push(`${checkedPath}, "${label}": no screenshot found (${files.join(', ') || 'none named'}).`);
             }
         }

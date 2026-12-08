@@ -16,18 +16,16 @@
 #     `npm run deploy`, which rebuilds the plugin into the vaults.
 #
 # Usage: sync-repos.sh [--root <dir>] [--report <file.json>] [--dry-run]
-#   --root    looks in that folder only, instead of the two below.
+#   --root    looks in that folder instead of ~/Developer.
 #   --report  writes {rows, meta} JSON: one row per repo with its state.
 # Written for the bash 3.2 that ships with macOS.
 #
-# Repos are found in the company folder and in ~/Developer, where they are
-# moving one by one to keep them out of iCloud's Documents sync (2026-12-07).
+# Every repo lives in ~/Developer, out of iCloud's Documents sync (moved 2026-12-07).
 
 set -u
 
 REPOS="radial-timeline editorialist radial-timeline-community radial-timeline-web radial-timeline-platform radial-timeline-email radial-timeline-engine"
-ROOT="${RT_SYNC_ROOT:-$HOME/Documents/Radial Timeline LLC}"
-DEV_ROOT="${RT_SYNC_DEV_ROOT:-$HOME/Developer}"
+ROOT="${RT_SYNC_ROOT:-$HOME/Developer}"
 DRY_RUN=0
 REPORT=""
 LOCK_DIR="${TMPDIR:-/tmp}/rt-repo-sync.lock"
@@ -141,9 +139,7 @@ sync_repo() {
 }
 
 write_report() {
-	local folders="$ROOT"
-	if [ -n "$DEV_ROOT" ] && [ -d "$DEV_ROOT" ]; then folders="$ROOT and $DEV_ROOT"; fi
-	node - "$ROWS_FILE" "$REPORT" "$folders" <<'JS'
+	node - "$ROWS_FILE" "$REPORT" "$ROOT" <<'JS'
 const fs = require("fs");
 const [rowsFile, out, root] = process.argv.slice(2);
 const cols = ["repo", "state", "github", "github_subject", "vaults", "note"];
@@ -163,7 +159,7 @@ JS
 main() {
 	while [ $# -gt 0 ]; do
 		case "$1" in
-			--root) ROOT="$2"; DEV_ROOT=""; shift 2 ;;
+			--root) ROOT="$2"; shift 2 ;;
 			--report) REPORT="$2"; shift 2 ;;
 			--dry-run) DRY_RUN=1; shift ;;
 			*) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -178,9 +174,6 @@ main() {
 	[ -n "$REPORT" ] && ROWS_FILE=$(mktemp)
 
 	[ -d "$ROOT" ] || { log "repos folder not found: $ROOT"; exit 1; }
-	local roots
-	roots=("$ROOT")
-	if [ -n "$DEV_ROOT" ] && [ -d "$DEV_ROOT" ]; then roots+=("$DEV_ROOT"); fi
 
 	# Find each repo by its origin remote, not a hard-coded path, so moving a
 	# repo folder doesn't break the sync.
@@ -196,7 +189,7 @@ main() {
 		case " $REPOS " in
 			*" $name "*) ( sync_repo "$dir" "$name" ) ;;
 		esac
-	done < <(find "${roots[@]}" -maxdepth 4 -name node_modules -prune -o -name .git -type d -print 2>/dev/null)
+	done < <(find "$ROOT" -maxdepth 4 -name node_modules -prune -o -name .git -type d -print 2>/dev/null)
 
 	[ -n "$REPORT" ] && write_report && log "report written to $REPORT"
 	return 0

@@ -1,5 +1,7 @@
 # Faint scene tiles in the light theme, 2026-12-07
 
+> Later the same day the dark theme was fixed too: `../2026-12-07-faint-tiles-dark/`. The light theme kept every style shown here. The check now asks for 4.5:1 in both themes, and its snapshot pins the light theme instead of the dark.
+
 In **Scene pulse analysis**, each scene has a tile with its number and title. In the light theme most of that text was too faint to read. Titles were near-white, and the grade colours were bright green, orange or red on a tile of the same colour. All tiles except the current one were then faded to 40% or 55%.
 
 In the light theme:

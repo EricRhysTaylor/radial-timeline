@@ -290,10 +290,20 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
 
         const recommendations = recommendLocalModels(tier, settings.hiddenDeveloperCountries);
         if (recommendations.firstPickHidden && recommendations.picks.length) {
-            body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.firstPickHidden') });
+            const alert = body.createDiv({
+                cls: 'ert-ai-local-models-filter-notice',
+                attr: { role: 'alert' }
+            });
+            const icon = alert.createSpan({
+                cls: 'ert-ai-local-models-filter-notice-icon',
+                attr: { 'aria-hidden': 'true' }
+            });
+            setIcon(icon, 'alert-triangle');
+            const message = alert.createSpan({ text: t('settings.ai.localModels.countryNotice') + ' ' });
+            message.createEl('strong', { text: t('settings.ai.localModels.firstPickHidden', { gb: tier }) });
         }
         if (!recommendations.picks.length) {
-            body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.noPicks') });
+            body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.noPicks', { gb: tier }) });
         }
         const cards = body.createDiv({ cls: `${ERT_CLASSES.STACK} ert-ai-local-models-cards` });
         const installedIds = options.getInstalledModelIds();

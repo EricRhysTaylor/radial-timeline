@@ -25,7 +25,6 @@ import {
 } from '../constants/inquiryLayout';
 import { clearSvgChildren, createSvgElement } from '../minimap/svgUtils';
 import type { InquiryLens, InquiryZone } from '../state';
-import type { InquiryRunProgressEvent } from '../runner/types';
 import type { InquiryPreviewRow } from '../types/inquiryViewTypes';
 
 export type InquiryPreviewRendererRefs = {
@@ -160,12 +159,9 @@ export function renderInquiryPromptPreviewLayout(args: {
 export function renderInquiryRunningHud(args: {
     engineTimerIcon?: SVGUseElement;
     engineTimerLabel?: SVGTextElement;
-    navSessionLabel?: SVGTextElement;
     isRunning: boolean;
     currentRunElapsedMs: number;
-    currentRunProgress: InquiryRunProgressEvent | null;
     formatElapsedRunClock: (elapsedMs: number) => string;
-    buildRunningStageLabel: (progress: InquiryRunProgressEvent | null) => string;
     engineTimerText?: string;
     engineTimerVisible?: boolean;
     engineTimerIconVisible?: boolean;
@@ -190,12 +186,6 @@ export function renderInquiryRunningHud(args: {
         args.setTextIfChanged(args.engineTimerLabel, timerText);
     }
 
-    if (args.isRunning && args.navSessionLabel) {
-        args.setTextIfChanged(
-            args.navSessionLabel,
-            args.buildRunningStageLabel(args.currentRunProgress) || 'Waiting for the provider response.'
-        );
-    }
 }
 
 export function updateInquiryPreviewShimmerText(args: {

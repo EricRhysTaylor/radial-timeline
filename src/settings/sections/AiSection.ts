@@ -272,6 +272,7 @@ export function renderAiSection(params: {
         }
     };
 
+    heroToggleInput.setAttribute('data-ert-role', 'ai-setting:enable-features');
     heroToggleInput.checked = plugin.settings.enableAiSceneAnalysis;
     plugin.registerDomEvent(heroToggleInput, 'change', () => {
         void onAiToggleChanged(heroToggleInput.checked);
@@ -2436,11 +2437,15 @@ export function renderAiSection(params: {
 
     let localLlmModelText: TextComponent | null = null;
     let localLlmServerDropdown: DropdownComponent | null = null;
-    let localLlmLoadedModels: LocalLlmModelEntry[] = [];
-    let localLlmDetectedServers: DetectedLocalServer[] = [];
-    let localLlmServerDetectionError: string | null = null;
-    let localLlmModelLoadError: string | null = null;
-    let localLlmLastLoadedAt: string | null = null;
+    const getLocalCheckSettingsKey = () => JSON.stringify(getLocalLlmSettings(ensureCanonicalAiSettings()));
+    const rememberedDiscovery = params.localCheckMemory.settingsKey === getLocalCheckSettingsKey()
+        ? params.localCheckMemory.discovery
+        : null;
+    let localLlmLoadedModels = rememberedDiscovery?.models ?? [];
+    let localLlmDetectedServers = rememberedDiscovery?.servers ?? [];
+    let localLlmServerDetectionError = rememberedDiscovery?.serverError ?? null;
+    let localLlmModelLoadError = rememberedDiscovery?.modelError ?? null;
+    let localLlmLastLoadedAt = rememberedDiscovery?.lastLoadedAt ?? null;
     let aiSectionDisposed = false;
     const localDiscovery = createLocalLlmDiscovery({
         settings: () => getLocalLlmSettings(ensureCanonicalAiSettings()),
@@ -3326,7 +3331,7 @@ export function renderAiSection(params: {
         container: localLlmActionsRow,
         scope: localLlmScope,
         memory: params.localCheckMemory,
-        getSettingsKey: () => JSON.stringify(getLocalLlmSettings(ensureCanonicalAiSettings())),
+        getSettingsKey: getLocalCheckSettingsKey,
         isLocalActive: () => plugin.settings.enableAiSceneAnalysis === true
             && ensureCanonicalAiSettings().provider === 'ollama'
             && getLocalLlmSettings(ensureCanonicalAiSettings()).enabled,
@@ -3335,7 +3340,18 @@ export function renderAiSection(params: {
         load: () => loadLocalLlmModels({ quiet: true }),
         diagnose: () => getLocalLlmClient(plugin).runDiagnostics(getLocalLlmUiOverrides()),
         onStateChange: () => renderLocalLlmStatus(),
-        onSettled: () => { void refreshRoutingUi(); }
+        onSettled: () => {
+            if (localValidation.isCurrent()) {
+                params.localCheckMemory.discovery = {
+                    models: localLlmLoadedModels,
+                    servers: localLlmDetectedServers,
+                    serverError: localLlmServerDetectionError,
+                    modelError: localLlmModelLoadError,
+                    lastLoadedAt: localLlmLastLoadedAt
+                };
+            }
+            void refreshRoutingUi();
+        }
     });
 
     localLlmModelSetting.addExtraButton(button => {

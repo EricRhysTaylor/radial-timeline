@@ -285,6 +285,7 @@ export type OmnibusProviderPlan = {
 };
 
 export type AiSettingsFocus =
+    | 'enable-features'
     | 'provider'
     | 'thinking-style'
     | 'access-level'

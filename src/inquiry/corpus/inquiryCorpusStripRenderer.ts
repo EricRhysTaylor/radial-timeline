@@ -1,18 +1,14 @@
 import type { SceneInclusion } from '../../types/settings';
 import { t } from '../../i18n';
 import { addTooltipData, balanceTooltipText } from '../../utils/tooltip';
+import { createInquiryPager, updateInquiryPager, type InquiryPager } from '../dom/inquiryPager';
 import {
     CC_BOTTOM_MARGIN,
-    CC_COLUMN_GAP_EXTRA,
     CC_HEADER_ICON_GAP,
     CC_HEADER_ICON_OFFSET,
     CC_HEADER_ICON_SIZE,
     CC_PAGE_BASE_SIZE,
-    CC_PAGE_MIN_SIZE,
-    CC_RIGHT_MARGIN,
-    VIEWBOX_MAX,
-    VIEWBOX_MIN,
-    VIEWBOX_SIZE
+    VIEWBOX_MAX
 } from '../constants/inquiryLayout';
 import { createSvgElement, createSvgGroup, createSvgText } from '../minimap/svgUtils';
 import type {
@@ -21,20 +17,13 @@ import type {
     CorpusCcHeader,
     CorpusCcSlot
 } from '../types/inquiryViewTypes';
-import { ZONE_LAYOUT } from '../zoneLayout';
-import { ZONE_SEGMENT_HALF_HEIGHT } from '../components/InquiryGlyph';
+import { buildCorpusStripLayout } from './inquiryCorpusStripLayout';
 import {
     CORPUS_PAGE_ASPECT,
     createCorpusPageGlyph,
     setCorpusPageLowSubstance,
     sizeCorpusPageGlyph
 } from './inquiryCorpusPageGlyph';
-
-type InquiryCorpusStripLayout = {
-    pageWidth: number;
-    pageHeight: number;
-    gap: number;
-};
 
 export type InquiryCorpusStripRefs = {
     ccGroup?: SVGGElement;
@@ -47,44 +36,44 @@ export type InquiryCorpusStripRefs = {
     ccLegendPanel?: SVGGElement;
     ccLabelHint?: SVGGElement;
     ccLabelHintIcon?: SVGUseElement;
-    ccEmptyText?: SVGTextElement;
+    ccPager?: InquiryPager;
     ccClassLabels: CorpusCcHeader[];
     ccSlots: CorpusCcSlot[];
 };
 
 export type InquiryCorpusStripRenderResult = InquiryCorpusStripRefs & {
-    ccEntries: CorpusCcEntry[];
+    visibleEntries: CorpusCcEntry[];
+    page: number;
 };
 
 type InquiryCorpusStripModeMeta = {
     isActive: boolean;
 };
 
-type InquiryCorpusStripPlacement = {
-    entry: CorpusCcEntry;
-    x: number;
-    y: number;
-};
-
-type InquiryCorpusStripClassLayout = {
-    group: CorpusCcGroup;
-    centerX: number;
-    width: number;
-};
-
-type InquiryCorpusStripComputedLayout = InquiryCorpusStripLayout & {
-    titleY: number;
-    docStartY: number;
-    anchorRightX: number;
-    placements: InquiryCorpusStripPlacement[];
-    layoutEntries: CorpusCcEntry[];
-    classLayouts: InquiryCorpusStripClassLayout[];
-    rightBlockLeft: number;
-    rightBlockRight: number;
-    overlapSetup: boolean;
-};
-
 // ── Legend panel builder ────────────────────────────────────────────
+
+const LEGEND_PANEL_MIN_WIDTH = 324;
+const LEGEND_PANEL_PADDING = 14;
+const LEGEND_BORDER_INSET = 2;
+
+function fitCorpusLegendWidth(panel: SVGGElement): void {
+    const bg = panel.querySelector<SVGRectElement>('.ert-inquiry-cc-legend-bg');
+    const border = panel.querySelector<SVGRectElement>('.ert-inquiry-cc-legend-border');
+    if (!bg || !border || !panel.transform.baseVal.numberOfItems) return;
+    let textRight = 0;
+    panel.querySelectorAll<SVGTextElement>('.ert-inquiry-cc-legend-label, .ert-inquiry-cc-legend-section-title').forEach(label => {
+        const bounds = label.getBBox();
+        textRight = Math.max(textRight, bounds.x + bounds.width);
+    });
+    const width = Math.max(LEGEND_PANEL_MIN_WIDTH, Math.ceil(textRight + LEGEND_PANEL_PADDING));
+    const previousWidth = bg.width.baseVal.value;
+    if (width === previousWidth) return;
+    const { e: x, f: y } = panel.transform.baseVal.getItem(0).matrix;
+    bg.setAttribute('width', String(width));
+    border.setAttribute('width', String(width - LEGEND_BORDER_INSET * 2));
+    // Keep the panel's right edge beside the key as it grows leftward.
+    panel.setAttribute('transform', `translate(${x + previousWidth - width} ${y})`);
+}
 
 type LegendRow = {
     label: string;
@@ -109,7 +98,7 @@ function buildCorpusLegendPanel(
         sizeCorpusPageGlyph(page, legendPageW);
         setCorpusPageLowSubstance(page, lowSubstance);
     };
-    const padding = 14;
+    const padding = LEGEND_PANEL_PADDING;
     const questionR = 9;
     const questionProText = 'var(--ert-pro-accent-color)';
     const questionZone = 'var(--ert-inquiry-zone-setup)';
@@ -356,8 +345,7 @@ function buildCorpusLegendPanel(
     }
     const panelHeight = (sections.length * (titleHeight + sectionGap)) + (totalRows * rowHeight) + padding * 2;
 
-    // Width: labelColX + longest label (~28 chars × ~9 units at 16px) + right padding
-    const panelWidth = labelColX + 252 + padding;
+    const panelWidth = LEGEND_PANEL_MIN_WIDTH;
     const panelLeft = 0;
 
     // Background — fully opaque, matches viewbox bg
@@ -371,7 +359,7 @@ function buildCorpusLegendPanel(
     bg.setAttribute('ry', '5');
     panel.appendChild(bg);
     // Inset dashed border — drawn on top of bg so dash gaps show bg, not scene behind
-    const inset = 2;
+    const inset = LEGEND_BORDER_INSET;
     const border = createSvgElement('rect');
     border.classList.add('ert-inquiry-cc-legend-border');
     border.setAttribute('x', String(panelLeft + inset));
@@ -407,7 +395,10 @@ export function renderInquiryCorpusStrip(args: {
     refs: InquiryCorpusStripRefs;
     entries: CorpusCcEntry[];
     classGroups: CorpusCcGroup[];
+    page: number;
+    onPageStep: (delta: number) => void;
     createIconUse: (iconName: string, x: number, y: number, size: number) => SVGUseElement;
+    registerDomEvent: (element: HTMLElement, event: 'click', handler: () => void) => void;
     registerSvgEvent: (el: Element | null | undefined, type: string, handler: (event: MouseEvent) => void) => void;
     getScopeLabel: () => string;
     getModeMeta: (mode: SceneInclusion) => InquiryCorpusStripModeMeta;
@@ -435,7 +426,8 @@ export function renderInquiryCorpusStrip(args: {
         refs.ccGroup?.classList.add('ert-hidden');
         return {
             ...refs,
-            ccEntries: []
+            visibleEntries: [],
+            page: 0
         };
     }
 
@@ -445,16 +437,8 @@ export function renderInquiryCorpusStrip(args: {
         refs.ccGroup.classList.remove('ert-hidden');
     }
 
-    let layout = buildCorpusStripLayout(args.classGroups, CC_PAGE_BASE_SIZE);
-    while (layout.overlapSetup && layout.pageWidth > CC_PAGE_MIN_SIZE) {
-        const nextSize = Math.max(CC_PAGE_MIN_SIZE, layout.pageWidth - 1);
-        if (nextSize === layout.pageWidth) break;
-        layout = buildCorpusStripLayout(args.classGroups, nextSize);
-    }
-
-    const showWarning = layout.overlapSetup && layout.pageWidth <= CC_PAGE_MIN_SIZE;
-    const topLimit = getCorpusStripTopLimit();
-    refs.ccGroup.setAttribute('transform', `translate(0 ${topLimit})`);
+    const layout = buildCorpusStripLayout(args.classGroups, args.page);
+    refs.ccGroup.setAttribute('transform', `translate(0 ${layout.top})`);
 
     if (!refs.ccLabelGroup) {
         refs.ccLabelGroup = createSvgGroup(refs.ccGroup, 'ert-inquiry-cc-label-group', 0, 0);
@@ -522,8 +506,11 @@ export function renderInquiryCorpusStrip(args: {
         // JS hover: toggle visibility class since panel is a sibling, not child, of trigger
         const legendPanel = refs.ccLegendPanel;
         const legendTrigger = refs.ccLegendTrigger;
-        legendTrigger.addEventListener('mouseenter', () => legendPanel.classList.add('is-legend-visible'));
-        legendTrigger.addEventListener('mouseleave', () => {
+        args.registerSvgEvent(legendTrigger, 'mouseenter', () => {
+            fitCorpusLegendWidth(legendPanel);
+            legendPanel.classList.add('is-legend-visible');
+        });
+        args.registerSvgEvent(legendTrigger, 'mouseleave', () => {
             // Short delay so user can move mouse to the panel itself
             window.setTimeout(() => {
                 if (!legendPanel.matches(':hover')) {
@@ -531,7 +518,7 @@ export function renderInquiryCorpusStrip(args: {
                 }
             }, 80);
         });
-        legendPanel.addEventListener('mouseleave', () => legendPanel.classList.remove('is-legend-visible'));
+        args.registerSvgEvent(legendPanel, 'mouseleave', () => legendPanel.classList.remove('is-legend-visible'));
     }
 
     // ── Scope label line (e.g. "BOOK B1") — clickable ──
@@ -574,7 +561,8 @@ export function renderInquiryCorpusStrip(args: {
 
     // Legend panel: top-right corner aligns to top-left of [?] icon minus 5px
     if (refs.ccLegendPanel) {
-        const legendPanelW = 324; // must match panelWidth in buildCorpusLegendPanel
+        const legendPanelW = refs.ccLegendPanel.querySelector<SVGRectElement>('.ert-inquiry-cc-legend-bg')?.width.baseVal.value
+            ?? LEGEND_PANEL_MIN_WIDTH;
         const qTopLeftX = rightColCenterX - layout.pageWidth / 2;
         const legendX = Math.round(qTopLeftX - 5 - legendPanelW);
         const qTopY = qY - layout.pageHeight / 2;
@@ -600,21 +588,17 @@ export function renderInquiryCorpusStrip(args: {
         refs.ccLabelHit.setAttribute('height', String(hitHeight));
     }
 
-    if (!refs.ccEmptyText) {
-        refs.ccEmptyText = createSvgText(refs.ccGroup, 'ert-inquiry-cc-empty ert-hidden', t('ui.inquiryCorpusStripRenderer.noCorpusData'), 0, 0);
-        refs.ccEmptyText.setAttribute('text-anchor', 'start');
-        refs.ccEmptyText.setAttribute('dominant-baseline', 'middle');
+    if (layout.pageCount > 1 && !refs.ccPager) {
+        refs.ccPager = createInquiryPager(refs.ccGroup, 'ert-inquiry-cc-pager-frame', {
+            previous: t('ui.inquiryCorpusStripRenderer.previousPage'),
+            next: t('ui.inquiryCorpusStripRenderer.nextPage')
+        }, args.onPageStep, args.registerDomEvent);
     }
-    refs.ccEmptyText.setAttribute('x', String(Math.round(layout.anchorRightX)));
-    refs.ccEmptyText.setAttribute('y', String(Math.round(layout.docStartY + (layout.pageHeight / 2))));
-    if (showWarning) {
-        refs.ccEmptyText.textContent = t('ui.inquiryCorpusStripRenderer.corpusTooLarge');
-        refs.ccEmptyText.classList.remove('ert-hidden');
-    } else {
-        refs.ccEmptyText.classList.add('ert-hidden');
+    if (refs.ccPager) {
+        updateInquiryPager(refs.ccPager, layout.page, layout.pageCount, stripCenterX - 72, VIEWBOX_MAX - CC_BOTTOM_MARGIN - layout.top + 3);
     }
 
-    while (refs.ccSlots.length < args.entries.length) {
+    while (refs.ccSlots.length < layout.placements.length) {
         const group = createSvgGroup(refs.ccGroup, 'ert-inquiry-cc-cell ert-inquiry-cc-page');
         const hit = createSvgElement('rect');
         hit.classList.add('ert-inquiry-cc-cell-hit');
@@ -648,10 +632,11 @@ export function renderInquiryCorpusStrip(args: {
     }
 
     refs.ccSlots.forEach((slot, index) => {
-        if (index >= args.entries.length) {
+        if (index >= layout.placements.length) {
             slot.group.classList.add('ert-hidden');
             slot.group.removeAttribute('data-entry-key');
             slot.group.removeAttribute('data-file-path');
+            slot.group.removeAttribute('data-scene-id');
             return;
         }
 
@@ -773,120 +758,7 @@ export function renderInquiryCorpusStrip(args: {
 
     return {
         ...refs,
-        ccEntries: layout.layoutEntries
-    };
-}
-
-function getCorpusStripTopLimit(): number {
-    const bottomLimit = VIEWBOX_MAX - CC_BOTTOM_MARGIN;
-    const maxHeight = Math.round(VIEWBOX_SIZE * (2 / 3));
-    const zoneTop = Math.min(ZONE_LAYOUT.setup.y, ZONE_LAYOUT.pressure.y) - ZONE_SEGMENT_HALF_HEIGHT;
-    return Math.max(bottomLimit - maxHeight, Math.round(zoneTop));
-}
-
-function buildCorpusStripLayout(
-    classGroups: CorpusCcGroup[],
-    pageWidth: number
-): InquiryCorpusStripComputedLayout {
-    const topLimit = getCorpusStripTopLimit();
-    const bottomLimit = VIEWBOX_MAX - CC_BOTTOM_MARGIN;
-    const zoneLeft = ZONE_LAYOUT.setup.x;
-    const zoneRight = ZONE_LAYOUT.pressure.x;
-    const zoneBuffer = 50;
-
-    const pageHeight = Math.round(pageWidth * CORPUS_PAGE_ASPECT);
-    const gap = pageWidth;
-    const columnGap = pageWidth + CC_COLUMN_GAP_EXTRA;
-    const titleY = gap;
-    const docStartY = titleY + gap;
-    const rowStep = pageHeight + gap;
-    const usableHeight = Math.max(0, (bottomLimit - topLimit) - docStartY);
-    const rowsPerColumn = Math.max(1, Math.floor((usableHeight + gap) / rowStep));
-    const columnStep = pageWidth + columnGap;
-    const anchorRightX = VIEWBOX_MAX - CC_RIGHT_MARGIN - pageWidth;
-    const anchorLeftX = VIEWBOX_MIN + CC_RIGHT_MARGIN;
-    const classGroupGap = 1; // extra spacing between class groups
-    let placeLeft = false;
-    let rightColumnsUsed = 0;
-    let leftColumnsUsed = 0;
-    let rightGroupGapAccum = 0;
-    let leftGroupGapAccum = 0;
-    const placements: InquiryCorpusStripPlacement[] = [];
-    const layoutEntries: CorpusCcEntry[] = [];
-    const classLayouts: InquiryCorpusStripClassLayout[] = [];
-
-    classGroups.forEach((group, groupIndex) => {
-        const columnsNeeded = Math.max(1, Math.ceil(group.items.length / rowsPerColumn));
-        const side = placeLeft ? 'left' : 'right';
-        const startIndex = side === 'right' ? rightColumnsUsed : leftColumnsUsed;
-        const sideGapAccum = side === 'right' ? rightGroupGapAccum : leftGroupGapAccum;
-        const classLeftEdge = side === 'right'
-            ? anchorRightX - ((startIndex + columnsNeeded - 1) * columnStep) - sideGapAccum
-            : anchorLeftX + (startIndex * columnStep) + sideGapAccum;
-        const classRightEdge = side === 'right'
-            ? anchorRightX - (startIndex * columnStep) + pageWidth - sideGapAccum
-            : anchorLeftX + ((startIndex + columnsNeeded - 1) * columnStep) + pageWidth + sideGapAccum;
-        const classWidth = classRightEdge - classLeftEdge;
-        classLayouts.push({
-            group,
-            centerX: Math.round(classLeftEdge + (classWidth / 2)),
-            width: Math.round(classWidth)
-        });
-
-        let entryIndex = 0;
-        for (let colOffset = 0; colOffset < columnsNeeded; colOffset += 1) {
-            for (let rowIndex = 0; rowIndex < rowsPerColumn; rowIndex += 1) {
-                if (entryIndex >= group.items.length) break;
-                const entry = group.items[entryIndex];
-                const x = side === 'right'
-                    ? anchorRightX - ((startIndex + colOffset) * columnStep) - sideGapAccum
-                    : anchorLeftX + ((startIndex + colOffset) * columnStep) + sideGapAccum;
-                const y = docStartY + (rowIndex * rowStep);
-                placements.push({ entry, x: Math.round(x), y: Math.round(y) });
-                layoutEntries.push(entry);
-                entryIndex += 1;
-            }
-        }
-
-        if (side === 'right') {
-            rightColumnsUsed += columnsNeeded;
-            if (groupIndex < classGroups.length - 1) rightGroupGapAccum += classGroupGap;
-            const leftmostEdge = anchorRightX - ((rightColumnsUsed - 1) * columnStep) - rightGroupGapAccum;
-            if (!placeLeft && leftmostEdge <= (zoneRight + zoneBuffer)) {
-                placeLeft = true;
-            }
-        } else {
-            leftColumnsUsed += columnsNeeded;
-            leftGroupGapAccum += classGroupGap;
-        }
-    });
-
-    const rightBlockLeft = rightColumnsUsed > 0
-        ? anchorRightX - ((rightColumnsUsed - 1) * columnStep) - rightGroupGapAccum
-        : anchorRightX;
-    const rightBlockRight = rightColumnsUsed > 0
-        ? anchorRightX + pageWidth
-        : anchorRightX + pageWidth;
-    const rightmostLeftEdge = leftColumnsUsed > 0
-        ? anchorLeftX + ((leftColumnsUsed - 1) * columnStep) + pageWidth + leftGroupGapAccum
-        : anchorLeftX;
-    const leftmostRightEdge = rightColumnsUsed > 0
-        ? anchorRightX - ((rightColumnsUsed - 1) * columnStep) - rightGroupGapAccum
-        : anchorRightX;
-    const overlapSetup = rightmostLeftEdge >= zoneLeft || leftmostRightEdge <= zoneLeft;
-
-    return {
-        pageWidth,
-        pageHeight,
-        gap,
-        titleY,
-        docStartY,
-        anchorRightX,
-        placements,
-        layoutEntries,
-        classLayouts,
-        rightBlockLeft,
-        rightBlockRight,
-        overlapSetup
+        visibleEntries: layout.placements.map(({ entry }) => entry),
+        page: layout.page
     };
 }

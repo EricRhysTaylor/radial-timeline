@@ -23,8 +23,11 @@ import type { AIRunAdvancedContext } from '../../ai/types';
 import { createSvgElement, createSvgGroup, createSvgText, clearSvgChildren } from './svgUtils';
 import { LUCIDE_PAGE_TEXT_LINES } from '../components/lucidePage';
 import { addTooltipData, balanceTooltipText } from '../../utils/tooltip';
-import { buildPassIndicator } from '../services/readiness';
+import { buildPassSegments } from '../services/readiness';
+import { t } from '../../i18n';
 import { buildMinimapSubsetResult } from '../services/minimapSubset';
+import { createInquiryPager, updateInquiryPager, type InquiryPager } from '../dom/inquiryPager';
+import { buildMinimapTickLayout, getDefaultMinimapWidth, MINIMAP_MAX_ROWS, MINIMAP_TICK_SIZE } from './inquiryMinimapLayout';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -45,10 +48,7 @@ export const MINIMAP_GROUP_Y = -520;
 export const MINIMAP_TOKEN_CAP_Y = 7;
 export const MINIMAP_TOKEN_CAP_BAR_HEIGHT = 4;
 export const MINIMAP_TOKEN_CAP_ENDCAP_HEIGHT = 10;
-export const MINIMAP_TOKEN_CAP_SPLIT_TICK_HEIGHT = MINIMAP_TOKEN_CAP_ENDCAP_HEIGHT;
-export const MINIMAP_TOKEN_CAP_SPLIT_TICK_WIDTH = 2;
 export const MINIMAP_BACKBONE_ENDCAP_OFFSET_Y = 2;
-export const MINIMAP_EXTRA_WIDTH = 200;
 
 export const SWEEP_RANDOM_CYCLE_MS = 1800;
 export const MIN_PROCESSING_MS = 5000;
@@ -59,7 +59,6 @@ export const BACKBONE_FADE_OUT_MS = 800;
 const PREVIEW_PANEL_MINIMAP_GAP = 60;
 const PREVIEW_PANEL_PADDING_Y = 20;
 const MINIMAP_LUCIDE_VIEWBOX_SIZE = 24;
-const MINIMAP_LUCIDE_24PX_EQUIVALENT_SIZE = 24;
 const MINIMAP_LUCIDE_FILE_BOTTOM_INSET = 2;
 const MINIMAP_BOTTOM_ROW_BACKBONE_EXTRA_GAP = 2;
 
@@ -248,12 +247,12 @@ export class InquiryMinimapRenderer {
     private minimapTokenCapBar?: SVGRectElement;
     private minimapTokenCapStartCap?: SVGRectElement;
     private minimapTokenCapEndCap?: SVGRectElement;
-    private minimapTokenCapSplitGroup?: SVGGElement;
     private minimapTokenCapLabelGroup?: SVGGElement;
     private minimapTokenCapCachedOverlay?: SVGRectElement;
     private minimapTicks: SVGGElement[] = [];
     private minimapGroup?: SVGGElement;
     private minimapLayout?: { startX: number; length: number };
+    private tickPager?: InquiryPager;
     private lastTokenCapFillRatio = 0;
 
     // ── Backbone ─────────────────────────────────────────────────────
@@ -276,9 +275,11 @@ export class InquiryMinimapRenderer {
 
     // ── Pass indicator ────────────────────────────────────────────────
 
-    private minimapPassIndicatorGroup?: SVGGElement;
-    private minimapPassIndicatorText?: SVGTextElement;
     private minimapStagesGroup?: SVGGElement;
+    private minimapPassLabel?: SVGTextElement;
+    private runClockFrame?: SVGForeignObjectElement;
+    private runClock?: HTMLElement;
+    private clockValue = '';
 
     // ── Color / animation state ──────────────────────────────────────
 
@@ -311,7 +312,7 @@ export class InquiryMinimapRenderer {
      *  Called once during InquiryView.buildSvg. */
     initElements(parentGroup: SVGGElement, viewboxSize: number): void {
         this.minimapGroup = parentGroup;
-        const baselineLength = (viewboxSize / 2) + MINIMAP_EXTRA_WIDTH;
+        const baselineLength = getDefaultMinimapWidth(viewboxSize);
         const baselineStartX = -(baselineLength / 2);
         this.minimapLayout = { startX: baselineStartX, length: baselineLength };
 
@@ -335,9 +336,24 @@ export class InquiryMinimapRenderer {
         this.minimapTokenCapEndCap = createSvgElement('rect');
         this.minimapTokenCapEndCap.classList.add('ert-inquiry-minimap-tokencap-endcap');
         parentGroup.appendChild(this.minimapTokenCapEndCap);
-        this.minimapTokenCapSplitGroup = createSvgGroup(parentGroup, 'ert-inquiry-minimap-tokencap-splits');
         this.minimapTokenCapLabelGroup = createSvgGroup(parentGroup, 'ert-inquiry-minimap-tokencap-labels');
-        this.minimapStagesGroup = createSvgGroup(parentGroup, 'ert-inquiry-minimap-stages');
+        this.minimapStagesGroup = createSvgGroup(parentGroup, 'ert-inquiry-minimap-stages ert-hidden');
+        this.minimapPassLabel = createSvgText(parentGroup, 'ert-inquiry-minimap-tokencap-label ert-inquiry-minimap-pass-label ert-hidden', '', 0, 29);
+        this.minimapPassLabel.setAttribute('text-anchor', 'middle');
+
+        this.runClockFrame = createSvgElement('foreignObject');
+        this.runClockFrame.classList.add('ert-inquiry-minimap-clock-frame', 'ert-hidden');
+        this.runClockFrame.setAttribute('x', String(baselineStartX + baselineLength - 185));
+        // The running note begins at y=33 in the existing preview band.
+        this.runClockFrame.setAttribute('y', '30');
+        this.runClockFrame.setAttribute('width', '185');
+        this.runClockFrame.setAttribute('height', '44');
+        this.runClock = parentGroup.ownerDocument.win.createDiv({
+            cls: 'ert-inquiry-minimap-clock',
+            attr: { role: 'timer' }
+        });
+        this.runClockFrame.appendChild(this.runClock);
+        parentGroup.appendChild(this.runClockFrame);
 
         this.minimapTokenCapCachedOverlay = createSvgElement('rect');
         this.minimapTokenCapCachedOverlay.classList.add('ert-inquiry-minimap-tokencap-cached');
@@ -449,18 +465,6 @@ export class InquiryMinimapRenderer {
             this.minimapBackboneShine = shine;
         }
 
-        let passGroup = this.minimapPassIndicatorGroup;
-        if (!passGroup) {
-            passGroup = createSvgGroup(this.minimapGroup, 'ert-inquiry-minimap-pass-indicator');
-            this.minimapPassIndicatorGroup = passGroup;
-        }
-        let passText = this.minimapPassIndicatorText;
-        if (!passText && passGroup) {
-            passText = createSvgText(passGroup, 'ert-inquiry-minimap-pass-text', '', 0, 0);
-            passText.setAttribute('text-anchor', 'start');
-            passText.setAttribute('dominant-baseline', 'middle');
-            this.minimapPassIndicatorText = passText;
-        }
         glow.setAttribute('x', baselineStart.toFixed(2));
         glow.setAttribute('y', String(glowY));
         glow.setAttribute('width', length.toFixed(2));
@@ -474,9 +478,6 @@ export class InquiryMinimapRenderer {
         shine.setAttribute('height', String(shineHeight));
         shine.setAttribute('rx', String(Math.round(shineHeight / 2)));
         shine.setAttribute('ry', String(Math.round(shineHeight / 2)));
-        if (passGroup) {
-            passGroup.setAttribute('transform', `translate(${Math.round(baselineStart + length + 10)} 0)`);
-        }
     }
 
     // ── Backbone stop colors ─────────────────────────────────────────
@@ -771,16 +772,12 @@ export class InquiryMinimapRenderer {
         }
         this.minimapTokenCapStartCap?.classList.remove('is-warning-capacity', 'is-over-capacity');
         this.minimapTokenCapEndCap?.classList.remove('is-warning-capacity', 'is-over-capacity');
-        if (this.minimapTokenCapSplitGroup) {
-            clearSvgChildren(this.minimapTokenCapSplitGroup);
-            this.minimapTokenCapSplitGroup.classList.add('ert-hidden');
-        }
         this.minimapTokenCapCachedOverlay?.classList.add('ert-hidden');
         this.minimapTokenCapCachedOverlay?.classList.remove('is-stub');
         this.minimapTokenCapCachedOverlay?.setAttribute('width', '0');
-        if (this.minimapPassIndicatorGroup) {
-            this.minimapPassIndicatorGroup.classList.add('ert-hidden');
-        }
+        this.minimapStagesGroup?.classList.add('ert-hidden');
+        this.minimapPassLabel?.classList.add('ert-hidden');
+        this.minimapGroup?.classList.remove('has-pass-line');
         this.minimapBaseline?.style.removeProperty('stroke');
         this.minimapEndCapStart?.style.removeProperty('fill');
         this.minimapEndCapEnd?.style.removeProperty('fill');
@@ -810,7 +807,6 @@ export class InquiryMinimapRenderer {
         fillRatio: number,
         isOverCapacity: boolean,
         overCapacityTone: 'amber' | 'red',
-        totalPassCount: number,
         styleSource: Element,
         advancedContext: AIRunAdvancedContext | null,
         safeInputBudget?: number,
@@ -842,59 +838,11 @@ export class InquiryMinimapRenderer {
         this.minimapTokenCapBar.classList.remove(inverseStateClass);
         this.minimapTokenCapStartCap?.classList.remove(inverseStateClass);
         this.minimapTokenCapEndCap?.classList.remove(inverseStateClass);
-        this.updateTokenCapPassSplits(
-            totalPassCount,
-            isOverCapacity ? overCapacityTone : undefined,
-            styleSource
-        );
-        this.updateTokenCapLabels(totalPassCount, safeInputBudget, formatTokenEstimate);
+        this.updateTokenCapLabels(safeInputBudget, formatTokenEstimate);
         this.updateTokenCapCachedOverlay(fillRatio, advancedContext);
     }
 
-    private updateTokenCapPassSplits(
-        totalPassCount: number,
-        overCapacityTone: 'amber' | 'red' | undefined,
-        styleSource: Element
-    ): void {
-        if (!this.minimapTokenCapSplitGroup || !this.minimapLayout) return;
-        clearSvgChildren(this.minimapTokenCapSplitGroup);
-        if (totalPassCount <= 1) {
-            this.minimapTokenCapSplitGroup.classList.add('ert-hidden');
-            return;
-        }
-
-        const baselineStart = Math.round(this.minimapLayout.startX);
-        const length = this.minimapLayout.length;
-        const splitY = MINIMAP_TOKEN_CAP_Y;
-        const tickHalfWidth = MINIMAP_TOKEN_CAP_SPLIT_TICK_WIDTH / 2;
-        const splitColor = overCapacityTone === 'amber'
-            ? '#DD9B3B'
-            : overCapacityTone === 'red'
-                ? getExecutionColorValue(styleSource, '--rt-ai-error', '#f44c4c')
-                : getExecutionColorValue(styleSource, '--rt-ai-neutral', '#DD9B3B');
-        const stateClass = overCapacityTone === 'amber' ? 'is-warning-capacity'
-            : overCapacityTone === 'red' ? 'is-over-capacity'
-            : undefined;
-        for (let index = 1; index < totalPassCount; index += 1) {
-            const ratio = index / totalPassCount;
-            const centerX = baselineStart + (length * ratio);
-            const splitTick = createSvgElement('rect');
-            splitTick.classList.add('ert-inquiry-minimap-tokencap-split');
-            if (stateClass) splitTick.classList.add(stateClass);
-            splitTick.style.fill = splitColor;
-            splitTick.setAttribute('x', (centerX - tickHalfWidth).toFixed(2));
-            splitTick.setAttribute('y', String(splitY));
-            splitTick.setAttribute('width', String(MINIMAP_TOKEN_CAP_SPLIT_TICK_WIDTH));
-            splitTick.setAttribute('height', String(MINIMAP_TOKEN_CAP_SPLIT_TICK_HEIGHT));
-            splitTick.setAttribute('rx', '1');
-            splitTick.setAttribute('ry', '1');
-            this.minimapTokenCapSplitGroup.appendChild(splitTick);
-        }
-        this.minimapTokenCapSplitGroup.classList.remove('ert-hidden');
-    }
-
     private updateTokenCapLabels(
-        totalPassCount: number,
         safeInputBudget?: number,
         formatTokenEstimate?: (value: number) => string
     ): void {
@@ -919,23 +867,6 @@ export class InquiryMinimapRenderer {
         const maxLabel = formatTokenEstimate(safeInputBudget);
         const rightLabel = createSvgText(this.minimapTokenCapLabelGroup, 'ert-inquiry-minimap-tokencap-label', maxLabel, baselineStart + length, labelY);
         rightLabel.setAttribute('text-anchor', 'end');
-
-        // Interior tick labels for multi-pass
-        if (totalPassCount > 1) {
-            for (let index = 1; index < totalPassCount; index += 1) {
-                const ratio = index / totalPassCount;
-                const centerX = baselineStart + (length * ratio);
-                const passTokens = Math.round(safeInputBudget * ratio);
-                const passLabel = createSvgText(
-                    this.minimapTokenCapLabelGroup,
-                    'ert-inquiry-minimap-tokencap-label',
-                    formatTokenEstimate(passTokens),
-                    centerX,
-                    labelY
-                );
-                passLabel.setAttribute('text-anchor', 'middle');
-            }
-        }
 
         this.minimapTokenCapLabelGroup.classList.remove('ert-hidden');
     }
@@ -1000,53 +931,73 @@ export class InquiryMinimapRenderer {
         this.minimapTokenCapCachedOverlay.setAttribute('width', overlayWidth.toFixed(2));
     }
 
-    private updateExecutionPassSegments(
-        totalPassCount: number,
-        progress: InquiryRunProgressEvent | null,
-        styleSource: Element
-    ): void {
-        if (!this.minimapStagesGroup || !this.minimapLayout) return;
-        clearSvgChildren(this.minimapStagesGroup);
-        if (totalPassCount <= 1) {
-            this.minimapStagesGroup.classList.add('ert-hidden');
-            return;
-        }
+    updateExecutionPassSegments(plan: PassPlanResult | null, progress: InquiryRunProgressEvent | null): void {
+        const group = this.minimapStagesGroup;
+        const layout = this.minimapLayout;
+        if (!group || !layout) return;
+        const states = buildPassSegments(plan, progress);
+        const visible = states.length > 0;
+        group.classList.toggle('ert-hidden', !visible);
+        this.minimapGroup?.classList.toggle('has-pass-line', visible);
 
-        const segmentGap = 4;
-        const availableLength = Math.max(0, this.minimapLayout.length - (segmentGap * (totalPassCount - 1)));
-        const segmentWidth = Math.max(10, availableLength / totalPassCount);
-        const segmentHeight = MINIMAP_TOKEN_CAP_BAR_HEIGHT;
-        const segmentY = MINIMAP_TOKEN_CAP_Y;
-        const stageColor = getExecutionColorValue(styleSource, '--rt-ai-success', '#36e58d');
-        const completedPasses = progress
-            ? (progress.phase === 'finalizing'
-                ? totalPassCount
-                : Math.max(0, Math.min(totalPassCount, progress.currentPass - 1)))
-            : 0;
-        const activePassIndex = progress && progress.phase !== 'finalizing'
-            ? Math.max(0, Math.min(totalPassCount - 1, progress.currentPass - 1))
-            : -1;
-
-        for (let index = 0; index < totalPassCount; index += 1) {
-            const segment = createSvgElement('rect');
-            segment.classList.add('ert-inquiry-minimap-stage-segment');
-            if (index < completedPasses) {
-                segment.classList.add('is-complete');
-            } else if (index === activePassIndex) {
-                segment.classList.add('is-active');
+        if (visible && states.length !== group.childElementCount) {
+            clearSvgChildren(group);
+            const gap = 8;
+            const width = (layout.length - gap * (states.length - 1)) / states.length;
+            for (let index = 0; index < states.length; index++) {
+                const segment = createSvgElement('rect');
+                segment.classList.add('ert-inquiry-minimap-stage-segment');
+                segment.setAttribute('x', (layout.startX + index * (width + gap)).toFixed(2));
+                segment.setAttribute('y', '-2.5');
+                segment.setAttribute('width', width.toFixed(2));
+                segment.setAttribute('height', '5');
+                segment.setAttribute('rx', '2.5');
+                group.appendChild(segment);
             }
-            segment.style.setProperty('--ert-inquiry-stage-color', stageColor);
-            const x = this.minimapLayout.startX + (index * (segmentWidth + segmentGap));
-            segment.setAttribute('x', x.toFixed(2));
-            segment.setAttribute('y', String(segmentY));
-            segment.setAttribute('width', segmentWidth.toFixed(2));
-            segment.setAttribute('height', String(segmentHeight));
-            segment.setAttribute('rx', '2');
-            segment.setAttribute('ry', '2');
-            this.minimapStagesGroup.appendChild(segment);
         }
+        states.forEach((state, index) => {
+            const segment = group.children[index];
+            segment.classList.toggle('is-complete', state === 'complete');
+            segment.classList.toggle('is-active', state === 'active');
+        });
 
-        this.minimapStagesGroup.classList.remove('ert-hidden');
+        if (this.minimapPassLabel && plan) {
+            const label = plan.recentExactPassCount
+                ? t('ui.inquiryView.minimapLastRunPasses', { count: plan.recentExactPassCount })
+                : plan.displayPassCount > 1
+                    ? t('ui.inquiryView.minimapEstimatedPasses', { count: plan.displayPassCount })
+                    : t('ui.inquiryView.minimapMultiplePasses');
+            this.minimapPassLabel.textContent = label;
+            this.minimapPassLabel.classList.toggle('ert-hidden', !visible && !plan.multiPassExpected);
+        }
+    }
+
+    updateRunClock(value: string): void {
+        if (!this.runClock || value === this.clockValue) return;
+        this.runClockFrame?.classList.toggle('ert-hidden', !value);
+        // Rebuild on a change of digit count so the two rightmost positions stay seconds.
+        if (value.length !== this.clockValue.length) {
+            this.runClock.replaceChildren();
+            for (const digit of value) {
+                const slot = this.runClock.createSpan({ cls: 'ert-inquiry-minimap-clock-slot' });
+                slot.createSpan({ text: digit });
+            }
+        } else {
+            Array.from(value).forEach((digit, index) => {
+                const previous = this.clockValue[index];
+                if (digit === previous) return;
+                const slot = this.runClock?.children[index];
+                if (!slot?.instanceOf(HTMLElement)) return;
+                slot.replaceChildren();
+                slot.createSpan({
+                    cls: 'ert-inquiry-minimap-clock-out',
+                    text: previous,
+                    attr: { 'aria-hidden': 'true' }
+                });
+                slot.createSpan({ cls: 'ert-inquiry-minimap-clock-in', text: digit });
+            });
+        }
+        this.clockValue = value;
     }
 
     // ── Pressure gauge ───────────────────────────────────────────────
@@ -1074,8 +1025,8 @@ export class InquiryMinimapRenderer {
         const isOverCapacity = ratio >= 1;
         const usesMultiPassPackaging = readinessUi.readiness.exceedsBudget;
         const overCapacityTone: 'amber' | 'red' = usesMultiPassPackaging ? 'amber' : 'red';
-        this.updateTokenCapBar(clamped, isOverCapacity, overCapacityTone, passPlan.displayPassCount, styleSource, advancedContext, readinessUi.safeInputBudget, formatTokenEstimate);
-        this.updateExecutionPassSegments(passPlan.displayPassCount, progress, styleSource);
+        this.updateTokenCapBar(clamped, isOverCapacity, overCapacityTone, styleSource, advancedContext, readinessUi.safeInputBudget, formatTokenEstimate);
+        this.updateExecutionPassSegments(passPlan, progress);
         this.minimapBaseline.style.removeProperty('stroke');
         this.minimapEndCapStart?.style.removeProperty('fill');
         this.minimapEndCapEnd?.style.removeProperty('fill');
@@ -1115,7 +1066,7 @@ export class InquiryMinimapRenderer {
         const inputLabel = formatTokenEstimate(readinessUi.estimateInputTokens);
         const safeLabel = readinessUi.safeInputBudget > 0 ? formatTokenEstimate(readinessUi.safeInputBudget) : 'n/a';
         const corpusLabel = corpusTokens > 0 ? formatTokenEstimate(corpusTokens) : null;
-        const passCount = Math.max(1, Math.floor(passPlan.displayPassCount || 1));
+        const passCount = progress?.totalPasses ?? Math.max(1, Math.floor(passPlan.displayPassCount || 1));
         const passLabel = passCount === 1 ? '1 pass' : `${passCount} passes`;
         const sourceDisclosure = readinessUi.estimateInputTokensSource === 'local_estimate'
             ? ' (local estimate — provider count unavailable)'
@@ -1129,34 +1080,15 @@ export class InquiryMinimapRenderer {
                 : `Corpus only: ~${inputLabel} manuscript`,
             `Execution: ${passLabel}`
         ];
-        if (readinessUi.readiness.exceedsBudget) {
-            tooltipLines.push('Will split into multiple analysis passes');
+        if (progress?.phase === 'finalizing') {
+            tooltipLines.push(t('ui.inquiryView.finalizingAfterPass', { total: passCount }));
+        } else if (progress) {
+            tooltipLines.push(t('ui.inquiryView.passInProgress', { current: progress.currentPass, total: passCount }));
+        } else if (readinessUi.readiness.exceedsBudget) {
+            tooltipLines.push(passPlan.multiPassTriggerReason || 'Will split into multiple analysis passes');
         }
         addTooltipData(this.minimapBaseline, balanceTooltipText(tooltipLines.join('\n')), 'top');
 
-        const passIndicator = buildPassIndicator(
-            passPlan.recentExactPassCount ?? undefined,
-            passPlan.multiPassExpected,
-            passPlan.estimatedPassCount ?? undefined
-        );
-        if (this.minimapPassIndicatorGroup && this.minimapPassIndicatorText) {
-            this.minimapPassIndicatorGroup.classList.toggle('ert-hidden', !passIndicator.visible);
-            if (passIndicator.visible) {
-                this.minimapPassIndicatorText.textContent = passIndicator.marks;
-                const reason = passPlan.multiPassTriggerReason
-                    || (passIndicator.expectedOnly
-                        ? 'Manuscript exceeds the per-pass planning budget; splitting into structured passes.'
-                        : 'Multi-pass analysis completed.');
-                const passText = passIndicator.exactCount
-                    ? `Passes: ${passIndicator.exactCount} total`
-                    : `Estimated passes: ${passIndicator.totalPassCount ?? 2} total`;
-                addTooltipData(
-                    this.minimapPassIndicatorGroup,
-                    balanceTooltipText(`${passText}\n${reason}`),
-                    'top'
-                );
-            }
-        }
     }
 
     // ── Reuse status ─────────────────────────────────────────────────
@@ -1215,7 +1147,8 @@ export class InquiryMinimapRenderer {
             includedPaths
         );
 
-        this.minimapTicks.forEach((tick, index) => {
+        this.minimapTicks.forEach(tick => {
+            const index = Number(tick.getAttribute('data-index')) - 1;
             const included = subset.included[index] ?? true;
             tick.classList.toggle('is-excluded', subset.hasSubset && !included);
             tick.classList.toggle('is-included', subset.hasSubset && included);
@@ -1231,10 +1164,9 @@ export class InquiryMinimapRenderer {
     // ── Empty-state styling ─────────────────────────────────────────
 
     applyEmptyStates(wordCounts: number[], emptyMax: number): void {
-        wordCounts.forEach((wordCount, idx) => {
-            const tick = this.minimapTicks[idx];
-            if (!tick) return;
-            const isEmpty = wordCount <= emptyMax;
+        this.minimapTicks.forEach(tick => {
+            const index = Number(tick.getAttribute('data-index')) - 1;
+            const isEmpty = wordCounts[index] <= emptyMax;
             tick.classList.toggle('is-empty', isEmpty);
             tick.setAttribute('data-is-empty', isEmpty ? 'true' : 'false');
             if (isEmpty) {
@@ -1271,52 +1203,51 @@ export class InquiryMinimapRenderer {
             onTickContextMenu: (item: InquiryCorpusItem, event: MouseEvent) => void;
             onTickHover: (item: InquiryCorpusItem, label: string, fullLabel: string) => void;
             onTickLeave: () => void;
-        }
-    ): { tickLayouts: Array<{ x: number; y: number; width: number; height: number; rowIndex: number }>; tickWidth: number } | null {
-        if (!this.minimapTicksEl || !this.minimapLayout || !this.minimapBaseline) return null;
+            onPageStep: (delta: number) => void;
+        },
+        page: number
+    ): {
+        tickLayouts: Array<{ x: number; y: number; width: number; height: number; rowIndex: number }>;
+        tickWidth: number;
+        topTickY: number;
+        page: number;
+    } | null {
+        if (!this.minimapGroup || !this.minimapTicksEl || !this.minimapLayout || !this.minimapBaseline) return null;
         clearSvgChildren(this.minimapTicksEl);
         this.minimapTicks = [];
         this.minimapSweepTicks = [];
         this.pendingSweepLayout = undefined;
 
-        const count = items.length;
-        const length = this.minimapLayout.length;
-        const tickWidth = MINIMAP_LUCIDE_24PX_EQUIVALENT_SIZE;
-        const tickHeight = MINIMAP_LUCIDE_24PX_EQUIVALENT_SIZE;
-        const iconFootprint = tickWidth;
-        const tickGap = 9;
+        const layout = buildMinimapTickLayout(items.length, viewboxSize, page);
+        const { length, rowCount, columnCount } = layout;
+        const visibleItems = items.slice(layout.firstIndex, layout.firstIndex + layout.visibleCount);
+        const tickWidth = MINIMAP_TICK_SIZE;
+        const tickHeight = MINIMAP_TICK_SIZE;
         const capWidth = 2;
         const capHalfWidth = Math.round(capWidth / 2);
-        const edgeScenePadding = iconFootprint;
-        const tickInset = capWidth + (iconFootprint / 2) + 4 + edgeScenePadding;
-        const availableLength = Math.max(0, length - (tickInset * 2));
-        const maxRowWidth = viewboxSize * 0.75;
-        const minStep = iconFootprint + tickGap;
         const isSaga = scope === 'saga';
-        const maxRows = isSaga ? 1 : 4;
-        let rowCount = 1;
-        if (count > 1) {
-            for (let rows = 1; rows <= maxRows; rows += 1) {
-                const columns = Math.ceil(count / rows);
-                const requiredWidth = columns > 1 ? (columns - 1) * minStep : 0;
-                rowCount = rows;
-                if (requiredWidth <= availableLength && (columns * minStep) <= maxRowWidth) {
-                    break;
-                }
-            }
-        }
-        const columnCount = Math.ceil(count / rowCount);
-        const rawColumnStep = columnCount > 1 ? (availableLength / (columnCount - 1)) : 0;
-        const columnStep = columnCount > 1 ? Math.max(1, Math.floor(rawColumnStep)) : 0;
-        const usedLength = columnStep * Math.max(0, columnCount - 1);
-        const extraSpace = Math.max(0, availableLength - usedLength);
-        const startOffset = Math.floor(extraSpace / 2);
         const rowGap = 9;
         const baselineGap = rowGap + MINIMAP_LUCIDE_FILE_BOTTOM_INSET + MINIMAP_BOTTOM_ROW_BACKBONE_EXTRA_GAP;
-        const capHeight = Math.max(30, baselineGap + (tickHeight * rowCount) + (rowGap * Math.max(0, rowCount - 1)) + 8);
+        const topTickY = -(baselineGap + tickHeight * rowCount + rowGap * (rowCount - 1));
+        const capHeight = Math.max(30, -topTickY + 8);
 
-        const baselineStart = Math.round(this.minimapLayout.startX);
-        const baselineEnd = Math.round(this.minimapLayout.startX + length);
+        const baselineStart = -Math.round(length / 2);
+        const baselineEnd = baselineStart + length;
+        if (length !== this.minimapLayout.length && this.minimapStagesGroup) {
+            clearSvgChildren(this.minimapStagesGroup);
+        }
+        this.minimapLayout = { startX: baselineStart, length };
+        this.runClockFrame?.setAttribute('x', String(baselineEnd - 185));
+        if (layout.pageCount > 1 && !this.tickPager) {
+            this.tickPager = createInquiryPager(this.minimapGroup, 'ert-inquiry-minimap-pager-frame', {
+                previous: t('ui.inquiryView.previousMinimapPage'),
+                next: t('ui.inquiryView.nextMinimapPage')
+            }, callbacks.onPageStep, callbacks.registerDomEvent);
+        }
+        if (this.tickPager) {
+            const pagerY = -(baselineGap + (tickHeight + rowGap) * MINIMAP_MAX_ROWS + 50);
+            updateInquiryPager(this.tickPager, layout.page, layout.pageCount, baselineStart, pagerY);
+        }
         this.minimapBaseline.setAttribute('x1', String(baselineStart));
         this.minimapBaseline.setAttribute('y1', '0');
         this.minimapBaseline.setAttribute('x2', String(baselineEnd));
@@ -1362,15 +1293,11 @@ export class InquiryMinimapRenderer {
             this.minimapTokenCapCachedOverlay.setAttribute('ry', String(Math.round(tokenCapBarHeight / 2)));
             this.minimapTokenCapCachedOverlay.classList.add('ert-hidden');
         }
-        if (this.minimapTokenCapSplitGroup) {
-            clearSvgChildren(this.minimapTokenCapSplitGroup);
-            this.minimapTokenCapSplitGroup.classList.add('ert-hidden');
-        }
         this.minimapBottomOffset = tokenCapCapY + tokenCapCapHeight;
         this.minimapTicksEl.setAttribute('transform', `translate(${baselineStart} 0)`);
         this.renderBackbone(baselineStart, length);
 
-        if (!count) {
+        if (!visibleItems.length) {
             this.minimapBackboneGroup?.setAttribute('display', 'none');
             return null;
         }
@@ -1381,13 +1308,11 @@ export class InquiryMinimapRenderer {
         const targetLetterY = Math.round(tickHeight / 2) + 3;
         const tickLayouts: Array<{ x: number; y: number; width: number; height: number; rowIndex: number }> = [];
 
-        for (let i = 0; i < count; i += 1) {
-            const item = items[i];
-            const rowIndex = Math.min(rowCount - 1, Math.floor(i / columnCount));
-            const colIndex = i - (rowIndex * columnCount);
-            const pos = columnCount > 1
-                ? tickInset + startOffset + (columnStep * colIndex)
-                : tickInset + startOffset + (availableLength / 2);
+        for (let i = 0; i < visibleItems.length; i += 1) {
+            const item = visibleItems[i];
+            const rowIndex = Math.floor(i / columnCount);
+            const colIndex = i % columnCount;
+            const pos = layout.firstCenter + layout.columnStep * colIndex;
             const rowY = -(baselineGap + tickHeight + ((rowCount - 1 - rowIndex) * (tickHeight + rowGap)));
             const x = Math.round(pos - (tickWidth / 2));
             const y = Math.round(rowY);
@@ -1413,7 +1338,7 @@ export class InquiryMinimapRenderer {
             targetLetter.setAttribute('aria-hidden', 'true');
             const label = item.displayLabel;
             const fullLabel = callbacks.getItemTitle(item) || label;
-            tick.setAttribute('data-index', String(i + 1));
+            tick.setAttribute('data-index', String(layout.firstIndex + i + 1));
             tick.setAttribute('data-id', item.id);
             tick.setAttribute('data-label', label);
             tick.setAttribute('data-full-label', fullLabel);
@@ -1442,7 +1367,7 @@ export class InquiryMinimapRenderer {
             tickLayouts.push({ x, y, width: tickWidth, height: tickHeight, rowIndex });
         }
 
-        return { tickLayouts, tickWidth };
+        return { tickLayouts, tickWidth, topTickY, page: layout.page };
     }
 
     // ── Finding states ───────────────────────────────────────────────
@@ -1468,8 +1393,8 @@ export class InquiryMinimapRenderer {
             return;
         }
 
-        this.minimapTicks.forEach((tick, idx) => {
-            const label = tick.getAttribute('data-label') || `T${idx + 1}`;
+        this.minimapTicks.forEach(tick => {
+            const label = tick.getAttribute('data-label') || `T${tick.getAttribute('data-index')}`;
             const finding = findingMap.get(label);
             tick.classList.toggle('is-finding', !!finding);
             tick.classList.toggle('is-target-finding', finding?.role === 'target');

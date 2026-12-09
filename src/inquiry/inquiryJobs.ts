@@ -4,8 +4,8 @@
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  *
  * Inquiry questions as AI jobs for an AI client the author runs themselves:
- * one job per enabled question over the Inquiry view's scope, book and target
- * scenes. A job is the provider call's own one-pass request with the evidence
+ * one job per enabled question over the book the author confirmed and its
+ * target scenes. A job is the provider call's own one-pass request with the evidence
  * inline (the runner's buildClientRun); its answer is read by the runner's own
  * checks and saved as an Omnibus pass saves each question (session, log and
  * brief), so it shows in Inquiry as an API run's briefing does.
@@ -17,6 +17,7 @@
  * pending job stale and it is rebuilt before an answer is applied.
  */
 
+import { normalizePath } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { fnv1a32Hex } from '../utils/hash';
 import { buildAiJob, ensureAiJobMailbox, writeAiJob, type AiJob, type PreparedAiJob } from '../ai/jobs/aiJobStore';
@@ -53,8 +54,18 @@ export function createInquiryJobHandler(plugin: RadialTimelinePlugin): AiJobHand
             if (!match) throw new Error(`"${job.id}" is not an Inquiry job id`);
             const [, jobContext, jobQuestion] = match;
 
+            const legacySaga = jobContext === fnv1a32Hex('saga|saga|');
+            const jobBook = legacySaga ? undefined : plugin.settings.books?.find(book =>
+                !!book.sourceFolder.trim() && normalizePath(book.sourceFolder.trim()) === job.target.path);
+            if (!legacySaga && !jobBook) {
+                throw new Error(t('ui.inquiryJobs.wrongScopeError', { target: job.target.label }));
+            }
             const view = await plugin.getInquiryService().getViewForAiJobs();
-            const batch = await view.buildAiJobBatch({ selectQuestion: question => questionHash(question) === jobQuestion });
+            const batch = await view.buildAiJobBatch({
+                selectQuestion: question => questionHash(question) === jobQuestion,
+                legacySaga,
+                bookId: jobBook?.id
+            });
             if (contextHash(batch) !== jobContext) {
                 // Not an error in the answer, and not a reason to discard it:
                 // Inquiry is on another book, scope or target selection now.
@@ -62,6 +73,7 @@ export function createInquiryJobHandler(plugin: RadialTimelinePlugin): AiJobHand
             }
             const [jobRun] = batch.runs;
             if (!jobRun) return null; // the question was removed or turned off
+            view.assertCanApplyAiJobAnswer(jobRun);
             return {
                 prepared: buildInquiryJob(plugin, batch, jobRun),
                 apply: (answer, attribution) => view.saveAiJobAnswer(jobRun, answer, attribution, new Date(job.createdAt))
@@ -71,14 +83,14 @@ export function createInquiryJobHandler(plugin: RadialTimelinePlugin): AiJobHand
 }
 
 /**
- * Write an Inquiry job for each enabled question over the Inquiry view's
- * current scope, book and target scenes: all of them, or only those without a
+ * Write an Inquiry job for each enabled question over the confirmed
+ * book and its target scenes: all of them, or only those without a
  * briefing on the corpus as it is now. Opens Inquiry in a background tab when
  * it is closed. Throws what blocks a run. Returns how many were written.
  */
-export async function prepareInquiryJobs(plugin: RadialTimelinePlugin, scope: 'missing' | 'all'): Promise<number> {
+export async function prepareInquiryJobs(plugin: RadialTimelinePlugin, scope: 'missing' | 'all', bookId: string | undefined): Promise<number> {
     const view = await plugin.getInquiryService().getViewForAiJobs();
-    const batch = await view.buildAiJobBatch({ unansweredOnly: scope === 'missing' });
+    const batch = await view.buildAiJobBatch({ unansweredOnly: scope === 'missing', bookId: bookId ?? '' });
     if (batch.runs.length === 0) return 0;
     await ensureAiJobMailbox(plugin.app);
     for (const jobRun of batch.runs) {

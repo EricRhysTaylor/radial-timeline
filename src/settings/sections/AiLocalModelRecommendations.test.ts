@@ -112,7 +112,7 @@ describe('Developer country tiles', () => {
         expect(h.status()).toBe('0 of 4 shown');
         expect(h.tool('none').disabled).toBe(true);
         expect(FakeElement.focused).toBe(h.tool('all'));
-        expect(h.container.content).toContain('Your Developer country filter hides every model for this size.');
+        expect(h.container.content).toContain('No recommended models match your country filter for 64 GB of memory.');
         h.tool('all').click();
         await h.settle();
         expect(h.saves.at(-1)).toEqual([]);
@@ -155,6 +155,13 @@ describe('Recommended model cards', () => {
         // At 64 GB the tested Qwen3-Next is the fourth pick; hiding US models brings it into the three shown.
         h.tile('US').click();
         await h.settle();
+        const alert = h.container.find('ert-ai-local-models-filter-notice')[0];
+        expect(alert.attributes.role).toBe('alert');
+        expect(alert.find('ert-ai-local-models-filter-notice-icon')[0].attributes['aria-hidden']).toBe('true');
+        expect(alert.textContent).toContain('Notice: Your country filter has hidden the top recommendation for 64 GB of memory.');
+        expect(alert.all().find(el => el.tag === 'strong')?.text).toBe(
+            'Your country filter has hidden the top recommendation for 64 GB of memory.'
+        );
         const card = h.container.find('ert-ai-local-models-card').find(el => el.content.startsWith('Qwen3-Next 80B A3B'))!;
         expect(card.find('ert-ai-local-models-badge')[0].text).toBe('Last tested: Jul 2026');
         expect(card.content).toContain('Mac Studio M4 Max, 64 GB, MLX 4-bit: manuscript import');

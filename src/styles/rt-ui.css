@@ -3417,6 +3417,32 @@
   color: var(--text-on-accent);
 }
 
+.ert-ui.ert-scope--settings .ert-ai-local-models-filter-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ert-gap-sm);
+  padding: var(--ert-pad-tight) var(--ert-pad-cozy);
+  border: 1px solid var(--ert-alert-warning-border);
+  border-radius: var(--radius-s);
+  background: var(--ert-alert-warning-bg);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+}
+
+.ert-ui.ert-scope--settings .ert-ai-local-models-filter-notice-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 1.5em;
+  color: var(--ert-alert-warning-color);
+}
+
+.ert-ui.ert-scope--settings .ert-ai-local-models-filter-notice-icon svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+
 /*
  * Developer country tiles. Every country gets the same tile, the same size of map and the same
  * strength of flag colour: origin is a fact, never a rating. Flag colours are tokens here only.

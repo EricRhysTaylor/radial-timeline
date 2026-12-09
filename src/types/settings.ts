@@ -1293,6 +1293,8 @@ export interface CommunityDailyBackfillRecord {
     wordsIncluded: boolean;
 }
 
+export type InquiryProjectTarget = 'auto' | 'saga' | { bookId: string };
+
 export interface RadialTimelineSettings {
     /** Generation baselines for story maps, keyed by Canvas path. */
     storyMapProvenance?: Record<string, StoryMapProvenance>;
@@ -1337,6 +1339,8 @@ export interface RadialTimelineSettings {
      */
     timelineExportRelocationNoticed?: boolean;
     inquirySources?: InquirySourcesSettings;
+    /** A Book Manager profile ID pins one book. Unset follows the timeline. */
+    inquiryProjectTarget?: InquiryProjectTarget;
     inquiryPromptConfig?: InquiryPromptConfig;
     inquirySessionCache?: InquirySessionCacheRecord;
     inquiryTargetCache?: InquiryTargetCache;

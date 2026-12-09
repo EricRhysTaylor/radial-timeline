@@ -264,7 +264,7 @@ export const en = {
                 countryUnknownDesc: 'Models not in this list',
                 firstPickHidden: 'Your Developer country filter hides the first pick for this size.',
                 noPicks: 'Your Developer country filter hides every model for this size.',
-                tested: 'Tested by Radial Timeline',
+                lastTested: 'Last tested: {{date}}',
                 untested: 'Untested by Radial Timeline',
                 installed: 'Installed',
                 strengthAllFeatures: 'All features, including Inquiry',

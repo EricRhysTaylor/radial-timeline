@@ -1,7 +1,7 @@
 {
   "schema": "rt-local-models/1",
-  "updated": "2026-12-06",
-  "note": "Local models Radial Timeline recommends, by memory size. Edit only after Eric approves; see docs/engineering/plans/local-model-curation-plan.md. Memory figures are 4-bit downloads plus about 32k tokens of context, estimated. developerCountry and baseCountry are ISO 3166-1 alpha-2 codes for the developer's headquarters: a fact, never a rating.",
+  "updated": "2026-12-08",
+  "note": "Local models Radial Timeline recommends, by memory size. Edit only after Eric approves; see docs/engineering/plans/local-model-curation-plan.md. Memory figures are 4-bit downloads plus about 32k tokens of context, estimated. developerCountry and baseCountry are ISO 3166-1 alpha-2 codes for the developer's headquarters: a fact, never a rating. lastTested is the date of our last test run (YYYY-MM-DD, or YYYY-MM when only the month is on record); it is present exactly when evidence is tested.",
   "models": [
     {
       "id": "gemma-4-26b-a4b",
@@ -122,7 +122,8 @@
       "strengths": ["allFeatures"],
       "editorialist": "good",
       "evidence": "tested",
-      "testedOn": "Mac Studio M4 Max, 64 GB, MLX 4-bit: manuscript import, 2026-07",
+      "testedOn": "Mac Studio M4 Max, 64 GB, MLX 4-bit: manuscript import",
+      "lastTested": "2026-07",
       "match": ["qwen3-next-80b", "qwen3-next"],
       "get": { "ollama": "qwen3-next:80b", "huggingFace": "Qwen/Qwen3-Next-80B-A3B-Instruct" },
       "recommendedFor": [{ "tierGB": 64, "rank": 4 }],

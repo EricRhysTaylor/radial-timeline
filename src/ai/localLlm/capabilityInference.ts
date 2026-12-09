@@ -1,5 +1,5 @@
 import type { LocalLlmDiagnosticsReport } from './diagnostics';
-import { matchLocalModel, type LocalModelEntry } from './localModelList';
+import { formatLastTested, matchLocalModel, type LocalModelEntry } from './localModelList';
 
 export type LocalLlmCapabilityTier = 0 | 1 | 2 | 3 | 4;
 export type LocalLlmFeatureSupport = 'yes' | 'partial' | 'no';
@@ -126,8 +126,8 @@ function buildValidatedExplanation(
 }
 
 function buildListedExplanation(entry: LocalModelEntry): string {
-    return entry.evidence === 'tested' && entry.testedOn
-        ? `From Radial Timeline's model list (${entry.name}). Tested by Radial Timeline: ${entry.testedOn}.`
+    return entry.evidence === 'tested' && entry.testedOn && entry.lastTested
+        ? `From Radial Timeline's model list (${entry.name}). Last tested by Radial Timeline, ${formatLastTested(entry.lastTested)}: ${entry.testedOn}.`
         : `From Radial Timeline's model list (${entry.name}). Untested by Radial Timeline.`;
 }
 

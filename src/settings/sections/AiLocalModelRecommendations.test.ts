@@ -149,6 +149,16 @@ describe('Recommended model cards', () => {
         expect(badges).toContain('Untested by Radial Timeline');
         expect(badges).not.toContain('Not yet tested by us');
     });
+
+    it('shows when we last tested a model we tested', async () => {
+        const h = harness();
+        // At 64 GB the tested Qwen3-Next is the fourth pick; hiding US models brings it into the three shown.
+        h.tile('US').click();
+        await h.settle();
+        const card = h.container.find('ert-ai-local-models-card').find(el => el.content.startsWith('Qwen3-Next 80B A3B'))!;
+        expect(card.find('ert-ai-local-models-badge')[0].text).toBe('Last tested: Jul 2026');
+        expect(card.content).toContain('Mac Studio M4 Max, 64 GB, MLX 4-bit: manuscript import');
+    });
 });
 
 describe('Developer country artwork', () => {

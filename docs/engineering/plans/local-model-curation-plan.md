@@ -66,7 +66,8 @@ One file, the single source of truth for local recommendations. Schema-stamped (
       "defaults": { "contextWindow": 131072, "answerLimit": 16000, "temperature": 0.7, "thinking": "off-for-json" },
       "editorialist": "good",                      // good | fair | not-recommended
       "evidence": "tested",                        // tested | researched
-      "testedOn": "Mac Studio M4 Max 64 GB, MLX 4-bit, 2026-07",
+      "testedOn": "Mac Studio M4 Max 64 GB, MLX 4-bit",
+      "lastTested": "2026-07",                    // YYYY-MM-DD, or YYYY-MM when only the month is on record; only on tested models
       "added": "2026-12-06",
       "source": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct"
     }
@@ -88,7 +89,7 @@ A new panel in Settings → AI → Local LLM, above **Load Models**.
 1. **Your computer's memory**: pre-filled on a Mac with Apple silicon from `os.totalmem()` (unified memory is what the model uses). On Windows and Linux the author picks it, because the graphics card's memory matters more than the system's. Choices: 32, 64, 128, 256, 512 GB. A computer below 32 GB shows the 32 GB picks with a note that Summary is the realistic feature.
 2. Two or three model cards for that size. Each card shows:
    - the name and a one-line "best for" (for example "All features, including Inquiry");
-   - **Tested by Radial Timeline** or **Untested by Radial Timeline**;
+   - **Last tested: Dec 3, 2026** (from `lastTested`; "Jul 2026" when only the month is on record) or **Untested by Radial Timeline**;
    - memory needed, context length, developer and country, licence;
    - a **Copy** button for the download command (`ollama pull qwen3-next:80b`) or the LM Studio search name;
    - **Installed** when **Load Models** found it.
@@ -139,7 +140,7 @@ Add a section "Local models" to `Command Center/Routines/modules/weekly-models.m
 
 1. **Detect.** Check primary sources only: the Ollama library, LM Studio's catalogue, Hugging Face pages of the tracked families (Qwen, Gemma, Llama, Mistral, gpt-oss, Phi, Granite, OLMo, DeepSeek, GLM, Kimi, MiniMax, and any other in the list), and each developer's own announcement. Ignore listicles: the 2026-12-06 research found several of them naming models that don't exist.
 2. **Decide.** Propose an addition only when a new model beats a listed one at the same memory size, or fills an empty size. Propose removing a model when a newer one from the same family replaces it. Record developer and country for every proposal.
-3. **Never edit the list unattended.** Same rule as the cloud catalog: the scan writes its proposals into the report's ACTION ITEMS; Eric approves; an attended session edits `local-models.json`, runs the certification for models that fit 64 GB, and pushes to `main`. Authors get the new list at once through the refresh from `main`, without a plugin release.
+3. **Never edit the list unattended.** Same rule as the cloud catalog: the scan writes its proposals into the report's ACTION ITEMS; Eric approves; an attended session edits `local-models.json`, runs the certification for models that fit 64 GB, sets each passed model's `lastTested` to the day of the run, and pushes to `main`. Authors get the new list at once through the refresh from `main`, without a plugin release.
 4. **No downloads by the scan.** A 40 GB download every Monday is too much. Certification downloads happen only after Eric approves the model.
 
 `docs/engineering/standards/model-promotion.md` gains a short "Local list" section with these rules.

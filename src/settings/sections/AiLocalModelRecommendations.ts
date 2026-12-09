@@ -11,7 +11,8 @@ import {
     UNKNOWN_COUNTRY,
     type LocalMemoryTierGB,
     type LocalModelEntry,
-    type LocalModelStrength
+    type LocalModelStrength,
+    formatLastTested
 } from '../../ai/localLlm/localModelList';
 import { COUNTRY_SHAPES, COUNTRY_SHAPE_VIEWBOX, UNMAPPED_SHAPE } from '../../ai/localLlm/countryShapes';
 import type { LocalLlmSettings } from '../../ai/types';
@@ -126,7 +127,9 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         titleRow.createEl('strong', { text: entry.name });
         titleRow.createSpan({
             cls: `ert-ai-local-models-badge ${entry.evidence === 'tested' ? 'is-tested' : ''}`,
-            text: entry.evidence === 'tested' ? t('settings.ai.localModels.tested') : t('settings.ai.localModels.untested')
+            text: entry.evidence === 'tested' && entry.lastTested
+                ? t('settings.ai.localModels.lastTested', { date: formatLastTested(entry.lastTested) })
+                : t('settings.ai.localModels.untested')
         });
         if (installedIds.some(id => matchLocalModel(id)?.id === entry.id)) {
             titleRow.createSpan({ cls: 'ert-ai-local-models-badge is-installed', text: t('settings.ai.localModels.installed') });

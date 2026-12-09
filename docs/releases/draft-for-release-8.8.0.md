@@ -8,7 +8,7 @@ This release gives Inquiry a clearer desktop workspace and lets you choose what 
 
 - **Timeline scene numbers:** Number squares grow when their ring has room. With Heatmap on, they use the same Pulse grade color as the scene, so you can follow grades across the timeline.
 
-<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/96eafb8abe5f23f3480c4b514ef92c7e2ed26397/wiki/images/release-8-8-graded-number-squares.webp" alt="Pride and Prejudice in Narrative mode with Pulse colors filling scene sectors and their number squares" width="900"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/d5a7b2d4c1635bbab5cbd056c03281fa86a4d16e/wiki/images/release-8-8-graded-number-squares.webp" alt="Pride and Prejudice in Narrative mode with the full Timeline toolbar and Pulse colors filling scene sectors and their number squares" width="900"></p>
 
 - **Recommended local models:** Open **Settings → AI → Recommended models** to see models that fit your computer’s memory, with the ones you have already installed marked. The new **Developer country** tiles let you filter the list, the **Copy** pills give you commands or search terms in one click, and tested models show when Radial Timeline last checked them.
 

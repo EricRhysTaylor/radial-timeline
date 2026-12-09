@@ -6,9 +6,9 @@ This release gives Inquiry a clearer desktop workspace and lets you choose what 
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/96eafb8abe5f23f3480c4b514ef92c7e2ed26397/wiki/images/release-8-8-inquiry-desktop.webp" alt="Pride and Prejudice in Inquiry, with the book in the title bar and the Bingley Arrives finding between the braces" width="962"></p>
 
-- **Timeline scene numbers:** Number squares grow when their ring has room. With Heatmap on, they use the same Pulse grade color as the scene, so you can follow grades across the timeline.
+- **Timeline scene numbers:** Each number square grows to fit the space in its scene. Subplot headlines sit behind the number squares and scene titles. With Heatmap on, the squares match their scene’s Pulse grade color.
 
-<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/d5a7b2d4c1635bbab5cbd056c03281fa86a4d16e/wiki/images/release-8-8-graded-number-squares.webp" alt="Pride and Prejudice in Narrative mode with the full Timeline toolbar and Pulse colors filling scene sectors and their number squares" width="900"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/c568c68f3378d3e85633e50bd9a8e76bccd5bce8/wiki/images/release-8-8-graded-number-squares.webp" alt="Pride and Prejudice in Narrative mode with the full Timeline toolbar and Pulse-colored number squares of different sizes drawn over subplot headlines" width="900"></p>
 
 - **Recommended local models:** Open **Settings → AI → Recommended models** to see models that fit your computer’s memory, with the ones you have already installed marked. The new **Developer country** tiles let you filter the list, the **Copy** pills give you commands or search terms in one click, and tested models show when Radial Timeline last checked them.
 

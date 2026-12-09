@@ -23,7 +23,7 @@ describe('inferLocalLlmCapability', () => {
         const assessment = inferLocalLlmCapability({ modelId: 'gpt-oss:20b', listed });
         expect(assessment.tier).toBe(3);
         expect(assessment.explanation).toContain("Radial Timeline's model list");
-        expect(assessment.explanation).toContain('Not yet tested by us');
+        expect(assessment.explanation).toContain('Untested by Radial Timeline');
     });
 
     it('looks the model up in the list when the caller does not, so onboarding and Settings agree', () => {
@@ -32,10 +32,12 @@ describe('inferLocalLlmCapability', () => {
     });
 
     it('names where a tested listed model was tested, before and after a passed check', () => {
-        expect(inferLocalLlmCapability({ modelId: 'qwen3-next:80b' }).explanation).toContain('Tested by Radial Timeline');
+        expect(inferLocalLlmCapability({ modelId: 'qwen3-next:80b' }).explanation).toContain(
+            'Last tested by Radial Timeline, Jul 2026: Mac Studio M4 Max, 64 GB, MLX 4-bit: manuscript import.'
+        );
         const validated = inferLocalLlmCapability({ modelId: 'qwen3-next:80b', diagnostics: buildDiagnostics({ modelId: 'qwen3-next:80b' }) });
         expect(validated.explanation).toContain('Structured JSON validated cleanly');
-        expect(validated.explanation).toContain('Tested by Radial Timeline');
+        expect(validated.explanation).toContain('Last tested by Radial Timeline, Jul 2026');
     });
 
     it('lets a failed check override the list', () => {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import bundledFile from '../../../scripts/models/local-models.json';
 import {
+    formatLastTested,
     getLocalModelList,
     isHiddenByCountry,
     listDeveloperCountries,
@@ -50,9 +51,21 @@ describe('the bundled local-models.json', () => {
         }
     });
 
-    it('marks a model tested only with where it was tested', () => {
+    it('marks a model tested only with where and when it was tested', () => {
         for (const entry of getLocalModelList().models) {
-            if (entry.evidence === 'tested') expect(entry.testedOn).toBeTruthy();
+            if (entry.evidence === 'tested') {
+                expect(entry.testedOn).toBeTruthy();
+                expect(entry.lastTested, entry.id).toMatch(/^\d{4}-\d{2}(-\d{2})?$/);
+            } else {
+                expect(entry.lastTested, entry.id).toBeUndefined();
+            }
+        }
+    });
+
+    it('dates no test after the day the list was last updated', () => {
+        const { updated } = getLocalModelList();
+        for (const entry of getLocalModelList().models) {
+            if (entry.lastTested) expect(entry.lastTested <= updated, `${entry.id} ${entry.lastTested}`).toBe(true);
         }
     });
 });
@@ -74,6 +87,33 @@ describe('parseLocalModelFile', () => {
         const file = clone();
         file.models[0].developerCountry = 'China';
         expect(parseLocalModelFile(file).list).toBeNull();
+    });
+
+    it('refuses a tested model with no date, or a date that is not a real day', () => {
+        const tested = clone().models.findIndex(entry => entry.evidence === 'tested');
+        for (const lastTested of [undefined, 'July 2026', '2026-13', '2026-02-30', '2026-7']) {
+            const file = clone();
+            if (lastTested === undefined) delete file.models[tested].lastTested;
+            else file.models[tested].lastTested = lastTested;
+            expect(parseLocalModelFile(file).list, String(lastTested)).toBeNull();
+        }
+    });
+
+    it('refuses a last-tested date on a model we have not tested', () => {
+        const file = clone();
+        file.models[0].evidence = 'researched';
+        file.models[0].lastTested = '2026-12-03';
+        expect(parseLocalModelFile(file).list).toBeNull();
+    });
+
+    it('accepts a day or a month, and writes it the way the card shows it', () => {
+        const file = clone();
+        const tested = file.models.findIndex(entry => entry.evidence === 'tested');
+        file.models[tested].lastTested = '2026-12-03';
+        expect(parseLocalModelFile(file).list?.models[tested].lastTested).toBe('2026-12-03');
+        expect(formatLastTested('2026-12-03')).toBe('Dec 3, 2026');
+        expect(formatLastTested('2026-07')).toBe('Jul 2026');
+        expect(formatLastTested('2028-02-29')).toBe('Feb 29, 2028');
     });
 
     it('refuses a tested model with no record of where', () => {

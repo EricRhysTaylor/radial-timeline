@@ -84,6 +84,7 @@ export class FakeElement {
     createDiv(options?: CreateOptions | string): FakeElement { return this.add('div', options); }
     createSpan(options?: CreateOptions | string): FakeElement { return this.add('span', options); }
     createEl(tag: string, options?: CreateOptions | string): FakeElement { return this.add(tag, options); }
+    createSvg(tag: string, options?: CreateOptions | string): FakeElement { return this.add(tag, options); }
     appendText(text: string): void { this.add('#text', { text }); }
     setText(text: string): void { this.text = text; this.children = []; }
     empty(): void { this.children = []; this.text = ''; }
@@ -101,6 +102,27 @@ export class FakeElement {
     }
     addEventListener(type: string, listener: () => void): void {
         this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+    }
+    removeEventListener(type: string, listener: () => void): void {
+        this.listeners.set(type, (this.listeners.get(type) ?? []).filter(other => other !== listener));
+    }
+
+    /** The element that last took keyboard focus. */
+    static focused: FakeElement | null = null;
+    focus(): void { FakeElement.focused = this; }
+
+    /** Click a plain element button, as the author would: a disabled one can't be clicked. */
+    click(): void {
+        if (this.disabled) throw new Error(`The "${this.content}" button is disabled.`);
+        for (const listener of this.listeners.get('click') ?? []) listener();
+    }
+
+    /** The first element under this one matching `[name="value"]`, optionally after a tag name. */
+    querySelector(selector: string): FakeElement | null {
+        const match = /^([a-z]*)\[([\w-]+)="([^"]*)"\]$/.exec(selector);
+        if (!match) throw new Error(`The fake DOM can't read the selector ${selector}`);
+        const [, tag, name, value] = match;
+        return this.all().find(el => (!tag || el.tag === tag) && el.attributes[name] === value) ?? null;
     }
 
     /** Click a checkbox, as the author would: a disabled one can't be clicked. */
@@ -277,5 +299,6 @@ export class FakeNotice {
 export function resetFakeDom(): void {
     notices.length = 0;
     FakeModal.opened = [];
+    FakeElement.focused = null;
     fakeWindow.reset();
 }

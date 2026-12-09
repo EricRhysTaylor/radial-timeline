@@ -37,4 +37,4 @@ These are not counted as tested.
 - **The list download.** Model data fetching was off in the test vault, so the panel showed the bundled list. Downloading `scripts/models/local-models.json` from GitHub and caching it is covered by tests only.
 - **A Mac with 32 GB or more.** This Mac has 16 GB. Larger sizes were picked from the menu, not read from the computer.
 - **Windows and Intel Macs**, where the panel cannot read the memory and asks for it: tests only.
-- **The model names, sizes and Ollama tags in the list** come from each model's own page (see `docs/engineering/plans/local-model-curation-plan.md` §7). Only Qwen3-Next 80B was run by us. Every other pick says **Not yet tested by us**.
+- **The model names, sizes and Ollama tags in the list** come from each model's own page (see `docs/engineering/plans/local-model-curation-plan.md` §7). Only Qwen3-Next 80B was run by us. Every other pick says **Not yet tested by us** (since 2026-12-08, **Untested by Radial Timeline**).

@@ -542,7 +542,7 @@ export function createTimelineSVG(
         });
     });
 
-    // Open the scene layer – scenes and act labels/borders only
+    // Open the scene layer – scenes, the subplot headlines over their fill, act labels/borders and number squares
     svg += `<g id="timeline-scene-layer">`;
 
     // Only show Act labels when using manuscript order (not When date sorting)
@@ -609,6 +609,13 @@ export function createTimelineSVG(
     }
 
     stopRingRender();
+
+    // Subplot headlines (the large ring names in the top-left quadrant): just
+    // above the scene fill, below everything drawn on the scenes, so number
+    // squares, their numbers and scene titles read over them (Eric, 2026-12-08).
+    svg += `<g class="background-layer subplot-labels-fixed">`;
+    svg += renderSubplotLabels({ NUM_RINGS, ringStartRadii, ringWidths, masterSubplotOrder, subplotColorFor, plugin });
+    svg += `</g>`;
 
     if (centeredActLabels) {
         const rim = Math.max(
@@ -744,7 +751,7 @@ export function createTimelineSVG(
         });
     }
 
-    // Narrative runtime view: drawn inside the scene layer, under the subplot headlines.
+    // Narrative runtime view: drawn inside the scene layer (the runtime view hides the subplot headlines).
     if (isNarrativeRuntime && outerRingPositionByKey) {
         svg += renderNarrativeRuntimeOverlay({
             entries: collectNarrativeRuntimeEntries(scenes, outerRingPositionByKey),
@@ -772,12 +779,7 @@ export function createTimelineSVG(
         svg += renderEstimatedDateElements({ estimate: estimateResult, progressRadius });
     }
 
-    // Subplot labels - rendered outside the scene layer, above it
-    svg += `<g class="background-layer subplot-labels-fixed">`;
-    svg += renderSubplotLabels({ NUM_RINGS, ringStartRadii, ringWidths, masterSubplotOrder, subplotColorFor, plugin });
-    svg += `</g>`;
-
-    // Scene-title sources stay with their scenes; paint them after the headlines.
+    // Scene-title sources stay with their scenes; paint them above the scene layer.
     svg += `<g class="ert-scene-foreground">${foregroundElements.join('')}</g>`;
 
     let chronologueOverlaysHtml = '';

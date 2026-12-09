@@ -32,14 +32,25 @@ export function makeSceneId(
 }
 
 /**
- * How far number squares grow where their ring has room (Eric's choice,
- * 2026-12-06: "Bold"). A square is never smaller than today's size.
+ * How far number squares grow where they have room. A square is never smaller
+ * than today's size (Eric, 2026-12-06), and never more than 1.5× it: at 2× a
+ * square in a wide inner ring looked comical next to the outer ring's
+ * (Eric, 2026-12-08).
  */
 export const NUMBER_SQUARE_FIT = {
-    /** A square's height may reach this share of its ring's width. */
-    ringShare: 0.2,
+    /**
+     * A square's height may reach this share of its ring's width (a quarter:
+     * at a fifth, squares in tall, wide cells stayed needlessly small; Eric,
+     * 2026-12-08). The title clearance below still keeps it off the titles.
+     */
+    ringShare: 0.25,
     /** Never more than this times today's size. */
-    maxScale: 2,
+    maxScale: 1.5,
+    /**
+     * Sizes come in steps of this much (1×, 1.25×, 1.5×), so a ring shows at
+     * most three sizes rather than a slightly different one per square.
+     */
+    step: 0.25,
     /** Neighbouring squares on a ring keep this share of the arc between them. */
     arcShare: 0.9,
     /**
@@ -63,16 +74,20 @@ export interface NumberSquareFitInput {
 }
 
 /**
- * One scale per ring band: the smallest of
+ * One scale per square: each square grows as far as its own room allows, so a
+ * thin slice somewhere on the ring no longer holds every square on that ring
+ * at today's size (Eric, 2026-12-08). The scale is the smallest of
  * - the ring-share limit (square height vs ring width),
- * - the room beside its nearest neighbour on the ring (the square is
- *   axis-aligned, so its reach along the ring is up to half its diagonal),
- * - the room short of a mark at the middle of the scene's cell (midMarkHalf),
  * - the room between the square and the scene title band (`titleClearance`
  *   from the ring's outer edge, so the square never reaches the titles),
+ * - for each of the two arcs to its neighbours on the ring: half that arc's
+ *   arcShare (each neighbour owns its own half, so two squares never touch),
+ *   and the room short of a mark at the arc's middle (midMarkHalf); the square
+ *   is axis-aligned, so its reach along the ring is up to half its diagonal,
  * - maxScale,
- * and never below 1. A square with a non-finite position or size stays at 1
- * and is left out of its ring's fit. Returns one scale per input, in input order.
+ * rounded down to a whole step and never below 1. A square with a non-finite
+ * position or size stays at 1 and is left out of its ring's fit. Returns one
+ * scale per input, in input order.
  */
 export function fitNumberSquareScales(squares: NumberSquareFitInput[], titleClearance: number): number[] {
     const byRing = new Map<number, number[]>();
@@ -87,31 +102,35 @@ export function fitNumberSquareScales(squares: NumberSquareFitInput[], titleClea
     const scales = new Array<number>(squares.length).fill(1);
     const halfDiagonal = (sq: NumberSquareFitInput) => Math.hypot(sq.width, sq.height) / 2;
     const norm = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    const { ringShare, maxScale, step, arcShare, midMarkHalf } = NUMBER_SQUARE_FIT;
 
     byRing.forEach(indices => {
-        const ring = indices.map(i => squares[i]);
-        let scale: number = NUMBER_SQUARE_FIT.maxScale;
-        for (const sq of ring) {
-            scale = Math.min(scale, (NUMBER_SQUARE_FIT.ringShare * sq.ringWidth) / sq.height);
+        const byAngle = [...indices].sort((a, b) => norm(squares[a].angle) - norm(squares[b].angle));
+        const count = byAngle.length;
+        /** Arc from byAngle[k] forward to the next square on the ring. */
+        const arcAfter = (k: number): number => {
+            const p = squares[byAngle[k]];
+            const q = squares[byAngle[(k + 1) % count]];
+            let gap = norm(q.angle) - norm(p.angle);
+            if (k === count - 1) gap += 2 * Math.PI;
+            return Math.min(p.radius, q.radius) * gap;
+        };
+        byAngle.forEach((index, k) => {
+            const sq = squares[index];
+            const reach = halfDiagonal(sq);
+            let scale: number = maxScale;
+            scale = Math.min(scale, (ringShare * sq.ringWidth) / sq.height);
             const radialRoom = sq.ringInner + sq.ringWidth - titleClearance - sq.radius;
-            scale = Math.min(scale, radialRoom / halfDiagonal(sq));
-        }
-        const byAngle = [...ring].sort((p, q) => norm(p.angle) - norm(q.angle));
-        if (byAngle.length > 1) {
-            for (let i = 0; i < byAngle.length; i++) {
-                const p = byAngle[i];
-                const q = byAngle[(i + 1) % byAngle.length];
-                let gap = norm(q.angle) - norm(p.angle);
-                if (i === byAngle.length - 1) gap += 2 * Math.PI;
-                const arc = Math.min(p.radius, q.radius) * gap;
-                scale = Math.min(scale, (NUMBER_SQUARE_FIT.arcShare * arc) / (halfDiagonal(p) + halfDiagonal(q)));
-                // Both squares bounding p's cell stop short of its middle.
-                const halfCell = arc / 2 - NUMBER_SQUARE_FIT.midMarkHalf;
-                scale = Math.min(scale, halfCell / Math.max(halfDiagonal(p), halfDiagonal(q)));
+            scale = Math.min(scale, radialRoom / reach);
+            if (count > 1) {
+                for (const arc of [arcAfter(k), arcAfter((k - 1 + count) % count)]) {
+                    scale = Math.min(scale, (arcShare * arc) / 2 / reach);
+                    scale = Math.min(scale, (arc / 2 - midMarkHalf) / reach);
+                }
             }
-        }
-        const finalScale = Number.isFinite(scale) ? Math.max(1, scale) : 1;
-        indices.forEach(i => { scales[i] = finalScale; });
+            const stepped = 1 + Math.floor((scale - 1) / step + 1e-9) * step;
+            scales[index] = Number.isFinite(stepped) ? Math.max(1, stepped) : 1;
+        });
     });
     return scales;
 }

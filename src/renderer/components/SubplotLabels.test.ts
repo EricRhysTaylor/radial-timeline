@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { renderSubplotLabels } from './SubplotLabels';
 import type { PluginRendererFacade } from '../../utils/sceneHelpers';
@@ -38,5 +40,14 @@ describe('renderSubplotLabels', () => {
         const svg = render(['Main Plot', 'Backdrop', 'Suitors']);
         expect(svg).not.toContain('data-subplot-name="Backdrop"');
         expect(svg).toContain('data-subplot-index="2" data-subplot-name="Suitors" data-ring="0" data-subplot-color="var(--rt-subplot-colors-1)"');
+    });
+
+    it('paints the headlines over the scene fill and under the number squares and scene titles', () => {
+        // Eric, 2026-12-08: the large ring names covered the squares and their numbers.
+        const source = readFileSync(fileURLToPath(new URL('../TimelineRenderer.ts', import.meta.url)), 'utf8');
+        const headlines = source.indexOf('svg += renderSubplotLabels(');
+        expect(headlines).toBeGreaterThan(source.indexOf('svg += renderRings(ringRenderContext)'));
+        expect(headlines).toBeLessThan(source.indexOf('svg += renderNumberSquares(numberSquareContext)'));
+        expect(headlines).toBeLessThan(source.indexOf('<g class="ert-scene-foreground">'));
     });
 });

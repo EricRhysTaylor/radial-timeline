@@ -19,6 +19,10 @@ function button(parent: HTMLElement, text: string, act: () => void): HTMLButtonE
     return el;
 }
 
+function markerGlyph(parent: HTMLElement, icon: string): void {
+    setIcon(parent.createSpan({ cls: 'ert-marker-glyph', attr: { 'aria-hidden': 'true' } }), icon);
+}
+
 function iconButton(
     parent: HTMLElement, icon: string, label: string, act: (control: HTMLButtonElement) => void,
 ): HTMLButtonElement {
@@ -285,16 +289,27 @@ export class MarkersView extends ItemView {
     ): void {
         const card = parent.createEl('article', { cls: 'ert-marker-entry' });
         const title = card.createDiv({ cls: 'ert-marker-entry-heading' });
-        title.createEl('h3', { text: marker.note, cls: 'ert-marker-note' });
+        const note = title.createEl('h3', { cls: 'ert-marker-note' });
+        markerGlyph(note, 'bookmark');
+        note.createSpan({ text: marker.note });
         if (marker.anchor) card.createEl('blockquote', { text: marker.anchor.excerpt, cls: 'ert-marker-quote' });
-        const endpoints = card.createEl('dl', { cls: 'ert-marker-endpoints' });
-        endpoints.createEl('dt', { text: t('markers.source') });
-        const origin = endpoints.createEl('dd');
+
+        const route = card.createDiv({ cls: 'ert-marker-route' });
+        route.toggleClass('is-unlinked', !marker.linkedSceneId);
+        const endpoints = route.createEl('dl', { cls: 'ert-marker-endpoints' });
+        const sourceRow = endpoints.createDiv({ cls: 'ert-marker-endpoint' });
+        const sourceLabel = sourceRow.createEl('dt');
+        markerGlyph(sourceLabel, 'map-pin');
+        sourceLabel.createSpan({ text: t('markers.source') });
+        const origin = sourceRow.createEl('dd');
         if (source) this.sceneLink(origin, source, marker);
         else origin.setText(t('markers.missing'));
         if (marker.linkedSceneId) {
-            endpoints.createEl('dt', { text: t('markers.linkedShort') });
-            const destination = endpoints.createEl('dd');
+            const linkedRow = endpoints.createDiv({ cls: 'ert-marker-endpoint' });
+            const linkedLabel = linkedRow.createEl('dt');
+            markerGlyph(linkedLabel, 'link-2');
+            linkedLabel.createSpan({ text: t('markers.linkedShort') });
+            const destination = linkedRow.createEl('dd');
             if (linked) this.sceneLink(destination, linked);
             else destination.setText(t('markers.missing'));
         }
@@ -334,7 +349,11 @@ export class MarkersView extends ItemView {
             }, t(asSource ? 'markers.reattach' : 'markers.link')).open();
         };
         if (!source) button(quickActions, t('markers.reattach'), () => pick(true)).addClass('ert-marker-text-action');
-        if (!marker.linkedSceneId) button(quickActions, t('markers.linkAction'), () => pick(false)).addClass('ert-marker-text-action');
+        if (!marker.linkedSceneId) {
+            const pending = route.createDiv({ cls: 'ert-marker-link-action' });
+            markerGlyph(pending, 'link-2');
+            button(pending, t('markers.linkAction'), () => pick(false)).addClass('ert-marker-text-action');
+        }
         menuButton(title, t('markers.markerActions'), menu => {
             menu.addItem(item => item.setTitle(t('markers.edit')).setIcon('pencil').onClick(() => {
                 new MarkerNoteModal(this.app, marker.note, note => this.perform(this.store.update(marker, { note }))).open();

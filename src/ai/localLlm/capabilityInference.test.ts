@@ -23,7 +23,7 @@ describe('inferLocalLlmCapability', () => {
         const assessment = inferLocalLlmCapability({ modelId: 'gpt-oss:20b', listed });
         expect(assessment.tier).toBe(3);
         expect(assessment.explanation).toContain("Radial Timeline's model list");
-        expect(assessment.explanation).toContain('Not yet tested by us');
+        expect(assessment.explanation).toContain('Untested by Radial Timeline');
     });
 
     it('looks the model up in the list when the caller does not, so onboarding and Settings agree', () => {

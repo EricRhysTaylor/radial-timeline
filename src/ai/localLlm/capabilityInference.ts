@@ -128,7 +128,7 @@ function buildValidatedExplanation(
 function buildListedExplanation(entry: LocalModelEntry): string {
     return entry.evidence === 'tested' && entry.testedOn
         ? `From Radial Timeline's model list (${entry.name}). Tested by Radial Timeline: ${entry.testedOn}.`
-        : `From Radial Timeline's model list (${entry.name}). Not yet tested by us.`;
+        : `From Radial Timeline's model list (${entry.name}). Untested by Radial Timeline.`;
 }
 
 export function inferLocalLlmCapability(input: InferLocalLlmCapabilityInput): LocalLlmCapabilityAssessment {

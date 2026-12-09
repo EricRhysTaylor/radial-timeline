@@ -77,7 +77,7 @@ One file, the single source of truth for local recommendations. Schema-stamped (
 Rules:
 
 - **`evidence: "tested"`** only after a certification run on *The Tidewater Ledger* (see §5). Everything else is `"researched"`, and the panel says so in plain words.
-- **Origin is a fact, never a rating.** `developerCountry` is where the developer has its headquarters. It is shown next to the licence, in the same plain style. No icons, colours or warnings attach to any country.
+- **Origin is a fact, never a rating.** `developerCountry` is where the developer has its headquarters. It is shown next to the licence, in the same plain style. No warning attaches to any country. Since 2026-12-08 the **Developer country** filter shows each country as a tile with its map and a muted wash of its flag colours (Eric chose this from mockups). Every country gets the same tile, the same size of map and the same strength of colour.
 - **Fine-tunes record both.** A US company's fine-tune of a Chinese base model has `developerCountry: "US"` and `baseCountry: "CN"`. The filter looks at both (see §3).
 - The list replaces the name-size guess for any installed model it recognises. `capabilityInference.ts` keeps the guess only for models the list doesn't know.
 
@@ -88,7 +88,7 @@ A new panel in Settings → AI → Local LLM, above **Load Models**.
 1. **Your computer's memory**: pre-filled on a Mac with Apple silicon from `os.totalmem()` (unified memory is what the model uses). On Windows and Linux the author picks it, because the graphics card's memory matters more than the system's. Choices: 32, 64, 128, 256, 512 GB. A computer below 32 GB shows the 32 GB picks with a note that Summary is the realistic feature.
 2. Two or three model cards for that size. Each card shows:
    - the name and a one-line "best for" (for example "All features, including Inquiry");
-   - **Tested by Radial Timeline** or **Not yet tested by us**;
+   - **Tested by Radial Timeline** or **Untested by Radial Timeline**;
    - memory needed, context length, developer and country, licence;
    - a **Copy** button for the download command (`ollama pull qwen3-next:80b`) or the LM Studio search name;
    - **Installed** when **Load Models** found it.
@@ -100,7 +100,7 @@ When the author's installed model matches a list entry, its pill in **Load Model
 
 The diplomatic version: a neutral filter that lists every country present in the list, with no country singled out.
 
-- Setting name: **Developer country**. Options: **All countries** (default) or a checklist of the countries in the list (United States, China, France, Canada, …), each with a model count.
+- Setting name: **Developer country**. Options: **All countries** (default) or a tile for each country in the list (China, France, United States, …), each with a model count, plus **Select all** and **Select none**.
 - It filters the **Recommended models** panel.
 - An installed model from a hidden country still appears in **Load Models** and still runs. Its pill gets a plain note, "Outside your Developer country filter". The author chose to install it; the plugin doesn't overrule that. (Open question 3 asks whether a publisher-style hard block is wanted.)
 - The filter checks both the developer's country and the base weights' country, so a fine-tune can't slip past a rule.
@@ -131,7 +131,7 @@ Generated from `local-models.json` by a script, so the page and the panel can't 
 
 `npm run certify:features` and `smoke-model` support only cloud providers today. Add `RT_CERT_PROVIDER=ollama` (Ollama or LM Studio on `localhost`), so a model on the Mac Studio can run the same Tidewater Ledger certification and earn `evidence: "tested"`.
 
-What we can test: models that fit in 64 GB (the Mac Studio). Larger tiers stay **Not yet tested by us** unless someone with that hardware runs the certification. A tester's report could be accepted later; not part of this plan.
+What we can test: models that fit in 64 GB (the Mac Studio). Larger tiers stay **Untested by Radial Timeline** unless someone with that hardware runs the certification. A tester's report could be accepted later; not part of this plan.
 
 ## 6. The weekly Models scan watches local models too
 
@@ -191,5 +191,5 @@ Recorded in `Command Center/Decisions/2026-12-06 Local model list, memory tiers 
 
 1. **Filter:** the neutral **Developer country** checklist, every country shown at first. No China-specific switch.
 2. **Installed model from a hidden country:** a plain note on its pill; it still runs.
-3. **Untested picks:** shown, labelled **Not yet tested by us**.
+3. **Untested picks:** shown, labelled **Untested by Radial Timeline**.
 4. **First build:** steps 1–3 as one plugin release, after PR #103 merges.

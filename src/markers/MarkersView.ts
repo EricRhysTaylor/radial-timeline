@@ -1,10 +1,10 @@
-import { App, FuzzySuggestModal, ItemView, MarkdownView, Modal, normalizePath, Notice, TFile, WorkspaceLeaf } from 'obsidian';
+import { App, FuzzySuggestModal, ItemView, Keymap, MarkdownView, Menu, Modal, normalizePath, Notice, setIcon, TFile, WorkspaceLeaf } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { sanitizeFileName } from '../onboarding/paths';
 import { liveSceneSource } from '../sceneTime/SceneTimePopover';
 import { getActiveBook } from '../utils/books';
-import { setAccessibleLabel } from '../utils/domTooltip';
+import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { openOrRevealFile, type OpenMatchHighlight } from '../utils/fileUtils';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { MarkerStore } from './MarkerStore';
@@ -17,6 +17,41 @@ function button(parent: HTMLElement, text: string, act: () => void): HTMLButtonE
     const el = parent.createEl('button', { text, attr: { type: 'button' } });
     el.onClickEvent(act);
     return el;
+}
+
+function iconButton(
+    parent: HTMLElement, icon: string, label: string, act: (control: HTMLButtonElement) => void,
+): HTMLButtonElement {
+    const control = parent.createEl('button', { cls: 'ert-marker-icon-button', attr: { type: 'button' } });
+    setIcon(control, icon);
+    setAccessibleLabel(control, label);
+    setTooltip(control, label);
+    control.onClickEvent(() => act(control));
+    return control;
+}
+
+function menuButton(parent: HTMLElement, label: string, build: (menu: Menu) => void): void {
+    const control = iconButton(parent, 'more-horizontal', label, trigger => {
+        const menu = new Menu().setUseNativeMenu(false);
+        build(menu);
+        const doc = trigger.ownerDocument;
+        const win = doc.defaultView;
+        let usedPointer = false;
+        if (win) menu.registerDomEvent(win, 'pointerdown', () => { usedPointer = true; }, true);
+        trigger.setAttribute('aria-expanded', 'true');
+        menu.onHide(() => {
+            trigger.setAttribute('aria-expanded', 'false');
+            if (!usedPointer) win?.requestAnimationFrame(() => {
+                if (trigger.isConnected && !doc.activeElement?.closest('.modal-container, .prompt, .menu')) {
+                    trigger.focus({ preventScroll: true });
+                }
+            });
+        });
+        const rect = trigger.getBoundingClientRect();
+        menu.showAtPosition({ x: rect.right, y: rect.bottom, left: true }, doc);
+    });
+    control.setAttribute('aria-haspopup', 'menu');
+    control.setAttribute('aria-expanded', 'false');
 }
 
 export class MarkerNoteModal extends Modal {
@@ -139,30 +174,38 @@ export class MarkersView extends ItemView {
         };
         markers.sort((a, b) => order(a) - order(b) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 
-        body.createEl('h4', { text: book?.title || t('markers.title') });
+        const header = body.createEl('header', { cls: 'ert-marker-header' });
+        const title = header.createDiv({ cls: 'ert-marker-heading' });
+        title.createEl('h2', { text: t('markers.title') });
+        if (book?.title) title.createEl('p', { text: book.title, cls: 'ert-marker-book' });
+        const tools = header.createDiv({ cls: 'ert-marker-tools' });
+        iconButton(tools, 'plus', t('markers.add'), () => { if (current) this.add(current); })
+            .disabled = currentNote?.kind !== 'Scene';
+        menuButton(tools, t('markers.options'), menu => {
+            menu.addItem(item => item.setTitle(t('markers.export')).setIcon('download')
+                .setDisabled(!markers.length).onClick(() => {
+                    const bookTitle = book?.title || t('markers.title');
+                    const stem = sanitizeFileName(bookTitle).slice(0, 100) || t('markers.title');
+                    const snapshot = formatMarkerExport(bookTitle, t('markers.snapshot'), t('markers.linked'),
+                        markers.map(marker => ({
+                            marker, source: this.label(sceneFor(marker.sourceSceneId)),
+                            linked: marker.linkedSceneId ? this.label(sceneFor(marker.linkedSceneId)) : undefined,
+                        })));
+                    this.perform(this.store.export(stem + ' - Markers', snapshot)
+                        .then(file => new Notice(t('markers.exported', { path: file.path }))));
+                }));
+        });
         this.renderRecovery(body, folder);
         if (this.store.errorCount()) body.createEl('p', { text: t('markers.filesSkipped', { count: this.store.errorCount() }), cls: 'ert-marker-muted' });
-        const toolbar = body.createDiv({ cls: 'ert-marker-actions' });
-        button(toolbar, t('markers.addSidebar'), () => { if (current) this.add(current); }).disabled = currentNote?.kind !== 'Scene';
-        button(toolbar, t('markers.export'), () => {
-            if (!book) return;
-            const title = sanitizeFileName(book.title).slice(0, 100) || t('markers.title');
-            const source = formatMarkerExport(book.title || t('markers.title'), t('markers.snapshot'), t('markers.linked'),
-                markers.map(marker => ({
-                    marker, source: this.label(sceneFor(marker.sourceSceneId)),
-                    linked: marker.linkedSceneId ? this.label(sceneFor(marker.linkedSceneId)) : undefined,
-                })));
-            this.perform(this.store.export(title + ' - Markers', source)
-                .then(file => new Notice(t('markers.exported', { path: file.path }))));
-        }).disabled = !markers.length;
 
-        const scopes = body.createDiv({ cls: 'ert-marker-actions' });
+        const scopes = setAccessibleLabel(body.createDiv({ cls: 'ert-marker-scopes', attr: { role: 'group' } }), t('markers.scopeLabel'));
         for (const scope of ['scene', 'book'] as const) {
             const control = button(scopes, t(scope === 'scene' ? 'markers.thisScene' : 'markers.wholeBook'), () => {
                 this.filter = scope;
                 this.render();
                 this.contentEl.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
             });
+            control.addClass('ert-marker-scope');
             control.setAttribute('aria-pressed', String(scope === this.filter));
         }
 
@@ -177,16 +220,19 @@ export class MarkersView extends ItemView {
         const failures = this.store.failures();
         if (!this.showingRecovery && !failures.some(marker => marker.bookFolder === folder)) return;
         for (const failed of failures) {
-            const bar = parent.createDiv({ cls: 'ert-marker-card', attr: { role: 'status' } });
+            const bar = parent.createDiv({ cls: 'ert-marker-recovery', attr: { role: 'status' } });
             bar.createEl('p', { text: t('markers.unsaved'), cls: 'ert-marker-muted' });
             bar.createEl('p', { text: failed.note });
             const actions = bar.createDiv({ cls: 'ert-marker-actions' });
-            button(actions, t('markers.retry'), () => this.perform(this.store.retry(failed)));
-            button(actions, t('markers.edit'), () => new MarkerNoteModal(this.app, failed.note,
-                note => this.store.editFailure(failed, note)).open());
-            button(actions, t('markers.copy'), () => {
-                const clipboard = parent.ownerDocument.defaultView?.navigator.clipboard;
-                if (clipboard) this.perform(clipboard.writeText(failed.note).then(() => new Notice(t('markers.copied'))));
+            button(actions, t('markers.retry'), () => this.perform(this.store.retry(failed))).addClass('ert-marker-text-action');
+            menuButton(actions, t('markers.recoveryActions'), menu => {
+                menu.addItem(item => item.setTitle(t('markers.edit')).setIcon('pencil').onClick(() => {
+                    new MarkerNoteModal(this.app, failed.note, note => this.store.editFailure(failed, note)).open();
+                }));
+                menu.addItem(item => item.setTitle(t('markers.copy')).setIcon('copy').onClick(() => {
+                    const clipboard = parent.ownerDocument.defaultView?.navigator.clipboard;
+                    if (clipboard) this.perform(clipboard.writeText(failed.note).then(() => new Notice(t('markers.copied'))));
+                }));
             });
         }
     }
@@ -207,32 +253,55 @@ export class MarkersView extends ItemView {
         return { content: source, matches: [[range[0] + offset, range[1] + offset]] };
     }
 
+    private sceneLink(
+        parent: HTMLElement, scene: MarkerScene, sourceMarker?: ManuscriptMarker,
+    ): void {
+        const { file } = scene;
+        const link = parent.createEl('a', {
+            cls: 'internal-link ert-marker-scene-link', text: this.label(scene), // SAFE: Obsidian's native internal-link class.
+            attr: { href: file.path, 'data-href': file.path },
+        });
+        const follow = async (event: MouseEvent) => {
+            const newLeaf = Keymap.isModEvent(event);
+            const highlight = sourceMarker ? await this.highlight(sourceMarker, file).catch(() => undefined) : undefined;
+            if (!newLeaf) {
+                await openOrRevealFile(this.app, file, false, highlight);
+                return;
+            }
+            await this.app.workspace.openLinkText(file.path, '', newLeaf, highlight ? { eState: { match: highlight } } : undefined);
+        };
+        const activate = (event: MouseEvent) => {
+            event.preventDefault();
+            event.stopPropagation();
+            this.perform(follow(event));
+        };
+        link.onclick = activate;
+        link.onauxclick = event => { if (event.button === 1) activate(event); };
+    }
+
     private renderMarker(
         parent: HTMLElement, marker: ManuscriptMarker, source: MarkerScene | undefined,
         linked: MarkerScene | undefined, notes: MarkerScene[],
     ): void {
-        const card = parent.createDiv({ cls: 'ert-marker-card' });
-        card.createEl('p', { text: marker.note, cls: 'ert-marker-note' });
-        const endpoints = card.createDiv({ cls: 'ert-marker-endpoints' });
+        const card = parent.createEl('article', { cls: 'ert-marker-entry' });
+        const title = card.createDiv({ cls: 'ert-marker-entry-heading' });
+        title.createEl('h3', { text: marker.note, cls: 'ert-marker-note' });
+        if (marker.anchor) card.createEl('blockquote', { text: marker.anchor.excerpt, cls: 'ert-marker-quote' });
+        const endpoints = card.createEl('dl', { cls: 'ert-marker-endpoints' });
+        endpoints.createEl('dt', { text: t('markers.source') });
+        const origin = endpoints.createEl('dd');
+        if (source) this.sceneLink(origin, source, marker);
+        else origin.setText(t('markers.missing'));
+        if (marker.linkedSceneId) {
+            endpoints.createEl('dt', { text: t('markers.linkedShort') });
+            const destination = endpoints.createEl('dd');
+            if (linked) this.sceneLink(destination, linked);
+            else destination.setText(t('markers.missing'));
+        }
+
         const detached = card.createEl('p', { text: t('markers.detached'), cls: 'ert-marker-muted' });
         detached.hidden = true;
-        const jump = async (file: TFile) => {
-            let highlight: OpenMatchHighlight | undefined;
-            try { highlight = await this.highlight(marker, file); } catch { /* The file open will report an error if it is unavailable. */ }
-            if (marker.anchor) detached.hidden = !!highlight;
-            await openOrRevealFile(this.app, file, false, highlight);
-            if (marker.anchor) reanchor.hidden = !!highlight;
-        };
-        endpoints.createSpan({ text: t('markers.source'), cls: 'ert-marker-muted' });
-        if (source) button(endpoints, this.label(source), () => this.perform(jump(source.file)));
-        else endpoints.createSpan({ text: t('markers.missing'), cls: 'ert-marker-muted' });
-        if (marker.linkedSceneId) {
-            endpoints.createSpan({ text: t('markers.linked'), cls: 'ert-marker-muted' });
-            if (linked) button(endpoints, this.label(linked), () => this.perform(openOrRevealFile(this.app, linked.file)));
-            else endpoints.createSpan({ text: t('markers.missing'), cls: 'ert-marker-muted' });
-        }
-        if (marker.anchor) card.createEl('blockquote', { text: marker.anchor.excerpt, cls: 'ert-marker-quote' });
-        const quickActions = card.createDiv({ cls: 'ert-marker-actions' });
+        const quickActions = card.createDiv({ cls: 'ert-marker-quick-actions' });
         const reanchor = button(quickActions, t('markers.reanchor'), () => {
             const editor = this.app.workspace.activeEditor;
             let anchor = source && editor?.file === source.file && editor.editor ? selectedPassage(editor.editor) : undefined;
@@ -244,6 +313,7 @@ export class MarkersView extends ItemView {
             if (anchor) this.perform(this.store.update(marker, { anchor }));
             else new Notice(t('markers.selectToReanchor'));
         });
+        reanchor.addClass('ert-marker-text-action');
         reanchor.hidden = true;
         if (source && marker.anchor) {
             void this.highlight(marker, source.file).then(highlight => {
@@ -263,22 +333,27 @@ export class MarkersView extends ItemView {
                 this.perform(this.store.update(marker, changes));
             }, t(asSource ? 'markers.reattach' : 'markers.link')).open();
         };
-        if (!source) button(quickActions, t('markers.reattach'), () => pick(true));
-        if (!marker.linkedSceneId) button(quickActions, t('markers.link'), () => pick(false));
-        const details = card.createEl('details', { cls: 'ert-marker-more' });
-        details.createEl('summary', { text: t('markers.more') });
-        const actions = details.createDiv({ cls: 'ert-marker-actions' });
-        if (marker.linkedSceneId) button(actions, t('markers.changeLink'), () => pick(false));
-        if (marker.linkedSceneId) button(actions, t('markers.unlink'), () => this.perform(this.store.update(marker, { linkedSceneId: null })));
-        button(actions, t('markers.edit'), () => new MarkerNoteModal(this.app, marker.note,
-            note => this.perform(this.store.update(marker, { note }))).open());
-        button(actions, t('markers.delete'), () => {
-            const confirm = new Modal(this.app).setTitle(t('markers.delete'));
-            confirm.contentEl.createEl('p', { text: marker.note });
-            const controls = confirm.contentEl.createDiv({ cls: 'ert-marker-actions' });
-            button(controls, t('markers.cancel'), () => confirm.close());
-            button(controls, t('markers.delete'), () => { confirm.close(); this.perform(this.store.delete(marker)); });
-            confirm.open();
+        if (!source) button(quickActions, t('markers.reattach'), () => pick(true)).addClass('ert-marker-text-action');
+        if (!marker.linkedSceneId) button(quickActions, t('markers.linkAction'), () => pick(false)).addClass('ert-marker-text-action');
+        menuButton(title, t('markers.markerActions'), menu => {
+            menu.addItem(item => item.setTitle(t('markers.edit')).setIcon('pencil').onClick(() => {
+                new MarkerNoteModal(this.app, marker.note, note => this.perform(this.store.update(marker, { note }))).open();
+            }));
+            if (marker.linkedSceneId) {
+                menu.addItem(item => item.setTitle(t('markers.changeLink')).setIcon('link').onClick(() => pick(false)));
+                menu.addItem(item => item.setTitle(t('markers.unlink')).setIcon('unlink').onClick(() => {
+                    this.perform(this.store.update(marker, { linkedSceneId: null }));
+                }));
+            }
+            menu.addSeparator();
+            menu.addItem(item => item.setTitle(t('markers.delete')).setIcon('trash-2').setWarning(true).onClick(() => {
+                const confirm = new Modal(this.app).setTitle(t('markers.delete'));
+                confirm.contentEl.createEl('p', { text: marker.note });
+                const controls = confirm.contentEl.createDiv({ cls: 'ert-marker-actions' });
+                button(controls, t('markers.cancel'), () => confirm.close());
+                button(controls, t('markers.delete'), () => { confirm.close(); this.perform(this.store.delete(marker)); });
+                confirm.open();
+            }));
         });
     }
 }

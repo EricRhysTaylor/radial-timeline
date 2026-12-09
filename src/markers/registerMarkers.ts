@@ -11,7 +11,7 @@ import { describeError, findEditorView, markerScene, resolveCapture, selectedPas
 export function registerMarkers(plugin: RadialTimelinePlugin): void {
     const { workspace } = plugin.app;
     const open = async (recovery = false) => {
-        const leaf = await workspace.ensureSideLeaf(MARKERS_VIEW_TYPE, 'right', { reveal: true });
+        const leaf = await workspace.ensureSideLeaf(MARKERS_VIEW_TYPE, 'right', { reveal: true, split: false });
         if (recovery && leaf.view instanceof MarkersView) leaf.view.revealRecovery();
     };
     let recoveryNotice: Notice | undefined;

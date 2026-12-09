@@ -14,6 +14,7 @@ export function registerMarkers(plugin: RadialTimelinePlugin): void {
         const leaf = await workspace.ensureSideLeaf(MARKERS_VIEW_TYPE, 'right', { reveal: true, split: false });
         if (recovery && leaf.view instanceof MarkersView) leaf.view.revealRecovery();
     };
+    const openMarkers = () => { void open().catch(error => new Notice(describeError(error))); };
     let recoveryNotice: Notice | undefined;
     const store = plugin.addChild(new MarkerStore(plugin.app, () => {
         recoveryNotice?.hide();
@@ -64,6 +65,8 @@ export function registerMarkers(plugin: RadialTimelinePlugin): void {
         const label = editor.somethingSelected() ? t('markers.markSelection') : t('markers.add');
         menu.addItem(item => item.setTitle(logoMenuTitle(plugin.app, label)).setSection('radial-timeline').setIcon('bookmark')
             .onClick(() => capture(file, editor)));
+        menu.addItem(item => item.setTitle(logoMenuTitle(plugin.app, t('markers.open'))).setSection('radial-timeline').setIcon('panel-right-open')
+            .onClick(openMarkers));
     }));
     plugin.addCommand({
         id: 'add-marker', name: t('markers.add'),
@@ -75,6 +78,6 @@ export function registerMarkers(plugin: RadialTimelinePlugin): void {
     });
     plugin.addCommand({
         id: 'open-markers', name: t('markers.open'),
-        callback: () => { void open().catch(error => new Notice(describeError(error))); },
+        callback: openMarkers,
     });
 }

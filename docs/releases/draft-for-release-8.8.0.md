@@ -12,7 +12,7 @@ This release gives Inquiry a clearer desktop workspace and lets you choose what 
 
 - **Recommended local models:** Open **Settings → AI → Recommended models** to see models that fit your computer’s memory, with the ones you have already installed marked. The new **Developer country** tiles let you filter the list, the **Copy** pills give you commands or search terms in one click, and tested models show when Radial Timeline last checked them.
 
-<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/b8a2ab74024918c9292a29dcaed64fd3b637313a/wiki/images/release-8-8-local-models.webp" alt="Recommended models with the United States country tile switched off, Copy pills for both download tools, and Qwen3-Next marked Last tested: Jul 2026" width="708"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/fcabcc29cc687536981893e1169cd48411c7fab7/wiki/images/release-8-8-local-models.webp" alt="Recommended models with the United States country tile switched off, Copy pills for both download tools, and Qwen3-Next marked Last tested: Jul 2026" width="708"></p>
 
 ## Fixes
 

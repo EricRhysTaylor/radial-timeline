@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
-import { capturePassage, formatMarkerExport, locatePassage, ManuscriptMarker, readMarker, rebaseFolder } from './model';
+import { capturePassage, formatMarkerExport, locatePassage, ManuscriptMarker, readMarker } from './model';
+import { rebaseVaultPath } from '../utils/pathScope';
 import { resolveCapture } from './sceneContext';
 
 const now = '2026-12-08T12:00:00.000Z';
@@ -19,6 +20,16 @@ describe('manuscript marker passages', () => {
         expect(anchor.excerpt).toBe('the key');
         expect(locatePassage(added + body, anchor)).toEqual([added.length + from, added.length + from + 7]);
         expect(locatePassage(body.replace('the key in a broken lock', 'a new key in a broken lock'), anchor)).toBeNull();
+    });
+
+    it('maps a selection back to its original offsets after an LF to CRLF change', () => {
+        const body = 'After lunch.\nShe finds\nthe key\nunder a plate.';
+        const start = body.indexOf('She finds');
+        const end = body.indexOf('\nunder');
+        const anchor = capturePassage(body, start, end)!;
+        const crlf = body.replace(/\n/g, '\r\n');
+        const result = locatePassage(crlf, anchor)!;
+        expect(crlf.slice(...result)).toBe('She finds\r\nthe key');
     });
 
     it('returns no match for repeated passages with identical context', () => {
@@ -52,7 +63,7 @@ describe('manuscript marker identity', () => {
     }
 
     it('uses the edited file’s book instead of the book on the wheel', () => {
-        expect(resolveCapture(setup('scn_test'), file)).toEqual({ bookFolder: 'Books/Second', sourceSceneId: 'scn_test' });
+        expect(resolveCapture(setup('scn_test'), file)).toEqual({ bookId: 'second', bookFolder: 'Books/Second', sourceSceneId: 'scn_test' });
     });
 
     it('rejects a missing ID, an ID shared by a sketch, and overlapping books', () => {
@@ -64,8 +75,8 @@ describe('manuscript marker identity', () => {
 
 describe('portable marker data', () => {
     it('rebases a book when a parent folder moves and leaves similar names alone', () => {
-        expect(rebaseFolder('Books/Second', 'Books', 'Drafts')).toBe('Drafts/Second');
-        expect(rebaseFolder('Books New/Second', 'Books', 'Drafts')).toBe('Books New/Second');
+        expect(rebaseVaultPath('Books/Second', 'Books', 'Drafts')).toBe('Drafts/Second');
+        expect(rebaseVaultPath('Books New/Second', 'Books', 'Drafts')).toBe('Books New/Second');
     });
 
     it('rejects corrupt, misnamed or unsupported records independently', () => {
@@ -84,5 +95,12 @@ describe('portable marker data', () => {
         expect(snapshot).toContain('> The \\*blue\\* key');
         expect(snapshot).toContain('Keep \\[the clue\\] private\\.');
         expect(snapshot).toContain('Linked scene · 10 Reveal');
+    });
+
+    it('escapes Markdown layout, comments, math, and entities in marker notes', () => {
+        const snapshot = formatMarkerExport('A Study', 'Snapshot.', 'Linked scene', [
+            { marker: { ...marker, note: '--- - inspect %%secret%% and $x$ &copy;' }, source: 'Scene' },
+        ]);
+        expect(snapshot).toContain('\\-\\-\\- \\- inspect \\%\\%secret\\%\\% and \\$x\\$ \\&copy\\;');
     });
 });

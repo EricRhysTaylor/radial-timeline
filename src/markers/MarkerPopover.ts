@@ -1,9 +1,10 @@
-import { Component } from 'obsidian';
+import { Component, Notice } from 'obsidian';
 import type { EditorView } from '@codemirror/view';
 import { t } from '../i18n';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { cuePopoverPosition } from '../sceneTime/SceneTimePopover';
 import type { PassageAnchor } from './model';
+import { describeError } from './sceneContext';
 
 export function openMarkerPopover(
     editor: EditorView, anchor: PassageAnchor | undefined, save: (note: string) => void,
@@ -70,8 +71,12 @@ export function openMarkerPopover(
         event.preventDefault();
         const note = input.value.trim();
         if (!note) return;
-        close(true);
-        save(note);
+        try {
+            save(note);
+            close(true);
+        } catch (error) {
+            new Notice(describeError(error));
+        }
     });
     lifetime.registerDomEvent(doc, 'keydown', keydown, true);
     lifetime.registerDomEvent(doc, 'pointerdown', outside, true);

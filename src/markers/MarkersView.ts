@@ -5,7 +5,7 @@ import { sanitizeFileName } from '../onboarding/paths';
 import { liveSceneSource } from '../sceneTime/SceneTimePopover';
 import { getActiveBook } from '../utils/books';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
-import { openOrRevealFile, type OpenMatchHighlight } from '../utils/fileUtils';
+import { openOrRevealFile, revealHighlight, type OpenMatchHighlight } from '../utils/fileUtils';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { MarkerStore } from './MarkerStore';
 import { formatMarkerExport, locatePassage, ManuscriptMarker, uniqueScene } from './model';
@@ -59,19 +59,26 @@ function menuButton(parent: HTMLElement, label: string, build: (menu: Menu) => v
 }
 
 export class MarkerNoteModal extends Modal {
-    constructor(app: App, private note: string, private save: (note: string) => void, private heading = t('markers.edit')) { super(app); }
+    constructor(app: App, private note: string, private save: (note: string) => Promise<void> | void, private heading = t('markers.edit')) { super(app); }
 
     onOpen(): void {
         this.setTitle(this.heading);
         const form = this.contentEl.createEl('form', { cls: 'ert-marker-note-form' });
         const input = setAccessibleLabel(form.createEl('input', { attr: { type: 'text' }, value: this.note }), t('markers.prompt'));
-        form.createEl('button', { text: t('markers.save'), cls: 'ert-marker-submit', attr: { type: 'submit' } });
-        form.onsubmit = event => {
+        const submit = form.createEl('button', { text: t('markers.save'), cls: 'ert-marker-submit', attr: { type: 'submit' } });
+        form.onsubmit = async event => {
             event.preventDefault();
             const note = input.value.trim();
-            if (!note) return;
-            this.close();
-            this.save(note);
+            if (!note || submit.disabled) return;
+            submit.disabled = true;
+            try {
+                await this.save(note);
+                this.close();
+            } catch (error) {
+                new Notice(describeError(error));
+                submit.disabled = false;
+                if (input.isConnected) input.focus();
+            }
         };
         input.focus();
         input.select();
@@ -146,7 +153,7 @@ export class MarkersView extends ItemView {
         if (book && isPathInFolderScope(path, book.sourceFolder)) this.refresh();
     }
 
-    private refresh(): void {
+    refresh(): void {
         window.clearTimeout(this.timer);
         this.timer = window.setTimeout(() => this.render(), 80);
     }
@@ -272,7 +279,12 @@ export class MarkersView extends ItemView {
                 await openOrRevealFile(this.app, file, false, highlight);
                 return;
             }
-            await this.app.workspace.openLinkText(file.path, '', newLeaf, highlight ? { eState: { match: highlight } } : undefined);
+            const workspace = this.app.workspace;
+            const previousView = workspace.getActiveViewOfType(MarkdownView);
+            await workspace.openLinkText(file.path, '', newLeaf, highlight ? { eState: { match: highlight } } : undefined);
+            if (highlight && workspace.getActiveViewOfType(MarkdownView) !== previousView) {
+                await revealHighlight(this.app, file, highlight);
+            }
         };
         const activate = (event: MouseEvent) => {
             event.preventDefault();
@@ -356,7 +368,7 @@ export class MarkersView extends ItemView {
         }
         menuButton(title, t('markers.markerActions'), menu => {
             menu.addItem(item => item.setTitle(t('markers.edit')).setIcon('pencil').onClick(() => {
-                new MarkerNoteModal(this.app, marker.note, note => this.perform(this.store.update(marker, { note }))).open();
+                new MarkerNoteModal(this.app, marker.note, note => this.store.update(marker, { note })).open();
             }));
             if (marker.linkedSceneId) {
                 menu.addItem(item => item.setTitle(t('markers.changeLink')).setIcon('link').onClick(() => pick(false)));

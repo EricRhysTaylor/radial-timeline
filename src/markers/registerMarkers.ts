@@ -35,13 +35,15 @@ export function registerMarkers(plugin: RadialTimelinePlugin): void {
 
     const capture = (file: TFile, editor?: Editor, useSelection = true) => {
         try {
-            const context = resolveCapture(plugin, file);
+            const original = resolveCapture(plugin, file);
             const anchor: PassageAnchor | undefined = editor && useSelection ? selectedPassage(editor) : undefined;
             const cm = editor ? findEditorView(plugin, editor) : null;
             const save = (note: string) => {
+                const { bookId, bookFolder, sourceSceneId } = resolveCapture(plugin, file);
+                if (bookId !== original.bookId || sourceSceneId !== original.sourceSceneId) throw new Error(t('markers.changed'));
                 const now = new Date().toISOString();
                 void store.capture({
-                    schemaVersion: 1, id: createMarkerId(), ...context, linkedSceneId: null, note, anchor,
+                    schemaVersion: 1, id: createMarkerId(), bookFolder, sourceSceneId, linkedSceneId: null, note, anchor,
                     createdAt: now, updatedAt: now,
                 });
             };

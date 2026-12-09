@@ -35,7 +35,7 @@ function fixture(initial: [string, string][] = []) {
     } as unknown as App;
     const store = new MarkerStore(app, () => undefined);
     store.onload();
-    return { create, files, store, handlers };
+    return { create, files, store, handlers, fileFor };
 }
 
 describe('vault marker files', () => {
@@ -62,6 +62,47 @@ describe('vault marker files', () => {
         handlers.get('rename')?.(folder, 'Books');
         await vi.waitFor(() => expect(store.list()[0].bookFolder).toBe('Drafts/First'));
         expect(files.get(bad)).toBe('{broken');
+    });
+
+    it('rebases the latest stored note when it changes outside the vault cache', async () => {
+        const { store, files, handlers } = fixture();
+        await store.capture(marker);
+        const path = MARKERS_FOLDER + '/' + marker.id + '.json';
+        files.set(path, JSON.stringify({ ...marker, note: 'Edited on disk' }));
+
+        const folder = Object.assign(Object.create(TFolder.prototype), { path: 'Drafts' }) as TFolder;
+        handlers.get('rename')?.(folder, 'Books');
+        await vi.waitFor(() => expect(store.list()[0]).toMatchObject({
+            note: 'Edited on disk', bookFolder: 'Drafts/First',
+        }));
+    });
+
+    it('drops queued changes to marker files that move out of the system folder', async () => {
+        const { store, files, handlers, fileFor } = fixture();
+        await store.capture(marker);
+        const path = MARKERS_FOLDER + '/' + marker.id + '.json';
+        const file = fileFor(path);
+        handlers.get('modify')?.(file);
+        file.path = 'Archive/' + file.name;
+        files.set(file.path, files.get(path)!);
+        files.delete(path);
+        handlers.get('rename')?.(file, path);
+
+        const other = { ...marker, id: 'mrk_0123abce' };
+        await store.capture(other);
+        expect(store.list()).toEqual([other]);
+    });
+
+    it('keeps the current folder when saving a failed capture edited before a rename', async () => {
+        const { create, handlers, store } = fixture();
+        create.mockRejectedValueOnce(new Error('disk full'));
+        await store.capture(marker);
+        const folder = Object.assign(Object.create(TFolder.prototype), { path: 'Drafts' }) as TFolder;
+        handlers.get('rename')?.(folder, 'Books');
+        await vi.waitFor(() => expect(store.failures()[0].bookFolder).toBe('Drafts/First'));
+
+        store.editFailure(marker, 'Still remember the key');
+        expect(store.failures()[0]).toMatchObject({ note: 'Still remember the key', bookFolder: 'Drafts/First' });
     });
 
     it('rejects a save using a stale review row when the same marker changed externally', async () => {

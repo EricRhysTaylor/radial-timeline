@@ -1,7 +1,8 @@
 import { App, Component, Notice, TAbstractFile, TFile, TFolder } from 'obsidian';
 import { t } from '../i18n';
+import { rebaseVaultPath } from '../utils/pathScope';
 import { systemFolderPath } from '../utils/systemFolder';
-import { ManuscriptMarker, markerFilePattern, readMarker, rebaseFolder } from './model';
+import { ManuscriptMarker, markerFilePattern, readMarker } from './model';
 
 export const MARKERS_FOLDER = systemFolderPath('Markers');
 
@@ -18,12 +19,14 @@ export class MarkerStore extends Component {
     onload(): void {
         const { vault, workspace } = this.app;
         const sync = (file: TAbstractFile) => {
-            if (file instanceof TFile && this.isMarkerPath(file.path)) void this.run(() => this.refresh(file.path));
+            const path = file.path;
+            if (file instanceof TFile && this.isMarkerPath(path)) void this.run(() => this.refresh(path));
         };
         this.registerEvent(vault.on('create', sync));
         this.registerEvent(vault.on('modify', sync));
         this.registerEvent(vault.on('delete', file => {
-            if (this.isMarkerPath(file.path)) void this.run(() => this.refresh(file.path));
+            const path = file.path;
+            if (this.isMarkerPath(path)) void this.run(() => this.refresh(path));
         }));
         this.registerEvent(vault.on('rename', (file, oldPath) => {
             if (this.isMarkerPath(oldPath)) void this.run(() => this.refresh(oldPath));
@@ -65,7 +68,7 @@ export class MarkerStore extends Component {
     }
 
     private async refresh(path: string, notify = true): Promise<void> {
-        const file = this.app.vault.getFileByPath(path);
+        const file = this.isMarkerPath(path) ? this.app.vault.getFileByPath(path) : null;
         if (!file) {
             this.records.delete(path);
             this.errors.delete(path);
@@ -124,8 +127,9 @@ export class MarkerStore extends Component {
     }
 
     editFailure(marker: ManuscriptMarker, note: string): void {
-        if (this.failed.get(marker.id) !== marker) return;
-        this.failed.set(marker.id, { ...marker, note, updatedAt: new Date().toISOString() });
+        const current = this.failed.get(marker.id);
+        if (!current || current.note !== marker.note) throw new Error(t('markers.changed'));
+        this.failed.set(marker.id, { ...current, note, updatedAt: new Date().toISOString() });
         this.changed();
     }
 
@@ -163,17 +167,26 @@ export class MarkerStore extends Component {
 
     private rebase(oldPath: string, newPath: string): Promise<void> {
         return this.run(async () => {
-            for (const marker of this.list()) {
-                const bookFolder = rebaseFolder(marker.bookFolder, oldPath, newPath);
-                if (bookFolder === marker.bookFolder) continue;
+            for (const file of this.app.vault.getFiles()) {
+                const path = file.path;
+                if (!this.isMarkerPath(path)) continue;
+                await this.refresh(path, false);
+                const marker = this.records.get(path);
+                if (!marker || rebaseVaultPath(marker.bookFolder, oldPath, newPath) === marker.bookFolder) continue;
                 try {
-                    await this.write(marker, { ...marker, bookFolder, updatedAt: new Date().toISOString() });
+                    await this.app.vault.process(file, raw => {
+                        const latest = readMarker(raw, file.name);
+                        const bookFolder = rebaseVaultPath(latest.bookFolder, oldPath, newPath);
+                        if (bookFolder === latest.bookFolder) return raw;
+                        return JSON.stringify({ ...latest, bookFolder, updatedAt: new Date().toISOString() }, null, 2) + '\n';
+                    });
                 } catch {
                     new Notice(t('markers.rebaseFailed'));
                 }
+                await this.refresh(path, false);
             }
             for (const [id, marker] of this.failed) {
-                const bookFolder = rebaseFolder(marker.bookFolder, oldPath, newPath);
+                const bookFolder = rebaseVaultPath(marker.bookFolder, oldPath, newPath);
                 if (bookFolder !== marker.bookFolder) this.failed.set(id, { ...marker, bookFolder });
             }
             this.changed();

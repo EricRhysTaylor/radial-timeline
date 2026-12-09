@@ -39,17 +39,28 @@ export function capturePassage(body: string, from: number, to: number): PassageA
 }
 
 export function locatePassage(body: string, anchor: PassageAnchor): [number, number] | null {
+    const lineBreaks: number[] = [];
+    const text = body.replace(/\r\n/g, (_newline: string, offset: number) => {
+        lineBreaks.push(offset - lineBreaks.length);
+        return '\n';
+    });
+    const excerpt = anchor.excerpt.replace(/\r\n/g, '\n');
+    const prefix = anchor.prefix.replace(/\r\n/g, '\n');
+    const suffix = anchor.suffix.replace(/\r\n/g, '\n');
     let found: [number, number] | null = null;
-    let start = body.indexOf(anchor.excerpt);
+    let start = text.indexOf(excerpt);
     while (start !== -1) {
-        const end = start + anchor.excerpt.length;
-        if (body.slice(0, start).endsWith(anchor.prefix) && body.startsWith(anchor.suffix, end)) {
+        const end = start + excerpt.length;
+        if (text.slice(Math.max(0, start - prefix.length), start) === prefix && text.startsWith(suffix, end)) {
             if (found) return null;
             found = [start, end];
         }
-        start = body.indexOf(anchor.excerpt, start + 1);
+        start = text.indexOf(excerpt, start + 1);
     }
-    return found;
+    if (!found || !lineBreaks.length) return found;
+    // Obsidian's match offsets address the original text, including carriage returns.
+    const originalOffset = (offset: number) => offset + lineBreaks.filter(start => start < offset).length;
+    return [originalOffset(found[0]), originalOffset(found[1])];
 }
 
 export function readMarker(raw: string, fileName: string): ManuscriptMarker {
@@ -72,10 +83,6 @@ export function readMarker(raw: string, fileName: string): ManuscriptMarker {
     return value as ManuscriptMarker;
 }
 
-export function rebaseFolder(folder: string, oldPath: string, newPath: string): string {
-    return folder === oldPath || folder.startsWith(oldPath + '/') ? newPath + folder.slice(oldPath.length) : folder;
-}
-
 export function uniqueScene<T extends { id: string | undefined }>(scenes: readonly T[], id: string): T | undefined {
     const matches = scenes.filter(scene => scene.id === id);
     return matches.length === 1 ? matches[0] : undefined;
@@ -85,7 +92,7 @@ export function formatMarkerExport(
     heading: string, stamp: string, linkedLabel: string,
     rows: { marker: ManuscriptMarker; source: string; linked?: string }[],
 ): string {
-    const escape = (value: string) => value.replace(/[\\`*_{}\[\]()<>#+.!|~]/g, '\\$&');
+    const escape = (value: string) => value.replace(/[!-/:-@[-`{-~]/g, '\\$&');
     const sections = rows.map(({ marker, source, linked }) => [
         '## ' + escape(source),
         marker.anchor?.excerpt.split(/\r?\n/).map(line => '> ' + escape(line)).join('\n'),

@@ -32,15 +32,15 @@ export function bookNotes(plugin: RadialTimelinePlugin, folder: string): MarkerS
         .sort((a, b) => compareManuscriptTitles(a.file.basename, b.file.basename) || a.file.path.localeCompare(b.file.path));
 }
 
-export function resolveCapture(plugin: RadialTimelinePlugin, file: TFile): { bookFolder: string; sourceSceneId: string } {
+export function resolveCapture(plugin: RadialTimelinePlugin, file: TFile): { bookId: string; bookFolder: string; sourceSceneId: string } {
     const books = booksForFile(file.path, plugin.settings.books ?? []);
     if (books.length !== 1) throw new Error(t(books.length ? 'markers.ambiguousBook' : 'markers.noBook'));
     const scene = markerScene(plugin, file);
     if (scene.kind !== 'Scene') throw new Error(t('markers.openScene'));
     if (!scene.id) throw new Error(t('markers.noId'));
     const bookFolder = normalizePath(books[0].sourceFolder);
-    if (!uniqueScene(bookNotes(plugin, bookFolder), scene.id)) throw new Error(t('markers.duplicateId', { id: scene.id }));
-    return { bookFolder, sourceSceneId: scene.id };
+    if (uniqueScene(bookNotes(plugin, bookFolder), scene.id)?.file !== file) throw new Error(t('markers.duplicateId', { id: scene.id }));
+    return { bookId: books[0].id, bookFolder, sourceSceneId: scene.id };
 }
 
 export function proseBody(source: string): string {

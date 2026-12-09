@@ -20,3 +20,8 @@ export function isPathInExplicitFolderScope(path: string, folderPath: string): b
  * IMPORTANT: this is now strict. Empty folder path is NOT in scope.
  */
 export const isPathInFolderScope = isPathInExplicitFolderScope;
+
+/** Rebase a vault path when its folder or an ancestor moves. */
+export function rebaseVaultPath(path: string, oldPath: string, newPath: string): string {
+    return path === oldPath || path.startsWith(oldPath + '/') ? newPath + path.slice(oldPath.length) : path;
+}

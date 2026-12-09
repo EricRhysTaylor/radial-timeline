@@ -1,0 +1,80 @@
+import { Editor, MarkdownView, Notice, TFile } from 'obsidian';
+import type RadialTimelinePlugin from '../main';
+import { t } from '../i18n';
+import { logoMenuTitle } from '../utils/nativeMenus';
+import { MarkerStore } from './MarkerStore';
+import { openMarkerPopover } from './MarkerPopover';
+import { MARKERS_VIEW_TYPE, MarkerNoteModal, MarkersView } from './MarkersView';
+import { createMarkerId, PassageAnchor } from './model';
+import { describeError, findEditorView, markerScene, resolveCapture, selectedPassage } from './sceneContext';
+
+export function registerMarkers(plugin: RadialTimelinePlugin): void {
+    const { workspace } = plugin.app;
+    const open = async (recovery = false) => {
+        const leaf = await workspace.ensureSideLeaf(MARKERS_VIEW_TYPE, 'right', { reveal: true });
+        if (recovery && leaf.view instanceof MarkersView) leaf.view.revealRecovery();
+    };
+    let recoveryNotice: Notice | undefined;
+    const store = plugin.addChild(new MarkerStore(plugin.app, () => {
+        recoveryNotice?.hide();
+        const notice = new Notice(t('markers.saveFailed'), 0);
+        recoveryNotice = notice;
+        const button = notice.messageEl.createEl('button', { text: t('markers.open') });
+        button.onClickEvent(event => {
+            event.stopPropagation();
+            notice.hide();
+            void open(true).catch(error => new Notice(describeError(error)));
+        });
+    }));
+    plugin.register(() => recoveryNotice?.hide());
+    plugin.register(store.subscribe(() => {
+        if (!store.failures().length) recoveryNotice?.hide();
+    }));
+    let closePopover: (() => void) | undefined;
+
+    const capture = (file: TFile, editor?: Editor, useSelection = true) => {
+        try {
+            const context = resolveCapture(plugin, file);
+            const anchor: PassageAnchor | undefined = editor && useSelection ? selectedPassage(editor) : undefined;
+            const cm = editor ? findEditorView(plugin, editor) : null;
+            const save = (note: string) => {
+                const now = new Date().toISOString();
+                void store.capture({
+                    schemaVersion: 1, id: createMarkerId(), ...context, linkedSceneId: null, note, anchor,
+                    createdAt: now, updatedAt: now,
+                });
+            };
+            closePopover?.();
+            if (cm) closePopover = openMarkerPopover(cm, anchor, save);
+            else new MarkerNoteModal(plugin.app, '', save, t('markers.add')).open();
+        } catch (error) {
+            new Notice(describeError(error));
+        }
+    };
+
+    plugin.register(() => closePopover?.());
+    plugin.registerView(MARKERS_VIEW_TYPE, leaf => new MarkersView(leaf, plugin, store, file => {
+        const scene = workspace.getActiveViewOfType(MarkdownView);
+        const editor = workspace.activeEditor;
+        capture(file, editor?.file === file && editor.editor ? editor.editor : scene?.file === file ? scene.editor : undefined, false);
+    }));
+    plugin.registerEvent(workspace.on('editor-menu', (menu, editor, context) => {
+        const file = context.file;
+        if (!file || markerScene(plugin, file).kind !== 'Scene') return;
+        const label = editor.somethingSelected() ? t('markers.markSelection') : t('markers.add');
+        menu.addItem(item => item.setTitle(logoMenuTitle(plugin.app, label)).setSection('radial-timeline').setIcon('bookmark')
+            .onClick(() => capture(file, editor)));
+    }));
+    plugin.addCommand({
+        id: 'add-marker', name: t('markers.add'),
+        editorCheckCallback: (checking, editor, context) => {
+            if (!context.file || markerScene(plugin, context.file).kind !== 'Scene') return false;
+            if (!checking) capture(context.file, editor);
+            return true;
+        },
+    });
+    plugin.addCommand({
+        id: 'open-markers', name: t('markers.open'),
+        callback: () => { void open().catch(error => new Notice(describeError(error))); },
+    });
+}

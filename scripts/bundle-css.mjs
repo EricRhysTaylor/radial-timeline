@@ -54,6 +54,7 @@ const files = [
     // Chronologue partials (order matters: base first, then mode overrides)
     'chronologue-base.css',
     'time-references.css',
+    'markers.css',
     'chronologue-shift.css',
     'chronologue-alt.css',
     'runtime-view.css',

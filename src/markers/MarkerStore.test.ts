@@ -1,0 +1,75 @@
+import { describe, expect, it, vi } from 'vitest';
+import { App, TFile, TFolder } from 'obsidian';
+import { MARKERS_FOLDER, MarkerStore } from './MarkerStore';
+import { ManuscriptMarker } from './model';
+
+const marker: ManuscriptMarker = {
+    schemaVersion: 1, id: 'mrk_0123abcd', bookFolder: 'Books/First', sourceSceneId: 'scn_a',
+    linkedSceneId: null, note: 'Remember the key', anchor: { excerpt: 'a key', prefix: '', suffix: '' },
+    createdAt: '2026-12-08T12:00:00.000Z', updatedAt: '2026-12-08T12:00:00.000Z',
+};
+
+function fixture(initial: [string, string][] = []) {
+    const files = new Map(initial);
+    const handlers = new Map<string, (file: TFile | TFolder, oldPath?: string) => void>();
+    const fileFor = (path: string) => Object.assign(Object.create(TFile.prototype), {
+        path, name: path.slice(path.lastIndexOf('/') + 1),
+    }) as TFile;
+    const folders = new Set(['Radial Timeline', MARKERS_FOLDER]);
+    const create = vi.fn(async (path: string, raw: string) => {
+        if (files.has(path)) throw new Error('File exists');
+        files.set(path, raw);
+        return fileFor(path);
+    });
+    const app = {
+        vault: {
+            on: (event: string, callback: (file: TFile | TFolder, oldPath?: string) => void) => handlers.set(event, callback),
+            getFolderByPath: (path: string) => folders.has(path),
+            getFileByPath: (path: string) => files.has(path) ? fileFor(path) : null,
+            getFiles: () => [...files.keys()].map(fileFor),
+            read: async (file: TFile) => files.get(file.path),
+            process: async (file: TFile, mutate: (raw: string) => string) => files.set(file.path, mutate(files.get(file.path)!)),
+            create,
+        },
+        workspace: { onLayoutReady: (load: () => void) => load() },
+    } as unknown as App;
+    const store = new MarkerStore(app, () => undefined);
+    store.onload();
+    return { create, files, store, handlers };
+}
+
+describe('vault marker files', () => {
+    it('keeps a failed capture intact and retries with the same adjacent passage and ID', async () => {
+        const { create, files, store } = fixture();
+        create.mockRejectedValueOnce(new Error('disk full'));
+        await store.capture(marker);
+        expect(store.failures()).toEqual([marker]);
+        expect(store.list()).toEqual([]);
+        store.editFailure(marker, 'Remember the blue key');
+        await store.retry(store.failures()[0]);
+        expect(store.failures()).toEqual([]);
+        const data = JSON.parse(files.get(MARKERS_FOLDER + '/' + marker.id + '.json')!);
+        expect(data).toMatchObject({ id: marker.id, note: 'Remember the blue key', anchor: marker.anchor });
+    });
+
+    it('keeps corrupt files while loading, capturing, and rebasing other markers', async () => {
+        const bad = MARKERS_FOLDER + '/mrk_12345678.json';
+        const { store, files, handlers } = fixture([[bad, '{broken']]);
+        await store.capture(marker);
+        expect(store.errorCount()).toBe(1);
+        expect(files.get(bad)).toBe('{broken');
+        const folder = Object.assign(Object.create(TFolder.prototype), { path: 'Drafts' }) as TFolder;
+        handlers.get('rename')?.(folder, 'Books');
+        await vi.waitFor(() => expect(store.list()[0].bookFolder).toBe('Drafts/First'));
+        expect(files.get(bad)).toBe('{broken');
+    });
+
+    it('rejects a save using a stale review row when the same marker changed externally', async () => {
+        const { files, store } = fixture();
+        await store.capture(marker);
+        const path = MARKERS_FOLDER + '/' + marker.id + '.json';
+        files.set(path, JSON.stringify({ ...marker, note: 'Edited on disk' }));
+        await expect(store.update(marker, { note: 'Stale edit' })).rejects.toThrow('changed on disk');
+        expect(JSON.parse(files.get(path)!).note).toBe('Edited on disk');
+    });
+});

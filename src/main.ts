@@ -1,3 +1,5 @@
+import { registerMarkers } from './markers/registerMarkers';
+import { MARKERS_VIEW_TYPE, MarkersView } from './markers/MarkersView';
 import { registerTimeReferences } from './chronologue/timeReferences/editor';
 import { registerManualTime } from './sceneTime/ManualTimeModal';
 /* global __RT_DEV__ -- build-time flags injected by esbuild define; see esbuild.config.mjs */
@@ -494,6 +496,9 @@ export default class RadialTimelinePlugin extends Plugin {
         this.getTimelineViews().forEach(view => {
             view.syncBookHeader();
         });
+        for (const leaf of this.app.workspace.getLeavesOfType(MARKERS_VIEW_TYPE)) {
+            if (leaf.view instanceof MarkersView) leaf.view.refresh();
+        }
     }
 
     public async setActiveBookId(bookId: string): Promise<void> {
@@ -779,6 +784,7 @@ export default class RadialTimelinePlugin extends Plugin {
         void this.outputProfileStore.ensureLoaded();
         this.sceneDataService = new SceneDataService(this.app, this.settings);
         registerTimeReferences(this);
+        registerMarkers(this);
         const sceneTimeService = this.addChild(new SceneTimeService(this));
         this.sceneTime = sceneTimeService;
         await sceneTimeService.initialize();

@@ -1,5 +1,6 @@
 import type RadialTimelinePlugin from '../main';
-import { TFile, TAbstractFile, MarkdownView } from 'obsidian';
+import { TFile, TAbstractFile, TFolder, MarkdownView, normalizePath } from 'obsidian';
+import { rebaseVaultPath } from '../utils/pathScope';
 import { bindToAllDocuments, getOpenDocuments } from '../utils/documents';
 import { rebaseStoryImageChoices } from '../timetable/storyImageStore';
 import { rebaseStoryImageFocus } from '../timetable/storyCardImages';
@@ -160,9 +161,22 @@ export class FileTrackingService {
         const rebasedFocus = focus ? rebaseStoryImageFocus(focus, oldPath, file.path) : undefined;
         const choicesMoved = JSON.stringify(choices) !== JSON.stringify(rebasedChoices);
         const focusMoved = JSON.stringify(focus) !== JSON.stringify(rebasedFocus);
-        if (choicesMoved || focusMoved) {
-            if (choicesMoved) this.plugin.settings.storyImageChoices = rebasedChoices;
-            if (focusMoved) this.plugin.settings.storyImageFocus = rebasedFocus;
+        if (choicesMoved) this.plugin.settings.storyImageChoices = rebasedChoices;
+        if (focusMoved) this.plugin.settings.storyImageFocus = rebasedFocus;
+
+        let booksMoved = false;
+        if (file instanceof TFolder) {
+            for (const book of this.plugin.settings.books ?? []) {
+                const current = normalizePath(book.sourceFolder);
+                const next = rebaseVaultPath(current, oldPath, file.path);
+                if (next === current) continue;
+                book.sourceFolder = next;
+                booksMoved = true;
+            }
+        }
+        if (booksMoved) {
+            void this.plugin.persistBookSettings().catch(error => console.error('Could not update book folder paths:', error));
+        } else if (choicesMoved || focusMoved) {
             void this.plugin.saveSettings().catch(error => console.error('Could not update card image paths:', error));
         }
         void this.plugin.getWritingSessionService().followSceneRename(oldPath, file.path).catch(error => console.error('Could not update writing session paths:', error));

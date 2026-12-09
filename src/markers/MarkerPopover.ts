@@ -1,0 +1,91 @@
+import { Component, Notice } from 'obsidian';
+import type { EditorView } from '@codemirror/view';
+import { t } from '../i18n';
+import { setAccessibleLabel } from '../utils/domTooltip';
+import { cuePopoverPosition } from '../sceneTime/SceneTimePopover';
+import type { PassageAnchor } from './model';
+import { describeError } from './sceneContext';
+
+export function openMarkerPopover(
+    editor: EditorView, anchor: PassageAnchor | undefined, save: (note: string) => void,
+): () => void {
+    const caret = editor.state.selection.main.to;
+    const source = editor.state.doc;
+    const scroll = { top: editor.scrollDOM.scrollTop, left: editor.scrollDOM.scrollLeft };
+    const doc = editor.dom.ownerDocument;
+    const win = doc.defaultView;
+    const form = doc.body.createEl('form', {
+        cls: 'ert-marker-popover',
+        attr: { role: 'dialog' },
+    });
+    if (anchor) {
+        const quote = anchor.excerpt.length > 160 ? anchor.excerpt.slice(0, 160) + '…' : anchor.excerpt;
+        form.createEl('blockquote', { text: quote, cls: 'ert-marker-quote' });
+    }
+    const input = setAccessibleLabel(form.createEl('input', {
+        attr: { type: 'text', placeholder: t('markers.prompt') },
+    }), t('markers.prompt'));
+    const label = input.getAttribute('aria-labelledby');
+    if (label) form.setAttribute('aria-labelledby', label);
+    const actions = form.createDiv({ cls: 'ert-marker-actions' });
+    const submit = actions.createEl('button', { text: t('markers.save'), cls: 'ert-marker-submit', attr: { type: 'submit' } });
+    const cancel = actions.createEl('button', { text: t('markers.cancel'), attr: { type: 'button' } });
+    submit.disabled = true;
+    const lifetime = new Component();
+    lifetime.load();
+    let closed = false;
+    lifetime.registerDomEvent(input, 'input', () => { submit.disabled = !input.value.trim(); });
+    function close(focus: boolean, restore = true): void {
+        if (closed) return;
+        closed = true;
+        lifetime.unload();
+        form.remove();
+        if (!restore || !editor.dom.isConnected || editor.state.doc !== source) return;
+        editor.dispatch({ selection: { anchor: caret }, scrollIntoView: false });
+        if (focus) editor.contentDOM.focus({ preventScroll: true });
+        editor.scrollDOM.scrollTop = scroll.top;
+        editor.scrollDOM.scrollLeft = scroll.left;
+    }
+    function keydown(event: KeyboardEvent): void {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            close(true);
+        }
+    }
+    function outside(event: PointerEvent): void {
+        const target = event.target;
+        if (target instanceof (win?.Node ?? Node) && !form.contains(target)) close(true);
+    }
+    function resize(): void {
+        if (!win) return;
+        const caretRect = editor.coordsAtPos(caret) ?? editor.contentDOM.getBoundingClientRect();
+        const { width, height } = form.getBoundingClientRect();
+        const position = cuePopoverPosition(caretRect, { width, height }, { width: win.innerWidth, height: win.innerHeight });
+        // A restored editor scroll position can leave CM's coordinates outside a newly opened popout.
+        const top = Math.max(8, Math.min(position.top, win.innerHeight - height - 8));
+        form.setCssProps({ '--ert-marker-left': Math.max(8, position.left) + 'px', '--ert-marker-top': top + 'px' });
+    }
+    lifetime.registerDomEvent(cancel, 'click', () => close(true));
+    lifetime.registerDomEvent(form, 'submit', event => {
+        event.preventDefault();
+        const note = input.value.trim();
+        if (!note) return;
+        try {
+            save(note);
+            close(true);
+        } catch (error) {
+            new Notice(describeError(error));
+        }
+    });
+    lifetime.registerDomEvent(doc, 'keydown', keydown, true);
+    lifetime.registerDomEvent(doc, 'pointerdown', outside, true);
+    if (win) lifetime.registerDomEvent(win, 'resize', resize);
+    resize();
+    if (win) {
+        const frame = win.requestAnimationFrame(resize);
+        lifetime.register(() => win.cancelAnimationFrame(frame));
+    }
+    input.focus({ preventScroll: true });
+    return () => close(false, false);
+}

@@ -1,0 +1,322 @@
+.ert-marker-popover {
+    position: fixed;
+    left: var(--ert-marker-left);
+    top: var(--ert-marker-top);
+    z-index: var(--layer-popover);
+    display: grid;
+    gap: var(--size-4-2);
+    width: min(22rem, calc(100vw - 16px));
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+    padding: var(--size-4-3);
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-m);
+    background: var(--background-primary);
+    box-shadow: var(--shadow-s);
+}
+
+.ert-marker-sidebar {
+    overflow-y: auto;
+    padding: var(--size-4-4);
+    overflow-wrap: anywhere;
+}
+
+.ert-marker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--size-4-2);
+}
+
+.ert-marker-heading {
+    min-width: 0;
+}
+
+.ert-marker-heading h2 {
+    margin: 0;
+    font-size: calc(var(--font-ui-medium) + 2px);
+    font-weight: var(--font-semibold);
+    line-height: 1.25;
+}
+
+.ert-marker-book {
+    margin: var(--size-4-1) 0 0;
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+}
+
+.ert-marker-tools,
+.ert-marker-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--size-4-1);
+}
+
+.ert-marker-header .ert-marker-tools {
+    flex-shrink: 0;
+}
+
+button.ert-marker-icon-button {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: var(--size-4-8);
+    height: var(--size-4-8);
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+    color: var(--text-muted);
+}
+
+.ert-marker-icon-button svg {
+    width: var(--icon-s);
+    height: var(--icon-s);
+}
+
+button.ert-marker-icon-button:hover:not(:disabled),
+button.ert-marker-icon-button[aria-expanded="true"] {
+    color: var(--text-normal);
+    background: var(--background-modifier-hover);
+}
+
+.ert-marker-scopes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--size-4-4);
+    margin-top: var(--size-4-3);
+    border-bottom: 1px solid var(--background-modifier-border);
+}
+
+button.ert-marker-scope {
+    min-height: var(--size-4-8);
+    height: auto;
+    padding: var(--size-4-2) 0;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: var(--font-ui-small);
+    white-space: normal;
+    text-align: start;
+}
+
+button.ert-marker-scope:hover {
+    background: transparent;
+    color: var(--text-normal);
+}
+
+button.ert-marker-scope[aria-pressed="true"] {
+    color: var(--text-normal);
+    border-bottom-color: var(--interactive-accent);
+    font-weight: var(--font-semibold);
+}
+
+.ert-marker-sidebar button:focus-visible,
+.ert-marker-sidebar a:focus-visible {
+    outline: 2px solid var(--interactive-accent);
+    outline-offset: 2px;
+}
+
+.ert-marker-entry {
+    --ert-marker-edge: var(--interactive-accent);
+    margin-block-start: var(--size-4-3);
+    padding: var(--size-4-3);
+    border: 1px solid color-mix(in srgb, var(--ert-marker-edge) 24%, var(--background-modifier-border));
+    border-inline-start: 3px solid var(--ert-marker-edge);
+    border-radius: var(--radius-m);
+    background: color-mix(in srgb, var(--ert-marker-edge) 6%, var(--background-primary));
+}
+
+.theme-light .ert-marker-entry {
+    --ert-marker-link-ink: color-mix(in srgb, var(--link-color) 82%, var(--text-normal));
+    --ert-marker-link-hover-ink: color-mix(in srgb, var(--link-color-hover) 82%, var(--text-normal));
+}
+
+.ert-marker-entry-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--size-4-1);
+}
+
+.ert-marker-note {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--size-4-2);
+    min-width: 0;
+    margin: var(--size-4-1) 0 0;
+    color: var(--text-normal);
+    font-size: var(--font-ui-medium);
+    font-weight: var(--font-semibold);
+    line-height: 1.45;
+}
+
+.ert-marker-glyph {
+    display: inline-flex;
+    flex: 0 0 var(--icon-s);
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--icon-s);
+    block-size: 1.5em;
+    color: var(--text-normal);
+}
+
+.ert-marker-glyph svg {
+    inline-size: var(--icon-s);
+    block-size: var(--icon-s);
+}
+
+.ert-marker-note .ert-marker-glyph {
+    color: var(--text-accent);
+}
+
+.ert-marker-entry .ert-marker-quote {
+    margin-block: var(--size-4-2);
+}
+
+.ert-marker-route {
+    margin-block-start: var(--size-4-2);
+    font-size: var(--font-ui-small);
+    line-height: 1.5;
+}
+
+.ert-marker-endpoints {
+    display: grid;
+    grid-template-columns: var(--icon-s) max-content minmax(0, 1fr);
+    column-gap: var(--size-4-2);
+    margin: 0;
+}
+
+.ert-marker-endpoint {
+    position: relative;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: start;
+}
+
+.ert-marker-endpoint:first-child {
+    min-block-size: calc(var(--size-4-6) + 4px);
+}
+
+.ert-marker-endpoint:first-child::after {
+    position: absolute;
+    inset-block: var(--size-4-5) 0;
+    inset-inline-start: calc((var(--icon-s) - 1px) / 2);
+    border-inline-start: 1px solid var(--ert-marker-edge);
+    content: '';
+    pointer-events: none;
+}
+
+.ert-marker-route.is-unlinked .ert-marker-endpoint:first-child::after {
+    border-inline-start-style: dashed;
+    border-inline-start-color: var(--text-muted);
+}
+
+.ert-marker-endpoint dt {
+    display: grid;
+    grid-column: span 2;
+    grid-template-columns: subgrid;
+    align-items: start;
+    color: var(--text-muted);
+}
+
+.ert-marker-endpoint dd {
+    min-width: 0;
+    margin: 0;
+}
+
+.ert-marker-link-action {
+    display: grid;
+    grid-template-columns: var(--icon-s) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--size-4-2);
+}
+
+.ert-marker-link-action .ert-marker-text-action {
+    justify-self: start;
+    min-height: 0;
+    line-height: inherit;
+}
+
+.ert-marker-scene-link {
+    color: var(--ert-marker-link-ink, var(--link-color));
+    text-decoration: var(--link-decoration);
+    text-underline-offset: 2px;
+}
+
+.ert-marker-scene-link:hover {
+    color: var(--ert-marker-link-hover-ink, var(--link-color-hover));
+    text-decoration: var(--link-decoration-hover);
+}
+
+.ert-marker-quick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--size-4-1) var(--size-4-3);
+}
+
+button.ert-marker-text-action {
+    min-height: var(--size-4-6);
+    height: auto;
+    padding: 0;
+    box-shadow: none;
+    background: transparent;
+    color: var(--text-normal);
+    font-size: var(--font-ui-small);
+    text-align: start;
+    white-space: normal;
+}
+
+button.ert-marker-text-action:hover {
+    background: transparent;
+    text-decoration: underline;
+}
+
+.ert-marker-sidebar [hidden] {
+    display: none;
+}
+
+.ert-marker-recovery {
+    margin-top: var(--size-4-3);
+    padding: var(--size-4-2);
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-s);
+}
+
+.ert-marker-recovery p {
+    margin: 0 0 var(--size-4-1);
+}
+
+button.ert-marker-submit {
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+}
+
+.ert-marker-popover input,
+.ert-marker-note-form input {
+    width: 100%;
+    min-width: 0;
+}
+
+.ert-marker-note-form {
+    display: flex;
+    gap: var(--size-4-2);
+}
+
+.ert-marker-quote {
+    margin: var(--size-4-1) 0;
+    padding-inline-start: var(--size-4-2);
+    border-inline-start: 2px solid var(--background-modifier-border);
+    overflow-wrap: anywhere;
+}
+
+.ert-marker-quote,
+.ert-marker-muted {
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+}

@@ -290,10 +290,10 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
 
         const recommendations = recommendLocalModels(tier, settings.hiddenDeveloperCountries);
         if (recommendations.firstPickHidden && recommendations.picks.length) {
-            body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.firstPickHidden') });
+            body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.firstPickHidden', { gb: tier }) });
         }
         if (!recommendations.picks.length) {
-            body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.noPicks') });
+            body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.noPicks', { gb: tier }) });
         }
         const cards = body.createDiv({ cls: `${ERT_CLASSES.STACK} ert-ai-local-models-cards` });
         const installedIds = options.getInstalledModelIds();

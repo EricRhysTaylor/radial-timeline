@@ -41,6 +41,16 @@ describe('computePanelAnchorStyle', () => {
         expect(style).toEqual({ left: '0px', right: '' });
     });
 
+    it('keeps a wide title-bar popover inside a narrow split pane', () => {
+        const style = computePanelAnchorStyle(
+            { left: 344, right: 704 },
+            { left: 440, right: 510 },
+            'right',
+            320
+        );
+        expect(style).toEqual({ left: '', right: '40px' });
+    });
+
     it('handles a trigger exactly at the right edge', () => {
         const style = computePanelAnchorStyle(
             { left: 0, right: 1000 },

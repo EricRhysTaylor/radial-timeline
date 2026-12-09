@@ -142,6 +142,25 @@ describe('AI settings models table', () => {
         expect(source.includes("largeHandlingSection.toggleClass('ert-settings-hidden', isOllama || cloudKeyBlocked);")).toBe(true);
     });
 
+    it('keeps the key and the limits in a folded Advanced card that every Local setup sees and failed checks open', () => {
+        const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
+        // Shown for Local in Auto and Custom alike.
+        expect(source.includes("localLlmAdvancedSectionEl.toggleClass('ert-settings-hidden', !isOllama);")).toBe(true);
+        for (const row of ['localKeySetting', 'localLlmJsonModeSetting', 'localWaitSetting', 'contextWindowSetting', 'answerLimitSetting']) {
+            expect(source, row).toMatch(new RegExp(`const ${row} = new Settings\\(localLlmAdvancedBody\\)`));
+        }
+        // Folded until a finished check fails; the author's click wins until the next failure.
+        expect(source.includes('const open = localLlmAdvancedExpanded ?? localLlmChecksFailed;')).toBe(true);
+        expect(source.includes('if (checksFailed && !localLlmChecksFailed) localLlmAdvancedExpanded = null;')).toBe(true);
+        // A running check keeps the last result, so the card never folds mid-edit.
+        expect(source).toMatch(/if \(!checksRunning\) \{\s*const checksFailed = /);
+        // The long help sits behind More.
+        for (const key of ['jsonModeDetails', 'contextWindowDetails', 'answerLimitDetails']) {
+            expect(source.includes(`t('settings.ai.localLlmConfig.${key}')`), key).toBe(true);
+        }
+        expect(source.includes('capabilitiesDesc')).toBe(false);
+    });
+
     it('uses medium dropdown sizing for all AI Strategy controls', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
         expect(source.includes('providerDropdown = dropdown;')).toBe(true);
@@ -407,7 +426,8 @@ describe('AI settings models table', () => {
         expect(source.includes(" — ${buildLocalFeatureLabels(selectedCapability, { inquiryNoRoomForBookText: localInquiryNoRoomForBookText }).join(' · ')}")).toBe(true);
         expect(source.includes('Likely fit for Radial Timeline tasks.')).toBe(false);
         expect(source.includes('const allChecksPassed = modelReady')).toBe(true);
-        expect(source.includes("t('settings.ai.localLlm.statusDesc')")).toBe(true);
+        // The status card explains itself through its header; no paragraph under it.
+        expect(source.includes("t('settings.ai.localLlm.statusDesc')")).toBe(false);
         // The Local preview names a no-room Inquiry from the estimate for the selected model.
         expect(source.includes('buildLocalFeatureLabels(capability, { inquiryNoRoomForBookText: localInquiryNoRoomForBookText })')).toBe(true);
         expect(source.includes('setNoRoomIfCurrent(isOllama && executionEstimate?.noRoomForBookText === true);')).toBe(true);

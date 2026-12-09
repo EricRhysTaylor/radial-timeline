@@ -1,4 +1,4 @@
-import { setAccessibleLabel } from '../utils/domTooltip';
+import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { openSettingsTab } from '../utils/obsidianInternals';
 import { sleep } from '../utils/sleep';
 import { isImportedStoryBook, storyBookInquirySources } from './storyVaultSources';
@@ -44,6 +44,7 @@ import { formatProviderCacheTtlLabel, normalizeGeminiCacheTtlSeconds, resolvePro
 import type {
     InquiryCanonicalQuestionTier,
     InquiryClassConfig,
+    InquiryProjectTarget,
     InquiryPromptConfig,
     InquiryPromptSlot,
     SceneInclusion,
@@ -59,7 +60,8 @@ import {
     createInquiryBriefingPanel,
     createInquiryDesktopShell,
     createInquiryEnginePanel,
-    createInquiryPromptPreviewPanel
+    createInquiryPromptPreviewPanel,
+    createInquirySetupPanel
 } from './dom/inquiryDomFactory';
 import {
     bindInquiryBriefingPanelEvents,
@@ -74,6 +76,8 @@ import { buildInquiryBriefingSections } from './briefing/inquiryBriefingGrouping
 import { renderInquiryBriefingSessionItem } from './briefing/inquiryBriefingRenderer';
 import { HoverPopoverController } from './dom/hoverPopoverController';
 import { anchorPanelNearTrigger } from './dom/panelAnchoring';
+import { createInquiryTitleBar, type InquiryTitleBar } from './dom/inquiryTitleBar';
+import { getDefaultMinimapWidth } from './minimap/inquiryMinimapLayout';
 import { deriveBriefingArtifactClassFlags } from './briefing/briefingArtifactStatus';
 import { DisposableRegistry, clearTrackedTimer } from '../core/disposable';
 import { SceneDossierController } from './render/sceneDossierController';
@@ -127,10 +131,10 @@ import { InquirySessionStore } from './InquirySessionStore';
 import { readInquirySessionsFromVault, readInquirySidecarVaultIdentity } from './InquiryArtifactStore';
 import type { InquirySession, InquirySessionStatus } from './sessionTypes';
 import { extractSummary, getActiveFrontmatterMappings, normalizeFrontmatterKeys, frontmatterValueToText } from '../utils/frontmatter';
-import { getActiveBook, getSequencedBooks, getBookIdForPath } from '../utils/books';
+import { getActiveBook, getSequencedBooks, getBookIdForPath, getTimelineScope, isSagaScopeAvailable } from '../utils/books';
 import type { InquirySourcesSettings } from '../types/settings';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
-import { InquiryCorpusSnapshot, InquiryCorpusItem, InquirySceneItem, InquiryBookItem } from './services/InquiryCorpusResolver';
+import { InquiryCorpusSnapshot, InquiryCorpusItem, InquirySceneItem } from './services/InquiryCorpusResolver';
 import {
     isPathIncludedByInquiryBooks,
     resolveBookManagerInquiryBooks
@@ -213,7 +217,7 @@ import { resolveActiveRoleTemplate } from '../ai/roleTemplate';
 import type { OmnibusRecentQuestionResult } from './runner/omnibusRecentResults';
 import { tokenEstimateFromMethod } from '../ai/estimates';
 import { resolveInquirySourceRoots } from './utils/sourceRoots';
-import { renderInquiryCorpusStrip } from './corpus/inquiryCorpusStripRenderer';
+import { renderInquiryCorpusStrip, type InquiryCorpusStripRefs } from './corpus/inquiryCorpusStripRenderer';
 import { applyInquiryCorpusCcSlotViewModel, buildInquiryCorpusCcSlotViewModel } from './corpus/inquiryCorpusStripSlotRenderer';
 import { createInquirySceneDossierLayer, renderInquirySceneDossier } from './render/inquiryDossierRenderer';
 import { createInquiryEngineActionButtons } from './engine/inquiryEngineDom';
@@ -243,9 +247,6 @@ import {
     GLYPH_EMPTY_STATE_STUB,
     GLYPH_PLACEHOLDER_DEPTH,
     GLYPH_PLACEHOLDER_FLOW,
-    GUIDANCE_ALERT_LINE_HEIGHT,
-    GUIDANCE_LINE_HEIGHT,
-    GUIDANCE_TEXT_Y,
     MODE_ICON_OFFSET_Y,
     MODE_ICON_VIEWBOX,
     SCENE_DOSSIER_CANVAS_Y,
@@ -378,6 +379,12 @@ import { buildIconSymbols, buildSceneDossierResources, buildZoneGradients } from
 
 const INQUIRY_PAYLOAD_STATS_REFRESH_DEBOUNCE_MS = 150;
 
+type InquiryCorpusTarget = {
+    scope: InquiryScope;
+    activeBookId?: string;
+    targetSceneIds: string[];
+};
+
 export class InquiryView extends ItemView {
     static readonly viewType = INQUIRY_VIEW_TYPE;
 
@@ -415,7 +422,7 @@ export class InquiryView extends ItemView {
 
     private plugin: RadialTimelinePlugin;
     private state = createDefaultInquiryState();
-    private lastTimelineBookFolder?: string;
+    private lastProjectSelection?: { scope: InquiryScope; bookFolder?: string };
     // Slice 1 of InquirySessionController: owns the active-result lifecycle
     // subset of `state` (activeSessionId, activeResult, activeQuestionId,
     // activeZone, cacheStatus, corpus-fingerprint trio, lastError). Writes
@@ -433,12 +440,12 @@ export class InquiryView extends ItemView {
     private settingsAccessor!: InquirySettingsAccessor;
 
     private rootSvg?: SVGSVGElement;
-    private scopeToggleButton?: SVGGElement;
-    private scopeToggleIcon?: SVGUseElement;
+    private titleBar?: InquiryTitleBar;
+    private readonly simulateAction?: HTMLElement;
+    private setupPanel?: ReturnType<typeof createInquirySetupPanel>;
     private modeToggleButton?: SVGGElement;
     private modeToggleIcon?: SVGUseElement;
-    private artifactButton?: SVGGElement;
-    private apiSimulationButton?: SVGGElement;
+    private artifactButton?: HTMLButtonElement;
     private briefingPanelEl?: HTMLDivElement;
     private briefingListEl?: HTMLDivElement;
     private briefingFooterEl?: HTMLDivElement;
@@ -461,7 +468,7 @@ export class InquiryView extends ItemView {
         scanForActionItems: (scenes) => this.scanForInquiryActionItems(scenes),
         onStateChange: () => this.updateBriefingFooterActionStates(),
     });
-    private engineBadgeGroup?: SVGGElement;
+    private engineBadgeGroup?: HTMLButtonElement;
     private enginePanelEl?: HTMLDivElement;
     private enginePanelGuardEl?: HTMLDivElement;
     private enginePanelGuardNoteEl?: HTMLDivElement;
@@ -483,6 +490,8 @@ export class InquiryView extends ItemView {
     private activeOmnibusModal?: InquiryOmnibusModal;
     private activeCancelRunModal?: InquiryCancelRunModal;
     private readonly minimap = new InquiryMinimapRenderer();
+    private minimapPage = 0;
+    private minimapPageScope?: string;
     private wasRunning = false;
     private zonePromptElements = new Map<InquiryZone, {
         group: SVGGElement;
@@ -555,7 +564,9 @@ export class InquiryView extends ItemView {
     private ccLegendPanel?: SVGGElement;
     private ccLabelHint?: SVGGElement;
     private ccLabelHintIcon?: SVGUseElement;
-    private ccEmptyText?: SVGTextElement;
+    private ccPager?: InquiryCorpusStripRefs['ccPager'];
+    private ccPage = 0;
+    private ccPageScope?: string;
     private ccClassLabels: CorpusCcHeader[] = [];
     private ccEntries: CorpusCcEntry[] = [];
     private ccSlots: CorpusCcSlot[] = [];
@@ -572,14 +583,9 @@ export class InquiryView extends ItemView {
     private corpusService = new InquiryCorpusService(path => getBookIdForPath(this.plugin.settings.books, path));
     private corpusWarningActive = false;
     private apiSimulationTimer?: number;
-    private navPrevButton?: SVGGElement;
-    private navNextButton?: SVGGElement;
-    private navPrevIcon?: SVGUseElement;
-    private navNextIcon?: SVGUseElement;
-    private navSessionLabel?: SVGTextElement;
     private engineTimerIcon?: SVGUseElement;
     private engineTimerLabel?: SVGTextElement;
-    private helpToggleButton?: SVGGElement;
+    private helpToggleButton?: HTMLButtonElement;
     private svgDefs?: SVGDefsElement;
     private startupFreshMode = false;
     private freshModeTouchedBookIds = new Set<string>();
@@ -612,6 +618,12 @@ export class InquiryView extends ItemView {
     constructor(leaf: WorkspaceLeaf, plugin: RadialTimelinePlugin) {
         super(leaf);
         this.plugin = plugin;
+        if (plugin.betaFeatures) {
+            this.simulateAction = this.addAction('activity', t('ui.inquiryDomFactory.simulateApiRunTooltip'), () => {
+                this.startApiSimulation();
+            });
+            this.simulateAction.addClass('ert-inquiry-simulate-action');
+        }
         this.addAction('bug', t('ui.inquiryView.reportBug'), () => {
             new BugReportModal(this.app, this.plugin, 'inquiry').open();
         });
@@ -726,7 +738,7 @@ export class InquiryView extends ItemView {
         this.demoVaultName = (await readInquirySidecarVaultIdentity(this.app))?.displayName ?? null;
         const freshLaunchPending = this.plugin.consumeInquiryFreshLaunchPending();
         if (!this.state.isRunning) {
-            this.lastTimelineBookFolder = undefined;
+            this.lastProjectSelection = undefined;
             this.clearRehydrateState();
             this.clearActiveResultState();
             this.clearResultPreview();
@@ -775,11 +787,7 @@ export class InquiryView extends ItemView {
         }
 
         // Passive in-progress status (no spinner, no run state change).
-        this.setTextIfChanged(
-            this.navSessionLabel,
-            t('inquiry.nav.backgroundRunInProgress'),
-            'hudTextWrites'
-        );
+        this.setTitleBarStatus(t('inquiry.nav.backgroundRunInProgress'));
         if (this.inquiryRecoveryPollHandle !== undefined) {
             window.clearInterval(this.inquiryRecoveryPollHandle);
         }
@@ -797,6 +805,17 @@ export class InquiryView extends ItemView {
         }, 2000);
         this.registerInterval(handle);
         this.inquiryRecoveryPollHandle = handle;
+    }
+
+    onResize(): void {
+        for (const [panel, trigger] of [
+            [this.enginePanelEl, this.engineBadgeGroup],
+            [this.briefingPanelEl, this.artifactButton],
+        ] as const) {
+            if (panel && trigger && !panel.classList.contains('ert-hidden')) {
+                anchorPanelNearTrigger(panel, trigger, this.contentEl, 'right');
+            }
+        }
     }
 
     async onClose(): Promise<void> {
@@ -874,24 +893,16 @@ export class InquiryView extends ItemView {
                 buildZoneGradients(defs, { styleSource: this.getStyleSource(), minimap: this.minimap });
                 buildSceneDossierResources(defs);
             },
-            createIconButton: this.createIconButton.bind(this),
             getBackgroundHref: () => this.getInquiryAssetHref('images/radial_texture.png'),
             buildDebugOverlay: this.buildDebugOverlay.bind(this)
         });
         this.rootSvg = shell.rootSvg;
-        this.scopeToggleButton = shell.scopeToggleButton;
-        this.scopeToggleIcon = shell.scopeToggleIcon;
-        this.artifactButton = shell.artifactButton;
-        this.apiSimulationButton = shell.apiSimulationButton;
-        this.helpToggleButton = shell.helpToggleButton;
-        this.engineBadgeGroup = shell.engineBadgeGroup;
+        this.buildTitleBar();
+        this.setupPanel = createInquirySetupPanel(this.contentEl);
+        this.registerDomEvent(this.setupPanel.sources.button, 'click', () => this.openInquirySetupSources());
+        this.registerDomEvent(this.setupPanel.ai.button, 'click', () => this.openInquirySetupAi());
         this.engineTimerIcon = shell.engineTimerIcon;
         this.engineTimerLabel = shell.engineTimerLabel;
-        this.navPrevButton = shell.navPrevButton;
-        this.navNextButton = shell.navNextButton;
-        this.navPrevIcon = shell.navPrevIcon;
-        this.navNextIcon = shell.navNextIcon;
-        this.navSessionLabel = shell.navSessionLabel;
 
         this.registerSvgEvent(this.engineTimerIcon, 'click', () => this.clearContextWindow());
         this.registerSvgEvent(this.engineTimerLabel, 'click', () => this.clearContextWindow());
@@ -920,36 +931,16 @@ export class InquiryView extends ItemView {
             registerDomEvent: (element, event, handler, options) => this.registerBoundDomEvent(element, event, handler, options),
             registerSvgEvent: this.registerSvgEvent.bind(this),
             contentEl: this.contentEl,
-            scopeToggleButton: this.scopeToggleButton,
-            apiSimulationButton: this.apiSimulationButton,
-            helpToggleButton: this.helpToggleButton,
-            artifactButton: this.artifactButton,
-            engineBadgeGroup: this.engineBadgeGroup,
             glyphHit: this.glyphHit,
             flowRingHit: this.flowRingHit,
             depthRingHit: this.depthRingHit,
             modeIconToggleHit: this.modeIconToggleHit,
-            navPrevButton: this.navPrevButton,
-            navNextButton: this.navNextButton,
             onBackgroundClick: (event: MouseEvent) => {
                 if (!this.isErrorState()) return;
                 const backgroundTarget = elementOf(event.target)?.closest('.ert-inquiry-bg, .ert-inquiry-bg-image');
                 if (!backgroundTarget) return;
                 this.dismissError();
             },
-            onScopeToggle: () => this.handleScopeChange(this.state.scope === 'book' ? 'saga' : 'book'),
-            onApiSimulation: () => this.startApiSimulation(),
-            onHelpToggle: () => this.handleGuidanceHelpClick(),
-            onArtifactEnter: () => this.briefingPopover.show(),
-            onArtifactLeave: () => this.briefingPopover.scheduleHide(),
-            onArtifactClick: () => this.briefingPopover.toggle(),
-            onEngineEnter: () => this.enginePopover.show(),
-            onEngineLeave: () => this.enginePopover.scheduleHide(),
-            // Open the engine popover (which carries the readiness strip — incl.
-            // the "key is missing, add one in AI settings" state — and an explicit
-            // Open AI Settings button) rather than jumping straight to Settings.
-            // Mirrors the sibling artifact button's toggle interaction.
-            onEngineClick: () => this.enginePopover.toggle(),
             onGlyphClick: () => {
                 if (this.isInquiryGuidanceLockout()) return;
                 this.handleGlyphClick();
@@ -963,11 +954,11 @@ export class InquiryView extends ItemView {
                 this.handleRingClick('depth');
             },
             onModeIconClick: () => {
-                if (this.isInquiryGuidanceLockout()) return;
+                if (this.isInquiryGuidanceLockout() || this.isModeIconCovered()) return;
                 this.handleModeIconToggleClick();
             },
             onModeIconEnter: () => {
-                if (this.isInquiryGuidanceLockout() || this.state.isRunning) return;
+                if (this.isInquiryGuidanceLockout() || this.state.isRunning || this.isModeIconCovered()) return;
                 this.setModeIconHoverState(true);
                 this.setHoverText(this.buildModeToggleHoverText());
             },
@@ -977,7 +968,7 @@ export class InquiryView extends ItemView {
                 this.clearHoverText();
             },
             onModeIconKeydown: (event: KeyboardEvent) => {
-                if (this.isInquiryGuidanceLockout()) return;
+                if (this.isInquiryGuidanceLockout() || this.isModeIconCovered()) return;
                 if (event.key !== 'Enter' && event.key !== ' ') return;
                 event.preventDefault();
                 this.handleModeIconToggleClick();
@@ -1005,13 +996,139 @@ export class InquiryView extends ItemView {
             onDepthRingLeave: () => {
                 if (this.isInquiryGuidanceLockout()) return;
                 this.clearHoverText();
-            },
-            onNavPrev: () => this.shiftFocus(-1),
-            onNavNext: () => this.shiftFocus(1)
+            }
         });
 
         this.buildBriefingPanel();
         this.buildEnginePanel();
+    }
+
+    private buildTitleBar(): void {
+        const titleBar = createInquiryTitleBar(this.containerEl, this.contentEl);
+        this.titleBar = titleBar;
+        this.artifactButton = titleBar.briefing;
+        this.helpToggleButton = titleBar.help;
+        this.engineBadgeGroup = titleBar.engine;
+        this.viewDisposables.add(titleBar.dispose);
+
+        this.registerDomEvent(titleBar.scope, 'click', () => this.showTitleBarScopeMenu(titleBar.scope));
+        this.registerDomEvent(titleBar.mode, 'click', () => this.showTitleBarLensMenu(titleBar.mode));
+        this.registerDomEvent(titleBar.help, 'click', () => this.handleGuidanceHelpClick());
+        this.registerDomEvent(titleBar.briefing, 'pointerenter', () => {
+            if (!titleBar.briefing.disabled) this.briefingPopover.show();
+        });
+        this.registerDomEvent(titleBar.briefing, 'pointerleave', () => this.briefingPopover.scheduleHide());
+        this.registerDomEvent(titleBar.briefing, 'click', () => this.briefingPopover.toggle());
+        this.registerDomEvent(titleBar.engine, 'pointerenter', () => {
+            if (!titleBar.engine.disabled) this.enginePopover.show();
+        });
+        this.registerDomEvent(titleBar.engine, 'pointerleave', () => this.enginePopover.scheduleHide());
+        this.registerDomEvent(titleBar.engine, 'click', () => this.enginePopover.toggle());
+        this.registerDomEvent(this.containerEl, 'keydown', (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+            for (const [trigger, panel, popover] of [
+                [titleBar.engine, this.enginePanelEl, this.enginePopover],
+                [titleBar.briefing, this.briefingPanelEl, this.briefingPopover],
+            ] as const) {
+                if (!panel || panel.classList.contains('ert-hidden')) continue;
+                if (event.target === trigger || panel.contains(elementOf(event.target))) {
+                    popover.unpin();
+                    popover.hide(true);
+                    trigger.focus();
+                    event.preventDefault();
+                    event.stopPropagation();
+                    return;
+                }
+            }
+        });
+    }
+
+    private updateTitleBarScope(): void {
+        if (!this.titleBar) return;
+        const saga = this.state.scope === 'saga';
+        const scope = t(saga ? 'settings.inquiry.classTable.saga' : 'settings.inquiry.classTable.book');
+        const label = saga ? scope : this.getActiveBookTitleForMessages() || scope;
+        const bookLabel = this.getActiveBookLabel();
+        const auto = this.getProjectTarget() === 'auto';
+        const compactLabel = !saga && bookLabel !== '?'
+            ? auto ? bookLabel : t('ui.inquiryView.titleBarBookShort', { book: bookLabel })
+            : scope;
+        const formatTargetLabel = (value: string) => auto
+            ? t('ui.inquiryView.projectTargetAutoLabel', { target: value })
+            : value;
+        this.titleBar.scopeLabel.textContent = formatTargetLabel(label);
+        this.titleBar.compactScopeLabel.textContent = formatTargetLabel(compactLabel);
+        setIcon(this.titleBar.scopeIcon, saga ? 'sigma' : 'book-open');
+        setAccessibleLabel(this.titleBar.scope, t('ui.inquiryView.titleBarScope', { scope: formatTargetLabel(label) }));
+    }
+
+    private showTitleBarScopeMenu(anchor: HTMLButtonElement): void {
+        const menu = new Menu();
+        const target = this.getProjectTarget();
+        menu.addItem(item => item
+            .setTitle(t('ui.inquiryView.projectTargetAuto'))
+            .setIcon('link')
+            .setChecked(target === 'auto')
+            .onClick(() => this.selectProjectTarget('auto')));
+        menu.addSeparator();
+        for (const { book, sequenceNumber } of getSequencedBooks(this.plugin.settings.books)) {
+            if (!book.sourceFolder.trim()) continue;
+            menu.addItem(item => item
+                .setTitle(book.title.trim() || t('ui.inquiryView.titleBarBookShort', { book: sequenceNumber }))
+                .setIcon('book-open')
+                .setChecked(typeof target === 'object' && target.bookId === book.id)
+                .onClick(() => this.selectProjectTarget({ bookId: book.id })));
+        }
+        if (isSagaScopeAvailable(this.plugin.settings)) {
+            menu.addItem(item => item
+                .setTitle(t('settings.inquiry.classTable.saga'))
+                .setIcon('sigma')
+                .setChecked(target === 'saga')
+                .onClick(() => this.selectProjectTarget('saga')));
+        }
+        const rect = anchor.getBoundingClientRect();
+        menu.showAtPosition({ x: rect.left, y: rect.bottom }, anchor.ownerDocument);
+    }
+
+    private getProjectTarget(): InquiryProjectTarget {
+        const { books, inquiryProjectTarget: target } = this.plugin.settings;
+        if (target === 'saga' && isSagaScopeAvailable(this.plugin.settings)) return target;
+        if (target && typeof target === 'object'
+            && books?.some(book => book.id === target.bookId && book.sourceFolder.trim())) {
+            return target;
+        }
+        return 'auto';
+    }
+
+    private selectProjectTarget(target: InquiryProjectTarget): void {
+        if (this.state.isRunning) return;
+        this.plugin.settings.inquiryProjectTarget = target;
+        this.lastProjectSelection = undefined;
+        this.refreshUI();
+        void this.plugin.saveSettings();
+    }
+
+    private pinProjectBookAtFolder(bookFolder: string | undefined): void {
+        const book = this.plugin.settings.books?.find(profile =>
+            bookFolder && normalizePath(profile.sourceFolder.trim()) === bookFolder);
+        if (book) this.selectProjectTarget({ bookId: book.id });
+    }
+
+    private getLensLabel(lens: InquiryLens): string {
+        return t(lens === 'flow' ? 'ui.inquiryView.lensFlow' : 'ui.inquiryView.lensDepth');
+    }
+
+    private showTitleBarLensMenu(anchor: HTMLButtonElement): void {
+        const menu = new Menu();
+        for (const lens of ['flow', 'depth'] as const) {
+            menu.addItem(item => item.setTitle(this.getLensLabel(lens))
+                .setChecked(this.state.mode === lens)
+                .onClick(() => {
+                    if (this.state.mode !== lens) this.handleModeIconToggleClick();
+                }));
+        }
+        const rect = anchor.getBoundingClientRect();
+        menu.showAtPosition({ x: rect.left, y: rect.bottom }, anchor.ownerDocument);
     }
 
     private buildPromptPreviewPanel(parent: SVGGElement): void {
@@ -1083,7 +1200,7 @@ export class InquiryView extends ItemView {
                 }
             }
         }, BRIEFING_HIDE_DELAY_MS);
-        this.briefingPopover.attach(this.briefingPanelEl);
+        this.briefingPopover.attach(this.briefingPanelEl, this.artifactButton);
 
         bindInquiryBriefingPanelEvents({
             registerDomEvent: (element, event, handler, options) => this.registerBoundDomEvent(element, event, handler, options),
@@ -1139,11 +1256,11 @@ export class InquiryView extends ItemView {
             beforeShow: () => this.refreshEnginePanel(),
             positionPanel: () => {
                 if (this.engineBadgeGroup && this.enginePanelEl) {
-                    anchorPanelNearTrigger(this.enginePanelEl, this.engineBadgeGroup, this.contentEl, 'left');
+                    anchorPanelNearTrigger(this.enginePanelEl, this.engineBadgeGroup, this.contentEl, 'right');
                 }
             }
         }, BRIEFING_HIDE_DELAY_MS);
-        this.enginePopover.attach(this.enginePanelEl);
+        this.enginePopover.attach(this.enginePanelEl, this.engineBadgeGroup);
 
         bindInquiryEnginePanelEvents({
             registerDomEvent: (element, event, handler, options) => this.registerBoundDomEvent(element, event, handler, options),
@@ -2317,33 +2434,6 @@ export class InquiryView extends ItemView {
         return symbolId;
     }
 
-    private createIconButton(
-        parent: SVGElement,
-        x: number,
-        y: number,
-        size: number,
-        iconName: string,
-        label: string,
-        extraClass = ''
-    ): SVGGElement {
-        const group = createSvgGroup(parent, `ert-inquiry-icon-btn ${extraClass}`.trim(), x, y);
-        group.setAttribute('role', 'button');
-        group.setAttribute('tabindex', '0');
-        setAccessibleLabel(group, label);
-        const rect = createSvgElement('rect');
-        rect.classList.add('ert-inquiry-icon-btn-bg');
-        rect.setAttribute('width', String(size));
-        rect.setAttribute('height', String(size));
-        rect.setAttribute('rx', String(Math.round(size * 0.3)));
-        rect.setAttribute('ry', String(Math.round(size * 0.3)));
-        group.appendChild(rect);
-        const iconSize = Math.round(size * 0.5);
-        const icon = this.createIconUse(iconName, (size - iconSize) / 2, (size - iconSize) / 2, iconSize);
-        icon.classList.add('ert-inquiry-icon');
-        group.appendChild(icon);
-        return group;
-    }
-
     private createIconUse(iconName: string, x: number, y: number, size: number): SVGUseElement {
         const use = createSvgElement('use');
         use.setAttribute('x', String(x));
@@ -2841,6 +2931,7 @@ export class InquiryView extends ItemView {
         const iconX = Math.round(-iconSize / 2);
         const viewBoxHalf = MODE_ICON_VIEWBOX / 2;
         const iconGroup = createSvgGroup(parent, 'ert-inquiry-mode-icons', 0, iconOffsetY);
+        parent.insertBefore(iconGroup, parent.querySelector('.ert-inquiry-minimap-ticks'));
 
         const createIcon = (cls: string, paths: string[], rotateDeg = 0): SVGSVGElement => {
             const group = createSvgElement('svg');
@@ -3086,24 +3177,36 @@ export class InquiryView extends ItemView {
     private refreshUI(options?: { skipCorpus?: boolean, reason?: string }): void {
         this.perfCounters.refreshUICalls++;
         this.invalidateRefreshCycleCaches();
-        const bookChanged = this.syncTimelineBookSelection();
-        this.refreshDataDependencies(bookChanged ? false : options?.skipCorpus);
+        const projectChanged = this.syncProjectSelection();
+        this.refreshDataDependencies(projectChanged ? false : options?.skipCorpus);
         this.refreshDerivedViewState();
         this.refreshVisualChrome();
     }
 
-    private syncTimelineBookSelection(): boolean {
+    private syncProjectSelection(): boolean {
         if (this.state.isRunning) return false;
-        // Book Manager uses profile IDs; Inquiry scopes are manuscript folders.
-        const bookFolder = normalizePath((getActiveBook(this.plugin.settings)?.sourceFolder ?? '').trim());
-        const timelineChanged = bookFolder !== this.lastTimelineBookFolder;
-        this.lastTimelineBookFolder = bookFolder;
-        if (this.state.scope !== 'book' || !bookFolder) return false;
-        // Inquiry's own navigation remains usable until the timeline changes.
-        if (!timelineChanged && this.state.activeBookId) return false;
-        if (this.state.activeBookId === bookFolder) return false;
-        this.selection.setActiveBookId(bookFolder);
-        this.selection.setTargetSceneIds(this.getVisibleTargetSceneIdsForBook(bookFolder));
+        const settings = this.plugin.settings;
+        const target = this.getProjectTarget();
+        const scope = target === 'auto' ? getTimelineScope(settings) : target === 'saga' ? 'saga' : 'book';
+        const book = typeof target === 'object'
+            ? settings.books?.find(profile => profile.id === target.bookId)
+            : getActiveBook(settings);
+        const sourceFolder = scope === 'book' ? book?.sourceFolder.trim() : undefined;
+        const bookFolder = sourceFolder ? normalizePath(sourceFolder) : undefined;
+        const lastSelection = this.lastProjectSelection;
+        this.lastProjectSelection = { scope, bookFolder };
+
+        // Briefings and job preparation can temporarily load a different scope.
+        // Apply the project again when its source changes or when the view resets.
+        if (lastSelection?.scope === scope && lastSelection.bookFolder === bookFolder
+            && (scope === 'saga' || this.state.activeBookId)) return false;
+        if (this.state.scope === scope && (scope === 'saga' || this.state.activeBookId === bookFolder)) return false;
+
+        this.state.scope = scope;
+        if (scope === 'book') {
+            this.selection.setActiveBookId(bookFolder);
+            this.selection.setTargetSceneIds(this.getVisibleTargetSceneIdsForBook(bookFolder));
+        }
         this.clearRehydrateState();
         this.clearActiveResultState();
         this.clearResultPreview();
@@ -3144,7 +3247,7 @@ export class InquiryView extends ItemView {
     }
 
     private refreshPrimaryChrome(): void {
-        this.updateScopeToggle();
+        this.updateTitleBarScope();
         this.updateModeToggle();
         this.updateModeClass();
         this.updateActiveZoneStyling();
@@ -3154,8 +3257,7 @@ export class InquiryView extends ItemView {
 
     private refreshSessionChrome(): void {
         this.updateFooterStatus();
-        this.updateNavigationIcons();
-        this.updateNavSessionLabel();
+        this.updateTitleBarStatus();
         this.updateRunningState();
     }
 
@@ -3222,6 +3324,7 @@ export class InquiryView extends ItemView {
         if (!this.rootSvg) return;
         this.rootSvg.classList.toggle('is-mode-flow', this.state.mode === 'flow');
         this.rootSvg.classList.toggle('is-mode-depth', this.state.mode === 'depth');
+        if (this.titleBar) this.titleBar.modeLabel.textContent = this.getLensLabel(this.state.mode);
     }
 
     private setModeIconHoverState(active: boolean): void {
@@ -3241,17 +3344,8 @@ export class InquiryView extends ItemView {
         const zone = this.state.activeZone ?? 'setup'; // SAFE: no active zone on first render — setup is the default zone
         const zoneColor = this.getZoneColorVar(zone);
         this.rootSvg.style.setProperty('--ert-inquiry-active-zone-color', zoneColor);
+        this.titleBar?.element.style.setProperty('--ert-inquiry-active-zone-color', zoneColor);
         this.rootSvg.style.setProperty('--ert-inquiry-finding-color', zoneColor);
-    }
-
-    private updateScopeToggle(): void {
-        this.updateToggleButton(this.scopeToggleButton, this.state.scope === 'saga');
-        if (this.scopeToggleIcon) {
-            const icon = this.state.scope === 'saga' ? 'sigma' : 'columns-2';
-            if (this.scopeToggleIcon.instanceOf(SVGUseElement)) {
-                this.setIconUse(this.scopeToggleIcon, icon);
-            }
-        }
     }
 
     private updateModeToggle(): void {
@@ -3280,6 +3374,15 @@ export class InquiryView extends ItemView {
         const engine = this.getResolvedEngine();
         const modelLabel = engine.modelLabel;
         const providerLabel = engine.providerLabel;
+        if (this.titleBar) {
+            const provider = engine.provider === 'ollama' ? t('ui.inquiryView.titleBarLocal') : providerLabel;
+            this.titleBar.engineProvider.textContent = provider;
+            this.titleBar.engineModel.textContent = modelLabel;
+            this.titleBar.engineModel.hidden = !modelLabel;
+            this.titleBar.engine.classList.toggle('is-local', engine.provider === 'ollama');
+            setAccessibleLabel(this.titleBar.engine,
+                [t('ui.inquiryDomFactory.engineTitle'), provider, modelLabel].filter(Boolean).join(' · '));
+        }
         if (this.enginePanelMetaEl) {
             const payloadSummary = this.buildEnginePayloadSummary();
             this.enginePanelMetaEl.setText(t('ui.inquiryView.engineMetaActive', { provider: providerLabel, model: modelLabel, payload: payloadSummary.text }));
@@ -3496,8 +3599,33 @@ export class InquiryView extends ItemView {
 
     private renderMinimapTicks(): void {
         const items = this.getCurrentItems();
-        const result = this.minimap.renderTicks(items, this.state.scope, VIEWBOX_SIZE, this.buildMinimapRenderCallbacks());
+        const scope = this.getCorpusCcScopeLabel();
+        if (this.minimapPageScope !== scope) {
+            this.minimapPageScope = scope;
+            this.minimapPage = 0;
+        }
+        const result = this.minimap.renderTicks(items, this.state.scope, VIEWBOX_SIZE, this.buildMinimapRenderCallbacks(), this.minimapPage);
+        this.minimapPage = result?.page ?? 0;
+        this.updateModeIconOverlap(result?.topTickY);
         this.applyMinimapRenderOutcome(items, result);
+    }
+
+    private isModeIconCovered(): boolean {
+        return this.rootSvg?.classList.contains('is-mode-icon-covered') ?? false;
+    }
+
+    private updateModeIconOverlap(topTickY: number | undefined): void {
+        const hit = this.modeIconToggleHit;
+        if (!hit || !this.rootSvg) return;
+        const hitBottom = MODE_ICON_OFFSET_Y + Number(hit.getAttribute('y')) + Number(hit.getAttribute('height'));
+        const covered = topTickY !== undefined && topTickY < hitBottom;
+        this.rootSvg.classList.toggle('is-mode-icon-covered', covered);
+        hit.setAttribute('tabindex', covered ? '-1' : '0');
+        hit.setAttribute('aria-disabled', covered ? 'true' : 'false');
+        if (covered && this.rootSvg.classList.contains('is-mode-icon-hover')) {
+            this.setModeIconHoverState(false);
+            this.clearHoverText();
+        }
     }
 
     private buildMinimapRenderCallbacks(): Parameters<InquiryMinimapRenderer['renderTicks']>[3] {
@@ -3540,7 +3668,7 @@ export class InquiryView extends ItemView {
                     }
                     return;
                 }
-                this.drillIntoBook(item.id);
+                this.pinProjectBookAtFolder(item.id);
             })(); },
             onTickContextMenu: (item, event) => {
                 this.handleMinimapTickContextMenu(item, event);
@@ -3548,6 +3676,11 @@ export class InquiryView extends ItemView {
             onTickHover: (item, label, fullLabel) => {
                 if (this.state.isRunning) return;
                 this.handleMinimapHover(item, label, fullLabel);
+            },
+            onPageStep: delta => {
+                if (this.state.isRunning) return;
+                this.minimapPage += delta;
+                this.renderMinimapTicks();
             },
             onTickLeave: () => {
                 this.clearHoverText();
@@ -3589,6 +3722,9 @@ export class InquiryView extends ItemView {
         const targetY = this.minimap.getPreviewPanelTargetY();
         if (!Number.isFinite(targetY)) return;
         this.previewGroup.setAttribute('transform', `translate(0 ${targetY})`);
+        if (this.minimap.layoutLength !== undefined) {
+            this.previewRunningNote?.setAttribute('x', String(-this.minimap.layoutLength / 2));
+        }
         this.updateResultsFooterPosition(targetY);
     }
 
@@ -3602,6 +3738,7 @@ export class InquiryView extends ItemView {
 
     private updateMinimapPressureGauge(): void {
         const readinessUi = this.buildReadinessUiState();
+        const progress = this.state.isRunning ? this.currentRunProgress : null;
         // While the estimate is pending, reset the gauge — never show stale data.
         // Force reuse state to idle so endcaps aren't painted green from a persisted
         // cache session whose fingerprint hasn't yet been validated against the
@@ -3610,11 +3747,11 @@ export class InquiryView extends ItemView {
         // real estimate to show, and a missing key is calm, not an alert.
         if (readinessUi.pending || this.isInquiryReadOnly()) {
             this.minimap.resetPressureGauge();
+            if (progress) this.minimap.updateExecutionPassSegments(null, progress);
             this.minimap.updateReuseStatus(null);
             return;
         }
-        const basePassPlan = this.getCurrentPassPlan(readinessUi);
-        const passPlan = this.getDisplayedPassPlan(basePassPlan);
+        const passPlan = this.getCurrentPassPlan(readinessUi);
         const styleSource = this.getStyleSource();
         const advancedContext = this.getEffectiveReuseAdvancedContext();
         this.minimap.updatePressureGauge(
@@ -3622,33 +3759,12 @@ export class InquiryView extends ItemView {
             passPlan,
             styleSource,
             advancedContext,
-            this.currentRunProgress,
+            progress,
             this.getRTCorpusEstimate().estimatedTokens,
             (value) => formatTokenEstimate(value),
             balanceTooltipText
         );
         this.updateMinimapReuseStatus();
-    }
-
-    private getDisplayedPassPlan(passPlan: PassPlanResult): PassPlanResult {
-        const progress = this.currentRunProgress;
-        if (!this.state.isRunning || !progress || progress.totalPasses <= 1) {
-            return passPlan;
-        }
-        return {
-            ...passPlan,
-            multiPassExpected: true,
-            recentExactPassCount: progress.totalPasses,
-            displayPassCount: progress.totalPasses,
-            multiPassTriggerReason: this.describeRunningPassPlan(progress)
-        };
-    }
-
-    private describeRunningPassPlan(progress: InquiryRunProgressEvent): string {
-        if (progress.phase === 'finalizing') {
-            return t('ui.inquiryView.finalizingAfterPass', { total: progress.totalPasses });
-        }
-        return t('ui.inquiryView.passInProgress', { current: progress.currentPass, total: progress.totalPasses });
     }
 
     private updateMinimapReuseStatus(): void {
@@ -3669,6 +3785,11 @@ export class InquiryView extends ItemView {
             items.sort((a, b) => this.compareCorpusCcEntries(a, b));
         });
         const classGroups = this.getCorpusCcClassGroups(entriesByClass);
+        const scope = this.getCorpusCcScopeLabel();
+        if (scope !== this.ccPageScope) {
+            this.ccPageScope = scope;
+            this.ccPage = 0;
+        }
         const rendered = renderInquiryCorpusStrip({
             rootSvg: this.rootSvg,
             refs: {
@@ -3682,15 +3803,22 @@ export class InquiryView extends ItemView {
                 ccLegendPanel: this.ccLegendPanel,
                 ccLabelHint: this.ccLabelHint,
                 ccLabelHintIcon: this.ccLabelHintIcon,
-                ccEmptyText: this.ccEmptyText,
+                ccPager: this.ccPager,
                 ccClassLabels: this.ccClassLabels,
                 ccSlots: this.ccSlots
             },
             entries,
             classGroups,
+            page: this.ccPage,
+            onPageStep: delta => {
+                if (this.state.isRunning) return;
+                this.ccPage += delta;
+                this.renderCorpusCcStrip();
+            },
             createIconUse: this.createIconUse.bind(this),
+            registerDomEvent: this.registerBoundDomEvent.bind(this),
             registerSvgEvent: this.registerSvgEvent.bind(this),
-            getScopeLabel: this.getCorpusCcScopeLabel.bind(this),
+            getScopeLabel: () => scope,
             getModeMeta: this.getCorpusCcModeMeta.bind(this),
             getHeaderLabel: this.getCorpusCcHeaderLabel.bind(this),
             getHeaderTooltip: this.getCorpusCcHeaderTooltip.bind(this),
@@ -3723,13 +3851,12 @@ export class InquiryView extends ItemView {
         this.ccLegendPanel = rendered.ccLegendPanel;
         this.ccLabelHint = rendered.ccLabelHint;
         this.ccLabelHintIcon = rendered.ccLabelHintIcon;
-        this.ccEmptyText = rendered.ccEmptyText;
+        this.ccPager = rendered.ccPager;
+        this.ccPage = rendered.page;
         this.ccClassLabels = rendered.ccClassLabels;
         this.ccSlots = rendered.ccSlots;
-        this.ccEntries = rendered.ccEntries;
-        if (rendered.ccEntries.length) {
-            void this.updateCorpusCcData(rendered.ccEntries);
-        }
+        this.ccEntries = classGroups.flatMap(group => group.items);
+        void this.updateCorpusCcData(rendered.visibleEntries);
     }
 
     private getCorpusCcScopeLabel(): string {
@@ -4854,65 +4981,35 @@ export class InquiryView extends ItemView {
         this.updateFooterStatus();
     }
 
-    private updateNavigationIcons(): void {
-        if (!(this.navPrevButton && this.navNextButton && this.navPrevIcon && this.navNextIcon)) return;
-        this.setIconUse(this.navPrevIcon, 'chevron-left');
-        this.setIconUse(this.navNextIcon, 'chevron-right');
-
-        const books = this.getNavigationBooks();
-        const current = this.getNavigationBookIndex(books);
-        const hasPrev = books.length > 1 && current > 0;
-        const hasNext = books.length > 1 && current >= 0 && current < books.length - 1;
-        const lockout = this.isInquiryGuidanceLockout();
-        const running = this.state.isRunning;
-
-        this.setIconButtonDisabled(this.navPrevButton, running || lockout || !hasPrev);
-        this.setIconButtonDisabled(this.navNextButton, running || lockout || !hasNext);
-
-        const prevBook = hasPrev ? books[current - 1] : undefined;
-        const nextBook = hasNext ? books[current + 1] : undefined;
-        const prevTooltip = prevBook
-            ? t('ui.inquiryView.previousBookTooltip', { book: this.getBookTitleForId(prevBook.id) || prevBook.displayLabel || t('ui.inquiryView.bookFallback') }) // SAFE: display fallback chain for the book tooltip label
-            : t('inquiry.nav.noPreviousBook');
-        const nextTooltip = nextBook
-            ? t('ui.inquiryView.nextBookTooltip', { book: this.getBookTitleForId(nextBook.id) || nextBook.displayLabel || t('ui.inquiryView.bookFallback') }) // SAFE: display fallback chain for the book tooltip label
-            : t('inquiry.nav.noNextBook');
-
-        addTooltipData(this.navPrevButton, balanceTooltipText(prevTooltip), 'top');
-        addTooltipData(this.navNextButton, balanceTooltipText(nextTooltip), 'top');
+    private setTitleBarStatus(text: string): void {
+        const label = this.titleBar?.status;
+        if (!label || label.textContent === text) return;
+        this.setTextIfChanged(label, text, 'hudTextWrites');
+        setTooltip(label, t('ui.inquiryView.titleBarStatusTooltip', { status: text }), { placement: 'bottom' });
     }
 
-    private updateNavSessionLabel(): void {
-        if (!this.navSessionLabel) return;
+    private updateTitleBarStatus(): void {
+        if (!this.titleBar) return;
         if (this.state.scope === 'book' && this.corpus && !this.corpus.bookResolved) {
-            this.setTextIfChanged(this.navSessionLabel, t('inquiry.nav.bookUnresolved'), 'hudTextWrites');
+            this.setTitleBarStatus(t('inquiry.nav.bookUnresolved'));
             return;
         }
         if (this.state.isRunning) {
-            this.setTextIfChanged(this.navSessionLabel, this.buildRunningStageLabel(this.currentRunProgress) || t('inquiry.nav.waitingForProvider'), 'hudTextWrites');
+            this.setTitleBarStatus(this.buildRunningStageLabel(this.currentRunProgress) || t('inquiry.nav.waitingForProvider'));
             return;
         }
         const sessionId = this.state.activeSessionId;
-        if (!sessionId) {
-            const glyphSeed = this.resolveGlyphSeed();
-            if (glyphSeed.source === 'session' && glyphSeed.session) {
-                this.setTextIfChanged(this.navSessionLabel, this.formatSessionNavLabel(glyphSeed.session), 'hudTextWrites');
-                return;
-            }
-            this.setTextIfChanged(this.navSessionLabel, this.buildWelcomeNavLabel(), 'hudTextWrites');
+        const activeSession = sessionId ? this.sessionStore.peekSession(sessionId) : undefined;
+        if (activeSession) {
+            this.setTitleBarStatus(this.formatSessionNavLabel(activeSession));
             return;
         }
-        const session = this.sessionStore.peekSession(sessionId);
-        if (!session) {
-            const glyphSeed = this.resolveGlyphSeed();
-            if (glyphSeed.source === 'session' && glyphSeed.session) {
-                this.setTextIfChanged(this.navSessionLabel, this.formatSessionNavLabel(glyphSeed.session), 'hudTextWrites');
-                return;
-            }
-            this.setTextIfChanged(this.navSessionLabel, this.buildWelcomeNavLabel(), 'hudTextWrites');
-            return;
+        const glyphSeed = this.resolveGlyphSeed();
+        if (glyphSeed.source === 'session' && glyphSeed.session) {
+            this.setTitleBarStatus(this.formatSessionNavLabel(glyphSeed.session));
+        } else {
+            this.setTitleBarStatus(this.buildWelcomeNavLabel());
         }
-        this.setTextIfChanged(this.navSessionLabel, this.formatSessionNavLabel(session), 'hudTextWrites');
     }
 
     private formatSessionNavLabel(session: InquirySession): string {
@@ -5011,7 +5108,7 @@ export class InquiryView extends ItemView {
         }
         this.reconcileEngineTimerInterval();
         this.updateRunningHud();
-        this.updateNavSessionLabel();
+        this.updateTitleBarStatus();
     }
 
     private reconcileEngineTimerInterval(hasCacheCountdown?: boolean): void {
@@ -5071,8 +5168,11 @@ export class InquiryView extends ItemView {
 
     private isInquiryConfigured(): boolean {
         const sources = this.normalizeInquirySources(this.settingsAccessor.getSources());
-        const hasBooks = (this.plugin.settings.books || []).some(book => (book.sourceFolder || '').trim().length > 0); // SAFE: settings without books or sourceFolder count as not configured
-        return hasBooks && (sources.classScope?.length ?? 0) > 0; // SAFE: missing classScope means no classes selected — not configured
+        return this.hasInquiryBookFolders() && (sources.classScope?.length ?? 0) > 0; // SAFE: missing classScope means no classes selected — not configured
+    }
+
+    private hasInquiryBookFolders(): boolean {
+        return this.plugin.settings.books?.some(book => !!book.sourceFolder?.trim()) ?? false;
     }
 
     private getInquirySceneCount(): number {
@@ -5148,115 +5248,75 @@ export class InquiryView extends ItemView {
             group.setAttribute('tabindex', disabled ? '-1' : '0');
         });
 
-        this.setIconButtonDisabled(this.apiSimulationButton, runDisabled || running);
-        const singleBook = (this.corpus?.books ?? []).length <= 1; // SAFE: corpus not loaded yet — treat as single book and disable scope toggle
-        this.setIconButtonDisabled(this.scopeToggleButton, lockout || running || singleBook);
+        if (this.titleBar) {
+            this.titleBar.scope.disabled = running || !this.hasInquiryBookFolders();
+            this.titleBar.mode.disabled = lockout || running;
+        }
+        this.simulateAction?.toggleAttribute('disabled', runDisabled || running);
         // The engine button opens AI settings, so keep it clickable during setup
         // (not-configured / no-scenes) — only mute it while a query is running.
-        this.setIconButtonDisabled(this.engineBadgeGroup, running);
-        this.setIconButtonDisabled(this.artifactButton, lockout || running);
+        if (this.engineBadgeGroup) this.engineBadgeGroup.disabled = running;
+        if (this.artifactButton) this.artifactButton.disabled = lockout || running;
         this.setIconButtonDisabled(this.detailsToggle, lockout || running);
 
         this.updateBriefingFooterActionStates();
         if (lockout || running) {
+            this.briefingPopover?.unpin();
+            this.enginePopover?.unpin();
             this.briefingPopover?.hide(true);
             this.enginePopover?.hide(true);
         }
 
-        this.updateGuidanceText(state);
+        this.updateSetupPanel(state);
         this.updateGuidanceHelpTooltip(state);
-        this.updateNavigationIcons();
     }
 
-    private updateGuidanceText(state: InquiryGuidanceState): void {
-        if (!this.hoverTextEl) return;
-        if (state === 'running') {
-            this.hoverTextEl.classList.add('ert-hidden');
-            this.hoverTextEl.classList.remove('is-guidance', 'is-guidance-alert', 'is-guidance-results');
-            clearSvgChildren(this.hoverTextEl);
-            return;
-        }
+    private updateSetupPanel(state: InquiryGuidanceState): void {
+        if (!this.setupPanel) return;
+        const { element, sources, ai } = this.setupPanel;
+        const needsSources = state === 'not-configured' || state === 'no-scenes';
+        const needsAi = (needsSources || state === 'read-only') && this.isInquiryReadOnly();
+        element.hidden = !needsSources && !needsAi;
+        sources.element.hidden = !needsSources;
+        ai.element.hidden = !needsAi;
 
-        if (state === 'read-only') {
-            // Calm read-only message — uses `is-guidance` (text-normal fill), not
-            // `is-guidance-alert` (red). No reopen needed: cleared live when a key
-            // is added via onAiSettingsChanged().
-            this.hoverTextEl.classList.remove('ert-hidden');
-            this.hoverTextEl.classList.toggle('is-guidance', true);
-            this.hoverTextEl.classList.toggle('is-guidance-alert', false);
-            this.hoverTextEl.classList.toggle('is-guidance-results', false);
-            this.hoverTextEl.setAttribute('x', '0');
-            this.hoverTextEl.setAttribute('y', String(GUIDANCE_TEXT_Y));
-            this.hoverTextEl.setAttribute('text-anchor', 'middle');
-            this.setGuidanceTextLines(
-                this.isInquiryDemoMode()
-                    ? [t('ui.inquiryView.guidanceDemoVault', { vault: this.getDemoVaultLabel() }), t('ui.inquiryView.guidanceSelectBriefing')]
-                    : [t('ui.inquiryView.guidanceBrowsing'), this.getInquiryReadOnlyMessage()],
-                GUIDANCE_LINE_HEIGHT
-            );
-            return;
-        }
-
-        const isNoScenes = state === 'no-scenes';
-        const isAlert = state === 'not-configured' || isNoScenes;
-        if (!isAlert) {
-            this.hoverTextEl.classList.add('ert-hidden');
-            this.hoverTextEl.classList.remove('is-guidance', 'is-guidance-alert', 'is-guidance-results');
-            clearSvgChildren(this.hoverTextEl);
-            return;
-        }
-
-        const guidanceLines = state === 'not-configured'
-            ? [t('inquiry.preview.inquiryNotConfiguredHero'), t('inquiry.preview.inquiryNotConfiguredHelp')]
-            : [t('ui.inquiryView.guidanceNoScenesHero'), t('ui.inquiryView.guidanceNoScenesHelp')];
-        const lineHeight = isAlert
-            ? (isNoScenes ? GUIDANCE_ALERT_LINE_HEIGHT + 14 : GUIDANCE_ALERT_LINE_HEIGHT)
-            : GUIDANCE_LINE_HEIGHT;
-
-        this.hoverTextEl.classList.remove('ert-hidden');
-        this.hoverTextEl.classList.toggle('is-guidance', true);
-        this.hoverTextEl.classList.toggle('is-guidance-alert', isAlert);
-        this.hoverTextEl.classList.toggle('is-guidance-results', false);
-        this.hoverTextEl.setAttribute('x', '0');
-        this.hoverTextEl.setAttribute('y', String(GUIDANCE_TEXT_Y));
-        this.hoverTextEl.setAttribute('text-anchor', 'middle');
-        this.setGuidanceTextLines(
-            guidanceLines,
-            lineHeight,
-            isNoScenes
-                ? { primaryClass: 'ert-inquiry-guidance-primary', primarySize: 40, primaryWeight: 800 }
-                : undefined
-        );
-    }
-
-    private setGuidanceTextLines(
-        lines: string[],
-        lineHeight: number,
-        options?: { primaryClass?: string; primarySize?: number; primaryWeight?: number }
-    ): void {
-        const hoverTextEl = this.hoverTextEl;
-        if (!hoverTextEl) return;
-        clearSvgChildren(hoverTextEl);
-        const x = hoverTextEl.getAttribute('x') ?? '0'; // SAFE: text element without an x attribute anchors tspans at 0
-        const primaryClass = options?.primaryClass;
-        const primarySize = options?.primarySize;
-        const primaryWeight = options?.primaryWeight;
-        lines.forEach((line, index) => {
-            const tspan = createSvgElement('tspan');
-            tspan.setAttribute('x', x);
-            tspan.setAttribute('dy', index === 0 ? '0' : String(lineHeight));
-            if (index === 0 && primaryClass) {
-                tspan.classList.add(primaryClass);
-                if (primarySize) {
-                    tspan.setAttribute('font-size', String(primarySize));
-                }
-                if (primaryWeight) {
-                    tspan.setAttribute('font-weight', String(primaryWeight));
-                }
+        if (needsSources) {
+            if (!this.hasInquiryBookFolders()) {
+                sources.title.textContent = t('ui.inquiryView.setupBookTitle');
+                sources.detail.textContent = t('ui.inquiryView.setupBookDetail');
+                sources.button.textContent = t('settings.inquiry.booksForInquiry.buttonText');
+            } else {
+                const config = this.normalizeInquirySources(this.settingsAccessor.getSources());
+                const sceneEnabled = config.classes?.some(entry => entry.className === 'scene' && entry.enabled);
+                const sceneNotesMissing = sceneEnabled && state === 'no-scenes';
+                sources.title.textContent = t(state === 'not-configured'
+                    ? 'ui.inquiryView.setupMaterialRulesTitle'
+                    : sceneNotesMissing ? 'ui.inquiryView.setupNoScenesTitle' : 'ui.inquiryView.setupSceneRuleTitle');
+                sources.detail.textContent = t(sceneNotesMissing
+                    ? 'ui.inquiryView.setupNoScenesDetail'
+                    : 'ui.inquiryView.setupSceneRuleDetail');
+                sources.button.textContent = t('ui.inquiryView.setupOpenMaterialRules');
             }
-            tspan.textContent = line;
-            hoverTextEl.appendChild(tspan);
-        });
+        }
+        if (needsAi) {
+            const aiEnabled = this.plugin.settings.enableAiSceneAnalysis;
+            ai.title.textContent = t(aiEnabled ? 'ui.inquiryView.setupEngineTitle' : 'ui.inquiryView.setupAiOffTitle');
+            ai.detail.textContent = aiEnabled ? this.getInquiryReadOnlyMessage() : t('ui.inquiryView.setupAiOffDetail');
+            ai.button.textContent = t('ui.inquiryView.setupOpenAi');
+        }
+    }
+
+    private openInquirySetupSources(): void {
+        if (this.hasInquiryBookFolders()) {
+            this.openInquirySettings('material-rules');
+            return;
+        }
+        this.plugin.settingsTab?.setActiveTab('core');
+        openSettingsTab(this.app);
+    }
+
+    private openInquirySetupAi(): void {
+        this.openAiSettings([this.plugin.settings.enableAiSceneAnalysis ? 'provider' : 'enable-features']);
     }
 
     private updateGuidanceHelpTooltip(state: InquiryGuidanceState): void {
@@ -5282,11 +5342,11 @@ export class InquiryView extends ItemView {
         const balancedTooltip = balanceTooltipText(tooltip);
 
         this.helpToggleButton.removeAttribute('aria-pressed');
-        this.helpToggleButton.setAttribute('aria-disabled', isRunning ? 'true' : 'false');
+        this.helpToggleButton.disabled = isRunning;
         this.helpToggleButton.classList.toggle('is-help-onboarding', !hasSessions && !isAlert && !isResults);
         this.helpToggleButton.classList.toggle('is-help-results', isResults && !corpusAlert);
         this.helpToggleButton.classList.toggle('is-guidance-alert', isAlert);
-        addTooltipData(this.helpToggleButton, balancedTooltip, 'left');
+        setTooltip(this.helpToggleButton, balancedTooltip, { placement: 'bottom' });
     }
 
     private handleGuidanceHelpClick(): void {
@@ -5295,25 +5355,26 @@ export class InquiryView extends ItemView {
         if (state === 'running') {
             return;
         }
-        if (state === 'not-configured') {
-            this.openInquirySettings('sources');
+        if (state === 'not-configured' || state === 'no-scenes') {
+            this.openInquirySetupSources();
             return;
         }
-        if (state === 'no-scenes') {
-            this.openInquirySettings('sources');
+        if (state === 'read-only') {
+            this.openInquirySetupAi();
             return;
         }
         window.open(INQUIRY_GUIDANCE_DOC_URL, '_blank');
     }
 
     private openInquirySettings(
-        focus: 'overview' | 'sources' | 'class-scope' | 'scan-roots' | 'class-presets'
+        focus: 'overview' | 'sources' | 'class-scope' | 'scan-roots' | 'class-presets' | 'material-rules'
     ): void {
         if (this.plugin.settingsTab) {
             this.plugin.settingsTab.setActiveTab('inquiry');
         }
         openSettingsTab(this.app);
         window.setTimeout(() => {
+            this.plugin.settingsTab?.setActiveTab('inquiry');
             if (focus === 'overview') {
                 return;
             }
@@ -5325,7 +5386,7 @@ export class InquiryView extends ItemView {
         }, 160);
     }
 
-    private scrollInquirySetting(target: 'sources-heading' | 'class-scope' | 'scan-roots' | 'class-presets'): void {
+    private scrollInquirySetting(target: 'sources-heading' | 'class-scope' | 'scan-roots' | 'class-presets' | 'material-rules'): void {
         const el = activeDocument.querySelector(`[data-ert-role="inquiry-setting:${target}"]`);
         if (!el?.instanceOf(HTMLElement)) return;
         el.scrollIntoView({ block: 'start' });
@@ -5436,9 +5497,7 @@ export class InquiryView extends ItemView {
             return;
         }
         if (this.state.scope === 'saga') {
-            this.state.scope = 'book';
-            this.refreshUI();
-            return;
+            this.pinProjectBookAtFolder(this.state.activeBookId);
         }
     }
 
@@ -6398,6 +6457,7 @@ export class InquiryView extends ItemView {
         completedAt: Date;
         /** Whether this answer's cacheable prefix is the single-question one (see applyProviderCacheState). */
         opensReuseWindow: boolean;
+        resultItems?: InquiryCorpusItem[];
     }): Promise<{ session: InquirySession; briefPath?: string; normalized: InquiryResult }> {
         const timedResult: InquiryResult = {
             ...options.result,
@@ -6464,7 +6524,8 @@ export class InquiryView extends ItemView {
             sessionKey: session.key,
             logPath: logPath ?? undefined,
             rawResponse: hasRawResponse ? rawResponse : undefined,
-            statusOverride: preserveStatus
+            statusOverride: preserveStatus,
+            resultItems: options.resultItems
         });
         const updated = this.sessionStore.peekSession(session.key) ?? session;
         return {
@@ -6476,42 +6537,60 @@ export class InquiryView extends ItemView {
 
     /**
      * The enabled questions as AI jobs, for an AI client the author runs
-     * themselves: each question over the current scope, book and target
-     * scenes, as a sequential Omnibus pass runs them, in one pass per
-     * question. Needs no API key. Throws what blocks a run.
+     * themselves: one pass per question over the book named by job preparation.
+     * Previously prepared Saga jobs can still be rebuilt for answer import.
      */
     public async buildAiJobBatch(options: {
         /** Limit the batch to some questions (default all enabled ones). */
         selectQuestion?: (question: InquiryQuestion) => boolean;
         /** Leave out questions that already have a briefing, from any engine, on the corpus as it is now. */
         unansweredOnly?: boolean;
+        bookId?: string;
+        legacySaga?: boolean;
     } = {}): Promise<InquiryJobBatch> {
         if (!this.plugin.settings.enableAiSceneAnalysis) throw new Error(t('notices.aiTurnedOff'));
-        this.refreshCorpus();
-        this.guidanceState = this.resolveGuidanceState();
-        if (this.isInquiryBlocked()) throw new Error(t('inquiry.runner.inquiryNotConfigured'));
-        if (this.isInquiryGuidanceLockout()) throw new Error(t('inquiry.runner.noScenesAvailable'));
-        if (this.state.scope === 'book') this.showPluginActiveBook();
-        if (this.state.scope === 'book' && this.corpus && !this.corpus.bookResolved) {
-            throw new Error(t('inquiry.interaction.bookScopeUnresolved'));
-        }
+        const settings = this.plugin.settings;
+        const book = options.bookId === undefined
+            ? getActiveBook(settings)
+            : settings.books?.find(candidate => candidate.id === options.bookId);
+        const scope = options.legacySaga ? 'saga' : 'book';
+        const resolution = resolveBookManagerInquiryBooks(settings.books, scope);
+        const [bookCandidate] = resolveBookManagerInquiryBooks(book ? [book] : [], 'book').candidates;
+        const activeBook = scope === 'book'
+            ? resolution.includedBooks.find(candidate => candidate.id === bookCandidate?.id)
+            : resolution.includedBooks[0];
+        if (!activeBook) throw new Error(t('ui.inquiryView.aiJobsNeedActiveBook'));
+        const activeBookId = activeBook.id;
+        const targetSceneIds = scope === 'saga' ? []
+            : this.state.scope === 'book' && this.getCanonicalActiveBookId() === activeBookId
+                ? this.getActiveTargetSceneIds()
+                : this.getVisibleTargetSceneIdsForBook(activeBookId);
+        const corpusTarget = { scope, activeBookId, targetSceneIds } satisfies InquiryCorpusTarget;
         const questions = this.getOmnibusQuestions();
         if (!questions.length) throw new Error(t('inquiry.notice.noEnabledQuestions'));
 
-        const scopeLabel = this.getScopeLabel();
-        const targetSceneIds = this.getActiveTargetSceneIds();
+        const scopeLabel = scope === 'saga' ? 'Σ' : `B${activeBook.bookNumber}`;
+        const scopeKey = scope === 'saga' ? 'saga' : activeBookId;
+        const { mode } = this.state;
         const selectionMode = this.getSelectionMode(targetSceneIds);
-        const activeBookId = this.state.activeBookId ?? this.corpus?.books?.[0]?.id; // SAFE: book scope was aligned above; in saga scope the session records the first book, as an Omnibus pass does
         const buildManifest = (question: InquiryQuestion) => this.buildCorpusManifest(question.id, {
             modelId: AI_JOB_PROVIDER,
-            questionZone: question.zone
+            questionZone: question.zone,
+            corpusTarget
         });
+        const scan = this.buildCorpusEntryList('scene-count', {
+            includeInactive: true,
+            applyOverrides: false,
+            corpusTarget
+        });
+        if (!scan.entries.some(entry => entry.class === 'scene')) {
+            throw new Error(t('inquiry.runner.noScenesAvailable'));
+        }
         const preflight = buildManifest(questions[0]);
         if (preflight.entries.some(entry => entry.class === 'scene' && !entry.sceneId)) {
             await migrateSceneFrontmatterIds(this.plugin);
         }
 
-        const scopeKey = this.getScopeKey();
         const runs: InquiryJobRun[] = [];
         for (const question of questions.filter(options.selectQuestion ?? (() => true))) { // SAFE: no selector means every enabled question
             const manifest = buildManifest(question);
@@ -6523,7 +6602,7 @@ export class InquiryView extends ItemView {
                     questionId: question.id,
                     questionPromptForm,
                     questionSignature: this.buildQuestionSignature(questionText),
-                    scope: this.state.scope,
+                    scope,
                     scopeKey,
                     targetSceneIds
                 }));
@@ -6533,12 +6612,12 @@ export class InquiryView extends ItemView {
                 }
             }
             const run = await this.runner.buildClientRun({
-                scope: this.state.scope,
+                scope,
                 scopeLabel,
                 targetSceneIds,
                 selectionMode,
                 activeBookId,
-                mode: this.state.mode,
+                mode,
                 questionId: question.id,
                 questionText,
                 questionPromptForm,
@@ -6548,23 +6627,22 @@ export class InquiryView extends ItemView {
             });
             runs.push({ question, manifest, run });
         }
-        return { scope: this.state.scope, scopeKey, scopeLabel, targetSceneIds, runs };
+        return { scope, scopeKey, scopeLabel, targetSceneIds, runs };
     }
 
-    /**
-     * Bring Inquiry to the plugin's active book, the book "Prepare AI jobs…"
-     * and the request link prepare. Inquiry keeps a book choice of its own,
-     * and a view that has just opened starts on the first book, so jobs
-     * built from it as it stands could be for a different book.
-     */
-    private showPluginActiveBook(): void {
-        const active = getActiveBook(this.plugin.settings);
-        const [candidate] = resolveBookManagerInquiryBooks(active ? [active] : [], 'book').candidates;
-        if (!active || !candidate) throw new Error(t('ui.inquiryView.aiJobsNeedActiveBook'));
-        if (!this.corpus?.books.some(book => book.id === candidate.id)) {
-            throw new Error(t('ui.inquiryView.aiJobsBookNotInInquiry', { title: active.title }));
+    private matchesAiJobResultScope(scope: InquiryScope, activeBookId?: string): boolean {
+        return scope === this.state.scope && scope === this.corpus?.scope
+            && (scope === 'saga' || activeBookId === this.getCanonicalActiveBookId());
+    }
+
+    public assertCanApplyAiJobAnswer(jobRun: InquiryJobRun): void {
+        if (this.state.isRunning) throw new Error(t('inquiry.interaction.running'));
+        const { scope, activeBookId } = jobRun.run.subject;
+        if (!this.matchesAiJobResultScope(scope, activeBookId)) {
+            const target = scope === 'saga' ? 'Saga'
+                : this.getBookTitleForId(activeBookId) ?? jobRun.run.subject.scopeLabel;
+            throw new Error(t('ui.inquiryJobs.wrongScopeError', { target }));
         }
-        if (this.state.activeBookId !== candidate.id) this.drillIntoBook(candidate.id);
     }
 
     /**
@@ -6579,10 +6657,9 @@ export class InquiryView extends ItemView {
         attribution: string,
         submittedAt: Date
     ): Promise<{ ok: true } | { ok: false; problems: string[] }> {
-        if (this.state.isRunning) {
-            // Not a problem with the answer: left in place until the run ends.
-            throw new Error(t('inquiry.interaction.running'));
-        }
+        // Wait for the corresponding view before resolving findings or writing artifacts.
+        this.assertCanApplyAiJobAnswer(jobRun);
+        const { scope, activeBookId, targetSceneIds } = jobRun.run.subject;
         const read = this.runner.readClientAnswer(jobRun.run, answer, { provider: AI_JOB_PROVIDER, model: attribution });
         if (!read.ok) return read;
         if (this.shouldRejectUnboundHitResult(read.result)) {
@@ -6599,15 +6676,18 @@ export class InquiryView extends ItemView {
                 response: { content: answer, responseData: null, aiStatus: 'success' }
             },
             manifest: jobRun.manifest,
-            scopeKey: this.getScopeKey(),
-            activeBookId: jobRun.run.subject.activeBookId,
-            targetSceneIds: jobRun.run.subject.targetSceneIds,
+            scopeKey: scope === 'saga' ? 'saga' : activeBookId ?? 'unresolved',
+            activeBookId,
+            targetSceneIds,
             submittedAt,
             completedAt: new Date(),
             // An AI client the author runs touches no provider cache of ours.
-            opensReuseWindow: false
+            opensReuseWindow: false,
+            resultItems: this.getResultItems(read.result)
         });
-        this.finishOmnibusRun(persisted.session, persisted.normalized);
+        if (!this.state.isRunning && this.matchesAiJobResultScope(scope, activeBookId)) {
+            this.finishOmnibusRun(persisted.session, persisted.normalized);
+        }
         return { ok: true };
     }
 
@@ -6938,7 +7018,9 @@ export class InquiryView extends ItemView {
             this.showResultsPreview(normalized);
         }
         this.updateMinimapTargetStates(normalized);
-        this.refreshUI({ skipCorpus: true });
+        const corpusMatches = this.corpus?.scope === this.state.scope
+            && (this.state.scope === 'saga' || this.corpus.activeBookId === this.state.activeBookId);
+        this.refreshUI({ skipCorpus: corpusMatches });
     }
 
     private clearActiveResultState(): void {
@@ -6961,6 +7043,7 @@ export class InquiryView extends ItemView {
 
     private resetInquiryToFreshBaseState(options?: { clearPersistedTargets?: boolean }): void {
         const defaults = createDefaultInquiryState();
+        this.lastProjectSelection = undefined;
         this.state.scope = defaults.scope;
         this.selection.setTargetSceneIds([]);
         this.selection.setActiveBookId(undefined);
@@ -6991,6 +7074,7 @@ export class InquiryView extends ItemView {
         this.clearResultPreview();
         this.unlockPromptPreview();
         this.setApiStatus('idle');
+        this.lastProjectSelection = undefined;
         this.startupFreshMode = true;
         this.freshModeTouchedBookIds.clear();
         this.refreshUI({ skipCorpus: true });
@@ -7001,6 +7085,7 @@ export class InquiryView extends ItemView {
         this.clearActiveResultState();
         this.unlockPromptPreview();
         this.setApiStatus('idle');
+        this.lastProjectSelection = undefined;
         this.startupFreshMode = true;
         this.freshModeTouchedBookIds.clear();
         this.refreshUI({ skipCorpus: true });
@@ -7689,10 +7774,12 @@ export class InquiryView extends ItemView {
             contextRequired?: boolean;
             includeInactive?: boolean;
             applyOverrides?: boolean;
+            corpusTarget?: InquiryCorpusTarget;
         }
     ): { entries: CorpusManifestEntry[]; resolvedRoots: string[] } {
-        const activeBookId = this.getCanonicalActiveBookId();
-        const sources = this.normalizeInquirySources(this.settingsAccessor.getSources());
+        const scope = options?.corpusTarget?.scope ?? this.state.scope;
+        const activeBookId = options?.corpusTarget?.activeBookId ?? this.getCanonicalActiveBookId();
+        const sources = this.normalizeInquirySources(this.settingsAccessor.getSources(), scope, options?.corpusTarget?.activeBookId ?? this.state.activeBookId);
         const entries: CorpusManifestEntry[] = [];
         const now = Date.now();
         const includeInactive = options?.includeInactive ?? false; // SAFE: optional flag — inactive entries excluded unless requested
@@ -7706,7 +7793,7 @@ export class InquiryView extends ItemView {
             : this.isContextRequiredForQuestion(questionId, options?.questionZone);
         const rootResolution = resolveInquirySourceRoots(this.app.vault, sources, this.plugin.settings.books);
         const { resolvedRoots, resolvedVaultRoots } = rootResolution;
-        const bookResolution = resolveBookManagerInquiryBooks(this.plugin.settings.books, this.state.scope);
+        const bookResolution = resolveBookManagerInquiryBooks(this.plugin.settings.books, scope);
 
         if (!classScope.allowAll && classScope.allowed.size === 0) {
             return { entries, resolvedRoots };
@@ -7716,11 +7803,11 @@ export class InquiryView extends ItemView {
             return resolvedVaultRoots.some(root => !root || path === root || path.startsWith(`${root}/`));
         };
 
-        const targetSceneIds = new Set(this.getActiveTargetSceneIds());
+        const targetSceneIds = new Set(options?.corpusTarget?.targetSceneIds ?? this.getActiveTargetSceneIds());
         const files = this.app.vault.getMarkdownFiles();
         files.forEach(file => {
             if (!inRoots(file.path)) return;
-            if (!isPathIncludedByInquiryBooks(file.path, bookResolution.candidates, this.state.scope)) return;
+            if (!isPathIncludedByInquiryBooks(file.path, bookResolution.candidates, scope)) return;
             const cache = this.app.metadataCache.getFileCache(file);
             const frontmatter = cache?.frontmatter;
             if (!frontmatter) return;
@@ -7797,7 +7884,7 @@ export class InquiryView extends ItemView {
 
                 if (config && config.enabled) {
                     mode = normalizeContributionMode(
-                        this.state.scope === 'book' ? config.bookScope : config.sagaScope,
+                        scope === 'book' ? config.bookScope : config.sagaScope,
                         className
                     );
                 }
@@ -7829,11 +7916,11 @@ export class InquiryView extends ItemView {
 
         const scopedEntries = scopeEntriesToActiveInquiryTarget({
             entries,
-            scope: this.state.scope,
+            scope,
             activeBookId
         });
 
-        if (this.state.scope === 'saga') {
+        if (scope === 'saga') {
             bookResolution.includedBooks.forEach(book => {
                 scopedEntries.push({
                     path: book.rootPath,
@@ -7859,7 +7946,13 @@ export class InquiryView extends ItemView {
 
     private buildCorpusManifest(
         questionId: string,
-        options?: { modelId?: string; questionZone?: InquiryZone; contextRequired?: boolean; applyOverrides?: boolean }
+        options?: {
+            modelId?: string;
+            questionZone?: InquiryZone;
+            contextRequired?: boolean;
+            applyOverrides?: boolean;
+            corpusTarget?: InquiryCorpusTarget;
+        }
     ): CorpusManifest {
         const now = Date.now();
         const modelIdOverride = options?.modelId;
@@ -7869,7 +7962,8 @@ export class InquiryView extends ItemView {
             questionZone: options?.questionZone,
             contextRequired: options?.contextRequired,
             includeInactive: false,
-            applyOverrides
+            applyOverrides,
+            corpusTarget: options?.corpusTarget
         });
         const entries = entryResult.entries.map(entry => ({
             ...entry,
@@ -7944,9 +8038,13 @@ export class InquiryView extends ItemView {
         return isModeActivePure(mode);
     }
 
-    private normalizeInquirySources(raw?: InquirySourcesSettings): InquirySourcesSettings {
+    private normalizeInquirySources(
+        raw?: InquirySourcesSettings,
+        scope = this.state.scope,
+        activeBookId = this.state.activeBookId
+    ): InquirySourcesSettings {
         const sources = normalizeInquirySourcesPure(raw);
-        return isImportedStoryBook(this.app.vault, this.app.metadataCache, this.state.scope, this.state.activeBookId)
+        return isImportedStoryBook(this.app.vault, this.app.metadataCache, scope, activeBookId)
             ? storyBookInquirySources(sources)
             : sources;
     }
@@ -7961,18 +8059,6 @@ export class InquiryView extends ItemView {
 
     private getBriefSceneAnchorId(source: string): string {
         return getBriefSceneAnchorIdPure(source, (value) => hashString(value));
-    }
-
-    private setFocusByIndex(index: number): void {
-        const books = this.getNavigationBooks();
-        const book = books[index - 1];
-        if (!book) return;
-        this.selection.setActiveBookId(book.id);
-        if (this.state.scope === 'book') {
-            this.selection.setTargetSceneIds(this.getVisibleTargetSceneIdsForBook(book.id));
-        }
-        this.scheduleTargetPersist();
-        this.refreshUI();
     }
 
     private async openActiveBrief(anchorId?: string): Promise<void> {
@@ -8062,44 +8148,6 @@ export class InquiryView extends ItemView {
             isTarget,
             event
         });
-    }
-
-    private drillIntoBook(bookId: string): void {
-        if (!bookId) return;
-        const wasScope = this.state.scope;
-        this.selection.setActiveBookId(bookId);
-        this.scheduleTargetPersist();
-        if (wasScope === 'saga') {
-            this.handleScopeChange('book');
-            return;
-        }
-        this.refreshUI();
-    }
-
-    private shiftFocus(delta: number): void {
-        if (this.state.isRunning) {
-            this.notifyInteraction(t('inquiry.interaction.running'));
-            return;
-        }
-        this.clearErrorStateForAction();
-        const books = this.getNavigationBooks();
-        const count = books.length;
-        if (!count) return;
-        const current = this.getNavigationBookIndex(books) + 1;
-        const next = Math.min(Math.max(current + delta, 1), count);
-        if (next === current) return;
-        this.setFocusByIndex(next);
-    }
-
-    private getNavigationBooks(): InquiryBookItem[] {
-        return this.corpus?.books ?? []; // SAFE: corpus not loaded yet — no books to navigate
-    }
-
-    private getNavigationBookIndex(books: InquiryBookItem[]): number {
-        if (!books.length) return 0;
-        const activeBookId = this.state.activeBookId ?? this.corpus?.activeBookId;
-        const index = activeBookId ? books.findIndex(book => book.id === activeBookId) : -1;
-        return index >= 0 ? index : 0;
     }
 
     private getActiveBookLabel(): string {
@@ -9202,21 +9250,17 @@ export class InquiryView extends ItemView {
 
     private updateRunningHud(): void {
         const contextLabel = this.state.isRunning ? null : this.buildContextCountdownLabel();
+        this.minimap.updateRunClock(this.state.isRunning ? formatElapsedRunClock(this.currentRunElapsedMs) : '');
         const hasWarmContextCountdown = !this.state.isRunning && !!this.getActiveCacheWindowExpiry();
         const hasLiveContextCountdown = !this.state.isRunning && !!this.getActiveCacheWindowExpiry();
         renderInquiryRunningHud({
             engineTimerIcon: this.engineTimerIcon,
             engineTimerLabel: this.engineTimerLabel,
-            navSessionLabel: this.navSessionLabel,
             isRunning: this.state.isRunning,
             currentRunElapsedMs: this.currentRunElapsedMs,
-            currentRunProgress: this.currentRunProgress,
             formatElapsedRunClock,
-            buildRunningStageLabel: this.buildRunningStageLabel.bind(this),
-            engineTimerText: this.state.isRunning
-                ? formatElapsedRunClock(this.currentRunElapsedMs)
-                : (contextLabel ?? ''), // SAFE: no warm-context label — engine timer text renders empty
-            engineTimerVisible: this.state.isRunning || !!contextLabel,
+            engineTimerText: contextLabel ?? '',
+            engineTimerVisible: !!contextLabel,
             engineTimerIconVisible: hasWarmContextCountdown,
             setTextIfChanged: (el, text) => this.setTextIfChanged(el, text, 'hudTextWrites'),
             toggleClassIfChanged: (el, cls, force) => this.toggleClassIfChanged(el, cls, force, 'hudAttrWrites')
@@ -9229,7 +9273,9 @@ export class InquiryView extends ItemView {
             this.toggleClassIfChanged(this.engineTimerLabel, 'is-context-countdown', !!contextLabel, 'hudAttrWrites');
             this.toggleClassIfChanged(this.engineTimerLabel, 'is-context-warm', hasWarmContextCountdown, 'hudAttrWrites');
         }
-        if (!this.state.isRunning) {
+        if (this.state.isRunning) {
+            this.updateTitleBarStatus();
+        } else {
             this.reconcileEngineTimerInterval(hasLiveContextCountdown);
         }
     }
@@ -9307,7 +9353,7 @@ export class InquiryView extends ItemView {
             metaOverride,
             hideEmpty: layoutOptions?.hideEmpty,
             isRunning: this.state.isRunning,
-            minimapLayoutLength: this.minimap.layoutLength,
+            minimapLayoutLength: getDefaultMinimapWidth(VIEWBOX_SIZE),
             setBalancedHeroText: this.setBalancedHeroText.bind(this),
             setWrappedSvgText: this.setWrappedSvgText.bind(this),
             onSvgClear: () => {
@@ -10545,6 +10591,7 @@ export class InquiryView extends ItemView {
             logPath?: string;
             rawResponse?: string | null;
             statusOverride?: InquirySessionStatus;
+            resultItems?: InquiryCorpusItem[];
         }
     ): Promise<string | null> {
         const folder = await ensureInquiryArtifactFolder(this.app);
@@ -10561,7 +10608,7 @@ export class InquiryView extends ItemView {
         const filePath = this.getAvailableArtifactPath(folder.path, baseName);
         const sessionLogPath = options.logPath
             ?? (options.sessionKey ? this.sessionStore.peekSession(options.sessionKey)?.logPath : undefined);
-        const brief = this.buildInquiryBriefModel(result, sessionLogPath, options.rawResponse);
+        const brief = this.buildInquiryBriefModel(result, sessionLogPath, options.rawResponse, options.resultItems);
         const renderedBody = renderInquiryBrief(brief);
         // The brief's filename is the stable IB-id; `aliases` makes it
         // resolvable/searchable by its human title in the quick-switcher and
@@ -10725,9 +10772,9 @@ export class InquiryView extends ItemView {
     private buildInquiryBriefModel(
         result: InquiryResult,
         logPath?: string,
-        rawResponse?: string | null
+        rawResponse?: string | null,
+        items = this.getResultItems(result)
     ): InquiryBriefModel {
-        const items = this.getResultItems(result);
         const referenceLabels = this.buildInquiryReferenceLabelMap(items);
         return buildInquiryBriefModelPure(result, {
             items,

@@ -596,6 +596,7 @@ export default class RadialTimelinePlugin extends Plugin {
         await this.saveSettings();
         this.refreshTimelineIfNeeded(null);
         this.updateTimelineBookHeaders();
+        if (previousScope !== this.settings.timelineScope) this.inquiryService?.notifyBookSettingsChanged();
         void this.timetableService?.followTimeline();
     }
 

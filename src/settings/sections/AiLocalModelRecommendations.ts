@@ -11,8 +11,10 @@ import {
     UNKNOWN_COUNTRY,
     type LocalMemoryTierGB,
     type LocalModelEntry,
-    type LocalModelStrength
+    type LocalModelStrength,
+    formatLastTested
 } from '../../ai/localLlm/localModelList';
+import { COUNTRY_SHAPES, COUNTRY_SHAPE_VIEWBOX, UNMAPPED_SHAPE } from '../../ai/localLlm/countryShapes';
 import type { LocalLlmSettings } from '../../ai/types';
 import { ERT_CLASSES } from '../../ui/classes';
 import { withAccessibleLabel } from '../../utils/domTooltip';
@@ -102,9 +104,16 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         return memoryTierForGB(detectedMemoryGB ?? LOCAL_MEMORY_TIERS_GB[0]);
     };
 
-    function copyButton(row: HTMLElement, text: string): void {
-        const button = row.createEl('button', { cls: 'ert-ai-local-models-copy', text: t('settings.ai.localModels.copy') });
-        renderScope.registerDomEvent(button, 'click', () => {
+    /** One pill per download line: the whole pill copies its command, with Copy at its end. */
+    function copyPill(parent: HTMLElement, label: string, text: string): void {
+        const pill = parent.createEl('button', {
+            cls: 'ert-ai-local-models-get',
+            attr: { type: 'button' }
+        });
+        pill.createSpan({ cls: 'ert-ai-local-models-get-label', text: label });
+        pill.createEl('code', { text });
+        pill.createSpan({ cls: 'ert-ai-local-models-get-copy', text: t('settings.ai.localModels.copy') });
+        renderScope.registerDomEvent(pill, 'click', () => {
             void navigator.clipboard.writeText(text).then(
                 () => new Notice(t('settings.ai.localModels.copied', { text })),
                 () => new Notice(t('settings.ai.localModels.copyFailed', { text }))
@@ -118,12 +127,17 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         titleRow.createEl('strong', { text: entry.name });
         titleRow.createSpan({
             cls: `ert-ai-local-models-badge ${entry.evidence === 'tested' ? 'is-tested' : ''}`,
-            text: entry.evidence === 'tested' ? t('settings.ai.localModels.tested') : t('settings.ai.localModels.untested')
+            text: entry.evidence === 'tested' && entry.lastTested
+                ? t('settings.ai.localModels.lastTested', { date: formatLastTested(entry.lastTested) })
+                : t('settings.ai.localModels.untested')
         });
         if (installedIds.some(id => matchLocalModel(id)?.id === entry.id)) {
             titleRow.createSpan({ cls: 'ert-ai-local-models-badge is-installed', text: t('settings.ai.localModels.installed') });
         }
-        card.createDiv({ cls: 'ert-field-note', text: entry.strengths.map(strength => t(STRENGTH_KEYS[strength])).join(' · ') });
+        card.createDiv({
+            cls: 'ert-field-note',
+            text: [...entry.strengths.map(strength => t(STRENGTH_KEYS[strength])), t(EDITORIALIST_KEYS[entry.editorialist])].join(' · ')
+        });
         card.createDiv({
             cls: 'ert-field-note',
             text: [
@@ -133,22 +147,15 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
                 entry.license
             ].join(' · ')
         });
-        card.createDiv({ cls: 'ert-field-note', text: t(EDITORIALIST_KEYS[entry.editorialist]) });
         if (entry.evidence === 'tested' && entry.testedOn) {
             card.createDiv({ cls: 'ert-field-note', text: entry.testedOn });
         }
 
-        const getRow = card.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-ai-local-models-get` });
+        const getList = card.createDiv({ cls: 'ert-ai-local-models-get-list' });
         if (entry.get.ollama) {
-            const command = `ollama pull ${entry.get.ollama}`;
-            getRow.createSpan({ text: `${t('settings.ai.localModels.ollamaLabel')}:` });
-            getRow.createEl('code', { text: command });
-            copyButton(getRow, command);
+            copyPill(getList, t('settings.ai.localModels.ollamaLabel'), `ollama pull ${entry.get.ollama}`);
         }
-        const lmRow = card.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-ai-local-models-get` });
-        lmRow.createSpan({ text: `${t('settings.ai.localModels.lmStudioLabel')}:` });
-        lmRow.createEl('code', { text: entry.get.huggingFace });
-        copyButton(lmRow, entry.get.huggingFace);
+        copyPill(getList, t('settings.ai.localModels.lmStudioLabel'), entry.get.huggingFace);
 
         const links = card.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-ai-local-models-links` });
         links.createEl('a', {
@@ -161,42 +168,86 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         });
     }
 
+    /** Save the hidden countries, redraw, and put keyboard focus back on the control's redrawn twin. */
+    function saveHiddenCountries(next: readonly string[], focusSelector: string): void {
+        void options.saveSettings({
+            hiddenDeveloperCountries: [...next].sort(),
+            memoryTierGB: options.getSettings().memoryTierGB
+        }).then(() => {
+            options.onFilterChange();
+            body.querySelector<HTMLButtonElement>(focusSelector)?.focus();
+        });
+    }
+
+    /**
+     * Developer country: one tile per country, each with the same size of map and the same strength
+     * of flag colour, in the list's own order (by country code). Origin is a fact, never a rating.
+     */
     function renderCountryFilter(settings: LocalLlmSettings): void {
         const countries = [...listDeveloperCountries(), { code: UNKNOWN_COUNTRY, count: 0 }];
         const hidden = new Set(settings.hiddenDeveloperCountries);
         const shown = countries.filter(country => !hidden.has(country.code)).length;
-        const setting = new Setting(body)
+        // One row: name, what it filters and how many are shown, then Select all / Select none.
+        const countrySetting = new Setting(body)
             .setName(t('settings.ai.localModels.countryName'))
             .setDesc(t('settings.ai.localModels.countryDesc'));
-        setting.settingEl.addClass(ERT_CLASSES.ROW);
-        setting.controlEl.createSpan({
-            cls: 'ert-field-note',
+        countrySetting.settingEl.addClass(ERT_CLASSES.ROW);
+        countrySetting.descEl.createDiv({
+            cls: 'ert-field-note ert-ai-local-models-country-status',
             text: hidden.size === 0
                 ? t('settings.ai.localModels.countryAll')
                 : t('settings.ai.localModels.countrySome', { shown, total: countries.length })
         });
-        const list = body.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-ai-local-models-countries` });
+        const tools = countrySetting.controlEl.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-ai-local-models-country-tools` });
+        const selectAll = tools.createEl('button', {
+            text: t('settings.ai.localModels.countrySelectAll'),
+            attr: { type: 'button', 'data-country-tool': 'all' }
+        });
+        selectAll.disabled = hidden.size === 0;
+        const selectNone = tools.createEl('button', {
+            text: t('settings.ai.localModels.countrySelectNone'),
+            attr: { type: 'button', 'data-country-tool': 'none' }
+        });
+        selectNone.disabled = shown === 0;
+        renderScope.registerDomEvent(selectAll, 'click', () => {
+            saveHiddenCountries([], '[data-country-tool="none"]');
+        });
+        renderScope.registerDomEvent(selectNone, 'click', () => {
+            saveHiddenCountries(countries.map(country => country.code), '[data-country-tool="all"]');
+        });
+
+        const grid = body.createDiv({ cls: 'ert-ai-local-models-countries' });
         for (const country of countries) {
-            const label = list.createEl('label', { cls: 'ert-ai-local-models-country' });
-            const box = label.createEl('input', { type: 'checkbox', attr: { 'data-country': country.code } });
-            box.checked = !hidden.has(country.code);
-            label.createSpan({
-                text: country.code === UNKNOWN_COUNTRY
-                    ? formatCountryName(country.code)
-                    : t('settings.ai.localModels.countryOption', { country: formatCountryName(country.code), count: country.count })
+            const isShown = !hidden.has(country.code);
+            const shape = COUNTRY_SHAPES[country.code];
+            const tile = grid.createEl('button', {
+                cls: `ert-ai-local-models-country${isShown ? ' is-shown' : ''}${shape ? '' : ' is-unmapped'}`,
+                attr: { type: 'button', 'aria-pressed': String(isShown), 'data-country': country.code }
             });
-            renderScope.registerDomEvent(box, 'change', () => {
+            tile.createDiv({ cls: 'ert-ai-local-models-country-flag' });
+            const map = tile.createSvg('svg', {
+                cls: 'ert-ai-local-models-country-map',
+                attr: { viewBox: COUNTRY_SHAPE_VIEWBOX, 'aria-hidden': 'true' }
+            });
+            map.createSvg('path', { attr: { d: shape ?? UNMAPPED_SHAPE } });
+            const tick = tile.createSpan({ cls: 'ert-ai-local-models-country-tick' });
+            setIcon(tick, 'check');
+            const label = tile.createSpan({ cls: 'ert-ai-local-models-country-label' });
+            label.createSpan({ cls: 'ert-ai-local-models-country-name', text: formatCountryName(country.code) });
+            label.createSpan({
+                cls: 'ert-ai-local-models-country-count',
+                text: country.code === UNKNOWN_COUNTRY
+                    ? t('settings.ai.localModels.countryUnknownDesc')
+                    : country.count === 1
+                        ? t('settings.ai.localModels.countryModelsOne', { count: country.count })
+                        : t('settings.ai.localModels.countryModels', { count: country.count })
+            });
+            renderScope.registerDomEvent(tile, 'click', () => {
                 const next = new Set(options.getSettings().hiddenDeveloperCountries);
-                if (box.checked) next.delete(country.code);
+                // Read the saved state, not the drawn one: a second click can land before the redraw.
+                if (next.has(country.code)) next.delete(country.code);
                 else next.add(country.code);
-                void options.saveSettings({
-                    hiddenDeveloperCountries: [...next].sort(),
-                    memoryTierGB: options.getSettings().memoryTierGB
-                }).then(() => {
-                    options.onFilterChange();
-                    // The redraw replaced this checkbox; keep keyboard focus on its successor.
-                    body.querySelector<HTMLInputElement>(`input[data-country="${country.code}"]`)?.focus();
-                });
+                saveHiddenCountries([...next], `button[data-country="${country.code}"]`);
             });
         }
     }
@@ -241,17 +292,29 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
 
         const recommendations = recommendLocalModels(tier, settings.hiddenDeveloperCountries);
         if (recommendations.firstPickHidden && recommendations.picks.length) {
-            body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.firstPickHidden') });
+            const alert = body.createDiv({
+                cls: 'ert-ai-local-models-filter-notice',
+                attr: { role: 'alert' }
+            });
+            const icon = alert.createSpan({
+                cls: 'ert-ai-local-models-filter-notice-icon',
+                attr: { 'aria-hidden': 'true' }
+            });
+            setIcon(icon, 'alert-triangle');
+            const message = alert.createSpan({ text: t('settings.ai.localModels.countryNotice') + ' ' });
+            message.createEl('strong', { text: t('settings.ai.localModels.firstPickHidden', { gb: tier }) });
         }
         if (!recommendations.picks.length) {
-            body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.noPicks') });
+            body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.noPicks', { gb: tier }) });
         }
         const cards = body.createDiv({ cls: `${ERT_CLASSES.STACK} ert-ai-local-models-cards` });
         const installedIds = options.getInstalledModelIds();
         recommendations.picks.forEach(entry => renderCard(cards, entry, installedIds));
 
-        body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.privacy') });
-        body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.listUpdated', { date: getLocalModelList().updated }) });
+        body.createDiv({
+            cls: 'ert-field-note',
+            text: `${t('settings.ai.localModels.privacy')} ${t('settings.ai.localModels.listUpdated', { date: getLocalModelList().updated })}`
+        });
     }
 
     return {

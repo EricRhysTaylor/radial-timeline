@@ -36,14 +36,16 @@ export type PanelAnchorStyle = {
 export function computePanelAnchorStyle(
     containerRect: RectLike,
     triggerRect: RectLike,
-    align: 'left' | 'right'
+    align: 'left' | 'right',
+    panelWidth = 0
 ): PanelAnchorStyle {
+    const maxOffset = Math.max(0, containerRect.right - containerRect.left - panelWidth);
     if (align === 'right') {
         const rightOffset = containerRect.right - triggerRect.right;
-        return { left: '', right: `${Math.max(0, rightOffset)}px` };
+        return { left: '', right: `${Math.min(maxOffset, Math.max(0, rightOffset))}px` };
     }
     const leftOffset = triggerRect.left - containerRect.left;
-    return { left: `${Math.max(0, leftOffset)}px`, right: '' };
+    return { left: `${Math.min(maxOffset, Math.max(0, leftOffset))}px`, right: '' };
 }
 
 /**
@@ -59,7 +61,7 @@ export function anchorPanelNearTrigger(
 ): void {
     const containerRect = container.getBoundingClientRect();
     const triggerRect = (trigger as unknown as Element).getBoundingClientRect();
-    const style = computePanelAnchorStyle(containerRect, triggerRect, align);
+    const style = computePanelAnchorStyle(containerRect, triggerRect, align, panel.getBoundingClientRect().width);
     panel.style.left = style.left;
     panel.style.right = style.right;
 }

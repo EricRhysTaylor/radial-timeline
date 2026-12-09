@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPassIndicator, evaluateInquiryReadiness } from './readiness';
+import { buildPassSegments, evaluateInquiryReadiness } from './readiness';
 
 describe('readiness', () => {
     it('returns ready when within safe budget', () => {
@@ -59,48 +59,32 @@ describe('readiness', () => {
         expect(state.cause).toBe('missing_key');
     });
 
-    it('renders no pass marks for zero or single-pass runs', () => {
-        expect(buildPassIndicator().visible).toBe(false);
-        expect(buildPassIndicator(1).visible).toBe(false);
+    const plan = {
+        displayPassCount: 13,
+        estimatedPassCount: 13,
+        multiPassExpected: true,
+        recentExactPassCount: null,
+        multiPassTriggerReason: null
+    };
+
+    it('shows estimated passes as queued and leaves a single idle pass unsegmented', () => {
+        expect(buildPassSegments(plan, null)).toEqual(Array(13).fill('queued'));
+        expect(buildPassSegments({ ...plan, displayPassCount: 1 }, null)).toEqual([]);
     });
 
-    it('renders marks for multi-pass execution', () => {
-        const marks = buildPassIndicator(2);
-        expect(marks.visible).toBe(true);
-        expect(marks.marks).toBe('++');
-        expect(marks.extraPassCount).toBe(1);
-        expect(marks.totalPassCount).toBe(2);
-        expect(marks.exactCount).toBe(2);
+    it('uses confirmed progress rather than the idle estimate', () => {
+        expect(buildPassSegments(plan, { phase: 'one_pass', currentPass: 1, totalPasses: 1 })).toEqual(['active']);
+        expect(buildPassSegments(plan, { phase: 'chunk', currentPass: 2, totalPasses: 3 }))
+            .toEqual(['complete', 'active', 'queued']);
+        expect(buildPassSegments(plan, { phase: 'finalizing', currentPass: 3, totalPasses: 3 }))
+            .toEqual(['complete', 'complete', 'complete']);
     });
 
-    it('caps visible marks to five while preserving exact count', () => {
-        const marks = buildPassIndicator(9);
-        expect(marks.visible).toBe(true);
-        expect(marks.marks).toBe('+++++');
-        expect(marks.visibleCount).toBe(5);
-        expect(marks.extraPassCount).toBe(8);
-        expect(marks.totalPassCount).toBe(9);
-        expect(marks.exactCount).toBe(9);
-    });
-
-    it('shows a single expected mark when multi-pass is predicted but pass count is unknown', () => {
-        const marks = buildPassIndicator(undefined, true);
-        expect(marks.visible).toBe(true);
-        expect(marks.marks).toBe('+');
-        expect(marks.expectedOnly).toBe(true);
-        expect(marks.totalPassCount).toBe(2);
-        expect(marks.extraPassCount).toBe(1);
-        expect(marks.exactCount).toBeNull();
-    });
-
-    it('uses estimated pass count for predicted multi-pass markers', () => {
-        const marks = buildPassIndicator(undefined, true, 4);
-        expect(marks.visible).toBe(true);
-        expect(marks.marks).toBe('+');
-        expect(marks.visibleCount).toBe(1);
-        expect(marks.expectedOnly).toBe(true);
-        expect(marks.totalPassCount).toBe(4);
-        expect(marks.extraPassCount).toBe(3);
-        expect(marks.exactCount).toBeNull();
+    it('groups an unusually long run while keeping one active position', () => {
+        const segments = buildPassSegments(plan, { phase: 'chunk', currentPass: 61, totalPasses: 120 });
+        expect(segments).toHaveLength(48);
+        expect(segments.slice(0, 24).every(state => state === 'complete')).toBe(true);
+        expect(segments[24]).toBe('active');
+        expect(segments.slice(25).every(state => state === 'queued')).toBe(true);
     });
 });

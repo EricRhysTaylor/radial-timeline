@@ -48,7 +48,8 @@ import { resolveActiveRoleTemplate } from '../../ai/roleTemplate';
 import { INQUIRY_CANONICAL_ESTIMATE_QUESTION } from '../../inquiry/constants';
 import {getActiveFrontmatterMappings } from '../../utils/frontmatter';
 import { InquirySessionStore } from '../../inquiry/InquirySessionStore';
-import { t, tCount } from '../../i18n';
+import { getFormattingLocale, t, tCount } from '../../i18n';
+import { addSettingDetails } from '../settingDetails';
 import { getResolvedModelId } from '../../utils/modelResolver';
 import {
     buildLocalLlmModelIdentity,
@@ -57,6 +58,7 @@ import {
     LOCAL_LLM_BACKEND_LABELS,
     LOCAL_LLM_JSON_MODE_LABEL_KEYS,
     normalizeLocalLlmServerBaseUrl,
+    resolveLocalLlmModelInfoFor,
     getDeclaredAnswerLimitForActiveModel,
     getDeclaredContextWindowForActiveModel,
     withAnswerLimitForActiveModel,
@@ -272,6 +274,7 @@ export function renderAiSection(params: {
         }
     };
 
+    heroToggleInput.setAttribute('data-ert-role', 'ai-setting:enable-features');
     heroToggleInput.checked = plugin.settings.enableAiSceneAnalysis;
     plugin.registerDomEvent(heroToggleInput, 'change', () => {
         void onAiToggleChanged(heroToggleInput.checked);
@@ -1096,6 +1099,7 @@ export function renderAiSection(params: {
     // Forward-declared; populated after credential helpers are defined.
     let localLlmConfigSectionEl: HTMLElement | null = null;
     let localLlmStatusSectionEl: HTMLElement | null = null;
+    let localLlmAdvancedSectionEl: HTMLElement | null = null;
     let localModelRecommendations: ReturnType<typeof createLocalModelRecommendations> | null = null;
 
     applyStrategyRowCopyLayout(providerSetting, t('ui.aiSection.providerStrategyCopy'));
@@ -2085,6 +2089,11 @@ export function renderAiSection(params: {
             localLlmStatusSectionEl.toggleClass('ert-settings-hidden', !showLocalLlmStatusDetails);
             localLlmStatusSectionEl.toggleClass('ert-settings-visible', showLocalLlmStatusDetails);
         }
+        // Advanced holds the limits every Local setup may need (Auto or Custom).
+        if (localLlmAdvancedSectionEl) {
+            localLlmAdvancedSectionEl.toggleClass('ert-settings-hidden', !isOllama);
+            localLlmAdvancedSectionEl.toggleClass('ert-settings-visible', isOllama);
+        }
         localModelRecommendations?.setVisible(isOllama);
         // A cloud provider without a usable key cannot run anything, so the
         // card must say exactly that instead of dressing a stored certificate,
@@ -2436,11 +2445,15 @@ export function renderAiSection(params: {
 
     let localLlmModelText: TextComponent | null = null;
     let localLlmServerDropdown: DropdownComponent | null = null;
-    let localLlmLoadedModels: LocalLlmModelEntry[] = [];
-    let localLlmDetectedServers: DetectedLocalServer[] = [];
-    let localLlmServerDetectionError: string | null = null;
-    let localLlmModelLoadError: string | null = null;
-    let localLlmLastLoadedAt: string | null = null;
+    const getLocalCheckSettingsKey = () => JSON.stringify(getLocalLlmSettings(ensureCanonicalAiSettings()));
+    const rememberedDiscovery = params.localCheckMemory.settingsKey === getLocalCheckSettingsKey()
+        ? params.localCheckMemory.discovery
+        : null;
+    let localLlmLoadedModels = rememberedDiscovery?.models ?? [];
+    let localLlmDetectedServers = rememberedDiscovery?.servers ?? [];
+    let localLlmServerDetectionError = rememberedDiscovery?.serverError ?? null;
+    let localLlmModelLoadError = rememberedDiscovery?.modelError ?? null;
+    let localLlmLastLoadedAt = rememberedDiscovery?.lastLoadedAt ?? null;
     let aiSectionDisposed = false;
     const localDiscovery = createLocalLlmDiscovery({
         settings: () => getLocalLlmSettings(ensureCanonicalAiSettings()),
@@ -2528,10 +2541,6 @@ export function renderAiSection(params: {
         localLlmStatusManuallyExpanded = !localLlmStatusManuallyExpanded;
         renderLocalLlmStatus();
     });
-    localLlmStatusSection.createDiv({
-        cls: 'ert-section-desc',
-        text: t('settings.ai.localLlm.statusDesc')
-    });
     const localLlmServerSetting = new Settings(localLlmStatusSection)
         .setName(t('settings.ai.localLlm.serverName'))
         .setDesc(t('settings.ai.localLlm.serverDesc'))
@@ -2576,6 +2585,47 @@ export function renderAiSection(params: {
         onFilterChange: () => renderLocalLlmModelList()
     });
     localModelRecommendations.setVisible(false);
+
+    // Advanced: the server key and the limits Local servers don't report.
+    // Folded by default, so a working setup stays short; it opens on its own
+    // when the checks fail, because these settings are what fixes most of
+    // those failures. The author's own click wins until the next failure.
+    const localLlmAdvancedSection = quickSetupPreviewSection.createDiv({
+        cls: [`${ERT_CLASSES.CARD}`, `${ERT_CLASSES.PANEL}`, `${ERT_CLASSES.STACK}`, 'ert-ai-local-llm-advanced', 'ert-settings-hidden']
+    });
+    localLlmAdvancedSectionEl = localLlmAdvancedSection;
+    const localLlmAdvancedHeader = localLlmAdvancedSection.createDiv({ cls: 'ert-ai-local-llm-status-header' });
+    localLlmAdvancedHeader.createDiv({ cls: 'ert-section-title', text: t('settings.ai.localLlmConfig.advancedTitle') });
+    const localLlmAdvancedSummary = localLlmAdvancedHeader.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
+    const localLlmAdvancedChevron = withAccessibleLabel(localLlmAdvancedHeader.createEl('button', {
+        cls: 'clickable-icon ert-ai-local-llm-status-chevron',
+        attr: { type: 'button' }
+    }), t('settings.ai.localLlmConfig.advancedTooltip'));
+    const localLlmAdvancedBody = localLlmAdvancedSection.createDiv({ cls: ERT_CLASSES.STACK });
+    localLlmAdvancedBody.createDiv({ cls: 'ert-section-desc', text: t('settings.ai.localLlmConfig.advancedDesc') });
+    let localLlmAdvancedExpanded: boolean | null = null; // null: open only while the checks fail
+    let localLlmChecksFailed = false;
+    const renderLocalLlmAdvanced = (): void => {
+        const open = localLlmAdvancedExpanded ?? localLlmChecksFailed;
+        localLlmAdvancedSection.toggleClass('is-collapsed', !open);
+        localLlmAdvancedBody.toggleClass('ert-settings-hidden', !open);
+        setIcon(localLlmAdvancedChevron, open ? 'chevron-down' : 'chevron-right');
+        const localLlm = getLocalLlmSettings(ensureCanonicalAiSettings());
+        const model = resolveLocalLlmModelInfoFor(localLlm);
+        const numbers = new Intl.NumberFormat(getFormattingLocale());
+        localLlmAdvancedSummary.setText(open ? '' : t('settings.ai.localLlmConfig.advancedSummary', {
+            context: numbers.format(model.contextWindow),
+            answer: numbers.format(model.maxOutput),
+            minutes: Math.round(localLlm.timeoutMs / 60_000)
+        }));
+    };
+    // Right under the status card, above Recommended models: when a check
+    // fails, the settings that fix it are the next thing the author sees.
+    quickSetupPreviewSection.insertBefore(localLlmAdvancedSection, localModelRecommendations.section);
+    localLlmScope.registerDomEvent(localLlmAdvancedHeader, 'click', () => {
+        localLlmAdvancedExpanded = !(localLlmAdvancedExpanded ?? localLlmChecksFailed);
+        renderLocalLlmAdvanced();
+    });
     const localLlmActionsRow = localLlmStatusSection.createDiv({
         cls: `${ERT_CLASSES.STACK_TIGHT} ert-card-subtle ert-ai-local-llm-actions-row ert-settings-hidden`
     });
@@ -2770,7 +2820,7 @@ export function renderAiSection(params: {
 
     // An optional key for a Local server that asks for one (issue #78). The
     // request path already sends it; this row saves it in secret storage.
-    const localKeySetting = new Settings(localLlmConfigSection)
+    const localKeySetting = new Settings(localLlmAdvancedBody)
         .setName(t('settings.ai.localLlmConfig.apiKeyName'))
         .setDesc(t('settings.ai.localLlmConfig.apiKeyDesc'));
     localKeySetting.settingEl.addClass('ert-setting-full-width-input');
@@ -2885,7 +2935,7 @@ export function renderAiSection(params: {
         });
     localLlmModelSetting.settingEl.addClass(ERT_CLASSES.ROW);
 
-    const localLlmJsonModeSetting = new Settings(localLlmConfigSection)
+    const localLlmJsonModeSetting = new Settings(localLlmAdvancedBody)
         .setName(t('settings.ai.localLlmConfig.jsonModeName'))
         .setDesc(t('settings.ai.localLlmConfig.jsonModeDesc'))
         .addDropdown(dropdown => {
@@ -2907,10 +2957,11 @@ export function renderAiSection(params: {
                 });
         });
     localLlmJsonModeSetting.settingEl.addClass(ERT_CLASSES.ROW);
+    addSettingDetails(localLlmJsonModeSetting.descEl, t('settings.ai.localLlmConfig.jsonModeDetails'));
 
     // One limit for the server, not per model. Shown in whole minutes; stored
     // in milliseconds. Model-list checks keep their own short limit.
-    const localWaitSetting = new Settings(localLlmConfigSection)
+    const localWaitSetting = new Settings(localLlmAdvancedBody)
         .setName(t('settings.ai.localLlmConfig.waitName'))
         .setDesc(t('settings.ai.localLlmConfig.waitDesc'))
         .addText(text => {
@@ -2939,23 +2990,15 @@ export function renderAiSection(params: {
                     await persistCanonical();
                     text.setValue(String(minutes));
                     text.inputEl.addClass('ert-setting-input-success');
+                    renderLocalLlmAdvanced();
                 })();
             });
         });
     localWaitSetting.settingEl.addClass(ERT_CLASSES.ROW);
 
-    // Model capabilities: the context window and Answer limit the author's
-    // server really uses. Local servers don't report them. There are no
-    // feature toggles here: every feature may run on a Local model (Eric,
-    // 2026-12-06).
-    localLlmConfigSection.createDiv({
-        cls: 'ert-section-title',
-        text: t('settings.ai.localLlmConfig.capabilitiesTitle')
-    });
-    localLlmConfigSection.createDiv({
-        cls: 'ert-section-desc',
-        text: t('settings.ai.localLlmConfig.capabilitiesDesc')
-    });
+    // The context window and Answer limit the author's server really uses.
+    // Local servers don't report them. There are no feature toggles here:
+    // every feature may run on a Local model (Eric, 2026-12-06).
 
     // A token count as typed: separators allowed, digits only otherwise.
     // Empty means the default (null); anything else that is not digits is NaN.
@@ -2967,7 +3010,7 @@ export function renderAiSection(params: {
 
     // Scoped to the active model like the capability toggles below. Empty means
     // the registry default; an invalid entry is flagged and not saved.
-    const contextWindowSetting = new Settings(localLlmConfigSection)
+    const contextWindowSetting = new Settings(localLlmAdvancedBody)
         .setName(t('settings.ai.localLlmConfig.contextWindowName'))
         .setDesc(t('settings.ai.localLlmConfig.contextWindowDesc'))
         .addText(text => {
@@ -3009,10 +3052,11 @@ export function renderAiSection(params: {
             });
         });
     contextWindowSetting.settingEl.addClass(ERT_CLASSES.ROW);
+    addSettingDetails(contextWindowSetting.descEl, t('settings.ai.localLlmConfig.contextWindowDetails'));
 
     // Scoped to the active model like Context window. Empty means the registry
     // default. Sent as the request's token limit; see computeCaps.
-    const answerLimitSetting = new Settings(localLlmConfigSection)
+    const answerLimitSetting = new Settings(localLlmAdvancedBody)
         .setName(t('settings.ai.localLlmConfig.answerLimitName'))
         .setDesc(t('settings.ai.localLlmConfig.answerLimitDesc'))
         .addText(text => {
@@ -3047,12 +3091,19 @@ export function renderAiSection(params: {
                     aiSettings.localLlm = withAnswerLimitForActiveModel(getLocalLlmSettings(aiSettings), tokens);
                     await persistCanonical();
                     text.inputEl.addClass('ert-setting-input-success');
+                    renderLocalLlmAdvanced();
                     if (changed) localValidation.queue();
                     void refreshRoutingUi();
                 })();
             });
         });
     answerLimitSetting.settingEl.addClass(ERT_CLASSES.ROW);
+    addSettingDetails(answerLimitSetting.descEl, t('settings.ai.localLlmConfig.answerLimitDetails'));
+
+    // Advanced reads top down: the two limits its intro names, the time limit,
+    // then the rarer JSON mode and key.
+    [contextWindowSetting, answerLimitSetting, localWaitSetting, localLlmJsonModeSetting, localKeySetting]
+        .forEach(setting => localLlmAdvancedBody.appendChild(setting.settingEl));
 
     const renderLocalLlmModelList = (): void => {
         localModelRecommendations?.render();
@@ -3278,6 +3329,18 @@ export function renderAiSection(params: {
         localLlmStatusHeaderSummary.setText(statusCollapsed
             ? [statusValue, statusStamp, abbreviateLocalModelId(selectedModelId)].filter(Boolean).join(' · ')
             : '');
+
+        // A finished check that failed opens Advanced; a new failure overrides
+        // the author's earlier fold. While a check runs the last result stands,
+        // so a card the author is typing in never folds under them.
+        const checksRunning = localValidation.state.pending || localDiscovery.discovering || localDiscovery.loading;
+        if (!checksRunning) {
+            const checksFailed = !allChecksPassed
+                && (!!localValidation.state.report || !!localValidation.state.error || !!localLlmServerDetectionError);
+            if (checksFailed && !localLlmChecksFailed) localLlmAdvancedExpanded = null;
+            localLlmChecksFailed = checksFailed;
+        }
+        renderLocalLlmAdvanced();
     };
 
     async function loadLocalLlmModels(options: { quiet?: boolean } = {}): Promise<void> {
@@ -3326,7 +3389,7 @@ export function renderAiSection(params: {
         container: localLlmActionsRow,
         scope: localLlmScope,
         memory: params.localCheckMemory,
-        getSettingsKey: () => JSON.stringify(getLocalLlmSettings(ensureCanonicalAiSettings())),
+        getSettingsKey: getLocalCheckSettingsKey,
         isLocalActive: () => plugin.settings.enableAiSceneAnalysis === true
             && ensureCanonicalAiSettings().provider === 'ollama'
             && getLocalLlmSettings(ensureCanonicalAiSettings()).enabled,
@@ -3335,7 +3398,18 @@ export function renderAiSection(params: {
         load: () => loadLocalLlmModels({ quiet: true }),
         diagnose: () => getLocalLlmClient(plugin).runDiagnostics(getLocalLlmUiOverrides()),
         onStateChange: () => renderLocalLlmStatus(),
-        onSettled: () => { void refreshRoutingUi(); }
+        onSettled: () => {
+            if (localValidation.isCurrent()) {
+                params.localCheckMemory.discovery = {
+                    models: localLlmLoadedModels,
+                    servers: localLlmDetectedServers,
+                    serverError: localLlmServerDetectionError,
+                    modelError: localLlmModelLoadError,
+                    lastLoadedAt: localLlmLastLoadedAt
+                };
+            }
+            void refreshRoutingUi();
+        }
     });
 
     localLlmModelSetting.addExtraButton(button => {

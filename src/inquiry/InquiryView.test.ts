@@ -95,7 +95,6 @@ describe('InquiryView payload accounting', () => {
         expect(constantsSource.includes('columnGapExtra: 4')).toBe(true);
         expect(corpusSource.includes('const corpusTitleY = -24;')).toBe(true);
         expect(corpusSource.includes('const scopeLabelY = -4;')).toBe(true);
-        expect(corpusSource.includes('const columnStep = pageWidth + columnGap;')).toBe(true);
         expect(cssSource.includes('.ert-inquiry-cc-class-label {\n  font-size: 12px;')).toBe(true);
     });
 
@@ -174,7 +173,7 @@ describe('InquiryView payload accounting', () => {
         expect(mainSource.includes('public inquiryFreshLaunchPending = true;')).toBe(true);
         expect(mainSource.includes('public consumeInquiryFreshLaunchPending(): boolean')).toBe(true);
         expect(viewSource.includes('const freshLaunchPending = this.plugin.consumeInquiryFreshLaunchPending();')).toBe(true);
-        expect(viewSource.includes("if (!this.state.isRunning) {\n            this.lastTimelineBookFolder = undefined;\n            this.clearRehydrateState();\n            this.clearActiveResultState();\n            this.clearResultPreview();\n            this.unlockPromptPreview();\n            this.setApiStatus('idle');\n        }")).toBe(true);
+        expect(viewSource.includes("if (!this.state.isRunning) {\n            this.lastProjectSelection = undefined;\n            this.clearRehydrateState();\n            this.clearActiveResultState();\n            this.clearResultPreview();\n            this.unlockPromptPreview();\n            this.setApiStatus('idle');\n        }")).toBe(true);
         expect(viewSource.includes("this.startupFreshMode = freshLaunchPending || !this.state.isRunning;")).toBe(true);
         expect(viewSource.includes('this.loadTargetCache({ adoptPersistedSelection: !this.startupFreshMode });')).toBe(true);
         expect(viewSource.includes('if (this.startupFreshMode) {\n            return undefined;\n        }')).toBe(true);
@@ -219,19 +218,16 @@ describe('InquiryView payload accounting', () => {
         // Welcome label string lives in i18n catalog and is composed via t() at render time.
         expect(enLocale.includes('Welcome to Inquiry. {{weekday}} {{month}} {{day}}{{ordinal}}.')).toBe(true);
         expect(viewSource.includes("t('inquiry.nav.welcome'")).toBe(true);
-        expect(viewSource.includes("this.setTextIfChanged(this.navSessionLabel, this.buildWelcomeNavLabel(), 'hudTextWrites');")).toBe(true);
+        expect(viewSource.includes("this.setTitleBarStatus(this.buildWelcomeNavLabel());")).toBe(true);
         // Slice 2b: state.targetSceneIds write is routed through the
         // InquirySelectionState controller. The same visible-scenes
         // lookup feeds it.
-        expect(viewSource.includes("this.selection.setTargetSceneIds(this.getVisibleTargetSceneIdsForBook(book.id));")).toBe(true);
+        expect(viewSource.includes("this.selection.setTargetSceneIds(this.getVisibleTargetSceneIdsForBook(bookFolder));")).toBe(true);
         expect(viewSource.includes('...this.getVisibleTargetSceneIdsForBook(bookId),')).toBe(true);
     });
 
-    it('uses a single plus for predicted multi-pass and lets CSS own the token-cap endcap fill', () => {
-        const readinessSource = readFileSync(resolve(process.cwd(), 'src/inquiry/services/readiness.ts'), 'utf8');
+    it('lets CSS own the token-cap endcap fill', () => {
         const minimapSource = readFileSync(resolve(process.cwd(), 'src/inquiry/minimap/InquiryMinimapRenderer.ts'), 'utf8');
-        expect(readinessSource.includes("marks: '+'")).toBe(true);
-        expect(readinessSource.includes('const visibleCount = 1;')).toBe(true);
         // Endcap fill is now driven by CSS (over-capacity / warning-capacity
         // classes + the [data-reuse-state] cache-armed rule). The renderer
         // must NOT set an inline `fill` on the endcaps — inline styles beat

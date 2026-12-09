@@ -9,7 +9,6 @@ import {
     PREVIEW_PILL_PADDING_X,
     PREVIEW_SHIMMER_OVERHANG,
     PREVIEW_SHIMMER_WIDTH,
-    VIEWBOX_MAX,
     VIEWBOX_MIN,
     VIEWBOX_SIZE
 } from '../constants/inquiryLayout';
@@ -25,20 +24,34 @@ export type InquiryDesktopShellRefs = {
     canvasGroup: SVGGElement;
     minimapGroup: SVGGElement;
     glyphAnchor: SVGGElement;
-    scopeToggleButton: SVGGElement;
-    scopeToggleIcon?: SVGUseElement;
-    artifactButton: SVGGElement;
-    apiSimulationButton: SVGGElement;
-    helpToggleButton: SVGGElement;
-    engineBadgeGroup: SVGGElement;
     engineTimerIcon: SVGUseElement;
     engineTimerLabel: SVGTextElement;
-    navPrevButton: SVGGElement;
-    navNextButton: SVGGElement;
-    navPrevIcon?: SVGUseElement;
-    navNextIcon?: SVGUseElement;
-    navSessionLabel: SVGTextElement;
 };
+
+type InquirySetupStep = {
+    element: HTMLDivElement;
+    title: HTMLDivElement;
+    detail: HTMLParagraphElement;
+    button: HTMLButtonElement;
+};
+
+export function createInquirySetupPanel(contentEl: HTMLElement) {
+    const headingId = `ert-inquiry-setup-${crypto.randomUUID()}`;
+    const element = contentEl.createEl('section', {
+        cls: 'ert-inquiry-setup',
+        attr: { hidden: '', 'aria-labelledby': headingId }
+    });
+    element.createEl('h2', { text: t('ui.inquiryView.setupTitle'), attr: { id: headingId } });
+    const createStep = (): InquirySetupStep => {
+        const row = element.createDiv({ cls: 'ert-inquiry-setup-step', attr: { hidden: '' } });
+        const copy = row.createDiv();
+        const title = copy.createDiv({ cls: 'ert-inquiry-setup-step-title' });
+        const detail = copy.createEl('p');
+        const button = row.createEl('button', { attr: { type: 'button' } });
+        return { element: row, title, detail, button };
+    };
+    return { element, sources: createStep(), ai: createStep() };
+}
 
 export type InquiryPromptPreviewPanelRefs = {
     previewGroup: SVGGElement;
@@ -78,20 +91,9 @@ export type InquiryEnginePanelRefs = {
     enginePanelListEl: HTMLDivElement;
 };
 
-type InquiryCreateIconButton = (
-    parent: SVGGElement,
-    x: number,
-    y: number,
-    size: number,
-    iconName: string,
-    label: string,
-    cls?: string
-) => SVGGElement;
-
 export function createInquiryDesktopShell(args: {
     contentEl: HTMLElement;
     populateDefs: (defs: SVGDefsElement) => void;
-    createIconButton: InquiryCreateIconButton;
     getBackgroundHref: () => string;
     buildDebugOverlay: (svg: SVGSVGElement) => void;
 }): InquiryDesktopShellRefs {
@@ -140,37 +142,7 @@ export function createInquiryDesktopShell(args: {
 
     const iconSize = 56;
     const iconGap = 16;
-    const hudMargin = 40;
-
-    const scopeToggleButton = args.createIconButton(hudGroup, 0, 0, iconSize, 'columns-2', 'Toggle scope');
-    const scopeToggleIcon = scopeToggleButton.querySelector('.ert-inquiry-icon') as SVGUseElement | undefined;
-    scopeToggleButton.querySelector('title')?.remove();
-    addTooltipData(scopeToggleButton, balanceTooltipText(t('ui.inquiryDomFactory.toggleScopeTooltip')), 'left');
-
-    const artifactX = (VIEWBOX_MAX - hudMargin - iconSize) - hudOffsetX;
-    const helpX = artifactX - (iconSize + iconGap);
-    const simulateX = helpX - (iconSize + iconGap);
-    const apiSimulationButton = args.createIconButton(hudGroup, simulateX, 0, iconSize, 'activity', 'Simulate API run');
-    addTooltipData(apiSimulationButton, balanceTooltipText(t('ui.inquiryDomFactory.simulateApiRunTooltip')), 'left');
-
-    const helpToggleButton = args.createIconButton(
-        hudGroup,
-        helpX,
-        0,
-        iconSize,
-        'help-circle',
-        'Inquiry help',
-        'ert-inquiry-help-btn'
-    );
-    helpToggleButton.querySelector('title')?.remove();
-
-    const artifactButton = args.createIconButton(hudGroup, artifactX, 0, iconSize, 'aperture', 'Briefing');
-    artifactButton.querySelector('title')?.remove();
-
     const engineBadgeX = iconSize + iconGap;
-    const engineBadgeGroup = args.createIconButton(hudGroup, engineBadgeX, 0, iconSize, 'cpu', 'AI engine', 'ert-inquiry-engine-btn');
-    engineBadgeGroup.querySelector('title')?.remove();
-
     const engineTimerIcon = createSvgElement('use');
     engineTimerIcon.classList.add('ert-inquiry-engine-timer-icon', 'ert-hidden');
     engineTimerIcon.setAttribute('x', String(engineBadgeX + iconSize + 9));
@@ -192,22 +164,6 @@ export function createInquiryDesktopShell(args: {
     const minimapGroup = createSvgGroup(canvasGroup, 'ert-inquiry-minimap', 0, MINIMAP_GROUP_Y);
     const glyphAnchor = createSvgGroup(canvasGroup, 'ert-inquiry-focus-area', 0, GLYPH_OFFSET_Y);
 
-    const hudFooterY = 1360;
-    const navGroup = createSvgGroup(hudGroup, 'ert-inquiry-nav', 0, hudFooterY);
-    const navPrevButton = args.createIconButton(navGroup, 0, -18, 44, 'chevron-left', 'Previous book', 'ert-inquiry-nav-btn');
-    const navPrevIcon = navPrevButton.querySelector('.ert-inquiry-icon') as SVGUseElement | undefined;
-    const navNextButton = args.createIconButton(navGroup, 54, -18, 44, 'chevron-right', 'Next book', 'ert-inquiry-nav-btn');
-    const navNextIcon = navNextButton.querySelector('.ert-inquiry-icon') as SVGUseElement | undefined;
-
-    const navSessionLabel = createSvgElement('text');
-    navSessionLabel.classList.add('ert-inquiry-nav-session-label');
-    navSessionLabel.setAttribute('x', '108');
-    navSessionLabel.setAttribute('y', '4');
-    navSessionLabel.setAttribute('dominant-baseline', 'central');
-    navSessionLabel.setAttribute('text-anchor', 'start');
-    navSessionLabel.textContent = '';
-    navGroup.appendChild(navSessionLabel);
-
     return {
         rootSvg: svg,
         svgDefs: defs,
@@ -215,19 +171,8 @@ export function createInquiryDesktopShell(args: {
         canvasGroup,
         minimapGroup,
         glyphAnchor,
-        scopeToggleButton,
-        scopeToggleIcon,
-        artifactButton,
-        apiSimulationButton,
-        helpToggleButton,
-        engineBadgeGroup,
         engineTimerIcon,
-        engineTimerLabel,
-        navPrevButton,
-        navNextButton,
-        navPrevIcon,
-        navNextIcon,
-        navSessionLabel
+        engineTimerLabel
     };
 }
 
@@ -244,7 +189,8 @@ export function createInquiryPromptPreviewPanel(args: {
     panel.appendChild(clickTarget);
 
     const runningNote = createSvgText(panel, 'ert-inquiry-preview-running-note ert-hidden', '', 0, -24);
-    runningNote.setAttribute('text-anchor', 'middle');
+    runningNote.setAttribute('text-anchor', 'start');
+    runningNote.setAttribute('dy', '12');
     runningNote.setAttribute('dominant-baseline', 'hanging');
 
     const hero = createSvgText(panel, 'ert-inquiry-preview-hero', '', 0, PREVIEW_PANEL_PADDING_Y);

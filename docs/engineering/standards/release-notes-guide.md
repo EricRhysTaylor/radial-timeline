@@ -62,8 +62,9 @@ One or two sentences per feature. If it needs more, it is two features, or the e
 - Capture in Obsidian Test on a copy of a demo vault, never Eric's Obsidian: `Video/tools/capture/README.md`, "Background capture".
 - Build only with the release target so nothing reaches Eric's vaults: `RT_RELEASE_BUILD=1 node esbuild.config.mjs production`, then copy `release/` into the vault copy. A plain `npm run build` copies into his own vaults.
 - Crop to the panel that shows the feature, not the whole window.
-- WebP at 2x, sRGB, about 12 px rounded corners baked in (24 px at 2x), quality around 90, in `wiki/images/release-<major>-<minor>-<what>.webp`.
-- Commit the images first, then pin each `src` to that commit. Set `width` to half the image's pixel width, so it shows at 1x.
+- Use native 2× PNG captures in sRGB for release notes, the wiki, and other public screenshots. Keep the original pixels through cropping and export. Publish PNG or lossless WebP. Recapture from Obsidian Test if the only available source is JPEG, lossy WebP, or an enlarged 1× screenshot.
+- Keep the rounded corners at about 12 CSS px (24 image px at 2×). Save release images under `wiki/images/release-<major>-<minor>-<what>.webp` or `.png`. Check the result at full pixel size and at its display width. Text and fine strokes should remain clear.
+- Commit the images first, then pin each `src` to that commit. Set `width` to at most half the image's pixel width and preserve its aspect ratio.
 - Alt text says exactly what is shown: the book, the panel and the labels you can read.
 - A screen built from a native menu (a dropdown's open list) can't be captured. Show the control closed and name the choices in the text.
 

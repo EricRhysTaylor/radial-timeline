@@ -6,35 +6,47 @@ import type { InquiryCorpusSnapshot } from './services/InquiryCorpusResolver';
 import { InquirySelectionState } from './session/inquirySelectionState';
 import { InquiryActiveSessionState } from './session/inquiryActiveSessionState';
 import { createDefaultInquiryState, type InquiryResult } from './state';
+import type { RadialTimelineSettings } from '../types/settings';
 
 const folders = ['01 Scarlet', '02 Sign', '03 Hound', '04 Valley'];
 
-function makeView(activeIndex = 0) {
+function makeView(
+    activeIndex = 0,
+    overrides?: Partial<Pick<RadialTimelineSettings, 'inquiryProjectTarget' | 'timelineScope'>>
+) {
     const state = createDefaultInquiryState();
-    const settings = {
+    const settings: Required<Pick<RadialTimelineSettings, 'books' | 'activeBookId'>>
+        & Partial<Pick<RadialTimelineSettings, 'inquiryProjectTarget' | 'timelineScope' | 'enableAiSceneAnalysis'>> = {
+        ...overrides,
         activeBookId: `profile-${activeIndex}`,
         books: folders.map((sourceFolder, index) => ({
             id: `profile-${index}`, title: sourceFolder.slice(3), sourceFolder
         }))
     };
-    const files = folders.map(folder => new TFile(`${folder}/1 Opening.md`));
+    const files = folders.map(folder => Object.assign(new TFile(`${folder}/1 Opening.md`), { stat: { mtime: 1 } }));
     const vault = { getMarkdownFiles: () => files } as unknown as Vault; // SAFE: resolver only enumerates these deterministic files.
     const metadataCache = {
         getFileCache: (file: TFile) => ({ frontmatter: { Class: 'Scene', ID: file.path, Summary: 'Chapter summary' } })
     } as unknown as MetadataCache; // SAFE: resolver only reads these frontmatter records.
+    const saveSettings = vi.fn(async () => {});
     const view = Object.assign(Object.create(InquiryView.prototype), {
         state,
         app: { vault, metadataCache },
-        plugin: { settings },
+        plugin: { settings, saveSettings },
         perfCounters: { refreshUICalls: 0, refreshCorpusCalls: 0, corpusRefreshMs: 0 },
         startupFreshMode: false,
         freshModeTouchedBookIds: new Set<string>(),
         briefingPurgeScanner: { invalidate: vi.fn() },
-        settingsAccessor: { getSources: () => ({
+        settingsAccessor: { getPromptConfig: () => undefined, getSources: () => ({
             classScope: ['scene'], scanRoots: [], classes: [{
                 className: 'scene', enabled: true, bookScope: 'full', sagaScope: 'full', referenceScope: 'excluded'
             }]
         }) },
+        corpusService: { getClassOverride: () => undefined, getItemOverride: () => undefined },
+        getOmnibusQuestions: () => [{ id: 'setup-core', zone: 'setup' }],
+        resolveQuestionPromptForRun: () => 'Test question',
+        resolveQuestionPromptFormForRun: () => 'standard',
+        runner: { buildClientRun: vi.fn(async subject => ({ subject })) },
         refreshPayloadStats: vi.fn(),
         refreshDerivedViewState: vi.fn(),
         refreshVisualChrome: vi.fn(),
@@ -56,7 +68,10 @@ function makeView(activeIndex = 0) {
         onBookSettingsChanged(): void;
         onPromptSettingsChanged(): void;
         refreshUI(options?: { skipCorpus?: boolean }): void;
-        setFocusByIndex(index: number): void;
+        selectProjectTarget(target: NonNullable<RadialTimelineSettings['inquiryProjectTarget']>): void;
+        dismissResults(): void;
+        buildAiJobBatch: InquiryView['buildAiJobBatch'];
+        assertCanApplyAiJobAnswer: InquiryView['assertCanApplyAiJobAnswer'];
         findSavedSessionForQuestion(question: { id: string }): { key: string } | undefined;
         getDisplayText(): string;
         updateViewTitle(): void;
@@ -67,10 +82,10 @@ function makeView(activeIndex = 0) {
     });
     view.activeSession = new InquiryActiveSessionState(view);
     view.corpusSnapshot = new InquiryCorpusSnapshotController(view, vault, metadataCache, () => undefined);
-    return { view, settings };
+    return { view, settings, saveSettings };
 }
 
-describe('Inquiry follows the timeline book selection', () => {
+describe('Inquiry project target', () => {
     it('refreshes the external tab title and tooltip when a hidden Inquiry view follows a book change', () => {
         const { view, settings } = makeView();
         const header = { textContent: '' };
@@ -142,26 +157,83 @@ describe('Inquiry follows the timeline book selection', () => {
         expect(view.corpus?.activeBookId).toBe(folders[3]);
     });
 
-    it('preserves Inquiry navigation and saved results during unrelated settings refreshes', () => {
-        const { view } = makeView();
+    it('preserves a pinned book and its result when the timeline changes book and scope', () => {
+        const { view, settings, saveSettings } = makeView();
         view.refreshUI();
-        view.setFocusByIndex(2);
+        view.selectProjectTarget({ bookId: 'profile-1' });
+        expect(saveSettings).toHaveBeenCalledOnce();
+        expect(settings.activeBookId).toBe('profile-0');
+        settings.activeBookId = 'profile-3';
+        settings.timelineScope = 'saga';
         const result = { questionId: 'setup-core' } as InquiryResult; // SAFE: sentinel result is not rendered by the fixture.
         view.state.activeResult = result;
         view.onPromptSettingsChanged();
         view.onBookSettingsChanged();
+        expect(view.state.scope).toBe('book');
         expect(view.state.activeBookId).toBe(folders[1]);
         expect(view.state.activeResult).toBe(result);
     });
 
+    it('restores the timeline book and scope after switching back to Auto', () => {
+        const { view, settings } = makeView(2, {
+            inquiryProjectTarget: { bookId: 'profile-0' }, timelineScope: 'saga'
+        });
+        view.refreshUI();
+        expect(view.corpus?.activeBookId).toBe(folders[0]);
+        view.selectProjectTarget('auto');
+        expect(view.corpus?.scope).toBe('saga');
+        settings.timelineScope = 'book';
+        view.onBookSettingsChanged();
+        expect(view.corpus?.scope).toBe('book');
+        expect(view.corpus?.activeBookId).toBe(folders[2]);
+    });
+
+    it('falls back to Auto when the pinned profile is removed', () => {
+        const { view, settings } = makeView(2, { inquiryProjectTarget: { bookId: 'profile-0' } });
+        view.refreshUI();
+        expect(view.corpus?.activeBookId).toBe(folders[0]);
+        settings.books = settings.books.filter(book => book.id !== 'profile-0');
+        view.onBookSettingsChanged();
+        expect(view.corpus?.activeBookId).toBe(folders[2]);
+    });
+
+    it('restores the pinned book after dismissing a result from another project', () => {
+        const { view } = makeView(0, { inquiryProjectTarget: { bookId: 'profile-1' } });
+        view.refreshUI();
+        view.selection.setActiveBookId(folders[3]);
+        view.state.activeResult = { questionId: 'setup-core' } as InquiryResult; // SAFE: result is only dismissed.
+        view.dismissResults();
+        expect(view.corpus?.activeBookId).toBe(folders[1]);
+    });
+
     it('keeps an explicit Saga scope when the timeline selects a novel', () => {
         const { view, settings } = makeView();
-        view.state.scope = 'saga';
         view.refreshUI();
+        view.selectProjectTarget('saga');
+        expect(settings.timelineScope).toBeUndefined();
         settings.activeBookId = 'profile-2';
         view.onBookSettingsChanged();
         expect(view.state.scope).toBe('saga');
         expect(view.corpus?.books).toHaveLength(4);
+    });
+
+    it('builds client jobs from the confirmed book while leaving open Saga unchanged', async () => {
+        const { view, settings } = makeView(0, { inquiryProjectTarget: 'saga' });
+        settings.enableAiSceneAnalysis = true;
+        view.refreshUI();
+
+        const batch = await view.buildAiJobBatch({ bookId: 'profile-2' });
+
+        expect(batch.scope).toBe('book');
+        expect(batch.scopeKey).toBe(folders[2]);
+        expect(batch.runs[0].manifest.entries.map(entry => entry.path)).toEqual([`${folders[2]}/1 Opening.md`]);
+        expect(view.state.scope).toBe('saga');
+        expect(view.corpus?.scope).toBe('saga');
+        expect(settings.activeBookId).toBe('profile-0');
+        expect(settings.inquiryProjectTarget).toBe('saga');
+        expect(() => view.assertCanApplyAiJobAnswer(batch.runs[0])).toThrow('Hound');
+        view.selectProjectTarget({ bookId: 'profile-2' });
+        expect(() => view.assertCanApplyAiJobAnswer(batch.runs[0])).not.toThrow();
     });
 
     it('uses the selected timeline book again after Inquiry clears its selection', () => {

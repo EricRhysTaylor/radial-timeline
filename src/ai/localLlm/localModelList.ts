@@ -34,6 +34,8 @@ export interface LocalModelEntry {
     editorialist: LocalModelEditorialistFit;
     evidence: LocalModelEvidence;
     testedOn?: string;
+    /** When we last tested it: `YYYY-MM-DD`, or `YYYY-MM` when only the month is on record. Present exactly when tested. */
+    lastTested?: string;
     match: string[];
     get: { ollama?: string; huggingFace: string };
     recommendedFor: Array<{ tierGB: LocalMemoryTierGB; rank: number }>;
@@ -51,6 +53,26 @@ const STRENGTHS: readonly LocalModelStrength[] = ['allFeatures', 'prose', 'longC
 const EDITORIALIST_FITS: readonly LocalModelEditorialistFit[] = ['good', 'fair', 'not-recommended'];
 const EVIDENCE: readonly LocalModelEvidence[] = ['tested', 'researched'];
 const COUNTRY_CODE = /^[A-Z]{2}$/;
+const TESTED_DATE = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** A real calendar date or month in `YYYY-MM-DD` or `YYYY-MM` form. */
+function isTestedDate(value: unknown): value is string {
+    if (typeof value !== 'string') return false;
+    const match = TESTED_DATE.exec(value);
+    if (!match) return false;
+    const [year, month, day] = [Number(match[1]), Number(match[2]), match[3] ? Number(match[3]) : 1];
+    if (month < 1 || month > 12 || day < 1) return false;
+    return day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/** "Dec 3, 2026", or "Jul 2026" when only the month is on record. Same in every locale, like the rest of this panel. */
+export function formatLastTested(value: string): string {
+    const match = TESTED_DATE.exec(value);
+    if (!match) return value;
+    const month = MONTHS[Number(match[2]) - 1];
+    return match[3] ? `${month} ${Number(match[3])}, ${match[1]}` : `${month} ${match[1]}`;
+}
 
 const isString = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
 const isPositive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
@@ -70,7 +92,8 @@ function parseEntry(raw: unknown): LocalModelEntry | null {
     if (!Array.isArray(entry.strengths) || !entry.strengths.every(s => (STRENGTHS as readonly unknown[]).includes(s))) return null;
     if (!(EDITORIALIST_FITS as readonly unknown[]).includes(entry.editorialist)) return null;
     if (!(EVIDENCE as readonly unknown[]).includes(entry.evidence)) return null;
-    if (entry.evidence === 'tested' && !isString(entry.testedOn)) return null;
+    if (entry.evidence === 'tested' && (!isString(entry.testedOn) || !isTestedDate(entry.lastTested))) return null;
+    if (entry.evidence !== 'tested' && entry.lastTested !== undefined) return null;
     if (!Array.isArray(entry.match) || !entry.match.length || !entry.match.every(isString)) return null;
     if (!get || !isString(get.huggingFace) || !(get.ollama === undefined || isString(get.ollama))) return null;
     if (!Array.isArray(entry.recommendedFor) || !entry.recommendedFor.length) return null;
@@ -92,6 +115,7 @@ function parseEntry(raw: unknown): LocalModelEntry | null {
         editorialist: entry.editorialist as LocalModelEditorialistFit,
         evidence: entry.evidence as LocalModelEvidence,
         testedOn: isString(entry.testedOn) ? entry.testedOn : undefined,
+        lastTested: isTestedDate(entry.lastTested) ? entry.lastTested : undefined,
         match: entry.match.map(normalizeLocalModelName),
         get: { ollama: get.ollama, huggingFace: get.huggingFace },
         recommendedFor: recommendedFor.map(pick => ({ tierGB: pick.tierGB as LocalMemoryTierGB, rank: pick.rank as number })),

@@ -1242,7 +1242,7 @@ export class InquiryMinimapRenderer {
             this.tickPager = createInquiryPager(this.minimapGroup, 'ert-inquiry-minimap-pager-frame', {
                 previous: t('ui.inquiryView.previousMinimapPage'),
                 next: t('ui.inquiryView.nextMinimapPage')
-            }, callbacks.onPageStep);
+            }, callbacks.onPageStep, callbacks.registerDomEvent);
         }
         if (this.tickPager) {
             const pagerY = -(baselineGap + (tickHeight + rowGap) * MINIMAP_MAX_ROWS + 50);

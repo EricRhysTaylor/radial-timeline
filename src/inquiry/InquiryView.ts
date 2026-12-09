@@ -379,6 +379,12 @@ import { buildIconSymbols, buildSceneDossierResources, buildZoneGradients } from
 
 const INQUIRY_PAYLOAD_STATS_REFRESH_DEBOUNCE_MS = 150;
 
+type InquiryCorpusTarget = {
+    scope: InquiryScope;
+    activeBookId?: string;
+    targetSceneIds: string[];
+};
+
 export class InquiryView extends ItemView {
     static readonly viewType = INQUIRY_VIEW_TYPE;
 
@@ -3810,6 +3816,7 @@ export class InquiryView extends ItemView {
                 this.renderCorpusCcStrip();
             },
             createIconUse: this.createIconUse.bind(this),
+            registerDomEvent: this.registerBoundDomEvent.bind(this),
             registerSvgEvent: this.registerSvgEvent.bind(this),
             getScopeLabel: () => scope,
             getModeMeta: this.getCorpusCcModeMeta.bind(this),
@@ -6450,6 +6457,7 @@ export class InquiryView extends ItemView {
         completedAt: Date;
         /** Whether this answer's cacheable prefix is the single-question one (see applyProviderCacheState). */
         opensReuseWindow: boolean;
+        resultItems?: InquiryCorpusItem[];
     }): Promise<{ session: InquirySession; briefPath?: string; normalized: InquiryResult }> {
         const timedResult: InquiryResult = {
             ...options.result,
@@ -6516,7 +6524,8 @@ export class InquiryView extends ItemView {
             sessionKey: session.key,
             logPath: logPath ?? undefined,
             rawResponse: hasRawResponse ? rawResponse : undefined,
-            statusOverride: preserveStatus
+            statusOverride: preserveStatus,
+            resultItems: options.resultItems
         });
         const updated = this.sessionStore.peekSession(session.key) ?? session;
         return {
@@ -6528,42 +6537,60 @@ export class InquiryView extends ItemView {
 
     /**
      * The enabled questions as AI jobs, for an AI client the author runs
-     * themselves: each question over the current scope, book and target
-     * scenes, as a sequential Omnibus pass runs them, in one pass per
-     * question. Needs no API key. Throws what blocks a run.
+     * themselves: one pass per question over the book named by job preparation.
+     * Previously prepared Saga jobs can still be rebuilt for answer import.
      */
     public async buildAiJobBatch(options: {
         /** Limit the batch to some questions (default all enabled ones). */
         selectQuestion?: (question: InquiryQuestion) => boolean;
         /** Leave out questions that already have a briefing, from any engine, on the corpus as it is now. */
         unansweredOnly?: boolean;
+        bookId?: string;
+        legacySaga?: boolean;
     } = {}): Promise<InquiryJobBatch> {
         if (!this.plugin.settings.enableAiSceneAnalysis) throw new Error(t('notices.aiTurnedOff'));
-        this.refreshCorpus();
-        this.guidanceState = this.resolveGuidanceState();
-        if (this.isInquiryBlocked()) throw new Error(t('inquiry.runner.inquiryNotConfigured'));
-        if (this.isInquiryGuidanceLockout()) throw new Error(t('inquiry.runner.noScenesAvailable'));
-        if (this.state.scope === 'book') this.showPluginActiveBook();
-        if (this.state.scope === 'book' && this.corpus && !this.corpus.bookResolved) {
-            throw new Error(t('inquiry.interaction.bookScopeUnresolved'));
-        }
+        const settings = this.plugin.settings;
+        const book = options.bookId === undefined
+            ? getActiveBook(settings)
+            : settings.books?.find(candidate => candidate.id === options.bookId);
+        const scope = options.legacySaga ? 'saga' : 'book';
+        const resolution = resolveBookManagerInquiryBooks(settings.books, scope);
+        const [bookCandidate] = resolveBookManagerInquiryBooks(book ? [book] : [], 'book').candidates;
+        const activeBook = scope === 'book'
+            ? resolution.includedBooks.find(candidate => candidate.id === bookCandidate?.id)
+            : resolution.includedBooks[0];
+        if (!activeBook) throw new Error(t('ui.inquiryView.aiJobsNeedActiveBook'));
+        const activeBookId = activeBook.id;
+        const targetSceneIds = scope === 'saga' ? []
+            : this.state.scope === 'book' && this.getCanonicalActiveBookId() === activeBookId
+                ? this.getActiveTargetSceneIds()
+                : this.getVisibleTargetSceneIdsForBook(activeBookId);
+        const corpusTarget = { scope, activeBookId, targetSceneIds } satisfies InquiryCorpusTarget;
         const questions = this.getOmnibusQuestions();
         if (!questions.length) throw new Error(t('inquiry.notice.noEnabledQuestions'));
 
-        const scopeLabel = this.getScopeLabel();
-        const targetSceneIds = this.getActiveTargetSceneIds();
+        const scopeLabel = scope === 'saga' ? 'Σ' : `B${activeBook.bookNumber}`;
+        const scopeKey = scope === 'saga' ? 'saga' : activeBookId;
+        const { mode } = this.state;
         const selectionMode = this.getSelectionMode(targetSceneIds);
-        const activeBookId = this.state.activeBookId ?? this.corpus?.books?.[0]?.id; // SAFE: book scope was aligned above; in saga scope the session records the first book, as an Omnibus pass does
         const buildManifest = (question: InquiryQuestion) => this.buildCorpusManifest(question.id, {
             modelId: AI_JOB_PROVIDER,
-            questionZone: question.zone
+            questionZone: question.zone,
+            corpusTarget
         });
+        const scan = this.buildCorpusEntryList('scene-count', {
+            includeInactive: true,
+            applyOverrides: false,
+            corpusTarget
+        });
+        if (!scan.entries.some(entry => entry.class === 'scene')) {
+            throw new Error(t('inquiry.runner.noScenesAvailable'));
+        }
         const preflight = buildManifest(questions[0]);
         if (preflight.entries.some(entry => entry.class === 'scene' && !entry.sceneId)) {
             await migrateSceneFrontmatterIds(this.plugin);
         }
 
-        const scopeKey = this.getScopeKey();
         const runs: InquiryJobRun[] = [];
         for (const question of questions.filter(options.selectQuestion ?? (() => true))) { // SAFE: no selector means every enabled question
             const manifest = buildManifest(question);
@@ -6575,7 +6602,7 @@ export class InquiryView extends ItemView {
                     questionId: question.id,
                     questionPromptForm,
                     questionSignature: this.buildQuestionSignature(questionText),
-                    scope: this.state.scope,
+                    scope,
                     scopeKey,
                     targetSceneIds
                 }));
@@ -6585,12 +6612,12 @@ export class InquiryView extends ItemView {
                 }
             }
             const run = await this.runner.buildClientRun({
-                scope: this.state.scope,
+                scope,
                 scopeLabel,
                 targetSceneIds,
                 selectionMode,
                 activeBookId,
-                mode: this.state.mode,
+                mode,
                 questionId: question.id,
                 questionText,
                 questionPromptForm,
@@ -6600,23 +6627,22 @@ export class InquiryView extends ItemView {
             });
             runs.push({ question, manifest, run });
         }
-        return { scope: this.state.scope, scopeKey, scopeLabel, targetSceneIds, runs };
+        return { scope, scopeKey, scopeLabel, targetSceneIds, runs };
     }
 
-    /**
-     * Bring Inquiry to the plugin's active book, the book "Prepare AI jobs…"
-     * and the request link prepare. Inquiry keeps a book choice of its own,
-     * and a view that has just opened starts on the first book, so jobs
-     * built from it as it stands could be for a different book.
-     */
-    private showPluginActiveBook(): void {
-        const active = getActiveBook(this.plugin.settings);
-        const [candidate] = resolveBookManagerInquiryBooks(active ? [active] : [], 'book').candidates;
-        if (!active || !candidate) throw new Error(t('ui.inquiryView.aiJobsNeedActiveBook'));
-        if (!this.corpus?.books.some(book => book.id === candidate.id)) {
-            throw new Error(t('ui.inquiryView.aiJobsBookNotInInquiry', { title: active.title }));
+    private matchesAiJobResultScope(scope: InquiryScope, activeBookId?: string): boolean {
+        return scope === this.state.scope && scope === this.corpus?.scope
+            && (scope === 'saga' || activeBookId === this.getCanonicalActiveBookId());
+    }
+
+    public assertCanApplyAiJobAnswer(jobRun: InquiryJobRun): void {
+        if (this.state.isRunning) throw new Error(t('inquiry.interaction.running'));
+        const { scope, activeBookId } = jobRun.run.subject;
+        if (!this.matchesAiJobResultScope(scope, activeBookId)) {
+            const target = scope === 'saga' ? 'Saga'
+                : this.getBookTitleForId(activeBookId) ?? jobRun.run.subject.scopeLabel;
+            throw new Error(t('ui.inquiryJobs.wrongScopeError', { target }));
         }
-        if (this.state.activeBookId !== candidate.id) this.drillIntoBook(candidate.id);
     }
 
     /**
@@ -6631,10 +6657,9 @@ export class InquiryView extends ItemView {
         attribution: string,
         submittedAt: Date
     ): Promise<{ ok: true } | { ok: false; problems: string[] }> {
-        if (this.state.isRunning) {
-            // Not a problem with the answer: left in place until the run ends.
-            throw new Error(t('inquiry.interaction.running'));
-        }
+        // Wait for the corresponding view before resolving findings or writing artifacts.
+        this.assertCanApplyAiJobAnswer(jobRun);
+        const { scope, activeBookId, targetSceneIds } = jobRun.run.subject;
         const read = this.runner.readClientAnswer(jobRun.run, answer, { provider: AI_JOB_PROVIDER, model: attribution });
         if (!read.ok) return read;
         if (this.shouldRejectUnboundHitResult(read.result)) {
@@ -6651,15 +6676,18 @@ export class InquiryView extends ItemView {
                 response: { content: answer, responseData: null, aiStatus: 'success' }
             },
             manifest: jobRun.manifest,
-            scopeKey: this.getScopeKey(),
-            activeBookId: jobRun.run.subject.activeBookId,
-            targetSceneIds: jobRun.run.subject.targetSceneIds,
+            scopeKey: scope === 'saga' ? 'saga' : activeBookId ?? 'unresolved',
+            activeBookId,
+            targetSceneIds,
             submittedAt,
             completedAt: new Date(),
             // An AI client the author runs touches no provider cache of ours.
-            opensReuseWindow: false
+            opensReuseWindow: false,
+            resultItems: this.getResultItems(read.result)
         });
-        this.finishOmnibusRun(persisted.session, persisted.normalized);
+        if (!this.state.isRunning && this.matchesAiJobResultScope(scope, activeBookId)) {
+            this.finishOmnibusRun(persisted.session, persisted.normalized);
+        }
         return { ok: true };
     }
 
@@ -7746,10 +7774,12 @@ export class InquiryView extends ItemView {
             contextRequired?: boolean;
             includeInactive?: boolean;
             applyOverrides?: boolean;
+            corpusTarget?: InquiryCorpusTarget;
         }
     ): { entries: CorpusManifestEntry[]; resolvedRoots: string[] } {
-        const activeBookId = this.getCanonicalActiveBookId();
-        const sources = this.normalizeInquirySources(this.settingsAccessor.getSources());
+        const scope = options?.corpusTarget?.scope ?? this.state.scope;
+        const activeBookId = options?.corpusTarget?.activeBookId ?? this.getCanonicalActiveBookId();
+        const sources = this.normalizeInquirySources(this.settingsAccessor.getSources(), scope, options?.corpusTarget?.activeBookId ?? this.state.activeBookId);
         const entries: CorpusManifestEntry[] = [];
         const now = Date.now();
         const includeInactive = options?.includeInactive ?? false; // SAFE: optional flag — inactive entries excluded unless requested
@@ -7763,7 +7793,7 @@ export class InquiryView extends ItemView {
             : this.isContextRequiredForQuestion(questionId, options?.questionZone);
         const rootResolution = resolveInquirySourceRoots(this.app.vault, sources, this.plugin.settings.books);
         const { resolvedRoots, resolvedVaultRoots } = rootResolution;
-        const bookResolution = resolveBookManagerInquiryBooks(this.plugin.settings.books, this.state.scope);
+        const bookResolution = resolveBookManagerInquiryBooks(this.plugin.settings.books, scope);
 
         if (!classScope.allowAll && classScope.allowed.size === 0) {
             return { entries, resolvedRoots };
@@ -7773,11 +7803,11 @@ export class InquiryView extends ItemView {
             return resolvedVaultRoots.some(root => !root || path === root || path.startsWith(`${root}/`));
         };
 
-        const targetSceneIds = new Set(this.getActiveTargetSceneIds());
+        const targetSceneIds = new Set(options?.corpusTarget?.targetSceneIds ?? this.getActiveTargetSceneIds());
         const files = this.app.vault.getMarkdownFiles();
         files.forEach(file => {
             if (!inRoots(file.path)) return;
-            if (!isPathIncludedByInquiryBooks(file.path, bookResolution.candidates, this.state.scope)) return;
+            if (!isPathIncludedByInquiryBooks(file.path, bookResolution.candidates, scope)) return;
             const cache = this.app.metadataCache.getFileCache(file);
             const frontmatter = cache?.frontmatter;
             if (!frontmatter) return;
@@ -7854,7 +7884,7 @@ export class InquiryView extends ItemView {
 
                 if (config && config.enabled) {
                     mode = normalizeContributionMode(
-                        this.state.scope === 'book' ? config.bookScope : config.sagaScope,
+                        scope === 'book' ? config.bookScope : config.sagaScope,
                         className
                     );
                 }
@@ -7886,11 +7916,11 @@ export class InquiryView extends ItemView {
 
         const scopedEntries = scopeEntriesToActiveInquiryTarget({
             entries,
-            scope: this.state.scope,
+            scope,
             activeBookId
         });
 
-        if (this.state.scope === 'saga') {
+        if (scope === 'saga') {
             bookResolution.includedBooks.forEach(book => {
                 scopedEntries.push({
                     path: book.rootPath,
@@ -7916,7 +7946,13 @@ export class InquiryView extends ItemView {
 
     private buildCorpusManifest(
         questionId: string,
-        options?: { modelId?: string; questionZone?: InquiryZone; contextRequired?: boolean; applyOverrides?: boolean }
+        options?: {
+            modelId?: string;
+            questionZone?: InquiryZone;
+            contextRequired?: boolean;
+            applyOverrides?: boolean;
+            corpusTarget?: InquiryCorpusTarget;
+        }
     ): CorpusManifest {
         const now = Date.now();
         const modelIdOverride = options?.modelId;
@@ -7926,7 +7962,8 @@ export class InquiryView extends ItemView {
             questionZone: options?.questionZone,
             contextRequired: options?.contextRequired,
             includeInactive: false,
-            applyOverrides
+            applyOverrides,
+            corpusTarget: options?.corpusTarget
         });
         const entries = entryResult.entries.map(entry => ({
             ...entry,
@@ -8001,9 +8038,13 @@ export class InquiryView extends ItemView {
         return isModeActivePure(mode);
     }
 
-    private normalizeInquirySources(raw?: InquirySourcesSettings): InquirySourcesSettings {
+    private normalizeInquirySources(
+        raw?: InquirySourcesSettings,
+        scope = this.state.scope,
+        activeBookId = this.state.activeBookId
+    ): InquirySourcesSettings {
         const sources = normalizeInquirySourcesPure(raw);
-        return isImportedStoryBook(this.app.vault, this.app.metadataCache, this.state.scope, this.state.activeBookId)
+        return isImportedStoryBook(this.app.vault, this.app.metadataCache, scope, activeBookId)
             ? storyBookInquirySources(sources)
             : sources;
     }
@@ -8107,18 +8148,6 @@ export class InquiryView extends ItemView {
             isTarget,
             event
         });
-    }
-
-    private drillIntoBook(bookId: string): void {
-        if (!bookId) return;
-        const wasScope = this.state.scope;
-        this.selection.setActiveBookId(bookId);
-        this.scheduleTargetPersist();
-        if (wasScope === 'saga') {
-            this.handleScopeChange('book');
-            return;
-        }
-        this.refreshUI();
     }
 
     private getActiveBookLabel(): string {
@@ -10562,6 +10591,7 @@ export class InquiryView extends ItemView {
             logPath?: string;
             rawResponse?: string | null;
             statusOverride?: InquirySessionStatus;
+            resultItems?: InquiryCorpusItem[];
         }
     ): Promise<string | null> {
         const folder = await ensureInquiryArtifactFolder(this.app);
@@ -10578,7 +10608,7 @@ export class InquiryView extends ItemView {
         const filePath = this.getAvailableArtifactPath(folder.path, baseName);
         const sessionLogPath = options.logPath
             ?? (options.sessionKey ? this.sessionStore.peekSession(options.sessionKey)?.logPath : undefined);
-        const brief = this.buildInquiryBriefModel(result, sessionLogPath, options.rawResponse);
+        const brief = this.buildInquiryBriefModel(result, sessionLogPath, options.rawResponse, options.resultItems);
         const renderedBody = renderInquiryBrief(brief);
         // The brief's filename is the stable IB-id; `aliases` makes it
         // resolvable/searchable by its human title in the quick-switcher and
@@ -10742,9 +10772,9 @@ export class InquiryView extends ItemView {
     private buildInquiryBriefModel(
         result: InquiryResult,
         logPath?: string,
-        rawResponse?: string | null
+        rawResponse?: string | null,
+        items = this.getResultItems(result)
     ): InquiryBriefModel {
-        const items = this.getResultItems(result);
         const referenceLabels = this.buildInquiryReferenceLabelMap(items);
         return buildInquiryBriefModelPure(result, {
             items,

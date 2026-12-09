@@ -398,6 +398,7 @@ export function renderInquiryCorpusStrip(args: {
     page: number;
     onPageStep: (delta: number) => void;
     createIconUse: (iconName: string, x: number, y: number, size: number) => SVGUseElement;
+    registerDomEvent: (element: HTMLElement, event: 'click', handler: () => void) => void;
     registerSvgEvent: (el: Element | null | undefined, type: string, handler: (event: MouseEvent) => void) => void;
     getScopeLabel: () => string;
     getModeMeta: (mode: SceneInclusion) => InquiryCorpusStripModeMeta;
@@ -505,11 +506,11 @@ export function renderInquiryCorpusStrip(args: {
         // JS hover: toggle visibility class since panel is a sibling, not child, of trigger
         const legendPanel = refs.ccLegendPanel;
         const legendTrigger = refs.ccLegendTrigger;
-        legendTrigger.addEventListener('mouseenter', () => {
+        args.registerSvgEvent(legendTrigger, 'mouseenter', () => {
             fitCorpusLegendWidth(legendPanel);
             legendPanel.classList.add('is-legend-visible');
         });
-        legendTrigger.addEventListener('mouseleave', () => {
+        args.registerSvgEvent(legendTrigger, 'mouseleave', () => {
             // Short delay so user can move mouse to the panel itself
             window.setTimeout(() => {
                 if (!legendPanel.matches(':hover')) {
@@ -517,7 +518,7 @@ export function renderInquiryCorpusStrip(args: {
                 }
             }, 80);
         });
-        legendPanel.addEventListener('mouseleave', () => legendPanel.classList.remove('is-legend-visible'));
+        args.registerSvgEvent(legendPanel, 'mouseleave', () => legendPanel.classList.remove('is-legend-visible'));
     }
 
     // ── Scope label line (e.g. "BOOK B1") — clickable ──
@@ -591,7 +592,7 @@ export function renderInquiryCorpusStrip(args: {
         refs.ccPager = createInquiryPager(refs.ccGroup, 'ert-inquiry-cc-pager-frame', {
             previous: t('ui.inquiryCorpusStripRenderer.previousPage'),
             next: t('ui.inquiryCorpusStripRenderer.nextPage')
-        }, args.onPageStep);
+        }, args.onPageStep, args.registerDomEvent);
     }
     if (refs.ccPager) {
         updateInquiryPager(refs.ccPager, layout.page, layout.pageCount, stripCenterX - 72, VIEWBOX_MAX - CC_BOTTOM_MARGIN - layout.top + 3);

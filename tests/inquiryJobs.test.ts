@@ -60,6 +60,7 @@ function createFakeView(pluginRef: { current?: RadialTimelinePlugin }) {
             }
             return { scope: 'book', scopeKey: state.scopeKey, scopeLabel: 'B1', targetSceneIds: [], runs };
         },
+        assertCanApplyAiJobAnswer: vi.fn(),
         saveAiJobAnswer: vi.fn(async (jobRun: { question: InquiryQuestion; run: InquiryClientRun }, answer: string, attribution: string, submittedAt: Date) => {
             const read = runner().readClientAnswer(jobRun.run, answer, { provider: 'agent', model: attribution });
             if (!read.ok) return read;
@@ -76,7 +77,11 @@ function setup() {
     const fake = createFakeView(pluginRef);
     const plugin = {
         app,
-        settings: { aiSettings: buildDefaultAiSettings() },
+        settings: {
+            aiSettings: buildDefaultAiSettings(),
+            activeBookId: 'first-book',
+            books: [{ id: 'first-book', sourceFolder: 'Book 1', title: 'Book 1' }]
+        },
         getActiveBookTitle: () => 'Book 1',
         getInquiryService: () => ({ getViewForAiJobs: async () => fake.view })
     } as unknown as RadialTimelinePlugin;
@@ -118,7 +123,7 @@ async function answerJob(app: InMemoryApp, label: string, body: unknown = answer
 describe('Inquiry questions as AI jobs', () => {
     it('prepares one job per enabled question, each the client run\'s own request', async () => {
         const { app, plugin, view } = setup();
-        expect(await prepareInquiryJobs(plugin, 'all')).toBe(2);
+        expect(await prepareInquiryJobs(plugin, 'all', 'first-book')).toBe(2);
 
         const jobs = await pendingJobs(app);
         expect(jobs.map(entry => entry.job.target.label).sort()).toEqual([
@@ -135,13 +140,13 @@ describe('Inquiry questions as AI jobs', () => {
     it('prepares only questions without a current briefing when asked for missing ones', async () => {
         const { app, plugin, state } = setup();
         state.answered.add('setup-core');
-        expect(await prepareInquiryJobs(plugin, 'missing')).toBe(1);
+        expect(await prepareInquiryJobs(plugin, 'missing', 'first-book')).toBe(1);
         expect((await pendingJobs(app)).map(entry => entry.job.target.label)).toEqual(['Inquiry · Book B1 · Load-bearing scenes']);
     });
 
     it('saves an accepted answer through the view, credited to the client', async () => {
         const { app, plugin, handler, saved } = setup();
-        await prepareInquiryJobs(plugin, 'all');
+        await prepareInquiryJobs(plugin, 'all', 'first-book');
         const job = await answerJob(app, 'Core setup');
 
         expect(await ingestAiJobAnswers(app as unknown as App, [handler])).toEqual([{ id: job.id, kind: 'applied' }]);
@@ -151,7 +156,7 @@ describe('Inquiry questions as AI jobs', () => {
 
     it('sends back an answer the runner cannot read', async () => {
         const { app, plugin, handler, saved } = setup();
-        await prepareInquiryJobs(plugin, 'all');
+        await prepareInquiryJobs(plugin, 'all', 'first-book');
         const { findings: _dropped, ...noFindings } = answer;
         await answerJob(app, 'Core setup', noFindings);
 
@@ -162,7 +167,7 @@ describe('Inquiry questions as AI jobs', () => {
 
     it('rebuilds the job when a scene in the corpus changed after it was written', async () => {
         const { app, plugin, handler, state } = setup();
-        await prepareInquiryJobs(plugin, 'all');
+        await prepareInquiryJobs(plugin, 'all', 'first-book');
         const job = await answerJob(app, 'Core setup');
         state.sceneText = 'The station hears nothing at all.';
 
@@ -174,7 +179,7 @@ describe('Inquiry questions as AI jobs', () => {
 
     it('leaves a job for another book in place instead of saving it to the current one', async () => {
         const { app, plugin, handler, state, saved } = setup();
-        await prepareInquiryJobs(plugin, 'all');
+        await prepareInquiryJobs(plugin, 'all', 'first-book');
         const job = await answerJob(app, 'Core setup');
         state.scopeKey = 'Book 2';
 
@@ -186,7 +191,7 @@ describe('Inquiry questions as AI jobs', () => {
 
     it('drops the job when its question was removed or turned off', async () => {
         const { app, plugin, handler, state } = setup();
-        await prepareInquiryJobs(plugin, 'all');
+        await prepareInquiryJobs(plugin, 'all', 'first-book');
         const job = await answerJob(app, 'Load-bearing scenes');
         state.questions = state.questions.filter(q => q.id !== 'setup-load-bearing');
 

@@ -192,7 +192,10 @@ export class AiJobsService {
             checkCallback: (checking) => {
                 if (!plugin.settings.enableAiSceneAnalysis) return false;
                 if (!checking) {
-                    new PrepareAiJobsModal(plugin.app, plugin.getActiveBookTitle(), plan => { void this.prepareAndReport(plan); }).open();
+                    const bookId = getActiveBook(plugin.settings)?.id;
+                    new PrepareAiJobsModal(plugin.app, plugin.getActiveBookTitle(), plan => {
+                        void this.prepareAndReport(plan, bookId);
+                    }).open();
                 }
                 return true;
             }
@@ -207,7 +210,10 @@ export class AiJobsService {
      * Write the jobs a plan asks for, for the active book. One feature that
      * cannot be prepared (no beats for Gossamer, say) does not stop the others.
      */
-    async prepare(plan: AiJobPlan): Promise<AiJobPrepareOutcome[]> {
+    async prepare(
+        plan: AiJobPlan,
+        inquiryBookId = getActiveBook(this.plugin.settings)?.id
+    ): Promise<AiJobPrepareOutcome[]> {
         const { plugin } = this;
         const { summary, pulse, gossamer, inquiry } = plan;
         const outcomes: AiJobPrepareOutcome[] = [];
@@ -216,16 +222,16 @@ export class AiJobsService {
         if (gossamer?.length) outcomes.push(await attemptPrepare('gossamer', () => prepareGossamerJobs(plugin, gossamer)));
         if (inquiry) {
             outcomes.push(await attemptPrepare('inquiry', async () => (
-                await this.waitForSummaries(inquiry) ? 'waiting' : prepareInquiryJobs(plugin, inquiry)
+                await this.waitForSummaries(inquiry, inquiryBookId) ? 'waiting' : prepareInquiryJobs(plugin, inquiry, inquiryBookId)
             )));
         }
         return outcomes;
     }
 
     /** When the active book has Summary jobs pending, record its Inquiry jobs as waiting on them. */
-    private async waitForSummaries(scope: InquiryJobScope): Promise<boolean> {
+    private async waitForSummaries(scope: InquiryJobScope, bookId: string | undefined): Promise<boolean> {
         const { plugin } = this;
-        const book = getActiveBook(plugin.settings);
+        const book = plugin.settings.books.find(candidate => candidate.id === bookId);
         if (!book || !(await hasPendingSummaryJobs(plugin, book))) return false;
         await this.withWaitingFile(async () => {
             const waiting = (await readWaiting(plugin)).filter(entry => entry.bookId !== book.id);
@@ -288,7 +294,7 @@ export class AiJobsService {
                 continue;
             }
             try {
-                const count = await prepareInquiryJobs(plugin, entry.scope);
+                const count = await prepareInquiryJobs(plugin, entry.scope, entry.bookId);
                 new Notice(t('aiJobs.notices.waitingWritten', { count, book: book.title, folder: AI_JOBS_DIR }), 10000);
             } catch (error) {
                 // Dropped rather than retried on every pass: the author sees why and can prepare again.
@@ -299,8 +305,8 @@ export class AiJobsService {
         await writeWaiting(plugin, remaining);
     }
 
-    private async prepareAndReport(plan: AiJobPlan): Promise<void> {
-        const outcomes = await this.prepare(plan);
+    private async prepareAndReport(plan: AiJobPlan, bookId: string | undefined): Promise<void> {
+        const outcomes = await this.prepare(plan, bookId ?? '');
         if (outcomes.length === 0) {
             new Notice(t('aiJobs.notices.nothingSelected'));
             return;
@@ -377,6 +383,6 @@ export class AiJobsService {
             }
             await plugin.setActiveBookId(targetId);
         }
-        await this.prepareAndReport(request.plan);
+        await this.prepareAndReport(request.plan, targetId);
     }
 }

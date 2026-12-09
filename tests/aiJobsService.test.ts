@@ -120,7 +120,7 @@ describe('Preparing a book\'s AI jobs in one step', () => {
 
         await removeAiJob(app as never, summaryId);
         await writeWaitingJobs();
-        expect(prep.inquiry).toHaveBeenCalledWith(expect.anything(), 'all');
+        expect(prep.inquiry).toHaveBeenCalledWith(expect.anything(), 'all', 'book-1');
         expect(await app.vault.adapter.exists(AI_JOBS_WAITING_PATH)).toBe(false);
     });
 
@@ -146,7 +146,7 @@ describe('Preparing a book\'s AI jobs in one step', () => {
 
         settings.activeBookId = 'book-1';
         await writeWaitingJobs();
-        expect(prep.inquiry).toHaveBeenCalledWith(expect.anything(), 'missing');
+        expect(prep.inquiry).toHaveBeenCalledWith(expect.anything(), 'missing', 'book-1');
     });
 });
 
@@ -168,7 +168,7 @@ describe('Inquiry jobs waiting on Summaries', () => {
         expect(prep.inquiry).not.toHaveBeenCalled();
         resolveMetadata();
         await release;
-        expect(prep.inquiry).toHaveBeenCalledWith(expect.anything(), 'missing');
+        expect(prep.inquiry).toHaveBeenCalledWith(expect.anything(), 'missing', 'book-1');
     });
 
     it('refuses a Waiting.json Radial Timeline did not write, instead of guessing at it', async () => {

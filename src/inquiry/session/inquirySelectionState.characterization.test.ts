@@ -75,12 +75,6 @@ describe('characterization: activeBookId mutation paths (post Slice 2c)', () => 
         );
     });
 
-    it('path G — drillIntoBook sets via setActiveBookId(bookId)', () => {
-        expect(INQUIRY_VIEW_SRC).toContain(
-            'this.selection.setActiveBookId(bookId);'
-        );
-    });
-
     it('state.activeBookId has zero direct-mutation sites (Risk #1 convergence)', () => {
         // The audit's headline Slice 2 risk. Pre-extraction count: 8.
         // Post Slice 2c: 0. Every path must enter through one setter.
@@ -92,11 +86,11 @@ describe('characterization: activeBookId mutation paths (post Slice 2c)', () => 
         expect(INQUIRY_VIEW_SRC).toContain('this.selection.setActiveBookId(bookFolder);');
     });
 
-    it('total selection.setActiveBookId call count covers all 8 semantic paths', () => {
+    it('total selection.setActiveBookId call count covers all 7 semantic paths', () => {
         // Project selection handles both a pinned book and timeline synchronization.
         // Adding a new write must add a new test above OR fail this count.
         const calls = INQUIRY_VIEW_SRC.match(/this\.selection\.setActiveBookId\(/g) ?? [];
-        expect(calls.length).toBe(8);
+        expect(calls.length).toBe(7);
     });
 });
 

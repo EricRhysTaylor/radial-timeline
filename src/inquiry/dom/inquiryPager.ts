@@ -13,7 +13,8 @@ export function createInquiryPager(
     parent: SVGGElement,
     partClass: string,
     labels: { previous: string; next: string },
-    onStep: (delta: number) => void
+    onStep: (delta: number) => void,
+    registerDomEvent: (element: HTMLElement, event: 'click', handler: () => void) => void
 ): InquiryPager {
     const frame = createSvgElement('foreignObject');
     frame.classList.add('ert-inquiry-pager-frame', partClass);
@@ -25,8 +26,8 @@ export function createInquiryPager(
     const next = controls.createEl('button', { text: '›', attr: { type: 'button' } });
     setAccessibleLabel(previous, labels.previous);
     setAccessibleLabel(next, labels.next);
-    previous.addEventListener('click', () => onStep(-1));
-    next.addEventListener('click', () => onStep(1));
+    registerDomEvent(previous, 'click', () => onStep(-1));
+    registerDomEvent(next, 'click', () => onStep(1));
     frame.appendChild(controls);
     parent.appendChild(frame);
     return { frame, previous, counter, next };

@@ -707,7 +707,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 6px;
+  gap: var(--size-2-3);
   height: 100%;
   color: var(--text-muted);
   font: 600 17px var(--font-interface);
@@ -2119,7 +2119,7 @@ body.rt-modal-open .ert-inquiry-svg {
   width: min(520px, calc(100% - 24px));
   max-height: calc(100% - 108px);
   margin-inline: auto;
-  padding: 14px 16px;
+  padding: calc(var(--size-4-3) + var(--size-2-1)) var(--size-4-4);
   overflow: auto;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
@@ -2128,7 +2128,7 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 .ert-inquiry-setup h2 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--size-2-3);
   font-size: var(--font-ui-medium);
 }
 
@@ -2137,8 +2137,8 @@ body.rt-modal-open .ert-inquiry-svg {
   align-items: center;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 6px 12px;
-  padding-block: 8px;
+  gap: var(--size-2-3) var(--size-4-3);
+  padding-block: var(--size-4-2);
 }
 
 .ert-inquiry-setup[hidden],
@@ -2161,7 +2161,7 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 .ert-inquiry-setup-step p {
-  margin: 3px 0 0;
+  margin: calc(var(--size-2-1) * 1.5) 0 0;
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
 }
@@ -3459,8 +3459,8 @@ body.rt-modal-open .ert-inquiry-svg {
   align-items: center;
   justify-content: space-between;
   min-width: 0;
-  gap: 8px;
-  padding: 0 8px;
+  gap: var(--size-4-2);
+  padding: 0 var(--size-4-2);
   font-family: var(--font-interface);
   font-size: var(--font-ui-smaller);
 }
@@ -3555,7 +3555,7 @@ body.rt-modal-open .ert-inquiry-svg {
   overflow: hidden;
   text-overflow: ellipsis;
   border-inline-start: 1px solid var(--background-modifier-border);
-  padding-inline-start: 6px;
+  padding-inline-start: var(--size-2-3);
   color: var(--text-muted);
 }
 
@@ -3618,6 +3618,26 @@ body.rt-modal-open .ert-inquiry-svg {
   .ert-inquiry-titlebar-provider,
   .ert-inquiry-titlebar-title > span {
     display: none;
+  }
+}
+
+@container (max-width: 230px) {
+  .ert-inquiry-titlebar-status,
+  .ert-inquiry-titlebar-mode .ert-inquiry-titlebar-chevron {
+    display: none;
+  }
+
+  .ert-inquiry-titlebar .ert-inquiry-titlebar-mode {
+    padding-inline: 0;
+  }
+
+  .ert-inquiry-titlebar-actions {
+    gap: var(--size-2-1);
+    margin-inline-start: auto;
+  }
+
+  .ert-inquiry-titlebar-actions button {
+    padding-inline: var(--size-2-2);
   }
 }
 

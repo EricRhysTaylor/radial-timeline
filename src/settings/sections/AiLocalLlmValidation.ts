@@ -1,4 +1,6 @@
 import { Component, Notice, Setting } from 'obsidian';
+import type { DetectedLocalServer } from '../../ai/localLlm/detection';
+import type { LocalLlmModelEntry } from '../../ai/localLlm/transport';
 import type { LocalLlmDiagnosticsReport } from '../../ai/localLlm/diagnostics';
 import { withTimeout } from '../../ai/localLlm/transport';
 import { t } from '../../i18n';
@@ -19,10 +21,17 @@ export interface LocalCheckMemory {
     report: LocalLlmDiagnosticsReport | null;
     error: string | null;
     lastValidatedAt: string | null;
+    discovery: {
+        models: LocalLlmModelEntry[];
+        servers: DetectedLocalServer[];
+        serverError: string | null;
+        modelError: string | null;
+        lastLoadedAt: string | null;
+    } | null;
 }
 
 export function createLocalCheckMemory(): LocalCheckMemory {
-    return { settingsKey: null, report: null, error: null, lastValidatedAt: null };
+    return { settingsKey: null, report: null, error: null, lastValidatedAt: null, discovery: null };
 }
 
 interface ValidationOptions {

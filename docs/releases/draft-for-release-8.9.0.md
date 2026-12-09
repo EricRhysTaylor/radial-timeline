@@ -10,6 +10,6 @@ Manuscript Markers helps you follow through on details you discover as you write
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/d55f5dc006a8918cf25d6c97615cca06ad9c4545/wiki/images/release-8-9-markers-light.webp" alt="A Study in Scarlet in the light Markers sidebar, with the blood-test note linked to The Conclusion and Watson’s note still unlinked" width="346"> <img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/d55f5dc006a8918cf25d6c97615cca06ad9c4545/wiki/images/release-8-9-markers-dark.webp" alt="A Study in Scarlet in the dark Markers sidebar, with a solid connector for the linked marker and a dashed connector for the unlinked one" width="346"></p>
 
-- **Local LLM settings** puts the server key, JSON mode and response limits under **Advanced** in **Settings → AI**. The **Developer country** tiles in **Recommended models** fit on one row at the default window size.
+- **Local LLM settings** now group the server key, JSON mode and response limits under **Advanced** in **Settings → AI**.
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/d55f5dc006a8918cf25d6c97615cca06ad9c4545/wiki/images/release-8-9-local-model-advanced.webp" alt="Local LLM settings in the dark theme, with the collapsed Advanced card showing context, answer and time settings" width="603"></p>

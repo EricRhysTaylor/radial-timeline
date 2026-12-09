@@ -131,6 +131,8 @@
   --rt-grade-b-color: #c99a3e;
   --rt-grade-c-color: #b0524b;
   --rt-grade-none-color: #8c8c8c;
+  /* Border around a graded number square, so it stands off a wedge of the same colour */
+  --rt-number-grade-border: #1b1b1b;
 
   /* Dot Sizes */
   --rt-gossamer-dot-current: 7px;

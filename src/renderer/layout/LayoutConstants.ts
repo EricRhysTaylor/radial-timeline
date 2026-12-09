@@ -202,6 +202,11 @@ export const SESSION_TIMER_RING_GAP = 2;
 /** Fixed pixels inward from scene's outer boundary for title path */
 export const SCENE_TITLE_INSET = 22;
 
+/** The title path's inset at a readability font scale: the title grows inward with its font. */
+export function sceneTitleInset(fontScale: number): number {
+    return SCENE_TITLE_INSET + ((fontScale - 1) * 18);
+}
+
 /** Pixels inward from subplot outer radius for synopsis text positioning */
 export const SYNOPSIS_INSET = 0;
 

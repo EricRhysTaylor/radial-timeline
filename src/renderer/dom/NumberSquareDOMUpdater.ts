@@ -6,7 +6,7 @@
 
 import type { TimelineItem } from '../../types';
 import type { PluginRendererFacade } from '../../utils/sceneHelpers';
-import { getSceneState, buildSquareClasses, buildTextClasses, shouldDisplayMissingWhenWarning } from '../../utils/sceneHelpers';
+import { getSceneState, buildSquareClasses, buildTextClasses, shouldFillMissingWhenSquare } from '../../utils/sceneHelpers';
 
 /**
  * Updates number square colors and classes without regenerating
@@ -43,16 +43,18 @@ export function updateNumberSquareStates(
                 let newSquareClasses = buildSquareClasses(isSceneOpen, isSearchMatch, hasEdits);
                 let newTextClasses = buildTextClasses(isSceneOpen, isSearchMatch, hasEdits);
                 
-                if (shouldDisplayMissingWhenWarning(scene)) {
-                    newSquareClasses += ' rt-missing-when';
-                    newTextClasses += ' rt-missing-when';
-                }
-                
-                // Keep the saved pulse grade, which shows whether or not AI is on
+                // Keep the saved pulse grade, which shows whether or not AI is on.
+                // The square takes the grade fill, so it carries the grade too.
                 const existingClasses = numberText.getAttribute('class') || '';
                 const gradeMatch = existingClasses.match(/rt-grade-([A-F])/);
                 if (gradeMatch) {
+                    newSquareClasses += ` rt-grade-${gradeMatch[1]}`;
                     newTextClasses += ` rt-grade-${gradeMatch[1]}`;
+                }
+
+                if (shouldFillMissingWhenSquare(scene, plugin.settings.currentMode)) {
+                    newSquareClasses += ' rt-missing-when';
+                    newTextClasses += ' rt-missing-when';
                 }
                 
                 // Update square classes

@@ -121,3 +121,53 @@ describe('renderNumberSquares — All Scenes outer ring', () => {
         expect(svg).not.toContain('data-subplot-idx');
     });
 });
+
+describe('renderNumberSquares — grade fill, Missing When and size', () => {
+    function render(settings: Record<string, unknown>, scenes: TimelineItem[]) {
+        const plugin = makePlugin({ subplotAlignment: 'fill', ...settings });
+        const values = computeCacheableValues(plugin as never, scenes, { ownSubplotColors: new Map() });
+        return renderNumberSquares({
+            plugin: plugin as never,
+            scenes,
+            scenesByActAndSubplot: values.scenesByActAndSubplot,
+            masterSubplotOrder: values.masterSubplotOrder,
+            ringStartRadii: values.ringStartRadii,
+            ringWidths: values.ringWidths,
+            sceneGrades: new Map<string, string>(),
+            sceneNumbersMap: new Map<string, SceneNumberInfo>(),
+            numberSquareVisualResolver: null,
+            shouldApplyNumberSquareColors: false,
+        });
+    }
+
+    /** The class of each square's rect, keyed by its number. */
+    function squareClasses(svg: string): Map<string, string> {
+        const pattern = /<rect[\s\S]*?class="([^"]*)"[\s\S]*?<text[\s\S]*?>(\d+)<\/text>/g;
+        return new Map(Array.from(svg.matchAll(pattern), m => [m[2], m[1]]));
+    }
+
+    it('puts the Pulse grade on the square, so the square takes the grade fill', () => {
+        const graded = { ...scene(1, 'Main Plot'), currentSceneAnalysis: 'B Tension sags midway' };
+        const svg = render({}, [graded, scene(2, 'Main Plot'), scene(3, 'Voyage')]);
+        const classes = squareClasses(svg);
+        expect(classes.get('1')).toContain('rt-grade-B');
+        expect(classes.get('2')).not.toContain('rt-grade-');
+    });
+
+    it('leaves the red Missing When fill off the square outside Chronologue', () => {
+        const missing = { ...scene(1, 'Main Plot'), missingWhen: true, status: 'Working' };
+        for (const mode of ['narrative', 'progress', 'gossamer']) {
+            const svg = render({ currentMode: mode }, [missing, scene(2, 'Main Plot'), scene(3, 'Voyage')]);
+            expect(svg).toContain('>1</text>');
+            expect(svg).not.toContain('rt-missing-when');
+        }
+    });
+
+    it('grows the squares on a book with few, wide rings', () => {
+        const svg = render({}, [scene(1, 'Main Plot'), scene(2, 'Voyage'), scene(3, 'Main Plot')]);
+        expect(svg).toMatch(/--rt-number-square-scale: (1\.\d+|2)"/);
+        const heights = Array.from(svg.matchAll(/height="([\d.]+)"/g), m => Number(m[1]));
+        expect(Math.max(...heights)).toBeGreaterThan(18);
+        expect(Math.min(...heights)).toBeGreaterThanOrEqual(18);
+    });
+});

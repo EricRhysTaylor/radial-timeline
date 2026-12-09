@@ -5,6 +5,7 @@
  */
 import esbuild from 'esbuild';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { builtinModules } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +16,8 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 if (process.cwd() !== repo || process.argv.length !== 2) {
   throw new Error('Run from the main plugin repository with no arguments.');
 }
-const testRoot = path.resolve(repo, '../../Platform/Community Test Environment');
+// The repo lives in ~/Developer since 2026-12-07; the test environment stays in the company folder.
+const testRoot = path.join(os.homedir(), 'Documents/Radial Timeline LLC/Platform/Community Test Environment');
 if (!fs.existsSync(testRoot) || fs.realpathSync(testRoot) !== testRoot) {
   throw new Error('Expected isolated Community Test Environment folder.');
 }

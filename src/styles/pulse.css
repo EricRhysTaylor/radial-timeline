@@ -1202,7 +1202,6 @@
   height: 18px;
 }
 
-.ert-ui.ert-scope--modal .ert-pulse-progress-hero,
 .ert-ui.ert-scope--modal .ert-pulse-progress-bar,
 .ert-ui.ert-scope--modal .ert-pulse-ruler-item,
 .ert-ui.ert-scope--modal .ert-manuscript-range-card,
@@ -1210,7 +1209,6 @@
 .ert-ui.ert-scope--modal .ert-gossamer-score-item-container,
 .ert-ui.ert-scope--modal .ert-gossamer-score-input,
 .ert-ui.ert-scope--modal .rt-tooltip,
-.ert-ui .ert-scope--modal .ert-pulse-progress-hero,
 .ert-ui .ert-scope--modal .ert-pulse-progress-bar,
 .ert-ui .ert-scope--modal .ert-pulse-ruler-item,
 .ert-ui .ert-scope--modal .ert-manuscript-range-card,
@@ -1401,6 +1399,11 @@
   padding: var(--ert-pad-md) var(--ert-pad-md) var(--ert-pad-md) var(--ert-pad-lg);
 }
 
+/* The red stripe again inside Scene pulse analysis, whose card edge rules in modal.css outrank the plain one. */
+.ert-ui.ert-scope--modal .ert-scene-analysis-modal .ert-glass-card.ert-pulse-error-list {
+  border-left: 3px solid var(--text-error);
+}
+
 .ert-pulse-error-list.ert-hidden {
   display: none;
 }
@@ -1484,7 +1487,9 @@
   justify-content: center;
   gap: 6px;
   padding: 12px;
-  opacity: 0.4;
+  /* Tiles other than the current one fade only a little, so their titles still read; the current one
+     stands out by its size, tint and edge. */
+  opacity: 0.85;
   transition: all 0.3s ease;
   overflow: hidden;
 }
@@ -1552,6 +1557,14 @@
   overflow: hidden;
 }
 
+/* Light theme: the near-white text above vanishes on a light tile, so tiles take Obsidian's text colour. */
+.theme-light .ert-pulse-ruler-value,
+.theme-light .ert-pulse-ruler-label {
+  background: none;
+  color: var(--text-normal);
+  -webkit-text-fill-color: var(--text-normal);
+}
+
 .ert-pulse-ruler-item.ert-is-active {
   opacity: 1;
   background: rgba(255, 153, 0, 0.15);
@@ -1591,6 +1604,13 @@
   -webkit-text-fill-color: #ffe0e5;
 }
 
+/* Light theme: the pale pink text above disappears on the pale pink tile, so write it in a deep red. */
+.theme-light .ert-pulse-ruler-item.ert-status-error .ert-pulse-ruler-value,
+.theme-light .ert-pulse-ruler-item.ert-status-error .ert-pulse-ruler-label {
+  color: color-mix(in srgb, var(--text-error) 35%, var(--text-normal));
+  -webkit-text-fill-color: color-mix(in srgb, var(--text-error) 35%, var(--text-normal));
+}
+
 /* ========================================
    Grade-based Hero Card Styling
    ======================================== */
@@ -1616,9 +1636,9 @@
 .ert-pulse-ruler-item.ert-grade-a .ert-pulse-ruler-value,
 .ert-pulse-ruler-item.ert-grade-a .ert-pulse-ruler-label {
   background: none;
-  color: #2ecc71;
-  -webkit-text-fill-color: #2ecc71;
-  text-shadow: 0 0 12px rgba(46, 204, 113, 0.5);
+  color: color-mix(in srgb, var(--color-green) 35%, var(--text-normal));
+  -webkit-text-fill-color: color-mix(in srgb, var(--color-green) 35%, var(--text-normal));
+  text-shadow: none;
 }
 
 .ert-pulse-ruler-item.ert-grade-a.ert-is-active {
@@ -1647,9 +1667,9 @@
 .ert-pulse-ruler-item.ert-grade-b .ert-pulse-ruler-value,
 .ert-pulse-ruler-item.ert-grade-b .ert-pulse-ruler-label {
   background: none;
-  color: #f39c12;
-  -webkit-text-fill-color: #f39c12;
-  text-shadow: 0 0 12px rgba(243, 156, 18, 0.5);
+  color: color-mix(in srgb, var(--color-orange) 35%, var(--text-normal));
+  -webkit-text-fill-color: color-mix(in srgb, var(--color-orange) 35%, var(--text-normal));
+  text-shadow: none;
 }
 
 .ert-pulse-ruler-item.ert-grade-b.ert-is-active {
@@ -1678,9 +1698,9 @@
 .ert-pulse-ruler-item.ert-grade-c .ert-pulse-ruler-value,
 .ert-pulse-ruler-item.ert-grade-c .ert-pulse-ruler-label {
   background: none;
-  color: #e74c3c;
-  -webkit-text-fill-color: #e74c3c;
-  text-shadow: 0 0 12px rgba(231, 76, 60, 0.5);
+  color: color-mix(in srgb, var(--color-red) 35%, var(--text-normal));
+  -webkit-text-fill-color: color-mix(in srgb, var(--color-red) 35%, var(--text-normal));
+  text-shadow: none;
 }
 
 .ert-pulse-ruler-item.ert-grade-c.ert-is-active {
@@ -1694,7 +1714,6 @@
 
 /* Synopsis Pending - "?" icon, subtle styling */
 .ert-pulse-ruler-item.ert-synopsis-pending {
-  opacity: 0.5;
   background: rgba(255, 255, 255, 0.03);
   border-color: rgba(255, 255, 255, 0.1);
 }
@@ -1746,8 +1765,9 @@
 
 .ert-pulse-ruler-item.ert-synopsis-complete .ert-pulse-ruler-value,
 .ert-pulse-ruler-item.ert-synopsis-complete .ert-pulse-ruler-label {
-  color: #2ecc71;
-  -webkit-text-fill-color: #2ecc71;
+  color: color-mix(in srgb, var(--color-green) 35%, var(--text-normal));
+  -webkit-text-fill-color: color-mix(in srgb, var(--color-green) 35%, var(--text-normal));
+  text-shadow: none;
 }
 
 /* Synopsis Preview - Inline Layout */
@@ -1770,7 +1790,7 @@
 }
 
 .ert-pulse-ruler-item.ert-is-complete {
-  opacity: 0.55;
+  opacity: 0.92;
 }
 
 /* Scene grade display in queue items - now styled as hero badge */
@@ -1797,24 +1817,43 @@
 }
 
 .ert-pulse-grade-a {
-  color: #2ecc71;
+  color: color-mix(in srgb, var(--color-green) 35%, var(--text-normal));
+  -webkit-text-fill-color: color-mix(in srgb, var(--color-green) 35%, var(--text-normal));
+  text-shadow: none;
   background: rgba(46, 204, 113, 0.2);
-  text-shadow: 0 0 16px rgba(46, 204, 113, 0.6);
   border: 1px solid rgba(46, 204, 113, 0.4);
 }
 
 .ert-pulse-grade-b {
-  color: #f39c12;
+  color: color-mix(in srgb, var(--color-orange) 35%, var(--text-normal));
+  -webkit-text-fill-color: color-mix(in srgb, var(--color-orange) 35%, var(--text-normal));
+  text-shadow: none;
   background: rgba(243, 156, 18, 0.2);
-  text-shadow: 0 0 16px rgba(243, 156, 18, 0.6);
   border: 1px solid rgba(243, 156, 18, 0.4);
 }
 
 .ert-pulse-grade-c {
-  color: #e74c3c;
+  color: color-mix(in srgb, var(--color-red) 35%, var(--text-normal));
+  -webkit-text-fill-color: color-mix(in srgb, var(--color-red) 35%, var(--text-normal));
+  text-shadow: none;
   background: rgba(231, 76, 60, 0.2);
-  text-shadow: 0 0 16px rgba(231, 76, 60, 0.6);
   border: 1px solid rgba(231, 76, 60, 0.4);
+}
+
+/* Dark theme: the tile's tint, the big icon and the badge's tint stack up behind the grade text into a
+   mid tone that pale text can't read on, so the icon is fainter here and the badge keeps only its outline. */
+.theme-dark .ert-pulse-ruler-item.ert-grade-a .ert-pulse-card-icon-bg svg,
+.theme-dark .ert-pulse-ruler-item.ert-grade-b .ert-pulse-card-icon-bg svg,
+.theme-dark .ert-pulse-ruler-item.ert-grade-c .ert-pulse-card-icon-bg svg {
+  opacity: 0.08;
+}
+
+.theme-dark .ert-pulse-ruler-item.ert-synopsis-complete .ert-pulse-card-icon-bg svg {
+  opacity: 0.14;
+}
+
+.theme-dark .ert-pulse-grade {
+  background: none;
 }
 
 .ert-pulse-ruler-note {

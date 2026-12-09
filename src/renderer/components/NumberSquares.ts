@@ -1,9 +1,9 @@
 import type { TimelineItem } from '../../types';
 import { formatNumber } from '../../utils/svg';
-import { getSceneState, buildSquareClasses, buildTextClasses, extractGradeFromScene, isBeatNote, type PluginRendererFacade, sceneKey, shouldDisplayMissingWhenWarning, usesWhenOrdering } from '../../utils/sceneHelpers';
+import { getSceneState, buildSquareClasses, buildTextClasses, extractGradeFromScene, isBeatNote, type PluginRendererFacade, sceneKey, shouldFillMissingWhenSquare, usesWhenOrdering } from '../../utils/sceneHelpers';
 import { getScenePrefixNumber, getNumberSquareSize } from '../../utils/text';
 import { getReadabilityMultiplier } from '../../utils/readability';
-import { generateNumberSquareGroup, makeSceneId } from '../../utils/numberSquareHelpers';
+import { fitNumberSquareScales, generateNumberSquareGroup, makeSceneId } from '../../utils/numberSquareHelpers';
 import { getTimelineScope } from '../../utils/books';
 import { getTimelineSegmentCount } from '../utils/TimelineSegments';
 import { type PositionInfo } from '../utils/SceneLayout';
@@ -91,179 +91,114 @@ function resolveSubplotRingPlacement(params: {
   };
 }
 
+
 /**
- * Unified number square rendering function
- * Handles both All Scenes mode (with pre-calculated positions) and Main Plot mode (with on-the-fly calculation)
+ * One number square, placed and classed but not yet sized to its ring.
+ * The passes below collect these; renderNumberSquareSpecs fits every square
+ * on a ring to one size, then draws them.
  */
-export function renderNumberSquaresUnified(params: {
-  plugin: PluginRendererFacade;
-  scenes: TimelineItem[];
-  sceneGrades: Map<string, string>;
-  // For All Scenes mode (outer ring)
-  positions?: Map<number, { startAngle: number; endAngle: number }>;
-  squareRadius?: number;
-  act?: number;
-  ringOuter?: number;
-  // For Main Plot mode (standard)
-  NUM_RINGS?: number;
-  masterSubplotOrder?: string[];
-  ringStartRadii?: number[];
-  ringWidths?: number[];
-  scenesByActAndSubplot?: Record<number, Record<string, TimelineItem[]>>;
-  sceneNumbersMap?: Map<string, { number: string; x: number; y: number; width: number; height: number }>;
-  enableSubplotColors?: boolean;
-  resolveSubplotVisual?: (scene: TimelineItem) => { subplotColor: string } | null;
-}): string {
-  const {
-    plugin,
-    scenes,
-    sceneGrades,
-    positions,
-    squareRadius,
-    act,
-    ringOuter,
-    NUM_RINGS,
-    masterSubplotOrder,
-    ringStartRadii,
-    ringWidths,
-    scenesByActAndSubplot,
-    sceneNumbersMap,
-    enableSubplotColors = false,
-    resolveSubplotVisual
-  } = params;
-
-  let svg = '<g class="rt-number-squares">';
-  const readabilityScale = getReadabilityMultiplier(plugin.settings);
-  const squareScale = readabilityScale > 1 ? 1 + (readabilityScale - 1) * 0.75 : 1; // pad more aggressively when font grows
-  const isSagaScope = getTimelineScope(plugin.settings) === 'saga';
-  const totalSegments = getTimelineSegmentCount(plugin.settings);
-
-  scenes.forEach((scene, idx) => {
-    if (isBeatNote(scene) || scene.itemType === 'Backdrop') return;
-
-    const number = getScenePrefixNumber(scene.title, scene.number);
-    if (!number) return;
-
-    let sceneStartAngle: number;
-    let textPathRadius: number;
-    let sceneId: string;
-
-    const uniqueKey = sceneKey(scene);
-
-    let posForOuter: { startAngle: number; endAngle: number } | undefined;
-
-    if (positions && squareRadius !== undefined && act !== undefined && ringOuter !== undefined) {
-      // All Scenes mode: use pre-calculated positions
-      const pos = positions.get(idx);
-      if (!pos) return;
-      sceneStartAngle = pos.startAngle;
-      textPathRadius = squareRadius;
-      sceneId = makeSceneId(act, ringOuter, idx, true, true, uniqueKey);
-      posForOuter = pos;
-    } else if (NUM_RINGS && masterSubplotOrder && ringStartRadii && ringWidths && scenesByActAndSubplot) {
-      // Main Plot mode: derive the placement from the subplot ring
-      const placement = resolveSubplotRingPlacement({
-        scene,
-        masterSubplotOrder,
-        NUM_RINGS,
-        ringStartRadii,
-        ringWidths,
-        scenesByActAndSubplot,
-        sortByWhen: usesWhenOrdering(plugin.settings),
-        isSagaScope,
-        totalSegments,
-      });
-      if (!placement) return;
-      sceneStartAngle = placement.startAngle;
-      textPathRadius = placement.radius;
-      sceneId = makeSceneId(placement.segment, placement.ring, placement.sceneIndex, false, false, uniqueKey);
-    } else {
-      return; // Invalid parameters
-    }
-
-    const squareSize = getNumberSquareSize(number, squareScale);
-    const squareX = textPathRadius * Math.cos(sceneStartAngle);
-    const squareY = textPathRadius * Math.sin(sceneStartAngle);
-
-    const { isSceneOpen, isSearchMatch, hasEdits } = getSceneState(scene, plugin);
-    let squareClasses = buildSquareClasses(isSceneOpen, isSearchMatch, hasEdits);
-    let textClasses = buildTextClasses(isSceneOpen, isSearchMatch, hasEdits);
-
-    const grade = sceneGrades.get(sceneId);
-    if (grade) {
-      textClasses += ` rt-grade-${grade}`;
-    }
-
-    if (shouldDisplayMissingWhenWarning(scene)) {
-      squareClasses += ' rt-missing-when';
-      textClasses += ' rt-missing-when';
-    }
-
-    // Store in sceneNumbersMap if provided (Main Plot mode)
-    if (sceneNumbersMap) {
-      sceneNumbersMap.set(sceneId, { number, x: squareX, y: squareY, width: squareSize.width, height: squareSize.height });
-    }
-
-    const subplotVisual = enableSubplotColors && resolveSubplotVisual ? resolveSubplotVisual(scene) : null;
-
-    const dataAttrs = posForOuter
-      ? {
-        'data-outer-ring': 'true',
-        'data-scene-order': idx,
-        'data-act': act,
-        'data-ring': ringOuter,
-        'data-start-angle': formatNumber(posForOuter.startAngle),
-        'data-end-angle': formatNumber(posForOuter.endAngle)
-      }
-      : undefined;
-
-    svg += generateNumberSquareGroup(
-      squareX,
-      squareY,
-      squareSize,
-      squareClasses,
-      sceneId,
-      number,
-      textClasses,
-      grade,
-      {
-        cornerRadius: 4,
-        subplotColor: subplotVisual?.subplotColor,
-        dataAttrs
-      }
-    );
-  });
-
-  svg += '</g>';
-  return svg;
+export interface NumberSquareSpec {
+  x: number;
+  y: number;
+  angle: number;
+  radius: number;
+  /** The ring band the square sits on. */
+  ringInner: number;
+  ringWidth: number;
+  /** Today's size, before fitting. */
+  size: { width: number; height: number };
+  squareClasses: string;
+  textClasses: string;
+  sceneId: string;
+  number: string;
+  grade?: string;
+  subplotColor?: string;
+  dataAttrs?: Record<string, string | number | boolean | null | undefined>;
+  /** Standard mode records each square in sceneNumbersMap. */
+  recordInMap: boolean;
 }
 
-// Legacy functions - now just wrappers around the unified function
-export function renderOuterRingNumberSquares(params: {
+/** Today's square scale: only the readability setting grows it. */
+function readabilitySquareScale(plugin: PluginRendererFacade): number {
+  const readabilityScale = getReadabilityMultiplier(plugin.settings);
+  return readabilityScale > 1 ? 1 + (readabilityScale - 1) * 0.75 : 1; // pad more aggressively when font grows
+}
+
+/**
+ * State classes for a square and its number. A graded square carries its
+ * grade on both: the square takes the grade fill, the number turns white.
+ */
+function squareStateClasses(scene: TimelineItem, plugin: PluginRendererFacade, grade: string | undefined): { squareClasses: string; textClasses: string } {
+  const { isSceneOpen, isSearchMatch, hasEdits } = getSceneState(scene, plugin);
+  let squareClasses = buildSquareClasses(isSceneOpen, isSearchMatch, hasEdits);
+  let textClasses = buildTextClasses(isSceneOpen, isSearchMatch, hasEdits);
+  if (grade) {
+    squareClasses += ` rt-grade-${grade}`;
+    textClasses += ` rt-grade-${grade}`;
+  }
+  if (shouldFillMissingWhenSquare(scene, plugin.settings.currentMode)) {
+    squareClasses += ' rt-missing-when';
+    textClasses += ' rt-missing-when';
+  }
+  return { squareClasses, textClasses };
+}
+
+/** The outer all-scenes ring, one segment (act or book) at a time. */
+export function collectOuterRingNumberSquares(params: {
   plugin: PluginRendererFacade;
   act: number;
   ringOuter: number;
-  squareRadiusOuter: number;
+  ringInner: number;
+  ringWidth: number;
   positions: Map<number, { startAngle: number; endAngle: number }>;
   combined: TimelineItem[];
   sceneGrades: Map<string, string>;
   enableSubplotColors?: boolean;
   resolveSubplotVisual?: (scene: TimelineItem) => { subplotColor: string } | null;
-}): string {
-  return renderNumberSquaresUnified({
-    plugin: params.plugin,
-    scenes: params.combined,
-    sceneGrades: params.sceneGrades,
-    positions: params.positions,
-    squareRadius: params.squareRadiusOuter,
-    act: params.act,
-    ringOuter: params.ringOuter,
-    enableSubplotColors: params.enableSubplotColors,
-    resolveSubplotVisual: params.resolveSubplotVisual
+}): NumberSquareSpec[] {
+  const { plugin, act, ringOuter, ringInner, ringWidth, positions, combined, sceneGrades, enableSubplotColors = false, resolveSubplotVisual } = params;
+  const squareScale = readabilitySquareScale(plugin);
+  const radius = ringInner + ringWidth / 2;
+  const specs: NumberSquareSpec[] = [];
+
+  combined.forEach((scene, idx) => {
+    if (isBeatNote(scene) || scene.itemType === 'Backdrop') return;
+    const number = getScenePrefixNumber(scene.title, scene.number);
+    if (!number) return;
+    const pos = positions.get(idx);
+    if (!pos) return;
+
+    const sceneId = makeSceneId(act, ringOuter, idx, true, true, sceneKey(scene));
+    const grade = sceneGrades.get(sceneId);
+    const subplotVisual = enableSubplotColors && resolveSubplotVisual ? resolveSubplotVisual(scene) : null;
+    specs.push({
+      x: radius * Math.cos(pos.startAngle),
+      y: radius * Math.sin(pos.startAngle),
+      angle: pos.startAngle,
+      radius,
+      ringInner,
+      ringWidth,
+      size: getNumberSquareSize(number, squareScale),
+      ...squareStateClasses(scene, plugin, grade),
+      sceneId,
+      number,
+      grade,
+      subplotColor: subplotVisual?.subplotColor,
+      dataAttrs: {
+        'data-outer-ring': 'true',
+        'data-scene-order': idx,
+        'data-act': act,
+        'data-ring': ringOuter,
+        'data-start-angle': formatNumber(pos.startAngle),
+        'data-end-angle': formatNumber(pos.endAngle)
+      },
+      recordInMap: false,
+    });
   });
+  return specs;
 }
 
-export function renderInnerRingsNumberSquaresAllScenes(params: {
+function collectSubplotRingNumberSquares(params: {
   plugin: PluginRendererFacade;
   NUM_RINGS: number;
   masterSubplotOrder: string[];
@@ -275,16 +210,19 @@ export function renderInnerRingsNumberSquaresAllScenes(params: {
   enableSubplotColors?: boolean;
   resolveSubplotVisual?: (scene: TimelineItem) => { subplotColor: string } | null;
   outerPositionByKey?: Map<string, PositionInfo>;
-}): string {
-  const { plugin, NUM_RINGS, masterSubplotOrder, ringStartRadii, ringWidths, scenesByActAndSubplot, scenes, sceneGrades, enableSubplotColors = false, resolveSubplotVisual, outerPositionByKey } = params;
-  const readabilityScale = getReadabilityMultiplier(plugin.settings);
-  const squareScale = readabilityScale > 1 ? 1 + (readabilityScale - 1) * 0.75 : 1;
+  /** All Scenes mode: the outer ring is squared by the outer pass. */
+  skipOuterRing: boolean;
+  /** All Scenes mode reads each scene's grade here; standard mode's grades are already in sceneGrades. */
+  readGrades: boolean;
+  recordInMap: boolean;
+}): NumberSquareSpec[] {
+  const { plugin, NUM_RINGS, masterSubplotOrder, ringStartRadii, ringWidths, scenesByActAndSubplot, scenes, sceneGrades, enableSubplotColors = false, resolveSubplotVisual, outerPositionByKey, skipOuterRing, readGrades, recordInMap } = params;
+  const squareScale = readabilitySquareScale(plugin);
   const isSagaScope = getTimelineScope(plugin.settings) === 'saga';
   const totalSegments = getTimelineSegmentCount(plugin.settings);
-
   const sortByWhen = usesWhenOrdering(plugin.settings);
+  const specs: NumberSquareSpec[] = [];
 
-  let svg = '';
   scenes.forEach((scene) => {
     if (isBeatNote(scene) || scene.itemType === 'Backdrop') return;
     const number = getScenePrefixNumber(scene.title, scene.number);
@@ -304,45 +242,36 @@ export function renderInnerRingsNumberSquaresAllScenes(params: {
     });
     if (!placement) return;
     // The outermost subplot (masterSubplotOrder[0], whatever its name) owns
-    // the ring that shows every scene in this mode, and the outer-ring pass
-    // already squared those scenes. Drawing them again here, at this
+    // the ring that shows every scene in All Scenes mode, and the outer-ring
+    // pass already squared those scenes. Drawing them again here, at this
     // subplot's own spacing, interleaves duplicate numbers on the outer ring.
-    if (placement.ring === NUM_RINGS - 1) return;
-    const { ring, segment: actIndex, sceneIndex, startAngle: sceneStartAngle, radius: textPathRadius } = placement;
-    const squareSize = getNumberSquareSize(number, squareScale);
-    const squareX = textPathRadius * Math.cos(sceneStartAngle);
-    const squareY = textPathRadius * Math.sin(sceneStartAngle);
-    const { isSceneOpen, isSearchMatch, hasEdits } = getSceneState(scene, plugin);
-    let squareClasses = buildSquareClasses(isSceneOpen, isSearchMatch, hasEdits);
-    let textClasses = buildTextClasses(isSceneOpen, isSearchMatch, hasEdits);
-    if (shouldDisplayMissingWhenWarning(scene)) {
-      squareClasses += ' rt-missing-when';
-      textClasses += ' rt-missing-when';
-    }
-    const sceneId = makeSceneId(actIndex, ring, sceneIndex, false, false, sceneKey(scene));
-    extractGradeFromScene(scene, sceneId, sceneGrades, plugin);
+    if (skipOuterRing && placement.ring === NUM_RINGS - 1) return;
+
+    const sceneId = makeSceneId(placement.segment, placement.ring, placement.sceneIndex, false, false, sceneKey(scene));
+    if (readGrades) extractGradeFromScene(scene, sceneId, sceneGrades, plugin);
     const grade = sceneGrades.get(sceneId);
-    if (grade) textClasses += ` rt-grade-${grade}`;
     const subplotVisual = enableSubplotColors && resolveSubplotVisual ? resolveSubplotVisual(scene) : null;
-    svg += generateNumberSquareGroup(
-      squareX,
-      squareY,
-      squareSize,
-      squareClasses,
+    specs.push({
+      x: placement.radius * Math.cos(placement.startAngle),
+      y: placement.radius * Math.sin(placement.startAngle),
+      angle: placement.startAngle,
+      radius: placement.radius,
+      ringInner: ringStartRadii[placement.ring],
+      ringWidth: ringWidths[placement.ring],
+      size: getNumberSquareSize(number, squareScale),
+      ...squareStateClasses(scene, plugin, grade),
       sceneId,
       number,
-      textClasses,
       grade,
-      {
-        cornerRadius: 4,
-        subplotColor: subplotVisual?.subplotColor,
-      }
-    );
+      subplotColor: subplotVisual?.subplotColor,
+      recordInMap,
+    });
   });
-  return svg;
+  return specs;
 }
 
-export function renderNumberSquaresStandard(params: {
+/** The subplot rings inside the outer all-scenes ring (All Scenes mode). */
+export function collectInnerRingsNumberSquaresAllScenes(params: {
   plugin: PluginRendererFacade;
   NUM_RINGS: number;
   masterSubplotOrder: string[];
@@ -351,21 +280,72 @@ export function renderNumberSquaresStandard(params: {
   scenesByActAndSubplot: Record<number, Record<string, TimelineItem[]>>;
   scenes: TimelineItem[];
   sceneGrades: Map<string, string>;
-  sceneNumbersMap: Map<string, { number: string; x: number; y: number; width: number; height: number }>;
   enableSubplotColors?: boolean;
   resolveSubplotVisual?: (scene: TimelineItem) => { subplotColor: string } | null;
-}): string {
-  return renderNumberSquaresUnified({
-    plugin: params.plugin,
-    scenes: params.scenes,
-    sceneGrades: params.sceneGrades,
-    NUM_RINGS: params.NUM_RINGS,
-    masterSubplotOrder: params.masterSubplotOrder,
-    ringStartRadii: params.ringStartRadii,
-    ringWidths: params.ringWidths,
-    scenesByActAndSubplot: params.scenesByActAndSubplot,
-    sceneNumbersMap: params.sceneNumbersMap,
-    enableSubplotColors: params.enableSubplotColors,
-    resolveSubplotVisual: params.resolveSubplotVisual
+  outerPositionByKey?: Map<string, PositionInfo>;
+}): NumberSquareSpec[] {
+  return collectSubplotRingNumberSquares({ ...params, skipOuterRing: true, readGrades: true, recordInMap: false });
+}
+
+/** Every subplot ring, each scene on its own subplot's ring (standard mode). */
+export function collectNumberSquaresStandard(params: {
+  plugin: PluginRendererFacade;
+  NUM_RINGS: number;
+  masterSubplotOrder: string[];
+  ringStartRadii: number[];
+  ringWidths: number[];
+  scenesByActAndSubplot: Record<number, Record<string, TimelineItem[]>>;
+  scenes: TimelineItem[];
+  sceneGrades: Map<string, string>;
+  enableSubplotColors?: boolean;
+  resolveSubplotVisual?: (scene: TimelineItem) => { subplotColor: string } | null;
+}): NumberSquareSpec[] {
+  return collectSubplotRingNumberSquares({ ...params, skipOuterRing: false, readGrades: false, recordInMap: true });
+}
+
+/**
+ * Fit every square to its ring (fitNumberSquareScales), then draw them in one
+ * group. `titleClearance` is how far in from a ring's outer edge the scene
+ * titles reach.
+ */
+export function renderNumberSquareSpecs(
+  specs: NumberSquareSpec[],
+  titleClearance: number,
+  sceneNumbersMap?: Map<string, { number: string; x: number; y: number; width: number; height: number }>
+): string {
+  const scales = fitNumberSquareScales(specs.map(spec => ({
+    ringInner: spec.ringInner,
+    ringWidth: spec.ringWidth,
+    radius: spec.radius,
+    angle: spec.angle,
+    width: spec.size.width,
+    height: spec.size.height,
+  })), titleClearance);
+
+  let svg = '<g class="rt-number-squares">';
+  specs.forEach((spec, i) => {
+    const scale = scales[i];
+    const size = { width: spec.size.width * scale, height: spec.size.height * scale };
+    if (spec.recordInMap && sceneNumbersMap) {
+      sceneNumbersMap.set(spec.sceneId, { number: spec.number, x: spec.x, y: spec.y, width: size.width, height: size.height });
+    }
+    svg += generateNumberSquareGroup(
+      spec.x,
+      spec.y,
+      size,
+      spec.squareClasses,
+      spec.sceneId,
+      spec.number,
+      spec.textClasses,
+      spec.grade,
+      {
+        cornerRadius: 4,
+        subplotColor: spec.subplotColor,
+        dataAttrs: spec.dataAttrs,
+        scale,
+      }
+    );
   });
+  svg += '</g>';
+  return svg;
 }

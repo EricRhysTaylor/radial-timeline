@@ -2,7 +2,7 @@ import { setTooltip, withAccessibleLabel, withTooltip } from '../../utils/domToo
 import { createLocalLlmDiscovery } from './LocalLlmDiscovery';
 import { buildLocalStatus, formatLocalLlmUiError, formatLocalTimestamp } from './aiLocalStatus';
 import { createLocalLlmModelPills, abbreviateLocalModelId, buildLocalFeatureLabels } from './AiLocalLlmModelPills';
-import { renderAiLocalLlmValidation } from './AiLocalLlmValidation';
+import { renderAiLocalLlmValidation, type LocalCheckMemory } from './AiLocalLlmValidation';
 import { createLocalModelRecommendations, outsideCountryFilterNote } from './AiLocalModelRecommendations';
 import { renderAiCredentialPanel, type ProviderKeyUiState } from './AiCredentialPanel';
 import { renderAiConfiguration } from './AiConfiguration';
@@ -111,6 +111,8 @@ export function renderAiSection(params: {
     setOllamaConnectionInputs: (refs: { baseInput?: HTMLInputElement; modelInput?: HTMLInputElement }) => void;
     isAiTabActive: () => boolean;
     setAiTabActivationHandler: (handler: () => void) => void;
+    /** The last Local check, kept by Settings across redraws. */
+    localCheckMemory: LocalCheckMemory;
 }): AiSectionLifecycle {
     const { app, plugin, containerEl } = params;
     containerEl.classList.add(ERT_CLASSES.STACK);
@@ -2997,10 +2999,12 @@ export function renderAiSection(params: {
                         return;
                     }
                     const aiSettings = ensureCanonicalAiSettings();
+                    const changed = tokens !== getDeclaredContextWindowForActiveModel(getLocalLlmSettings(aiSettings));
                     aiSettings.localLlm = withContextWindowForActiveModel(getLocalLlmSettings(aiSettings), tokens);
                     await persistCanonical();
                     text.inputEl.addClass('ert-setting-input-success');
                     renderLocalLlmStatus();
+                    if (changed) localValidation.queue();
                     void refreshRoutingUi();
                 })();
             });
@@ -3040,9 +3044,11 @@ export function renderAiSection(params: {
                         return;
                     }
                     const aiSettings = ensureCanonicalAiSettings();
+                    const changed = tokens !== getDeclaredAnswerLimitForActiveModel(getLocalLlmSettings(aiSettings));
                     aiSettings.localLlm = withAnswerLimitForActiveModel(getLocalLlmSettings(aiSettings), tokens);
                     await persistCanonical();
                     text.inputEl.addClass('ert-setting-input-success');
+                    if (changed) localValidation.queue();
                     void refreshRoutingUi();
                 })();
             });
@@ -3320,6 +3326,8 @@ export function renderAiSection(params: {
     const localValidation = renderAiLocalLlmValidation({
         container: localLlmActionsRow,
         scope: localLlmScope,
+        memory: params.localCheckMemory,
+        getSettingsKey: () => JSON.stringify(getLocalLlmSettings(ensureCanonicalAiSettings())),
         isLocalActive: () => plugin.settings.enableAiSceneAnalysis === true
             && ensureCanonicalAiSettings().provider === 'ollama'
             && getLocalLlmSettings(ensureCanonicalAiSettings()).enabled,
@@ -3376,21 +3384,26 @@ export function renderAiSection(params: {
 
     // Apply provider dimming on first render
     params.refreshProviderDimming();
-    const onAiTabActivated = (): void => {
+    const checkPanel = (askLocalServer: boolean): void => {
         // While AI is off the panel contacts nothing: no server detection,
         // model list, diagnostics or key check. Turning AI on runs this.
         if (plugin.settings.enableAiSceneAnalysis !== true) return;
         // Both halves of the panel re-check on arrival: the local server (when
         // it is the active provider) and every cloud key. Whichever the author
         // is about to switch to, the dropdown they read is current.
-        if (ensureCanonicalAiSettings().provider === 'ollama') {
+        if (askLocalServer && ensureCanonicalAiSettings().provider === 'ollama') {
             localValidation.queue();
         }
         Object.values(providerKeyRefreshers).forEach(refresh => { void refresh(); });
     };
+    const onAiTabActivated = (): void => checkPanel(true);
     params.setAiTabActivationHandler(onAiTabActivated);
     void refreshRoutingUi().then(() => {
-        if (params.isAiTabActive()) onAiTabActivated();
+        if (!params.isAiTabActive() || aiSectionDisposed) return;
+        // Settings is drawn again whenever data.json changes, and every draw
+        // builds this panel anew. With the Local settings unchanged it shows
+        // the last check instead of asking the server again.
+        checkPanel(!localValidation.isCurrent());
     });
 
     // Set initial visibility state

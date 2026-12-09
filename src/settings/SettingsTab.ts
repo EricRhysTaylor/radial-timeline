@@ -13,6 +13,7 @@ import RadialTimelinePlugin from '../main';
 import { renderColorsSection } from './sections/ColorsSection';
 import { renderConfigurationSection } from './sections/ConfigurationSection';
 import { renderAiSection, type AiSectionLifecycle } from './sections/AiSection';
+import { createLocalCheckMemory, type LocalCheckMemory } from './sections/AiLocalLlmValidation';
 import { renderReleaseNotesSection } from './sections/ReleaseNotesSection';
 import { renderPovSection } from './sections/PovSection';
 import { renderPlanetaryTimeSection } from './sections/PlanetaryTimeSection';
@@ -149,6 +150,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
     hide(): void {
         this.disposeAsyncWork();
+        // Opening Settings again checks the Local server again.
+        Object.assign(this._localCheckMemory, createLocalCheckMemory());
         this.releaseNotesComponent?.unload();
         this.releaseNotesComponent = null;
         super.hide();
@@ -164,6 +167,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     private _ollamaModelIdInput?: HTMLInputElement;
     private _aiRelatedElements: HTMLElement[] = [];
     private _aiTabActivationHandler: (() => void) | null = null;
+    /** The last Local server check. Kept while Settings is open, so a redraw does not check again. */
+    private readonly _localCheckMemory: LocalCheckMemory = createLocalCheckMemory();
     private _activeTab: RadialTimelineSettingsTabId = 'core';
     private _hasExplicitTabRequest = false;
     private _forceExpandCoreCompletionPreview = false;
@@ -1025,11 +1030,16 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         // Saving via void-promise — failure to persist is non-fatal; the in-memory
         // _activeTab still drives the current view.
         const persistTab = (tab: typeof this._activeTab) => {
+            // Clicking the tab already open starts no new check, and an
+            // unchanged last tab is not saved again.
+            const arriving = tab !== this._activeTab;
             this._activeTab = tab;
-            this.plugin.settings.lastSettingsTab = tab;
-            void this.plugin.saveSettings();
+            if (this.plugin.settings.lastSettingsTab !== tab) {
+                this.plugin.settings.lastSettingsTab = tab;
+                void this.plugin.saveSettings();
+            }
             this.updateRenderedTabState();
-            if (tab === 'ai') this._aiTabActivationHandler?.();
+            if (tab === 'ai' && arriving) this._aiTabActivationHandler?.();
         };
         this.plugin.registerDomEvent(coreTab, 'click', () => persistTab('core'));
         this.plugin.registerDomEvent(socialTab, 'click', () => persistTab('social'));
@@ -1224,6 +1234,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
                 },
                 isAiTabActive: () => this._activeTab === 'ai',
                 setAiTabActivationHandler: (handler) => { this._aiTabActivationHandler = handler; },
+                localCheckMemory: this._localCheckMemory,
             });
         } catch (error) {
             console.error('[Settings] Failed to render AI tab content:', error);

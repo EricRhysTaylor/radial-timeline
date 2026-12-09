@@ -31,6 +31,27 @@ export type SceneQueueItem = {
 };
 
 /**
+ * An issue's first line names the scene ("Fatal error while processing scene
+ * 15: …/15 Epilogue.md"); anything after the first line break says what went
+ * wrong. Split there so each part can be shown on its own, words unchanged.
+ */
+export function splitIssueMessage(message: string): { title: string; detail: string | null } {
+    const breakAt = message.indexOf('\n');
+    if (breakAt < 0) return { title: message, detail: null };
+    const title = message.slice(0, breakAt).trim();
+    const detail = message.slice(breakAt + 1).trim();
+    if (!title) return { title: detail, detail: null };
+    return { title, detail: detail || null };
+}
+
+/** Writes an issue into `item`: the scene line, then what went wrong beneath it. */
+export function renderIssueText(item: HTMLElement, message: string): void {
+    const { title, detail } = splitIssueMessage(message);
+    item.createDiv({ cls: 'ert-pulse-issue-title', text: title });
+    if (detail) item.createDiv({ cls: 'ert-pulse-issue-detail', text: detail });
+}
+
+/**
  * Simple confirmation modal that matches the generic modal system
  */
 class ConfirmationModal extends Modal {
@@ -1371,7 +1392,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         }
 
         const errorItem = this.errorListEl.createDiv({ cls: 'ert-pulse-error-item' });
-        errorItem.setText(normalizedMessage);
+        renderIssueText(errorItem, normalizedMessage);
         if (hint) {
             errorItem.createDiv({ cls: 'ert-pulse-error-hint', text: hint });
         }
@@ -1500,7 +1521,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         }
 
         const warningItem = this.errorListEl.createDiv({ cls: 'ert-pulse-error-item ert-pulse-warning-item' });
-        warningItem.setText(message);
+        renderIssueText(warningItem, normalizedMessage);
     }
 
     /**
@@ -1585,23 +1606,21 @@ export class SceneAnalysisProcessingModal extends Modal {
             summaryContainer.createEl('h3', { text: t('sceneAnalysis.processingModal.completion.processingDetailsHeading'), cls: 'ert-pulse-summary-title' });
             const summaryStats = summaryContainer.createDiv({ cls: 'ert-pulse-summary-stats' });
             if (hasErrors) {
-                summaryStats.createDiv({
-                    cls: 'ert-pulse-summary-row ert-pulse-summary-error',
-                    text: t('sceneAnalysis.processingModal.completion.errorsCount', { count: this.errorCount })
-                });
+                const errorRow = summaryStats.createDiv({ cls: 'ert-pulse-summary-row ert-pulse-summary-error' });
+                setIcon(errorRow.createSpan({ cls: 'ert-pulse-summary-icon' }), 'alert-circle');
+                errorRow.createSpan({ text: t('sceneAnalysis.processingModal.completion.errorsCount', { count: this.errorCount }) });
             }
             if (hasWarnings) {
-                summaryStats.createDiv({
-                    cls: 'ert-pulse-summary-row ert-pulse-summary-warning',
-                    text: t('sceneAnalysis.processingModal.completion.warningsCount', { count: this.warningCount })
-                });
+                const warningRow = summaryStats.createDiv({ cls: 'ert-pulse-summary-row ert-pulse-summary-warning' });
+                setIcon(warningRow.createSpan({ cls: 'ert-pulse-summary-icon' }), 'alert-triangle');
+                warningRow.createSpan({ text: t('sceneAnalysis.processingModal.completion.warningsCount', { count: this.warningCount }) });
             }
 
             if (hasErrors && this.errorMessages.length > 0) {
                 const errorDetails = summaryContainer.createDiv({ cls: 'ert-pulse-summary-list' });
                 this.errorMessages.forEach(({ message, hint }) => {
                     const item = errorDetails.createDiv({ cls: 'ert-pulse-summary-item ert-pulse-summary-item-error' });
-                    item.createSpan({ text: message });
+                    renderIssueText(item, message);
                     if (hint) {
                         item.createDiv({ cls: 'ert-pulse-summary-hint', text: t('sceneAnalysis.processingModal.completion.possibleFix', { hint }) });
                     }
@@ -1612,7 +1631,7 @@ export class SceneAnalysisProcessingModal extends Modal {
                 const warningDetails = summaryContainer.createDiv({ cls: 'ert-pulse-summary-list' });
                 this.warningMessages.forEach((warning) => {
                     const item = warningDetails.createDiv({ cls: 'ert-pulse-summary-item ert-pulse-summary-item-warning' });
-                    item.createSpan({ text: warning });
+                    renderIssueText(item, warning);
                 });
             }
         }

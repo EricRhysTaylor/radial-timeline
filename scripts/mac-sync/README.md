@@ -22,7 +22,8 @@ What it will never do:
 - build uncommitted work into the vaults.
 
 Repos covered (found by their GitHub remote under
-`~/Documents/Radial Timeline LLC`, up to four folders deep): radial-timeline,
+`~/Developer`, up to four folders deep; every repo moved there on
+2026-12-07, out of iCloud's Documents sync): radial-timeline,
 editorialist, radial-timeline-community, -web, -platform, -email, -engine.
 Only repos with an `npm run deploy` script are built; the rest are just
 fast-forwarded. Build output goes to `~/Library/Logs/rt-repo-sync-npm.log`.

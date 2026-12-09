@@ -16,13 +16,16 @@
 #     `npm run deploy`, which rebuilds the plugin into the vaults.
 #
 # Usage: sync-repos.sh [--root <dir>] [--report <file.json>] [--dry-run]
+#   --root    looks in that folder instead of ~/Developer.
 #   --report  writes {rows, meta} JSON: one row per repo with its state.
 # Written for the bash 3.2 that ships with macOS.
+#
+# Every repo lives in ~/Developer, out of iCloud's Documents sync (moved 2026-12-07).
 
 set -u
 
 REPOS="radial-timeline editorialist radial-timeline-community radial-timeline-web radial-timeline-platform radial-timeline-email radial-timeline-engine"
-ROOT="${RT_SYNC_ROOT:-$HOME/Documents/Radial Timeline LLC}"
+ROOT="${RT_SYNC_ROOT:-$HOME/Developer}"
 DRY_RUN=0
 REPORT=""
 LOCK_DIR="${TMPDIR:-/tmp}/rt-repo-sync.lock"

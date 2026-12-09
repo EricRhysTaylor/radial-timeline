@@ -32,6 +32,91 @@ export function makeSceneId(
 }
 
 /**
+ * How far number squares grow where their ring has room (Eric's choice,
+ * 2026-12-06: "Bold"). A square is never smaller than today's size.
+ */
+export const NUMBER_SQUARE_FIT = {
+    /** A square's height may reach this share of its ring's width. */
+    ringShare: 0.2,
+    /** Never more than this times today's size. */
+    maxScale: 2,
+    /** Neighbouring squares on a ring keep this share of the arc between them. */
+    arcShare: 0.9,
+    /**
+     * Half the width of a mark drawn at the middle of a scene's cell (the
+     * open-query icon, up to 22.4px; Chronologue's ∞ discontinuity marker),
+     * plus a little air. A grown square stops short of it.
+     */
+    midMarkHalf: 12,
+} as const;
+
+export interface NumberSquareFitInput {
+    /** Ring band the square sits on: squares on one band share one scale. */
+    ringInner: number;
+    ringWidth: number;
+    /** Square centre, as a distance from the timeline centre and an angle. */
+    radius: number;
+    angle: number;
+    /** Today's square size (before fitting). */
+    width: number;
+    height: number;
+}
+
+/**
+ * One scale per ring band: the smallest of
+ * - the ring-share limit (square height vs ring width),
+ * - the room beside its nearest neighbour on the ring (the square is
+ *   axis-aligned, so its reach along the ring is up to half its diagonal),
+ * - the room short of a mark at the middle of the scene's cell (midMarkHalf),
+ * - the room between the square and the scene title band (`titleClearance`
+ *   from the ring's outer edge, so the square never reaches the titles),
+ * - maxScale,
+ * and never below 1. A square with a non-finite position or size stays at 1
+ * and is left out of its ring's fit. Returns one scale per input, in input order.
+ */
+export function fitNumberSquareScales(squares: NumberSquareFitInput[], titleClearance: number): number[] {
+    const byRing = new Map<number, number[]>();
+    squares.forEach((sq, i) => {
+        const values = [sq.ringInner, sq.ringWidth, sq.radius, sq.angle, sq.width, sq.height];
+        if (!values.every(Number.isFinite) || sq.width <= 0 || sq.height <= 0) return;
+        const key = Math.round(sq.ringInner * 100) / 100;
+        const list = byRing.get(key);
+        if (list) list.push(i); else byRing.set(key, [i]);
+    });
+
+    const scales = new Array<number>(squares.length).fill(1);
+    const halfDiagonal = (sq: NumberSquareFitInput) => Math.hypot(sq.width, sq.height) / 2;
+    const norm = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+
+    byRing.forEach(indices => {
+        const ring = indices.map(i => squares[i]);
+        let scale: number = NUMBER_SQUARE_FIT.maxScale;
+        for (const sq of ring) {
+            scale = Math.min(scale, (NUMBER_SQUARE_FIT.ringShare * sq.ringWidth) / sq.height);
+            const radialRoom = sq.ringInner + sq.ringWidth - titleClearance - sq.radius;
+            scale = Math.min(scale, radialRoom / halfDiagonal(sq));
+        }
+        const byAngle = [...ring].sort((p, q) => norm(p.angle) - norm(q.angle));
+        if (byAngle.length > 1) {
+            for (let i = 0; i < byAngle.length; i++) {
+                const p = byAngle[i];
+                const q = byAngle[(i + 1) % byAngle.length];
+                let gap = norm(q.angle) - norm(p.angle);
+                if (i === byAngle.length - 1) gap += 2 * Math.PI;
+                const arc = Math.min(p.radius, q.radius) * gap;
+                scale = Math.min(scale, (NUMBER_SQUARE_FIT.arcShare * arc) / (halfDiagonal(p) + halfDiagonal(q)));
+                // Both squares bounding p's cell stop short of its middle.
+                const halfCell = arc / 2 - NUMBER_SQUARE_FIT.midMarkHalf;
+                scale = Math.min(scale, halfCell / Math.max(halfDiagonal(p), halfDiagonal(q)));
+            }
+        }
+        const finalScale = Number.isFinite(scale) ? Math.max(1, scale) : 1;
+        indices.forEach(i => { scales[i] = finalScale; });
+    });
+    return scales;
+}
+
+/**
  * Helper function to generate number square DOM structure
  */
 export function generateNumberSquareGroup(
@@ -48,9 +133,12 @@ export function generateNumberSquareGroup(
         /** The scene's subplot color (renderer/utils/subplotColors): drag outlines and lit squares paint with it. */
         subplotColor?: string;
         dataAttrs?: Record<string, string | number | boolean | null | undefined>;
+        /** Fitted scale (fitNumberSquareScales); squareSize is already scaled. The number's font follows it. */
+        scale?: number;
     }
 ): string {
-    const cornerRadius = options?.cornerRadius ?? 0;
+    const scale = options?.scale ?? 1;
+    const cornerRadius = (options?.cornerRadius ?? 0) * Math.min(scale, 1.5);
     const radiusAttr = cornerRadius > 0 ? ` rx="${cornerRadius}" ry="${cornerRadius}"` : '';
     const subplotAttr = options?.subplotColor !== undefined ? ` style="--rt-number-stroke-color: ${escapeXml(options.subplotColor)}"` : ''; // SAFE: inline style used for the dynamic subplot color variable
     const dataAttrString = options?.dataAttrs
@@ -60,9 +148,10 @@ export function generateNumberSquareGroup(
             .join(' ')
         : '';
     const dataAttrs = dataAttrString ? ` ${dataAttrString}` : '';
+    const scaleAttr = scale !== 1 ? ` style="--rt-number-square-scale: ${Number(scale.toFixed(3))}"` : ''; // SAFE: inline style used for the fitted size, which the number's font follows
 
     return `
-        <g class="number-square-group"${dataAttrs} transform="translate(${squareX}, ${squareY})">
+        <g class="number-square-group"${dataAttrs}${scaleAttr} transform="translate(${squareX}, ${squareY})">
             <rect 
                 x="-${squareSize.width/2}" 
                 y="-${squareSize.height/2}" 

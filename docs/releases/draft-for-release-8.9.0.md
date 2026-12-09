@@ -1,4 +1,4 @@
-Manuscript Markers gives you a place to jot down what you want to revisit while you write. Save the thought and keep writing, even if the scene it belongs in is still unwritten.
+Manuscript Markers helps you follow through on details you discover as you write. An offhand remark can crack the case in a thriller, a small promise can give a reunion weight in a romance, and an early choice can explain a turning point in a biography. Mark the detail while it’s fresh and keep writing. When you know where it pays off, link it to that scene.
 
 ## What's new
 

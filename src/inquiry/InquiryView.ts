@@ -44,6 +44,7 @@ import { formatProviderCacheTtlLabel, normalizeGeminiCacheTtlSeconds, resolvePro
 import type {
     InquiryCanonicalQuestionTier,
     InquiryClassConfig,
+    InquiryProjectTarget,
     InquiryPromptConfig,
     InquiryPromptSlot,
     SceneInclusion,
@@ -130,10 +131,10 @@ import { InquirySessionStore } from './InquirySessionStore';
 import { readInquirySessionsFromVault, readInquirySidecarVaultIdentity } from './InquiryArtifactStore';
 import type { InquirySession, InquirySessionStatus } from './sessionTypes';
 import { extractSummary, getActiveFrontmatterMappings, normalizeFrontmatterKeys, frontmatterValueToText } from '../utils/frontmatter';
-import { getActiveBook, getSequencedBooks, getBookIdForPath } from '../utils/books';
+import { getActiveBook, getSequencedBooks, getBookIdForPath, getTimelineScope, isSagaScopeAvailable } from '../utils/books';
 import type { InquirySourcesSettings } from '../types/settings';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
-import { InquiryCorpusSnapshot, InquiryCorpusItem, InquirySceneItem, InquiryBookItem } from './services/InquiryCorpusResolver';
+import { InquiryCorpusSnapshot, InquiryCorpusItem, InquirySceneItem } from './services/InquiryCorpusResolver';
 import {
     isPathIncludedByInquiryBooks,
     resolveBookManagerInquiryBooks
@@ -415,7 +416,7 @@ export class InquiryView extends ItemView {
 
     private plugin: RadialTimelinePlugin;
     private state = createDefaultInquiryState();
-    private lastTimelineBookFolder?: string;
+    private lastProjectSelection?: { scope: InquiryScope; bookFolder?: string };
     // Slice 1 of InquirySessionController: owns the active-result lifecycle
     // subset of `state` (activeSessionId, activeResult, activeQuestionId,
     // activeZone, cacheStatus, corpus-fingerprint trio, lastError). Writes
@@ -731,7 +732,7 @@ export class InquiryView extends ItemView {
         this.demoVaultName = (await readInquirySidecarVaultIdentity(this.app))?.displayName ?? null;
         const freshLaunchPending = this.plugin.consumeInquiryFreshLaunchPending();
         if (!this.state.isRunning) {
-            this.lastTimelineBookFolder = undefined;
+            this.lastProjectSelection = undefined;
             this.clearRehydrateState();
             this.clearActiveResultState();
             this.clearResultPreview();
@@ -1042,44 +1043,69 @@ export class InquiryView extends ItemView {
         const scope = t(saga ? 'settings.inquiry.classTable.saga' : 'settings.inquiry.classTable.book');
         const label = saga ? scope : this.getActiveBookTitleForMessages() || scope;
         const bookLabel = this.getActiveBookLabel();
-        this.titleBar.scopeLabel.textContent = label;
-        this.titleBar.compactScopeLabel.textContent = !saga && bookLabel !== '?'
-            ? t('ui.inquiryView.titleBarBookShort', { book: bookLabel })
+        const auto = this.getProjectTarget() === 'auto';
+        const compactLabel = !saga && bookLabel !== '?'
+            ? auto ? bookLabel : t('ui.inquiryView.titleBarBookShort', { book: bookLabel })
             : scope;
+        const formatTargetLabel = (value: string) => auto
+            ? t('ui.inquiryView.projectTargetAutoLabel', { target: value })
+            : value;
+        this.titleBar.scopeLabel.textContent = formatTargetLabel(label);
+        this.titleBar.compactScopeLabel.textContent = formatTargetLabel(compactLabel);
         setIcon(this.titleBar.scopeIcon, saga ? 'sigma' : 'book-open');
-        setAccessibleLabel(this.titleBar.scope, t('ui.inquiryView.titleBarScope', { scope: label }));
+        setAccessibleLabel(this.titleBar.scope, t('ui.inquiryView.titleBarScope', { scope: formatTargetLabel(label) }));
     }
 
     private showTitleBarScopeMenu(anchor: HTMLButtonElement): void {
         const menu = new Menu();
-        for (const scope of ['book', 'saga'] as const) {
+        const target = this.getProjectTarget();
+        menu.addItem(item => item
+            .setTitle(t('ui.inquiryView.projectTargetAuto'))
+            .setIcon('link')
+            .setChecked(target === 'auto')
+            .onClick(() => this.selectProjectTarget('auto')));
+        menu.addSeparator();
+        for (const { book, sequenceNumber } of getSequencedBooks(this.plugin.settings.books)) {
+            if (!book.sourceFolder.trim()) continue;
             menu.addItem(item => item
-                .setTitle(t(scope === 'book' ? 'settings.inquiry.classTable.book' : 'settings.inquiry.classTable.saga'))
-                .setIcon(scope === 'book' ? 'book-open' : 'sigma')
-                .setChecked(this.state.scope === scope)
-                .onClick(() => this.handleScopeChange(scope)));
+                .setTitle(book.title.trim() || t('ui.inquiryView.titleBarBookShort', { book: sequenceNumber }))
+                .setIcon('book-open')
+                .setChecked(typeof target === 'object' && target.bookId === book.id)
+                .onClick(() => this.selectProjectTarget({ bookId: book.id })));
         }
-        const books = this.getNavigationBooks();
-        if (books.length > 1) {
-            const current = this.getNavigationBookIndex(books);
-            menu.addSeparator();
-            for (const delta of [-1, 1]) {
-                const previous = delta < 0;
-                const book = books[current + delta];
-                const label = book
-                    ? t(previous ? 'ui.inquiryView.previousBookTooltip' : 'ui.inquiryView.nextBookTooltip', {
-                        book: this.getBookTitleForId(book.id) || book.displayLabel || t('ui.inquiryView.bookFallback')
-                    })
-                    : t(previous ? 'inquiry.nav.noPreviousBook' : 'inquiry.nav.noNextBook');
-                menu.addItem(item => item
-                    .setTitle(label)
-                    .setIcon(previous ? 'chevron-left' : 'chevron-right')
-                    .setDisabled(!book)
-                    .onClick(() => this.shiftFocus(delta)));
-            }
+        if (isSagaScopeAvailable(this.plugin.settings)) {
+            menu.addItem(item => item
+                .setTitle(t('settings.inquiry.classTable.saga'))
+                .setIcon('sigma')
+                .setChecked(target === 'saga')
+                .onClick(() => this.selectProjectTarget('saga')));
         }
         const rect = anchor.getBoundingClientRect();
         menu.showAtPosition({ x: rect.left, y: rect.bottom }, anchor.ownerDocument);
+    }
+
+    private getProjectTarget(): InquiryProjectTarget {
+        const { books, inquiryProjectTarget: target } = this.plugin.settings;
+        if (target === 'saga' && isSagaScopeAvailable(this.plugin.settings)) return target;
+        if (target && typeof target === 'object'
+            && books?.some(book => book.id === target.bookId && book.sourceFolder.trim())) {
+            return target;
+        }
+        return 'auto';
+    }
+
+    private selectProjectTarget(target: InquiryProjectTarget): void {
+        if (this.state.isRunning) return;
+        this.plugin.settings.inquiryProjectTarget = target;
+        this.lastProjectSelection = undefined;
+        this.refreshUI();
+        void this.plugin.saveSettings();
+    }
+
+    private pinProjectBookAtFolder(bookFolder: string | undefined): void {
+        const book = this.plugin.settings.books?.find(profile =>
+            bookFolder && normalizePath(profile.sourceFolder.trim()) === bookFolder);
+        if (book) this.selectProjectTarget({ bookId: book.id });
     }
 
     private getLensLabel(lens: InquiryLens): string {
@@ -3145,24 +3171,36 @@ export class InquiryView extends ItemView {
     private refreshUI(options?: { skipCorpus?: boolean, reason?: string }): void {
         this.perfCounters.refreshUICalls++;
         this.invalidateRefreshCycleCaches();
-        const bookChanged = this.syncTimelineBookSelection();
-        this.refreshDataDependencies(bookChanged ? false : options?.skipCorpus);
+        const projectChanged = this.syncProjectSelection();
+        this.refreshDataDependencies(projectChanged ? false : options?.skipCorpus);
         this.refreshDerivedViewState();
         this.refreshVisualChrome();
     }
 
-    private syncTimelineBookSelection(): boolean {
+    private syncProjectSelection(): boolean {
         if (this.state.isRunning) return false;
-        // Book Manager uses profile IDs; Inquiry scopes are manuscript folders.
-        const bookFolder = normalizePath((getActiveBook(this.plugin.settings)?.sourceFolder ?? '').trim());
-        const timelineChanged = bookFolder !== this.lastTimelineBookFolder;
-        this.lastTimelineBookFolder = bookFolder;
-        if (this.state.scope !== 'book' || !bookFolder) return false;
-        // Inquiry's own navigation remains usable until the timeline changes.
-        if (!timelineChanged && this.state.activeBookId) return false;
-        if (this.state.activeBookId === bookFolder) return false;
-        this.selection.setActiveBookId(bookFolder);
-        this.selection.setTargetSceneIds(this.getVisibleTargetSceneIdsForBook(bookFolder));
+        const settings = this.plugin.settings;
+        const target = this.getProjectTarget();
+        const scope = target === 'auto' ? getTimelineScope(settings) : target === 'saga' ? 'saga' : 'book';
+        const book = typeof target === 'object'
+            ? settings.books?.find(profile => profile.id === target.bookId)
+            : getActiveBook(settings);
+        const sourceFolder = scope === 'book' ? book?.sourceFolder.trim() : undefined;
+        const bookFolder = sourceFolder ? normalizePath(sourceFolder) : undefined;
+        const lastSelection = this.lastProjectSelection;
+        this.lastProjectSelection = { scope, bookFolder };
+
+        // Briefings and job preparation can temporarily load a different scope.
+        // Apply the project again when its source changes or when the view resets.
+        if (lastSelection?.scope === scope && lastSelection.bookFolder === bookFolder
+            && (scope === 'saga' || this.state.activeBookId)) return false;
+        if (this.state.scope === scope && (scope === 'saga' || this.state.activeBookId === bookFolder)) return false;
+
+        this.state.scope = scope;
+        if (scope === 'book') {
+            this.selection.setActiveBookId(bookFolder);
+            this.selection.setTargetSceneIds(this.getVisibleTargetSceneIdsForBook(bookFolder));
+        }
         this.clearRehydrateState();
         this.clearActiveResultState();
         this.clearResultPreview();
@@ -3624,7 +3662,7 @@ export class InquiryView extends ItemView {
                     }
                     return;
                 }
-                this.drillIntoBook(item.id);
+                this.pinProjectBookAtFolder(item.id);
             })(); },
             onTickContextMenu: (item, event) => {
                 this.handleMinimapTickContextMenu(item, event);
@@ -5203,9 +5241,8 @@ export class InquiryView extends ItemView {
             group.setAttribute('tabindex', disabled ? '-1' : '0');
         });
 
-        const singleBook = (this.corpus?.books ?? []).length <= 1; // SAFE: corpus not loaded yet — treat as single book and disable scope toggle
         if (this.titleBar) {
-            this.titleBar.scope.disabled = lockout || running || singleBook;
+            this.titleBar.scope.disabled = running || !this.hasInquiryBookFolders();
             this.titleBar.mode.disabled = lockout || running;
         }
         this.simulateAction?.toggleAttribute('disabled', runDisabled || running);
@@ -5453,9 +5490,7 @@ export class InquiryView extends ItemView {
             return;
         }
         if (this.state.scope === 'saga') {
-            this.state.scope = 'book';
-            this.refreshUI();
-            return;
+            this.pinProjectBookAtFolder(this.state.activeBookId);
         }
     }
 
@@ -6955,7 +6990,9 @@ export class InquiryView extends ItemView {
             this.showResultsPreview(normalized);
         }
         this.updateMinimapTargetStates(normalized);
-        this.refreshUI({ skipCorpus: true });
+        const corpusMatches = this.corpus?.scope === this.state.scope
+            && (this.state.scope === 'saga' || this.corpus.activeBookId === this.state.activeBookId);
+        this.refreshUI({ skipCorpus: corpusMatches });
     }
 
     private clearActiveResultState(): void {
@@ -6978,6 +7015,7 @@ export class InquiryView extends ItemView {
 
     private resetInquiryToFreshBaseState(options?: { clearPersistedTargets?: boolean }): void {
         const defaults = createDefaultInquiryState();
+        this.lastProjectSelection = undefined;
         this.state.scope = defaults.scope;
         this.selection.setTargetSceneIds([]);
         this.selection.setActiveBookId(undefined);
@@ -7008,6 +7046,7 @@ export class InquiryView extends ItemView {
         this.clearResultPreview();
         this.unlockPromptPreview();
         this.setApiStatus('idle');
+        this.lastProjectSelection = undefined;
         this.startupFreshMode = true;
         this.freshModeTouchedBookIds.clear();
         this.refreshUI({ skipCorpus: true });
@@ -7018,6 +7057,7 @@ export class InquiryView extends ItemView {
         this.clearActiveResultState();
         this.unlockPromptPreview();
         this.setApiStatus('idle');
+        this.lastProjectSelection = undefined;
         this.startupFreshMode = true;
         this.freshModeTouchedBookIds.clear();
         this.refreshUI({ skipCorpus: true });
@@ -7980,18 +8020,6 @@ export class InquiryView extends ItemView {
         return getBriefSceneAnchorIdPure(source, (value) => hashString(value));
     }
 
-    private setFocusByIndex(index: number): void {
-        const books = this.getNavigationBooks();
-        const book = books[index - 1];
-        if (!book) return;
-        this.selection.setActiveBookId(book.id);
-        if (this.state.scope === 'book') {
-            this.selection.setTargetSceneIds(this.getVisibleTargetSceneIdsForBook(book.id));
-        }
-        this.scheduleTargetPersist();
-        this.refreshUI();
-    }
-
     private async openActiveBrief(anchorId?: string): Promise<void> {
         const sessionId = this.state.activeSessionId;
         if (!sessionId) {
@@ -8091,32 +8119,6 @@ export class InquiryView extends ItemView {
             return;
         }
         this.refreshUI();
-    }
-
-    private shiftFocus(delta: number): void {
-        if (this.state.isRunning) {
-            this.notifyInteraction(t('inquiry.interaction.running'));
-            return;
-        }
-        this.clearErrorStateForAction();
-        const books = this.getNavigationBooks();
-        const count = books.length;
-        if (!count) return;
-        const current = this.getNavigationBookIndex(books) + 1;
-        const next = Math.min(Math.max(current + delta, 1), count);
-        if (next === current) return;
-        this.setFocusByIndex(next);
-    }
-
-    private getNavigationBooks(): InquiryBookItem[] {
-        return this.corpus?.books ?? []; // SAFE: corpus not loaded yet — no books to navigate
-    }
-
-    private getNavigationBookIndex(books: InquiryBookItem[]): number {
-        if (!books.length) return 0;
-        const activeBookId = this.state.activeBookId ?? this.corpus?.activeBookId;
-        const index = activeBookId ? books.findIndex(book => book.id === activeBookId) : -1;
-        return index >= 0 ? index : 0;
     }
 
     private getActiveBookLabel(): string {

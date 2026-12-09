@@ -173,7 +173,7 @@ describe('InquiryView payload accounting', () => {
         expect(mainSource.includes('public inquiryFreshLaunchPending = true;')).toBe(true);
         expect(mainSource.includes('public consumeInquiryFreshLaunchPending(): boolean')).toBe(true);
         expect(viewSource.includes('const freshLaunchPending = this.plugin.consumeInquiryFreshLaunchPending();')).toBe(true);
-        expect(viewSource.includes("if (!this.state.isRunning) {\n            this.lastTimelineBookFolder = undefined;\n            this.clearRehydrateState();\n            this.clearActiveResultState();\n            this.clearResultPreview();\n            this.unlockPromptPreview();\n            this.setApiStatus('idle');\n        }")).toBe(true);
+        expect(viewSource.includes("if (!this.state.isRunning) {\n            this.lastProjectSelection = undefined;\n            this.clearRehydrateState();\n            this.clearActiveResultState();\n            this.clearResultPreview();\n            this.unlockPromptPreview();\n            this.setApiStatus('idle');\n        }")).toBe(true);
         expect(viewSource.includes("this.startupFreshMode = freshLaunchPending || !this.state.isRunning;")).toBe(true);
         expect(viewSource.includes('this.loadTargetCache({ adoptPersistedSelection: !this.startupFreshMode });')).toBe(true);
         expect(viewSource.includes('if (this.startupFreshMode) {\n            return undefined;\n        }')).toBe(true);
@@ -222,7 +222,7 @@ describe('InquiryView payload accounting', () => {
         // Slice 2b: state.targetSceneIds write is routed through the
         // InquirySelectionState controller. The same visible-scenes
         // lookup feeds it.
-        expect(viewSource.includes("this.selection.setTargetSceneIds(this.getVisibleTargetSceneIdsForBook(book.id));")).toBe(true);
+        expect(viewSource.includes("this.selection.setTargetSceneIds(this.getVisibleTargetSceneIdsForBook(bookFolder));")).toBe(true);
         expect(viewSource.includes('...this.getVisibleTargetSceneIdsForBook(bookId),')).toBe(true);
     });
 

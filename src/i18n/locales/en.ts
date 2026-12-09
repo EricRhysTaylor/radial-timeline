@@ -4965,6 +4965,8 @@ export const en = {
             tabTitleSaga: '{{base}}: Saga',
             titleBarScope: 'Inquiry scope · {{scope}}',
             titleBarBookShort: 'Book {{book}}',
+            projectTargetAuto: 'Auto · Follow Radial Timeline',
+            projectTargetAutoLabel: 'Auto · {{target}}',
             titleBarHelp: 'Help',
             titleBarStatusTooltip: 'Inquiry status\n{{status}}',
             titleBarBriefing: 'Briefing',

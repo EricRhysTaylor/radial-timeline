@@ -75,12 +75,6 @@ describe('characterization: activeBookId mutation paths (post Slice 2c)', () => 
         );
     });
 
-    it('path F — setFocusByIndex sets via setActiveBookId(book.id)', () => {
-        expect(INQUIRY_VIEW_SRC).toContain(
-            'this.selection.setActiveBookId(book.id);'
-        );
-    });
-
     it('path G — drillIntoBook sets via setActiveBookId(bookId)', () => {
         expect(INQUIRY_VIEW_SRC).toContain(
             'this.selection.setActiveBookId(bookId);'
@@ -98,11 +92,11 @@ describe('characterization: activeBookId mutation paths (post Slice 2c)', () => 
         expect(INQUIRY_VIEW_SRC).toContain('this.selection.setActiveBookId(bookFolder);');
     });
 
-    it('total selection.setActiveBookId call count covers all 9 semantic paths', () => {
-        // Eight existing selection paths plus timeline book synchronization.
+    it('total selection.setActiveBookId call count covers all 8 semantic paths', () => {
+        // Project selection handles both a pinned book and timeline synchronization.
         // Adding a new write must add a new test above OR fail this count.
         const calls = INQUIRY_VIEW_SRC.match(/this\.selection\.setActiveBookId\(/g) ?? [];
-        expect(calls.length).toBe(9);
+        expect(calls.length).toBe(8);
     });
 });
 
@@ -140,9 +134,9 @@ describe('characterization: targetSceneIds mutation paths (post Slice 2b)', () =
         expect(INQUIRY_VIEW_SRC).toContain('this.selection.setTargetSceneIds([]);');
     });
 
-    it('setFocusByIndex syncs via setTargetSceneIds + getVisibleTargetSceneIdsForBook', () => {
+    it('project selection syncs through the visible target scene lookup', () => {
         expect(INQUIRY_VIEW_SRC).toContain(
-            'this.selection.setTargetSceneIds(this.getVisibleTargetSceneIdsForBook(book.id));'
+            'this.selection.setTargetSceneIds(this.getVisibleTargetSceneIdsForBook(bookFolder));'
         );
     });
 

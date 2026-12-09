@@ -136,6 +136,8 @@ What we can test: models that fit in 64 GB (the Mac Studio). Larger tiers stay *
 
 ## 6. The weekly Models scan watches local models too
 
+Built 2026-12-09 (Eric's instruction): §4 "Local models" of `Command Center/Routines/modules/weekly-models.md`, part of Monday's Daily brief. No separate schedule. It proposes and checks; it doesn't test.
+
 Add a section "Local models" to `Command Center/Routines/modules/weekly-models.md`:
 
 1. **Detect.** Check primary sources only: the Ollama library, LM Studio's catalogue, Hugging Face pages of the tracked families (Qwen, Gemma, Llama, Mistral, gpt-oss, Phi, Granite, OLMo, DeepSeek, GLM, Kimi, MiniMax, and any other in the list), and each developer's own announcement. Ignore listicles: the 2026-12-06 research found several of them naming models that don't exist.
@@ -152,7 +154,7 @@ Add a section "Local models" to `Command Center/Routines/modules/weekly-models.m
 3. **Recommended models** panel and **Developer country** filter (English strings only, per the i18n rule).
 4. `certify:features` for local providers; certify the 64 GB picks.
 5. Wiki page generator and the Editorialist links.
-6. Weekly Models scan: the local section.
+6. Weekly Models scan: the local section. Done 2026-12-09.
 
 Steps 1–3 are one plugin release. 4–6 can follow without one.
 

@@ -134,7 +134,10 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         if (installedIds.some(id => matchLocalModel(id)?.id === entry.id)) {
             titleRow.createSpan({ cls: 'ert-ai-local-models-badge is-installed', text: t('settings.ai.localModels.installed') });
         }
-        card.createDiv({ cls: 'ert-field-note', text: entry.strengths.map(strength => t(STRENGTH_KEYS[strength])).join(' · ') });
+        card.createDiv({
+            cls: 'ert-field-note',
+            text: [...entry.strengths.map(strength => t(STRENGTH_KEYS[strength])), t(EDITORIALIST_KEYS[entry.editorialist])].join(' · ')
+        });
         card.createDiv({
             cls: 'ert-field-note',
             text: [
@@ -144,7 +147,6 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
                 entry.license
             ].join(' · ')
         });
-        card.createDiv({ cls: 'ert-field-note', text: t(EDITORIALIST_KEYS[entry.editorialist]) });
         if (entry.evidence === 'tested' && entry.testedOn) {
             card.createDiv({ cls: 'ert-field-note', text: entry.testedOn });
         }
@@ -185,18 +187,18 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         const countries = [...listDeveloperCountries(), { code: UNKNOWN_COUNTRY, count: 0 }];
         const hidden = new Set(settings.hiddenDeveloperCountries);
         const shown = countries.filter(country => !hidden.has(country.code)).length;
-        new Setting(body)
+        // One row: name, what it filters and how many are shown, then Select all / Select none.
+        const countrySetting = new Setting(body)
             .setName(t('settings.ai.localModels.countryName'))
-            .setDesc(t('settings.ai.localModels.countryDesc'))
-            .settingEl.addClass(ERT_CLASSES.ROW);
-
-        const tools = body.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-ai-local-models-country-tools` });
-        tools.createSpan({
-            cls: 'ert-field-note',
+            .setDesc(t('settings.ai.localModels.countryDesc'));
+        countrySetting.settingEl.addClass(ERT_CLASSES.ROW);
+        countrySetting.descEl.createDiv({
+            cls: 'ert-field-note ert-ai-local-models-country-status',
             text: hidden.size === 0
                 ? t('settings.ai.localModels.countryAll')
                 : t('settings.ai.localModels.countrySome', { shown, total: countries.length })
         });
+        const tools = countrySetting.controlEl.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-ai-local-models-country-tools` });
         const selectAll = tools.createEl('button', {
             text: t('settings.ai.localModels.countrySelectAll'),
             attr: { type: 'button', 'data-country-tool': 'all' }
@@ -309,8 +311,10 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         const installedIds = options.getInstalledModelIds();
         recommendations.picks.forEach(entry => renderCard(cards, entry, installedIds));
 
-        body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.privacy') });
-        body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.listUpdated', { date: getLocalModelList().updated }) });
+        body.createDiv({
+            cls: 'ert-field-note',
+            text: `${t('settings.ai.localModels.privacy')} ${t('settings.ai.localModels.listUpdated', { date: getLocalModelList().updated })}`
+        });
     }
 
     return {

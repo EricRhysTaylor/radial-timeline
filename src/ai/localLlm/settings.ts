@@ -15,8 +15,8 @@ export const LOCAL_LLM_BACKEND_LABELS: Record<LocalLlmBackendId, string> = {
 // Keeps wire-mode literals out of the settings UI layer (AiSection guards
 // against raw wire-protocol strings in its source).
 export const LOCAL_LLM_JSON_MODE_LABEL_KEYS: Record<LocalLlmJsonMode, string> = {
-    response_format: 'settings.ai.localLlmConfig.optionJsonModeResponseFormat',
-    prompt_only: 'settings.ai.localLlmConfig.optionJsonModePromptOnly'
+    response_format: 'ui.diagnostics.modeResponseFormat',
+    prompt_only: 'ui.diagnostics.modePromptOnly'
 };
 
 export { normalizeLocalLlmServerBaseUrl, buildLocalLlmServerKey, buildLocalLlmModelIdentity } from './identity';

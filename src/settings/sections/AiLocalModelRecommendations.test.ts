@@ -46,7 +46,7 @@ function harness() {
     const tiles = () => container.find('ert-ai-local-models-country');
     const tile = (code: string) => tiles().find(el => el.attributes['data-country'] === code)!;
     const tool = (which: 'all' | 'none') => container.querySelector(`[data-country-tool="${which}"]`)!;
-    const status = () => container.find('ert-ai-local-models-country-tools')[0].children[0].text;
+    const status = () => container.find('ert-ai-local-models-country-status')[0].text;
     const settle = () => new Promise(resolve => setTimeout(resolve, 0));
     return { container, settings, saves, tiles, tile, tool, status, settle };
 }
@@ -59,7 +59,7 @@ describe('Developer country tiles', () => {
         const h = harness();
         expect(h.tiles().map(el => el.attributes['data-country'])).toEqual(['CN', 'FR', 'US', UNKNOWN_COUNTRY]);
         expect(h.tiles().map(el => el.content)).toEqual([
-            'China 8 models', 'France 1 model', 'United States 7 models', 'Not recorded Models not in this list'
+            'China 8 models', 'France 1 model', 'United States 7 models', 'Not recorded Other models'
         ]);
         for (const el of h.tiles()) {
             expect(el.tag).toBe('button');

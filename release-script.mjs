@@ -414,13 +414,21 @@ async function performBuildAndUpload(version, isDraft = false) {
         await verifyPublishedAssets(version);
         console.log(color('green', `\nRelease ${version} is published.`));
         console.log(`https://github.com/EricRhysTaylor/radial-timeline/releases/tag/${version}`);
-        await queueDirectoryScan();
     } else {
         await verifyPublishedAssets(version);
         console.log(color('green', `\nAssets updated for existing release ${version}.`));
-        await queueDirectoryScan();
     }
+    // Both paths publish the wiki. If the download check above stops a first
+    // run, the release is already public, and the next run comes through the
+    // repair path: the wiki must not be skipped there.
+    const wikiProblem = await publishWiki(version);
+    await queueDirectoryScan();
     console.log(color('dim', `Logs: ${rel(LOG_DIR)}`));
+    if (wikiProblem) {
+        // The release is public and stays so. The wiki is the one part left, so say it last and exit non-zero.
+        console.error(color('red', `\nRelease ${version} is published, but ${wikiProblem}`));
+        process.exitCode = 1;
+    }
 }
 
 // What Obsidian actually fetches: the three assets from the public download
@@ -453,6 +461,34 @@ async function verifyPublishedAssets(version) {
     console.error(`   Obsidian users cannot install or update until this is fixed.`);
     console.error(`   Check: gh release view ${version} (is it still a draft? are all three assets attached?)`);
     process.exit(1);
+}
+
+// The wiki explains this release's features, so it goes public with them, and
+// docs.radialtimeline.com redeploys from it (Eric, 2026-12-10: 8.7.0 to 8.10.0
+// went out while the public wiki stayed at 5 December). It runs after the
+// release is public, never before: an earlier wiki would describe features
+// authors don't have yet. It publishes wiki/ as committed at the release tag
+// (--ref), never the folder on disk: the preflight, verify and CI build take
+// many minutes, and another session may be editing wiki/ meanwhile. The docs
+// site redeploys even when no page changed, because it also shows the latest
+// release's version. A failure can't undo a public release, so this returns
+// what went wrong, for the caller to say last and exit non-zero; null when
+// all went well. Exit codes: scripts/publish-wiki.mjs.
+async function publishWiki(version) {
+    const failed = { 1: 'the wiki is NOT published', 2: 'the docs site did NOT redeploy' };
+    const result = await step('Publishing the wiki', `node scripts/publish-wiki.mjs --ref ${version}`, {
+        allowFail: true,
+        summary: output => {
+            if (/redeploy did not start/.test(output)) return `${failed[2]}; continuing`;
+            if (!/Done\./.test(output)) return `${failed[1]}; continuing`;
+            const files = /— (\d+) pages —/.exec(output)?.[1];
+            return files ? `${files} files published` : 'already current';
+        },
+    });
+    if (result.ok) return null;
+    return result.code === 2
+        ? 'the docs site did NOT redeploy. Run: gh workflow run deploy.yml -R EricRhysTaylor/radial-timeline-docs'
+        : `the wiki is NOT. Run: node scripts/publish-wiki.mjs --ref ${version}`;
 }
 
 // The community directory does NOT notice new releases on its own — someone
@@ -488,7 +524,7 @@ async function main() {
     if (existingRelease) {
         if (existingRelease.isDraft) {
             console.log(`A DRAFT release for ${currentVersion} is on GitHub: you edited its notes and are ready to finish.`);
-            const choice = await ask(`Finish and PUBLISH release ${currentVersion}? This syncs the notes, builds, uploads and publishes; there is no later prompt. (y/N):`);
+            const choice = await ask(`Finish and PUBLISH release ${currentVersion}? This syncs the notes, builds, uploads and publishes the release, then the wiki; there is no later prompt. (y/N):`);
             if (choice.toLowerCase() === 'y') {
                 await performBuildAndUpload(currentVersion, true);
                 rl.close();
@@ -496,7 +532,7 @@ async function main() {
             }
         } else {
             console.log(`Release ${currentVersion} is already published on GitHub.`);
-            const choice = await ask(`Repair or update the assets for ${currentVersion}? This syncs the notes, builds and uploads. (y/N):`);
+            const choice = await ask(`Repair or update the assets for ${currentVersion}? This syncs the notes, builds and uploads, then publishes the wiki as it was at ${currentVersion}. (y/N):`);
             if (choice.toLowerCase() === 'y') {
                 await performBuildAndUpload(currentVersion, false);
                 rl.close();
@@ -580,7 +616,7 @@ async function main() {
     console.log(`  1. Edit the release notes on GitHub${opened.ok ? ' (opened in your browser)' : `: https://github.com/EricRhysTaylor/Radial-Timeline/releases/tag/${newVersion}`}.`);
     console.log('  2. Add wiki links and fix typos, then SAVE the draft. Do not publish it there.');
     console.log('  3. Come back and run: npm run release');
-    console.log('     Answering y to "Finish and PUBLISH" publishes it; there is no later prompt.');
+    console.log('     Answering y to "Finish and PUBLISH" publishes it, then the wiki; there is no later prompt.');
     console.log(color('dim', `Logs: ${rel(LOG_DIR)}`));
 
     rl.close();

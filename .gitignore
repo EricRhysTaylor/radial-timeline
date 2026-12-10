@@ -50,6 +50,9 @@ release-ts/
 # Local gate-runner logs
 .gate-logs/
 
+# publish-wiki's clone of the public wiki: removed when it ends, left behind when it fails
+.wiki_temp_publish/
+
 # Publishing PDF QA artifact directory — regenerated on every smoke run.
 tmp/publishing-pdf-qa/
 

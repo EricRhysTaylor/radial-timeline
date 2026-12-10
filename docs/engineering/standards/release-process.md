@@ -56,6 +56,23 @@ still runs in two phases:
 4. Publishes the draft (answering y to "Finish and PUBLISH" in step 1 is
    the decision; there is no later prompt) and checks the three public
    download links.
+5. Publishes the wiki (`node scripts/publish-wiki.mjs --ref <version>`):
+   mirrors `wiki/`, as committed at the release tag, over the public wiki,
+   and starts the docs site's redeploy (also when no page changed: the site
+   shows the latest release's version). It runs after the release is public,
+   so the wiki never describes a feature authors don't have yet. If it
+   fails, the release stays public, the run's last line says what is left
+   (the wiki, or only the docs redeploy) with the command to run, and the
+   run exits non-zero. The repair path ("Repair or update the assets")
+   publishes the wiki too, so a first run stopped at the download check
+   doesn't skip it. (Eric, 2026-12-10: 8.7.0 to 8.10.0 went out while the
+   public wiki stayed at 5 December.)
+
+`npm run publish-wiki` outside a release publishes `wiki/` as committed at
+`HEAD`. Either way only committed files go out, never the folder on disk: a
+file git ignores (a private screenshot left in `wiki/`) stays private, and the
+run names each wiki file it left out because it isn't committed. `--dry-run`
+lists what would change and pushes nothing.
 
 ## What a run prints
 
@@ -94,6 +111,15 @@ name, PASS or FAIL and its counts, and nothing else.
 
 Each line names at least one screenshot that exists, relative to the workspace or this repo, and says what it was compared with: the approved mockup, the design note or Eric's words. Capture every size and both themes where the feature has them. `scripts/check-release-notes.mjs` refuses the release when an item has no line, no screenshot that exists, or no "compared with".
 
+**Every What's new item names its wiki page** (Eric, 2026-12-10). 8.7.0 to 8.10.0 shipped Manuscript Markers, the Heatmap, Recommended models and spoken clock times with release pictures and no wiki text. Write the feature into the wiki before the release, then end the item's line in the checked file with the page:
+
+```markdown
+- **Scene time:** …/reading-dark.png, …/reading-light.png — compared with the Community strip — wiki: Scene-Time
+- **Timeline scene numbers:** …/squares.png — compared with Eric's words — wiki: none needed (the squares only changed size)
+```
+
+A named page must be in `wiki/` and must have changed since the last release tag. Name several with commas; one of them must have changed. `none needed` takes a reason. Fixes need no wiki clause. `scripts/check-release-notes.mjs` refuses the release otherwise (the rule is in `scripts/lib/release-wiki.mjs`). The release publishes the wiki itself, after the release is public (Phase 2, step 5).
+
 **A fresh reviewer reads the release** (Decision `Command Center/Decisions/2026-12-05 Fresh reviewer and one-way doors.md`). Run `/code-review high` on everything since the last release tag. Its reviewers never saw the code being built. Fix each real finding, then add one line to the same checked file:
 
 ```markdown
@@ -125,7 +151,8 @@ Eric's standing rules (2026-11-20). They were added after 8.0.5 shipped the Chro
   - a minor or major release with no screenshots;
   - more than 5 screenshots;
   - a Markdown image, an unpinned `src` or missing alt text;
-  - a checked file with no `Reviewed by:` line, or a one-way door with no `One-way doors:` line.
+  - a checked file with no `Reviewed by:` line, or a one-way door with no `One-way doors:` line;
+  - a What's new item whose checked line names no wiki page, or a page that hasn't changed since the last release.
   It reads `docs/releases/draft-for-release-<version>.md`, so write the draft, with its screenshots, before running `npm run release`.
 - **Eric approves the version and the notes before Step 1.**
   - Ask with a dedicated question, not inside a report, giving the version and why it is a patch, minor or major release.
@@ -221,6 +248,8 @@ validating workflow changes on main before a tag exists.
 - `.github/workflows/release-build.yml` — build + attest + upload.
 - `scripts/release-checks.mjs` — the checks npm runs before every `npm run release` (branch, nothing else uncommitted, stranded drafts, Obsidian review, lint baseline, PDF layouts). "Nothing else uncommitted" (`scripts/check-release-clean-tree.mjs`) stops the release when any file besides a `docs/releases/draft-for-release-*.md` is uncommitted, because the release stages everything (`git add .`, and the audit's `git add -A`) and would ship another session's work. Commit those files or `git stash push -- <files>` first (Eric, 2026-11-23).
 - `scripts/check-release-notes.mjs` — version and screenshot gate for the notes draft (phase 1).
+- `scripts/lib/release-wiki.mjs` — the wiki page each What's new item names (part of that gate).
+- `scripts/publish-wiki.mjs` — mirrors the committed `wiki/` over the public wiki and redeploys the docs site (phase 2, after publishing; also `npm run publish-wiki`).
 - `scripts/release-preflight.mjs` — pre-release audit gates.
 - `scripts/verify.mjs` — build, standards and tests (phase 2).
 - `scripts/lib/step-runner.mjs` — the one-line-per-step runner and log folders.

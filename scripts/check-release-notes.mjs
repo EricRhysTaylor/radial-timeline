@@ -29,6 +29,10 @@
  *    author's vault (the "author-files" door in Platform/Community Test Environment/one-way-doors.json),
  *    the checked file has a "One-way doors:" line saying which notes it changes and which copy of a real
  *    book it was tested on. The agent puts that line in the release question to Eric.
+ * 6. Every What's new item names the wiki page that explains it (Eric, 2026-12-10, after 8.7.0 to 8.10.0
+ *    shipped features with no wiki text): its line in the checked file ends "— wiki: <Page>", a page in
+ *    wiki/ that changed since the last release tag, or "— wiki: none needed (why)". Fixes need none.
+ *    The rule is in scripts/lib/release-wiki.mjs.
  *
  * Full rule: docs/engineering/standards/release-process.md, "Release notes".
  *
@@ -39,6 +43,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pluginDoorsOpened } from './lib/one-way-doors.mjs';
+import { changedWikiPages, labelOf, notesItems, wikiProblems, withoutWikiClause } from './lib/release-wiki.mjs';
 
 const MAX_PATCH_ITEMS = 6;
 const MAX_SCREENSHOTS = 5;
@@ -58,6 +63,16 @@ const kind = !isPatch ? (parts[2] === '0' ? 'major' : 'minor') : 'patch';
 const draftPath = `docs/releases/draft-for-release-${version}.md`;
 const body = existsSync(draftPath) ? readFileSync(draftPath, 'utf8') : '';
 const problems = [];
+
+// The last release: what the review, the one-way doors and the wiki pages are compared with.
+let lastTag = '';
+try {
+    // Version tags only: the repo also has tags like archive/… and pre-spec-export-stable.
+    lastTag = execFileSync('git', ['describe', '--tags', '--abbrev=0', '--match', '[0-9]*.[0-9]*.[0-9]*'],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+} catch {
+    problems.push('No earlier release tag (x.y.z) is reachable from HEAD, so there is nothing to compare this release with. Fetch the tags.');
+}
 
 if (!body.trim()) {
     if (!isPatch) problems.push(`A ${kind} release needs a notes draft with screenshots: ${draftPath} is missing or empty.`);
@@ -102,12 +117,8 @@ if (!body.trim()) {
 
     // 3. Every item, What's new and Fixes alike, was checked in Obsidian Test and compared with what Eric
     //    approved (Eric, 2026-12-01: "All touched surfaces must be tested"; a fix round has no What's new).
-    const labelOf = (line) => /^- \*\*([^*]+?):?\*\*/.exec(line)?.[1].replace(/:$/, '').trim().toLowerCase() ?? null;
-    const items = [];
-    for (const line of body.split('\n')) {
-        const label = labelOf(line);
-        if (label) items.push(label);
-    }
+    // newItems is What's new only: those also name their wiki page (rule 6).
+    const { items, newItems } = notesItems(body);
     if (items.length > 0) {
         const checkedPath = `docs/releases/checked-${version}.md`;
         const checked = existsSync(checkedPath) ? readFileSync(checkedPath, 'utf8') : '';
@@ -118,13 +129,25 @@ if (!body.trim()) {
             for (const label of new Set(items)) {
                 const line = lines.get(label);
                 if (!line) { problems.push(`${checkedPath} has no line for "${label}".`); continue; }
-                const rest = line.replace(/^- \*\*[^*]+\*\*\s*/, '');
+                const rest = withoutWikiClause(line).replace(/^- \*\*[^*]+\*\*\s*/, '');
                 const [paths, compared] = rest.split(/\s+[—-]\s+compared with\s+/i);
                 if (!compared?.trim()) problems.push(`${checkedPath}, "${label}": say what the screenshots were compared with ("— compared with …").`);
                 const files = (paths ?? '').split(',').map(p => p.trim().replace(/^`|`$/g, '')).filter(Boolean);
                 const found = files.filter(p => existsSync(path.resolve(WORKSPACE, p)) || existsSync(p));
                 if (found.length === 0) problems.push(`${checkedPath}, "${label}": no screenshot found (${files.join(', ') || 'none named'}).`);
             }
+            // 6. Each What's new item names the wiki page that explains it.
+            const changedPages = lastTag
+                ? changedWikiPages(execFileSync('git', ['diff', '--name-only', lastTag, 'HEAD', '--', 'wiki'], { encoding: 'utf8' }))
+                : new Set();
+            problems.push(...wikiProblems({
+                labels: newItems,
+                lines,
+                pageExists: page => existsSync(path.join('wiki', `${page}.md`)),
+                changedPages,
+                lastTag,
+                checkedPath,
+            }));
         }
     }
 }
@@ -135,14 +158,6 @@ if (!body.trim()) {
     const checked = existsSync(checkedPath) ? readFileSync(checkedPath, 'utf8') : '';
     // [^\w\n] keeps the match on one line: a blank "Reviewed by:" never borrows the line below it.
     const lineAfter = (label) => new RegExp(`^[^\\w\\n]*${label}[^\\w\\n]*:[^\\w\\n]*(.+)$`, 'im').exec(checked)?.[1].trim() ?? '';
-    let lastTag = '';
-    try {
-        // Version tags only: the repo also has tags like archive/… and pre-spec-export-stable.
-        lastTag = execFileSync('git', ['describe', '--tags', '--abbrev=0', '--match', '[0-9]*.[0-9]*.[0-9]*'],
-            { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    } catch {
-        problems.push('No earlier release tag (x.y.z) is reachable from HEAD, so there is nothing to compare this release with. Fetch the tags.');
-    }
     if (lastTag && lineAfter('reviewed[ -]by').length < 10) {
         problems.push(`${checkedPath} needs a "Reviewed by:" line: run /code-review on ${lastTag}..HEAD (fresh agents) and say what it found, `
             + `e.g. "Reviewed by: /code-review high on ${lastTag}..main, 2 findings fixed".`);

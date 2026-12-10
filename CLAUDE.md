@@ -134,7 +134,8 @@ Owner's decision, 2026-11-20. This applies to every public release an agent runs
   its commit; that side lands on their `next` and goes live at their train,
   before the plugin release that relies on it. Decision:
   `Command Center/Decisions/2026-11-23 Release train - batch testing for Community, platform and plugin.md`.
-- The version rule and the screenshot rule are in `docs/engineering/standards/release-process.md`, "Release notes".
+- **The wiki ships with the release** (Eric, 2026-12-10). Write each What's new feature into `wiki/` before the release, and name its page on the item's line in `docs/releases/checked-<v>.md` (`— wiki: Scene-Time`, or `— wiki: none needed (why)`). The release check refuses a release without it. `npm run release` publishes the wiki itself, after the release is public.
+- The version rule, the screenshot rule and the wiki rule are in `docs/engineering/standards/release-process.md`, "Release notes".
 
 ## Audit Ownership
 

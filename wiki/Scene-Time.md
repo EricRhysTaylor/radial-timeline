@@ -153,4 +153,4 @@ Your decisions are saved per scene in the `Radial Timeline/Scene Time` folder of
 
 ## Languages
 
-Scene Time follows your Obsidian language in Chinese, French, German, Japanese, Korean, Spanish, Thai and Vietnamese, as well as English. Some newer labels, such as **Clock reads** and **Confirm all**, still appear in English. Durations are still typed in English, such as `10 hours` or `30 min`.
+Scene Time follows your Obsidian language in Chinese, French, German, Japanese, Korean, Spanish, Thai and Vietnamese, as well as English. Durations are still typed in English, such as `10 hours` or `30 min`.

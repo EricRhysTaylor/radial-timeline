@@ -2371,11 +2371,16 @@ export const fr: DeepPartial<TranslationKeys> = {
     "sceneTime": {
         "manual": {
             "title": "Attribuer le temps de scène",
-            "subtitle": "Donnez à cette action une durée écoulée, même lorsque la prose ne contient aucune phrase temporelle. Un marqueur bleu [10h] apparaît à côté et contribue au total de la barre de titre.",
+            "subtitle": "Indiquez combien de temps passe ici, ou l'heure qu'affiche l'horloge, même si la prose ne donne aucune indication de temps. Un marqueur bleu tel que [10h] ou [3p] apparaît à côté.",
             "elapsedName": "Temps écoulé",
-            "elapsedPlaceholder": "ex. 10 heures",
+            "elapsedPlaceholder": "ex. 10 hours",
             "assignButton": "Attribuer le temps",
-            "invalidDuration": "Entrez une durée telle que \"10 heures\"."
+            "invalidDuration": "Entrez une durée en anglais, telle que « 10 hours ».",
+            "choiceName": "Temps ici",
+            "choiceAdd": "Le temps passe",
+            "choiceClock": "L'horloge indique",
+            "clockPlaceholder": "ex. 3pm",
+            "invalidClock": "Entrez une heure telle que « 3pm » ou « 15:30 »."
         },
         "modal": {
             "title": "Heure de la scène",
@@ -2394,12 +2399,21 @@ export const fr: DeepPartial<TranslationKeys> = {
             "actionAdd": "avancer de",
             "actionCheckpoint": "écoulé depuis le début",
             "exclude": "Exclure",
-            "contributionPlaceholder": "ex. 2 heures",
+            "contributionPlaceholder": "ex. 2 hours",
             "confirm": "Confirmer",
             "clearConfirmation": "effacer la confirmation",
             "clockAfter": "Horloge après contributions confirmées : {{clock}}",
             "positiveDuration": "Entrez une durée positive.",
-            "invalidDuration": "Entrez une durée telle que « 2 heures » ou « 30 min »."
+            "invalidDuration": "Entrez une durée en anglais, telle que « 2 hours » ou « 30 min ».",
+            "subtitle": "Confirmez une expression pour compter son temps dans la barre de titre. Donnez une durée à une expression vague, comme « a few minutes ».",
+            "summaryConfirmed": "{{elapsed}} confirmé",
+            "summaryEstimated": "environ {{estimated}} en comptant chaque expression",
+            "confirmAllButton": "Tout confirmer ({{count}})",
+            "confirmAllTip": "Confirme chaque expression dont la durée est claire, comme « two hours later ». Les expressions vagues, les heures d'horloge et les souvenirs restent tels quels.",
+            "howCountedBody": "Ne confirmez que le temps qui passe dans l'action présente de la scène. Les dialogues, les projets, les souvenirs et les actions parallèles peuvent mentionner du temps sans faire avancer l'horloge. Une heure dite dans un dialogue ne compte qu'une fois confirmée. « avancer de » ajoute au total ; « écoulé depuis le début » le remplace. Pour indiquer le temps à un paragraphe sans expression temporelle, cliquez sur le trait à côté.",
+            "contribution": "Comment compte cette expression",
+            "actionClock": "L'horloge indique",
+            "invalidClock": "Entrez une heure telle que « 3pm » ou « 15:30 »."
         },
         "cue": {
             "conflict": "Le point de contrôle est plus tôt que le temps écoulé confirmé. Examinez la séquence.",
@@ -2412,7 +2426,8 @@ export const fr: DeepPartial<TranslationKeys> = {
             "checkpointCandidate": "Candidat au poste",
             "uncertainCandidate": "signal incertain",
             "advanceCandidate": "Candidat avancé",
-            "notConfirmed": "Non confirmé"
+            "notConfirmed": "Non confirmé",
+            "clockSet": "L'horloge indique {{clock}}"
         },
         "ruler": {
             "railTitle": "Cliquez sur la bande pour attribuer ou réviser le temps de la scène",
@@ -2420,7 +2435,10 @@ export const fr: DeepPartial<TranslationKeys> = {
             "storyClock": "Horloge d'histoire {{clock}}",
             "estimatedStoryClock": "Horloge d'histoire estimée {{clock}}",
             "sceneStart": "Démarrage de la scène · écoulé 0",
-            "sceneEnd": "Dernière prose · Fin de scène"
+            "sceneEnd": "Dernière prose · Fin de scène",
+            "pointsBack": "Renvoie à {{clock}}",
+            "paragraphClock": "Horloge d'histoire {{clock}} à ce paragraphe · cliquez pour indiquer le temps ici",
+            "paragraphNoClock": "Cliquez pour indiquer le temps à ce paragraphe"
         },
         "header": {
             "elapsed": "écoulé {{total}}",
@@ -2428,7 +2446,8 @@ export const fr: DeepPartial<TranslationKeys> = {
             "descriptionProvisional": "{{elapsed}} confirmé écoulé (~{{estimated}} y compris les signaux non confirmés) ; indices non confirmés : {{count}}. Facultatif : cliquez pour vérifier l'heure de l'histoire écoulée.",
             "reviewTiming": "Revoir le moment",
             "checkTiming": "Vérifier le temps",
-            "overDuration": "Les signaux de temps non confirmés dépassent la durée déclarée {{duration}}."
+            "overDuration": "Les signaux de temps non confirmés dépassent la durée déclarée {{duration}}.",
+            "writtenTo": "Écrit jusqu'à {{clock}}"
         },
         "label": {
             "description": "Quand : {{when}} · Durée : {{duration}}",
@@ -2456,7 +2475,11 @@ export const fr: DeepPartial<TranslationKeys> = {
             "markerChanged": "Ce marqueur a changé ou est dupliqué. Examinez la prose actuelle avant d'enregistrer.",
             "nonNegative": "Entrez une durée écoulée non négative.",
             "cuesChanged": "Les indices ont changé. Rouvrir la scène avant de confirmer tout.",
-            "alreadyConfirmed": "Un signal a déjà été confirmé. Rouvrir la scène avant de confirmer tout."
+            "alreadyConfirmed": "Un signal a déjà été confirmé. Rouvrir la scène avant de confirmer tout.",
+            "storeChanged": "Le fichier de décisions a changé pendant la migration. Rouvrez le coffre pour réessayer."
+        },
+        "popover": {
+            "reviewAll": "Revoir les {{count}} expressions"
         }
     },
     "ui": {
@@ -3632,6 +3655,11 @@ export const fr: DeepPartial<TranslationKeys> = {
             "chapterMarkersNone": "Aucun marqueur de chapitre actif.",
             "sceneTimeCueBarName": "Afficher la barre des repères temporels dans les notes de scène",
             "sceneTimeCueBarDesc": "Dans les notes de scène, une barre verticale à côté du texte marque chaque expression temporelle, comme « une heure plus tard », dans les vues d'édition et de lecture. Les autres notes ne l'affichent jamais. Désactivez pour masquer la barre ; le timing de la scène dans la barre de titre de la note reste visible.",
+            "sceneTimeShowsName": "La barre des repères temporels affiche",
+            "sceneTimeShowsDesc": "À côté du trait de chaque paragraphe : à gauche, le temps que nomme la prose (+2h) ; à droite, l'horloge d'histoire (11a) ; ou les deux.",
+            "sceneTimeShowsBoth": "Temps et horloge",
+            "sceneTimeShowsTime": "Temps seul",
+            "sceneTimeShowsClock": "Horloge seule"
         },
         "confirmAudit": {
             "scopeLine": "Portée : {{scope}}"

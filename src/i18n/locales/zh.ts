@@ -2370,6 +2370,12 @@ export const zh: DeepPartial<TranslationKeys> = {
             elapsedPlaceholder: '例如 10 hours',
             assignButton: '指定时间',
             invalidDuration: '请用英文输入时长，例如“10 hours”。',
+            subtitle: '即使正文没有提到时间，也可以说明这里经过了多少时间，或时钟显示的时刻。旁边会出现蓝色标记，例如 [10h] 或 [3p]。',
+            choiceName: '此处的时间',
+            choiceAdd: '时间经过',
+            choiceClock: '时钟显示',
+            clockPlaceholder: '例如 3pm',
+            invalidClock: '请输入一天中的时刻，例如“3pm”或“15:30”。',
         },
         modal: {
             title: '场景时间',
@@ -2394,6 +2400,15 @@ export const zh: DeepPartial<TranslationKeys> = {
             clockAfter: '计入已确认时长后的时钟：{{clock}}',
             positiveDuration: '请输入正的时长。',
             invalidDuration: '请用英文输入时长，例如“2 hours”或“30 min”。',
+            subtitle: '确认一个时间短语，它的时间就会计入标题栏。请为“a few minutes”这样的模糊短语指定时长。',
+            summaryConfirmed: '已确认 {{elapsed}}',
+            summaryEstimated: '计入所有短语约 {{estimated}}',
+            confirmAllButton: '全部确认 ({{count}})',
+            confirmAllTip: '确认每个时长明确的短语，例如“two hours later”。模糊短语、时钟时刻和回忆保持不变。',
+            howCountedBody: '只确认场景当前情节中经过的时间。对话、计划、回忆和平行情节可以提到时间而不推动时钟。对话中说出的时刻只有在您确认后才计入。“推进”会加到总计上；“自开始以来经过”会替换总计。要在没有时间短语的段落设定时间，请点击旁边的刻度。',
+            contribution: '此短语如何计入',
+            actionClock: '时钟显示',
+            invalidClock: '请输入一天中的时刻，例如“3pm”或“15:30”。',
         },
         cue: {
             conflict: '检查点早于已确认的经过时间。请检查顺序。',
@@ -2407,6 +2422,7 @@ export const zh: DeepPartial<TranslationKeys> = {
             uncertainCandidate: '不确定线索',
             advanceCandidate: '候选推进',
             notConfirmed: '未确认',
+            clockSet: '时钟显示 {{clock}}',
         },
         ruler: {
             railTitle: '点击此条以指定或检查场景时间',
@@ -2415,6 +2431,9 @@ export const zh: DeepPartial<TranslationKeys> = {
             estimatedStoryClock: '估算故事时钟 {{clock}}',
             sceneStart: '场景开始 · 经过 0',
             sceneEnd: '最后的正文 · 场景结束',
+            pointsBack: '回指 {{clock}}',
+            paragraphClock: '此段落的故事时钟 {{clock}} · 点击可在此设定时间',
+            paragraphNoClock: '点击可在此段落设定时间',
         },
         header: {
             elapsed: '经过 {{total}}',
@@ -2423,6 +2442,7 @@ export const zh: DeepPartial<TranslationKeys> = {
             reviewTiming: '需复核时间',
             checkTiming: '检查时间',
             overDuration: '未确认的时间线索超出了声明的时长 {{duration}}。',
+            writtenTo: '已写到 {{clock}}',
         },
         label: {
             description: 'When: {{when}} · Duration: {{duration}}',
@@ -2451,6 +2471,10 @@ export const zh: DeepPartial<TranslationKeys> = {
             nonNegative: '请输入非负的经过时长。',
             cuesChanged: '线索已更改。请重新打开场景时间后再全部确认。',
             alreadyConfirmed: '已有线索被确认。请重新打开场景时间后再全部确认。',
+            storeChanged: '迁移期间决定文件已更改。请重新打开仓库后重试。',
+        },
+        popover: {
+            reviewAll: '检查全部 {{count}} 个短语',
         },
     },
     ui: {
@@ -3626,6 +3650,11 @@ export const zh: DeepPartial<TranslationKeys> = {
             chapterMarkersNone: '没有活动的章标记。',
             sceneTimeCueBarName: '在场景笔记中显示时间标注栏',
             sceneTimeCueBarDesc: '在场景笔记中，正文旁的竖条会在编辑视图和阅读视图中标出每个时间短语，例如“an hour later”。其他笔记从不显示该竖条。关闭后将隐藏竖条；笔记标题栏中的场景时间仍然可见。',
+            sceneTimeShowsName: '时间标注栏显示内容',
+            sceneTimeShowsDesc: '每个段落刻度旁：左侧是正文提到的时间 (+2h)，右侧是故事时钟 (11a)，或两者都显示。',
+            sceneTimeShowsBoth: '时间和时钟',
+            sceneTimeShowsTime: '仅时间',
+            sceneTimeShowsClock: '仅时钟',
         },
         confirmAudit: {
             scopeLine: '范围：{{scope}}',

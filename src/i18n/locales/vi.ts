@@ -2371,11 +2371,16 @@ export const vi: DeepPartial<TranslationKeys> = {
     "sceneTime": {
         "manual": {
             "title": "Gán thời gian cảnh",
-            "subtitle": "Cung cấp cho hành động này một khoảng thời gian đã trôi qua, ngay cả khi văn xuôi không chứa cụm từ thời gian. Một điểm đánh dấu [10h] màu xanh lam xuất hiện bên cạnh nó và đóng góp vào tổng số thanh tiêu đề.",
+            "subtitle": "Cho biết bao nhiêu thời gian trôi qua ở đây, hoặc đồng hồ chỉ mấy giờ, kể cả khi văn xuôi không nhắc đến thời gian. Một dấu màu xanh lam như [10h] hoặc [3p] xuất hiện bên cạnh.",
             "elapsedName": "thời gian đã trôi qua",
-            "elapsedPlaceholder": "ví dụ: 10 giờ",
+            "elapsedPlaceholder": "ví dụ: 10 hours",
             "assignButton": "chỉ định thời gian",
-            "invalidDuration": "Nhập thời lượng chẳng hạn như “10 giờ”."
+            "invalidDuration": "Nhập thời lượng bằng tiếng Anh, chẳng hạn “10 hours”.",
+            "choiceName": "Thời gian ở đây",
+            "choiceAdd": "Thời gian trôi qua",
+            "choiceClock": "Đồng hồ chỉ",
+            "clockPlaceholder": "ví dụ: 3pm",
+            "invalidClock": "Nhập giờ trong ngày, chẳng hạn “3pm” hoặc “15:30”."
         },
         "modal": {
             "title": "thời gian cảnh",
@@ -2394,12 +2399,21 @@ export const vi: DeepPartial<TranslationKeys> = {
             "actionAdd": "trước bằng",
             "actionCheckpoint": "đã trôi qua kể từ khi bắt đầu",
             "exclude": "Loại trừ",
-            "contributionPlaceholder": "ví dụ: 2 giờ",
+            "contributionPlaceholder": "ví dụ: 2 hours",
             "confirm": "Xác nhận",
             "clearConfirmation": "Xác nhận rõ ràng",
             "clockAfter": "Đồng hồ sau khi xác nhận đóng góp: {{clock}}",
             "positiveDuration": "nhập thời lượng dương.",
-            "invalidDuration": "Nhập thời lượng như “2 giờ” hoặc “30 phút”."
+            "invalidDuration": "Nhập thời lượng bằng tiếng Anh, chẳng hạn “2 hours” hoặc “30 min”.",
+            "subtitle": "Xác nhận một cụm từ để tính thời gian của nó trên thanh tiêu đề. Với cụm từ mơ hồ, chẳng hạn “a few minutes”, hãy nhập một khoảng thời gian.",
+            "summaryConfirmed": "Đã xác nhận {{elapsed}}",
+            "summaryEstimated": "khoảng {{estimated}} nếu tính mọi cụm từ",
+            "confirmAllButton": "Xác nhận tất cả ({{count}})",
+            "confirmAllTip": "Xác nhận từng cụm từ có khoảng thời gian rõ ràng, chẳng hạn “two hours later”. Cụm từ mơ hồ, giờ đồng hồ và hồi ức được giữ nguyên.",
+            "howCountedBody": "Chỉ xác nhận thời gian trôi qua trong hành động hiện tại của cảnh. Lời thoại, kế hoạch, hồi ức và hành động song song có thể nhắc đến thời gian mà không làm đồng hồ chạy. Giờ được nói trong lời thoại chỉ được tính khi bạn xác nhận. “trước bằng” cộng vào tổng; “đã trôi qua kể từ khi bắt đầu” thay thế tổng. Để đặt thời gian tại một đoạn không có cụm từ thời gian, hãy nhấp vào vạch bên cạnh.",
+            "contribution": "Cụm từ này được tính thế nào",
+            "actionClock": "Đồng hồ chỉ",
+            "invalidClock": "Nhập giờ trong ngày, chẳng hạn “3pm” hoặc “15:30”."
         },
         "cue": {
             "conflict": "Điểm kiểm tra sớm hơn thời gian đã qua xác nhận. xem lại trình tự.",
@@ -2412,7 +2426,8 @@ export const vi: DeepPartial<TranslationKeys> = {
             "checkpointCandidate": "Ứng viên trạm kiểm soát",
             "uncertainCandidate": "dấu hiệu không chắc chắn",
             "advanceCandidate": "Ứng viên ứng trước",
-            "notConfirmed": "Không được xác nhận"
+            "notConfirmed": "Không được xác nhận",
+            "clockSet": "Đồng hồ chỉ {{clock}}"
         },
         "ruler": {
             "railTitle": "Nhấp vào dải để chỉ định hoặc xem lại thời gian cảnh",
@@ -2420,7 +2435,10 @@ export const vi: DeepPartial<TranslationKeys> = {
             "storyClock": "Đồng hồ câu chuyện {{clock}}",
             "estimatedStoryClock": "Đồng hồ câu chuyện ước tính {{clock}}",
             "sceneStart": "cảnh bắt đầu · đã trôi qua 0",
-            "sceneEnd": "Văn xuôi cuối cùng · Kết thúc cảnh"
+            "sceneEnd": "Văn xuôi cuối cùng · Kết thúc cảnh",
+            "pointsBack": "Trỏ ngược về {{clock}}",
+            "paragraphClock": "Đồng hồ câu chuyện {{clock}} tại đoạn này · nhấp để đặt thời gian ở đây",
+            "paragraphNoClock": "Nhấp để đặt thời gian tại đoạn này"
         },
         "header": {
             "elapsed": "{{total}} đã trôi qua",
@@ -2428,7 +2446,8 @@ export const vi: DeepPartial<TranslationKeys> = {
             "descriptionProvisional": "{{elapsed}} đã được xác nhận đã trôi qua (~ {{estimated}} bao gồm các tín hiệu chưa được xác nhận); {{count}} tín hiệu chưa được xác nhận. Tùy chọn: Nhấp để kiểm tra thời gian câu chuyện đã trôi qua.",
             "reviewTiming": "Thời gian xem xét",
             "checkTiming": "Kiểm tra thời gian",
-            "overDuration": "Các dấu hiệu thời gian chưa được xác nhận chạy qua thời gian {{duration}} đã khai báo."
+            "overDuration": "Các dấu hiệu thời gian chưa được xác nhận chạy qua thời gian {{duration}} đã khai báo.",
+            "writtenTo": "Đã viết đến {{clock}}"
         },
         "label": {
             "description": "Thời gian: {{when}} · Thời lượng: {{duration}}",
@@ -2456,7 +2475,11 @@ export const vi: DeepPartial<TranslationKeys> = {
             "markerChanged": "điểm đánh dấu này đã thay đổi hoặc được sao chép. Xem lại văn xuôi hiện tại trước khi lưu.",
             "nonNegative": "nhập thời gian không âm phủ định.",
             "cuesChanged": "Các tín hiệu đã thay đổi. Mở lại thời gian cảnh trước khi xác nhận tất cả.",
-            "alreadyConfirmed": "Một dấu hiệu đã được xác nhận. Mở lại thời gian cảnh trước khi xác nhận tất cả."
+            "alreadyConfirmed": "Một dấu hiệu đã được xác nhận. Mở lại thời gian cảnh trước khi xác nhận tất cả.",
+            "storeChanged": "Tệp quyết định đã thay đổi trong quá trình chuyển đổi. Mở lại kho để thử lại."
+        },
+        "popover": {
+            "reviewAll": "Xem lại tất cả {{count}} cụm từ"
         }
     },
     "ui": {
@@ -3633,6 +3656,11 @@ export const vi: DeepPartial<TranslationKeys> = {
             "chapterMarkersNone": "Không có điểm đánh dấu chương hoạt động.",
             "sceneTimeCueBarName": "Hiện thanh đánh dấu thời gian trong ghi chú cảnh",
             "sceneTimeCueBarDesc": "Trong ghi chú cảnh, một thanh dọc bên cạnh văn bản đánh dấu từng cụm từ chỉ thời gian, chẳng hạn \"an hour later\", ở chế độ chỉnh sửa và chế độ Đọc. Các ghi chú khác không bao giờ hiển thị thanh này. Tắt để ẩn thanh; thời gian của cảnh trên thanh tiêu đề ghi chú vẫn hiển thị.",
+            "sceneTimeShowsName": "Thanh đánh dấu thời gian hiển thị",
+            "sceneTimeShowsDesc": "Bên cạnh vạch của mỗi đoạn: bên trái là thời gian văn xuôi nhắc đến (+2h), bên phải là đồng hồ câu chuyện (11a), hoặc cả hai.",
+            "sceneTimeShowsBoth": "Thời gian và đồng hồ",
+            "sceneTimeShowsTime": "Chỉ thời gian",
+            "sceneTimeShowsClock": "Chỉ đồng hồ"
         },
         "confirmAudit": {
             "scopeLine": "Phạm vi: {{scope}}"

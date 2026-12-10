@@ -2368,6 +2368,12 @@ export const ko: DeepPartial<TranslationKeys> = {
             elapsedPlaceholder: '예: 10 hours',
             assignButton: '시간 지정',
             invalidDuration: '“10 hours”처럼 영어로 시간을 입력하세요.',
+            subtitle: '본문에 시간 언급이 없어도 여기서 흐르는 시간이나 시계가 가리키는 시각을 지정하세요. 옆에 [10h] 또는 [3p] 같은 파란색 표시가 나타납니다.',
+            choiceName: '여기의 시간',
+            choiceAdd: '시간 경과',
+            choiceClock: '시계 시각',
+            clockPlaceholder: '예: 3pm',
+            invalidClock: '“3pm” 또는 “15:30”처럼 시각을 입력하세요.',
         },
         modal: {
             title: '장면 시간',
@@ -2392,6 +2398,15 @@ export const ko: DeepPartial<TranslationKeys> = {
             clockAfter: '확정된 기여 반영 후 시각: {{clock}}',
             positiveDuration: '양수 시간을 입력하세요.',
             invalidDuration: '“2 hours” 또는 “30 min”처럼 영어로 시간을 입력하세요.',
+            subtitle: '시간 표현을 확정하면 그 시간이 제목 표시줄에 계산됩니다. “a few minutes”처럼 모호한 표현에는 시간을 지정하세요.',
+            summaryConfirmed: '{{elapsed}} 확정',
+            summaryEstimated: '모든 표현을 계산하면 약 {{estimated}}',
+            confirmAllButton: '모두 확정 ({{count}})',
+            confirmAllTip: '“two hours later”처럼 시간이 분명한 표현을 모두 확정합니다. 모호한 표현, 시계 시각, 회상은 그대로 둡니다.',
+            howCountedBody: '장면의 현재 사건 안에서 흐르는 시간만 확정하세요. 대화, 계획, 회상, 병행 사건은 시계를 움직이지 않고도 시간을 언급할 수 있습니다. 대화에서 말한 시각은 확정해야만 계산됩니다. “다음만큼 진행”은 합계에 더하고, “시작 이후 경과”는 합계를 대체합니다. 시간 표현이 없는 단락에 시간을 정하려면 옆의 눈금을 클릭하세요.',
+            contribution: '이 표현의 계산 방식',
+            actionClock: '시계 시각',
+            invalidClock: '“3pm” 또는 “15:30”처럼 시각을 입력하세요.',
         },
         cue: {
             conflict: '체크포인트가 확정된 경과 시간보다 앞섭니다. 순서를 검토하세요.',
@@ -2405,6 +2420,7 @@ export const ko: DeepPartial<TranslationKeys> = {
             uncertainCandidate: '불확실한 단서',
             advanceCandidate: '진행 후보',
             notConfirmed: '미확정',
+            clockSet: '시계 시각 {{clock}}',
         },
         ruler: {
             railTitle: '띠를 클릭해 장면 시간을 지정하거나 검토하세요',
@@ -2413,6 +2429,9 @@ export const ko: DeepPartial<TranslationKeys> = {
             estimatedStoryClock: '추정 이야기 시각 {{clock}}',
             sceneStart: '장면 시작 · 경과 0',
             sceneEnd: '마지막 본문 · 장면 끝',
+            pointsBack: '과거 시각 {{clock}}을(를) 가리킴',
+            paragraphClock: '이 단락의 이야기 시각 {{clock}} · 클릭하여 여기의 시간 설정',
+            paragraphNoClock: '클릭하여 이 단락의 시간 설정',
         },
         header: {
             elapsed: '경과 {{total}}',
@@ -2421,6 +2440,7 @@ export const ko: DeepPartial<TranslationKeys> = {
             reviewTiming: '시간 검토 필요',
             checkTiming: '시간 확인',
             overDuration: '미확정 시간 단서가 선언된 소요 시간 {{duration}}을(를) 초과합니다.',
+            writtenTo: '{{clock}}까지 집필',
         },
         label: {
             description: 'When: {{when}} · Duration: {{duration}}',
@@ -2449,6 +2469,10 @@ export const ko: DeepPartial<TranslationKeys> = {
             nonNegative: '0 이상의 경과 시간을 입력하세요.',
             cuesChanged: '단서가 변경되었습니다. 모두 확정하기 전에 장면 시간을 다시 여세요.',
             alreadyConfirmed: '이미 확정된 단서가 있습니다. 모두 확정하기 전에 장면 시간을 다시 여세요.',
+            storeChanged: '마이그레이션 중에 결정 파일이 변경되었습니다. 보관함을 다시 열어 재시도하세요.',
+        },
+        popover: {
+            reviewAll: '표현 {{count}}개 모두 검토',
         },
     },
     ui: {
@@ -3624,6 +3648,11 @@ export const ko: DeepPartial<TranslationKeys> = {
             chapterMarkersNone: '활성 장 마커가 없습니다.',
             sceneTimeCueBarName: '장면 노트에 시간 단서 막대 표시',
             sceneTimeCueBarDesc: '장면 노트에서는 편집 보기와 읽기 보기 모두에서 본문 옆의 세로 막대가 “an hour later” 같은 각 시간 표현을 표시합니다. 다른 노트에는 표시되지 않습니다. 끄면 막대가 숨겨지며, 노트 제목 표시줄의 장면 시간은 계속 표시됩니다.',
+            sceneTimeShowsName: '시간 단서 막대에 표시할 내용',
+            sceneTimeShowsDesc: '각 단락 눈금 옆: 왼쪽에 본문이 말하는 시간(+2h), 오른쪽에 이야기 시각(11a), 또는 둘 다.',
+            sceneTimeShowsBoth: '시간과 시각',
+            sceneTimeShowsTime: '시간만',
+            sceneTimeShowsClock: '시각만',
         },
         confirmAudit: {
             scopeLine: '범위: {{scope}}',

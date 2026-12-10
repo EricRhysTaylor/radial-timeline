@@ -2368,6 +2368,12 @@ export const de: DeepPartial<TranslationKeys> = {
             elapsedPlaceholder: 'z. B. 10 hours',
             assignButton: 'Zeit zuweisen',
             invalidDuration: 'Geben Sie eine Dauer auf Englisch ein, etwa „10 hours“.',
+            subtitle: 'Geben Sie an, wie viel Zeit hier vergeht oder was die Uhr zeigt, auch wenn der Text keine Zeit nennt. Daneben erscheint eine blaue Markierung wie [10h] oder [3p].',
+            choiceName: 'Zeit an dieser Stelle',
+            choiceAdd: 'Zeit vergeht',
+            choiceClock: 'Uhr zeigt',
+            clockPlaceholder: 'z. B. 3pm',
+            invalidClock: 'Geben Sie eine Uhrzeit ein, etwa „3pm“ oder „15:30“.',
         },
         modal: {
             title: 'Szenenzeit',
@@ -2392,6 +2398,15 @@ export const de: DeepPartial<TranslationKeys> = {
             clockAfter: 'Uhrzeit nach bestätigten Beiträgen: {{clock}}',
             positiveDuration: 'Geben Sie eine positive Dauer ein.',
             invalidDuration: 'Geben Sie eine Dauer auf Englisch ein, etwa „2 hours“ oder „30 min“.',
+            subtitle: 'Bestätigen Sie eine Zeitangabe, damit ihre Zeit in der Titelleiste zählt. Geben Sie einer vagen Angabe wie „a few minutes“ einen Wert.',
+            summaryConfirmed: '{{elapsed}} bestätigt',
+            summaryEstimated: 'etwa {{estimated}}, wenn jede Zeitangabe zählt',
+            confirmAllButton: 'Alle bestätigen ({{count}})',
+            confirmAllTip: 'Bestätigt jede Zeitangabe mit klarem Wert, etwa „two hours later“. Vage Angaben, Uhrzeiten und Erinnerungen bleiben unverändert.',
+            howCountedBody: 'Bestätigen Sie nur Zeit, die in der Gegenwartshandlung der Szene vergeht. Dialoge, Pläne, Erinnerungen und Parallelhandlungen können Zeit erwähnen, ohne die Uhr zu bewegen. Eine im Dialog genannte Uhrzeit zählt erst, wenn Sie sie bestätigen. „Vorrücken um“ addiert zur Summe; „Verstrichen seit Beginn“ ersetzt sie. Um die Zeit an einem Absatz ohne Zeitangabe festzulegen, klicken Sie auf den Strich daneben.',
+            contribution: 'Wie diese Zeitangabe zählt',
+            actionClock: 'Uhr zeigt',
+            invalidClock: 'Geben Sie eine Uhrzeit ein, etwa „3pm“ oder „15:30“.',
         },
         cue: {
             conflict: 'Kontrollpunkt liegt vor der bestätigten verstrichenen Zeit. Prüfen Sie die Reihenfolge.',
@@ -2405,6 +2420,7 @@ export const de: DeepPartial<TranslationKeys> = {
             uncertainCandidate: 'Unsicherer Hinweis',
             advanceCandidate: 'Möglicher Fortschritt',
             notConfirmed: 'Nicht bestätigt',
+            clockSet: 'Uhr zeigt {{clock}}',
         },
         ruler: {
             railTitle: 'Klicken Sie auf den Streifen, um Szenenzeit zuzuweisen oder zu prüfen',
@@ -2413,6 +2429,9 @@ export const de: DeepPartial<TranslationKeys> = {
             estimatedStoryClock: 'Geschätzte Erzähluhr {{clock}}',
             sceneStart: 'Szenenbeginn · verstrichen 0',
             sceneEnd: 'Letzter Text · Ende der Szene',
+            pointsBack: 'Verweist zurück auf {{clock}}',
+            paragraphClock: 'Erzähluhr {{clock}} an diesem Absatz · klicken, um die Zeit hier festzulegen',
+            paragraphNoClock: 'Klicken, um die Zeit an diesem Absatz festzulegen',
         },
         header: {
             elapsed: 'Verstrichen {{total}}',
@@ -2421,6 +2440,7 @@ export const de: DeepPartial<TranslationKeys> = {
             reviewTiming: 'Zeitablauf überprüfen',
             checkTiming: 'Zeitablauf prüfen',
             overDuration: 'Unbestätigte Zeithinweise gehen über die angegebene Dauer von {{duration}} hinaus.',
+            writtenTo: 'Geschrieben bis {{clock}}',
         },
         label: {
             description: 'When: {{when}} · Duration: {{duration}}',
@@ -2449,6 +2469,10 @@ export const de: DeepPartial<TranslationKeys> = {
             nonNegative: 'Geben Sie eine nicht negative verstrichene Dauer ein.',
             cuesChanged: 'Die Hinweise haben sich geändert. Öffnen Sie die Szenenzeit erneut, bevor Sie alle bestätigen.',
             alreadyConfirmed: 'Ein Hinweis wurde bereits bestätigt. Öffnen Sie die Szenenzeit erneut, bevor Sie alle bestätigen.',
+            storeChanged: 'Die Entscheidungsdatei hat sich während der Migration geändert. Öffnen Sie den Vault erneut, um es noch einmal zu versuchen.',
+        },
+        popover: {
+            reviewAll: 'Alle {{count}} Zeitangaben prüfen',
         },
     },
     ui: {
@@ -3624,6 +3648,11 @@ export const de: DeepPartial<TranslationKeys> = {
             chapterMarkersNone: 'Keine aktiven Kapitelmarkierungen.',
             sceneTimeCueBarName: 'Hinweisleiste für Zeitangaben in Szenennotizen anzeigen',
             sceneTimeCueBarDesc: 'In Szenennotizen markiert eine senkrechte Leiste neben dem Text in der Bearbeitungs- und der Leseansicht jede Zeitangabe wie „an hour later“. Andere Notizen zeigen sie nie. Ausschalten, um die Leiste auszublenden; die Szenenzeit in der Titelleiste der Notiz bleibt sichtbar.',
+            sceneTimeShowsName: 'Hinweisleiste zeigt',
+            sceneTimeShowsDesc: 'Neben dem Strich jedes Absatzes: links die Zeit, die der Text nennt (+2h), rechts die Erzähluhr (11a), oder beides.',
+            sceneTimeShowsBoth: 'Zeit und Uhr',
+            sceneTimeShowsTime: 'Nur Zeit',
+            sceneTimeShowsClock: 'Nur Uhr',
         },
         confirmAudit: {
             scopeLine: 'Bereich: {{scope}}',

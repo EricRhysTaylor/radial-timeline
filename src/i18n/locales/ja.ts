@@ -2369,6 +2369,12 @@ export const ja: DeepPartial<TranslationKeys> = {
             elapsedPlaceholder: '例: 10 hours',
             assignButton: '時間を割り当て',
             invalidDuration: '「10 hours」のように英語で時間を入力してください。',
+            subtitle: '本文に時間の記述がなくても、ここで経過する時間、または時計が示す時刻を指定します。横に [10h] や [3p] のような青いマーカーが表示されます。',
+            choiceName: 'ここでの時間',
+            choiceAdd: '時間が経過',
+            choiceClock: '時計の時刻',
+            clockPlaceholder: '例: 3pm',
+            invalidClock: '「3pm」や「15:30」のように時刻を入力してください。',
         },
         modal: {
             title: 'シーン時間',
@@ -2393,6 +2399,15 @@ export const ja: DeepPartial<TranslationKeys> = {
             clockAfter: '確定済みの寄与を反映した時刻: {{clock}}',
             positiveDuration: '正の時間を入力してください。',
             invalidDuration: '「2 hours」や「30 min」のように英語で時間を入力してください。',
+            subtitle: '時間表現を確定すると、その時間がタイトルバーに加算されます。「a few minutes」のような曖昧な表現には時間を指定してください。',
+            summaryConfirmed: '確定済み {{elapsed}}',
+            summaryEstimated: 'すべての表現を数えると約 {{estimated}}',
+            confirmAllButton: 'すべて確定 ({{count}})',
+            confirmAllTip: '「two hours later」のように時間が明確な表現をすべて確定します。曖昧な表現、時刻、回想はそのままです。',
+            howCountedBody: 'シーンの現在の出来事の中で経過する時間だけを確定してください。会話、計画、回想、並行する出来事は、時計を進めずに時間に触れることがあります。会話の中で言われた時刻は、確定して初めて数えられます。「進める」は合計に加算し、「開始からの経過」は合計を置き換えます。時間表現のない段落に時間を設定するには、横の目盛りをクリックします。',
+            contribution: 'この表現の数え方',
+            actionClock: '時計の時刻',
+            invalidClock: '「3pm」や「15:30」のように時刻を入力してください。',
         },
         cue: {
             conflict: 'チェックポイントが確定済みの経過時間より前にあります。順序を確認してください。',
@@ -2406,6 +2421,7 @@ export const ja: DeepPartial<TranslationKeys> = {
             uncertainCandidate: '不確定なキュー',
             advanceCandidate: '進行候補',
             notConfirmed: '未確定',
+            clockSet: '時計の時刻 {{clock}}',
         },
         ruler: {
             railTitle: '帯をクリックしてシーン時間を割り当てまたは確認',
@@ -2414,6 +2430,9 @@ export const ja: DeepPartial<TranslationKeys> = {
             estimatedStoryClock: '推定される物語の時刻 {{clock}}',
             sceneStart: 'シーン開始 · 経過 0',
             sceneEnd: '本文の最後 · シーン終了',
+            pointsBack: '{{clock}} にさかのぼります',
+            paragraphClock: 'この段落での物語の時刻 {{clock}} · クリックしてここの時間を設定',
+            paragraphNoClock: 'クリックしてこの段落の時間を設定',
         },
         header: {
             elapsed: '経過 {{total}}',
@@ -2422,6 +2441,7 @@ export const ja: DeepPartial<TranslationKeys> = {
             reviewTiming: '時間を見直す',
             checkTiming: '時間を確認',
             overDuration: '未確定の時間キューが、宣言された所要時間 {{duration}} を超えています。',
+            writtenTo: '{{clock}} まで執筆済み',
         },
         label: {
             description: 'When: {{when}} · Duration: {{duration}}',
@@ -2450,6 +2470,10 @@ export const ja: DeepPartial<TranslationKeys> = {
             nonNegative: '0 以上の経過時間を入力してください。',
             cuesChanged: 'キューが変更されました。すべて確定する前にシーン時間を開き直してください。',
             alreadyConfirmed: 'すでに確定済みのキューがあります。すべて確定する前にシーン時間を開き直してください。',
+            storeChanged: '移行中に決定ファイルが変更されました。保管庫を開き直して、もう一度お試しください。',
+        },
+        popover: {
+            reviewAll: '{{count}} 件の表現をすべて確認',
         },
     },
     ui: {
@@ -3625,6 +3649,11 @@ export const ja: DeepPartial<TranslationKeys> = {
             chapterMarkersNone: 'アクティブな章マーカーはありません。',
             sceneTimeCueBarName: 'シーンノートに時間のキューバーを表示',
             sceneTimeCueBarDesc: 'シーンノートでは、編集ビューと閲覧ビューで、本文の横の縦のバーが「an hour later」のような時間表現をひとつずつ示します。ほかのノートには表示されません。オフにするとバーが非表示になります。ノートのタイトルバーのシーン時間は表示されたままです。',
+            sceneTimeShowsName: '時間のキューバーに表示する内容',
+            sceneTimeShowsDesc: '各段落の目盛りの横に表示する内容: 左に本文が示す時間 (+2h)、右に物語の時刻 (11a)、または両方。',
+            sceneTimeShowsBoth: '時間と時刻',
+            sceneTimeShowsTime: '時間のみ',
+            sceneTimeShowsClock: '時刻のみ',
         },
         confirmAudit: {
             scopeLine: 'スコープ：{{scope}}',

@@ -2371,11 +2371,16 @@ export const th: DeepPartial<TranslationKeys> = {
     "sceneTime": {
         "manual": {
             "title": "กำหนดเวลาฉาก",
-            "subtitle": "ให้การดำเนินการนี้เป็นระยะเวลาที่ผ่านไป แม้ว่าร้อยแก้วจะไม่มีวลีเวลาก็ตาม เครื่องหมายสีน้ำเงิน [10H] ปรากฏขึ้นข้างๆ และมีส่วนช่วยในการรวมแถบชื่อเรื่อง",
+            "subtitle": "ระบุว่าเวลาผ่านไปเท่าใดตรงนี้ หรือนาฬิกาบอกเวลาเท่าใด แม้เนื้อความจะไม่ได้กล่าวถึงเวลา เครื่องหมายสีน้ำเงินเช่น [10h] หรือ [3p] จะปรากฏอยู่ข้างๆ",
             "elapsedName": "เวลาที่ผ่านไป",
-            "elapsedPlaceholder": "แปลว่า 10 ชั่วโมง",
+            "elapsedPlaceholder": "เช่น 10 hours",
             "assignButton": "กำหนดเวลา",
-            "invalidDuration": "ป้อนระยะเวลาเช่น \"10 ชั่วโมง\""
+            "invalidDuration": "ป้อนระยะเวลาเป็นภาษาอังกฤษ เช่น “10 hours”",
+            "choiceName": "เวลาตรงนี้",
+            "choiceAdd": "เวลาผ่านไป",
+            "choiceClock": "นาฬิกาบอกเวลา",
+            "clockPlaceholder": "เช่น 3pm",
+            "invalidClock": "ป้อนเวลา เช่น “3pm” หรือ “15:30”"
         },
         "modal": {
             "title": "เวลาเกิดเหตุ",
@@ -2394,12 +2399,21 @@ export const th: DeepPartial<TranslationKeys> = {
             "actionAdd": "ก้าวหน้าโดย",
             "actionCheckpoint": "ผ่านไปตั้งแต่เริ่ม",
             "exclude": "แยกออกไป",
-            "contributionPlaceholder": "แปลว่า 2 ชั่วโมง",
+            "contributionPlaceholder": "เช่น 2 hours",
             "confirm": "ยืนยัน",
             "clearConfirmation": "การยืนยันที่ชัดเจน",
             "clockAfter": "นาฬิกาหลังจากได้รับการยืนยันการบริจาค: {{clock}}",
             "positiveDuration": "ป้อนระยะเวลาบวก",
-            "invalidDuration": "ป้อนระยะเวลาเช่น \"2 ชั่วโมง\" หรือ \"30 นาที\""
+            "invalidDuration": "ป้อนระยะเวลาเป็นภาษาอังกฤษ เช่น “2 hours” หรือ “30 min”",
+            "subtitle": "ยืนยันวลีเพื่อนับเวลาของวลีนั้นในแถบชื่อเรื่อง สำหรับวลีที่คลุมเครือ เช่น “a few minutes” ให้ระบุระยะเวลา",
+            "summaryConfirmed": "ยืนยันแล้ว {{elapsed}}",
+            "summaryEstimated": "ประมาณ {{estimated}} เมื่อนับทุกวลี",
+            "confirmAllButton": "ยืนยันทั้งหมด ({{count}})",
+            "confirmAllTip": "ยืนยันทุกวลีที่มีระยะเวลาชัดเจน เช่น “two hours later” วลีที่คลุมเครือ เวลาตามนาฬิกา และความทรงจำจะคงเดิม",
+            "howCountedBody": "ยืนยันเฉพาะเวลาที่ผ่านไปในเหตุการณ์ปัจจุบันของฉาก บทสนทนา แผนการ ความทรงจำ และเหตุการณ์คู่ขนานอาจกล่าวถึงเวลาโดยไม่ทำให้นาฬิกาเดิน เวลาที่พูดในบทสนทนาจะนับก็ต่อเมื่อคุณยืนยัน “ก้าวหน้าโดย” จะบวกเพิ่มในผลรวม ส่วน “ผ่านไปตั้งแต่เริ่ม” จะแทนที่ผลรวม หากต้องการกำหนดเวลาที่ย่อหน้าซึ่งไม่มีวลีเวลา ให้คลิกขีดที่อยู่ข้างๆ",
+            "contribution": "วลีนี้นับอย่างไร",
+            "actionClock": "นาฬิกาบอกเวลา",
+            "invalidClock": "ป้อนเวลา เช่น “3pm” หรือ “15:30”"
         },
         "cue": {
             "conflict": "ด่านเร็วกว่าเวลาที่ยืนยัน ตรวจสอบลำดับ",
@@ -2412,7 +2426,8 @@ export const th: DeepPartial<TranslationKeys> = {
             "checkpointCandidate": "ผู้สมัครด่าน",
             "uncertainCandidate": "ไม่แน่นอน",
             "advanceCandidate": "ผู้สมัครล่วงหน้า",
-            "notConfirmed": "ไม่ได้รับการยืนยัน"
+            "notConfirmed": "ไม่ได้รับการยืนยัน",
+            "clockSet": "นาฬิกาบอกเวลา {{clock}}"
         },
         "ruler": {
             "railTitle": "คลิกแถบเพื่อกำหนดหรือตรวจสอบเวลาฉาก",
@@ -2420,7 +2435,10 @@ export const th: DeepPartial<TranslationKeys> = {
             "storyClock": "นาฬิกาเรื่อง {{clock}}",
             "estimatedStoryClock": "นาฬิกาเรื่องโดยประมาณ {{clock}}",
             "sceneStart": "เริ่มฉาก · ผ่านไปแล้ว 0",
-            "sceneEnd": "ร้อยแก้วสุดท้าย · ฉากจบ"
+            "sceneEnd": "ร้อยแก้วสุดท้าย · ฉากจบ",
+            "pointsBack": "ชี้ย้อนไปที่ {{clock}}",
+            "paragraphClock": "นาฬิกาเรื่อง {{clock}} ที่ย่อหน้านี้ · คลิกเพื่อกำหนดเวลาตรงนี้",
+            "paragraphNoClock": "คลิกเพื่อกำหนดเวลาที่ย่อหน้านี้"
         },
         "header": {
             "elapsed": "ผ่านไปแล้ว {{total}}",
@@ -2428,7 +2446,8 @@ export const th: DeepPartial<TranslationKeys> = {
             "descriptionProvisional": "{{elapsed}} ยืนยันผ่านไปแล้ว (~{{estimated}} รวมถึงตัวชี้นำที่ไม่ได้รับการยืนยัน); {{count}} ตัวชี้นำที่ไม่ได้รับการยืนยัน ทางเลือก: คลิกเพื่อตรวจสอบเวลาเรื่องราวที่ผ่านไป",
             "reviewTiming": "ทบทวนจังหวะเวลา",
             "checkTiming": "ตรวจสอบเวลา",
-            "overDuration": "ตัวชี้นำเวลาที่ไม่ได้รับการยืนยันจะวิ่งผ่านระยะเวลา {{duration}} ที่ประกาศไว้"
+            "overDuration": "ตัวชี้นำเวลาที่ไม่ได้รับการยืนยันจะวิ่งผ่านระยะเวลา {{duration}} ที่ประกาศไว้",
+            "writtenTo": "เขียนมาถึง {{clock}}"
         },
         "label": {
             "description": "เมื่อ: {{when}} · Duration: {{duration}}",
@@ -2456,7 +2475,11 @@ export const th: DeepPartial<TranslationKeys> = {
             "markerChanged": "เครื่องหมายนี้เปลี่ยนหรือทำซ้ำ ทบทวนร้อยแก้วปัจจุบันก่อนบันทึก",
             "nonNegative": "ป้อนระยะเวลาที่ผ่านไปโดยไม่ติดลบ",
             "cuesChanged": "ตัวชี้นำเปลี่ยนไป เปิดฉากเวลาอีกครั้งก่อนยืนยันทั้งหมด",
-            "alreadyConfirmed": "คิวได้รับการยืนยันแล้ว เปิดฉากเวลาอีกครั้งก่อนยืนยันทั้งหมด"
+            "alreadyConfirmed": "คิวได้รับการยืนยันแล้ว เปิดฉากเวลาอีกครั้งก่อนยืนยันทั้งหมด",
+            "storeChanged": "ไฟล์การตัดสินใจเปลี่ยนไประหว่างการย้ายข้อมูล เปิดห้องนิรภัยอีกครั้งเพื่อลองใหม่"
+        },
+        "popover": {
+            "reviewAll": "ตรวจสอบวลีทั้งหมด {{count}} วลี"
         }
     },
     "ui": {
@@ -3633,6 +3656,11 @@ export const th: DeepPartial<TranslationKeys> = {
             "chapterMarkersNone": "ไม่มีเครื่องหมายบทที่ใช้งานอยู่",
             "sceneTimeCueBarName": "แสดงแถบกำกับเวลาในโน้ตฉาก",
             "sceneTimeCueBarDesc": "ในโน้ตฉาก แถบแนวตั้งข้างข้อความจะทำเครื่องหมายวลีเวลาแต่ละวลี เช่น \"an hour later\" ทั้งในมุมมองแก้ไขและมุมมองอ่าน โน้ตอื่นจะไม่แสดงแถบนี้ ปิดเพื่อซ่อนแถบ ส่วนเวลาของฉากในแถบชื่อเรื่องของโน้ตจะยังคงแสดงอยู่",
+            "sceneTimeShowsName": "แถบกำกับเวลาแสดง",
+            "sceneTimeShowsDesc": "ข้างขีดของแต่ละย่อหน้า: ด้านซ้ายคือเวลาที่เนื้อความกล่าวถึง (+2h) ด้านขวาคือนาฬิกาเรื่อง (11a) หรือทั้งสองอย่าง",
+            "sceneTimeShowsBoth": "เวลาและนาฬิกา",
+            "sceneTimeShowsTime": "เวลาเท่านั้น",
+            "sceneTimeShowsClock": "นาฬิกาเท่านั้น"
         },
         "confirmAudit": {
             "scopeLine": "ขอบเขต: {{scope}}"

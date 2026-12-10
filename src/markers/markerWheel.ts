@@ -21,23 +21,11 @@ import { SVG_NS } from '../inquiry/minimap/svgUtils';
 import type { StudioBook } from '../writingStudio/studioModel';
 import { buildStudioWheel, STUDIO_WHEEL_HUB, STUDIO_WHEEL_RIM, wheelAngles } from '../writingStudio/studioWheel';
 
-/** Obsidian's theme colors, in the order markers take them. */
+/** Obsidian's theme colors, in the order markers take them; every marker wears one (Eric, 2026-12-09). */
 const MARKER_HUES = ['purple', 'cyan', 'orange', 'green', 'pink', 'blue', 'yellow', 'red'] as const;
-/** Up to this many markers, each wears its own color; past it, only the selected one does. */
-export const MARKER_HUE_LIMIT = MARKER_HUES.length;
-
 /** The color of the marker numbered `number` (from 1). */
 export function markerHue(number: number): string {
     return `var(--color-${MARKER_HUES[(number - 1) % MARKER_HUES.length]})`;
-}
-
-/**
- * The color a marker's dots and card wear, or null for the quiet gray:
- * every marker has its own color up to MARKER_HUE_LIMIT markers; past it,
- * only the selected one does.
- */
-export function markerColor(number: number, total: number, selected: boolean): string | null {
-    return selected || total <= MARKER_HUE_LIMIT ? markerHue(number) : null;
 }
 
 export interface WheelMarker {
@@ -226,8 +214,7 @@ export function buildMarkerWheel(
         dot.classList.add('ert-marker-wheel-dot');
         dot.classList.toggle('is-selected', marker === selected);
         dot.dataset.markerId = marker.id;
-        const hue = markerColor(marker.number, markers.length, marker === selected);
-        if (hue) dot.style.setProperty('--ert-marker-hue', hue); // SAFE: CSS custom property carrying the marker's theme color to markers.css
+        dot.style.setProperty('--ert-marker-hue', markerHue(marker.number)); // SAFE: CSS custom property carrying the marker's theme color to markers.css
         dots.appendChild(dot);
     }
     svg.appendChild(dots);

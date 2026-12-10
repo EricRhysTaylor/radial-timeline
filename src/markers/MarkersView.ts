@@ -10,7 +10,7 @@ import { isPathInFolderScope } from '../utils/pathScope';
 import { bookChapterContext } from '../utils/timelineChapters';
 import { buildStudioBook, type StudioBook } from '../writingStudio/studioModel';
 import { SVG_NS } from '../inquiry/minimap/svgUtils';
-import { buildMarkerWheel, inBookOrder, markerColor, markerDot, type WheelMarker } from './markerWheel';
+import { buildMarkerWheel, inBookOrder, markerDot, markerHue, type WheelMarker } from './markerWheel';
 import { MarkerStore } from './MarkerStore';
 import { formatMarkerExport, locatePassage, ManuscriptMarker, uniqueScene } from './model';
 import { bookNotes, booksForFile, describeError, MarkerScene, markerScene, proseBody, selectedPassage } from './sceneContext';
@@ -281,7 +281,7 @@ export class MarkersView extends ItemView {
         for (const marker of list) {
             const number = wholeBook ? markers.indexOf(marker) + 1 : undefined;
             this.renderMarker(body, marker, sceneFor(marker.sourceSceneId),
-                marker.linkedSceneId ? sceneFor(marker.linkedSceneId) : undefined, notes, number, markers.length);
+                marker.linkedSceneId ? sceneFor(marker.linkedSceneId) : undefined, notes, number);
         }
         body.scrollTop = priorScroll;
         if (focusedBadge) body.querySelector<HTMLElement>(`button[data-marker-id="${CSS.escape(focusedBadge)}"]`)?.focus({ preventScroll: true });
@@ -381,7 +381,7 @@ export class MarkersView extends ItemView {
 
     private renderMarker(
         parent: HTMLElement, marker: ManuscriptMarker, source: MarkerScene | undefined,
-        linked: MarkerScene | undefined, notes: MarkerScene[], number: number | undefined, total: number,
+        linked: MarkerScene | undefined, notes: MarkerScene[], number: number | undefined,
     ): void {
         const card = parent.createEl('article', { cls: 'ert-marker-entry', attr: { 'data-marker-id': marker.id } });
         const title = card.createDiv({ cls: 'ert-marker-entry-heading' });
@@ -392,8 +392,7 @@ export class MarkersView extends ItemView {
             // Whole book: the marker's numbered circle, as the wheel shows it.
             const selected = marker.id === this.selectedId;
             card.toggleClass('is-selected', selected);
-            const hue = markerColor(number, total, selected);
-            if (hue) card.style.setProperty('--ert-marker-hue', hue); // SAFE: CSS custom property carrying the marker's theme color to markers.css
+            card.style.setProperty('--ert-marker-hue', markerHue(number)); // SAFE: CSS custom property carrying the marker's theme color to markers.css
             const badge = note.createEl('button', {
                 cls: 'ert-marker-number',
                 attr: { type: 'button', 'aria-pressed': String(selected), 'data-marker-id': marker.id },

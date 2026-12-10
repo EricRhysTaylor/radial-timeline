@@ -138,7 +138,7 @@ button.ert-marker-scope[aria-pressed="true"] {
 /* Whole book: the small wheel. Every scene stays the Studio's quiet gray; the
    selected marker's two scenes and the arc between them wear its color
    (--ert-marker-selected-hue, set on the wheel by markerWheel.ts). Each dot and
-   card carries its own --ert-marker-hue (markerColor in markerWheel.ts).
+   card carries its own --ert-marker-hue (markerHue in markerWheel.ts).
    The wheel stays at the top while the list scrolls under it, so a dot and
    its card are both in view. */
 .ert-marker-wheel {

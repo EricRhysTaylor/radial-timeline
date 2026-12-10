@@ -27,13 +27,34 @@ A thin bar runs beside your prose, in both editing and Reading view. Each time p
 *   **Purple**: a time phrase Radial Timeline found.
 *   **Green**: a time phrase you confirmed. Its label shows the time it adds, such as `+30m`.
 *   **Blue, in brackets**: time you entered yourself for a paragraph with no time phrase, such as `[10h]`.
-*   **Orange with a `?`**: a vague phrase ("a few minutes") or a clock time ("3 am") that needs your judgment.
+*   **Orange with a `?`**: a vague phrase ("a few minutes") that needs your judgment.
+*   **Orange with a time**: a clock time Radial Timeline read, such as `6:15a` for "a quarter past six". See [Clock times](#clock-times).
 *   **Backward arrow**: a phrase that looks back in time ("two days earlier"). It never adds time.
 *   **Gray**: a phrase you excluded.
 
 Hover a strip to see a bracket around the paragraph it belongs to. Click it to review that phrase in the Scene Time panel.
 
 Written-out numbers are read in full. "Thirty-one days" counts as 31 days, and "forty-five minutes" as 45 minutes.
+
+<a name="clock-times"></a>
+## Clock times
+
+Radial Timeline reads a time of day in your prose and moves the scene's clock to it. It reads times written in numbers, such as "3 am", and times written in words:
+
+*   "At a quarter past six Ada woke" sets the clock to 6:15.
+*   "It was twenty to seven" sets it to 6:40.
+*   "At half past seven the ferry left" sets it to 7:30.
+
+The mark beside the paragraph shows the time it read, such as `6:15a`.
+
+<p align="center"><img src="images/release-8-10-clock-times.webp" alt="A scene in reading view with its time strip: a quarter past six reads 6:15a, twenty to seven 6:40a, the line of dialogue holds at 6:40a, half past seven 7:30a, the odds line is not read, nine reads 9a and eight reads 8p" width="720"></p>
+<p align="center"><sub>Clock times written in words, with the time each one sets beside its paragraph</sub></p>
+
+*   **Morning or evening**: when the prose doesn't say, the clock takes the next time that hour comes round. After 7:30 in the morning, "at nine" reads 9 a.m. After noon, "by eight" reads 8 p.m.
+*   **Dialogue**: a time someone says leaves the clock where it was. "'Meet me at twenty past nine,' she said" gets a gray mark. If that time does arrive in the scene, click the gray mark and confirm it.
+*   **Odds and scores**: "Ten to one he's lying", "the odds were ten to one" and "they won by five to four" are not read as times.
+
+To check a clock time, click its mark. **Clock reads** shows the time Radial Timeline read. If it's wrong, type the right one, such as `6:15pm`. Then click **Confirm**, and the mark turns green.
 
 ## Checking elapsed time
 
@@ -44,9 +65,10 @@ The panel lists every time phrase in the scene. For each one, choose what it mea
 
 *   **Advance by**: the story moves forward by this much. Give vague phrases a fixed amount, such as "a few minutes" = 30 minutes.
 *   **Elapsed since start**: this much time has passed since the scene began. It resets the running total instead of adding to it.
+*   **Clock reads**: the story clock shows this time of day at this point, such as 6:15 a.m. Radial Timeline picks it for a [clock time](#clock-times).
 *   **Exclude**: the phrase does not move the story forward. Use this for dialogue, plans, memories, or events happening elsewhere.
 
-**Confirm all** accepts every phrase with a clear amount, such as "three hours later", in one step. Vague phrases, clock times, and backward references always wait for you.
+**Confirm all** accepts every phrase with a clear amount, such as "three hours later", in one step. Vague phrases, clock times, and backward references stay as they are until you review each one.
 
 After each confirmed phrase, the panel shows the story clock at that point, so you can see the scene's timeline unfold.
 

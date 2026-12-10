@@ -39,6 +39,7 @@
     *   [Canvas subplot branches](Timetable#canvas-subplot-branches)
 *   [Writing Studio](Writing-Studio)
 *   [Scene Time](Scene-Time)
+*   [Manuscript Markers](Manuscript-Markers)
 *   [Inquiry View](Inquiry)
     *   [Running an Inquiry](Inquiry#running-an-inquiry)
     *   [Inquiry Glyph](Inquiry#inquiry-glyph)

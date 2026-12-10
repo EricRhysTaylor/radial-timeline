@@ -28,6 +28,8 @@ Arrange scenes by act, subplot, and manuscript or chronological order. Hover for
 
 The [Timetable](Timetable) opens beside the timeline as a table, scene panels, or an outline: review scene properties, write sketches, drag notes into the book, promote notes to scenes, map subplots on a Canvas, and turn a Canvas straight into scenes. [Manuscript export](Manuscript-Export) also publishes folders and standalone Markdown files.
 
+[Manuscript Markers](Manuscript-Markers) keep a note on a detail you want to pay off later. Mark a passage as you write, then link it to the scene where it pays off.
+
 ## The 4 Critical Timelines
 Radial Timeline™ captures and visualizes all 4 critical timelines:
 *   **Narrative time**: the sequence you reveal events to readers.

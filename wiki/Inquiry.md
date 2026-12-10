@@ -43,6 +43,20 @@ The Inquiry glyph visualizes both scores as concentric rings, giving you a snaps
 *   **Book** — Analyzes scenes within the active book folder (single manuscript).
 *   **Saga (Σ)** — Analyzes the book profiles included in Inquiry sources for series continuity checks.
 
+<a name="book-menu"></a>
+### Choosing the book
+
+The book button in Inquiry's title bar shows what Inquiry reads. Click it to choose:
+
+*   **Auto · Follow Radial Timeline** — Inquiry reads the book that is active in Radial Timeline. Change the book on the timeline, and Inquiry follows. The button reads **Auto ·** and the book's name.
+*   **A book** — Inquiry stays on that book, whatever the timeline shows. The button reads the book's name.
+*   **Saga** — Inquiry stays on Saga scope. **Saga** is in the menu when you have more than one book.
+
+In a narrow tab the button shows the book's number in place of its name, such as **Book B1**.
+
+<p align="center"><img src="images/release-8-8-inquiry-desktop.webp" alt="Pride and Prejudice in Inquiry, dark theme: the title bar reads Inquiry, Flow, the book button Book B1, Local qwen3-4b and Briefing, and the Bingley Arrives finding sits between the braces" width="640"></p>
+<p align="center"><sub>The book button in the title bar, here on Book B1</sub></p>
+
 ---
 
 <a name="inquiry-glyph"></a>
@@ -77,9 +91,10 @@ Corpus Manager is the in-view scope manager for Inquiry. It lets you control whi
 
 Use Corpus Manager to:
 
-*   switch between **Book** and **Saga** scope
 *   apply in-view corpus overrides
 *   narrow the active material before a single question or Omnibus run
+
+To switch between a book and **Saga**, use the [book button](#book-menu) in the title bar.
 
 Any Corpus Manager overrides applied in the view affect the current Inquiry session and are respected by Omnibus runs.
 
@@ -131,7 +146,7 @@ Inquiry works with all supported AI providers, including Anthropic, OpenAI, Gemi
 ### Single Question
 
 1.  Open the Inquiry view (`Open Inquiry` command or click the Inquiry ribbon icon).
-2.  Select your **scope** (Book or Saga).
+2.  Check the book button in the title bar. Click it to choose another book or **Saga**. See [Choosing the book](#book-menu).
 3.  Hover a **question** inside the desired zone (Setup, Pressure, or Payoff) to preview the prompt and payload details, including the token estimate.
 4.  Click the question's **number badge** to run that single question against your selected AI provider.
 5.  Review findings in the results panel — each finding includes a headline, supporting bullets, a recommended action, and scene citations.
@@ -258,6 +273,8 @@ Inquiry reads the books, YAML classes, and supporting folders you choose, with *
 ---
 
 ## Troubleshooting
+
+When Inquiry is missing something it needs, it shows a **Set up Inquiry** card with the next step. For example, with no AI model set up, the card reads **Connect an AI model** and has an **Open AI settings** button.
 
 If the Inquiry view looks disabled or won't run, work down this list:
 

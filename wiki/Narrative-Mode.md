@@ -20,6 +20,7 @@ Narrative Mode is your primary manuscript-order workspace. It displays all scene
 *   **Scene right-click menu**: Add a scene after the current one, set a chapter marker, change Status, change Publish Stage, or flag it for Pulse — see below.
 *   **Recent moves overlay**: Narrative Mode can show a top-left list of recent committed scene and beat moves. Toggle it in [Settings → Advanced → Configuration](Settings-Advanced#configuration).
 *   **Runtime view**: Click **RT** to see how long each scene runs and the running time of the book in reading order. See [Runtime view](#runtime-view).
+*   **Heatmap**: Click **Heatmap** to color each scene by its Pulse grade. See [Heatmap](#heatmap).
 
 <p align="center"><img src="images/mode-narrative-beats.png" alt="Narrative Mode with Save the Cat beats around the outer ring and the recent moves overlay at top left" width="480"></p>
 <p align="center"><sub>Save the Cat beats around the outer ring, with the recent moves overlay at top left</sub></p>
@@ -65,6 +66,26 @@ While the Runtime view is on, clicks select scenes for comparison; turn it off t
 
 > [!NOTE]
 > Runtime estimates appear in scene hover tooltips when Runtime Estimation is enabled. See [Settings → Runtime estimation](Settings-Core#runtime-estimation) for configuration and [Runtime estimator](Commands#runtime-estimator) for the estimate. With a [Timetable](Timetable) open, the Runtime view adds a **Running time** column.
+
+<a name="heatmap"></a>
+## Heatmap
+
+Heatmap shows where your book is strong and where it needs work, in one look. It colors each scene by the grade it got from [Scene pulse analysis](AI-Pulse-Analysis).
+
+Click **Heatmap** beside **Runtime** in the mode row. Click it again to get your subplot colors back.
+
+*   **Green**: grade A.
+*   **Amber**: grade B.
+*   **Red**: grade C.
+*   **Gray**: a scene with no grade yet.
+*   **White**: a beat note. Beats have no grade.
+
+Each scene's number square takes the same color as its scene.
+
+<p align="center"><img src="images/release-8-8-graded-number-squares.webp" alt="Pride and Prejudice in Narrative mode with Heatmap on, dark theme: the Heatmap chip beside Runtime in the mode row, scenes in green, amber and red by Pulse grade, scenes with no grade in gray, white beat notes, and each number square in its scene's color" width="640"></p>
+<p align="center"><sub>Heatmap on: each scene in the color of its Pulse grade</sub></p>
+
+**Heatmap** appears in Narrative mode.
 
 ## Scene Right-Click Menu
 

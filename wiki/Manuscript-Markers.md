@@ -1,0 +1,75 @@
+Manuscript Markers help you follow through on a detail you notice while you write. An offhand remark may crack the case later. A small promise may give a reunion its weight. Mark the detail while it's fresh and keep writing. When you know where it pays off, link the marker to that scene.
+
+On screen the feature is named **Markers**.
+
+<p align="center"><img src="images/release-8-9-marker-capture.webp" alt="The Markers capture form over a Sherlock Holmes scene, with a selected passage about blood stains and a note to pay it off in the reveal" width="411"></p>
+<p align="center"><sub>Marking a passage: the passage you selected, and one line for what you want to remember</sub></p>
+
+## Capture a marker
+
+1.  Open a scene note and select the passage you want to remember.
+2.  Right-click the selection and choose **Mark selection**.
+3.  Type one line under **What do you want to remember?**
+4.  Press Enter, or click **Save**. You are back at the same spot in your scene.
+
+For a note about the scene as a whole, right-click with nothing selected and choose **Add marker**. The form opens without a passage.
+
+You can also run **Add marker** from the command palette, or click **+** at the top of the Markers sidebar.
+
+**Mark selection** and **Add marker** appear in scene notes, the notes with `Class: Scene`.
+
+## The Markers sidebar
+
+Choose **Open markers** in the editor's right-click menu, or run it from the command palette. The **Markers** sidebar opens on the right, with the book's name at the top.
+
+*   **This scene**: the markers for the scene you have open. A marker shows here when you made it in this scene, and when you linked it to this scene.
+*   **Whole book**: every marker in the book, in manuscript order.
+
+Each marker is a card with your note, the passage you marked, and its **Source** scene.
+
+*   **Open the passage**: click the scene under **Source**. The scene opens at the passage you marked.
+*   **Change the note**: click **⋯** on the card and choose **Edit**.
+*   **Remove it**: click **⋯** on the card and choose **Delete marker**.
+
+With a note open that is not a scene, **This scene** reads "Open a scene to add or see its markers."
+
+<p align="center"><img src="images/release-8-9-markers-light.webp" alt="A Study in Scarlet in the light Markers sidebar, with the blood-test note linked to The Conclusion and Watson's note still unlinked" width="346"> <img src="images/release-8-9-markers-dark.webp" alt="A Study in Scarlet in the dark Markers sidebar, with a solid connector for the linked marker and a dashed connector for the unlinked one" width="346"></p>
+<p align="center"><sub>The Markers sidebar in the light and dark themes: one marker linked to the scene where it pays off, one still open</sub></p>
+
+## Link a marker to the scene where it pays off
+
+1.  Click **Link scene…** on the marker's card.
+2.  Choose a scene from the list. It holds the other scenes of the same book.
+
+The card now shows **Linked** and the scene's name. The marker also appears under **This scene** when you open that scene.
+
+To point the marker at another scene, click **⋯** on the card and choose **Change linked scene**. **Unlink** takes the link away and keeps the marker.
+
+## See your markers on the wheel
+
+In **Whole book**, the sidebar draws your book as a small wheel above the list. Each wedge is a scene, in manuscript order.
+
+*   **Numbered circle**: the scene where you made the marker.
+*   **Dashed circle with the same number**: the scene you linked it to.
+
+Click a marker's number, on its card or on the wheel. Both scenes light up, a line joins them, and the other markers turn gray. You can see how far the detail travels before it pays off. Click the number again to see every marker.
+
+<p align="center"><img src="images/release-8-10-markers-wheel.webp" alt="The Markers sidebar for A Study in Scarlet in Whole book, with marker 1 selected: its circle on scene 1 and its dashed circle on scene 14 are violet, both scenes are lit on the wheel, and the other nineteen markers are gray" width="317"></p>
+<p align="center"><sub>Marker 1 selected in Whole book: made in scene 1, paid off in scene 14</sub></p>
+
+## When you rewrite a marked passage
+
+If you change the words you marked, the card reads **Passage moved or changed.**
+
+1.  Open the source scene and select the new passage.
+2.  Click **Re-anchor to selection** on the card.
+
+The card now quotes the new passage.
+
+## Export your markers
+
+Click **⋯** at the top of the sidebar and choose **Export Markdown**. Radial Timeline writes the book's markers to one note, such as `Radial Timeline/Markers/A Study in Scarlet - Markers.md`.
+
+## Where markers are kept
+
+Radial Timeline saves your markers in the `Radial Timeline/Markers` folder of your vault. Your scene's text and properties stay as you wrote them.

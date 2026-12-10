@@ -75,40 +75,86 @@ Choose **Provider → Local LLM** to use Ollama, LM Studio, or another OpenAI-co
 
 A server on the same machine keeps manuscript text on-device and uses your own hardware. If you configure a network server, manuscript text is sent to that endpoint.
 
+### Setup
+
+**Setup** sits under **Provider** and **Model** in AI Strategy.
+
+*   **Auto**: Radial Timeline finds a local server running on this computer.
+*   **Custom**: you set the server and its address yourself. Choose it when Auto can't find your server. The **Local LLM Configuration** card then appears.
+
 ### Local LLM Configuration
+
+This card shows when **Setup** is **Custom**.
 
 *   **Local server**: Select the runtime behind the Local LLM path — **Ollama**, **LM Studio**, or a generic **OpenAI-Compatible** server.
 *   **Base URL**: Endpoint for the selected server. Defaults differ per runtime — see the setup blocks below.
 *   **Allow unencrypted connections**: Appears when the **Base URL** is a plain `http://` address that isn't this computer, such as Ollama on another machine on your network. Radial Timeline sends plain http only to this computer (`localhost`, `127.0.0.1`, `::1`) unless you turn this on. With it on, your prompts and manuscript text travel unencrypted, so turn it on only for a network you trust, or give the server an `https://` address instead.
-*   **API key (optional)**: For a Local server that asks for a key, such as LocalAI or a server behind an authenticating proxy. Paste the key and press Enter. It is saved in Obsidian's secret storage, never in the plugin's settings file, and sent as `Authorization: Bearer <key>` with every request to this server. **Remove key** deletes it. Leave it empty for a server without a key.
-*   **Manual model ID (fallback)**: Enter a model ID when automatic discovery misses it.
-*   **Structured JSON mode**: Choose server-enforced **Response format** or **Prompt only**. Radial Timeline validates replies in both modes.
-*   **Context window (tokens)**: How many tokens your server holds for the selected model. Local servers don't report this reliably, so Radial Timeline plans for 32,000 until you set it; each model keeps its own value. Match your server's setting. Ollama uses a small window unless you raise `OLLAMA_CONTEXT_LENGTH` or the model's `num_ctx`, and a number above what the server actually uses gets prompts cut off without warning. A larger window lets Gossamer and Inquiry send a manuscript in one pass instead of several.
-*   **Answer limit (tokens)**: The most tokens the model may write in one answer. Leave it empty for 4,000. Reasoning models count their thinking toward this limit, so raise it if answers stop partway. An answer can use at most half of **Context window**.
-*   **Every AI feature runs on a Local model.** Scene pulse analysis, Gossamer and Inquiry all try, whatever the model. A small model may fail at the larger ones. When it does, the run stops and says why, for example that the answer was not the JSON the feature needs. The pills under **Model capabilities** guess how well each feature will go: **Likely to work**, **May struggle** or **Unlikely to work**.
+*   **Manual model ID (fallback)**: Type the model's name when it isn't in the **Model** list.
 
 ### Local LLM Status And Validation
 
-This section is the health check for local AI.
+This card is the health check for local AI.
 
-*   **Load Servers**: Detect available local runtimes.
-*   **Load Models**: Query the selected runtime for installed models.
-*   **Validate Local LLM**: Run connection and capability checks.
-*   The status area reports connection, model availability, validation state, and rough capability strength.
+*   **Status** and **Local server**: whether Radial Timeline reached a server, and which one.
+*   **Capability**: a guess at how each feature will go on the selected model, such as **Gossamer (may struggle)** or **Inquiry (unlikely to work)**.
+*   **Validate Local LLM**: runs the checks again. Click it after you start or change your server.
+
+Every AI feature runs on a Local model. Scene pulse analysis, Gossamer and Inquiry all try, whatever the model. A small model may fail at the larger ones. When it does, the run stops and says why, for example that the answer was not the JSON the feature needs.
+
+<a name="local-llm-advanced"></a>
+### Advanced
+
+Local servers don't report their limits. The **Advanced** card holds the numbers you set to match your server. It sits under **Local LLM Status / Validation**.
+
+The card is folded until you need it. Folded, it shows the numbers in use, such as `32,000 context · 4,000 answer · 10 min`. Click it to open it. It opens by itself when a check fails.
+
+<p align="center"><img src="images/settings-ai-local-advanced.png" alt="The open Advanced card in the dark theme: Context window (tokens) empty for 32,000, Answer limit (tokens) empty for 4,000, Time limit per answer (minutes) set to 10, Structured JSON mode set to Response format, and API key (optional) with no key saved" width="600"></p>
+<p align="center"><sub>The Advanced card, open</sub></p>
+
+*   **Context window (tokens)**: How many tokens your server holds for the selected model. Local servers don't report this reliably, so Radial Timeline plans for 32,000 until you set it; each model keeps its own value. Match your server's setting. Ollama uses a small window unless you raise `OLLAMA_CONTEXT_LENGTH` or the model's `num_ctx`, and a number above what the server actually uses gets prompts cut off without warning. A larger window lets Gossamer and Inquiry send a manuscript in one pass instead of several.
+*   **Answer limit (tokens)**: The most tokens the model may write in one answer. Leave it empty for 4,000. Reasoning models count their thinking toward this limit, so raise it if answers stop partway. An answer can use at most half of **Context window**.
+*   **Time limit per answer (minutes)**: How long Radial Timeline waits for one answer. It starts at 10. Type a whole number from 1 to 60. A large reasoning model can take several minutes, so raise it if a run stops and the message names **Time limit per answer**.
+*   **Structured JSON mode**: Choose server-enforced **Response format** or **Prompt only**. **Response format** is the safest choice, and it can be several times slower. Radial Timeline checks every answer in both modes.
+*   **API key (optional)**: For a Local server that asks for a key, such as LocalAI or a server behind an authenticating proxy. Paste the key and press Enter. It is saved in Obsidian's secret storage, never in the plugin's settings file, and sent as `Authorization: Bearer <key>` with every request to this server. **Remove key** deletes it. Leave it empty for a server without a key.
+
+<a name="recommended-models"></a>
+### Recommended models
+
+**Recommended models** lists models that fit your computer. Download one with Ollama or LM Studio, then choose it under **Local LLM Status / Validation**. The card sits under **Advanced**.
+
+<p align="center"><img src="images/settings-ai-recommended-models.png" alt="The Recommended models card in the dark theme, set to 64 GB: the Developer country tiles China, France, United States and Not recorded all selected, and cards for Gemma 4 31B, Qwen3.8 27B and Muse Glimmer 30B, each with Copy buttons for Ollama and LM Studio search" width="600"></p>
+<p align="center"><sub>Recommended models for a computer with 64 GB of memory</sub></p>
+
+*   **Your computer's memory**: On a Mac with Apple silicon, Radial Timeline reads it for you. On another computer, choose your graphics card's memory. Choose 32, 64, 128, 256 or 512 GB to see the picks for that size.
+*   **The picks**: three models for each memory size. Each card says what the model is good at, about how much memory it needs, its context size, who made it and its license.
+*   **Last tested**: a model Radial Timeline has run shows the month it was last tested. The others read **Untested by Radial Timeline**.
+*   **Copy**: each card has an **Ollama** line, such as `ollama pull gemma4:31b`, and an **LM Studio search** line. Click **Copy** beside one, then paste it into Ollama or LM Studio.
+*   **Model page** and **ModelScope**: links to the model's own pages.
+
+<a name="developer-country"></a>
+#### Developer country
+
+The **Developer country** tiles show models by the country of their developer, and of any model they are built on. Each tile names a country and how many models it has. **Not recorded** holds the models with no country on record.
+
+*   Click a tile to hide that country's models. Click it again to show them.
+*   **Select all** and **Select none** change every tile at once.
+*   The line above the tiles reads **All countries**, or how many are shown, such as **3 of 4 shown**.
+
+When your choice hides the top pick for your memory size, a note says so, and the list shows the next models that fit.
 
 ### Setting Up Ollama
 
 1. Install and run [Ollama](https://ollama.com) on the same machine as Obsidian (or a machine reachable from it).
-2. Pull a model with Ollama's own tooling, then select **Ollama** as the local server.
-3. **Base URL** defaults to `http://localhost:11434/v1`. Leave it as-is for a local install; change the host if Ollama runs elsewhere on your network, then turn on **Allow unencrypted connections** (or use an `https://` address).
-4. Use **Load Models** to confirm Radial Timeline can see your pulled models, then **Validate Local LLM**.
+2. Pull a model with Ollama's own tooling. With **Setup** on **Auto**, Radial Timeline finds Ollama on this computer.
+3. If Ollama runs elsewhere on your network, set **Setup** to **Custom** and select **Ollama** as the local server. **Base URL** defaults to `http://localhost:11434/v1`. Change the host, then turn on **Allow unencrypted connections** (or use an `https://` address).
+4. Check that your pulled model is in the **Model** list, then click **Validate Local LLM**.
 
 ### Setting Up LM Studio
 
 1. Install [LM Studio](https://lmstudio.ai) and download a model inside it.
 2. Start LM Studio's local server (its own UI has a server toggle), then select **LM Studio** as the local server in Radial Timeline.
 3. **Base URL** defaults to `http://localhost:1234/v1`.
-4. Use **Load Models** to confirm the loaded model is visible, then **Validate Local LLM**.
+4. Check that the loaded model is in the **Model** list, then click **Validate Local LLM**.
 
 ### Local LLM Troubleshooting
 
@@ -117,7 +163,7 @@ This section is the health check for local AI.
 | Check | What it means | How to fix |
 | :--- | :--- | :--- |
 | Server unreachable | Radial Timeline could not reach the **Base URL** at all. | Confirm the runtime is running, the port matches (Ollama `11434`, LM Studio `1234`), and no firewall/VPN is blocking localhost traffic. |
-| Model not loaded | The server responded, but the model you selected isn't among the models it reports. | In Ollama, pull the model; in LM Studio, load it in the app. Then re-run **Load Models**. |
+| Model not loaded | The server responded, but the model you selected isn't among the models it reports. | In Ollama, pull the model; in LM Studio, load it in the app. Then click **Validate Local LLM** again. |
 | No structured-output support | The server returned text, but Radial Timeline could not get clean structured JSON out of it — required for Pulse, Gossamer, and Inquiry to parse results. | Try a different, more capable model. Some small or heavily quantized models cannot reliably follow structured-output instructions. |
 | Context too small | The model's context window or output limit is too small for the prompt Radial Timeline needs to send (this shows up as a low capability tier, or as a timeout on basic/structured completion checks). | Choose a model with a larger context window, or reserve Local LLM for lighter tasks (Summary, single-scene work) and use a hosted provider for larger corpus features. |
 
@@ -129,7 +175,7 @@ Pulse sends three scenes together and requires structured JSON results. Choose a
 
 [Import a manuscript](Onboard-Existing-Manuscript) defaults to **Structure only — no AI**, which needs no model or special AI hardware. Choose **AI assisted** explicitly to use an available local or configured cloud engine.
 
-The verified hardware setup is a **Mac Studio M4 Max with 64GB unified memory** running **Qwen3-Next-80B-A3B-Instruct (4-bit)**. Earlier testing also used **Qwen3-30B-A3B-2507 (4-bit)**, with weaker results. Treat these as tested setups and validate your chosen model before importing a manuscript.
+The verified hardware setup is a **Mac Studio M4 Max with 64GB unified memory** running **Qwen3-Next-80B-A3B-Instruct (4-bit)**. Earlier testing also used **Qwen3-30B-A3B-2507 (4-bit)**, with weaker results. Treat these as tested setups and validate your chosen model before importing a manuscript. For models that fit your own computer, see [Recommended models](#recommended-models).
 
 ### Choosing a Provider
 

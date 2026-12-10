@@ -779,7 +779,9 @@ export function cueMarkerLabel(cue: ResolvedCue): string | null {
     }
     const minutes = cue.decision?.action !== 'exclude' && cue.decision ? cue.decision.minutes : cue.suggestedMinutes;
     if (minutes === null) return null;
-    const prefix = cue.decision?.action === 'checkpoint' || (!cue.decision && cue.kind === 'checkpoint') ? '='
-        : cue.kind === 'backward' && !cue.decision ? '−' : '+';
+    // An excluded phrase keeps the sign it was read with: "two days earlier" stays −2d, "ten hours had passed since" stays =10h.
+    const asRead = !cue.decision || cue.decision.action === 'exclude';
+    const prefix = cue.decision?.action === 'checkpoint' || (asRead && cue.kind === 'checkpoint') ? '='
+        : cue.kind === 'backward' && asRead ? '−' : '+';
     return `${prefix}${amountLabel(cue, minutes)}`;
 }

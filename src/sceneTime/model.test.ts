@@ -524,6 +524,22 @@ describe('author controlled elapsed time', () => {
         expect(result.pending).toBe(2);
         expect(cueState(result.cues[0])).toBe('excluded');
     });
+    it('keeps the minus on a backward phrase the author excluded', () => {
+        const scan = scanSceneTime('Two days earlier she would have burned the letter.');
+        const key = scan.cues[0].key;
+        expect(cueMarkerLabel(resolveSceneTime(scan, {}).cues[0])).toBe('−2d');
+        expect(cueMarkerLabel(resolveSceneTime(scan, { [key]: { action: 'exclude', minutes: 0 } }).cues[0])).toBe('−2d');
+        // Confirmed as time passing, it adds.
+        expect(cueMarkerLabel(resolveSceneTime(scan, { [key]: { action: 'add', minutes: 2 * 1440 } }).cues[0])).toBe('+2d');
+    });
+    it('keeps the equals sign on an elapsed-since-start phrase the author excluded', () => {
+        const scan = scanSceneTime('Eight hours had passed since departure.');
+        const key = scan.cues[0].key;
+        expect(cueMarkerLabel(resolveSceneTime(scan, {}).cues[0])).toBe('=8h');
+        expect(cueMarkerLabel(resolveSceneTime(scan, { [key]: { action: 'exclude', minutes: 0 } }).cues[0])).toBe('=8h');
+        // Confirmed as time added, it adds.
+        expect(cueMarkerLabel(resolveSceneTime(scan, { [key]: { action: 'add', minutes: 480 } }).cues[0])).toBe('+8h');
+    });
     it('retains decisions when paragraphs move but invalidates changed context', () => {
         const scan = scanSceneTime(source);
         const decisions = { [scan.cues[0].key]: { action: 'add' as const, minutes: 120 } };

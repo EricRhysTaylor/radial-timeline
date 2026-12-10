@@ -894,6 +894,10 @@ export const es: DeepPartial<TranslationKeys> = {
                 "one": "{{count}} beat",
                 "other": "{{count}} beats"
             },
+            "cue": {
+                "one": "{{count}} señal",
+                "other": "{{count}} señales"
+            },
             "moreBeat": {
                 "one": "{{count}} beat más",
                 "other": "{{count}} beats más"
@@ -2420,9 +2424,8 @@ export const es: DeepPartial<TranslationKeys> = {
         },
         "header": {
             "elapsed": "transcurrido {{total}}",
-            "cues": "{{count}} Señales",
-            "description": "{{elapsed}} confirmado transcurrido; {{count}} Señales no confirmadas. Opcional: haga clic para verificar la hora del cuento transcurrido.",
-            "descriptionProvisional": "{{elapsed}} transcurrido confirmado (~{{estimated}} incluyendo señales no confirmadas); {{count}} Señales no confirmadas. Opcional: haga clic para verificar la hora del cuento transcurrido.",
+            "description": "{{elapsed}} confirmado transcurrido; señales no confirmadas: {{count}}. Opcional: haga clic para verificar la hora del cuento transcurrido.",
+            "descriptionProvisional": "{{elapsed}} transcurrido confirmado (~{{estimated}} incluyendo señales no confirmadas); señales no confirmadas: {{count}}. Opcional: haga clic para verificar la hora del cuento transcurrido.",
             "reviewTiming": "Revisar el tiempo",
             "checkTiming": "Comprobar el tiempo",
             "overDuration": "Las señales de tiempo no confirmadas pasan más allá de la duración {{duration}} declarada."

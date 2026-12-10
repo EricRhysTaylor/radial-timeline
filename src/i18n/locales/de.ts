@@ -909,6 +909,10 @@ export const de: DeepPartial<TranslationKeys> = {
                 one: '{{count}} Beat',
                 other: '{{count}} Beats',
             },
+            cue: {
+                one: '{{count}} Hinweis',
+                other: '{{count}} Hinweise',
+            },
             moreBeat: {
                 one: '{{count}} weiterer Beat',
                 other: '{{count}} weitere Beats',
@@ -2412,9 +2416,8 @@ export const de: DeepPartial<TranslationKeys> = {
         },
         header: {
             elapsed: 'Verstrichen {{total}}',
-            cues: '{{count}} Hinweise',
-            description: '{{elapsed}} bestätigt verstrichen; {{count}} unbestätigte Hinweise. Optional: Klicken, um die verstrichene Erzählzeit zu prüfen.',
-            descriptionProvisional: '{{elapsed}} bestätigt verstrichen (~{{estimated}} einschließlich unbestätigter Hinweise); {{count}} unbestätigte Hinweise. Optional: Klicken, um die verstrichene Erzählzeit zu prüfen.',
+            description: '{{elapsed}} bestätigt verstrichen; unbestätigte Hinweise: {{count}}. Optional: Klicken, um die verstrichene Erzählzeit zu prüfen.',
+            descriptionProvisional: '{{elapsed}} bestätigt verstrichen (~{{estimated}} einschließlich unbestätigter Hinweise); unbestätigte Hinweise: {{count}}. Optional: Klicken, um die verstrichene Erzählzeit zu prüfen.',
             reviewTiming: 'Zeitablauf überprüfen',
             checkTiming: 'Zeitablauf prüfen',
             overDuration: 'Unbestätigte Zeithinweise gehen über die angegebene Dauer von {{duration}} hinaus.',

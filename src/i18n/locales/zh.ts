@@ -911,6 +911,10 @@ export const zh: DeepPartial<TranslationKeys> = {
                 one: '{{count}} 个节拍',
                 other: '{{count}} 个节拍',
             },
+            cue: {
+                one: '{{count}} 条线索',
+                other: '{{count}} 条线索',
+            },
             moreBeat: {
                 one: '另有 {{count}} 个节拍',
                 other: '另有 {{count}} 个节拍',
@@ -2414,7 +2418,6 @@ export const zh: DeepPartial<TranslationKeys> = {
         },
         header: {
             elapsed: '经过 {{total}}',
-            cues: '{{count}} 条线索',
             description: '已确认经过 {{elapsed}}；{{count}} 条未确认线索。可选：点击检查故事中的经过时间。',
             descriptionProvisional: '已确认经过 {{elapsed}}（含未确认线索 ~{{estimated}}）；{{count}} 条未确认线索。可选：点击检查故事中的经过时间。',
             reviewTiming: '需复核时间',

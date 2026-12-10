@@ -1099,6 +1099,7 @@ export const en = {
             bookWaiting: { one: '{{count}} book waiting', other: '{{count}} books waiting' },
             session: { one: '{{count}} session', other: '{{count}} sessions' },
             beat: { one: '{{count}} beat', other: '{{count}} beats' },
+            cue: { one: '{{count}} cue', other: '{{count}} cues' },
             moreBeat: { one: '{{count}} more beat', other: '{{count}} more beats' },
             aiCitation: { one: '{{count}} AI citation', other: '{{count}} AI citations' },
             beatNote: { one: '{{count}} beat note', other: '{{count}} beat notes' },
@@ -2513,9 +2514,9 @@ export const en = {
         header: {
             elapsed: 'Elapsed {{total}}',
             writtenTo: 'Written to {{clock}}',
-            cues: '{{count}} cues',
-            description: '{{elapsed}} confirmed elapsed; {{count}} unconfirmed cues. Optional: click to check elapsed story time.',
-            descriptionProvisional: '{{elapsed}} confirmed elapsed (~{{estimated}} including unconfirmed cues); {{count}} unconfirmed cues. Optional: click to check elapsed story time.',
+            // "unconfirmed cues: 1" reads right for one and for many.
+            description: '{{elapsed}} confirmed elapsed; unconfirmed cues: {{count}}. Optional: click to check elapsed story time.',
+            descriptionProvisional: '{{elapsed}} confirmed elapsed (~{{estimated}} including unconfirmed cues); unconfirmed cues: {{count}}. Optional: click to check elapsed story time.',
             reviewTiming: 'Review timing',
             checkTiming: 'Check timing',
             overDuration: 'Unconfirmed time cues run past the declared {{duration}} duration.',

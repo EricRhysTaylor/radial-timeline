@@ -894,6 +894,10 @@ export const th: DeepPartial<TranslationKeys> = {
                 "one": "{{count}} บีทเรื่อง",
                 "other": "{{count}} บีทเรื่อง"
             },
+            "cue": {
+                "one": "{{count}} คิว",
+                "other": "{{count}} คิว"
+            },
             "moreBeat": {
                 "one": "{{count}} บีทเรื่องเพิ่มเติม",
                 "other": "{{count}} บีทเรื่องเพิ่มเติม"
@@ -2420,7 +2424,6 @@ export const th: DeepPartial<TranslationKeys> = {
         },
         "header": {
             "elapsed": "ผ่านไปแล้ว {{total}}",
-            "cues": "{{count}} คิว",
             "description": "{{elapsed}} ยืนยันผ่านไปแล้ว {{count}} ตัวชี้นำที่ไม่ได้รับการยืนยัน ทางเลือก: คลิกเพื่อตรวจสอบเวลาเรื่องราวที่ผ่านไป",
             "descriptionProvisional": "{{elapsed}} ยืนยันผ่านไปแล้ว (~{{estimated}} รวมถึงตัวชี้นำที่ไม่ได้รับการยืนยัน); {{count}} ตัวชี้นำที่ไม่ได้รับการยืนยัน ทางเลือก: คลิกเพื่อตรวจสอบเวลาเรื่องราวที่ผ่านไป",
             "reviewTiming": "ทบทวนจังหวะเวลา",

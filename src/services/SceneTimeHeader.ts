@@ -5,8 +5,18 @@ import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils
 import { sceneTimeLabel } from '../utils/sceneTimeLabel';
 import type { SceneTimeService } from '../sceneTime/SceneTimeService';
 import { SceneTimeModal } from '../sceneTime/SceneTimeModal';
-import { elapsedLabel } from '../sceneTime/model';
-import { t } from '../i18n';
+import { elapsedLabel, type SceneTimeSnapshot } from '../sceneTime/model';
+import { t, tCount } from '../i18n';
+
+/** The title bar's elapsed part, after the When and Duration: "Elapsed ~4h 20m · Written to ~10:30p · 5 cues". */
+export function elapsedSummary(snapshot: SceneTimeSnapshot): string {
+    const provisional = snapshot.estimated !== snapshot.elapsed;
+    const total = provisional ? `~${elapsedLabel(snapshot.estimated)}` : snapshot.confirmed ? elapsedLabel(snapshot.elapsed) : '—';
+    // Where the prose has reached on the story clock, once it differs from the start.
+    const { endLabel, endEstimated, startLabel } = snapshot.clock;
+    const writtenTo = endLabel && endLabel !== startLabel ? ` · ${t('sceneTime.header.writtenTo', { clock: `${endEstimated ? '~' : ''}${endLabel}` })}` : '';
+    return `${t('sceneTime.header.elapsed', { total })}${writtenTo}${snapshot.pending ? ` · ${tCount('cue', snapshot.pending)}` : ''}`;
+}
 
 /** Owns only the timing badges inserted into open markdown view headers. */
 export class SceneTimeHeader extends Component {
@@ -63,11 +73,7 @@ export class SceneTimeHeader extends Component {
             const snapshot = view.file && this.timing.snapshot(view.file, view.getViewData());
             if (snapshot) {
                 const provisional = snapshot.estimated !== snapshot.elapsed;
-                const total = provisional ? `~${elapsedLabel(snapshot.estimated)}` : snapshot.confirmed ? elapsedLabel(snapshot.elapsed) : '—';
-                // Where the prose has reached on the story clock, once it differs from the start.
-                const { endLabel, endEstimated, startLabel } = snapshot.clock;
-                const writtenTo = endLabel && endLabel !== startLabel ? ` · ${t('sceneTime.header.writtenTo', { clock: `${endEstimated ? '~' : ''}${endLabel}` })}` : '';
-                label.text += ` · ${t('sceneTime.header.elapsed', { total })}${writtenTo}${snapshot.pending ? ` · ${t('sceneTime.header.cues', { count: snapshot.pending })}` : ''}`;
+                label.text += ` · ${elapsedSummary(snapshot)}`;
                 label.description += ` · ${t(provisional ? 'sceneTime.header.descriptionProvisional' : 'sceneTime.header.description',
                     { elapsed: elapsedLabel(snapshot.elapsed), estimated: elapsedLabel(snapshot.estimated), count: snapshot.pending })}`;
                 // Same leeway as the cue bar's duration line: red once confirmed time runs over, yellow while it rests on unconfirmed cues.

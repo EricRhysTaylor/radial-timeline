@@ -909,6 +909,10 @@ export const ko: DeepPartial<TranslationKeys> = {
                 one: '비트 {{count}}개',
                 other: '비트 {{count}}개',
             },
+            cue: {
+                one: '단서 {{count}}개',
+                other: '단서 {{count}}개',
+            },
             moreBeat: {
                 one: '추가 비트 {{count}}개',
                 other: '추가 비트 {{count}}개',
@@ -2412,7 +2416,6 @@ export const ko: DeepPartial<TranslationKeys> = {
         },
         header: {
             elapsed: '경과 {{total}}',
-            cues: '단서 {{count}}개',
             description: '확정된 경과 시간 {{elapsed}}, 미확정 단서 {{count}}개. 선택 사항: 클릭하여 이야기 속 경과 시간을 점검하세요.',
             descriptionProvisional: '확정된 경과 시간 {{elapsed}}(미확정 단서 포함 ~{{estimated}}), 미확정 단서 {{count}}개. 선택 사항: 클릭하여 이야기 속 경과 시간을 점검하세요.',
             reviewTiming: '시간 검토 필요',

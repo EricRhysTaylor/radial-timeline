@@ -910,6 +910,10 @@ export const ja: DeepPartial<TranslationKeys> = {
                 one: '{{count}} ビート',
                 other: '{{count}} ビート',
             },
+            cue: {
+                one: 'キュー {{count}} 件',
+                other: 'キュー {{count}} 件',
+            },
             moreBeat: {
                 one: 'さらに {{count}} ビート',
                 other: 'さらに {{count}} ビート',
@@ -2413,7 +2417,6 @@ export const ja: DeepPartial<TranslationKeys> = {
         },
         header: {
             elapsed: '経過 {{total}}',
-            cues: 'キュー {{count}} 件',
             description: '確定済みの経過時間 {{elapsed}}。未確定のキュー {{count}} 件。任意: クリックして物語内の経過時間を確認できます。',
             descriptionProvisional: '確定済みの経過時間 {{elapsed}}（未確定のキューを含めて ~{{estimated}}）。未確定のキュー {{count}} 件。任意: クリックして物語内の経過時間を確認できます。',
             reviewTiming: '時間を見直す',

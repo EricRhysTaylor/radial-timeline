@@ -894,6 +894,10 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "one": "{{count}} nhịp",
                 "other": "{{count}} nhịp"
             },
+            "cue": {
+                "one": "{{count}} tín hiệu",
+                "other": "{{count}} tín hiệu"
+            },
             "moreBeat": {
                 "one": "{{count}} nhịp nữa",
                 "other": "{{count}} nhịp nữa"
@@ -2420,7 +2424,6 @@ export const vi: DeepPartial<TranslationKeys> = {
         },
         "header": {
             "elapsed": "{{total}} đã trôi qua",
-            "cues": "{{count}} tín hiệu",
             "description": "{{elapsed}} xác nhận đã trôi qua; {{count}} tín hiệu chưa được xác nhận. Tùy chọn: Nhấp để kiểm tra thời gian câu chuyện đã trôi qua.",
             "descriptionProvisional": "{{elapsed}} đã được xác nhận đã trôi qua (~ {{estimated}} bao gồm các tín hiệu chưa được xác nhận); {{count}} tín hiệu chưa được xác nhận. Tùy chọn: Nhấp để kiểm tra thời gian câu chuyện đã trôi qua.",
             "reviewTiming": "Thời gian xem xét",

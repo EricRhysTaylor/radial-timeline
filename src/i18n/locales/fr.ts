@@ -894,6 +894,10 @@ export const fr: DeepPartial<TranslationKeys> = {
                 "one": "{{count}} beat",
                 "other": "{{count}} beats"
             },
+            "cue": {
+                "one": "{{count}} indice",
+                "other": "{{count}} indices"
+            },
             "moreBeat": {
                 "one": "{{count}} autre beat",
                 "other": "{{count}} autres beats"
@@ -2420,9 +2424,8 @@ export const fr: DeepPartial<TranslationKeys> = {
         },
         "header": {
             "elapsed": "écoulé {{total}}",
-            "cues": "{{count}} Indices",
-            "description": "{{elapsed}} Confirmé écoulé ; {{count}} Indices non confirmés. Facultatif : cliquez pour vérifier l'heure de l'histoire écoulée.",
-            "descriptionProvisional": "{{elapsed}} confirmé écoulé (~{{estimated}} y compris les signaux non confirmés) ; {{count}} Indices non confirmés. Facultatif : cliquez pour vérifier l'heure de l'histoire écoulée.",
+            "description": "{{elapsed}} Confirmé écoulé ; indices non confirmés : {{count}}. Facultatif : cliquez pour vérifier l'heure de l'histoire écoulée.",
+            "descriptionProvisional": "{{elapsed}} confirmé écoulé (~{{estimated}} y compris les signaux non confirmés) ; indices non confirmés : {{count}}. Facultatif : cliquez pour vérifier l'heure de l'histoire écoulée.",
             "reviewTiming": "Revoir le moment",
             "checkTiming": "Vérifier le temps",
             "overDuration": "Les signaux de temps non confirmés dépassent la durée déclarée {{duration}}."

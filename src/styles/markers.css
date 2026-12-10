@@ -131,6 +131,119 @@ button.ert-marker-scope[aria-pressed="true"] {
     background: color-mix(in srgb, var(--ert-marker-edge) 6%, var(--background-primary));
 }
 
+.ert-marker-entry.is-selected {
+    --ert-marker-edge: var(--ert-marker-hue);
+}
+
+/* Whole book: the small wheel. Every scene stays the Studio's quiet gray; the
+   selected marker's two scenes and the arc between them wear its color
+   (--ert-marker-selected-hue, set on the wheel by markerWheel.ts). Each dot and
+   card carries its own --ert-marker-hue (markerColor in markerWheel.ts).
+   The wheel stays at the top while the list scrolls under it, so a dot and
+   its card are both in view. */
+.ert-marker-wheel {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0 calc(-1 * var(--size-4-4));
+    padding: var(--size-4-3) var(--size-4-4) var(--size-4-2);
+    background: var(--background-primary);
+}
+
+.mod-sidedock .ert-marker-wheel {
+    background: var(--background-secondary);
+}
+
+/* At most 240px, and less on a short window, so the list keeps room below it. */
+.ert-marker-wheel-svg {
+    --ert-marker-wheel-size: min(240px, 30vh);
+    display: block;
+    width: 100%;
+    max-width: var(--ert-marker-wheel-size);
+    height: auto;
+    margin: 0 auto;
+}
+
+/* A card scrolled into view stops below the wheel, not under it. */
+.ert-marker-sidebar:has(.ert-marker-wheel) .ert-marker-entry {
+    scroll-margin-top: calc(min(240px, 30vh) + var(--size-4-8));
+}
+
+.ert-marker-wheel-svg .ert-studio-wedge {
+    cursor: default;
+}
+
+.ert-marker-wheel-svg .ert-studio-wedge.has-marker {
+    cursor: pointer;
+}
+
+.ert-marker-wheel-svg .ert-studio-wedge.is-marker-end {
+    fill: var(--ert-marker-selected-hue);
+}
+
+.ert-marker-wheel-dot {
+    cursor: pointer;
+}
+
+.ert-marker-wheel-dot circle {
+    fill: color-mix(in srgb, var(--ert-marker-hue, var(--text-muted)) 30%, var(--background-primary));
+    stroke: var(--ert-marker-hue, var(--text-muted));
+    stroke-width: 1.2;
+}
+
+.ert-marker-wheel-dot.is-selected circle {
+    fill: color-mix(in srgb, var(--ert-marker-hue) 55%, var(--background-primary));
+    stroke-width: 2;
+}
+
+.ert-marker-wheel-dot text {
+    fill: var(--text-normal);
+    font-family: var(--font-interface);
+    font-size: 8px;
+    font-weight: var(--font-semibold);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+.ert-marker-wheel-arc {
+    fill: none;
+    stroke: var(--ert-marker-selected-hue);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    pointer-events: none;
+}
+
+.ert-marker-wheel-linked {
+    fill: var(--background-primary);
+    stroke: var(--ert-marker-selected-hue);
+    stroke-width: 2;
+    pointer-events: none;
+}
+
+button.ert-marker-number {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    min-inline-size: 1.6em;
+    block-size: 1.6em;
+    margin-block-start: 0.05em;
+    padding: 0 0.35em;
+    border: 1.5px solid var(--ert-marker-hue, var(--text-muted));
+    border-radius: 999px;
+    box-shadow: none;
+    background: color-mix(in srgb, var(--ert-marker-hue, var(--text-muted)) 30%, var(--background-primary));
+    color: var(--text-normal);
+    font-size: var(--font-ui-smaller);
+    font-weight: var(--font-semibold);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+button.ert-marker-number[aria-pressed="true"] {
+    border-width: 2px;
+    background: color-mix(in srgb, var(--ert-marker-hue) 55%, var(--background-primary));
+}
+
 .theme-light .ert-marker-entry {
     --ert-marker-link-ink: color-mix(in srgb, var(--link-color) 82%, var(--text-normal));
     --ert-marker-link-hover-ink: color-mix(in srgb, var(--link-color-hover) 82%, var(--text-normal));

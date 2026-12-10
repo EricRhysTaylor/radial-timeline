@@ -36,13 +36,17 @@ import { TimelineMode } from '../modes/ModeDefinition';
 import type { StudioBook } from './studioModel';
 
 const VIEW_R = 100;
+/** The wheel's outer edge (the chapter band's rim), in viewBox units. */
+export const STUDIO_WHEEL_RIM = 99;
+/** The hub's radius: the rings start outside it. */
+export const STUDIO_WHEEL_HUB = 30;
 /** The chapter band, around the rim. */
-const CHAPTER_OUTER_R = 99;
+const CHAPTER_OUTER_R = STUDIO_WHEEL_RIM;
 const CHAPTER_INNER_R = 95.5;
 /** The scenes' outer edge: inside the chapter band when the book has chapters. */
 const SCENES_R_WITH_CHAPTERS = 93.5;
 const SCENES_R_WITHOUT_CHAPTERS = 98;
-const CENTER_R = 30;
+const CENTER_R = STUDIO_WHEEL_HUB;
 const RING_GAP = 1.2;
 /** The space between two chapter arcs, in radians. */
 const CHAPTER_GAP = 0.03;

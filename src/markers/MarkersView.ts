@@ -7,6 +7,9 @@ import { getActiveBook } from '../utils/books';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { openOrRevealFile, revealHighlight, type OpenMatchHighlight } from '../utils/fileUtils';
 import { isPathInFolderScope } from '../utils/pathScope';
+import { bookChapterContext } from '../utils/timelineChapters';
+import { buildStudioBook, type StudioBook } from '../writingStudio/studioModel';
+import { buildMarkerWheel, inBookOrder, markerColor, type WheelMarker } from './markerWheel';
 import { MarkerStore } from './MarkerStore';
 import { formatMarkerExport, locatePassage, ManuscriptMarker, uniqueScene } from './model';
 import { bookNotes, booksForFile, describeError, MarkerScene, markerScene, proseBody, selectedPassage } from './sceneContext';
@@ -101,6 +104,13 @@ export class MarkersView extends ItemView {
     private showingRecovery = false;
     private dispose: (() => void) | undefined;
     private timer: number | undefined;
+    /** The book in manuscript order, as the timeline and Writing Studio read it. */
+    private model: { folder: string; book: StudioBook } | null = null;
+    private loadToken = 0;
+    /** The book whose scenes failed to load, so the notice shows once, not on every save. */
+    private failedFolder: string | null = null;
+    /** The marker lit on the wheel, by ID. */
+    private selectedId: string | null = null;
 
     constructor(
         leaf: WorkspaceLeaf, private plugin: RadialTimelinePlugin, private store: MarkerStore,
@@ -125,7 +135,7 @@ export class MarkersView extends ItemView {
         }));
         this.registerEvent(this.app.vault.on('delete', file => this.refreshIfRelevant(file.path)));
         this.lastFile = this.app.workspace.getActiveFile();
-        this.render();
+        await this.reload();
     }
 
     async onClose(): Promise<void> {
@@ -155,7 +165,37 @@ export class MarkersView extends ItemView {
 
     refresh(): void {
         window.clearTimeout(this.timer);
-        this.timer = window.setTimeout(() => this.render(), 80);
+        this.timer = window.setTimeout(() => { void this.reload(); }, 80);
+    }
+
+    /** Read the book's scenes in manuscript order, then draw. */
+    private async reload(): Promise<void> {
+        const token = ++this.loadToken;
+        const book = this.book;
+        let model: MarkersView['model'] = null;
+        if (book?.sourceFolder) {
+            const folder = normalizePath(book.sourceFolder);
+            try {
+                const items = await this.plugin.getSceneData({ sourcePath: book.sourceFolder });
+                model = { folder, book: buildStudioBook(items, bookChapterContext(book)) };
+                if (token === this.loadToken) this.failedFolder = null;
+            } catch (error) {
+                if (token === this.loadToken && this.failedFolder !== folder) new Notice(describeError(error));
+                if (token === this.loadToken) this.failedFolder = folder;
+            }
+        }
+        if (token !== this.loadToken) return;
+        this.model = model;
+        this.render();
+    }
+
+    private select(id: string | null, focusBadge: boolean): void {
+        this.selectedId = id;
+        this.render();
+        if (!id) return;
+        const selector = `[data-marker-id="${CSS.escape(id)}"]`;
+        this.contentEl.querySelector<HTMLElement>(`article${selector}`)?.scrollIntoView({ block: 'nearest' });
+        if (focusBadge) this.contentEl.querySelector<HTMLElement>(`button${selector}`)?.focus({ preventScroll: true });
     }
 
     private perform(promise: Promise<unknown>): void {
@@ -165,6 +205,10 @@ export class MarkersView extends ItemView {
     private render(): void {
         const body = this.contentEl;
         const priorScroll = body.scrollTop;
+        // A refresh rebuilds the pane: keep keyboard focus on the marker number it was on.
+        const focused = body.ownerDocument.activeElement;
+        const focusedBadge = focused && body.contains(focused) && focused.matches('button.ert-marker-number')
+            ? focused.getAttribute('data-marker-id') : null;
         body.empty();
         body.addClass('ert-marker-sidebar');
         const book = this.book;
@@ -173,17 +217,26 @@ export class MarkersView extends ItemView {
         const notes = folder ? bookNotes(this.plugin, folder) : [];
         const currentNote = notes.find(scene => scene.file === current);
         const currentId = currentNote?.id && uniqueScene(notes, currentNote.id) ? currentNote.id : undefined;
-        const markers = this.store.list().filter(marker => marker.bookFolder === folder);
-        const rank = new Map(notes.filter(note => note.kind === 'Scene').map((note, index) => [note.file, index]));
+        // Manuscript order is the timeline's, never the file names'.
+        const model = this.model?.folder === folder ? this.model.book : null;
+        const placed = new Map(model ? model.scenes.map(scene => [scene.path, scene.index]) : []);
         const sceneFor = (id: string): MarkerScene | undefined => {
             const scene = uniqueScene(notes, id);
             return scene?.kind === 'Scene' || scene?.kind === 'Sketch' ? scene : undefined;
         };
-        const order = (marker: ManuscriptMarker) => {
-            const scene = sceneFor(marker.sourceSceneId);
-            return scene ? (rank.get(scene.file) ?? notes.length) : notes.length + 1;
+        const indexOf = (id: string | null | undefined): number | undefined => {
+            const scene = id ? sceneFor(id) : undefined;
+            return scene ? placed.get(scene.file.path) : undefined;
         };
-        markers.sort((a, b) => order(a) - order(b) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+        const markers = inBookOrder(this.store.list().filter(marker => marker.bookFolder === folder),
+            id => sceneFor(id) ? (indexOf(id) ?? 'unplaced') : 'missing', placed.size);
+        if (this.selectedId && !markers.some(marker => marker.id === this.selectedId)) this.selectedId = null;
+        const wheelMarkers: WheelMarker[] = markers.map((marker, position) => ({
+            id: marker.id,
+            number: position + 1,
+            source: indexOf(marker.sourceSceneId) ?? null,
+            linked: indexOf(marker.linkedSceneId) ?? null,
+        }));
 
         const header = body.createEl('header', { cls: 'ert-marker-header' });
         const title = header.createDiv({ cls: 'ert-marker-heading' });
@@ -220,11 +273,41 @@ export class MarkersView extends ItemView {
             control.setAttribute('aria-pressed', String(scope === this.filter));
         }
 
-        const list = this.filter === 'book' ? markers : markers.filter(marker => marker.sourceSceneId === currentId || marker.linkedSceneId === currentId);
+        const wholeBook = this.filter === 'book';
+        if (wholeBook && model && model.scenes.length && markers.length) this.renderWheel(body, model, wheelMarkers, book?.title ?? '');
+        const list = wholeBook ? markers : markers.filter(marker => marker.sourceSceneId === currentId || marker.linkedSceneId === currentId);
         if (!list.length) body.createEl('p', { text: t(this.filter === 'scene' && !currentId ? 'markers.openScene' : 'markers.empty'), cls: 'ert-marker-muted' });
-        for (const marker of list) this.renderMarker(body, marker, sceneFor(marker.sourceSceneId),
-            marker.linkedSceneId ? sceneFor(marker.linkedSceneId) : undefined, notes);
+        for (const marker of list) {
+            const number = wholeBook ? markers.indexOf(marker) + 1 : undefined;
+            this.renderMarker(body, marker, sceneFor(marker.sourceSceneId),
+                marker.linkedSceneId ? sceneFor(marker.linkedSceneId) : undefined, notes, number, markers.length);
+        }
         body.scrollTop = priorScroll;
+        if (focusedBadge) body.querySelector<HTMLElement>(`button[data-marker-id="${CSS.escape(focusedBadge)}"]`)?.focus({ preventScroll: true });
+    }
+
+    private renderWheel(parent: HTMLElement, book: StudioBook, markers: WheelMarker[], title: string): void {
+        const host = parent.createDiv({ cls: 'ert-marker-wheel' });
+        const svg = buildMarkerWheel(parent.ownerDocument, book, markers, this.selectedId);
+        svg.setAttribute('role', 'img');
+        setAccessibleLabel(svg, t('markers.wheelLabel', { book: title }));
+        host.appendChild(svg);
+        svg.addEventListener('click', event => {
+            const target = event.target as Element;
+            const dot = target.closest<SVGGElement>('.ert-marker-wheel-dot');
+            if (dot?.dataset.markerId) {
+                this.select(dot.dataset.markerId, false);
+                return;
+            }
+            const wedge = target.closest<SVGPathElement>('.ert-studio-wedge');
+            if (!wedge) return;
+            // A scene with several markers: each click moves to the next one.
+            const index = Number(wedge.dataset.sceneIndex);
+            const here = markers.filter(marker => marker.source === index || marker.linked === index);
+            if (!here.length) return;
+            const at = here.findIndex(marker => marker.id === this.selectedId);
+            this.select(here[(at + 1) % here.length].id, false);
+        });
     }
 
     private renderRecovery(parent: HTMLElement, folder: string): void {
@@ -297,12 +380,28 @@ export class MarkersView extends ItemView {
 
     private renderMarker(
         parent: HTMLElement, marker: ManuscriptMarker, source: MarkerScene | undefined,
-        linked: MarkerScene | undefined, notes: MarkerScene[],
+        linked: MarkerScene | undefined, notes: MarkerScene[], number: number | undefined, total: number,
     ): void {
-        const card = parent.createEl('article', { cls: 'ert-marker-entry' });
+        const card = parent.createEl('article', { cls: 'ert-marker-entry', attr: { 'data-marker-id': marker.id } });
         const title = card.createDiv({ cls: 'ert-marker-entry-heading' });
         const note = title.createEl('h3', { cls: 'ert-marker-note' });
-        markerGlyph(note, 'bookmark');
+        if (number === undefined) {
+            markerGlyph(note, 'bookmark');
+        } else {
+            // Whole book: the marker's number, as its dot on the wheel shows it.
+            const selected = marker.id === this.selectedId;
+            card.toggleClass('is-selected', selected);
+            const hue = markerColor(number, total, selected);
+            if (hue) card.style.setProperty('--ert-marker-hue', hue); // SAFE: CSS custom property carrying the marker's theme color to markers.css
+            const badge = note.createEl('button', {
+                cls: 'ert-marker-number', text: String(number),
+                attr: { type: 'button', 'aria-pressed': String(selected), 'data-marker-id': marker.id },
+            });
+            const label = t('markers.showOnWheel', { number: String(number) });
+            setAccessibleLabel(badge, label);
+            setTooltip(badge, label);
+            badge.onClickEvent(() => this.select(selected ? null : marker.id, true));
+        }
         note.createSpan({ text: marker.note });
         if (marker.anchor) card.createEl('blockquote', { text: marker.anchor.excerpt, cls: 'ert-marker-quote' });
 

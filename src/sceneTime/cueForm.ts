@@ -45,7 +45,7 @@ export function renderCueForm(parent: HTMLElement, service: SceneTimeService, fi
         const setsClock = cue.decision?.action === 'clock';
         row.addClass('is-entry-only');
         row.createEl('label', { cls: 'ert-time-form__label', text: setsClock ? t('sceneTime.modal.actionClock') : t('sceneTime.modal.manualName'), attr: { for: entryId } });
-        let typed = setsClock ? clockOfDay(cue.decision?.minutes ?? 0) : amountText(cue.decision?.minutes ?? 0);
+        let typed = setsClock ? clockOfDay(cue.decision?.minutes ?? 0) : amountText(cue.decision?.minutes ?? 0); // SAFE: a cue the author has not set yet opens at zero
         entryField(row, entryId, typed, value => { typed = value; });
         const saveButton = new ButtonComponent(actions).setButtonText(t('common.save')).setCta().setDisabled(blocked);
         saveButton.onClick(async () => {

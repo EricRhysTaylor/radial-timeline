@@ -319,7 +319,7 @@ export class WritingStudioView extends ItemView {
         if (win) {
             let width = 0;
             const observer = new win.ResizeObserver(entries => {
-                const next = Math.round(entries[0]?.contentRect.width ?? 0);
+                const next = Math.round(entries[0]?.contentRect.width ?? 0); // SAFE: no resize entry means no width to measure yet
                 if (next !== width) { width = next; this.redrawTimeStrips(); }
             });
             observer.observe(this.contentEl);
@@ -675,7 +675,7 @@ export class WritingStudioView extends ItemView {
         for (const child of Array.from(entry.prose.children)) {
             if (!child.instanceOf(HTMLElement) || child === entry.strip) continue;
             if (child.matches('hr') || child.querySelector(':scope > hr')) { afterRule = true; continue; }
-            const text = child.textContent?.trim() ?? '';
+            const text = child.textContent?.trim() ?? ''; // SAFE: an element with no text reads as empty
             if (!text) continue;
             const heading = child.matches('h1, h2, h3, h4, h5, h6') || !!child.querySelector(':scope > :is(h1, h2, h3, h4, h5, h6)');
             blocks.push({ el: child, kind: heading ? 'break' : paragraphMarkKind(text, afterRule) });

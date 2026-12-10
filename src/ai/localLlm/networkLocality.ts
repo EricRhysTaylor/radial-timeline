@@ -81,7 +81,7 @@ function hostOf(url: string): string | null {
     let hostname: string;
     try {
         hostname = new URL(url.trim()).hostname.toLowerCase();
-    } catch {
+    } catch { // SAFE: a URL that does not parse has no host; callers treat null as not local
         return null;
     }
     const host = hostname.replace(/^\[|\]$/g, '').replace(/%.*$/, '').replace(/\.$/, '');

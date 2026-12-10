@@ -414,7 +414,7 @@ export const BUILTIN_MODELS: ModelInfo[] = [
         //     thinkingConfig. maxOutputTokens caps thinking + answer together.
         // No releasedAt: Gemini 4 Hydrogen stays the Google latest-stable
         // default (the depth lane is an explicit pick, as 3.1 Pro was).
-        // Launch pricing through 2026-11-30; see pricing.json.
+        // Standard pricing since 2026-12-01 (the launch price ended); see pricing.json.
         provider: 'google',
         id: 'gemini-4-carbon',
         alias: 'gemini-4-carbon',

@@ -180,7 +180,7 @@ export function sceneTimeEditorExtension(service: SceneTimeService) {
             const number = view.state.doc.lineAt(line.from).number - 1;
             if (!snapshot.proseLines.has(number)) return null;
             const tickState: TickState = number === plugin.cursor ? 'current' : number < plugin.cursor ? 'read' : 'unread';
-            return new Marker(shownCues(snapshot.cues.filter(cue => cue.line === number)), plugin.kinds.get(number) ?? 'paragraph',
+            return new Marker(shownCues(snapshot.cues.filter(cue => cue.line === number)), plugin.kinds.get(number) ?? 'paragraph', // SAFE: a line with no recorded kind is a prose paragraph
                 number === snapshot.firstLine, tickState, clockBefore(snapshot, number),
                 line.from, number === snapshot.firstLine ? snapshot.clock.startDateLabel : null,
                 number === snapshot.lastLine ? sceneEnd(snapshot) : null);

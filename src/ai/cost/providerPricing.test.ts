@@ -66,34 +66,21 @@ describe('providerPricing', () => {
         expect(longContext.cacheReadPer1M).toBe(0.2);
     });
 
-    it('stores Gemini 4 Carbon flat pricing (no long-context tier, no cache storage) with its launch promo', () => {
+    it('prices Gemini 4 Carbon at its standard flat rate now that the launch promo has ended', () => {
         // Long-context tier coverage lives in the GPT-6.1 Sol tests above;
-        // no Google model has a long-context price tier.
-        vi.useFakeTimers({ toFake: ['Date'] });
-        try {
-            vi.setSystemTime(new Date('2026-11-15T00:00:00Z'));
-            const promoStandard = resolveProviderModelPricing('google', 'gemini-4-carbon', 200_000);
-            const promoLarge = resolveProviderModelPricing('google', 'gemini-4-carbon', 900_000);
-            expect(promoStandard.promo?.expiresAt).toBe('2026-12-01T00:00:00Z');
-            expect(promoStandard.inputPer1M).toBe(2);
-            expect(promoStandard.outputPer1M).toBe(10);
-            expect(promoStandard.cacheReadPer1M).toBe(0.1);
-            expect(promoStandard.cacheStoragePer1MPerHour).toBeUndefined();
-            expect(promoLarge.pricingPhase).toBe('standard');
-            expect(promoLarge.inputPer1M).toBe(2);
-            expect(promoLarge.outputPer1M).toBe(10);
-            expect(promoLarge.cacheReadPer1M).toBe(0.1);
-
-            vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
-            const standard = resolveProviderModelPricing('google', 'gemini-4-carbon', 900_000);
-            expect(standard.promo).toBeUndefined();
-            expect(standard.inputPer1M).toBe(4);
-            expect(standard.outputPer1M).toBe(20);
-            expect(standard.cacheReadPer1M).toBe(0.2);
-            expect(standard.cacheStoragePer1MPerHour).toBeUndefined();
-        } finally {
-            vi.useRealTimers();
+        // no Google model has a long-context price tier. The launch price
+        // ended 2026-11-30; promo handling is covered by the synthetic rows below.
+        const small = resolveProviderModelPricing('google', 'gemini-4-carbon', 200_000);
+        const large = resolveProviderModelPricing('google', 'gemini-4-carbon', 900_000);
+        for (const rates of [small, large]) {
+            expect(rates.pricingPhase).toBe('standard');
+            expect(rates.promo).toBeUndefined();
+            expect(rates.inputPer1M).toBe(4);
+            expect(rates.outputPer1M).toBe(20);
+            expect(rates.cacheReadPer1M).toBe(0.2);
+            expect(rates.cacheStoragePer1MPerHour).toBeUndefined();
         }
+        expect(getProviderPricing('google', 'gemini-4-carbon').promo).toBeUndefined();
         expect(getProviderPricing('google', 'gemini-4-carbon').longContext).toBeUndefined();
     });
 

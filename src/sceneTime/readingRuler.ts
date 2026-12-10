@@ -105,7 +105,7 @@ export async function renderReadingTime(service: SceneTimeService, el: HTMLEleme
                 const kinds = service.paragraphKinds(sceneFile, source);
                 // One tick for this rendered block, as the editor gives one per paragraph line.
                 drawRenderedStrip(this.rail, {
-                    blocks: [{ el, kind: kinds?.get(prose[0]) ?? 'paragraph' }],
+                    blocks: [{ el, kind: kinds?.get(prose[0]) ?? 'paragraph' }], // SAFE: a block with no recorded kind is a prose paragraph
                     cues: current.cues.filter(cue => cue.line >= section!.lineStart && cue.line <= section!.lineEnd),
                     carry: clockBefore(current, section!.lineStart),
                     capFirst: prose.includes(current.firstLine),

@@ -222,7 +222,7 @@ export class BugReportModal extends ErtModal {
     }
 
     private updateSendEnabled(): void {
-        const description = this.descriptionEl?.value.trim() ?? '';
+        const description = this.descriptionEl?.value.trim() ?? ''; // SAFE: before the form is built, the description is empty
         for (const button of this.sendButtons) {
             button.buttonEl.disabled = !description || this.communitySending;
         }
@@ -233,8 +233,8 @@ export class BugReportModal extends ErtModal {
 
     private currentReport(): SentReport {
         return {
-            description: this.descriptionEl?.value.trim() ?? '',
-            errorText: this.errorEl?.value.trim() ?? '',
+            description: this.descriptionEl?.value.trim() ?? '', // SAFE: before the form is built, the description is empty
+            errorText: this.errorEl?.value.trim() ?? '', // SAFE: before the form is built, the error text is empty
             screenshot: this.screenshotBlob,
         };
     }

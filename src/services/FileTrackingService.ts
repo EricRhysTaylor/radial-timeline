@@ -166,7 +166,7 @@ export class FileTrackingService {
 
         let booksMoved = false;
         if (file instanceof TFolder) {
-            for (const book of this.plugin.settings.books ?? []) {
+            for (const book of this.plugin.settings.books) {
                 const current = normalizePath(book.sourceFolder);
                 const next = rebaseVaultPath(current, oldPath, file.path);
                 if (next === current) continue;

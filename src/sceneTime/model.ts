@@ -166,7 +166,7 @@ function pronounOne(match: RegExpExecArray): boolean {
  * middle of one: "It was past one when she woke", "She left after one, and the house was quiet".
  */
 function oneIsHour(after: string, before: string): boolean {
-    return timeAnchor(before) || /^\s+when\b/i.test(after) || /^\s*(?:[.!?]|$)/.test(after) || (!sentenceStart(before) && clauseEnds(after));
+    return timeAnchor(before) || /^\s+when\b/i.test(after) || /^\s*(?:[.!?]|$)/.test(after) || (!sentenceStart(before) && clauseEnds(after)); // SAFE: boolean predicate, not a value default: one sign alone makes "one" an hour
 }
 /**
  * A range, a ratio or a score, never a time: "from five to ten", "the odds were ten to one", "the vote was five to
@@ -220,7 +220,7 @@ function insideDialogue(lineBefore: string, lineAfter: string): boolean {
     let double = false, single = false;
     const chars = Array.from(lineBefore);
     chars.forEach((char, index) => {
-        const previous = chars[index - 1] ?? '', next = chars[index + 1] ?? '';
+        const previous = chars[index - 1] ?? '', next = chars[index + 1] ?? ''; // SAFE: past either end of the text there is no neighbouring character
         if (char === '“' || char === '«') double = true;
         else if (char === '”' || char === '»') double = false;
         else if (char === '"') double = !double;
@@ -346,7 +346,7 @@ function identifyOccurrences(cues: TimeCue[], lines: string[]): void {
     const byLine = new Map<string, TimeCue[]>();
     for (const cue of cues) {
         cue.lineKey = cue.key;
-        const group = byLine.get(cue.key) ?? [];
+        const group = byLine.get(cue.key) ?? []; // SAFE: the first cue on a line starts that line's group
         group.push(cue);
         byLine.set(cue.key, group);
     }
@@ -356,7 +356,7 @@ function identifyOccurrences(cues: TimeCue[], lines: string[]): void {
         for (const cue of group) {
             const paragraph = JSON.stringify(['paragraph', lineKey, cue.context, cue.contextOffset]);
             cue.paragraphKey = paragraph;
-            contextCounts.set(paragraph, (contextCounts.get(paragraph) ?? 0) + 1);
+            contextCounts.set(paragraph, (contextCounts.get(paragraph) ?? 0) + 1); // SAFE: counter; a first paragraph counts from zero
 
             const line = lines[cue.line].trim();
             const neighbor = (direction: -1 | 1, sameParagraph: boolean): string | undefined => {
@@ -370,7 +370,7 @@ function identifyOccurrences(cues: TimeCue[], lines: string[]): void {
             const localPrevious = neighbor(-1, true);
             const following = localFollowing ?? (localPrevious ? undefined : neighbor(1, false));
             const anchor = JSON.stringify(following ? ['before', following] : ['after', localPrevious ?? neighbor(-1, false)]);
-            const occurrences = byAnchor.get(anchor) ?? [];
+            const occurrences = byAnchor.get(anchor) ?? []; // SAFE: the first cue at an anchor starts that anchor's list
             occurrences.push(cue);
             byAnchor.set(anchor, occurrences);
         }

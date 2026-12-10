@@ -167,7 +167,7 @@ export function createTimeKey(doc: Document, cue: ResolvedCue, open: (anchor: HT
         : ` · ${backward ? t('sceneTime.ruler.pointsBack', { clock: cue.clockLabel })
             : t(cue.clockEstimated ? 'sceneTime.ruler.estimatedStoryClock' : 'sceneTime.ruler.storyClock', { clock: cue.clockLabel })}`;
     setTooltip(button, `“${cue.quote}” · ${cueDescription(cue)}${clockNote} · ${t('sceneTime.ruler.clickToReview')}`);
-    button.createSpan({ cls: 'ert-time-key', text: cueMarkerLabel(cue) ?? '?' });
+    button.createSpan({ cls: 'ert-time-key', text: cueMarkerLabel(cue) ?? '?' }); // SAFE: a cue with no short label shows a question mark the author can click
     // The phrase's own tick, on its line, between the key and the clock (Eric, 2026-12-01).
     button.createSpan({ cls: 'ert-time-key-tick' });
     const clock = button.createSpan({ cls: 'ert-time-clock', text: keyClock(cue) });
@@ -217,12 +217,12 @@ export function drawRenderedStrip(strip: HTMLElement, options: {
     strip.empty();
     const origin = strip.getBoundingClientRect().top;
     const first = options.blocks[0]?.el;
-    const rowHeight = first ? parseFloat(first.ownerDocument.defaultView?.getComputedStyle(first).lineHeight ?? '') || 24 : 24;
+    const rowHeight = first ? parseFloat(first.ownerDocument.defaultView?.getComputedStyle(first).lineHeight ?? '') || 24 : 24; // SAFE: a line height of "normal", or an element with no window, parses to NaN; rows then use the 24 px default
     strip.style.setProperty('--ert-time-row-h', `${rowHeight}px`); // SAFE: the prose's own line height sizes each strip row.
     const occurrences = new Map<string, number>();
     // Occurrences count every phrase, so a hidden one in dialogue still keeps the next copy on its own words.
     const placed = options.cues.map(cue => {
-        const occurrence = occurrences.get(cue.quote) ?? 0;
+        const occurrence = occurrences.get(cue.quote) ?? 0; // SAFE: counter; the first time a quote appears is occurrence zero
         occurrences.set(cue.quote, occurrence + 1);
         if (!shownCues([cue]).length) return null;
         const rect = options.place(cue, occurrence)?.getBoundingClientRect();
@@ -244,7 +244,7 @@ export function drawRenderedStrip(strip: HTMLElement, options: {
         const lanes = new Map<number, number>();
         for (const item of inside) {
             const row = Math.round(item.top);
-            const lane = lanes.get(row) ?? 0;
+            const lane = lanes.get(row) ?? 0; // SAFE: a row with no cue yet starts in the first lane
             lanes.set(row, lane + 1);
             const key = createTimeKey(strip.ownerDocument, item.cue, anchor => options.open(item.cue, anchor), lane);
             key.style.setProperty('--ert-time-at', `${item.top}px`); // SAFE: measured position of the phrase's words.

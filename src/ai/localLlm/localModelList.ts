@@ -185,7 +185,7 @@ export function resetLocalModelListForTests(): void {
  * lower-case it, and turn separators into hyphens.
  */
 export function normalizeLocalModelName(modelId: string): string {
-    const leaf = modelId.trim().split(/[\\/]/).pop() ?? '';
+    const leaf = modelId.trim().split(/[\\/]/).pop() ?? ''; // SAFE: split always returns one part; the default only satisfies the type
     return leaf.toLowerCase().replace(/[\s:_]+/g, '-');
 }
 
@@ -237,7 +237,7 @@ export function listDeveloperCountries(list: LocalModelList = currentList): Arra
     const counts = new Map<string, number>();
     for (const entry of list.models) {
         for (const code of new Set([entry.developerCountry, entry.baseCountry])) {
-            counts.set(code, (counts.get(code) ?? 0) + 1);
+            counts.set(code, (counts.get(code) ?? 0) + 1); // SAFE: counter; a first country counts from zero
         }
     }
     return [...counts.entries()]

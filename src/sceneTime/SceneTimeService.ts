@@ -59,9 +59,9 @@ function mergeChanges(before: TimeStore, next: TimeStore, disk: TimeStore): Time
     const scenes: Record<string, DecisionMap> = Object.fromEntries(
         Object.entries(disk.scenes).map(([path, decisions]) => [path, { ...decisions }]));
     for (const path of new Set([...Object.keys(before.scenes), ...Object.keys(next.scenes)])) {
-        const was = before.scenes[path] ?? {};
+        const was = before.scenes[path] ?? {}; // SAFE: a scene with no saved choices compares as an empty record
         const now = next.scenes[path];
-        for (const key of new Set([...Object.keys(was), ...Object.keys(now ?? {})])) {
+        for (const key of new Set([...Object.keys(was), ...Object.keys(now ?? {})])) { // SAFE: a scene removed since the last save has no choices left
             const value = now?.[key];
             if (JSON.stringify(was[key]) === JSON.stringify(value)) continue;
             if (value) scenes[path] = { ...scenes[path], [key]: value };
@@ -85,7 +85,7 @@ function migrateDecisionKeys(source: string | null, decisions: DecisionMap, vers
     const destinationCounts = new Map<string, number>();
     for (const key of Object.keys(decisions)) {
         const target = matches.get(key);
-        if (target) destinationCounts.set(target, (destinationCounts.get(target) ?? 0) + 1);
+        if (target) destinationCounts.set(target, (destinationCounts.get(target) ?? 0) + 1); // SAFE: counter; a first destination counts from zero
     }
     return Object.fromEntries(Object.entries(decisions).map(([key, decision]) => {
         if (manualTimeQuote(key) !== null) return [key, decision];
@@ -239,7 +239,7 @@ export class SceneTimeService extends Component {
     }
 
     private stampOf(file: TFile, metadata: Record<string, unknown>): string {
-        return JSON.stringify([metadata.When ?? null, metadata.Duration ?? null, this.data.scenes[file.path] ?? {}]);
+        return JSON.stringify([metadata.When ?? null, metadata.Duration ?? null, this.data.scenes[file.path] ?? {}]); // SAFE: missing When, Duration or choices hash as null or empty so the key stays stable
     }
 
     /**
@@ -367,7 +367,7 @@ export class SceneTimeService extends Component {
             const decisions = data.scenes[file.path] || {};
             const savedKey = savedDecisionKey(cue, decisions);
             // A choice saved on a part of the phrase in 8.9.0 or earlier gives way to the new one.
-            for (const alias of [key, cue.occurrenceKey, cue.paragraphKey, ...(cue.partKeys?.hours ?? []).map(part => part.key), cue.partKeys?.minutes]) {
+            for (const alias of [key, cue.occurrenceKey, cue.paragraphKey, ...(cue.partKeys?.hours ?? []).map(part => part.key), cue.partKeys?.minutes]) { // SAFE: a cue with no hour parts adds no aliases
                 if (alias && alias !== savedKey) delete decisions[alias];
             }
             if (decision) decisions[savedKey] = decision;
@@ -419,7 +419,7 @@ export class SceneTimeService extends Component {
             this.data = merged;
             // Every scene whose decisions changed, this computer's or another's that the file brought.
             for (const path of new Set([...Object.keys(before.scenes), ...Object.keys(merged.scenes)])) {
-                if (JSON.stringify(before.scenes[path] ?? {}) !== JSON.stringify(merged.scenes[path] ?? {})) this.scheduleRefresh(path);
+                if (JSON.stringify(before.scenes[path] ?? {}) !== JSON.stringify(merged.scenes[path] ?? {})) this.scheduleRefresh(path); // SAFE: a scene with no saved choices compares as an empty record
             }
         });
         // The caller receives the failure; release the queue so a later explicit retry can run.

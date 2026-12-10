@@ -33,7 +33,7 @@ export function bookNotes(plugin: RadialTimelinePlugin, folder: string): MarkerS
 }
 
 export function resolveCapture(plugin: RadialTimelinePlugin, file: TFile): { bookId: string; bookFolder: string; sourceSceneId: string } {
-    const books = booksForFile(file.path, plugin.settings.books ?? []);
+    const books = booksForFile(file.path, plugin.settings.books);
     if (books.length !== 1) throw new Error(t(books.length ? 'markers.ambiguousBook' : 'markers.noBook'));
     const scene = markerScene(plugin, file);
     if (scene.kind !== 'Scene') throw new Error(t('markers.openScene'));

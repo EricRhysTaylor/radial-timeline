@@ -167,7 +167,7 @@ export class MarkersView extends ItemView {
 
     private get book() {
         const file = this.currentFile;
-        const books = file ? booksForFile(file.path, this.plugin.settings.books ?? []) : [];
+        const books = file ? booksForFile(file.path, this.plugin.settings.books) : [];
         return books.length === 1 ? books[0] : getActiveBook(this.plugin.settings);
     }
 
@@ -251,7 +251,7 @@ export class MarkersView extends ItemView {
             return scene ? placed.get(scene.file.path) : undefined;
         };
         const markers = inBookOrder(this.store.list().filter(marker => marker.bookFolder === folder),
-            id => sceneFor(id) ? (indexOf(id) ?? 'unplaced') : 'missing', placed.size);
+            id => sceneFor(id) ? (indexOf(id) ?? 'unplaced') : 'missing', placed.size); // SAFE: a scene that is not on the timeline sorts after placed scenes
         if (this.selectedId && !markers.some(marker => marker.id === this.selectedId)) this.selectedId = null;
         const wheelMarkers: WheelMarker[] = markers.map((marker, position) => ({
             id: marker.id,
@@ -298,7 +298,7 @@ export class MarkersView extends ItemView {
         const wholeBook = this.filter === 'book';
         // Numbers only where they answer to circles on a wheel.
         const showsWheel = wholeBook && model !== null && model.scenes.length > 0 && markers.length > 0;
-        if (showsWheel) this.renderWheel(body, model, wheelMarkers, book?.title ?? '');
+        if (showsWheel) this.renderWheel(body, model, wheelMarkers, book?.title ?? ''); // SAFE: a book with no title draws the wheel without a title
         const list = wholeBook ? markers : markers.filter(marker => marker.sourceSceneId === currentId || marker.linkedSceneId === currentId);
         if (!list.length) body.createEl('p', { text: t(this.filter === 'scene' && !currentId ? 'markers.openScene' : 'markers.empty'), cls: 'ert-marker-muted' });
         for (const marker of list) {
@@ -480,7 +480,7 @@ export class MarkersView extends ItemView {
         }
         const pick = (asSource: boolean) => {
             const available = notes.filter(scene => scene.kind === 'Scene' && scene.id && scene.id !== marker.sourceSceneId
-                && uniqueScene(notes, scene.id) && booksForFile(scene.file.path, this.plugin.settings.books ?? []).length === 1);
+                && uniqueScene(notes, scene.id) && booksForFile(scene.file.path, this.plugin.settings.books).length === 1);
             if (!available.length) { new Notice(t('markers.noTargets')); return; }
             new MarkerScenePicker(this.app, available, scene => {
                 if (!scene.id) return;

@@ -10,7 +10,7 @@ import { isPathInFolderScope } from '../utils/pathScope';
 import { bookChapterContext } from '../utils/timelineChapters';
 import { buildStudioBook, type StudioBook } from '../writingStudio/studioModel';
 import { SVG_NS } from '../inquiry/minimap/svgUtils';
-import { buildMarkerWheel, inBookOrder, markerDot, markerHue, type WheelMarker } from './markerWheel';
+import { buildMarkerWheel, inBookOrder, markerColor, markerDot, type WheelMarker } from './markerWheel';
 import { MarkerStore } from './MarkerStore';
 import { formatMarkerExport, locatePassage, ManuscriptMarker, uniqueScene } from './model';
 import { bookNotes, booksForFile, describeError, MarkerScene, markerScene, proseBody, selectedPassage } from './sceneContext';
@@ -392,7 +392,8 @@ export class MarkersView extends ItemView {
             // Whole book: the marker's numbered circle, as the wheel shows it.
             const selected = marker.id === this.selectedId;
             card.toggleClass('is-selected', selected);
-            card.style.setProperty('--ert-marker-hue', markerHue(number)); // SAFE: CSS custom property carrying the marker's theme color to markers.css
+            const hue = markerColor(number, selected, this.selectedId !== null);
+            if (hue) card.style.setProperty('--ert-marker-hue', hue); // SAFE: CSS custom property carrying the marker's theme color to markers.css
             const badge = note.createEl('button', {
                 cls: 'ert-marker-number',
                 attr: { type: 'button', 'aria-pressed': String(selected), 'data-marker-id': marker.id },

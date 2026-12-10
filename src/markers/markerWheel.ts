@@ -28,6 +28,15 @@ export function markerHue(number: number): string {
     return `var(--color-${MARKER_HUES[(number - 1) % MARKER_HUES.length]})`;
 }
 
+/**
+ * The color a marker's circles and card wear, or null for the quiet gray:
+ * every marker has its color until one is selected; then only that one
+ * keeps it (Eric, 2026-12-09).
+ */
+export function markerColor(number: number, selected: boolean, anySelected: boolean): string | null {
+    return selected || !anySelected ? markerHue(number) : null;
+}
+
 export interface WheelMarker {
     id: string;
     /** Its place in the Whole book list, from 1. */
@@ -214,7 +223,8 @@ export function buildMarkerWheel(
         dot.classList.add('ert-marker-wheel-dot');
         dot.classList.toggle('is-selected', marker === selected);
         dot.dataset.markerId = marker.id;
-        dot.style.setProperty('--ert-marker-hue', markerHue(marker.number)); // SAFE: CSS custom property carrying the marker's theme color to markers.css
+        const hue = markerColor(marker.number, marker === selected, selected !== undefined);
+        if (hue) dot.style.setProperty('--ert-marker-hue', hue); // SAFE: CSS custom property carrying the marker's theme color to markers.css
         dots.appendChild(dot);
     }
     svg.appendChild(dots);

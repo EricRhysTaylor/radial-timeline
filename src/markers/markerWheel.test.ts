@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../types';
 import { buildStudioBook } from '../writingStudio/studioModel';
-import { connectionArc, inBookOrder, markerHue, placeDots, type ScenePlace } from './markerWheel';
+import { connectionArc, inBookOrder, markerColor, markerHue, placeDots, type ScenePlace } from './markerWheel';
 
 function scene(path: string, title: string, actNumber = 1): TimelineItem {
     return { itemType: 'Scene', path, title, date: '', actNumber, subplot: 'Main Plot', rawFrontmatter: {} };
@@ -44,6 +44,12 @@ describe('Markers wheel', () => {
         const hues = Array.from({ length: 8 }, (_, index) => markerHue(index + 1));
         expect(new Set(hues).size).toBe(8);
         expect(markerHue(9)).toBe(markerHue(1));
+    });
+
+    it('colors every marker until one is selected; then only that one', () => {
+        expect(markerColor(3, false, false)).toBe(markerHue(3));
+        expect(markerColor(3, false, true)).toBeNull();
+        expect(markerColor(3, true, true)).toBe(markerHue(3));
     });
 
     const evenSpans = (count: number) => Array.from({ length: count }, (_, index) => ({

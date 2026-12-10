@@ -61,7 +61,7 @@ describe('scene time clock: dialogue and spelled-out hours (Eric, 2026-12-01)', 
         const labels = (text: string, when: string) => resolveSceneTime(scanSceneTime(text), {}, when).cues.map(cue => [cueMarkerLabel(cue), cue.clockLabel]);
         expect(labels('At nine sharp, Mara badged in.', '2026-12-01T08:30:00')).toEqual([['9a', '9a']]);
         expect(labels('At nine sharp, Mara badged in.', '2026-12-01T15:00:00')).toEqual([['9p', '9p']]);
-        expect(labels('They met at half nine. The bell rang at nine in the evening.', '2026-12-01T08:00:00')).toEqual([['9p', '9p']]);
+        expect(labels('They met at half nine. The bell rang at nine in the evening.', '2026-12-01T08:00:00')).toEqual([['9:30a', '9:30a'], ['9p', '9p']]);
         expect(labels('She left before ten.', '2026-12-01T08:00:00')).toEqual([['10a', '10a']]);
         expect(labels('By eleven o’clock everything was ready.', '2026-12-01T08:00:00')).toEqual([['11a', '11a']]);
         // No clock to follow: the morning for 7 to 11, otherwise the afternoon or evening.
@@ -69,6 +69,105 @@ describe('scene time clock: dialogue and spelled-out hours (Eric, 2026-12-01)', 
     });
     it('does not read a count as an hour', () => {
         expect(scanSceneTime('She smiled at two people. He arrived at one point. They voted by nine votes.').cues).toHaveLength(0);
+    });
+});
+
+// Ported from Community's lib/scene-time.test.ts (PR 345, 2026-12-09), with the same sentences.
+// Eric, 2026-12-06 and 2026-12-09: in The Salt Clock's scene 3 (story time starts at 6:15a) "half past seven",
+// "twenty to seven" and "At nine" made no mark, and "a quarter past six" read as 6 in the evening.
+describe('scene time clock: spoken clock times (Community first, 2026-12-09)', () => {
+    const saltClock = '2026-12-01T06:15:00';
+    const clockAt = (text: string, start = saltClock) => resolveSceneTime(scanSceneTime(text), {}, start).cues.map(cue => [cue.quote, cueMarkerLabel(cue), cue.clockLabel]);
+    const clockQuotes = (text: string) => scanSceneTime(text).cues.filter(cue => cue.kind === 'clock').map(cue => cue.quote);
+    const nextDay = weekday('2026-12-02');
+
+    it('reads half past, quarter to and minutes to or past an hour', () => {
+        expect(clockAt('At half past seven the ferry left.')).toEqual([['half past seven', '7:30a', '7:30a']]);
+        expect(clockAt('She was on the quay by half seven.')).toEqual([['half seven', '7:30a', '7:30a']]);
+        expect(clockAt('By quarter to eight the tide had turned.')).toEqual([['quarter to eight', '7:45a', '7:45a']]);
+        expect(clockAt('It was twenty to seven when Ada woke.')).toEqual([['twenty to seven', '6:40a', '6:40a']]);
+        expect(clockAt('The church clock struck ten past nine.')).toEqual([['ten past nine', '9:10a', '9:10a']]);
+        expect(clockAt('At five and twenty past four she rang the bell.')).toEqual([['five and twenty past four', '4:25p', '4:25p']]);
+        expect(clockAt('It was twenty-five minutes to eight, and raining.')).toEqual([['twenty-five minutes to eight', '7:35a', '7:35a']]);
+        expect(clockAt('At ten to midnight the lamps went out.')).toEqual([['ten to midnight', '11:50p', '11:50p']]);
+    });
+
+    it('a quarter past six is the next 6:15 after the story clock, not the evening one', () => {
+        expect(clockAt('The bell rang at a quarter past six.')).toEqual([['a quarter past six', '6:15a', '6:15a']]);
+        expect(clockAt('It was a quarter past six when we left Baker Street.')).toEqual([['a quarter past six', '6:15a', '6:15a']]);
+        // Once 6:15 in the morning has passed, the next one is the evening's.
+        expect(clockAt('The bell rang at a quarter past six.', '2026-12-01T07:00:00')).toEqual([['a quarter past six', '6:15p', '6:15p']]);
+        expect(clockAt('It was half past seven in the evening.')).toEqual([['half past seven in the evening', '7:30p', '7:30p']]);
+    });
+
+    it('reads an hour after at or by, and a clock time without a.m. or p.m.', () => {
+        expect(clockAt('At nine the ferry docked.')).toEqual([['At nine', '9a', '9a']]);
+        expect(clockAt('By eight the market had opened.')).toEqual([['By eight', '8a', '8a']]);
+        expect(clockAt('They met at 7:30 on the quay.')).toEqual([['7:30', '7:30a', '7:30a']]);
+        expect(clockAt('They met at 7:30 on the quay.', '2026-12-01T12:00:00')).toEqual([['7:30', '7:30p', '7:30p']]);
+        expect(clockAt('The tower clock showed 7 o\'clock.')).toEqual([['7 o\'clock', '7a', '7a']]);
+    });
+
+    it('keeps the clock running forward through a scene of spoken clock times', () => {
+        const scene = ['At a quarter past six Ada woke.', 'It was twenty to seven when she found the boat.',
+            'At half past seven the ferry left.', 'At nine the ferry docked.', 'She was home by eight.'].join('\n\n');
+        expect(clockAt(scene).map(([, , clock]) => clock)).toEqual(['6:15a', '6:40a', '7:30a', '9a', '8p']);
+    });
+
+    it('leaves the clock alone for a clock phrase in dialogue', () => {
+        const snapshot = resolveSceneTime(scanSceneTime('“Meet me at half past seven,” Ada said.\n\nTwenty minutes later she left.'), {}, saltClock);
+        expect(snapshot.cues.map(cue => [cue.quote, !!cue.dialogue, cue.clockLabel])).toEqual([['half past seven', true, undefined], ['Twenty minutes later', false, '6:35a']]);
+    });
+
+    it('does not read words that only look like a time', () => {
+        const text = ['Half the night was gone.', 'A quarter of the town came out.', 'Nine of them stayed.', 'Five to ten people waited.',
+            'The odds were ten to one.', 'It rained from five to ten.', 'At two people a table, they sat.', 'She ate half one and kept the rest.',
+            'Only a quarter of nine applicants passed.', 'Ten past nine people had signed.', 'It took ten to twelve hours.',
+            // From Community's 2026-12-09 code review.
+            'The vote was five to four.', 'At Seven Dials the crowd thinned.', 'At one with the sea, she floated.',
+            'At one in four houses the lamps were lit.'].join(' ');
+        expect(clockQuotes(text)).toEqual([]);
+    });
+
+    // From Community's 2026-12-09 code review: a phrase that can't be a time of day must not stop the clock.
+    it('leaves the clock running after a phrase that is not a time of day', () => {
+        expect(clockAt('He waited 60 minutes past nine. Ten minutes later he left.')).toEqual([['waited 60 minutes', '+60m', '7:15a'], ['past nine', '9a', '9a'], ['Ten minutes later', '+10m', '9:10a']]);
+        expect(clockAt('The clock showed 13 o\'clock. Ten minutes later he left.')).toEqual([['Ten minutes later', '+10m', '6:25a']]);
+    });
+
+    // From Community's 2026-12-09 fresh review.
+    it('does not read odds, scores and counts as times', () => {
+        const text = ['Ten to one he\'s lying.', 'Ten to one, she\'d say no.', 'It was ten to one that he\'d fail.', 'Twenty to one the horse came in last.',
+            'The motion passed by five to four.', 'They won by five to four.', 'It was five to four at halftime.', 'Five of ten, I\'d say.',
+            'Half one, half the other, the crowd split.', 'One by one, they left.', 'Two by two, the animals came.'].join(' ');
+        expect(clockQuotes(text)).toEqual([]);
+        // The same words with a time's own lead-in still read.
+        expect(clockAt('It was ten to one when the bell rang.')).toEqual([['ten to one', '12:50p', '12:50p']]);
+        expect(clockAt('The bell rang at ten to one.')).toEqual([['ten to one', '12:50p', '12:50p']]);
+    });
+
+    it('treats British single quotes as dialogue, and an apostrophe inside them is not their end', () => {
+        const snapshot = resolveSceneTime(scanSceneTime('‘Meet me at twenty past nine,’ she said.\n\n‘It’s at half past seven,’ he said.\n\nAda’s boat left at ten past six.'), {}, saltClock);
+        expect(snapshot.cues.map(cue => [cue.quote, !!cue.dialogue])).toEqual([['twenty past nine', true], ['half past seven', true], ['ten past six', false]]);
+        expect(snapshot.cues.map(cue => cue.clockLabel)).toEqual([undefined, undefined, '6:10p']);
+    });
+
+    it('reads twelve at night as just after midnight, and a 24-hour time as written', () => {
+        expect(clockAt('It was a quarter past twelve at night.')).toEqual([['a quarter past twelve at night', '12:15a', `${nextDay} 12:15a`]]);
+        expect(clockAt('It was ten to one at night.')).toEqual([['ten to one at night', '12:50a', `${nextDay} 12:50a`]]);
+        expect(clockAt('They left at eleven at night.')).toEqual([['at eleven at night', '11p', '11p']]);
+        expect(clockAt('At 00:30 the alarm sounded.')).toEqual([['00:30', '12:30a', `${nextDay} 12:30a`]]);
+        expect(clockAt('At 07:30 the alarm sounded.')).toEqual([['07:30', '7:30a', '7:30a']]);
+    });
+
+    it('reads any minute count before past or to', () => {
+        expect(clockAt('She arrived at forty-five minutes past nine.')).toEqual([['forty-five minutes past nine', '9:45a', '9:45a']]);
+        expect(clockAt('It was a minute past nine.')).toEqual([['a minute past nine', '9:01a', '9:01a']]);
+    });
+
+    it('still reads a time after from or between, and a score earlier in the sentence doesn\'t hide one', () => {
+        expect(clockAt('It ran from ten past nine until noon.')).toEqual([['ten past nine', '9:10a', '9:10a'], ['noon', '12p', '12p']]);
+        expect(clockAt('She checked the score, and at twenty to seven she left.')).toEqual([['twenty to seven', '6:40a', '6:40a']]);
     });
 });
 

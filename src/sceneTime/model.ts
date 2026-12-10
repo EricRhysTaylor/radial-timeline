@@ -111,17 +111,110 @@ const NUMBER_TAIL = new RegExp(`(?:${TENS}|hundred|thousand|million)(?:\\s+and)?
 const HOURS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const HOUR_WORD = Object.keys(HOURS).join('|');
 const CLOCK_QUALIFIER = `o['’]clock|sharp|exactly|precisely|in the (?:morning|afternoon|evening)|at night|tonight`;
-const SPELLED_CLOCK = new RegExp(`\\b(?:at|by|until|till|around|about|after|before|past)\\s+(${HOUR_WORD})((?:[ \\t\\-‐‑]+(?:fifteen|thirty|forty[ \\t\\-‐‑]five))?)((?:\\s+(?:${CLOCK_QUALIFIER}))*)\\b`, 'gi');
+const QUALIFIERS = `((?:\\s+(?:${CLOCK_QUALIFIER}))*)`;
+const CLOCK_PREPOSITION = 'at|by|until|till|around|about|after|before|past';
+const SPELLED_CLOCK = new RegExp(`\\b(?:${CLOCK_PREPOSITION})\\s+(${HOUR_WORD})((?:[ \\t\\-‐‑]+(?:fifteen|thirty|forty[ \\t\\-‐‑]five))?)${QUALIFIERS}\\b`, 'gi');
+// The spoken clock-time rules below match Community's lib/scene-time.ts (PR 345, 2026-12-09); change both together.
+// Minutes before or after an hour, as people say them: "a quarter past six", "twenty to seven", "five and twenty
+// past four", "ten minutes to midnight". A bare count is only five, ten, twenty or twenty-five; any other needs "minutes".
+const MINUTE_COUNT = `\\d{1,2}|(?:twenty|thirty|forty|fifty)(?:[ \\t\\-‐‑]+(?:${ONES}))?|${ONES}|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|five and twenty`;
+const SPOKEN_MINUTES = `quarter|half|(?:${MINUTE_COUNT})\\s+minutes?|minute|five and twenty|twenty[ \\t\\-‐‑]+five|twenty|ten|five`;
+const SPOKEN_HOUR = `${HOUR_WORD}|noon|midnight|\\d{1,2}`;
+const RELATIVE_CLOCK_BODY = `(?:a\\s+)?(${SPOKEN_MINUTES})\\s+(past|after|to|till|til|of)\\s+(${SPOKEN_HOUR})`;
+const RELATIVE_CLOCK = new RegExp(`\\b${RELATIVE_CLOCK_BODY}${QUALIFIERS}\\b`, 'gi');
+// "Half seven" is half past seven, as in British speech.
+const HALF_HOUR_CLOCK = new RegExp(`\\bhalf\\s+(${HOUR_WORD})${QUALIFIERS}\\b`, 'gi');
 
-/** Inside an open quotation mark on this line: “…”, «…» or straight double quotes. */
+/** The text after a phrase ends a clause: a comma, a full stop, a closing quote or the line's end. */
+const clauseEnds = (after: string): boolean => /^\s*(?:[,.;:!?)—–"”’]|$)/.test(after);
+/** What follows a time of day: the end of a clause, a name, or a word that starts the rest of a sentence. Never "people" or "of them". */
+function timeFollows(after: string): boolean {
+    return clauseEnds(after) || /^\s+[A-Z]/.test(after)
+        || /^\s+(?:the|a|an|she|he|they|we|i|it|you|his|her|its|their|our|my|this|that|these|those|there|and|but|or|when|while|as|then|so|until|till|by|on|in|at|near|outside|inside|under|with|for|from|into|onto|beside|across|along|over|every|each|someone|everyone|nobody)\b/i.test(after);
+}
+/**
+ * After an hour at the start of a sentence: the end of a clause, a name, or a word that starts the rest of the
+ * sentence. Stricter than `timeFollows`: "At one with the sea" and "At one in four houses" are not times. A capitalised
+ * hour ("At Seven Dials") is a name, so it takes no capitalised word after it.
+ */
+function hourStartFollows(hour: string, after: string): boolean {
+    return clauseEnds(after) || (/^[a-z]/.test(hour) && /^\s+[A-Z]/.test(after))
+        || /^\s+(?:the|a|an|she|he|they|we|i|it|you|his|her|its|their|our|my|this|that|these|those|there|when|while|as|then|everyone|nobody|someone)\b/.test(after);
+}
+/** A phrase at the start of a sentence or a line: "At nine the ferry docked." */
+const sentenceStart = (before: string): boolean => /(?:^\s*|[.!?…]["”’)]*\s+|[“"«(—–]\s*)$/.test(before);
+/** Words that can only put a time of day next: "at twenty to seven", "until ten to nine", "struck ten to one". */
+const STRONG_ANCHOR = 'at|until|till|around|nearly|almost|gone|just|struck|strikes|since';
+const strongAnchor = (before: string): boolean => new RegExp(`\\b(?:${STRONG_ANCHOR})\\s+$`, 'i').test(before);
+/** Words that put a time of day next: "at", "by", "it was". Never a bare "was": "the vote was five to four". */
+const timeAnchor = (before: string): boolean => new RegExp(`\\b(?:${STRONG_ANCHOR}|by|about|(?:it|time|clock)\\s+(?:was|is)|it['’]s|['’]twas)\\s+$`, 'i').test(before);
+/**
+ * A range, a ratio or a score, never a time: "from five to ten", "the odds were ten to one", "the vote was five to
+ * four", "they won by five to four".
+ */
+const rangeOrRatio = (before: string): boolean => /\b(?:from|between)\s+$|\b(?:odds|score|ratio|chances?|votes?|tally|margin|majority)\s+(?:[\w'’]+\s+){0,2}$|\b(?:won|lost|passed|carried|beat|beaten|defeated|led|leading|trailing|ahead|behind)\s+(?:by\s+)?$/i.test(before);
+/** A score's tail: "five to four at halftime", "ten to two in favour". */
+const SCORE_NEXT = /^\s+(?:at\s+half-?time|at\s+the\s+(?:break|half)|in\s+favou?r|against)\b/i;
+const AMOUNT_NEXT = /^\s+(?:of|seconds?|minutes?|hours?|days?|weeks?|months?|years?|percent|per|times|more|out)\b/i;
+
+/** A spoken "minutes past or to an hour" phrase reads as a time unless it is a range, a ratio or a count of things. */
+function acceptRelativeClock(match: RegExpExecArray, after: string, before: string): boolean {
+    const [, minutes, relation, hour, qualifier] = match;
+    if (/^\d/.test(hour) && (Number(hour) < 1 || Number(hour) > 12)) return false;
+    // "60 minutes past nine" is not a time of day; reading it would stop the clock.
+    const count = readSpokenMinutes(minutes);
+    if (count === null || count < 1 || count > 59) return false;
+    const toward = !/^(?:past|after)$/i.test(relation);
+    if (/^half$/i.test(minutes) && toward) return false;
+    if (AMOUNT_NEXT.test(after)) return false;
+    if (qualifier?.trim()) return true;
+    // "a quarter past six", "half past seven": nothing else is said that way, except a fraction "of" something.
+    if (/^(?:quarter|half)$/i.test(minutes)) return !/^of$/i.test(relation) || timeFollows(after);
+    if (!timeFollows(after)) return false;
+    // Only "five to ten" can be a range, a ratio or a score; "from ten past nine" is a time.
+    if (!toward) return true;
+    if (rangeOrRatio(before) || SCORE_NEXT.test(after)) return false;
+    // "Ten to one he's lying" is odds, and "five of ten" a count: these need a word that only a time follows.
+    if (/^(?:one|1)$/i.test(hour) || /^of$/i.test(relation)) return strongAnchor(before) || /^\s+when\b/i.test(after);
+    return timeAnchor(before) || sentenceStart(before);
+}
+
+/**
+ * Inside an open quotation mark on this line: “…”, ‘…’, «…» or straight double quotes. A ’ inside a word ("Ada’s",
+ * "It’s") is an apostrophe, not a closing quote.
+ */
 function insideDialogue(lineBefore: string): boolean {
-    let open = false;
-    for (const char of lineBefore) {
-        if (char === '“' || char === '«') open = true;
-        else if (char === '”' || char === '»') open = false;
-        else if (char === '"') open = !open;
-    }
-    return open;
+    let double = false, single = false;
+    const chars = Array.from(lineBefore);
+    chars.forEach((char, index) => {
+        if (char === '“' || char === '«') double = true;
+        else if (char === '”' || char === '»') double = false;
+        else if (char === '"') double = !double;
+        else if (char === '‘') single = true;
+        else if (char === '’' && !/\p{L}/u.test(chars[index + 1] ?? '')) single = false;
+    });
+    return double || single;
+}
+
+/** An hour as said: a twelve-hour clock's hour (1 to 12, `named` false), or noon or midnight (`named` true). */
+function readHour(word: string): { minutes: number; named: boolean } | null {
+    const text = word.toLowerCase();
+    if (text === 'noon') return { minutes: 720, named: true };
+    if (text === 'midnight') return { minutes: 0, named: true };
+    const hour = /^\d+$/.test(text) ? Number(text) : HOURS[text];
+    return hour >= 1 && hour <= 12 ? { minutes: (hour % 12) * 60, named: false } : null;
+}
+
+/** Minutes as said before "past" or "to": a quarter, half, "five and twenty", "twenty-five minutes". */
+function readSpokenMinutes(phrase: string): number | null {
+    const text = phrase.toLowerCase().replace(/\s+minutes?$/, '').trim();
+    if (text === 'minute') return 1;
+    if (text === 'quarter') return 15;
+    if (text === 'half') return 30;
+    if (text === 'five and twenty') return 25;
+    if (/^\d+$/.test(text)) return Number(text) < 60 ? Number(text) : null;
+    const parts = text.split(/[\s\-‐‑]+/);
+    return parts.every(part => part in numberWords) ? parts.reduce((sum, part) => sum + numberWords[part], 0) : null;
 }
 
 /**
@@ -131,14 +224,37 @@ function insideDialogue(lineBefore: string): boolean {
 export function readClockQuote(quote: string): { minutes: number; ambiguous: boolean } | null {
     const exact = parseCueClock(quote);
     if (exact !== null) return { minutes: exact, ambiguous: false };
-    const match = new RegExp(`^(?:(?:at|by|until|till|around|about|after|before|past)\\s+)?(${HOUR_WORD})(?:[ \\t\\-‐‑]+(fifteen|thirty|forty[ \\t\\-‐‑]five))?(.*)$`, 'i').exec(quote.trim());
-    if (!match) return null;
-    const hour = HOURS[match[1].toLowerCase()] % 12;
-    const minute = !match[2] ? 0 : /^fif/i.test(match[2]) ? 15 : /^thi/i.test(match[2]) ? 30 : 45;
-    const rest = match[3].toLowerCase();
-    const morning = /in the morning/.test(rest);
-    const evening = /in the (?:afternoon|evening)|at night|tonight/.test(rest);
-    return { minutes: (hour + (evening ? 12 : 0)) * 60 + minute, ambiguous: !morning && !evening };
+    const text = quote.trim().replace(new RegExp(`^(?:${CLOCK_PREPOSITION})\\s+`, 'i'), '');
+    let hour: { minutes: number; named: boolean } | null = null, offset = 0, rest = '';
+    const relative = new RegExp(`^${RELATIVE_CLOCK_BODY}(.*)$`, 'i').exec(text);
+    const half = new RegExp(`^half\\s+(${HOUR_WORD})(.*)$`, 'i').exec(text);
+    const plain = new RegExp(`^(${HOUR_WORD}|\\d{1,2})(?::(\\d{2})|[ \\t\\-‐‑]+(fifteen|thirty|forty[ \\t\\-‐‑]five))?(.*)$`, 'i').exec(text);
+    if (relative) {
+        const minutes = readSpokenMinutes(relative[1]);
+        if (minutes === null) return null;
+        hour = readHour(relative[3]);
+        offset = /^(?:past|after)$/i.test(relative[2]) ? minutes : -minutes;
+        rest = relative[4];
+    } else if (half) {
+        hour = readHour(half[1]);
+        offset = 30;
+        rest = half[2];
+    } else if (plain) {
+        hour = readHour(plain[1]);
+        offset = plain[2] !== undefined ? Number(plain[2]) : !plain[3] ? 0 : /^fif/i.test(plain[3]) ? 15 : /^thi/i.test(plain[3]) ? 30 : 45;
+        if (offset > 59) return null;
+        rest = plain[4];
+    }
+    if (!hour) return null;
+    if (hour.named) return { minutes: (((hour.minutes + offset) % 1440) + 1440) % 1440, ambiguous: false };
+    const lower = rest.toLowerCase();
+    const morning = /in the morning/.test(lower);
+    // "A quarter to one" is 12:45: the twelve-hour clock wraps.
+    const minutes = (((hour.minutes + offset) % 720) + 720) % 720;
+    // "At night" is the evening until midnight, then the small hours: "eleven at night", but "half past twelve at night".
+    const night = /at night|tonight/.test(lower);
+    const evening = /in the (?:afternoon|evening)/.test(lower) || (night && minutes >= 300);
+    return { minutes: minutes + (evening ? 720 : 0), ambiguous: !morning && !evening && !night };
 }
 
 /** Where an ambiguous hour lands with no clock to follow: 7 to 11 in the morning, otherwise the afternoon or evening. */
@@ -237,10 +353,17 @@ export function scanSceneTime(source: string): SceneTimeScan {
     lines.forEach((line, index) => { if (line.trim()) proseLines.add(index); });
     const indices = Array.from(proseLines);
     const cues: TimeCue[] = [];
-    const patterns: Array<{ regex: RegExp; kind: CueKind; span?: boolean; accept?: (match: RegExpExecArray, after: string) => boolean }> = [
-        // A spelled-out hour after a preposition: "at nine sharp", "by eleven," "until half past" is not one.
-        // Without a word like sharp or o'clock it counts only at the end of a clause ("arrived at two."), never "at two people".
-        { regex: SPELLED_CLOCK, kind: 'clock', accept: (match, after) => !!match[3]?.trim() || /^\s*(?:[,.;:!?)—–]|$)/.test(after) },
+    const patterns: Array<{ regex: RegExp; kind: CueKind; span?: boolean; accept?: (match: RegExpExecArray, after: string, before: string) => boolean }> = [
+        // "a quarter past six", "twenty to seven", "ten past nine": before the hour alone, so "past six" is not read on its own.
+        { regex: RELATIVE_CLOCK, kind: 'clock', accept: acceptRelativeClock },
+        // "at half nine", "Half seven, she thought." Not "Half one, half the other".
+        { regex: HALF_HOUR_CLOCK, kind: 'clock', accept: (match, after, before) => !!match[2]?.trim()
+            || (!rangeOrRatio(before) && !AMOUNT_NEXT.test(after) && !/^\s*,?\s*half\b/i.test(after) && timeFollows(after) && (timeAnchor(before) || sentenceStart(before))) },
+        // A spelled-out hour after a preposition: "at nine sharp", "by eleven," "At nine the ferry docked." Without a word
+        // like sharp it counts at the end of a clause, before "when", or at the start of a sentence; never "at two people",
+        // "one by one" or "two by two".
+        { regex: SPELLED_CLOCK, kind: 'clock', accept: (match, after, before) => !new RegExp(`\\b(?:${HOUR_WORD})\\s+$`, 'i').test(before)
+            && (!!match[3]?.trim() || clauseEnds(after) || /^\s+when\b/i.test(after) || (sentenceStart(before) && hourStartFollows(match[1], after))) },
         { regex: new RegExp(`\\b(${SPAN})\\s+(?:(?:had|have|has)\\s+)?(?:passed|elapsed)\\s+since\\b`, 'gi'), kind: 'checkpoint', span: true },
         { regex: new RegExp(`\\b(${SPAN})\\s+(?:earlier|ago|before)\\b`, 'gi'), kind: 'backward', span: true },
         { regex: new RegExp(`\\b(${SPAN})\\s+(?:later|afterward|afterwards|on)\\b`, 'gi'), kind: 'advance', span: true },
@@ -251,7 +374,7 @@ export function scanSceneTime(source: string): SceneTimeScan {
         { regex: new RegExp(`\\b(?:takes?|took|lasts?|lasted|spends?|spent)\\s+(${SPAN})\\b`, 'gi'), kind: 'uncertain', span: true },
         { regex: /\bone\s+day\b/gi, kind: 'uncertain' },
         { regex: /\b(?:a few|several|some|a couple of)\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)\s*(?:later)?\b|\b(?:moments?|seconds?)\s+later\b|\b(?:the\s+)?(?:next|following)\s+(?:morning|evening|night|day|week)\b|\blater\s+that\s+(?:day|night|evening)\b/gi, kind: 'uncertain' },
-        { regex: /\b(?:\d{1,2}:\d{2}(?:\s*[ap]\.?m\.?)?|\d{1,2}\s*[ap]\.?m\.?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:o['’]clock|in the (?:morning|afternoon|evening)))\b|\b(?:midnight|noon|dawn|dusk|sunrise|sunset)\b/gi, kind: 'clock' },
+        { regex: /\b(?:\d{1,2}:\d{2}(?:\s*[ap]\.?m\.?)?|\d{1,2}\s*[ap]\.?m\.?|(?:1[0-2]|0?[1-9])\s+o['’]clock|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:o['’]clock|in the (?:morning|afternoon|evening)))\b|\b(?:midnight|noon|dawn|dusk|sunrise|sunset)\b/gi, kind: 'clock' },
         { regex: new RegExp(`\\b(${SPAN})\\b`, 'gi'), kind: 'uncertain', span: true }
     ];
     for (const pattern of patterns) {
@@ -263,8 +386,9 @@ export function scanSceneTime(source: string): SceneTimeScan {
             const before = text.slice(0, from);
             if (/[a-z0-9][-\u2010\u2011]$/i.test(before) || NUMBER_TAIL.test(before)) continue;
             if (cues.some(cue => cue.from < to && cue.to > from)) continue;
-            if (pattern.accept && !pattern.accept(match, text.slice(to, text.indexOf('\n', to) < 0 ? text.length : text.indexOf('\n', to)))) continue;
             const lineStart = source.lastIndexOf('\n', from - 1) + 1;
+            const textLineEnd = text.indexOf('\n', to);
+            if (pattern.accept && !pattern.accept(match, text.slice(to, textLineEnd < 0 ? text.length : textLineEnd), text.slice(lineStart, from))) continue;
             const newline = source.indexOf('\n', to);
             const lineEnd = newline < 0 ? source.length : newline;
             let paragraphStart = lineStart;
@@ -523,7 +647,8 @@ export function parseCueClock(quote: string): number | null {
     if (!match) return null;
     const hour = Number(match[1]), minute = Number(match[2] || 0);
     if (minute > 59 || hour > 23 || (match[3] && (hour < 1 || hour > 12))) return null;
-    if (!match[3] && hour <= 12) return null;
+    // "9:30" could be morning or evening; "09:30" and "00:30" are written on a 24-hour clock.
+    if (!match[3] && hour <= 12 && !/^0/.test(match[1])) return null;
     return (match[3] ? hour % 12 + (match[3] === 'pm' ? 12 : 0) : hour) * 60 + minute;
 }
 

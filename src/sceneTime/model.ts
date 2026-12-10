@@ -26,6 +26,8 @@ export interface TimeCue {
     /** Lets a distinguishable occurrence keep its choice when the other copies are deleted. */
     occurrenceKey?: string;
     paragraphKey?: string;
+    /** The keys of the parts a spoken clock time was read in up to 8.9.0 ("past six", "forty-five minutes"); see `savedDecision`. */
+    partKeys?: { hours?: Array<{ key: string; quote: string }>; minutes?: string };
 }
 export interface SceneTimeScan {
     cues: TimeCue[];
@@ -145,9 +147,27 @@ function hourStartFollows(hour: string, after: string): boolean {
 const sentenceStart = (before: string): boolean => /(?:^\s*|[.!?…]["”’)]*\s+|[“"«(—–]\s*)$/.test(before);
 /** Words that can only put a time of day next: "at twenty to seven", "until ten to nine", "struck ten to one". */
 const STRONG_ANCHOR = 'at|until|till|around|nearly|almost|gone|just|struck|strikes|since';
-const strongAnchor = (before: string): boolean => new RegExp(`\\b(?:${STRONG_ANCHOR})\\s+$`, 'i').test(before);
+const STRONG_ANCHOR_BEFORE = new RegExp(`\\b(?:${STRONG_ANCHOR})\\s+$`, 'i');
+const strongAnchor = (before: string): boolean => STRONG_ANCHOR_BEFORE.test(before);
 /** Words that put a time of day next: "at", "by", "it was". Never a bare "was": "the vote was five to four". */
-const timeAnchor = (before: string): boolean => new RegExp(`\\b(?:${STRONG_ANCHOR}|by|about|(?:it|time|clock)\\s+(?:was|is)|it['’]s|['’]twas)\\s+$`, 'i').test(before);
+const TIME_ANCHOR_BEFORE = new RegExp(`\\b(?:${STRONG_ANCHOR}|by|about|(?:it|time|clock)\\s+(?:was|is)|it['’]s|['’]twas)\\s+$`, 'i');
+const timeAnchor = (before: string): boolean => TIME_ANCHOR_BEFORE.test(before);
+/** An hour word just before: "one by one", "two by two". */
+const HOUR_BEFORE = new RegExp(`\\b(?:${HOUR_WORD})\\s+$`, 'i');
+/**
+ * "One" after "after", "before" or "past" can be a person or a thing: "After one the others followed", "Before one
+ * could answer". See `oneIsHour`.
+ */
+function pronounOne(match: RegExpExecArray): boolean {
+    return /^one$/i.test(match[1]) && !match[2]?.trim() && /^(?:after|before|past)\b/i.test(match[0]);
+}
+/**
+ * Such a "one" is an hour after "it was" or "just", before "when", at the end of a sentence, or before a comma in the
+ * middle of one: "It was past one when she woke", "She left after one, and the house was quiet".
+ */
+function oneIsHour(after: string, before: string): boolean {
+    return timeAnchor(before) || /^\s+when\b/i.test(after) || /^\s*(?:[.!?]|$)/.test(after) || (!sentenceStart(before) && clauseEnds(after));
+}
 /**
  * A range, a ratio or a score, never a time: "from five to ten", "the odds were ten to one", "the vote was five to
  * four", "they won by five to four".
@@ -179,19 +199,41 @@ function acceptRelativeClock(match: RegExpExecArray, after: string, before: stri
     return timeAnchor(before) || sentenceStart(before);
 }
 
+/** Words shortened by an apostrophe after another word: "tell ‘em", "left 'cause", "waited 'til", "the ‘90s". */
+const ELISION = /^(?:em|cause|cos|til|bout|round|nuff|n|\d0s)\b/;
+/** "‘Tis" and "'Twas" are shortened wherever they stand, a line's start included. */
+const ELISION_ANYWHERE = /^[Tt](?:is|was|were|will)\b/;
+/** What follows a closing quote: "‘Not the Joneses’ he said." */
+const QUOTE_SPEAKER = /^\s+(?:he|she|they|i|we|you|it|said|says|asked|replied|answered|whispered|called|cried|shouted|muttered)\b/;
+/** Where a straight ' opens a quote: the line's start, a space, a bracket or another quotation mark. */
+const OPENS_AFTER = /^$|[\s(\[“"«—–]/u;
+/** A closing single quote further on: ’ or ' with no letter after it. */
+const CLOSES_LATER = /[’'](?!\p{L})/u;
+
 /**
- * Inside an open quotation mark on this line: “…”, ‘…’, «…» or straight double quotes. A ’ inside a word ("Ada’s",
- * "It’s") is an apostrophe, not a closing quote.
+ * Inside an open quotation mark where `lineBefore` ends: “…”, ‘…’, '…', «…» or straight double quotes. A ’ or ' inside
+ * a word ("Ada’s", "It's") is an apostrophe, as is one that starts a shortened word ("tell ‘em", "'Twas"). A plural
+ * possessive ("‘The Joneses’ boat leaves at seven,’ she said") does not end a quote that closes later on the line;
+ * `lineAfter`, the rest of the line, says whether it does. Scare quotes ("called them ‘the regulars’ and left") close.
  */
-function insideDialogue(lineBefore: string): boolean {
+function insideDialogue(lineBefore: string, lineAfter: string): boolean {
     let double = false, single = false;
     const chars = Array.from(lineBefore);
     chars.forEach((char, index) => {
+        const previous = chars[index - 1] ?? '', next = chars[index + 1] ?? '';
         if (char === '“' || char === '«') double = true;
         else if (char === '”' || char === '»') double = false;
         else if (char === '"') double = !double;
-        else if (char === '‘') single = true;
-        else if (char === '’' && !/\p{L}/u.test(chars[index + 1] ?? '')) single = false;
+        else if (char === '‘' || (char === "'" && OPENS_AFTER.test(previous) && /\S/.test(next))) {
+            const word = chars.slice(index + 1, index + 7).join('');
+            const elided = ELISION_ANYWHERE.test(word)
+                || (ELISION.test(word) && /\p{L}[ \t]$/u.test(chars.slice(Math.max(0, index - 2), index).join('')));
+            if (!elided) single = true;
+        } else if ((char === '’' || char === "'") && !/\p{L}/u.test(next)) {
+            const rest = chars.slice(index + 1).join('') + lineAfter;
+            const possessive = single && /s/i.test(previous) && /^\s+[a-z]/.test(rest) && !QUOTE_SPEAKER.test(rest) && CLOSES_LATER.test(rest);
+            if (!possessive) single = false;
+        }
     });
     return double || single;
 }
@@ -217,6 +259,11 @@ function readSpokenMinutes(phrase: string): number | null {
     return parts.every(part => part in numberWords) ? parts.reduce((sum, part) => sum + numberWords[part], 0) : null;
 }
 
+const LEADING_PREPOSITION = new RegExp(`^(?:${CLOCK_PREPOSITION})\\s+`, 'i');
+const RELATIVE_QUOTE = new RegExp(`^${RELATIVE_CLOCK_BODY}(.*)$`, 'i');
+const HALF_QUOTE = new RegExp(`^half\\s+(${HOUR_WORD})(.*)$`, 'i');
+const PLAIN_QUOTE = new RegExp(`^(${HOUR_WORD}|\\d{1,2})(?::(\\d{2})|[ \\t\\-‐‑]+(fifteen|thirty|forty[ \\t\\-‐‑]five))?(.*)$`, 'i');
+
 /**
  * A clock word's time of day. `ambiguous` when it names an hour without saying morning or evening ("at nine sharp"):
  * `minutes` is then the morning reading, and the clock takes whichever of the two comes next.
@@ -224,11 +271,11 @@ function readSpokenMinutes(phrase: string): number | null {
 export function readClockQuote(quote: string): { minutes: number; ambiguous: boolean } | null {
     const exact = parseCueClock(quote);
     if (exact !== null) return { minutes: exact, ambiguous: false };
-    const text = quote.trim().replace(new RegExp(`^(?:${CLOCK_PREPOSITION})\\s+`, 'i'), '');
+    const text = quote.trim().replace(LEADING_PREPOSITION, '');
     let hour: { minutes: number; named: boolean } | null = null, offset = 0, rest = '';
-    const relative = new RegExp(`^${RELATIVE_CLOCK_BODY}(.*)$`, 'i').exec(text);
-    const half = new RegExp(`^half\\s+(${HOUR_WORD})(.*)$`, 'i').exec(text);
-    const plain = new RegExp(`^(${HOUR_WORD}|\\d{1,2})(?::(\\d{2})|[ \\t\\-‐‑]+(fifteen|thirty|forty[ \\t\\-‐‑]five))?(.*)$`, 'i').exec(text);
+    const relative = RELATIVE_QUOTE.exec(text);
+    const half = HALF_QUOTE.exec(text);
+    const plain = PLAIN_QUOTE.exec(text);
     if (relative) {
         const minutes = readSpokenMinutes(relative[1]);
         if (minutes === null) return null;
@@ -345,6 +392,61 @@ function identifyOccurrences(cues: TimeCue[], lines: string[]): void {
     }
 }
 
+/** The phrases the scan looks for, in order: an earlier pattern's phrase keeps its words from a later one. */
+const SCAN_PATTERNS: ReadonlyArray<{ regex: RegExp; kind: CueKind; span?: boolean; accept?: (match: RegExpExecArray, after: string, before: string) => boolean }> = [
+    // "a quarter past six", "twenty to seven", "ten past nine": before the hour alone, so "past six" is not read on its own.
+    { regex: RELATIVE_CLOCK, kind: 'clock', accept: acceptRelativeClock },
+    // "at half nine", "Half seven, she thought." Not "Half one, half the other".
+    { regex: HALF_HOUR_CLOCK, kind: 'clock', accept: (match, after, before) => !!match[2]?.trim()
+        || (!rangeOrRatio(before) && !AMOUNT_NEXT.test(after) && !/^\s*,?\s*half\b/i.test(after) && timeFollows(after) && (timeAnchor(before) || sentenceStart(before))) },
+    // A spelled-out hour after a preposition: "at nine sharp", "by eleven," "At nine the ferry docked." Without a word
+    // like sharp it counts at the end of a clause, before "when", or at the start of a sentence; never "at two people",
+    // "one by one", "two by two" or "After one the others followed".
+    { regex: SPELLED_CLOCK, kind: 'clock', accept: (match, after, before) => !HOUR_BEFORE.test(before)
+        && (!!match[3]?.trim() || (pronounOne(match) ? oneIsHour(after, before)
+            : clauseEnds(after) || /^\s+when\b/i.test(after) || (sentenceStart(before) && hourStartFollows(match[1], after)))) },
+    { regex: new RegExp(`\\b(${SPAN})\\s+(?:(?:had|have|has)\\s+)?(?:passed|elapsed)\\s+since\\b`, 'gi'), kind: 'checkpoint', span: true },
+    { regex: new RegExp(`\\b(${SPAN})\\s+(?:earlier|ago|before)\\b`, 'gi'), kind: 'backward', span: true },
+    { regex: new RegExp(`\\b(${SPAN})\\s+(?:later|afterward|afterwards|on)\\b`, 'gi'), kind: 'advance', span: true },
+    { regex: new RegExp(`\\b(?:slept|sleeps?|sleeping|waited|waits?|waiting|walked|walks?|walking|travelled|traveled|rested|resting|climbed|climbs?|climbing)\\s+(?:for\\s+)?(${SPAN})\\b`, 'gi'), kind: 'advance', span: true },
+    { regex: new RegExp(`\\b(?:for|in|after|another|within)\\s+(${SPAN})\\b`, 'gi'), kind: 'uncertain', span: true },
+    // Bare “one day” usually introduces an unspecified occasion, not a 24-hour advance.
+    // Explicit elapsed/context patterns above take precedence; measured predicates remain quantities.
+    { regex: new RegExp(`\\b(?:takes?|took|lasts?|lasted|spends?|spent)\\s+(${SPAN})\\b`, 'gi'), kind: 'uncertain', span: true },
+    { regex: /\bone\s+day\b/gi, kind: 'uncertain' },
+    { regex: /\b(?:a few|several|some|a couple of)\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)\s*(?:later)?\b|\b(?:moments?|seconds?)\s+later\b|\b(?:the\s+)?(?:next|following)\s+(?:morning|evening|night|day|week)\b|\blater\s+that\s+(?:day|night|evening)\b/gi, kind: 'uncertain' },
+    { regex: /\b(?:\d{1,2}:\d{2}(?:\s*[ap]\.?m\.?)?|\d{1,2}\s*[ap]\.?m\.?|(?:1[0-2]|0?[1-9])\s+o['’]clock|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:o['’]clock|in the (?:morning|afternoon|evening)))\b|\b(?:midnight|noon|dawn|dusk|sunrise|sunset)\b/gi, kind: 'clock' },
+    { regex: new RegExp(`\\b(${SPAN})\\b`, 'gi'), kind: 'uncertain', span: true }
+];
+
+const HOUR_ONLY = new RegExp(`^(?:${HOUR_WORD})$`, 'i');
+/** 8.9.0's clock-word pattern, from an hour on: "six o'clock", "six in the morning", "6 pm", "noon". */
+const OLD_HOUR_CLOCK = /^(?:\d{1,2}\s*[ap]\.?m\.?|(?:1[0-2]|0?[1-9])\s+o['’]clock|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:o['’]clock|in the (?:morning|afternoon|evening))|midnight|noon)\b/i;
+/**
+ * In 8.9.0 and earlier a spoken clock time was read in parts: "past six" in "a quarter past six", or "six in the
+ * morning" in "ten to six in the morning", was a clock phrase of its own, and "forty-five minutes" in "forty-five
+ * minutes past nine" a span. The keys those parts had, so a choice an author saved on one still applies to the whole
+ * phrase. Only a part's own line key is known here: on a line repeated word for word, 8.9.0 keyed choices by
+ * occurrence, and those don't carry.
+ */
+function clockPartKeys(match: RegExpExecArray, line: string, offset: number): TimeCue['partKeys'] {
+    const [phrase, minutes, relation, hour] = match;
+    const minutesEnd = phrase.indexOf(minutes) + minutes.length;
+    const relationAt = phrase.indexOf(relation, minutesEnd);
+    const hourAt = phrase.indexOf(hour, relationAt + relation.length);
+    const hours: Array<{ key: string; quote: string }> = [];
+    if (/^(?:past|after|till)$/i.test(relation) && HOUR_ONLY.test(hour)) {
+        const quote = phrase.slice(relationAt);
+        hours.push({ key: JSON.stringify([line, offset + relationAt, quote]), quote });
+    }
+    const bare = OLD_HOUR_CLOCK.exec(line.slice(offset + hourAt));
+    if (bare) hours.push({ key: JSON.stringify([line, offset + hourAt, bare[0]]), quote: bare[0] });
+    const keys: NonNullable<TimeCue['partKeys']> = {};
+    if (hours.length) keys.hours = hours;
+    if (/minutes?$/i.test(minutes)) keys.minutes = JSON.stringify([line, offset, phrase.slice(0, minutesEnd)]);
+    return keys.hours || keys.minutes ? keys : undefined;
+}
+
 /** Every occurrence is retained; detection proposes interpretations and never confirms them. */
 export function scanSceneTime(source: string): SceneTimeScan {
     const text = maskNonProse(source);
@@ -353,32 +455,9 @@ export function scanSceneTime(source: string): SceneTimeScan {
     lines.forEach((line, index) => { if (line.trim()) proseLines.add(index); });
     const indices = Array.from(proseLines);
     const cues: TimeCue[] = [];
-    const patterns: Array<{ regex: RegExp; kind: CueKind; span?: boolean; accept?: (match: RegExpExecArray, after: string, before: string) => boolean }> = [
-        // "a quarter past six", "twenty to seven", "ten past nine": before the hour alone, so "past six" is not read on its own.
-        { regex: RELATIVE_CLOCK, kind: 'clock', accept: acceptRelativeClock },
-        // "at half nine", "Half seven, she thought." Not "Half one, half the other".
-        { regex: HALF_HOUR_CLOCK, kind: 'clock', accept: (match, after, before) => !!match[2]?.trim()
-            || (!rangeOrRatio(before) && !AMOUNT_NEXT.test(after) && !/^\s*,?\s*half\b/i.test(after) && timeFollows(after) && (timeAnchor(before) || sentenceStart(before))) },
-        // A spelled-out hour after a preposition: "at nine sharp", "by eleven," "At nine the ferry docked." Without a word
-        // like sharp it counts at the end of a clause, before "when", or at the start of a sentence; never "at two people",
-        // "one by one" or "two by two".
-        { regex: SPELLED_CLOCK, kind: 'clock', accept: (match, after, before) => !new RegExp(`\\b(?:${HOUR_WORD})\\s+$`, 'i').test(before)
-            && (!!match[3]?.trim() || clauseEnds(after) || /^\s+when\b/i.test(after) || (sentenceStart(before) && hourStartFollows(match[1], after))) },
-        { regex: new RegExp(`\\b(${SPAN})\\s+(?:(?:had|have|has)\\s+)?(?:passed|elapsed)\\s+since\\b`, 'gi'), kind: 'checkpoint', span: true },
-        { regex: new RegExp(`\\b(${SPAN})\\s+(?:earlier|ago|before)\\b`, 'gi'), kind: 'backward', span: true },
-        { regex: new RegExp(`\\b(${SPAN})\\s+(?:later|afterward|afterwards|on)\\b`, 'gi'), kind: 'advance', span: true },
-        { regex: new RegExp(`\\b(?:slept|sleeps?|sleeping|waited|waits?|waiting|walked|walks?|walking|travelled|traveled|rested|resting|climbed|climbs?|climbing)\\s+(?:for\\s+)?(${SPAN})\\b`, 'gi'), kind: 'advance', span: true },
-        { regex: new RegExp(`\\b(?:for|in|after|another|within)\\s+(${SPAN})\\b`, 'gi'), kind: 'uncertain', span: true },
-        // Bare “one day” usually introduces an unspecified occasion, not a 24-hour advance.
-        // Explicit elapsed/context patterns above take precedence; measured predicates remain quantities.
-        { regex: new RegExp(`\\b(?:takes?|took|lasts?|lasted|spends?|spent)\\s+(${SPAN})\\b`, 'gi'), kind: 'uncertain', span: true },
-        { regex: /\bone\s+day\b/gi, kind: 'uncertain' },
-        { regex: /\b(?:a few|several|some|a couple of)\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)\s*(?:later)?\b|\b(?:moments?|seconds?)\s+later\b|\b(?:the\s+)?(?:next|following)\s+(?:morning|evening|night|day|week)\b|\blater\s+that\s+(?:day|night|evening)\b/gi, kind: 'uncertain' },
-        { regex: /\b(?:\d{1,2}:\d{2}(?:\s*[ap]\.?m\.?)?|\d{1,2}\s*[ap]\.?m\.?|(?:1[0-2]|0?[1-9])\s+o['’]clock|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:o['’]clock|in the (?:morning|afternoon|evening)))\b|\b(?:midnight|noon|dawn|dusk|sunrise|sunset)\b/gi, kind: 'clock' },
-        { regex: new RegExp(`\\b(${SPAN})\\b`, 'gi'), kind: 'uncertain', span: true }
-    ];
-    for (const pattern of patterns) {
+    for (const pattern of SCAN_PATTERNS) {
         let match: RegExpExecArray | null;
+        pattern.regex.lastIndex = 0;
         while ((match = pattern.regex.exec(text)) !== null) {
             const from = match.index;
             const to = from + match[0].length;
@@ -406,10 +485,12 @@ export function scanSceneTime(source: string): SceneTimeScan {
             }
             const context = source.slice(paragraphStart, paragraphEnd);
             const span = pattern.span ? readSpan(match[1]) : null;
-            cues.push({ key: JSON.stringify([source.slice(lineStart, lineEnd), from - lineStart, match[0]]), from, to,
+            const lineText = source.slice(lineStart, lineEnd);
+            const partKeys = pattern.regex === RELATIVE_CLOCK ? clockPartKeys(match, lineText, from - lineStart) : undefined;
+            cues.push({ key: JSON.stringify([lineText, from - lineStart, match[0]]), from, to,
                 line: text.slice(0, from).split('\n').length - 1, quote: match[0], context, contextOffset: from - paragraphStart,
                 kind: pattern.kind, suggestedMinutes: span ? span.minutes : null, ...(span ? { amount: span.amount, unit: span.unit } : {}),
-                ...(insideDialogue(source.slice(lineStart, from)) ? { dialogue: true } : {}) });
+                ...(insideDialogue(source.slice(lineStart, from), source.slice(from, lineEnd)) ? { dialogue: true } : {}), ...(partKeys ? { partKeys } : {}) });
         }
     }
     cues.sort((a, b) => a.from - b.from);
@@ -422,6 +503,32 @@ export function savedDecisionKey(cue: TimeCue, decisions: Record<string, TimeDec
     if (cue.paragraphKey && decisions[cue.paragraphKey]) return cue.paragraphKey;
     if (cue.occurrenceKey && decisions[cue.occurrenceKey]) return cue.occurrenceKey;
     return cue.key;
+}
+
+/**
+ * The author's choice for a phrase. A choice saved on a part of a spoken clock time in 8.9.0 or earlier still applies to the
+ * whole phrase: leaving the part out leaves the phrase out, and a time set on its hour moves by the phrase's minutes
+ * ("past six" set to 6p makes "a quarter past six" 6:15p). A duration confirmed on "forty-five minutes" does not carry
+ * to "forty-five minutes past nine", which is now a time of day.
+ */
+export function savedDecision(cue: TimeCue, decisions: Record<string, TimeDecision>): TimeDecision | undefined {
+    const saved = decisions[savedDecisionKey(cue, decisions)];
+    if (saved || !cue.partKeys) return saved;
+    const { hours = [], minutes } = cue.partKeys;
+    const part = hours.find(item => decisions[item.key]);
+    const onHour = part ? decisions[part.key] : undefined;
+    if (onHour?.action === 'exclude') return onHour;
+    if (onHour?.action === 'clock' && part) {
+        const whole = readClockQuote(cue.quote), hour = readClockQuote(part.quote);
+        if (whole && hour) {
+            // The phrase's minutes before or after its hour, within an hour: "ten till twelve" is 10 minutes before
+            // twelve, though the twelve-hour clock reads it as 11:50 and twelve as 0:00.
+            const shift = ((((whole.minutes - hour.minutes) % 720) + 720) % 720 + 360) % 720 - 360;
+            return { action: 'clock', minutes: (((onHour.minutes + shift) % 1440) + 1440) % 1440 };
+        }
+    }
+    const onMinutes = minutes ? decisions[minutes] : undefined;
+    return onMinutes?.action === 'exclude' ? onMinutes : undefined;
 }
 
 /** The next time the clock reads `minuteOfDay`, at or after `clock`: a clock never runs backward. */
@@ -445,7 +552,7 @@ export function resolveSceneTime(scan: SceneTimeScan, decisions: Record<string, 
     let clock: number | null = startMinutes;
     let estimatedClock = false;
     const cues = scan.cues.map((cue): ResolvedCue => {
-        const decision = decisions[savedDecisionKey(cue, decisions)];
+        const decision = savedDecision(cue, decisions);
         let cueConflict = false;
         if (!decision) {
             pending++;

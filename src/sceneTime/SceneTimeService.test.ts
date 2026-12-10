@@ -324,6 +324,20 @@ describe('decisions from two computers (Obsidian Sync)', () => {
         expect(stored(f).scenes['Scenes/Test.md']).toEqual({ 'manual-selection-v1:"She sleeps"': { action: 'add', minutes: 5 } });
     });
 
+    it('replaces a choice saved on "past six" in 8.9.0 or earlier with the new choice on the whole phrase', async () => {
+        const line = 'The bell rang at a quarter past six.';
+        const partKey = JSON.stringify([line, line.indexOf('past six'), 'past six']);
+        const f = fixture(JSON.stringify({ schemaVersion: 4, scenes: { 'Scenes/Test.md': { [partKey]: { action: 'clock', minutes: 18 * 60 } } } }));
+        await f.service.initialize();
+        f.setSource(line);
+        const [cue] = f.service.snapshot(f.file, f.source())!.cues;
+        expect(cue.decision).toEqual({ action: 'clock', minutes: 18 * 60 + 15 });
+        await f.service.decide(f.file, cue.key, { action: 'exclude', minutes: 0 });
+        expect(stored(f).scenes['Scenes/Test.md']).toEqual({ [cue.key]: { action: 'exclude', minutes: 0 } });
+        await f.service.decide(f.file, cue.key, null);
+        expect(f.service.snapshot(f.file, f.source())!.cues[0].decision).toBeUndefined();
+    });
+
     it('stamps the file version 4 only while it holds a clock decision', async () => {
         const f = fixture(JSON.stringify({ schemaVersion: 3, scenes: {} })); await f.service.initialize();
         f.setSource('She arrives.');

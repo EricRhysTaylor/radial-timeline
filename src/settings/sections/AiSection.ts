@@ -50,6 +50,7 @@ import {getActiveFrontmatterMappings } from '../../utils/frontmatter';
 import { InquirySessionStore } from '../../inquiry/InquirySessionStore';
 import { getFormattingLocale, t, tCount } from '../../i18n';
 import { addSettingDetails } from '../settingDetails';
+import { foldAfterLocalLlmCheck, isLocalLlmAdvancedOpen, localLlmAdvancedLimits, type LocalLlmAdvancedFold } from './localLlmAdvanced';
 import { getResolvedModelId } from '../../utils/modelResolver';
 import {
     buildLocalLlmModelIdentity,
@@ -2603,19 +2604,18 @@ export function renderAiSection(params: {
     }), t('settings.ai.localLlmConfig.advancedTooltip'));
     const localLlmAdvancedBody = localLlmAdvancedSection.createDiv({ cls: ERT_CLASSES.STACK });
     localLlmAdvancedBody.createDiv({ cls: 'ert-section-desc', text: t('settings.ai.localLlmConfig.advancedDesc') });
-    let localLlmAdvancedExpanded: boolean | null = null; // null: open only while the checks fail
-    let localLlmChecksFailed = false;
+    let localLlmAdvancedFold: LocalLlmAdvancedFold = { expanded: null, checksFailed: false, failedCheckAt: null };
     const renderLocalLlmAdvanced = (): void => {
-        const open = localLlmAdvancedExpanded ?? localLlmChecksFailed;
+        const open = isLocalLlmAdvancedOpen(localLlmAdvancedFold);
         localLlmAdvancedSection.toggleClass('is-collapsed', !open);
         localLlmAdvancedBody.toggleClass('ert-settings-hidden', !open);
         setIcon(localLlmAdvancedChevron, open ? 'chevron-down' : 'chevron-right');
         const localLlm = getLocalLlmSettings(ensureCanonicalAiSettings());
-        const model = resolveLocalLlmModelInfoFor(localLlm);
+        const limits = localLlmAdvancedLimits(resolveLocalLlmModelInfoFor(localLlm));
         const numbers = new Intl.NumberFormat(getFormattingLocale());
         localLlmAdvancedSummary.setText(open ? '' : t('settings.ai.localLlmConfig.advancedSummary', {
-            context: numbers.format(model.contextWindow),
-            answer: numbers.format(model.maxOutput),
+            context: numbers.format(limits.context),
+            answer: numbers.format(limits.answer),
             minutes: Math.round(localLlm.timeoutMs / 60_000)
         }));
     };
@@ -2623,7 +2623,7 @@ export function renderAiSection(params: {
     // fails, the settings that fix it are the next thing the author sees.
     quickSetupPreviewSection.insertBefore(localLlmAdvancedSection, localModelRecommendations.section);
     localLlmScope.registerDomEvent(localLlmAdvancedHeader, 'click', () => {
-        localLlmAdvancedExpanded = !(localLlmAdvancedExpanded ?? localLlmChecksFailed);
+        localLlmAdvancedFold = { ...localLlmAdvancedFold, expanded: !isLocalLlmAdvancedOpen(localLlmAdvancedFold) };
         renderLocalLlmAdvanced();
     });
     const localLlmActionsRow = localLlmStatusSection.createDiv({
@@ -3330,15 +3330,14 @@ export function renderAiSection(params: {
             ? [statusValue, statusStamp, abbreviateLocalModelId(selectedModelId)].filter(Boolean).join(' · ')
             : '');
 
-        // A finished check that failed opens Advanced; a new failure overrides
+        // A finished check that failed opens Advanced; each new failure overrides
         // the author's earlier fold. While a check runs the last result stands,
         // so a card the author is typing in never folds under them.
         const checksRunning = localValidation.state.pending || localDiscovery.discovering || localDiscovery.loading;
         if (!checksRunning) {
             const checksFailed = !allChecksPassed
                 && (!!localValidation.state.report || !!localValidation.state.error || !!localLlmServerDetectionError);
-            if (checksFailed && !localLlmChecksFailed) localLlmAdvancedExpanded = null;
-            localLlmChecksFailed = checksFailed;
+            localLlmAdvancedFold = foldAfterLocalLlmCheck(localLlmAdvancedFold, checksFailed, localValidation.state.lastValidatedAt);
         }
         renderLocalLlmAdvanced();
     };

@@ -366,7 +366,8 @@ export class SceneTimeService extends Component {
         await this.write(data => {
             const decisions = data.scenes[file.path] || {};
             const savedKey = savedDecisionKey(cue, decisions);
-            for (const alias of [key, cue.occurrenceKey, cue.paragraphKey]) {
+            // A choice saved on a part of the phrase in 8.9.0 or earlier gives way to the new one.
+            for (const alias of [key, cue.occurrenceKey, cue.paragraphKey, ...(cue.partKeys?.hours ?? []).map(part => part.key), cue.partKeys?.minutes]) {
                 if (alias && alias !== savedKey) delete decisions[alias];
             }
             if (decision) decisions[savedKey] = decision;

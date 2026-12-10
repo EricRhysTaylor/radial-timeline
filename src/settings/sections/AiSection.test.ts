@@ -150,8 +150,10 @@ describe('AI settings models table', () => {
             expect(source, row).toMatch(new RegExp(`const ${row} = new Settings\\(localLlmAdvancedBody\\)`));
         }
         // Folded until a finished check fails; the author's click wins until the next failure.
-        expect(source.includes('const open = localLlmAdvancedExpanded ?? localLlmChecksFailed;')).toBe(true);
-        expect(source.includes('if (checksFailed && !localLlmChecksFailed) localLlmAdvancedExpanded = null;')).toBe(true);
+        // How the fold and the summary behave is tested in localLlmAdvanced.test.ts.
+        expect(source.includes('const open = isLocalLlmAdvancedOpen(localLlmAdvancedFold);')).toBe(true);
+        expect(source.includes('localLlmAdvancedFold = foldAfterLocalLlmCheck(localLlmAdvancedFold, checksFailed, localValidation.state.lastValidatedAt);')).toBe(true);
+        expect(source.includes('localLlmAdvancedLimits(resolveLocalLlmModelInfoFor(localLlm))')).toBe(true);
         // A running check keeps the last result, so the card never folds mid-edit.
         expect(source).toMatch(/if \(!checksRunning\) \{\s*const checksFailed = /);
         // The long help sits behind More.

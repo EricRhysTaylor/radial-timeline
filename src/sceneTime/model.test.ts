@@ -152,6 +152,83 @@ describe('scene time clock: spoken clock times (Community first, 2026-12-09)', (
         expect(snapshot.cues.map(cue => cue.clockLabel)).toEqual([undefined, undefined, '6:10p']);
     });
 
+    // From the 2026-12-09 review of the spoken clock times; the same sentences are in Community's scene-time.test.ts.
+    it('does not read "after one" or "before one" naming a person or a thing as 1 o\'clock', () => {
+        const text = ['After one the others followed.', 'Before one could answer, the door opened.', 'About one in ten stayed.',
+            'Past one the road narrowed.'].join(' ');
+        expect(clockQuotes(text)).toEqual([]);
+        // An hour still reads with a word like o'clock, at a sentence's end, or after at, by, until or till.
+        expect(clockAt('She left after one.')).toEqual([['after one', '1p', '1p']]);
+        expect(clockAt('After one o\'clock the others followed.')).toEqual([['After one o\'clock', '1p', '1p']]);
+        expect(clockAt('At one the bell rang.')).toEqual([['At one', '1p', '1p']]);
+        expect(clockAt('After nine the others followed.')).toEqual([['After nine', '9a', '9a']]);
+    });
+
+    it('does not let a shortened word or a plural possessive open or close a quote', () => {
+        const dialogue = (text: string) => scanSceneTime(text).cues.map(cue => [cue.quote, !!cue.dialogue]);
+        expect(dialogue('Go and tell ‘em the boat leaves at ten past six.')).toEqual([['ten past six', false]]);
+        expect(dialogue('Go and tell \'em the boat leaves at ten past six.')).toEqual([['ten past six', false]]);
+        expect(dialogue('Back in the ‘90s the boat left at ten past six.')).toEqual([['ten past six', false]]);
+        expect(dialogue('‘The Joneses’ boat leaves at half past seven,’ she said.')).toEqual([['half past seven', true]]);
+        expect(dialogue('‘Not the Joneses’ he said, and left at half past seven.')).toEqual([['half past seven', false]]);
+        expect(dialogue('‘Tis half past seven, and the boat is late.')).toEqual([['half past seven', false]]);
+        // From the fresh review: scare quotes close, and more shortened words open nothing.
+        expect(dialogue('She called them ‘the regulars’ and left at ten past six.')).toEqual([['ten past six', false]]);
+        expect(dialogue('‘Go to the docks’ was all he wrote at ten past six.')).toEqual([['ten past six', false]]);
+        expect(dialogue('The so-called \'experts\' arrived at ten past six.')).toEqual([['ten past six', false]]);
+        expect(dialogue('I left \'cause it was ten past six.')).toEqual([['ten past six', false]]);
+        expect(dialogue('We waited \'til ten past six.')).toEqual([['ten past six', false]]);
+        expect(dialogue('\'Twas ten past six.')).toEqual([['ten past six', false]]);
+    });
+
+    it('still reads "one" after "it was", before "when" or before a comma mid-sentence as 1 o\'clock', () => {
+        expect(clockAt('It was past one when she woke.')).toEqual([['past one', '1p', '1p']]);
+        expect(clockAt('It was just after one when the phone rang.')).toEqual([['after one', '1p', '1p']]);
+        expect(clockAt('She left after one, and the house was quiet.')).toEqual([['after one', '1p', '1p']]);
+        expect(clockAt('We got home around one, tired.')).toEqual([['around one', '1p', '1p']]);
+        expect(clockAt('Around one the rain began.')).toEqual([['Around one', '1p', '1p']]);
+    });
+
+    it('treats straight single quotes as dialogue, and an apostrophe inside them is not their end', () => {
+        const snapshot = resolveSceneTime(scanSceneTime('\'Meet me at twenty past nine,\' she said.\n\n\'It\'s at half past seven,\' he said.\n\nAda\'s boat left at ten past six.'), {}, saltClock);
+        expect(snapshot.cues.map(cue => [cue.quote, !!cue.dialogue])).toEqual([['twenty past nine', true], ['half past seven', true], ['ten past six', false]]);
+        expect(snapshot.cues.map(cue => cue.clockLabel)).toEqual([undefined, undefined, '6:10p']);
+    });
+
+    // 8.9.0 read "past six" and "forty-five minutes" on their own; an author's choice saved on those keys.
+    it('keeps a choice saved on part of a spoken clock time in 8.9.0 or earlier', () => {
+        const partKey = (line: string, part: string) => JSON.stringify([line, line.indexOf(part), part]);
+        const resolveWith = (text: string, decisions: Record<string, TimeDecision>) => resolveSceneTime(scanSceneTime(text), decisions, saltClock).cues
+            .map(cue => [cue.quote, cue.decision, cue.clockLabel]);
+        const bell = 'The bell rang at a quarter past six.';
+        // "past six" set to 6 in the evening: the whole phrase is 6:15 in the evening.
+        expect(resolveWith(bell, { [partKey(bell, 'past six')]: { action: 'clock', minutes: 18 * 60 } }))
+            .toEqual([['a quarter past six', { action: 'clock', minutes: 18 * 60 + 15 }, '6:15p']]);
+        expect(resolveWith(bell, { [partKey(bell, 'past six')]: { action: 'exclude', minutes: 0 } }))
+            .toEqual([['a quarter past six', { action: 'exclude', minutes: 0 }, undefined]]);
+        const arrival = 'She arrived at forty-five minutes past nine.';
+        expect(resolveWith(arrival, { [partKey(arrival, 'forty-five minutes')]: { action: 'exclude', minutes: 0 } }))
+            .toEqual([['forty-five minutes past nine', { action: 'exclude', minutes: 0 }, undefined]]);
+        // A duration confirmed on "forty-five minutes" doesn't carry: the phrase is now a time of day.
+        expect(resolveWith(arrival, { [partKey(arrival, 'forty-five minutes')]: { action: 'add', minutes: 45 } }))
+            .toEqual([['forty-five minutes past nine', undefined, '9:45a']]);
+        // From the fresh review: "till twelve" set to noon makes "ten till twelve" 11:50 in the morning, not the evening.
+        const midday = 'It was ten till twelve.';
+        expect(resolveWith(midday, { [partKey(midday, 'till twelve')]: { action: 'clock', minutes: 720 } }))
+            .toEqual([['ten till twelve', { action: 'clock', minutes: 710 }, '11:50a']]);
+        // 8.9.0 read "six in the morning" and "6 pm" on their own too.
+        const dawn = 'It was ten to six in the morning.';
+        expect(resolveWith(dawn, { [partKey(dawn, 'six in the morning')]: { action: 'exclude', minutes: 0 } }))
+            .toEqual([['ten to six in the morning', { action: 'exclude', minutes: 0 }, undefined]]);
+        const evening = 'The bell rang at a quarter past 6 pm.';
+        expect(resolveWith(evening, { [partKey(evening, '6 pm')]: { action: 'clock', minutes: 18 * 60 } }))
+            .toEqual([['a quarter past 6', { action: 'clock', minutes: 18 * 60 + 15 }, '6:15p']]);
+        // A choice saved on the whole phrase wins.
+        const scan = scanSceneTime(bell);
+        expect(resolveWith(bell, { [partKey(bell, 'past six')]: { action: 'exclude', minutes: 0 }, [scan.cues[0].key]: { action: 'clock', minutes: 6 * 60 + 15 } }))
+            .toEqual([['a quarter past six', { action: 'clock', minutes: 6 * 60 + 15 }, '6:15a']]);
+    });
+
     it('reads twelve at night as just after midnight, and a 24-hour time as written', () => {
         expect(clockAt('It was a quarter past twelve at night.')).toEqual([['a quarter past twelve at night', '12:15a', `${nextDay} 12:15a`]]);
         expect(clockAt('It was ten to one at night.')).toEqual([['ten to one at night', '12:50a', `${nextDay} 12:50a`]]);

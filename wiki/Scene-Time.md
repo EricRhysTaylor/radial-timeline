@@ -1,38 +1,56 @@
-Scene Time helps you check how much story time passes inside a scene. It reads the time phrases in your prose, such as "three hours later" or "a few minutes", and marks them beside the text. You decide which ones count. The running total appears in the note's title bar, next to the scene's `When` and `Duration`.
+Scene Time helps you check how much story time passes inside a scene. It reads the time phrases in your prose, such as "three hours later" or "a quarter past five", and marks each one beside its paragraph. You decide which ones count. The running total appears in the note's title bar, next to the scene's `When` and `Duration`.
 
 Scene Time is optional. It never changes your prose or your scene properties.
 
-<p align="center"><img src="images/scene-time-cue-bar.png" alt="A scene with the time notation bar beside the prose and the scene time summary in the title bar" width="720"></p>
-<p align="center"><sub>The title bar shows when the scene starts and how much time is accounted for. The bar beside the prose marks each time phrase.</sub></p>
+<p align="center"><img src="images/scene-time-strip.png" alt="The scene 1.6 The Night Ferry in editing view. The title bar reads 5:00 PM Fri, 6 hours to 11:00 PM, Elapsed about 4h 20m, Written to about 10:30p, 5 cues. Beside the seven paragraphs, the time notation bar shows 5:15p and +45m in green, −2d in purple, [20m] in blue, an orange question mark, +3h in purple and 10:30p in orange, each with the story clock to its right" width="720"></p>
+<p align="center"><sub>The title bar adds up the scene's time. The time notation bar beside the prose shows what each paragraph does to the story clock.</sub></p>
 
 ## The title bar
 
 Every Scene note shows a short time summary in its title bar. For example:
 
-`5:00 PM Sat · 35 hours → 4:00 AM (2085-04-23) · Elapsed 3h 30m · 8 cues`
+`☀ 5:00 PM Fri · 6 hours → 11:00 PM · Elapsed ~4h 20m · Written to ~10:30p · 5 cues`
 
-*   **5:00 PM Sat**: the start time and day of the week, from the scene's `When` date.
-*   **35 hours → 4:00 AM (2085-04-23)**: the scene's `Duration`, and when the scene ends.
-*   **Elapsed 3h 30m**: the story time you have confirmed so far.
-*   **8 cues**: time phrases you have not reviewed yet.
+*   **☀ 5:00 PM Fri**: the start time and day of the week, from the scene's `When` date. A sun marks a start between 6 a.m. and 6 p.m., and a moon any other hour.
+*   **6 hours → 11:00 PM**: the scene's `Duration`, and when the scene ends. If it ends on another day, the date follows in brackets.
+*   **Elapsed ~4h 20m**: the story time the scene's time phrases add up to.
+*   **Written to ~10:30p**: where the story clock stands at the last paragraph.
+*   **5 cues**: time phrases you have not reviewed yet.
 
-If the confirmed time runs longer than the scene's `Duration`, or an **Elapsed since start** entry would move the clock backward, the summary adds **Review timing**.
+A `~` marks a figure that still rests on phrases you have not confirmed. A clock time counts in **Elapsed** once you confirm it. When every phrase in this scene is confirmed or excluded, the summary ends `Elapsed 5h 30m · Written to 10:30p`.
 
-Click the summary to open the Scene Time panel.
+The summary adds a warning when the times disagree:
+
+*   **Check timing**: phrases you have not confirmed would run past the scene's `Duration`.
+*   **Review timing**: the confirmed time runs past the scene's `Duration`, or an **Elapsed since start** entry would move the clock backward.
+
+Click the summary to open the **Scene time** window.
 
 ## The time notation bar
 
-A thin bar runs beside your prose, in both editing and Reading view. Each time phrase gets a colored strip beside its paragraph:
+The time notation bar runs beside your prose in editing view, Reading view and Writing Studio. Each paragraph with a time phrase gets a mark with two sides:
 
-*   **Purple**: a time phrase Radial Timeline found.
-*   **Green**: a time phrase you confirmed. Its label shows the time it adds, such as `+30m`.
-*   **Blue, in brackets**: time you entered yourself for a paragraph with no time phrase, such as `[10h]`.
-*   **Orange with a `?`**: a vague phrase ("a few minutes") that needs your judgment.
-*   **Orange with a time**: a clock time Radial Timeline read, such as `6:15a` for "a quarter past six". See [Clock times](#clock-times).
-*   **Backward arrow**: a phrase that looks back in time ("two days earlier"). It never adds time.
-*   **Gray**: a phrase you excluded.
+*   **Left**: the time the prose names, such as `+45m` for "forty-five minutes later" or `5:15p` for "a quarter past five".
+*   **Right**: the story clock after that paragraph, such as `6p`.
 
-Hover a strip to see a bracket around the paragraph it belongs to. Click it to review that phrase in the Scene Time panel.
+The scene's start day sits above the first clock. The end time and day sit below the last paragraph.
+
+The colour of a mark tells you where the phrase stands:
+
+*   **Purple** (your Obsidian accent colour): a time phrase Radial Timeline found.
+*   **Green**: a time phrase you confirmed.
+*   **Blue, in brackets**: a time you entered yourself for a paragraph with no time phrase, such as `[20m]`.
+*   **Orange `?`**: a vague phrase ("a few minutes") that needs an amount from you.
+*   **Orange time**: a clock time Radial Timeline read, such as `10:30p` for "half past ten". See [Clock times](#clock-times).
+*   **Gray, struck through**: a phrase you excluded.
+*   **Red**: an **Elapsed since start** entry that would move the clock backward.
+
+Two marks start with a sign of their own:
+
+*   `−2d`: a phrase that looks back in time ("two days earlier"). The right side shows the day it points to, in italics. It never adds time.
+*   `=10h`: the time since the scene began ("ten hours had passed since she left the quay").
+
+A paragraph with no time phrase has a short gray mark, and the clock carried down from the paragraph above.
 
 Written-out numbers are read in full. "Thirty-one days" counts as 31 days, and "forty-five minutes" as 45 minutes.
 
@@ -47,7 +65,7 @@ Radial Timeline reads a time of day in your prose and moves the scene's clock to
 
 The mark beside the paragraph shows the time it read, such as `6:15a`.
 
-<p align="center"><img src="images/release-8-10-clock-times.webp" alt="A scene in reading view with its time strip: a quarter past six reads 6:15a, twenty to seven 6:40a, the line of dialogue holds at 6:40a, half past seven 7:30a, the odds line is not read, nine reads 9a and eight reads 8p" width="720"></p>
+<p align="center"><img src="images/release-8-10-clock-times.webp" alt="A scene in reading view with its time notation bar: a quarter past six reads 6:15a, twenty to seven 6:40a, the line of dialogue holds at 6:40a, half past seven 7:30a, the odds line is not read, nine reads 9a and eight reads 8p" width="720"></p>
 <p align="center"><sub>Clock times written in words, with the time each one sets beside its paragraph</sub></p>
 
 *   **Morning or evening**: when the prose doesn't say, the clock takes the next time that hour comes round. After 7:30 in the morning, "at nine" reads 9 a.m. After noon, "by eight" reads 8 p.m.
@@ -56,32 +74,54 @@ The mark beside the paragraph shows the time it read, such as `6:15a`.
 
 To check a clock time, click its mark. **Clock reads** shows the time Radial Timeline read. If it's wrong, type the right one, such as `6:15pm`. Then click **Confirm**, and the mark turns green.
 
-## Checking elapsed time
+## Checking a time phrase
 
-<p align="center"><img src="images/scene-time-panel.png" alt="The Scene Time panel listing time phrases with their paragraphs and a confirmed contribution" width="600"></p>
-<p align="center"><sub>The Scene Time panel: each time phrase with its paragraph, what it adds, and the story clock after it.</sub></p>
+Click a mark. A small box opens beside it with the phrase and what Radial Timeline read.
 
-The panel lists every time phrase in the scene. For each one, choose what it means and confirm it:
+<p align="center"><img src="images/scene-time-popover.png" alt="The box that opens from the orange question mark beside the paragraph A few minutes passed. It shows the phrase A few minutes, the words Uncertain cue, Advance by with 5 minutes typed in, the buttons Confirm and Exclude, and the link Review all 8 phrases" width="720"></p>
+<p align="center"><sub>Click a mark to say what its phrase means. Here "a few minutes" gets an amount.</sub></p>
 
-*   **Advance by**: the story moves forward by this much. Give vague phrases a fixed amount, such as "a few minutes" = 30 minutes.
-*   **Elapsed since start**: this much time has passed since the scene began. It resets the running total instead of adding to it.
-*   **Clock reads**: the story clock shows this time of day at this point, such as 6:15 a.m. Radial Timeline picks it for a [clock time](#clock-times).
-*   **Exclude**: the phrase does not move the story forward. Use this for dialogue, plans, memories, or events happening elsewhere.
+First choose what the phrase means:
 
-**Confirm all** accepts every phrase with a clear amount, such as "three hours later", in one step. Vague phrases, clock times, and backward references stay as they are until you review each one.
+*   **Advance by**: the story moves forward by this much. Give a vague phrase an amount, such as `5 minutes` for "a few minutes".
+*   **Elapsed since start**: this much time has passed since the scene began. It sets the running total instead of adding to it.
+*   **Clock reads**: the story clock shows this time of day, such as `6:15pm`. Radial Timeline picks it for a [clock time](#clock-times).
 
-After each confirmed phrase, the panel shows the story clock at that point, so you can see the scene's timeline unfold.
+Then click a button:
+
+*   **Confirm**: the mark turns green, and its time counts in the title bar.
+*   **Exclude**: the phrase does not move the story forward, and its mark turns gray. Use this for dialogue, plans, memories, or events happening elsewhere.
+
+To change your mind, click the mark again. **Clear confirmation** returns a confirmed phrase to unreviewed. **Restore cue** brings back an excluded one.
+
+## The Scene time window
+
+The **Scene time** window lists every time phrase in the scene. To open it, click the summary in the title bar. Or click **Review all 8 phrases** at the bottom of the box. The number is how many entries the window lists.
+
+<p align="center"><img src="images/scene-time-window.png" alt="The Scene time window for 1.6 The Night Ferry. The top reads 1h 20m confirmed, about 4h 20m with every phrase counted, beside the button Confirm all (1). Under it, Duration 6h, 4h 40m not quantified by confirmed cues. Then the phrases a quarter past five and Forty-five minutes later, both confirmed, and at nine" width="600"></p>
+<p align="center"><sub>The Scene time window: each time phrase, what it adds, and the story clock after it</sub></p>
+
+The top of the window shows how much time is confirmed, and the total with every phrase counted. If the scene has a `Duration`, the next line shows how much of it no confirmed phrase accounts for.
+
+Each phrase has the same choices as the box beside a mark. **Show paragraph** shows the prose the phrase sits in. Under a confirmed phrase, **Clock after confirmed contributions** shows the story clock at that point.
+
+A time someone says, such as "Meet me at nine", is listed here too. It gets its own mark on the time notation bar once you confirm or exclude it.
+
+**Confirm all (1)** confirms every phrase with a clear amount, such as "three hours later", in one step. The number is how many phrases it will confirm. Vague phrases, clock times, and backward references stay as they are until you review each one.
 
 Not every stretch of prose needs a time phrase. Time that no phrase accounts for is not necessarily missing.
 
 ## Timing a paragraph without a time phrase
 
-Some action takes time even when the prose never says so, like a long climb or a night of travel. To give it a duration:
+Some action takes time even when the prose never says so, like a long climb or a night of travel. To give it a time:
 
-1.  Click the gray strip beside the paragraph.
-2.  Enter how long the action takes, such as "10 hours".
+1.  Click the gray mark beside the paragraph. The **Assign scene time** window opens.
+2.  Under **Time here**, choose **Time passes** and enter how long the action takes, such as `10 hours`. Or choose **Clock reads** and enter a time of day, such as `3pm`.
+3.  Click **Assign time**.
 
-A blue bracketed marker appears beside the paragraph, and the time counts toward the title-bar total. You can also select a line of prose and run the command **Scene time assignment**.
+A blue mark in brackets, such as `[10h]` or `[3p]`, appears beside the paragraph, and the time counts in the title bar. To change it, click the blue mark, type a new time and click **Save**. **Remove assignment** takes it away.
+
+You can also select a line of prose and run the command **Scene time assignment**.
 
 ## Notes in a scene
 
@@ -96,9 +136,14 @@ Check the tide table.
 
 Radial Timeline leaves comments out of the scene's word count and out of Scene Time. A time phrase in your notes never appears on the time notation bar. Obsidian shows comments while you edit and hides them in Reading view and in Writing Studio.
 
-## Turning the time notation bar off
+## Time notation bar settings
 
-Go to **Settings → Advanced → Timeline display** and turn off **Show time notation bar in scene notes**. The title-bar summary stays visible. See [Advanced settings](Settings-Advanced).
+Go to **Settings → Advanced → Timeline display**.
+
+*   **Show time notation bar in scene notes**: turn this off to hide the bar. The title-bar summary stays visible.
+*   **Time notation shows**: choose **Time and clock** for both sides of each mark, **Time only** for the left side, or **Clock only** for the right side.
+
+See [Advanced settings](Settings-Advanced).
 
 ## What Scene Time changes
 
@@ -108,4 +153,4 @@ Your decisions are saved per scene in the `Radial Timeline/Scene Time` folder of
 
 ## Languages
 
-The Scene Time dialogs, notices, tooltips, and title-bar badge follow your Obsidian language in German, Japanese, Korean, and Chinese, as well as English. Durations are still typed in English, such as `10 hours` or `30 min`.
+Scene Time follows your Obsidian language in Chinese, French, German, Japanese, Korean, Spanish, Thai and Vietnamese, as well as English. Some newer labels, such as **Clock reads** and **Confirm all**, still appear in English. Durations are still typed in English, such as `10 hours` or `30 min`.

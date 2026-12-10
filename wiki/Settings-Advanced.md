@@ -13,6 +13,7 @@ Timeline display options, frontmatter key remapping, ripple rename, and log loca
 *   **Recent drag move overlay in narrative mode**: Shows the last committed scene and beat drag moves.
 *   **Readability size**: Switches curated timeline text sizing between `Normal` and `Large`.
 *   **Show time notation bar in scene notes**: In scene notes, a vertical bar beside the text marks each time phrase in editing and Reading view. Other notes never show it. Turn it off to hide the bar; the time summary in the note's title bar stays visible. See [Scene Time](Scene-Time).
+*   **Time notation shows**: Chooses what the bar shows beside each paragraph. **Time and clock** shows the time the prose names on the left, such as `+2h`, and the story clock on the right, such as `11a`. **Time only** and **Clock only** show one side.
 *   **Show community mailbox**: On a vault connected to the Community, shows the **Mailbox** button beside the writing-session control that marks new replies to your requests and questions, and Desk Lamp invites waiting for you. On by default. Turning it off also stops its hourly check. See [Radial Timeline View](Radial-Timeline-View#community-mailbox).
 *   **Show desk lamps**: On a vault connected to the Community, shows the lamp beside the Mailbox with your Desk Lamps at their desks, and lets the session panel share a session with them. On by default. Turning it off hides both and keeps your own lamp off. See [Desk Lamps](Desk-Lamps).
 

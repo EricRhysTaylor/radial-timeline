@@ -103,62 +103,6 @@ export async function updateSceneAnalysis(
   }
 }
 
-export async function markPulseProcessed(
-  vault: Vault,
-  file: TFile,
-  plugin: RadialTimelinePlugin,
-  modelIdUsed: string | null
-): Promise<boolean> {
-  try {
-    await plugin.app.fileManager.processFrontMatter(file, (fm) => {
-      const fmObj = fm as Record<string, unknown>;
-      clearPulseReviewWarning(fmObj);
-
-      // Use single-field pattern: replace flag with timestamp
-      const now = new Date();
-      const timestamp = now.toLocaleString(undefined, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-        hour12: true
-      } as Intl.DateTimeFormatOptions);
-
-      // Remove old separate "Pulse Last Updated" field if it exists (legacy cleanup)
-      delete fmObj['Pulse Last Updated'];
-
-      const pulseKeys = [
-        'Pulse Update',
-        'PulseUpdate',
-        'pulseupdate',
-        'Beats Update',
-        'BeatsUpdate',
-        'beatsupdate',
-        'Review Update',
-        'ReviewUpdate',
-        'reviewupdate'
-      ];
-      let updatedFlag = false;
-      for (const key of pulseKeys) {
-        if (Object.prototype.hasOwnProperty.call(fmObj, key)) {
-          // Replace flag with timestamp string (interpreted as false by normalizeBooleanValue)
-          fmObj[key] = `${timestamp}${modelIdUsed ? ` by ${modelIdUsed}` : ' by Unknown Model'}`;
-          updatedFlag = true;
-          break; // Only update the first matching key
-        }
-      }
-      if (!updatedFlag) {
-        fmObj['Pulse Update'] = `${timestamp}${modelIdUsed ? ` by ${modelIdUsed}` : ' by Unknown Model'}`;
-      }
-    });
-    return true;
-  } catch (e) {
-    console.error('[markPulseProcessed] Error updating pulse flag:', e);
-    return false;
-  }
-}
-
 export async function setSceneAnalysisReviewWarning(
   vault: Vault,
   file: TFile,

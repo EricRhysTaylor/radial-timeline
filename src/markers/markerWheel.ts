@@ -71,12 +71,16 @@ const DOT_R = 7.5;
 /** Center to center between two circles, side by side or one lane apart. */
 const SPACING = 2 * DOT_R + 1.5;
 const FIRST_LANE_R = STUDIO_WHEEL_RIM + 2 + DOT_R;
+/** The lanes a book with a few markers per scene needs; a crowded book adds more, and the wheel draws smaller. */
 const LANE_COUNT = 2;
+/** How far a crowded scene's dots look for room, in lanes out and side steps across, before stepping straight out. */
+const SEARCH_LANES = 12;
+const SEARCH_STEPS = 8;
 const ARC_R = STUDIO_WHEEL_HUB - 6;
-/** Half the viewBox: room for every lane of dots outside the rim. */
-const VIEW_R = FIRST_LANE_R + (LANE_COUNT - 1) * SPACING + DOT_R + 1;
 
 const laneRadius = (lane: number): number => FIRST_LANE_R + lane * SPACING;
+/** Half the viewBox: room for every lane of dots outside the rim. */
+export const wheelViewRadius = (lanes: number): number => laneRadius(Math.max(lanes, LANE_COUNT) - 1) + DOT_R + 1;
 /** The turn between two dots side by side in a lane: SPACING apart in a straight line. */
 const sideStep = (lane: number): number => 2 * Math.asin(SPACING / (2 * laneRadius(lane)));
 
@@ -91,7 +95,10 @@ export interface DotSpot {
  * dot i. A scene's dots line up side by side across the scene while
  * their centers stay inside it; when they don't fit, they split into two
  * lanes, the inner one fuller; when a neighbor's dots are in the way, each
- * takes the nearest free spot. Dots on one scene keep their order.
+ * takes the nearest free spot, counting a lane out as one step and a side
+ * step past the scene's edge as one, so a crowded scene grows outward rather
+ * than drifting over its neighbors. No two dots ever overlap. Dots on one
+ * scene keep their order.
  */
 export function placeDots(spans: readonly { start: number; end: number }[], scenes: readonly number[]): DotSpot[] {
     const spots: DotSpot[] = [];
@@ -122,10 +129,20 @@ export function placeDots(spans: readonly { start: number; end: number }[], scen
             continue;
         }
         for (const member of members) {
-            const nearby = [0, 1, -1, 2, -2].flatMap(step => Array.from({ length: LANE_COUNT }, (_, lane) => ({
-                lane, angle: middle + step * sideStep(lane),
-            })));
-            take(member, nearby.find(free) ?? { lane: LANE_COUNT - 1, angle: middle });
+            let best: { spot: DotSpot; cost: number } | null = null;
+            for (let lane = 0; lane < SEARCH_LANES; lane++) {
+                for (let step = -SEARCH_STEPS; step <= SEARCH_STEPS; step++) {
+                    const offset = Math.abs(step) * sideStep(lane);
+                    // Inside the scene a side step is nearly free; past its edge each step costs as much as a lane.
+                    const cost = lane + Math.max(0, offset - half) / sideStep(lane) + Math.abs(step) / 100;
+                    const spot = { lane, angle: middle + step * sideStep(lane) };
+                    if ((!best || cost < best.cost) && free(spot)) best = { spot, cost };
+                }
+            }
+            let spot = best?.spot;
+            // A scene ringed by full lanes: straight out from its middle until there is room.
+            for (let lane = SEARCH_LANES; !spot; lane++) if (free({ lane, angle: middle })) spot = { lane, angle: middle };
+            take(member, spot);
         }
     }
     return spots;
@@ -173,7 +190,6 @@ export function buildMarkerWheel(
     const make = <K extends keyof SVGElementTagNameMap>(tag: K): SVGElementTagNameMap[K] => doc.createElementNS(SVG_NS, tag);
     // The marker's color lights the wedges; the Studio's subplot colors stay unused.
     const { svg } = buildStudioWheel(doc, book, () => '');
-    svg.setAttribute('viewBox', `-${VIEW_R} -${VIEW_R} ${VIEW_R * 2} ${VIEW_R * 2}`);
     svg.classList.add('ert-marker-wheel-svg');
 
     const wedges = new Map<number, SVGPathElement[]>();
@@ -198,7 +214,8 @@ export function buildMarkerWheel(
         for (const end of [selected.source, selected.linked]) {
             if (end !== null) for (const wedge of wedges.get(end) ?? []) wedge.classList.add('is-marker-end'); // SAFE: a scene with no drawn wedge has none to light
         }
-        if (selected.source !== null && selected.linked !== null) {
+        // A marker linked to its own scene has no distance to draw: its two circles share that scene.
+        if (selected.source !== null && selected.linked !== null && selected.source !== selected.linked) {
             const arc = make('path');
             arc.setAttribute('d', connectionArc(book, selected.source, selected.linked));
             arc.classList.add('ert-marker-wheel-arc');
@@ -211,6 +228,8 @@ export function buildMarkerWheel(
     for (const marker of markers) if (marker.source !== null) ends.push({ marker, end: 'source', scene: marker.source });
     for (const marker of markers) if (marker.linked !== null) ends.push({ marker, end: 'linked', scene: marker.linked });
     const spots = placeDots(spans, ends.map(item => item.scene));
+    const viewR = wheelViewRadius(Math.max(0, ...spots.map(spot => spot.lane + 1)));
+    svg.setAttribute('viewBox', `-${viewR} -${viewR} ${viewR * 2} ${viewR * 2}`);
 
     const dots = make('g');
     dots.classList.add('ert-marker-wheel-dots');

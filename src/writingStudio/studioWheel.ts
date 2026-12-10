@@ -16,7 +16,7 @@
  * Deliberately quieter than the timeline (Eric, 2026-11-26): every scene is
  * one muted gray and only the scene being read wears its subplot's palette
  * color. Three kinds of space stay distinct: scene cells (muted gray), a
- * subplot ring's voids (the placeholder gray, one cell per unbroken run within
+ * subplot ring's voids (a filled gray at half the scene gray, one cell per unbroken run within
  * an act), and empty padding rings (drawn as the timeline's placeholder rings).
  *
  * Chapters run around the rim as a thin gray band, one arc per chapter over

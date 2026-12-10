@@ -87,6 +87,40 @@ describe('Markers wheel', () => {
         expect(clear(placeDots(evenSpans(14), scenes))).toBe(true);
     });
 
+    // From the 8.10.0 release review: in books of 50 to 120 scenes, dots landed on top of each other.
+    it('keeps every dot clear and near its scene in long books', () => {
+        let seed = 810;
+        const random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+        // Past its scene's edge, in dots' widths: a crowded stretch grows outward instead.
+        const drift = (spans: { start: number; end: number }[], scene: number, spot: { lane: number; angle: number }) => {
+            const half = (spans[scene].end - spans[scene].start) / 2;
+            const off = Math.max(0, Math.abs(spot.angle - (spans[scene].start + spans[scene].end) / 2) - half);
+            return off * (108.5 + spot.lane * 16.5) / 16.5;
+        };
+        const books: { scenes: number; ends: number[] }[] = [
+            { scenes: 60, ends: [20, 20, 21, 21, 22, 22, 23, 23, 24, 24, 25, 25] },
+            { scenes: 100, ends: [40, 40, 40, 41, 41, 41, 42, 42, 42, 43, 43, 43, 44, 44, 44] },
+        ];
+        for (let book = 0; book < 200; book++) {
+            const scenes = 50 + Math.floor(random() * 71);
+            const markers = 20 + Math.floor(random() * 11);
+            const ends: number[] = [];
+            for (let index = 0; index < markers; index++) {
+                ends.push(Math.floor(random() * scenes));
+                if (random() < 0.7) ends.push(Math.floor(random() * scenes));
+            }
+            books.push({ scenes, ends });
+        }
+        let worst = 0;
+        for (const book of books) {
+            const spans = evenSpans(book.scenes);
+            const spots = placeDots(spans, book.ends);
+            expect(clear(spots)).toBe(true);
+            for (const [index, spot] of spots.entries()) worst = Math.max(worst, drift(spans, book.ends[index], spot));
+        }
+        expect(worst).toBeLessThanOrEqual(3);
+    });
+
     it('draws a link from the first scene to the last almost all the way round', () => {
         const book = buildStudioBook(Array.from({ length: 14 }, (_, index) => scene(`S/${index + 1}.md`, `${index + 1} Scene`)));
         // Large-arc flag set: the arc runs clockwise through every scene between them.

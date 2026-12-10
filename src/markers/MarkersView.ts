@@ -112,6 +112,10 @@ export class MarkersView extends ItemView {
     private failedFolder: string | null = null;
     /** The marker lit on the wheel, by ID. */
     private selectedId: string | null = null;
+    /** The next refresh reads the book's scenes again, not only redraws. */
+    private needsReload = false;
+    /** Each note's frontmatter as last seen: typing in a scene redraws without reading the whole book again. */
+    private frontmatter = new Map<string, string>();
 
     constructor(
         leaf: WorkspaceLeaf, private plugin: RadialTimelinePlugin, private store: MarkerStore,
@@ -128,13 +132,19 @@ export class MarkersView extends ItemView {
             this.lastFile = file;
             this.refresh();
         }));
-        this.registerEvent(this.app.metadataCache.on('changed', file => this.refreshIfRelevant(file.path)));
-        this.registerEvent(this.app.vault.on('create', file => this.refreshIfRelevant(file.path)));
-        this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
-            this.refreshIfRelevant(oldPath);
-            this.refreshIfRelevant(file.path);
+        this.registerEvent(this.app.metadataCache.on('changed', (file, _data, cache) => {
+            // The wheel's scenes, acts and subplots come from frontmatter; a change to the prose only redraws.
+            const signature = JSON.stringify(cache.frontmatter ?? null);
+            const changed = this.frontmatter.get(file.path) !== signature;
+            this.frontmatter.set(file.path, signature);
+            this.refreshIfRelevant(file.path, changed);
         }));
-        this.registerEvent(this.app.vault.on('delete', file => this.refreshIfRelevant(file.path)));
+        this.registerEvent(this.app.vault.on('create', file => this.refreshIfRelevant(file.path, true)));
+        this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
+            this.refreshIfRelevant(oldPath, true);
+            this.refreshIfRelevant(file.path, true);
+        }));
+        this.registerEvent(this.app.vault.on('delete', file => this.refreshIfRelevant(file.path, true)));
         this.lastFile = this.app.workspace.getActiveFile();
         await this.reload();
     }
@@ -142,6 +152,8 @@ export class MarkersView extends ItemView {
     async onClose(): Promise<void> {
         this.dispose?.();
         window.clearTimeout(this.timer);
+        // A load still running draws nothing into the closed pane.
+        this.loadToken++;
     }
 
     revealRecovery(): void {
@@ -159,14 +171,23 @@ export class MarkersView extends ItemView {
         return books.length === 1 ? books[0] : getActiveBook(this.plugin.settings);
     }
 
-    private refreshIfRelevant(path: string): void {
+    private refreshIfRelevant(path: string, scenesChanged: boolean): void {
         const book = this.book;
-        if (book && isPathInFolderScope(path, book.sourceFolder)) this.refresh();
+        if (book && isPathInFolderScope(path, book.sourceFolder)) this.refresh(scenesChanged);
     }
 
-    refresh(): void {
+    /** Redraw soon; read the book's scenes again first when they changed or another book is now showing. */
+    refresh(scenesChanged = false): void {
+        const book = this.book;
+        const folder = book?.sourceFolder ? normalizePath(book.sourceFolder) : null;
+        if (scenesChanged || (folder !== null && this.model?.folder !== folder && this.failedFolder !== folder)) this.needsReload = true;
         window.clearTimeout(this.timer);
-        this.timer = window.setTimeout(() => { void this.reload(); }, 80);
+        this.timer = window.setTimeout(() => {
+            const reload = this.needsReload;
+            this.needsReload = false;
+            if (reload) void this.reload();
+            else this.render();
+        }, 80);
     }
 
     /** Read the book's scenes in manuscript order, then draw. */
@@ -275,11 +296,13 @@ export class MarkersView extends ItemView {
         }
 
         const wholeBook = this.filter === 'book';
-        if (wholeBook && model && model.scenes.length && markers.length) this.renderWheel(body, model, wheelMarkers, book?.title ?? '');
+        // Numbers only where they answer to circles on a wheel.
+        const showsWheel = wholeBook && model !== null && model.scenes.length > 0 && markers.length > 0;
+        if (showsWheel) this.renderWheel(body, model, wheelMarkers, book?.title ?? '');
         const list = wholeBook ? markers : markers.filter(marker => marker.sourceSceneId === currentId || marker.linkedSceneId === currentId);
         if (!list.length) body.createEl('p', { text: t(this.filter === 'scene' && !currentId ? 'markers.openScene' : 'markers.empty'), cls: 'ert-marker-muted' });
         for (const marker of list) {
-            const number = wholeBook ? markers.indexOf(marker) + 1 : undefined;
+            const number = showsWheel ? markers.indexOf(marker) + 1 : undefined;
             this.renderMarker(body, marker, sceneFor(marker.sourceSceneId),
                 marker.linkedSceneId ? sceneFor(marker.linkedSceneId) : undefined, notes, number);
         }
@@ -297,17 +320,18 @@ export class MarkersView extends ItemView {
             const target = event.target as Element;
             const dot = target.closest<SVGGElement>('.ert-marker-wheel-dot');
             if (dot?.dataset.markerId) {
-                this.select(dot.dataset.markerId, false);
+                // A second click on the selected marker clears it, as its number on the card does.
+                this.select(dot.dataset.markerId === this.selectedId ? null : dot.dataset.markerId, false);
                 return;
             }
             const wedge = target.closest<SVGPathElement>('.ert-studio-wedge');
             if (!wedge) return;
-            // A scene with several markers: each click moves to the next one.
+            // A scene with several markers: each click moves to the next one, and a click past the last clears.
             const index = Number(wedge.dataset.sceneIndex);
             const here = markers.filter(marker => marker.source === index || marker.linked === index);
             if (!here.length) return;
             const at = here.findIndex(marker => marker.id === this.selectedId);
-            this.select(here[(at + 1) % here.length].id, false);
+            this.select(at === here.length - 1 ? null : here[at + 1].id, false);
         });
     }
 

@@ -185,18 +185,30 @@ button.ert-marker-scope[aria-pressed="true"] {
     cursor: pointer;
 }
 
-.ert-marker-wheel-dot circle {
+/* A marker's circle: filled at its source scene, dashed at its linked scene,
+   so the two ends match without looking the same. */
+.ert-marker-dot circle {
     fill: color-mix(in srgb, var(--ert-marker-hue, var(--text-muted)) 30%, var(--background-primary));
     stroke: var(--ert-marker-hue, var(--text-muted));
     stroke-width: 1.2;
 }
 
-.ert-marker-wheel-dot.is-selected circle {
+.ert-marker-dot.is-linked circle {
+    fill: var(--background-primary);
+    stroke-dasharray: 2.4 1.6;
+}
+
+.ert-marker-dot.is-selected circle,
+button.ert-marker-number[aria-pressed="true"] circle {
     fill: color-mix(in srgb, var(--ert-marker-hue) 55%, var(--background-primary));
     stroke-width: 2;
 }
 
-.ert-marker-wheel-dot text {
+.ert-marker-dot.is-selected.is-linked circle {
+    fill: color-mix(in srgb, var(--ert-marker-hue) 15%, var(--background-primary));
+}
+
+.ert-marker-dot text {
     fill: var(--text-normal);
     font-family: var(--font-interface);
     font-size: 8px;
@@ -213,35 +225,24 @@ button.ert-marker-scope[aria-pressed="true"] {
     pointer-events: none;
 }
 
-.ert-marker-wheel-linked {
-    fill: var(--background-primary);
-    stroke: var(--ert-marker-selected-hue);
-    stroke-width: 2;
-    pointer-events: none;
-}
-
+/* The card's badge: the marker's circle from the wheel, at text size. */
 button.ert-marker-number {
     display: inline-grid;
     flex: none;
     place-items: center;
-    min-inline-size: 1.6em;
-    block-size: 1.6em;
-    margin-block-start: 0.05em;
-    padding: 0 0.35em;
-    border: 1.5px solid var(--ert-marker-hue, var(--text-muted));
-    border-radius: 999px;
+    inline-size: 1.9em;
+    block-size: 1.9em;
+    margin-block-start: -0.1em;
+    padding: 0;
+    border: none;
     box-shadow: none;
-    background: color-mix(in srgb, var(--ert-marker-hue, var(--text-muted)) 30%, var(--background-primary));
-    color: var(--text-normal);
-    font-size: var(--font-ui-smaller);
-    font-weight: var(--font-semibold);
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
+    background: none;
 }
 
-button.ert-marker-number[aria-pressed="true"] {
-    border-width: 2px;
-    background: color-mix(in srgb, var(--ert-marker-hue) 55%, var(--background-primary));
+button.ert-marker-number svg {
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: visible;
 }
 
 .theme-light .ert-marker-entry {

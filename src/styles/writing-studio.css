@@ -65,13 +65,15 @@
    scene being read wears its subplot's timeline color (--ert-wedge-color, set
    by studioWheel.ts). No outlines. Three kinds of space never look alike:
      scene cell   the muted gray, edged by gaps
-     void cell    the placeholder gray, darker than any scene cell
+     void cell    a filled gray, half the scene gray
      empty ring   the timeline's placeholder ring: inset band inside an outline */
 .ert-studio-wheel-svg {
   display: block;
   width: 100%;
   height: auto;
   --ert-studio-muted-cell: color-mix(in srgb, var(--text-normal) 20%, var(--background-primary));
+  /* Half the scene gray: a filled cell on any panel, never a hole (Eric, 2026-12-09). */
+  --ert-studio-void-cell: color-mix(in srgb, var(--text-normal) 10%, var(--background-primary));
 }
 
 .ert-studio-wedge {
@@ -85,9 +87,9 @@
   fill: var(--ert-wedge-color);
 }
 
-/* A subplot ring's empty stretches: the timeline's placeholder gray. */
+/* A subplot ring's empty stretches: filled, between the page and a scene. */
 .ert-studio-void {
-  fill: var(--rt-placeholder-fill);
+  fill: var(--ert-studio-void-cell);
   pointer-events: none;
 }
 

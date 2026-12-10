@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../types';
 import { buildStudioBook } from '../writingStudio/studioModel';
-import { connectionArc, dotLanes, inBookOrder, markerColor, markerHue, type ScenePlace } from './markerWheel';
+import { connectionArc, inBookOrder, markerColor, markerHue, placeDots, type ScenePlace } from './markerWheel';
 
 function scene(path: string, title: string, actNumber = 1): TimelineItem {
     return { itemType: 'Scene', path, title, date: '', actNumber, subplot: 'Main Plot', rawFrontmatter: {} };
@@ -52,12 +52,39 @@ describe('Markers wheel', () => {
         expect(markerColor(3, 9, true)).toBe(markerHue(3));
     });
 
-    it('steps a dot outward when it would cover another', () => {
-        const step = Math.PI * 2 / 60;
-        // Two markers on one scene, then a neighbor in a 60-scene book, then a scene far away.
-        expect(dotLanes([0, 0, step, Math.PI])).toEqual([0, 1, 1, 0]);
-        // Scenes far apart all sit on the first lane.
-        expect(dotLanes([0, Math.PI / 2, Math.PI])).toEqual([0, 0, 0]);
+    const evenSpans = (count: number) => Array.from({ length: count }, (_, index) => ({
+        start: index * Math.PI * 2 / count, end: (index + 1) * Math.PI * 2 / count,
+    }));
+    const point = (spot: { lane: number; angle: number }) => {
+        const radius = 108.5 + spot.lane * 16.5;
+        return { x: radius * Math.cos(spot.angle), y: radius * Math.sin(spot.angle) };
+    };
+    const clear = (spots: { lane: number; angle: number }[]) => spots.every((spot, index) => spots.slice(index + 1)
+        .every(other => Math.hypot(point(spot).x - point(other).x, point(spot).y - point(other).y) >= 16.49));
+
+    it('sets the dots on a wide scene side by side, centered on the scene', () => {
+        const spans = evenSpans(14);
+        const middle = (spans[2].start + spans[2].end) / 2;
+        const spots = placeDots(spans, [2, 2, 2]);
+        expect(spots.map(spot => spot.lane)).toEqual([0, 0, 0]);
+        expect(spots[1].angle).toBeCloseTo(middle);
+        expect(spots[0].angle + spots[2].angle).toBeCloseTo(2 * middle);
+        expect(clear(spots)).toBe(true);
+    });
+
+    it('stacks the dots on a narrow scene outward, and moves a crowded neighbor aside', () => {
+        const spans = evenSpans(60);
+        const spots = placeDots(spans, [10, 10, 11]);
+        // Two on scene 10 don't fit across it: one by the rim, one a step out, at its middle.
+        expect(spots.slice(0, 2).map(spot => spot.lane)).toEqual([0, 1]);
+        expect(spots[0].angle).toBeCloseTo(spots[1].angle);
+        // Scene 11 is boxed in: its dot still clears both.
+        expect(clear(spots)).toBe(true);
+    });
+
+    it('keeps every dot clear in a crowded book', () => {
+        const scenes = [0, 0, 0, 1, 1, 2, 3, 3, 3, 3, 4, 13, 13, 12, 7, 7];
+        expect(clear(placeDots(evenSpans(14), scenes))).toBe(true);
     });
 
     it('draws a link from the first scene to the last almost all the way round', () => {

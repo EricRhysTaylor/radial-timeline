@@ -9,7 +9,8 @@ import { openOrRevealFile, revealHighlight, type OpenMatchHighlight } from '../u
 import { isPathInFolderScope } from '../utils/pathScope';
 import { bookChapterContext } from '../utils/timelineChapters';
 import { buildStudioBook, type StudioBook } from '../writingStudio/studioModel';
-import { buildMarkerWheel, inBookOrder, markerColor, type WheelMarker } from './markerWheel';
+import { SVG_NS } from '../inquiry/minimap/svgUtils';
+import { buildMarkerWheel, inBookOrder, markerColor, markerDot, type WheelMarker } from './markerWheel';
 import { MarkerStore } from './MarkerStore';
 import { formatMarkerExport, locatePassage, ManuscriptMarker, uniqueScene } from './model';
 import { bookNotes, booksForFile, describeError, MarkerScene, markerScene, proseBody, selectedPassage } from './sceneContext';
@@ -388,15 +389,21 @@ export class MarkersView extends ItemView {
         if (number === undefined) {
             markerGlyph(note, 'bookmark');
         } else {
-            // Whole book: the marker's number, as its dot on the wheel shows it.
+            // Whole book: the marker's numbered circle, as the wheel shows it.
             const selected = marker.id === this.selectedId;
             card.toggleClass('is-selected', selected);
             const hue = markerColor(number, total, selected);
             if (hue) card.style.setProperty('--ert-marker-hue', hue); // SAFE: CSS custom property carrying the marker's theme color to markers.css
             const badge = note.createEl('button', {
-                cls: 'ert-marker-number', text: String(number),
+                cls: 'ert-marker-number',
                 attr: { type: 'button', 'aria-pressed': String(selected), 'data-marker-id': marker.id },
             });
+            const doc = card.ownerDocument;
+            const icon = doc.createElementNS(SVG_NS, 'svg');
+            icon.setAttribute('viewBox', '-10 -10 20 20');
+            icon.setAttribute('aria-hidden', 'true');
+            icon.appendChild(markerDot(doc, number, 0, 0, 'source'));
+            badge.appendChild(icon);
             const label = t('markers.showOnWheel', { number: String(number) });
             setAccessibleLabel(badge, label);
             setTooltip(badge, label);

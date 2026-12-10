@@ -2367,7 +2367,7 @@ export const en = {
         exported: 'Exported {{path}}',
         thisScene: 'This scene',
         wholeBook: 'Whole book',
-        wheelLabel: 'The {{book}} wheel, with a numbered dot at each marker\'s scene. Use a marker\'s number below to light its scenes.',
+        wheelLabel: 'The {{book}} wheel, with each marker\'s numbered circle at its source scene and a dashed copy at its linked scene. Use a marker\'s number below to light its scenes.',
         showOnWheel: 'Show marker {{number}} on the wheel',
         scopeLabel: 'Show markers for',
         openScene: 'Open a scene to add or see its markers.',

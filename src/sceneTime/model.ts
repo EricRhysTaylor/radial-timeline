@@ -192,7 +192,8 @@ function acceptRelativeClock(match: RegExpExecArray, after: string, before: stri
     if (qualifier?.trim()) return true;
     // "a quarter past six", "half past seven": nothing else is said that way, except a fraction "of" something.
     // "A quarter to one kid" is a coin handed to a child: "quarter to" needs what follows a time, or a word before it.
-    if (/^(?:quarter|half)$/i.test(minutes)) return !toward || timeFollows(after) || (!/^of$/i.test(relation) && (timeAnchor(before) || sentenceStart(before)));
+    // After a colon too: "He checked his watch: a quarter to nine already."
+    if (/^(?:quarter|half)$/i.test(minutes)) return !toward || timeFollows(after) || (!/^of$/i.test(relation) && (timeAnchor(before) || sentenceStart(before) || /:\s*$/.test(before)));
     if (!timeFollows(after)) return false;
     // Only "five to ten" can be a range, a ratio or a score; "from ten past nine" is a time.
     if (!toward) return true;

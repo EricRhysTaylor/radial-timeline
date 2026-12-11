@@ -352,6 +352,7 @@ export class MarkersView extends ItemView {
                     const clipboard = parent.ownerDocument.defaultView?.navigator.clipboard;
                     if (clipboard) this.perform(clipboard.writeText(failed.note).then(() => new Notice(t('markers.copied'))));
                 }));
+                menu.addItem(item => item.setTitle(t('markers.discard')).setIcon('trash-2').onClick(() => this.store.discardFailure(failed)));
             });
         }
     }

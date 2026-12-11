@@ -70,9 +70,21 @@ describe.each(['es', 'fr', 'th', 'vi'])('%s protected author syntax', locale => 
 });
 
 // Code fixes 2026-12-09 (CODEFIX-2026-12-09): English shortened these two legend texts; the old translations said more.
+// A new translation of the shortened text is welcome; the old wording must not come back (release review 2026-12-11).
+const OUTDATED_LEGEND_TEXT = new Set([
+    'Signatur neu — Signatur-Frage bereit', 'Signatur ausgeführt — Signatur-Ergebnis vorhanden',
+    'Distintiva nueva — pregunta distintiva lista', 'Distintiva ejecutada — existe un resultado distintivo',
+    'Signature nouvelle — question signature prête', 'Signature exécutée — un résultat signature existe',
+    'シグネチャー未実行 — シグネチャー質問が準備完了', 'シグネチャー実行済み — シグネチャーの結果あり',
+    '시그니처 신규 — 시그니처 질문 준비됨', '시그니처 실행됨 — 시그니처 결과 있음',
+    'ซิกเนเจอร์ใหม่ — คำถามซิกเนเจอร์พร้อมแล้ว', 'ซิกเนเจอร์ทำงานแล้ว — มีผลลัพธ์ซิกเนเจอร์',
+    'Đặc trưng mới — câu hỏi đặc trưng đã sẵn sàng', 'Đặc trưng đã chạy — đã có kết quả đặc trưng',
+    '特色待运行 — 特色问题已就绪', '特色已运行 — 已有特色结果',
+]);
+
 describe('shortened English texts fall back to English until translated again', () => {
     it.each(Object.keys(locales))('%s has no outdated legend text', locale => {
         const translated = flatten(locales[locale]);
-        expect(Object.keys(translated).filter(key => /\.legendQuestionPro(?:Fresh|Run)$/.test(key))).toEqual([]);
+        expect(Object.entries(translated).filter(([key, value]) => /\.legendQuestionPro(?:Fresh|Run)$/.test(key) && OUTDATED_LEGEND_TEXT.has(String(value)))).toEqual([]);
     });
 });

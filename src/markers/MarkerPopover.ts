@@ -7,8 +7,14 @@ import type { PassageAnchor } from './model';
 import { describeError } from './sceneContext';
 
 /** A click outside the popover closes it only while the note is empty: typed text stays until Save or Cancel. */
-export function outsideClickCloses(note: string): boolean {
-    return !note.trim();
+/**
+ * What a pointer-down outside the popover does: an empty note closes; a click on Obsidian's notices passes; otherwise
+ * the note stays open and the click does nothing else, with the reason shown once per popover.
+ */
+export function outsidePointerAction(note: string, onNotice: boolean, warned: boolean): 'close' | 'pass' | 'hold' | 'warn' {
+    if (!note.trim()) return 'close';
+    if (onNotice) return 'pass';
+    return warned ? 'hold' : 'warn';
 }
 
 export function openMarkerPopover(
@@ -58,11 +64,22 @@ export function openMarkerPopover(
             close(true);
         }
     }
+    let warned = false;
+    let held = false;
     function outside(event: PointerEvent): void {
+        held = false;
         const target = event.target;
         if (!(target instanceof (win?.Node ?? Node)) || form.contains(target)) return;
-        if (outsideClickCloses(input.value)) close(true);
-        else new Notice(t('markers.unsavedNote'));
+        const onNotice = target instanceof (win?.Element ?? Element) && target.closest('.notice-container') !== null;
+        const action = outsidePointerAction(input.value, onNotice, warned);
+        if (action === 'close') { close(true); return; }
+        if (action === 'pass') return;
+        event.preventDefault();
+        event.stopPropagation();
+        held = true;
+        if (action === 'warn') new Notice(t('markers.unsavedNote'));
+        warned = true;
+        input.focus({ preventScroll: true });
     }
     function resize(): void {
         if (!win) return;
@@ -87,6 +104,13 @@ export function openMarkerPopover(
     });
     lifetime.registerDomEvent(doc, 'keydown', keydown, true);
     lifetime.registerDomEvent(doc, 'pointerdown', outside, true);
+    // The click that ends a held pointer-down does nothing either.
+    lifetime.registerDomEvent(doc, 'click', event => {
+        if (!held) return;
+        held = false;
+        event.preventDefault();
+        event.stopPropagation();
+    }, true);
     if (win) lifetime.registerDomEvent(win, 'resize', resize);
     resize();
     if (win) {

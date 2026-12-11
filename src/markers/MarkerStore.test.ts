@@ -157,9 +157,23 @@ describe('vault marker files', () => {
 describe('marker popover', () => {
     // Code fixes 2026-12-09 (CODEFIX-2026-12-09): a click outside threw away a typed note.
     it('stays open on an outside click while a note is typed', async () => {
-        const { outsideClickCloses } = await import('./MarkerPopover');
-        expect(outsideClickCloses('')).toBe(true);
-        expect(outsideClickCloses('   ')).toBe(true);
-        expect(outsideClickCloses('Check the key')).toBe(false);
+        const { outsidePointerAction } = await import('./MarkerPopover');
+        expect(outsidePointerAction('', false, false)).toBe('close');
+        expect(outsidePointerAction('   ', false, true)).toBe('close');
+        expect(outsidePointerAction('Check the key', false, false)).toBe('warn');
+        // Release review 2026-12-11: the reason shows once per popover, and a click on a notice passes.
+        expect(outsidePointerAction('Check the key', false, true)).toBe('hold');
+        expect(outsidePointerAction('Check the key', true, false)).toBe('pass');
+    });
+
+    // Release review 2026-12-11: a marker that can never save came back at every start with no way to drop it.
+    it('discards an unsaved marker for good', async () => {
+        const storage = new Map<string, unknown>();
+        const first = fixture([], storage);
+        first.create.mockRejectedValueOnce(new Error('disk full'));
+        await first.store.capture(marker);
+        first.store.discardFailure(first.store.failures()[0]);
+        expect(first.store.failures()).toEqual([]);
+        expect(fixture([], storage).store.failures()).toEqual([]);
     });
 });

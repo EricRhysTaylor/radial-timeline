@@ -118,6 +118,8 @@ describe('scene time clock: spoken clock times (Community first, 2026-12-09)', (
         // A day word after the hour still makes it a time (code review 2026-12-11).
         expect(clockQuotes('The train left a quarter to nine yesterday.')).toEqual(['a quarter to nine']);
         expect(clockQuotes('We sail at ten to six tomorrow.')).toEqual(['ten to six']);
+        // After a colon, as 8.10.0 read it (release review 2026-12-11).
+        expect(clockQuotes('He checked his watch: a quarter to nine already.')).toEqual(['a quarter to nine']);
     });
 
     it('reads an hour after at or by, and a clock time without a.m. or p.m.', () => {

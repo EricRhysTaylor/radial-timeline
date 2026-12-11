@@ -22,7 +22,7 @@ A row opens by itself when it needs you: Vault → Community while sharing has n
 5. Open **Review sharing details** to see what goes up.
 6. Choose **Begin sharing**.
 
-Connecting lists each of your Book Manager books privately on **My Books** as a project shell: the book's public label (or its working title), logline, stage target dates and order. Shells stay private until you switch a project on from My Books. Choosing **Level 1 — Private** stops this sync.
+Connecting lists each of your Book Manager books privately on **My Books** as a project shell: the book's public label (or its working title), its Description from Book details, stage target dates and order. Shells stay private until you switch a project on from My Books. Choosing **Level 1 — Private** stops this sync.
 
 A writing session you post goes under the book you were writing in, when that book is public on Community. Other progress posts go to one book you choose on the website with **Post to another book…**.
 

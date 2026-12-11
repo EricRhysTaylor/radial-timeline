@@ -32,7 +32,6 @@ export interface CommunitySharePreviewBuild {
 const FIELD_META: Record<CommunityShareFieldKey, { tier: number; precision: string; sensitive?: boolean }> = {
     'project.title': { tier: 2, precision: 'display' },
     'project.alias': { tier: 2, precision: 'display' },
-    'project.description': { tier: 2, precision: 'display' },
     'project.status': { tier: 2, precision: 'display' },
     'project.genre': { tier: 2, precision: 'display' },
     'project.custom_genre_label': { tier: 2, precision: 'display' },
@@ -72,7 +71,7 @@ function shiftDate(date: Date, days: number): Date {
     return copy;
 }
 
-function cleanPublicString(value: unknown, max = 240): string | undefined {
+export function cleanPublicString(value: unknown, max = 240): string | undefined {
     if (typeof value !== 'string') return undefined;
     const trimmed = value.trim().replace(/\s+/g, ' ');
     return trimmed.length ? trimmed.slice(0, max) : undefined;
@@ -126,8 +125,6 @@ function buildFieldValue(key: CommunityShareFieldKey, book: BookProfile | undefi
         case 'project.title':
         case 'project.alias':
             return title;
-        case 'project.description':
-            return cleanPublicString(book?.publicDescription, 500);
         case 'project.status':
             return cleanPublicString(book?.projectStage, 80);
         case 'project.genre':

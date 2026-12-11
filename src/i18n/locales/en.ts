@@ -3686,7 +3686,6 @@ export const en = {
             sceneTextTimelineFirst: 'Turn on Keep timeline updated so Community can ask for this book\'s scenes.',
             fieldProjectTitle: 'Project title',
             fieldProjectAlias: 'Project alias',
-            fieldProjectDescription: 'Project description',
             fieldProjectStatus: 'Project status',
             fieldGenre: 'Genre',
             fieldCustomGenreNote: 'Custom genre note',

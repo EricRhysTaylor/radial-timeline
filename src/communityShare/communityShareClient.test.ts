@@ -878,7 +878,7 @@ describe('Community Share activation client', () => {
                 id: 'book-1',
                 title: 'Private Draft Title',
                 publicLabel: 'Public Title',
-                publicDescription: 'A public logline.',
+                publicDescription: '  A pilot\n\ncrosses the sea.  ',
                 // Per-book publishing targets ride along with each book.
                 stageTargetDates: {
                     Zero: '2026-07-01',
@@ -886,7 +886,8 @@ describe('Community Share activation client', () => {
                     House: 'not-a-date' // malformed -> sent as null (clears), never breaks the sync
                 }
             },
-            { id: 'book-2', title: 'Second Book' }
+            { id: 'book-2', title: 'Second Book' },
+            { id: 'book-3', title: 'Long Book', publicDescription: 'word '.repeat(200) }
         ];
         (plugin.settings as { enableZeroDraftMode?: unknown }).enableZeroDraftMode = true;
 
@@ -911,6 +912,9 @@ describe('Community Share activation client', () => {
         expect(body.projects[0]).toEqual({
             book_key: 'book-1',
             title: 'Public Title',
+            // The Description from Book details shows with the book on
+            // Community (Eric, 2026-12-11), cleaned to one line.
+            description: 'A pilot crosses the sea.',
             order_index: 0,
             // Each book carries its OWN targets; malformed/missing dates go as
             // null (clears server value), never as garbage.
@@ -923,9 +927,12 @@ describe('Community Share activation client', () => {
         });
         // A book with a public label sends the label, never its working title.
         expect(JSON.stringify(body)).not.toContain('Private Draft Title');
-        // The logline stays in the vault: the book list never carries it.
-        expect(JSON.stringify(body)).not.toContain('A public logline.');
+        // The website's logline is its own field: the book list never sets it.
         expect(body.projects[0]).not.toHaveProperty('logline');
+        // A book without a Description sends null, which clears Community's copy.
+        expect(body.projects[1].description).toBeNull();
+        // Community keeps 500 characters; the plugin cuts it there first.
+        expect(body.projects[2].description).toHaveLength(500);
         // A book with no public label sends its working title: the contract's
         // share-surfaces amendment stores every book as a PRIVATE shell that only
         // the author can see on My Books until they switch it on there. See

@@ -60,7 +60,6 @@ export interface CommunityShareSectionProps {
 const getFieldLabels = (): Record<CommunityShareFieldKey, string> => ({
     'project.title': t('ui.communityShareSection.fieldProjectTitle'),
     'project.alias': t('ui.communityShareSection.fieldProjectAlias'),
-    'project.description': t('ui.communityShareSection.fieldProjectDescription'),
     'project.status': t('ui.communityShareSection.fieldProjectStatus'),
     'project.genre': t('ui.communityShareSection.fieldGenre'),
     'project.custom_genre_label': t('ui.communityShareSection.fieldCustomGenreNote'),

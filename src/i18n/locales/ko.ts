@@ -3461,7 +3461,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             timelineShareChecking: '웹사이트에서 확인하는 중…',
             fieldProjectTitle: '프로젝트 제목',
             fieldProjectAlias: '프로젝트 별칭',
-            fieldProjectDescription: '프로젝트 설명',
             fieldProjectStatus: '프로젝트 상태',
             fieldGenre: '장르',
             fieldCustomGenreNote: '사용자 지정 장르 메모',

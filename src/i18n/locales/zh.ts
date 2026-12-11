@@ -3463,7 +3463,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             timelineShareChecking: '正在与网站核对…',
             fieldProjectTitle: '项目标题',
             fieldProjectAlias: '项目别名',
-            fieldProjectDescription: '项目描述',
             fieldProjectStatus: '项目状态',
             fieldGenre: '类型',
             fieldCustomGenreNote: '自定义类型说明',

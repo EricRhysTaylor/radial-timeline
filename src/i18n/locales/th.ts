@@ -3468,7 +3468,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "timelineShareChecking": "กำลังตรวจสอบกับเว็บไซต์…",
             "fieldProjectTitle": "ชื่อโครงการ",
             "fieldProjectAlias": "นามแฝงโครงการ",
-            "fieldProjectDescription": "รายละเอียดโครงการ",
             "fieldProjectStatus": "สถานะโครงการ",
             "fieldGenre": "ประเภท",
             "fieldCustomGenreNote": "บันทึกประเภทที่กำหนดเอง",

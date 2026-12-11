@@ -3468,7 +3468,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "timelineShareChecking": "Đang kiểm tra với trang web…",
             "fieldProjectTitle": "Tiêu đề dự án",
             "fieldProjectAlias": "bí danh dự án",
-            "fieldProjectDescription": "Mô tả dự án",
             "fieldProjectStatus": "Tình trạng dự án",
             "fieldGenre": "Thể loại",
             "fieldCustomGenreNote": "Lưu ý thể loại tùy chỉnh",

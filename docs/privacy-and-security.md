@@ -174,12 +174,15 @@ wire from the moment a vault is connected, while sharing is not paused: the
 Book Manager list (up to 50 books), which the
 website keeps as **private book listings** on My Share. Each book sends its
 Book Manager id, its public label (or its working title when no label is
-set), its order and its four stage target dates; the active book also sends
-whether Zero-draft mode is on. The logline stays in the vault. Listings are
-visible only to the author on My Share and become public only by an explicit
-switch on the website; the plugin never changes that. The list is sent right
+set), its Description from Book details (up to 500 characters), its order and
+its four stage target dates; the active book also sends whether Zero-draft
+mode is on. Listings are visible only to the author on My Share and become
+public only by an explicit switch on the website; the plugin never changes
+that. A public book shows its Description with it on Community (decided
+2026-12-11). The list is sent right
 after Connect, when Obsidian opens, every six hours while the vault stays
-open, after a change to a book's target dates or to Zero-draft mode, with the
+open, after a change to a book's target dates or to Zero-draft mode, after a
+change to its public label or Description in Book details, with the
 Community mailbox sync, and before a timeline's first send. Choosing the
 Private level in the plugin, or **Pause sharing**, stops it. Full behavior and the per-level field breakdown live in the
 [Settings → Community](https://github.com/EricRhysTaylor/Radial-Timeline/wiki/Settings-Community)

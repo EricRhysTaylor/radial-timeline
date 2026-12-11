@@ -3462,7 +3462,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             timelineShareChecking: 'サイトで確認しています…',
             fieldProjectTitle: 'プロジェクトのタイトル',
             fieldProjectAlias: 'プロジェクトの別名',
-            fieldProjectDescription: 'プロジェクトの説明',
             fieldProjectStatus: 'プロジェクトのステータス',
             fieldGenre: 'ジャンル',
             fieldCustomGenreNote: 'カスタムジャンルのメモ',

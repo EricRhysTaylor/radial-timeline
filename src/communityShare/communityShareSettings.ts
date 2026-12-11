@@ -18,7 +18,6 @@ export const COMMUNITY_SHARE_SCHEMA_VERSION = 1;
 export const COMMUNITY_SHARE_FIELD_KEYS: CommunityShareFieldKey[] = [
     'project.title',
     'project.alias',
-    'project.description',
     'project.status',
     'project.genre',
     'project.custom_genre_label',
@@ -41,7 +40,6 @@ export function buildDefaultCommunityShareFieldPolicy(): CommunityShareFieldPoli
     return {
         'project.title': false,
         'project.alias': false,
-        'project.description': false,
         'project.status': false,
         'project.genre': false,
         'project.custom_genre_label': false,
@@ -93,7 +91,6 @@ export const COMMUNITY_SHARE_MODE_TIERS: Record<CommunityShareMode, CommunitySha
 const PROJECT_BUNDLE: CommunityShareFieldKey[] = [
     'project.title',
     'project.alias',
-    'project.description',
     'project.status',
     'project.genre',
     'project.custom_genre_label'

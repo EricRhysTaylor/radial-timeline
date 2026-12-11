@@ -381,7 +381,7 @@ describe('Community wire path carries no private detail (tracer test)', () => {
 
     it('standing report: with every field enabled, a book without a public label sends no title field, and nothing private', async () => {
         const allOn = Object.fromEntries([
-            'project.title', 'project.alias', 'project.description', 'project.status', 'project.genre', 'project.custom_genre_label',
+            'project.title', 'project.alias', 'project.status', 'project.genre', 'project.custom_genre_label',
             'activity.report_period', 'activity.writing_days', 'activity.minutes_total', 'activity.words_added', 'activity.session_count',
             'activity.mode_mix', 'activity.scenes_completed_by_stage', 'activity.stage_mix', 'activity.completed_scene_count',
             'activity.revised_scene_count', 'activity.streak', 'structure.real_scene_titles', 'activity.exact_session_timestamps'

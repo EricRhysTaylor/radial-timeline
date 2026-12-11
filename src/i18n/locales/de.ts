@@ -3461,7 +3461,6 @@ export const de: DeepPartial<TranslationKeys> = {
             timelineShareChecking: 'Wird mit der Website abgeglichen …',
             fieldProjectTitle: 'Projekttitel',
             fieldProjectAlias: 'Projekt-Alias',
-            fieldProjectDescription: 'Projektbeschreibung',
             fieldProjectStatus: 'Projektstatus',
             fieldGenre: 'Genre',
             fieldCustomGenreNote: 'Eigene Genre-Notiz',

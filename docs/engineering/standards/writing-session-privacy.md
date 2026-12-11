@@ -68,7 +68,7 @@ choosing Private turns Community off. Shells already on the website stay
 there as they were; the plugin never deletes them (below).
 
 - the book's public label, or its **working title** when no public label is set
-- the public description (logline), if set
+- the Description from Book details (`publicDescription`), up to 500 characters, or null when unset (null clears it on Community). Once the author makes the book public, Community shows it with the book (Eric, 2026-12-11)
 - Book Manager order
 - the four stage target dates (Zero / Author / House / Press), value or null
 - the vault-global zero-draft flag, on the active book only
@@ -82,8 +82,9 @@ crosses the wire and is stored privately, rather than being withheld on the
 device. The plugin's disclosure copy must say this plainly. It is not a
 device-side per-book opt-in, and no code may describe it as one.
 
-Exit point: `communityShareClient.syncCommunityProjects` (from plugin load
-and from target-date edits, throttled). Never carries scene data, paths,
+Exit point: `communityShareClient.syncCommunityProjects` (from plugin load,
+and from target-date edits and public label or Description edits in Book
+details, throttled). Never carries scene data, paths,
 notes, or session records.
 
 Two calls work at every level, Private included, because neither sends
@@ -300,7 +301,7 @@ No end time is ever sent.
 
 ### Crosses the wire only as a private shell
 
-- the book working title (when no public label is set), logline, stage
+- the book working title (when no public label is set), Description, stage
   target dates, order, zero-draft flag — see "On connection" above
 
 ### Social currency, once Level 3 is on

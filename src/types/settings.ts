@@ -1030,7 +1030,6 @@ export type CommunityShareReportPeriod = 'weekly' | 'monthly' | 'manual';
 export type CommunityShareFieldKey =
     | 'project.title'
     | 'project.alias'
-    | 'project.description'
     | 'project.status'
     | 'project.genre'
     | 'project.custom_genre_label'

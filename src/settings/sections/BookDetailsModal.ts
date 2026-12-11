@@ -16,13 +16,14 @@ import { isNarrationMode, NARRATION_MODES } from '../../utils/pov';
 import { markNarrationChosen } from '../../utils/books';
 import { fitSelectToSelectedLabel } from '../selectSizing';
 import { t } from '../../i18n';
+import { scheduleCommunityProjectSync } from '../../communityShare/communityShareClient';
 
 /** The label each narration mode wears in a dropdown. */
 export function narrationModeLabel(mode: NarrationMode): string {
     return t(`settings.pov.modes.${mode}`);
 }
 
-type BookDetails = Pick<BookProfile, 'genre' | 'projectStage' | 'publicLabel' | 'publicDescription'> & { narrationMode: NarrationMode };
+export type BookDetails = Pick<BookProfile, 'genre' | 'projectStage' | 'publicLabel' | 'publicDescription'> & { narrationMode: NarrationMode };
 
 class BookDetailsModal extends Modal {
     constructor(
@@ -120,15 +121,28 @@ class BookDetailsModal extends Modal {
  */
 export function openBookDetails(plugin: RadialTimelinePlugin, book: BookProfile, onSaved?: () => void): void {
     new BookDetailsModal(plugin, book, async details => {
-        // A narration the writer picks is theirs: it no longer follows the old vault value.
-        if (details.narrationMode !== (book.narrationMode ?? 'off')) markNarrationChosen(plugin.settings, book.id); // SAFE: a book without a narration choice is Not set
-        if (details.narrationMode === 'off') delete book.narrationMode;
-        else book.narrationMode = details.narrationMode;
-        book.genre = details.genre?.trim() || undefined;
-        book.projectStage = details.projectStage?.trim() || undefined;
-        book.publicLabel = details.publicLabel?.trim() || undefined;
-        book.publicDescription = details.publicDescription?.trim() || undefined;
-        await plugin.persistBookSettings();
+        await saveBookDetails(plugin, book, details);
         onSaved?.();
     }).open();
+}
+
+/**
+ * Write the details onto the book and save. The public label and the
+ * Description show with the book on Community, so a change to either sends
+ * the book list (throttled; nothing is sent while Community is off).
+ */
+export async function saveBookDetails(plugin: RadialTimelinePlugin, book: BookProfile, details: BookDetails): Promise<void> {
+    const before = { publicLabel: book.publicLabel, publicDescription: book.publicDescription };
+    // A narration the writer picks is theirs: it no longer follows the old vault value.
+    if (details.narrationMode !== (book.narrationMode ?? 'off')) markNarrationChosen(plugin.settings, book.id); // SAFE: a book without a narration choice is Not set
+    if (details.narrationMode === 'off') delete book.narrationMode;
+    else book.narrationMode = details.narrationMode;
+    book.genre = details.genre?.trim() || undefined;
+    book.projectStage = details.projectStage?.trim() || undefined;
+    book.publicLabel = details.publicLabel?.trim() || undefined;
+    book.publicDescription = details.publicDescription?.trim() || undefined;
+    await plugin.persistBookSettings();
+    if (book.publicLabel !== before.publicLabel || book.publicDescription !== before.publicDescription) {
+        void scheduleCommunityProjectSync(plugin);
+    }
 }

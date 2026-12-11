@@ -89,7 +89,7 @@ See [Import a manuscript](Onboard-Existing-Manuscript) for Scrivener export inst
 
 Opens **Date Scaffold**. It fills in a `When` date for each scene that has none. It uses no AI. You do not need it to use Chronologue, which already keeps an undated scene beside the scene before it.
 
-<p align="center"><img src="images/panel-timeline-order.png" alt="Date Scaffold listing the scenes of Pride and Prejudice with their dates, with Ripple on and several scenes marked shifted" width="560"></p>
+<p align="center"><img src="images/panel-timeline-order.png" alt="Date Scaffold for Pride and Prejudice with 2 a day picked and Ripple on. The list shows scenes in book order with their dates. Jane's Admiration is marked needs review, Lucas Visit is marked edited after moving one day later, and the scenes after it are marked shifted" width="560"></p>
 
 **Pick the spacing.** Choose **Daily**, **2 a day**, **3 a day**, **4 a day** or **Weekly**. Under each choice are the times of day it uses, such as Morning → Evening. Each new date continues from the dated scene before it. Scenes that already have a date keep it. A new date after a flashback continues from the main story.
 
@@ -121,7 +121,7 @@ Related: [Chronologue Mode](Chronologue-Mode).
 
 Opens **Date Audit**. It lists the scenes whose `When` date needs a look.
 
-<p align="center"><img src="images/panel-timeline-audit.png" alt="Date Audit listing four scenes that need a look, one open with a quoted line from its text and an accepted suggested date" width="560"></p>
+<p align="center"><img src="images/panel-timeline-audit.png" alt="Date Audit for Pride and Prejudice listing three scenes that need a look: Jane's Admiration and Easter at Rosings are dated before the scene ahead of them, and Wickham Introduced has a date Radial Timeline can't read" width="560"></p>
 
 **Without AI, it reports three things:**
 

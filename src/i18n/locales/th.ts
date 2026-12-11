@@ -1484,8 +1484,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "legendQuestionReady": "พร้อม — วิ่งได้",
             "legendQuestionRun": "ผลลัพธ์มีอยู่ — การทำงานก่อนหน้า",
             "legendQuestionStale": "เก่า - เปลี่ยนคลังข้อมูล",
-            "legendQuestionProFresh": "ซิกเนเจอร์ใหม่ — คำถามซิกเนเจอร์พร้อมแล้ว",
-            "legendQuestionProRun": "ซิกเนเจอร์ทำงานแล้ว — มีผลลัพธ์ซิกเนเจอร์",
             "legendQuestionError": "ข้อผิดพลาด — เรียกใช้ล้มเหลว",
             "legendTierTitle": "สาร (บรรทัดข้อความ)",
             "legendTierSubstantive": "สาระสำคัญ - สามบรรทัด",

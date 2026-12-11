@@ -1484,8 +1484,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "legendQuestionReady": "Sẵn sàng - có thể chạy",
             "legendQuestionRun": "Kết quả tồn tại - chạy trước",
             "legendQuestionStale": "cũ - kho ngữ liệu đã thay đổi",
-            "legendQuestionProFresh": "Đặc trưng mới — câu hỏi đặc trưng đã sẵn sàng",
-            "legendQuestionProRun": "Đặc trưng đã chạy — đã có kết quả đặc trưng",
             "legendQuestionError": "Lỗi - Chạy không thành công",
             "legendTierTitle": "chất (dòng văn bản)",
             "legendTierSubstantive": "Thực chất - ba dòng",

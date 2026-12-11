@@ -68,3 +68,11 @@ describe.each(['es', 'fr', 'th', 'vi'])('%s protected author syntax', locale => 
         expect(changed).toEqual([]);
     });
 });
+
+// Code fixes 2026-12-09 (CODEFIX-2026-12-09): English shortened these two legend texts; the old translations said more.
+describe('shortened English texts fall back to English until translated again', () => {
+    it.each(Object.keys(locales))('%s has no outdated legend text', locale => {
+        const translated = flatten(locales[locale]);
+        expect(Object.keys(translated).filter(key => /\.legendQuestionPro(?:Fresh|Run)$/.test(key))).toEqual([]);
+    });
+});

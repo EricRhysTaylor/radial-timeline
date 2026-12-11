@@ -1501,8 +1501,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             legendQuestionReady: '就绪 — 可以运行',
             legendQuestionRun: '已有结果 — 之前已运行',
             legendQuestionStale: '已过时 — 语料库已更改',
-            legendQuestionProFresh: '特色待运行 — 特色问题已就绪',
-            legendQuestionProRun: '特色已运行 — 已有特色结果',
             legendQuestionError: '错误 — 运行失败',
             legendTierTitle: '层级（填充级别）',
             legendTierSubstantive: '充实 — 三条线',

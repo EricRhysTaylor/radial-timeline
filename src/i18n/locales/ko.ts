@@ -1499,8 +1499,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             legendQuestionReady: '준비됨 — 실행 가능',
             legendQuestionRun: '결과 있음 — 이전 실행',
             legendQuestionStale: '오래됨 — 코퍼스 변경됨',
-            legendQuestionProFresh: '시그니처 신규 — 시그니처 질문 준비됨',
-            legendQuestionProRun: '시그니처 실행됨 — 시그니처 결과 있음',
             legendQuestionError: '오류 — 실행 실패',
             legendTierTitle: '티어 (채우기 수준)',
             legendTierSubstantive: '충실 — 세 줄',

@@ -1484,8 +1484,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "legendQuestionReady": "Prêt - peut fonctionner",
             "legendQuestionRun": "Résultat : Exécution précédente",
             "legendQuestionStale": "Rassis - corpus changé",
-            "legendQuestionProFresh": "Signature nouvelle — question signature prête",
-            "legendQuestionProRun": "Signature exécutée — un résultat signature existe",
             "legendQuestionError": "Erreur — échec de l'exécution",
             "legendTierTitle": "Substance (lignes de texte)",
             "legendTierSubstantive": "Substantif — Trois lignes",

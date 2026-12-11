@@ -1499,8 +1499,6 @@ export const de: DeepPartial<TranslationKeys> = {
             legendQuestionReady: 'Bereit — ausführbar',
             legendQuestionRun: 'Ergebnis vorhanden — frühere Ausführung',
             legendQuestionStale: 'Veraltet — Korpus geändert',
-            legendQuestionProFresh: 'Signatur neu — Signatur-Frage bereit',
-            legendQuestionProRun: 'Signatur ausgeführt — Signatur-Ergebnis vorhanden',
             legendQuestionError: 'Fehler — Ausführung fehlgeschlagen',
             legendTierTitle: 'Stufe (Füllstand)',
             legendTierSubstantive: 'Substanziell — drei Linien',

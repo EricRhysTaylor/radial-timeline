@@ -1500,8 +1500,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             legendQuestionReady: '準備完了 — 実行可能',
             legendQuestionRun: '結果あり — 過去の実行',
             legendQuestionStale: '古い — コーパスが変更済み',
-            legendQuestionProFresh: 'シグネチャー未実行 — シグネチャー質問が準備完了',
-            legendQuestionProRun: 'シグネチャー実行済み — シグネチャーの結果あり',
             legendQuestionError: 'エラー — 実行失敗',
             legendTierTitle: 'ティア（塗りつぶしレベル）',
             legendTierSubstantive: '充実 — 3本線',

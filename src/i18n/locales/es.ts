@@ -1484,8 +1484,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "legendQuestionReady": "Listo — Puede ejecutar",
             "legendQuestionRun": "RESULTADO: Ejecución anterior",
             "legendQuestionStale": "rancio — Corpus cambió",
-            "legendQuestionProFresh": "Distintiva nueva — pregunta distintiva lista",
-            "legendQuestionProRun": "Distintiva ejecutada — existe un resultado distintivo",
             "legendQuestionError": "Error: ejecución fallida",
             "legendTierTitle": "Sustancia (líneas de texto)",
             "legendTierSubstantive": "Sustantivo — Tres líneas",

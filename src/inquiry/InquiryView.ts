@@ -515,6 +515,9 @@ export class InquiryView extends ItemView {
     }>();
     private glyphAnchor?: SVGGElement;
     private glyph?: InquiryGlyph;
+    /** Settles when onOpen ends; see whenOpened. Declared before `opened`, whose executor sets it. */
+    private markOpened!: (ok: boolean) => void;
+    private readonly opened = new Promise<boolean>(resolve => { this.markOpened = resolve; });
     private guidedRun?: GuidedRun;
     private guidedPanel?: GuidedRunPanel;
     private guidedInfo?: GuidedRunPanelInfo;
@@ -744,6 +747,16 @@ export class InquiryView extends ItemView {
     }
 
     async onOpen(): Promise<void> {
+        let ok = false;
+        try {
+            await this.openView();
+            ok = true;
+        } finally {
+            this.markOpened(ok);
+        }
+    }
+
+    private async openView(): Promise<void> {
         this.contentEl.empty();
         if (Platform.isMobile) { // SAFE: Platform imported from obsidian at top of file
             this.renderMobileGate();
@@ -5618,7 +5631,13 @@ export class InquiryView extends ItemView {
 
     private async runInquiry(
         question: InquiryQuestion,
-        options?: { bypassTokenGuard?: boolean; promptOverride?: InquiryQuestionPromptForm; forceRerun?: boolean }
+        options?: {
+            bypassTokenGuard?: boolean;
+            promptOverride?: InquiryQuestionPromptForm;
+            forceRerun?: boolean;
+            /** Ask every question: an unattended run never writes Pending Edits into scenes, as Omnibus doesn't. */
+            skipAutoPopulate?: boolean;
+        }
     ): Promise<InquirySingleRunOutcome> {
         if (this.isInquiryReadOnly()) {
             // Never run while AI is off or unavailable, including force-rerun.
@@ -5898,7 +5917,7 @@ export class InquiryView extends ItemView {
             } else {
                 this.setApiStatus('success');
             }
-            if (this.shouldAutoPopulatePendingEdits()) {
+            if (this.shouldAutoPopulatePendingEdits(options)) {
                 void this.writeInquiryPendingEdits(session, result);
             }
             return savedOutcome();
@@ -5953,6 +5972,15 @@ export class InquiryView extends ItemView {
         if (!manifest.entries.length) return { questionText, current: false };
         const session = this.sessionStore.peekSession(this.sessionStore.buildKey(baseKey, manifest.fingerprint));
         return { questionText, current: !!session && !this.isErrorResult(session.result) };
+    }
+
+    /**
+     * Settles once onOpen has finished: true when the view loaded its sessions
+     * and drew the glyph, false when opening failed. A tab Obsidian restored in
+     * the background is still opening when a command reveals it.
+     */
+    public whenOpened(): Promise<boolean> {
+        return this.opened;
     }
 
     /**
@@ -6046,7 +6074,7 @@ export class InquiryView extends ItemView {
         if (`${engine.provider}|${engine.modelId}` !== this.guidedEngineKey) {
             return { kind: 'blocked', reason: t('ui.inquiryGuided.modelChanged') };
         }
-        const outcome = await this.runInquiry(question);
+        const outcome = await this.runInquiry(question, { skipAutoPopulate: true });
         switch (outcome.kind) {
             case 'answered': {
                 const trace = outcome.trace;
@@ -7386,7 +7414,9 @@ export class InquiryView extends ItemView {
         return 'Pending Edits';
     }
 
-    private shouldAutoPopulatePendingEdits(): boolean {
+    /** Ask every question passes skipAutoPopulate: an unattended run never writes into scenes. */
+    private shouldAutoPopulatePendingEdits(options?: { skipAutoPopulate?: boolean }): boolean {
+        if (options?.skipAutoPopulate) return false;
         return this.settingsAccessor.getActionNotesAutoPopulate() ?? false; // SAFE: optional setting unset — auto-populate defaults off
     }
 

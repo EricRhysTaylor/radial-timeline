@@ -64,8 +64,8 @@ export class InquiryService {
     }
 
     /**
-     * The open Inquiry view. A tab Obsidian has not loaded yet (after a
-     * restart) is loaded first.
+     * The open Inquiry view, once it has finished opening. A tab Obsidian has
+     * not loaded yet (after a restart) is loaded first.
      */
     private async loadOpenView(): Promise<InquiryView> {
         const leaf = this.app.workspace.getLeavesOfType(INQUIRY_VIEW_TYPE)[0];
@@ -73,6 +73,7 @@ export class InquiryService {
         await leaf.loadIfDeferred();
         const view = leaf.view;
         if (!(view instanceof InquiryView)) throw new Error('The Inquiry view could not be opened.');
+        if (!await view.whenOpened()) throw new Error('The Inquiry view could not be opened.');
         return view;
     }
 
@@ -100,8 +101,10 @@ export class InquiryService {
             return;
         }
         await this.activateView();
-        const view = this.getInquiryViews()[0];
-        if (!view) {
+        let view: InquiryView;
+        try {
+            view = await this.loadOpenView();
+        } catch {
             new Notice(t('inquiry.notice.omnibusViewFailed'));
             return;
         }

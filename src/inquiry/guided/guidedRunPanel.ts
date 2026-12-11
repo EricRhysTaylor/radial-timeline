@@ -84,11 +84,15 @@ export class GuidedRunPanel {
     }
 
     /** Places the popover under the glyph, centred on it. */
-    position(anchor: Element, container: HTMLElement): void {
+    position(anchor: SVGGraphicsElement, container: HTMLElement): void {
         const anchorRect = anchor.getBoundingClientRect();
         const containerRect = container.getBoundingClientRect();
-        if (!anchorRect.width || !containerRect.width) return;
-        const centre = anchorRect.left + anchorRect.width / 2 - containerRect.left;
+        const matrix = anchor.getScreenCTM();
+        if (!anchorRect.width || !containerRect.width || !matrix) return;
+        // The glyph is drawn around its group's origin. Its box is not
+        // centred there (the zones reach further one way), so the card
+        // lines up with the origin, not the middle of the box.
+        const centre = matrix.e - containerRect.left;
         const width = this.el.offsetWidth || 440;
         const left = Math.max(8, Math.min(containerRect.width - width - 8, centre - width / 2));
         const top = Math.min(anchorRect.bottom - containerRect.top + 8, Math.max(8, containerRect.height - this.el.offsetHeight - 8));

@@ -865,8 +865,6 @@ export const th: DeepPartial<TranslationKeys> = {
         "createNote": "สร้างบันทึก...",
         "subplotManager": "ตัวจัดการพล็อตย่อย",
         "bookDesigner": "นักออกแบบหนังสือ",
-        "timelineDateScaffold": "โครงสร้างวันที่เส้นเวลา",
-        "timelineAudit": "ตรวจสอบวันที่บนไทม์ไลน์",
         "planetaryTimeCalculator": "เครื่องคิดเลขเวลาดาวเคราะห์",
         "gossamerScoreManager": "ผู้จัดการคะแนน Gossamer",
         "gossamerAnalysis": "การวิเคราะห์ Gossamer",
@@ -2266,59 +2264,6 @@ export const th: DeepPartial<TranslationKeys> = {
             }
         }
     },
-    "aiJobs": {
-        "commands": {
-            "prepare": "เตรียมงาน AI… (การทดสอบ AI)",
-            "checkResults": "ตรวจสอบผลลัพธ์ของงาน AI (การทดสอบ AI)"
-        },
-        "features": {
-            "summary": "สรุปฉาก",
-            "pulse": "การวิเคราะห์ชีพจรแฝด",
-            "gossamer": "Gossamerให้คะแนน",
-            "inquiry": "Inquiry"
-        },
-        "modal": {
-            "badge": "งาน AI",
-            "title": "เตรียมงาน AI",
-            "subtitle": "มอบงาน AI ให้กับ {{book}} ไปยังไคลเอนต์ AI ที่คุณเรียกใช้ด้วยตัวเอง เช่น Codex หรือโค้ด Claude มันตอบในการสมัครสมาชิกของตัวเองพร้อมข้อความแจ้ง an เดียวกัน API เรียกใช้ส่งและ Radial Timeline ใช้แต่ละคำตอบด้วยเช็คเดียวกัน",
-            "off": "ไกลออกไป",
-            "allScenes": "ทุกฉาก",
-            "summaryDesc": "หนึ่งงานต่อฉาก เมื่อเปิด \"สรุปการอัปเดตด้วย\" บทสรุปที่ประยุกต์แต่ละรายการจะเพิ่มงานย่อ",
-            "summaryFlagged": "ฉากสรุปการอัพเดท: ใช่",
-            "summaryMissing": "ฉากที่ไม่มีบทสรุป",
-            "pulseDesc": "หนึ่งงานต่อฉาก โดยมีฉากก่อนและหลังสำหรับบริบท",
-            "pulseFlagged": "ฉากที่ตั้งค่าสถานะ Pulse Update: ใช่",
-            "pulseMissing": "ฉากที่ยังไม่ได้วิเคราะห์",
-            "gossamerDesc": "หนึ่งงานต่อสัญญาณ แต่ละคนมีต้นฉบับทั้งหมด",
-            "allSignals": "สัญญาณทั้งหมด",
-            "inquiryDesc": "หนึ่งงานต่อคำถามที่เปิดใช้งาน มากกว่า Inquiryขอบเขตปัจจุบันและฉากเป้าหมาย Inquiry สามารถอ่านบทสรุปของฉากได้ ดังนั้นในขณะที่งานสรุปอยู่ระหว่างรองานรอและเขียนเมื่อได้รับคำตอบแล้ว",
-            "inquiryMissing": "คำถามโดยไม่มีการบรรยายสรุปในปัจจุบัน",
-            "inquiryAll": "คำถามที่เปิดใช้งานทั้งหมด",
-            "cancel": "ยกเลิก",
-            "prepare": "เตรียมพร้อม"
-        },
-        "notices": {
-            "prepared": "งาน AI สำหรับ {{book}}:\n{{lines}}\nask ไคลเอนต์ ai ของคุณเพื่อทำงานใน {{folder}}",
-            "nothingSelected": "ไม่มีอะไรถูกเลือก ดังนั้นจึงไม่มีการเตรียมงาน AI",
-            "featureWritten": "{{feature}}: {{count}}",
-            "featureWaiting": "{{feature}}: รอคำตอบจากงานสรุป",
-            "featureBlocked": "{{feature}}: ไม่ได้เตรียมไว้ ({{reason}})",
-            "waitingWritten": "งานสรุปสำหรับ {{book}} จะได้รับคำตอบ ดังนั้น {{count}} Inquiry งานจึงถูกเขียนไปยัง {{folder}}",
-            "waitingBlocked": "Inquiryงานที่รอ {{book}}ไม่สามารถเตรียม: {{reason}}",
-            "waitingUnreadable": "ไม่สามารถอ่านงาน AI ที่รอผู้อื่นได้: {{detail}}",
-            "requestRejected": "คำของาน AI ไม่ทำงาน: {{problem}}",
-            "aiDisabled": "คุณสมบัติ AI ถูกปิดในการตั้งค่า",
-            "unknownBook": "ไม่มีหนังสือชื่อ \"{{book}}\" ใน Book Manager",
-            "summary": "คำตอบงาน AI: {{parts}} ดู {{folder}}",
-            "appliedCount": "{{count}} ใช้",
-            "rejectedCount": "{{count}}ส่งกลับไปยังไคลเอนต์ AI กับปัญหาที่พบ",
-            "rebuiltCount": "{{count}}สร้างใหม่เพราะสิ่งที่พวกเขาเกี่ยวกับการเปลี่ยนแปลงหลังจากเขียน",
-            "targetGoneCount": "{{count}} ลดลงเนื่องจากไม่มีฉากหรือคำถามอีกต่อไป",
-            "failed": "ตอบ AI Job {{id}}: {{detail}}",
-            "unmatched": "คำตอบของงาน AI เหล่านี้ไม่มีงานที่ใช้งานได้และถูกทิ้งไว้ที่: {{list}}",
-            "nothingToApply": "ไม่มีคำตอบงาน AI รออยู่"
-        }
-    },
     "timeReferences": {
         earlier: "ก่อนหน้า",
         later: "ภายหลัง",
@@ -2841,7 +2786,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "presetsDesc": "เลือกจากชุดสีที่คัดสรรมาอย่างดี"
         },
         "auditPipeline": {
-            "aiSettingsRequired": "การตรวจสอบไทม์ไลน์ AI ต้องการการตั้งค่า AI ที่กำหนดค่าไว้",
         },
         "authorProgressCampaignService": {
             "campaignNotFound": "ไม่พบแคมเปญ",
@@ -4305,10 +4249,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "unknownError": "ข้อผิดพลาดที่ไม่รู้จัก",
             "validationFailed": "การตรวจสอบล้มเหลว"
         },
-        "gossamerJobs": {
-            "otherBook": "งาน Gossamer นี้มีไว้สำหรับหนังสือใน \"{{path}}\" ทำเป็นหนังสือที่ใช้งานอยู่ จากนั้นเรียกใช้การตรวจสอบผลลัพธ์ของงาน AI",
-            "unknownSignal": "Gossamer งาน \"{{id}}\" ไม่มีสัญญาณที่รู้จัก"
-        },
         "gossamerProcessingModal": {
             "elapsedSeconds": "{{seconds}}s",
             "cacheConfirmed": "แคชยืนยันสำหรับต้นฉบับนี้ · {{clock}} — อินพุตที่ไม่เปลี่ยนแปลงอาจใช้ซ้ำได้",
@@ -4496,9 +4436,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "ttlTooltip": "หน้าต่างแคชของผู้ให้บริการจะหมดอายุใน {{duration}} การเริ่มทำงานก่อนที่หน้าต่างนั้นจะหมดอายุควรได้รับประโยชน์จากการนำแคชกลับมาใช้ใหม่",
             "ttlTooltipPrimed": "หน้าต่างแคชของผู้ให้บริการหมดอายุใน {{duration}} ({{tokens}} TOKENS PRIMED) การเริ่มทำงานก่อนที่หน้าต่างนั้นจะหมดอายุควรได้รับประโยชน์จากการนำแคชกลับมาใช้ใหม่"
         },
-        "inquiryJobs": {
-            "wrongScopeError": "งานนี้สำหรับ {{target}} สลับ Inquiry กลับไปยังขอบเขตและการเลือกเป้าหมาย จากนั้นเรียกใช้การตรวจสอบผลลัพธ์ของงาน AI"
-        },
         "inquiryReadinessBuilder": {
             "noModelSatisfiesFloor": "ไม่มีรุ่นใดที่ตอบสนองความสามารถของพื้น",
             "estimating": "การประมาณการ…",
@@ -4576,8 +4513,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "combinedRunInProgress": "กำลังดำเนินการรวมอยู่...",
             "processingAllQuestions": "ประมวลผลคำถามทั้งหมดในครั้งเดียว ...",
             "writingBriefLog": "เขียนสั้น ๆ / บันทึก ...",
-            "aiJobsNeedActiveBook": "งาน Inquiry ต้องการหนังสือที่ใช้งานอยู่พร้อมโฟลเดอร์ต้นทางใน book manager",
-            "aiJobsBookNotInInquiry": "หนังสือที่ใช้งาน \"{{title}}\" ไม่ใช่หนังสือเล่มหนึ่งของ Inquiry ตรวจสอบแหล่งที่มาของ Inquiry ในการตั้งค่า",
             "omnibusProviderUnavailableLabel": "ไม่พร้อมใช้งาน",
             "omnibusEngineUnavailable": "Canonical Inquiryเครื่องยนต์ไม่พร้อมใช้งาน",
             "omnibusSummaryCombined": "ใช้เครื่องยนต์ Inquiry ตามรูปแบบ {{provider}} · {{model}} สำหรับการรันแบบรวม",
@@ -6981,7 +6916,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "legendTimeReferenceBothDetail": "ช่วงเวลารอบเวลาของฉากเอง หรือวันที่ทั้งสองฝั่ง",
         },
         "timelineAuditAiService": {
-            "noRunSummary": "การตรวจสอบไทม์ไลน์ AI เสร็จสิ้นโดยไม่มีการสรุปการทำงาน",
             "preparing": "กำลังเตรียมการสแกน AI ลำดับเหตุการณ์…",
             "refreshingAudit": "รีเฟรชบริบทการตรวจสอบ…",
         },

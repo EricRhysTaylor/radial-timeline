@@ -865,8 +865,6 @@ export const vi: DeepPartial<TranslationKeys> = {
         "createNote": "Tạo ghi chú…",
         "subplotManager": "Quản lý cốt truyện phụ",
         "bookDesigner": "Thiết kế sách",
-        "timelineDateScaffold": "Khung ngày lịch trình",
-        "timelineAudit": "Kiểm tra ngày trên dòng thời gian",
         "planetaryTimeCalculator": "Máy tính thời gian hành tinh",
         "gossamerScoreManager": "Quản lý điểm Gossamer",
         "gossamerAnalysis": "Phân tích Gossamer",
@@ -2266,59 +2264,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             }
         }
     },
-    "aiJobs": {
-        "commands": {
-            "prepare": "Chuẩn bị công việc AI… (Kiểm tra AI)",
-            "checkResults": "Kiểm tra kết quả công việc AI (Kiểm tra AI)"
-        },
-        "features": {
-            "summary": "Tóm tắt cảnh",
-            "pulse": "Phân tích bộ ba xung",
-            "gossamer": "Gossamer chấm điểm",
-            "inquiry": "Inquiry"
-        },
-        "modal": {
-            "badge": "Việc làm AI",
-            "title": "Chuẩn bị công việc AI",
-            "subtitle": "trao công việc AI cho {{book}} Đối với một ứng dụng khách AI mà bạn tự chạy, chẳng hạn như mã Codex hoặc Claude. nó trả lời trong đăng ký của chính nó, với cùng một lời nhắc API Chạy gửi, và Radial Timeline áp dụng mỗi câu trả lời với cùng một kiểm tra.",
-            "off": "Ra khơi",
-            "allScenes": "tất cả các cảnh",
-            "summaryDesc": "một công việc cho mỗi cảnh. Với \"Cũng cập nhật tóm tắt\", mỗi bản tóm tắt được áp dụng sẽ thêm một công việc tóm tắt.",
-            "summaryFlagged": "Cảnh được gắn cờ Cập nhật tóm tắt: Có",
-            "summaryMissing": "Cảnh không có tóm tắt",
-            "pulseDesc": "Một công việc cho mỗi cảnh, với các cảnh trước và sau đó cho bối cảnh.",
-            "pulseFlagged": "Cảnh Cập nhật xung được gắn cờ: Có",
-            "pulseMissing": "Cảnh chưa được phân tích",
-            "gossamerDesc": "một công việc cho mỗi tín hiệu. Mỗi người mang toàn bộ bản thảo.",
-            "allSignals": "tất cả các tín hiệu",
-            "inquiryDesc": "một công việc cho mỗi câu hỏi được kích hoạt, hơn Inquiryphạm vi hiện tại và cảnh mục tiêu. Inquiry Có thể đọc tóm tắt cảnh, vì vậy trong khi các công việc tóm tắt đang chờ đợi công việc của nó chờ đợi và được viết sau khi chúng được trả lời.",
-            "inquiryMissing": "câu hỏi không có tóm tắt hiện tại",
-            "inquiryAll": "Tất cả các câu hỏi được kích hoạt",
-            "cancel": "Hủy",
-            "prepare": "Chuẩn bị"
-        },
-        "notices": {
-            "prepared": "Công việc AI cho {{book}}: \n{{lines}}\n Hãy hỏi máy khách AI của bạn để làm việc thông qua các công việc trong {{folder}}.",
-            "nothingSelected": "Không có gì được chọn, vì vậy không có công việc AI nào được chuẩn bị.",
-            "featureWritten": "{{feature}}: {{count}}",
-            "featureWaiting": "{{feature}}: chờ đợi các công việc tóm tắt được trả lời",
-            "featureBlocked": "{{feature}}: không chuẩn bị ({{reason}})",
-            "waitingWritten": "Các công việc tóm tắt cho {{book}} đã được trả lời, vì vậy (các) công việc {{count}} Inquiry đã được viết cho {{folder}}.",
-            "waitingBlocked": "Không thể chuẩn bị các công việc Inquiry đang chờ {{book}}: {{reason}}",
-            "waitingUnreadable": "Không thể đọc các công việc AI đang chờ người khác: {{detail}}",
-            "requestRejected": "Yêu cầu công việc AI không chạy: {{problem}}",
-            "aiDisabled": "Các tính năng AI bị tắt trong Cài đặt.",
-            "unknownBook": "Không có cuốn sách nào có tên \"{{book}}\" trong Trình quản lý sách",
-            "summary": "Câu trả lời công việc AI: {{parts}}. Xem {{folder}}.",
-            "appliedCount": "{{count}} áp dụng",
-            "rejectedCount": "{{count}} được gửi lại cho khách hàng AI với các vấn đề được tìm thấy",
-            "rebuiltCount": "{{count}} được xây dựng lại vì những gì họ đã thay đổi sau khi được viết",
-            "targetGoneCount": "{{count}} bị bỏ vì cảnh hoặc câu hỏi của họ không còn tồn tại",
-            "failed": "Không thể áp dụng câu trả lời công việc AI {{id}}: {{detail}}",
-            "unmatched": "Những câu trả lời công việc AI này không có công việc hữu ích và được để lại: {{list}}",
-            "nothingToApply": "Không có câu trả lời công việc AI đang chờ đợi."
-        }
-    },
     "timeReferences": {
         earlier: "Trước đó",
         later: "Sau đó",
@@ -2841,7 +2786,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "presetsDesc": "Chọn từ các kết hợp màu được sắp xếp."
         },
         "auditPipeline": {
-            "aiSettingsRequired": "AI TIMELINE KIỂM TOÁN Yêu cầu cài đặt AI được định cấu hình.",
         },
         "authorProgressCampaignService": {
             "campaignNotFound": "Không tìm thấy chiến dịch.",
@@ -4305,10 +4249,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "unknownError": "Lỗi không xác định",
             "validationFailed": "Xác thực không thành công"
         },
-        "gossamerJobs": {
-            "otherBook": "Công việc Gossamer này dành cho cuốn sách trong \"{{path}}\". Làm cho cuốn sách hoạt động đó, sau đó chạy kiểm tra kết quả công việc AI.",
-            "unknownSignal": "Gossamer Công việc \"{{id}}\" Tên Không biết tín hiệu"
-        },
         "gossamerProcessingModal": {
             "elapsedSeconds": "{{seconds}}s",
             "cacheConfirmed": "Bộ nhớ cache được xác nhận cho bản thảo này · {{clock}} - Đầu vào không thay đổi có thể sử dụng lại nó",
@@ -4496,9 +4436,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "ttlTooltip": "Cửa sổ bộ đệm của nhà cung cấp hết hạn trong {{duration}}. Một lần chạy bắt đầu trước khi cửa sổ hết hạn sẽ được hưởng lợi từ việc sử dụng lại bộ nhớ cache.",
             "ttlTooltipPrimed": "Cửa sổ bộ nhớ cache của nhà cung cấp sẽ hết hạn trong {{duration}} (mã thông báo {{tokens}} đã được mồi). Một lần chạy bắt đầu trước khi cửa sổ hết hạn sẽ được hưởng lợi từ việc sử dụng lại bộ nhớ cache."
         },
-        "inquiryJobs": {
-            "wrongScopeError": "Công việc này dành cho {{target}}. Chuyển Inquiry trở lại phạm vi đó và lựa chọn mục tiêu, sau đó chạy kiểm tra kết quả công việc AI."
-        },
         "inquiryReadinessBuilder": {
             "noModelSatisfiesFloor": "Không có mô hình nào thỏa mãn tầng khả năng.",
             "estimating": "Ước tính…",
@@ -4576,8 +4513,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "combinedRunInProgress": "Kết hợp chạy trong tiến trình...",
             "processingAllQuestions": "Xử lý tất cả các câu hỏi trong một lần vượt qua ...",
             "writingBriefLog": "Viết tóm tắt / nhật ký ...",
-            "aiJobsNeedActiveBook": "Inquiry Công việc cần một cuốn sách đang hoạt động với thư mục nguồn trong Book Manager.",
-            "aiJobsBookNotInInquiry": "Sách hoạt động \"{{title}}\" không phải là một trong những cuốn sách của Inquiry. Kiểm tra các nguồn của Inquiry trong Cài đặt.",
             "omnibusProviderUnavailableLabel": "Không khả dụng",
             "omnibusEngineUnavailable": "Không khả dụng Công cụ Inquiry Canonical",
             "omnibusSummaryCombined": "Sử dụng động cơ Canonical Inquiry {{provider}} · {{model}} để chạy omnibus kết hợp.",
@@ -6981,7 +6916,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "legendTimeReferenceBothDetail": "một khoảng bao quanh thời điểm của chính cảnh, hoặc các ngày ở cả hai phía",
         },
         "timelineAuditAiService": {
-            "noRunSummary": "AI Kiểm tra Dòng thời gian đã hoàn thành mà không có bản tóm tắt chạy.",
             "preparing": "Chuẩn bị quét niên đại AI…",
             "refreshingAudit": "Làm mới bối cảnh kiểm toán…",
         },

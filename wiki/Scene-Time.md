@@ -147,7 +147,7 @@ See [Advanced settings](Settings-Advanced).
 
 ## What Scene Time changes
 
-Scene Time only affects the time notation bar and the elapsed total in the title bar. It does not change Timeline Date Audit, Timeline Date Scaffold, or your writing-session timer.
+Scene Time only affects the time notation bar and the elapsed total in the title bar. It does not change Date Audit, Date Scaffold, or your writing-session timer.
 
 Your decisions are saved per scene in the `Radial Timeline/Scene Time` folder of your vault. Your notes and their properties are never edited. If you rewrite a paragraph, review its time phrase again.
 

@@ -64,21 +64,6 @@ responses in the vault for reviewing AI runs, including failed runs. Credentials
 are redacted across the log. The author's vault sync and backup settings apply
 to these files. Concise diagnostics record request status and errors.
 
-### AI jobs (beta)
-
-AI jobs prepare work for an AI client the author runs, such as Codex or Claude
-Code. The plugin writes job files to `Radial Timeline/AI Jobs/` in the vault and
-reads the client's answers from that folder. A job contains the material it
-covers: one scene (Summary), a scene and its neighbors (Pulse), or the whole
-Inquiry corpus or manuscript (Gossamer, Inquiry). The client's processing follows
-its terms and the author's subscription. Applied jobs and their answers are
-deleted; the author can empty the folder at any time.
-
-The request link `obsidian://radial-timeline-ai-jobs` can prepare these vault
-files and switch the active book, but only after the author confirms in a
-dialog that names the book and the jobs. Cancelling changes nothing. The
-author runs the AI client separately.
-
 ## Desktop integration (Pandoc export)
 
 The publishing pipeline shells out to programs already installed on the

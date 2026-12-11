@@ -484,8 +484,8 @@ export function parsePastedGossamerResponse(
  * `scores` to `plotBeats[i]` (the order the prompt listed them). Detects the
  * manuscript's dominant stage, archives the fields it changes, appends a run
  * slot with its metadata, stamps "Gossamer Last Updated … by <attribution>",
- * reveals the new run and refreshes the timeline. The API run and AI jobs both
- * write through here.
+ * reveals the new run and refreshes the timeline. The API run writes through
+ * here.
  */
 export async function writeGossamerScores(
   plugin: RadialTimelinePlugin,
@@ -493,9 +493,9 @@ export async function writeGossamerScores(
     plotBeats: TimelineItem[];
     scores: readonly ValidatedBeat[];
     signal: GossamerSignalType;
-    /** Run metadata: the provider id, or AI_JOB_PROVIDER for an AI job. */
+    /** Run metadata: the provider id. */
     provider: string;
-    /** Run metadata: the model id, or the client's name for itself for an AI job. */
+    /** Run metadata: the model id. */
     model: string;
     /** Who produced the scores, for the "Gossamer Last Updated" stamp. */
     attribution: string;

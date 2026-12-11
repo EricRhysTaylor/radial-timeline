@@ -14,13 +14,13 @@ On screen the feature is named **Markers**.
 
 For a note about the scene as a whole, right-click with nothing selected and choose **Add marker**. The form opens without a passage.
 
-You can also run **Add marker** from the command palette, or click **+** at the top of the Markers sidebar.
+You can also run **Marker add** from the command palette, or click **+** at the top of the Markers sidebar.
 
 **Mark selection** and **Add marker** appear in scene notes, the notes with `Class: Scene`.
 
 ## The Markers sidebar
 
-Choose **Open markers** in the editor's right-click menu, or run it from the command palette. The **Markers** sidebar opens on the right, with the book's name at the top.
+Choose **Open markers** in the editor's right-click menu, or run **Markers open** from the command palette. The **Markers** sidebar opens on the right, with the book's name at the top.
 
 *   **This scene**: the markers for the scene you have open. A marker shows here when you made it in this scene, and when you linked it to this scene.
 *   **Whole book**: every marker in the book, in manuscript order.

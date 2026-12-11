@@ -1,9 +1,9 @@
 import type { TimelineItem } from '../types';
 import { splitWhenEra } from '../utils/date';
 import { whenTextNamesDay } from '../utils/whenFormat';
-import { buildCompressedTimeScale, type TimeRange } from './compressedTimeScale';
+import type { TimeRange } from './compressedTimeScale';
 
-/** The values are intentionally visible in the prototype, not product defaults. */
+/** Time scale's gap rule: a gap longer than the threshold takes the weight of this much time. */
 export const PREVIEW_GAP_THRESHOLD_MS = 90 * 86400000;
 export const PREVIEW_GAP_WEIGHT_MS = 14 * 86400000;
 
@@ -36,28 +36,4 @@ export function previewSceneRanges(scenes: TimelineItem[]): { ranges: TimeRange[
         titles.set(id, `${scene.title ?? id} · ${text}`);
     }
     return { ranges, titles, excluded };
-}
-
-export function previewCompressedScale(ranges: TimeRange[]) {
-    return buildCompressedTimeScale(ranges, {
-        startAngle: -Math.PI / 2 + 0.06, endAngle: 3 * Math.PI / 2 - 0.06,
-        gapThresholdMs: PREVIEW_GAP_THRESHOLD_MS, compressedGapMs: PREVIEW_GAP_WEIGHT_MS,
-    });
-}
-
-/** Allocate display space around dated positions without changing the time scale. */
-export function previewSceneSectors(scale: NonNullable<ReturnType<typeof previewCompressedScale>>) {
-    const positions = scale.ranges.map(range => ({ range, angle: (range.startAngle + range.endAngle) / 2 }))
-        .sort((a, b) => a.angle - b.angle);
-    const clusters: Array<{ angle: number; ranges: typeof scale.ranges }> = [];
-    for (const position of positions) {
-        const last = clusters[clusters.length - 1];
-        if (last && Math.abs(last.angle - position.angle) < 1e-10) last.ranges.push(position.range);
-        else clusters.push({ angle: position.angle, ranges: [position.range] });
-    }
-    return clusters.map((cluster, index) => ({
-        ...cluster,
-        startAngle: index ? (clusters[index - 1].angle + cluster.angle) / 2 : scale.segments[0].startAngle,
-        endAngle: index + 1 < clusters.length ? (cluster.angle + clusters[index + 1].angle) / 2 : scale.segments[scale.segments.length - 1].endAngle,
-    }));
 }

@@ -566,12 +566,11 @@ export function estimateTokens(wordCount: number): number {
  * what the reader experiences in reading order; the beat list it is paired
  * with is sorted by narrative placement. Following the current view
  * (Chronologue, or the When-ordering setting) sent the manuscript in story-time
- * order, changed the request bytes when the author switched views between
- * signals (losing the provider cache), and made a written Gossamer AI job look
- * stale so its answer was discarded.
+ * order, and changed the request bytes when the author switched views between
+ * signals (losing the provider cache).
  *
- * Every caller is a Gossamer path — the API run, Copy AI prompt, AI jobs and
- * the Gossamer token forecasts — and all must assemble the identical text.
+ * Every caller is a Gossamer path — the API run, Copy AI prompt and the
+ * Gossamer token forecasts — and all must assemble the identical text.
  * Manuscript export orders explicitly through getSceneFilesByOrder.
  */
 export async function getSortedSceneFiles(plugin: RadialTimelinePlugin): Promise<{ files: TFile[] }> {

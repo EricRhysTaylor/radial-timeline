@@ -62,7 +62,6 @@ import { registerPromoteToScene } from './PromoteToSceneEntry';
 import { registerCanvasSketches } from '../timetable/CanvasSketchEntry';
 import { registerFormattingKey } from '../view/interactions/FormattingKey';
 import { getMainPlotName } from '../utils/mainPlot';
-import { CompressedPreviewModal } from '../chronologue/CompressedPreviewModal';
 import { openWritingStudio } from '../writingStudio/openWritingStudio';
 import { openBookRenumber } from './BookRenumberService';
 
@@ -137,16 +136,6 @@ export class CommandRegistrar {
             },
         });
         if (this.plugin.betaFeatures) {
-            this.plugin.addCommand({
-                id: 'preview-compressed-chronologue',
-                name: 'Dev — preview compressed Chronologue',
-                callback: () => {
-                    const view = this.plugin.getTimelineViews().find(item => item.currentMode === 'chronologue');
-                    const svg = view?.contentEl.querySelector<SVGSVGElement>('.radial-timeline-svg');
-                    if (!view || !svg) { new Notice('Open a timeline in Chronologue first.'); return; }
-                    new CompressedPreviewModal(this.app, svg, view.sceneData ?? []).open(); // SAFE: developer-only preview; a timeline with no scene data previews empty
-                },
-            });
             // The Omnibus window stays for later (Eric, 2026-12-10): authors
             // use Ask every question in the Inquiry view.
             this.plugin.addCommand({

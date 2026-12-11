@@ -194,8 +194,8 @@ async function writePulseLog(
 }
 
 /**
- * The Pulse (scene triplet) AI request for one triplet prompt. The API run
- * sends it; AI jobs compile the same request for an outside client.
+ * The Pulse (scene triplet) AI request for one triplet prompt, as the API run
+ * sends it.
  */
 export function buildPulseRunRequest(userPrompt: string): AIRunRequest {
     return {

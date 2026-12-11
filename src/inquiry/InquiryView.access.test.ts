@@ -36,7 +36,6 @@ function browsingView(enabled: boolean, credential: boolean, blocked: boolean, s
         isInquiryRunDisabled(): boolean;
         runInquiry(question: { id: string }, options?: { forceRerun: boolean }): Promise<void>;
         runOmnibusPass(): Promise<void>;
-        buildAiJobBatch(): Promise<unknown>;
         startApiSimulation(): void;
         requestEstimateSnapshot(): Promise<void>;
         handleBriefingPendingEditsClick(session: unknown): Promise<void>;
@@ -122,9 +121,8 @@ describe('Inquiry viewing is independent of AI permission', () => {
         expect(reopenSessionByKey).not.toHaveBeenCalled();
     });
 
-    it('requires explicit AI opt-in before preparing client jobs or applying pending edits', async () => {
+    it('requires explicit AI opt-in before applying pending edits', async () => {
         const { view, notifyInteraction } = browsingView(false, true, false);
-        await expect(view.buildAiJobBatch()).rejects.toThrow('AI features are turned off');
         await view.handleBriefingPendingEditsClick({});
         expect(notifyInteraction).toHaveBeenCalledWith(expect.stringContaining('AI features are turned off'));
         expect(view.refreshCorpus).not.toHaveBeenCalled();

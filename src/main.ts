@@ -44,7 +44,6 @@ import { getAllRefactorAlertIds } from './settings/refactorAlerts';
 import { autoAdoptDetectedBeatsIfEmpty } from './storyBeats/workspaceState';
 import releaseNotesBundle from './data/releaseNotesBundle.json';
 import { CommandRegistrar } from './services/CommandRegistrar';
-import { AiJobsService } from './services/AiJobsService';
 import { registerSceneReleaseLink } from './services/SceneReleaseLinkService';
 import { registerBookFromCommunityLink } from './services/BookFromCommunityLinkService';
 import { HoverHighlighter } from './services/HoverHighlighter';
@@ -873,11 +872,6 @@ export default class RadialTimelinePlugin extends Plugin {
 
         // Register ribbon + commands (single orchestration point)
         this.commandRegistrar.registerAll(this.sceneAnalysisService);
-        // AI jobs: work handed to an AI client the author runs themselves.
-        // Beta (development vaults) until tried end to end in a real vault.
-        if (this.betaFeatures) {
-            new AiJobsService(this).register();
-        }
         // The Community website's Release scenes link.
         registerSceneReleaseLink(this);
         // The Community website's Open in Obsidian link for a book being added to the vault.

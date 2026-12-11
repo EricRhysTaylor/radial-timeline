@@ -144,13 +144,6 @@ describe('Summary refresh has one request, reply and write path', () => {
         expect(source).not.toContain('JSON.parse(');
     });
 
-    it('AI jobs use the same builders, parsers and writer', () => {
-        const source = read('src/sceneAnalysis/summaryRefreshJobs.ts');
-        for (const name of ['buildSummaryRunRequest(', 'buildSynopsisRunRequest(', 'parseSummaryReply(', 'parseSynopsisReply(', 'persistSummaryForScene(', 'buildAiJob(']) {
-            expect(source).toContain(name);
-        }
-    });
-
     it('the Pulse provider call no longer carries a Summary branch', () => {
         const source = read('src/sceneAnalysis/aiProvider.ts');
         expect(source).not.toContain("'synopsis'");

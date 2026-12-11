@@ -114,7 +114,6 @@ import { getLastAiAdvancedContext } from '../ai/runtime/aiClient';
 import { resolveCitationsEnabled } from '../ai/caps/computeCaps';
 import { BUILTIN_MODELS } from '../ai/registry/builtinModels';
 import { modelSupportsExplicitCache } from '../ai/registry/modelRequestProfiles';
-import { AI_JOB_PROVIDER } from '../utils/modelResolver';
 import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings } from '../ai/settings/aiSettings';
 import { validateAiSettings } from '../ai/settings/validateAiSettings';
 import type { AIProviderId, AiSettingsV1, RTCorpusTokenEstimate, AIRunAdvancedContext } from '../ai/types';
@@ -297,8 +296,6 @@ import type {
     OmnibusCostRangePlan,
     InquiryPurgePreviewItem,
     InquiryPreviewRow,
-    InquiryJobBatch,
-    InquiryJobRun,
     InquiryQuestion,
     InquirySceneDossier,
     InquiryWritebackOutcome,
@@ -6861,162 +6858,6 @@ export class InquiryView extends ItemView {
         };
     }
 
-    /**
-     * The enabled questions as AI jobs, for an AI client the author runs
-     * themselves: one pass per question over the book named by job preparation.
-     * Previously prepared Saga jobs can still be rebuilt for answer import.
-     */
-    public async buildAiJobBatch(options: {
-        /** Limit the batch to some questions (default all enabled ones). */
-        selectQuestion?: (question: InquiryQuestion) => boolean;
-        /** Leave out questions that already have a briefing, from any engine, on the corpus as it is now. */
-        unansweredOnly?: boolean;
-        bookId?: string;
-        legacySaga?: boolean;
-    } = {}): Promise<InquiryJobBatch> {
-        if (!this.plugin.settings.enableAiSceneAnalysis) throw new Error(t('notices.aiTurnedOff'));
-        const settings = this.plugin.settings;
-        const book = options.bookId === undefined
-            ? getActiveBook(settings)
-            : settings.books?.find(candidate => candidate.id === options.bookId);
-        const scope = options.legacySaga ? 'saga' : 'book';
-        const resolution = resolveBookManagerInquiryBooks(settings.books, scope);
-        const [bookCandidate] = resolveBookManagerInquiryBooks(book ? [book] : [], 'book').candidates;
-        const activeBook = scope === 'book'
-            ? resolution.includedBooks.find(candidate => candidate.id === bookCandidate?.id)
-            : resolution.includedBooks[0];
-        if (!activeBook) throw new Error(t('ui.inquiryView.aiJobsNeedActiveBook'));
-        const activeBookId = activeBook.id;
-        const targetSceneIds = scope === 'saga' ? []
-            : this.state.scope === 'book' && this.getCanonicalActiveBookId() === activeBookId
-                ? this.getActiveTargetSceneIds()
-                : this.getVisibleTargetSceneIdsForBook(activeBookId);
-        const corpusTarget = { scope, activeBookId, targetSceneIds } satisfies InquiryCorpusTarget;
-        const questions = this.getOmnibusQuestions();
-        if (!questions.length) throw new Error(t('inquiry.notice.noEnabledQuestions'));
-
-        const scopeLabel = scope === 'saga' ? 'Σ' : `B${activeBook.bookNumber}`;
-        const scopeKey = scope === 'saga' ? 'saga' : activeBookId;
-        const { mode } = this.state;
-        const selectionMode = this.getSelectionMode(targetSceneIds);
-        const buildManifest = (question: InquiryQuestion) => this.buildCorpusManifest(question.id, {
-            modelId: AI_JOB_PROVIDER,
-            questionZone: question.zone,
-            corpusTarget
-        });
-        const scan = this.buildCorpusEntryList('scene-count', {
-            includeInactive: true,
-            applyOverrides: false,
-            corpusTarget
-        });
-        if (!scan.entries.some(entry => entry.class === 'scene')) {
-            throw new Error(t('inquiry.runner.noScenesAvailable'));
-        }
-        const preflight = buildManifest(questions[0]);
-        if (preflight.entries.some(entry => entry.class === 'scene' && !entry.sceneId)) {
-            await migrateSceneFrontmatterIds(this.plugin);
-        }
-
-        const runs: InquiryJobRun[] = [];
-        for (const question of questions.filter(options.selectQuestion ?? (() => true))) { // SAFE: no selector means every enabled question
-            const manifest = buildManifest(question);
-            if (!manifest.entries.length) throw new Error(t('inquiry.runner.noScenesAvailable'));
-            const questionText = this.resolveQuestionPromptForRun(question, selectionMode);
-            const questionPromptForm = this.resolveQuestionPromptFormForRun(question, selectionMode);
-            if (options.unansweredOnly) {
-                const latest = this.sessionStore.getLatestByBaseKey(this.sessionStore.buildBaseKey({
-                    questionId: question.id,
-                    questionPromptForm,
-                    questionSignature: this.buildQuestionSignature(questionText),
-                    scope,
-                    scopeKey,
-                    targetSceneIds
-                }));
-                if (latest && !this.isErrorResult(latest.result)
-                    && latest.result.corpusOnlyFingerprint === manifest.corpusOnlyFingerprint) {
-                    continue;
-                }
-            }
-            const run = await this.runner.buildClientRun({
-                scope,
-                scopeLabel,
-                targetSceneIds,
-                selectionMode,
-                activeBookId,
-                mode,
-                questionId: question.id,
-                questionText,
-                questionPromptForm,
-                questionZone: question.zone,
-                corpus: manifest,
-                rules: this.getEvidenceRules()
-            });
-            runs.push({ question, manifest, run });
-        }
-        return { scope, scopeKey, scopeLabel, targetSceneIds, runs };
-    }
-
-    private matchesAiJobResultScope(scope: InquiryScope, activeBookId?: string): boolean {
-        return scope === this.state.scope && scope === this.corpus?.scope
-            && (scope === 'saga' || activeBookId === this.getCanonicalActiveBookId());
-    }
-
-    public assertCanApplyAiJobAnswer(jobRun: InquiryJobRun): void {
-        if (this.state.isRunning) throw new Error(t('inquiry.interaction.running'));
-        const { scope, activeBookId } = jobRun.run.subject;
-        if (!this.matchesAiJobResultScope(scope, activeBookId)) {
-            const target = scope === 'saga' ? 'Saga'
-                : this.getBookTitleForId(activeBookId) ?? jobRun.run.subject.scopeLabel;
-            throw new Error(t('ui.inquiryJobs.wrongScopeError', { target }));
-        }
-    }
-
-    /**
-     * A client's answer to one AI job run, checked as a provider's answer is
-     * and, when it passes, saved as an Omnibus pass saves each question: the
-     * session, its log and its brief. An answer none of whose findings cites
-     * this corpus is sent back rather than saved as a failed run.
-     */
-    public async saveAiJobAnswer(
-        jobRun: InquiryJobRun,
-        answer: string,
-        attribution: string,
-        submittedAt: Date
-    ): Promise<{ ok: true } | { ok: false; problems: string[] }> {
-        // Wait for the corresponding view before resolving findings or writing artifacts.
-        this.assertCanApplyAiJobAnswer(jobRun);
-        const { scope, activeBookId, targetSceneIds } = jobRun.run.subject;
-        const read = this.runner.readClientAnswer(jobRun.run, answer, { provider: AI_JOB_PROVIDER, model: attribution });
-        if (!read.ok) return read;
-        if (this.shouldRejectUnboundHitResult(read.result)) {
-            return {
-                ok: false,
-                problems: ['No finding could be matched to this corpus. Cite each finding by a ref_id exactly as the evidence gives it.']
-            };
-        }
-        const persisted = await this.persistOmnibusResult({
-            question: jobRun.question,
-            result: read.result,
-            trace: {
-                ...this.cloneTrace(jobRun.run.trace),
-                response: { content: answer, responseData: null, aiStatus: 'success' }
-            },
-            manifest: jobRun.manifest,
-            scopeKey: scope === 'saga' ? 'saga' : activeBookId ?? 'unresolved',
-            activeBookId,
-            targetSceneIds,
-            submittedAt,
-            completedAt: new Date(),
-            // An AI client the author runs touches no provider cache of ours.
-            opensReuseWindow: false,
-            resultItems: this.getResultItems(read.result)
-        });
-        if (!this.state.isRunning && this.matchesAiJobResultScope(scope, activeBookId)) {
-            this.finishOmnibusRun(persisted.session, persisted.normalized);
-        }
-        return { ok: true };
-    }
-
     private cloneTrace(trace: InquiryRunTrace): InquiryRunTrace {
         return {
             ...trace,
@@ -9184,8 +9025,7 @@ export class InquiryView extends ItemView {
     /**
      * Record the latest answered question's time per provider pass; the next
      * question's bar is timed from it. Only single-question runs record: an
-     * Omnibus combined call answers every question at once, and an AI job's
-     * submit time is when the author started their own client.
+     * Omnibus combined call answers every question at once.
      */
     private async recordInquiryTimingSample(result: InquiryResult, trace: InquiryRunTrace | null | undefined): Promise<void> {
         if (result.aiStatus !== 'success' && result.aiStatus !== 'degraded') return;

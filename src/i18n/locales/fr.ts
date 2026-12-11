@@ -865,8 +865,6 @@ export const fr: DeepPartial<TranslationKeys> = {
         "createNote": "Créer une note…",
         "subplotManager": "Gestionnaire de sous-intrigues",
         "bookDesigner": "Concepteur de livre",
-        "timelineDateScaffold": "Échafaudage de dates du timeline",
-        "timelineAudit": "Vérification des dates de la chronologie",
         "planetaryTimeCalculator": "Calculateur de temps planétaire",
         "gossamerScoreManager": "Gestionnaire de scores Gossamer",
         "gossamerAnalysis": "Analyse Gossamer",
@@ -2266,59 +2264,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             }
         }
     },
-    "aiJobs": {
-        "commands": {
-            "prepare": "Préparer des emplois dans l'IA… (Tests d'IA)",
-            "checkResults": "Vérifier les résultats d'emploi de l'IA (tests d'IA)"
-        },
-        "features": {
-            "summary": "Résumés de scènes",
-            "pulse": "Analyse des triplets d'impulsion",
-            "gossamer": "Gossamer Notation",
-            "inquiry": "Inquiry"
-        },
-        "modal": {
-            "badge": "Emplois en IA",
-            "title": "Préparer les emplois en IA",
-            "subtitle": "Remettez le travail d'IA pour {{book}} Pour un client AI, vous l'exécutez vous-même, comme Codex ou Claude Code. Il répond dans son propre abonnement, avec les mêmes invites API Exécutez les envois, et Radial Timeline Applique chaque réponse avec les mêmes vérifications.",
-            "off": "De",
-            "allScenes": "Toutes les scènes",
-            "summaryDesc": "Un travail par scène. Avec \"Mise à jour le synopsis\", chaque résumé appliqué ajoute un travail de synopsis.",
-            "summaryFlagged": "Mise à jour de résumé de scènes signalées : oui",
-            "summaryMissing": "Scènes sans résumé",
-            "pulseDesc": "Un travail par scène, avec les scènes avant et après pour le contexte.",
-            "pulseFlagged": "Mise à jour des impulsions signalées par les scènes : oui",
-            "pulseMissing": "Scènes non encore analysées",
-            "gossamerDesc": "Un travail par signal. Chacun porte le manuscrit entier.",
-            "allSignals": "Tous les signaux",
-            "inquiryDesc": "Un emploi par question activée, sur Inquiryla portée actuelle et les scènes cibles. Inquiry Peut lire des résumés de scènes, alors pendant que les travaux de synthèse sont en attente d'attente et sont rédigés une fois ceux-ci résolus.",
-            "inquiryMissing": "Questions sans briefing en cours",
-            "inquiryAll": "Toutes les questions activées",
-            "cancel": "Annuler",
-            "prepare": "Préparer"
-        },
-        "notices": {
-            "prepared": "AI Jobs for {{book}}:\n{{lines}}\nAsk votre client AI pour effectuer les travaux dans {{folder}}.",
-            "nothingSelected": "Rien n'a été sélectionné, donc aucun emploi d'IA n'a été préparé.",
-            "featureWritten": "{{feature}} : {{count}} Emploi(s)",
-            "featureWaiting": "{{feature}} : en attente de la réponse aux travaux récapitulatifs",
-            "featureBlocked": "{{feature}} : Non préparé ({{reason}})",
-            "waitingWritten": "Les emplois récapitulatifs pour {{book}} sont répondus, donc {{count}} Inquiry ont été écrits dans {{folder}}.",
-            "waitingBlocked": "Les emplois Inquiry en attente de {{book}} n'ont pas pu être préparés : {{reason}}",
-            "waitingUnreadable": "Les travaux d'IA en attente sur d'autres ne peuvent pas être lus : {{detail}}",
-            "requestRejected": "Demande de travail AI non exécutée : {{problem}}",
-            "aiDisabled": "Les fonctionnalités d'IA sont désactivées dans les paramètres.",
-            "unknownBook": "Aucun livre nommé \"{{book}}\" dans Book Manager",
-            "summary": "AI Réponses d'emploi : {{parts}}. Voir {{folder}}.",
-            "appliedCount": "{{count}} Appliqué",
-            "rejectedCount": "{{count}} Renvoyé au client IA avec les problèmes détectés",
-            "rebuiltCount": "{{count}} Reconstruit parce que ce qu'ils avaient changé après avoir été écrit",
-            "targetGoneCount": "{{count}} a été abandonné car leur scène ou leur question n'existe plus",
-            "failed": "AI Job Answer {{id}} Impossible d'appliquer : {{detail}}",
-            "unmatched": "Ces réponses d'emploi AI n'ont pas de travail utilisable et ont été laissées en place : {{list}}",
-            "nothingToApply": "Aucune réponse d'emploi en IA n'attend."
-        }
-    },
     "timeReferences": {
         earlier: "Antérieur",
         later: "Ultérieur",
@@ -2841,7 +2786,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "presetsDesc": "Choisissez parmi les combinaisons de couleurs sélectionnées."
         },
         "auditPipeline": {
-            "aiSettingsRequired": "L'IA d'audit de chronologie nécessite des paramètres d'IA configurés.",
         },
         "authorProgressCampaignService": {
             "campaignNotFound": "Campagne non trouvée.",
@@ -4304,10 +4248,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "unknownError": "erreur inconnue",
             "validationFailed": "Échec de la validation"
         },
-        "gossamerJobs": {
-            "otherBook": "Ce travail Gossamer est pour le livre dans \"{{path}}\". Faites-en le livre actif, puis lancez la vérification des résultats des travaux d'IA.",
-            "unknownSignal": "Gossamer Travail \"{{id}}\" ne nomme aucun signal connu"
-        },
         "gossamerProcessingModal": {
             "elapsedSeconds": "{{seconds}}s",
             "cacheConfirmed": "Le cache confirmé pour ce manuscrit · {{clock}} — une entrée inchangée peut le réutiliser",
@@ -4495,9 +4435,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "ttlTooltip": "La fenêtre du cache du fournisseur expire dans {{duration}}. Une course démarrée avant l'expiration de cette fenêtre devrait bénéficier de la réutilisation du cache.",
             "ttlTooltipPrimed": "La fenêtre de cache du fournisseur expire dans {{duration}} ({{tokens}} jetons amorcés). Une course démarrée avant l'expiration de cette fenêtre devrait bénéficier de la réutilisation du cache."
         },
-        "inquiryJobs": {
-            "wrongScopeError": "Ce travail est pour {{target}}. Basculez Inquiry vers cette sélection de portée et de cible, puis exécutez la vérification des résultats des travaux d'IA."
-        },
         "inquiryReadinessBuilder": {
             "noModelSatisfiesFloor": "Aucun modèle ne satisfait le plancher de capacité.",
             "estimating": "Estimation…",
@@ -4575,8 +4512,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "combinedRunInProgress": "Course combinée en cours...",
             "processingAllQuestions": "Traitement de toutes les questions en un seul passage...",
             "writingBriefLog": "Brief/Log d’écriture...",
-            "aiJobsNeedActiveBook": "Inquiry Les travaux ont besoin d'un livre actif avec un dossier source dans Book Manager.",
-            "aiJobsBookNotInInquiry": "Le livre actif \"{{title}}\" n'est pas l'un des livres de Inquiry. Vérifiez les sources de Inquiry dans les paramètres.",
             "omnibusProviderUnavailableLabel": "Indisponible",
             "omnibusEngineUnavailable": "Canonique Inquiry Moteur indisponible",
             "omnibusSummaryCombined": "Utilisation du canonique Inquiry Moteur {{provider}} · {{model}} pour un fonctionnement omnibus combiné.",
@@ -6980,7 +6915,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "legendTimeReferenceBothDetail": "une période autour du moment de la scène, ou des dates de part et d'autre",
         },
         "timelineAuditAiService": {
-            "noRunSummary": "Chronologie de l'IA d'audit terminée sans résumé d'exécution.",
             "preparing": "Préparation de la numérisation de la chronologie de l'IA…",
             "refreshingAudit": "Actualisation du contexte d'audit…",
         },

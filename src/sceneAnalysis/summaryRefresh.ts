@@ -5,9 +5,8 @@
  *
  * Summary refresh: the AI request each pass sends, how its reply is read, and
  * how the result is written to the scene. The API run (SynopsisCommands) and
- * AI jobs handed to an outside client (summaryRefreshJobs) both go through
- * these functions, so the two can never ask for different things or write
- * different results.
+ * feature certification both go through these functions, so the two can
+ * never ask for different things or write different results.
  */
 
 import { Notice, TFile } from 'obsidian';
@@ -148,8 +147,7 @@ export function parseSynopsisReply(reply: string, maxWords: number): SummaryRefr
  * The Synopsis pass with its one retry: when the reply runs past what is
  * kept, ask once more, telling the model how long the first answer was. A
  * second reply that is still too long fails with its problem. The API run and
- * feature certification both go through here; AI jobs get their retry from
- * the job mailbox, which sends a refused answer back to the client.
+ * feature certification both go through here.
  */
 export async function requestSynopsis(
     send: (request: AIRunRequest) => Promise<string>,

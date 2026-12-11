@@ -7,35 +7,39 @@ Open the Obsidian Command Palette and type `Radial timeline` to filter the list:
 
 ## Command Index
 
-These are the main command-palette entries.
+These are the command-palette entries, in alphabetical order. Each name starts with the feature it belongs to, so a feature's commands sit together. The palette lists the commands you used recently first.
 
-1. **Timeline open** — opens the [Radial Timeline View](Radial-Timeline-View).
-2. **[Note create](#create-note)**
-3. **Inquiry open** — opens the [Inquiry View](Inquiry).
-4. **[Book designer](Book-Designer)** ← standalone guide
-5. **[Manuscript import](#onboard-manuscript)**
-6. **[Timeline date scaffold](#timeline-order)**
-7. **[Timeline date audit](#timeline-audit)**
-8. **[Subplot manager](#manage-subplots)**
-9. **[Summary scene refresh](#summary-refresh)**
-10. **[Timeline search](#search-timeline)**
-11. **[Gossamer analysis](#gossamer-analysis)**
-12. **[Runtime estimator](#runtime-estimator)**
-13. **[Manuscript export](Manuscript-Export)** ← standalone guide
-14. **[Ask every Inquiry question](#ask-every-inquiry-question)**
-15. **[Gossamer score manager](#gossamer-score-manager)**
-16. **[Planetary time calculator](#planetary-time-calculator)**
-17. **[Author progress report (APR)](Author-Progress-Report)** ← standalone guide
-18. **[Scene pulse analysis (subplot order)](#scene-pulse-analysis-subplot-order)**
-19. **[Scene pulse analysis (manuscript order)](#scene-pulse-analysis-manuscript-order)**
-20. **[Timetable open](#timetable-open)**
-21. **[Timetable reset columns to recommended](#timetable-reset-columns-to-recommended)**
-22. **[Timetable restore a Radial Timetable view](#timetable-restore-a-radial-timetable-view)**
-23. **[Scene promote note](#scene-promote-note)**
-24. **[Canvas create subplot branches](#canvas-create-subplot-branches)**
-25. **[Canvas convert cards to scenes or sketches](#canvas-convert-cards-to-scenes-or-sketches)**
-26. **[Scene time assignment](Scene-Time)** ← standalone guide
-27. **[Welcome screen](#welcome-screen)**
+1. **[Author progress report (APR)](Author-Progress-Report)** ← standalone guide
+2. **[Book designer](Book-Designer)** ← standalone guide
+3. **[Book renumber scene and beat notes](Settings-Advanced)**: renames scene and beat notes so their numbers run 1, 2, 3 in book order.
+4. **[Canvas convert cards to scenes or sketches](#canvas-convert-cards-to-scenes-or-sketches)**
+5. **[Canvas create subplot branches](#canvas-create-subplot-branches)**
+6. **[Date audit](#date-audit)**
+7. **[Date scaffold](#date-scaffold)**
+8. **[Export to PDF, Word, Markdown](Manuscript-Export)** ← standalone guide
+9. **[Gossamer analysis](#gossamer-analysis)**
+10. **[Gossamer score manager](#gossamer-score-manager)**
+11. **[Inquiry ask all questions](#inquiry-ask-all-questions)**
+12. **Inquiry open**: opens the [Inquiry View](Inquiry).
+13. **[Manuscript import](#onboard-manuscript)**
+14. **[Marker add](Manuscript-Markers)**: adds a marker to the scene you're editing.
+15. **[Markers open](Manuscript-Markers)**: opens the Markers sidebar.
+16. **[Note create](#create-note)**
+17. **[Planetary time calculator](#planetary-time-calculator)**
+18. **[Runtime estimator](#runtime-estimator)**
+19. **[Scene promote note](#scene-promote-note)**
+20. **[Scene pulse analysis (manuscript order)](#scene-pulse-analysis-manuscript-order)**
+21. **[Scene pulse analysis (subplot order)](#scene-pulse-analysis-subplot-order)**
+22. **[Scene time assignment](Scene-Time)** ← standalone guide
+23. **[Subplot manager](#manage-subplots)**
+24. **[Summary scene refresh](#summary-refresh)**
+25. **Timeline open**: opens the [Radial Timeline View](Radial-Timeline-View).
+26. **[Timeline search](#search-timeline)**
+27. **[Timetable open](#timetable-open)**
+28. **[Timetable reset columns to recommended](#timetable-reset-columns-to-recommended)**
+29. **[Timetable restore a Radial Timetable view](#timetable-restore-a-radial-timetable-view)**
+30. **[Welcome screen](#welcome-screen)**
+31. **[Writing Studio open](Writing-Studio)** ← standalone guide
 
 ## Conditional Visibility
 
@@ -45,9 +49,9 @@ Some commands are hidden until their required feature is enabled. Others remain 
 *   **Inquiry open** stays listed and opens with AI off, so you can read saved sessions, including the Story Vaults', without an API key. Running a new question needs AI turned on and a provider. See [Inquiry](Inquiry).
 *   **Gossamer analysis** also needs an active beat system, story beats, and scene content. To score by hand without AI, use **[Gossamer score manager](#gossamer-score-manager)**.
 *   **Runtime estimator** configuration lives in [Settings → Core](Settings-Core#runtime-estimation).
-*   With AI off, the **Timeline date audit** AI scan and the runtime estimator's AI mode tell you AI is off instead of running.
+*   With AI off, the **Date audit** AI scan and the runtime estimator's AI mode tell you AI is off instead of running.
 *   **Planetary time calculator** is visible, but it needs at least one configured planetary profile before it can produce a conversion.
-*   **Ask every Inquiry question** stays listed with AI off, and tells you why instead of opening its card.
+*   **Inquiry ask all questions** stays listed with AI off, and tells you why instead of opening its card.
 
 ---
 
@@ -80,11 +84,12 @@ See [Import a manuscript](Onboard-Existing-Manuscript) for Scrivener export inst
 ---
 
 <a name="timeline-order"></a>
-## Timeline date scaffold
+<a name="date-scaffold"></a>
+## Date scaffold
 
-Opens **Timeline Date Scaffold**. It fills in a `When` date for each scene that has none. It uses no AI. You do not need it to use Chronologue, which already keeps an undated scene beside the scene before it.
+Opens **Date Scaffold**. It fills in a `When` date for each scene that has none. It uses no AI. You do not need it to use Chronologue, which already keeps an undated scene beside the scene before it.
 
-<p align="center"><img src="images/panel-timeline-order.png" alt="Timeline Date Scaffold listing the scenes of Pride and Prejudice with their dates, with Ripple on and several scenes marked shifted" width="560"></p>
+<p align="center"><img src="images/panel-timeline-order.png" alt="Date Scaffold listing the scenes of Pride and Prejudice with their dates, with Ripple on and several scenes marked shifted" width="560"></p>
 
 **Pick the spacing.** Choose **Daily**, **2 a day**, **3 a day**, **4 a day** or **Weekly**. Under each choice are the times of day it uses, such as Morning → Evening. Each new date continues from the dated scene before it. Scenes that already have a date keep it. A new date after a flashback continues from the main story.
 
@@ -104,18 +109,19 @@ A scene dated before the scene ahead of it is marked **needs review**. Click **N
 
 A date written as a day, such as `1811-11-16`, stays a day. The Scaffold adds a time only when you pick one.
 
-Use [Timeline date audit](#timeline-audit) to check the dates a book already has.
+Use [Date audit](#date-audit) to check the dates a book already has.
 
 Related: [Chronologue Mode](Chronologue-Mode).
 
 ---
 
 <a name="timeline-audit"></a>
-## Timeline date audit
+<a name="date-audit"></a>
+## Date audit
 
-Opens **Timeline Date Audit**. It lists the scenes whose `When` date needs a look.
+Opens **Date Audit**. It lists the scenes whose `When` date needs a look.
 
-<p align="center"><img src="images/panel-timeline-audit.png" alt="Timeline Date Audit listing four scenes that need a look, one open with a quoted line from its text and an accepted suggested date" width="560"></p>
+<p align="center"><img src="images/panel-timeline-audit.png" alt="Date Audit listing four scenes that need a look, one open with a quoted line from its text and an accepted suggested date" width="560"></p>
 
 **Without AI, it reports three things:**
 
@@ -129,11 +135,11 @@ A scene with no `When` is counted in the header and is never a problem. You can 
 
 **Accept dates one scene at a time.** Open a scene's row to see what was found and the words it was found in. If the row has a suggested date, click **Use this date**. **Open scene** opens the note.
 
-**Apply.** **Apply accepted dates** writes only the dates you accepted and saves a snapshot first. To put them back, use **Restore Last Snapshot** in [Timeline date scaffold](#timeline-order).
+**Apply.** **Apply accepted dates** writes only the dates you accepted and saves a snapshot first. To put them back, use **Restore Last Snapshot** in [Date scaffold](#date-scaffold).
 
 **Check again** runs the audit again after you edit your notes.
 
-Related: [Timeline date scaffold](#timeline-order), [Chronologue Mode](Chronologue-Mode).
+Related: [Date scaffold](#date-scaffold), [Chronologue Mode](Chronologue-Mode).
 
 ---
 
@@ -208,7 +214,8 @@ Related: [Settings → Core → Runtime estimation](Settings-Core#runtime-estima
 
 <a name="inquiry-omnibus-pass"></a>
 <a name="ask-every-inquiry-question"></a>
-## Ask every Inquiry question
+<a name="inquiry-ask-all-questions"></a>
+## Inquiry ask all questions
 
 Opens the Inquiry view with a card below the glyph, ready to ask every enabled question for the book or the saga. The **Ask all** button in the Inquiry title bar does the same.
 

@@ -64,16 +64,12 @@ export class InquiryService {
     }
 
     /**
-     * The Inquiry view AI jobs run through, since its session store is where
-     * runs are saved: the open one, or a new tab left in the background.
-     * A tab Obsidian has not loaded yet is loaded without being shown.
+     * The open Inquiry view. A tab Obsidian has not loaded yet (after a
+     * restart) is loaded first.
      */
-    async getViewForAiJobs(): Promise<InquiryView> {
-        let leaf = this.app.workspace.getLeavesOfType(INQUIRY_VIEW_TYPE)[0];
-        if (!leaf) {
-            leaf = this.app.workspace.getLeaf('tab');
-            await leaf.setViewState({ type: INQUIRY_VIEW_TYPE, active: false });
-        }
+    private async loadOpenView(): Promise<InquiryView> {
+        const leaf = this.app.workspace.getLeavesOfType(INQUIRY_VIEW_TYPE)[0];
+        if (!leaf) throw new Error('The Inquiry view is not open.');
         await leaf.loadIfDeferred();
         const view = leaf.view;
         if (!(view instanceof InquiryView)) throw new Error('The Inquiry view could not be opened.');
@@ -85,8 +81,7 @@ export class InquiryService {
         await this.activateView();
         let view: InquiryView;
         try {
-            // A tab Obsidian has not loaded yet (after a restart) is loaded first.
-            view = await this.getViewForAiJobs();
+            view = await this.loadOpenView();
         } catch {
             new Notice(t('inquiry.notice.inquiryViewFailed'));
             return;

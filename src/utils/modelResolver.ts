@@ -96,9 +96,10 @@ export function describeAiRunModel(provider: Exclude<AIProviderId, 'none'>, mode
 }
 
 /**
- * The provider recorded on a result that came back through an AI job: an AI
- * client the author runs themselves answered it. The model recorded with it is
- * the client's own name for itself ("Claude app · Opus 5.5").
+ * The provider recorded on a Gossamer run that came back through AI jobs, a
+ * beta feature removed on 2026-12-11. The model recorded with it is the AI
+ * client's own name for itself ("Claude app · Opus 5.5"). Runs saved then
+ * still carry it, so their labels read it.
  */
 export const AI_JOB_PROVIDER = 'agent';
 

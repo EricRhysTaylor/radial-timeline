@@ -8,8 +8,7 @@ import { createInMemoryApp } from '../../tests/helpers/inMemoryObsidian';
  * Gossamer scores beats placed at narrative positions, so its manuscript is
  * always in narrative order. It used to follow the timeline view: in
  * Chronologue (or with When ordering on) the manuscript went out in story-time
- * order, the request bytes changed between signals, and written AI jobs looked
- * stale.
+ * order, and the request bytes changed between signals.
  */
 describe('Gossamer manuscript order', () => {
     // Narrative order Alpha → Beta → Gamma; story time runs the other way.

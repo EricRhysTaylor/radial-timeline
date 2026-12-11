@@ -16,7 +16,7 @@ function makeView(
 ) {
     const state = createDefaultInquiryState();
     const settings: Required<Pick<RadialTimelineSettings, 'books' | 'activeBookId'>>
-        & Partial<Pick<RadialTimelineSettings, 'inquiryProjectTarget' | 'timelineScope' | 'enableAiSceneAnalysis'>> = {
+        & Partial<Pick<RadialTimelineSettings, 'inquiryProjectTarget' | 'timelineScope'>> = {
         ...overrides,
         activeBookId: `profile-${activeIndex}`,
         books: folders.map((sourceFolder, index) => ({
@@ -43,10 +43,6 @@ function makeView(
             }]
         }) },
         corpusService: { getClassOverride: () => undefined, getItemOverride: () => undefined },
-        getOmnibusQuestions: () => [{ id: 'setup-core', zone: 'setup' }],
-        resolveQuestionPromptForRun: () => 'Test question',
-        resolveQuestionPromptFormForRun: () => 'standard',
-        runner: { buildClientRun: vi.fn(async subject => ({ subject })) },
         refreshPayloadStats: vi.fn(),
         refreshDerivedViewState: vi.fn(),
         refreshVisualChrome: vi.fn(),
@@ -70,8 +66,6 @@ function makeView(
         refreshUI(options?: { skipCorpus?: boolean }): void;
         selectProjectTarget(target: NonNullable<RadialTimelineSettings['inquiryProjectTarget']>): void;
         dismissResults(): void;
-        buildAiJobBatch: InquiryView['buildAiJobBatch'];
-        assertCanApplyAiJobAnswer: InquiryView['assertCanApplyAiJobAnswer'];
         findSavedSessionForQuestion(question: { id: string }): { key: string } | undefined;
         getDisplayText(): string;
         updateViewTitle(): void;
@@ -215,25 +209,6 @@ describe('Inquiry project target', () => {
         view.onBookSettingsChanged();
         expect(view.state.scope).toBe('saga');
         expect(view.corpus?.books).toHaveLength(4);
-    });
-
-    it('builds client jobs from the confirmed book while leaving open Saga unchanged', async () => {
-        const { view, settings } = makeView(0, { inquiryProjectTarget: 'saga' });
-        settings.enableAiSceneAnalysis = true;
-        view.refreshUI();
-
-        const batch = await view.buildAiJobBatch({ bookId: 'profile-2' });
-
-        expect(batch.scope).toBe('book');
-        expect(batch.scopeKey).toBe(folders[2]);
-        expect(batch.runs[0].manifest.entries.map(entry => entry.path)).toEqual([`${folders[2]}/1 Opening.md`]);
-        expect(view.state.scope).toBe('saga');
-        expect(view.corpus?.scope).toBe('saga');
-        expect(settings.activeBookId).toBe('profile-0');
-        expect(settings.inquiryProjectTarget).toBe('saga');
-        expect(() => view.assertCanApplyAiJobAnswer(batch.runs[0])).toThrow('Hound');
-        view.selectProjectTarget({ bookId: 'profile-2' });
-        expect(() => view.assertCanApplyAiJobAnswer(batch.runs[0])).not.toThrow();
     });
 
     it('uses the selected timeline book again after Inquiry clears its selection', () => {

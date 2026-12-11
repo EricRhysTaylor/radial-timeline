@@ -71,7 +71,7 @@ export function registerMarkers(plugin: RadialTimelinePlugin): void {
             .onClick(openMarkers));
     }));
     plugin.addCommand({
-        id: 'add-marker', name: t('markers.add'),
+        id: 'add-marker', name: t('commands.markerAdd'),
         editorCheckCallback: (checking, editor, context) => {
             if (!context.file || markerScene(plugin, context.file).kind !== 'Scene') return false;
             if (!checking) capture(context.file, editor);
@@ -79,7 +79,7 @@ export function registerMarkers(plugin: RadialTimelinePlugin): void {
         },
     });
     plugin.addCommand({
-        id: 'open-markers', name: t('markers.open'),
+        id: 'open-markers', name: t('commands.markersOpen'),
         callback: openMarkers,
     });
 }

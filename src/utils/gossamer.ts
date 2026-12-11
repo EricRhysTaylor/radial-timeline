@@ -262,8 +262,8 @@ function formatGossamerRunTimestamp(value: string | undefined, fallbackIndex: nu
 }
 
 function buildGossamerRunModelLabel(metadata: GossamerSlotMetadata): string {
-  // An AI job's model field is the client's name for itself, shown as given
-  // rather than read as a model id.
+  // A run saved by the removed AI jobs feature: its model field is the AI
+  // client's name for itself, shown as given rather than read as a model id.
   if (metadata.provider === AI_JOB_PROVIDER && metadata.model) return metadata.model;
   if (metadata.model) return getModelDisplayName(metadata.model);
   if (metadata.provider === 'manual') return t('ui.gossamer.manualEntry');

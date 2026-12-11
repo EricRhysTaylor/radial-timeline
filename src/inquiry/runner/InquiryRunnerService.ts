@@ -9,7 +9,6 @@ import type { CitationIntegrityWarning, CitationRepairDiagnostic, EvidenceDocume
 import { computeCitationIntegritySummary, describeCitedRef } from '../state';
 import type {
     CorpusManifestEntry,
-    InquiryClientRun,
     InquiryExecutionPath,
     InquiryExecutionState,
     InquiryFailureStage,
@@ -22,13 +21,12 @@ import type {
     InquiryRunSubject
 } from './types';
 import { getAIClient } from '../../ai/runtime/aiClient';
-import { validateJsonResponse } from '../../ai/runtime/jsonValidator';
 import type { AIRunPreparedEstimate, AIRunRequest, AIRunResult, AIProviderId } from '../../ai/types';
 import { extractTokenUsage } from '../../ai/usage/providerUsage';
 import { readSceneId } from '../../utils/sceneIds';
 import { buildSceneRefIndex, isStableSceneId, normalizeSceneId, normalizeSceneRef } from '../../ai/references/sceneRefNormalizer';
 import { cleanEvidenceBody } from '../utils/evidenceCleaning';
-import { DEFAULT_CHARS_PER_TOKEN, estimateHeuristicInputTokens, estimateUncertaintyTokens, nonAsciiTokenCost, type TokenEstimateMethod } from '../../ai/tokens/inputTokenEstimate';
+import { DEFAULT_CHARS_PER_TOKEN, estimateHeuristicInputTokens, nonAsciiTokenCost, type TokenEstimateMethod } from '../../ai/tokens/inputTokenEstimate';
 import { logCountingForensics } from '../../ai/diagnostics/countingForensics';
 import { buildInquiryJsonSchema, buildInquiryOmnibusJsonSchema } from '../jsonSchema';
 import { buildInquiryPromptParts, INQUIRY_EVIDENCE_HEADING, INQUIRY_ROLE_TEMPLATE_GUARDRAIL } from '../promptScaffold';
@@ -602,83 +600,6 @@ export class InquiryRunnerService implements InquiryRunner {
                 evidenceClass: block.meta?.evidenceClass
             }))
         };
-    }
-
-    /**
-     * This run as an AI job, for an AI client the author runs themselves: the
-     * provider call's request with the evidence inline (as OpenAI and Gemini
-     * receive it) and the question last, and the trace the run's log is
-     * written from. The client answers in one pass. No provider counts the
-     * prompt, so the trace carries the character estimate and no output cap.
-     */
-    async buildClientRun(subject: InquiryRunSubject): Promise<InquiryClientRun> {
-        const evidenceBlocks = await this.buildEvidenceBlocks(subject);
-        const { systemPrompt, userPrompt, evidenceText, cacheableUserInput } = this.buildPrompt(subject, evidenceBlocks);
-        const request = this.buildInquiryRequest({
-            task: 'AnalyzeCorpus',
-            systemPrompt,
-            userPrompt,
-            userInput: cacheableUserInput,
-            userQuestion: this.appendVolatileTargetScenes(subject.questionText, subject.targetSceneIds),
-            jsonSchema: this.getJsonSchema()
-        });
-        return {
-            subject,
-            request,
-            evidenceDocumentMeta: evidenceBlocks.map(block => block.meta).filter((meta): meta is EvidenceDocumentMeta => !!meta),
-            trace: {
-                systemPrompt,
-                userPrompt,
-                evidenceText,
-                tokenEstimate: {
-                    inputTokens: estimateHeuristicInputTokens({ systemPrompt, userPrompt }),
-                    outputTokens: Number.NaN,
-                    totalTokens: Number.NaN,
-                    inputChars: systemPrompt.length + userPrompt.length,
-                    estimationMethod: 'heuristic_chars',
-                    uncertaintyTokens: estimateUncertaintyTokens('heuristic_chars'),
-                    effectiveInputCeiling: Number.NaN,
-                    expectedPassCount: 1
-                },
-                outputTokenCap: Number.NaN,
-                response: null,
-                executionPassCount: 1,
-                executionPath: 'one_pass',
-                sanitizationNotes: [],
-                notes: ['Answered through an AI job by an AI client the author runs; the plugin sent no provider request.']
-            }
-        };
-    }
-
-    /**
-     * A client's answer to buildClientRun's request, read as a provider's
-     * answer is: the AI client's JSON check against the schema, then the same
-     * parse, scoring and binding of findings to the corpus. `client` is who
-     * answered, recorded as the result's provider and model.
-     */
-    readClientAnswer(
-        run: InquiryClientRun,
-        content: string,
-        client: { provider: string; model: string }
-    ): { ok: true; result: InquiryResult } | { ok: false; problems: string[] } {
-        const validation = validateJsonResponse(content, this.getJsonSchema());
-        if (!validation.ok) {
-            return { ok: false, problems: [validation.error?.message ?? 'The answer is not valid JSON.'] }; // SAFE: validateJsonResponse sets error on every failure; the literal covers the optional type
-        }
-        let parsed: RawInquiryResponse;
-        try {
-            parsed = this.parseResponse(validation.normalizedRaw ?? content); // SAFE: normalizedRaw is set only when an envelope was unwrapped, as the AI client accepts it
-        } catch (error) {
-            return { ok: false, problems: [error instanceof Error ? error.message : String(error)] };
-        }
-        const aiMeta = {
-            aiProvider: client.provider,
-            aiModelRequested: client.model,
-            aiModelResolved: client.model,
-            aiStatus: 'success' as const,
-            aiReason: undefined
-        };
-        return { ok: true, result: this.buildResult(run.subject, parsed, aiMeta, undefined, run.evidenceDocumentMeta) };
     }
 
     estimateExecutionPassCountFromPrompt(
@@ -1468,8 +1389,7 @@ export class InquiryRunnerService implements InquiryRunner {
     }
 
     /**
-     * What every Inquiry request says, whoever answers it: the provider run,
-     * its estimate, and the AI job an AI client the author runs answers.
+     * What every Inquiry request says: the provider run and its estimate.
      * Provider handling (model, output ceiling, caching) is added per call.
      */
     private buildInquiryRequest(options: {

@@ -139,7 +139,6 @@ describe('characterization: refreshCorpus six-step shape (post Slice 1)', () => 
 describe('characterization: refreshCorpus callers', () => {
     it('refreshCorpus is invoked exactly 3 times in InquiryView today', () => {
         // refreshDataDependencies (1) and the Omnibus refreshes before and after its prompt (2).
-        // AI jobs assemble the confirmed book's evidence without refreshing the open view.
         const calls = INQUIRY_VIEW_SRC.match(/this\.refreshCorpus\(\);/g) ?? [];
         expect(calls.length).toBe(3);
     });

@@ -6,7 +6,8 @@ This page gives the order of work, not dates. Each item's detail lives in the pl
 
 ## Where things stand
 
-- **There is no beta.** Everything an author can see is released. Publish, **Design your own…**, Timeline Date Scaffold, Timeline Date Audit and Inquiry carry no Beta label. Development copies of the plugin also show a few **Dev —** commands and AI jobs, which authors never see.
+- **There is no beta.** Everything an author can see is released. Publish, **Design your own…**, Date Scaffold, Date Audit and Inquiry carry no Beta label. Development copies of the plugin also show a few **Dev —** commands, which authors never see.
+- **AI jobs was removed** on 2026-12-11 (Eric's decision).
 - **Writing Studio** (8.3.0, 8.4.0) shows the whole book as one text, with the small wheel, the contents and the scene details beside it. You read in the studio, and **Open source note** opens the scene to edit beside it.
 - **Community** (8.2.0, 8.2.1) works both ways:
   - **Keep timeline updated** sends a book's timeline to Community.
@@ -37,8 +38,7 @@ Community's own order (Author Classic, Author Garden, Circles, serials) is in `P
 
 ## Later
 
-- **AI jobs: release or remove.** Built, and shown only in development copies. **Prepare AI jobs…** hands a book's AI work to an AI app the author already pays for, such as Claude Code or Codex. Eric decides whether it ships. Draft wiki page: [ai-jobs.md](../product/ai-jobs.md).
-- **Chronology checks in Chronologue.** The Timeline Date Audit's findings would show on the timeline, and a character placed in two scenes at the same story time would be flagged. Today the findings appear only in the audit's dialog. Plan: [character lanes and chronology findings](plans/character-lanes-and-chronology-findings-plan.md), phases 2 to 4. Phase 1, the character lanes in Narrative, is built.
+- **Chronology checks in Chronologue.** The Date Audit's findings would show on the timeline, and a character placed in two scenes at the same story time would be flagged. Today the findings appear only in the audit's dialog. Plan: [character lanes and chronology findings](plans/character-lanes-and-chronology-findings-plan.md), phases 2 to 4. Phase 1, the character lanes in Narrative, is built.
 - **Time References found for you.** Today the author adds each reference by hand, such as a remembered fire or a quoted letter. Next, Radial Timeline would find them in the scene's text and offer each one to confirm. Plan: [time references](plans/chronologue-time-references-plan.md).
 - **Workflow videos.** Short how-to videos opened from the setting they explain. Eric records them, and each gets a play button. Plan: [workflow videos](plans/workflow-videos-plan.md).
 - **Translations before 9.0.** One translation pass brings every language back to full coverage before the next major release. Until then new strings are English only. Rule: [i18n](standards/i18n.md).
@@ -47,7 +47,7 @@ Community's own order (Author Classic, Author Garden, Circles, serials) is in `P
 
 - **Design your own…** in Settings → Publish: released. The PDF build test covers every setting it offers. Its plan is closed.
 - **Character lanes** in Narrative: built October 29, 2026.
-- **Beta labels:** removed from Timeline Date Scaffold, Timeline Date Audit and Inquiry on November 28, 2026.
+- **Beta labels:** removed from Date Scaffold, Date Audit and Inquiry on November 28, 2026.
 
 ## Keeping this page current
 

@@ -76,7 +76,7 @@ function tripletSceneNumbers(triplet: SceneTriplet): { prevNum: string; currentN
 
 /**
  * The Pulse prompt for one triplet: the one place it is built, for every API
- * run order (manuscript, subplot, entire subplot) and for AI jobs.
+ * run order (manuscript, subplot, entire subplot).
  */
 export function buildTripletPrompt(plugin: RadialTimelinePlugin, triplet: SceneTriplet): string {
     const { prevNum, currentNum, nextNum } = tripletSceneNumbers(triplet);

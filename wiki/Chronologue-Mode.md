@@ -31,7 +31,7 @@ This is display placement only. The plugin leaves `When` blank and does not assu
 
 The red number-square indicator remains for undated `Working` or `Complete` scenes; Todo scenes stay quiet. Hover text explains which dated scene the undated scene follows or precedes, without asking you to copy a neighboring date. Invalid date values remain something to correct.
 
-**Timeline Date Scaffold** is optional. Use it to fill in a date for each scene that has none, check the list, and apply it. **Timeline Date Audit** lists the scenes whose dates need a look, and works on a book that is only partly dated. A scene with no date is counted, never flagged. See [Timeline commands](Commands#timeline-order).
+**Date Scaffold** is optional. Use it to fill in a date for each scene that has none, check the list, and apply it. **Date Audit** lists the scenes whose dates need a look, and works on a book that is only partly dated. A scene with no date is counted, never flagged. See [Date scaffold and Date audit](Commands#date-scaffold).
 
 ## Drag a scene to change its date
 

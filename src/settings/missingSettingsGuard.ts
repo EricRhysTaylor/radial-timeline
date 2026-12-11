@@ -61,6 +61,9 @@ export interface VaultFiles {
  */
 export const NOTE_READ_LIMIT = 400;
 
+/** The most folders the check lists, nearest the vault root first, so a very large vault does not slow loading. */
+export const FOLDER_LIST_LIMIT = 2000;
+
 /** What a missing data.json means in this vault. `configDir` is Obsidian's folder (.obsidian), never searched. */
 export async function judgeAbsentSettings(adapter: VaultFiles, configDir: string): Promise<AbsentSettingsVerdict> {
     if (await adapter.exists(RT_SYSTEM_FOLDER)) return 'missing_from_used_vault';
@@ -85,7 +88,8 @@ async function holdsSceneNote(adapter: VaultFiles, configDir: string): Promise<b
     // (the 2026-11-26 loss). An error thrown from here would stop the plugin loading (loadSettings runs in
     // onload), so the rest are still read.
     let unreadable = false;
-    for (let folder = folders.shift(); folder !== undefined; folder = folders.shift()) {
+    let listed = 0;
+    for (let folder = folders.shift(); folder !== undefined && listed < FOLDER_LIST_LIMIT; folder = folders.shift(), listed++) {
         const listing = await adapter.list(folder).catch(() => null);
         if (!listing) { unreadable = true; continue; }
         for (const path of listing.folders) {

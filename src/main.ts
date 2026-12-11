@@ -100,7 +100,7 @@ import { judgeAbsentSettings, type SettingsHold } from './settings/missingSettin
 import { warnIfCommunityNotConnectedHere } from './communityShare/connectionHere';
 import { executeCommandById } from './utils/obsidianInternals';
 import { noticeFragment } from './utils/noticeFragment';
-import { changesAuthorSettings, isSameAsLastPersisted, persistedJson, replaceSettingsInPlace, withViewStateOf } from './settings/externalSettingsChange';
+import { changesAuthorSettings, isSameAsLastPersisted, persistedJson, replaceSettingsInPlace, sceneTimeSettingsKey, withViewStateOf } from './settings/externalSettingsChange';
 import { DisposableRegistry } from './core/disposable';
 import { systemFolderPath } from './utils/systemFolder';
 import { syncMainPlotName, toSagaMainPlot } from './utils/mainPlot';
@@ -280,6 +280,8 @@ export default class RadialTimelinePlugin extends Plugin {
     private outputProfileStore!: OutputProfileStore;
     private sceneDataService!: SceneDataService;
     private sceneTimeHeader!: SceneTimeHeader;
+    /** The Scene time settings the strips were last redrawn for (sceneTimeSettingsKey). */
+    private sceneTimeSettingsDrawn: string | null = null;
     /** Scene time: time phrases, the author's decisions and the story clock. Writing Studio draws its strip from it. */
     sceneTime!: SceneTimeService;
     /** Where each sketch sits among the scenes (the placement sidecar). */
@@ -1674,7 +1676,12 @@ export default class RadialTimelinePlugin extends Plugin {
         }
         syncMainPlotName(this.settings);
         syncSubplotPalette(subplotPaletteColors(this.settings.subplotColors));
-        this.sceneTimeHeader?.settingsChanged();
+        // Redraw the Scene time strips only when a setting they draw from changed, not on every writing-session save.
+        const sceneTimeKey = sceneTimeSettingsKey(this.settings);
+        if (sceneTimeKey !== this.sceneTimeSettingsDrawn) {
+            this.sceneTimeSettingsDrawn = sceneTimeKey;
+            this.sceneTimeHeader?.settingsChanged();
+        }
         this.communityMailbox?.settingsChanged();
         this.deskLamps?.settingsChanged();
         // Single chokepoint for the blocked state. Every save path in the

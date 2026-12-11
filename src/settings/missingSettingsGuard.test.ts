@@ -99,3 +99,16 @@ describe('a scene note', () => {
         expect(isSceneNote('---\nClass: Scenery\n---\n')).toBe(false);
     });
 });
+
+// Code fixes 2026-12-03 (CODEFIX-2026-12-03): on a first install in a very large vault the check listed every folder.
+describe('the folder walk in a very large vault', () => {
+    it('lists at most FOLDER_LIST_LIMIT folders', async () => {
+        const { FOLDER_LIST_LIMIT } = await import('./missingSettingsGuard');
+        const folders = Array.from({ length: FOLDER_LIST_LIMIT + 500 }, (_, i) => `Folder ${i}`);
+        const { adapter } = vault(folders);
+        let listed = 0;
+        const counting = { ...adapter, list: async (path: string) => { listed++; return adapter.list(path); } };
+        expect(await judgeAbsentSettings(counting, '.obsidian')).toBe('fresh_install');
+        expect(listed).toBe(FOLDER_LIST_LIMIT);
+    });
+});

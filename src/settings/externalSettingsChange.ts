@@ -56,8 +56,8 @@ export const BOOKKEEPING_PATHS: readonly string[] = [
     'communityShare.timelineShares.*.scenesWithoutStableId',
     'communityShare.timelineShares.*.sceneIdPaths',
     'communityShare.timelineShares.*.updatesNoticeOwed',
-    'writingSessions.active.lastSeenAt',
-    'writingSessions.active.lastActivityAt',
+    // The running writing session saves about every 30 seconds: its times, word counts and current scene.
+    'writingSessions.active',
 ];
 
 /** The arriving file with this computer's view in place of the other computer's. */
@@ -124,4 +124,15 @@ export function replaceSettingsInPlace<T extends object>(live: T, fresh: T): T {
     for (const key of Object.keys(target)) delete target[key];
     Object.assign(target, fresh);
     return live;
+}
+
+/**
+ * The settings the Scene time strips draw from, as one string: everything but the view, the bookkeeping above and
+ * writing sessions. A save that changes none of them (a running writing session saves every half minute) leaves
+ * the strips as they are.
+ */
+export function sceneTimeSettingsKey(settings: object): string {
+    const copy = JSON.parse(JSON.stringify(settings)) as Record<string, unknown>; // SAFE: settings are plain JSON
+    delete copy.writingSessions;
+    return settingsPart(copy);
 }

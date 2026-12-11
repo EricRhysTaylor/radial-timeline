@@ -128,6 +128,13 @@ describe('Pick your vault: the requests', () => {
         expect(sceneIdBatches(Array.from({ length: 450 }, (_, i) => book(`k${i}`, 1))).map(batch => batch.length)).toEqual([200, 200, 50]);
         const { plugin } = harness();
         expect((await vaultBookSceneIds(plugin as never, Infinity)).map(b => b.key)).toEqual(['new-key-1', 'key-2']);
+        // Each request names every book, so Community never offers a card that another book of the vault carries.
+        const { bookCheckRequests, bestMatchPerCard } = await import('./pickVault');
+        const requests = bookCheckRequests([book('a', 6000), book('b', 6000)]);
+        expect(requests.map(request => request.map(b => [b.key, b.scene_ids.length]))).toEqual([[['a', 6000], ['b', 0]], [['a', 0], ['b', 6000]]]);
+        // A card matched by books in two requests goes to the better match, as Community does within one.
+        expect(bestMatchPerCard([{ key: 'a', project_id: 'p', matched: 3 }, { key: 'b', project_id: 'p', matched: 9 }, { key: 'a', project_id: 'q', matched: 1 }]))
+            .toEqual([{ key: 'b', project_id: 'p', matched: 9 }, { key: 'a', project_id: 'q', matched: 1 }]);
     });
 
     it('a fresh vault looks without an installation hash, asks, and joins the vault picked', async () => {

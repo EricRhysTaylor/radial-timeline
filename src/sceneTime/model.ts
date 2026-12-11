@@ -27,7 +27,7 @@ export interface TimeCue {
     occurrenceKey?: string;
     paragraphKey?: string;
     /** The keys of the parts a spoken clock time was read in up to 8.9.0 ("past six", "forty-five minutes"); see `savedDecision`. */
-    partKeys?: { hours?: Array<{ key: string; quote: string }>; minutes?: string };
+    partKeys?: { hours?: Array<{ key: string; quote: string }>; minutes?: string; whole?: string };
 }
 export interface SceneTimeScan {
     cues: TimeCue[];
@@ -450,7 +450,10 @@ function clockPartKeys(match: RegExpExecArray, line: string, offset: number): Ti
     const keys: NonNullable<TimeCue['partKeys']> = {};
     if (hours.length) keys.hours = hours;
     if (/minutes?$/i.test(minutes)) keys.minutes = JSON.stringify([line, offset, phrase.slice(0, minutesEnd)]);
-    return keys.hours || keys.minutes ? keys : undefined;
+    // 8.10.0 ended the phrase before a.m. or p.m.: "a quarter past 6" in "a quarter past 6 pm".
+    const meridiem = new RegExp(MERIDIEM, 'i').exec(phrase.slice(hourAt + hour.length));
+    if (meridiem) keys.whole = JSON.stringify([line, offset, phrase.slice(0, hourAt + hour.length + meridiem.index)]);
+    return keys.hours || keys.minutes || keys.whole ? keys : undefined;
 }
 
 /** Every occurrence is retained; detection proposes interpretations and never confirms them. */
@@ -515,12 +518,14 @@ export function savedDecisionKey(cue: TimeCue, decisions: Record<string, TimeDec
  * The author's choice for a phrase. A choice saved on a part of a spoken clock time in 8.9.0 or earlier still applies to the
  * whole phrase: leaving the part out leaves the phrase out, and a time set on its hour moves by the phrase's minutes
  * ("past six" set to 6p makes "a quarter past six" 6:15p). A duration confirmed on "forty-five minutes" does not carry
- * to "forty-five minutes past nine", which is now a time of day.
+ * to "forty-five minutes past nine", which is now a time of day. A choice 8.10.0 saved on "a quarter past 6" applies to
+ * "a quarter past 6 pm", which 8.10.0 read without its "pm".
  */
 export function savedDecision(cue: TimeCue, decisions: Record<string, TimeDecision>): TimeDecision | undefined {
     const saved = decisions[savedDecisionKey(cue, decisions)];
     if (saved || !cue.partKeys) return saved;
-    const { hours = [], minutes } = cue.partKeys;
+    const { hours = [], minutes, whole } = cue.partKeys;
+    if (whole && decisions[whole]) return decisions[whole];
     const part = hours.find(item => decisions[item.key]);
     const onHour = part ? decisions[part.key] : undefined;
     if (onHour?.action === 'exclude') return onHour;

@@ -240,6 +240,10 @@ describe('scene time clock: spoken clock times (Community first, 2026-12-09)', (
         const evening = 'The bell rang at a quarter past 6 pm.';
         expect(resolveWith(evening, { [partKey(evening, '6 pm')]: { action: 'clock', minutes: 18 * 60 } }))
             .toEqual([['a quarter past 6 pm', { action: 'clock', minutes: 18 * 60 + 15 }, '6:15p']]);
+        // 8.10.0 read the phrase without its "pm": a choice saved then still applies (code review 2026-12-11).
+        const saved810 = JSON.stringify([evening, evening.indexOf('a quarter'), 'a quarter past 6']);
+        expect(resolveWith(evening, { [saved810]: { action: 'exclude', minutes: 0 } }))
+            .toEqual([['a quarter past 6 pm', { action: 'exclude', minutes: 0 }, undefined]]);
         // A choice saved on the whole phrase wins.
         const scan = scanSceneTime(bell);
         expect(resolveWith(bell, { [partKey(bell, 'past six')]: { action: 'exclude', minutes: 0 }, [scan.cues[0].key]: { action: 'clock', minutes: 6 * 60 + 15 } }))

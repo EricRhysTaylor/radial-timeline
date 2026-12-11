@@ -108,7 +108,10 @@ describe('the folder walk in a very large vault', () => {
         const { adapter } = vault(folders);
         let listed = 0;
         const counting = { ...adapter, list: async (path: string) => { listed++; return adapter.list(path); } };
-        expect(await judgeAbsentSettings(counting, '.obsidian')).toBe('fresh_install');
+        // The folders past the limit are unknown: saving is held rather than defaults written (code review 2026-12-11).
+        expect(await judgeAbsentSettings(counting, '.obsidian')).toBe('missing_from_used_vault');
         expect(listed).toBe(FOLDER_LIST_LIMIT);
+        const { adapter: small } = vault(folders.slice(0, FOLDER_LIST_LIMIT - 1));
+        expect(await judgeAbsentSettings(small, '.obsidian')).toBe('fresh_install');
     });
 });

@@ -61,7 +61,10 @@ export interface VaultFiles {
  */
 export const NOTE_READ_LIMIT = 400;
 
-/** The most folders the check lists, nearest the vault root first, so a very large vault does not slow loading. */
+/**
+ * The most folders the check lists, nearest the vault root first, so a very large vault does not slow loading. A
+ * vault with more holds saving, as when a folder can't be read: the author chooses "Start with new settings".
+ */
 export const FOLDER_LIST_LIMIT = 2000;
 
 /** What a missing data.json means in this vault. `configDir` is Obsidian's folder (.obsidian), never searched. */
@@ -88,8 +91,8 @@ async function holdsSceneNote(adapter: VaultFiles, configDir: string): Promise<b
     // (the 2026-11-26 loss). An error thrown from here would stop the plugin loading (loadSettings runs in
     // onload), so the rest are still read.
     let unreadable = false;
-    let listed = 0;
-    for (let folder = folders.shift(); folder !== undefined && listed < FOLDER_LIST_LIMIT; folder = folders.shift(), listed++) {
+    for (let listed = 0; folders.length > 0 && listed < FOLDER_LIST_LIMIT; listed++) {
+        const folder = folders.shift()!; // SAFE: the loop runs only while a folder is left
         const listing = await adapter.list(folder).catch(() => null);
         if (!listing) { unreadable = true; continue; }
         for (const path of listing.folders) {
@@ -102,6 +105,9 @@ async function holdsSceneNote(adapter: VaultFiles, configDir: string): Promise<b
             (/^\d/.test(path.slice(path.lastIndexOf('/') + 1)) ? numbered : others).push(path);
         }
     }
+    // Folders left unlisted may hold the very note that shows the vault was used: they count as that evidence,
+    // like an unreadable folder, so defaults never replace settings still on their way.
+    if (folders.length > 0) unreadable = true;
     for (const path of [...numbered.sort(), ...others.sort()].slice(0, NOTE_READ_LIMIT)) {
         const text = await adapter.read(path).catch(() => null);
         if (text === null) unreadable = true;

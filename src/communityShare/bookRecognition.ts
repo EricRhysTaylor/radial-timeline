@@ -33,7 +33,7 @@ import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { CommunityShareError, assertStillSendable, postCommunityFunction, requireActiveConnection, syncCommunityProjects, timelineScanHold } from './communityShareClient';
 import { COMMUNITY_UUID_RE } from './communityShareSettings';
-import { sceneIdBatches, vaultBookSceneIds } from './pickVault';
+import { bestMatchPerCard, bookCheckRequests, vaultBookSceneIds } from './pickVault';
 
 export interface BookMatch {
     /** This vault's book key. */
@@ -114,11 +114,11 @@ export async function checkBookRecognition(plugin: RadialTimelinePlugin): Promis
     // Every book's scene IDs, in as many requests as Community's limits need: a book past the first 10,000 IDs
     // in the vault is still checked (code fixes 2026-12-02).
     const books = (await vaultBookSceneIds(plugin, Infinity)).filter(book => book.scene_ids.length > 0);
-    const matches: BookMatch[] = [];
-    for (const batch of sceneIdBatches(books)) {
+    const found: BookMatch[] = [];
+    for (const batch of bookCheckRequests(books)) {
         // Disconnect can land while the books are read, or between requests.
         assertStillSendable(plugin, connection, true, true);
-        matches.push(...(await postCommunityFunction(
+        found.push(...(await postCommunityFunction(
             plugin,
             'community-book-recognize',
             { connection_id: connectionId, current_secret: currentSecret, action: 'match', books: batch },
@@ -127,6 +127,7 @@ export async function checkBookRecognition(plugin: RadialTimelinePlugin): Promis
             t('ui.communityShareSection.bookMatchFailed')
         )).matches);
     }
+    const matches = bestMatchPerCard(found);
     const declined = declinedPairs(plugin);
     const before = openBookMatches(plugin);
     const answered = new Set(matches.map(pairKey));
@@ -178,8 +179,11 @@ export async function recognitionHoldFor(
 /** "Yes, same book": Community joins this vault's new card to the original. */
 export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMatch): Promise<string> {
     const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin, true);
-    const books = await vaultBookSceneIds(plugin);
-    if (!books.some(book => book.key === match.key)) {
+    // The request the match came from: the batch holding this book, so a book past the vault's first 10,000
+    // scene IDs is sent with its own IDs (code review 2026-12-11).
+    const books = bookCheckRequests((await vaultBookSceneIds(plugin, Infinity)).filter(book => book.scene_ids.length > 0))
+        .find(request => request.some(book => book.key === match.key && book.scene_ids.length > 0));
+    if (!books) {
         throw new CommunityShareError('book_not_in_vault', t('ui.communityShareSection.bookMatchGone'));
     }
     // Disconnect can land while the books are read.

@@ -96,6 +96,24 @@ export function sceneIdBatches<T extends { scene_ids: string[] }>(books: T[], ma
     return batches;
 }
 
+/**
+ * The book check's requests. Community needs every book's key in each request (a card whose key the vault sends is
+ * never offered), so each request lists them all, with scene IDs only for its own batch (sceneIdBatches).
+ */
+export function bookCheckRequests<T extends { key: string; scene_ids: string[] }>(books: T[]): Array<Array<{ key: string; scene_ids: string[] }>> {
+    return sceneIdBatches(books).map(batch => {
+        const own = new Map(batch.map(book => [book.key, book.scene_ids]));
+        return books.map(book => ({ key: book.key, scene_ids: own.get(book.key) ?? [] }));
+    });
+}
+
+/** Community gives a card to the book that matches it best; across several requests the plugin does the same. */
+export function bestMatchPerCard<T extends { project_id: string; matched: number }>(matches: T[]): T[] {
+    const taken = new Set<string>();
+    return [...matches].sort((a, b) => b.matched - a.matched)
+        .filter(match => (taken.has(match.project_id) ? false : (taken.add(match.project_id), true)));
+}
+
 /** Each book's scene IDs, as the timeline reads them, at most `limit` in all (MAX_VAULT_SCENE_IDS unless given). */
 export async function vaultBookSceneIds(plugin: RadialTimelinePlugin, limit = MAX_VAULT_SCENE_IDS): Promise<{ key: string; scene_ids: string[] }[]> {
     const books: { key: string; scene_ids: string[] }[] = [];

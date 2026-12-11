@@ -391,7 +391,9 @@ export function migrateAuthorProgressSettings(raw: unknown): AuthorProgressSetti
         // Schema 1: the Default report's own settings sat beside the shared ones.
         const defaultReport = isLegacy
             ? migrateReport(
-                { ...sharedRecord, refreshThresholdDays: sharedRecord.stalenessThresholdDays, isActive: true },
+                // Schema 1's `enabled` switch was the Default report's on/off: a report the author never turned on
+                // stays off, so it never starts publishing on its old schedule by itself (code fixes 2026-11-17).
+                { ...sharedRecord, refreshThresholdDays: sharedRecord.stalenessThresholdDays, isActive: record.enabled === true },
                 DEFAULT_REPORT_ID,
                 'Default',
                 DEFAULT_STYLE_ID,

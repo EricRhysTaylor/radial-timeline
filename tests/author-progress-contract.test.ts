@@ -14,6 +14,17 @@ describe('authorProgress contract', () => {
         expect(fresh.styleProfiles.map(style => style.id)).toEqual([DEFAULT_STYLE_ID]);
     });
 
+    // Code fixes 2026-11-17 (CODEFIX-2026-11-17): the upgrade made the Default report active with its old
+    // frequency even when the old switch was off, so it could start publishing by itself.
+    it('keeps a schema 1 Default report off when its old switch was off', () => {
+        const report = (enabled: unknown) => migrateAuthorProgressSettings({
+            ...(enabled === undefined ? {} : { enabled }), defaults: { updateFrequency: 'daily' },
+        }).campaigns.find(campaign => campaign.id === DEFAULT_REPORT_ID)!;
+        expect(report(false)).toMatchObject({ isActive: false, updateFrequency: 'daily' });
+        expect(report(undefined).isActive).toBe(false);
+        expect(report(true)).toMatchObject({ isActive: true, updateFrequency: 'daily' });
+    });
+
     it('folds a schema 1 Default report and its manual style into a report and a style', () => {
         const migrated = migrateAuthorProgressSettings({
             enabled: true,

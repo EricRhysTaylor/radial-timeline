@@ -48,7 +48,7 @@
     *   [Troubleshooting](Inquiry#troubleshooting)
 *   [Commands](Commands)
     *   [Book Designer](Book-Designer)
-    *   [Manuscript export](Manuscript-Export)
+    *   [Export to PDF, Word, Markdown](Manuscript-Export)
     *   [Author progress report (APR)](Author-Progress-Report)
 *   **Community website**
     *   [Writing Studio on Community](Writing-Studio-on-Community)

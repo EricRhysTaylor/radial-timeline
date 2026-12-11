@@ -9,7 +9,7 @@ Radial Timeline maps your manuscript in Obsidian. Explore scenes, subplots, stor
 |---|---|---|
 | 14 | [A Tour of Radial Timeline](https://radialtimeline.com/go/wiki-tour-video) | [Getting Started](Getting-Started) |
 | 13 | [Writing a Novel This November? Come Write With Me](https://radialtimeline.com/go/wiki-november-video) | [Community](Settings-Community) |
-| 11 | [Turn Your Notes into a Finished Manuscript](https://radialtimeline.com/go/wiki-manuscript-export-video) | [Manuscript export](Manuscript-Export) |
+| 11 | [Turn Your Notes into a Finished Manuscript](https://radialtimeline.com/go/wiki-manuscript-export-video) | [Export to PDF, Word, Markdown](Manuscript-Export) |
 | 10 | [Quick Start](https://youtu.be/n53fYUejH44) | [Getting Started](Getting-Started) |
 | 9 | [Turn Your Editor's Notes Into a Revision Schedule](https://youtu.be/uoGUkF6RQ2E) | |
 | 8 | [Radial Timeline Community](https://youtu.be/2srEjNRs6X4) | [Community](Settings-Community) |
@@ -26,7 +26,7 @@ Radial Timeline maps your manuscript in Obsidian. Explore scenes, subplots, stor
 ## What It Does
 Arrange scenes by act, subplot, and manuscript or chronological order. Hover for a synopsis and saved Pulse feedback; highlight a scene across its subplots to follow connected story threads.
 
-The [Timetable](Timetable) opens beside the timeline as a table, scene panels, or an outline: review scene properties, write sketches, drag notes into the book, promote notes to scenes, map subplots on a Canvas, and turn a Canvas straight into scenes. [Manuscript export](Manuscript-Export) also publishes folders and standalone Markdown files.
+The [Timetable](Timetable) opens beside the timeline as a table, scene panels, or an outline: review scene properties, write sketches, drag notes into the book, promote notes to scenes, map subplots on a Canvas, and turn a Canvas straight into scenes. [Export to PDF, Word, Markdown](Manuscript-Export) also publishes folders and standalone Markdown files.
 
 [Writing Studio](Writing-Studio) shows your book as one continuous text, every scene in order, so you can read it the way a reader will. A small wheel lights the scene you are reading, and **Open source note** lets you edit it beside the text.
 

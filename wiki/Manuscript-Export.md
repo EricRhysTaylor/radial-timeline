@@ -36,19 +36,19 @@ Files land in `Radial Timeline/Export/` by default, or in whatever vault folder 
 
 Choose **Radial Timeline Book**, **Folder**, or **Single file**. For a Radial Timeline book, use the book’s scene order, subplot filters, and range controls. For a folder, review the included Markdown notes, remove unwanted entries, move notes earlier or later, then choose **Use this order and selection**. A single Markdown file is ready as one source. Plain sources retain existing Markdown headings and join notes with blank lines; they do not need scene YAML or Book Manager registration.
 
-For a folder or file, enter **Title** and **Author** in the panel. Save a named manuscript to reuse its source, metadata, included notes, and reviewed order. **Update saved manuscript** stores changes, **Save as new** creates another selection, and **Remove saved manuscript** removes the saved choice without deleting notes. Formatting remains in export presets, separately from the source selection.
+For a folder or file, enter **Title** and **Author** in the panel. **Save selection** keeps the source, title, author, included notes and their order for next time. **Update** stores changes, **Save as new** makes another, and **Remove** clears the saved selection; your notes stay as they are. Formatting remains in export presets, separately from the source selection.
 
 Your source files stay unchanged. Recheck the included notes when returning to a saved selection, especially after moving or deleting files.
 
-## Who Is It For?
+## How to format it
 
-The panel opens by asking who the export is for. Each choice is a built-in preset that sets the format, scene IDs, and cleanup for that reader, and keeps your order, range, and layout:
+**Format preset** sets the format, scene IDs and cleanup for the reader you choose, and keeps your order, range and layout:
 
 *   **Editor round** — a Word file for your editor. Scene IDs in headings, your author queries as margin comments, your private `%%notes%%` stripped.
 *   **AI review** — Markdown for an AI reviewer. Scene IDs, author queries, and formatting kept; private notes stripped.
 *   **Readers** — a clean Word or PDF file for readers and submissions. No scene IDs, queries, or notes.
 
-Change any setting afterwards and the preset shows as changed: **Reload preset** restores it, and **Save as preset** keeps your version under **Saved export presets**. The panel reopens on the last preset you chose.
+Change any setting afterwards and the preset shows as changed: **Reload preset** restores it, and **Save as preset** keeps your version in the **Format preset** list. The panel reopens on the last preset you chose.
 
 A line above the Export button reads back what the file will carry before you make it, for example "34 scenes with IDs · 3 questions as margin comments · your notes stripped". It warns in orange when private notes would appear, when a PDF would print author queries as text, or when a Readers export still has queries or scene IDs.
 

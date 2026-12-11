@@ -5,6 +5,8 @@ import { systemFolderPath } from '../utils/systemFolder';
 import { ManuscriptMarker, markerFilePattern, readMarker } from './model';
 
 export const MARKERS_FOLDER = systemFolderPath('Markers');
+/** Markers that could not be saved yet, kept in this vault's local storage so a reload or quit does not lose them. */
+export const UNSAVED_MARKERS_STORAGE = 'radial-timeline-unsaved-markers';
 
 export class MarkerStore extends Component {
     private records = new Map<string, ManuscriptMarker>();
@@ -18,6 +20,7 @@ export class MarkerStore extends Component {
 
     onload(): void {
         const { vault, workspace } = this.app;
+        this.loadUnsaved();
         const sync = (file: TAbstractFile) => {
             const path = file.path;
             if (file instanceof TFile && this.isMarkerPath(path)) void this.run(() => this.refresh(path));
@@ -37,6 +40,7 @@ export class MarkerStore extends Component {
             if (!this.stopped) void this.run(async () => {
                 for (const file of vault.getFiles()) if (this.isMarkerPath(file.path)) await this.refresh(file.path, false);
                 this.changed();
+                if (this.failed.size) this.onCaptureFailed();
             });
         });
     }
@@ -56,6 +60,23 @@ export class MarkerStore extends Component {
     }
 
     private changed(): void { this.listeners.forEach(listener => listener()); }
+
+    private loadUnsaved(): void {
+        const stored: unknown = this.app.loadLocalStorage(UNSAVED_MARKERS_STORAGE);
+        if (!Array.isArray(stored)) return;
+        for (const value of stored) {
+            try {
+                const marker = readMarker(JSON.stringify(value), (value as { id?: unknown })?.id + '.json'); // SAFE: readMarker checks every field; a missing id fails its file-name check
+                this.failed.set(marker.id, marker);
+            } catch {
+                // An entry that is not a whole marker cannot be retried; it is left out.
+            }
+        }
+    }
+
+    private saveUnsaved(): void {
+        this.app.saveLocalStorage(UNSAVED_MARKERS_STORAGE, this.failed.size ? [...this.failed.values()] : null);
+    }
 
     private run<T>(operation: () => Promise<T>): Promise<T> {
         const result = this.queue.then(operation);
@@ -112,16 +133,24 @@ export class MarkerStore extends Component {
                 const existing = this.app.vault.getFileByPath(path);
                 if (existing) {
                     const current = readMarker(await this.app.vault.read(existing), existing.name);
-                    if (JSON.stringify(current) !== JSON.stringify(marker)) throw new Error(t('markers.changed'));
+                    // An earlier save wrote the file, and the note was edited while it ran: this retry carries the edit.
+                    const earlierSave = retry && current.createdAt === marker.createdAt && current.updatedAt < marker.updatedAt;
+                    if (earlierSave) await this.write(current, marker);
+                    else if (JSON.stringify(current) !== JSON.stringify(marker)) throw new Error(t('markers.changed'));
                 } else {
                     await this.app.vault.create(path, JSON.stringify(marker, null, 2) + '\n');
                 }
                 this.records.set(path, marker);
+                // The note may have been edited while this save ran: write the edit too, or keep it to retry.
+                const edited = this.failed.get(marker.id);
+                if (edited && edited !== marker) await this.write(marker, edited);
                 this.failed.delete(marker.id);
             } catch {
-                this.failed.set(marker.id, marker);
+                // Keep the newest version: an edit made while this save ran, or this marker.
+                if (!this.failed.has(marker.id)) this.failed.set(marker.id, marker);
                 this.onCaptureFailed();
             }
+            this.saveUnsaved();
             this.changed();
         });
     }
@@ -130,6 +159,7 @@ export class MarkerStore extends Component {
         const current = this.failed.get(marker.id);
         if (!current || current.note !== marker.note) throw new Error(t('markers.changed'));
         this.failed.set(marker.id, { ...current, note, updatedAt: new Date().toISOString() });
+        this.saveUnsaved();
         this.changed();
     }
 
@@ -189,6 +219,7 @@ export class MarkerStore extends Component {
                 const bookFolder = rebaseVaultPath(marker.bookFolder, oldPath, newPath);
                 if (bookFolder !== marker.bookFolder) this.failed.set(id, { ...marker, bookFolder });
             }
+            this.saveUnsaved();
             this.changed();
         });
     }

@@ -9,7 +9,7 @@ const marker: ManuscriptMarker = {
     createdAt: '2026-12-08T12:00:00.000Z', updatedAt: '2026-12-08T12:00:00.000Z',
 };
 
-function fixture(initial: [string, string][] = []) {
+function fixture(initial: [string, string][] = [], storage = new Map<string, unknown>()) {
     const files = new Map(initial);
     const handlers = new Map<string, (file: TFile | TFolder, oldPath?: string) => void>();
     const fileFor = (path: string) => Object.assign(Object.create(TFile.prototype), {
@@ -32,10 +32,13 @@ function fixture(initial: [string, string][] = []) {
             create,
         },
         workspace: { onLayoutReady: (load: () => void) => load() },
+        loadLocalStorage: (key: string) => storage.get(key) ?? null,
+        saveLocalStorage: (key: string, value: unknown) => { if (value === null) storage.delete(key); else storage.set(key, value); },
     } as unknown as App;
-    const store = new MarkerStore(app, () => undefined);
+    const failedNotices = vi.fn();
+    const store = new MarkerStore(app, failedNotices);
     store.onload();
-    return { create, files, store, handlers, fileFor };
+    return { create, files, store, handlers, fileFor, storage, failedNotices };
 }
 
 describe('vault marker files', () => {
@@ -50,6 +53,42 @@ describe('vault marker files', () => {
         expect(store.failures()).toEqual([]);
         const data = JSON.parse(files.get(MARKERS_FOLDER + '/' + marker.id + '.json')!);
         expect(data).toMatchObject({ id: marker.id, note: 'Remember the blue key', anchor: marker.anchor });
+    });
+
+    // Code review 2026-12-09 (CR-2026-12-09): an edit made while Retry was saving was lost.
+    it('keeps a note edited while its retry is saving', async () => {
+        const { create, files, store } = fixture();
+        create.mockRejectedValueOnce(new Error('disk full'));
+        await store.capture(marker);
+        let release: () => void = () => undefined;
+        create.mockImplementationOnce(async (path: string, raw: string) => {
+            await new Promise<void>(resolve => { release = resolve; });
+            files.set(path, raw);
+            return Object.assign(Object.create(TFile.prototype), { path, name: path.slice(path.lastIndexOf('/') + 1) }) as TFile;
+        });
+        const retrying = store.retry(store.failures()[0]);
+        await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+        store.editFailure(store.failures()[0], 'Remember the blue key');
+        release();
+        await retrying;
+        expect(store.failures()).toEqual([]);
+        expect(JSON.parse(files.get(MARKERS_FOLDER + '/' + marker.id + '.json')!)).toMatchObject({ note: 'Remember the blue key' });
+    });
+
+    // Code fixes 2026-12-09 (CODEFIX-2026-12-09): a marker that failed to save lived only in memory.
+    it('keeps an unsaved marker through a reload, until it saves', async () => {
+        const storage = new Map<string, unknown>();
+        const first = fixture([], storage);
+        first.create.mockRejectedValueOnce(new Error('disk full'));
+        await first.store.capture(marker);
+        first.store.editFailure(marker, 'Remember the blue key');
+        const reloaded = fixture([], storage);
+        expect(reloaded.store.failures()).toMatchObject([{ id: marker.id, note: 'Remember the blue key' }]);
+        await vi.waitFor(() => expect(reloaded.failedNotices).toHaveBeenCalled());
+        await reloaded.store.retry(reloaded.store.failures()[0]);
+        expect(reloaded.store.failures()).toEqual([]);
+        expect(storage.size).toBe(0);
+        expect(fixture([], new Map([['radial-timeline-unsaved-markers', [{ id: 'mrk_0123abcd', note: 'half' }]]])).store.failures()).toEqual([]);
     });
 
     it('keeps corrupt files while loading, capturing, and rebasing other markers', async () => {
@@ -112,5 +151,15 @@ describe('vault marker files', () => {
         files.set(path, JSON.stringify({ ...marker, note: 'Edited on disk' }));
         await expect(store.update(marker, { note: 'Stale edit' })).rejects.toThrow('changed on disk');
         expect(JSON.parse(files.get(path)!).note).toBe('Edited on disk');
+    });
+});
+
+describe('marker popover', () => {
+    // Code fixes 2026-12-09 (CODEFIX-2026-12-09): a click outside threw away a typed note.
+    it('stays open on an outside click while a note is typed', async () => {
+        const { outsideClickCloses } = await import('./MarkerPopover');
+        expect(outsideClickCloses('')).toBe(true);
+        expect(outsideClickCloses('   ')).toBe(true);
+        expect(outsideClickCloses('Check the key')).toBe(false);
     });
 });

@@ -2322,6 +2322,7 @@ export const en = {
         prompt: 'What do you want to remember?',
         save: 'Save',
         cancel: 'Cancel',
+        unsavedNote: 'Save or cancel this note to close it.',
         retry: 'Retry',
         edit: 'Edit',
         copy: 'Copy',

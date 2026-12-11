@@ -6,6 +6,11 @@ import { cuePopoverPosition } from '../sceneTime/SceneTimePopover';
 import type { PassageAnchor } from './model';
 import { describeError } from './sceneContext';
 
+/** A click outside the popover closes it only while the note is empty: typed text stays until Save or Cancel. */
+export function outsideClickCloses(note: string): boolean {
+    return !note.trim();
+}
+
 export function openMarkerPopover(
     editor: EditorView, anchor: PassageAnchor | undefined, save: (note: string) => void,
 ): () => void {
@@ -55,7 +60,9 @@ export function openMarkerPopover(
     }
     function outside(event: PointerEvent): void {
         const target = event.target;
-        if (target instanceof (win?.Node ?? Node) && !form.contains(target)) close(true);
+        if (!(target instanceof (win?.Node ?? Node)) || form.contains(target)) return;
+        if (outsideClickCloses(input.value)) close(true);
+        else new Notice(t('markers.unsavedNote'));
     }
     function resize(): void {
         if (!win) return;

@@ -12,7 +12,7 @@ import {
     registerImportedTemplate,
 } from './templateImport';
 import { hashTemplateText, type ImportedTemplateCheckRecord } from '../publishing/importedTemplateCheck';
-import { getImportedTemplatePreview, getImportedTemplatePreviewPath } from '../publishing/importedTemplatePreview';
+import { getImportedTemplatePreview, getImportedTemplatePreviewPath, writeImportedTemplatePreview } from '../publishing/importedTemplatePreview';
 import { getImportedTemplateState } from '../publishing/importedTemplateState';
 import { getBundledPandocLayoutContent } from './pandocBundledLayouts';
 
@@ -216,8 +216,24 @@ describe('registering an imported template', () => {
 
 describe('first-page picture path', () => {
     it('sits beside the copy, and a template outside the vault has none', () => {
-        expect(getImportedTemplatePreviewPath({ path: 'Radial Timeline/Pandoc/imported/my-book.tex' })).toBe('Radial Timeline/Pandoc/imported/my-book.png');
-        expect(getImportedTemplatePreviewPath({ path: '/Users/author/templates/my-book.tex' })).toBeNull();
-        expect(getImportedTemplatePreviewPath({ path: 'C:\\templates\\my-book.tex' })).toBeNull();
+        expect(getImportedTemplatePreviewPath(vault.plugin, { path: 'Radial Timeline/Pandoc/imported/my-book.tex' })).toBe('Radial Timeline/Pandoc/imported/my-book.png');
+        expect(getImportedTemplatePreviewPath(vault.plugin, { path: '/Users/author/templates/my-book.tex' })).toBeNull();
+        expect(getImportedTemplatePreviewPath(vault.plugin, { path: 'C:\\templates\\my-book.tex' })).toBeNull();
+    });
+
+    it('is only ever inside the plugin\'s imported folder: a beta layout on the author\'s own file has none', () => {
+        expect(getImportedTemplatePreviewPath(vault.plugin, { path: 'Templates/My Book.tex' })).toBeNull();
+        expect(getImportedTemplatePreviewPath(vault.plugin, { path: 'Radial Timeline/Pandoc/my-book.tex' })).toBeNull();
+        expect(getImportedTemplatePreviewPath(vault.plugin, { path: 'Radial Timeline/Pandoc/imported/sub/my-book.tex' })).toBeNull();
+    });
+
+    it('"Check now" on a beta layout writes nothing beside the author\'s file, and never replaces their picture', async () => {
+        put('Templates/My Book.tex', GOOD);
+        put('Templates/My Book.png', 'AUTHORS_OWN_PICTURE');
+        const beta = { id: 'imported-my-book-novel', name: 'My Book', preset: 'novel', path: 'Templates/My Book.tex', description: '', bundled: false, origin: 'imported', importCheck: recordFor(GOOD) } as const;
+        await writeImportedTemplatePreview(vault.plugin, beta as never, PNG); // SAFE: a beta-era layout record, the fields this function reads
+        expect(readFileSync(vault.abs('Templates/My Book.png'), 'utf8')).toBe('AUTHORS_OWN_PICTURE');
+        expect(vault.listFiles()).toEqual(['Templates/My Book.png', 'Templates/My Book.tex']);
+        expect(getImportedTemplatePreview(vault.plugin, beta as never)).toBeNull(); // SAFE: as above
     });
 });

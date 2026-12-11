@@ -86,7 +86,7 @@ describe('extractTokenUsage', () => {
     });
 
     it('extracts GPT-5.6+ cache_write_tokens as cache-creation usage', () => {
-        // Live gpt-6.1-sol shape (2026-10-03 probe, question 1 of a shared corpus).
+        // Live gpt-6.2-sol shape (2026-10-03 probe, question 1 of a shared corpus).
         const usage = extractTokenUsage('openai', {
             usage: {
                 input_tokens: 6090,

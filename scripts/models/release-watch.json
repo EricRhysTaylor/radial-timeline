@@ -20,12 +20,12 @@
       "notifyUntil": "curated"
     },
     {
-      "id": "openai-gpt-6.1-sol-2026-09-27",
+      "id": "openai-gpt-6.2-sol-2026-11-17",
       "provider": "openai",
-      "modelId": "gpt-6.1-sol",
-      "label": "GPT-6.1 Sol",
-      "announcedAt": "2026-09-27",
-      "sourceUrl": "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
+      "modelId": "gpt-6.2-sol",
+      "label": "GPT-6.2 Sol",
+      "announcedAt": "2026-11-17",
+      "sourceUrl": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
       "notifyUntil": "curated"
     },
     {
@@ -56,12 +56,12 @@
       "notifyUntil": "curated"
     },
     {
-      "id": "openai-gpt-6-astra-2026-09-05",
+      "id": "openai-gpt-6.2-astra-2026-11-17",
       "provider": "openai",
-      "modelId": "gpt-6-astra",
-      "label": "GPT-6 Astra",
-      "announcedAt": "2026-09-05",
-      "sourceUrl": "https://developers.openai.com/api/docs/models/gpt-6-astra",
+      "modelId": "gpt-6.2-astra",
+      "label": "GPT-6.2 Astra",
+      "announcedAt": "2026-11-17",
+      "sourceUrl": "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
       "notifyUntil": "curated"
     }
   ]

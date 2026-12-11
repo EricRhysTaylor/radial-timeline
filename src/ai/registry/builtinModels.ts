@@ -284,25 +284,27 @@ export const BUILTIN_MODELS: ModelInfo[] = [
         }
     },
     {
-        // GPT-6.1 Sol: default OpenAI model (API-live 2026-09-27, promoted
-        // 2026-10-01, replacing GPT-6 Sol). Same $2/$10 per MTok; cached input
-        // halves to $0.10. Request contract per
-        // developers.openai.com/api/docs/models/gpt-6.1-sol: Responses API,
-        // reasoning effort (low…max, default medium — `none` is gone; RT
-        // never sends an effort on this path), provider-managed sampling,
-        // structured outputs, prompt caching, 1.05M context (922K max input)
-        // / 128K output.
+        // GPT-6.2 Sol: default OpenAI model (out by 2026-11-17, promoted
+        // 2026-12-11, replacing GPT-6.1 Sol, which had replaced GPT-6 Sol on
+        // 2026-10-01). Same price as 6.1 Sol: $2/$10 per MTok, cached input
+        // $0.10, 30-minute cache write $2.50; above 272K input, input and
+        // cache rates double and output is 1.5x. Request contract per
+        // developers.openai.com/api/docs/models/gpt-6.2-sol (read 2026-12-11):
+        // Responses, Chat Completions and Batch; reasoning effort (`none` is
+        // rejected; RT never sends an effort on this path); provider-managed
+        // sampling; structured outputs, function calling, prompt caching;
+        // 1.05M context (922K max input) / 128K output; cutoff 2026-06-01.
         provider: 'openai',
-        id: 'gpt-6.1-sol',
-        alias: 'gpt-6.1-sol',
-        label: 'GPT-6.1 Sol',
+        id: 'gpt-6.2-sol',
+        alias: 'gpt-6.2-sol',
+        label: 'GPT-6.2 Sol',
         line: 'gpt-6',
         tier: 'BALANCED',
         capabilities: [...DEEP_CAPS, 'toolCalling', 'functionCalling'],
         personality: { reasoning: 10, writing: 9, determinism: 9 },
         contextWindow: 1050000,
         maxOutput: 128000,
-        releasedAt: '2026-09-27',
+        releasedAt: '2026-11-17',
         status: 'stable',
         rollout: {
             channel: 'stable',
@@ -317,27 +319,27 @@ export const BUILTIN_MODELS: ModelInfo[] = [
         }
     },
     {
-        // GPT-6 Astra: OpenAI's premium model, public release 2026-09-05
-        // (developers.openai.com/api/docs/models/gpt-6-astra). Same request
-        // contract as Sol and Luna (Responses API, reasoning effort low…max,
-        // provider-managed sampling, structured outputs, prompt caching) at
-        // 5× Sol's price, so it sits on the 'pro' channel: visible and
-        // pinnable, auto-selected only under the latestPro policy, never the
-        // silent default. Its own line so Sol and Luna (line 'gpt-6') stay
-        // within the two-per-line cap. Cyber-sensitive capabilities are gated
-        // by OpenAI's trusted-access program; that does not affect RT's
-        // workload.
+        // GPT-6.2 Astra: OpenAI's premium model (promoted 2026-12-11,
+        // replacing GPT-6 Astra; developers.openai.com/api/docs/models/
+        // gpt-6.2-astra, read 2026-12-11). $8/$40 per MTok, cached input
+        // $0.40, 30-minute cache write $10 (GPT-6 Astra: $10/$50, $1, $12.50);
+        // the same 272K long-context rule as Sol. Same request contract as Sol
+        // and Luna at 4x Sol's price, so it sits on the 'pro' channel: visible
+        // and pinnable, auto-selected only under the latestPro policy, never
+        // the silent default. Its own line so Sol and Luna (line 'gpt-6') stay
+        // within the two-per-line cap. 1.05M context (922K max input) / 128K
+        // output; cutoff 2026-05-18.
         provider: 'openai',
-        id: 'gpt-6-astra',
-        alias: 'gpt-6-astra',
-        label: 'GPT-6 Astra',
+        id: 'gpt-6.2-astra',
+        alias: 'gpt-6.2-astra',
+        label: 'GPT-6.2 Astra',
         line: 'gpt-6-pro',
         tier: 'DEEP',
         capabilities: [...DEEP_CAPS, 'toolCalling', 'functionCalling'],
         personality: { reasoning: 10, writing: 10, determinism: 9 },
         contextWindow: 1050000,
         maxOutput: 128000,
-        releasedAt: '2026-09-05',
+        releasedAt: '2026-11-17',
         status: 'stable',
         rollout: {
             channel: 'pro',
@@ -359,7 +361,7 @@ export const BUILTIN_MODELS: ModelInfo[] = [
         // request contract as Sol. FAST tier is the signal that it is the
         // economy choice, as Haiku 5.5 and Gemini Flash are for their
         // providers. Auto-selection resolves to Sol; Luna is an explicit pick.
-        // Dated before Sol (6.1 Sol: 2026-09-27) so the newest-on-line sort
+        // Dated before Sol (6.2 Sol: 2026-11-17) so the newest-on-line sort
         // always resolves to Sol.
         provider: 'openai',
         id: 'gpt-6-luna',

@@ -28,7 +28,7 @@ describe('resolveEngineCapabilities', () => {
     });
 
     it('marks OpenAI corpus reuse available while citation acquisition stays separate from annotation rendering', () => {
-        const model = byAlias('gpt-6.1-sol');
+        const model = byAlias('gpt-6.2-sol');
         const resolved = resolveEngineCapabilities(model);
 
         expect(resolved.directManuscriptCitations.status).toBe('unavailable');
@@ -40,7 +40,7 @@ describe('resolveEngineCapabilities', () => {
     });
 
     it('downgrades OpenAI corpus reuse when a model cannot use the system role path', () => {
-        const base = byAlias('gpt-6.1-sol');
+        const base = byAlias('gpt-6.2-sol');
         const o1LikeModel: ModelInfo = {
             ...base,
             id: 'o1-mini',
@@ -120,7 +120,7 @@ describe('getModelUiSignals', () => {
     });
 
     it('returns reuse label for OpenAI model', () => {
-        const model = byAlias('gpt-6.1-sol');
+        const model = byAlias('gpt-6.2-sol');
         const signals = getModelUiSignals(model);
 
         expect(signals.citationLabel).toBe('Sources · Limited implementation');
@@ -134,13 +134,13 @@ describe('getModelUiSignals', () => {
         vi.useFakeTimers();
         try {
             vi.setSystemTime(new Date('2027-01-11T23:59:59Z'));
-            for (const alias of ['gemini-4-carbon', 'gemini-4-hydrogen', 'gpt-6.1-sol', 'claude-opus-5']) {
+            for (const alias of ['gemini-4-carbon', 'gemini-4-hydrogen', 'gpt-6.2-sol', 'claude-opus-5']) {
                 expect(getModelUiSignals(byAlias(alias)).reuseLabel).toBe('Reuse · Provider cache');
             }
             vi.setSystemTime(new Date('2027-01-12T00:00:00Z'));
             expect(getModelUiSignals(byAlias('gemini-4-carbon')).reuseLabel).toBe('Reuse · No provider cache');
             expect(getModelUiSignals(byAlias('gemini-4-hydrogen')).reuseLabel).toBe('Reuse · No provider cache');
-            expect(getModelUiSignals(byAlias('gpt-6.1-sol')).reuseLabel).toBe('Reuse · Provider cache');
+            expect(getModelUiSignals(byAlias('gpt-6.2-sol')).reuseLabel).toBe('Reuse · Provider cache');
             expect(getModelUiSignals(byAlias('claude-opus-5')).reuseLabel).toBe('Reuse · Provider cache');
             // What the model can do has not changed, only what Radial Timeline sends.
             expect(resolveEngineCapabilities(byAlias('gemini-4-carbon')).corpusReuse.status).toBe('available');

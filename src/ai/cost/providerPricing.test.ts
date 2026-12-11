@@ -36,8 +36,8 @@ describe('providerPricing', () => {
         expect(pricing.cacheReadPer1M).toBe(0.2);
     });
 
-    it('stores GPT-6.1 Sol standard pricing with cached input support', () => {
-        const standard = getProviderPricing('openai', 'gpt-6.1-sol');
+    it('stores GPT-6.2 Sol standard pricing with cached input support', () => {
+        const standard = getProviderPricing('openai', 'gpt-6.2-sol');
 
         expect(standard.inputPer1M).toBe(2);
         expect(standard.outputPer1M).toBe(10);
@@ -52,9 +52,9 @@ describe('providerPricing', () => {
         expect(() => getProviderPricing('openai', 'gpt-5.5-pro')).toThrowError(/Missing provider pricing/);
     });
 
-    it('applies GPT-6.1 Sol long-context pricing above 272k input tokens', () => {
-        const standard = resolveProviderModelPricing('openai', 'gpt-6.1-sol', 272_000);
-        const longContext = resolveProviderModelPricing('openai', 'gpt-6.1-sol', 272_001);
+    it('applies GPT-6.2 Sol long-context pricing above 272k input tokens', () => {
+        const standard = resolveProviderModelPricing('openai', 'gpt-6.2-sol', 272_000);
+        const longContext = resolveProviderModelPricing('openai', 'gpt-6.2-sol', 272_001);
 
         expect(standard.pricingPhase).toBe('standard');
         expect(standard.inputPer1M).toBe(2);
@@ -67,7 +67,7 @@ describe('providerPricing', () => {
     });
 
     it('prices Gemini 4 Carbon at its standard flat rate now that the launch promo has ended', () => {
-        // Long-context tier coverage lives in the GPT-6.1 Sol tests above;
+        // Long-context tier coverage lives in the GPT-6.2 Sol tests above;
         // no Google model has a long-context price tier. The launch price
         // ended 2026-11-30; promo handling is covered by the synthetic rows below.
         const small = resolveProviderModelPricing('google', 'gemini-4-carbon', 200_000);
@@ -134,14 +134,14 @@ describe('providerPricing', () => {
     it('mergeRemotePricing overrides existing model pricing', () => {
         mergeRemotePricing({
             openai: {
-                'gpt-6.1-sol': {
+                'gpt-6.2-sol': {
                     inputPer1M: 3.0,
                     outputPer1M: 8.0
                 }
             }
         }, 'remote');
 
-        const pricing = getProviderPricing('openai', 'gpt-6.1-sol');
+        const pricing = getProviderPricing('openai', 'gpt-6.2-sol');
         expect(pricing.inputPer1M).toBe(3.0);
         expect(pricing.outputPer1M).toBe(8.0);
         // Cache metadata is preserved from the builtin row.
@@ -151,14 +151,14 @@ describe('providerPricing', () => {
     it('mergeRemotePricing preserves builtin cache metadata when remote rows are partial', () => {
         mergeRemotePricing({
             openai: {
-                'gpt-6.1-sol': {
+                'gpt-6.2-sol': {
                     inputPer1M: 3.0,
                     outputPer1M: 8.0
                 }
             }
         }, 'remote');
 
-        const pricing = getProviderPricing('openai', 'gpt-6.1-sol');
+        const pricing = getProviderPricing('openai', 'gpt-6.2-sol');
         expect(pricing.cacheReadPer1M).toBe(0.1);
         expect(pricing.longContext?.thresholdInputTokens).toBe(272_000);
         expect(pricing.longContext?.cacheReadPer1M).toBe(0.2);
@@ -167,7 +167,7 @@ describe('providerPricing', () => {
     it('mergeRemotePricing preserves builtin models not in remote', () => {
         mergeRemotePricing({
             openai: {
-                'gpt-6.1-sol': { inputPer1M: 3.0, outputPer1M: 8.0 }
+                'gpt-6.2-sol': { inputPer1M: 3.0, outputPer1M: 8.0 }
             }
         }, 'remote');
 
@@ -178,12 +178,12 @@ describe('providerPricing', () => {
     it('resetPricingToBuiltin restores original pricing', () => {
         mergeRemotePricing({
             openai: {
-                'gpt-6.1-sol': { inputPer1M: 0, outputPer1M: 0 }
+                'gpt-6.2-sol': { inputPer1M: 0, outputPer1M: 0 }
             }
         }, 'remote');
         resetPricingToBuiltin();
 
-        const pricing = getProviderPricing('openai', 'gpt-6.1-sol');
+        const pricing = getProviderPricing('openai', 'gpt-6.2-sol');
         expect(pricing.inputPer1M).toBe(2);
     });
 
@@ -285,7 +285,7 @@ describe('providerPricing', () => {
     it('mergeRemotePricing sets source metadata to remote', () => {
         const fetchedAt = new Date().toISOString();
         mergeRemotePricing({
-            openai: { 'gpt-6.1-sol': { inputPer1M: 3, outputPer1M: 10 } }
+            openai: { 'gpt-6.2-sol': { inputPer1M: 3, outputPer1M: 10 } }
         }, 'remote', fetchedAt);
 
         const meta = getActivePricingMeta();
@@ -295,7 +295,7 @@ describe('providerPricing', () => {
 
     it('mergeRemotePricing sets source metadata to cache', () => {
         mergeRemotePricing({
-            openai: { 'gpt-6.1-sol': { inputPer1M: 3, outputPer1M: 10 } }
+            openai: { 'gpt-6.2-sol': { inputPer1M: 3, outputPer1M: 10 } }
         }, 'cache', '2026-01-01T00:00:00Z');
 
         const meta = getActivePricingMeta();
@@ -314,10 +314,10 @@ describe('providerPricing', () => {
     it('resolveProviderModelPricing propagates meta', () => {
         const fetchedAt = new Date().toISOString();
         mergeRemotePricing({
-            openai: { 'gpt-6.1-sol': { inputPer1M: 3, outputPer1M: 10 } }
+            openai: { 'gpt-6.2-sol': { inputPer1M: 3, outputPer1M: 10 } }
         }, 'remote', fetchedAt);
 
-        const resolved = resolveProviderModelPricing('openai', 'gpt-6.1-sol', 50_000);
+        const resolved = resolveProviderModelPricing('openai', 'gpt-6.2-sol', 50_000);
         expect(resolved.meta.source).toBe('remote');
         expect(resolved.meta.fetchedAt).toBe(fetchedAt);
     });
@@ -426,12 +426,12 @@ describe('providerPricing: dated price changes', () => {
         vi.setSystemTime(LAST_FREE_INSTANT);
         const before = [
             resolveProviderModelPricing('anthropic', 'claude-opus-5', 100_000),
-            resolveProviderModelPricing('openai', 'gpt-6.1-sol', 100_000)
+            resolveProviderModelPricing('openai', 'gpt-6.2-sol', 100_000)
         ];
         vi.setSystemTime(FIRST_PAID_INSTANT);
         expect([
             resolveProviderModelPricing('anthropic', 'claude-opus-5', 100_000),
-            resolveProviderModelPricing('openai', 'gpt-6.1-sol', 100_000)
+            resolveProviderModelPricing('openai', 'gpt-6.2-sol', 100_000)
         ]).toEqual(before);
     });
 

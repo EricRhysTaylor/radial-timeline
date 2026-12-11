@@ -23,17 +23,17 @@ function byAlias(alias: string) {
  * quarterly process in docs/engineering/standards/model-promotion.md.
  */
 
-describe('BUILTIN_MODELS — OpenAI GPT-6.1 Sol', () => {
+describe('BUILTIN_MODELS — OpenAI GPT-6.2 Sol', () => {
     it('exposes a 1.05M context / 128k output window', () => {
-        const model = byAlias('gpt-6.1-sol');
-        expect(model.id).toBe('gpt-6.1-sol');
+        const model = byAlias('gpt-6.2-sol');
+        expect(model.id).toBe('gpt-6.2-sol');
         expect(model.contextWindow).toBe(1050000);
         expect(model.maxOutput).toBe(128000);
         expect(model.status).toBe('stable');
     });
 
-    it('captures GPT-6.1 Sol request-shape constraints in the model contract', () => {
-        const model = byAlias('gpt-6.1-sol');
+    it('captures GPT-6.2 Sol request-shape constraints in the model contract', () => {
+        const model = byAlias('gpt-6.2-sol');
         expect(model.constraints).toMatchObject({
             supportsTemperature: false,
             supportsTopP: false,
@@ -43,7 +43,7 @@ describe('BUILTIN_MODELS — OpenAI GPT-6.1 Sol', () => {
     });
 
     it('declares the structured-output capability', () => {
-        expect(byAlias('gpt-6.1-sol').capabilities).toContain('jsonStrict');
+        expect(byAlias('gpt-6.2-sol').capabilities).toContain('jsonStrict');
     });
 });
 
@@ -171,7 +171,7 @@ describe('BUILTIN_MODELS — cache-write opt-out', () => {
         expect(declaring.sort()).toEqual(['gemini-4-carbon', 'gemini-4-hydrogen']);
         expect(modelSupportsCacheWriteOptOut('google', 'gemini-3.8-flash')).toBe(false);
         expect(modelSupportsCacheWriteOptOut('anthropic', 'claude-opus-5-5')).toBe(false);
-        expect(modelSupportsCacheWriteOptOut('openai', 'gpt-6.1-sol')).toBe(false);
+        expect(modelSupportsCacheWriteOptOut('openai', 'gpt-6.2-sol')).toBe(false);
     });
 });
 
@@ -200,7 +200,7 @@ describe('modelCacheSwitchedOff', () => {
     it('is false for a model that cannot switch its cache off, billed write or not', () => {
         vi.setSystemTime(FIRST_PAID_INSTANT);
         // OpenAI and Anthropic bill cache writes today and have no switch.
-        expect(modelCacheSwitchedOff('openai', 'gpt-6.1-sol')).toBe(false);
+        expect(modelCacheSwitchedOff('openai', 'gpt-6.2-sol')).toBe(false);
         expect(modelCacheSwitchedOff('anthropic', 'claude-opus-5')).toBe(false);
         expect(modelCacheSwitchedOff('google', 'gemini-3.8-flash')).toBe(false);
         // No id, and an id with no price row, read no rate and do not throw.
@@ -234,8 +234,8 @@ describe('BUILTIN_MODELS — catalog policy invariants', () => {
     it('keeps the catalog small enough to be deliberately curated (one top model per provider, plus deliberate splits)', () => {
         const cloud = BUILTIN_MODELS.filter(m => m.provider !== 'none' && m.provider !== 'ollama');
         // Anthropic 5 (Opus 5.5 + Opus 5 continuity + Fable 5.2 premium pro
-        // lane + Sonnet 5.5 BALANCED + Haiku 5.5 FAST) + OpenAI 3 (GPT-6.1 Sol
-        // + GPT-6 Astra pro lane + GPT-6 Luna economy) + Google 2 (Gemini 4
+        // lane + Sonnet 5.5 BALANCED + Haiku 5.5 FAST) + OpenAI 3 (GPT-6.2 Sol
+        // + GPT-6.2 Astra pro lane + GPT-6 Luna economy) + Google 2 (Gemini 4
         // Carbon depth / Gemini 4 Hydrogen speed) = 10 cloud models.
         //
         // Fable 5 was promoted as an explicit-choice premium model (2× Opus
@@ -250,7 +250,7 @@ describe('BUILTIN_MODELS — catalog policy invariants', () => {
         // addition followed docs/engineering/standards/model-promotion.md and
         // answers a task-fit question the catalog cannot already answer,
         // before updating this expectation.
-        // 10 as of 2026-09-05: GPT-6 Astra joined as the OpenAI pro-channel
+        // 10 as of 2026-09-05: GPT-6.2 Astra joined as the OpenAI pro-channel
         // premium entry, the OpenAI counterpart of Fable 5.2.
         expect(cloud.length).toBeLessThanOrEqual(10);
     });

@@ -61,7 +61,7 @@
     },
     {
       "provider": "openai",
-      "modelId": "gpt-6.1-sol",
+      "modelId": "gpt-6.2-sol",
       "inputPer1M": 2,
       "outputPer1M": 10,
       "cacheWritePer1M": 2.5,
@@ -73,23 +73,23 @@
         "cacheWritePer1M": 5.0,
         "cacheReadPer1M": 0.2
       },
-      "note": "Verified against developers.openai.com/api/docs/models on 2026-10-01. Permanent price. Cache writes 1.25x uncached input (developers.openai.com/api/docs/guides/prompt-caching). Long context above 272K: 2x input and cache read, 1.5x output; long-context write 1.25x long-context input."
+      "note": "GPT-6.2 Sol, same price as GPT-6.1 Sol. Verified against developers.openai.com/api/docs/models/gpt-6.2-sol and /pricing on 2026-12-11. Permanent price. Cache writes 1.25x uncached input (developers.openai.com/api/docs/guides/prompt-caching). Long context above 272K: 2x input and cache read, 1.5x output; long-context write 1.25x long-context input."
     },
     {
       "provider": "openai",
-      "modelId": "gpt-6-astra",
-      "inputPer1M": 10,
-      "outputPer1M": 50,
-      "cacheWritePer1M": 12.5,
-      "cacheReadPer1M": 1,
+      "modelId": "gpt-6.2-astra",
+      "inputPer1M": 8,
+      "outputPer1M": 40,
+      "cacheWritePer1M": 10,
+      "cacheReadPer1M": 0.4,
       "longContext": {
         "thresholdInputTokens": 272000,
-        "inputPer1M": 20,
-        "outputPer1M": 75,
-        "cacheWritePer1M": 25.0,
-        "cacheReadPer1M": 2
+        "inputPer1M": 16,
+        "outputPer1M": 60,
+        "cacheWritePer1M": 20.0,
+        "cacheReadPer1M": 0.8
       },
-      "note": "GPT-6 Astra, 'pro' channel. Same cache and long-context rules as GPT-6.1 Sol."
+      "note": "GPT-6.2 Astra, 'pro' channel. Verified against developers.openai.com/api/docs/models/gpt-6.2-astra and /pricing on 2026-12-11 (30-minute cache write; the 12-hour write is $20, not recorded). Same long-context rule as GPT-6.2 Sol."
     },
     {
       "provider": "openai",

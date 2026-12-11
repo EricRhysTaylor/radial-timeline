@@ -22,6 +22,8 @@ export const RETIRED_MODEL_SUCCESSORS: Readonly<Record<string, { successor: stri
     'claude-fable-5': { successor: 'claude-fable-5-1', tier: 'DEEP' },
     'claude-fable-5-1': { successor: 'claude-fable-5-2', tier: 'DEEP' },
     'gpt-5.6-luna': { successor: 'gpt-6-luna', tier: 'FAST' },
+    // A pro-channel pin stays on the pro channel, never the cheaper default Sol.
+    'gpt-6-astra': { successor: 'gpt-6.2-astra', tier: 'DEEP' },
     'gemini-3.5-flash': { successor: 'gemini-3.8-flash', tier: 'FAST' },
     'gemini-3.8-flash': { successor: 'gemini-4-hydrogen', tier: 'FAST' },
     // Google's latest-stable default is Flash, so a retired Pro pin needs

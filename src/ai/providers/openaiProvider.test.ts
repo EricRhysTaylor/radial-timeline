@@ -25,12 +25,12 @@ describe('OpenAIProvider', () => {
 
         const provider = new OpenAIProvider({ settings: {} } as never);
         await provider.generateText({
-            modelId: 'gpt-6.1-sol',
+            modelId: 'gpt-6.2-sol',
             systemPrompt: 'You are precise.',
             userPrompt: 'Return a short answer.'
         });
         await provider.generateText({
-            modelId: 'gpt-6.1-sol',
+            modelId: 'gpt-6.2-sol',
             systemPrompt: 'You are precise.',
             userPrompt: 'Return a short answer.',
             bypassProviderReuse: true
@@ -39,7 +39,7 @@ describe('OpenAIProvider', () => {
         expect(callOpenAiResponsesApi).toHaveBeenNthCalledWith(
             1,
             'test-key',
-            'gpt-6.1-sol',
+            'gpt-6.2-sol',
             'You are precise.',
             'Return a short answer.',
             undefined,
@@ -63,7 +63,7 @@ describe('OpenAIProvider', () => {
 
         const provider = new OpenAIProvider({ settings: {} } as never);
         await provider.generateText({
-            modelId: 'gpt-6.1-sol',
+            modelId: 'gpt-6.2-sol',
             systemPrompt: 'You are precise.',
             userPrompt: 'Return a short answer.',
             promptCacheKey: 'rt:inquiry:book-b1'
@@ -90,7 +90,7 @@ describe('OpenAIProvider', () => {
 
         const provider = new OpenAIProvider({ settings: {} } as never);
         const result = await provider.generateJson({
-            modelId: 'gpt-6.1-sol',
+            modelId: 'gpt-6.2-sol',
             systemPrompt: 'You are precise.',
             userPrompt: 'Return JSON.',
             jsonSchema: {
@@ -109,7 +109,7 @@ describe('OpenAIProvider', () => {
     });
 
     it('reports cacheStatus="created" when the provider reports cache_write_tokens', async () => {
-        // Live shape from gpt-6.1-sol (2026-10-03 probe): question 1 writes the
+        // Live shape from gpt-6.2-sol (2026-10-03 probe): question 1 writes the
         // corpus prefix; nothing is read yet.
         vi.mocked(callOpenAiResponsesApi).mockResolvedValue({
             success: true,
@@ -125,7 +125,7 @@ describe('OpenAIProvider', () => {
 
         const provider = new OpenAIProvider({ settings: {} } as never);
         const result = await provider.generateText({
-            modelId: 'gpt-6.1-sol',
+            modelId: 'gpt-6.2-sol',
             systemPrompt: 'You are precise.',
             userPrompt: 'Stable\n<<<CACHE_BREAK>>>\nQuestion'
         });
@@ -154,7 +154,7 @@ describe('OpenAIProvider', () => {
 
         const provider = new OpenAIProvider({ settings: {} } as never);
         const result = await provider.generateText({
-            modelId: 'gpt-6.1-sol',
+            modelId: 'gpt-6.2-sol',
             systemPrompt: 'You are precise.',
             userPrompt: 'Hi.',
             promptCacheKey: 'rt:inquiry:book-b1'
@@ -175,7 +175,7 @@ describe('OpenAIProvider', () => {
 
         const provider = new OpenAIProvider({ settings: {} } as never);
         const result = await provider.generateText({
-            modelId: 'gpt-6.1-sol',
+            modelId: 'gpt-6.2-sol',
             systemPrompt: 'You are precise.',
             userPrompt: 'Hi.',
             promptCacheKey: 'rt:inquiry:book-b1'

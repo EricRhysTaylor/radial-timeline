@@ -4,7 +4,7 @@ import { buildInquiryLogContent, type InquiryLogBuilderDependencies } from './in
 describe('buildInquiryLogContent', () => {
     const deps: InquiryLogBuilderDependencies = {
         getQuestionLabel: () => 'Pres2: Underwritten Beats',
-        getBriefModelLabel: () => 'GPT-6.1 Sol',
+        getBriefModelLabel: () => 'GPT-6.2 Sol',
         getFiniteTokenEstimateInput: () => 174000,
         getTokenTier: () => 'red',
         buildInquiryLogCostEstimateInput: () => null,
@@ -29,8 +29,8 @@ describe('buildInquiryLogContent', () => {
                 scope: 'book',
                 scopeLabel: 'B1',
                 aiProvider: 'openai',
-                aiModelResolved: 'gpt-6.1-sol',
-                aiModelRequested: 'gpt-6.1-sol',
+                aiModelResolved: 'gpt-6.2-sol',
+                aiModelRequested: 'gpt-6.2-sol',
                 evidenceDocumentMeta: [
                     {
                         title: '1 Bingley Arrives',
@@ -219,8 +219,8 @@ describe('buildInquiryLogContent', () => {
                 scope: 'book',
                 scopeLabel: 'B1',
                 aiProvider: 'openai',
-                aiModelResolved: 'gpt-6.1-sol',
-                aiModelRequested: 'gpt-6.1-sol',
+                aiModelResolved: 'gpt-6.2-sol',
+                aiModelRequested: 'gpt-6.2-sol',
                 findings: [],
                 verdict: {
                     flow: 68,
@@ -263,8 +263,8 @@ describe('buildInquiryLogContent', () => {
             scope: 'book',
             scopeLabel: 'B1',
             aiProvider: 'openai',
-            aiModelResolved: 'gpt-6.1-sol',
-            aiModelRequested: 'gpt-6.1-sol',
+            aiModelResolved: 'gpt-6.2-sol',
+            aiModelRequested: 'gpt-6.2-sol',
             findings: [],
             verdict: { flow: 60, depth: 70 },
             cacheReuseFingerprint: 'h1479981785'
@@ -284,7 +284,7 @@ describe('buildInquiryLogContent', () => {
                     tokenUsageKnown: true,
                     tokenUsageScope: 'known',
                     requestPayload: {
-                        model: 'gpt-6.1-sol',
+                        model: 'gpt-6.2-sol',
                         input: [
                             { role: 'system', content: [{ type: 'input_text', text: systemText }] },
                             { role: 'user', content: [{ type: 'input_text', text: userText }] }

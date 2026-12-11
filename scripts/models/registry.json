@@ -170,9 +170,9 @@
     },
     {
       "provider": "openai",
-      "id": "gpt-6.1-sol",
-      "alias": "gpt-6.1-sol",
-      "label": "GPT-6.1 Sol",
+      "id": "gpt-6.2-sol",
+      "alias": "gpt-6.2-sol",
+      "label": "GPT-6.2 Sol",
       "line": "gpt-6",
       "tier": "BALANCED",
       "capabilities": [
@@ -190,7 +190,7 @@
       },
       "contextWindow": 1050000,
       "maxOutput": 128000,
-      "releasedAt": "2026-09-27",
+      "releasedAt": "2026-11-17",
       "status": "stable",
       "rollout": {
         "channel": "stable",
@@ -206,9 +206,9 @@
     },
     {
       "provider": "openai",
-      "id": "gpt-6-astra",
-      "alias": "gpt-6-astra",
-      "label": "GPT-6 Astra",
+      "id": "gpt-6.2-astra",
+      "alias": "gpt-6.2-astra",
+      "label": "GPT-6.2 Astra",
       "line": "gpt-6-pro",
       "tier": "DEEP",
       "capabilities": [
@@ -226,7 +226,7 @@
       },
       "contextWindow": 1050000,
       "maxOutput": 128000,
-      "releasedAt": "2026-09-05",
+      "releasedAt": "2026-11-17",
       "status": "stable",
       "rollout": {
         "channel": "pro",

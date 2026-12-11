@@ -200,7 +200,7 @@ describe('estimates send nothing', () => {
 function mockProvider(client: AIClient) {
     const generateText = vi.fn(async () => ({
         success: true, content: 'Accepted fixture', responseData: {}, aiStatus: 'success' as const,
-        aiProvider: 'openai' as const, aiModelRequested: 'gpt-6.1-sol', aiModelResolved: 'gpt-6.1-sol'
+        aiProvider: 'openai' as const, aiModelRequested: 'gpt-6.2-sol', aiModelResolved: 'gpt-6.2-sol'
     }));
     const internal = client as unknown as { providers: Record<AIProviderId, AIProvider>; limiter: { waitForSlot: () => Promise<void> } }; // SAFE: inject a provider double to observe dispatch without network
     internal.providers.openai = { id: 'openai', supports: () => true, generateText, generateJson: generateText };

@@ -23,7 +23,7 @@
  *
  * Env:
  *   RT_CERT_PROVIDER   anthropic | openai | google          (required)
- *   RT_CERT_MODEL      catalog model id, e.g. gpt-6.1-sol     (required)
+ *   RT_CERT_MODEL      catalog model id, e.g. gpt-6.2-sol     (required)
  *   RT_CERT_VAULT      vault folder (default: tests/fixtures/model-onboarding/vault)
  *   RT_CERT_BOOK       book folder inside the vault (default: The Tidewater Ledger)
  *                      Long run: RT_CERT_VAULT='../Test Vaults/Obsidian Vault AI Certification'

@@ -29,7 +29,7 @@ describe('openai responses normalization', () => {
         vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({
             status: 200, text: '', json: { status, output_text: '{"ok":true}', incomplete_details: { reason: 'max_output_tokens' } }
         } as never);
-        const result = await callOpenAiResponsesApi('fixture-key', 'gpt-6.1-sol', null, 'Synthetic fixture only');
+        const result = await callOpenAiResponsesApi('fixture-key', 'gpt-6.2-sol', null, 'Synthetic fixture only');
         expect(result.success).toBe(false);
         expect(result.content).toBeNull();
     });
@@ -71,13 +71,13 @@ describe('openai responses normalization', () => {
             }
         };
 
-        const normalized = normalizeOpenAiResponsesResponseData(raw, 'gpt-6.1-sol', 'hello world') as Record<string, unknown>;
+        const normalized = normalizeOpenAiResponsesResponseData(raw, 'gpt-6.2-sol', 'hello world') as Record<string, unknown>;
         const usage = normalized.usage as Record<string, unknown>;
         const choices = normalized.choices as Record<string, unknown>[];
         const firstChoice = choices[0];
         const message = firstChoice.message as Record<string, unknown>;
 
-        expect(normalized.model).toBe('gpt-6.1-sol');
+        expect(normalized.model).toBe('gpt-6.2-sol');
         expect(usage.prompt_tokens).toBe(12);
         expect(usage.completion_tokens).toBe(8);
         expect(usage.total_tokens).toBe(20);
@@ -172,7 +172,7 @@ describe('openai responses normalization', () => {
 
         const response = await callOpenAiResponsesApi(
             'test-key',
-            'gpt-6.1-sol',
+            'gpt-6.2-sol',
             'You are precise.',
             'Return JSON.',
             512,
@@ -197,7 +197,7 @@ describe('openai responses normalization', () => {
 
         expect(response.success).toBe(true);
         expect(response.requestPayload).toEqual({
-            model: 'gpt-6.1-sol',
+            model: 'gpt-6.2-sol',
             prompt_cache_options: { mode: 'explicit' },
             store: false,
             input: [
@@ -254,7 +254,7 @@ describe('openai responses normalization', () => {
 
         const response = await callOpenAiResponsesApi(
             'test-key',
-            'gpt-6.1-sol',
+            'gpt-6.2-sol',
             'You are precise.',
             'Return JSON.',
             512,
@@ -330,7 +330,7 @@ describe('openai responses normalization', () => {
 describe('openai responses prompt caching (GPT-5.6+ explicit breakpoints)', () => {
     it('splits the cache break into a breakpointed stable block and a volatile block', () => {
         const input = buildOpenAiResponsesInput(
-            'gpt-6.1-sol',
+            'gpt-6.2-sol',
             'Role template',
             'Instructions\n\nEVIDENCE:\ncorpus text\n\n<<<CACHE_BREAK>>>\n\nUser Question:\nWhat changes?',
             true
@@ -354,14 +354,14 @@ describe('openai responses prompt caching (GPT-5.6+ explicit breakpoints)', () =
 
     it('keeps the stable block byte-identical across different questions', () => {
         const prompt = (question: string) => `Stable corpus\n<<<CACHE_BREAK>>>\n${question}`;
-        const first = buildOpenAiResponsesInput('gpt-6.1-sol', 'Role', prompt('Q1'), true);
-        const second = buildOpenAiResponsesInput('gpt-6.1-sol', 'Role', prompt('A different Q2'), true);
+        const first = buildOpenAiResponsesInput('gpt-6.2-sol', 'Role', prompt('Q1'), true);
+        const second = buildOpenAiResponsesInput('gpt-6.2-sol', 'Role', prompt('A different Q2'), true);
         expect(first[1].content[0]).toEqual(second[1].content[0]);
         expect(first[1].content[1]).not.toEqual(second[1].content[1]);
     });
 
     it('omits the breakpoint when provider reuse is bypassed, and still strips the delimiter', () => {
-        const input = buildOpenAiResponsesInput('gpt-6.1-sol', null, 'Stable\n<<<CACHE_BREAK>>>\nQuestion', false);
+        const input = buildOpenAiResponsesInput('gpt-6.2-sol', null, 'Stable\n<<<CACHE_BREAK>>>\nQuestion', false);
         expect(input).toEqual([{
             role: 'user',
             content: [
@@ -372,7 +372,7 @@ describe('openai responses prompt caching (GPT-5.6+ explicit breakpoints)', () =
     });
 
     it('sends one plain block with no breakpoint for prompts without a cache break (Pulse)', () => {
-        const input = buildOpenAiResponsesInput('gpt-6.1-sol', 'Role', 'Triplet prompt', true);
+        const input = buildOpenAiResponsesInput('gpt-6.2-sol', 'Role', 'Triplet prompt', true);
         expect(input[1]).toEqual({ role: 'user', content: [{ type: 'input_text', text: 'Triplet prompt' }] });
     });
 
@@ -382,7 +382,7 @@ describe('openai responses prompt caching (GPT-5.6+ explicit breakpoints)', () =
             text: '',
             json: { id: 'resp_1', status: 'completed', output_text: 'ok' }
         } as never);
-        const response = await callOpenAiResponsesApi('test-key', 'gpt-6.1-sol', null, 'Triplet prompt', 256);
+        const response = await callOpenAiResponsesApi('test-key', 'gpt-6.2-sol', null, 'Triplet prompt', 256);
         const payload = response.requestPayload as Record<string, unknown>;
         expect(payload.prompt_cache_options).toEqual({ mode: 'explicit' });
         expect(JSON.stringify(payload.input)).not.toContain('prompt_cache_breakpoint');

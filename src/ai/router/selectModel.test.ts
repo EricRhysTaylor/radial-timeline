@@ -91,7 +91,7 @@ describe('selectModel', () => {
             outputTokensNeeded: 2000
         });
         expect(result.model.provider).toBe('openai');
-        expect(result.model.alias).toBe('gpt-6.1-sol');
+        expect(result.model.alias).toBe('gpt-6.2-sol');
         expect(result.model.capabilities.includes('highOutputCap')).toBe(true);
     });
 
@@ -101,26 +101,26 @@ describe('selectModel', () => {
             policy: { type: 'latestPro' },
             requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap']
         });
-        expect(result.model.alias).toBe('gpt-6.1-sol');
+        expect(result.model.alias).toBe('gpt-6.2-sol');
         expect(result.warnings).toContain('OpenAI pro auto-selection is disabled for schema-required workflows; fallback to latest stable.');
     });
 
-    it('resolves OpenAI latestPro to GPT-6 Astra for non-schema workflows', () => {
+    it('resolves OpenAI latestPro to GPT-6.2 Astra for non-schema workflows', () => {
         const result = selectModel(BUILTIN_MODELS, {
             provider: 'openai',
             policy: { type: 'latestPro' },
             requiredCapabilities: ['longContext', 'reasoningStrong', 'highOutputCap']
         });
-        expect(result.model.alias).toBe('gpt-6-astra');
+        expect(result.model.alias).toBe('gpt-6.2-astra');
     });
 
-    it('keeps pinned GPT-6.1 Sol selection when explicitly requested', () => {
+    it('keeps pinned GPT-6.2 Sol selection when explicitly requested', () => {
         const result = selectModel(BUILTIN_MODELS, {
             provider: 'openai',
-            policy: { type: 'pinned', pinnedAlias: 'gpt-6.1-sol' },
+            policy: { type: 'pinned', pinnedAlias: 'gpt-6.2-sol' },
             requiredCapabilities: ['jsonStrict']
         });
-        expect(result.model.alias).toBe('gpt-6.1-sol');
+        expect(result.model.alias).toBe('gpt-6.2-sol');
     });
 
     it('ignores access tier for OpenAI latestStable resolution', () => {
@@ -136,7 +136,7 @@ describe('selectModel', () => {
             requiredCapabilities: ['longContext', 'jsonStrict', 'reasoningStrong', 'highOutputCap'],
             accessTier: 4
         });
-        expect(tier1.model.alias).toBe('gpt-6.1-sol');
-        expect(tier4.model.alias).toBe('gpt-6.1-sol');
+        expect(tier1.model.alias).toBe('gpt-6.2-sol');
+        expect(tier4.model.alias).toBe('gpt-6.2-sol');
     });
 });

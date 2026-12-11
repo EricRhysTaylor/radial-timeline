@@ -109,10 +109,10 @@ describe('estimateCorpusCost', () => {
         expect(aboveThreshold.freshCostUSD).toBeGreaterThan(atThreshold.freshCostUSD);
     });
 
-    it('GPT-6.1 Sol cached runs cost less than fresh runs', () => {
+    it('GPT-6.2 Sol cached runs cost less than fresh runs', () => {
         const result = estimateCorpusCost(
             'openai',
-            'gpt-6.1-sol',
+            'gpt-6.2-sol',
             61_600,
             8_000,
             1
@@ -122,7 +122,7 @@ describe('estimateCorpusCost', () => {
     });
 
     it('OpenAI live usage with cached tokens prices at cached-input rate when available', () => {
-        const result = estimateUsageCost('openai', 'gpt-6.1-sol', {
+        const result = estimateUsageCost('openai', 'gpt-6.2-sol', {
             inputTokens: 61_600,
             outputTokens: 8_000,
             cacheReadInputTokens: 46_200
@@ -139,8 +139,8 @@ describe('estimateCorpusCost', () => {
         expect(result?.totalCostUSD).toBeGreaterThan(0);
     });
 
-    it('GPT-6.1 Sol long-context cached usage stays internally consistent', () => {
-        const result = estimateUsageCost('openai', 'gpt-6.1-sol', {
+    it('GPT-6.2 Sol long-context cached usage stays internally consistent', () => {
+        const result = estimateUsageCost('openai', 'gpt-6.2-sol', {
             inputTokens: 300_000,
             outputTokens: 10_000,
             cacheReadInputTokens: 225_000
@@ -259,11 +259,11 @@ describe('estimateCorpusCost', () => {
     });
 
     it('prices the priming pass at the input rate for providers with no explicit cache-write rate', () => {
-        // GPT-6.1 Sol bills the first pass as ordinary input; automatic caching
+        // GPT-6.2 Sol bills the first pass as ordinary input; automatic caching
         // has no separate write price. The TTL is irrelevant there, so asking
         // for 1h neither throws nor changes the number.
-        const oneHour = estimateCorpusCost('openai', 'gpt-6.1-sol', 61_600, 8_000, 1, { cacheReuseRatio: 0.5, cacheWriteTtl: '1h' });
-        const fiveMinute = estimateCorpusCost('openai', 'gpt-6.1-sol', 61_600, 8_000, 1, { cacheReuseRatio: 0.5, cacheWriteTtl: '5m' });
+        const oneHour = estimateCorpusCost('openai', 'gpt-6.2-sol', 61_600, 8_000, 1, { cacheReuseRatio: 0.5, cacheWriteTtl: '1h' });
+        const fiveMinute = estimateCorpusCost('openai', 'gpt-6.2-sol', 61_600, 8_000, 1, { cacheReuseRatio: 0.5, cacheWriteTtl: '5m' });
         expect(Number.isFinite(oneHour.freshCostUSD)).toBe(true);
         expect(oneHour.freshCostUSD).toBeGreaterThan(0);
         expect(oneHour.freshCostUSD).toBe(fiveMinute.freshCostUSD);
@@ -377,17 +377,17 @@ describe('estimateOmnibusCostRange', () => {
     });
 
     it('prices the OpenAI priming question at its single cache-write rate (1.25× input), whatever TTL is named', () => {
-        const pricing = getActivePricingTable().openai['gpt-6.1-sol'];
+        const pricing = getActivePricingTable().openai['gpt-6.2-sol'];
         expect(pricing.cacheWritePer1M).toBe(pricing.inputPer1M * 1.25);
-        const range = estimateOmnibusCostRange({ provider: 'openai', modelId: 'gpt-6.1-sol', corpusInputTokens: 50_000, expectedOutputTokensPerQuestion: 1_000, questionCount: 4, cacheWriteTtl: '1h' });
+        const range = estimateOmnibusCostRange({ provider: 'openai', modelId: 'gpt-6.2-sol', corpusInputTokens: 50_000, expectedOutputTokensPerQuestion: 1_000, questionCount: 4, cacheWriteTtl: '1h' });
         const output = 4 * (1_000 / 1e6) * pricing.outputPer1M;
         expect(range.cachedUSD).toBeCloseTo(0.05 * (pricing.cacheWritePer1M as number) + 3 * 0.05 * (pricing.cacheReadPer1M as number) + output, 10);
     });
 
     it('prices OpenAI cache_write_tokens at the write rate in actual usage', () => {
-        // gpt-6.1-sol live probe shape: 6,090 input, 6,069 written, 0 read.
-        const pricing = getActivePricingTable().openai['gpt-6.1-sol'];
-        const cost = estimateUsageCost('openai', 'gpt-6.1-sol', {
+        // gpt-6.2-sol live probe shape: 6,090 input, 6,069 written, 0 read.
+        const pricing = getActivePricingTable().openai['gpt-6.2-sol'];
+        const cost = estimateUsageCost('openai', 'gpt-6.2-sol', {
             inputTokens: 6_090,
             outputTokens: 40,
             cacheReadInputTokens: 0,
@@ -502,8 +502,8 @@ describe('Gemini 4 cache off from 2027-01-12', () => {
         // OpenAI bills a write at 1.25× input and cannot switch it off: half
         // the prompt written, half plain.
         vi.setSystemTime(FIRST_PAID_INSTANT);
-        const pricing = getActivePricingTable().openai['gpt-6.1-sol'];
-        const cost = estimateCorpusCost('openai', 'gpt-6.1-sol', 100_000, 0, 1, { cacheReuseRatio: 0.5 });
+        const pricing = getActivePricingTable().openai['gpt-6.2-sol'];
+        const cost = estimateCorpusCost('openai', 'gpt-6.2-sol', 100_000, 0, 1, { cacheReuseRatio: 0.5 });
         expect(cost.freshCostUSD).toBeCloseTo(0.05 * (pricing.cacheWritePer1M as number) + 0.05 * pricing.inputPer1M, 10);
     });
 });

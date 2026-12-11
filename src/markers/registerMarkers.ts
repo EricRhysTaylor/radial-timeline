@@ -3,7 +3,7 @@ import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { logoMenuTitle } from '../utils/nativeMenus';
 import { MarkerStore } from './MarkerStore';
-import { openMarkerPopover } from './MarkerPopover';
+import { MarkerPopoverHandle, mayReplacePopover, openMarkerPopover } from './MarkerPopover';
 import { MARKERS_VIEW_TYPE, MarkerNoteModal, MarkersView } from './MarkersView';
 import { createMarkerId, PassageAnchor } from './model';
 import { describeError, findEditorView, markerScene, resolveCapture, selectedPassage } from './sceneContext';
@@ -31,9 +31,14 @@ export function registerMarkers(plugin: RadialTimelinePlugin): void {
     plugin.register(store.subscribe(() => {
         if (!store.failures().length) recoveryNotice?.hide();
     }));
-    let closePopover: (() => void) | undefined;
+    let popover: MarkerPopoverHandle | undefined;
 
     const capture = (file: TFile, editor?: Editor, useSelection = true) => {
+        if (!mayReplacePopover(popover)) {
+            popover?.focus();
+            new Notice(t('markers.unsavedNote'));
+            return;
+        }
         try {
             const original = resolveCapture(plugin, file);
             const anchor: PassageAnchor | undefined = editor && useSelection ? selectedPassage(editor) : undefined;
@@ -47,15 +52,16 @@ export function registerMarkers(plugin: RadialTimelinePlugin): void {
                     createdAt: now, updatedAt: now,
                 });
             };
-            closePopover?.();
-            if (cm) closePopover = openMarkerPopover(cm, anchor, save);
+            popover?.close();
+            popover = undefined;
+            if (cm) popover = openMarkerPopover(cm, anchor, save);
             else new MarkerNoteModal(plugin.app, '', save, t('markers.add')).open();
         } catch (error) {
             new Notice(describeError(error));
         }
     };
 
-    plugin.register(() => closePopover?.());
+    plugin.register(() => popover?.close());
     plugin.registerView(MARKERS_VIEW_TYPE, leaf => new MarkersView(leaf, plugin, store, file => {
         const scene = workspace.getActiveViewOfType(MarkdownView);
         const editor = workspace.activeEditor;

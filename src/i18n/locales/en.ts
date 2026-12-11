@@ -5382,7 +5382,7 @@ export const en = {
             settingsSaveBlocked: 'Radial Timeline is not saving settings right now: its settings file (data.json) is missing or could not be read. Changes you make now will be lost when Obsidian closes.',
             settingsMissingTitle: 'Radial Timeline found no settings in this vault.',
             settingsMissingBody: 'This vault has used Radial Timeline before. Your settings may still be coming through Obsidian Sync, or they may be on another computer. Until they arrive, Radial Timeline uses default settings and saves no changes.',
-            settingsUncheckedBody: 'Radial Timeline could not check every folder in this vault, so it can\'t tell whether it was used here before. If it was, your settings may still be coming through Obsidian Sync. Until they arrive, or you start with new settings, Radial Timeline uses default settings and saves no changes.',
+            settingsUncheckedBody: 'Radial Timeline could not check every folder and note in this vault, so it can\'t tell whether it was used here before. If it was, your settings may still be coming through Obsidian Sync. Until they arrive, or you start with new settings, Radial Timeline uses default settings and saves no changes.',
             settingsMissingStartNew: 'Start with new settings',
             settingsStartedNew: 'Radial Timeline saved new settings for this vault.',
             settingsArrived: 'Your Radial Timeline settings have arrived. Reload Obsidian to use them.',

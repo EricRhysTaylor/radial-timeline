@@ -6,7 +6,6 @@ import { cuePopoverPosition } from '../sceneTime/SceneTimePopover';
 import type { PassageAnchor } from './model';
 import { describeError } from './sceneContext';
 
-/** A click outside the popover closes it only while the note is empty: typed text stays until Save or Cancel. */
 /** Obsidian's layers over the editor (notices, menus, modals, suggestions): a click there is not a click away. */
 export const OVERLAY_SELECTOR = '.notice-container, .menu, .modal-container, .suggestion-container';
 
@@ -20,9 +19,25 @@ export function outsidePointerAction(note: string, onOverlay: boolean, warned: b
     return warned ? 'hold' : 'warn';
 }
 
+/** An open marker note: typed text stays until Save or Cancel, whatever else asks for a new note. */
+export interface MarkerPopoverHandle {
+    close(): void;
+    /** True while the note is open with text typed in it. */
+    holdsText(): boolean;
+    focus(): void;
+}
+
+/**
+ * Whether a new marker note may replace the open one: never while it holds typed text (a right-click menu's "Add
+ * marker" or the command would drop it).
+ */
+export function mayReplacePopover(open: Pick<MarkerPopoverHandle, 'holdsText'> | undefined): boolean {
+    return !open?.holdsText();
+}
+
 export function openMarkerPopover(
     editor: EditorView, anchor: PassageAnchor | undefined, save: (note: string) => void,
-): () => void {
+): MarkerPopoverHandle {
     const caret = editor.state.selection.main.to;
     const source = editor.state.doc;
     const scroll = { top: editor.scrollDOM.scrollTop, left: editor.scrollDOM.scrollLeft };
@@ -61,6 +76,9 @@ export function openMarkerPopover(
         editor.scrollDOM.scrollLeft = scroll.left;
     }
     function keydown(event: KeyboardEvent): void {
+        // Escape over a menu or modal is theirs: it closes that layer, not this note.
+        const target = event.target;
+        if (target instanceof (win?.Element ?? Element) && target.closest(OVERLAY_SELECTOR)) return;
         if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
@@ -124,5 +142,9 @@ export function openMarkerPopover(
         lifetime.register(() => win.cancelAnimationFrame(frame));
     }
     input.focus({ preventScroll: true });
-    return () => close(false, false);
+    return {
+        close: () => close(false, false),
+        holdsText: () => !closed && input.value.trim() !== '',
+        focus: () => input.focus({ preventScroll: true }),
+    };
 }

@@ -165,7 +165,8 @@ export class MarkerStore extends Component {
 
     /**
      * The author gives up an unsaved marker: one that can never save stops coming back at every start. It waits for a
-     * Retry already running, so that Retry can't save the marker or put it back afterwards.
+     * Retry already running: a Retry that fails can't put the marker back. One that succeeds has saved it, and the
+     * marker shows as saved.
      */
     discardFailure(marker: ManuscriptMarker): Promise<void> {
         return this.run(async () => {

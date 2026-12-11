@@ -164,7 +164,11 @@ describe('marker popover', () => {
         // Release review 2026-12-11: the reason shows once per popover, and a click on a notice passes.
         expect(outsidePointerAction('Check the key', false, true)).toBe('hold');
         expect(outsidePointerAction('Check the key', true, false)).toBe('pass');
-        const { OVERLAY_SELECTOR } = await import('./MarkerPopover');
+        const { OVERLAY_SELECTOR, mayReplacePopover } = await import('./MarkerPopover');
+        // Release review 2026-12-11: "Add marker" from a menu or command never drops a typed note.
+        expect(mayReplacePopover(undefined)).toBe(true);
+        expect(mayReplacePopover({ holdsText: () => false })).toBe(true);
+        expect(mayReplacePopover({ holdsText: () => true })).toBe(false);
         expect(OVERLAY_SELECTOR.split(', ')).toEqual(['.notice-container', '.menu', '.modal-container', '.suggestion-container']);
     });
 

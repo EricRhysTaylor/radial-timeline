@@ -98,10 +98,33 @@ function readOpenAiUsage(responseData: Record<string, unknown>): TokenUsage | nu
     };
 }
 
+/**
+ * Key the Google adapter adds beside Gemini's own response fields when a call
+ * was billed for a cache write. Gemini's `usageMetadata` has no write count,
+ * and only the adapter knows whether the request left writes on, so it records
+ * the count here: `{ cacheWriteInputTokens: number }`. Every reader of the
+ * response goes through `extractTokenUsage`, so every cost line sees it.
+ */
+export const GEMINI_BILLED_CACHE_WRITE_KEY = 'radialTimelineBilledCacheWrite';
+
+/** The response with the billed cache-write count recorded on it. */
+export function withGeminiBilledCacheWrite(responseData: unknown, cacheWriteInputTokens: number): unknown {
+    if (!responseData || typeof responseData !== 'object') return responseData;
+    return { ...responseData, [GEMINI_BILLED_CACHE_WRITE_KEY]: { cacheWriteInputTokens } };
+}
+
+function readGeminiBilledCacheWrite(responseData: Record<string, unknown>): number | undefined {
+    const recorded = responseData[GEMINI_BILLED_CACHE_WRITE_KEY];
+    if (!recorded || typeof recorded !== 'object') return undefined;
+    return readUsageNumber((recorded as Record<string, unknown>).cacheWriteInputTokens);
+}
+
 function readGeminiUsage(responseData: Record<string, unknown>): TokenUsage | null {
     const usage = responseData.usageMetadata;
     if (!usage || typeof usage !== 'object') return null;
     const usageData = usage as Record<string, unknown>;
+    // `promptTokenCount` includes these, as it includes cached reads.
+    const cacheCreationInputTokens = readGeminiBilledCacheWrite(responseData);
     const inputTokens = readUsageNumber(usageData.promptTokenCount);
     const candidatesTokenCount = readUsageNumber(usageData.candidatesTokenCount);
     const thoughtsTokenCount = readUsageNumber(usageData.thoughtsTokenCount);
@@ -116,7 +139,13 @@ function readGeminiUsage(responseData: Record<string, unknown>): TokenUsage | nu
             ? inputTokens + outputTokens
             : undefined);
     if (inputTokens === undefined && outputTokens === undefined && totalTokens === undefined && cacheReadInputTokens === undefined) return null;
-    return { inputTokens, outputTokens, totalTokens, cacheReadInputTokens };
+    return {
+        inputTokens,
+        outputTokens,
+        totalTokens,
+        cacheReadInputTokens,
+        ...(cacheCreationInputTokens !== undefined ? { cacheCreationInputTokens } : {})
+    };
 }
 
 export function extractTokenUsage(provider: string | null | undefined, responseData: unknown): TokenUsage | null {

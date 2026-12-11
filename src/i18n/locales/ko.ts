@@ -4469,7 +4469,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             cacheArmedTooltip: '이번 실행에서 새 캐시 리소스가 생성되어 준비되었습니다. 같은 접두사로 실행하는 다음 실행에서 재사용할 수 있습니다. 이번 실행은 이전 캐시를 재사용하지 않았습니다.',
             cacheReusedPayloadTooltip: '제공자 페이로드에 재사용된 캐시 입력 토큰 {{tokens}}개(입력의 {{pct}}%)가 보고되었습니다.',
             cacheCreated: '캐시 생성됨',
-            cacheCreatedTooltip: '제공자 페이로드에 {{tokens}}토큰의 캐시 쓰기(Anthropic cache_creation)가 보고되었습니다. 같은 접두사로 실행하는 후속 실행에서 재사용할 수 있습니다.',
             noCacheReuse: '캐시 재사용 없음',
             noCacheReuseTooltip: '제공자 응답에 따르면 이번 실행에서 캐시가 재사용되지 않았습니다 (캐시된 입력 토큰 = 0).',
             lastRunCost: '마지막 실행 비용 · {{cost}}',

@@ -249,6 +249,43 @@ describe('buildUsageCostBreakdown', () => {
         expect(lines.some(line => line.startsWith('- Cache storage'))).toBe(false);
     });
 
+    it('estimates and prices a Gemini 4 Inquiry run with its cache write, from 2027-01-12', () => {
+        // Pride and Prejudice on Gemini 4 Carbon: 170,302 input, 14,751 output.
+        // The whole prompt is written at $5/M: $0.8515 + $0.2950 output.
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date('2027-01-12T08:00:00Z'));
+            const paid = formatUsageCostBreakdownLines('google', 'gemini-4-carbon', {
+                inputTokens: 170_302,
+                outputTokens: 14_751,
+                cacheCreationInputTokens: 170_302
+            }, { executionInputTokens: 170_302, expectedOutputTokens: 14_751, expectedPasses: 1 });
+            expect(paid).toContain('- Cache write: ~170,302 tokens');
+            expect(paid).toContain('- Estimated fresh: $1.15');
+            expect(paid).toContain('- Actual usage cost: $1.15');
+
+            // A combined Omnibus call sends cache writes off: no write in its
+            // usage, so no write in its estimate either.
+            const writesOff = formatUsageCostBreakdownLines('google', 'gemini-4-carbon', {
+                inputTokens: 170_302,
+                outputTokens: 14_751
+            }, { executionInputTokens: 170_302, expectedOutputTokens: 14_751, expectedPasses: 1 });
+            expect(writesOff).toContain('- Estimated fresh: $0.976');
+            expect(writesOff).toContain('- Actual usage cost: $0.976');
+
+            vi.setSystemTime(new Date('2027-01-11T12:00:00Z'));
+            const free = formatUsageCostBreakdownLines('google', 'gemini-4-carbon', {
+                inputTokens: 170_302,
+                outputTokens: 14_751
+            }, { executionInputTokens: 170_302, expectedOutputTokens: 14_751, expectedPasses: 1 });
+            expect(free).toContain('- Cache write: unavailable');
+            expect(free).toContain('- Estimated fresh: $0.976');
+            expect(free).toContain('- Actual usage cost: $0.976');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('omits cost accuracy when actual cost is unavailable', () => {
         const lines = formatUsageCostBreakdownLines('anthropic', 'claude-opus-5', {
             outputTokens: 10_000

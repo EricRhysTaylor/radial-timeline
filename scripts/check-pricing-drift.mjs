@@ -323,6 +323,15 @@ function applyDrifts(pricing, drifts) {
         if (drift.provider === 'openai' && drift.field === 'inputPer1M' && isFiniteNonNeg(entry.cacheWritePer1M)) {
             entry.cacheWritePer1M = round4(drift.to * 1.25);
         }
+        // Gemini 4 bills cache writes at 1.25× input from a date; the dated
+        // rate follows the input price it is a multiple of.
+        if (drift.provider === 'google' && drift.field === 'inputPer1M' && Array.isArray(entry.scheduled)) {
+            for (const change of entry.scheduled) {
+                if (isFiniteNonNeg(change.cacheWritePer1M) && !isFiniteNonNeg(change.inputPer1M)) {
+                    change.cacheWritePer1M = round4(drift.to * 1.25);
+                }
+            }
+        }
     }
     return applied;
 }

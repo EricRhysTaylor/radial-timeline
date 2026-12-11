@@ -2,16 +2,24 @@ import type RadialTimelinePlugin from '../../main';
 import { callGeminiApi } from '../../api/geminiApi';
 import { getOrCreateGeminiCache } from '../../api/geminiCacheManager';
 import { classifyProviderError } from '../../api/providerErrors';
-import { extractTokenUsage } from '../usage/providerUsage';
+import { extractTokenUsage, withGeminiBilledCacheWrite } from '../usage/providerUsage';
+import { getActivePricingTable, resolveProviderModelPricing } from '../cost/providerPricing';
 import { getCredential } from '../credentials/credentials';
 import { splitAtCacheBreak } from '../prompts/composeEnvelope';
-import { modelSupportsExplicitCache } from '../registry/modelRequestProfiles';
+import { modelSupportsCacheWriteOptOut, modelSupportsExplicitCache } from '../registry/modelRequestProfiles';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import { normalizeGeminiCacheTtlSeconds } from '../settings/cacheWindows';
 import { validateAiSettings } from '../settings/validateAiSettings';
 import type { AIProvider, Capability, GenerateJsonRequest, GenerateTextRequest, ProviderExecutionResult } from '../types';
 
 const CAPS: Capability[] = ['longContext', 'jsonStrict', 'reasoningStrong', 'highOutputCap', 'streaming'];
+
+/**
+ * The shortest prompt Gemini 4 caches implicitly (Google's caching guide,
+ * read 2026-12-10). A shorter prompt is never written to the cache, so it is
+ * never billed as a write.
+ */
+export const GEMINI_IMPLICIT_CACHE_MIN_TOKENS = 4096;
 
 export class GoogleProvider implements AIProvider {
     id = 'google' as const;
@@ -111,24 +119,80 @@ export class GoogleProvider implements AIProvider {
     }
 
     /**
+     * True while the model's price row has a cache-write rate in force
+     * (Gemini 4: from 2027-01-12, see pricing.json `scheduled`). The one test
+     * for both sending the opt-out and counting a billed write, so requests
+     * and cost lines change at the same moment and not before.
+     */
+    private cacheWritesAreBilled(modelId: string, inputTokens: number): boolean {
+        // Price rows are keyed by the bare id, as callGeminiApi sends it.
+        const pricedModelId = modelId.startsWith('models/') ? modelId.slice(7) : modelId;
+        // A model with no price row has no rate to read.
+        if (!getActivePricingTable().google?.[pricedModelId]) return false;
+        return typeof resolveProviderModelPricing('google', pricedModelId, inputTokens).cacheWritePer1M === 'number';
+    }
+
+    /**
+     * What this call was billed for writing to Gemini's implicit cache, added
+     * to the response so every cost line counts it. Gemini reports no write
+     * count, so the adapter works it out, and only when all of these hold:
+     *   - the request left cache writes on (no cacheControl OFF, no
+     *     cachedContents resource);
+     *   - the prompt is long enough to be cached at all;
+     *   - the model's price row has a cache-write rate in force right now
+     *     (Gemini 4: from 2027-01-12, see pricing.json `scheduled`).
+     * Google bills every token it writes, and a cached read is not written
+     * again, so the write is the prompt less what was read from the cache.
+     * A prompt under the cache minimum, or one read whole from the cache,
+     * wrote nothing, and that zero is recorded too: Gemini leaves
+     * `cachedContentTokenCount` out of a reply that read nothing (live check,
+     * 2026-12-10), so without it such a pass carries no cache counter at all,
+     * and a multi-pass Inquiry run then drops the write count of its other
+     * passes (InquiryRunnerService.finalizeUsageAccumulator).
+     * Decided when the call is made: a run from before the date keeps its
+     * plain input price however late its cost is shown.
+     */
+    private recordBilledCacheWrite(modelId: string, responseData: unknown, cacheWritesOn: boolean): unknown {
+        if (!cacheWritesOn) return responseData;
+        const usage = extractTokenUsage('google', responseData);
+        const inputTokens = usage?.inputTokens;
+        if (typeof inputTokens !== 'number') return responseData;
+        if (!this.cacheWritesAreBilled(modelId, inputTokens)) return responseData;
+        const readTokens = usage?.cacheReadInputTokens ?? 0; // SAFE: an absent counter means no cached read
+        const writtenTokens = inputTokens < GEMINI_IMPLICIT_CACHE_MIN_TOKENS
+            ? 0
+            : Math.max(0, inputTokens - readTokens);
+        return withGeminiBilledCacheWrite(responseData, writtenTokens);
+    }
+
+    /**
      * Split the composed prompt at the cache break and, when caching applies,
      * get or create the Gemini cached-content resource for the stable prefix.
      * The delimiter never reaches the model: an uncached call (citations on,
      * prefix below the model's cache minimum) sends stable + volatile joined.
+     *
+     * `disableCacheWrite` is set for a prompt nothing will repeat (no cache
+     * break, or the caller bypassed reuse) on a model that accepts the
+     * opt-out, once the write is billed (Gemini 4: 1.25× input from
+     * 2027-01-12): it would be paid for and never read back. While writes
+     * are free the request goes out as it always has.
      */
     private async prepareCachedPrompt(
         req: GenerateTextRequest,
         apiKey: string,
         ttlSetting: number | undefined
     ): Promise<
-        | { userPrompt: string; cachedContentName?: string; cacheStatus?: ProviderExecutionResult['cacheStatus']; cacheExpiresAt?: number; implicitCache?: boolean }
+        | { userPrompt: string; cachedContentName?: string; cacheStatus?: ProviderExecutionResult['cacheStatus']; cacheExpiresAt?: number; implicitCache?: boolean; disableCacheWrite?: boolean }
         | { failure: ProviderExecutionResult }
     > {
+        const oneOff = modelSupportsCacheWriteOptOut('google', req.modelId) && this.cacheWritesAreBilled(req.modelId, 0)
+            ? { disableCacheWrite: true }
+            : {};
         const split = splitAtCacheBreak(req.userPrompt);
-        if (!split) return { userPrompt: req.userPrompt };
+        if (!split) return { userPrompt: req.userPrompt, ...oneOff };
         const uncachedPrompt = split.volatile ? `${split.stable}\n\n${split.volatile}` : split.stable;
         if (req.citationsEnabled || req.bypassProviderReuse || !split.stable) {
-            return { userPrompt: uncachedPrompt };
+            return { userPrompt: uncachedPrompt, ...oneOff };
         }
         // No cachedContents on this model: the stable prefix leads the
         // prompt, so the provider's implicit cache can match it across runs.
@@ -163,7 +227,7 @@ export class GoogleProvider implements AIProvider {
         const aiSettings = validateAiSettings(this.plugin.settings.aiSettings ?? buildDefaultAiSettings()).value;
         const prepared = await this.prepareCachedPrompt(req, apiKey, aiSettings.cacheWindows?.googleTtlSeconds);
         if ('failure' in prepared) return prepared.failure;
-        const { userPrompt, cachedContentName, cacheStatus, cacheExpiresAt, implicitCache } = prepared;
+        const { userPrompt, cachedContentName, cacheStatus, cacheExpiresAt, implicitCache, disableCacheWrite } = prepared;
         const result = await callGeminiApi(
             apiKey,
             req.modelId,
@@ -176,14 +240,16 @@ export class GoogleProvider implements AIProvider {
             req.topP,
             req.citationsEnabled,
             true,
-            req.requestControl
+            req.requestControl,
+            disableCacheWrite
         );
         const classification = classifyProviderError(result);
         const cacheResult = this.deriveCacheResult(result.responseData, cachedContentName, cacheStatus, implicitCache === true);
+        const responseData = this.recordBilledCacheWrite(req.modelId, result.responseData, !disableCacheWrite && !cachedContentName);
         return {
             success: result.success,
             content: result.content,
-            responseData: result.responseData,
+            responseData,
             retryCount: result.retryCount,
             requestPayload: result.requestPayload,
             diagnostics: { httpStatus: result.status, requestId: result.requestId },
@@ -205,7 +271,7 @@ export class GoogleProvider implements AIProvider {
         const aiSettings = validateAiSettings(this.plugin.settings.aiSettings ?? buildDefaultAiSettings()).value;
         const prepared = await this.prepareCachedPrompt(req, apiKey, aiSettings.cacheWindows?.googleTtlSeconds);
         if ('failure' in prepared) return prepared.failure;
-        const { userPrompt, cachedContentName, cacheStatus, cacheExpiresAt, implicitCache } = prepared;
+        const { userPrompt, cachedContentName, cacheStatus, cacheExpiresAt, implicitCache, disableCacheWrite } = prepared;
         const result = await callGeminiApi(
             apiKey,
             req.modelId,
@@ -218,14 +284,16 @@ export class GoogleProvider implements AIProvider {
             req.topP,
             req.citationsEnabled,
             true,
-            req.requestControl
+            req.requestControl,
+            disableCacheWrite
         );
         const classification = classifyProviderError(result);
         const cacheResult = this.deriveCacheResult(result.responseData, cachedContentName, cacheStatus, implicitCache === true);
+        const responseData = this.recordBilledCacheWrite(req.modelId, result.responseData, !disableCacheWrite && !cachedContentName);
         return {
             success: result.success,
             content: result.content,
-            responseData: result.responseData,
+            responseData,
             retryCount: result.retryCount,
             requestPayload: result.requestPayload,
             diagnostics: { httpStatus: result.status, requestId: result.requestId },

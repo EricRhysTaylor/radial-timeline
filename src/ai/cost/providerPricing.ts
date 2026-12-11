@@ -12,6 +12,25 @@ export interface PromoPricing {
     standardCacheStoragePer1MPerHour?: number;
 }
 
+/**
+ * A price change the provider has announced for a date. From `effectiveFrom`
+ * on, the rates named here replace the row's own; before it they do nothing.
+ * The table can carry the change ahead of time, so the plugin switches on the
+ * day without a new release or a new table (Gemini 4 cache writes become paid
+ * on 2027-01-12).
+ */
+export interface ScheduledPricingChange {
+    /** ISO 8601 instant the rates start to apply. */
+    effectiveFrom: string;
+    inputPer1M?: number;
+    outputPer1M?: number;
+    cacheWrite5mPer1M?: number;
+    cacheWrite1hPer1M?: number;
+    cacheWritePer1M?: number;
+    cacheReadPer1M?: number;
+    cacheStoragePer1MPerHour?: number;
+}
+
 export interface ProviderModelPricing {
     inputPer1M: number;
     outputPer1M: number;
@@ -43,6 +62,8 @@ export interface ProviderModelPricing {
         cacheStoragePer1MPerHour?: number;
     };
     promo?: PromoPricing;
+    /** Dated changes to this row's rates. A row with a long-context tier or a promo carries none. */
+    scheduled?: ScheduledPricingChange[];
 }
 
 export type ProviderPricingTable = Partial<Record<AIProviderId, Record<string, ProviderModelPricing>>>;
@@ -101,16 +122,6 @@ interface RawPricingEntry {
     [rate: string]: unknown;
 }
 
-function isValidPricingEntry(value: unknown): value is RawPricingEntry {
-    if (!value || typeof value !== 'object') return false;
-    const v = value as Record<string, unknown>;
-    if (typeof v.provider !== 'string' || !VALID_PROVIDERS.has(v.provider)) return false;
-    if (typeof v.modelId !== 'string' || !v.modelId.trim()) return false;
-    if (!isFinitePositiveOrZero(v.inputPer1M)) return false;
-    if (!isFinitePositiveOrZero(v.outputPer1M)) return false;
-    return true;
-}
-
 const OPTIONAL_RATES = [
     'cacheWrite5mPer1M',
     'cacheWrite1hPer1M',
@@ -118,6 +129,41 @@ const OPTIONAL_RATES = [
     'cacheReadPer1M',
     'cacheStoragePer1MPerHour'
 ] as const;
+
+/** Every rate a dated change may set. */
+const SCHEDULED_RATES = ['inputPer1M', 'outputPer1M', ...OPTIONAL_RATES] as const;
+
+/**
+ * A dated change must name a real date and at least one rate, and every rate
+ * it names must be a price. A malformed one rejects the whole row: a price
+ * that silently never starts is worse than a row that fails to load.
+ */
+function isValidScheduledChange(value: unknown): value is ScheduledPricingChange {
+    if (!value || typeof value !== 'object') return false;
+    const v = value as Record<string, unknown>;
+    if (typeof v.effectiveFrom !== 'string' || !Number.isFinite(Date.parse(v.effectiveFrom))) return false;
+    const named = SCHEDULED_RATES.filter(rate => v[rate] !== undefined);
+    return named.length > 0 && named.every(rate => isFinitePositiveOrZero(v[rate]));
+}
+
+function isValidPricingEntry(value: unknown): value is RawPricingEntry {
+    if (!value || typeof value !== 'object') return false;
+    const v = value as Record<string, unknown>;
+    if (typeof v.provider !== 'string' || !VALID_PROVIDERS.has(v.provider)) return false;
+    if (typeof v.modelId !== 'string' || !v.modelId.trim()) return false;
+    if (!isFinitePositiveOrZero(v.inputPer1M)) return false;
+    if (!isFinitePositiveOrZero(v.outputPer1M)) return false;
+    if (v.scheduled !== undefined) {
+        if (!Array.isArray(v.scheduled) || !v.scheduled.every(isValidScheduledChange)) return false;
+        // The long-context tier has its own rates, which a dated change to the
+        // row does not reach. Refuse the pairing rather than price the tier wrong.
+        if (v.longContext !== undefined) return false;
+        // An expired promo replaces the row's input, output and cache-read
+        // rates with its standard ones, which would undo a dated change to them.
+        if (v.promo !== undefined) return false;
+    }
+    return true;
+}
 
 function pickOptionalRates(source: Record<string, unknown>): Partial<Record<typeof OPTIONAL_RATES[number], number>> {
     const rates: Partial<Record<typeof OPTIONAL_RATES[number], number>> = {};
@@ -144,7 +190,37 @@ function toModelPricing(entry: RawPricingEntry): ProviderModelPricing {
         };
     }
     if (isValidPromo(entry.promo)) pricing.promo = entry.promo;
+    if (Array.isArray(entry.scheduled)) {
+        pricing.scheduled = (entry.scheduled as ScheduledPricingChange[]).map(change => {
+            const picked: ScheduledPricingChange = { effectiveFrom: change.effectiveFrom };
+            for (const rate of SCHEDULED_RATES) {
+                const value = change[rate];
+                if (isFinitePositiveOrZero(value)) picked[rate] = value;
+            }
+            return picked;
+        });
+    }
     return pricing;
+}
+
+/**
+ * The row as it stands at `nowMs`: every dated change that has started is
+ * applied, earliest first, so a later change wins over an earlier one.
+ */
+function applyScheduledChanges(pricing: ProviderModelPricing, nowMs: number): ProviderModelPricing {
+    if (!pricing.scheduled?.length) return pricing;
+    const started = pricing.scheduled
+        .filter(change => Date.parse(change.effectiveFrom) <= nowMs)
+        .sort((a, b) => Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom));
+    if (!started.length) return pricing;
+    const current: ProviderModelPricing = { ...pricing };
+    for (const change of started) {
+        for (const rate of SCHEDULED_RATES) {
+            const value = change[rate];
+            if (value !== undefined) current[rate] = value;
+        }
+    }
+    return current;
 }
 
 /**
@@ -323,7 +399,7 @@ export function resolveProviderModelPricing(
     modelId: string,
     totalInputTokens: number
 ): ResolvedProviderModelPricing {
-    const pricing = getProviderPricing(provider, modelId);
+    const pricing = applyScheduledChanges(getProviderPricing(provider, modelId), Date.now());
     const normalizedInputTokens = Number.isFinite(totalInputTokens)
         ? Math.max(0, Math.floor(totalInputTokens))
         : 0;

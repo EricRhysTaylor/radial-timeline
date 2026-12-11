@@ -166,6 +166,10 @@ export async function buildCostComparisonRows(models: CostComparisonModel[], dep
                 // Anthropic Inquiry runs always request the 1h cache; pricing
                 // the priming pass at the 5m rate would under-estimate by a third.
                 ...(model.provider === 'anthropic' ? { cacheWriteTtl: ANTHROPIC_REQUESTED_CACHE_TTL } : {}),
+                // An Inquiry question on Gemini leaves implicit cache writes
+                // on, and Gemini 4 bills the whole prompt as a write from
+                // 2027-01-12.
+                ...(model.provider === 'google' ? { cacheWriteShare: 1 } : {}),
                 cacheReuseRatio: activeCacheReuseRatio !== null ? activeCacheReuseRatio : 0
             }
         );

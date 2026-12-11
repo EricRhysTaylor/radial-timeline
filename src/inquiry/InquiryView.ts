@@ -10479,8 +10479,11 @@ export class InquiryView extends ItemView {
                 snapshot.estimate.expectedPassCount,
                 // Inquiry on Anthropic always primes a 1h cache; pass the
                 // matching write rate so the priming pass isn't priced as 5m.
+                // Inquiry on Gemini leaves implicit cache writes on, and
+                // Gemini 4 bills the whole prompt as a write from 2027-01-12.
                 {
                     ...(engine.provider === 'anthropic' ? { cacheWriteTtl: ANTHROPIC_REQUESTED_CACHE_TTL } : {}),
+                    ...(engine.provider === 'google' ? { cacheWriteShare: 1 } : {}),
                     cacheReuseRatio
                 }
             );

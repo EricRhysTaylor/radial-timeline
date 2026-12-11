@@ -4469,7 +4469,6 @@ export const de: DeepPartial<TranslationKeys> = {
             cacheArmedTooltip: 'Diese Ausführung hat eine neue Cache-Ressource erstellt und vorbereitet. Die nächste Ausführung mit demselben Präfix kann sie wiederverwenden. Diese Ausführung hat KEINEN früheren Cache wiederverwendet.',
             cacheReusedPayloadTooltip: 'Die Anbieter-Antwort meldete {{tokens}} wiederverwendete gecachte Eingabe-Tokens ({{pct}} % der Eingabe).',
             cacheCreated: 'Cache erstellt',
-            cacheCreatedTooltip: 'Die Anbieter-Antwort meldete einen Cache-Schreibvorgang von {{tokens}} Tokens (Anthropic cache_creation). Eine nachfolgende Ausführung mit demselben Präfix kann ihn wiederverwenden.',
             noCacheReuse: 'Keine Cache-Wiederverwendung',
             noCacheReuseTooltip: 'Die Anbieter-Antwort meldete für diese Ausführung keine Cache-Wiederverwendung (gecachte Eingabe-Tokens = 0).',
             lastRunCost: 'Kosten der letzten Ausführung · {{cost}}',

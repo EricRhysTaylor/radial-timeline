@@ -192,6 +192,12 @@ export interface LogCostEstimateInput {
     cacheReuseRatio?: number;
 }
 
+/** True when a Gemini run's usage shows a cache write or a cache read. */
+function geminiRunUsedCache(usage: TokenUsage | null | undefined): boolean {
+    return (typeof usage?.cacheCreationInputTokens === 'number' && usage.cacheCreationInputTokens > 0)
+        || (typeof usage?.cacheReadInputTokens === 'number' && usage.cacheReadInputTokens > 0);
+}
+
 function formatDeltaPercent(estimated: number, actual: number): string {
     if (!Number.isFinite(estimated) || !Number.isFinite(actual) || actual === 0) return 'unavailable';
     const deltaPct = ((estimated - actual) / actual) * 100;
@@ -226,7 +232,13 @@ export function formatUsageCostBreakdownLines(
                     cacheReuseRatio: estimateInput.cacheReuseRatio,
                     // Match the priming-pass TTL the run actually requested
                     // (Anthropic Inquiry runs always use 1h).
-                    ...(pricingProvider === 'anthropic' ? { cacheWriteTtl: ANTHROPIC_REQUESTED_CACHE_TTL } : {})
+                    ...(pricingProvider === 'anthropic' ? { cacheWriteTtl: ANTHROPIC_REQUESTED_CACHE_TTL } : {}),
+                    // Gemini 4 bills the whole prompt as a cache write from
+                    // 2027-01-12 when the request left writes on, and none
+                    // of it when the request turned them off (a combined
+                    // Omnibus call) or was under the cache minimum. The
+                    // run's own usage says which.
+                    ...(pricingProvider === 'google' ? { cacheWriteShare: geminiRunUsedCache(usage) ? 1 : 0 } : {})
                 }
             );
         } catch {

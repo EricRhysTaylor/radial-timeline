@@ -4476,7 +4476,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "cacheArmedTooltip": "Une nouvelle ressource de cache a été créée et armée par cette exécution. La prochaine exécution sur le même préfixe peut la réutiliser. Cette exécution n'a pas réutilisé un cache antérieur.",
             "cacheReusedPayloadTooltip": "La charge utile du fournisseur a signalé des jetons d'entrée mis en cache {{tokens}} réutilisés ({{pct}} % de l'entrée).",
             "cacheCreated": "Cache créé",
-            "cacheCreatedTooltip": "La charge utile du fournisseur a signalé une écriture de cache des jetons {{tokens}} (Anthropic cache_creation). Une exécution ultérieure sur le même préfixe peut le réutiliser.",
             "noCacheReuse": "Pas de réutilisation du cache",
             "noCacheReuseTooltip": "La réponse du fournisseur n'a signalé aucune réutilisation du cache pour cette exécution (tokens d'entrée mis en cache = 0).",
             "lastRunCost": "Coût de la dernière exécution · {{cost}}",

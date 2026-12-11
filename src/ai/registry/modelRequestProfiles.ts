@@ -29,6 +29,8 @@ export interface ModelRequestProfile {
     thinkingDefaultsOn?: boolean;
     /** Explicit cached-content resources (Gemini cachedContents); false means implicit caching only. */
     supportsExplicitCache?: boolean;
+    /** The request may carry `cacheControl: { mode: 'OFF' }` to stop a billed implicit cache write. */
+    supportsCacheWriteOptOut?: boolean;
 }
 
 const PROVIDER_DEFAULTS: Record<Exclude<AIProviderId, 'none'>, ModelRequestProfile> = {
@@ -92,6 +94,7 @@ function constraintsToProfileOverride(constraints: ModelInfo['constraints']): Pa
     if (constraints.thinkingAlwaysOn !== undefined) override.thinkingAlwaysOn = constraints.thinkingAlwaysOn;
     if (constraints.thinkingDefaultsOn !== undefined) override.thinkingDefaultsOn = constraints.thinkingDefaultsOn;
     if (constraints.supportsExplicitCache !== undefined) override.supportsExplicitCache = constraints.supportsExplicitCache;
+    if (constraints.supportsCacheWriteOptOut !== undefined) override.supportsCacheWriteOptOut = constraints.supportsCacheWriteOptOut;
     return override;
 }
 
@@ -192,4 +195,17 @@ export function modelSupportsExplicitCache(
     modelId?: string
 ): boolean {
     return getModelRequestProfile(provider, modelId).supportsExplicitCache !== false;
+}
+
+/**
+ * Whether a request to this model may carry `cacheControl: { mode: 'OFF' }`.
+ * True on the Gemini 4 models, which bill an implicit cache write at 1.25×
+ * input from 2027-01-12; a request nothing will repeat turns the write off.
+ * Declared per-model via ModelInfo.constraints.supportsCacheWriteOptOut.
+ */
+export function modelSupportsCacheWriteOptOut(
+    provider: Exclude<AIProviderId, 'none'>,
+    modelId?: string
+): boolean {
+    return getModelRequestProfile(provider, modelId).supportsCacheWriteOptOut === true;
 }

@@ -4470,7 +4470,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             cacheArmedTooltip: 'この実行で新しいキャッシュリソースが作成され、準備されました。同じプレフィックスでの次の実行で再利用できます。この実行では以前のキャッシュは再利用されていません。',
             cacheReusedPayloadTooltip: 'プロバイダーのペイロードでは、キャッシュされた入力トークン {{tokens}} が再利用されたと報告されました（入力の {{pct}}%）。',
             cacheCreated: 'キャッシュ作成',
-            cacheCreatedTooltip: 'プロバイダーのペイロードで、{{tokens}} トークンのキャッシュ書き込み（Anthropic cache_creation）が報告されました。同じプレフィックスでの以降の実行で再利用できます。',
             noCacheReuse: 'キャッシュ再利用なし',
             noCacheReuseTooltip: 'プロバイダーの応答では、この実行でのキャッシュ再利用はありませんでした（キャッシュされた入力トークン = 0）。',
             lastRunCost: '前回の実行コスト · {{cost}}',

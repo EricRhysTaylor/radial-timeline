@@ -4477,7 +4477,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "cacheArmedTooltip": "Một tài nguyên bộ nhớ cache mới đã được tạo và trang bị bởi lần chạy này. Lần chạy tiếp theo trên cùng một tiền tố có thể sử dụng lại nó. Lần chạy này không sử dụng lại bộ nhớ cache trước đó.",
             "cacheReusedPayloadTooltip": "Tải trọng của nhà cung cấp đã báo cáo các mã thông báo đầu vào được lưu trong bộ nhớ cache của {{tokens}} ({{pct}}% đầu vào).",
             "cacheCreated": "bộ nhớ cache được tạo",
-            "cacheCreatedTooltip": "Payload của nhà cung cấp đã báo cáo việc ghi bộ nhớ cache của mã thông báo {{tokens}} (Anthropic cache_creation). Một lần chạy tiếp theo trên cùng một tiền tố có thể sử dụng lại nó.",
             "noCacheReuse": "Không sử dụng lại bộ nhớ cache",
             "noCacheReuseTooltip": "Phản hồi của nhà cung cấp báo cáo không sử dụng lại bộ nhớ cache cho lần chạy này (mã thông báo đầu vào được lưu trong bộ nhớ cache = 0).",
             "lastRunCost": "Chi phí chạy cuối cùng · {{cost}}",

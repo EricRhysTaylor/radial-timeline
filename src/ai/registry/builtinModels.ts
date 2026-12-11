@@ -415,6 +415,13 @@ export const BUILTIN_MODELS: ModelInfo[] = [
         // No releasedAt: Gemini 4 Hydrogen stays the Google latest-stable
         // default (the depth lane is an explicit pick, as 3.1 Pro was).
         // Standard pricing since 2026-12-01 (the launch price ended); see pricing.json.
+        // From 2027-01-12 Google bills a write to the implicit cache at 1.25×
+        // input on every Gemini 4 model (Google AI Studio notice, 2026-12-10).
+        // A request may opt out with cacheControl: { mode: 'OFF' }. The live
+        // API accepted it on 2026-12-10 (`npm run smoke-model`: PASS, HTTP
+        // 200, on Carbon and Hydrogen; an unknown mode returns 400).
+        // supportsCacheWriteOptOut lets the adapter send it on requests
+        // nothing will repeat.
         provider: 'google',
         id: 'gemini-4-carbon',
         alias: 'gemini-4-carbon',
@@ -430,7 +437,8 @@ export const BUILTIN_MODELS: ModelInfo[] = [
             cacheVsCitationsExclusive: true,
             supportsTemperature: false,
             supportsTopP: false,
-            supportsExplicitCache: false
+            supportsExplicitCache: false,
+            supportsCacheWriteOptOut: true
         }
     },
     {
@@ -470,6 +478,8 @@ export const BUILTIN_MODELS: ModelInfo[] = [
         // 200-word target. Pride & Prejudice, 2026-11-19: PASS 7/7, $0.81,
         // Summaries 238 and 247 words (docs/audits/feature-certification/
         // gemini-4-hydrogen.md).
+        // Paid cache writes from 2027-01-12 and the cacheControl opt-out: as
+        // for Carbon above.
         provider: 'google',
         id: 'gemini-4-hydrogen',
         alias: 'gemini-4-hydrogen',
@@ -486,7 +496,8 @@ export const BUILTIN_MODELS: ModelInfo[] = [
             cacheVsCitationsExclusive: true,
             supportsTemperature: false,
             supportsTopP: false,
-            supportsExplicitCache: false
+            supportsExplicitCache: false,
+            supportsCacheWriteOptOut: true
         }
     },
     {

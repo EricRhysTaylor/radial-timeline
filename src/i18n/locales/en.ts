@@ -4963,7 +4963,7 @@ export const en = {
             cacheArmedTooltip: 'A new cache resource was created and armed by this run. The next run on the same prefix can reuse it. This run did NOT reuse a prior cache.',
             cacheReusedPayloadTooltip: 'Provider payload reported {{tokens}} cached input tokens reused ({{pct}}% of input).',
             cacheCreated: 'Cache created',
-            cacheCreatedTooltip: 'Provider payload reported a cache write of {{tokens}} tokens (Anthropic cache_creation). A subsequent run on the same prefix can reuse it.',
+            cacheCreatedTooltip: 'This run wrote {{tokens}} tokens to the provider\'s cache. A later run on the same prefix can reuse them.',
             noCacheReuse: 'No cache reuse',
             noCacheReuseTooltip: 'The provider response reported no cache reuse for this run (cached input tokens = 0).',
             lastRunCost: 'Last run cost · {{cost}}',

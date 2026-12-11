@@ -4471,7 +4471,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             cacheArmedTooltip: '本次运行创建并启用了新的缓存资源。下一次基于相同前缀的运行可以复用它。本次运行并未复用先前的缓存。',
             cacheReusedPayloadTooltip: '提供商负载报告复用了 {{tokens}} 个缓存输入 token（占输入的 {{pct}}%）。',
             cacheCreated: '已创建缓存',
-            cacheCreatedTooltip: '提供商负载报告写入了 {{tokens}} 个 token 的缓存（Anthropic cache_creation）。之后基于相同前缀的运行可以复用它。',
             noCacheReuse: '未复用缓存',
             noCacheReuseTooltip: '提供商响应报告本次运行未复用缓存（缓存输入 token = 0）。',
             lastRunCost: '上次运行费用 · {{cost}}',

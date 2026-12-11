@@ -43,6 +43,14 @@ export interface EstimateCorpusCostOptions {
      * pass '1h' to match ANTHROPIC_REQUESTED_CACHE_TTL.
      */
     cacheWriteTtl?: AnthropicCacheTtl;
+    /**
+     * 0-1 fraction of input a FRESH run writes to the provider cache. Defaults
+     * to `cacheReuseRatio` (a fresh run writes what a repeat would read). Pass
+     * 1 where the provider writes the whole prompt whether or not anything
+     * reads it back: Gemini 4's implicit cache, billed at the write rate from
+     * 2027-01-12. Has no effect on a model without a write rate.
+     */
+    cacheWriteShare?: number;
 }
 
 const TOKENS_PER_MILLION = 1_000_000;
@@ -66,9 +74,10 @@ function clampCacheReuseRatio(value: number | undefined): number | undefined {
 
 /**
  * Providers that bill cache writes at their own rate (Anthropic per TTL,
- * OpenAI GPT-5.6+ at one rate). Providers without an explicit write rate
- * (Gemini) bill the priming pass at the ordinary input rate — that is their
- * pricing, not a substitution.
+ * OpenAI GPT-5.6+ at one rate, Gemini 4 at one rate from 2027-01-12). A
+ * model without an explicit write rate (Gemini 4 before that date) bills the
+ * priming pass at the ordinary input rate — that is its pricing, not a
+ * substitution.
  */
 function hasExplicitCacheWritePricing(pricing: ResolvedProviderModelPricing): boolean {
     return isRate(pricing.cacheWrite5mPer1M) || isRate(pricing.cacheWrite1hPer1M) || isRate(pricing.cacheWritePer1M);
@@ -127,6 +136,7 @@ function buildEstimatedInputCostUSD(params: {
     cacheReuseRatio: number;
     scenario: 'fresh' | 'cached';
     cacheWriteTtl: AnthropicCacheTtl;
+    cacheWriteShare: number;
 }): number | undefined {
     const pricing = resolveProviderModelPricing(params.provider, params.modelId, params.inputTokens);
     const reusedInputTokens = Math.max(0, Math.floor(params.inputTokens * params.cacheReuseRatio));
@@ -136,13 +146,28 @@ function buildEstimatedInputCostUSD(params: {
 
     let scenarioInputCostUSD: number | undefined;
     if (params.scenario === 'cached' && isRate(cacheReadRate)) {
-        scenarioInputCostUSD = toUsd(uncachedInputTokens, pricing.inputPer1M) + toUsd(reusedInputTokens, cacheReadRate);
+        // What a repeat does not read, it may still write: Gemini 4 writes
+        // the whole prompt (cacheWriteShare 1), so the unread part bills at
+        // the write rate. With the default share (what a repeat reads) nothing
+        // is written beyond the read, and the unread part is plain input.
+        const writtenBeyondRead = Math.min(
+            uncachedInputTokens,
+            Math.max(0, Math.floor(params.inputTokens * params.cacheWriteShare) - reusedInputTokens)
+        );
+        const rewrite = writtenBeyondRead > 0
+            ? primingInputCostUSD(pricing, writtenBeyondRead, params.cacheWriteTtl)
+            : 0;
+        if (rewrite === undefined) return undefined;
+        scenarioInputCostUSD = toUsd(uncachedInputTokens - writtenBeyondRead, pricing.inputPer1M)
+            + rewrite
+            + toUsd(reusedInputTokens, cacheReadRate);
     } else if (isRate(cacheReadRate)) {
-        // Fresh run on a cache-capable model: the reused share is written to
-        // the cache this pass, at the provider's write price for the TTL.
-        const priming = primingInputCostUSD(pricing, reusedInputTokens, params.cacheWriteTtl);
+        // Fresh run on a cache-capable model: the written share goes to the
+        // cache this pass, at the provider's write price for the TTL.
+        const writtenInputTokens = Math.max(0, Math.floor(params.inputTokens * params.cacheWriteShare));
+        const priming = primingInputCostUSD(pricing, writtenInputTokens, params.cacheWriteTtl);
         if (priming === undefined) return undefined;
-        scenarioInputCostUSD = toUsd(uncachedInputTokens, pricing.inputPer1M) + priming;
+        scenarioInputCostUSD = toUsd(Math.max(0, params.inputTokens - writtenInputTokens), pricing.inputPer1M) + priming;
     } else {
         scenarioInputCostUSD = toUsd(params.inputTokens, pricing.inputPer1M);
     }
@@ -163,6 +188,8 @@ export function estimateCorpusCost(
     const passes = Math.max(1, Math.floor(expectedPasses));
     const cacheReuseRatio = resolveEstimatedCacheReuseRatio(passes, options?.cacheReuseRatio);
     const cacheWriteTtl: AnthropicCacheTtl = options?.cacheWriteTtl ?? '5m';
+    const explicitWriteShare = clampCacheReuseRatio(options?.cacheWriteShare);
+    const cacheWriteShare = explicitWriteShare !== undefined ? explicitWriteShare : cacheReuseRatio;
     const freshCostUSD = buildEstimatedInputCostUSD({
         provider,
         modelId,
@@ -171,7 +198,8 @@ export function estimateCorpusCost(
         expectedPasses: passes,
         cacheReuseRatio,
         scenario: 'fresh',
-        cacheWriteTtl
+        cacheWriteTtl,
+        cacheWriteShare
     });
     if (typeof freshCostUSD !== 'number' || !Number.isFinite(freshCostUSD)) {
         throw new Error(`Fresh cost estimate unavailable for ${provider}:${modelId}`);
@@ -184,7 +212,8 @@ export function estimateCorpusCost(
         expectedPasses: passes,
         cacheReuseRatio,
         scenario: 'cached',
-        cacheWriteTtl
+        cacheWriteTtl,
+        cacheWriteShare
     });
 
     const pricing = resolveProviderModelPricing(provider, modelId, inputTokens);

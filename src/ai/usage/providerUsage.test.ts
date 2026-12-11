@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractTokenUsage } from './providerUsage';
+import { extractTokenUsage, GEMINI_BILLED_CACHE_WRITE_KEY, withGeminiBilledCacheWrite } from './providerUsage';
 
 describe('extractTokenUsage', () => {
     it('aggregates Anthropic cache-aware input fields into full input totals', () => {
@@ -125,5 +125,42 @@ describe('extractTokenUsage', () => {
             totalTokens: 270_015,
             cacheReadInputTokens: 264_584
         });
+    });
+
+    // Gemini reports no cache-write count. The Google adapter records the
+    // billed write beside the response's own fields (Gemini 4, from 2027-01-12).
+    it('reads the Gemini cache write the adapter recorded as cache-creation usage', () => {
+        const response = {
+            usageMetadata: {
+                promptTokenCount: 170_302,
+                candidatesTokenCount: 3_000,
+                thoughtsTokenCount: 11_751,
+                totalTokenCount: 185_053
+            }
+        };
+        const recorded = withGeminiBilledCacheWrite(response, 170_302) as Record<string, unknown>;
+
+        // Gemini's own fields are untouched, and the original is not mutated.
+        expect(recorded.usageMetadata).toEqual(response.usageMetadata);
+        expect(recorded[GEMINI_BILLED_CACHE_WRITE_KEY]).toEqual({ cacheWriteInputTokens: 170_302 });
+        expect(response).not.toHaveProperty(GEMINI_BILLED_CACHE_WRITE_KEY);
+
+        expect(extractTokenUsage('google', recorded)).toEqual({
+            inputTokens: 170_302,
+            outputTokens: 14_751,
+            totalTokens: 185_053,
+            cacheReadInputTokens: undefined,
+            cacheCreationInputTokens: 170_302
+        });
+        // Nothing recorded: no creation count at all, not a zero.
+        expect(extractTokenUsage('google', response)).not.toHaveProperty('cacheCreationInputTokens');
+    });
+
+    it('ignores a malformed recorded Gemini cache write', () => {
+        const usageMetadata = { promptTokenCount: 10_000, candidatesTokenCount: 100, totalTokenCount: 10_100 };
+        for (const recorded of [null, 'all of it', { cacheWriteInputTokens: 'many' }, {}]) {
+            expect(extractTokenUsage('google', { usageMetadata, [GEMINI_BILLED_CACHE_WRITE_KEY]: recorded }))
+                .not.toHaveProperty('cacheCreationInputTokens');
+        }
     });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_MODELS } from './builtinModels';
+import { modelSupportsCacheWriteOptOut } from './modelRequestProfiles';
 import { getPickerModelsForProvider } from './releaseChannels';
 
 function byAlias(alias: string) {
@@ -134,6 +135,9 @@ describe('BUILTIN_MODELS — Google Gemini', () => {
         expect(model.constraints?.supportsTemperature).toBe(false);
         expect(model.constraints?.supportsTopP).toBe(false);
         expect(model.constraints?.supportsExplicitCache).toBe(false);
+        // A one-off request may turn the (paid from 2027-01-12) cache write off.
+        expect(model.constraints?.supportsCacheWriteOptOut).toBe(true);
+        expect(modelSupportsCacheWriteOptOut('google', 'gemini-4-carbon')).toBe(true);
         // No releasedAt, so Gemini 4 Hydrogen stays the Google latest-stable default.
         expect(model.releasedAt).toBeUndefined();
     });
@@ -152,9 +156,21 @@ describe('BUILTIN_MODELS — Google Gemini', () => {
         expect(model.constraints?.supportsTemperature).toBe(false);
         expect(model.constraints?.supportsTopP).toBe(false);
         expect(model.constraints?.supportsExplicitCache).toBe(false);
+        expect(model.constraints?.supportsCacheWriteOptOut).toBe(true);
+        expect(modelSupportsCacheWriteOptOut('google', 'models/gemini-4-hydrogen')).toBe(true);
         expect(model.releasedAt).toBe('2026-11-12');
         // Google sorts newest-first by releasedAt; Carbon is undated, so Hydrogen leads.
         expect(getPickerModelsForProvider(BUILTIN_MODELS, 'google')[0]?.alias).toBe('gemini-4-hydrogen');
+    });
+});
+
+describe('BUILTIN_MODELS — cache-write opt-out', () => {
+    it('is declared by the Gemini 4 models and no other: the API rejects the field elsewhere', () => {
+        const declaring = BUILTIN_MODELS.filter(model => model.constraints?.supportsCacheWriteOptOut === true).map(model => model.id);
+        expect(declaring.sort()).toEqual(['gemini-4-carbon', 'gemini-4-hydrogen']);
+        expect(modelSupportsCacheWriteOptOut('google', 'gemini-3.8-flash')).toBe(false);
+        expect(modelSupportsCacheWriteOptOut('anthropic', 'claude-opus-5-5')).toBe(false);
+        expect(modelSupportsCacheWriteOptOut('openai', 'gpt-6.1-sol')).toBe(false);
     });
 });
 

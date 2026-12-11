@@ -2,7 +2,7 @@ import { setTooltip, withAccessibleLabel, withTooltip } from '../../utils/domToo
 import { createLocalLlmDiscovery } from './LocalLlmDiscovery';
 import { buildLocalStatus, formatLocalLlmUiError, formatLocalTimestamp } from './aiLocalStatus';
 import { createLocalLlmModelPills, abbreviateLocalModelId, buildLocalFeatureLabels } from './AiLocalLlmModelPills';
-import { renderAiLocalLlmValidation, type LocalCheckMemory } from './AiLocalLlmValidation';
+import { localCheckSettingsKey, renderAiLocalLlmValidation, type LocalCheckMemory } from './AiLocalLlmValidation';
 import { createLocalModelRecommendations, outsideCountryFilterNote } from './AiLocalModelRecommendations';
 import { renderAiCredentialPanel, type ProviderKeyUiState } from './AiCredentialPanel';
 import { renderAiConfiguration } from './AiConfiguration';
@@ -2446,7 +2446,7 @@ export function renderAiSection(params: {
 
     let localLlmModelText: TextComponent | null = null;
     let localLlmServerDropdown: DropdownComponent | null = null;
-    const getLocalCheckSettingsKey = () => JSON.stringify(getLocalLlmSettings(ensureCanonicalAiSettings()));
+    const getLocalCheckSettingsKey = () => localCheckSettingsKey(getLocalLlmSettings(ensureCanonicalAiSettings()));
     const rememberedDiscovery = params.localCheckMemory.settingsKey === getLocalCheckSettingsKey()
         ? params.localCheckMemory.discovery
         : null;

@@ -1,5 +1,6 @@
 import { Component, Notice, Setting } from 'obsidian';
 import type { DetectedLocalServer } from '../../ai/localLlm/detection';
+import type { LocalLlmSettings } from '../../ai/types';
 import type { LocalLlmModelEntry } from '../../ai/localLlm/transport';
 import type { LocalLlmDiagnosticsReport } from '../../ai/localLlm/diagnostics';
 import { withTimeout } from '../../ai/localLlm/transport';
@@ -28,6 +29,15 @@ export interface LocalCheckMemory {
         modelError: string | null;
         lastLoadedAt: string | null;
     } | null;
+}
+
+/**
+ * The Local settings a check depends on, as one string. The Recommended list's filters (developer country, memory
+ * size) only change which models the list shows, so a click on them does not ask the server again.
+ */
+export function localCheckSettingsKey(settings: LocalLlmSettings): string {
+    const { hiddenDeveloperCountries: _countries, memoryTierGB: _memory, ...check } = settings;
+    return JSON.stringify(check);
 }
 
 export function createLocalCheckMemory(): LocalCheckMemory {

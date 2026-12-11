@@ -192,3 +192,15 @@ describe('Local LLM validation action', () => {
     });
 
 });
+
+// Code review 2026-12-08 (CR-2026-12-08): a Developer country tile or a memory size made Settings ask the Local server again.
+describe('the Local check settings key', () => {
+    it('ignores the Recommended list filters, and follows the server settings', async () => {
+        const { localCheckSettingsKey } = await import('./AiLocalLlmValidation');
+        const { DEFAULT_LOCAL_LLM_SETTINGS } = await import('../../ai/settings/aiSettings');
+        const base = localCheckSettingsKey(DEFAULT_LOCAL_LLM_SETTINGS);
+        expect(localCheckSettingsKey({ ...DEFAULT_LOCAL_LLM_SETTINGS, hiddenDeveloperCountries: ['US'], memoryTierGB: 128 })).toBe(base);
+        expect(localCheckSettingsKey({ ...DEFAULT_LOCAL_LLM_SETTINGS, baseUrl: 'http://localhost:1234/v1' })).not.toBe(base);
+        expect(localCheckSettingsKey({ ...DEFAULT_LOCAL_LLM_SETTINGS, defaultModelId: 'other-model' })).not.toBe(base);
+    });
+});

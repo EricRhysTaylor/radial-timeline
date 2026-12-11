@@ -109,9 +109,14 @@ describe('check-release-notes.mjs applies the wiki rule', () => {
         mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
         writeFileSync(path.join(repo, file), text);
     };
+    // Run from a git hook (the pre-push gates), git sets GIT_DIR and friends.
+    // Passed on, they point this test's git at the real repository: on
+    // 2026-12-10 its `git init` set core.bare = true in the plugin's own
+    // .git/config. Every child process gets the environment without them.
+    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
     const git = (...args: string[]) => execFileSync('git',
         ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args],
-        { cwd: repo, stdio: 'ignore' });
+        { cwd: repo, stdio: 'ignore', env });
     /** Run the gate with the What's new item's checked line ending in `clause`. */
     const gate = (clause: string) => {
         writeFileSync(checkedPath, [
@@ -122,7 +127,7 @@ describe('check-release-notes.mjs applies the wiki rule', () => {
             '',
         ].join('\n'));
         // HOME moves the workspace, so the one-way doors list is this test's own.
-        return spawnSync('node', [script, '1.1.0'], { cwd: repo, encoding: 'utf8', env: { ...process.env, HOME: home } });
+        return spawnSync('node', [script, '1.1.0'], { cwd: repo, encoding: 'utf8', env: { ...env, HOME: home } });
     };
 
     beforeAll(() => {

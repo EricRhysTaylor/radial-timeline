@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BUILTIN_MODELS } from '../../ai/registry/builtinModels';
 import type { ModelInfo } from '../../ai/types';
 import type { ResolvedInquiryEngine } from './inquiryModelResolver';
@@ -26,6 +26,8 @@ function buildResolvedEngine(model: ModelInfo, providerLabel?: string): Resolved
 }
 
 describe('computeInquiryAdvisoryContext', () => {
+    afterEach(() => vi.useRealTimers());
+
     it('does not surface sources_preferred recommendation while inline citations are paused', () => {
         // Inline provider-level citations are temporarily disabled across all
         // providers (see resolveCitationsEnabled). The advisor used to nudge
@@ -67,6 +69,9 @@ describe('computeInquiryAdvisoryContext', () => {
     });
 
     it('returns corpus reuse recommendation when fingerprint is reused and current engine lacks reuse', () => {
+        // Gemini 4 reuses a corpus until its cache goes off on 2027-01-12.
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2027-01-11T23:59:59Z'));
         const currentModel = getModel('llama3');
         const advisory = computeInquiryAdvisoryContext({
             scope: 'book',
@@ -84,6 +89,52 @@ describe('computeInquiryAdvisoryContext', () => {
         expect(advisory?.recommendation.reasonCode).toBe('cost_reuse_preferred');
         expect(advisory?.recommendation.provider).toBe('google');
         expect(advisory?.recommendation.options).toHaveLength(1);
+    });
+
+    it('stops recommending Gemini 4 for corpus reuse once its cache is off (2027-01-12)', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2027-01-12T00:00:00Z'));
+        const currentModel = getModel('llama3');
+        const base = {
+            scope: 'book' as const,
+            scopeLabel: 'B1',
+            resolvedEngine: buildResolvedEngine(currentModel, 'Ollama'),
+            currentModel,
+            estimatedInputTokens: 12000,
+            corpusFingerprint: 'fp-reuse-off',
+            corpusFingerprintReused: true,
+            overrideSummary: { active: false, classCount: 0, itemCount: 0, total: 0 },
+        };
+
+        for (const geminiId of ['gemini-4-carbon', 'gemini-4-hydrogen']) {
+            expect(computeInquiryAdvisoryContext({ ...base, models: [currentModel, getModel(geminiId)] })).toBeNull();
+        }
+        // A model that still reuses the corpus is recommended as before.
+        const withClaude = computeInquiryAdvisoryContext({ ...base, models: [currentModel, getModel('gemini-4-carbon'), getModel('claude-opus-5')] });
+        expect(withClaude?.recommendation.reasonCode).toBe('cost_reuse_preferred');
+        expect(withClaude?.recommendation.options.map(option => option.provider)).toEqual(['anthropic']);
+    });
+
+    it('points an author on Gemini 4 to a model that reuses the corpus once its cache is off', () => {
+        const currentModel = getModel('gemini-4-carbon');
+        const input = {
+            scope: 'book' as const,
+            scopeLabel: 'B1',
+            resolvedEngine: buildResolvedEngine(currentModel, 'Google'),
+            currentModel,
+            models: [currentModel, getModel('claude-opus-5')],
+            estimatedInputTokens: 12000,
+            corpusFingerprint: 'fp-reuse-gemini',
+            corpusFingerprintReused: true,
+            overrideSummary: { active: false, classCount: 0, itemCount: 0, total: 0 },
+        };
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2027-01-11T23:59:59Z'));
+        expect(computeInquiryAdvisoryContext(input)).toBeNull();
+        vi.setSystemTime(new Date('2027-01-12T00:00:00Z'));
+        const advisory = computeInquiryAdvisoryContext(input);
+        expect(advisory?.recommendation.reasonCode).toBe('cost_reuse_preferred');
+        expect(advisory?.recommendation.provider).toBe('anthropic');
     });
 
     it('returns precision recommendation for deep analysis questions when another engine is stronger', () => {

@@ -1,5 +1,6 @@
 import { INPUT_TOKEN_GUARD_FACTOR } from '../../ai/caps/computeCaps';
 import { resolveEngineCapabilities } from '../../ai/caps/engineCapabilities';
+import { modelCacheSwitchedOff } from '../../ai/registry/modelRequestProfiles';
 import { selectModel } from '../../ai/router/selectModel';
 import type {
     AIProviderId,
@@ -140,7 +141,12 @@ function buildCandidate(
         structuredOutputStrength: capabilities.structuredOutputStrength ?? 'limited',
         directManuscriptCitationsStatus: capabilities.directManuscriptCitations.status,
         groundedToolAttributionStatus: capabilities.groundedToolAttribution.status,
-        corpusReuseStatus: capabilities.corpusReuse.status
+        // A model whose requests go out with the cache off (Gemini 4 from
+        // 2027-01-12) is never the answer to "reuse this corpus", and an
+        // author on it can be pointed to a model that does reuse.
+        corpusReuseStatus: model.provider !== 'none' && modelCacheSwitchedOff(model.provider, model.id)
+            ? 'provider_supported_not_used'
+            : capabilities.corpusReuse.status
     };
 }
 

@@ -485,6 +485,19 @@ describe('Gemini 4 cache off from 2027-01-12', () => {
         expect(cost.cachedCostUSD).toBeCloseTo(0.09 * 0.2 + 0.01 * 4, 10);
     });
 
+    it('prices the whole prompt at input when the live price table sets the write rate to 0', () => {
+        // A rate of 0 keeps the cache on with no write charge. The part that
+        // primes the cache still bills as input: it is never $0.
+        vi.setSystemTime(FIRST_PAID_INSTANT);
+        mergeRemotePricing({ google: { 'gemini-4-carbon': { inputPer1M: 4, outputPer1M: 20, cacheReadPer1M: 0.2, scheduled: [{ effectiveFrom: '2027-01-12T00:00:00Z', cacheWritePer1M: 0 }] } } }, 'remote');
+        // The Inquiry log's case: no ratio named, so 0.75 by default.
+        const logged = estimateCorpusCost('google', 'gemini-4-carbon', INPUT, OUTPUT, 1);
+        expect(logged.freshCostUSD).toBeCloseTo(CARBON_PLAIN_USD, 10);
+        const cost = estimateCorpusCost('google', 'gemini-4-carbon', 100_000, 0, 1, { cacheReuseRatio: 0.9 });
+        expect(cost.freshCostUSD).toBeCloseTo(0.1 * 4, 10);
+        expect(cost.cachedCostUSD).toBeCloseTo(0.09 * 0.2 + 0.01 * 4, 10);
+    });
+
     it('still adds the write for a provider whose cache stays on', () => {
         // OpenAI bills a write at 1.25× input and cannot switch it off: half
         // the prompt written, half plain.

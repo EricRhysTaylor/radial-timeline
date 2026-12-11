@@ -72,7 +72,19 @@ function clampCacheReuseRatio(value: number | undefined): number | undefined {
  * pricing, not a substitution.
  */
 function hasExplicitCacheWritePricing(pricing: ResolvedProviderModelPricing): boolean {
-    return isRate(pricing.cacheWrite5mPer1M) || isRate(pricing.cacheWrite1hPer1M) || isRate(pricing.cacheWritePer1M);
+    return isRate(pricing.cacheWrite5mPer1M) || isRate(pricing.cacheWrite1hPer1M) || isChargedSingleWriteRate(pricing.cacheWritePer1M);
+}
+
+/**
+ * A single write rate that is a charge. A rate of 0 means "no write charge"
+ * (how the live table can call off Gemini 4's dated one): the priming pass
+ * then bills as ordinary input, never at $0. That is for a provider that
+ * reports no written tokens after a run (Gemini). If a provider that does
+ * report them ever carries a rate of 0, a finished run's cost reads
+ * unavailable instead of guessing a price for those tokens.
+ */
+function isChargedSingleWriteRate(value: number | undefined): value is number {
+    return isRate(value) && value > 0;
 }
 
 /**
@@ -96,7 +108,7 @@ function resolveCacheWriteRatePer1M(
     cacheWriteTtl: AnthropicCacheTtl | undefined
 ): number | undefined {
     // A single-lifetime write rate (OpenAI) applies whatever TTL the caller names.
-    if (isRate(pricing.cacheWritePer1M)) return pricing.cacheWritePer1M;
+    if (isChargedSingleWriteRate(pricing.cacheWritePer1M)) return pricing.cacheWritePer1M;
     if (!cacheWriteTtl) return undefined;
     const rate = cacheWriteTtl === '1h' ? pricing.cacheWrite1hPer1M : pricing.cacheWrite5mPer1M;
     return isRate(rate) ? rate : undefined;

@@ -8,6 +8,20 @@ export function sceneBodyStart(source: string): number {
     return info.exists ? info.contentStart : 0;
 }
 
+/**
+ * A Markdown link's target as a note name: `[x](My%20Note.md)` names "My Note.md".
+ * Obsidian writes spaces this way; passed on encoded, opening it would make a new, empty note.
+ */
+export function markdownLinkTarget(target: string): string {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return target;
+    try { return decodeURIComponent(target); } catch { return target; } // A stray % is part of the name.
+}
+
+/** The editor holds "\n" line endings; a file written on Windows or by Scrivener may hold "\r\n". */
+function editorText(source: string): string {
+    return source.replace(/\r\n?/g, '\n');
+}
+
 /** Display the exact source, making ordinary note links usable without changing character offsets. */
 export function renderReaderText(reader: HTMLElement, source: string, app: App, file: TFile): void {
     reader.replaceChildren();
@@ -16,7 +30,7 @@ export function renderReaderText(reader: HTMLElement, source: string, app: App, 
     for (const match of source.matchAll(links)) {
         const index = match.index;
         reader.appendChild(reader.ownerDocument.createTextNode(source.slice(start, index)));
-        const target = match[1]?.split('|')[0] ?? match[3];
+        const target = match[1]?.split('|')[0] ?? markdownLinkTarget(match[3]);
         const anchor = reader.createEl('a', { text: match[0], attr: { href: target } });
         if (/^https?:\/\//i.test(target)) {
             anchor.setAttribute('target', '_blank');
@@ -55,20 +69,26 @@ export async function openScenePopout(app: App, file: TFile, origin: Document, s
     app.workspace.setActiveLeaf(leaf, { focus: true });
     const view = leaf.view;
     if (view instanceof MarkdownView && offset !== undefined) {
+        // The card's offsets count the file as read; the editor's count "\n" line endings.
+        const source = snapshot ?? current;
+        const text = editorText(source);
+        // Each "\r" of a "\r\n" before the offset is one character the editor does not have.
+        const toEditor = (at: number) => at - (source.slice(0, at + 1).match(/\r(?=\n)/g)?.length ?? 0);
         // A dirty editor may differ from disk; do not navigate to a misleading location.
-        if (snapshot !== undefined && view.editor.getValue() !== snapshot) {
+        if (snapshot !== undefined && view.editor.getValue() !== text) {
             new Notice(t('ui.timetable.panelReaderChanged'));
             return false;
         }
         // Pop-out layout and the Markdown editor both attach asynchronously.
         const win = view.containerEl.ownerDocument.defaultView;
         if (win) await new Promise<void>(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve())));
-        const position = view.editor.offsetToPos(Math.min(offset, view.editor.getValue().length));
+        const from = toEditor(offset);
+        const position = view.editor.offsetToPos(Math.min(from, view.editor.getValue().length));
         view.editor.focus();
         view.editor.setCursor(position);
         view.editor.scrollIntoView({ from: position, to: position }, true);
         // Obsidian's editor scroll does not account for a long Properties block.
-        await revealHighlight(app, file, { content: snapshot ?? current, matches: [[offset, endOffset ?? offset + 1]] });
+        await revealHighlight(app, file, { content: text, matches: [[from, endOffset !== undefined ? toEditor(endOffset) : from + 1]] });
     }
     return true;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MarkdownView, type App, type TFile } from 'obsidian';
-import { openScenePopout, readerOffset, readerSentence } from './sceneCardReader';
+import { markdownLinkTarget, openScenePopout, readerOffset, readerSentence, renderReaderText } from './sceneCardReader';
 
 vi.mock('../utils/fileUtils', () => ({ revealHighlight: vi.fn() }));
 
@@ -40,6 +40,49 @@ describe('scene card navigation', () => {
         expect(workspace.getLeaf).toHaveBeenCalledWith('window');
         expect(editor.offsetToPos).toHaveBeenCalledWith(21);
         expect(editor.setCursor).toHaveBeenCalledWith({ line: 0, ch: 21 });
+    });
+
+    // A scene from Scrivener or Windows keeps "\r\n" on disk; the editor shows "\n".
+    it('opens the clicked sentence in a scene saved with Windows line endings', async () => {
+        const disk = 'First line.\r\nSecond line.\r\nThird line.';
+        const shown = 'First line.\nSecond line.\nThird line.';
+        const editor = { getValue: () => shown, offsetToPos: vi.fn((offset: number) => ({ line: 0, ch: offset })),
+            focus: vi.fn(), setCursor: vi.fn(), scrollIntoView: vi.fn() };
+        const view = Object.assign(new MarkdownView(), { editor, containerEl: { ownerDocument: { defaultView: null } } });
+        const leaf = { view, openFile: vi.fn(), getViewState: vi.fn() };
+        const workspace = { getLeavesOfType: () => [], getLeaf: vi.fn(() => leaf), revealLeaf: vi.fn(), setActiveLeaf: vi.fn() };
+        const app = { vault: { read: async () => disk }, workspace } as unknown as App;
+        const third = disk.indexOf('Third');
+        expect(await openScenePopout(app, {} as TFile, {} as Document, disk, third)).toBe(true);
+        expect(editor.offsetToPos).toHaveBeenCalledWith(shown.indexOf('Third'));
+        // A passage ending on a line break ends on the editor's own line break.
+        const { revealHighlight } = await import('../utils/fileUtils');
+        await openScenePopout(app, {} as TFile, {} as Document, disk, 0, disk.indexOf('\n'));
+        expect(vi.mocked(revealHighlight).mock.lastCall?.[2].matches).toEqual([[0, shown.indexOf('\n')]]);
+    });
+
+    it('reads a Markdown link written with %20 as the note it names', () => {
+        expect(markdownLinkTarget('My%20Note.md')).toBe('My Note.md');
+        expect(markdownLinkTarget('Chapter%201.md#The%20storm')).toBe('Chapter 1.md#The storm');
+        expect(markdownLinkTarget('100% done.md')).toBe('100% done.md');
+        expect(markdownLinkTarget('https://example.com/a%20b')).toBe('https://example.com/a%20b');
+    });
+
+    it('opens a card-back link written with %20 without making a new note', () => {
+        const shown: string[] = [];
+        const anchors: Array<{ text: string; onclick: ((event: unknown) => void) | null; setAttribute: () => void }> = [];
+        const reader = {
+            replaceChildren: vi.fn(), appendChild: (node: { text: string }) => shown.push(node.text),
+            ownerDocument: { createTextNode: (text: string) => ({ text }) },
+            createEl: (_tag: string, options: { text: string }) => { const anchor = { text: options.text, onclick: null, setAttribute: vi.fn() }; anchors.push(anchor); shown.push(options.text); return anchor; },
+        } as unknown as HTMLElement;
+        const openLinkText = vi.fn();
+        const app = { workspace: { openLinkText } } as unknown as App;
+        renderReaderText(reader, 'See [the map](Places/Old%20Mill.md) first.', app, { path: 'Scene 1.md' } as TFile);
+        anchors[0].onclick!({ stopPropagation: vi.fn(), preventDefault: vi.fn() });
+        expect(openLinkText).toHaveBeenCalledWith('Places/Old Mill.md', 'Scene 1.md');
+        // The card still shows the scene's own characters, so offsets stay exact.
+        expect(shown.join('')).toBe('See [the map](Places/Old%20Mill.md) first.');
     });
 
     it('uses the clicked character location, not the first occurrence of a repeated word', () => {

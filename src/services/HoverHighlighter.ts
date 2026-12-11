@@ -1,7 +1,7 @@
 import type { App } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import type { SceneHighlighter } from './SceneHighlighter';
-import { bindToAllDocuments } from '../utils/documents';
+import { bindToAllDocuments, listenOn } from '../utils/documents';
 import { elementOf } from '../utils/eventTargets';
 import { leafForTabHeader } from '../utils/obsidianInternals';
 import { publishCurrentNote } from '../timetable/timetableRegistry';
@@ -37,19 +37,27 @@ export class HoverHighlighter {
         }));
     }
 
-    private registerHoverListeners(doc: Document): void {
-        this.plugin.registerDomEvent(doc, 'mouseover', (evt: MouseEvent) => {
+    private registerHoverListeners(doc: Document): () => void {
+        const over = listenOn(doc, 'mouseover', (evt: MouseEvent) => {
             const path = this.scenePathUnder(evt.target);
             if (!path || path === this.hoveredPath) return;
             this.hoveredPath = path;
             this.highlighter.spotlight(path);
         });
-        this.plugin.registerDomEvent(doc, 'mouseout', (evt: MouseEvent) => {
+        const out = listenOn(doc, 'mouseout', (evt: MouseEvent) => {
             if (this.hoveredPath === null) return;
             if (this.scenePathUnder(evt.relatedTarget) === this.hoveredPath) return;
             this.hoveredPath = null;
             this.highlighter.spotlight(null);
         });
+        return () => {
+            over(); out();
+            // A window closed under the pointer sends no mouseout: clear the spotlight here.
+            // The next hover anywhere lights it again.
+            if (this.hoveredPath === null) return;
+            this.hoveredPath = null;
+            this.highlighter.spotlight(null);
+        };
     }
 
     /** The scene note an explorer row or tab header stands for. */

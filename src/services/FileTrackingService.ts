@@ -108,19 +108,10 @@ export class FileTrackingService {
         // Modals open in whichever window is active — observe every open
         // document (including popouts opened later) so the rt-modal-open
         // body class tracks the document the modal actually lives in.
+        // Each window's observer stops when that window closes or the plugin unloads.
         bindToAllDocuments(this.plugin, (doc) => this.observeModalState(doc));
 
-        this.plugin.registerEvent(this.plugin.app.workspace.on('window-close', (win) => {
-            this.modalStateObservers.get(win.doc)?.disconnect();
-            this.modalStateObservers.delete(win.doc);
-        }));
-
         this.plugin.register(() => {
-            this.modalStateObservers.forEach((observer, doc) => {
-                observer.disconnect();
-                doc.body.classList.remove('rt-modal-open');
-            });
-            this.modalStateObservers.clear();
             if (this.modalStateSyncRaf) {
                 window.cancelAnimationFrame(this.modalStateSyncRaf);
                 this.modalStateSyncRaf = undefined;
@@ -128,13 +119,19 @@ export class FileTrackingService {
         });
     }
 
-    private observeModalState(doc: Document): void {
-        if (this.modalStateObservers.has(doc) || !doc.body) return;
+    private observeModalState(doc: Document): () => void {
+        if (this.modalStateObservers.has(doc) || !doc.body) return () => {};
 
         this.syncModalOpenBodyClass(doc);
         const observer = new MutationObserver(() => this.scheduleModalStateSync());
         observer.observe(doc.body, { childList: true, subtree: true });
         this.modalStateObservers.set(doc, observer);
+        return () => {
+            observer.disconnect();
+            this.modalStateObservers.delete(doc);
+            // A closing pop-out may already have lost its body.
+            doc.body?.classList.remove('rt-modal-open');
+        };
     }
 
     private scheduleModalStateSync(): void {

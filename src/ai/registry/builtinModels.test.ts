@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILTIN_MODELS } from './builtinModels';
+import { modelCacheSwitchedOff, modelSupportsCacheWriteOptOut } from './modelRequestProfiles';
+import { mergeRemotePricing, resetPricingToBuiltin } from '../cost/providerPricing';
 import { getPickerModelsForProvider } from './releaseChannels';
 
 function byAlias(alias: string) {
@@ -134,6 +136,9 @@ describe('BUILTIN_MODELS — Google Gemini', () => {
         expect(model.constraints?.supportsTemperature).toBe(false);
         expect(model.constraints?.supportsTopP).toBe(false);
         expect(model.constraints?.supportsExplicitCache).toBe(false);
+        // A request may turn the (paid from 2027-01-12) cache write off.
+        expect(model.constraints?.supportsCacheWriteOptOut).toBe(true);
+        expect(modelSupportsCacheWriteOptOut('google', 'gemini-4-carbon')).toBe(true);
         // No releasedAt, so Gemini 4 Hydrogen stays the Google latest-stable default.
         expect(model.releasedAt).toBeUndefined();
     });
@@ -152,9 +157,76 @@ describe('BUILTIN_MODELS — Google Gemini', () => {
         expect(model.constraints?.supportsTemperature).toBe(false);
         expect(model.constraints?.supportsTopP).toBe(false);
         expect(model.constraints?.supportsExplicitCache).toBe(false);
+        expect(model.constraints?.supportsCacheWriteOptOut).toBe(true);
+        expect(modelSupportsCacheWriteOptOut('google', 'models/gemini-4-hydrogen')).toBe(true);
         expect(model.releasedAt).toBe('2026-11-12');
         // Google sorts newest-first by releasedAt; Carbon is undated, so Hydrogen leads.
         expect(getPickerModelsForProvider(BUILTIN_MODELS, 'google')[0]?.alias).toBe('gemini-4-hydrogen');
+    });
+});
+
+describe('BUILTIN_MODELS — cache-write opt-out', () => {
+    it('is declared by the Gemini 4 models and no other: the API rejects the field elsewhere', () => {
+        const declaring = BUILTIN_MODELS.filter(model => model.constraints?.supportsCacheWriteOptOut === true).map(model => model.id);
+        expect(declaring.sort()).toEqual(['gemini-4-carbon', 'gemini-4-hydrogen']);
+        expect(modelSupportsCacheWriteOptOut('google', 'gemini-3.8-flash')).toBe(false);
+        expect(modelSupportsCacheWriteOptOut('anthropic', 'claude-opus-5-5')).toBe(false);
+        expect(modelSupportsCacheWriteOptOut('openai', 'gpt-6.1-sol')).toBe(false);
+    });
+});
+
+// The one rule the request and the estimates share: a Gemini 4 model's cache
+// is off from the instant its cache write is billed (pricing.json
+// `scheduled`, 2027-01-12 midnight UTC), and not a second before.
+describe('modelCacheSwitchedOff', () => {
+    const LAST_FREE_SECOND = new Date('2027-01-11T23:59:59Z');
+    const FIRST_PAID_INSTANT = new Date('2027-01-12T00:00:00Z');
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+        vi.useRealTimers();
+        resetPricingToBuiltin();
+    });
+
+    it('is false for the Gemini 4 models until the write is billed, and true from that instant', () => {
+        for (const modelId of ['gemini-4-carbon', 'gemini-4-hydrogen', 'models/gemini-4-carbon']) {
+            vi.setSystemTime(LAST_FREE_SECOND);
+            expect(modelCacheSwitchedOff('google', modelId)).toBe(false);
+            vi.setSystemTime(FIRST_PAID_INSTANT);
+            expect(modelCacheSwitchedOff('google', modelId)).toBe(true);
+        }
+    });
+
+    it('is false for a model that cannot switch its cache off, billed write or not', () => {
+        vi.setSystemTime(FIRST_PAID_INSTANT);
+        // OpenAI and Anthropic bill cache writes today and have no switch.
+        expect(modelCacheSwitchedOff('openai', 'gpt-6.1-sol')).toBe(false);
+        expect(modelCacheSwitchedOff('anthropic', 'claude-opus-5')).toBe(false);
+        expect(modelCacheSwitchedOff('google', 'gemini-3.8-flash')).toBe(false);
+        // No id, and an id with no price row, read no rate and do not throw.
+        expect(modelCacheSwitchedOff('google')).toBe(false);
+        expect(modelCacheSwitchedOff('google', 'gemini-not-a-model')).toBe(false);
+    });
+
+    it('is false again when the live price table calls the change off', () => {
+        vi.setSystemTime(FIRST_PAID_INSTANT);
+        mergeRemotePricing({ google: { 'gemini-4-carbon': { inputPer1M: 4, outputPer1M: 20, cacheReadPer1M: 0.2, scheduled: [] } } }, 'remote');
+        expect(modelCacheSwitchedOff('google', 'gemini-4-carbon')).toBe(false);
+        expect(modelCacheSwitchedOff('google', 'gemini-4-hydrogen')).toBe(true);
+    });
+
+    it('is false when the live price table makes the write free again', () => {
+        vi.setSystemTime(FIRST_PAID_INSTANT);
+        mergeRemotePricing({ google: { 'gemini-4-carbon': { inputPer1M: 4, outputPer1M: 20, cacheReadPer1M: 0.2, scheduled: [{ effectiveFrom: '2027-01-12T00:00:00Z', cacheWritePer1M: 0 }] } } }, 'remote');
+        expect(modelCacheSwitchedOff('google', 'gemini-4-carbon')).toBe(false);
+    });
+
+    it('follows a corrected date in the live price table', () => {
+        vi.setSystemTime(FIRST_PAID_INSTANT);
+        mergeRemotePricing({ google: { 'gemini-4-carbon': { inputPer1M: 4, outputPer1M: 20, cacheReadPer1M: 0.2, scheduled: [{ effectiveFrom: '2027-02-01T08:00:00Z', cacheWritePer1M: 5 }] } } }, 'remote');
+        expect(modelCacheSwitchedOff('google', 'gemini-4-carbon')).toBe(false);
+        vi.setSystemTime(new Date('2027-02-01T08:00:00Z'));
+        expect(modelCacheSwitchedOff('google', 'gemini-4-carbon')).toBe(true);
     });
 });
 

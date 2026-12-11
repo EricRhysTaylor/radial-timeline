@@ -304,7 +304,7 @@ async function smokeGoogle(model: string, key: string): Promise<ProbeResult> {
         omittedParams.push('generationConfig.topP');
     }
 
-    const body = {
+    const body: Record<string, unknown> = {
         contents: [
             { role: 'user', parts: [{ text: 'Return the JSON object {"ok": true} and nothing else.' }] },
         ],
@@ -314,6 +314,15 @@ async function smokeGoogle(model: string, key: string): Promise<ProbeResult> {
         generationConfig,
         store: false, // as the plugin sends (src/api/geminiApi.ts)
     };
+    // The plugin turns the implicit cache off on models that accept the
+    // setting, from the day a write to it is billed (googleProvider.ts). A
+    // model that does not know the field answers 400.
+    if (profile.supportsCacheWriteOptOut) {
+        body.cacheControl = { mode: 'OFF' };
+        sentParams.push('cacheControl.mode');
+    } else {
+        omittedParams.push('cacheControl.mode');
+    }
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
     const res = await fetch(url, {

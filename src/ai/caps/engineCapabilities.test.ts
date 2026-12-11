@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
 import {
     buildEngineCapabilityMatrix,
@@ -125,6 +125,28 @@ describe('getModelUiSignals', () => {
 
         expect(signals.citationLabel).toBe('Sources · Limited implementation');
         expect(signals.reuseLabel).toContain('Reuse');
+    });
+
+    // Settings → AI draws its cache pill from this label. From 2027-01-12
+    // every Gemini 4 request goes out with the cache off, so the pill must
+    // stop saying "Provider cache supported".
+    it('labels Gemini 4 as having no provider cache from 2027-01-12, and no other model', () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date('2027-01-11T23:59:59Z'));
+            for (const alias of ['gemini-4-carbon', 'gemini-4-hydrogen', 'gpt-6.1-sol', 'claude-opus-5']) {
+                expect(getModelUiSignals(byAlias(alias)).reuseLabel).toBe('Reuse · Provider cache');
+            }
+            vi.setSystemTime(new Date('2027-01-12T00:00:00Z'));
+            expect(getModelUiSignals(byAlias('gemini-4-carbon')).reuseLabel).toBe('Reuse · No provider cache');
+            expect(getModelUiSignals(byAlias('gemini-4-hydrogen')).reuseLabel).toBe('Reuse · No provider cache');
+            expect(getModelUiSignals(byAlias('gpt-6.1-sol')).reuseLabel).toBe('Reuse · Provider cache');
+            expect(getModelUiSignals(byAlias('claude-opus-5')).reuseLabel).toBe('Reuse · Provider cache');
+            // What the model can do has not changed, only what Radial Timeline sends.
+            expect(resolveEngineCapabilities(byAlias('gemini-4-carbon')).corpusReuse.status).toBe('available');
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('returns isPreview true for preview models', () => {

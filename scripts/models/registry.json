@@ -302,7 +302,8 @@
         "cacheVsCitationsExclusive": true,
         "supportsTemperature": false,
         "supportsTopP": false,
-        "supportsExplicitCache": false
+        "supportsExplicitCache": false,
+        "supportsCacheWriteOptOut": true
       }
     },
     {
@@ -332,7 +333,8 @@
         "cacheVsCitationsExclusive": true,
         "supportsTemperature": false,
         "supportsTopP": false,
-        "supportsExplicitCache": false
+        "supportsExplicitCache": false,
+        "supportsCacheWriteOptOut": true
       }
     },
     {

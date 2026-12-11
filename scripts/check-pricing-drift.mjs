@@ -309,6 +309,7 @@ function applyDrifts(pricing, drifts) {
         if (!isApplicable(drift)) continue;
         const entry = byKey.get(`${drift.provider}::${drift.modelId}`);
         if (!entry) continue;
+        const before = entry[drift.field];
         entry[drift.field] = drift.to;
         applied.push(drift);
 
@@ -322,6 +323,17 @@ function applyDrifts(pricing, drifts) {
         // OpenAI GPT-5.6+ bills cache writes at 1.25× input (one lifetime).
         if (drift.provider === 'openai' && drift.field === 'inputPer1M' && isFiniteNonNeg(entry.cacheWritePer1M)) {
             entry.cacheWritePer1M = round4(drift.to * 1.25);
+        }
+        // Gemini 4 bills cache writes at 1.25× input from a date; the dated
+        // rate follows the input price it is a multiple of. A dated rate
+        // someone corrected by hand is no longer that multiple, and stays.
+        if (drift.provider === 'google' && drift.field === 'inputPer1M' && Array.isArray(entry.scheduled)) {
+            for (const change of entry.scheduled) {
+                if (!isFiniteNonNeg(change.inputPer1M) && isFiniteNonNeg(before)
+                    && change.cacheWritePer1M === round4(before * 1.25)) {
+                    change.cacheWritePer1M = round4(drift.to * 1.25);
+                }
+            }
         }
     }
     return applied;

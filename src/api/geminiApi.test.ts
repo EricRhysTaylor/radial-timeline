@@ -222,4 +222,23 @@ describe('gemini grounding citation extraction', () => {
         }
         expect(mockedRequestUrl).toHaveBeenCalledTimes(2);
     });
+
+    // Gemini 4 bills an implicit cache write at 1.25× input from 2027-01-12.
+    // cacheControl: { mode: 'OFF' } stops the write; the live API accepted it
+    // on 2026-12-10 and rejects any other value or an unknown field (HTTP 400).
+    it('sends cacheControl OFF only when asked to turn cache writes off', async () => {
+        mockedRequestUrl.mockResolvedValue({ status: 200, text: '', json: { candidates: [{ content: { parts: [{ text: 'ok' }] } }] } } as never);
+        const off = await callGeminiApi('test-key', 'gemini-4-hydrogen', 'System.', 'One scene.', 256, undefined, undefined, undefined, undefined, false, true, undefined, true);
+        const on = await callGeminiApi('test-key', 'gemini-4-hydrogen', 'System.', 'Manuscript.', 256, undefined, undefined, undefined, undefined, false, true);
+        const explicitlyOn = await callGeminiApi('test-key', 'gemini-4-hydrogen', 'System.', 'Manuscript.', 256, undefined, undefined, undefined, undefined, false, true, undefined, false);
+
+        const bodies = mockedRequestUrl.mock.calls.map(([request]) => JSON.parse((request as { body?: string }).body ?? '{}'));
+        expect(bodies[0].cacheControl).toEqual({ mode: 'OFF' });
+        expect(bodies[1]).not.toHaveProperty('cacheControl');
+        expect(bodies[2]).not.toHaveProperty('cacheControl');
+        // The payload the logs show is the payload that was sent.
+        expect(off.requestPayload).toMatchObject({ cacheControl: { mode: 'OFF' }, store: false });
+        expect(on.requestPayload).not.toHaveProperty('cacheControl');
+        expect(explicitlyOn.requestPayload).not.toHaveProperty('cacheControl');
+    });
 });

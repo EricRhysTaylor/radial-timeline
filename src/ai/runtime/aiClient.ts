@@ -8,7 +8,7 @@ import { buildOutputRulesText } from '../prompts/outputRules';
 import { providerSupportsCorpusReuse, sanitizeDispatchParams, type AiProvider, type ProviderDispatchParams } from '../../api/providerCapabilities';
 import { ModelRegistry } from '../registry/modelRegistry';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
-import { modelSupportsExplicitCache } from '../registry/modelRequestProfiles';
+import { modelCacheSwitchedOff, modelSupportsExplicitCache } from '../registry/modelRequestProfiles';
 import { findSnapshotModel, loadProviderSnapshot, type ProviderSnapshotLoadResult } from '../registry/providerSnapshot';
 import { loadRemotePricing, type RemotePricingLoadResult } from '../cost/remotePricing';
 import { mergeRemotePricing } from '../cost/providerPricing';
@@ -998,7 +998,9 @@ export class AIClient {
         } else if (provider === 'anthropic') {
             reuseState = cacheAttempted ? 'eligible' : 'idle';
         } else if (provider === 'google') {
-            reuseState = cacheDelimiterUsed ? 'eligible' : 'idle';
+            // A request sent with the cache off (Gemini 4 from 2027-01-12)
+            // arms nothing for the next run.
+            reuseState = cacheDelimiterUsed && !modelCacheSwitchedOff('google', modelSelection.model.id) ? 'eligible' : 'idle';
         } else if (provider === 'openai') {
             reuseState = cacheDelimiterUsed ? 'eligible' : 'idle';
         }

@@ -1,6 +1,7 @@
 import type { AIProviderId, AnthropicCacheTtl } from '../types';
 import { resolveProviderModelPricing, isPromoActive, type PromoPricing, type ResolvedProviderModelPricing } from './providerPricing';
 import type { TokenUsage } from '../usage/providerUsage';
+import { modelCacheSwitchedOff } from '../registry/modelRequestProfiles';
 
 export interface CorpusCostEstimate {
     provider: AIProviderId;
@@ -72,6 +73,16 @@ function clampCacheReuseRatio(value: number | undefined): number | undefined {
  */
 function hasExplicitCacheWritePricing(pricing: ResolvedProviderModelPricing): boolean {
     return isRate(pricing.cacheWrite5mPer1M) || isRate(pricing.cacheWrite1hPer1M) || isRate(pricing.cacheWritePer1M);
+}
+
+/**
+ * True for a model whose requests go out with the provider cache switched
+ * off (modelCacheSwitchedOff: Gemini 4 from 2027-01-12, when its cache write
+ * becomes a charge). Such a run is priced at plain input: an estimate must
+ * not add a write, or take off a read, that the request never makes.
+ */
+function cacheIsSwitchedOff(provider: AIProviderId, modelId: string): boolean {
+    return provider !== 'none' && modelCacheSwitchedOff(provider, modelId);
 }
 
 /**
@@ -161,7 +172,11 @@ export function estimateCorpusCost(
     const inputTokens = Math.max(0, Math.floor(executionInputTokens));
     const outputTokens = Math.max(0, Math.floor(expectedOutputTokens));
     const passes = Math.max(1, Math.floor(expectedPasses));
-    const cacheReuseRatio = resolveEstimatedCacheReuseRatio(passes, options?.cacheReuseRatio);
+    // A model whose cache is switched off writes and reads nothing, whatever
+    // share the caller expected a repeat to reuse.
+    const cacheReuseRatio = cacheIsSwitchedOff(provider, modelId)
+        ? 0
+        : resolveEstimatedCacheReuseRatio(passes, options?.cacheReuseRatio);
     const cacheWriteTtl: AnthropicCacheTtl = options?.cacheWriteTtl ?? '5m';
     const freshCostUSD = buildEstimatedInputCostUSD({
         provider,
@@ -364,6 +379,8 @@ export function estimateOmnibusCostRange(params: {
     const outputCost = toUsd(outputTokens, pricing.outputPer1M) * n;
     const uncachedUSD = toUsd(inputTokens, pricing.inputPer1M) * n + outputCost;
 
+    // Nothing is written or read on a model whose cache is switched off.
+    if (cacheIsSwitchedOff(params.provider, params.modelId)) return { uncachedUSD };
     const cacheReadRate = pricing.cacheReadPer1M;
     if (!isRate(cacheReadRate)) return { uncachedUSD };
     if (params.cacheAlreadyWarm) {

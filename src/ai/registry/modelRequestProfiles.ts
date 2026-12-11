@@ -1,5 +1,6 @@
 import type { AIProviderId, ModelInfo } from '../types';
 import { BUILTIN_MODELS } from './builtinModels';
+import { getActivePricingTable, resolveProviderModelPricing } from '../cost/providerPricing';
 
 export interface ModelRequestProfile {
     supportsTemperature: boolean;
@@ -29,6 +30,8 @@ export interface ModelRequestProfile {
     thinkingDefaultsOn?: boolean;
     /** Explicit cached-content resources (Gemini cachedContents); false means implicit caching only. */
     supportsExplicitCache?: boolean;
+    /** The request may carry `cacheControl: { mode: 'OFF' }`, which switches the provider's implicit cache off for it. */
+    supportsCacheWriteOptOut?: boolean;
 }
 
 const PROVIDER_DEFAULTS: Record<Exclude<AIProviderId, 'none'>, ModelRequestProfile> = {
@@ -92,6 +95,7 @@ function constraintsToProfileOverride(constraints: ModelInfo['constraints']): Pa
     if (constraints.thinkingAlwaysOn !== undefined) override.thinkingAlwaysOn = constraints.thinkingAlwaysOn;
     if (constraints.thinkingDefaultsOn !== undefined) override.thinkingDefaultsOn = constraints.thinkingDefaultsOn;
     if (constraints.supportsExplicitCache !== undefined) override.supportsExplicitCache = constraints.supportsExplicitCache;
+    if (constraints.supportsCacheWriteOptOut !== undefined) override.supportsCacheWriteOptOut = constraints.supportsCacheWriteOptOut;
     return override;
 }
 
@@ -192,4 +196,45 @@ export function modelSupportsExplicitCache(
     modelId?: string
 ): boolean {
     return getModelRequestProfile(provider, modelId).supportsExplicitCache !== false;
+}
+
+/**
+ * Whether a request to this model may carry `cacheControl: { mode: 'OFF' }`.
+ * True on the Gemini 4 models, which bill an implicit cache write at 1.25×
+ * input from 2027-01-12. Declared per-model via
+ * ModelInfo.constraints.supportsCacheWriteOptOut.
+ */
+export function modelSupportsCacheWriteOptOut(
+    provider: Exclude<AIProviderId, 'none'>,
+    modelId?: string
+): boolean {
+    return getModelRequestProfile(provider, modelId).supportsCacheWriteOptOut === true;
+}
+
+/**
+ * Whether Radial Timeline sends this model's requests with the provider
+ * cache switched off right now: the model accepts the switch, and its price
+ * row has a cache-write rate in force (Gemini 4: from 2027-01-12, see
+ * pricing.json `scheduled`). Every request to such a model goes out with
+ * `cacheControl: { mode: 'OFF' }`, so it pays the plain input price and
+ * writes nothing to the cache (Eric, 2026-12-10: off everywhere; a live test
+ * that day read none of 13 repeats from the cache).
+ *
+ * The one test for the request, the estimates, the Inquiry log's cache line
+ * and the Settings cache pill, so they all change at the same moment and not
+ * before. The live price table can call the change off with `"scheduled": []`
+ * or a write rate of 0, and then this is false again.
+ */
+export function modelCacheSwitchedOff(
+    provider: Exclude<AIProviderId, 'none'>,
+    modelId?: string
+): boolean {
+    if (!modelSupportsCacheWriteOptOut(provider, modelId)) return false;
+    // Price rows are keyed by the bare id.
+    const pricedModelId = (modelId || '').trim().replace(/^models\//, ''); // SAFE: no id reads no price row — guarded on the next line
+    // A model with no price row has no rate to read.
+    if (!getActivePricingTable()[provider]?.[pricedModelId]) return false;
+    const writeRate = resolveProviderModelPricing(provider, pricedModelId, 0).cacheWritePer1M;
+    // A rate of 0 is a free write: there is no charge to switch off.
+    return typeof writeRate === 'number' && writeRate > 0;
 }

@@ -10,6 +10,15 @@ import process from 'process';
 const PRICING_PATH = path.resolve('scripts/models/pricing.json');
 const VALID_PROVIDERS = new Set(['openai', 'anthropic', 'google']);
 const STALE_DAYS = 30;
+const SCHEDULED_RATES = [
+    'inputPer1M',
+    'outputPer1M',
+    'cacheWrite5mPer1M',
+    'cacheWrite1hPer1M',
+    'cacheWritePer1M',
+    'cacheReadPer1M',
+    'cacheStoragePer1MPerHour'
+];
 
 function isFiniteNonNeg(value) {
     return typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -49,6 +58,42 @@ function validateEntry(entry, index, warnings) {
             if (!isFiniteNonNeg(entry.longContext.outputPer1M)) {
                 errors.push(`${prefix}.longContext.outputPer1M: required non-negative number`);
             }
+        }
+    }
+
+    // Dated price changes: same rules as parsePricingFile in
+    // src/ai/cost/providerPricing.ts, which rejects the whole row otherwise.
+    if (entry.scheduled !== undefined) {
+        if (!Array.isArray(entry.scheduled)) {
+            errors.push(`${prefix}.scheduled: must be an array`);
+        } else {
+            if (entry.longContext !== undefined) {
+                errors.push(`${prefix}.scheduled: not supported on a row with a longContext tier`);
+            }
+            if (entry.promo !== undefined) {
+                errors.push(`${prefix}.scheduled: not supported on a row with a promo`);
+            }
+            entry.scheduled.forEach((change, changeIndex) => {
+                const at = `${prefix}.scheduled[${changeIndex}]`;
+                if (!change || typeof change !== 'object') {
+                    errors.push(`${at}: not an object`);
+                    return;
+                }
+                // The instant names its time zone (…Z or …+01:00): without one,
+                // each author's plugin would switch at its own local time.
+                if (typeof change.effectiveFrom !== 'string'
+                    || !/T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(change.effectiveFrom)
+                    || !Number.isFinite(Date.parse(change.effectiveFrom))) {
+                    errors.push(`${at}.effectiveFrom: must be an ISO date and time with its time zone, such as 2027-01-12T00:00:00Z`);
+                }
+                const named = SCHEDULED_RATES.filter(rate => change[rate] !== undefined);
+                if (named.length === 0) {
+                    errors.push(`${at}: names no rate`);
+                }
+                for (const rate of named) {
+                    if (!isFiniteNonNeg(change[rate])) errors.push(`${at}.${rate}: must be a non-negative number`);
+                }
+            });
         }
     }
 

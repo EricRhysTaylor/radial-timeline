@@ -5,7 +5,7 @@ import { classifyProviderError } from '../../api/providerErrors';
 import { extractTokenUsage } from '../usage/providerUsage';
 import { getCredential } from '../credentials/credentials';
 import { splitAtCacheBreak } from '../prompts/composeEnvelope';
-import { modelSupportsExplicitCache } from '../registry/modelRequestProfiles';
+import { modelCacheSwitchedOff, modelSupportsExplicitCache } from '../registry/modelRequestProfiles';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import { normalizeGeminiCacheTtlSeconds } from '../settings/cacheWindows';
 import { validateAiSettings } from '../settings/validateAiSettings';
@@ -115,25 +115,34 @@ export class GoogleProvider implements AIProvider {
      * get or create the Gemini cached-content resource for the stable prefix.
      * The delimiter never reaches the model: an uncached call (citations on,
      * prefix below the model's cache minimum) sends stable + volatile joined.
+     *
+     * `disableCacheWrite` is set on every request to a model whose cache
+     * Radial Timeline has switched off (modelCacheSwitchedOff — Gemini 4 from
+     * 2027-01-12, when Google bills an implicit cache write at 1.25× input).
+     * The request then pays the plain input price. Until that day the request
+     * goes out as it always has.
      */
     private async prepareCachedPrompt(
         req: GenerateTextRequest,
         apiKey: string,
         ttlSetting: number | undefined
     ): Promise<
-        | { userPrompt: string; cachedContentName?: string; cacheStatus?: ProviderExecutionResult['cacheStatus']; cacheExpiresAt?: number; implicitCache?: boolean }
+        | { userPrompt: string; cachedContentName?: string; cacheStatus?: ProviderExecutionResult['cacheStatus']; cacheExpiresAt?: number; implicitCache?: boolean; disableCacheWrite?: boolean }
         | { failure: ProviderExecutionResult }
     > {
+        const cacheOff = modelCacheSwitchedOff('google', req.modelId) ? { disableCacheWrite: true } : {};
         const split = splitAtCacheBreak(req.userPrompt);
-        if (!split) return { userPrompt: req.userPrompt };
+        if (!split) return { userPrompt: req.userPrompt, ...cacheOff };
         const uncachedPrompt = split.volatile ? `${split.stable}\n\n${split.volatile}` : split.stable;
         if (req.citationsEnabled || req.bypassProviderReuse || !split.stable) {
-            return { userPrompt: uncachedPrompt };
+            return { userPrompt: uncachedPrompt, ...cacheOff };
         }
-        // No cachedContents on this model: the stable prefix leads the
-        // prompt, so the provider's implicit cache can match it across runs.
-        if (!modelSupportsExplicitCache('google', req.modelId)) {
-            return { userPrompt: uncachedPrompt, implicitCache: true };
+        // No cachedContents on this model, or its cache is switched off: the
+        // whole prompt goes out stable-first. `implicitCache` only means a
+        // cached read the provider reports is believed (deriveCacheResult);
+        // with the cache off none is expected.
+        if (cacheOff.disableCacheWrite || !modelSupportsExplicitCache('google', req.modelId)) {
+            return { userPrompt: uncachedPrompt, implicitCache: true, ...cacheOff };
         }
         const ttlSeconds = normalizeGeminiCacheTtlSeconds(ttlSetting);
         try {
@@ -163,7 +172,7 @@ export class GoogleProvider implements AIProvider {
         const aiSettings = validateAiSettings(this.plugin.settings.aiSettings ?? buildDefaultAiSettings()).value;
         const prepared = await this.prepareCachedPrompt(req, apiKey, aiSettings.cacheWindows?.googleTtlSeconds);
         if ('failure' in prepared) return prepared.failure;
-        const { userPrompt, cachedContentName, cacheStatus, cacheExpiresAt, implicitCache } = prepared;
+        const { userPrompt, cachedContentName, cacheStatus, cacheExpiresAt, implicitCache, disableCacheWrite } = prepared;
         const result = await callGeminiApi(
             apiKey,
             req.modelId,
@@ -176,7 +185,8 @@ export class GoogleProvider implements AIProvider {
             req.topP,
             req.citationsEnabled,
             true,
-            req.requestControl
+            req.requestControl,
+            disableCacheWrite
         );
         const classification = classifyProviderError(result);
         const cacheResult = this.deriveCacheResult(result.responseData, cachedContentName, cacheStatus, implicitCache === true);
@@ -205,7 +215,7 @@ export class GoogleProvider implements AIProvider {
         const aiSettings = validateAiSettings(this.plugin.settings.aiSettings ?? buildDefaultAiSettings()).value;
         const prepared = await this.prepareCachedPrompt(req, apiKey, aiSettings.cacheWindows?.googleTtlSeconds);
         if ('failure' in prepared) return prepared.failure;
-        const { userPrompt, cachedContentName, cacheStatus, cacheExpiresAt, implicitCache } = prepared;
+        const { userPrompt, cachedContentName, cacheStatus, cacheExpiresAt, implicitCache, disableCacheWrite } = prepared;
         const result = await callGeminiApi(
             apiKey,
             req.modelId,
@@ -218,7 +228,8 @@ export class GoogleProvider implements AIProvider {
             req.topP,
             req.citationsEnabled,
             true,
-            req.requestControl
+            req.requestControl,
+            disableCacheWrite
         );
         const classification = classifyProviderError(result);
         const cacheResult = this.deriveCacheResult(result.responseData, cachedContentName, cacheStatus, implicitCache === true);

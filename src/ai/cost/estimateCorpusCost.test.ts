@@ -361,11 +361,19 @@ describe('estimateOmnibusCostRange', () => {
     });
 
     it('prices the priming question at the input rate for providers without an explicit write rate', () => {
-        const pricing = getActivePricingTable().google['gemini-4-hydrogen'];
-        const range = estimateOmnibusCostRange({ provider: 'google', modelId: 'gemini-4-hydrogen', corpusInputTokens: 50_000, expectedOutputTokensPerQuestion: 1_000, questionCount: 4, cacheWriteTtl: '1h' });
-        const output = 4 * (1_000 / 1e6) * pricing.outputPer1M;
-        expect(range.cachedUSD).toBeCloseTo(0.05 * pricing.inputPer1M + 3 * 0.05 * (pricing.cacheReadPer1M as number) + output, 10);
-        expect(range.cachedUSD as number).toBeLessThan(range.uncachedUSD);
+        // Gemini 4 has no write rate, and its cache is on, until 2027-01-12;
+        // pin the clock before it.
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2027-01-11T23:59:59Z'));
+        try {
+            const pricing = getActivePricingTable().google['gemini-4-hydrogen'];
+            const range = estimateOmnibusCostRange({ provider: 'google', modelId: 'gemini-4-hydrogen', corpusInputTokens: 50_000, expectedOutputTokensPerQuestion: 1_000, questionCount: 4, cacheWriteTtl: '1h' });
+            const output = 4 * (1_000 / 1e6) * pricing.outputPer1M;
+            expect(range.cachedUSD).toBeCloseTo(0.05 * pricing.inputPer1M + 3 * 0.05 * (pricing.cacheReadPer1M as number) + output, 10);
+            expect(range.cachedUSD as number).toBeLessThan(range.uncachedUSD);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('prices the OpenAI priming question at its single cache-write rate (1.25× input), whatever TTL is named', () => {
@@ -397,5 +405,92 @@ describe('estimateOmnibusCostRange', () => {
         mergeRemotePricing({ openai: { 'rt-test-no-cache': { inputPer1M: 1, outputPer1M: 2 } } }, 'remote');
         const range = estimateOmnibusCostRange({ provider: 'openai', modelId: 'rt-test-no-cache', corpusInputTokens: 1_000_000, expectedOutputTokensPerQuestion: 0, questionCount: 2 });
         expect(range).toEqual({ uncachedUSD: 2 });
+    });
+});
+
+// From 2027-01-12 Google bills a Gemini 4 implicit cache write at 1.25× input,
+// and from that instant Radial Timeline sends every Gemini 4 request with the
+// cache off (Eric, 2026-12-10). So a Gemini 4 run costs plain input before and
+// after the date, and an estimate must never add the write.
+// Token counts are the Pride and Prejudice Inquiry run from the Gemini 4
+// Carbon feature certification: 170,302 input, 14,751 output.
+describe('Gemini 4 cache off from 2027-01-12', () => {
+    const LAST_FREE_SECOND = new Date('2027-01-11T23:59:59Z');
+    const FIRST_PAID_INSTANT = new Date('2027-01-12T00:00:00Z');
+    const INPUT = 170_302;
+    const OUTPUT = 14_751;
+    const CARBON_PLAIN_USD = (INPUT / 1e6) * 4 + (OUTPUT / 1e6) * 20;
+    const HYDROGEN_PLAIN_USD = (INPUT / 1e6) * 1.5 + (OUTPUT / 1e6) * 7.5;
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+        vi.useRealTimers();
+        resetPricingToBuiltin();
+    });
+
+    it('estimates a run at plain input from the date, whatever share a repeat was expected to reuse', () => {
+        vi.setSystemTime(FIRST_PAID_INSTANT);
+        // No ratio is the Inquiry log's case (0.75 by default); 0 is the
+        // preview's and the Settings table's.
+        for (const options of [undefined, { cacheReuseRatio: 0 }, { cacheReuseRatio: 0.75 }, { cacheReuseRatio: 1 }]) {
+            const carbon = estimateCorpusCost('google', 'gemini-4-carbon', INPUT, OUTPUT, 1, options);
+            expect(carbon.freshCostUSD).toBeCloseTo(CARBON_PLAIN_USD, 10);
+            // Nothing is read back either: the cached figure is the fresh one.
+            expect(carbon.cachedCostUSD).toBeCloseTo(CARBON_PLAIN_USD, 10);
+            expect(carbon.cacheReuseRatio).toBe(0);
+            const hydrogen = estimateCorpusCost('google', 'gemini-4-hydrogen', INPUT, OUTPUT, 1, options);
+            expect(hydrogen.freshCostUSD).toBeCloseTo(HYDROGEN_PLAIN_USD, 10);
+            expect(hydrogen.cachedCostUSD).toBeCloseTo(HYDROGEN_PLAIN_USD, 10);
+        }
+        // $0.68 input + $0.30 output: the $0.98 an author sees today.
+        expect(CARBON_PLAIN_USD).toBeCloseTo(0.9762, 3);
+    });
+
+    it('estimates every pass of a long book at plain input from the date', () => {
+        vi.setSystemTime(FIRST_PAID_INSTANT);
+        const cost = estimateCorpusCost('google', 'gemini-4-carbon', INPUT, OUTPUT, 3);
+        expect(cost.freshCostUSD).toBeCloseTo(3 * CARBON_PLAIN_USD, 10);
+    });
+
+    it('keeps today\'s estimate until the date', () => {
+        vi.setSystemTime(LAST_FREE_SECOND);
+        const cost = estimateCorpusCost('google', 'gemini-4-carbon', 100_000, 0, 1, { cacheReuseRatio: 0.9 });
+        expect(cost.cacheReuseRatio).toBe(0.9);
+        // Fresh: all of it at $4/M. Cached: 90% read at $0.20/M, 10% at $4/M.
+        expect(cost.freshCostUSD).toBeCloseTo(0.1 * 4, 10);
+        expect(cost.cachedCostUSD).toBeCloseTo(0.09 * 0.2 + 0.01 * 4, 10);
+    });
+
+    it('prices a finished run at plain input before and after the date', () => {
+        const usage = { inputTokens: INPUT, outputTokens: OUTPUT };
+        for (const now of [LAST_FREE_SECOND, FIRST_PAID_INSTANT]) {
+            vi.setSystemTime(now);
+            expect(estimateUsageCost('google', 'gemini-4-carbon', usage)?.totalCostUSD).toBeCloseTo(CARBON_PLAIN_USD, 10);
+            expect(estimateUsageCost('google', 'gemini-4-hydrogen', usage)?.totalCostUSD).toBeCloseTo(HYDROGEN_PLAIN_USD, 10);
+        }
+    });
+
+    it('offers no cached band for an Omnibus plan from the date', () => {
+        vi.setSystemTime(FIRST_PAID_INSTANT);
+        const range = estimateOmnibusCostRange({ provider: 'google', modelId: 'gemini-4-hydrogen', corpusInputTokens: 50_000, expectedOutputTokensPerQuestion: 1_000, questionCount: 4, cacheWriteTtl: '1h' });
+        expect(range).toEqual({ uncachedUSD: 4 * 0.05 * 1.5 + 4 * (1_000 / 1e6) * 7.5 });
+        expect(estimateOmnibusCostRange({ provider: 'google', modelId: 'gemini-4-hydrogen', corpusInputTokens: 50_000, expectedOutputTokensPerQuestion: 1_000, questionCount: 4, cacheAlreadyWarm: true }).cachedUSD).toBeUndefined();
+    });
+
+    it('goes back to today\'s estimate when the live price table calls the change off', () => {
+        vi.setSystemTime(FIRST_PAID_INSTANT);
+        mergeRemotePricing({ google: { 'gemini-4-carbon': { inputPer1M: 4, outputPer1M: 20, cacheReadPer1M: 0.2, scheduled: [] } } }, 'remote');
+        const cost = estimateCorpusCost('google', 'gemini-4-carbon', 100_000, 0, 1, { cacheReuseRatio: 0.9 });
+        expect(cost.freshCostUSD).toBeCloseTo(0.1 * 4, 10);
+        expect(cost.cachedCostUSD).toBeCloseTo(0.09 * 0.2 + 0.01 * 4, 10);
+    });
+
+    it('still adds the write for a provider whose cache stays on', () => {
+        // OpenAI bills a write at 1.25× input and cannot switch it off: half
+        // the prompt written, half plain.
+        vi.setSystemTime(FIRST_PAID_INSTANT);
+        const pricing = getActivePricingTable().openai['gpt-6.1-sol'];
+        const cost = estimateCorpusCost('openai', 'gpt-6.1-sol', 100_000, 0, 1, { cacheReuseRatio: 0.5 });
+        expect(cost.freshCostUSD).toBeCloseTo(0.05 * (pricing.cacheWritePer1M as number) + 0.05 * pricing.inputPer1M, 10);
     });
 });

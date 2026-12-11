@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../api/geminiApi', () => ({
     callGeminiApi: vi.fn()
@@ -33,12 +33,25 @@ vi.mock('../settings/validateAiSettings', () => ({
 import { callGeminiApi } from '../../api/geminiApi';
 import { getOrCreateGeminiCache } from '../../api/geminiCacheManager';
 import { CACHE_BREAK_DELIMITER } from '../prompts/composeEnvelope';
+import { mergeRemotePricing, resetPricingToBuiltin } from '../cost/providerPricing';
 import { GoogleProvider } from './googleProvider';
+
+// Google bills a Gemini 4 implicit cache write from 2027-01-12. The adapter
+// switches the cache off from midnight UTC that day (pricing.json).
+const LAST_FREE_SECOND = new Date('2027-01-11T23:59:59Z');
+const FIRST_PAID_INSTANT = new Date('2027-01-12T00:00:00Z');
 
 describe('GoogleProvider', () => {
     beforeEach(() => {
         vi.mocked(callGeminiApi).mockReset();
         vi.mocked(getOrCreateGeminiCache).mockReset();
+        // Only the clock is faked: the adapter awaits real promises.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(LAST_FREE_SECOND);
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        resetPricingToBuiltin();
     });
 
     it('fails before dispatch when cached-content setup fails', async () => {
@@ -188,7 +201,8 @@ describe('GoogleProvider', () => {
     // Carbon does not accept cachedContents. RT must skip the cache manager,
     // send the full prompt with the stable prefix first (so the provider's
     // implicit cache can match it), and treat cachedContentTokenCount > 0 as
-    // provider proof of a reused prefix.
+    // provider proof of a reused prefix. The clock is before 2027-01-12
+    // (beforeEach), while the implicit cache is still on.
 
     it('Gemini 4 Carbon skips cachedContents, sends stable-first prompt, and reports an implicit hit', async () => {
         vi.mocked(callGeminiApi).mockResolvedValue(cachedResponse(135_825) as never);
@@ -239,5 +253,113 @@ describe('GoogleProvider', () => {
             expect(result.cacheUsed).toBe(false);
             expect(result.cacheStatus).toBeUndefined();
         }
+    });
+
+    // ── Gemini 4 cache off (from 2027-01-12) ──
+    //
+    // From that date Google bills a write to the implicit cache at 1.25×
+    // input. A request may carry cacheControl: { mode: 'OFF' } so nothing is
+    // written. The adapter sends it on EVERY Gemini 4 request from the date
+    // (Eric, 2026-12-10), whether or not the prompt has a cache break: Pulse,
+    // summaries, Runtime, timeline audit, import, Omnibus, Gossamer and
+    // Inquiry questions alike. Index 12 is callGeminiApi's disableCacheWrite.
+
+    describe('Gemini 4 cache switched off from 2027-01-12', () => {
+        const GEMINI_4 = ['gemini-4-carbon', 'gemini-4-hydrogen'];
+        const oneScene = `One scene ${'x'.repeat(40_000)}`;
+        const plain = {
+            success: true,
+            content: '{}',
+            responseData: { usageMetadata: { promptTokenCount: 140_000, candidatesTokenCount: 200, totalTokenCount: 140_200 } }
+        };
+
+        // Every shape of request the plugin sends: with and without a cache
+        // break, text and JSON, reuse bypassed (the combined Omnibus call).
+        const sendEveryShape = async (modelId: string) => {
+            vi.mocked(callGeminiApi).mockResolvedValue(plain as never);
+            const provider = new GoogleProvider({ settings: {} } as never);
+            await provider.generateText({ modelId, systemPrompt: 'You are precise.', userPrompt: oneScene });
+            await provider.generateJson({ modelId, systemPrompt: 'You are precise.', userPrompt: oneScene, jsonSchema: { type: 'object' } });
+            await provider.generateText({ modelId, systemPrompt: 'You are precise.', userPrompt: buildPrompt() });
+            await provider.generateJson({ modelId, systemPrompt: 'You are precise.', userPrompt: buildPrompt(), jsonSchema: { type: 'object' } });
+            await provider.generateJson({ modelId, systemPrompt: 'You are precise.', userPrompt: buildPrompt(), jsonSchema: { type: 'object' }, bypassProviderReuse: true });
+            const calls = vi.mocked(callGeminiApi).mock.calls;
+            expect(calls).toHaveLength(5);
+            return calls;
+        };
+
+        it.each(GEMINI_4)('%s: sends every request unchanged until the date, while writes are free', async modelId => {
+            vi.setSystemTime(LAST_FREE_SECOND);
+            for (const call of await sendEveryShape(modelId)) {
+                expect(call[12]).toBeUndefined();
+            }
+        });
+
+        it.each(GEMINI_4)('%s: sends the cache off on every request from the date', async modelId => {
+            vi.setSystemTime(FIRST_PAID_INSTANT);
+            for (const call of await sendEveryShape(modelId)) {
+                expect(call[12]).toBe(true);
+                // No cachedContent resource, and the delimiter never reaches the model.
+                expect(call[7]).toBeUndefined();
+                expect(call[3]).not.toContain(CACHE_BREAK_DELIMITER);
+            }
+            expect(getOrCreateGeminiCache).not.toHaveBeenCalled();
+        });
+
+        it('sends the same prompt text with the cache off as with it on', async () => {
+            vi.mocked(callGeminiApi).mockResolvedValue(plain as never);
+            const stable = `Stable prefix ${'x'.repeat(140_000)}`;
+            const provider = new GoogleProvider({ settings: {} } as never);
+            const request = { modelId: 'gemini-4-carbon', systemPrompt: 'You are precise.', userPrompt: `${stable}${CACHE_BREAK_DELIMITER}Volatile question` };
+            vi.setSystemTime(LAST_FREE_SECOND);
+            await provider.generateText(request);
+            vi.setSystemTime(FIRST_PAID_INSTANT);
+            const result = await provider.generateText(request);
+            const [before, after] = vi.mocked(callGeminiApi).mock.calls;
+            expect(after[3]).toBe(`${stable}\n\nVolatile question`);
+            expect(after[3]).toBe(before[3]);
+            // A run that read nothing reports what it reports today.
+            expect(result.cacheUsed).toBe(false);
+            expect(result.cacheStatus).toBeUndefined();
+            // The response reaches the cost lines as the provider sent it.
+            expect(result.responseData).toBe(plain.responseData);
+        });
+
+        it('accepts the models/ form of the id', async () => {
+            vi.setSystemTime(FIRST_PAID_INSTANT);
+            vi.mocked(callGeminiApi).mockResolvedValue(plain as never);
+            const provider = new GoogleProvider({ settings: {} } as never);
+            await provider.generateText({ modelId: 'models/gemini-4-carbon', systemPrompt: null, userPrompt: buildPrompt() });
+            expect(vi.mocked(callGeminiApi).mock.calls[0][12]).toBe(true);
+        });
+
+        it('never sends the setting to a model that does not declare it', async () => {
+            // The API answers an unknown field with HTTP 400.
+            vi.setSystemTime(FIRST_PAID_INSTANT);
+            vi.mocked(getOrCreateGeminiCache).mockResolvedValue(null);
+            vi.mocked(callGeminiApi).mockResolvedValue(plain as never);
+            const provider = new GoogleProvider({ settings: {} } as never);
+            await provider.generateText({ modelId: 'gemini-3.5-flash', systemPrompt: null, userPrompt: 'No cache break here' });
+            await provider.generateText({ modelId: 'gemini-3.5-flash', systemPrompt: null, userPrompt: buildPrompt(), bypassProviderReuse: true });
+            await provider.generateText({ modelId: 'gemini-3.5-flash', systemPrompt: null, userPrompt: buildPrompt() });
+            const calls = vi.mocked(callGeminiApi).mock.calls;
+            expect(calls).toHaveLength(3);
+            for (const call of calls) {
+                expect(call[12]).toBeUndefined();
+            }
+        });
+
+        it('goes back to today\'s request when the live price table calls the change off', async () => {
+            vi.setSystemTime(FIRST_PAID_INSTANT);
+            mergeRemotePricing({ google: { 'gemini-4-carbon': { inputPer1M: 4, outputPer1M: 20, cacheReadPer1M: 0.2, scheduled: [] } } }, 'remote');
+            for (const call of await sendEveryShape('gemini-4-carbon')) {
+                expect(call[12]).toBeUndefined();
+            }
+            // Hydrogen's row was not touched, so its cache stays off.
+            vi.mocked(callGeminiApi).mockReset();
+            for (const call of await sendEveryShape('gemini-4-hydrogen')) {
+                expect(call[12]).toBe(true);
+            }
+        });
     });
 });

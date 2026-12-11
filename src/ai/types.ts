@@ -109,6 +109,15 @@ export interface ModelInfo {
          * the hit from `cachedContentTokenCount`. Default (absent) is true.
          */
         supportsExplicitCache?: boolean;
+        /**
+         * The provider accepts `cacheControl: { mode: 'OFF' }` on a request,
+         * which stops it writing the prompt to its implicit cache. True on
+         * the Gemini 4 models, where a cache write is billed at 1.25× input
+         * from 2027-01-12: from then on every request sends it and pays the
+         * plain input rate (modelCacheSwitchedOff). Default (absent) is
+         * false; the API rejects the field on a model that does not know it.
+         */
+        supportsCacheWriteOptOut?: boolean;
         /** Provider endpoint/lane RT should use for this model. */
         preferredOpenAiEndpoint?: 'responses' | 'chat_completions';
     };

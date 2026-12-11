@@ -13,6 +13,7 @@ import type {
     EngineCapabilityStatus,
     ModelInfo
 } from '../types';
+import { modelCacheSwitchedOff } from '../registry/modelRequestProfiles';
 
 type EngineImplementationStatus = {
     /** Direct manuscript citation workflow (Inquiry evidence docs -> citations). */
@@ -240,8 +241,11 @@ export function getModelUiSignals(model: ModelInfo): ModelUiSignals {
     // For models with the citations/cache mutex (e.g. Gemini), always emit both
     // labels so the UI renders a dedicated Cache pill; the resolver uses
     // citationsEnabled to set the active/muted state and wording.
+    // A model whose requests go out with the cache off (Gemini 4 from
+    // 2027-01-12) reads as a model with no provider cache.
+    const cacheSwitchedOff = model.provider !== 'none' && modelCacheSwitchedOff(model.provider, model.id);
     let reuseLabel: string | null = null;
-    if (capabilities.corpusReuse.availableInRt) {
+    if (capabilities.corpusReuse.availableInRt && !cacheSwitchedOff) {
         reuseLabel = 'Reuse · Provider cache';
     } else {
         reuseLabel = 'Reuse · No provider cache';

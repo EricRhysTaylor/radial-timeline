@@ -375,3 +375,180 @@ describe('providerPricing', () => {
         expect(Object.keys(table.anthropic ?? {})).toEqual(['ok']);
     });
 });
+
+// A price the provider has announced for a date rides in the row as
+// `scheduled`, and the plugin switches on that date by its own clock: no new
+// release and no new table on the day. Google bills Gemini 4 cache writes at
+// 1.25× input from 2027-01-12 (Google AI Studio notice, 2026-12-10).
+describe('providerPricing: dated price changes', () => {
+    // Google gave a date and no hour. The change is dated midnight UTC, the
+    // earlier of the two clocks Google bills by (UTC and Pacific).
+    const LAST_FREE_INSTANT = new Date('2027-01-11T23:59:59Z');
+    const FIRST_PAID_INSTANT = new Date('2027-01-12T00:00:00Z');
+
+    afterEach(() => {
+        vi.useRealTimers();
+        resetPricingToBuiltin();
+    });
+
+    it('carries the Gemini 4 cache-write rate as a change dated 2027-01-12, at 1.25× input', () => {
+        for (const [modelId, writeRate] of [['gemini-4-carbon', 5], ['gemini-4-hydrogen', 1.875]] as const) {
+            const row = getProviderPricing('google', modelId);
+            // The row itself has no write rate: before the date a write is free.
+            expect(row.cacheWritePer1M).toBeUndefined();
+            expect(row.scheduled).toEqual([{ effectiveFrom: '2027-01-12T00:00:00Z', cacheWritePer1M: writeRate }]);
+            expect(writeRate).toBe(row.inputPer1M * 1.25);
+        }
+    });
+
+    it('charges Gemini 4 nothing for a cache write before 2027-01-12 and the write rate from it', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(LAST_FREE_INSTANT);
+        expect(resolveProviderModelPricing('google', 'gemini-4-carbon', 170_000).cacheWritePer1M).toBeUndefined();
+        expect(resolveProviderModelPricing('google', 'gemini-4-hydrogen', 170_000).cacheWritePer1M).toBeUndefined();
+
+        vi.setSystemTime(FIRST_PAID_INSTANT);
+        const carbon = resolveProviderModelPricing('google', 'gemini-4-carbon', 170_000);
+        const hydrogen = resolveProviderModelPricing('google', 'gemini-4-hydrogen', 170_000);
+        expect(carbon.cacheWritePer1M).toBe(5);
+        expect(hydrogen.cacheWritePer1M).toBe(1.875);
+        // Nothing else moves on the date.
+        expect(carbon.inputPer1M).toBe(4);
+        expect(carbon.outputPer1M).toBe(20);
+        expect(carbon.cacheReadPer1M).toBe(0.2);
+        expect(hydrogen.inputPer1M).toBe(1.5);
+        expect(hydrogen.outputPer1M).toBe(7.5);
+        expect(hydrogen.cacheReadPer1M).toBe(0.075);
+    });
+
+    it('leaves Anthropic and OpenAI rates alone on that date', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(LAST_FREE_INSTANT);
+        const before = [
+            resolveProviderModelPricing('anthropic', 'claude-opus-5', 100_000),
+            resolveProviderModelPricing('openai', 'gpt-6.1-sol', 100_000)
+        ];
+        vi.setSystemTime(FIRST_PAID_INSTANT);
+        expect([
+            resolveProviderModelPricing('anthropic', 'claude-opus-5', 100_000),
+            resolveProviderModelPricing('openai', 'gpt-6.1-sol', 100_000)
+        ]).toEqual(before);
+    });
+
+    it('applies every change that has started, the later one winning, and none that has not', () => {
+        const { table, rejected } = parsePricingFile({
+            models: [{
+                provider: 'google',
+                modelId: 'rt-test-dated',
+                inputPer1M: 2,
+                outputPer1M: 10,
+                cacheReadPer1M: 0.1,
+                // Out of date order on purpose.
+                scheduled: [
+                    { effectiveFrom: '2027-03-01T00:00:00Z', inputPer1M: 3, cacheWritePer1M: 3.75 },
+                    { effectiveFrom: '2027-02-01T00:00:00Z', cacheWritePer1M: 2.5 },
+                    { effectiveFrom: '2027-04-01T00:00:00Z', outputPer1M: 12 }
+                ]
+            }]
+        });
+        expect(rejected).toBe(0);
+        mergeRemotePricing(table, 'remote');
+        vi.useFakeTimers();
+
+        vi.setSystemTime(new Date('2027-01-31T23:59:59Z'));
+        expect(resolveProviderModelPricing('google', 'rt-test-dated', 1_000)).toMatchObject({ inputPer1M: 2, outputPer1M: 10 });
+        expect(resolveProviderModelPricing('google', 'rt-test-dated', 1_000).cacheWritePer1M).toBeUndefined();
+
+        vi.setSystemTime(new Date('2027-02-01T00:00:00Z'));
+        expect(resolveProviderModelPricing('google', 'rt-test-dated', 1_000)).toMatchObject({ inputPer1M: 2, cacheWritePer1M: 2.5, outputPer1M: 10 });
+
+        vi.setSystemTime(new Date('2027-03-15T00:00:00Z'));
+        expect(resolveProviderModelPricing('google', 'rt-test-dated', 1_000)).toMatchObject({ inputPer1M: 3, cacheWritePer1M: 3.75, outputPer1M: 10 });
+
+        vi.setSystemTime(new Date('2027-04-01T00:00:00Z'));
+        expect(resolveProviderModelPricing('google', 'rt-test-dated', 1_000)).toMatchObject({ inputPer1M: 3, cacheWritePer1M: 3.75, outputPer1M: 12 });
+    });
+
+    it('keeps the bundled dated change under a live row that does not name it, and lets the live row cancel or correct it', () => {
+        const live = (extra: Record<string, unknown>) => parsePricingFile({
+            models: [{ provider: 'google', modelId: 'gemini-4-carbon', inputPer1M: 4, outputPer1M: 20, cacheReadPer1M: 0.2, ...extra }]
+        }).table;
+        vi.useFakeTimers();
+        vi.setSystemTime(FIRST_PAID_INSTANT);
+
+        // A saved copy of the live table from before the change was written
+        // must not switch the charge off.
+        mergeRemotePricing(live({}), 'cache');
+        expect(resolveProviderModelPricing('google', 'gemini-4-carbon', 1_000).cacheWritePer1M).toBe(5);
+
+        // Google calls the change off: the live row says so with an empty list.
+        mergeRemotePricing(live({ scheduled: [] }), 'remote');
+        expect(resolveProviderModelPricing('google', 'gemini-4-carbon', 1_000).cacheWritePer1M).toBeUndefined();
+
+        // A corrected rate goes in the dated entry, which replaces the bundled one.
+        mergeRemotePricing(live({ scheduled: [{ effectiveFrom: '2027-01-12T00:00:00Z', cacheWritePer1M: 3.75 }] }), 'remote');
+        expect(resolveProviderModelPricing('google', 'gemini-4-carbon', 1_000).cacheWritePer1M).toBe(3.75);
+    });
+
+    it('keeps only known rates from a dated change', () => {
+        const { table } = parsePricingFile({
+            models: [{
+                provider: 'google',
+                modelId: 'rt-test-dated',
+                inputPer1M: 2,
+                outputPer1M: 10,
+                scheduled: [{ effectiveFrom: '2027-02-01T00:00:00Z', cacheWritePer1M: 2.5, note: 'ignored by the parser' }]
+            }]
+        });
+        expect(table.google?.['rt-test-dated']?.scheduled).toEqual([{ effectiveFrom: '2027-02-01T00:00:00Z', cacheWritePer1M: 2.5 }]);
+    });
+
+    it('rejects a row whose dated change could never start or sets no price', () => {
+        const row = { provider: 'google', modelId: 'rt-test-dated', inputPer1M: 2, outputPer1M: 10 };
+        const malformed: unknown[] = [
+            'not-a-list',
+            [{ cacheWritePer1M: 2.5 }],
+            [{ effectiveFrom: 'next winter', cacheWritePer1M: 2.5 }],
+            // No time zone: each author's plugin would switch at its own
+            // local midnight, hours apart.
+            [{ effectiveFrom: '2027-02-01T00:00:00', cacheWritePer1M: 2.5 }],
+            [{ effectiveFrom: '2027-02-01', cacheWritePer1M: 2.5 }],
+            [{ effectiveFrom: '2027-02-01T00:00:00Z' }],
+            [{ effectiveFrom: '2027-02-01T00:00:00Z', cacheWritePer1M: -1 }],
+            [{ effectiveFrom: '2027-02-01T00:00:00Z', cacheWritePer1M: '2.5' }]
+        ];
+        for (const scheduled of malformed) {
+            const { table, rejected } = parsePricingFile({ models: [{ ...row, scheduled }] });
+            expect(rejected).toBe(1);
+            expect(table.google).toBeUndefined();
+        }
+    });
+
+    it('rejects a dated change on a row with a long-context tier, whose rates it would not reach', () => {
+        const { rejected } = parsePricingFile({
+            models: [{
+                provider: 'google',
+                modelId: 'rt-test-dated',
+                inputPer1M: 2,
+                outputPer1M: 10,
+                longContext: { thresholdInputTokens: 1000, inputPer1M: 4, outputPer1M: 20 },
+                scheduled: [{ effectiveFrom: '2027-02-01T00:00:00Z', cacheWritePer1M: 2.5 }]
+            }]
+        });
+        expect(rejected).toBe(1);
+    });
+
+    it('rejects a dated change on a row with a promo, whose standard rates would undo it once the promo ends', () => {
+        const { rejected } = parsePricingFile({
+            models: [{
+                provider: 'google',
+                modelId: 'rt-test-dated',
+                inputPer1M: 2,
+                outputPer1M: 10,
+                promo: { label: 'Launch price', expiresAt: '2027-01-01T00:00:00Z', standardInputPer1M: 4 },
+                scheduled: [{ effectiveFrom: '2027-02-01T00:00:00Z', inputPer1M: 5 }]
+            }]
+        });
+        expect(rejected).toBe(1);
+    });
+});

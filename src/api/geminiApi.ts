@@ -200,7 +200,12 @@ export async function callGeminiApi(
   topP?: number,
   citationsEnabled?: boolean,
   internalAdapterAccess?: boolean,
-  requestControl?: AIRequestControl
+  requestControl?: AIRequestControl,
+  // Send cacheControl: { mode: 'OFF' } so the provider does not write this
+  // prompt to its implicit cache. Only for models that accept the field
+  // (ModelInfo.constraints.supportsCacheWriteOptOut); others reject it.
+  // The adapter decides when (modelCacheSwitchedOff).
+  disableCacheWrite?: boolean
 ): Promise<GeminiApiResponse> {
   warnLegacyAccess('geminiApi.callGeminiApi', internalAdapterAccess);
   if (!apiKey) {
@@ -238,6 +243,7 @@ export async function callGeminiApi(
     cachedContent?: string;
     tools?: GeminiSearchTool[];
     store: false;
+    cacheControl?: { mode: 'OFF' };
   };
   const body: GeminiRequest = {
     contents: [
@@ -254,6 +260,11 @@ export async function callGeminiApi(
   };
   if (cachedContentName) {
     body.cachedContent = cachedContentName;
+  }
+  if (disableCacheWrite) {
+    // Gemini 4 bills an implicit cache write at 1.25× input from 2027-01-12.
+    // From that date the provider adapter asks for this on every request.
+    body.cacheControl = { mode: 'OFF' };
   }
   if (systemPrompt && !cachedContentName) {
     // v1beta accepts systemInstruction as top-level.

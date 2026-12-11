@@ -115,6 +115,21 @@ describe('Pick your vault: the requests', () => {
         ]);
     });
 
+    // Code fixes 2026-12-02 (CODEFIX-2026-12-02): the book check sent at most 10,000 scene IDs per vault, yet
+    // marked every book checked, so a book past that point never got the question.
+    it('the book check splits the vault into requests Community takes, so every book is checked', async () => {
+        const { sceneIdBatches } = await import('./pickVault');
+        const book = (key: string, count: number) => ({ key, scene_ids: Array.from({ length: count }, (_, i) => `scn_${key}${i}`) });
+        const batches = sceneIdBatches([book('a', 6000), book('b', 6000), book('c', 12000), book('d', 10)]);
+        expect(batches.map(batch => batch.map(b => [b.key, b.scene_ids.length]))).toEqual([
+            [['a', 6000]], [['b', 6000]], [['c', 10000]], [['d', 10]],
+        ]);
+        expect(batches.every(batch => batch.reduce((sum, b) => sum + b.scene_ids.length, 0) <= 10000)).toBe(true);
+        expect(sceneIdBatches(Array.from({ length: 450 }, (_, i) => book(`k${i}`, 1))).map(batch => batch.length)).toEqual([200, 200, 50]);
+        const { plugin } = harness();
+        expect((await vaultBookSceneIds(plugin as never, Infinity)).map(b => b.key)).toEqual(['new-key-1', 'key-2']);
+    });
+
     it('a fresh vault looks without an installation hash, asks, and joins the vault picked', async () => {
         const { plugin, secrets } = harness();
         vi.clearAllMocks();

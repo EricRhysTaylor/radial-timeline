@@ -71,8 +71,33 @@ export function isVaultLook(value: unknown): value is VaultLook {
         && id(v!.suggested_connection_id) && id(v!.code_vault_connection_id);
 }
 
-/** Each book's scene IDs, as the timeline reads them, at most MAX_VAULT_SCENE_IDS in all. */
-export async function vaultBookSceneIds(plugin: RadialTimelinePlugin): Promise<{ key: string; scene_ids: string[] }[]> {
+/** The most books Community's book check takes in one request. */
+export const MAX_BOOKS_PER_CHECK = 200;
+
+/**
+ * Books split into requests of at most `maxIds` scene IDs and `maxBooks` books, so every book is checked. A single
+ * book with more scene IDs than one request takes sends its first `maxIds`.
+ */
+export function sceneIdBatches<T extends { scene_ids: string[] }>(books: T[], maxIds = MAX_VAULT_SCENE_IDS, maxBooks = MAX_BOOKS_PER_CHECK): T[][] {
+    const batches: T[][] = [];
+    let batch: T[] = [];
+    let ids = 0;
+    for (const whole of books) {
+        const book = whole.scene_ids.length > maxIds ? { ...whole, scene_ids: whole.scene_ids.slice(0, maxIds) } : whole;
+        if (batch.length && (ids + book.scene_ids.length > maxIds || batch.length >= maxBooks)) {
+            batches.push(batch);
+            batch = [];
+            ids = 0;
+        }
+        batch.push(book);
+        ids += book.scene_ids.length;
+    }
+    if (batch.length) batches.push(batch);
+    return batches;
+}
+
+/** Each book's scene IDs, as the timeline reads them, at most `limit` in all (MAX_VAULT_SCENE_IDS unless given). */
+export async function vaultBookSceneIds(plugin: RadialTimelinePlugin, limit = MAX_VAULT_SCENE_IDS): Promise<{ key: string; scene_ids: string[] }[]> {
     const books: { key: string; scene_ids: string[] }[] = [];
     let total = 0;
     for (const book of plugin.settings.books ?? []) { // SAFE: a vault with no books sends none
@@ -81,7 +106,7 @@ export async function vaultBookSceneIds(plugin: RadialTimelinePlugin): Promise<{
         const ids = [...new Set(timelineSceneNotes(items)
             .map(note => note.sceneId)
             .filter((id): id is string => typeof id === 'string' && isOpaqueSceneId(id)))].sort();
-        const room = Math.max(0, MAX_VAULT_SCENE_IDS - total);
+        const room = Math.max(0, limit - total);
         const kept = ids.slice(0, room);
         total += kept.length;
         books.push({ key: book.id, scene_ids: kept });

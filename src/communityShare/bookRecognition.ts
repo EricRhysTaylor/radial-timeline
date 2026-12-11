@@ -33,7 +33,7 @@ import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { CommunityShareError, assertStillSendable, postCommunityFunction, requireActiveConnection, syncCommunityProjects, timelineScanHold } from './communityShareClient';
 import { COMMUNITY_UUID_RE } from './communityShareSettings';
-import { vaultBookSceneIds } from './pickVault';
+import { sceneIdBatches, vaultBookSceneIds } from './pickVault';
 
 export interface BookMatch {
     /** This vault's book key. */
@@ -111,17 +111,22 @@ export async function checkBookRecognition(plugin: RadialTimelinePlugin): Promis
             .filter(book => book.id && book.sourceFolder && !timelineScanHold(plugin, book))
             .map(book => book.id)
         : []);
-    const books = (await vaultBookSceneIds(plugin)).filter(book => book.scene_ids.length > 0);
-    // Disconnect can land while the books are read.
-    if (books.length) assertStillSendable(plugin, connection, true, true);
-    const matches = books.length ? (await postCommunityFunction(
-        plugin,
-        'community-book-recognize',
-        { connection_id: connectionId, current_secret: currentSecret, action: 'match', books },
-        isMatchAnswer,
-        { code: 'book_recognize_failed', message: t('ui.communityShareSection.bookMatchFailed') },
-        t('ui.communityShareSection.bookMatchFailed')
-    )).matches : [];
+    // Every book's scene IDs, in as many requests as Community's limits need: a book past the first 10,000 IDs
+    // in the vault is still checked (code fixes 2026-12-02).
+    const books = (await vaultBookSceneIds(plugin, Infinity)).filter(book => book.scene_ids.length > 0);
+    const matches: BookMatch[] = [];
+    for (const batch of sceneIdBatches(books)) {
+        // Disconnect can land while the books are read, or between requests.
+        assertStillSendable(plugin, connection, true, true);
+        matches.push(...(await postCommunityFunction(
+            plugin,
+            'community-book-recognize',
+            { connection_id: connectionId, current_secret: currentSecret, action: 'match', books: batch },
+            isMatchAnswer,
+            { code: 'book_recognize_failed', message: t('ui.communityShareSection.bookMatchFailed') },
+            t('ui.communityShareSection.bookMatchFailed')
+        )).matches);
+    }
     const declined = declinedPairs(plugin);
     const before = openBookMatches(plugin);
     const answered = new Set(matches.map(pairKey));

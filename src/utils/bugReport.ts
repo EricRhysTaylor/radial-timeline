@@ -198,6 +198,9 @@ async function reencodeAsJpeg(blob: Blob): Promise<Blob | null> {
             canvas.height = Math.max(1, Math.round(bitmap.height * scale));
             const ctx = canvas.getContext('2d');
             if (!ctx) return null;
+            // A JPEG has no transparency: paint white first, or transparent parts turn black.
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
             const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
             if (!jpeg) return null;

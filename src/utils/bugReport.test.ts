@@ -95,3 +95,26 @@ describe('buildMailtoUrl', () => {
         expect(body).toContain('- Reported from: Radial Timeline view');
     });
 });
+
+// Code fixes 2026-12-06 (CODEFIX-2026-12-06): a re-encoded screenshot's transparent parts turned black.
+describe('screenshot re-encoded as JPEG', () => {
+    it('paints white under the image before drawing it', async () => {
+        const { screenshotForCommunity } = await import('./bugReport');
+        const calls: string[] = [];
+        const ctx = {
+            set fillStyle(value: string) { calls.push(`fill ${value}`); },
+            fillRect: () => calls.push('fillRect'),
+            drawImage: () => calls.push('drawImage'),
+        };
+        const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (done: (blob: Blob) => void) => done(new Blob(['jpeg'], { type: 'image/jpeg' })) };
+        vi.stubGlobal('createImageBitmap', async () => ({ width: 10, height: 10, close: () => undefined }));
+        vi.stubGlobal('activeWindow', { createEl: () => canvas });
+        try {
+            const result = await screenshotForCommunity(new Blob(['gif'], { type: 'image/gif' }));
+            expect(result?.type).toBe('image/jpeg');
+            expect(calls).toEqual(['fill white', 'fillRect', 'drawImage']);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+});

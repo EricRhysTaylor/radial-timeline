@@ -157,7 +157,7 @@ Inquiry works with all supported AI providers, including Anthropic, OpenAI, Gemi
 
 Click **Ask all** in the Inquiry title bar, or run the **Inquiry ask all questions** command. A card opens below the glyph. It says how many questions the run will ask and what it should cost. Click **Start**.
 
-<p align="center"><img src="images/inquiry-ask-every-question.png" alt="The Inquiry glyph with the Ask every question card below it: Pressure, question 2 of 3, the full question, the last answer's cited scenes, and the Start now, Skip this question and Stop run buttons" width="600"></p>
+<p align="center"><img src="images/inquiry-ask-every-question.png" alt="The Inquiry glyph with the Ask every question card below it: Setup, question 2 of 26, Foreshadowing Gaps, the full question, the last answer's cited scenes, the countdown, and the Stop run, Skip this question and Start now buttons" width="600"></p>
 
 The run asks Setup, then Pressure, then Payoff. Each question runs as if you clicked it on the glyph: its dot pulses and the minimap fills while it runs. The card shows the full question.
 

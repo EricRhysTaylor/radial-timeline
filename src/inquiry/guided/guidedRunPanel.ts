@@ -14,7 +14,7 @@
  * the run's step changes, so a click is never lost to a repaint.
  */
 
-import { ButtonComponent } from 'obsidian';
+import { ButtonComponent, setIcon } from 'obsidian';
 import { t } from '../../i18n';
 import { formatExactUsdCost } from '../../ai/cost/estimateCorpusCost';
 import { setAccessibleLabel, setTooltip } from '../../utils/domTooltip';
@@ -53,6 +53,10 @@ export interface GuidedRunPanelHandlers {
     pointerEnter(): void;
     pointerLeave(): void;
 }
+
+type ButtonSpec = [string, () => void, ('cta' | 'warning')?];
+
+const ZONES = ['setup', 'pressure', 'payoff'] as const;
 
 const ZONE_KEYS = {
     setup: 'settings.inquiry.zone.setup',
@@ -125,7 +129,7 @@ export class GuidedRunPanel {
         const match = buttons.find(button => focusedLog
             ? button.classList.contains('ert-inquiry-guided-log')
             : button.textContent === focusedText);
-        (match ?? buttons[0])?.focus();
+        (match ?? buttons.find(button => button.classList.contains('mod-cta')) ?? buttons[0])?.focus();
     }
 
     private buildContent(state: GuidedRunState, info: GuidedRunPanelInfo): void {
@@ -144,31 +148,45 @@ export class GuidedRunPanel {
     }
 
     private buildReady(state: GuidedRunState, info: GuidedRunPanelInfo): void {
-        this.el.createDiv({ cls: 'ert-inquiry-guided-title', text: t('ui.inquiryGuided.title') });
+        const head = this.el.createDiv({ cls: 'ert-inquiry-guided-titlebar' });
+        head.createDiv({ cls: 'ert-inquiry-guided-title', text: t('ui.inquiryGuided.title') });
         if (state.toAsk === 0) {
             this.el.createDiv({ cls: 'ert-inquiry-guided-text', text: t('ui.inquiryGuided.allCurrent') });
-            this.buttons([[t('ui.inquiryGuided.close'), () => this.handlers.close(), 'cta']]);
+            this.footer([[t('ui.inquiryGuided.close'), () => this.handlers.close(), 'cta']]);
             return;
         }
-        this.el.createDiv({ cls: 'ert-inquiry-guided-text', text: state.toAsk === 1 ? t('ui.inquiryGuided.toAskOne') : t('ui.inquiryGuided.toAskMany', { count: state.toAsk }) });
+        head.createSpan({ cls: 'ert-inquiry-guided-count', text: state.toAsk === 1 ? t('ui.inquiryGuided.toAskOne') : t('ui.inquiryGuided.toAskMany', { count: state.toAsk }) });
+
+        // How many questions each zone will ask, in the glyph's zone colours.
+        const zones = this.el.createDiv({ cls: 'ert-inquiry-guided-zones' });
+        ZONES.forEach(zone => {
+            const count = state.questions.filter(question => question.zone === zone && state.statuses[question.id] === 'pending').length;
+            const cell = zones.createDiv({ cls: `ert-inquiry-guided-zones-cell is-${zone}${count === 0 ? ' is-empty' : ''}` });
+            cell.createDiv({ cls: 'ert-inquiry-guided-zones-count', text: String(count) });
+            cell.createDiv({ cls: 'ert-inquiry-guided-zone', text: t(ZONE_KEYS[zone]) });
+        });
         if (info.currentCount > 0) {
-            this.el.createDiv({ cls: 'ert-inquiry-guided-text', text: info.currentCount === 1 ? t('ui.inquiryGuided.skipsCurrentOne') : t('ui.inquiryGuided.skipsCurrentMany', { count: info.currentCount }) });
+            this.el.createDiv({ cls: 'ert-inquiry-guided-note', text: info.currentCount === 1 ? t('ui.inquiryGuided.skipsCurrentOne') : t('ui.inquiryGuided.skipsCurrentMany', { count: info.currentCount }) });
         }
-        this.el.createDiv({ cls: 'ert-inquiry-guided-text', text: this.costLine(info) });
+
+        const cost = this.el.createDiv({ cls: 'ert-inquiry-guided-costline' });
+        setIcon(cost.createSpan({ cls: 'ert-inquiry-guided-costline-icon' }), info.costKind === 'local' ? 'cpu' : 'coins');
+        cost.createSpan({ text: this.costHead(info) });
+        if (info.costKind !== 'local') {
+            this.el.createDiv({ cls: 'ert-inquiry-guided-note', text: info.costKind === 'cached' ? t('ui.inquiryGuided.cacheCached') : t('ui.inquiryGuided.cacheUncached') });
+        }
         this.el.createDiv({ cls: 'ert-inquiry-guided-note', text: t('ui.inquiryGuided.howItRuns', { seconds: info.countdownSeconds }) });
-        this.buttons([
-            [t('ui.inquiryGuided.start'), () => this.handlers.start(), 'cta'],
-            [t('ui.inquiryGuided.cancel'), () => this.handlers.close()]
+        this.footer([
+            [t('ui.inquiryGuided.cancel'), () => this.handlers.close()],
+            [t('ui.inquiryGuided.start'), () => this.handlers.start(), 'cta']
         ]);
     }
 
-    private costLine(info: GuidedRunPanelInfo): string {
+    private costHead(info: GuidedRunPanelInfo): string {
         if (info.costKind === 'local') return t('ui.inquiryGuided.costLocal');
-        const head = info.estimateUSD === undefined
+        return info.estimateUSD === undefined
             ? t('ui.inquiryGuided.costUnknown', { model: info.modelLabel })
             : t('ui.inquiryGuided.costEstimate', { model: info.modelLabel, cost: formatExactUsdCost(info.estimateUSD) });
-        const tail = info.costKind === 'cached' ? t('ui.inquiryGuided.cacheCached') : t('ui.inquiryGuided.cacheUncached');
-        return `${head} ${tail}`;
     }
 
     private buildRun(state: GuidedRunState, info: GuidedRunPanelInfo): void {
@@ -197,26 +215,28 @@ export class GuidedRunPanel {
         const detail = this.haltDetail(state);
         if (detail) this.el.createDiv({ cls: 'ert-inquiry-guided-note', text: detail });
 
-        const row = this.buttons(this.runButtons(state));
-        if (state.phase === 'halted' && state.halt?.kind === 'failed') {
-            const log = new ButtonComponent(row).setIcon('file-text').onClick(event => {
-                event.stopPropagation();
-                this.handlers.openLog();
-            });
-            log.buttonEl.addClass('ert-inquiry-guided-log');
-            setAccessibleLabel(log.buttonEl, t('ui.inquiryGuided.openLog'));
-            setTooltip(log.buttonEl, t('ui.inquiryGuided.openLog'));
-        }
-        this.costEl = row.createSpan({ cls: 'ert-inquiry-guided-cost' });
+        this.footer(this.runButtons(state), lead => {
+            if (state.phase === 'halted' && state.halt?.kind === 'failed') {
+                const log = new ButtonComponent(lead).setIcon('file-text').onClick(event => {
+                    event.stopPropagation();
+                    this.handlers.openLog();
+                });
+                log.buttonEl.addClass('ert-inquiry-guided-log');
+                setAccessibleLabel(log.buttonEl, t('ui.inquiryGuided.openLog'));
+                setTooltip(log.buttonEl, t('ui.inquiryGuided.openLog'));
+            }
+            this.costEl = lead.createSpan({ cls: 'ert-inquiry-guided-cost' });
+        });
     }
 
-    private runButtons(state: GuidedRunState): Array<[string, () => void, ('cta' | 'warning')?]> {
+    /** In the order shown, left to right: the main button last, on the right. */
+    private runButtons(state: GuidedRunState): ButtonSpec[] {
         switch (state.phase) {
             case 'countdown':
                 return [
-                    [t('ui.inquiryGuided.startNow'), () => this.handlers.startNow(), 'cta'],
+                    [t('ui.inquiryGuided.stop'), () => this.handlers.stop(), 'warning'],
                     [t('ui.inquiryGuided.skip'), () => this.handlers.skip()],
-                    [t('ui.inquiryGuided.stop'), () => this.handlers.stop(), 'warning']
+                    [t('ui.inquiryGuided.startNow'), () => this.handlers.startNow(), 'cta']
                 ];
             case 'asking':
                 return [[t('ui.inquiryGuided.stop'), () => this.handlers.stop(), 'warning']];
@@ -225,20 +245,20 @@ export class GuidedRunPanel {
             case 'halted':
                 if (state.halt?.kind !== 'cache') {
                     return [
-                        [t('ui.inquiryGuided.tryAgain'), () => this.handlers.resume(), 'cta'],
+                        [t('ui.inquiryGuided.close'), () => this.handlers.close()],
                         [t('ui.inquiryGuided.skip'), () => this.handlers.skip()],
-                        [t('ui.inquiryGuided.close'), () => this.handlers.close()]
+                        [t('ui.inquiryGuided.tryAgain'), () => this.handlers.resume(), 'cta']
                     ];
                 }
                 return [
-                    [t('ui.inquiryGuided.resume'), () => this.handlers.resume(), 'cta'],
-                    [t('ui.inquiryGuided.close'), () => this.handlers.close()]
+                    [t('ui.inquiryGuided.close'), () => this.handlers.close()],
+                    [t('ui.inquiryGuided.resume'), () => this.handlers.resume(), 'cta']
                 ];
             case 'stopped':
             default:
                 return [
-                    [t('ui.inquiryGuided.resume'), () => this.handlers.resume(), 'cta'],
-                    [t('ui.inquiryGuided.close'), () => this.handlers.close()]
+                    [t('ui.inquiryGuided.close'), () => this.handlers.close()],
+                    [t('ui.inquiryGuided.resume'), () => this.handlers.resume(), 'cta']
                 ];
         }
     }
@@ -257,25 +277,28 @@ export class GuidedRunPanel {
             this.el.createDiv({ cls: 'ert-inquiry-guided-text', text: t('ui.inquiryGuided.indexNoteSaved') });
         }
         this.el.createDiv({ cls: 'ert-inquiry-guided-note', text: t('ui.inquiryGuided.findingsHint') });
-        const buttons: Array<[string, () => void, ('cta' | 'warning')?]> = [];
         const indexNotePath = info.indexNotePath;
+        const buttons: ButtonSpec[] = [[t('ui.inquiryGuided.close'), () => this.handlers.close(), indexNotePath ? undefined : 'cta']];
         if (indexNotePath) buttons.push([t('ui.inquiryGuided.openIndexNote'), () => this.handlers.openIndexNote(indexNotePath), 'cta']);
-        buttons.push([t('ui.inquiryGuided.close'), () => this.handlers.close(), indexNotePath ? undefined : 'cta']);
-        const row = this.buttons(buttons);
-        this.costEl = row.createSpan({ cls: 'ert-inquiry-guided-cost' });
+        this.footer(buttons, lead => {
+            this.costEl = lead.createSpan({ cls: 'ert-inquiry-guided-cost' });
+        });
     }
 
-    private buttons(specs: Array<[string, () => void, ('cta' | 'warning')?]>): HTMLDivElement {
-        const row = this.el.createDiv({ cls: 'ert-inquiry-guided-buttons' });
+    /** The card's last row: anything `fillLead` adds sits on the left, the buttons on the right. */
+    private footer(specs: ButtonSpec[], fillLead?: (lead: HTMLDivElement) => void): void {
+        const row = this.el.createDiv({ cls: 'ert-inquiry-guided-footer' });
+        const lead = row.createDiv({ cls: 'ert-inquiry-guided-footer-lead' });
+        fillLead?.(lead);
+        const group = row.createDiv({ cls: 'ert-inquiry-guided-buttons' });
         specs.forEach(([label, onClick, kind]) => {
-            const button = new ButtonComponent(row).setButtonText(label).onClick(event => {
+            const button = new ButtonComponent(group).setButtonText(label).onClick(event => {
                 event.stopPropagation();
                 onClick();
             });
             if (kind === 'cta') button.setCta();
             if (kind === 'warning') button.setWarning();
         });
-        return row;
     }
 
     /** The parts that change every tick: the bar, the status line and the cost. */

@@ -1040,7 +1040,13 @@ export class InquiryView extends ItemView {
         this.registerDomEvent(titleBar.scope, 'click', () => this.showTitleBarScopeMenu(titleBar.scope));
         this.registerDomEvent(titleBar.mode, 'click', () => this.showTitleBarLensMenu(titleBar.mode));
         this.registerDomEvent(titleBar.help, 'click', () => this.handleGuidanceHelpClick());
-        this.registerDomEvent(titleBar.askAll, 'click', () => { void this.openAskEveryQuestion(); });
+        this.registerDomEvent(titleBar.askAll, 'click', () => {
+            // Same failure notice as the command route (InquiryService.openAskEveryQuestion).
+            this.openAskEveryQuestion().catch((error: unknown) => {
+                const message = error instanceof Error ? error.message : String(error);
+                new Notice(t('inquiry.notice.askEveryQuestionFailed', { message }));
+            });
+        });
         this.registerDomEvent(titleBar.briefing, 'pointerenter', () => {
             if (!titleBar.briefing.disabled) this.briefingPopover.show();
         });

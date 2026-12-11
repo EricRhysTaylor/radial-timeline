@@ -123,6 +123,13 @@ export class CommandRegistrar {
             },
         });
         this.plugin.addCommand({
+            id: 'inquiry-omnibus-pass',
+            name: t('commands.inquiryOmnibusPass'),
+            callback: async () => {
+                await this.plugin.getInquiryService().runOmnibusPass();
+            },
+        });
+        this.plugin.addCommand({
             id: 'open-writing-studio',
             name: t('commands.openWritingStudio'),
             callback: () => {
@@ -138,13 +145,6 @@ export class CommandRegistrar {
                     const svg = view?.contentEl.querySelector<SVGSVGElement>('.radial-timeline-svg');
                     if (!view || !svg) { new Notice('Open a timeline in Chronologue first.'); return; }
                     new CompressedPreviewModal(this.app, svg, view.sceneData ?? []).open(); // SAFE: developer-only preview; a timeline with no scene data previews empty
-                },
-            });
-            this.plugin.addCommand({
-                id: 'inquiry-omnibus-pass',
-                name: `Dev — ${t('commands.inquiryOmnibusPass')}`,
-                callback: async () => {
-                    await this.plugin.getInquiryService().runOmnibusPass();
                 },
             });
         }

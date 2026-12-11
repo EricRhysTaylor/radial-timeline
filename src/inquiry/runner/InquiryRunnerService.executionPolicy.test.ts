@@ -232,8 +232,72 @@ describe('InquiryRunnerService execution policy', () => {
     it('the combined Omnibus call skips the provider cache; nothing reuses its prefix', () => {
         const source = readFileSync(resolve(__dirname, 'InquiryRunnerService.ts'), 'utf8');
         const omnibus = source.slice(source.indexOf('async runOmnibusWithTrace('), source.indexOf('this.applyResponseExecutionReporting(trace, response);', source.indexOf('async runOmnibusWithTrace(')));
-        expect(omnibus).toContain('{ skipProviderCache: true }');
+        expect(omnibus).toContain('skipProviderCache: true');
         expect(source).toContain('bypassProviderReuse: options.skipProviderCache === true,');
+    });
+
+    it('the combined Omnibus call can be stopped while the request is open', async () => {
+        const service = createService();
+        const callProvider = vi.fn().mockResolvedValue({ success: false, aiStatus: 'rejected', content: null, error: 'AI request cancelled' });
+        Object.assign(service, {
+            buildOmnibusTrace: vi.fn().mockResolvedValue({
+                trace: { systemPrompt: 'system', userPrompt: 'user', tokenEstimate: { inputTokens: 1000 }, notes: [], sanitizationNotes: [] },
+                evidenceBlocks: [],
+                instructionPrompt: 'instructions',
+                cacheableUserInput: 'book'
+            }),
+            getOmnibusJsonSchema: () => ({ type: 'object' }),
+            getOutputTokenRequestLimit: () => 4000,
+            callProvider,
+            applyResponseExecutionReporting: vi.fn(),
+            applyOpenAiTransportLaneTraceNote: vi.fn(),
+            getAiMetaFromResponse: () => ({}),
+            buildOmnibusStubResults: () => []
+        });
+        const shouldAbort = () => true;
+        await (service.runOmnibusWithTrace as (...args: unknown[]) => Promise<unknown>)(
+            { ai: TEST_AI, questions: [{ questionText: 'Q1' }], targetSceneIds: [], corpus: { cacheReuseFingerprint: 'fp' } },
+            { shouldAbort }
+        );
+        expect(callProvider.mock.calls[0][8]).toEqual({ skipProviderCache: true, shouldAbort });
+    });
+
+    it('the combined Omnibus call sends every question id after the cached book', async () => {
+        // Gemini receives the book as one cached block and the questions after
+        // it. With bare question texts there, a live Gemini 4 run answered only
+        // the question whose id appeared in the example answer.
+        const service = createService();
+        const callProvider = vi.fn().mockResolvedValue({ success: false, aiStatus: 'rejected', content: null });
+        Object.assign(service, {
+            buildOmnibusTrace: vi.fn().mockResolvedValue({
+                trace: { systemPrompt: 'system', userPrompt: 'user', tokenEstimate: { inputTokens: 1000 }, notes: [], sanitizationNotes: [] },
+                evidenceBlocks: [],
+                instructionPrompt: 'instructions',
+                cacheableUserInput: 'book'
+            }),
+            getOmnibusJsonSchema: () => ({ type: 'object' }),
+            getOutputTokenRequestLimit: () => 4000,
+            callProvider,
+            applyResponseExecutionReporting: vi.fn(),
+            applyOpenAiTransportLaneTraceNote: vi.fn(),
+            getAiMetaFromResponse: () => ({}),
+            buildOmnibusStubResults: () => []
+        });
+        await (service.runOmnibusWithTrace as (...args: unknown[]) => Promise<unknown>)({
+            ai: { ...TEST_AI, provider: 'google' },
+            questions: [
+                { id: 'setup-core', zone: 'setup', questionText: 'Q1' },
+                { id: 'pressure-core', zone: 'pressure', questionText: 'Q2' },
+                { id: 'payoff-core', zone: 'payoff', questionText: 'Q3' }
+            ],
+            targetSceneIds: [],
+            corpus: { cacheReuseFingerprint: 'fp' }
+        });
+        const tail = callProvider.mock.calls[0][6] as string;
+        expect(tail).toContain('Return exactly 3 entries');
+        expect(tail).toContain('1) [setup-core] Setup: Q1');
+        expect(tail).toContain('2) [pressure-core] Pressure: Q2');
+        expect(tail).toContain('3) [payoff-core] Payoff: Q3');
     });
 
     it('records OpenAI transport lane in trace notes for logging', () => {

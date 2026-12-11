@@ -22,7 +22,7 @@ These are the main command-palette entries.
 11. **[Gossamer analysis](#gossamer-analysis)**
 12. **[Runtime estimator](#runtime-estimator)**
 13. **[Manuscript export](Manuscript-Export)** ← standalone guide
-14. **[Inquiry omnibus](#inquiry-omnibus-pass)** *(in testing — not yet released)*
+14. **[Inquiry omnibus](#inquiry-omnibus-pass)**
 15. **[Gossamer score manager](#gossamer-score-manager)**
 16. **[Planetary time calculator](#planetary-time-calculator)**
 17. **[Author progress report (APR)](Author-Progress-Report)** ← standalone guide
@@ -47,7 +47,7 @@ Some commands are hidden until their required feature is enabled. Others remain 
 *   **Runtime estimator** configuration lives in [Settings → Core](Settings-Core#runtime-estimation).
 *   With AI off, the **Timeline date audit** AI scan and the runtime estimator's AI mode tell you AI is off instead of running.
 *   **Planetary time calculator** is visible, but it needs at least one configured planetary profile before it can produce a conversion.
-*   **Inquiry omnibus** is undergoing testing and is not released yet. It does not appear in release builds.
+*   **Inquiry omnibus** stays listed with AI off, and tells you AI is off instead of running.
 
 ---
 
@@ -207,18 +207,15 @@ Related: [Settings → Core → Runtime estimation](Settings-Core#runtime-estima
 ---
 
 <a name="inquiry-omnibus-pass"></a>
-## Inquiry omnibus *(in testing — not yet released)*
+## Inquiry omnibus
 
-Runs all enabled Inquiry questions in one batch.
+Asks every enabled Inquiry question for the book or the saga in one run, and saves a brief and a log for each.
 
-> [!NOTE]
-> Undergoing testing and not released yet — it does not appear in release builds of the plugin.
+<p align="center"><img src="images/panel-inquiry-omnibus.png" alt="The Omnibus window: questions listed by zone, the AI engine, and the estimated cost" width="560"></p>
 
-<p align="center"><img src="images/panel-inquiry-omnibus.png" alt="Inquiry omnibus command panel" width="560"></p>
+Claude, OpenAI and Local models ask the questions one at a time, reading your book from the provider's cache after the first. Gemini asks them all in one request. Click **Stop run** at any time; answers already saved stay saved, and **Resume Omnibus** asks the rest later. Desktop only.
 
-Executes enabled questions across the Inquiry zones and returns a combined set of findings for the current corpus. Works with the active scope (Book or Saga). Depending on provider and engine path, the run may execute as a combined omnibus flow or as sequential provider calls behind the scenes.
-
-Related: [Inquiry View](Inquiry), [Running an Inquiry](Inquiry#running-an-inquiry).
+Related: [Omnibus](Inquiry#omnibus), [Running an Inquiry](Inquiry#running-an-inquiry).
 
 ---
 

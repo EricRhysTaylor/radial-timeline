@@ -120,7 +120,14 @@ export class InquiryCancelRunModal extends Modal {
         app: App,
         private estimateLabel: string,
         private onResolve: (confirmed: boolean) => void,
-        private onClosed?: () => void
+        private onClosed?: () => void,
+        /** Omnibus says what Stop keeps; a single question says it starts over. */
+        private text: { title: string; subtitle: string; copy: string; confirm: string } = {
+            title: t('ui.inquiryViewModals.cancelRunTitle'),
+            subtitle: t('ui.inquiryViewModals.cancelRunSubtitle'),
+            copy: t('ui.inquiryViewModals.cancelRunCopy'),
+            confirm: t('ui.inquiryViewModals.cancelRunButton')
+        }
     ) {
         super(app);
     }
@@ -137,11 +144,8 @@ export class InquiryCancelRunModal extends Modal {
 
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.inquiryViewModals.badge') });
-        header.createDiv({ cls: 'ert-modal-title', text: t('ui.inquiryViewModals.cancelRunTitle') });
-        header.createDiv({
-            cls: 'ert-modal-subtitle',
-            text: t('ui.inquiryViewModals.cancelRunSubtitle')
-        });
+        header.createDiv({ cls: 'ert-modal-title', text: this.text.title });
+        header.createDiv({ cls: 'ert-modal-subtitle', text: this.text.subtitle });
 
         if (this.estimateLabel.trim()) {
             contentEl.createDiv({
@@ -151,7 +155,7 @@ export class InquiryCancelRunModal extends Modal {
         }
         contentEl.createDiv({
             cls: 'ert-inquiry-cancel-modal-copy',
-            text: t('ui.inquiryViewModals.cancelRunCopy')
+            text: this.text.copy
         });
 
         const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
@@ -162,7 +166,7 @@ export class InquiryCancelRunModal extends Modal {
                 this.close();
             });
         new ButtonComponent(actions)
-            .setButtonText(t('ui.inquiryViewModals.cancelRunButton'))
+            .setButtonText(this.text.confirm)
             .setDestructive()
             .onClick(() => {
                 this.resolveOnce(true);
@@ -222,6 +226,7 @@ export class InquiryOmnibusModal extends Modal {
     private scopePillButtons: HTMLButtonElement[] = [];
     private indexToggle?: ToggleComponent;
     private runButton?: ButtonComponent;
+    private stopButton?: ButtonComponent;
     /** Questions persisted by the run in progress (drives the post-run list). */
     private completedRunIds = new Set<string>();
     /** True once the run ended and the list shows outcomes instead of a plan. */
@@ -294,10 +299,15 @@ export class InquiryOmnibusModal extends Modal {
         this.howSectionEl = howSection;
         howSection.createDiv({ cls: 'ert-omnibus-how-title', text: t('ui.inquiryViewModals.howTitle') });
         const howList = howSection.createEl('ul', { cls: 'ert-omnibus-how-list' });
-        howList.createEl('li', { text: t('ui.inquiryViewModals.howLoadCorpus') });
-        howList.createEl('li', { text: t('ui.inquiryViewModals.howSequential') });
-        howList.createEl('li', { text: t('ui.inquiryViewModals.howSaveIncrementally') });
-        howList.createEl('li', { text: t('ui.inquiryViewModals.howSafeToStop') });
+        if (this.options.combined) {
+            howList.createEl('li', { text: t('ui.inquiryViewModals.howCombinedSend') });
+            howList.createEl('li', { text: t('ui.inquiryViewModals.howCombinedSave') });
+        } else {
+            howList.createEl('li', { text: t('ui.inquiryViewModals.howSequentialSend') });
+            if (!this.options.localModel) howList.createEl('li', { text: t('ui.inquiryViewModals.howSequentialCache') });
+            howList.createEl('li', { text: t('ui.inquiryViewModals.howSequentialSave') });
+        }
+        howList.createEl('li', { text: t('ui.inquiryViewModals.howStop') });
 
         const prior = this.options.priorProgress;
         if (prior) {
@@ -561,7 +571,7 @@ export class InquiryOmnibusModal extends Modal {
         }
 
         if (this.volumeLineEl) {
-            const logsDisabledNote = this.options.logsEnabled ? '' : ` ${t('ui.inquiryViewModals.logsDisabledNote')}`;
+            const logsDisabledNote = this.options.logsEnabled ? '' : ` ${t('ui.inquiryViewModals.logsConciseNote')}`;
             const skippedNote = effectiveQuestions === totalQuestions
                 ? ''
                 : ` ${t('ui.inquiryViewModals.skippedAsAnswered', { count: totalQuestions - effectiveQuestions })}`;
@@ -594,6 +604,10 @@ export class InquiryOmnibusModal extends Modal {
     private renderCostLine(effectiveQuestions: number): void {
         if (!this.costLineEl) return;
         const costRange = this.options.costRange;
+        if (this.options.localModel) {
+            this.costLineEl.setText(t('ui.inquiryViewModals.costLocal'));
+            return;
+        }
         if (!costRange) {
             this.costLineEl.setText(t('ui.inquiryViewModals.costUnavailable'));
             return;
@@ -705,18 +719,26 @@ export class InquiryOmnibusModal extends Modal {
                 cls: 'ert-badgePill ert-badgePill--sm ert-omnibus-table-pill',
                 text: this.options.providerLabel
             });
-            this.cachePillEl = statusRow.createSpan({
-                cls: 'ert-badgePill ert-badgePill--sm ert-omnibus-cache-pill is-pending'
-            });
-            this.cachePillEl.createSpan({ cls: 'ert-omnibus-cache-pill-label', text: t('ui.inquiryViewModals.cachePillLabel') });
-            this.cachePillDetailEl = this.cachePillEl.createSpan({ cls: 'ert-omnibus-cache-pill-detail', text: t('ui.inquiryViewModals.pending') });
-            setTooltip(this.cachePillEl, t('ui.inquiryViewModals.cachePillTooltip'));
+            // A Local LLM has no provider cache and no price: no Cache pill,
+            // and the Cost pill says free from the start.
+            const local = this.options.localModel;
+            if (!local) {
+                this.cachePillEl = statusRow.createSpan({
+                    cls: 'ert-badgePill ert-badgePill--sm ert-omnibus-cache-pill is-pending'
+                });
+                this.cachePillEl.createSpan({ cls: 'ert-omnibus-cache-pill-label', text: t('ui.inquiryViewModals.cachePillLabel') });
+                this.cachePillDetailEl = this.cachePillEl.createSpan({ cls: 'ert-omnibus-cache-pill-detail', text: t('ui.inquiryViewModals.pending') });
+                setTooltip(this.cachePillEl, t('ui.inquiryViewModals.cachePillTooltip'));
+            }
 
             this.costPillEl = statusRow.createSpan({
-                cls: 'ert-badgePill ert-badgePill--sm ert-omnibus-cost-pill is-pending'
+                cls: `ert-badgePill ert-badgePill--sm ert-omnibus-cost-pill${local ? '' : ' is-pending'}`
             });
             this.costPillEl.createSpan({ cls: 'ert-omnibus-cost-pill-label', text: t('ui.inquiryViewModals.costPillLabel') });
-            this.costPillDetailEl = this.costPillEl.createSpan({ cls: 'ert-omnibus-cost-pill-detail', text: t('ui.inquiryViewModals.pending') });
+            this.costPillDetailEl = this.costPillEl.createSpan({
+                cls: 'ert-omnibus-cost-pill-detail',
+                text: local ? t('ui.inquiryViewModals.costPillFree') : t('ui.inquiryViewModals.pending')
+            });
             setTooltip(this.costPillEl, t('ui.inquiryViewModals.costPillTooltip'));
 
             this.progressTextEl = this.progressEl.createDiv({ cls: 'ert-omnibus-progress-text' });
@@ -729,15 +751,20 @@ export class InquiryOmnibusModal extends Modal {
         }
         if (this.actionsEl) {
             this.actionsEl.empty();
-            new ButtonComponent(this.actionsEl)
-                .setButtonText(t('ui.inquiryViewModals.abortRun'))
+            this.stopButton = new ButtonComponent(this.actionsEl)
+                .setButtonText(t('ui.inquiryViewModals.stopRun'))
+                .setWarning()
                 .onClick(() => {
                     this.abortRequested = true;
-                    if (this.progressMicroEl) {
-                        this.progressMicroEl.setText(t('ui.inquiryViewModals.stoppingAfterCurrent'));
-                    }
+                    this.showStopping();
                 });
         }
+    }
+
+    /** Stop was asked for, here or from the Inquiry view: say so and disable the button. */
+    showStopping(): void {
+        this.stopButton?.setButtonText(t('ui.inquiryViewModals.stopping')).setDisabled(true);
+        this.progressMicroEl?.setText(t('ui.inquiryViewModals.stoppingDetail'));
     }
 
     updateProgress(current: number, total: number, zone: string, questionLabel: string, micro?: string): void {
@@ -797,7 +824,7 @@ export class InquiryOmnibusModal extends Modal {
     }
 
     noteRunningCost(acc: OmnibusCostAccumulator): void {
-        if (!this.costPillEl || !this.costPillDetailEl) return;
+        if (!this.costPillEl || !this.costPillDetailEl || this.options.localModel) return;
         if (acc.pricedPasses === 0) {
             this.costPillDetailEl.setText(acc.unpricedPasses > 0 ? t('ui.inquiryViewModals.costUnpriced') : t('ui.inquiryViewModals.pending'));
             return;

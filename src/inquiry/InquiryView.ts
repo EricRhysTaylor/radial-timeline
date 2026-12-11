@@ -487,6 +487,8 @@ export class InquiryView extends ItemView {
     /** Memoized per-refresh-cycle. Invalidated at top of refreshUI(). */
     private _currentCorpusContext: InquiryCurrentCorpusContext | null = null;
     private omnibusAbortRequested = false;
+    /** True from the moment an Omnibus run starts sending until it ends. */
+    private omnibusRunActive = false;
     private activeOmnibusModal?: InquiryOmnibusModal;
     private activeCancelRunModal?: InquiryCancelRunModal;
     private readonly minimap = new InquiryMinimapRenderer();
@@ -5901,6 +5903,12 @@ export class InquiryView extends ItemView {
             new Notice(t('inquiry.notice.omnibusMobileOnly'));
             return;
         }
+        // A run is going and its window was closed: running the command again
+        // offers to stop it, since the window held the run's Stop button.
+        if (this.omnibusRunActive) {
+            await this.promptStopOmnibus();
+            return;
+        }
 
         this.refreshCorpus();
         this.guidanceState = this.resolveGuidanceState();
@@ -5934,6 +5942,8 @@ export class InquiryView extends ItemView {
             questions,
             providerSummary: providerPlan.summary,
             providerLabel: providerPlan.label,
+            combined: providerPlan.choice?.useOmnibus === true,
+            localModel: providerPlan.choice?.provider === 'ollama',
             logsEnabled: this.plugin.settings.logApiInteractions ?? false, // SAFE: unset content logging is off, the default
             runDisabledReason,
             priorProgress: priorProgress ?? undefined,
@@ -6002,6 +6012,7 @@ export class InquiryView extends ItemView {
         }
 
         this.omnibusAbortRequested = false;
+        this.omnibusRunActive = true;
         const allQuestions = this.getOmnibusQuestions();
         // Skipped questions leave the progress denominator too — "question 3
         // of 22", not "of 27", when 5 rows were set to skip in the plan modal.
@@ -6014,8 +6025,18 @@ export class InquiryView extends ItemView {
             }
             await this.runOmnibusCombined(nextQuestions, providerChoice, plan.createIndex, plannedTotal);
         } finally {
+            this.omnibusRunActive = false;
             this.activeOmnibusModal = undefined;
         }
+    }
+
+    /**
+     * Stop was clicked, in the Omnibus window or in the Inquiry view. Checked
+     * between questions and, through shouldAbort, twice a second while a
+     * request is open: the open request is closed and its answer discarded.
+     */
+    private isOmnibusStopRequested(): boolean {
+        return this.omnibusAbortRequested || !!this.activeOmnibusModal?.isAbortRequested();
     }
 
     /**
@@ -6121,9 +6142,19 @@ export class InquiryView extends ItemView {
         let lastSession: InquirySession | null = null;
         let lastResult: InquiryResult | null = null;
         let traceForLogs: InquiryRunTrace | null = null;
+        let aborted = false;
 
         try {
-            const runOutput = await this.runner.runOmnibusWithTrace(omnibusInput);
+            const runOutput = await this.runner.runOmnibusWithTrace(omnibusInput, {
+                shouldAbort: () => this.isOmnibusStopRequested()
+            });
+            // Stopped while the one request was open: it was closed, so there
+            // are no answers to save. Answers that arrived whole just before
+            // Stop are saved.
+            if (this.isOmnibusStopRequested() && runOutput.results.every(result => this.isErrorResult(result))) {
+                aborted = true;
+                return;
+            }
             traceForLogs = runOutput.trace;
             if (modal) {
                 modal.setAiAdvancedContext(this.getEffectiveReuseAdvancedContext());
@@ -6209,14 +6240,18 @@ export class InquiryView extends ItemView {
                 lastResult = persisted.normalized;
             }
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            new Notice(t('inquiry.notice.omnibusFailed', { message }));
+            if (this.isOmnibusStopRequested()) {
+                aborted = true;
+            } else {
+                const message = error instanceof Error ? error.message : String(error);
+                new Notice(t('inquiry.notice.omnibusFailed', { message }));
+            }
         } finally {
             const indexPath = (createIndex && briefPaths.length > 1)
                 ? await this.saveOmnibusIndexNote(briefPaths, scopeLabel)
                 : undefined;
             const allQuestionIds = this.getOmnibusQuestions().map(q => q.id);
-            const isComplete = completedIds.length >= questions.length;
+            const isComplete = !aborted && completedIds.length >= questions.length;
             if (isComplete) {
                 this.clearOmnibusProgress();
             } else {
@@ -6287,18 +6322,21 @@ export class InquiryView extends ItemView {
         try {
             for (let qi = 0; qi < questions.length; qi += 1) {
                 // Check abort before starting each question
-                if (this.omnibusAbortRequested || (modal && modal.isAbortRequested())) {
+                if (this.isOmnibusStopRequested()) {
                     aborted = true;
                     break;
                 }
 
                 const question = questions[qi];
                 const questionIndex = qi + 1;
+                // A resumed run counts on from the questions already answered:
+                // "Question 2 of 3", not "1 of 3".
+                const shownIndex = Math.max(0, total - questions.length) + questionIndex;
                 const zoneLabel = question.zone === 'setup'
                     ? t('settings.inquiry.zone.setup')
                     : question.zone === 'pressure' ? t('settings.inquiry.zone.pressure') : t('settings.inquiry.zone.payoff');
 
-                if (modal) modal.updateProgress(questionIndex, total, zoneLabel, question.label);
+                if (modal) modal.updateProgress(shownIndex, total, zoneLabel, question.label);
 
                 const manifest = this.buildCorpusManifest(question.id, {
                     modelId: providerChoice.modelId,
@@ -6332,7 +6370,9 @@ export class InquiryView extends ItemView {
                 let result: InquiryResult;
                 let trace: InquiryRunTrace;
                 try {
-                    const runOutput = await this.runner.runWithTrace(runnerInput);
+                    const runOutput = await this.runner.runWithTrace(runnerInput, {
+                        shouldAbort: () => this.isOmnibusStopRequested()
+                    });
                     result = runOutput.result;
                     trace = runOutput.trace;
                     if (modal) {
@@ -6349,6 +6389,16 @@ export class InquiryView extends ItemView {
                     );
                     const message = error instanceof Error ? error.message : String(error);
                     trace = await this.buildFallbackTrace(runnerInput, `Runner exception: ${message}`);
+                }
+
+                // Stopped while this question's request was open: the request
+                // was closed, so there is no answer. Save nothing for it; it
+                // stays "Not run" and a resume asks it again. An answer that
+                // arrived whole just before Stop is saved, and the loop stops
+                // at its next check.
+                if (this.isOmnibusStopRequested() && this.isErrorResult(result)) {
+                    aborted = true;
+                    break;
                 }
 
                 // Cache-health kill-switch: evaluate this pass's cache result
@@ -6371,9 +6421,9 @@ export class InquiryView extends ItemView {
                 );
 
                 if (modal) {
-                    modal.notePassResult(questionIndex, total, probe, cacheDecision.health);
+                    modal.notePassResult(shownIndex, total, probe, cacheDecision.health);
                     modal.noteRunningCost(costAcc);
-                    modal.updateProgress(questionIndex, total, zoneLabel, question.label, t('ui.inquiryView.writingBriefLog'));
+                    modal.updateProgress(shownIndex, total, zoneLabel, question.label, t('ui.inquiryView.writingBriefLog'));
                 }
 
                 const completedAt = new Date();
@@ -6866,7 +6916,8 @@ export class InquiryView extends ItemView {
         cacheAlreadyWarm: boolean
     ): OmnibusCostRangePlan | undefined {
         const choice = providerPlan.choice;
-        if (!choice) return undefined;
+        // A local model has no price list: the window says it is free.
+        if (!choice || choice.provider === 'ollama') return undefined;
         const snapshot = this.plugin.getInquiryEstimateService().getSnapshot();
         if (!snapshot) return undefined;
         const corpusInputTokens = snapshot.estimate.estimatedInputTokens;
@@ -9290,8 +9341,11 @@ export class InquiryView extends ItemView {
         return t('ui.inquiryView.evidenceCorpus');
     }
 
-    private async promptCancelInquiryRun(): Promise<boolean> {
-        const estimateLabel = this.formatCurrentRunEstimateLabel();
+    private async promptCancelInquiryRun(
+        text?: ConstructorParameters<typeof InquiryCancelRunModal>[4],
+        showEstimate = true
+    ): Promise<boolean> {
+        const estimateLabel = showEstimate ? this.formatCurrentRunEstimateLabel() : '';
         return await new Promise<boolean>(resolve => {
             const modal = new InquiryCancelRunModal(
                 this.app,
@@ -9305,15 +9359,34 @@ export class InquiryView extends ItemView {
                     if (this.state.isRunning) {
                         this.updateRunProgress(this.currentRunProgress);
                     }
-                }
+                },
+                text
             );
             this.activeCancelRunModal = modal;
             modal.open();
         });
     }
 
+    /** Asks, then stops the Omnibus run in progress, with its window open or closed. */
+    private async promptStopOmnibus(): Promise<void> {
+        const confirmed = await this.promptCancelInquiryRun({
+            title: t('ui.inquiryViewModals.cancelOmnibusTitle'),
+            subtitle: t('ui.inquiryViewModals.cancelOmnibusSubtitle'),
+            copy: t('ui.inquiryViewModals.cancelOmnibusCopy'),
+            confirm: t('ui.inquiryViewModals.stopRun')
+        }, false); // The estimate is one question's; it says nothing about the run left.
+        if (!confirmed || !this.omnibusRunActive) return;
+        this.omnibusAbortRequested = true;
+        this.activeOmnibusModal?.showStopping();
+        this.notifyInteraction(t('inquiry.interaction.omnibusStopRequested'));
+    }
+
     private async handleRunningPreviewCancelClick(): Promise<void> {
         if (!this.state.isRunning) return;
+        if (this.omnibusRunActive) {
+            await this.promptStopOmnibus();
+            return;
+        }
         if (!this.activeInquiryRunToken) {
             this.notifyInteraction(t('inquiry.interaction.cancelOnlySingleQuestion'));
             return;

@@ -91,6 +91,13 @@ export class InquiryService {
             new Notice(t('inquiry.notice.omnibusViewFailed'));
             return;
         }
-        await view.runOmnibusPass();
+        // An error before the Omnibus window opens would otherwise end the
+        // command with nothing on screen.
+        try {
+            await view.runOmnibusPass();
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            new Notice(t('inquiry.notice.omnibusFailed', { message }));
+        }
     }
 }

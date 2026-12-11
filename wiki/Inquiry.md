@@ -151,11 +151,20 @@ Inquiry works with all supported AI providers, including Anthropic, OpenAI, Gemi
 4.  Click the question's **number badge** to run that single question against your selected AI provider.
 5.  Review findings in the results panel — each finding includes a headline, supporting bullets, a recommended action, and scene citations.
 
-### Omnibus Pass *(in testing — not yet released)*
+<a name="omnibus"></a>
+### Omnibus: every question in one run
 
-The Omnibus Pass runs enabled questions across all three zones via the `Inquiry omnibus` command. It is undergoing testing and is not released yet, so the command does not appear in release builds.
+Run the **Inquiry omnibus** command to ask every enabled question in one go. A window lists the questions by zone, the AI engine, and an estimated cost. Click **Run Omnibus** to start. Omnibus runs on desktop only.
 
-**Corpus overrides**: Any Corpus Manager overrides set in the Inquiry view are applied to the Omnibus run. Otherwise, the run uses the Inquiry Settings corpus configuration.
+*   **Claude and OpenAI** ask the questions one at a time. The first question sends your book. Later questions read it from the provider's cache, at a fraction of the price. If a later question pays full price for the book again, the run stops before the next one.
+*   **A Local LLM** also asks the questions one at a time, on your own computer. The window shows the cost as free.
+*   **Gemini** asks every question in one request.
+*   **Already answered:** a question this engine answered on the same book shows **Skip**. Click it to switch it to **Rerun**.
+*   **Results:** each question saves a brief and a log as it finishes. With **Index note** on, one note links them all.
+*   **Stopping:** click **Stop run**. The request in progress closes and nothing is saved for it. Answers already saved stay saved. If you closed the Omnibus window, run **Inquiry omnibus** again: it asks whether to stop the run.
+*   **Resuming:** run **Inquiry omnibus** again and click **Resume Omnibus** to ask the questions that did not run.
+
+Any Corpus Manager overrides set in the Inquiry view apply to the Omnibus run. Otherwise the run uses the corpus set in Inquiry settings.
 
 ---
 
@@ -283,4 +292,4 @@ If the Inquiry view looks disabled or won't run, work down this list:
 *   **Provider setup.** Add a cloud provider key or configure and validate a **Local LLM** under **Settings → AI** to run new inquiries. Saved briefings and session history remain browsable while you set up a provider, including in the [Story Vaults](Sample-Vault).
 *   **The selected model can't run Inquiry.** A cloud model needs structured output and a large context. Open the [AI Engine popover](#ai-engine-popover) and check the readiness strip; if it shows blocked, it names the reason. Every Local model may try Inquiry. A small one may fail to write the JSON Inquiry needs, or run out of room for its answer. The run then stops and says why.
 *   **Empty corpus.** If the scanned corpus finds no scenes, check [Sources & Material Rules](#scan-folders-and-class-scope) and the Corpus Manager — the scan folder must contain your scene notes, and the class scope must include them.
-*   **Costs look wrong mid-run** *(Omnibus Pass, in testing — not yet released)*. The Omnibus panel shows live cost and includes a cache-health kill-switch; if cached-input pricing misbehaves, disable caching there and re-run.
+*   **Omnibus stopped itself after a question.** That question sent your book at full price instead of reading it from the provider's cache, so the run stopped before the next one. The window names the question. Answers already saved stay saved. Click **Resume Omnibus** to ask the rest: the first question writes a new cache. See [Omnibus](#omnibus).

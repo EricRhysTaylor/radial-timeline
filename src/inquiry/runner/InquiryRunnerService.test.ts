@@ -39,7 +39,7 @@ describe('InquiryRunnerService execution integrity', () => {
     it('threads userQuestion into trace token estimates so Anthropic document-block estimates include evidence', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/inquiry/runner/InquiryRunnerService.ts'), 'utf8');
         expect(source).toMatch(/this\.buildTokenEstimate\([\s\S]*this\.getJsonSchema\(\),[\s\S]*input\.questionText/);
-        expect(source).toMatch(/this\.buildTokenEstimate\([\s\S]*this\.getOmnibusJsonSchema\(\),[\s\S]*input\.questions\.map\(question => question\.questionText\)\.join\('\\n'\)/);
+        expect(source).toMatch(/this\.buildTokenEstimate\([\s\S]*this\.getOmnibusJsonSchema\(\),[\s\S]*this\.appendVolatileTargetScenes\(this\.buildOmnibusTask\(input\)/);
         expect(source).toMatch(/this\.prepareInquiryRunEstimate\([\s\S]*userQuestion,[\s\S]*ai,/);
     });
 

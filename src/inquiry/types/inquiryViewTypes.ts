@@ -166,6 +166,10 @@ export type InquiryOmnibusModalOptions = {
     questions: InquiryQuestion[];
     providerSummary: string;
     providerLabel: string;
+    /** One request asks every question (Gemini); otherwise one request per question. */
+    combined: boolean;
+    /** The run uses a Local LLM: no price, so the window says it is free. */
+    localModel: boolean;
     logsEnabled: boolean;
     runDisabledReason?: string | null;
     priorProgress?: OmnibusProgressState;

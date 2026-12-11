@@ -150,7 +150,7 @@ describe('characterization: refreshCorpus callers', () => {
         // depends on the side-effects between calls; extraction must
         // not collapse the second call.
         const omnibusFn = INQUIRY_VIEW_SRC.match(
-            /this\.refreshCorpus\(\);[\s\S]{0,2500}?this\.refreshCorpus\(\);/
+            /this\.refreshCorpus\(\);[\s\S]{0,3000}?this\.refreshCorpus\(\);/
         );
         expect(omnibusFn).toBeTruthy();
         // The second call is gated on scope-unchanged.

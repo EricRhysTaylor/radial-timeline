@@ -449,7 +449,8 @@ export class InquiryRunnerService implements InquiryRunner {
     }
 
     async runOmnibusWithTrace(
-        input: InquiryOmnibusInput
+        input: InquiryOmnibusInput,
+        options?: Pick<InquiryRunExecutionOptions, 'shouldAbort'>
     ): Promise<{ results: InquiryResult[]; trace: InquiryRunTrace; rawResponse?: RawOmnibusResponse | null }> {
         const { trace, evidenceBlocks, instructionPrompt, cacheableUserInput } = await this.buildOmnibusTrace(input);
         const evidenceDocMeta = evidenceBlocks.map(b => b.meta).filter((m): m is EvidenceDocumentMeta => !!m);
@@ -472,15 +473,15 @@ export class InquiryRunnerService implements InquiryRunner {
                 jsonSchema,
                 temperature,
                 maxTokens,
-                this.appendVolatileTargetScenes(
-                    input.questions.map(question => question.questionText).join('\n'),
-                    input.targetSceneIds
-                ),
+                // The question list with each id travels after the cached book. Sent
+                // as bare question texts, a model saw no ids and answered one.
+                this.appendVolatileTargetScenes(this.buildOmnibusTask(input), input.targetSceneIds),
                 evidenceBlocks,
                 // The combined call carries every question at once: no later call
                 // shares its prefix (its schema and system prompt are its own),
-                // so a provider cache write would never be read.
-                { skipProviderCache: true },
+                // so a provider cache write would never be read. Stop closes
+                // the request within half a second (providerTransport).
+                { skipProviderCache: true, shouldAbort: options?.shouldAbort },
                 instructionPrompt,
                 cacheableUserInput,
                 input.corpus.cacheReuseFingerprint
@@ -1087,10 +1088,7 @@ export class InquiryRunnerService implements InquiryRunner {
             return `## ${block.label}\n${block.content}`;
         }).join('\n\n');
 
-        const questionLines = input.questions.map((question, index) => {
-            const zoneLabel = question.zone === 'setup' ? 'Setup' : question.zone === 'pressure' ? 'Pressure' : 'Payoff';
-            return `${index + 1}) [${question.id}] ${zoneLabel}: ${question.questionText}`;
-        });
+        const questionLines = this.buildOmnibusQuestionLines(input);
         const { instructionText, manifestText } = buildInquiryPromptParts({
             task: questionLines.join('\n'),
             scope: input.scope,
@@ -1113,15 +1111,12 @@ export class InquiryRunnerService implements InquiryRunner {
         const promptParts = [
             instructionText,
             '',
-            'Answer every listed question using the same evidence and return one result per question.',
-            'Return JSON only with summaryFlow, summaryDepth, verdictFlow, verdictDepth, and findings for every question.',
             'Return JSON only using the exact schema below.',
             '',
             schema,
             ...manifestBlock,
             '',
-            'TASK:',
-            questionLines.join('\n'),
+            this.buildOmnibusTask(input),
             ...targetSceneBlock
         ];
 
@@ -1157,6 +1152,26 @@ export class InquiryRunnerService implements InquiryRunner {
         ].join('\n');
 
         return { systemPrompt, userPrompt, evidenceText, instructionPrompt, cacheableUserInput };
+    }
+
+    private buildOmnibusQuestionLines(input: InquiryOmnibusInput): string[] {
+        return input.questions.map((question, index) => {
+            const zoneLabel = question.zone === 'setup' ? 'Setup' : question.zone === 'pressure' ? 'Pressure' : 'Payoff';
+            return `${index + 1}) [${question.id}] ${zoneLabel}: ${question.questionText}`;
+        });
+    }
+
+    /** Every question with its id, and the rule to answer each one. */
+    private buildOmnibusTask(input: InquiryOmnibusInput): string {
+        const count = input.questions.length;
+        return [
+            `TASK: answer all ${count} questions below using the same evidence.`,
+            `Return exactly ${count} entries in "results", one per question, in the order listed.`,
+            'Set question_id to the id in square brackets, copied exactly.',
+            'Give every entry its own summaryFlow, summaryDepth, verdictFlow, verdictDepth, and findings.',
+            '',
+            ...this.buildOmnibusQuestionLines(input)
+        ].join('\n');
     }
 
     private getJsonSchema(): Record<string, unknown> {
@@ -3350,10 +3365,7 @@ export class InquiryRunnerService implements InquiryRunner {
             input.ai,
             evidenceBlocks,
             this.getOmnibusJsonSchema(),
-            this.appendVolatileTargetScenes(
-                input.questions.map(question => question.questionText).join('\n'),
-                input.targetSceneIds
-            ),
+            this.appendVolatileTargetScenes(this.buildOmnibusTask(input), input.targetSceneIds),
             instructionPrompt,
             cacheableUserInput,
             input.corpus.cacheReuseFingerprint,

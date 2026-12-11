@@ -172,6 +172,16 @@ describe('marker popover', () => {
         expect(OVERLAY_SELECTOR.split(', ')).toEqual(['.notice-container', '.menu', '.modal-container', '.suggestion-container']);
     });
 
+    // Release check 2026-12-11 (Obsidian Test): Escape to close a right-click menu also cancelled a typed note,
+    // because the menu doesn't take focus and the key came from the editor.
+    it('leaves Escape to an open menu', async () => {
+        const { escapeCancelsNote, ESCAPE_LAYER_SELECTOR } = await import('./MarkerPopover');
+        expect(escapeCancelsNote(false, false)).toBe(true);
+        expect(escapeCancelsNote(false, true)).toBe(false);
+        expect(escapeCancelsNote(true, false)).toBe(false);
+        expect(ESCAPE_LAYER_SELECTOR.split(', ')).toEqual(['.menu', '.modal-container', '.suggestion-container']);
+    });
+
     // Release review 2026-12-11: a marker that can never save came back at every start with no way to drop it.
     it('discards an unsaved marker for good', async () => {
         const storage = new Map<string, unknown>();

@@ -3,6 +3,7 @@ import { openSettingsTab } from '../utils/obsidianInternals';
 import { sleep } from '../utils/sleep';
 import { isImportedStoryBook, storyBookInquirySources } from './storyVaultSources';
 import {
+    type App,
     ItemView,
     Menu,
     Notice,
@@ -213,7 +214,7 @@ import {
     type OmnibusCostAccumulator
 } from './runner/omnibusCacheHealth';
 import { GuidedRun, type GuidedQuestionOutcome, type GuidedRunState } from './guided/guidedRun';
-import { GuidedRunPanel, type GuidedRunPanelInfo } from './guided/guidedRunPanel';
+import { GuidedRunPanel, ZONE_KEYS, type GuidedRunPanelInfo } from './guided/guidedRunPanel';
 import { resolveActiveRoleTemplate } from '../ai/roleTemplate';
 import type { OmnibusRecentQuestionResult } from './runner/omnibusRecentResults';
 import { tokenEstimateFromMethod } from '../ai/estimates';
@@ -278,7 +279,8 @@ import {
     InquiryPurgeConfirmationModal
 } from './modals/InquiryViewModals';
 import { InquiryBriefingModal } from './modals/InquiryBriefingModal';
-import type { InquiryBriefingPayload } from './briefing/InquiryBriefingArticle';
+import type { InquiryBriefingNavigation, InquiryBriefingPayload, InquiryBriefingStep } from './briefing/InquiryBriefingArticle';
+import { briefingNeighborLabel, locateBriefInSequence, type BriefingSide, type InquiryBriefingNeighbor } from './briefing/briefingNavigation';
 import { openInquiryBriefingPane } from './briefing/InquiryBriefingPaneView';
 import type {
     AiSettingsFocus,
@@ -472,6 +474,8 @@ export class InquiryView extends ItemView {
     // View-scoped disposables — re-instantiated on each onOpen so the same
     // view instance can be reopened after onClose without leaking.
     private viewDisposables = new DisposableRegistry();
+    /** Set only while the briefing bar lists the current briefs; see getCurrentBriefSequence. */
+    private corpusEntryMemo: Map<string, { entries: CorpusManifestEntry[]; resolvedRoots: string[] }> | null = null;
     private readonly briefingPurgeScanner = new InquiryBriefingPurgeScanner({
         getScenes: () => this.corpus?.scenes ?? [], // SAFE: corpus not loaded yet — purge scanner sees no scenes
         getScope: () => this.state.scope,
@@ -2231,7 +2235,12 @@ export class InquiryView extends ItemView {
         await openOrRevealFileAtSubpath(this.app, file, `#^${anchorId}`);
     }
 
-    private buildSessionBriefingPayload(session: InquirySession, briefFile: TFile, focusAnchorId: string | null): InquiryBriefingPayload {
+    private buildSessionBriefingPayload(
+        session: InquirySession,
+        briefFile: TFile,
+        focusAnchorId: string | null,
+        currentBriefs?: InquiryBriefingNeighbor[]
+    ): InquiryBriefingPayload {
         const staleDiagnosis = this.diagnoseSessionStaleness(session);
         return {
             brief: this.buildInquiryBriefModel(session.result, session.logPath),
@@ -2239,8 +2248,75 @@ export class InquiryView extends ItemView {
             generatedAt: session.result.completedAt ?? session.createdAt,
             focusAnchorId,
             isCorpusStale: !!staleDiagnosis,
-            staleDiagnosis
+            staleDiagnosis,
+            navigation: staleDiagnosis ? undefined : this.buildBriefingNavigation(briefFile.path, currentBriefs)
         };
+    }
+
+    /**
+     * Previous and Next for a brief: the current briefs for this book and AI
+     * engine, in glyph order. None for a brief that isn't one of them. A click
+     * asks the open Inquiry view again, so the bar never acts on an old list.
+     */
+    private buildBriefingNavigation(briefPath: string, currentBriefs?: InquiryBriefingNeighbor[]): InquiryBriefingNavigation | undefined {
+        const position = locateBriefInSequence(currentBriefs ?? this.getCurrentBriefSequence(), briefPath);
+        if (!position) return undefined;
+        const app = this.app;
+        return { ...position, step: side => stepBriefingInOpenInquiry(app, briefPath, side) };
+    }
+
+    /**
+     * Previous or Next from a brief, worked out from the current briefs as they
+     * are now. When the step no longer exists, the same brief comes back,
+     * rebuilt: 'outdated' when a change (an edited scene, another book) left
+     * it out of date, 'refreshed' when only the briefs around it changed.
+     */
+    stepBriefing(fromPath: string, side: BriefingSide): InquiryBriefingStep {
+        if (this.isInquiryBlocked()) return { kind: 'no-inquiry' };
+        const briefs = this.getCurrentBriefSequence();
+        const target = locateBriefInSequence(briefs, fromPath)?.[side];
+        const targetSession = target ? this.sessionStore.peekSession(target.sessionKey) : undefined;
+        const targetFile = target ? this.app.vault.getAbstractFileByPath(target.path) : null;
+        if (targetSession && targetFile instanceof TFile) {
+            return { kind: 'moved', payload: this.buildSessionBriefingPayload(targetSession, targetFile, null, briefs) };
+        }
+        const session = this.sessionStore.findSessionByBriefPath(fromPath);
+        const file = this.app.vault.getAbstractFileByPath(fromPath);
+        if (!session || !(file instanceof TFile)) return { kind: 'gone' };
+        // This brief itself is no longer current: it comes back with its
+        // outdated label and no bar. Otherwise only its neighbours changed.
+        const kind = briefs.some(brief => brief.path === fromPath) ? 'refreshed' : 'outdated';
+        return { kind, payload: this.buildSessionBriefingPayload(session, file, null, briefs) };
+    }
+
+    /**
+     * Each enabled question whose saved answer is current and whose brief note
+     * exists, Setup through Payoff. A question named only by its zone is shown
+     * by its own words, since the bar already names the zone.
+     */
+    private getCurrentBriefSequence(): InquiryBriefingNeighbor[] {
+        const engine = this.resolveEngineSelectionForRun();
+        const briefs: InquiryBriefingNeighbor[] = [];
+        // Every question reads the same notes, so the vault is listed once per
+        // kind of question here rather than once per question.
+        this.corpusEntryMemo = new Map();
+        try {
+            for (const question of this.getOmnibusQuestions()) {
+                const described = this.describeQuestionForRun(question, engine.modelId);
+                const session = described.session;
+                const path = session?.briefPath;
+                if (!session || !path || !(this.app.vault.getAbstractFileByPath(path) instanceof TFile)) continue;
+                briefs.push({
+                    path,
+                    sessionKey: session.key,
+                    label: briefingNeighborLabel(question.label, question.zone, t(ZONE_KEYS[question.zone]), described.questionText),
+                    zone: question.zone
+                });
+            }
+        } finally {
+            this.corpusEntryMemo = null;
+        }
+        return briefs;
     }
 
     /** Rebuilds a docked briefing after a reload, when the side panel has only its file path. */
@@ -2252,8 +2328,8 @@ export class InquiryView extends ItemView {
     }
 
     private openBriefingPresentation(payload: InquiryBriefingPayload): void {
-        new InquiryBriefingModal(this.app, payload, () => {
-            void openInquiryBriefingPane(this.app, payload);
+        new InquiryBriefingModal(this.app, payload, shown => {
+            void openInquiryBriefingPane(this.app, shown);
         }).open();
     }
 
@@ -5965,13 +6041,15 @@ export class InquiryView extends ItemView {
 
     /**
      * The question as a click would ask it, and whether that click would show
-     * its saved answer instead of asking.
+     * its saved answer instead of asking. `session` is that saved answer, when
+     * it is current for this book and model.
      */
-    private describeQuestionForRun(question: InquiryQuestion, modelId: string): { questionText: string; current: boolean } {
+    private describeQuestionForRun(question: InquiryQuestion, modelId: string): { questionText: string; current: boolean; session?: InquirySession } {
         const { manifest, baseKey, questionText } = this.resolveQuestionRunIdentity(question, modelId);
         if (!manifest.entries.length) return { questionText, current: false };
         const session = this.sessionStore.peekSession(this.sessionStore.buildKey(baseKey, manifest.fingerprint));
-        return { questionText, current: !!session && !this.isErrorResult(session.result) };
+        const current = !!session && !this.isErrorResult(session.result);
+        return { questionText, current, session: current ? session : undefined };
     }
 
     /**
@@ -7979,6 +8057,23 @@ export class InquiryView extends ItemView {
             corpusTarget?: InquiryCorpusTarget;
         }
     ): { entries: CorpusManifestEntry[]; resolvedRoots: string[] } {
+        const memo = this.corpusEntryMemo;
+        if (memo && !options?.corpusTarget) {
+            const contextRequired = typeof options?.contextRequired === 'boolean'
+                ? options.contextRequired
+                : this.isContextRequiredForQuestion(questionId, options?.questionZone);
+            const memoKey = `${contextRequired}|${options?.includeInactive === true}|${options?.applyOverrides !== false}`;
+            const listed = memo.get(memoKey);
+            if (listed) return listed;
+            this.corpusEntryMemo = null;
+            try {
+                const built = this.buildCorpusEntryList(questionId, { ...options, contextRequired });
+                memo.set(memoKey, built);
+                return built;
+            } finally {
+                this.corpusEntryMemo = memo;
+            }
+        }
         const scope = options?.corpusTarget?.scope ?? this.state.scope;
         const activeBookId = options?.corpusTarget?.activeBookId ?? this.getCanonicalActiveBookId();
         const sources = this.normalizeInquirySources(this.settingsAccessor.getSources(), scope, options?.corpusTarget?.activeBookId ?? this.state.activeBookId);
@@ -10843,16 +10938,6 @@ export class InquiryView extends ItemView {
 
         try {
             const file = await this.app.vault.create(filePath, content);
-            if (options.openFile) {
-                this.openBriefingPresentation({
-                    brief,
-                    briefFile: file,
-                    generatedAt: result.completedAt ?? Date.now(),
-                    focusAnchorId: null,
-                    isCorpusStale: false,
-                    staleDiagnosis: null
-                });
-            }
             if (!options.silent) {
                 new Notice(t('inquiry.notice.briefSaved'));
             }
@@ -10867,6 +10952,19 @@ export class InquiryView extends ItemView {
                 // visible brief — the vault stays fully rehydratable even if
                 // Obsidian quits or the vault is packaged immediately after.
                 await this.sessionStore.flush();
+            }
+            if (options.openFile) {
+                // Opened once the session holds its brief path, so the new
+                // brief already has its place among the current briefs.
+                this.openBriefingPresentation({
+                    brief,
+                    briefFile: file,
+                    generatedAt: result.completedAt ?? Date.now(),
+                    focusAnchorId: null,
+                    isCorpusStale: false,
+                    staleDiagnosis: null,
+                    navigation: this.buildBriefingNavigation(file.path)
+                });
             }
             this.updateBriefingButtonState();
             this.refreshBriefingPanel();
@@ -11414,4 +11512,12 @@ export class InquiryView extends ItemView {
         explorerView.revealInFolder(file);
         void this.app.workspace.revealLeaf(explorerLeaf);
     }
+}
+
+/** Previous or Next from a briefing, asked of the Inquiry view that is open now. */
+function stepBriefingInOpenInquiry(app: App, fromPath: string, side: BriefingSide): InquiryBriefingStep {
+    for (const leaf of app.workspace.getLeavesOfType(INQUIRY_VIEW_TYPE)) {
+        if (leaf.view instanceof InquiryView) return leaf.view.stepBriefing(fromPath, side);
+    }
+    return { kind: 'no-inquiry' };
 }

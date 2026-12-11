@@ -185,6 +185,107 @@
   height: 16px;
 }
 
+/* Previous and Next across the current briefs, under the header and at the end. */
+.ert-briefing-nav {
+  --ert-briefing-nav-space-xs: 4px;
+  --ert-briefing-nav-space-sm: 8px;
+  --ert-briefing-nav-space-md: 10px;
+  --ert-briefing-nav-space-lg: 16px;
+  --ert-briefing-nav-space-xl: 18px;
+  --ert-briefing-nav-space-2xl: 24px;
+  --ert-briefing-nav-space-end: 56px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--ert-briefing-nav-space-lg);
+  max-width: 700px;
+  margin: 0 auto;
+}
+
+.ert-briefing-nav--top {
+  padding-top: var(--ert-briefing-nav-space-xl);
+}
+
+.ert-briefing-nav--bottom {
+  margin-top: var(--ert-briefing-nav-space-end);
+  padding-top: var(--ert-briefing-nav-space-2xl);
+  border-top: 1px solid var(--ert-briefing-line);
+}
+
+.ert-briefing-nav-position {
+  font: 500 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ert-briefing-subtle);
+  white-space: nowrap;
+}
+
+.ert-briefing-nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-briefing-nav-space-sm);
+  min-width: 0;
+}
+
+.ert-briefing-nav-link--next {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+button.ert-briefing-nav-link {
+  appearance: none;
+  height: auto;
+  padding: var(--ert-briefing-nav-space-sm) var(--ert-briefing-nav-space-md);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ert-briefing-muted);
+  cursor: pointer;
+}
+
+button.ert-briefing-nav-link:hover,
+button.ert-briefing-nav-link:focus-visible {
+  background: var(--ert-briefing-button-bg);
+  color: var(--ert-briefing-active-text);
+}
+
+.ert-briefing-nav-link.is-setup { --ert-briefing-nav-zone: var(--ert-inquiry-zone-setup); }
+.ert-briefing-nav-link.is-pressure { --ert-briefing-nav-zone: var(--ert-inquiry-zone-pressure); }
+.ert-briefing-nav-link.is-payoff { --ert-briefing-nav-zone: var(--ert-inquiry-zone-payoff); }
+
+.ert-briefing-nav-arrow {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--ert-briefing-nav-zone);
+}
+
+.ert-briefing-nav-arrow .svg-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.ert-briefing-nav-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-briefing-nav-space-xs);
+  min-width: 0;
+}
+
+.ert-briefing-nav-zone {
+  font: 700 10px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ert-briefing-nav-zone);
+}
+
+.ert-briefing-nav-question {
+  overflow: hidden;
+  font: 500 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ert-briefing-hero {
   max-width: 700px;
   margin: 0 auto;
@@ -677,6 +778,7 @@ a.ert-briefing-scene-ref {
   }
 
   .ert-briefing-actions,
+  .ert-briefing-nav,
   .ert-briefing-note-link {
     display: none;
   }

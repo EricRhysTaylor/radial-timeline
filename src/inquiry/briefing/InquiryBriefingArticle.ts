@@ -1,6 +1,8 @@
 import { setAccessibleLabel, withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
-import { App, Component, setIcon, TFile } from 'obsidian';
+import { App, Component, Notice, setIcon, TFile } from 'obsidian';
 import type { InquiryBriefModel } from '../types/inquiryViewTypes';
+import type { BriefingPosition, BriefingSide, InquiryBriefingNeighbor } from './briefingNavigation';
+import { ZONE_KEYS } from '../guided/guidedRunPanel';
 import type { InquiryStaleDiagnosis } from '../state';
 import { openOrRevealFile, openOrRevealFileAtSubpath, openOrRevealFileByPath } from '../../utils/fileUtils';
 import { getEmbeddedAssetDataUri } from '../../utils/embeddedAssets';
@@ -15,6 +17,23 @@ export type InquiryBriefingPayload = {
     focusAnchorId: string | null;
     isCorpusStale: boolean;
     staleDiagnosis: InquiryStaleDiagnosis | null;
+    /** Where this brief sits among the current briefs; absent for an outdated brief or a lone one. */
+    navigation?: InquiryBriefingNavigation;
+};
+
+/**
+ * What a Previous or Next click finds. `moved`: the neighbour. `refreshed`:
+ * the same brief rebuilt, because the briefs around it changed. `outdated`:
+ * the same brief rebuilt, because it is no longer current itself.
+ */
+export type InquiryBriefingStep =
+    | { kind: 'moved' | 'refreshed' | 'outdated'; payload: InquiryBriefingPayload }
+    | { kind: 'gone' }
+    | { kind: 'no-inquiry' };
+
+/** Previous and Next across the current briefs, with a way to take either step. */
+export type InquiryBriefingNavigation = BriefingPosition & {
+    step: (side: BriefingSide) => InquiryBriefingStep;
 };
 
 /** The header icon that moves the briefing between the modal and the side panel. */
@@ -30,7 +49,10 @@ type InquiryBriefingHost = {
     /** Runs after a link opens a note: the modal closes, the side panel stays. */
     afterNavigate: () => void;
     layoutAction: InquiryBriefingLayoutAction;
+    /** Replaces this article with another brief's, in the same modal or panel, and returns the new article. */
+    showPayload: (payload: InquiryBriefingPayload) => InquiryBriefingArticle | null;
 };
+
 
 const ARTICLE_DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
     month: 'long',
@@ -52,6 +74,7 @@ export class InquiryBriefingArticle extends Component {
     private readonly focusAnchorId: string | null;
     private readonly isCorpusStale: boolean;
     private readonly staleDiagnosis: InquiryStaleDiagnosis | null;
+    private readonly navigation: InquiryBriefingNavigation | undefined;
     private readonly sceneReferenceEntries: Array<{ label: string; anchorId?: string }>;
 
     constructor(
@@ -67,6 +90,7 @@ export class InquiryBriefingArticle extends Component {
         this.focusAnchorId = payload.focusAnchorId;
         this.isCorpusStale = payload.isCorpusStale;
         this.staleDiagnosis = payload.staleDiagnosis;
+        this.navigation = payload.navigation;
         this.sceneReferenceEntries = [...(this.brief.sceneReferences || [])].sort((a, b) => b.label.length - a.label.length);
     }
 
@@ -78,6 +102,7 @@ export class InquiryBriefingArticle extends Component {
 
         const shell = this.surface.createDiv({ cls: 'ert-briefing-shell' });
         this.renderHeader(shell);
+        this.renderNavigation(shell, 'top');
         this.renderHero(shell);
         this.renderSummary(shell);
         this.renderFindings(shell);
@@ -85,6 +110,7 @@ export class InquiryBriefingArticle extends Component {
         this.renderSceneNotes(shell);
         this.renderPendingActions(shell);
         this.renderRawResponse(shell);
+        this.renderNavigation(shell, 'bottom');
         const focusFrame = window.requestAnimationFrame(() => this.focusRequestedAnchor());
         this.register(() => { window.cancelAnimationFrame(focusFrame); });
     }
@@ -135,6 +161,65 @@ export class InquiryBriefingArticle extends Component {
         });
         this.registerDomEvent(noteAction, 'click', () => {
             void this.openFileFromBriefing(this.briefFile);
+        });
+    }
+
+    /** Previous and Next across the current briefs: one bar under the header, one at the end. */
+    private renderNavigation(container: HTMLElement, place: 'top' | 'bottom'): void {
+        const navigation = this.navigation;
+        if (!navigation || navigation.total < 2) return;
+        const nav = container.createEl('nav', { cls: `ert-briefing-nav ert-briefing-nav--${place}` });
+        setAccessibleLabel(nav, t('ui.inquiryBriefingModal.navLabel'));
+        this.renderNeighbor(nav, navigation.previous, 'previous');
+        nav.createDiv({
+            cls: 'ert-briefing-nav-position',
+            text: t('ui.inquiryBriefingModal.navPosition', { current: navigation.position, total: navigation.total })
+        });
+        this.renderNeighbor(nav, navigation.next, 'next');
+    }
+
+    /**
+     * Keeps keyboard focus in the article after Previous or Next replaces it:
+     * on the same side of the top bar, else its other side, else the first
+     * header button when the new brief has no bar.
+     */
+    focusNavigation(side: BriefingSide): void {
+        const nav = this.surface.querySelector('.ert-briefing-nav--top');
+        const button = nav?.querySelector<HTMLElement>(`button.ert-briefing-nav-link--${side}`)
+            ?? nav?.querySelector<HTMLElement>('button.ert-briefing-nav-link')
+            ?? this.surface.querySelector<HTMLElement>('.ert-briefing-actions button');
+        button?.focus({ preventScroll: true });
+    }
+
+    private renderNeighbor(nav: HTMLElement, neighbor: InquiryBriefingNeighbor | null, side: BriefingSide): void {
+        if (!neighbor) {
+            nav.createDiv({ cls: `ert-briefing-nav-link ert-briefing-nav-link--${side} is-empty` });
+            return;
+        }
+        const zone = t(ZONE_KEYS[neighbor.zone]);
+        const button = nav.createEl('button', { cls: `ert-briefing-nav-link ert-briefing-nav-link--${side} is-${neighbor.zone}` });
+        setAccessibleLabel(button, t(side === 'previous' ? 'ui.inquiryBriefingModal.navPrevious' : 'ui.inquiryBriefingModal.navNext', { zone, label: neighbor.label }));
+        const arrow = (): void => setIcon(button.createSpan({ cls: 'ert-briefing-nav-arrow' }), side === 'previous' ? 'chevron-left' : 'chevron-right');
+        if (side === 'previous') arrow();
+        const text = button.createSpan({ cls: 'ert-briefing-nav-text' });
+        text.createSpan({ cls: 'ert-briefing-nav-zone', text: zone });
+        text.createSpan({ cls: 'ert-briefing-nav-question', text: neighbor.label });
+        if (side === 'next') arrow();
+        this.registerDomEvent(button, 'click', () => {
+            const navigation = this.navigation;
+            if (!navigation) return;
+            const step = navigation.step(side);
+            if (step.kind === 'no-inquiry') {
+                new Notice(t('ui.inquiryBriefingModal.paneUnavailable'));
+                return;
+            }
+            if (step.kind === 'gone') {
+                new Notice(t('ui.inquiryBriefingModal.navUnavailable'));
+                return;
+            }
+            if (step.kind === 'refreshed') new Notice(t('ui.inquiryBriefingModal.navChanged'));
+            if (step.kind === 'outdated') new Notice(t('ui.inquiryBriefingModal.navOutdated'));
+            this.host.showPayload(step.payload)?.focusNavigation(side);
         });
     }
 

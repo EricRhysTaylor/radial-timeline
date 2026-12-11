@@ -94,6 +94,11 @@ export class InquiryBriefingPaneView extends ItemView {
                     icon: 'maximize-2',
                     label: t('ui.inquiryBriefingModal.openFullBriefing'),
                     run: () => this.popOut(payload)
+                },
+                showPayload: next => {
+                    this.showBriefing(next);
+                    this.contentEl.scrollTop = 0;
+                    return this.article;
                 }
             });
             this.addChild(this.article);
@@ -120,8 +125,8 @@ export class InquiryBriefingPaneView extends ItemView {
 
     private popOut(payload: InquiryBriefingPayload): void {
         const app = this.app;
-        new InquiryBriefingModal(app, payload, () => {
-            void openInquiryBriefingPane(app, payload);
+        new InquiryBriefingModal(app, payload, shown => {
+            void openInquiryBriefingPane(app, shown);
         }).open();
         this.leaf.detach();
     }

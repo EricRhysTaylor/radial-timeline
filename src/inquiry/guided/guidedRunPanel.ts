@@ -58,7 +58,8 @@ type ButtonSpec = [string, () => void, ('cta' | 'warning')?];
 
 const ZONES = ['setup', 'pressure', 'payoff'] as const;
 
-const ZONE_KEYS = {
+/** The zone names as the settings show them; the briefing reader uses them too. */
+export const ZONE_KEYS = {
     setup: 'settings.inquiry.zone.setup',
     pressure: 'settings.inquiry.zone.pressure',
     payoff: 'settings.inquiry.zone.payoff'

@@ -981,6 +981,8 @@ describe('Community Share activation client', () => {
         } as never);
 
         await syncCommunityProjects(plugin as never);
+        // The list syncs many times a day: the book is named once.
+        await syncCommunityProjects(plugin as never);
 
         expect(notices).toEqual([`“Rings”: ${message}`]);
         // The sync itself succeeded: nothing is recorded as a failure.

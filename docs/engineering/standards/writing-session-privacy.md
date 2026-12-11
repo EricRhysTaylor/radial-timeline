@@ -302,7 +302,9 @@ No end time is ever sent.
 ### Crosses the wire only as a private shell
 
 - the book working title (when no public label is set), Description, stage
-  target dates, order, zero-draft flag — see "On connection" above
+  target dates, order, zero-draft flag — see "On connection" above. The
+  Description, like the public label, shows with the book once the author
+  makes the book public on the website
 
 ### Social currency, once Level 3 is on
 

@@ -1159,12 +1159,18 @@ export async function syncCommunityProjects(
     }
     if (!parsed) return { ok: true, created: 0, updated: 0, projects: [] };
     await recordBookListSync(plugin, attemptConnectionId, { synced: parsed, requestedAt });
-    // A refused Description is the author's to edit: say so, naming the book.
+    // A refused Description is the author's to edit: say so, naming the book,
+    // once per book while Obsidian stays open (the list syncs many times a day).
     for (const refused of parsed.descriptions_refused ?? []) { // SAFE: absent on servers before 2026-12-11, which refuse none
+        if (refusedDescriptionsShown.has(refused.book_key)) continue;
+        refusedDescriptionsShown.add(refused.book_key);
         new Notice(`“${refused.title}”: ${refused.message}`, 12000);
     }
     return parsed;
 }
+
+/** Books whose refused Description was already named this session. */
+const refusedDescriptionsShown = new Set<string>();
 
 /**
  * Store one book-list sync outcome on the live connection and save. An

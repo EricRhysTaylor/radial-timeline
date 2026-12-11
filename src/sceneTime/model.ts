@@ -134,7 +134,7 @@ const clauseEnds = (after: string): boolean => /^\s*(?:[,.;:!?)—–"”’]|$)
 /** What follows a time of day: the end of a clause, a name, or a word that starts the rest of a sentence. Never "people" or "of them". */
 function timeFollows(after: string): boolean {
     return clauseEnds(after) || /^\s+[A-Z]/.test(after)
-        || /^\s+(?:the|a|an|she|he|they|we|i|it|you|his|her|its|their|our|my|this|that|these|those|there|and|but|or|when|while|as|then|so|until|till|by|on|in|at|near|outside|inside|under|with|for|from|into|onto|beside|across|along|over|every|each|someone|everyone|nobody)\b/i.test(after);
+        || /^\s+(?:the|a|an|she|he|they|we|i|it|you|his|her|its|their|our|my|this|that|these|those|there|and|but|or|when|while|as|then|so|until|till|by|on|in|at|near|outside|inside|under|with|for|from|into|onto|beside|across|along|over|every|each|someone|everyone|nobody|today|tomorrow|yesterday)\b/i.test(after);
 }
 /**
  * After an hour at the start of a sentence: the end of a clause, a name, or a word that starts the rest of the

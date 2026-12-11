@@ -28,6 +28,7 @@ This is the main routing section for cloud and local AI.
 ## Prompt Caching And Re-runs
 
 *   **Caching.** Inquiry and Gossamer can reuse matching manuscript material through the selected provider's prompt cache. Anthropic and OpenAI requests include the material, and the provider identifies matching input for reuse. Gemini can store the material in a temporary cache that later requests reference, including after a plugin reload while the cache remains valid. Cache availability and pricing depend on the provider, model, and time between requests.
+*   **Gemini 4 from January 12, 2027.** From that date Google charges 25% more for input it saves for reuse on Gemini 4 Carbon and Gemini 4 Hydrogen. Radial Timeline then asks Google not to save it, so a Gemini 4 run costs the plain input price, as it does today. The model's preview shows **Reuse · No provider cache** from that date. This needs Radial Timeline 8.10.1 or later.
 *   **Re-runs ask again.** Running Summary scene refresh, Pulse, or a Gossamer score again, even within two minutes, sends a new request instead of returning the previous answer. The Gossamer confirmation notes when that signal was already scored on the same unchanged manuscript in this session, so you can cancel an accidental repeat.
 
 ## API Keys

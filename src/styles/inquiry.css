@@ -3758,10 +3758,6 @@ body.rt-modal-open .ert-inquiry-svg {
   height: 14px;
 }
 
-.ert-inquiry-guided-text {
-  line-height: 1.45;
-}
-
 .ert-inquiry-guided-note {
   color: var(--text-muted);
   line-height: 1.45;

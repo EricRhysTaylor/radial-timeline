@@ -151,27 +151,17 @@ export class GuidedRunPanel {
         const head = this.el.createDiv({ cls: 'ert-inquiry-guided-titlebar' });
         head.createDiv({ cls: 'ert-inquiry-guided-title', text: t('ui.inquiryGuided.title') });
         if (state.toAsk === 0) {
-            this.el.createDiv({ cls: 'ert-inquiry-guided-text', text: t('ui.inquiryGuided.allCurrent') });
+            this.iconLine('check-circle', t('ui.inquiryGuided.allCurrent'));
             this.footer([[t('ui.inquiryGuided.close'), () => this.handlers.close(), 'cta']]);
             return;
         }
         head.createSpan({ cls: 'ert-inquiry-guided-count', text: state.toAsk === 1 ? t('ui.inquiryGuided.toAskOne') : t('ui.inquiryGuided.toAskMany', { count: state.toAsk }) });
-
-        // How many questions each zone will ask, in the glyph's zone colours.
-        const zones = this.el.createDiv({ cls: 'ert-inquiry-guided-zones' });
-        ZONES.forEach(zone => {
-            const count = state.questions.filter(question => question.zone === zone && state.statuses[question.id] === 'pending').length;
-            const cell = zones.createDiv({ cls: `ert-inquiry-guided-zones-cell is-${zone}${count === 0 ? ' is-empty' : ''}` });
-            cell.createDiv({ cls: 'ert-inquiry-guided-zones-count', text: String(count) });
-            cell.createDiv({ cls: 'ert-inquiry-guided-zone', text: t(ZONE_KEYS[zone]) });
-        });
+        this.zoneStrip(state, 'pending');
         if (info.currentCount > 0) {
             this.el.createDiv({ cls: 'ert-inquiry-guided-note', text: info.currentCount === 1 ? t('ui.inquiryGuided.skipsCurrentOne') : t('ui.inquiryGuided.skipsCurrentMany', { count: info.currentCount }) });
         }
 
-        const cost = this.el.createDiv({ cls: 'ert-inquiry-guided-costline' });
-        setIcon(cost.createSpan({ cls: 'ert-inquiry-guided-costline-icon' }), info.costKind === 'local' ? 'cpu' : 'coins');
-        cost.createSpan({ text: this.costHead(info) });
+        this.iconLine(info.costKind === 'local' ? 'cpu' : 'coins', this.costHead(info));
         if (info.costKind !== 'local') {
             this.el.createDiv({ cls: 'ert-inquiry-guided-note', text: info.costKind === 'cached' ? t('ui.inquiryGuided.cacheCached') : t('ui.inquiryGuided.cacheUncached') });
         }
@@ -180,6 +170,24 @@ export class GuidedRunPanel {
             [t('ui.inquiryGuided.cancel'), () => this.handlers.close()],
             [t('ui.inquiryGuided.start'), () => this.handlers.start(), 'cta']
         ]);
+    }
+
+    /** How many questions in each zone have the status, in the glyph's zone colours. */
+    private zoneStrip(state: GuidedRunState, status: 'pending' | 'answered'): void {
+        const zones = this.el.createDiv({ cls: 'ert-inquiry-guided-zones' });
+        ZONES.forEach(zone => {
+            const count = state.questions.filter(question => question.zone === zone && state.statuses[question.id] === status).length;
+            const cell = zones.createDiv({ cls: `ert-inquiry-guided-zones-cell is-${zone}${count === 0 ? ' is-empty' : ''}` });
+            cell.createDiv({ cls: 'ert-inquiry-guided-zones-count', text: String(count) });
+            cell.createDiv({ cls: 'ert-inquiry-guided-zone', text: t(ZONE_KEYS[zone]) });
+        });
+    }
+
+    /** A line led by an icon: the cost, the index note, all answers current. */
+    private iconLine(icon: string, text: string): void {
+        const line = this.el.createDiv({ cls: 'ert-inquiry-guided-costline' });
+        setIcon(line.createSpan({ cls: 'ert-inquiry-guided-costline-icon' }), icon);
+        line.createSpan({ text });
     }
 
     private costHead(info: GuidedRunPanelInfo): string {
@@ -271,11 +279,11 @@ export class GuidedRunPanel {
     }
 
     private buildFinished(state: GuidedRunState, info: GuidedRunPanelInfo): void {
-        this.el.createDiv({ cls: 'ert-inquiry-guided-title', text: t('ui.inquiryGuided.finishedTitle') });
-        this.el.createDiv({ cls: 'ert-inquiry-guided-text', text: state.answered === 1 ? t('ui.inquiryGuided.finishedTextOne') : t('ui.inquiryGuided.finishedTextMany', { count: state.answered }) });
-        if (info.indexNotePath) {
-            this.el.createDiv({ cls: 'ert-inquiry-guided-text', text: t('ui.inquiryGuided.indexNoteSaved') });
-        }
+        const head = this.el.createDiv({ cls: 'ert-inquiry-guided-titlebar' });
+        head.createDiv({ cls: 'ert-inquiry-guided-title', text: t('ui.inquiryGuided.finishedTitle') });
+        head.createSpan({ cls: 'ert-inquiry-guided-count', text: state.answered === 1 ? t('ui.inquiryGuided.answeredOne') : t('ui.inquiryGuided.answeredMany', { count: state.answered }) });
+        this.zoneStrip(state, 'answered');
+        if (info.indexNotePath) this.iconLine('file-text', t('ui.inquiryGuided.indexNoteSaved'));
         this.el.createDiv({ cls: 'ert-inquiry-guided-note', text: t('ui.inquiryGuided.findingsHint') });
         const indexNotePath = info.indexNotePath;
         const buttons: ButtonSpec[] = [[t('ui.inquiryGuided.close'), () => this.handlers.close(), indexNotePath ? undefined : 'cta']];

@@ -644,6 +644,16 @@ describe('Timeline details', () => {
 describe('fetchTimelineShareStatus', () => {
     beforeEach(() => vi.clearAllMocks());
 
+    // Code fixes 2026-11-18 (CODEFIX-2026-11-18): one preview the plugin could not read failed the whole answer.
+    it('leaves out a preview it cannot read, and keeps the rest of the answer', async () => {
+        const h = harness();
+        await started(h);
+        respondWith({ body: answer('active', { preview_document: { anonymized: true, book: { actCount: 0 }, scenes: [] } }) });
+        const status = await fetchTimelineShareStatus(h.plugin as never, 'book-1');
+        expect(status.shared).toBe(true);
+        expect(status.preview_document).toBeUndefined();
+    });
+
     it('turns sharing off when the website no longer has the timeline', async () => {
         const h = harness();
         await started(h);

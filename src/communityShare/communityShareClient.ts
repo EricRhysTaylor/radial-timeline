@@ -1771,7 +1771,6 @@ export function isTimelineShareAnswer(value: unknown): value is TimelineShareAns
     return answer.ok === true
         && typeof answer.shared === 'boolean'
         && typeof answer.project_id === 'string' && COMMUNITY_UUID_RE.test(answer.project_id)
-        && (answer.preview_document === undefined || isTimelinePreviewDocument(answer.preview_document))
         && (answer.reader_access === undefined || ["available", "unavailable", "unknown"].includes(answer.reader_access))
         && (answer.shared === false || (!!share
             && (share.status === 'private' || share.status === 'active')
@@ -1788,7 +1787,13 @@ async function postTimelineShare(plugin: RadialTimelinePlugin, body: Record<stri
         { code: 'timeline_share_failed', message: t('ui.communityShareClient.timelineShareFailed') },
         t('ui.communityShareClient.timelineShareUnexpected')
     );
-    return { ...answer, sharing: readBookSharingState((answer as { sharing?: unknown }).sharing) };
+    // The preview only draws the wheel in Settings: one that can't be read is left out, never failing the answer.
+    const preview: unknown = answer.preview_document;
+    return {
+        ...answer,
+        preview_document: isTimelinePreviewDocument(preview) ? preview : undefined,
+        sharing: readBookSharingState((answer as { sharing?: unknown }).sharing),
+    };
 }
 
 function isUpdatesNoticeAnswer(value: unknown): value is { ok: true; sharing: unknown } {

@@ -1,9 +1,11 @@
 import { getFormattingLocale, t } from '../i18n';
 import { datesSpanEras, formatStoryYear } from '../utils/date';
-import { escapeXml } from '../utils/svg';
 import type { ChronologueLabel } from '../renderer/utils/Chronologue';
 
-/** Use the last visible label as context; never imply precision the author did not supply. */
+/**
+ * Use the last visible label as context; never imply precision the author did not supply. Returns plain text: the
+ * renderer escapes it once, as it draws.
+ */
 export function contextualChronologueLabels(labels: ChronologueLabel[]): ChronologueLabel[] {
     const locale = getFormattingLocale();
     // English uses day-month order to keep the day and year visually distinct.
@@ -64,7 +66,6 @@ export function contextualChronologueLabels(labels: ChronologueLabel[]): Chronol
                 if (showMonth) reportedMonth = date.getMonth();
             }
         }
-        text = escapeXml(text);
         replacements.set(label, { ...label, name: text, shortName: text, labelKind: kind });
         previous = { date, precision };
     }

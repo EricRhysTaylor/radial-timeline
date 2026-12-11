@@ -2465,7 +2465,7 @@ export const ko: DeepPartial<TranslationKeys> = {
             noteChanged: '노트가 변경되었습니다. 텍스트를 다시 선택하세요.',
             notUnique: '시간 단서나 지정과 겹치지 않는 고유한 본문을 선택하세요.',
             notManual: '수동 지정이 아닙니다.',
-            markerChanged: '이 마커가 변경되었거나 중복되었습니다. 저장하기 전에 현재 본문을 검토하세요.',
+            markerChanged: '이 마커가 변경되었습니다. 저장하기 전에 현재 본문을 검토하세요.',
             nonNegative: '0 이상의 경과 시간을 입력하세요.',
             cuesChanged: '단서가 변경되었습니다. 모두 확정하기 전에 장면 시간을 다시 여세요.',
             alreadyConfirmed: '이미 확정된 단서가 있습니다. 모두 확정하기 전에 장면 시간을 다시 여세요.',

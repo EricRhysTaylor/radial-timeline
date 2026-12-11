@@ -2467,7 +2467,7 @@ export const zh: DeepPartial<TranslationKeys> = {
             noteChanged: '笔记已更改。请重新选择文本。',
             notUnique: '请选择唯一的正文，且不与时间线索或指定重叠。',
             notManual: '不是手动指定。',
-            markerChanged: '此标记已更改或重复。保存前请检查当前正文。',
+            markerChanged: '此标记已更改。保存前请检查当前正文。',
             nonNegative: '请输入非负的经过时长。',
             cuesChanged: '线索已更改。请重新打开场景时间后再全部确认。',
             alreadyConfirmed: '已有线索被确认。请重新打开场景时间后再全部确认。',

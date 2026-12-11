@@ -2465,7 +2465,7 @@ export const de: DeepPartial<TranslationKeys> = {
             noteChanged: 'Die Notiz hat sich geändert. Wählen Sie den Text erneut aus.',
             notUnique: 'Wählen Sie eindeutigen Text ohne überlappende Zeithinweise oder Zuweisungen.',
             notManual: 'Keine manuelle Zuweisung.',
-            markerChanged: 'Diese Markierung hat sich geändert oder kommt mehrfach vor. Prüfen Sie den aktuellen Text, bevor Sie speichern.',
+            markerChanged: 'Diese Markierung hat sich geändert. Prüfen Sie den aktuellen Text, bevor Sie speichern.',
             nonNegative: 'Geben Sie eine nicht negative verstrichene Dauer ein.',
             cuesChanged: 'Die Hinweise haben sich geändert. Öffnen Sie die Szenenzeit erneut, bevor Sie alle bestätigen.',
             alreadyConfirmed: 'Ein Hinweis wurde bereits bestätigt. Öffnen Sie die Szenenzeit erneut, bevor Sie alle bestätigen.',

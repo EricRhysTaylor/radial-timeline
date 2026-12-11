@@ -118,3 +118,15 @@ describe('Community → Vault', () => {
         for (const log of logs) expect(log).not.toHaveBeenCalled();
     });
 });
+
+// Code fixes 2026-11-23 (CODEFIX-2026-11-23): a redraw error after the list arrived went unhandled.
+describe('Community → Vault, a redraw that fails', () => {
+    it('is logged, not left unhandled', async () => {
+        state.list.mockReset().mockResolvedValue([OFFER]);
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const view = { isConnected: true } as HTMLElement;
+        const failing = (): void => { throw new Error('redraw failed'); };
+        renderCommunityBookFromCommunityBlock({ plugin: plugin as never, viewEl: view, containerEl: new FakeElement() as never, rerender: failing });
+        await vi.waitFor(() => expect(logged).toHaveBeenCalledWith('Book from Community could not redraw its list:', expect.any(Error)));
+    });
+});

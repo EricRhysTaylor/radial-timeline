@@ -72,7 +72,9 @@ export function renderCommunityBookFromCommunityBlock({ plugin, viewEl, containe
                 listRequest = null;
                 listCache = { view: viewEl, key, fetchedAt: Date.now(), offers };
                 if (viewEl.isConnected) rerender();
-            });
+            })
+            // A redraw that fails leaves Settings as it was; the error goes to the console, not unhandled.
+            .catch(error => console.error('Book from Community could not redraw its list:', error));
     }
 
     const offers = cached?.offers ?? []; // SAFE: before this view's first answer nothing is known to be waiting

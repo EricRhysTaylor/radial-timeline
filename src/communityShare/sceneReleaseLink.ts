@@ -109,6 +109,7 @@ export function sceneReleaseLinkOpen(
     if (status.standing) return { kind: 'notice', text: t('ui.communityShareSection.sceneBodyStandingNote') };
     if (!link.request) return { kind: 'settings' };
     const request = requests.find(candidate => candidate.id.toLowerCase() === link.request);
-    if (!request) return { kind: 'settings', notice: t('ui.sceneReleaseLink.requestMissing') };
+    // A link whose scene is not the request's own is not that request's link: Settings opens instead.
+    if (!request || (link.scene !== undefined && request.scene_id !== link.scene)) return { kind: 'settings', notice: t('ui.sceneReleaseLink.requestMissing') };
     return { kind: 'send', request };
 }

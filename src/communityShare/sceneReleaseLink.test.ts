@@ -108,6 +108,11 @@ describe('sceneReleaseLinkBook', () => {
 });
 
 describe('sceneReleaseLinkOpen', () => {
+    // Code fixes 2026-11-23 (CODEFIX-2026-11-23): the link's scene was never compared with the request's.
+    it('does not open the Send dialog when the link names another scene than its request', () => {
+        expect(sceneReleaseLinkOpen(status(), [request], { book: BOOK_ID, scene: 'scn_99999999', request: REQUEST_ID }))
+            .toMatchObject({ kind: 'settings' });
+    });
     it('opens the Send dialog for the request the link names', () => {
         expect(sceneReleaseLinkOpen(status(), [request], { book: BOOK_ID, scene: SCENE, request: REQUEST_ID }))
             .toEqual({ kind: 'send', request });

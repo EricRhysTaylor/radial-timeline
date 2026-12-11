@@ -2432,7 +2432,7 @@ export async function keepTimelineUpdated(plugin: RadialTimelinePlugin, bookId: 
 // Community (contract 2026-11-22, "Scene text asked on Community, sent from
 // the vault"); the vault answers: one call in sceneTextRequests.ts sends text,
 // and it is called only from the Send button of the "Send scene to Community" dialog
-// (SceneReleasePreviewModal), after the author has seen the very blocks that
+// (SceneTextSendModal), after the author has seen the very blocks that
 // go. A release or an update always names the request it answers. No sync,
 // timer or startup hook calls it: status, requests, consent and decline carry
 // no text, and nothing here runs on its own. Below Level 4 nothing here leaves.

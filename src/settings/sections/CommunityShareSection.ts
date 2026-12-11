@@ -345,75 +345,65 @@ function renderSharingStateRow(plugin: RadialTimelinePlugin, containerEl: HTMLEl
     renderSharingAction(plugin, containerEl, row, state, state.canBegin);
 }
 
+/** What a sharing button needs: Obsidian's ButtonComponent, or a stand-in in tests. */
+interface SharingButton { setDisabled(disabled: boolean): unknown; setButtonText(text: string): unknown; }
+
+/**
+ * Run a sharing button's work (Begin, Pause or Resume). While it runs the button is disabled; if it fails, the
+ * reason is kept as the section's last error and shown, and the button works again.
+ */
+export async function runSharingButton(plugin: RadialTimelinePlugin, button: SharingButton, options: {
+    idleText: string; busyText?: string; enabled: boolean; failed: string; work: () => Promise<unknown>; done: () => void;
+}): Promise<void> {
+    button.setDisabled(true);
+    if (options.busyText) button.setButtonText(options.busyText);
+    try {
+        await options.work();
+    } catch (error) {
+        const message = error instanceof CommunityShareError ? error.message : options.failed;
+        const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
+        plugin.settings.communityShare = normalizeCommunityShareSettings({ ...current, lastError: message });
+        void plugin.saveSettings();
+        new Notice(message);
+        button.setButtonText(options.idleText);
+        button.setDisabled(!options.enabled);
+        return;
+    }
+    options.done();
+}
+
 /** Begin, pause or resume sharing: the state row's one button. */
 function renderSharingAction(plugin: RadialTimelinePlugin, containerEl: HTMLElement, row: Setting, state: CommunitySharingState, canBegin: boolean): void {
-    if (state.action === 'resume') {
-        row.addButton(button => button
-            .setButtonText(t('ui.communityShareSection.resumeButton'))
-            .setCta()
-            .onClick(async () => {
-                button.setDisabled(true);
-                button.setButtonText(t('ui.communityShareSection.resumingButton'));
-                try {
-                    await resumeCommunitySharing(plugin);
-                    new Notice(t('ui.communityShareSection.resumedNotice'));
-                    containerEl.empty();
-                    renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
-                } catch (error) {
-                    const message = error instanceof CommunityShareError
-                        ? error.message
-                        : t('ui.communityShareSection.resumeFailed');
-                    const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
-                    plugin.settings.communityShare = normalizeCommunityShareSettings({ ...current, lastError: message });
-                    void plugin.saveSettings();
-                    new Notice(message);
-                    button.setButtonText(t('ui.communityShareSection.resumeButton'));
-                    button.setDisabled(false);
-                }
+    const redraw = () => {
+        containerEl.empty();
+        renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
+    };
+    row.addButton(button => {
+        if (state.action === 'resume') {
+            const idleText = t('ui.communityShareSection.resumeButton');
+            button.setButtonText(idleText).setCta().onClick(() => runSharingButton(plugin, button, {
+                idleText, busyText: t('ui.communityShareSection.resumingButton'), enabled: true,
+                failed: t('ui.communityShareSection.resumeFailed'),
+                work: () => resumeCommunitySharing(plugin),
+                done: () => { new Notice(t('ui.communityShareSection.resumedNotice')); redraw(); },
             }));
-    } else {
-        row.addButton(button => {
-            if (state.action === 'pause') {
-                button
-                    .setButtonText(t('ui.communityShareSection.pauseButton'))
-                    .onClick(async () => {
-                        button.setDisabled(true);
-                        await pauseCommunitySharing(plugin);
-                        new Notice(t('ui.communityShareSection.pausedNotice'));
-                        containerEl.empty();
-                        renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
-                    });
-            } else {
-                button
-                    .setButtonText(t('ui.communityShareSection.beginButton'))
-                    .setCta()
-                    .setDisabled(!canBegin)
-                    .onClick(async () => {
-                        button.setDisabled(true);
-                        button.setButtonText(t('ui.communityShareSection.startingButton'));
-                        try {
-                            await beginCommunitySharing(plugin);
-                            new Notice(t('ui.communityShareSection.sharingOnNotice'));
-                            containerEl.empty();
-                            renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
-                        } catch (error) {
-                            const message = error instanceof CommunityShareError
-                                ? error.message
-                                : t('ui.communityShareSection.beginFailed');
-                            const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
-                            plugin.settings.communityShare = normalizeCommunityShareSettings({
-                                ...current,
-                                lastError: message
-                            });
-                            void plugin.saveSettings();
-                            new Notice(message);
-                            button.setButtonText(t('ui.communityShareSection.beginButton'));
-                            button.setDisabled(!canBegin);
-                        }
-                    });
-            }
-        });
-    }
+        } else if (state.action === 'pause') {
+            const idleText = t('ui.communityShareSection.pauseButton');
+            button.setButtonText(idleText).onClick(() => runSharingButton(plugin, button, {
+                idleText, enabled: true, failed: t('ui.communityShareSection.pauseFailed'),
+                work: () => pauseCommunitySharing(plugin),
+                done: () => { new Notice(t('ui.communityShareSection.pausedNotice')); redraw(); },
+            }));
+        } else {
+            const idleText = t('ui.communityShareSection.beginButton');
+            button.setButtonText(idleText).setCta().setDisabled(!canBegin).onClick(() => runSharingButton(plugin, button, {
+                idleText, busyText: t('ui.communityShareSection.startingButton'), enabled: canBegin,
+                failed: t('ui.communityShareSection.beginFailed'),
+                work: () => beginCommunitySharing(plugin),
+                done: () => { new Notice(t('ui.communityShareSection.sharingOnNotice')); redraw(); },
+            }));
+        }
+    });
 }
 
 export function renderCommunityShareSection({ plugin, containerEl }: CommunityShareSectionProps): void {

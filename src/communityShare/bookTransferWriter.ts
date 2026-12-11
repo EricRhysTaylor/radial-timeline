@@ -309,7 +309,13 @@ async function writeNotes(
                 return { kind: 'stopped', outcome: { kind: 'stopped', message: t('ui.bookFromCommunity.folderAppeared', { folder: record.folder }), folderGone: true } };
             }
         } else {
-            await vault.createFolder(record.folder);
+            try {
+                await vault.createFolder(record.folder);
+            } catch {
+                // Nothing is written yet: the record goes, so the card can be dismissed and the author picks a name.
+                await store.remove(transferId);
+                return { kind: 'stopped', outcome: { kind: 'stopped', message: t('ui.bookFromCommunity.folderCreateFailed', { folder: record.folder }), folderGone: true } };
+            }
         }
         record = { ...record, folderCreated: true };
         await store.put(transferId, record);

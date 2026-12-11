@@ -56,6 +56,22 @@ interface World {
     closeAppOnPut?: (record: CommunityBookTransferRecord) => boolean;
 }
 
+/**
+ * The record is saved, and the app closes before the folder is made: the store keeps the record as it was saved.
+ * (A folder that fails to be made while the app runs ends the record instead: see "a folder that can't be made".)
+ */
+async function appClosesBeforeFolderIsMade(w: World): Promise<void> {
+    const { createFolder } = w.deps.vault;
+    const { put } = w.deps.store;
+    let saved: CommunityBookTransferRecord | undefined;
+    w.deps.store.put = async (transferId, record) => { saved = record; await put(transferId, record); };
+    w.deps.vault.createFolder = async () => { throw new Error('The app closed.'); };
+    await runBookTransfer(w.deps, start());
+    w.deps.vault.createFolder = createFolder;
+    w.deps.store.put = put;
+    if (saved) w.records.set(TRANSFER_ID, saved);
+}
+
 function world(folders: string[] = ['Books']): World {
     const w: World = {
         files: new Map(),
@@ -318,11 +334,8 @@ describe('the folder', () => {
     it('a folder with something in it that appeared after the record, before the folder was made, ends the record with nothing written', async () => {
         const w = world();
         // The record is saved; the app closes before the folder is made.
-        const createFolder = w.deps.vault.createFolder;
-        w.deps.vault.createFolder = async () => { throw new Error('The app closed.'); };
-        await expect(runBookTransfer(w.deps, start())).rejects.toThrow('The app closed.');
+        await appClosesBeforeFolderIsMade(w);
         expect(w.records.get(TRANSFER_ID)?.folderCreated).toBe(false);
-        w.deps.vault.createFolder = createFolder;
         w.folders.add(FOLDER);
         w.files.set(`${FOLDER}/Someone else.md`, 'Not this book.');
         const outcome = await runBookTransfer(w.deps, start());
@@ -347,8 +360,7 @@ describe('the folder', () => {
 
     it('an empty folder at another spelling of the record\'s folder is not taken as the run\'s own', async () => {
         const w = world();
-        w.deps.vault.createFolder = async () => { throw new Error('The app closed.'); };
-        await expect(runBookTransfer(w.deps, start())).rejects.toThrow('The app closed.');
+        await appClosesBeforeFolderIsMade(w);
         // A file system that ignores case reports the other spelling as the same folder.
         w.folders.add('Books/the lighthouse');
         w.deps.vault.exists = async path => [...w.folders, ...w.files.keys()].some(entry => entry.toLowerCase() === path.toLowerCase());
@@ -801,5 +813,18 @@ describe('a book that can no longer be read from Community', () => {
         const w = world();
         expect(await settleUnreadableTransfer(w.deps, TRANSFER_ID, notFound)).toBe(false);
         expect(w.records.size).toBe(0);
+    });
+});
+
+// Code fixes 2026-11-22 (CODEFIX-2026-11-22): a folder that could not be made left the record in `writing`, and
+// the card could not be dismissed.
+describe('a folder that can\'t be made', () => {
+    it('ends the record, so the card goes and the author can pick a name', async () => {
+        const w = world();
+        w.deps.vault.createFolder = async () => { throw new Error('Permission denied.'); };
+        const outcome = await runBookTransfer(w.deps, start());
+        expect(outcome).toMatchObject({ kind: 'stopped', folderGone: true });
+        expect(w.records.size).toBe(0);
+        expect(w.files.size).toBe(0);
     });
 });

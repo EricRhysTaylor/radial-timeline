@@ -887,7 +887,8 @@ describe('Community Share activation client', () => {
                 }
             },
             { id: 'book-2', title: 'Second Book' },
-            { id: 'book-3', title: 'Long Book', publicDescription: 'word '.repeat(200) }
+            { id: 'book-3', title: 'Long Book', publicDescription: 'word '.repeat(200) },
+            { id: 'book-4', title: 'Wave Book', publicDescription: 'abcd'.repeat(125).slice(0, 499) + '🌊🌊' }
         ];
         (plugin.settings as { enableZeroDraftMode?: unknown }).enableZeroDraftMode = true;
 
@@ -933,6 +934,8 @@ describe('Community Share activation client', () => {
         expect(body.projects[1].description).toBeNull();
         // Community keeps 500 characters; the plugin cuts it there first.
         expect(body.projects[2].description).toHaveLength(500);
+        // The cut counts characters, so an emoji at the edge stays whole.
+        expect(body.projects[3].description).toBe('abcd'.repeat(125).slice(0, 499) + '🌊');
         // A book with no public label sends its working title: the contract's
         // share-surfaces amendment stores every book as a PRIVATE shell that only
         // the author can see on My Books until they switch it on there. See
@@ -946,6 +949,43 @@ describe('Community Share activation client', () => {
         expect(body.projects[1].press_target_date).toBeNull();
         expect(body.projects[1]).not.toHaveProperty('zero_draft_mode');
         expect(result.created).toBe(2);
+    });
+
+    it('names each book whose Description Community refused, so the author can edit it', async () => {
+        const { plugin, secrets } = createPluginHarness();
+        vi.clearAllMocks();
+        const settings = plugin.settings.communityShare;
+        settings.enabled = true;
+        settings.connection = {
+            status: 'connected',
+            connectionId: 'conn-1',
+            profileId: 'profile-1',
+            projectId: 'project-1',
+            secretId: 'rt.community-share.connection-secret'
+        };
+        secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
+        (plugin.settings as { books?: unknown }).books = [{ id: 'book-1', title: 'Rings', publicDescription: 'Refused words.' }];
+        const message = "Community can't show this book's Description. Edit it in Book details in Radial Timeline.";
+        vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({
+            status: 200,
+            text: JSON.stringify({
+                ok: true, created: 0, updated: 1,
+                projects: [{ id: 'p-1', book_key: 'book-1', title: 'Rings', visibility: 'private' }],
+                descriptions_refused: [{ book_key: 'book-1', title: 'Rings', message }]
+            })
+        } as never);
+        const notices: string[] = [];
+        const noticeSpy = vi.spyOn(obsidian, 'Notice').mockImplementation(function (this: unknown, text: unknown) {
+            notices.push(String(text));
+            return this as never;
+        } as never);
+
+        await syncCommunityProjects(plugin as never);
+
+        expect(notices).toEqual([`“Rings”: ${message}`]);
+        // The sync itself succeeded: nothing is recorded as a failure.
+        expect(plugin.settings.communityShare.connection.bookListSyncError).toBeUndefined();
+        noticeSpy.mockRestore();
     });
 
     it('sends two weeks of daily aggregates when the standing share is active at the progress level', async () => {

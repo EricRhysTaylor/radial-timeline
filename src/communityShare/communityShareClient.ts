@@ -682,6 +682,12 @@ interface ProjectSyncSuccess {
      * and they are not in `projects`. Absent on servers before 2026-11-22.
      */
     disconnected?: ProjectSyncDisconnectedBook[];
+    /**
+     * Books whose Description Community refused to show (its content screen):
+     * stored empty there, the rest of the book synced. Absent on servers before
+     * 2026-12-11.
+     */
+    descriptions_refused?: Array<{ book_key: string; title: string; message: string }>;
 }
 
 interface ProjectSyncDisconnectedBook {
@@ -1153,6 +1159,10 @@ export async function syncCommunityProjects(
     }
     if (!parsed) return { ok: true, created: 0, updated: 0, projects: [] };
     await recordBookListSync(plugin, attemptConnectionId, { synced: parsed, requestedAt });
+    // A refused Description is the author's to edit: say so, naming the book.
+    for (const refused of parsed.descriptions_refused ?? []) { // SAFE: absent on servers before 2026-12-11, which refuse none
+        new Notice(`“${refused.title}”: ${refused.message}`, 12000);
+    }
     return parsed;
 }
 

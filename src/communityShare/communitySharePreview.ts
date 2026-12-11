@@ -74,7 +74,8 @@ function shiftDate(date: Date, days: number): Date {
 export function cleanPublicString(value: unknown, max = 240): string | undefined {
     if (typeof value !== 'string') return undefined;
     const trimmed = value.trim().replace(/\s+/g, ' ');
-    return trimmed.length ? trimmed.slice(0, max) : undefined;
+    // Cut by characters, not UTF-16 units, so an emoji is never split in half.
+    return trimmed.length ? Array.from(trimmed).slice(0, max).join('') : undefined;
 }
 
 function roundTo(value: number, step: number): number {

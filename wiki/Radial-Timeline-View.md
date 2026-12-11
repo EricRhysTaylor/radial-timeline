@@ -50,7 +50,11 @@ The title bar fits the pane you give it. When the right side needs room, the mod
 
 ## Bug Reports
 
-The title bar bug icon opens the built-in bug report workflow. You can describe the issue, capture or attach a screenshot, and paste an image from the clipboard. **Report a bug** opens the GitHub bug form with your plugin version, Obsidian version, platform, and current view already filled in. If you do not have a GitHub account, use the email option in the same dialog.
+The title bar bug icon opens the **Report a bug** window. Describe the issue, and capture, attach or paste one screenshot.
+
+*   **Send to Radial Timeline** files the report from inside Obsidian when this vault is connected to Community. It sends what you wrote, the screenshot, the view you were in, your Radial Timeline and Obsidian versions, and your operating system. The report appears on your **Requests** page in Community, and replies come back there and show on the **Mailbox** button.
+*   **Post on GitHub** opens the GitHub bug form with your versions and current view already filled in.
+*   **Email client** opens an email instead, if you have no GitHub account.
 
 ## Writing Session Control
 

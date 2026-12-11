@@ -17,6 +17,7 @@ A row opens by itself when it needs you: Vault → Community while sharing has n
 1. On the website, sign in, then open **My Books**. On the **Plugin** tab, generate a one-time connection code.
 2. In Obsidian, open **Settings → Community Plugins → Radial Timeline → Community**.
 3. Paste the code into **Connection code** and choose **Connect**.
+   If your account already has a vault on Community, **Which vault is this?** opens. Pick the vault this computer belongs to, or **A new vault**, and choose **Connect**. A vault that holds this vault's scenes is marked **Suggested**.
 4. Open **Vault → Community** and choose a **Sharing level**.
 5. Open **Review sharing details** to see what goes up.
 6. Choose **Begin sharing**.
@@ -114,9 +115,6 @@ Each side says what the other did, with the date:
 
 ## New Mac, Reinstall, Or Synced Vault
 
-> [!NOTE]
-> **Coming in the next release.** This section describes Radial Timeline after its next update.
-
 Each computer needs its own key to share with Community. Radial Timeline keeps the key in Obsidian's private storage on that computer. Obsidian Sync, iCloud, git or a copy of the vault brings your Community settings across, but not the key. A vault can have up to 3 computers.
 
 On a computer without a key, Radial Timeline says "This computer isn’t connected to Community" when it starts. The badge reads **Community: Reconnect this computer**. To connect it:
@@ -124,6 +122,7 @@ On a computer without a key, Radial Timeline says "This computer isn’t connect
 1. Let the vault finish syncing on this computer.
 2. On the website, open **My Books** (signed in with the email on your author profile). On the **Plugin** tab, choose **Add a computer to this vault** and copy the code.
 3. In the Connection row, choose **Reconnect**, paste the code into **Connection code**, and choose **Connect**.
+4. If **Which vault is this?** opens, pick the vault this computer belongs to and choose **Connect**.
 
 Your other computers stay connected. The **Plugin** tab of My Books lists each one under **Computers**, with its Radial Timeline version and when it last synced. **Remove** beside a computer stops that one only.
 

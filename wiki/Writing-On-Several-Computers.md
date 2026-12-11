@@ -1,6 +1,3 @@
-> [!NOTE]
-> **Coming in the next release.** This page describes Radial Timeline after its next update. Until then, each computer connects to Community with a new one-time code from My Books, and connecting one disconnects the others.
-
 You can keep one Radial Timeline vault on two or three computers, kept in step by Obsidian Sync or iCloud. Your scene notes and Radial Timeline's settings travel with the vault. Each computer keeps its own Community connection key.
 
 Update Radial Timeline on every computer you write on. An older version can write over settings you changed on another computer.

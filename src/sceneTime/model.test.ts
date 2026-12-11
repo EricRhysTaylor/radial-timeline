@@ -100,6 +100,23 @@ describe('scene time clock: spoken clock times (Community first, 2026-12-09)', (
         expect(clockAt('It was half past seven in the evening.')).toEqual([['half past seven in the evening', '7:30p', '7:30p']]);
     });
 
+    // Code review 2026-12-09 (CR-2026-12-09): "am" was dropped after a spoken clock time, and a coin handed "to one kid" read as 12:45.
+    it('keeps a.m. or p.m. after a spoken clock time', () => {
+        expect(clockAt('The bell rang at a quarter past 9 am.', '2026-12-01T13:00:00')).toEqual([['a quarter past 9 am', '9:15a', `${nextDay} 9:15a`]]);
+        expect(clockAt('It was ten past 6 pm when she left.')).toEqual([['ten past 6 pm', '6:10p', '6:10p']]);
+        expect(clockAt('It was ten past 6pm when she left.')).toEqual([['ten past 6pm', '6:10p', '6:10p']]);
+        expect(clockAt('They met at a quarter to 1 p.m. on the quay.')).toEqual([['a quarter to 1 p.m', '12:45p', '12:45p']]);
+        expect(clockAt('It was a quarter to 12 am.')).toEqual([['a quarter to 12 am', '11:45p', '11:45p']]);
+        expect(clockAt('They left at nine pm.')).toEqual([['at nine pm', '9p', '9p']]);
+    });
+
+    it('does not read a coin handed to someone as a quarter to an hour', () => {
+        expect(clockQuotes('He handed a quarter to one kid and a dime to the other.')).toEqual([]);
+        expect(clockQuotes('She gave a quarter to two boys outside.')).toEqual([]);
+        expect(clockAt('It was a quarter to one when she woke.')).toEqual([['a quarter to one', '12:45p', '12:45p']]);
+        expect(clockAt('A quarter to nine, she thought.')).toEqual([['A quarter to nine', '8:45a', '8:45a']]);
+    });
+
     it('reads an hour after at or by, and a clock time without a.m. or p.m.', () => {
         expect(clockAt('At nine the ferry docked.')).toEqual([['At nine', '9a', '9a']]);
         expect(clockAt('By eight the market had opened.')).toEqual([['By eight', '8a', '8a']]);
@@ -222,7 +239,7 @@ describe('scene time clock: spoken clock times (Community first, 2026-12-09)', (
             .toEqual([['ten to six in the morning', { action: 'exclude', minutes: 0 }, undefined]]);
         const evening = 'The bell rang at a quarter past 6 pm.';
         expect(resolveWith(evening, { [partKey(evening, '6 pm')]: { action: 'clock', minutes: 18 * 60 } }))
-            .toEqual([['a quarter past 6', { action: 'clock', minutes: 18 * 60 + 15 }, '6:15p']]);
+            .toEqual([['a quarter past 6 pm', { action: 'clock', minutes: 18 * 60 + 15 }, '6:15p']]);
         // A choice saved on the whole phrase wins.
         const scan = scanSceneTime(bell);
         expect(resolveWith(bell, { [partKey(bell, 'past six')]: { action: 'exclude', minutes: 0 }, [scan.cues[0].key]: { action: 'clock', minutes: 6 * 60 + 15 } }))

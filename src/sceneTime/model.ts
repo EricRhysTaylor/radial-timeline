@@ -113,7 +113,9 @@ const NUMBER_TAIL = new RegExp(`(?:${TENS}|hundred|thousand|million)(?:\\s+and)?
 const HOURS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const HOUR_WORD = Object.keys(HOURS).join('|');
 const CLOCK_QUALIFIER = `o['’]clock|sharp|exactly|precisely|in the (?:morning|afternoon|evening)|at night|tonight`;
-const QUALIFIERS = `((?:\\s+(?:${CLOCK_QUALIFIER}))*)`;
+// "a.m." or "p.m." after an hour, with or without a space: "a quarter past 9 am", "ten past 6pm", "at nine p.m.".
+const MERIDIEM = `\\s*[ap]\\.?m\\.?`;
+const QUALIFIERS = `((?:${MERIDIEM}|\\s+(?:${CLOCK_QUALIFIER}))*)`;
 const CLOCK_PREPOSITION = 'at|by|until|till|around|about|after|before|past';
 const SPELLED_CLOCK = new RegExp(`\\b(?:${CLOCK_PREPOSITION})\\s+(${HOUR_WORD})((?:[ \\t\\-‐‑]+(?:fifteen|thirty|forty[ \\t\\-‐‑]five))?)${QUALIFIERS}\\b`, 'gi');
 // The spoken clock-time rules below match Community's lib/scene-time.ts (PR 345, 2026-12-09); change both together.
@@ -189,7 +191,8 @@ function acceptRelativeClock(match: RegExpExecArray, after: string, before: stri
     if (AMOUNT_NEXT.test(after)) return false;
     if (qualifier?.trim()) return true;
     // "a quarter past six", "half past seven": nothing else is said that way, except a fraction "of" something.
-    if (/^(?:quarter|half)$/i.test(minutes)) return !/^of$/i.test(relation) || timeFollows(after);
+    // "A quarter to one kid" is a coin handed to a child: "quarter to" needs what follows a time, or a word before it.
+    if (/^(?:quarter|half)$/i.test(minutes)) return !toward || timeFollows(after) || (!/^of$/i.test(relation) && (timeAnchor(before) || sentenceStart(before)));
     if (!timeFollows(after)) return false;
     // Only "five to ten" can be a range, a ratio or a score; "from ten past nine" is a time.
     if (!toward) return true;
@@ -294,6 +297,9 @@ export function readClockQuote(quote: string): { minutes: number; ambiguous: boo
     }
     if (!hour) return null;
     if (hour.named) return { minutes: (((hour.minutes + offset) % 1440) + 1440) % 1440, ambiguous: false };
+    // "A quarter past 9 am" is 9:15 in the morning; "a quarter to 12 am" is 11:45 the evening before midnight.
+    const meridiem = /^\s*([ap])\.?m\b/i.exec(rest);
+    if (meridiem) return { minutes: ((((hour.minutes + (/p/i.test(meridiem[1]) ? 720 : 0) + offset) % 1440) + 1440) % 1440), ambiguous: false };
     const lower = rest.toLowerCase();
     const morning = /in the morning/.test(lower);
     // "A quarter to one" is 12:45: the twelve-hour clock wraps.

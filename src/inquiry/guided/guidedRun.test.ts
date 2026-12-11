@@ -176,6 +176,18 @@ describe('GuidedRun', () => {
         expect(asked).toEqual(['s1', 's2']);
     });
 
+    it('a Stop the author asked for wins over a cache miss on the same answer', async () => {
+        const { run, clock, answer } = setup({ checkCache: true });
+        run.start();
+        await answer(answered({ cacheProbe: { cacheReadTokens: 0, cacheCreatedTokens: 40000, hasCacheSignals: true } }));
+        clock.advance(8000);
+        run.stop();
+        await answer(answered({ cacheProbe: { cacheReadTokens: 0, cacheCreatedTokens: 0, hasCacheSignals: true } }));
+        expect(run.getState().phase).toBe('stopped');
+        expect(run.getState().halt ?? null).toBeNull();
+        expect(run.getState().statuses.s2).toBe('answered');
+    });
+
     it('a wait longer than the cache window is not a cache miss', async () => {
         const { run, clock, asked, answer } = setup({ checkCache: true, cacheWindowMs: 30 * 60_000 });
         run.start();

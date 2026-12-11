@@ -305,7 +305,8 @@ export class GuidedRun {
                 this.cacheArmed = decision.cacheArmed;
                 // A miss with nothing left to ask costs nothing more: the run finishes.
                 const nextIndex = this.nextPendingIndex(statuses, this.state.index + 1);
-                if (decision.abort && nextIndex >= 0) {
+                // A Stop the author asked for wins over the cache halt.
+                if (decision.abort && nextIndex >= 0 && !stopRequested) {
                     this.update({ ...patch, index: nextIndex, position: this.positionOf(nextIndex) });
                     this.halt({ kind: 'cache', questionLabel: question.label });
                     return;

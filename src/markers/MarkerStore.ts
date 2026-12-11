@@ -163,11 +163,16 @@ export class MarkerStore extends Component {
         this.changed();
     }
 
-    /** The author gives up an unsaved marker: one that can never save stops coming back at every start. */
-    discardFailure(marker: ManuscriptMarker): void {
-        if (!this.failed.delete(marker.id)) return;
-        this.saveUnsaved();
-        this.changed();
+    /**
+     * The author gives up an unsaved marker: one that can never save stops coming back at every start. It waits for a
+     * Retry already running, so that Retry can't save the marker or put it back afterwards.
+     */
+    discardFailure(marker: ManuscriptMarker): Promise<void> {
+        return this.run(async () => {
+            if (!this.failed.delete(marker.id)) return;
+            this.saveUnsaved();
+            this.changed();
+        });
     }
 
     update(marker: ManuscriptMarker, changes: Partial<Pick<ManuscriptMarker, 'note' | 'anchor' | 'linkedSceneId' | 'sourceSceneId'>>): Promise<void> {

@@ -7,13 +7,16 @@ import type { PassageAnchor } from './model';
 import { describeError } from './sceneContext';
 
 /** A click outside the popover closes it only while the note is empty: typed text stays until Save or Cancel. */
+/** Obsidian's layers over the editor (notices, menus, modals, suggestions): a click there is not a click away. */
+export const OVERLAY_SELECTOR = '.notice-container, .menu, .modal-container, .suggestion-container';
+
 /**
- * What a pointer-down outside the popover does: an empty note closes; a click on Obsidian's notices passes; otherwise
- * the note stays open and the click does nothing else, with the reason shown once per popover.
+ * What a pointer-down outside the popover does: an empty note closes; a click on one of Obsidian's layers passes;
+ * otherwise the note stays open and the click does nothing else, with the reason shown once per popover.
  */
-export function outsidePointerAction(note: string, onNotice: boolean, warned: boolean): 'close' | 'pass' | 'hold' | 'warn' {
+export function outsidePointerAction(note: string, onOverlay: boolean, warned: boolean): 'close' | 'pass' | 'hold' | 'warn' {
     if (!note.trim()) return 'close';
-    if (onNotice) return 'pass';
+    if (onOverlay) return 'pass';
     return warned ? 'hold' : 'warn';
 }
 
@@ -70,8 +73,8 @@ export function openMarkerPopover(
         held = false;
         const target = event.target;
         if (!(target instanceof (win?.Node ?? Node)) || form.contains(target)) return;
-        const onNotice = target instanceof (win?.Element ?? Element) && target.closest('.notice-container') !== null;
-        const action = outsidePointerAction(input.value, onNotice, warned);
+        const onOverlay = target instanceof (win?.Element ?? Element) && target.closest(OVERLAY_SELECTOR) !== null;
+        const action = outsidePointerAction(input.value, onOverlay, warned);
         if (action === 'close') { close(true); return; }
         if (action === 'pass') return;
         event.preventDefault();
@@ -108,6 +111,9 @@ export function openMarkerPopover(
     lifetime.registerDomEvent(doc, 'click', event => {
         if (!held) return;
         held = false;
+        // A held pointer-down with no click after it (a right-click) must not cancel a later Save, Enter's included.
+        const target = event.target;
+        if (target instanceof (win?.Node ?? Node) && form.contains(target)) return;
         event.preventDefault();
         event.stopPropagation();
     }, true);

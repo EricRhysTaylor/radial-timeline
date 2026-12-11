@@ -54,16 +54,17 @@ describe('what a missing data.json means', () => {
         expect(await judgeAbsentSettings(syncing, '.obsidian')).toBe('missing_from_used_vault');
     });
 
-    it('a folder or note it could not read counts as a used vault, so defaults never overwrite settings on their way', async () => {
+    // Release review 2026-12-11: the hold says the check couldn't finish, not that the vault was used.
+    it('a folder or note it could not read leaves the check unfinished, so defaults never overwrite settings on their way', async () => {
         const gone = (path: string) => Promise.reject(new Error(`ENOENT: no such file or directory, '${path}'`));
         // The only scene notes sit in a folder Sync moved away mid-check.
         const { adapter } = vault(['Notes', 'Book'], { 'Notes/Shopping.md': 'Milk.', 'Book/1 The Ball.md': SCENE });
         const folderGone = { ...adapter, list: (path: string) => (path === 'Book' ? gone(path) : adapter.list(path)) };
-        expect(await judgeAbsentSettings(folderGone, '.obsidian')).toBe('missing_from_used_vault');
+        expect(await judgeAbsentSettings(folderGone, '.obsidian')).toBe('not_checked');
 
         // Every note listed, none readable yet.
         const notesGone = { ...adapter, read: (path: string) => gone(path) };
-        expect(await judgeAbsentSettings(notesGone, '.obsidian')).toBe('missing_from_used_vault');
+        expect(await judgeAbsentSettings(notesGone, '.obsidian')).toBe('not_checked');
 
         // Everything readable and no scene note: a fresh install still seeds and saves.
         const plain = vault(['Notes'], { 'Notes/Shopping.md': 'Milk.' });
@@ -109,7 +110,7 @@ describe('the folder walk in a very large vault', () => {
         let listed = 0;
         const counting = { ...adapter, list: async (path: string) => { listed++; return adapter.list(path); } };
         // The folders past the limit are unknown: saving is held rather than defaults written (code review 2026-12-11).
-        expect(await judgeAbsentSettings(counting, '.obsidian')).toBe('missing_from_used_vault');
+        expect(await judgeAbsentSettings(counting, '.obsidian')).toBe('not_checked');
         expect(listed).toBe(FOLDER_LIST_LIMIT);
         const { adapter: small } = vault(folders.slice(0, FOLDER_LIST_LIMIT - 1));
         expect(await judgeAbsentSettings(small, '.obsidian')).toBe('fresh_install');

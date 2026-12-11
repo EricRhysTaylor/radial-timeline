@@ -1112,9 +1112,11 @@ export default class RadialTimelinePlugin extends Plugin {
         // computer. Load defaults in memory as a fresh install would, but hold
         // every save, so a default file never replaces the real one, and say
         // so. onExternalSettingsChange and "Start with new settings" end it.
-        if (isFreshInstall && await judgeAbsentSettings(this.app.vault.adapter, this.app.vault.configDir) === 'missing_from_used_vault') { // SAFE: the vault's file list is not ready in onload, so only the adapter sees the Radial Timeline folder and scene notes (missingSettingsGuard.ts)
+        // SAFE: the vault's file list is not ready in onload, so only the adapter sees the Radial Timeline folder and scene notes (missingSettingsGuard.ts)
+        const absent = isFreshInstall ? await judgeAbsentSettings(this.app.vault.adapter, this.app.vault.configDir) : null;
+        if (absent === 'missing_from_used_vault' || absent === 'not_checked') {
             this.settingsHold = 'missing_from_used_vault';
-            this.showMissingSettingsNotice();
+            this.showMissingSettingsNotice(absent);
         }
         const loadedSettings = read.kind === 'loaded' ? read.data : {};
         this.settings = Object.assign({}, DEFAULT_SETTINGS, loadedSettings);
@@ -1530,10 +1532,10 @@ export default class RadialTimelinePlugin extends Plugin {
      * happened, and one way out, "Start with new settings". Waiting needs no
      * button: onExternalSettingsChange picks the file up when Sync delivers it.
      */
-    private showMissingSettingsNotice(): void {
+    private showMissingSettingsNotice(verdict: 'missing_from_used_vault' | 'not_checked'): void {
         const fragment = noticeFragment();
         fragment.createDiv({ text: t('ui.main.settingsMissingTitle') });
-        fragment.createDiv({ text: t('ui.main.settingsMissingBody') });
+        fragment.createDiv({ text: t(verdict === 'not_checked' ? 'ui.main.settingsUncheckedBody' : 'ui.main.settingsMissingBody') });
         const startNew = fragment.createEl('a', { text: t('ui.main.settingsMissingStartNew'), href: '#' });
         this.missingSettingsNotice = new Notice(fragment, 0);
         startNew.onClickEvent(event => {

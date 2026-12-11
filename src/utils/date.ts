@@ -5,7 +5,6 @@
  */
 
 import { getFormattingLocale, t, tCount } from '../i18n';
-import { escapeXml } from './svg';
 
 /**
  * Time span information for determining appropriate time labels
@@ -1032,9 +1031,9 @@ export function generateChronologicalTicks(
 
             // Special cases for noon and midnight (elegant, matches synopsis treatment)
             if (hour === 12 && minute === 0) {
-                return escapeXml(t('ui.date.noon'));
+                return t('ui.date.noon');
             } else if (hour === 0 && minute === 0) {
-                return escapeXml(t('ui.date.midnight'));
+                return t('ui.date.midnight');
             }
 
             return date.toLocaleTimeString(getFormattingLocale(), { hour: 'numeric', minute: '2-digit' });

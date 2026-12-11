@@ -164,6 +164,8 @@ describe('marker popover', () => {
         // Release review 2026-12-11: the reason shows once per popover, and a click on a notice passes.
         expect(outsidePointerAction('Check the key', false, true)).toBe('hold');
         expect(outsidePointerAction('Check the key', true, false)).toBe('pass');
+        const { OVERLAY_SELECTOR } = await import('./MarkerPopover');
+        expect(OVERLAY_SELECTOR.split(', ')).toEqual(['.notice-container', '.menu', '.modal-container', '.suggestion-container']);
     });
 
     // Release review 2026-12-11: a marker that can never save came back at every start with no way to drop it.
@@ -172,8 +174,21 @@ describe('marker popover', () => {
         const first = fixture([], storage);
         first.create.mockRejectedValueOnce(new Error('disk full'));
         await first.store.capture(marker);
-        first.store.discardFailure(first.store.failures()[0]);
+        await first.store.discardFailure(first.store.failures()[0]);
         expect(first.store.failures()).toEqual([]);
+        // A Retry already running when Discard is chosen can neither save the marker nor put it back.
+        const racing = fixture([], storage);
+        racing.create.mockRejectedValueOnce(new Error('disk full'));
+        await racing.store.capture(marker);
+        const failed = racing.store.failures()[0];
+        let fail: (error: Error) => void = () => undefined;
+        racing.create.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+        const retry = racing.store.retry(failed);
+        await vi.waitFor(() => expect(racing.create).toHaveBeenCalledTimes(2));
+        const discard = racing.store.discardFailure(failed);
+        fail(new Error('still full'));
+        await Promise.all([retry, discard]);
+        expect(racing.store.failures()).toEqual([]);
         expect(fixture([], storage).store.failures()).toEqual([]);
     });
 });

@@ -131,7 +131,12 @@ describe('Pick your vault: the requests', () => {
         // Each request names every book, so Community never offers a card that another book of the vault carries.
         const { bookCheckRequests, bestMatchPerCard } = await import('./pickVault');
         const requests = bookCheckRequests([book('a', 6000), book('b', 6000)]);
-        expect(requests.map(request => request.map(b => [b.key, b.scene_ids.length]))).toEqual([[['a', 6000], ['b', 0]], [['a', 0], ['b', 6000]]]);
+        expect(requests.map(request => request.map(b => [b.key, b.scene_ids.length]))).toEqual([[['a', 6000], ['b', 0]], [['b', 6000], ['a', 0]]]);
+        // Release review 2026-12-11: never more than Community's 200 books in one request.
+        const many = bookCheckRequests(Array.from({ length: 450 }, (_, i) => book(`k${i}`, 1)));
+        expect(many.map(request => request.length)).toEqual([200, 200, 200]);
+        expect(many.map(request => request.filter(b => b.scene_ids.length > 0).length)).toEqual([200, 200, 50]);
+        expect(new Set(many.flatMap(request => request.filter(b => b.scene_ids.length > 0).map(b => b.key))).size).toBe(450);
         // A card matched by books in two requests goes to the better match, as Community does within one.
         expect(bestMatchPerCard([{ key: 'a', project_id: 'p', matched: 3 }, { key: 'b', project_id: 'p', matched: 9 }, { key: 'a', project_id: 'q', matched: 1 }]))
             .toEqual([{ key: 'b', project_id: 'p', matched: 9 }, { key: 'a', project_id: 'q', matched: 1 }]);

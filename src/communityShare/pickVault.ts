@@ -98,12 +98,14 @@ export function sceneIdBatches<T extends { scene_ids: string[] }>(books: T[], ma
 
 /**
  * The book check's requests. Community needs every book's key in each request (a card whose key the vault sends is
- * never offered), so each request lists them all, with scene IDs only for its own batch (sceneIdBatches).
+ * never offered), so each request lists its own batch (sceneIdBatches) with its scene IDs, then the other books' keys
+ * without IDs, as many as Community's 200 books allow. Past 200 books a request can't name them all.
  */
-export function bookCheckRequests<T extends { key: string; scene_ids: string[] }>(books: T[]): Array<Array<{ key: string; scene_ids: string[] }>> {
-    return sceneIdBatches(books).map(batch => {
-        const own = new Map(batch.map(book => [book.key, book.scene_ids]));
-        return books.map(book => ({ key: book.key, scene_ids: own.get(book.key) ?? [] }));
+export function bookCheckRequests<T extends { key: string; scene_ids: string[] }>(books: T[], maxBooks = MAX_BOOKS_PER_CHECK): Array<Array<{ key: string; scene_ids: string[] }>> {
+    return sceneIdBatches(books, MAX_VAULT_SCENE_IDS, maxBooks).map(batch => {
+        const own = new Set(batch.map(book => book.key));
+        const others = books.filter(book => !own.has(book.key)).slice(0, maxBooks - batch.length);
+        return [...batch.map(book => ({ key: book.key, scene_ids: book.scene_ids })), ...others.map(book => ({ key: book.key, scene_ids: [] }))];
     });
 }
 

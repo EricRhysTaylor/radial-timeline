@@ -1419,7 +1419,8 @@
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ert-inquiry-ai-error) 60%, transparent));
 }
 
-.ert-inquiry-svg:not(.is-running) .inq-zone-dot.is-processed-error .inq-zone-dot-text {
+/* Outranks the processed (zone colour) rule: a failed question's X is red, like its ring. */
+.ert-inquiry-svg:not(.is-running) .inq-zone-dot.is-processed.is-processed-error:not(.is-signature) .inq-zone-dot-text {
   fill: var(--ert-inquiry-ai-error);
 }
 
@@ -1450,6 +1451,17 @@
 }
 
 .inq-zone-dot.is-duplicate-pulse:not(.is-signature) .inq-zone-dot-text {
+  fill: var(--ert-inquiry-zone-color);
+}
+
+/* Ask every question: the same pulse as a repeated click, kept going. */
+.inq-zone-dot.is-guided-pulse .inq-zone-dot-circle {
+  stroke: var(--ert-inquiry-zone-color);
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--ert-inquiry-zone-color) 80%, transparent));
+  animation: ert-inquiry-zone-pulse 1.1s ease infinite;
+}
+
+.inq-zone-dot.is-guided-pulse:not(.is-signature) .inq-zone-dot-text {
   fill: var(--ert-inquiry-zone-color);
 }
 
@@ -1917,7 +1929,7 @@
 }
 
 .ert-inquiry-preview.is-error .ert-inquiry-preview-hero {
-  fill: var(--text-normal);
+  fill: var(--ert-inquiry-ai-error);
 }
 
 .ert-inquiry-preview.is-error .ert-inquiry-preview-meta {
@@ -3563,6 +3575,11 @@ body.rt-modal-open .ert-inquiry-svg {
   color: color-mix(in srgb, var(--text-success) 44%, var(--text-normal));
 }
 
+/* After a failed run the whole engine button is red, its label included. */
+.ert-inquiry-titlebar-engine.is-local.is-engine-pulse-red .ert-inquiry-titlebar-provider {
+  color: inherit;
+}
+
 .ert-inquiry-titlebar-button.is-engine-pulse-red,
 .ert-inquiry-titlebar-button.is-briefing-error,
 .ert-inquiry-titlebar-button.is-guidance-alert {
@@ -3582,11 +3599,13 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 @container (max-width: 760px) {
-  .ert-inquiry-titlebar .ert-inquiry-titlebar-help {
+  .ert-inquiry-titlebar .ert-inquiry-titlebar-help,
+  .ert-inquiry-titlebar .ert-inquiry-titlebar-ask-all {
     padding: 0;
   }
 
   .ert-inquiry-titlebar-help .ert-inquiry-titlebar-label,
+  .ert-inquiry-titlebar-ask-all .ert-inquiry-titlebar-label,
   .ert-inquiry-titlebar-scope .ert-inquiry-titlebar-label {
     display: none;
   }
@@ -3651,4 +3670,145 @@ body.rt-modal-open .ert-inquiry-svg {
 .ert-inquiry-root.has-inquiry-titlebar-in-canvas .ert-inquiry-briefing-panel {
   top: 42px;
   max-height: calc(100% - 52px);
+}
+
+/* Ask every question: the card under the glyph (guided/guidedRunPanel.ts). */
+.ert-inquiry-guided {
+  position: absolute;
+  left: var(--ert-guided-left, var(--ert-gap-sm));
+  top: var(--ert-guided-top, var(--ert-gap-sm));
+  width: min(440px, calc(100% - 16px));
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 14px;
+  padding: var(--ert-gap-md) var(--ert-gap-loose);
+  box-shadow: var(--shadow-l);
+  /* Below the title bar's engine and briefing menus (z-index 3), which its error text points to. */
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-tight);
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+
+.ert-inquiry-guided-title {
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-medium);
+}
+
+.ert-inquiry-guided-text {
+  line-height: 1.45;
+}
+
+.ert-inquiry-guided-note {
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.ert-inquiry-guided-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ert-gap-sm);
+  flex-wrap: wrap;
+}
+
+.ert-inquiry-guided-zone {
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ert-inquiry-zone-color);
+}
+
+.ert-inquiry-guided-zone.is-setup,
+.ert-inquiry-guided-last-label.is-setup { --ert-inquiry-zone-color: var(--ert-inquiry-zone-setup); }
+.ert-inquiry-guided-zone.is-pressure,
+.ert-inquiry-guided-last-label.is-pressure { --ert-inquiry-zone-color: var(--ert-inquiry-zone-pressure); }
+.ert-inquiry-guided-zone.is-payoff,
+.ert-inquiry-guided-last-label.is-payoff { --ert-inquiry-zone-color: var(--ert-inquiry-zone-payoff); }
+
+.ert-inquiry-guided-count {
+  color: var(--text-muted);
+}
+
+.ert-inquiry-guided-label {
+  font-weight: var(--font-semibold);
+}
+
+.ert-inquiry-guided-question {
+  line-height: 1.45;
+  max-height: 7.5em;
+  overflow-y: auto;
+  padding: var(--ert-gap-tight) var(--ert-gap-sm);
+  border-radius: 8px;
+  background: var(--background-primary);
+  user-select: text;
+}
+
+.ert-inquiry-guided-last {
+  color: var(--text-muted);
+}
+
+.ert-inquiry-guided-last-label {
+  color: var(--ert-inquiry-zone-color);
+}
+
+.ert-inquiry-guided-bar {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.ert-inquiry-guided-bar-fill {
+  height: 100%;
+  width: calc(var(--ert-guided-share, 1) * 100%);
+  background: var(--interactive-accent);
+  transition: width 250ms linear;
+}
+
+.ert-inquiry-guided-bar-fill.is-asking {
+  --ert-guided-share: 1;
+  animation: ert-inquiry-guided-asking 1.4s ease-in-out infinite;
+}
+
+@keyframes ert-inquiry-guided-asking {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+.ert-inquiry-guided-status {
+  color: var(--text-muted);
+  min-height: 1.4em;
+}
+
+.ert-inquiry-guided[data-phase="halted"] .ert-inquiry-guided-status {
+  color: var(--text-error);
+}
+
+.ert-inquiry-guided-buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-tight);
+  flex-wrap: wrap;
+  margin-top: var(--ert-gap-2xs);
+}
+
+.ert-inquiry-guided-log {
+  color: var(--text-muted);
+}
+
+.ert-inquiry-guided-cost {
+  margin-left: auto;
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ert-inquiry-guided-bar-fill,
+  .ert-inquiry-guided-bar-fill.is-asking,
+  .inq-zone-dot.is-guided-pulse .inq-zone-dot-circle {
+    animation: none;
+    transition: none;
+  }
 }

@@ -22,7 +22,7 @@ These are the main command-palette entries.
 11. **[Gossamer analysis](#gossamer-analysis)**
 12. **[Runtime estimator](#runtime-estimator)**
 13. **[Manuscript export](Manuscript-Export)** ← standalone guide
-14. **[Inquiry omnibus](#inquiry-omnibus-pass)**
+14. **[Ask every Inquiry question](#ask-every-inquiry-question)**
 15. **[Gossamer score manager](#gossamer-score-manager)**
 16. **[Planetary time calculator](#planetary-time-calculator)**
 17. **[Author progress report (APR)](Author-Progress-Report)** ← standalone guide
@@ -47,7 +47,7 @@ Some commands are hidden until their required feature is enabled. Others remain 
 *   **Runtime estimator** configuration lives in [Settings → Core](Settings-Core#runtime-estimation).
 *   With AI off, the **Timeline date audit** AI scan and the runtime estimator's AI mode tell you AI is off instead of running.
 *   **Planetary time calculator** is visible, but it needs at least one configured planetary profile before it can produce a conversion.
-*   **Inquiry omnibus** stays listed with AI off, and tells you AI is off instead of running.
+*   **Ask every Inquiry question** stays listed with AI off, and tells you why instead of opening its card.
 
 ---
 
@@ -207,15 +207,14 @@ Related: [Settings → Core → Runtime estimation](Settings-Core#runtime-estima
 ---
 
 <a name="inquiry-omnibus-pass"></a>
-## Inquiry omnibus
+<a name="ask-every-inquiry-question"></a>
+## Ask every Inquiry question
 
-Asks every enabled Inquiry question for the book or the saga in one run, and saves a brief and a log for each.
+Opens the Inquiry view with a card below the glyph, ready to ask every enabled question for the book or the saga. The **Ask all** button in the Inquiry title bar does the same.
 
-<p align="center"><img src="images/panel-inquiry-omnibus.png" alt="The Omnibus window: questions listed by zone, the AI engine, and the estimated cost" width="560"></p>
+The run asks one question at a time, Setup through Payoff, and saves a brief and a log for each. Click **Stop run** at any time, and **Resume** to ask the rest. At the end, an index note links every brief.
 
-Claude, OpenAI and Local models ask the questions one at a time, reading your book from the provider's cache after the first. Gemini asks them all in one request. Click **Stop run** at any time; answers already saved stay saved, and **Resume Omnibus** asks the rest later. Desktop only.
-
-Related: [Omnibus](Inquiry#omnibus), [Running an Inquiry](Inquiry#running-an-inquiry).
+Related: [Ask every question](Inquiry#ask-every-question), [Running an Inquiry](Inquiry#running-an-inquiry).
 
 ---
 

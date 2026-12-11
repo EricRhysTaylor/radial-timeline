@@ -80,6 +80,25 @@ export class InquiryService {
         return view;
     }
 
+    /** Opens the Inquiry view with the Ask every question card under the glyph. */
+    async openAskEveryQuestion(): Promise<void> {
+        await this.activateView();
+        let view: InquiryView;
+        try {
+            // A tab Obsidian has not loaded yet (after a restart) is loaded first.
+            view = await this.getViewForAiJobs();
+        } catch {
+            new Notice(t('inquiry.notice.inquiryViewFailed'));
+            return;
+        }
+        try {
+            await view.openAskEveryQuestion();
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            new Notice(t('inquiry.notice.askEveryQuestionFailed', { message }));
+        }
+    }
+
     async runOmnibusPass(): Promise<void> {
         if (!this.plugin.settings.enableAiSceneAnalysis) {
             new Notice(t('notices.aiTurnedOff'));

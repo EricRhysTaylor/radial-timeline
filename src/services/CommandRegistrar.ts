@@ -123,10 +123,10 @@ export class CommandRegistrar {
             },
         });
         this.plugin.addCommand({
-            id: 'inquiry-omnibus-pass',
-            name: t('commands.inquiryOmnibusPass'),
+            id: 'inquiry-ask-every-question',
+            name: t('commands.inquiryAskEveryQuestion'),
             callback: async () => {
-                await this.plugin.getInquiryService().runOmnibusPass();
+                await this.plugin.getInquiryService().openAskEveryQuestion();
             },
         });
         this.plugin.addCommand({
@@ -145,6 +145,15 @@ export class CommandRegistrar {
                     const svg = view?.contentEl.querySelector<SVGSVGElement>('.radial-timeline-svg');
                     if (!view || !svg) { new Notice('Open a timeline in Chronologue first.'); return; }
                     new CompressedPreviewModal(this.app, svg, view.sceneData ?? []).open(); // SAFE: developer-only preview; a timeline with no scene data previews empty
+                },
+            });
+            // The Omnibus window stays for later (Eric, 2026-12-10): authors
+            // use Ask every question in the Inquiry view.
+            this.plugin.addCommand({
+                id: 'inquiry-omnibus-pass',
+                name: `Dev — ${t('commands.inquiryOmnibusPass')}`,
+                callback: async () => {
+                    await this.plugin.getInquiryService().runOmnibusPass();
                 },
             });
         }

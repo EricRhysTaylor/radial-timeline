@@ -1,0 +1,321 @@
+/*
+ * Radial Timeline Plugin for Obsidian
+ * Copyright (c) 2025 Eric Rhys Taylor
+ * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ */
+
+/**
+ * The small popover under the Inquiry glyph during "Ask every question".
+ * It shows the question being asked or asked next, the countdown, the last
+ * answer, and the run's buttons. Everything else the author sees during the
+ * run (the glyph, the minimap, the findings) is the single-question run's.
+ *
+ * The countdown repaints four times a second. Buttons are rebuilt only when
+ * the run's step changes, so a click is never lost to a repaint.
+ */
+
+import { ButtonComponent } from 'obsidian';
+import { t } from '../../i18n';
+import { formatExactUsdCost } from '../../ai/cost/estimateCorpusCost';
+import { setAccessibleLabel, setTooltip } from '../../utils/domTooltip';
+import type { GuidedRunState } from './guidedRun';
+
+export type GuidedRunCostKind =
+    /** A Local LLM: no price. */
+    | 'local'
+    /** Claude or OpenAI: the first question stores the book, the rest read it. */
+    | 'cached'
+    /** Gemini: every question sends the whole book. */
+    | 'uncached';
+
+export interface GuidedRunPanelInfo {
+    modelLabel: string;
+    costKind: GuidedRunCostKind;
+    /** Whole run, before Start. Undefined when there is no estimate. */
+    estimateUSD?: number;
+    /** Questions skipped because their saved answer is current. */
+    currentCount: number;
+    countdownSeconds: number;
+    /** Set once the run has saved its index note. */
+    indexNotePath?: string;
+}
+
+export interface GuidedRunPanelHandlers {
+    start(): void;
+    close(): void;
+    startNow(): void;
+    skip(): void;
+    stop(): void;
+    resume(): void;
+    openIndexNote(path: string): void;
+    /** Opens the Inquiry log of the question that failed. */
+    openLog(): void;
+    pointerEnter(): void;
+    pointerLeave(): void;
+}
+
+const ZONE_KEYS = {
+    setup: 'settings.inquiry.zone.setup',
+    pressure: 'settings.inquiry.zone.pressure',
+    payoff: 'settings.inquiry.zone.payoff'
+} as const;
+
+export class GuidedRunPanel {
+    readonly el: HTMLDivElement;
+    private renderedKey = '';
+    private barEl?: HTMLDivElement;
+    private statusEl?: HTMLDivElement;
+    private costEl?: HTMLSpanElement;
+
+    constructor(container: HTMLElement, private readonly handlers: GuidedRunPanelHandlers) {
+        this.el = container.createDiv({ cls: 'ert-ui ert-inquiry-guided', attr: { role: 'region' } });
+        setAccessibleLabel(this.el, t('ui.inquiryGuided.title'));
+        this.el.addEventListener('pointerenter', () => this.handlers.pointerEnter());
+        this.el.addEventListener('pointerleave', () => this.handlers.pointerLeave());
+    }
+
+    destroy(): void {
+        this.el.remove();
+    }
+
+    /** Places the popover under the glyph, centred on it. */
+    position(anchor: Element, container: HTMLElement): void {
+        const anchorRect = anchor.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        if (!anchorRect.width || !containerRect.width) return;
+        const centre = anchorRect.left + anchorRect.width / 2 - containerRect.left;
+        const width = this.el.offsetWidth || 440;
+        const left = Math.max(8, Math.min(containerRect.width - width - 8, centre - width / 2));
+        const top = Math.min(anchorRect.bottom - containerRect.top + 8, Math.max(8, containerRect.height - this.el.offsetHeight - 8));
+        this.el.style.setProperty('--ert-guided-left', `${Math.round(left)}px`);
+        this.el.style.setProperty('--ert-guided-top', `${Math.round(top)}px`);
+    }
+
+    render(state: GuidedRunState, info: GuidedRunPanelInfo): void {
+        const key = this.structureKey(state, info);
+        if (key !== this.renderedKey) {
+            this.renderedKey = key;
+            this.build(state, info);
+        }
+        this.updateLive(state);
+    }
+
+    /** Everything that changes the popover's layout or buttons; the countdown is left out. */
+    private structureKey(state: GuidedRunState, info: GuidedRunPanelInfo): string {
+        return [
+            state.phase,
+            state.index,
+            state.answered,
+            state.halt?.kind ?? '',
+            state.lastAnswer?.questionId ?? '',
+            info.indexNotePath ?? '',
+            info.estimateUSD ?? ''
+        ].join('|');
+    }
+
+    private build(state: GuidedRunState, info: GuidedRunPanelInfo): void {
+        // A keyboard user keeps their place: focus returns to the same button, or the first one.
+        const focused = this.el.ownerDocument.activeElement;
+        const hadFocus = focused !== null && focused.instanceOf(HTMLElement) && this.el.contains(focused);
+        const focusedText = hadFocus ? focused.textContent : null;
+        const focusedLog = hadFocus && focused.classList.contains('ert-inquiry-guided-log');
+        this.buildContent(state, info);
+        if (!hadFocus) return;
+        const buttons = Array.from(this.el.querySelectorAll('button'));
+        const match = buttons.find(button => focusedLog
+            ? button.classList.contains('ert-inquiry-guided-log')
+            : button.textContent === focusedText);
+        (match ?? buttons[0])?.focus();
+    }
+
+    private buildContent(state: GuidedRunState, info: GuidedRunPanelInfo): void {
+        this.el.empty();
+        this.barEl = undefined;
+        this.statusEl = undefined;
+        this.costEl = undefined;
+        this.el.dataset.phase = state.phase;
+        if (state.phase === 'ready') {
+            this.buildReady(state, info);
+        } else if (state.phase === 'finished') {
+            this.buildFinished(state, info);
+        } else {
+            this.buildRun(state, info);
+        }
+    }
+
+    private buildReady(state: GuidedRunState, info: GuidedRunPanelInfo): void {
+        this.el.createDiv({ cls: 'ert-inquiry-guided-title', text: t('ui.inquiryGuided.title') });
+        if (state.toAsk === 0) {
+            this.el.createDiv({ cls: 'ert-inquiry-guided-text', text: t('ui.inquiryGuided.allCurrent') });
+            this.buttons([[t('ui.inquiryGuided.close'), () => this.handlers.close(), 'cta']]);
+            return;
+        }
+        this.el.createDiv({ cls: 'ert-inquiry-guided-text', text: state.toAsk === 1 ? t('ui.inquiryGuided.toAskOne') : t('ui.inquiryGuided.toAskMany', { count: state.toAsk }) });
+        if (info.currentCount > 0) {
+            this.el.createDiv({ cls: 'ert-inquiry-guided-text', text: info.currentCount === 1 ? t('ui.inquiryGuided.skipsCurrentOne') : t('ui.inquiryGuided.skipsCurrentMany', { count: info.currentCount }) });
+        }
+        this.el.createDiv({ cls: 'ert-inquiry-guided-text', text: this.costLine(info) });
+        this.el.createDiv({ cls: 'ert-inquiry-guided-note', text: t('ui.inquiryGuided.howItRuns', { seconds: info.countdownSeconds }) });
+        this.buttons([
+            [t('ui.inquiryGuided.start'), () => this.handlers.start(), 'cta'],
+            [t('ui.inquiryGuided.cancel'), () => this.handlers.close()]
+        ]);
+    }
+
+    private costLine(info: GuidedRunPanelInfo): string {
+        if (info.costKind === 'local') return t('ui.inquiryGuided.costLocal');
+        const head = info.estimateUSD === undefined
+            ? t('ui.inquiryGuided.costUnknown', { model: info.modelLabel })
+            : t('ui.inquiryGuided.costEstimate', { model: info.modelLabel, cost: formatExactUsdCost(info.estimateUSD) });
+        const tail = info.costKind === 'cached' ? t('ui.inquiryGuided.cacheCached') : t('ui.inquiryGuided.cacheUncached');
+        return `${head} ${tail}`;
+    }
+
+    private buildRun(state: GuidedRunState, info: GuidedRunPanelInfo): void {
+        const question = state.index >= 0 ? state.questions[state.index] : undefined;
+        if (question) {
+            const head = this.el.createDiv({ cls: 'ert-inquiry-guided-head' });
+            head.createSpan({ cls: `ert-inquiry-guided-zone is-${question.zone}`, text: t(ZONE_KEYS[question.zone]) });
+            head.createSpan({ cls: 'ert-inquiry-guided-count', text: t('ui.inquiryGuided.questionOf', { current: state.position, total: state.toAsk }) });
+            if (question.label.trim().toLowerCase() !== question.zone) {
+                head.createSpan({ cls: 'ert-inquiry-guided-label', text: question.label });
+            }
+            this.el.createDiv({ cls: 'ert-inquiry-guided-question', text: question.text });
+        }
+        if (state.lastAnswer && state.phase !== 'asking') {
+            const last = this.el.createDiv({ cls: 'ert-inquiry-guided-last' });
+            last.createSpan({ cls: `ert-inquiry-guided-last-label is-${state.lastAnswer.zone}`, text: t('ui.inquiryGuided.lastAnswer', { label: state.lastAnswer.label }) });
+            last.appendText(` ${state.lastAnswer.scenesCited === 1 ? t('ui.inquiryGuided.scenesCitedOne') : t('ui.inquiryGuided.scenesCitedMany', { count: state.lastAnswer.scenesCited })}`);
+            if (state.lastAnswer.briefSaved) last.appendText(` ${t('ui.inquiryGuided.briefSaved')}`);
+        }
+        if (state.phase === 'countdown' || state.phase === 'asking') {
+            const track = this.el.createDiv({ cls: 'ert-inquiry-guided-bar' });
+            this.barEl = track.createDiv({ cls: `ert-inquiry-guided-bar-fill${state.phase === 'asking' ? ' is-asking' : ''}` });
+        }
+        // The countdown rewrites this line every second: a screen reader hears phase changes only.
+        this.statusEl = this.el.createDiv({ cls: 'ert-inquiry-guided-status', attr: { 'aria-live': state.phase === 'countdown' ? 'off' : 'polite' } });
+        const detail = this.haltDetail(state);
+        if (detail) this.el.createDiv({ cls: 'ert-inquiry-guided-note', text: detail });
+
+        const row = this.buttons(this.runButtons(state));
+        if (state.phase === 'halted' && state.halt?.kind === 'failed') {
+            const log = new ButtonComponent(row).setIcon('file-text').onClick(event => {
+                event.stopPropagation();
+                this.handlers.openLog();
+            });
+            log.buttonEl.addClass('ert-inquiry-guided-log');
+            setAccessibleLabel(log.buttonEl, t('ui.inquiryGuided.openLog'));
+            setTooltip(log.buttonEl, t('ui.inquiryGuided.openLog'));
+        }
+        this.costEl = row.createSpan({ cls: 'ert-inquiry-guided-cost' });
+    }
+
+    private runButtons(state: GuidedRunState): Array<[string, () => void, ('cta' | 'warning')?]> {
+        switch (state.phase) {
+            case 'countdown':
+                return [
+                    [t('ui.inquiryGuided.startNow'), () => this.handlers.startNow(), 'cta'],
+                    [t('ui.inquiryGuided.skip'), () => this.handlers.skip()],
+                    [t('ui.inquiryGuided.stop'), () => this.handlers.stop(), 'warning']
+                ];
+            case 'asking':
+                return [[t('ui.inquiryGuided.stop'), () => this.handlers.stop(), 'warning']];
+            case 'stopping':
+                return [[t('ui.inquiryGuided.close'), () => this.handlers.close()]];
+            case 'halted':
+                if (state.halt?.kind !== 'cache') {
+                    return [
+                        [t('ui.inquiryGuided.tryAgain'), () => this.handlers.resume(), 'cta'],
+                        [t('ui.inquiryGuided.skip'), () => this.handlers.skip()],
+                        [t('ui.inquiryGuided.close'), () => this.handlers.close()]
+                    ];
+                }
+                return [
+                    [t('ui.inquiryGuided.resume'), () => this.handlers.resume(), 'cta'],
+                    [t('ui.inquiryGuided.close'), () => this.handlers.close()]
+                ];
+            case 'stopped':
+            default:
+                return [
+                    [t('ui.inquiryGuided.resume'), () => this.handlers.resume(), 'cta'],
+                    [t('ui.inquiryGuided.close'), () => this.handlers.close()]
+                ];
+        }
+    }
+
+    private haltDetail(state: GuidedRunState): string {
+        if (state.phase !== 'halted' || !state.halt) return '';
+        if (state.halt.kind === 'cache') return t('ui.inquiryGuided.cacheStopNext');
+        if (state.halt.kind === 'failed') return t('ui.inquiryGuided.failedDetail');
+        return '';
+    }
+
+    private buildFinished(state: GuidedRunState, info: GuidedRunPanelInfo): void {
+        this.el.createDiv({ cls: 'ert-inquiry-guided-title', text: t('ui.inquiryGuided.finishedTitle') });
+        this.el.createDiv({ cls: 'ert-inquiry-guided-text', text: state.answered === 1 ? t('ui.inquiryGuided.finishedTextOne') : t('ui.inquiryGuided.finishedTextMany', { count: state.answered }) });
+        if (info.indexNotePath) {
+            this.el.createDiv({ cls: 'ert-inquiry-guided-text', text: t('ui.inquiryGuided.indexNoteSaved') });
+        }
+        this.el.createDiv({ cls: 'ert-inquiry-guided-note', text: t('ui.inquiryGuided.findingsHint') });
+        const buttons: Array<[string, () => void, ('cta' | 'warning')?]> = [];
+        const indexNotePath = info.indexNotePath;
+        if (indexNotePath) buttons.push([t('ui.inquiryGuided.openIndexNote'), () => this.handlers.openIndexNote(indexNotePath), 'cta']);
+        buttons.push([t('ui.inquiryGuided.close'), () => this.handlers.close(), indexNotePath ? undefined : 'cta']);
+        const row = this.buttons(buttons);
+        this.costEl = row.createSpan({ cls: 'ert-inquiry-guided-cost' });
+    }
+
+    private buttons(specs: Array<[string, () => void, ('cta' | 'warning')?]>): HTMLDivElement {
+        const row = this.el.createDiv({ cls: 'ert-inquiry-guided-buttons' });
+        specs.forEach(([label, onClick, kind]) => {
+            const button = new ButtonComponent(row).setButtonText(label).onClick(event => {
+                event.stopPropagation();
+                onClick();
+            });
+            if (kind === 'cta') button.setCta();
+            if (kind === 'warning') button.setWarning();
+        });
+        return row;
+    }
+
+    /** The parts that change every tick: the bar, the status line and the cost. */
+    private updateLive(state: GuidedRunState): void {
+        if (this.barEl) {
+            const share = state.phase === 'countdown' && state.countdownTotalMs > 0
+                ? state.countdownMs / state.countdownTotalMs
+                : 1;
+            this.barEl.style.setProperty('--ert-guided-share', String(Math.max(0, Math.min(1, share))));
+        }
+        if (this.statusEl) this.statusEl.setText(this.statusText(state));
+        if (this.costEl) {
+            this.costEl.setText(state.answered > 0 && state.costUSD > 0
+                ? t('ui.inquiryGuided.costSoFar', { cost: formatExactUsdCost(state.costUSD) })
+                : '');
+        }
+    }
+
+    private statusText(state: GuidedRunState): string {
+        switch (state.phase) {
+            case 'countdown':
+                if (state.waitingForOther) return t('ui.inquiryGuided.waitingForOther');
+                return state.paused
+                    ? t('ui.inquiryGuided.paused')
+                    : t('ui.inquiryGuided.startsIn', { seconds: Math.max(1, Math.ceil(state.countdownMs / 1000)) });
+            case 'asking':
+                return t('ui.inquiryGuided.asking');
+            case 'stopping':
+                return t('ui.inquiryGuided.stopping');
+            case 'stopped':
+                return t('ui.inquiryGuided.stopped', { answered: state.answered, total: state.toAsk });
+            case 'halted': {
+                const halt = state.halt;
+                if (!halt) return '';
+                if (halt.kind === 'cache') return t('ui.inquiryGuided.cacheStop', { label: halt.questionLabel });
+                if (halt.kind === 'blocked') return t('ui.inquiryGuided.blocked', { label: halt.questionLabel, reason: halt.reason });
+                return t('ui.inquiryGuided.failed', { label: halt.questionLabel, reason: halt.reason });
+            }
+            default:
+                return '';
+        }
+    }
+}

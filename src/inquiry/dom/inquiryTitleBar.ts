@@ -17,6 +17,7 @@ export type InquiryTitleBar = {
     engineModel: HTMLSpanElement;
     help: HTMLButtonElement;
     briefing: HTMLButtonElement;
+    askAll: HTMLButtonElement;
     dispose: () => void;
 };
 
@@ -49,6 +50,10 @@ export function createInquiryTitleBar(container: HTMLElement, content: HTMLEleme
     const engineProvider = engine.createSpan({ cls: 'ert-inquiry-titlebar-provider' });
     const engineModel = engine.createSpan({ cls: 'ert-inquiry-titlebar-model' });
 
+    const askAll = button('ask-all', 'list-checks');
+    askAll.createSpan({ cls: 'ert-inquiry-titlebar-label', text: t('ui.inquiryGuided.titleBarLabel') });
+    setAccessibleLabel(askAll, t('ui.inquiryGuided.titleBarTooltip'));
+
     const help = button('help', 'help-circle');
     const helpLabel = t('ui.inquiryView.titleBarHelp');
     help.createSpan({ cls: 'ert-inquiry-titlebar-label', text: helpLabel });
@@ -74,7 +79,7 @@ export function createInquiryTitleBar(container: HTMLElement, content: HTMLEleme
     if (header) observer?.observe(header);
 
     return {
-        element, mode, modeLabel, status, scope, scopeIcon, scopeLabel, compactScopeLabel, engine, engineProvider, engineModel, help, briefing,
+        element, mode, modeLabel, status, scope, scopeIcon, scopeLabel, compactScopeLabel, engine, engineProvider, engineModel, help, briefing, askAll,
         dispose: () => {
             observer?.disconnect();
             element.remove();

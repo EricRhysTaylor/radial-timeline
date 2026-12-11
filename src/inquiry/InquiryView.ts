@@ -104,7 +104,7 @@ import { ensureInquiryArtifactFolder, getMostRecentArtifactFile, resolveInquiryA
 import { cleanEvidenceBody } from './utils/evidenceCleaning';
 import { countWords as countManuscriptWords } from '../utils/text';
 import { ensureInquiryContentLogFolder, ensureInquiryLogFolder, resolveInquiryLogFolder } from './utils/logs';
-import { openOrRevealFile, openOrRevealFileAtSubpath } from '../utils/fileUtils';
+import { openOrRevealFile, openOrRevealFileAtSubpath, openOrRevealFileByPath } from '../utils/fileUtils';
 import {
     InquiryGlyph,
 } from './components/InquiryGlyph';
@@ -213,6 +213,8 @@ import {
     readOmnibusCacheProbe,
     type OmnibusCostAccumulator
 } from './runner/omnibusCacheHealth';
+import { GuidedRun, type GuidedQuestionOutcome, type GuidedRunState } from './guided/guidedRun';
+import { GuidedRunPanel, type GuidedRunPanelInfo } from './guided/guidedRunPanel';
 import { resolveActiveRoleTemplate } from '../ai/roleTemplate';
 import type { OmnibusRecentQuestionResult } from './runner/omnibusRecentResults';
 import { tokenEstimateFromMethod } from '../ai/estimates';
@@ -385,6 +387,19 @@ type InquiryCorpusTarget = {
     targetSceneIds: string[];
 };
 
+/** What one single-question run did, for Ask every question. A click ignores it. */
+type InquirySingleRunOutcome =
+    | { kind: 'answered'; session: InquirySession; result: InquiryResult; trace: InquiryRunTrace | null }
+    | { kind: 'failed'; result: InquiryResult; trace: InquiryRunTrace | null; reason: string; sessionKey: string }
+    /** Its saved answer is current: the answer is shown, nothing is asked. */
+    | { kind: 'current'; session?: InquirySession }
+    /** Stop closed the request before the answer was saved. */
+    | { kind: 'stopped' }
+    | { kind: 'not-run'; reason: string };
+
+/** Wait between questions in Ask every question (Eric, 2026-12-10 mockup). */
+const GUIDED_COUNTDOWN_MS = 8000;
+
 export class InquiryView extends ItemView {
     static readonly viewType = INQUIRY_VIEW_TYPE;
 
@@ -503,6 +518,13 @@ export class InquiryView extends ItemView {
     }>();
     private glyphAnchor?: SVGGElement;
     private glyph?: InquiryGlyph;
+    private guidedRun?: GuidedRun;
+    private guidedPanel?: GuidedRunPanel;
+    private guidedInfo?: GuidedRunPanelInfo;
+    private guidedScopeKey?: string;
+    private guidedEngineKey?: string;
+    private guidedResizeObserver?: ResizeObserver;
+    private guidedHover = { panel: false, findings: false };
     private glyphHit?: SVGRectElement;
     private flowRingHit?: SVGCircleElement;
     private depthRingHit?: SVGCircleElement;
@@ -827,6 +849,8 @@ export class InquiryView extends ItemView {
         if (this.state.isRunning) {
             new Notice(t('inquiry.notice.runContinuesInBackground'));
         }
+        // Ask every question asks nothing more once the view closes.
+        this.closeGuidedRun();
         // Drain any pending debounced session save before teardown so the
         // sidecar is current on close. A background run that is still going
         // persists its own session via the write-through in saveBrief().
@@ -1016,6 +1040,7 @@ export class InquiryView extends ItemView {
         this.registerDomEvent(titleBar.scope, 'click', () => this.showTitleBarScopeMenu(titleBar.scope));
         this.registerDomEvent(titleBar.mode, 'click', () => this.showTitleBarLensMenu(titleBar.mode));
         this.registerDomEvent(titleBar.help, 'click', () => this.handleGuidanceHelpClick());
+        this.registerDomEvent(titleBar.askAll, 'click', () => { void this.openAskEveryQuestion(); });
         this.registerDomEvent(titleBar.briefing, 'pointerenter', () => {
             if (!titleBar.briefing.disabled) this.briefingPopover.show();
         });
@@ -1145,6 +1170,15 @@ export class InquiryView extends ItemView {
             }
         });
         this.previewGroup = refs.previewGroup;
+        // Ask every question waits while the author reads the findings.
+        this.registerDomEvent(this.contentEl, 'pointerover', event => {
+            if (!this.guidedRun) return;
+            const target = event.target;
+            this.setGuidedHover('findings', target instanceof Node && refs.previewGroup.contains(target));
+        });
+        this.registerDomEvent(this.contentEl, 'pointerleave', () => {
+            if (this.guidedRun) this.setGuidedHover('findings', false);
+        });
         this.previewRunningNote = refs.previewRunningNote;
         this.previewHero = refs.previewHero;
         this.previewMeta = refs.previewMeta;
@@ -1403,7 +1437,8 @@ export class InquiryView extends ItemView {
         const result = this.state.activeResult;
         if (result && this.isErrorResult(result)) {
             const hero = formatAuthorFacingErrorHero(result);
-            const detail = result.aiErrorDetail ? `\n${result.aiErrorDetail}` : '';
+            const detailText = formatAuthorFacingErrorDetail(result);
+            const detail = detailText ? `\n${detailText}` : '';
             return {
                 message: `${hero}${detail}\n${t('inquiry.preview.footerOpenLog')}`
             };
@@ -4952,7 +4987,8 @@ export class InquiryView extends ItemView {
         }
         const zone = result.questionZone ?? this.findPromptZoneById(result.questionId) ?? 'setup'; // SAFE: legacy results predate zone metadata — setup is the default zone
         const hero = formatAuthorFacingErrorHero(result);
-        const meta = formatAuthorFacingErrorDetail(result);
+        // One word above the glyph; the AI engine menu holds the full explanation.
+        const meta = t('ui.inquiryView.errorMetaLine');
         const emptyRows = Array(this.previewRows.length || 6).fill(''); // SAFE: rows not built yet — render six placeholder rows
         this.previewLocked = true;
         this.previewGroup.classList.add('is-visible', 'is-error');
@@ -5580,50 +5616,43 @@ export class InquiryView extends ItemView {
     private async runInquiry(
         question: InquiryQuestion,
         options?: { bypassTokenGuard?: boolean; promptOverride?: InquiryQuestionPromptForm; forceRerun?: boolean }
-    ): Promise<void> {
+    ): Promise<InquirySingleRunOutcome> {
         if (this.isInquiryReadOnly()) {
             // Never run while AI is off or unavailable, including force-rerun.
             // Open the saved answer without changing the author's AI settings.
+            const notRun: InquirySingleRunOutcome = { kind: 'not-run', reason: this.getInquiryReadOnlyMessage() };
             const saved = this.findSavedSessionForQuestion(question);
-            if (saved && this.reopenSessionByKey(saved.key)) return;
+            if (saved && this.reopenSessionByKey(saved.key)) return notRun;
             if (this.isInquiryDemoMode()) {
                 this.briefingPopover.show();
-                return;
+                return notRun;
             }
             this.notifyInteraction(this.getInquiryReadOnlyMessage());
-            return;
+            return notRun;
         }
-        if (this.isInquiryRunDisabled()) return;
+        if (this.isInquiryRunDisabled()) return { kind: 'not-run', reason: t('inquiry.interaction.corpusDisabled') };
         if (this.state.isRunning) {
             this.notifyInteraction(t('inquiry.interaction.running'));
-            return;
+            return { kind: 'not-run', reason: t('inquiry.interaction.running') };
         }
         if (this.state.scope === 'book' && this.corpus && !this.corpus.bookResolved) {
             this.notifyInteraction(t('inquiry.interaction.bookScopeUnresolved'));
-            return;
+            return { kind: 'not-run', reason: t('inquiry.interaction.bookScopeUnresolved') };
         }
         this.clearErrorStateForAction();
         this.activeSession.setActiveZone(question.zone);
         this.updateActiveZoneStyling();
 
         const scopeLabel = this.getScopeLabel();
-        const scopeKey = this.getScopeKey();
-        const targetSceneIds = this.getActiveTargetSceneIds();
-        const selectionMode = this.getSelectionMode(targetSceneIds);
-        const effectiveOverride = options?.promptOverride ?? this.getEffectivePromptOverride(question.id);
-        const questionText = this.resolveQuestionPromptForRun(question, selectionMode, effectiveOverride);
-        const questionPromptForm = this.resolveQuestionPromptFormForRun(question, selectionMode, effectiveOverride);
-        const questionSignature = this.buildQuestionSignature(questionText);
         const activeBookId = this.state.scope === 'saga' ? this.state.activeBookId : this.state.activeBookId;
 
         const engineSelection = this.resolveEngineSelectionForRun();
-        let manifest = this.buildCorpusManifest(question.id, {
-            modelId: engineSelection.modelId,
-            questionZone: question.zone
-        });
+        const identity = this.resolveQuestionRunIdentity(question, engineSelection.modelId, options?.promptOverride);
+        const { targetSceneIds, selectionMode, questionText, questionPromptForm, baseKey } = identity;
+        let manifest = identity.manifest;
         if (!manifest.entries.length) {
             this.handleEmptyCorpusRun();
-            return;
+            return { kind: 'not-run', reason: t('inquiry.interaction.corpusDisabled') };
         }
         // Ensure scene files have canonical IDs before running.
         // Migration only runs at startup, so scenes added later may lack IDs.
@@ -5638,14 +5667,6 @@ export class InquiryView extends ItemView {
                 });
             }
         }
-        const baseKey = this.sessionStore.buildBaseKey({
-            questionId: question.id,
-            questionPromptForm,
-            questionSignature,
-            scope: this.state.scope,
-            scopeKey,
-            targetSceneIds
-        });
         // A normal run dedupes to one session per question+corpus (overwrites
         // in place). A force-rerun gets a unique key so it APPENDS a distinct
         // history entry instead of purging the prior run; `baseKey` (stored on
@@ -5660,7 +5681,7 @@ export class InquiryView extends ItemView {
             if (this.state.activeSessionId === key && this.state.activeResult && !this.isErrorResult(this.state.activeResult)) {
                 this.handleDuplicateRunFeedback(question, key);
                 this.showResultsPreview(this.state.activeResult);
-                return;
+                return { kind: 'current', session: this.sessionStore.peekSession(key) };
             }
             let cachedSession: InquirySession | undefined;
             const cached = this.sessionStore.getSession(key);
@@ -5687,7 +5708,7 @@ export class InquiryView extends ItemView {
                 this.activeSession.setCacheStatus(cacheStatus);
                 this.handleDuplicateRunFeedback(question, cachedSession.key);
                 this.activateSession(cachedSession);
-                return;
+                return { kind: 'current', session: cachedSession };
             }
         }
 
@@ -5695,7 +5716,7 @@ export class InquiryView extends ItemView {
             const readinessUi = this.buildReadinessUiState();
             if (readinessUi.readiness.state === 'blocked') {
                 this.enginePopover.show();
-                return;
+                return { kind: 'not-run', reason: t('ui.inquiryGuided.engineNotReady') };
             }
         }
 
@@ -5769,7 +5790,7 @@ export class InquiryView extends ItemView {
                 runTrace = await this.buildFallbackTrace(runnerInput, `Runner exception: ${message}`);
             }
             if (this.shouldDiscardInquiryRunOutcome(runToken)) {
-                return;
+                return { kind: 'stopped' };
             }
             const completedAt = new Date();
             result.submittedAt = submittedAt.toISOString();
@@ -5823,8 +5844,13 @@ export class InquiryView extends ItemView {
                 normalizationNotes,
                 silent: false
             });
+            // From here the answer is saved: Stop still leaves the view alone,
+            // but the answer counts.
+            const savedOutcome = (): InquirySingleRunOutcome => this.isErrorResult(result)
+                ? { kind: 'failed', result, trace: runTrace, reason: formatApiErrorReason(result), sessionKey: session.key }
+                : { kind: 'answered', session: this.sessionStore.peekSession(session.key) ?? session, result, trace: runTrace };
             if (this.shouldDiscardInquiryRunOutcome(runToken)) {
-                return;
+                return savedOutcome();
             }
             session = this.sessionStore.peekSession(session.key) ?? session;
 
@@ -5853,7 +5879,7 @@ export class InquiryView extends ItemView {
             }
 
             if (this.shouldDiscardInquiryRunOutcome(runToken)) {
-                return;
+                return savedOutcome();
             }
 
             this.applySession({
@@ -5872,6 +5898,7 @@ export class InquiryView extends ItemView {
             if (this.shouldAutoPopulatePendingEdits()) {
                 void this.writeInquiryPendingEdits(session, result);
             }
+            return savedOutcome();
         } finally {
             this.currentRunProgress = null;
             this.currentRunElapsedMs = 0;
@@ -5884,6 +5911,249 @@ export class InquiryView extends ItemView {
                 this.plugin._inquiryRunInFlight = null;
             }
         }
+    }
+
+    /**
+     * What a click on this question would ask, and the session key its answer
+     * is saved under. The single-question run and Ask every question's
+     * "already current" check both read it, so they always agree.
+     */
+    private resolveQuestionRunIdentity(
+        question: InquiryQuestion,
+        modelId: string,
+        promptOverride?: InquiryQuestionPromptForm
+    ) {
+        const scopeKey = this.getScopeKey();
+        const targetSceneIds = this.getActiveTargetSceneIds();
+        const selectionMode = this.getSelectionMode(targetSceneIds);
+        const effectiveOverride = promptOverride ?? this.getEffectivePromptOverride(question.id);
+        const questionText = this.resolveQuestionPromptForRun(question, selectionMode, effectiveOverride);
+        const questionPromptForm = this.resolveQuestionPromptFormForRun(question, selectionMode, effectiveOverride);
+        const manifest = this.buildCorpusManifest(question.id, { modelId, questionZone: question.zone });
+        const baseKey = this.sessionStore.buildBaseKey({
+            questionId: question.id,
+            questionPromptForm,
+            questionSignature: this.buildQuestionSignature(questionText),
+            scope: this.state.scope,
+            scopeKey,
+            targetSceneIds
+        });
+        return { targetSceneIds, selectionMode, questionText, questionPromptForm, manifest, baseKey };
+    }
+
+    /**
+     * The question as a click would ask it, and whether that click would show
+     * its saved answer instead of asking.
+     */
+    private describeQuestionForRun(question: InquiryQuestion, modelId: string): { questionText: string; current: boolean } {
+        const { manifest, baseKey, questionText } = this.resolveQuestionRunIdentity(question, modelId);
+        if (!manifest.entries.length) return { questionText, current: false };
+        const session = this.sessionStore.peekSession(this.sessionStore.buildKey(baseKey, manifest.fingerprint));
+        return { questionText, current: !!session && !this.isErrorResult(session.result) };
+    }
+
+    /**
+     * Ask every question: the card under the glyph that asks each enabled
+     * question in turn, as a click on it would. While a question is asked or
+     * counted down to, a second call shows the card already open; otherwise it
+     * starts afresh, so a run halted by a book or model change can be redone.
+     */
+    public async openAskEveryQuestion(): Promise<void> {
+        const openPhase = this.guidedRun?.getState().phase;
+        if (openPhase === 'countdown' || openPhase === 'asking' || openPhase === 'stopping') {
+            this.positionGuidedPanel();
+            return;
+        }
+        this.closeGuidedRun();
+        if (this.state.scope === 'book' && this.corpus && !this.corpus.bookResolved) {
+            this.notifyInteraction(t('inquiry.interaction.bookScopeUnresolved'));
+            return;
+        }
+        const providerPlan = this.buildOmnibusProviderPlan();
+        const questions = this.getOmnibusQuestions();
+        const disabledReason = this.getOmnibusRunDisabledReason(questions, providerPlan);
+        const choice = providerPlan.choice;
+        if (disabledReason || !choice) {
+            this.notifyInteraction(disabledReason ?? providerPlan.summary);
+            return;
+        }
+        const engine = this.resolveEngineSelectionForRun();
+        const described = new Map(questions.map(q => [q.id, this.describeQuestionForRun(q, engine.modelId)]));
+        const currentIds = new Set(questions.filter(q => described.get(q.id)?.current).map(q => q.id));
+        const toAsk = questions.length - currentIds.size;
+        // Claude and OpenAI read the book from their cache after the first
+        // question. Gemini gets the whole book each time. A Local model is free.
+        const costKind = choice.provider === 'ollama' ? 'local' : choice.provider === 'google' ? 'uncached' : 'cached';
+        const range = toAsk > 0 && costKind !== 'local'
+            ? this.buildOmnibusCostRangePlan(toAsk, { ...providerPlan, choice: { ...choice, useOmnibus: false } }, false)
+            : undefined;
+        this.guidedInfo = {
+            modelLabel: choice.modelLabel,
+            costKind,
+            estimateUSD: range ? (costKind === 'cached' ? range.cachedUSD : range.uncachedUSD) : undefined,
+            currentCount: currentIds.size,
+            countdownSeconds: Math.round(GUIDED_COUNTDOWN_MS / 1000)
+        };
+        this.guidedScopeKey = this.getScopeKey();
+        this.guidedEngineKey = `${engine.provider}|${engine.modelId}`;
+        const byId = new Map(questions.map(q => [q.id, q]));
+        this.guidedPanel = new GuidedRunPanel(this.contentEl, {
+            start: () => this.guidedRun?.start(),
+            close: () => this.closeGuidedRun(),
+            startNow: () => this.guidedRun?.startNow(),
+            skip: () => this.guidedRun?.skip(),
+            stop: () => this.guidedRun?.stop(),
+            resume: () => this.guidedRun?.resume(),
+            openIndexNote: path => {
+                openOrRevealFileByPath(this.app, path, true).catch(() => {
+                    this.notifyInteraction(t('ui.inquiryGuided.indexNoteMissing'));
+                });
+            },
+            openLog: () => { void this.openGuidedFailureLog(); },
+            pointerEnter: () => this.setGuidedHover('panel', true),
+            pointerLeave: () => this.setGuidedHover('panel', false)
+        });
+        this.guidedRun = new GuidedRun({
+            questions: questions.map(q => ({ id: q.id, label: q.label, zone: q.zone, text: described.get(q.id)?.questionText ?? q.standardPrompt })), // SAFE: every question was described above
+            currentIds,
+            askQuestion: q => {
+                const question = byId.get(q.id);
+                return question ? this.askGuidedQuestion(question) : Promise.resolve({ kind: 'blocked', reason: q.label });
+            },
+            cancelQuestion: () => this.requestActiveInquiryCancellation(),
+            canAsk: () => !this.state.isRunning,
+            checkCache: costKind === 'cached',
+            cacheWindowMs: resolveProviderCacheWindowMs(choice.provider, this.plugin.settings.aiSettings ?? buildDefaultAiSettings()),
+            countdownMs: GUIDED_COUNTDOWN_MS,
+            onChange: state => this.renderGuidedRun(state),
+            onFinished: state => this.finishGuidedRun(state)
+        });
+        this.guidedResizeObserver = new ResizeObserver(() => this.positionGuidedPanel());
+        this.guidedResizeObserver.observe(this.contentEl);
+        this.renderGuidedRun(this.guidedRun.getState());
+    }
+
+    /** One question of Ask every question: the single-question run, as a click. */
+    private async askGuidedQuestion(question: InquiryQuestion): Promise<GuidedQuestionOutcome> {
+        if (this.getScopeKey() !== this.guidedScopeKey) {
+            return { kind: 'blocked', reason: t('ui.inquiryGuided.bookChanged') };
+        }
+        const engine = this.resolveEngineSelectionForRun();
+        // The cache rule and the cost were set for the model the run started with.
+        if (`${engine.provider}|${engine.modelId}` !== this.guidedEngineKey) {
+            return { kind: 'blocked', reason: t('ui.inquiryGuided.modelChanged') };
+        }
+        const outcome = await this.runInquiry(question);
+        switch (outcome.kind) {
+            case 'answered': {
+                const trace = outcome.trace;
+                const cost = accumulateOmnibusPassCost(
+                    createOmnibusCostAccumulator(),
+                    engine.provider,
+                    engine.modelId,
+                    trace?.usage ?? null,
+                    trace?.cacheStatus
+                );
+                return {
+                    kind: 'answered',
+                    briefPath: outcome.session.briefPath,
+                    scenesCited: this.countCitedScenes(outcome.result),
+                    costUSD: cost.pricedPasses > 0 ? cost.totalCostUSD : undefined,
+                    cacheProbe: trace ? readOmnibusCacheProbe(trace.usage, trace.cacheStatus) : null
+                };
+            }
+            case 'current': {
+                const result = outcome.session?.result ?? this.state.activeResult;
+                return {
+                    kind: 'answered',
+                    briefPath: outcome.session?.briefPath,
+                    scenesCited: result ? this.countCitedScenes(result) : 0,
+                    costUSD: 0,
+                    cacheProbe: null
+                };
+            }
+            case 'failed':
+                return {
+                    kind: 'failed',
+                    reason: formatAuthorFacingErrorHero(outcome.result),
+                    logPath: this.sessionStore.peekSession(outcome.sessionKey)?.logPath
+                };
+            case 'stopped':
+                return { kind: 'stopped' };
+            case 'not-run':
+                return { kind: 'blocked', reason: outcome.reason };
+        }
+    }
+
+    /** Scenes the minimap lights for this answer. */
+    private countCitedScenes(result: InquiryResult): number {
+        return this.buildFindingMap(result, this.getResultItems(result)).size;
+    }
+
+    private renderGuidedRun(state: GuidedRunState): void {
+        if (!this.guidedPanel || !this.guidedInfo) return;
+        this.guidedPanel.render(state, this.guidedInfo);
+        this.positionGuidedPanel();
+        const active = state.phase === 'countdown' || state.phase === 'asking' || state.phase === 'stopping';
+        this.glyph?.setGuidedPrompt(active ? state.questions[state.index]?.id ?? null : null); // SAFE: index is -1 once every question is done
+    }
+
+    private positionGuidedPanel(): void {
+        if (!this.guidedPanel || !this.glyphAnchor) return;
+        this.guidedPanel.position(this.glyphAnchor, this.contentEl);
+    }
+
+    private setGuidedHover(part: 'panel' | 'findings', over: boolean): void {
+        this.guidedHover[part] = over;
+        this.guidedRun?.setPaused(this.guidedHover.panel || this.guidedHover.findings);
+    }
+
+    /** The failed question's own log; the latest one only when that log was not saved. */
+    private async openGuidedFailureLog(): Promise<void> {
+        const halt = this.guidedRun?.getState().halt;
+        const logPath = halt?.kind === 'failed' ? halt.logPath : undefined;
+        const file = logPath ? this.app.vault.getAbstractFileByPath(logPath) : null;
+        if (file instanceof TFile) {
+            await openOrRevealFile(this.app, file);
+            return;
+        }
+        await this.openInquiryErrorLog();
+    }
+
+    private async finishGuidedRun(state: GuidedRunState): Promise<void> {
+        const run = this.guidedRun;
+        if (state.briefPaths.length < 2 || !run) return;
+        let path: string | null;
+        try {
+            path = await this.saveOmnibusIndexNote(
+                [...state.briefPaths],
+                this.getScopeLabel(),
+                (scope, time) => t('ui.inquiryGuided.indexNoteTitle', { scope, time })
+            );
+        } catch (error) {
+            console.error('[Inquiry] Ask every question: index note not saved', error);
+            new Notice(t('ui.inquiryGuided.indexNoteFailed'));
+            return;
+        }
+        // The card may have been closed, or a new run opened, while the note saved.
+        if (!path || !this.guidedInfo || this.guidedRun !== run) return;
+        this.guidedInfo = { ...this.guidedInfo, indexNotePath: path };
+        this.renderGuidedRun(run.getState());
+    }
+
+    /** Closes the card. An open request runs on and is saved, as a click's is. */
+    private closeGuidedRun(): void {
+        this.guidedRun?.dispose();
+        this.guidedRun = undefined;
+        this.guidedPanel?.destroy();
+        this.guidedPanel = undefined;
+        this.guidedInfo = undefined;
+        this.guidedScopeKey = undefined;
+        this.guidedEngineKey = undefined;
+        this.guidedResizeObserver?.disconnect();
+        this.guidedResizeObserver = undefined;
+        this.guidedHover = { panel: false, findings: false };
+        this.glyph?.setGuidedPrompt(null);
     }
 
     public reopenSessionByKey(sessionKey: string): boolean {
@@ -6752,12 +7022,16 @@ export class InquiryView extends ItemView {
         };
     }
 
-    private async saveOmnibusIndexNote(briefPaths: string[], scopeLabel: string): Promise<string | null> {
+    private async saveOmnibusIndexNote(
+        briefPaths: string[],
+        scopeLabel: string,
+        titleFor: (scopeTitle: string, timestamp: string) => string = (scopeTitle, timestamp) => `Inquiry Omnibus — ${scopeTitle} ${timestamp}`
+    ): Promise<string | null> {
         const folder = await ensureInquiryArtifactFolder(this.app);
         if (!folder) return null;
         const timestamp = formatInquiryBriefTimestamp(new Date());
         const scopeTitle = this.state.scope === 'saga' ? 'Saga' : `Book ${scopeLabel}`;
-        const title = `Inquiry Omnibus — ${scopeTitle} ${timestamp}`;
+        const title = titleFor(scopeTitle, timestamp);
         const filePath = this.getAvailableArtifactPath(folder.path, title);
         const links = briefPaths
             .map(path => path.split('/').pop())

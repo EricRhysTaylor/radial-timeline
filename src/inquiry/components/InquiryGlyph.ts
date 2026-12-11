@@ -192,6 +192,15 @@ export class InquiryGlyph {
         });
     }
 
+    /** Ask every question: the question being asked or asked next keeps pulsing. */
+    setGuidedPrompt(promptId: string | null): void {
+        this.zoneNumberMarkers.forEach(markers => {
+            markers.forEach(marker => {
+                marker.group.classList.toggle('is-guided-pulse', marker.promptId === promptId);
+            });
+        });
+    }
+
     setZoneInteractionsEnabled(enabled: boolean): void {
         if (this.zoneInteractionsEnabled === enabled) return;
         this.zoneInteractionsEnabled = enabled;

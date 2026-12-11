@@ -92,11 +92,11 @@ Corpus Manager is the in-view scope manager for Inquiry. It lets you control whi
 Use Corpus Manager to:
 
 *   apply in-view corpus overrides
-*   narrow the active material before a single question or Omnibus run
+*   narrow the active material before you ask one question or every question
 
 To switch between a book and **Saga**, use the [book button](#book-menu) in the title bar.
 
-Any Corpus Manager overrides applied in the view affect the current Inquiry session and are respected by Omnibus runs.
+Any Corpus Manager overrides applied in the view affect the current Inquiry session, including [Ask every question](#ask-every-question).
 
 <a name="corpus-pages"></a>
 ### Reading the corpus
@@ -152,19 +152,24 @@ Inquiry works with all supported AI providers, including Anthropic, OpenAI, Gemi
 5.  Review findings in the results panel — each finding includes a headline, supporting bullets, a recommended action, and scene citations.
 
 <a name="omnibus"></a>
-### Omnibus: every question in one run
+<a name="ask-every-question"></a>
+### Ask every question
 
-Run the **Inquiry omnibus** command to ask every enabled question in one go. A window lists the questions by zone, the AI engine, and an estimated cost. Click **Run Omnibus** to start. Omnibus runs on desktop only.
+Click **Ask all** in the Inquiry title bar, or run the **Ask every Inquiry question** command. A card opens below the glyph. It says how many questions the run will ask and what it should cost. Click **Start**.
 
-*   **Claude and OpenAI** ask the questions one at a time. The first question sends your book. Later questions read it from the provider's cache, at a fraction of the price. If a later question pays full price for the book again, the run stops before the next one.
-*   **A Local LLM** also asks the questions one at a time, on your own computer. The window shows the cost as free.
-*   **Gemini** asks every question in one request.
-*   **Already answered:** a question this engine answered on the same book shows **Skip**. Click it to switch it to **Rerun**.
-*   **Results:** each question saves a brief and a log as it finishes. With **Index note** on, one note links them all.
-*   **Stopping:** click **Stop run**. The request in progress closes and nothing is saved for it. Answers already saved stay saved. If you closed the Omnibus window, run **Inquiry omnibus** again: it asks whether to stop the run.
-*   **Resuming:** run **Inquiry omnibus** again and click **Resume Omnibus** to ask the questions that did not run.
+<p align="center"><img src="images/inquiry-ask-every-question.png" alt="The Inquiry glyph with the Ask every question card below it: Pressure, question 2 of 3, the full question, the last answer's cited scenes, and the Start now, Skip this question and Stop run buttons" width="600"></p>
 
-Any Corpus Manager overrides set in the Inquiry view apply to the Omnibus run. Otherwise the run uses the corpus set in Inquiry settings.
+The run asks Setup, then Pressure, then Payoff. Each question runs as if you clicked it on the glyph: its dot pulses and the minimap fills while it runs. The card shows the full question.
+
+*   **Between questions:** the minimap lights the scenes the last answer cited. The next question starts after a short countdown. Click **Start now** to go on at once. The countdown pauses while your pointer is over the card or the findings.
+*   **Current answers:** a question whose saved answer still matches your book and engine is skipped.
+*   **Skip this question** moves on to the next one.
+*   **Stop run** closes the request in progress. Answers already saved stay saved. Click **Resume** to ask the rest.
+*   **If a question fails:** the card gives the reason in one line. The AI engine menu in the title bar explains it in full. Click the log button on the card to open that question's Inquiry log. Then click **Try again** or **Skip this question**.
+*   **Cost:** with Claude or OpenAI, the first question stores your book in the provider's cache. Each question after it reads the book from there, at a fraction of the price. If a question pays full price for the book again, the run stops before the next one. Gemini gets the whole book with every question, so a run costs more; the card shows the estimate before you start. A Local model is free.
+*   **At the end:** an index note links every brief from the run. Click **Open index note** to read it. Click a question on the glyph to read its findings.
+
+Any Corpus Manager overrides set in the Inquiry view apply to the run. Otherwise the run uses the corpus set in Inquiry settings.
 
 ---
 
@@ -292,4 +297,4 @@ If the Inquiry view looks disabled or won't run, work down this list:
 *   **Provider setup.** Add a cloud provider key or configure and validate a **Local LLM** under **Settings → AI** to run new inquiries. Saved briefings and session history remain browsable while you set up a provider, including in the [Story Vaults](Sample-Vault).
 *   **The selected model can't run Inquiry.** A cloud model needs structured output and a large context. Open the [AI Engine popover](#ai-engine-popover) and check the readiness strip; if it shows blocked, it names the reason. Every Local model may try Inquiry. A small one may fail to write the JSON Inquiry needs, or run out of room for its answer. The run then stops and says why.
 *   **Empty corpus.** If the scanned corpus finds no scenes, check [Sources & Material Rules](#scan-folders-and-class-scope) and the Corpus Manager — the scan folder must contain your scene notes, and the class scope must include them.
-*   **Omnibus stopped itself after a question.** That question sent your book at full price instead of reading it from the provider's cache, so the run stopped before the next one. The window names the question. Answers already saved stay saved. Click **Resume Omnibus** to ask the rest: the first question writes a new cache. See [Omnibus](#omnibus).
+*   **Ask every question stopped itself after a question.** That question sent your book at full price instead of reading it from the provider's cache, so the run stopped before the next one. The card names the question. Answers already saved stay saved. Wait a minute and click **Resume**: the first question writes a new cache. If it stops again, ask the questions one at a time. See [Ask every question](#ask-every-question).

@@ -21,7 +21,7 @@ import { visibleCompanion, exchangeCompanion } from '../timetable/readingPane';
 import { buildMissingWhenMessage } from '../SynopsisManager';
 import { selectSavedPulseBlocks, isOverdueAndIncomplete } from './SynopsisData';
 import { numericDateMatches, planetaryLineFor, sceneFields, type DetailField } from './sceneDetails';
-import { sceneNavigation, previewBox } from './sceneNavigation';
+import { sceneNavigation, previewBox, previewSection } from './sceneNavigation';
 
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
     const el = parent.createEl('button', { cls: 'clickable-icon', type: 'button' });
@@ -63,6 +63,7 @@ export class SceneDetails {
     private revision = 0;
     private toolbar?: HTMLButtonElement;
     private swapButton?: HTMLButtonElement;
+    private outlineObservers: MutationObserver[] = [];
     private watching?: { leaf: WorkspaceLeaf; event: EventRef };
     private resume?: { file: TFile; state: Record<string, unknown> };
     private swapping = false;
@@ -159,6 +160,7 @@ export class SceneDetails {
         }));
         renderScope.register(() => {
             resize.disconnect();
+            this.clearOutlines();
             this.revision++;
             this.scroll = this.body?.scrollTop ?? this.scroll;
             this.groups.clear();
@@ -292,10 +294,16 @@ export class SceneDetails {
         })) await exchange();
     }
 
+    private clearOutlines() {
+        for (const observer of this.outlineObservers) observer.disconnect();
+        this.outlineObservers = [];
+        this.svg?.querySelectorAll('.ert-scene-companion').forEach(el => el.remove());
+    }
+
     mark() {
         const svg = this.svg;
         if (!svg) return;
-        svg.querySelectorAll('.ert-scene-companion').forEach(el => el.remove());
+        this.clearOutlines();
         const editor = visibleCompanion(this.view.app, this.view.leaf);
         const editorPath = editor?.file.path;
         this.watchEditor(this.pinned ? editor?.leaf : undefined);
@@ -305,12 +313,20 @@ export class SceneDetails {
             setTooltip(this.swapButton, reason ?? t('ui.sceneDetails.swap'));
         }
         if (editorPath) this.groups.get(editorPath)?.forEach(group => {
-            const arc = group.querySelector('.rt-scene-path')?.getAttribute('d');
-            if (!arc) return;
+            const path = group.querySelector('.rt-scene-path');
+            const layer = group.parentElement;
+            if (!path || !layer) return;
+            // A later wedge covers half a shared edge if painted after this
+            // stroke. Draw above all the cells, keeping number badges on top.
             const outline = svg.ownerDocument.win.createSvg('path');
             outline.classList.add('ert-scene-companion');
-            outline.setAttribute('d', arc);
-            group.appendChild(outline);
+            const sync = () => outline.setAttribute('d', path.getAttribute('d') ?? '');
+            sync();
+            layer.insertBefore(outline, layer.querySelector(':scope > .rt-number-squares'));
+            // Title expansion temporarily redistributes neighboring arcs.
+            const observer = new MutationObserver(sync);
+            observer.observe(path, { attributeFilter: ['d'] });
+            this.outlineObservers.push(observer);
         });
         svg.querySelectorAll('.ert-reference-stroke').forEach(el => el.remove());
         if (!this.pinned) return;
@@ -341,22 +357,72 @@ export class SceneDetails {
         if (!matrix) return;
         const bounds = host.getBoundingClientRect();
         const radius = this.wheelRadius * matrix.a;
-        const box = previewBox(radius, INNER_RADIUS * matrix.a, this.right);
+        const box = previewBox(radius, this.right);
         root.setCssProps({
             '--ert-preview-x': (matrix.e - bounds.left + box.x) + 'px',
             '--ert-preview-y': (matrix.f - bounds.top + box.y) + 'px',
             '--ert-preview-width': box.width + 'px', '--ert-preview-height': box.height + 'px',
             '--ert-preview-radius': radius + 'px',
             '--ert-preview-left': (-radius - box.x) + 'px', '--ert-preview-top': (-radius - box.y) + 'px',
-            '--ert-preview-font': Math.min(16, Math.max(11, box.width / 18)) + 'px'
+            '--ert-preview-column': box.column + 'px',
+            '--ert-preview-font': Math.min(16, Math.max(11, radius * 0.03)) + 'px'
         });
         const body = this.body;
         const hint = root.querySelector<HTMLElement>('.ert-reference-hint');
-        if (body && hint) {
-            const cutoff = body.getBoundingClientRect().bottom;
-            const hidden = Array.from(body.children).filter(el => el.getBoundingClientRect().bottom > cutoff + 1 ||
-                el.scrollHeight > el.clientHeight + 1 || Array.from(el.children).some(child => child.scrollHeight > child.clientHeight + 1)).length;
-            hint.setText((hidden ? t('ui.sceneDetails.more', { count: hidden }) + ' · ' : '') + t('ui.sceneDetails.hint'));
+        if (!body) return;
+        const sections = Array.from(body.querySelectorAll<HTMLElement>(':scope > .ert-preview-section'));
+        // Batch measurements. The common column width keeps reflow off the
+        // normal hover path. Only unusually tall sections need to narrow.
+        for (const section of sections) section.setCssProps({ '--ert-section-width': box.column + 'px' });
+        const end = box.y + box.height;
+        const position = (section: HTMLElement) => {
+            const rect = section.getBoundingClientRect();
+            const top = Math.min(end, rect.top - matrix.f);
+            const bottom = Math.min(end, rect.bottom - matrix.f);
+            const { left, width } = previewSection(radius, INNER_RADIUS * matrix.a, this.right, top, bottom);
+            return { '--ert-section-left': left + 'px', '--ert-section-width': width + 'px' };
+        };
+        const positions = sections.map(position);
+        sections.forEach((section, i) => section.setCssProps(positions[i]));
+        if (positions.some(pos => pos['--ert-section-width'] !== box.column + 'px')) {
+            const adjusted = sections.map(position);
+            sections.forEach((section, i) => section.setCssProps(adjusted[i]));
+        }
+        if (!hint) return;
+        // The count can push the hint onto a second line in a narrow split.
+        // Reserve its final height before hiding any partly visible rows.
+        const rows = sections.flatMap(section => Array.from(section.children));
+        const metrics = rows.map(row => ({
+            bottom: row.getBoundingClientRect().bottom,
+            truncated: row.scrollHeight > row.clientHeight + 1 ||
+                Array.from(row.children).some(child => child.scrollHeight > child.clientHeight + 1)
+        }));
+        const updateHint = () => {
+            const limit = body.getBoundingClientRect().bottom + 1;
+            const count = metrics.filter(row => row.bottom > limit || row.truncated).length;
+            hint.setText((count ? t('ui.sceneDetails.more', { count }) + ' · ' : '') + t('ui.sceneDetails.hint'));
+            return limit;
+        };
+        let limit = updateHint();
+        if (Math.abs(body.getBoundingClientRect().bottom + 1 - limit) > 1) limit = updateHint();
+        rows.forEach((row, i) => row.classList.toggle('ert-preview-clipped', metrics[i].bottom > limit));
+        hint.setCssProps(position(hint));
+    }
+
+    private groupPreview(body: HTMLElement) {
+        let previous = '';
+        let section: HTMLElement | undefined;
+        for (const row of Array.from(body.children)) {
+            const field = row.getAttribute('data-field') ?? '';
+            const category = ['when', 'home', 'planet', 'duration'].includes(field) ? 'time'
+                : row.classList.contains('ert-reference-prop') ? 'properties'
+                : row.classList.contains('ert-preview-pulse') ? 'pulse' : '';
+            if (!section || !category || category !== previous) {
+                section = body.createDiv({ cls: 'ert-preview-section' });
+                if (category) section.dataset.section = category;
+            }
+            section.appendChild(row);
+            previous = category;
         }
     }
 
@@ -521,7 +587,8 @@ export class SceneDetails {
         }
         if (hit?.reason) body.createDiv({ cls: 'ert-reference-reason', text: hit.reason });
         this.notes(body, scene);
-        if (!file && !isBeatNote(scene) && scene.itemType !== 'Backdrop') root.createDiv({ cls: 'ert-reference-hint' });
+        if (!file) this.groupPreview(body);
+        if (!file && !isBeatNote(scene) && scene.itemType !== 'Backdrop') root.createDiv({ cls: 'ert-reference-hint ert-preview-section', text: t('ui.sceneDetails.hint') });
         body.scrollTop = this.scroll;
         if (focused) root.focus({ preventScroll: true });
         this.layout();
@@ -605,7 +672,12 @@ export class SceneDetails {
         for (const block of selectSavedPulseBlocks(scene, showTripletNeighbors)) {
             const [lead, ...lines] = block.text.split(/\r?\n/);
             const summary = (block.key === 'currentSceneAnalysis' ? t('ui.sceneDetails.pulse') + '   ' : '') + lead;
-            if (!this.pinned) { body.createDiv({ cls: 'ert-reference-note', text: summary }); continue; }
+            if (!this.pinned) {
+                const pulse = body.createDiv({ cls: 'ert-reference-note ert-preview-pulse' });
+                pulse.createEl('strong', { text: t('ui.sceneDetails.pulse') });
+                pulse.appendText('  ' + lead);
+                continue;
+            }
             const detail = body.createEl('details', { cls: 'ert-reference-note' });
             const title = detail.createEl('summary');
             const [label, ...description] = summary.split(' / ');

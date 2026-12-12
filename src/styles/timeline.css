@@ -44,9 +44,6 @@
 .radial-timeline-container .rt-month-label-outer.rt-date-boundary {
   font-size: 17px;
   text-transform: uppercase;
-  stroke: #000000;
-  stroke-width: 3px;
-  paint-order: stroke;
 }
 
 /* A scene away from its book's home clock: its date label wears the away color.

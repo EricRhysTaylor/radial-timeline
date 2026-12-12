@@ -12,10 +12,25 @@ export function sceneNavigation(paths: string[], path: string, hits?: ReadonlyMa
     };
 }
 
-/** A single inscribed rectangle on the side opposite the scene. */
-export function previewBox(radius: number, hub: number, right: boolean) {
-    const edge = radius * 0.82;
-    const inside = Math.min(edge, hub + 8);
-    const halfHeight = Math.sqrt(radius ** 2 - edge ** 2);
-    return { x: right ? inside : -edge, y: -halfHeight, width: edge - inside, height: 2 * halfHeight };
+// The preview occupies the half-wheel opposite the pointer. Its individual
+// sections follow the rim while the text within each section stays aligned.
+export function previewBox(radius: number, right: boolean) {
+    return {
+        x: right ? 0 : -radius, y: -0.72 * radius,
+        width: radius, height: 1.29 * radius, column: 0.59 * radius
+    };
+}
+
+/** Distances are relative to the wheel center. The corner furthest from the
+ * equator governs the outer edge. The closest one governs hub clearance. */
+export function previewSection(radius: number, hub: number, right: boolean, top: number, bottom: number) {
+    const box = previewBox(radius, right);
+    const pad = radius * 0.04;
+    const chord = (r: number, y: number) => Math.sqrt(Math.max(0, r * r - y * y));
+    const far = Math.max(Math.abs(top), Math.abs(bottom));
+    const near = Math.max(0, top, -bottom);
+    const outer = chord(radius - pad, far);
+    const inner = Math.max(pad, chord(hub + pad, near));
+    const width = Math.max(0, Math.min(box.column, outer - inner));
+    return { left: right ? outer - width : radius - outer, width };
 }

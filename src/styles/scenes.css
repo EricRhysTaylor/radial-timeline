@@ -558,13 +558,77 @@
   display: none;
 }
 .ert-scene-details:not(.is-pinned) {
-  container-type: inline-size;
+  container: ert-preview / inline-size;
   pointer-events: none;
   user-select: none;
   left: var(--ert-preview-x);
   top: var(--ert-preview-y);
   width: var(--ert-preview-width);
   height: var(--ert-preview-height);
+}
+.ert-scene-details:not(.is-pinned) .ert-reference-body {
+  padding-right: 0;
+}
+.ert-preview-section {
+  display: flow-root;
+  container-type: inline-size;
+  margin-left: var(--ert-section-left, 0);
+  width: var(--ert-section-width, var(--ert-preview-column));
+}
+.ert-preview-section > .ert-preview-clipped {
+  visibility: hidden;
+}
+.ert-preview-section .ert-reference-line[data-field=synopsis] {
+  text-wrap: pretty;
+}
+.ert-preview-section .ert-reference-line[data-field=title] {
+  font-size: 1.72em;
+  margin-block: 0.16em 0.3em;
+}
+.ert-preview-section .ert-reference-clock {
+  grid-template-columns: 35% 1fr auto;
+  font-size: 0.91em;
+}
+.ert-preview-section .ert-reference-clock > span:first-child {
+  overflow-wrap: break-word;
+}
+.ert-preview-section .ert-reference-clock strong {
+  min-width: 4.2em;
+}
+.ert-preview-section .ert-reference-line[data-field=duration] {
+  margin-top: 0.32em;
+}
+.ert-preview-section .ert-reference-note > strong {
+  margin-right: 0.4em;
+}
+@container (max-width: 18em) {
+  .ert-preview-section .ert-reference-clock {
+    grid-template-columns: 1fr auto;
+  }
+  .ert-preview-section .ert-reference-clock > span:first-child {
+    grid-column: 1 / -1;
+  }
+  .ert-preview-section .ert-reference-clock > span:first-child:empty + span {
+    grid-column: 1;
+  }
+}
+@container ert-preview (min-width: 42em) {
+  .ert-preview-section[data-section=time]:has([data-field=duration]):has(.ert-reference-clock) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 0.9em;
+  }
+  .ert-preview-section[data-section=time] .ert-reference-clock {
+    grid-column: 1;
+  }
+  .ert-preview-section[data-section=time]:has(.ert-reference-clock) [data-field=duration] {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    padding-left: 0.9em;
+    border-left: 1px solid var(--background-modifier-border);
+    margin: 0;
+  }
 }
 .ert-scene-details:not(.is-pinned)::before {
   content: "";
@@ -576,7 +640,7 @@
   left: var(--ert-preview-left);
   border-radius: 50%;
   background: color-mix(in srgb, var(--background-primary) 96%, transparent);
-  mask-image: linear-gradient(to right, black 0 36%, transparent 49%),
+  mask-image: linear-gradient(to right, black 0 44%, transparent 50%),
     radial-gradient(circle, transparent 0 19%, black 20%);
   mask-composite: intersect;
 }
@@ -794,8 +858,14 @@
   .ert-reference-clock > span:first-child:empty + span {
     grid-column: 1;
   }
-  .ert-reference-prop {
-    display: block;
+  .ert-preview-section .ert-reference-prop {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.4em;
+  }
+  .ert-preview-section .ert-reference-prop > span:first-child {
+    flex: 0 0 38%;
+    min-width: min-content;
   }
 }
 

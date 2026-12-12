@@ -32,7 +32,7 @@ import {
     resolveSeamIntervals,
     type NeighborResolution
 } from '../../chronologue/placement/resolveNeighbors';
-import { findUndatedFollowers, type UndatedFollower } from '../../chronologue/placement/undatedFollowers';
+import { findUndatedFollowers, isUnplacedScene, type UndatedFollower } from '../../chronologue/placement/undatedFollowers';
 import type { SeamChoice } from '../../chronologue/placement/types';
 import type { FrontmatterUpdate } from '../../timelineRepair/types';
 import { fileStem } from '../../utils/paths';
@@ -347,6 +347,13 @@ export class ChronologueDragController {
             return;
         }
 
+        // A scene on Mars, or with a When Chronologue can't read, would get an Earth time over the When its author wrote.
+        if (isUnplacedScene(draggedScene)) {
+            new Notice(t('ui.chronologueDragController.unplacedScene', { title: draggedScene.title || file.basename }), 6000); // SAFE: the filename is the author-visible identity when a note has no Title
+            this.reset();
+            return;
+        }
+
         const draggedDurationMs = parseDuration(draggedScene.Duration);
         const currentWhen = draggedScene.when instanceof Date ? draggedScene.when : null; // SAFE: an undated scene simply gets no keep-the-time candidate
         const placementOptions = this.buildOptions(resolution, sequence, sourcePath, currentWhen, draggedDurationMs, draggedScene.readsOn);
@@ -365,6 +372,8 @@ export class ChronologueDragController {
             draggedDurationMs,
             undatedFollowers: followers.map(follower => ({
                 title: describeScene(follower.scene),
+                unplaced: follower.unplaced,
+                movesWhenKept: follower.movesWhenKept,
                 // Shown on the follower's own clock in a book with no home (Eric, 2026-12-11: "local only").
                 keepWhen: follower.keepWhen ? formatWhenForYaml(shownPlacementDate(follower.keepWhen.when, follower.scene.readsOn)) : null
             })),
@@ -382,7 +391,8 @@ export class ChronologueDragController {
         try {
             if (placement.keepFollowers) {
                 modal.updateProgress(t('ui.chronologueDragController.datingFollowers'));
-                const keepError = await this.keepFollowersInPlace(followers);
+                // An unplaced scene keeps the When its author wrote; it moves with this one, as the window says.
+                const keepError = await this.keepFollowersInPlace(followers.filter(follower => !follower.unplaced));
                 if (keepError) {
                     await modal.finishWithDismiss(
                         t('ui.chronologueDragController.notMoved', { error: keepError, title: draggedScene.title || file.basename }), // SAFE: filename identity, same rule as the modal title

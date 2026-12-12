@@ -47,6 +47,10 @@ export interface PlacementModalContext {
 
 export interface UndatedFollowerSummary {
     title: string;
+    /** Has a When Chronologue can't place in time: it moves, and is never pinned. */
+    unplaced: boolean;
+    /** For an unplaced scene: it still moves once the undated ones are kept where they are. */
+    movesWhenKept: boolean;
     /** The When that keeps it where it stands, as stored; null when that cannot be stored exactly. */
     keepWhen: string | null;
 }
@@ -244,10 +248,22 @@ export class ChronologuePlacementModal extends ErtModal {
      * them, so the toggle names the value before anything is written.
      */
     private renderUndatedFollowers(container: HTMLElement): void {
-        const followers = this.context.undatedFollowers;
-        if (followers.length === 0) return;
+        const followers = this.context.undatedFollowers.filter(follower => !follower.unplaced);
+        // A scene whose When can't be placed is never said to have no When, and never pinned. Once the
+        // undated ones are kept, one shown beside them stays too, so only those that still move are named.
+        const unplaced = this.context.undatedFollowers.filter(follower => follower.unplaced
+            && (!this.keepFollowers || follower.movesWhenKept));
+        if (followers.length === 0 && unplaced.length === 0) return;
 
         const section = container.createDiv({ cls: 'ert-place-section' });
+        if (unplaced.length > 0) {
+            section.createDiv({
+                cls: 'ert-place-followers',
+                text: describeUnplacedFollowers(unplaced.map(follower => follower.title))
+            });
+        }
+        if (followers.length === 0) return;
+
         const warning = section.createDiv({
             cls: 'ert-place-followers',
             text: describeUndatedFollowers(followers.map(follower => follower.title), this.keepFollowers)
@@ -515,15 +531,25 @@ function describeUndatedFollowers(titles: string[], kept: boolean): string {
             ? t('ui.chronologuePlacementModal.followerOneKept', { title: titles[0] })
             : t('ui.chronologuePlacementModal.followerOneMoves', { title: titles[0] });
     }
-    const named = titles.slice(0, MAX_NAMED_FOLLOWERS).map(title => t('ui.chronologuePlacementModal.quotedTitle', { title }));
-    const unnamed = titles.length - named.length;
-    const list = unnamed > 0
-        ? t('ui.chronologuePlacementModal.namesAndMore', { names: named.join(', '), count: unnamed })
-        : named.join(', ');
     const scenes = tCount('scene', titles.length);
+    const list = quotedTitleList(titles);
     return kept
         ? t('ui.chronologuePlacementModal.followersManyKept', { scenes, list })
         : t('ui.chronologuePlacementModal.followersManyMove', { scenes, list });
+}
+
+function describeUnplacedFollowers(titles: string[]): string {
+    if (titles.length === 1) return t('ui.chronologuePlacementModal.unplacedOneMoves', { title: titles[0] });
+    return t('ui.chronologuePlacementModal.unplacedManyMove', { scenes: tCount('scene', titles.length), list: quotedTitleList(titles) });
+}
+
+/** The first few titles in quotes, then a count of the rest. */
+function quotedTitleList(titles: string[]): string {
+    const named = titles.slice(0, MAX_NAMED_FOLLOWERS).map(title => t('ui.chronologuePlacementModal.quotedTitle', { title }));
+    const unnamed = titles.length - named.length;
+    return unnamed > 0
+        ? t('ui.chronologuePlacementModal.namesAndMore', { names: named.join(', '), count: unnamed })
+        : named.join(', ');
 }
 
 function describeKeepWrite(keepDates: string[]): string {

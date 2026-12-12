@@ -63,7 +63,18 @@ One or two sentences per feature. If it needs more, it is two features, or the e
 - Build only with the release target so nothing reaches Eric's vaults: `RT_RELEASE_BUILD=1 node esbuild.config.mjs production`, then copy `release/` into the vault copy. A plain `npm run build` copies into his own vaults.
 - Crop to the panel that shows the feature, not the whole window.
 - Use native 2× PNG captures in sRGB for release notes, the wiki, and other public screenshots. Keep the original pixels through cropping and export. Publish PNG or lossless WebP. Recapture from Obsidian Test if the only available source is JPEG, lossy WebP, or an enlarged 1× screenshot.
-- Keep the rounded corners at about 12 CSS px (24 image px at 2×). Save release images under `wiki/images/release-<major>-<minor>-<what>.webp` or `.png`. Check the result at full pixel size and at its display width. Text and fine strokes should remain clear.
+- Save release images under `wiki/images/release-<major>-<minor>-<what>.webp` or `.png`. Check the result at full pixel size and at its display width. Text and fine strokes should remain clear.
+
+### Rounded corners (Eric, 11 December 2026)
+
+Every release and wiki picture has rounded corners in the file, cut on the same curve the app draws. GitHub shows a picture as it is, so the corners can't come from a page's CSS.
+
+- **Take the picture with `releaseshot`:** `node Video/tools/capture/cdp.mjs <port> releaseshot "<selector>" wiki/images/<file>.webp`. It saves lossless WebP (or PNG, if the name ends in `.png`).
+- **A panel, card or window:** give its selector. The picture uses that element's own corner radius from the CSS, so the picture's edge is the element's edge. A border line on the element follows the corner all the way round.
+- **Part of a view** (a slice of the timeline, the glyph with its card): give a rectangle in CSS px, `"x,y,w,h"`, or a margin (`pad`). The picture gets 12 CSS px corners.
+- **Never round with a guessed radius.** When the picture's curve and the element's curve differ, the corner shows a sliver of background or a border line that stops short.
+- **Pages that show these pictures draw no border around them.** GitHub, Community's What's new and the docs site show the picture as it is. A page may round it at 8 px or less, but a border line can't follow the picture's own curve. Community's What's new follows this since 11 December 2026.
+- **`check-release-notes.mjs` stops a release** whose picture has square corners, or is lossy WebP (which blurs text). It reads each picture from the commit its `src` is pinned to.
 - Commit the images first, then pin each `src` to that commit. Set `width` to at most half the image's pixel width and preserve its aspect ratio.
 - Alt text says exactly what is shown: the book, the panel and the labels you can read.
 - A screen built from a native menu (a dropdown's open list) can't be captured. Show the control closed and name the choices in the text.

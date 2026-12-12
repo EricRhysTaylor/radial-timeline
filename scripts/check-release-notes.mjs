@@ -33,6 +33,10 @@
  *    shipped features with no wiki text): its line in the checked file ends "— wiki: <Page>", a page in
  *    wiki/ that changed since the last release tag, or "— wiki: none needed (why)". Fixes need none.
  *    The rule is in scripts/lib/release-wiki.mjs.
+ * 7. Every screenshot is PNG or lossless WebP, with rounded, transparent corners cut on the UI's own curve
+ *    (Eric, 2026-12-11, after a page border and a picture's corner disagreed on Community's What's new).
+ *    The check reads each picture from the commit its src is pinned to. The rule is in
+ *    scripts/lib/release-pictures.mjs.
  *
  * Full rule: docs/engineering/standards/release-process.md, "Release notes".
  *
@@ -43,6 +47,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pluginDoorsOpened } from './lib/one-way-doors.mjs';
+import { decodePicture, pictureProblems } from './lib/release-pictures.mjs';
 import { changedWikiPages, labelOf, notesItems, wikiProblems, withoutWikiClause } from './lib/release-wiki.mjs';
 
 const MAX_PATCH_ITEMS = 6;
@@ -112,6 +117,18 @@ if (!body.trim()) {
         }
         if (alt.trim().length < 20) {
             problems.push(`Screenshot needs alt text that says what it shows: ${src || img}`);
+        }
+        // 7. The picture is PNG or lossless WebP, with rounded corners in the file.
+        const pinned = /^https:\/\/raw\.githubusercontent\.com\/EricRhysTaylor\/radial-timeline\/([0-9a-f]{7,40})\/(.+)$/.exec(src);
+        if (pinned) {
+            const [, commit, file] = pinned;
+            let bytes = null;
+            try {
+                bytes = execFileSync('git', ['show', `${commit}:${file}`], { maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+            } catch {
+                problems.push(`${file} is not in commit ${commit}: commit the picture, then pin its src to that commit.`);
+            }
+            if (bytes) problems.push(...pictureProblems(path.basename(file), bytes, decodePicture(bytes)));
         }
     }
 

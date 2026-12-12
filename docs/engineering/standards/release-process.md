@@ -143,7 +143,7 @@ Eric's standing rules (2026-11-20). They were added after 8.0.5 shipped the Chro
   - Rule of thumb: if an author would want to hear about it, it isn't a patch.
 - **Show the major new features.** A minor or major release carries 1 to 5 screenshots of its biggest changes, so an author can see quickly what changed. A release where nothing important changed needs none.
   - Each screenshot goes right after the item it shows, as `<img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/<commit>/wiki/images/<file>.webp" alt="…" width="800">` (600 for a timeline alone). GitHub release bodies don't resolve relative paths, so pin the `src` to the commit that added the image.
-  - Images are 2x, sRGB and WebP, with about 12 px rounded corners baked into the file (GitHub strips CSS). They live in `wiki/images/`.
+  - Images are 2x, sRGB, PNG or lossless WebP, with rounded corners in the file cut on the app's own curve (GitHub strips CSS). Take them with `cdp.mjs releaseshot`: [release-notes-guide.md](release-notes-guide.md), "Rounded corners". They live in `wiki/images/`.
   - Alt text says exactly what the picture shows: the book, the mode and what is lit or open.
   - Capture from a test Obsidian on a copy of a demo vault, never Eric's (`Video/tools/capture/README.md`).
 - **Enforced.** `scripts/check-release-notes.mjs` runs in phase 1, before anything is committed, tagged or pushed. It stops:
@@ -151,6 +151,7 @@ Eric's standing rules (2026-11-20). They were added after 8.0.5 shipped the Chro
   - a minor or major release with no screenshots;
   - more than 5 screenshots;
   - a Markdown image, an unpinned `src` or missing alt text;
+  - a screenshot with square corners, or saved as lossy WebP;
   - a checked file with no `Reviewed by:` line, or a one-way door with no `One-way doors:` line;
   - a What's new item whose checked line names no wiki page, or a page that hasn't changed since the last release.
   It reads `docs/releases/draft-for-release-<version>.md`, so write the draft, with its screenshots, before running `npm run release`.

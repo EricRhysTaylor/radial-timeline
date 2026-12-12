@@ -3,8 +3,25 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { changedWikiPages, notesItems, wikiClause, wikiProblems, withoutWikiClause } from '../scripts/lib/release-wiki.mjs';
+
+/** A 60 × 40 picture with 12 px corners, as check-release-notes.mjs asks of a release picture. */
+function roundedPicture(): Buffer {
+    const png = new PNG({ width: 60, height: 40 });
+    const r = 12;
+    for (let y = 0; y < 40; y++) {
+        for (let x = 0; x < 60; x++) {
+            const cx = Math.min(Math.max(x + 0.5, r), 60 - r);
+            const cy = Math.min(Math.max(y + 0.5, r), 40 - r);
+            const i = (y * 60 + x) * 4;
+            png.data[i] = png.data[i + 1] = png.data[i + 2] = 30;
+            png.data[i + 3] = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > r ? 0 : 255;
+        }
+    }
+    return PNG.sync.write(png);
+}
 
 const CHECKED = 'docs/releases/checked-8.11.0.md';
 const PAGES = new Set(['Scene-Time', 'Settings-AI', 'Narrative-Mode']);
@@ -141,6 +158,12 @@ describe('check-release-notes.mjs applies the wiki rule', () => {
         git('add', '.');
         git('commit', '-q', '-m', 'Release version 1.0.0');
         git('tag', '1.0.0');
+        // The notes' picture, rounded as the picture rule asks, in a commit of its own that the draft pins.
+        mkdirSync(path.join(repo, 'wiki/images'), { recursive: true });
+        writeFileSync(path.join(repo, 'wiki/images/clock.png'), roundedPicture());
+        git('add', '.');
+        git('commit', '-q', '-m', 'Clock picture');
+        const pictureCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8', env }).trim();
         write('wiki/Scene-Time.md', 'Clock times written in words, such as "a quarter past six", now move the clock.\n');
         write('shots/reading.png', 'png');
         write('docs/releases/draft-for-release-1.1.0.md', [
@@ -150,7 +173,7 @@ describe('check-release-notes.mjs applies the wiki rule', () => {
             '',
             '- **Scene time:** clock times written in words now move the scene\'s clock.',
             '',
-            '<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/abcdef1/wiki/images/clock.webp" alt="A scene in reading view with its time strip" width="800"></p>',
+            `<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/${pictureCommit}/wiki/images/clock.png" alt="A scene in reading view with its time strip" width="800"></p>`,
             '',
             '## Fixes',
             '',

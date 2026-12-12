@@ -15,6 +15,7 @@ import type {
 } from './types';
 import { getEffectiveWhen, keepsDateOnly, keepsUnreadableWhen } from './types';
 import { calendarDayDelta } from '../utils/date';
+import { homeDateToSceneWhen, sceneWhenToHomeDate } from '../utils/sceneClock';
 import { flagTemporalIssues } from './temporalFlags';
 
 const MAX_UNDO_STACK = 50;
@@ -120,9 +121,11 @@ export function setSceneTimeBucket(
     const entry = session.entries[sceneIndex];
     if (!entry) return session;
 
-    const newWhen = new Date(getEffectiveWhen(entry));
-    newWhen.setHours(hour, 0, 0, 0);
-    return editSceneWhen(session, sceneIndex, newWhen, false);
+    // The time of day where the scene is: Morning for a scene in Rome is morning in Rome.
+    const readsOn = entry.scene.readsOn;
+    const local = new Date(homeDateToSceneWhen(getEffectiveWhen(entry), readsOn));
+    local.setHours(hour, 0, 0, 0);
+    return editSceneWhen(session, sceneIndex, sceneWhenToHomeDate(local, readsOn), false);
 }
 
 // ============================================================================

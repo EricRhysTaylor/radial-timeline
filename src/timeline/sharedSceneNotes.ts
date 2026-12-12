@@ -14,6 +14,8 @@ import { compareScenesByOrder, getAllSceneData } from '../sceneAnalysis/data';
 import type { TimelineItem } from '../types';
 import { parseWhenField, toRawWhenValue } from '../utils/date';
 import { readSceneId } from '../utils/sceneIds';
+import type { PlaceZoneNote, SceneClock, ZoneProblem, ZoneReading } from '../utils/sceneClock';
+import { homeClockForFolder, placeZoneNotes, readNoteTiming, type BookHomeClock } from '../utils/sceneTiming';
 
 export interface SharedSceneNote {
     file: TFile;
@@ -24,8 +26,20 @@ export interface SharedSceneNote {
     path: string;
     sceneId: string;
     rawWhen: string | null;
+    /**
+     * The When as written, on the scene's own clock: what the scene's text and
+     * time of day are read against. Never compare two for order: use `clock.moment`.
+     */
     parsedWhen: Date | null;
     whenParseIssue: 'missing_when' | 'invalid_when' | null;
+    /** The book's home clock at the scene's real moment: where the Chronologue and the scaffold place it. */
+    homeWhen: Date | null;
+    /** How the When is placed in time; null when the scene isn't placed (no When, one that can't be read, or a zone problem). */
+    clock: SceneClock | null;
+    /** The clock the scene is read on, with or without a When: what a new When is written on. */
+    readsOn?: ZoneReading;
+    /** A Time zone (the scene's, its Place note's or the book's) that names no zone. */
+    timeZoneProblem?: ZoneProblem;
     summary: string;
     synopsis: string;
 }
@@ -41,7 +55,13 @@ export function parseSharedSceneWhen(rawWhen: string | null): Date | null {
     return parseWhenField(rawWhen);
 }
 
-export function mapSceneDataToSharedSceneNotes(sceneData: SceneData[]): SharedSceneNote[] {
+/** The clocks scenes are read on: the book's home, and each scene's Place notes. */
+export interface SceneClockContext {
+    home: BookHomeClock;
+    placesOf: (scene: SceneData) => PlaceZoneNote[];
+}
+
+export function mapSceneDataToSharedSceneNotes(sceneData: SceneData[], clocks: SceneClockContext): SharedSceneNote[] {
     return sceneData
         .slice()
         .sort(compareScenesByOrder)
@@ -53,6 +73,8 @@ export function mapSceneDataToSharedSceneNotes(sceneData: SceneData[]): SharedSc
                 : parsedWhen === null
                     ? 'invalid_when'
                     : null;
+            // The same reading the timeline makes (utils/sceneTiming).
+            const timing = readNoteTiming(scene.frontmatter, clocks.placesOf(scene), clocks.home);
 
             return {
                 file: scene.file,
@@ -65,6 +87,10 @@ export function mapSceneDataToSharedSceneNotes(sceneData: SceneData[]): SharedSc
                 rawWhen,
                 parsedWhen,
                 whenParseIssue,
+                homeWhen: timing.when ?? null,
+                clock: timing.clock ?? null,
+                readsOn: timing.readsOn,
+                timeZoneProblem: timing.problem,
                 summary: normalizeText(scene.frontmatter.Summary),
                 synopsis: normalizeText(scene.frontmatter.Synopsis)
             };
@@ -76,7 +102,10 @@ export async function loadScopedSceneNotes(
     vault: Vault = plugin.app.vault
 ): Promise<SharedSceneNote[]> {
     const sceneData = await getAllSceneData(plugin, vault);
-    return mapSceneDataToSharedSceneNotes(sceneData);
+    return mapSceneDataToSharedSceneNotes(sceneData, {
+        home: homeClockForFolder(plugin.settings, plugin.settings.sourcePath),
+        placesOf: scene => placeZoneNotes(plugin.app, plugin.settings, scene.file, scene.frontmatter)
+    });
 }
 
 export function mapSharedSceneNoteToTimelineItem(note: SharedSceneNote): TimelineItem {
@@ -87,8 +116,13 @@ export function mapSharedSceneNoteToTimelineItem(note: SharedSceneNote): Timelin
         sceneId: note.sceneId,
         synopsis: note.synopsis || undefined,
         Summary: note.summary || undefined,
-        when: note.parsedWhen ?? undefined,
-        missingWhen: note.whenParseIssue !== null,
+        // The timeline's reading: the home clock, the real moment, the scene's own clock.
+        when: note.homeWhen ?? undefined,
+        moment: note.clock?.moment,
+        clock: note.clock ?? undefined,
+        readsOn: note.readsOn,
+        timeZoneProblem: note.timeZoneProblem,
+        missingWhen: note.homeWhen === null,
         itemType: 'Scene',
         rawFrontmatter: note.frontmatter
     };

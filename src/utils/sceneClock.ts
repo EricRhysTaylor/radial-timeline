@@ -155,6 +155,18 @@ export function homeDateToSceneWhen(homeDate: Date, clock: ZoneReading | undefin
     return local;
 }
 
+/**
+ * A time on the scene's own clock (what its When says) as the home clock reads
+ * it: the inverse of `homeDateToSceneWhen`. A scene at home reads it as it is.
+ */
+export function sceneWhenToHomeDate(sceneDate: Date, clock: ZoneReading | undefined): Date {
+    if (!clock?.away) return sceneDate;
+    const moment = wallClockToMoment(dateClock(sceneDate), clock.zone);
+    const home = clockDate(momentToWallClock(moment, clock.home));
+    if (!home) throw new Error(`No ${zoneName(clock.home) ?? 'home'} clock time for ${sceneDate.toISOString()}`);
+    return home;
+}
+
 /** The link targets in a Place property: `[[London]]`, `[[Places/Rome|Rome]]`, or plain `London`. */
 export function placeLinkTargets(value: unknown): string[] {
     const items = Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];

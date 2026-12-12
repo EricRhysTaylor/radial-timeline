@@ -11,6 +11,8 @@ import {
 } from './AuditPipeline';
 import type { TimelineAuditSceneInput } from './types';
 import { parseWhenField } from '../utils/date';
+import { homeZoneOf } from '../utils/sceneClock';
+import { readNoteTiming } from '../utils/sceneTiming';
 
 vi.mock('../ai/runtime/aiClient', () => ({ getAIClient: vi.fn() }));
 
@@ -19,7 +21,11 @@ const NO_AI = { runAiInference: false };
 function makeInput(params: Partial<TimelineAuditSceneInput> & { path: string; manuscriptOrderIndex: number }): TimelineAuditSceneInput {
     const rawWhen = params.rawWhen ?? null;
     const parsedWhen = rawWhen ? parseWhenField(rawWhen) : null;
+    // A book with no Home time zone: every When on the floating clock, as written.
+    const timing = readNoteTiming({ When: rawWhen ?? undefined }, [], { text: undefined, zone: homeZoneOf(undefined) });
     return {
+        homeWhen: timing.when ?? null,
+        clock: timing.clock ?? null,
         file: params.file ?? makeFile(params.path),
         sceneId: params.sceneId ?? params.path,
         title: params.title ?? params.path.split('/').pop()?.replace(/\.md$/i, '') ?? params.path,

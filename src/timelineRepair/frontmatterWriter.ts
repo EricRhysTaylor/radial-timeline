@@ -17,7 +17,7 @@ import type {
 import { getEffectiveWhen, keepsDateOnly } from './types';
 import { appendWhenChanges, type WhenChangeRecord } from './whenChangeLog';
 import { formatWhenForYaml, formatWhenDate, toRawWhenValue } from '../utils/date';
-import { TIME_ZONE_KEY } from '../utils/sceneClock';
+import { homeDateToSceneWhen, TIME_ZONE_KEY } from '../utils/sceneClock';
 
 /** The note's When key as written, in any letter case; `When` when it has none. */
 export function whenKeyOf(fm: Record<string, unknown>): string {
@@ -57,13 +57,17 @@ export function formatUpdateWhen(update: FrontmatterUpdate): string {
     return update.dateOnly ? formatWhenDate(update.when) : formatWhenForYaml(update.when);
 }
 
-/** One update for each scene whose date the review changes. */
+/**
+ * One update for each scene whose date the review changes. The review places
+ * every scene on the book's home clock; each When is written on its scene's
+ * own clock, the same moment (3:15 PM at home is 10:15 PM for a scene in Rome).
+ */
 export function prepareUpdates(session: SessionDiffModel): FrontmatterUpdate[] {
     return session.entries
         .filter(entry => entry.isChanged)
         .map(entry => ({
             file: entry.file,
-            when: getEffectiveWhen(entry),
+            when: homeDateToSceneWhen(getEffectiveWhen(entry), entry.scene.readsOn),
             dateOnly: keepsDateOnly(entry),
             // A scene's own date is never written back. One that changed was
             // moved by Ripple, which the author turned on: their change.

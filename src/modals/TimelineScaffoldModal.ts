@@ -58,6 +58,8 @@ import {
 import { createLocalDate, formatWhenDate, formatWhenForYaml, parseWhenField } from '../utils/date';
 import { renderWithYamlTokens } from '../utils/yamlTokenRender';
 import { whenTextHasClock } from '../utils/whenFormat';
+import { homeDateToSceneWhen, sceneWhenToHomeDate } from '../utils/sceneClock';
+import { zoneCity, zoneProblemMessage } from '../utils/sceneClockLabel';
 import { confirmWithErtModal } from './ErtConfirmModal';
 import { buildTimelineAuditAiContextKey } from '../services/TimelineAuditAiService';
 import { ERT_CLASSES } from '../ui/classes';
@@ -140,8 +142,11 @@ export class TimelineScaffoldModal extends Modal {
             .map((input, index) => ({ ...input, manuscriptIndex: index }));
 
         const rippleEnabled = this.session?.rippleEnabled === true;
+        // The start date is typed on the clock of the scene it dates (the first undated one): 8:00 for a scene in Rome is 8:00 in Rome.
+        const firstToDate = inputs.find(({ scene }) => !(scene.when instanceof Date) && scene.date.trim() === '' && !scene.timeZoneProblem);
+        const anchorWhen = sceneWhenToHomeDate(this.anchorWhen, firstToDate?.scene.readsOn);
         this.session = {
-            ...createSession(runPatternSync(inputs, { anchorWhen: this.anchorWhen, patternPreset: this.pattern })),
+            ...createSession(runPatternSync(inputs, { anchorWhen, patternPreset: this.pattern })),
             rippleEnabled
         };
     }
@@ -177,8 +182,10 @@ export class TimelineScaffoldModal extends Modal {
         if (!this.session) return;
 
         // A When that cannot be read as a date is the author's text: it is kept, not filled.
-        const unreadableCount = this.scenes.filter(scene => !(scene.when instanceof Date) && scene.date.trim() !== '').length;
-        const undatedCount = this.scenes.length - this.datedCount - unreadableCount;
+        const keptAsWritten = this.scenes.filter(scene => !(scene.when instanceof Date) && (scene.date.trim() !== '' || scene.timeZoneProblem));
+        const undatedCount = this.scenes.length - this.datedCount - keptAsWritten.length;
+        // A readable date on a clock that can't be placed says why on its own row, not here.
+        const unreadableCount = keptAsWritten.filter(scene => !scene.timeZoneProblem).length;
 
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         const badgeRow = header.createDiv({ cls: 'ert-modal-badge-row' });
@@ -404,7 +411,11 @@ export class TimelineScaffoldModal extends Modal {
         if (entry.isFlashback && !entry.isChanged) {
             return { label: entry.flashbackLabel ?? t('timelineScaffoldModal.list.chipFlashback'), className: 'flashback' }; // SAFE: a flashback is always given its label where it is detected
         }
-        if (keepsUnreadableWhen(entry)) return { label: t('timelineScaffoldModal.list.chipCantRead'), className: 'cant-read' };
+        if (keepsUnreadableWhen(entry)) {
+            // A date on a clock that can't be read (a Time zone that names no zone, or another world) is placed nowhere, not unreadable.
+            const label = entry.scene.timeZoneProblem ? t('timelineScaffoldModal.list.chipCantPlace') : t('timelineScaffoldModal.list.chipCantRead');
+            return { label, className: 'cant-read' };
+        }
         if (entry.originalWhen === null && !entry.whenUnreadable) return { label: t('timelineScaffoldModal.list.chipNew'), className: 'new' };
         if (!entry.isChanged) return null;
         return entry.source === 'manual'
@@ -416,8 +427,13 @@ export class TimelineScaffoldModal extends Modal {
         if (!this.sceneListEl) return;
 
         const index = entry.manuscriptIndex;
-        const effectiveWhen = getEffectiveWhen(entry);
+        // The review places scenes on the home clock; each row shows its scene's own
+        // clock, the When that Apply writes (10:15 PM for a scene in Rome, not 3:15 PM).
+        const readsOn = entry.scene.readsOn;
+        const effectiveWhen = homeDateToSceneWhen(getEffectiveWhen(entry), readsOn);
         const currentBucket = detectTimeBucket(effectiveWhen);
+        const awayPlace = readsOn?.away ? zoneCity(readsOn.zone) : '';
+        const inPlace = awayPlace ? ` · ${t('timelineScaffoldModal.list.inPlace', { place: awayPlace })}` : '';
         // A day with no clock time shows as a day: no "12:00", no "Noon".
         const dateOnly = keepsDateOnly(entry);
 
@@ -449,14 +465,16 @@ export class TimelineScaffoldModal extends Modal {
             // day below set a date for the scene in its place.
             proposedLine.createSpan({ text: entry.originalWhenRaw ?? '', cls: 'ert-timeline-repair-proposed-date' }); // SAFE: an unreadable When always has its raw text
             proposedLine.createSpan({
-                text: ` · ${t('timelineScaffoldModal.list.cantReadLabel')}`,
+                text: ` · ${entry.scene.timeZoneProblem
+                    ? t('timelineScaffoldModal.list.zoneProblemLabel', { reason: zoneProblemMessage(entry.scene.timeZoneProblem) })
+                    : t('timelineScaffoldModal.list.cantReadLabel')}`,
                 cls: 'ert-timeline-repair-proposed-bucket'
             });
         } else {
             const proposedDisplay = dateOnly ? formatWhenDate(effectiveWhen) : formatWhenForYaml(effectiveWhen);
             proposedLine.createSpan({ text: proposedDisplay, cls: 'ert-timeline-repair-proposed-date' });
             proposedLine.createSpan({
-                text: ` · ${dateOnly ? describeWeekday(effectiveWhen) : describeWhenLabel(effectiveWhen, currentBucket)}`,
+                text: ` · ${dateOnly ? describeWeekday(effectiveWhen) : describeWhenLabel(effectiveWhen, currentBucket)}${inPlace}`,
                 cls: 'ert-timeline-repair-proposed-bucket'
             });
         }
@@ -469,15 +487,19 @@ export class TimelineScaffoldModal extends Modal {
             });
         } else if (entry.originalWhen && entry.isChanged) {
             const originalDateOnly = wasWrittenDateOnly(entry);
-            const originalDisplay = originalDateOnly ? formatWhenDate(entry.originalWhen) : formatWhenForYaml(entry.originalWhen);
+            const original = homeDateToSceneWhen(entry.originalWhen, readsOn);
+            const originalDisplay = originalDateOnly ? formatWhenDate(original) : formatWhenForYaml(original);
             const originalLabel = originalDateOnly
-                ? describeWeekday(entry.originalWhen)
-                : describeWhenLabel(entry.originalWhen, detectTimeBucket(entry.originalWhen));
+                ? describeWeekday(original)
+                : describeWhenLabel(original, detectTimeBucket(original));
             whenArea.createDiv({
                 cls: 'ert-timeline-repair-original-when',
                 text: t('timelineScaffoldModal.list.was', { date: originalDisplay, label: originalLabel })
             });
         }
+
+        // A scene on a clock that can't be read has no clock to write a date on: its row only says why.
+        if (entry.scene.timeZoneProblem) return;
 
         const controls = card.createDiv({ cls: 'ert-timeline-repair-controls' });
         const iconButton = (icon: string, label: string, onClick: (evt: MouseEvent) => void): HTMLButtonElement => {
@@ -580,7 +602,9 @@ export class TimelineScaffoldModal extends Modal {
                 hour: 'numeric',
                 minute: '2-digit'
             });
-            const earlier = record.prev ? parseWhenField(record.prev) : null;
+            // A past When is on the scene's own clock; the review holds the home clock.
+            const earlierLocal = record.prev ? parseWhenField(record.prev) : null;
+            const earlier = earlierLocal ? sceneWhenToHomeDate(earlierLocal, entry.scene.readsOn) : null;
             menu.addItem(item => {
                 item.setTitle(t('timelineScaffoldModal.list.historyItem', {
                     stamp,

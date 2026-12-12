@@ -15,8 +15,7 @@ import { App, TFile } from 'obsidian';
 import type { TimelineItem, RadialTimelineSettings, BookMeta, MatterMeta } from '../types';
 import { frontmatterValueToText, getActiveFrontmatterMappings, normalizeBeatFrontmatterKeys, normalizeFrontmatterKeys, readBeatInThisBook, readSceneNarration } from '../utils/frontmatter';
 import { toRawWhenValue } from '../utils/date';
-import { chooseSceneZone, homeZoneOf, isZoneProblem, placeLinkTargets, readSceneTime, TIME_ZONE_KEY, type PlaceZoneNote, type SceneClock, type ZoneProblem, type ZoneReading } from '../utils/sceneClock';
-import { sameZone, type StoryZone } from '../utils/timeZones';
+import { homeClockForFolder, placeZoneNotes, readNoteTiming, type BookHomeClock, type NoteTiming } from '../utils/sceneTiming';
 import { whenTextHasClock } from '../utils/whenFormat';
 import { normalizeBooleanValue, isStoryBeat } from '../utils/sceneHelpers';
 import { stripWikiLinks } from '../utils/text';
@@ -112,7 +111,7 @@ export class SceneDataService {
         // Reset metrics for this run
         this.migrationCounters.clear();
         // The book read here, for its home clock: the book whose folder this is.
-        const home = this.homeClockFor(sourcePath);
+        const home = homeClockForFolder(this.settings, sourcePath);
 
         for (const file of files) {
             try {
@@ -207,7 +206,8 @@ export class SceneDataService {
                             moment: hasValidWhen ? timing.clock?.moment : undefined,
                             clock: hasValidWhen ? timing.clock : undefined,
                             readsOn: timing.readsOn,
-                            timeZoneProblem: timing.problem,
+                            // A zone problem is said only for a note with a When: one without has nothing to place yet.
+                            timeZoneProblem: toRawWhenValue(whenStr) ? timing.problem : undefined,
                             whenHasClock,
                             missingWhen,
                             path: file.path,
@@ -289,7 +289,7 @@ export class SceneDataService {
                         when: when,
                         moment: timing.clock?.moment,
                         clock: timing.clock,
-                        timeZoneProblem: timing.problem,
+                        timeZoneProblem: toRawWhenValue(whenStr) ? timing.problem : undefined,
                         whenHasClock: typeof whenStr === 'string' ? whenTextHasClock(whenStr) : when !== undefined,
                         path: file.path,
                         title: file.basename, // Use filename as title, as requested
@@ -472,51 +472,14 @@ export class SceneDataService {
         return { items: filteredScenes, bookMeta };
     }
 
+    /** A note's When on its own clock (utils/sceneTiming). */
+    private readTiming(file: TFile, metadata: Record<string, unknown>, home: BookHomeClock): NoteTiming {
+        return readNoteTiming(metadata, placeZoneNotes(this.app, this.settings, file, metadata), home);
+    }
+
     /**
      * Apply dominant subplot preferences from settings
      */
-    /** The home clock of the book whose folder `sourcePath` is: its Home time zone as written, and as a zone (null when it names none). */
-    private homeClockFor(sourcePath: string): { text: string | undefined; zone: StoryZone | null } {
-        const folder = sourcePath.trim().replace(/\/+$/, '');
-        const book = (this.settings.books ?? []).find(profile => profile.sourceFolder.trim().replace(/\/+$/, '') === folder); // SAFE: a vault without book profiles has no home clock
-        return { text: book?.homeTimeZone, zone: homeZoneOf(book?.homeTimeZone) };
-    }
-
-    /** The Place notes a note's Place property names, each with its Time zone as written. */
-    private placeNotes(file: TFile, metadata: Record<string, unknown>): PlaceZoneNote[] {
-        const targets = placeLinkTargets(metadata.Place);
-        if (targets.length === 0) return [];
-        const mappings = getActiveFrontmatterMappings(this.settings);
-        const notes: PlaceZoneNote[] = [];
-        for (const target of targets) {
-            const place = this.app.metadataCache.getFirstLinkpathDest(target, file.path);
-            if (!place) continue;
-            const raw = this.app.metadataCache.getFileCache(place)?.frontmatter;
-            const fm = raw ? normalizeFrontmatterKeys(raw, mappings) : undefined;
-            if (!fm || fm.Class !== 'Place') continue;
-            const zone = fm[TIME_ZONE_KEY];
-            notes.push({ name: place.basename, path: place.path, zoneText: typeof zone === 'string' && zone.trim() ? zone.trim() : null });
-        }
-        return notes;
-    }
-
-    /**
-     * A note's When on its clock: the home clock at its real moment for labels, and
-     * which zone it was read in. A Time zone that names no zone leaves the note
-     * unplaced, with the problem said, rather than read on a clock the author didn't pick.
-     */
-    private readTiming(file: TFile, metadata: Record<string, unknown>, home: { text: string | undefined; zone: StoryZone | null }): { when?: Date; clock?: SceneClock; problem?: ZoneProblem; readsOn?: ZoneReading } {
-        const whenText = toRawWhenValue(metadata.When);
-        const choice = chooseSceneZone({ sceneZone: metadata[TIME_ZONE_KEY], places: this.placeNotes(file, metadata), homeTimeZone: home.text });
-        // A zone problem is said only for a note with a When: one without has nothing to place yet.
-        if (isZoneProblem(choice)) return whenText ? { problem: choice } : {};
-        if (!home.zone) return whenText ? { problem: { problem: 'unknown-zone', text: home.text ?? '', source: 'home' } } : {};
-        const readsOn: ZoneReading = { zone: choice.zone, home: home.zone, away: !sameZone(choice.zone, home.zone) };
-        if (!whenText) return { readsOn };
-        const read = readSceneTime(whenText, choice, home.zone);
-        return read ? { when: read.when, clock: read.clock, readsOn } : { readsOn };
-    }
-
     private applyDominantSubplotPreferences(scenes: TimelineItem[]): void {
         if (!this.settings.dominantSubplots) return;
 

@@ -814,6 +814,7 @@ export const en = {
             confirmButton: 'Replace',
         },
         list: {
+            inPlace: 'in {{place}}',
             filterNeedsReview: 'Needs review ({{count}})',
             needsReviewHelp: 'Scenes dated before the scene ahead of them in the book. Click to show only these.',
             ripple: 'Ripple',
@@ -829,6 +830,8 @@ export const en = {
             chipNeedsReview: 'needs review',
             chipCantRead: "can't read",
             cantReadLabel: 'not a date the scaffold can read. Apply leaves it as written.',
+            chipCantPlace: "can't place",
+            zoneProblemLabel: '{{reason}} Apply leaves it as written.',
             untitled: 'Untitled',
             was: 'was {{date}} · {{label}}',
             wasText: 'was {{text}}',
@@ -2869,6 +2872,7 @@ export const en = {
         auditPipeline: {
             aiSettingsRequired: 'Date Audit AI requires configured AI settings.',
             datedBeforePrevious: 'Dated {{when}}, before "{{previous}}" ({{previousWhen}}), which comes earlier in the book.',
+            whenInPlace: '{{when}} in {{place}}',
             textNamesAnotherDate: 'The text names {{date}}, but `When` is {{when}}.',
             unreadableWhen: '"{{raw}}" is not a date Radial Timeline can read.',
         },

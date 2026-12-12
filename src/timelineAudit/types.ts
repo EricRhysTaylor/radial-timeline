@@ -8,6 +8,7 @@
 
 import type { TFile } from 'obsidian';
 import type { WhenConfidence, WhenSource } from '../timelineRepair/types';
+import type { SceneClock } from '../utils/sceneClock';
 
 /**
  * What a finding says about a scene's date.
@@ -67,8 +68,13 @@ export interface TimelineAuditSceneInput {
     path: string;
     manuscriptOrderIndex: number;
     rawWhen: string | null;
+    /** The When as written, on the scene's own clock: what its text and time of day are read against. */
     parsedWhen: Date | null;
     whenParseIssue: 'missing_when' | 'invalid_when' | null;
+    /** The book's home clock at the scene's real moment (where the scaffold places it): flashbacks are found on it. */
+    homeWhen: Date | null;
+    /** How the When is placed in time: its real moment, for order. Null when the scene isn't placed. */
+    clock: SceneClock | null;
     summary: string;
     synopsis: string;
     /** The scene's whole text, without its frontmatter. */

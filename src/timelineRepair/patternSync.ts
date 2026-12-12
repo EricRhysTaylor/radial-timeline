@@ -124,7 +124,9 @@ export function runPatternSync(
         if (when instanceof Date && !isNaN(when.getTime())) {
             result.originalWhen = when;
             result.dateOnly = raw !== '' && !whenTextHasClock(raw);
-        } else if (raw) {
+        } else if (raw || s.scene.timeZoneProblem) {
+            // A scene on a clock that can't be read (a Time zone that names no
+            // zone, or another world) is never given a date: there is no clock to write it on.
             result.unreadable = true;
         }
         return result;

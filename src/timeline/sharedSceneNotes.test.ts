@@ -6,6 +6,10 @@ import {
     mapSharedSceneNotesToTimelineItems
 } from './sharedSceneNotes';
 import { toRawWhenValue } from '../utils/date';
+import { homeZoneOf } from '../utils/sceneClock';
+
+/** A book with no Home time zone and no Place notes. */
+const NO_ZONES = { home: { text: undefined, zone: homeZoneOf(undefined) }, placesOf: () => [] };
 
 function makeSceneData(path: string, frontmatter: Record<string, unknown>, body = ''): SceneData {
     return {
@@ -22,7 +26,7 @@ describe('shared scene notes', () => {
             makeSceneData('Book/10 Later.md', { Class: 'Scene', When: 'not-a-date' }),
             makeSceneData('Book/2 Earlier.md', { Class: 'Scene', When: '2026-01-02 08:00', Summary: 'Summary text' }),
             makeSceneData('Book/3 Missing.md', { Class: 'Scene' })
-        ]);
+        ], NO_ZONES);
 
         expect(notes.map((note) => note.path)).toEqual([
             'Book/2 Earlier.md',
@@ -39,7 +43,7 @@ describe('shared scene notes', () => {
         const timelineItems = mapSharedSceneNotesToTimelineItems(mapSceneDataToSharedSceneNotes([
             makeSceneData('Book/1 One.md', { Class: 'Scene', When: '2026-01-01 08:00', Synopsis: 'Opening' }),
             makeSceneData('Book/2 Two.md', { Class: 'Scene' })
-        ]));
+        ], NO_ZONES));
 
         expect(timelineItems).toHaveLength(2);
         expect(timelineItems[0].title).toBe('1 One');

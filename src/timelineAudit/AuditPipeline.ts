@@ -17,11 +17,13 @@ import type { Vault } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { getAIClient } from '../ai/runtime/aiClient';
 import type { AIProviderId, Capability } from '../ai/types';
-import { calendarDayDelta, parseWhenField, formatWhenDate, PROSE_ERA_SOURCE, PROSE_YEAR_SOURCE, proseDateWhen, splitWhenEra } from '../utils/date';
+import { calendarDayDelta, dateClock, parseWhenField, formatWhenDate, PROSE_ERA_SOURCE, PROSE_YEAR_SOURCE, proseDateWhen, splitWhenEra } from '../utils/date';
+import { sameZone, utcWallClock, wallClockAsUtc, wallClockToMoment } from '../utils/timeZones';
+import { sceneClockPlace } from '../utils/sceneClockLabel';
 import { whenTextHasClock } from '../utils/whenFormat';
 import { t } from '../i18n';
 import { findFlashbacks } from '../timelineRepair/flashbacks';
-import { loadScopedSceneNotes } from '../timeline/sharedSceneNotes';
+import { loadScopedSceneNotes, type SharedSceneNote } from '../timeline/sharedSceneNotes';
 import type {
     TimelineAuditAiResponse,
     TimelineAuditAiRunSummary,
@@ -242,56 +244,97 @@ function checkDateInText(finding: WorkingFinding, input: TimelineAuditSceneInput
     });
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /**
- * A scene dated before the dated scene ahead of it in the book. Undated scenes
- * are stepped over, and a flashback on either side is expected to jump.
+ * When a scene happens, in real moments, from `start` up to `end`. A When with
+ * a clock time is that instant. A date with no time is the whole day on the
+ * scene's own clock: midnight to midnight where the scene is.
+ */
+function sceneSpan(input: TimelineAuditSceneInput): { start: number; end: number } | null {
+    const clock = input.clock;
+    if (!clock) return null;
+    if (whenTextHasClock(input.rawWhen ?? '')) return { start: clock.moment, end: clock.moment + 1 }; // SAFE: a placed When always has its raw text
+    const midnight = { ...dateClock(clock.local), hour: 0, minute: 0, second: 0 };
+    const nextMidnight = utcWallClock(wallClockAsUtc(midnight) + DAY_MS);
+    return { start: wallClockToMoment(midnight, clock.zone), end: wallClockToMoment(nextMidnight, clock.zone) };
+}
+
+/** A When as the audit says it: with its place when the scene it is set beside is on another clock. */
+function whenForComparison(input: TimelineAuditSceneInput, other: TimelineAuditSceneInput): string {
+    const raw = String(input.rawWhen);
+    if (!input.clock || !other.clock || sameZone(input.clock.zone, other.clock.zone)) return raw;
+    const place = sceneClockPlace({ clock: input.clock });
+    return place ? t('ui.auditPipeline.whenInPlace', { when: raw, place }) : raw;
+}
+
+/**
+ * A scene that happens before the dated scene ahead of it in the book. Undated
+ * scenes are stepped over, and a flashback on either side is expected to jump.
  *
- * Two scenes are compared by clock time only when both dates name one. A date
- * with no time is a day, and a scene on the same day is not "before" it.
+ * Scenes are compared by their real moments, each When read on its own clock:
+ * 10:15 PM in Rome comes before 4:00 PM the same day in Minneapolis. A date
+ * with no time is the whole day where the scene is, and a scene during that
+ * day is not "before" it.
  */
 function checkBookOrder(inputs: TimelineAuditSceneInput[], findingMap: Map<string, WorkingFinding>): void {
     const inBookOrder = inputs.slice().sort((a, b) => a.manuscriptOrderIndex - b.manuscriptOrderIndex);
-    const flashbacks = findFlashbacks(inBookOrder.map(input => input.parsedWhen));
+    // Found on the home clock, as the scaffold finds them, so both tools agree on what is a flashback.
+    const flashbacks = findFlashbacks(inBookOrder.map(input => input.homeWhen));
 
-    let previous: { input: TimelineAuditSceneInput; when: Date; isFlashback: boolean } | null = null;
+    let previous: { input: TimelineAuditSceneInput; span: { start: number; end: number }; isFlashback: boolean } | null = null;
     for (let index = 0; index < inBookOrder.length; index++) {
         const input = inBookOrder[index];
-        const when = input.parsedWhen;
-        if (!when) continue;
+        const span = sceneSpan(input);
+        if (!span) continue;
         const isFlashback = flashbacks[index] !== null;
 
         if (previous && !isFlashback && !previous.isFlashback) {
-            const bothTimed = whenTextHasClock(input.rawWhen ?? '') && whenTextHasClock(previous.input.rawWhen ?? ''); // SAFE: a parsed When always has its raw text
-            const isBefore = bothTimed
-                ? when.getTime() < previous.when.getTime()
-                : calendarDayDelta(previous.when, when) < 0;
+            const isBefore = span.end <= previous.span.start;
             const finding = findingMap.get(input.path);
             if (isBefore && finding) {
                 addIssue(finding, 'out_of_order', 'deterministic', 'direct',
                     t('ui.auditPipeline.datedBeforePrevious', {
-                        when: String(input.rawWhen),
+                        when: whenForComparison(input, previous.input),
                         previous: previous.input.title,
-                        previousWhen: String(previous.input.rawWhen)
+                        previousWhen: whenForComparison(previous.input, input)
                     }));
             }
         }
-        previous = { input, when, isFlashback };
+        previous = { input, span, isFlashback };
     }
 }
 
-function compactNeighborEvidence(input: TimelineAuditSceneInput | null): string {
+/**
+ * A scene's When for the prompt. In a book whose scenes are on more than one
+ * clock, each When is followed by the clock it is written on (`2026-06-10 22:15
+ * (Rome local time)`), so the AI reads every time of day where it happens.
+ */
+function promptWhen(input: TimelineAuditSceneInput, unset: string, zoned: boolean): string {
+    const raw = input.rawWhen ?? unset;
+    if (!zoned || !input.rawWhen || !input.clock) return raw;
+    const place = sceneClockPlace({ clock: input.clock });
+    return place ? `${raw} (${place} local time)` : raw;
+}
+
+/** True when the book has scenes on more than one clock. */
+function hasSeveralClocks(inputs: TimelineAuditSceneInput[]): boolean {
+    return inputs.some(input => input.clock?.away === true);
+}
+
+function compactNeighborEvidence(input: TimelineAuditSceneInput | null, zoned: boolean): string {
     if (!input) return 'N/A';
     const evidence = input.synopsis.trim() || input.summary.trim() || 'No synopsis or summary.'; // SAFE: prompt copy explicitly identifies absent neighbor context
     const compact = evidence.replace(/\s+/g, ' ');
     const clipped = compact.length > 900 ? `${compact.slice(0, 899).trimEnd()}…` : compact;
-    return `${input.title} | current When: ${input.rawWhen ?? 'Unset'} | ${clipped}`;
+    return `${input.title} | current When: ${promptWhen(input, 'Unset', zoned)} | ${clipped}`;
 }
 
-function buildManuscriptNarrativeMap(inputs: TimelineAuditSceneInput[]): string {
+function buildManuscriptNarrativeMap(inputs: TimelineAuditSceneInput[], zoned: boolean): string {
     return inputs
         .slice()
         .sort((a, b) => a.manuscriptOrderIndex - b.manuscriptOrderIndex)
-        .map(input => `${input.manuscriptOrderIndex + 1}. ${input.title} | provisional When: ${input.rawWhen ?? 'Unset'}`)
+        .map(input => `${input.manuscriptOrderIndex + 1}. ${input.title} | provisional When: ${promptWhen(input, 'Unset', zoned)}`)
         .join('\n');
 }
 
@@ -301,13 +344,16 @@ export function buildTimelineAuditAiPrompt(
     nextNarrative: TimelineAuditSceneInput | null,
     manuscriptInputs: TimelineAuditSceneInput[]
 ): string {
-    const provisionalWhen = input.rawWhen ?? 'Missing'; // SAFE: prompt must label a genuinely missing provisional date
+    // Only a book with scenes on more than one clock hears about clocks, so every other book's prompt is unchanged.
+    const zoned = hasSeveralClocks([input, ...manuscriptInputs]);
+    const provisionalWhen = promptWhen(input, 'Missing', zoned); // SAFE: prompt must label a genuinely missing provisional date
     const summary = input.summary || 'N/A'; // SAFE: prompt must label an absent optional scene summary
     const synopsis = input.synopsis || 'N/A'; // SAFE: prompt must label an absent optional scene synopsis
     const body = input.body.trim() || 'N/A'; // SAFE: prompt must label an empty scene body
     // Only a book with BCE dates hears about eras, so every other book's prompt is unchanged.
     const bceBook = [input, ...manuscriptInputs].some(entry => typeof entry.rawWhen === 'string' && splitWhenEra(entry.rawWhen).era === 'BCE');
     const eraRule = bceBook ? ' This book has years before the common era: write BCE after any such date (1184-06-14 BCE, 1184-06-14 20:00 BCE).' : '';
+    const clockRule = zoned ? ' Each When is local time where its scene happens, named after it. Write suggestedWhen in this scene\'s own local time, without the place.' : '';
     return `You are reconstructing a fiction manuscript chronology scene by scene.
 
 The current YAML When may be a rough scaffold. Treat it as provisional evidence, not truth. Read the manuscript evidence and decide whether this scene is mainline action, a flashback, a flash-forward, parallel action, or unclear. Infer an updated timestamp only when the text and neighboring narrative scenes support one. Preserve uncertainty instead of inventing precision.
@@ -315,17 +361,17 @@ The current YAML When may be a rough scaffold. Treat it as provisional evidence,
 An unset When is valid. Chronologue places undated scenes with the preceding dated scene in their book’s narrative order; this is display order only, not evidence that they share a date or elapsed-time interval. Do not report a missing date alone as an issue. Leave suggestedWhen empty unless the manuscript supports a calendar date; do not invent a clock time for day-only evidence.
 
 Manuscript narrative map (all dates are provisional):
-${buildManuscriptNarrativeMap(manuscriptInputs)}
+${buildManuscriptNarrativeMap(manuscriptInputs, zoned)}
 
 Current narrative position: ${input.manuscriptOrderIndex + 1} of ${manuscriptInputs.length}
 Current scene: ${input.title}
 Current provisional YAML When: ${provisionalWhen}
 
 Previous scene in narrative order:
-${compactNeighborEvidence(previousNarrative)}
+${compactNeighborEvidence(previousNarrative, zoned)}
 
 Next scene in narrative order:
-${compactNeighborEvidence(nextNarrative)}
+${compactNeighborEvidence(nextNarrative, zoned)}
 
 Current scene summary:
 ${summary}
@@ -342,7 +388,7 @@ Check all of the following:
 - memories, dreams, backstory, flashbacks, flash-forwards, and parallel action;
 - whether the provisional When puts the scene in the wrong era, day, order, or time bucket.
 
-Return JSON only. Use an empty string when no issue, position, or timestamp can be supported. suggestedWhen must be YYYY-MM-DD, or YYYY-MM-DD HH:mm when the text also supports a clock time.${eraRule}
+Return JSON only. Use an empty string when no issue, position, or timestamp can be supported. suggestedWhen must be YYYY-MM-DD, or YYYY-MM-DD HH:mm when the text also supports a clock time.${eraRule}${clockRule}
 {
   "rationale": string,
   "evidenceQuotes": string[],
@@ -624,7 +670,12 @@ export async function buildTimelineAuditSceneInputs(
     vault: Vault = plugin.app.vault
 ): Promise<TimelineAuditSceneInput[]> {
     const sceneNotes = await loadScopedSceneNotes(plugin, vault);
-    return sceneNotes.map((scene) => ({
+    return sceneNotes.map(sharedSceneNoteToAuditInput);
+}
+
+/** One scene as the audit reads it: its When on its own clock, and its real moment. */
+export function sharedSceneNoteToAuditInput(scene: SharedSceneNote): TimelineAuditSceneInput {
+    return {
         file: scene.file,
         sceneId: scene.sceneId,
         title: scene.title,
@@ -633,10 +684,12 @@ export async function buildTimelineAuditSceneInputs(
         rawWhen: scene.rawWhen,
         parsedWhen: scene.parsedWhen,
         whenParseIssue: scene.whenParseIssue,
+        homeWhen: scene.homeWhen,
+        clock: scene.clock,
         summary: scene.summary,
         synopsis: scene.synopsis,
         body: scene.body
-    }));
+    };
 }
 
 export async function runTimelineAuditFromInputs(

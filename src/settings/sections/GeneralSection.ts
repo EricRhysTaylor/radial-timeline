@@ -26,6 +26,9 @@ import { countWords } from '../../utils/text';
 import { t, tCount } from '../../i18n';
 import { forgetBookSubplotMemory } from '../../timetable/canvasSubplotMemory';
 import { openBookDetails } from './BookDetailsModal';
+import { ZonePlaceSuggest } from '../../sceneTime/SceneWhenModal';
+import { parseTimeZoneName, thisComputerZoneName, zoneName } from '../../utils/timeZones';
+import type { BookProfile } from '../../types/settings';
 
 export function renderGeneralSection(params: {
     app: App;
@@ -131,7 +134,8 @@ export function renderGeneralSection(params: {
         const books = plugin.settings.books ?? []; // SAFE: a new vault has no books
         let blank = books.find(book => !book.sourceFolder.trim());
         if (!blank) {
-            blank = normalizeBookProfile({ id: createBookId(), title: DEFAULT_BOOK_TITLE, sourceFolder: '' });
+            // A new book starts on this computer's time zone; the author changes it on this card.
+            blank = normalizeBookProfile({ id: createBookId(), title: DEFAULT_BOOK_TITLE, sourceFolder: '', homeTimeZone: thisComputerZoneName() });
             plugin.settings.books = [...books, blank];
             if (books.length === 0) plugin.settings.activeBookId = blank.id;
             await plugin.persistBookSettings();
@@ -143,6 +147,49 @@ export function renderGeneralSection(params: {
     };
 
     addBookBtn.addEventListener('click', () => { void addNewBook(); }); // SAFE: direct addEventListener; Settings lifecycle manages cleanup
+
+    /**
+     * The Home time zone field on a book's card: the clock the book's scenes are
+     * read on. A new book starts with this computer's zone. Saved when a zone is
+     * picked or the field is left; a name the plugin can't read is refused.
+     */
+    const renderHomeZoneField = (zoneRow: HTMLElement, book: BookProfile) => {
+        zoneRow.createSpan({ cls: 'ert-book-card__zone-label', text: t('ui.generalSection.homeTimeZoneName') });
+        const text = new TextComponent(zoneRow);
+        text.setPlaceholder(t('ui.generalSection.homeTimeZoneNotSet')).setValue(book.homeTimeZone ?? ''); // SAFE: a book with no home shows the empty field
+        text.inputEl.addClass('ert-book-card__zone-input');
+        setAccessibleLabel(text.inputEl, t('ui.generalSection.homeTimeZoneName'));
+        setTooltip(text.inputEl, t('ui.generalSection.homeTimeZoneDesc'));
+        const saveZone = async (typed: string) => {
+            const trimmed = typed.trim();
+            const zone = trimmed ? parseTimeZoneName(trimmed) : null;
+            if (trimmed && !zone) {
+                new Notice(t('ui.generalSection.homeTimeZoneUnknown', { zone: trimmed }));
+                text.setValue(book.homeTimeZone ?? ''); // SAFE: back to what is saved
+                return;
+            }
+            const next = zone ? zoneName(zone) ?? undefined : undefined; // SAFE: an Earth zone always has a name
+            text.setValue(next ?? ''); // SAFE: the field shows the standard name, or nothing
+            if (next === book.homeTimeZone) return;
+            if (next) book.homeTimeZone = next;
+            else delete book.homeTimeZone;
+            await plugin.persistBookSettings();
+        };
+        new ZonePlaceSuggest(app, text.inputEl, [], place => { void saveZone(zoneName(place.zone) ?? ''); }, place => zoneName(place.zone) ?? place.name); // SAFE: suggestions are Earth zones, which have names
+        // Enter and blur wait a tick, as the folder field does: a suggestion picked
+        // with Enter or a click fills the field first, so the save reads the picked zone.
+        plugin.registerDomEvent(text.inputEl, 'keydown', (evt: KeyboardEvent) => {
+            if (evt.key !== 'Enter') return;
+            evt.preventDefault();
+            window.setTimeout(() => text.inputEl.blur(), 0);
+        });
+        plugin.registerDomEvent(text.inputEl, 'blur', () => {
+            window.setTimeout(() => {
+                if (text.inputEl.ownerDocument.activeElement === text.inputEl) return;
+                void saveZone(text.getValue());
+            }, 0);
+        });
+    };
 
     const renderBooksManager = () => {
         booksPanel.empty();
@@ -359,6 +406,9 @@ export function renderGeneralSection(params: {
 
             // Row 2 holds the source folder input + trash, spanning under title and controls
             const folderRow = row.settingEl.createDiv({ cls: 'ert-book-card__folder' });
+            // Row 3: the book's Home time zone, declared when the book is added (Eric, 2026-12-11).
+            const zoneRow = row.settingEl.createDiv({ cls: 'ert-book-card__zone' });
+            renderHomeZoneField(zoneRow, book);
 
             // Activate: click the row (title stopPropagation prevents conflict).
             // Only a book whose folder exists can become the timeline's book; a
@@ -371,7 +421,7 @@ export function renderGeneralSection(params: {
                     renderBooksManager();
                 })(); });
                 // Prevent control/input/trash clicks from activating
-                for (const controlArea of [row.controlEl, folderRow]) {
+                for (const controlArea of [row.controlEl, folderRow, zoneRow]) {
                     controlArea.addEventListener('mousedown', (e) => e.stopPropagation()); // SAFE: direct addEventListener; Settings lifecycle manages cleanup
                     controlArea.addEventListener('click', (e) => e.stopPropagation()); // SAFE: direct addEventListener; Settings lifecycle manages cleanup
                 }

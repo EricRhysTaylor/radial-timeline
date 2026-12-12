@@ -8,6 +8,7 @@ import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import type { BookProfile } from '../types/settings';
 import { createBookId, getOverlappingBook, normalizeBookProfile } from '../utils/books';
+import { thisComputerZoneName } from '../utils/timeZones';
 
 /**
  * Add a book for a folder and make it the timeline's book: how an import's new
@@ -21,7 +22,11 @@ export async function addBookToManager(
 ): Promise<BookProfile> {
     const inside = getOverlappingBook(plugin.settings.books, fields.sourceFolder);
     if (inside) throw new Error(t('ui.onboardingModal.containsRegisteredBook', { title: inside.title }));
-    const newBook = normalizeBookProfile({ ...fields, id: fields.id ?? createBookId() }); // SAFE: only a book Community already knows by id brings its own
+    // A new book starts on this computer's time zone; the author changes it on the book's card.
+    // A book made from Community (it brings its id) starts with none, so its scene
+    // times sync on the clock they went up on.
+    const homeTimeZone = fields.id ? undefined : thisComputerZoneName();
+    const newBook = normalizeBookProfile({ ...fields, id: fields.id ?? createBookId(), homeTimeZone }); // SAFE: only a book Community already knows by id brings its own
     plugin.settings.books = [...(plugin.settings.books ?? []), newBook]; // SAFE: the first book seeds an empty list
     await plugin.persistBookSettings();
     await plugin.setActiveBookId(newBook.id);

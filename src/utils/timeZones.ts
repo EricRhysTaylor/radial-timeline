@@ -11,10 +11,11 @@
  * they make one real moment, counted in milliseconds since 1970 UTC, and every
  * scene is ordered and measured by that moment.
  *
- * Nothing here reads the author's own computer clock. A book without a home
- * time zone reads every When on a "floating" clock: the time as written, with no
- * daylight saving, so a story never gains or loses an hour on the night the
- * author's computer changes its clocks.
+ * No scene time is read on the author's own computer clock. A book without a
+ * home time zone reads every When on a "floating" clock: the time as written,
+ * with no daylight saving, so a story never gains or loses an hour on the night
+ * the author's computer changes its clocks. The computer's zone is read once,
+ * by `thisComputerZoneName`, as the home a newly added book starts with.
  *
  * Design: Command Center/Agent Runs/2026-12-11 Time zones and worlds - design.md.
  * Phase 4 (other worlds) adds a world's own zones to `StoryZone`; a world's clock
@@ -98,6 +99,16 @@ const CURRENT_ZONE_NAMES: Readonly<Record<string, string>> = {
 /** A zone's current name: `Europe/Kiev` becomes `Europe/Kyiv`. */
 export function currentZoneName(id: string): string {
     return CURRENT_ZONE_NAMES[id] ?? id;
+}
+
+/**
+ * This computer's time zone by its standard name, such as `America/Chicago`:
+ * the Home time zone a new book starts with (Eric, 2026-12-11: declare it when
+ * the book is added). Undefined when the computer names none we can read.
+ */
+export function thisComputerZoneName(): string | undefined {
+    const zone = parseTimeZoneName(new Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''); // SAFE: an engine with no zone gives undefined, and the book starts with no home
+    return zone ? zoneName(zone) ?? undefined : undefined; // SAFE: an Earth zone always has a name
 }
 
 /** Every Earth zone this computer's Obsidian knows, by its current standard name. Read once. */

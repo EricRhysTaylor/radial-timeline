@@ -96,7 +96,7 @@ class BookDetailsModal extends Modal {
             .setDesc(t('ui.generalSection.homeTimeZoneDesc'))
             .addText(text => {
                 text.setValue(homeTimeZone);
-                text.setPlaceholder(t('ui.generalSection.homeTimeZonePlaceholder'));
+                text.setPlaceholder(t('ui.generalSection.homeTimeZoneNotSet'));
                 text.inputEl.addClass('ert-input--full', 'ert-book-details__zone');
                 text.onChange(value => { homeTimeZone = value; });
                 new ZonePlaceSuggest(this.app, text.inputEl, [], place => { homeTimeZone = zoneName(place.zone) ?? ''; }, place => zoneName(place.zone) ?? place.name);

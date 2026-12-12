@@ -8,6 +8,7 @@ import type RadialTimelinePlugin from '../main';
 import type { BookProfile } from '../types/settings';
 import { DEFAULT_BOOK_TITLE, createBookId, getActiveBook, normalizeBookProfile } from '../utils/books';
 import { scheduleFocusAfterPaint } from '../utils/domFocus';
+import { thisComputerZoneName } from '../utils/timeZones';
 import { ErtModal } from '../ui/ErtModal';
 import { t } from '../i18n';
 
@@ -98,7 +99,9 @@ class FirstBookSetupModal extends ErtModal {
             const existing = getActiveBook(this.plugin.settings);
             const reuseExisting = !!(existing && !(existing.sourceFolder || '').trim());
             const id = reuseExisting && existing ? existing.id : createBookId();
-            const next = normalizeBookProfile({ id, title: name, sourceFolder: folderPath });
+            // A new book starts on this computer's time zone; the author changes it on the book's card.
+            const homeTimeZone = reuseExisting && existing?.homeTimeZone ? existing.homeTimeZone : thisComputerZoneName();
+            const next = normalizeBookProfile({ id, title: name, sourceFolder: folderPath, homeTimeZone });
 
             const books = this.plugin.settings.books || [];
             this.plugin.settings.books = reuseExisting && existing

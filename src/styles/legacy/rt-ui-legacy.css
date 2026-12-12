@@ -386,11 +386,11 @@
   container: ert-books / inline-size;
 }
 
-/* Book card: title + controls on row 1, source folder + trash on row 2 */
+/* Book card: title + controls on row 1, source folder + trash on row 2, Home time zone on row 3 */
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card.setting-item {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
+  grid-template-rows: auto auto auto;
   align-items: center;
   gap: var(--ert-gap-sm) var(--ert-gap-sm);
   border: 1px solid var(--background-modifier-border);
@@ -472,10 +472,31 @@
   min-width: 0;
 }
 
+/* The book's Home time zone, under its folder: a label, then a field that fits America/Los_Angeles */
+.ert-book-card__zone {
+  grid-column: 2 / span 2;
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  min-width: 0;
+}
+
+.ert-book-card__zone-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+}
+
+:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card__zone input[type="text"].ert-book-card__zone-input {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+
 /* A folder holding a manuscript export: say so and offer the import */
 .ert-book-card__hint {
   grid-column: 2 / span 2;
-  grid-row: 3;
+  grid-row: 4;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -490,7 +511,7 @@
 /* Narrow panes: controls drop to their own row so the title keeps its width */
 @container ert-books (max-width: 520px) {
   :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card.setting-item {
-    grid-template-rows: auto auto auto;
+    grid-template-rows: auto auto auto auto;
   }
 
   :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-book-card.setting-item > .setting-item-control {
@@ -503,8 +524,12 @@
     grid-row: 3;
   }
 
-  .ert-book-card__hint {
+  .ert-book-card__zone {
     grid-row: 4;
+  }
+
+  .ert-book-card__hint {
+    grid-row: 5;
   }
 }
 
@@ -596,6 +621,7 @@
 
 .ert-books-panel--dragging .ert-book-card .setting-item-control,
 .ert-books-panel--dragging .ert-book-card .ert-book-card__folder,
+.ert-books-panel--dragging .ert-book-card .ert-book-card__zone,
 .ert-books-panel--dragging .ert-book-card .ert-book-name {
   pointer-events: none;
 }

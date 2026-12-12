@@ -17,7 +17,6 @@ Obsidian's settings search finds Radial Timeline settings too. Search for a sect
 
 ## Reference Pages
 
-For schema and YAML/property details, use:
-
+*   [Color names and hex codes](Settings-Core#color-names-and-hex-codes) — Type a color such as `Forest Green` beside a swatch.
 *   [Scene Properties (Core + Advanced)](YAML-Frontmatter)
 *   [Story beats system](Settings-Core#story-beats-system): beat notes, the beat audit, and repair

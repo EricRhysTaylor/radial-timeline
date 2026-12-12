@@ -1,0 +1,173 @@
+/*
+ * Scene time popover (time zones, phase 1): date, time, where, and the
+ * same moment around the book on a world map.
+ */
+
+.ert-scene-when__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-sm);
+}
+
+.ert-scene-when__row {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: var(--ert-gap-sm);
+}
+
+.ert-scene-when__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.ert-ui .ert-modal-shell .ert-scene-when__field input[type="text"].ert-input {
+  width: 100%;
+  font-size: var(--font-ui-medium);
+  color: var(--text-normal);
+}
+
+.ert-scene-when__hint,
+.ert-scene-when__zone,
+.ert-scene-when__loading {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.ert-scene-when__hint.is-error {
+  color: var(--text-error);
+}
+
+.ert-scene-when__zone-note {
+  margin-top: 4px;
+  color: var(--text-faint);
+}
+
+.ert-scene-when__zone-problem {
+  margin-bottom: 4px;
+  color: var(--text-error);
+}
+
+.ert-scene-when__suggestion-note {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.ert-scene-when__map:empty {
+  display: none;
+}
+
+.ert-scene-when__map {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: var(--ert-gap-sm);
+}
+
+.ert-scene-when__map-title {
+  font-size: var(--font-ui-smaller);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.ert-scene-when__map-note {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+.ert-scene-when__svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.ert-scene-when__sea {
+  fill: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-secondary));
+  stroke: var(--background-modifier-border);
+  stroke-width: 1.5;
+}
+
+.ert-scene-when__land {
+  fill: color-mix(in srgb, var(--text-muted) 30%, var(--background-secondary));
+  stroke: none;
+}
+
+.ert-scene-when__night {
+  fill: var(--background-primary);
+  fill-opacity: 0.7;
+  pointer-events: none;
+}
+
+.theme-light .ert-scene-when__night {
+  fill: var(--text-normal);
+  fill-opacity: 0.28;
+}
+
+.ert-scene-when__pin circle {
+  stroke: var(--background-primary);
+  stroke-width: 3;
+}
+
+.ert-scene-when__pin.is-home circle {
+  fill: var(--interactive-accent);
+}
+
+.ert-scene-when__pin.is-away circle {
+  fill: var(--color-orange);
+}
+
+.ert-scene-when__pin.is-current circle {
+  stroke: var(--text-normal);
+}
+
+.ert-scene-when__pin text {
+  paint-order: stroke;
+  stroke: var(--background-primary);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.ert-scene-when__pin-name {
+  font-size: 22px;
+  font-weight: 600;
+  fill: var(--text-normal);
+}
+
+.ert-scene-when__pin-clock {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  fill: var(--text-muted);
+}
+
+.ert-scene-when__pin.is-away .ert-scene-when__pin-name {
+  fill: var(--color-orange);
+}
+
+.ert-scene-when__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ert-gap-sm);
+  margin-top: var(--ert-gap-sm);
+}
+
+.ert-scene-when__saves {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.ert-scene-when__footer .ert-modal-actions {
+  flex-shrink: 0;
+}
+
+/* Book details: the Home time zone field fits a zone name such as America/Los_Angeles. */
+.ert-ui.ert-modal--book-details .setting-item-control:has(> .ert-book-details__zone) {
+  flex: 0 0 220px;
+}
+
+.ert-ui.ert-modal--book-details input[type="text"].ert-book-details__zone {
+  width: 100%;
+}

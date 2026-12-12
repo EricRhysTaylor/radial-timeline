@@ -5,6 +5,7 @@
  */
 
 import { getFormattingLocale, t, tCount } from '../i18n';
+import { sceneMoment, utcWallClock, wallClockToMoment, type StoryZone, type WallClock } from './timeZones';
 
 /**
  * Time span information for determining appropriate time labels
@@ -199,7 +200,12 @@ function astronomicalYear(year: number, era: WhenEra | null): number | null {
     return era === 'BCE' ? 1 - year : year;
 }
 
-export function parseWhenField(when: string): Date | null {
+/**
+ * What a When's clock reads, field by field, with no zone and no computer clock
+ * involved. The one parser behind `parseWhenField` and `parseWhenMoment`.
+ * Null for a When the parser can't read, or a day the calendar doesn't have.
+ */
+export function parseWhenClock(when: string): WallClock | null {
     if (!when || typeof when !== 'string') return null;
 
     // Support both dashes and slashes as date separators.
@@ -215,10 +221,53 @@ export function parseWhenField(when: string): Date | null {
         if (era === null && parts.yearDigits !== 4) continue;
         const year = astronomicalYear(parts.year, era);
         if (year === null) return null;
-        return createLocalDate(year, parts.monthIndex, parts.day, parts.hour, parts.minute, parts.second);
+        // Out-of-range fields roll over the way Date always rolled them (Feb 30 → Mar 1),
+        // so the clock is read back from a UTC date built from them.
+        const rolled = new Date(0);
+        rolled.setUTCFullYear(year, parts.monthIndex, parts.day);
+        rolled.setUTCHours(parts.hour, parts.minute, parts.second, 0);
+        if (isNaN(rolled.getTime())) return null;
+        return utcWallClock(rolled.getTime());
     }
 
     return null;
+}
+
+export function parseWhenField(when: string): Date | null {
+    const wall = parseWhenClock(when);
+    return wall ? clockDate(wall) : null;
+}
+
+/**
+ * A clock reading as a local Date whose fields show it: the form every label in
+ * the plugin reads (`getHours()`, Intl without a zone). Its `getTime()` is not a
+ * real moment; order and elapsed time come from `parseWhenMoment`.
+ */
+export function clockDate(wall: WallClock): Date | null {
+    return createLocalDate(wall.year, wall.monthIndex, wall.day, wall.hour, wall.minute, wall.second);
+}
+
+/** A local Date's fields as a clock reading: the inverse of `clockDate`. */
+export function dateClock(date: Date): WallClock {
+    return {
+        year: date.getFullYear(),
+        monthIndex: date.getMonth(),
+        day: date.getDate(),
+        hour: date.getHours(),
+        minute: date.getMinutes(),
+        second: date.getSeconds(),
+    };
+}
+
+/**
+ * The real moment a When names, read on a zone's clock: milliseconds since
+ * 1970 UTC. SINGLE SOURCE OF TRUTH for the order of scenes and the time between
+ * them. A floating zone (a book with no home time zone) reads the When as
+ * written, with no daylight saving.
+ */
+export function parseWhenMoment(when: string, zone: StoryZone): number | null {
+    const wall = parseWhenClock(when);
+    return wall ? wallClockToMoment(wall, zone) : null;
 }
 
 /**
@@ -766,22 +815,24 @@ export function formatDurationSelectionLabel(selection: string | undefined): str
  * @returns Filtered, deduplicated, sorted array of scenes with when dates
  */
 export function prepareScenesForDiscontinuityDetection(
-    scenes: { when?: Date; itemType?: string; path?: string; title?: string }[]
-): { when: Date }[] {
+    scenes: { when?: Date; moment?: number; itemType?: string; path?: string; title?: string }[]
+): { when: Date; moment: number }[] {
     // Filter to only Scene items (not Plot/Beat) with valid dates
-    const uniqueScenesMap = new Map<string, { when: Date }>();
+    const uniqueScenesMap = new Map<string, { when: Date; moment: number }>();
     scenes.forEach(scene => {
         if (scene.itemType !== 'Scene') return;
         if (!(scene.when instanceof Date)) return;
+        const moment = sceneMoment(scene);
+        if (moment === null) return;
         const key = scene.path || `title:${scene.title || ''}`;
         if (!uniqueScenesMap.has(key)) {
-            uniqueScenesMap.set(key, { when: scene.when });
+            uniqueScenesMap.set(key, { when: scene.when, moment });
         }
     });
 
-    // Sort chronologically
+    // Sort by the real moment
     const uniqueScenes = Array.from(uniqueScenesMap.values());
-    return uniqueScenes.sort((a, b) => a.when.getTime() - b.when.getTime());
+    return uniqueScenes.sort((a, b) => a.moment - b.moment);
 }
 
 /**
@@ -792,7 +843,7 @@ export function prepareScenesForDiscontinuityDetection(
  * @returns Threshold in milliseconds, or null if cannot be calculated
  */
 export function calculateAutoDiscontinuityThreshold(
-    scenes: { when?: Date; itemType?: string; path?: string; title?: string }[]
+    scenes: { when?: Date; moment?: number; itemType?: string; path?: string; title?: string }[]
 ): number | null {
     const preparedScenes = prepareScenesForDiscontinuityDetection(scenes);
 
@@ -803,7 +854,7 @@ export function calculateAutoDiscontinuityThreshold(
     // Calculate gaps between consecutive scenes
     const gaps: number[] = [];
     for (let i = 1; i < preparedScenes.length; i++) {
-        const gap = preparedScenes[i].when.getTime() - preparedScenes[i - 1].when.getTime();
+        const gap = preparedScenes[i].moment - preparedScenes[i - 1].moment;
         if (gap >= 0) {
             gaps.push(gap);
         }
@@ -845,7 +896,7 @@ export function calculateAutoDiscontinuityThreshold(
  * @returns Array of scene indices with large gaps before them
  */
 export function detectDiscontinuities(
-    scenes: { when?: Date }[],
+    scenes: { when?: Date; moment?: number }[],
     thresholdMs: number
 ): number[] {
     if (scenes.length < 3) {
@@ -860,11 +911,11 @@ export function detectDiscontinuities(
     const discontinuityIndices: number[] = [];
 
     for (let i = 1; i < scenes.length; i++) {
-        const prev = scenes[i - 1].when;
-        const curr = scenes[i].when;
+        const prev = sceneMoment(scenes[i - 1]);
+        const curr = sceneMoment(scenes[i]);
 
-        if (prev && curr) {
-            const gap = curr.getTime() - prev.getTime();
+        if (prev !== null && curr !== null) {
+            const gap = curr - prev;
             if (gap >= 0 && gap >= thresholdMs) {
                 discontinuityIndices.push(i);
             }
@@ -882,20 +933,21 @@ export function detectDiscontinuities(
  * @param scenes - Array of scenes with When dates and Duration fields (sorted chronologically)
  * @returns Set of scene indices that have temporal overlaps
  */
-export function detectSceneOverlaps(scenes: { when?: Date; Duration?: string }[]): Set<number> {
+export function detectSceneOverlaps(scenes: { when?: Date; moment?: number; Duration?: string }[]): Set<number> {
     const overlaps = new Set<number>();
 
     for (let i = 0; i < scenes.length - 1; i++) {
         const current = scenes[i];
         const next = scenes[i + 1];
 
-        if (!current.when || !next.when) continue;
+        const start = sceneMoment(current);
+        const nextStart = sceneMoment(next);
+        if (start === null || nextStart === null) continue;
 
         const durationMs = parseDuration(current.Duration);
         if (durationMs === null || durationMs === 0) continue;
 
-        const currentEnd = current.when.getTime() + durationMs;
-        const nextStart = next.when.getTime();
+        const currentEnd = start + durationMs;
 
         if (currentEnd > nextStart) {
             overlaps.add(i); // Mark current scene as overlapping

@@ -638,6 +638,14 @@ export interface BookProfile {
     publicDescription?: string;
     /** Publishing target dates for THIS book (Progress & status panel). */
     stageTargetDates?: StageTargetDates;
+    /**
+     * The zone of THIS book's home clock, a standard name such as
+     * `America/Chicago`, set in its book details. A scene with no Time zone of
+     * its own, and no Place note with one, is read on it. Absent means no home:
+     * every When is read as written, with no daylight saving (utils/sceneClock).
+     * Plugin data, never scene YAML.
+     */
+    homeTimeZone?: string;
     /** Name of THIS book's main plot, the subplot that owns ring 1 (see utils/mainPlot). Absent means "Main Plot". Renamed in the Subplot Manager. */
     mainPlotName?: string;
     /**
@@ -1387,6 +1395,12 @@ export interface RadialTimelineSettings {
      */
     contentLoggingResetVersion?: number;
     /**
+     * Stamp for the one-time step that adds an empty Time zone line after When
+     * in a saved scene template (migrations/sceneTimeZoneTemplate.ts). Never
+     * seeded by DEFAULT_SETTINGS, so it runs once per install.
+     */
+    sceneTimeZoneTemplateVersion?: number;
+    /**
      * @deprecated Legacy vault-global target dates. Migrated into per-book
      * `BookProfile.stageTargetDates` on load (see loadSettings) and cleared;
      * never read at runtime.
@@ -1451,6 +1465,12 @@ export interface RadialTimelineSettings {
      */
     pulseHeatmap?: boolean;
     chronologueDurationCapSelection?: string;
+    /**
+     * Which clock the Chronologue's rim labels read: the book's home clock, or
+     * each scene's own (local) clock. Order is the real moment either way.
+     * The switch shows once the book has a scene away from home. Absent means home.
+     */
+    chronologueClock?: 'home' | 'local';
     chronologueCalendarDefault?: ChronologueCalendarDefault;
     chronologueLastCalendarView?: ChronologueCalendarView;
     discontinuityThreshold?: string;

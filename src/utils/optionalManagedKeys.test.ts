@@ -6,14 +6,14 @@ import {
 } from './optionalManagedKeys';
 
 const PART_KEYS = ['Part'];
-const SCENE_KEYS = [...PART_KEYS, 'Narration'];
+const SCENE_KEYS = [...PART_KEYS, 'Narration', 'Time zone'];
 
 /** The Scene base template's key order, trimmed to the region that matters here. */
 const SCENE_ORDER = ['ID', 'Class', 'Act', 'When', 'Duration', 'Chapter', 'Synopsis'];
 
 describe('optionalManagedKeys', () => {
     describe('registry', () => {
-        it('declares the Part fields and Narration for scenes only', () => {
+        it('declares the Part fields, Narration and Time zone for scenes only', () => {
             expect(getOptionalManagedKeys('Scene')).toEqual(SCENE_KEYS);
             expect(getOptionalManagedKeys('Beat')).toEqual([]);
             expect(getOptionalManagedKeys('Backdrop')).toEqual([]);
@@ -41,6 +41,7 @@ describe('optionalManagedKeys', () => {
                 'Class',
                 'Act',
                 'When',
+                'Time zone',
                 'Duration',
                 'Part',
                 'Chapter',
@@ -51,7 +52,7 @@ describe('optionalManagedKeys', () => {
 
         it('places Narration right after Character, whose first name it marks', () => {
             expect(withOptionalManagedKeys('Scene', ['ID', 'Class', 'Subplot', 'Character', 'Words'])).toEqual([
-                'ID', 'Class', 'Part', 'Subplot', 'Character', 'Narration', 'Words',
+                'ID', 'Class', 'Time zone', 'Part', 'Subplot', 'Character', 'Narration', 'Words',
             ]);
         });
 
@@ -64,6 +65,7 @@ describe('optionalManagedKeys', () => {
                 'Class',
                 'Act',
                 'When',
+                'Time zone',
                 'Duration',
                 'Part',
                 'Synopsis',
@@ -71,11 +73,16 @@ describe('optionalManagedKeys', () => {
             ]);
         });
 
+        it('places Time zone right after When, the time it is read on', () => {
+            expect(withOptionalManagedKeys('Scene', ['Class', 'Act', 'When', 'Duration']).slice(0, 4)).toEqual(['Class', 'Act', 'When', 'Time zone']);
+        });
+
         it('appends when no anchor is present at all', () => {
             expect(withOptionalManagedKeys('Scene', ['ID'])).toEqual([
                 'ID',
                 'Part',
                 'Narration',
+                'Time zone',
             ]);
         });
 
@@ -87,6 +94,7 @@ describe('optionalManagedKeys', () => {
             expect(result).toEqual([
                 'ID',
                 'Class',
+                'Time zone',
                 'Part',
                 'Chapter',
                 'Narration',

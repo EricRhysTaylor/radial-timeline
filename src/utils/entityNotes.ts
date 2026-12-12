@@ -33,6 +33,7 @@ Support Files:`;
 
 const PLACE_YAML = `Class: Place
 Book: {{Book}}
+Time zone:
 Scene Count: {{SceneCount}}
 Summary:`;
 

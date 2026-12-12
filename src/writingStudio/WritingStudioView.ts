@@ -26,6 +26,7 @@
 import { Component, ItemView, Keymap, MarkdownRenderer, MarkdownView, TFile, getFrontMatterInfo, setIcon, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
+import { openSceneWhen } from '../sceneTime/SceneWhenModal';
 import { getActiveBook } from '../utils/books';
 import { bookChapterContext } from '../utils/timelineChapters';
 import { isPathInFolderScope } from '../utils/pathScope';
@@ -889,6 +890,13 @@ export class WritingStudioView extends ItemView {
         if (scene.synopsis) {
             card.createDiv({ cls: 'ert-studio__card-label', text: t('ui.writingStudio.detailsSynopsis') });
             card.createEl('p', { cls: 'ert-studio__synopsis', text: scene.synopsis });
+        }
+
+        if (sceneFile instanceof TFile) {
+            const editTime = card.createEl('button', { cls: 'ert-studio__edit-time', attr: { type: 'button' } });
+            setIcon(editTime.createSpan({ cls: 'ert-studio__open-icon' }), 'clock');
+            editTime.createSpan({ text: t('ui.sceneWhen.command') });
+            events.registerDomEvent(editTime, 'click', () => openSceneWhen(this.plugin, sceneFile));
         }
 
         const open = card.createEl('button', { cls: 'mod-cta ert-studio__open', attr: { type: 'button' } });

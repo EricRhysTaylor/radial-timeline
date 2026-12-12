@@ -7,6 +7,7 @@ import type { TimelineItem } from '../types';
 import type { BookProfile, ChronologueBackdropMicroRing, ReadabilityScale } from '../types/settings';
 import type { GossamerHistoricalRunOverlay, GossamerMinMaxBand, GossamerRun } from './gossamer';
 import { parseWhenField } from './date';
+import { sceneMoment } from './timeZones';
 import { comparePrefixTokens, extractPrefixToken } from './prefixOrder';
 import { isSearchHit, type TimelineSearchState } from '../services/searchState';
 
@@ -203,6 +204,7 @@ export interface PluginRendererFacade {
         }>;
         enableAiSceneAnalysis: boolean;
         chronologueDurationCapSelection?: string;
+        chronologueClock?: 'home' | 'local';
         showBackdropRing?: boolean;
         chronologueBackdropMicroRings?: ChronologueBackdropMicroRing[];
         dominantSubplots?: Record<string, string>;
@@ -391,14 +393,26 @@ export function buildChronologicalPlacements(scenes: TimelineItem[]) {
     const placements = new Map<string, {
         anchor?: TimelineItem;
         beforeAnchor: boolean;
+        /** The real moment, for order. */
         time: number;
+        /** The time the ring shows, on the home clock (`when`), for a follower kept where it stands. */
+        shownAt: number;
         bookOrder: number;
         anchorOrder: number;
         manuscriptOrder: number;
     }>();
-    const dated = (scene: TimelineItem): Date | null => {
-        const when = scene.when instanceof Date ? scene.when : parseWhenField(typeof scene.when === 'string' ? scene.when : '');
-        return when && Number.isFinite(when.getTime()) ? when : null;
+    // Order is the real moment (utils/sceneClock), never the clock as written:
+    // 10:15 PM in Rome comes before 3:30 PM in Minneapolis on the same day.
+    const dated = (scene: TimelineItem): number | null => {
+        if (typeof scene.when === 'string') {
+            const parsed = parseWhenField(scene.when);
+            return parsed ? sceneMoment({ when: parsed }) : null;
+        }
+        return sceneMoment(scene);
+    };
+    const shown = (scene: TimelineItem): number | null => {
+        const when = typeof scene.when === 'string' ? parseWhenField(scene.when) : scene.when;
+        return when instanceof Date && !Number.isNaN(when.getTime()) ? when.getTime() : null;
     };
     const orderedBooks = [...books.values()].sort((a, b) =>
         (a[0].bookIndex ?? 0) - (b[0].bookIndex ?? 0)
@@ -406,22 +420,23 @@ export function buildChronologicalPlacements(scenes: TimelineItem[]) {
     );
     orderedBooks.forEach((entries, bookOrder) => {
         const manuscript = entries.slice().sort(sortByManuscriptOrder);
-        const firstAnchor = manuscript.find(scene => isSceneItem(scene) && dated(scene));
+        const firstAnchor = manuscript.find(scene => isSceneItem(scene) && dated(scene) !== null);
         let anchor: TimelineItem | undefined;
         let anchorOrder = firstAnchor ? manuscript.indexOf(firstAnchor) : 0;
         manuscript.forEach((scene, manuscriptOrder) => {
             const when = dated(scene);
-            if (when && isSceneItem(scene)) {
+            if (when !== null && isSceneItem(scene)) {
                 anchor = scene;
                 anchorOrder = manuscriptOrder;
             }
-            const placementAnchor = when ? scene : anchor ?? firstAnchor;
+            const placementAnchor = when !== null ? scene : anchor ?? firstAnchor;
             placements.set(sceneKey(scene), {
                 anchor: placementAnchor,
-                beforeAnchor: !when && !anchor && !!firstAnchor,
-                time: when?.getTime() ?? (placementAnchor ? dated(placementAnchor)!.getTime() : Number.NEGATIVE_INFINITY),
+                beforeAnchor: when === null && !anchor && !!firstAnchor,
+                time: when ?? (placementAnchor ? dated(placementAnchor)! : Number.NEGATIVE_INFINITY),
+                shownAt: (when !== null ? shown(scene) : placementAnchor ? shown(placementAnchor) : null) ?? Number.NEGATIVE_INFINITY,
                 bookOrder,
-                anchorOrder: when ? manuscriptOrder : anchorOrder,
+                anchorOrder: when !== null ? manuscriptOrder : anchorOrder,
                 manuscriptOrder
             });
         });

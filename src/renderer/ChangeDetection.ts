@@ -140,6 +140,10 @@ export function createSnapshot(
                 s.subplot || '',
                 s.number || '',
                 s.when instanceof Date ? s.when.getTime() : (s.when || ''),
+                // The real moment orders the Chronologue; the scene's own clock is its Local clock label.
+                typeof s.moment === 'number' ? String(s.moment) : '',
+                s.clock ? `${s.clock.away ? 'away' : 'home'}:${s.clock.local.getTime()}` : '',
+                s.timeZoneProblem ? s.timeZoneProblem.text : '',
                 s.Duration || '',
                 // Runtime drives the Narrative runtime view
                 s.Runtime || '',

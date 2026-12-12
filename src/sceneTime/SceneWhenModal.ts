@@ -1,0 +1,518 @@
+/*
+ * Radial Timeline (tm) Plugin for Obsidian
+ * Copyright (c) 2025 Eric Rhys Taylor
+ * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ */
+
+/*
+ * The Scene time popover (time zones, phase 1, mockup 1): a scene's date, time
+ * and where it happens, the same moment around the book on a world map, and
+ * Save, which writes When and Time zone into the scene's properties (a write
+ * Eric approved on 2026-12-11). Earth only; other worlds come in phase 4.
+ *
+ * Design: Command Center/Agent Runs/2026-12-11 Time zones and worlds - design.md.
+ */
+
+import { AbstractInputSuggest, ButtonComponent, MarkdownView, Modal, Notice, TFile, type App } from 'obsidian';
+import type RadialTimelinePlugin from '../main';
+import type { TimelineItem } from '../types';
+import { t } from '../i18n';
+import { getBookIdForPath } from '../utils/books';
+import { clockDate, formatStoryDate, formatWhenDate, formatWhenForYaml, parseWhenClock, toRawWhenValue } from '../utils/date';
+import { whenTextHasClock } from '../utils/whenFormat';
+import {
+    chooseSceneZone, isZoneProblem, placeLinkTargets, TIME_ZONE_KEY, type PlaceZoneNote, type ZoneProblem, type ZoneSource,
+} from '../utils/sceneClock';
+import { zoneCity, zoneProblemMessage } from '../utils/sceneClockLabel';
+import {
+    FLOATING_ZONE, momentToWallClock, parseTimeZoneName, sameZone, wallClockToMoment, zoneName,
+    type StoryZone, type WallClock,
+} from '../utils/timeZones';
+import { placeNotePlaces, searchZonePlaces, zoneSummary, type ZonePlace } from '../utils/zonePlaces';
+import { globeOutlinePath, MAP_HEIGHT, MAP_WIDTH, nightPath, projectPoint, worldLandPath, zoneCoordinates } from '../utils/worldMap';
+import { writeFrontmatterUpdates } from '../timelineRepair/frontmatterWriter';
+import { setAccessibleLabel } from '../utils/domTooltip';
+import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
+
+/** A place the book uses, for a pin on the map. */
+interface BookPlace {
+    name: string;
+    zone: StoryZone;
+    home: boolean;
+}
+
+/** Read a time as an author types it: `9:00 PM`, `9pm`, `21:00`, `21:05:30`. Null for anything else. */
+export function parseClockTime(text: string): { hour: number; minute: number; second: number } | null {
+    const match = /^(\d{1,2})(?:[:.](\d{2}))?(?:[:.](\d{2}))?\s*([ap])\.?\s*m?\.?$/i.exec(text.trim())
+        ?? /^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?$/.exec(text.trim());
+    if (!match) return null;
+    let hour = Number(match[1]);
+    const minute = match[2] ? Number(match[2]) : 0;
+    const second = match[3] ? Number(match[3]) : 0;
+    const period = match[4]?.toLowerCase();
+    if (period) {
+        if (hour < 1 || hour > 12) return null;
+        if (period === 'p' && hour < 12) hour += 12;
+        if (period === 'a' && hour === 12) hour = 0;
+    }
+    if (hour > 23 || minute > 59 || second > 59) return null;
+    return { hour, minute, second };
+}
+
+/**
+ * A clock time as the Time field shows it, always in a form `parseClockTime`
+ * reads back: `3:00 PM` where the author's locale uses a 12-hour clock, `15:00`
+ * where it uses 24 hours. Latin digits in every locale.
+ */
+export function timeFieldText(wall: Pick<WallClock, 'hour' | 'minute' | 'second'>, twelveHour = localeUsesTwelveHours()): string {
+    const minutes = String(wall.minute).padStart(2, '0') + (wall.second ? `:${String(wall.second).padStart(2, '0')}` : '');
+    if (!twelveHour) return `${String(wall.hour).padStart(2, '0')}:${minutes}`;
+    const hour = wall.hour % 12 === 0 ? 12 : wall.hour % 12;
+    return `${hour}:${minutes} ${wall.hour < 12 ? 'AM' : 'PM'}`;
+}
+
+function localeUsesTwelveHours(): boolean {
+    // A day period (AM/PM, or the locale's own) in the formatted hour means a 12-hour clock.
+    return new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).formatToParts(new Date(2000, 0, 1, 15)).some(part => part.type === 'dayPeriod');
+}
+
+/**
+ * What Save writes in the scene's Time zone: a zone name, '' to empty it, or
+ * undefined to leave it alone. An empty Where empties the scene's own Time zone,
+ * so it reads its Place note or the book's home again. Otherwise Time zone is
+ * written when the scene has one, or when the zone picked is not the one the
+ * scene reads anyway.
+ */
+export function timeZoneToSave(input: { whereEmpty: boolean; ownTimeZone: string | null; zone: StoryZone; fallbackZone: StoryZone }): string | undefined {
+    if (input.whereEmpty) return input.ownTimeZone !== null ? '' : undefined;
+    if (input.ownTimeZone === null && sameZone(input.zone, input.fallbackZone)) return undefined;
+    return zoneName(input.zone) ?? '';
+}
+
+/** The places the book uses: its home, then each zone its scenes are read in, named by Place note or city. */
+export function bookPlaces(scenes: readonly TimelineItem[], home: StoryZone, placeNotes: readonly ZonePlace[]): BookPlace[] {
+    const places: BookPlace[] = [];
+    const nameFor = (zone: StoryZone, placeName?: string): string =>
+        placeName ?? placeNotes.find(place => sameZone(place.zone, zone))?.name ?? zoneCity(zone);
+    if (home.kind !== 'floating') places.push({ name: nameFor(home), zone: home, home: true });
+    for (const scene of scenes) {
+        const clock = scene.clock;
+        if (!clock || clock.zone.kind === 'floating' || places.some(place => sameZone(place.zone, clock.zone))) continue;
+        places.push({ name: nameFor(clock.zone, clock.placeName), zone: clock.zone, home: false });
+    }
+    return places;
+}
+
+/** Place search for a Where field: Obsidian's own zone list and the book's Place notes; nothing leaves the vault. */
+export class ZonePlaceSuggest extends AbstractInputSuggest<ZonePlace> {
+    constructor(
+        app: App,
+        input: HTMLInputElement,
+        private placeNotes: readonly ZonePlace[],
+        private pick: (place: ZonePlace) => void,
+        private valueFor: (place: ZonePlace) => string = place => place.name,
+    ) {
+        super(app, input);
+    }
+
+    getSuggestions(query: string): ZonePlace[] {
+        return searchZonePlaces(query, this.placeNotes);
+    }
+
+    renderSuggestion(place: ZonePlace, el: HTMLElement): void {
+        el.addClass('ert-scene-when__suggestion');
+        el.createDiv({ text: place.name });
+        el.createDiv({
+            cls: 'ert-scene-when__suggestion-note',
+            text: place.kind === 'place-note' ? t('ui.sceneWhen.placeNoteSuggestion', { zone: zoneName(place.zone) ?? '' }) : zoneName(place.zone) ?? '',
+        });
+    }
+
+    selectSuggestion(place: ZonePlace): void {
+        this.setValue(this.valueFor(place));
+        this.pick(place);
+        this.close();
+    }
+}
+
+export class SceneWhenModal extends Modal {
+    private scenes: TimelineItem[] = [];
+    private home: StoryZone = FLOATING_ZONE;
+    private homeText: string | undefined;
+    private placeNotes: ZonePlace[] = [];
+    /** What the scene reads without a Time zone of its own: its Place note's zone, else the home. */
+    private fallback: { zone: StoryZone; source: ZoneSource; placeName?: string } = { zone: FLOATING_ZONE, source: 'none' };
+    private zone: StoryZone = FLOATING_ZONE;
+    private zoneSource: ZoneSource | 'picked' = 'none';
+    private zonePlaceName: string | undefined;
+    private originalWhen: string | null = null;
+    private ownTimeZone: string | null = null;
+    /** A Time zone this scene can't be read on (its own, or its Place note's): said in the window, never replaced quietly. */
+    private zoneProblem: ZoneProblem | null = null;
+    /** Where holds text that is neither a picked place nor a zone name: Save waits for a pick. */
+    private whereUnresolved = false;
+
+    private dateInput!: HTMLInputElement;
+    private timeInput!: HTMLInputElement;
+    private whereInput!: HTMLInputElement;
+    private dateHintEl!: HTMLElement;
+    private zoneLineEl!: HTMLElement;
+    private mapEl!: HTMLElement;
+    private saveButton!: ButtonComponent;
+
+    constructor(private plugin: RadialTimelinePlugin, private file: TFile) {
+        super(plugin.app);
+    }
+
+    onOpen(): void {
+        const { contentEl, modalEl } = this;
+        modalEl.addClass('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-scene-when');
+        contentEl.addClass('ert-modal-container', 'ert-stack');
+        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        header.createSpan({ cls: 'ert-modal-badge', text: t('ui.sceneWhen.badge') });
+        header.createDiv({ cls: 'ert-modal-title', text: this.file.basename });
+        contentEl.createDiv({ cls: 'ert-scene-when__loading', text: t('ui.sceneWhen.loading') });
+        void this.load().then(() => this.render(), (error: unknown) => {
+            console.error('[Scene time] Could not read the book', error);
+            new Notice(t('ui.sceneWhen.loadFailed', { detail: error instanceof Error ? error.message : String(error) }));
+            this.close();
+        });
+    }
+
+    onClose(): void {
+        this.contentEl.empty();
+    }
+
+    private async load(): Promise<void> {
+        const settings = this.plugin.settings;
+        const bookId = getBookIdForPath(settings.books, this.file.path);
+        const book = settings.books.find(profile => profile.id === bookId);
+        this.homeText = book?.homeTimeZone;
+        const home = this.homeText ? parseTimeZoneName(this.homeText) : FLOATING_ZONE;
+        this.home = home ?? FLOATING_ZONE;
+        const items = await this.plugin.getSceneData(book ? { sourcePath: book.sourceFolder } : undefined);
+        this.scenes = items.filter(item => item.itemType === 'Scene');
+
+        const mappings = getActiveFrontmatterMappings(settings);
+        const raw = this.app.metadataCache.getFileCache(this.file)?.frontmatter;
+        const fm = raw ? normalizeFrontmatterKeys(raw, mappings) : {};
+        this.originalWhen = toRawWhenValue(fm.When);
+        const own = fm[TIME_ZONE_KEY];
+        this.ownTimeZone = typeof own === 'string' && own.trim() ? own.trim() : null;
+
+        // Place notes this book's scenes name, for search and for the names on the map.
+        const notes: PlaceZoneNote[] = [];
+        const seen = new Set<string>();
+        for (const item of [...this.scenes.map(scene => scene.path ?? ''), this.file.path]) {
+            const file = this.app.vault.getAbstractFileByPath(item);
+            if (!(file instanceof TFile)) continue;
+            const sceneFm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+            for (const target of placeLinkTargets(sceneFm ? normalizeFrontmatterKeys(sceneFm, mappings).Place : undefined)) {
+                const place = this.app.metadataCache.getFirstLinkpathDest(target, file.path);
+                if (!place || seen.has(place.path)) continue;
+                seen.add(place.path);
+                const placeFm = this.app.metadataCache.getFileCache(place)?.frontmatter;
+                const normalized = placeFm ? normalizeFrontmatterKeys(placeFm, mappings) : undefined;
+                if (normalized?.Class !== 'Place') continue;
+                const zone = normalized[TIME_ZONE_KEY];
+                notes.push({ name: place.basename, path: place.path, zoneText: typeof zone === 'string' && zone.trim() ? zone.trim() : null });
+            }
+        }
+        this.placeNotes = placeNotePlaces(notes);
+
+        // This scene's own Place notes, in its order, for the zone it would read without a Time zone.
+        const ownPlaces: PlaceZoneNote[] = placeLinkTargets(fm.Place).flatMap(target => {
+            const place = this.app.metadataCache.getFirstLinkpathDest(target, this.file.path);
+            const note = place ? notes.find(item => item.path === place.path) : undefined;
+            return note ? [note] : [];
+        });
+        const fallback = chooseSceneZone({ sceneZone: null, places: ownPlaces, homeTimeZone: this.homeText });
+        this.fallback = isZoneProblem(fallback) ? { zone: this.home, source: this.homeText ? 'home' : 'none' } : fallback;
+        const current = chooseSceneZone({ sceneZone: this.ownTimeZone, places: ownPlaces, homeTimeZone: this.homeText });
+        if (isZoneProblem(current)) {
+            this.zoneProblem = current;
+            this.zone = this.fallback.zone;
+            this.zoneSource = this.fallback.source;
+            this.zonePlaceName = this.fallback.placeName;
+        } else {
+            this.zone = current.zone;
+            this.zoneSource = current.source;
+            this.zonePlaceName = current.placeName;
+        }
+    }
+
+    private render(): void {
+        const { contentEl } = this;
+        contentEl.querySelector('.ert-scene-when__loading')?.remove();
+        const form = contentEl.createDiv({ cls: 'ert-scene-when__form' });
+
+        const wall = this.originalWhen ? parseWhenClock(this.originalWhen) : null;
+        const local = wall ? clockDate(wall) : null;
+        const row = form.createDiv({ cls: 'ert-scene-when__row' });
+        const dateLabel = row.createEl('label', { cls: 'ert-scene-when__field ert-scene-when__field--date', text: t('ui.sceneWhen.date') });
+        this.dateInput = dateLabel.createEl('input', { type: 'text', cls: 'ert-input', attr: { placeholder: 'YYYY-MM-DD' } });
+        this.dateInput.value = local ? formatWhenDate(local) : '';
+        const timeLabel = row.createEl('label', { cls: 'ert-scene-when__field ert-scene-when__field--time', text: t('ui.sceneWhen.time') });
+        this.timeInput = timeLabel.createEl('input', { type: 'text', cls: 'ert-input', attr: { placeholder: t('ui.sceneWhen.timePlaceholder') } });
+        this.timeInput.value = wall && this.originalWhen && whenTextHasClock(this.originalWhen) ? timeFieldText(wall) : '';
+        this.dateHintEl = form.createDiv({ cls: 'ert-scene-when__hint' });
+
+        const whereLabel = form.createEl('label', { cls: 'ert-scene-when__field', text: t('ui.sceneWhen.where') });
+        this.whereInput = whereLabel.createEl('input', { type: 'text', cls: 'ert-input', attr: { placeholder: t('ui.sceneWhen.wherePlaceholder') } });
+        // A Time zone that names no zone starts with Where empty, and the window says why.
+        this.whereInput.value = this.zoneProblem ? '' : this.whereLabel();
+        new ZonePlaceSuggest(this.app, this.whereInput, this.placeNotes, place => {
+            this.zone = place.zone;
+            this.zoneSource = 'picked';
+            this.zonePlaceName = place.kind === 'place-note' ? place.name : undefined;
+            this.whereUnresolved = false;
+            this.update();
+        });
+        this.whereInput.addEventListener('input', () => {
+            // A zone name typed in full counts too: `Europe/Rome`. An empty Where goes back
+            // to the zone the scene reads without one. Any other text waits for a pick.
+            const text = this.whereInput.value.trim();
+            const typed = parseTimeZoneName(text);
+            if (!text) {
+                this.zone = this.fallback.zone;
+                this.zoneSource = this.fallback.source;
+                this.zonePlaceName = this.fallback.placeName;
+                this.whereUnresolved = false;
+            } else if (typed) {
+                this.zone = typed;
+                this.zoneSource = 'picked';
+                this.zonePlaceName = undefined;
+                this.whereUnresolved = false;
+            } else {
+                this.whereUnresolved = text !== this.whereLabel();
+            }
+            this.update();
+        });
+        this.zoneLineEl = form.createDiv({ cls: 'ert-scene-when__zone' });
+
+        this.mapEl = form.createDiv({ cls: 'ert-scene-when__map' });
+
+        const footer = contentEl.createDiv({ cls: 'ert-scene-when__footer' });
+        const note = footer.createDiv({ cls: 'ert-scene-when__saves' });
+        note.appendText(t('ui.sceneWhen.savesLead'));
+        note.createEl('strong', { text: 'When' });
+        note.appendText(t('ui.sceneWhen.savesAnd'));
+        note.createEl('strong', { text: TIME_ZONE_KEY });
+        note.appendText(t('ui.sceneWhen.savesTail'));
+        const actions = footer.createDiv({ cls: 'ert-modal-actions' });
+        new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => this.close());
+        this.saveButton = new ButtonComponent(actions).setButtonText(t('common.save')).setCta().onClick(() => { void this.save(); });
+
+        this.dateInput.addEventListener('input', () => this.update());
+        this.timeInput.addEventListener('input', () => this.update());
+        this.update();
+        this.dateInput.focus();
+    }
+
+    /** What Where shows for the zone in use: its Place note or city; empty for no zone. */
+    private whereLabel(): string {
+        return this.zone.kind === 'floating' ? '' : this.zonePlaceName ?? zoneCity(this.zone);
+    }
+
+    /** The clock reading the fields say, or why they can't be read. */
+    private readFields(): { wall: WallClock; hasTime: boolean } | { error: string } {
+        const date = parseWhenClock(this.dateInput.value.trim());
+        if (!date) return { error: this.dateInput.value.trim() ? t('ui.sceneWhen.dateUnreadable') : t('ui.sceneWhen.dateMissing') };
+        const timeText = this.timeInput.value.trim();
+        if (!timeText) return { wall: { ...date, hour: 12, minute: 0, second: 0 }, hasTime: false };
+        const time = parseClockTime(timeText);
+        if (!time) return { error: t('ui.sceneWhen.timeUnreadable') };
+        return { wall: { ...date, ...time }, hasTime: true };
+    }
+
+    private sourceLabel(): string {
+        switch (this.zoneSource) {
+            case 'scene': return t('ui.sceneWhen.sourceScene');
+            case 'place': return t('ui.sceneWhen.sourcePlace', { place: this.zonePlaceName ?? '' });
+            case 'home': return t('ui.sceneWhen.sourceHome');
+            case 'picked': return this.zonePlaceName ? t('ui.sceneWhen.sourcePlace', { place: this.zonePlaceName }) : '';
+            case 'none': return '';
+        }
+    }
+
+    private update(): void {
+        const fields = this.readFields();
+        this.saveButton.setDisabled('error' in fields);
+        if ('error' in fields) {
+            this.dateHintEl.setText(fields.error);
+            this.dateHintEl.addClass('is-error');
+            this.zoneLineEl.setText('');
+            this.mapEl.empty();
+            return;
+        }
+        this.dateHintEl.removeClass('is-error');
+        if (this.whereUnresolved) {
+            this.saveButton.setDisabled(true);
+            this.zoneLineEl.setText(t('ui.sceneWhen.whereUnresolved'));
+            this.mapEl.empty();
+            return;
+        }
+        const local = clockDate(fields.wall);
+        this.dateHintEl.setText(local ? formatStoryDate(local, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '');
+        const moment = wallClockToMoment(fields.wall, this.zone);
+
+        this.zoneLineEl.empty();
+        if (this.zoneProblem && !this.whereInput.value.trim()) {
+            const hint = this.zoneProblem.problem === 'other-world'
+                ? t('ui.sceneWhen.otherWorldHint')
+                : this.zoneProblem.source === 'place' ? t('ui.sceneWhen.zoneProblemPlaceHint') : t('ui.sceneWhen.zoneProblemHint');
+            this.zoneLineEl.createDiv({ cls: 'ert-scene-when__zone-problem', text: `${zoneProblemMessage(this.zoneProblem)} ${hint}` });
+        }
+        if (this.zone.kind === 'floating') {
+            this.zoneLineEl.appendText(t('ui.sceneWhen.floating'));
+        } else {
+            const parts = [zoneSummary(this.zone, moment)];
+            // "this book's home" once: a zone read from the home already says so in its source.
+            if (this.home.kind !== 'floating' && sameZone(this.zone, this.home) && this.zoneSource !== 'home') parts.push(t('ui.sceneWhen.isHome'));
+            const source = this.sourceLabel();
+            if (source) parts.push(source);
+            this.zoneLineEl.appendText(parts.join(' · '));
+            if (this.home.kind === 'floating') this.zoneLineEl.createDiv({ cls: 'ert-scene-when__zone-note', text: t('ui.sceneWhen.noHome') });
+        }
+        this.renderMap(moment);
+    }
+
+    /** The same moment around the book. Shown once the book uses more than one place. */
+    private renderMap(moment: number): void {
+        this.mapEl.empty();
+        const places = bookPlaces(this.scenes, this.home, this.placeNotes);
+        if (this.zone.kind !== 'floating' && !places.some(place => sameZone(place.zone, this.zone))) {
+            places.push({ name: this.zonePlaceName ?? zoneCity(this.zone), zone: this.zone, home: false });
+        }
+        if (places.length < 2) return;
+
+        this.mapEl.createDiv({ cls: 'ert-scene-when__map-title', text: t('ui.sceneWhen.mapTitle') });
+        const clocks = places.map(place => {
+            const wall = momentToWallClock(moment, place.zone);
+            const date = clockDate(wall);
+            const clock = date ? `${date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} ${date.toLocaleDateString([], { weekday: 'short' })}` : '';
+            return { place, clock, point: zoneCoordinates(place.zone) };
+        });
+        const svg = this.mapEl.createSvg('svg', {
+            cls: 'ert-scene-when__svg',
+            attr: { viewBox: `0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`, role: 'img' },
+        });
+        setAccessibleLabel(svg, t('ui.sceneWhen.mapAria', { clocks: clocks.map(item => `${item.place.name} ${item.clock}`).join(', ') }));
+        const clipId = `ert-scene-when-globe-${Math.random().toString(36).slice(2)}`;
+        const defs = svg.createSvg('defs');
+        defs.createSvg('clipPath', { attr: { id: clipId } }).createSvg('path', { attr: { d: globeOutlinePath() } });
+        svg.createSvg('path', { cls: 'ert-scene-when__sea', attr: { d: globeOutlinePath() } });
+        svg.createSvg('path', { cls: 'ert-scene-when__land', attr: { d: worldLandPath() } });
+        svg.createSvg('path', { cls: 'ert-scene-when__night', attr: { d: nightPath(moment), 'clip-path': `url(#${clipId})` } });
+        clocks.forEach((item, index) => {
+            if (!item.point) return;
+            const [x, y] = projectPoint(item.point.lon, item.point.lat);
+            const cls = ['ert-scene-when__pin', item.place.home ? 'is-home' : 'is-away'];
+            if (sameZone(item.place.zone, this.zone)) cls.push('is-current');
+            const above = index % 2 === 0;
+            const anchor = x > MAP_WIDTH * 0.8 ? 'end' : x < MAP_WIDTH * 0.2 ? 'start' : 'middle';
+            const labelY = above ? y - 38 : y + 30;
+            const group = svg.createSvg('g', { cls });
+            group.createSvg('text', { cls: 'ert-scene-when__pin-name', attr: { x: String(x), y: String(labelY), 'text-anchor': anchor } }).textContent = item.place.name;
+            group.createSvg('text', { cls: 'ert-scene-when__pin-clock', attr: { x: String(x), y: String(labelY + 22), 'text-anchor': anchor } }).textContent = item.clock;
+            group.createSvg('circle', { attr: { cx: String(x), cy: String(y), r: item.place.home ? '9' : '8' } });
+        });
+        this.mapEl.createDiv({ cls: 'ert-scene-when__map-note', text: t('ui.sceneWhen.mapNote') });
+    }
+
+    private async save(): Promise<void> {
+        const fields = this.readFields();
+        if ('error' in fields || this.whereUnresolved) return;
+        const when = clockDate(fields.wall);
+        if (!when) return;
+        const timeZone = timeZoneToSave({
+            whereEmpty: !this.whereInput.value.trim(),
+            ownTimeZone: this.ownTimeZone,
+            zone: this.zone,
+            fallbackZone: this.fallback.zone,
+        });
+        this.saveButton.setDisabled(true);
+        const result = await writeFrontmatterUpdates(this.app, [{
+            file: this.file,
+            when,
+            dateOnly: !fields.hasTime,
+            whenSource: 'manual',
+            expectedWhenRaw: this.originalWhen,
+            ...(timeZone !== undefined ? { timeZone } : {}),
+        }], { logTool: 'scene-time' });
+        if (result.conflicts.length > 0) {
+            new Notice(t('ui.sceneWhen.changedSinceOpened'));
+            this.saveButton.setDisabled(false);
+            return;
+        }
+        if (result.success === 0) {
+            new Notice(t('ui.sceneWhen.saveFailed', { detail: result.errors[0]?.error ?? '' }));
+            this.saveButton.setDisabled(false);
+            return;
+        }
+        new Notice(`${this.file.basename} → ${fields.hasTime ? formatWhenForYaml(when) : formatWhenDate(when)}${timeZone ? ` · ${timeZone}` : ''}`, 2500);
+        this.close();
+    }
+}
+
+/** Open the Scene time popover for a scene note. */
+export function openSceneWhen(plugin: RadialTimelinePlugin, file: TFile): void {
+    new SceneWhenModal(plugin, file).open();
+}
+
+/**
+ * Where Scene time opens: a command for the active scene, and a clock in each scene
+ * note's title bar. The Writing Studio adds its own Edit scene time button.
+ */
+export function registerSceneWhen(plugin: RadialTimelinePlugin): void {
+    const isScene = (file: TFile | null | undefined): file is TFile => !!file && file.extension === 'md' && plugin.isSceneFile(file.path);
+    plugin.addCommand({
+        id: 'edit-scene-time',
+        name: t('ui.sceneWhen.command'),
+        checkCallback: checking => {
+            const file = plugin.app.workspace.getActiveFile();
+            if (!isScene(file)) return false;
+            if (!checking) openSceneWhen(plugin, file);
+            return true;
+        },
+    });
+
+    // One clock per markdown view, shown only while that view holds a scene.
+    const actions = new Map<MarkdownView, HTMLElement>();
+    let running = true;
+    const refresh = (): void => {
+        if (!running) return;
+        const open = new Set<MarkdownView>();
+        plugin.app.workspace.iterateAllLeaves(leaf => {
+            const view = leaf.view;
+            if (!(view instanceof MarkdownView)) return;
+            open.add(view);
+            const scene = isScene(view.file);
+            const existing = actions.get(view);
+            if (existing && (!scene || !view.containerEl.contains(existing))) {
+                existing.remove();
+                actions.delete(view);
+            }
+            if (!scene || actions.has(view)) return;
+            const action = view.addAction('clock', t('ui.sceneWhen.command'), () => {
+                if (isScene(view.file)) openSceneWhen(plugin, view.file);
+            });
+            action.addClass('ert-scene-when-action');
+            actions.set(view, action);
+        });
+        for (const [view, action] of actions) {
+            if (!open.has(view)) { action.remove(); actions.delete(view); }
+        }
+    };
+    const workspace = plugin.app.workspace;
+    plugin.registerEvent(workspace.on('layout-change', refresh));
+    plugin.registerEvent(workspace.on('active-leaf-change', refresh));
+    plugin.registerEvent(workspace.on('file-open', refresh));
+    plugin.registerEvent(plugin.app.metadataCache.on('changed', refresh));
+    workspace.onLayoutReady(refresh);
+    plugin.register(() => {
+        running = false;
+        for (const action of actions.values()) action.remove();
+        actions.clear();
+    });
+}

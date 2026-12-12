@@ -52,7 +52,7 @@ export function findUndatedFollowers(sequence: TimelineItem[], draggedPath: stri
     return sequence
         .filter(scene => scene.path !== draggedPath
             && placementsAfter.get(sceneKey(scene))?.anchor?.path === draggedPath)
-        .map(scene => ({ scene, keepWhen: storableTime(placementsNow.get(sceneKey(scene))?.time) }));
+        .map(scene => ({ scene, keepWhen: storableTime(placementsNow.get(sceneKey(scene))?.shownAt) }));
 }
 
 /**

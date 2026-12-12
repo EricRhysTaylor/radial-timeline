@@ -29,6 +29,7 @@ import {
 } from './renderer/layout/LayoutConstants';
 import { isBeatNote, shouldDisplayMissingWhenWarning, buildChronologicalPlacements, sceneKey } from './utils/sceneHelpers';
 import { parseWhenField } from './utils/date';
+import { awaySceneWhen, zoneProblemMessage } from './utils/sceneClockLabel';
 import { whenTextHasClock } from './utils/whenFormat';
 import { getReadabilityMultiplier, getReadabilityScale } from './utils/readability';
 import { applySearchTermHighlightsInRoot, clearSearchHighlightsInRoot } from './view/interactions/SearchInteractions';
@@ -918,7 +919,8 @@ export default class SynopsisManager {
           formattedDate = formatDateForDisplay(scene.when, scene.whenHasClock ?? true);
         }
       } else {
-        formattedDate = formatDateForDisplay(scene.when, scene.whenHasClock ?? true);
+        // A scene away from home shows its own clock and the home clock at the same moment.
+        formattedDate = awaySceneWhen(scene) ?? formatDateForDisplay(scene.when, scene.whenHasClock ?? true);
       }
     }
 
@@ -2558,6 +2560,8 @@ export default class SynopsisManager {
   }
 
   private buildMissingWhenMessage(scene: TimelineItem): string | null {
+    // A Time zone that names no zone always says so: the When is written, but can't be placed.
+    if (scene.timeZoneProblem) return zoneProblemMessage(scene.timeZoneProblem);
     if (!shouldDisplayMissingWhenWarning(scene)) return null;
     const rawWhen = typeof scene.rawFrontmatter?.When === 'string' ? scene.rawFrontmatter.When.trim() : '';
     if (rawWhen && !parseWhenField(rawWhen)) return t('sceneTime.label.invalidWhen');

@@ -2,6 +2,7 @@ import { registerMarkers } from './markers/registerMarkers';
 import { MARKERS_VIEW_TYPE, MarkersView } from './markers/MarkersView';
 import { registerTimeReferences } from './chronologue/timeReferences/editor';
 import { registerManualTime } from './sceneTime/ManualTimeModal';
+import { registerSceneWhen } from './sceneTime/SceneWhenModal';
 /* global __RT_DEV__ -- build-time flags injected by esbuild define; see esbuild.config.mjs */
 /*
  * Radial Timeline Plugin for Obsidian
@@ -58,6 +59,7 @@ import { TimelineMetricsService } from './services/TimelineMetricsService';
 import { migrateSceneFrontmatterIds } from './migrations/sceneIds';
 import { normalizeTimelineMode } from './migrations/timelineMode';
 import { resetContentLoggingOnce } from './migrations/contentLogging';
+import { addTimeZoneToSceneTemplateOnce } from './migrations/sceneTimeZoneTemplate';
 import { ensureBeatInThisBookTemplateField } from './utils/beatsTemplates';
 import { SettingsService } from './services/SettingsService';
 import { saveSettingsVerified } from './settings/verifiedSave';
@@ -790,6 +792,7 @@ export default class RadialTimelinePlugin extends Plugin {
         this.sceneTime = sceneTimeService;
         await sceneTimeService.initialize();
         registerManualTime(sceneTimeService);
+        registerSceneWhen(this);
         this.sceneTimeHeader = this.addChild(new SceneTimeHeader(this, sceneTimeService));
         this.registerEditorExtension(sceneTimeEditorExtension(sceneTimeService));
         this.registerMarkdownPostProcessor((el, ctx) => renderReadingTime(sceneTimeService, el, ctx));
@@ -1502,6 +1505,9 @@ export default class RadialTimelinePlugin extends Plugin {
         // ─── One-time reset: AI content logging off for existing installs ───
         const contentLoggingReset = resetContentLoggingOnce(this.settings);
 
+        // ─── One-time: an empty Time zone line after When in a saved scene template ───
+        const timeZoneTemplateAdded = addTimeZoneToSceneTemplateOnce(this.settings);
+
         // Fields whose deprecation is finished: no reader remains, so the key
         // leaves the settings file rather than riding along forever.
         let legacyKeysStripped = false;
@@ -1517,7 +1523,7 @@ export default class RadialTimelinePlugin extends Plugin {
             legacyKeysStripped = true;
         }
 
-        if (!fromSync && (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset)) {
+        if (!fromSync && (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset || timeZoneTemplateAdded)) {
             await this.saveSettings();
         }
     }

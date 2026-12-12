@@ -51,6 +51,8 @@ export function normalizeBookProfile(profile: BookProfile): BookProfile {
   const projectStage = profile.projectStage?.trim();
   const publicLabel = profile.publicLabel?.trim();
   const publicDescription = profile.publicDescription?.trim();
+  // The book's Home time zone: kept as stored; an unknown name is reported where scenes are read.
+  const homeTimeZone = typeof profile.homeTimeZone === 'string' ? profile.homeTimeZone.trim() : undefined;
   const mainPlotName = profile.mainPlotName?.trim();
   // Persisted data may hold any string; "not set" is stored as no field at all.
   const storedNarration: unknown = profile.narrationMode;
@@ -133,6 +135,7 @@ export function normalizeBookProfile(profile: BookProfile): BookProfile {
     ...(typeof profile.includeInSaga === 'boolean' ? { includeInSaga: profile.includeInSaga } : {}),
     fileStem: fileStem && fileStem.length > 0 ? fileStem : undefined,
     ...(genre && genre.length > 0 ? { genre } : {}),
+    ...(homeTimeZone ? { homeTimeZone } : {}),
     ...(projectStage && projectStage.length > 0 ? { projectStage } : {}),
     ...(publicLabel && publicLabel.length > 0 ? { publicLabel } : {}),
     ...(publicDescription && publicDescription.length > 0 ? { publicDescription } : {}),

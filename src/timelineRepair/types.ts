@@ -313,6 +313,12 @@ export interface FrontmatterUpdate {
      * anything else. Omitted by a caller that writes the moment the author acts.
      */
     expectedWhenRaw?: string | null;
+    /**
+     * The scene's Time zone to write with its When (the Scene time popover's
+     * Save): a standard zone name, or '' to leave the property empty. Omitted, the
+     * Time zone is not touched. Written right after When when the scene has none.
+     */
+    timeZone?: string;
 }
 
 /**

@@ -9,7 +9,7 @@
  * from a book's card in Settings → Core → Books and from the Narration section.
  */
 
-import { ButtonComponent, Modal, Setting as ObsidianSetting } from 'obsidian';
+import { ButtonComponent, Modal, Notice, Setting as ObsidianSetting } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { BookProfile, NarrationMode } from '../../types/settings';
 import { isNarrationMode, NARRATION_MODES } from '../../utils/pov';
@@ -17,13 +17,15 @@ import { markNarrationChosen } from '../../utils/books';
 import { fitSelectToSelectedLabel } from '../selectSizing';
 import { t } from '../../i18n';
 import { scheduleCommunityProjectSync } from '../../communityShare/communityShareClient';
+import { parseTimeZoneName, zoneName } from '../../utils/timeZones';
+import { ZonePlaceSuggest } from '../../sceneTime/SceneWhenModal';
 
 /** The label each narration mode wears in a dropdown. */
 export function narrationModeLabel(mode: NarrationMode): string {
     return t(`settings.pov.modes.${mode}`);
 }
 
-export type BookDetails = Pick<BookProfile, 'genre' | 'projectStage' | 'publicLabel' | 'publicDescription'> & { narrationMode: NarrationMode };
+export type BookDetails = Pick<BookProfile, 'genre' | 'projectStage' | 'publicLabel' | 'publicDescription' | 'homeTimeZone'> & { narrationMode: NarrationMode };
 
 class BookDetailsModal extends Modal {
     constructor(
@@ -58,6 +60,7 @@ class BookDetailsModal extends Modal {
         let projectStage = this.book.projectStage ?? ''; // SAFE: an unset book detail opens empty
         let publicLabel = this.book.publicLabel ?? ''; // SAFE: an unset book detail opens empty
         let publicDescription = this.book.publicDescription ?? ''; // SAFE: an unset book detail opens empty
+        let homeTimeZone = this.book.homeTimeZone ?? ''; // SAFE: a book without a home zone reads every When as written
 
         new ObsidianSetting(form)
             .setName(t('ui.generalSection.narrationName'))
@@ -87,6 +90,18 @@ class BookDetailsModal extends Modal {
                 });
         };
 
+        // The clock the book's scenes are read on, unless a scene or its Place note says otherwise.
+        new ObsidianSetting(form)
+            .setName(t('ui.generalSection.homeTimeZoneName'))
+            .setDesc(t('ui.generalSection.homeTimeZoneDesc'))
+            .addText(text => {
+                text.setValue(homeTimeZone);
+                text.setPlaceholder(t('ui.generalSection.homeTimeZonePlaceholder'));
+                text.inputEl.addClass('ert-input--full', 'ert-book-details__zone');
+                text.onChange(value => { homeTimeZone = value; });
+                new ZonePlaceSuggest(this.app, text.inputEl, [], place => { homeTimeZone = zoneName(place.zone) ?? ''; }, place => zoneName(place.zone) ?? place.name);
+            });
+
         addText(t('ui.generalSection.genreName'), t('ui.generalSection.genreDesc'), genre, value => { genre = value; });
         addText(t('ui.generalSection.projectStageName'), t('ui.generalSection.projectStageDesc'), projectStage, value => { projectStage = value; });
         addText(t('ui.generalSection.publicLabelName'), t('ui.generalSection.publicLabelDesc'), publicLabel, value => { publicLabel = value; });
@@ -103,7 +118,14 @@ class BookDetailsModal extends Modal {
 
         const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
         const save = async () => {
-            await this.onSubmit({ narrationMode, genre, projectStage, publicLabel, publicDescription });
+            // A zone the plugin can't read is refused here, so no book is saved on a clock it can't use.
+            const typedZone = homeTimeZone.trim();
+            const zone = typedZone ? parseTimeZoneName(typedZone) : null;
+            if (typedZone && !zone) {
+                new Notice(t('ui.generalSection.homeTimeZoneUnknown', { zone: typedZone }));
+                return;
+            }
+            await this.onSubmit({ narrationMode, genre, projectStage, publicLabel, publicDescription, homeTimeZone: zone ? zoneName(zone) ?? undefined : undefined });
             this.close();
         };
         new ButtonComponent(actions).setButtonText(t('common.save')).setCta().onClick(() => { void save(); });
@@ -141,6 +163,7 @@ export async function saveBookDetails(plugin: RadialTimelinePlugin, book: BookPr
     book.projectStage = details.projectStage?.trim() || undefined;
     book.publicLabel = details.publicLabel?.trim() || undefined;
     book.publicDescription = details.publicDescription?.trim() || undefined;
+    book.homeTimeZone = details.homeTimeZone?.trim() || undefined;
     await plugin.persistBookSettings();
     if (book.publicLabel !== before.publicLabel || book.publicDescription !== before.publicDescription) {
         void scheduleCommunityProjectSync(plugin);

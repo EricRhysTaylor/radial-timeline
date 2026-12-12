@@ -83,7 +83,7 @@ describe('compressed Chronologue boundary dates', () => {
             '1812-12-31T09:00:00','1812-12-31T11:00:00','1812-12-31T14:00:00','1812-12-31T18:00:00','1813-01-01T03:00:00',
             '1817-12-30T09:00:00','1817-12-30T11:00:00','1817-12-30T14:00:00','1817-12-30T18:00:00','1817-12-31T03:00:00'];
         const scenes = dates.map((text, i) => ({ path: `${i}.md`, title: `${i}`, itemType: 'Scene' as const, date: '', when: new Date(text), whenHasClock: true, rawFrontmatter: { When: text } }));
-        const labels = buildChronologueOuterLabels({} as never, scenes, 700, 760, true);
+        const labels = buildChronologueOuterLabels({ settings: {} } as never, scenes, 700, 760, true);
         expect(labels.some(label => label.isMajor && label.shortName.includes('1813'))).toBe(true);
     });
     it('puts the first and last dates on opposite sides of the seam when all scenes are dated', () => {
@@ -92,7 +92,7 @@ describe('compressed Chronologue boundary dates', () => {
             return { path: `${index}.md`, title: `${index} Scene`, itemType: 'Scene' as const, date: '', when, whenHasClock: true,
                 rawFrontmatter: { When: `${when.getFullYear()}-${String(when.getMonth()+1).padStart(2,'0')}-${String(when.getDate()).padStart(2,'0')} 09:00` } };
         });
-        const labels = buildChronologueOuterLabels({} as never, scenes, 700, 760, true);
+        const labels = buildChronologueOuterLabels({ settings: {} } as never, scenes, 700, 760, true);
         const first = labels.find(label => label.isFirst)!;
         const last = labels.find(label => label.isLast)!;
         expect(first.boundaryAtSeam).toBe(true);

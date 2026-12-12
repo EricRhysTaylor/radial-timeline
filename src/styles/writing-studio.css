@@ -714,6 +714,15 @@
   display: inline-flex;
 }
 
+.ert-studio__edit-time {
+  display: inline-flex;
+  gap: var(--size-2-3);
+  align-items: center;
+  width: 100%;
+  justify-content: center;
+  margin-bottom: var(--size-4-2);
+}
+
 /* ── Narrower panes ──────────────────────────────────────────────────── */
 
 @container ert-studio (max-width: 1079px) {

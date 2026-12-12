@@ -91,9 +91,11 @@ describe('book sequencing', () => {
       genre: ' sci-fi ',
       projectStage: ' first book ',
       publicLabel: ' Public Project ',
-      publicDescription: '  Drafting the sequel.  '
+      publicDescription: '  Drafting the sequel.  ',
+      homeTimeZone: ' America/Chicago '
     });
 
+    expect(book.homeTimeZone).toBe('America/Chicago');
     expect(book.genre).toBe('sci-fi');
     expect(book.projectStage).toBe('first book');
     expect(book.publicLabel).toBe('Public Project');
@@ -106,8 +108,10 @@ describe('book sequencing', () => {
       genre: ' ',
       projectStage: '',
       publicLabel: ' ',
-      publicDescription: ''
+      publicDescription: '',
+      homeTimeZone: ' '
     });
+    expect(blank.homeTimeZone).toBeUndefined();
     expect(blank.genre).toBeUndefined();
     expect(blank.projectStage).toBeUndefined();
     expect(blank.publicLabel).toBeUndefined();

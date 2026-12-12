@@ -48,6 +48,12 @@
   paint-order: stroke;
 }
 
+/* A scene away from its book's home clock: its date label wears the away color, boundary or not. */
+.radial-timeline-container .rt-month-label-outer.rt-date-away,
+.radial-timeline-container .rt-month-label-outer.rt-date-boundary.rt-date-away {
+  fill: var(--color-orange);
+}
+
 /* Beginning date uses Zero stage color */
 .radial-timeline-container .rt-month-label-outer.rt-date-first {
   fill: var(--rt-publishStageColors-Zero);

@@ -17,6 +17,33 @@ import type {
 import { getEffectiveWhen, keepsDateOnly } from './types';
 import { appendWhenChanges, type WhenChangeRecord } from './whenChangeLog';
 import { formatWhenForYaml, formatWhenDate, toRawWhenValue } from '../utils/date';
+import { TIME_ZONE_KEY } from '../utils/sceneClock';
+
+/** The note's When key as written, in any letter case; `When` when it has none. */
+export function whenKeyOf(fm: Record<string, unknown>): string {
+    return Object.keys(fm).find(key => key.trim().toLowerCase() === 'when') ?? 'When';
+}
+
+/**
+ * Set a scene's Time zone. A scene that has the property (under any letter case
+ * or spacing) keeps it where it is; one that has none gets it right after When,
+ * where the scene template puts it. An empty value is written as the template
+ * writes it, `Time zone:` with nothing after it.
+ */
+export function setTimeZoneAfterWhen(fm: Record<string, unknown>, text: string): void {
+    const value = text.trim() ? text.trim() : null;
+    const existing = Object.keys(fm).find(key => key.toLowerCase().replace(/[\s_-]/g, '') === 'timezone');
+    if (existing) {
+        fm[existing] = value;
+        return;
+    }
+    const entries = Object.entries(fm);
+    const whenKey = whenKeyOf(fm);
+    const whenIndex = entries.findIndex(([key]) => key === whenKey);
+    entries.splice(whenIndex >= 0 ? whenIndex + 1 : entries.length, 0, [TIME_ZONE_KEY, value]);
+    for (const key of Object.keys(fm)) delete fm[key];
+    for (const [key, entry] of entries) fm[key] = entry;
+}
 
 /** Thrown inside processFrontMatter to leave a note unwritten; never reaches the author. */
 class WhenChangedSinceReview extends Error {}
@@ -58,8 +85,9 @@ export interface WriteOptions {
  * Write each update's `When` into its scene, one note at a time.
  * Uses Obsidian's processFrontMatter for atomic updates.
  *
- * `When` is the only property written. Where the date came from goes in the
- * When change log, never in the author's YAML.
+ * `When` is the only property written, and `Time zone` when an update names one
+ * (the Scene time popover's Save, a write Eric approved on 2026-12-11). Where the
+ * date came from goes in the When change log, never in the author's YAML.
  */
 export async function writeFrontmatterUpdates(
     app: App,
@@ -82,8 +110,11 @@ export async function writeFrontmatterUpdates(
             await app.fileManager.processFrontMatter(update.file, (fm) => {
                 const fmObj = fm as Record<string, unknown>;
 
+                // The scene's own When key, in the letter case it was written (`when:` too):
+                // read and written in place, never a second When beside it.
+                const whenKey = whenKeyOf(fmObj);
                 // Capture the outgoing value for the change log before overwriting.
-                const prior = fmObj['When'];
+                const prior = fmObj[whenKey];
 
                 // The author approved replacing one particular value. If the
                 // note holds another now (edited while the review was open),
@@ -95,7 +126,8 @@ export async function writeFrontmatterUpdates(
                     ? prior
                     : (typeof prior === 'number' || typeof prior === 'boolean' ? String(prior) : null);
 
-                fmObj['When'] = nextWhen;
+                fmObj[whenKey] = nextWhen;
+                if (update.timeZone !== undefined) setTimeZoneAfterWhen(fmObj, update.timeZone);
             });
             
             result.success++;

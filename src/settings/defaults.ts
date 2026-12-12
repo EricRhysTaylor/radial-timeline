@@ -145,6 +145,7 @@ export const DEFAULT_SETTINGS: RadialTimelineSettings = {
         base: `Class: Scene
 Act: {{Act}}
 When: {{When}}
+Time zone:
 Duration: 1 hour
 Chapter:
 Synopsis:

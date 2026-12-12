@@ -211,6 +211,9 @@ export class RadialTimelineView extends ItemView {
     private modeNavButtons?: Map<string, HTMLButtonElement>;
     private chronologueSubNavEl?: HTMLElement;
     private chronologueTimeScaleEl?: HTMLElement;
+    /** The Home clock / Local clock switch, inside the Time Scale group. */
+    private chronologueClockEl?: HTMLElement;
+    private chronologueClockBtns?: { home: HTMLButtonElement; local: HTMLButtonElement };
     private chronologueSubNavBtns?: { shift: HTMLButtonElement; alt: HTMLButtonElement };
     private narrativeSubNavEl?: HTMLElement;
     private narrativeRuntimeBtn?: HTMLButtonElement;
@@ -1061,6 +1064,22 @@ export class RadialTimelineView extends ItemView {
         this.refreshTimeline();
     }
 
+    /**
+     * Show the Home clock / Local clock switch only when it changes something: a
+     * scene in the timeline is read on a clock other than its book's home clock.
+     */
+    private syncClockToggle(): void {
+        const el = this.chronologueClockEl;
+        const btns = this.chronologueClockBtns;
+        if (!el || !btns) return;
+        el.hidden = !this.sceneData.some(scene => scene.clock?.away);
+        const local = (this.plugin.settings.chronologueClock ?? 'home') === 'local'; // SAFE: no choice saved means the home clock
+        btns.home.classList.toggle('is-active', !local);
+        btns.home.setAttribute('aria-pressed', String(!local));
+        btns.local.classList.toggle('is-active', local);
+        btns.local.setAttribute('aria-pressed', String(local));
+    }
+
     /** One header sub-mode chip: a glyph and a label, pressed state kept in aria-pressed. */
     private makeSubNavButton(doc: Document, submode: string, label: string, glyph: string, aria: string, icon?: string): HTMLButtonElement {
         const btn = doc.win.createEl('button');
@@ -1144,6 +1163,31 @@ export class RadialTimelineView extends ItemView {
         timeScaleGroup.className = 'ert-timeline-subnav ert-timeline-time-scale-toggle';
         timeScaleGroup.hidden = this._currentMode !== 'chronologue';
         timeScaleGroup.appendChild(time);
+        // Home clock / Local clock: which clock the rim labels read. Shown only once the book has a scene away from home.
+        const clockGroup = doc.win.createDiv();
+        clockGroup.className = 'ert-timeline-clock-toggle';
+        clockGroup.setAttribute('role', 'group');
+        setAccessibleLabel(clockGroup, t('ui.timeLineView.clockSwitchAria'));
+        const homeClock = this.makeSubNavButton(doc, 'clock-home', t('ui.timeLineView.clockHome'), '', t('ui.timeLineView.clockHomeAria'), 'house');
+        const localClock = this.makeSubNavButton(doc, 'clock-local', t('ui.timeLineView.clockLocal'), '', t('ui.timeLineView.clockLocalAria'), 'map-pin');
+        applyTooltip(homeClock, t('ui.timeLineView.clockHomeAria'), 'bottom');
+        applyTooltip(localClock, t('ui.timeLineView.clockLocalAria'), 'bottom');
+        const pickClock = async (clock: 'home' | 'local') => {
+            if ((this.plugin.settings.chronologueClock ?? 'home') === clock) return; // SAFE: no choice saved means the home clock
+            this.plugin.settings.chronologueClock = clock;
+            this.syncClockToggle();
+            await this.plugin.saveSettings();
+            this.lastSnapshot = null;
+            this.refreshTimeline();
+        };
+        this.registerDomEvent(homeClock, 'click', (evt: MouseEvent) => { evt.preventDefault(); evt.stopPropagation(); void pickClock('home'); });
+        this.registerDomEvent(localClock, 'click', (evt: MouseEvent) => { evt.preventDefault(); evt.stopPropagation(); void pickClock('local'); });
+        clockGroup.appendChild(homeClock);
+        clockGroup.appendChild(localClock);
+        timeScaleGroup.appendChild(clockGroup);
+        this.chronologueClockEl = clockGroup;
+        this.chronologueClockBtns = { home: homeClock, local: localClock };
+        this.syncClockToggle();
         // Alignment is inserted first afterwards, leaving Time Scale directly beside it.
         modeNav.insertBefore(timeScaleGroup, modeNav.firstChild);
         this.chronologueTimeScaleEl = timeScaleGroup;
@@ -3156,6 +3200,7 @@ export class RadialTimelineView extends ItemView {
                 }
                 
                 this.sceneData = timelineSceneData;
+                this.syncClockToggle();
                 // Expose last scene data on plugin for selective services that need it
                 this.plugin.lastSceneData = timelineSceneData;
                 
@@ -3339,15 +3384,21 @@ export class RadialTimelineView extends ItemView {
                 const isBeatOrPlot = (fm.Class === 'Plot') || (fm.class === 'Plot') || (fm.Class === 'Beat') || (fm.class === 'Beat');
                 const isBackdrop = (fm.Class === 'Backdrop') || (fm.class === 'Backdrop');
 
-                if (!isScene && !isBeatOrPlot && !isBackdrop) return;
+                // A Place note's Time zone sets the clock its scenes are read on (utils/sceneClock).
+                const isPlace = (fm.Class === 'Place') || (fm.class === 'Place');
+
+                if (!isScene && !isBeatOrPlot && !isBackdrop && !isPlace) return;
 
                 // Scene, Beat/Plot, and Backdrop frontmatter can affect timeline render
                 // and hover content in multiple modes. Always refresh on those YAML
                 // changes so note values remain the source of truth over cached DOM.
-                
+                // A Place note counts only for its Time zone.
+
                 // Check if this is a frontmatter change
                 const fileId = file.path;
-                const currentFrontmatter = JSON.stringify(cache.frontmatter);
+                const currentFrontmatter = isPlace
+                    ? JSON.stringify(Object.entries(fm).filter(([key]) => /^time[\s_-]*zone$/i.test(key)))
+                    : JSON.stringify(cache.frontmatter);
                 const previousFrontmatter = this.lastFrontmatterValues[fileId];
                 
                 // Update our stored value regardless
@@ -3488,6 +3539,7 @@ export class RadialTimelineView extends ItemView {
         container.removeClass('rt-welcome-view');
         
         this.sceneData = scenes;
+        this.syncClockToggle();
         const hasScenes = hasSceneNotes(scenes);
 
         if (shouldShowWelcomeScreen({

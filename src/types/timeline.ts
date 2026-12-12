@@ -2,6 +2,8 @@
  * Shared timeline data types
  */
 
+import type { SceneClock, ZoneProblem, ZoneReading } from '../utils/sceneClock';
+
 /**
  * Central metadata for a book/manuscript.
  * Exactly one BookMeta note per manuscript.
@@ -112,7 +114,24 @@ export interface TimelineItem {
      */
     synopsis?: string;
     Summary?: string;
+    /**
+     * The book's home clock at the scene's real moment, as a local Date whose
+     * fields every label reads. For a scene at home, the When as written.
+     * Never compare two of these for order or elapsed time: use `moment`
+     * (utils/timeZones `sceneMoment`).
+     */
     when?: Date;
+    /** The real moment the scene happens, ms since 1970 UTC: its When read on its zone's clock (utils/sceneClock). */
+    moment?: number;
+    /** Which clock the When was read on, and the When as written (utils/sceneClock). */
+    clock?: SceneClock;
+    /**
+     * The clock this scene is read on, set with or without a When: a drag onto the
+     * Chronologue writes the home-clock time it lands at on this clock.
+     */
+    readsOn?: ZoneReading;
+    /** A Time zone (the scene's, its Place note's or the book's) that names no zone. The scene is not placed in time. */
+    timeZoneProblem?: ZoneProblem;
     /** Whether the When YAML names a clock time. A date-only When parses as noon but shows no time. */
     whenHasClock?: boolean;
     actNumber?: number;

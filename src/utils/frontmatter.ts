@@ -157,6 +157,7 @@ function buildFrontmatterKeyMappings(
     'beatslastupdated': 'Pulse Last Updated',
     'pulselastupdated': 'Pulse Last Updated',
     'when': 'When',
+    'timezone': 'Time zone',
     'place': 'Place',
     'scope': 'Scope',
     'book': 'Book',
@@ -190,6 +191,14 @@ export function authorKeyFromMappings(canonical: string, mappings: Record<string
 }
 
 /**
+ * Template keys a note may always lack. A scene's Time zone ships empty in new
+ * scene templates, but an existing scene without one is read on its Place note's
+ * zone or the book's home, so no check asks for it and Insert missing never
+ * writes it into scenes in bulk (time zones design, 2026-12-11).
+ */
+const NEVER_MISSING_TEMPLATE_KEYS = new Set(['time zone']);
+
+/**
  * Template keys (other than Class) that the note does not have. A key counts as
  * present under any letter case, built-in alias, or custom name the author
  * mapped to it, so nothing ever adds a duplicate of a property the author has.
@@ -204,7 +213,7 @@ export function findMissingTemplateKeys(
     for (const key of Object.keys(frontmatter)) present.add(key.toLowerCase());
     for (const key of Object.keys(normalizeFrontmatterKeys(frontmatter, mappings))) present.add(key.toLowerCase());
   }
-  return templateKeys.filter(key => key.toLowerCase() !== 'class' && !present.has(key.toLowerCase()));
+  return templateKeys.filter(key => key.toLowerCase() !== 'class' && !NEVER_MISSING_TEMPLATE_KEYS.has(key.toLowerCase()) && !present.has(key.toLowerCase()));
 }
 
 export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customMappings?: Record<string, string>): CanonicalAliasConflict[] {

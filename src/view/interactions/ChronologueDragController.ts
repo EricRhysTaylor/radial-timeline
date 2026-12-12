@@ -19,7 +19,8 @@ import { Notice, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { TimelineItem } from '../../types';
 import { buildChronologueSceneSequence } from '../../utils/sceneHelpers';
-import { parseDuration } from '../../utils/date';
+import { formatWhenForYaml, parseDuration } from '../../utils/date';
+import { homeDateToSceneWhen } from '../../utils/sceneClock';
 import { writeFrontmatterUpdates } from '../../timelineRepair/frontmatterWriter';
 import {
     ChronologuePlacementModal,
@@ -393,9 +394,11 @@ export class ChronologueDragController {
             // its result — it does not throw. Reporting success without reading
             // that result would tell the author the scene moved when When is
             // unchanged, and the timeline refresh below would silently disagree.
+            // The ring places scenes on the home clock; a scene away from home writes the same moment on its own clock.
+            const sceneWhen = homeDateToSceneWhen(placement.when, draggedScene.readsOn);
             const writeResult = await writeFrontmatterUpdates(
                 this.view.plugin.app,
-                [{ file, when: placement.when, whenSource: 'manual' }],
+                [{ file, when: sceneWhen, whenSource: 'manual' }],
                 { logTool: 'chronologue' }
             );
             if (writeResult.success === 0) {
@@ -404,7 +407,7 @@ export class ChronologueDragController {
                 await modal.finishWithDismiss(t('ui.chronologueDragController.writeWhenFailed', { detail }), true);
                 return;
             }
-            new Notice(`${draggedScene.title || file.basename} → ${placement.storedWhen}`, 2000); // SAFE: filename identity again, same rule as the modal title
+            new Notice(`${draggedScene.title || file.basename} → ${sceneWhen === placement.when ? placement.storedWhen : formatWhenForYaml(sceneWhen)}`, 2000); // SAFE: filename identity again, same rule as the modal title
             modal.updateProgress(t('ui.chronologueDragController.refreshing'));
             // Let Obsidian's metadata cache catch up before the re-render reads it.
             await sleep(100);
@@ -437,7 +440,8 @@ export class ChronologueDragController {
             if (!(file instanceof TFile) || !follower.keepWhen) {
                 return t('ui.chronologueDragController.keepFailed', { title: describeScene(follower.scene) });
             }
-            updates.push({ file, when: follower.keepWhen.when, whenSource: 'manual' });
+            // Shown on the home clock; a follower read on another clock keeps the same moment on its own.
+            updates.push({ file, when: homeDateToSceneWhen(follower.keepWhen.when, follower.scene.readsOn), whenSource: 'manual' });
         }
 
         const result = await writeFrontmatterUpdates(this.view.plugin.app, updates, { logTool: 'chronologue' });

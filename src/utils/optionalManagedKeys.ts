@@ -73,6 +73,16 @@ const SCENE_OPTIONAL_MANAGED_KEYS: readonly OptionalManagedKeyDefinition[] = [
         key: 'Narration',
         anchorAfter: ['Character', 'Subplot', 'Pending Edits', 'Summary', 'Synopsis', 'Chapter', 'Duration', 'When', 'Act', 'Class'],
     },
+    /**
+     * The clock a scene's When is read on, when it is not the book's Home time
+     * zone (a standard name such as `Europe/Rome`). New scene templates write it
+     * empty right after When; most scenes never fill it, and existing scenes are
+     * never given it in bulk, so it is never demanded.
+     */
+    {
+        key: 'Time zone',
+        anchorAfter: ['When', 'Act', 'Class'],
+    },
 ];
 
 const OPTIONAL_MANAGED_KEYS: Record<NoteType, readonly OptionalManagedKeyDefinition[]> = {

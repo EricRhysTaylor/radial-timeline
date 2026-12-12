@@ -39,6 +39,8 @@ export type ChronologueLabel = {
     precision?: 'year' | 'month' | 'day' | 'time';
     labelKind?: 'year' | 'month' | 'day' | 'time' | 'datetime';
     boundaryAtSeam?: boolean;
+    /** The label's scene happens away from its book's home clock: it wears the away color. */
+    away?: boolean;
 };
 
 /** Reserve room for the range at the seam and prefer changes of year/month. */
@@ -105,13 +107,16 @@ export function buildChronologueOuterLabels(
     });
     const sceneAngularSize = compressed ? undefined : positions.get(0)?.angularSize ?? 0; // SAFE: with no first scene there is no width to draw
 
+    // The Local clock labels a scene away from home with its own clock; order stays the real moment.
+    const localClock = plugin.settings.chronologueClock === 'local';
     const datedScenes = sortedScenes.map(scene => {
+        const clocked = localClock && scene.clock?.away ? { ...scene, when: scene.clock.local } : scene;
         const raw = scene.rawFrontmatter?.When;
-        if (typeof raw !== 'string' && typeof raw !== 'number') return scene;
+        if (typeof raw !== 'string' && typeof raw !== 'number') return clocked;
         const text = String(raw);
         const body = splitWhenEra(text).body;
         const whenPrecision = scene.whenHasClock ? 'time' : /^\d{1,4}$/.test(body) ? 'year' : whenTextNamesDay(text) ? 'day' : 'month';
-        return { ...scene, whenPrecision } as typeof scene & { whenPrecision: 'year' | 'month' | 'day' | 'time' };
+        return { ...clocked, whenPrecision } as typeof scene & { whenPrecision: 'year' | 'month' | 'day' | 'time' };
     });
     const chronoTicks = generateChronologicalTicks(datedScenes, sceneStartAngles, sceneAngularSize, timeSpan);
     const outerLabels = chronoTicks.map(tick => ({
@@ -124,7 +129,8 @@ export function buildChronologueOuterLabels(
         earthDate: tick.earthDate,
         precision: tick.precision,
         labelKind: tick.labelKind,
-        boundaryAtSeam: (!compressed || compressed.undatedCount === 0) && !!(tick.isFirst || tick.isLast)
+        boundaryAtSeam: (!compressed || compressed.undatedCount === 0) && !!(tick.isFirst || tick.isLast),
+        away: tick.sceneIndex !== undefined && !!sortedScenes[tick.sceneIndex]?.clock?.away
     }));
     // Reference dates live on their overlay tooltip and Timetable subrow.
     stopChronoLabels();
@@ -279,7 +285,7 @@ export function renderOuterLabelTexts({
     let boundaryLabelsHtml = '';
 
     outerLabels.forEach((label, index) => {
-        const { shortName, isFirst, isLast, earthDate, precision, labelKind } = label;
+        const { shortName, isFirst, isLast, earthDate, precision, labelKind, away } = label;
         const pathId = `monthLabelPath-${index}`;
         // A flipped label's path runs back toward its tick, so it ends there
         const anchor = outerLabelArc(label).flipped || (label.boundaryAtSeam && isLast) ? 'startOffset="100%" text-anchor="end"' : 'startOffset="0" text-anchor="start"';
@@ -293,6 +299,7 @@ export function renderOuterLabelTexts({
         } else if (isLast) {
             labelClass = 'rt-month-label-outer rt-date-boundary rt-date-last';
         }
+        if (away) labelClass += ' rt-date-away';
 
         // Planet calendars carry the author's own month names.
         let labelContent = escapeXml(shortName);

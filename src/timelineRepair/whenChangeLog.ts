@@ -32,7 +32,7 @@ export interface WhenChangeRecord {
     /** Provenance of the new value (WhenSource). */
     source: string;
     /** Which tool performed the write. */
-    tool: 'scaffold' | 'audit' | 'chronologue';
+    tool: 'scaffold' | 'audit' | 'chronologue' | 'scene-time';
 }
 
 /** Append change records to the JSONL log, creating it if needed. */

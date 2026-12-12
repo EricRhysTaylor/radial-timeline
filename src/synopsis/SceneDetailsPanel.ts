@@ -1,4 +1,4 @@
-import { ItemView, setIcon, type TFile } from 'obsidian';
+import { ItemView, Notice, setIcon, type EventRef, type TFile, type WorkspaceLeaf } from 'obsidian';
 import type { RadialTimelineView } from '../view/TimeLineView';
 import type { TimelineItem } from '../types';
 import { t } from '../i18n';
@@ -16,7 +16,8 @@ import { getOuterRingIndex, resolveSubplotColorFromGroup } from '../view/interac
 import { shouldHighlightMetadataTerm } from '../services/searchState';
 import { readPassages, type Passage } from '../services/searchHighlight';
 import { openSceneNote } from '../view/interactions/openSceneNote';
-import { companionPath } from '../timetable/readingPane';
+import { maybeHandleZeroDraftClick } from '../view/interactions/ZeroDraftHandler';
+import { visibleCompanion, exchangeCompanion } from '../timetable/readingPane';
 import { buildMissingWhenMessage } from '../SynopsisManager';
 import { selectSavedPulseBlocks, isOverdueAndIncomplete } from './SynopsisData';
 import { numericDateMatches, planetaryLineFor, sceneFields, type DetailField } from './sceneDetails';
@@ -60,6 +61,11 @@ export class SceneDetails {
     private narrative: string[] = [];
     private wheelRadius = 0;
     private revision = 0;
+    private toolbar?: HTMLButtonElement;
+    private swapButton?: HTMLButtonElement;
+    private watching?: { leaf: WorkspaceLeaf; event: EventRef };
+    private resume?: { file: TFile; state: Record<string, unknown> };
+    private swapping = false;
 
     constructor(private view: RadialTimelineView) {}
 
@@ -68,9 +74,35 @@ export class SceneDetails {
     }
 
     get target() {
-        if (this.pinned) return this.pinned;
-        if (!this.hoverPath || this.hovered?.getAttribute('data-item-type') !== 'Scene') return;
-        return this.view.app.vault.getFileByPath(this.hoverPath);
+        if (!this.hoverPath) return this.pinned;
+        if (this.hovered?.getAttribute('data-item-type') === 'Scene') {
+            return this.view.app.vault.getFileByPath(this.hoverPath);
+        }
+    }
+
+    addToolbarButton(wrapper: HTMLElement) {
+        this.toolbar = button(wrapper, 'panel-left-open', t('ui.sceneDetails.toolbar'), () => {
+            const { app, leaf } = this.view;
+            const editor = visibleCompanion(app, leaf);
+            const first = this.ordered()[0];
+            const file = this.pinned ?? (editor && this.isScene(editor.file) ? editor.file :
+                first && app.vault.getFileByPath(first));
+            if (!file) return;
+            app.workspace.setActiveLeaf(leaf, { focus: true });
+            this.toggle(file);
+        });
+        this.toolbar.addClass('ert-scene-details-toggle');
+        this.syncToolbar();
+    }
+
+    private syncToolbar() {
+        if (!this.toolbar) return;
+        this.toolbar.disabled = !this.root || (!this.pinned && !this.ordered().length);
+        this.toolbar.setAttribute('aria-pressed', String(!!this.pinned));
+    }
+
+    private isScene(file: TFile) {
+        return this.groups.get(file.path)?.some(group => group.getAttribute('data-item-type') === 'Scene');
     }
 
     mount(host: HTMLElement, svg: SVGSVGElement) {
@@ -95,6 +127,8 @@ export class SceneDetails {
         if (this.lastScene && !this.groups.has(this.lastScene.path)) this.lastScene = undefined;
         const resize = new ResizeObserver(() => this.layout());
         renderScope.registerEvent(app.workspace.on('active-leaf-change', () => this.mark()));
+        renderScope.registerEvent(app.workspace.on('file-open', () => this.mark()));
+        renderScope.registerEvent(app.workspace.on('layout-change', () => this.mark()));
         resize.observe(host);
         resize.observe(svg);
         renderScope.registerDomEvent(host.ownerDocument, 'keydown', input => {
@@ -105,9 +139,9 @@ export class SceneDetails {
             if (el.closest('input, textarea, select, [contenteditable=true], .modal, .menu, .prompt') ||
                 host.ownerDocument.querySelector('.menu, .modal, .prompt, .suggestion-container')) return;
             const inside = root.contains(el);
-            if (!host.contains(el) && el !== host.ownerDocument.body) return;
+            if (!host.contains(el) && !this.toolbar?.contains(el) && el !== host.ownerDocument.body) return;
             if (event.key === 'p' && this.target) this.toggle(this.target);
-            else if (inside && event.key === 'Escape' && this.pinned) this.toggle(this.pinned);
+            else if (event.key === 'Escape' && this.pinned) this.toggle(this.pinned);
             else if (inside && this.pinned && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
                 this.step(event.key === 'ArrowLeft' ? 'previous' : 'next');
             } else return;
@@ -130,8 +164,12 @@ export class SceneDetails {
             this.groups.clear();
             this.wheelRadius = 0;
             this.hoverPath = this.hovered = this.svg = this.body = this.root = undefined;
+            this.swapButton = undefined;
+            this.watchEditor();
+            this.syncToolbar();
             root.remove();
         });
+        this.syncToolbar();
         this.mark();
         this.refresh();
     }
@@ -139,9 +177,9 @@ export class SceneDetails {
     hover(group: Element, event?: MouseEvent) {
         if (group === this.hovered) return;
         this.hovered = group;
-        if (this.pinned) return;
         this.hoverPath = decodeURIComponent(group.getAttribute('data-path') || '');
         this.lastScene = this.target ?? undefined;
+        if (this.pinned) return;
         const bounds = this.svg?.getBoundingClientRect();
         if (bounds && event) this.right = event.clientX < bounds.left + bounds.width / 2;
         this.refresh();
@@ -156,7 +194,7 @@ export class SceneDetails {
 
     toggle(file: TFile) {
         if (this.pinned === file) { this.close(); return; }
-        if (!this.hoverPath) {
+        if (!this.pinned && !this.hoverPath) {
             const group = this.groups.get(file.path)?.[0];
             const angle = (Number(group?.getAttribute('data-start-angle')) + Number(group?.getAttribute('data-end-angle'))) / 2;
             this.right = Math.cos(angle) < 0;
@@ -173,6 +211,9 @@ export class SceneDetails {
     private close() {
         const group = this.pinned && this.groups.get(this.pinned.path)?.[0];
         this.pinned = undefined;
+        this.swapButton = undefined;
+        this.resume = undefined;
+        this.syncToolbar();
         this.onlyHits = false;
         this.leave();
         this.mark();
@@ -201,19 +242,68 @@ export class SceneDetails {
         this.changeScene();
     }
 
-    private changeScene() {
+    private changeScene(focus = true) {
+        this.syncToolbar();
         this.expanded.clear();
         this.scroll = 0;
         this.body = undefined;
         this.refresh();
-        this.root?.focus({ preventScroll: true });
+        if (focus) this.root?.focus({ preventScroll: true });
+    }
+
+    private watchEditor(leaf?: WorkspaceLeaf) {
+        if (leaf === this.watching?.leaf) return;
+        this.watching?.leaf.offref(this.watching.event);
+        this.watching = leaf ? { leaf, event: leaf.on('pinned-change', () => this.mark()) } : undefined;
+    }
+
+    private swapBlock(editor: ReturnType<typeof visibleCompanion>) {
+        if (!editor || !this.isScene(editor.file)) return t('ui.sceneDetails.noScene');
+        if (editor.file === this.pinned) return t('ui.sceneDetails.same');
+        if (editor.pinned) return t('ui.sceneDetails.protected');
+    }
+
+    private async swap() {
+        const { app, leaf, plugin } = this.view;
+        const reference = this.pinned;
+        const editor = visibleCompanion(app, leaf);
+        if (!reference || !editor || this.swapping || this.swapBlock(editor)) return;
+        const exchange = async () => {
+            if (!this.root || this.pinned !== reference || this.swapping || !this.isScene(editor.file)) return;
+            this.swapping = true;
+            this.mark();
+            try {
+                const resume = this.resume?.file === reference ? this.resume.state : undefined;
+                const previous = await exchangeCompanion(app, leaf, editor, reference, resume);
+                if (this.pinned !== reference) return;
+                if (!previous) { new Notice(t('ui.sceneDetails.swapFailed')); return; }
+                this.resume = previous;
+                this.pinned = previous.file;
+                this.changeScene(false);
+            } catch {
+                new Notice(t('ui.sceneDetails.swapFailed'));
+            } finally {
+                this.swapping = false;
+                this.mark();
+            }
+        };
+        if (!await maybeHandleZeroDraftClick({
+            app, file: reference, settings: plugin.settings, sceneTitle: reference.basename, onOverrideOpen: exchange
+        })) await exchange();
     }
 
     mark() {
         const svg = this.svg;
         if (!svg) return;
         svg.querySelectorAll('.ert-scene-companion').forEach(el => el.remove());
-        const editorPath = companionPath(this.view.leaf);
+        const editor = visibleCompanion(this.view.app, this.view.leaf);
+        const editorPath = editor?.file.path;
+        this.watchEditor(this.pinned ? editor?.leaf : undefined);
+        if (this.swapButton) {
+            const reason = this.swapBlock(editor);
+            this.swapButton.setAttribute('aria-disabled', String(!!reason || this.swapping));
+            setTooltip(this.swapButton, reason ?? t('ui.sceneDetails.swap'));
+        }
         if (editorPath) this.groups.get(editorPath)?.forEach(group => {
             const arc = group.querySelector('.rt-scene-path')?.getAttribute('d');
             if (!arc) return;
@@ -278,22 +368,28 @@ export class SceneDetails {
         button(bar, 'chevron-right', t('ui.sceneDetails.next'), () => this.step('next')).disabled = !nav.next;
         bar.createSpan({ cls: 'ert-reference-mode', text: t(this.view.currentMode === 'chronologue' ? 'ui.sceneDetails.chrono' : 'ui.sceneDetails.narrative') });
         bar.createSpan({ cls: 'ert-reference-position', text: nav.index >= 0 ? t('ui.sceneDetails.position', { index: nav.index + 1, total: nav.total }) : t('ui.sceneDetails.outside') });
-        if (search.active) {
-            const filter = button(bar, 'list-filter', t(this.onlyHits ? 'ui.sceneDetails.all' : 'ui.sceneDetails.matches'), () => {
-                this.onlyHits = !this.onlyHits;
-                this.refresh();
-            });
-            filter.setAttribute('aria-pressed', String(this.onlyHits));
-            filter.createSpan({ text: t(this.onlyHits ? 'ui.sceneDetails.matches' : 'ui.sceneDetails.all') });
-        }
-        button(bar, 'arrow-right-left', t('ui.sceneDetails.side'), () => {
+        const actions = bar.createDiv({ cls: 'ert-reference-actions' });
+        this.swapButton = button(actions, 'arrow-left-right', t('ui.sceneDetails.swap'), () => { void this.swap(); });
+        this.swapButton.addClass('ert-reference-swap');
+        const move = button(actions, this.right ? 'panel-left' : 'panel-right', t(this.right ? 'ui.sceneDetails.left' : 'ui.sceneDetails.right'), () => {
             this.right = !this.right;
             root.classList.toggle('is-right', this.right);
+            setIcon(move, this.right ? 'panel-left' : 'panel-right');
+            const label = t(this.right ? 'ui.sceneDetails.left' : 'ui.sceneDetails.right');
+            setAccessibleLabel(move, label);
+            setTooltip(move, label);
         });
-        button(bar, 'pin', t('ui.sceneDetails.unpin'), () => this.close()).addClass('ert-reference-unpin');
+        button(actions, 'x', t('ui.sceneDetails.close'), () => this.close());
         if (!search.active) return;
-        const chip = root.createDiv({ cls: 'ert-reference-query' });
-        const edit = button(chip, 'list-filter', t('ui.sceneDetails.edit'), () => this.view.focusTimelineSearchInput());
+        const row = root.createDiv({ cls: 'ert-reference-search' });
+        const filter = button(row, 'list-filter', t(this.onlyHits ? 'ui.sceneDetails.all' : 'ui.sceneDetails.matches'), () => {
+            this.onlyHits = !this.onlyHits;
+            this.refresh();
+        });
+        filter.setAttribute('aria-pressed', String(this.onlyHits));
+        filter.createSpan({ text: t(this.onlyHits ? 'ui.sceneDetails.matches' : 'ui.sceneDetails.all') });
+        const chip = row.createDiv({ cls: 'ert-reference-query' });
+        const edit = button(chip, 'search', t('ui.sceneDetails.edit'), () => this.view.focusTimelineSearchInput());
         const count = this.ordered().filter(path => search.hits.has(path)).length;
         edit.createSpan({ text: search.term });
         edit.createSpan({ text: count === 1 ? t('ui.sceneDetails.single') : t('ui.sceneDetails.count', { count }) });
@@ -351,6 +447,8 @@ export class SceneDetails {
                 const title = line.createEl('button', { cls: 'ert-reference-title', type: 'button' });
                 title.onclick = event => { void openSceneNote(this.view, file, root, event); };
                 highlight(title, text, terms);
+                setIcon(title.createSpan({ cls: 'ert-reference-open' }), 'arrow-up-right');
+                setTooltip(title, t('ui.sceneDetails.open'));
                 return;
             }
             if (id.startsWith('custom:') || id === 'character') {

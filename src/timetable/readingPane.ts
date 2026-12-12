@@ -68,14 +68,14 @@ export async function openInReadingPane(
     app: App,
     file: TFile,
     tableLeaf: WorkspaceLeaf,
-    options: { evt?: MouseEvent; highlight?: OpenMatchHighlight } = {},
+    options: { evt?: MouseEvent; highlight?: OpenMatchHighlight; separate?: boolean } = {},
 ): Promise<void> {
     const state: OpenViewState = options.highlight ? { active: true, eState: { match: options.highlight } } : { active: true };
     const root = tableLeaf.getRoot();
     const notes = [...app.workspace.getLeavesOfType('markdown'), ...app.workspace.getLeavesOfType('empty')]
         .filter(leaf => leaf.getRoot() === root);
     const showing = notes.find(leaf => leaf.view instanceof MarkdownView && leaf.view.file?.path === file.path);
-    if (showing) {
+    if (showing && !options.separate) {
         // SAFE: openFile used to carry search-highlight state that openLinkText cannot pass to an already-open leaf
         if (options.highlight) await showing.openFile(file, state);
         await app.workspace.revealLeaf(showing);
@@ -89,7 +89,7 @@ export async function openInReadingPane(
         await app.workspace.createLeafBySplit(tableLeaf, 'horizontal').openFile(file, state); // SAFE: openFile used to start the reading pane below the Timetable, never over it
         return;
     }
-    if ((options.evt && Keymap.isModEvent(options.evt)) || pane.getViewState().pinned) {
+    if (options.separate || (options.evt && Keymap.isModEvent(options.evt)) || pane.getViewState().pinned) {
         // A new tab in the pane's group, not the table's (the active group when a row is clicked).
         app.workspace.setActiveLeaf(pane, { focus: false });
         await app.workspace.getLeaf('tab').openFile(file, state); // SAFE: openFile used for a new tab in the reading pane
@@ -114,20 +114,59 @@ export function adjacentPaneIndex(wheel: PaneBox, boxes: PaneBox[]): number {
     return best;
 }
 
-export function companionPath(wheel: WorkspaceLeaf): string | undefined {
+function ownedCompanion(wheel: WorkspaceLeaf): WorkspaceLeaf | undefined {
     const companion = companions.get(wheel);
     if (companion && companion.leaf.view instanceof MarkdownView && companion.leaf.view.file === companion.file &&
-        companion.leaf.view.containerEl.isConnected && !companion.leaf.getViewState().pinned) return companion.file.path;
+        companion.leaf.view.containerEl.isConnected && !companion.leaf.getViewState().pinned) return companion.leaf;
     companions.delete(wheel);
     return undefined;
 }
 
-async function openBeside(app: App, wheel: WorkspaceLeaf, file: TFile, separate: boolean, highlight?: OpenMatchHighlight) {
+function nearbyNotes(app: App, wheel: WorkspaceLeaf) {
     const ws = app.workspace;
-    const notes = [...ws.getLeavesOfType('markdown'), ...ws.getLeavesOfType('empty')].filter(leaf =>
+    return [...ws.getLeavesOfType('markdown'), ...ws.getLeavesOfType('empty')].filter(leaf =>
         leaf.getRoot() === wheel.getRoot() && leaf.parent !== wheel.parent &&
         leaf.view.containerEl.ownerDocument === wheel.view.containerEl.ownerDocument);
-    const box = (leaf: WorkspaceLeaf) => leaf.view.containerEl.getBoundingClientRect();
+}
+
+const box = (leaf: WorkspaceLeaf) => leaf.view.containerEl.getBoundingClientRect();
+
+/** The visible tab is the reference for the toolbar and Swap, even when
+ * the author has switched away from a tab the timeline opened earlier. */
+export function visibleCompanion(app: App, wheel: WorkspaceLeaf) {
+    const notes = nearbyNotes(app, wheel);
+    if (!notes.length) return;
+    const table = showingTimetableLeaf(app, wheel.view.containerEl.ownerDocument);
+    const assigned = companions.get(wheel)?.leaf;
+    const activeInGroup = assigned && notes.find(leaf => leaf.parent === assigned.parent && box(leaf).width > 0);
+    const leaf = table ? notes[pickStackedPane(box(table), notes.map(box))]
+        : activeInGroup ?? notes[adjacentPaneIndex(box(wheel), notes.map(box))];
+    if (leaf?.view instanceof MarkdownView && leaf.view.file) {
+        return { leaf, file: leaf.view.file, pinned: !!leaf.getViewState().pinned };
+    }
+}
+
+/** Only replace the specific editor the user saw when invoking Swap. */
+export async function exchangeCompanion(
+    app: App, wheel: WorkspaceLeaf, expected: { leaf: WorkspaceLeaf; file: TFile },
+    reference: TFile, resume?: Record<string, unknown>
+) {
+    const target = visibleCompanion(app, wheel);
+    if (!target || target.pinned || target.leaf !== expected.leaf || target.file !== expected.file ||
+        target.file === reference) return;
+    const { leaf, file } = target;
+    const state = leaf.view.getEphemeralState();
+    const owned = ownedCompanion(wheel) === leaf;
+    await leaf.openFile(reference, { active: true, eState: resume }); // SAFE: explicit swap with the verified unpinned editor.
+    if (leaf.view instanceof MarkdownView && leaf.view.file === reference) {
+        if (owned) companions.set(wheel, { leaf, file: reference });
+        return { file, state };
+    }
+}
+
+async function openBeside(app: App, wheel: WorkspaceLeaf, file: TFile, separate: boolean, highlight?: OpenMatchHighlight) {
+    const ws = app.workspace;
+    const notes = nearbyNotes(app, wheel);
     const state: OpenViewState = highlight ? { active: true, eState: { match: highlight } } : { active: true };
     const existing = !separate && notes.find(leaf => leaf.getViewState().state?.file === file.path);
     if (existing) {
@@ -140,7 +179,7 @@ async function openBeside(app: App, wheel: WorkspaceLeaf, file: TFile, separate:
         }
         return;
     }
-    const assigned = companionPath(wheel) && companions.get(wheel)?.leaf;
+    const assigned = ownedCompanion(wheel);
     const usable = assigned && notes.includes(assigned) ? assigned : undefined;
     const pane = usable ?? notes[adjacentPaneIndex(box(wheel), notes.map(box))];
     let destination: WorkspaceLeaf;
@@ -175,8 +214,9 @@ export async function openFromWheel(
     sceneWheel?: WorkspaceLeaf,
 ): Promise<void> {
     const tableLeaf = showingTimetableLeaf(app, from.ownerDocument);
-    if (tableLeaf) await openInReadingPane(app, file, tableLeaf, { evt, highlight });
-    else if (sceneWheel) await openBeside(app, sceneWheel, file, !!evt && !!Keymap.isModEvent(evt), highlight);
+    const separate = !!sceneWheel && !!evt && !!Keymap.isModEvent(evt);
+    if (tableLeaf) await openInReadingPane(app, file, tableLeaf, { evt, highlight, separate });
+    else if (sceneWheel) await openBeside(app, sceneWheel, file, separate, highlight);
     else return openOrRevealFile(app, file, false, highlight);
     if (highlight) await revealHighlight(app, file, highlight);
 }

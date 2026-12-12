@@ -7192,7 +7192,10 @@ export const en = {
         },
         sceneDetails: {
             pin: 'Pin scene details', unpin: 'Unpin scene details', toggle: 'Toggle pinned scene details',
-            previous: 'Previous scene', next: 'Next scene', side: 'Move to other side', open: 'Open scene',
+            previous: 'Previous scene', next: 'Next scene', open: 'Open scene',
+            toolbar: 'Scene details', close: 'Close scene details', left: 'Move to left', right: 'Move to right',
+            swap: 'Swap with editor', same: 'Same scene is open', noScene: 'Open another scene beside the timeline to swap',
+            protected: 'Unpin the editor tab to swap', swapFailed: 'Could not swap scenes. The reference is unchanged.',
             narrative: 'Narrative', chrono: 'Chronologue', position: '{{index}} of {{total}}', outside: 'Outside results',
             matches: 'Matches only', all: 'All scenes', edit: 'Edit search', clear: 'Clear search',
             count: '{{count}} scenes', single: '1 scene', more: '+{{count}} more', hint: 'Pin with P or right-click',

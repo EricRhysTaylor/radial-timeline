@@ -841,6 +841,8 @@ export class RadialTimelineView extends ItemView {
             setIcon(subplotKeyBtn, 'layers');
             deskLampBtn.parentElement?.insertBefore(subplotKeyBtn, deskLampBtn.nextSibling);
             this.subplotKeyTriggerEl = subplotKeyBtn;
+            // Keep the toggle reachable even when a split clips the right tools.
+            this.sceneDetails.addToolbarButton(subplotKeyBtn.parentElement ?? wrapper);
 
             // Center mode navigation — compact text buttons that replace the
             // removed view title. The canonical switch stays in ModeManager;

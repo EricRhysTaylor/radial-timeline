@@ -1,4 +1,4 @@
-import { Notice, type TFile } from 'obsidian';
+import { Keymap, Notice, type TFile } from 'obsidian';
 import type { RadialTimelineView } from '../TimeLineView';
 import { t } from '../../i18n';
 import { buildSearchHighlight, type Passage } from '../../services/searchHighlight';
@@ -16,7 +16,9 @@ export async function openSceneNote(
         const highlight = await buildSearchHighlight(app, file, plugin.searchState, selected);
         if (current && !current()) return;
         if (selected && !highlight) { new Notice(t('ui.sceneDetails.stale')); return; }
-        await openFromWheel(app, file, from, highlight, event, isScene ? view.sceneEditorSource : undefined);
+        // A modifier explicitly requests another tab, even with Current tab selected.
+        const destination = isScene && Keymap.isModEvent(event) ? view.leaf : view.sceneEditorSource;
+        await openFromWheel(app, file, from, highlight, event, isScene ? destination : undefined);
     };
     if (await maybeHandleZeroDraftClick({
         app, file, settings: plugin.settings, sceneTitle: file.basename, onOverrideOpen: open

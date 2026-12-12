@@ -2206,6 +2206,7 @@
 
 /* Fixed-size icons never shrink; only the search field and book selector
    give up width on a tight bar. */
+.ert-scene-details-toggle.clickable-icon,
 .ert-timeline-title-action.clickable-icon,
 .ert-timeline-title-menu.clickable-icon {
   flex: 0 0 auto;
@@ -2218,15 +2219,22 @@
   color: var(--text-muted);
 }
 
+.ert-scene-details-toggle.clickable-icon svg,
 .ert-timeline-title-action.clickable-icon svg,
 .ert-timeline-title-menu.clickable-icon svg {
   width: 14px;
   height: 14px;
 }
 
+.ert-scene-details-toggle.clickable-icon:hover,
 .ert-timeline-title-action.clickable-icon:hover,
 .ert-timeline-title-menu.clickable-icon:hover {
   color: var(--text-normal);
+}
+
+.ert-scene-details-toggle.clickable-icon[aria-pressed=true] {
+  color: var(--text-accent);
+  background-color: var(--background-modifier-hover);
 }
 
 .ert-timeline-legend__trigger.clickable-icon {

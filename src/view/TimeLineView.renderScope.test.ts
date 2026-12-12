@@ -1,7 +1,7 @@
 import { CHRONOLOGUE_MODE } from '../modes/definitions/ChronologueMode';
 import { NARRATIVE_MODE } from '../modes/definitions/AllScenesMode';
 import { describe, expect, it, vi } from 'vitest';
-import { Component } from 'obsidian';
+import { Component, type TFile } from 'obsidian';
 import { RadialTimelineView } from './TimeLineView';
 import type RadialTimelinePlugin from '../main';
 
@@ -171,7 +171,7 @@ it('remounts one scene panel and one scoped keyboard handler across redraws', ()
         disconnect = disconnect;
     });
     const svg = { querySelectorAll: () => [], classList: { toggle: vi.fn() } };
-    Object.assign(view.app, { vault: { on: vi.fn() }, workspace: { on: vi.fn() } });
+    Object.assign(view.app, { vault: { on: vi.fn() }, workspace: { on: vi.fn(), getLeavesOfType: () => [] } });
     Object.assign(view.plugin, { searchState: { active: false } });
     try {
         for (let render = 0; render < 3; render++) {
@@ -190,4 +190,28 @@ it('remounts one scene panel and one scoped keyboard handler across redraws', ()
         vi.unstubAllGlobals();
         other.unload();
     }
+});
+
+it('targets the hovered wedge while keeping the reference unchanged until P is pressed', () => {
+    const view = makeView();
+    const first = { path: 'first.md' } as TFile;
+    const second = { path: 'second.md' } as TFile;
+    Object.assign(view.app, { vault: { getFileByPath: () => second } });
+    const details = view.sceneDetails;
+    details.pinned = first;
+    const group = (type: string) => ({
+        getAttribute: (name: string) => name === 'data-path' ? second.path : type
+    }) as Element;
+    details.hover(group('Scene'));
+    expect(details.target).toBe(second);
+    expect(details.pinned).toBe(first);
+    details.hover(group('Beat'));
+    expect(details.target).toBeUndefined();
+    details.leave();
+    expect(details.target).toBe(first);
+    details.toggle(second);
+    expect(details.pinned).toBe(second);
+    details.toggle(second);
+    expect(details.pinned).toBeUndefined();
+    view.unload();
 });

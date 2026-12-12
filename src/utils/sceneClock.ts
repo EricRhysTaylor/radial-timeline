@@ -144,6 +144,35 @@ export function readSceneTime(whenText: string, choice: ZoneChoice, home: StoryZ
 }
 
 /**
+ * True when a scene's time has a home clock to compare it with: it is read away
+ * from home, in a book that has a Home time zone. A book with no Home time zone
+ * has no home clock to show (Eric, 2026-12-11: "local only").
+ */
+export function showsHomeClock(clock: Pick<ZoneReading, 'away' | 'home'> | undefined): boolean {
+    return !!clock?.away && clock.home.kind !== 'floating';
+}
+
+/**
+ * The time to show for a scene. In a book with no Home time zone a scene with a
+ * Time zone shows its own clock; otherwise it is `when`, the home clock. Order and
+ * the Chronologue's spacing stay on `when` and the real moment.
+ */
+export function shownSceneWhen(scene: { when?: Date; clock?: SceneClock }): Date | undefined {
+    const clock = scene.clock;
+    return clock?.away && !showsHomeClock(clock) ? clock.local : scene.when;
+}
+
+/** A time on the Chronologue's clock, as a scene with this clock shows it: its own clock in a book with no home. */
+export function shownPlacementDate(date: Date, clock: ZoneReading | undefined): Date {
+    return clock?.away && !showsHomeClock(clock) ? homeDateToSceneWhen(date, clock) : date;
+}
+
+/** A time the author typed on the clock `shownPlacementDate` shows, back on the Chronologue's clock. */
+export function placementDateFromShown(date: Date, clock: ZoneReading | undefined): Date {
+    return clock?.away && !showsHomeClock(clock) ? sceneWhenToHomeDate(date, clock) : date;
+}
+
+/**
  * A time on the home clock (where the Chronologue places scenes) as the When a
  * scene writes: the same moment on the scene's own clock. A scene at home writes it as it is.
  */

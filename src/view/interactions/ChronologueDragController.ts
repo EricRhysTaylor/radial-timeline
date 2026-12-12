@@ -20,7 +20,7 @@ import type RadialTimelinePlugin from '../../main';
 import type { TimelineItem } from '../../types';
 import { buildChronologueSceneSequence } from '../../utils/sceneHelpers';
 import { formatWhenForYaml, parseDuration } from '../../utils/date';
-import { homeDateToSceneWhen } from '../../utils/sceneClock';
+import { homeDateToSceneWhen, shownPlacementDate, type ZoneReading } from '../../utils/sceneClock';
 import { writeFrontmatterUpdates } from '../../timelineRepair/frontmatterWriter';
 import {
     ChronologuePlacementModal,
@@ -349,7 +349,7 @@ export class ChronologueDragController {
 
         const draggedDurationMs = parseDuration(draggedScene.Duration);
         const currentWhen = draggedScene.when instanceof Date ? draggedScene.when : null; // SAFE: an undated scene simply gets no keep-the-time candidate
-        const placementOptions = this.buildOptions(resolution, sequence, sourcePath, currentWhen, draggedDurationMs);
+        const placementOptions = this.buildOptions(resolution, sequence, sourcePath, currentWhen, draggedDurationMs, draggedScene.readsOn);
         if (placementOptions.length === 0) {
             new Notice(t('ui.chronologueDragController.noRoom'), 6000);
             this.reset();
@@ -365,9 +365,11 @@ export class ChronologueDragController {
             draggedDurationMs,
             undatedFollowers: followers.map(follower => ({
                 title: describeScene(follower.scene),
-                keepWhen: follower.keepWhen?.storedWhen ?? null // SAFE: null tells the modal this scene cannot be kept in place
+                // Shown on the follower's own clock in a book with no home (Eric, 2026-12-11: "local only").
+                keepWhen: follower.keepWhen ? formatWhenForYaml(shownPlacementDate(follower.keepWhen.when, follower.scene.readsOn)) : null
             })),
-            accent: this.modalAccent ?? this.accentColor // SAFE: publish-stage colour is the documented accent when a scene has no subplot colour
+            accent: this.modalAccent ?? this.accentColor, // SAFE: publish-stage colour is the documented accent when a scene has no subplot colour
+            sceneClock: draggedScene.readsOn,
         });
 
         const placement = await modal.waitForPlacement();
@@ -463,7 +465,8 @@ export class ChronologueDragController {
         sequence: TimelineItem[],
         sourcePath: string,
         currentWhen: Date | null,
-        draggedDurationMs: number | null
+        draggedDurationMs: number | null,
+        sceneClock: ZoneReading | undefined
     ): PlacementOption[] {
         const toOption = (
             id: PlacementOption['id'],
@@ -475,7 +478,7 @@ export class ChronologueDragController {
                 id,
                 label,
                 interval: candidate.interval,
-                candidates: generateCandidates(candidate.interval, currentWhen, draggedDurationMs)
+                candidates: generateCandidates(candidate.interval, currentWhen, draggedDurationMs, sceneClock)
             };
         };
 

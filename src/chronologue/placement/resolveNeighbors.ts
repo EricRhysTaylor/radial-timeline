@@ -12,6 +12,7 @@
  */
 
 import { parseDuration } from '../../utils/date';
+import { shownSceneWhen, type SceneClock } from '../../utils/sceneClock';
 import type { PlacementInterval, PlacementNeighbor, SeamChoice } from './types';
 
 /** Minimal shape the resolver needs — a TimelineItem satisfies it. */
@@ -21,6 +22,7 @@ export interface PlacementSceneInput {
     when?: Date;
     whenHasClock?: boolean;
     Duration?: string;
+    clock?: SceneClock;
 }
 
 export type NeighborResolution =
@@ -122,10 +124,12 @@ function buildInterval(
 
 function toNeighbor(scene: PlacementSceneInput): PlacementNeighbor | null {
     if (!(scene.when instanceof Date) || Number.isNaN(scene.when.getTime())) return null;
+    const shown = shownSceneWhen(scene);
     return {
         path: scene.path ?? '', // SAFE: identity is only used for display here; the interval is numeric
         title: describeScene(scene),
         when: scene.when,
+        ...(shown && shown !== scene.when ? { shownWhen: shown } : {}),
         whenHasClock: scene.whenHasClock,
         durationMs: parseDuration(scene.Duration)
     };

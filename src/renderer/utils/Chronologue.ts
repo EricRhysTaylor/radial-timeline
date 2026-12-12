@@ -19,6 +19,7 @@ import { outerLabelArc } from '../components/Months';
 import { BACKDROP_RING_HEIGHT, CHRONOLOGUE_BOUNDARY_LINE_SPACING } from '../layout/LayoutConstants';
 import { whenTextNamesDay } from '../../utils/whenFormat';
 import { splitWhenEra } from '../../utils/date';
+import { showsHomeClock } from '../../utils/sceneClock';
 import { contextualChronologueLabels } from '../../chronologue/chronologueLabelText';
 import {
     renderBackdropMicroRings,
@@ -108,9 +109,10 @@ export function buildChronologueOuterLabels(
     const sceneAngularSize = compressed ? undefined : positions.get(0)?.angularSize ?? 0; // SAFE: with no first scene there is no width to draw
 
     // The Local clock labels a scene away from home with its own clock; order stays the real moment.
+    // A book with no Home time zone has only local clocks.
     const localClock = plugin.settings.chronologueClock === 'local';
     const datedScenes = sortedScenes.map(scene => {
-        const clocked = localClock && scene.clock?.away ? { ...scene, when: scene.clock.local } : scene;
+        const clocked = scene.clock?.away && (localClock || !showsHomeClock(scene.clock)) ? { ...scene, when: scene.clock.local } : scene;
         const raw = scene.rawFrontmatter?.When;
         if (typeof raw !== 'string' && typeof raw !== 'number') return clocked;
         const text = String(raw);
@@ -130,7 +132,7 @@ export function buildChronologueOuterLabels(
         precision: tick.precision,
         labelKind: tick.labelKind,
         boundaryAtSeam: (!compressed || compressed.undatedCount === 0) && !!(tick.isFirst || tick.isLast),
-        away: tick.sceneIndex !== undefined && !!sortedScenes[tick.sceneIndex]?.clock?.away
+        away: tick.sceneIndex !== undefined && showsHomeClock(sortedScenes[tick.sceneIndex]?.clock)
     }));
     // Reference dates live on their overlay tooltip and Timetable subrow.
     stopChronoLabels();

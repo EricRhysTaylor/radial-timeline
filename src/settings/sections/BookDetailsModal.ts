@@ -91,7 +91,7 @@ class BookDetailsModal extends Modal {
         };
 
         // The clock the book's scenes are read on, unless a scene or its Place note says otherwise.
-        new ObsidianSetting(form)
+        const homeSetting = new ObsidianSetting(form)
             .setName(t('ui.generalSection.homeTimeZoneName'))
             .setDesc(t('ui.generalSection.homeTimeZoneDesc'))
             .addText(text => {
@@ -101,6 +101,9 @@ class BookDetailsModal extends Modal {
                 text.onChange(value => { homeTimeZone = value; });
                 new ZonePlaceSuggest(this.app, text.inputEl, [], place => { homeTimeZone = zoneName(place.zone) ?? ''; }, place => zoneName(place.zone) ?? place.name);
             });
+        if (!this.book.homeTimeZone) {
+            this.suggestHomeZone(homeSetting.descEl).catch(error => console.error('[Radial Timeline] Book details: could not read the book\'s scenes for the home zone suggestion', error));
+        }
 
         addText(t('ui.generalSection.genreName'), t('ui.generalSection.genreDesc'), genre, value => { genre = value; });
         addText(t('ui.generalSection.projectStageName'), t('ui.generalSection.projectStageDesc'), projectStage, value => { projectStage = value; });
@@ -130,6 +133,21 @@ class BookDetailsModal extends Modal {
         };
         new ButtonComponent(actions).setButtonText(t('common.save')).setCta().onClick(() => { void save(); });
         new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => this.close());
+    }
+
+    /**
+     * A book with no Home time zone shows each scene on its own clock. Once a
+     * scene has a Time zone (its own or its Place note's), say a home zone would
+     * let the author compare its times with home.
+     */
+    private async suggestHomeZone(descEl: HTMLElement): Promise<void> {
+        // An empty folder would read the whole vault, other books included.
+        if (!this.book.sourceFolder) return;
+        const items = await this.plugin.getSceneData({ sourcePath: this.book.sourceFolder });
+        if (!this.contentEl.isConnected) return;
+        // readsOn is set with or without a When, so a zoned scene not yet dated counts.
+        if (!items.some(item => item.itemType === 'Scene' && item.readsOn?.away)) return;
+        descEl.createDiv({ cls: 'ert-book-details__zone-suggest', text: t('ui.generalSection.homeTimeZoneSuggest') });
     }
 
     onClose() {

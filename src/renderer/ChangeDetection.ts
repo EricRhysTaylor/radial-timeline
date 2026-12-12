@@ -142,7 +142,8 @@ export function createSnapshot(
                 s.when instanceof Date ? s.when.getTime() : (s.when || ''),
                 // The real moment orders the Chronologue; the scene's own clock is its Local clock label.
                 typeof s.moment === 'number' ? String(s.moment) : '',
-                s.clock ? `${s.clock.away ? 'away' : 'home'}:${s.clock.local.getTime()}` : '',
+                // Whether the book has a home decides which clock the labels show ("local only" without one).
+                s.clock ? `${s.clock.away ? 'away' : 'home'}:${s.clock.home.kind}:${s.clock.local.getTime()}` : '',
                 s.timeZoneProblem ? s.timeZoneProblem.text : '',
                 s.Duration || '',
                 // Runtime drives the Narrative runtime view

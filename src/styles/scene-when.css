@@ -171,3 +171,9 @@
 .ert-ui.ert-modal--book-details input[type="text"].ert-book-details__zone {
   width: 100%;
 }
+
+/* Shown when the book has scenes with a Time zone but no home: a suggestion, in the text colour. */
+.ert-ui.ert-modal--book-details .ert-book-details__zone-suggest {
+  margin-top: var(--size-4-1);
+  color: var(--text-normal);
+}

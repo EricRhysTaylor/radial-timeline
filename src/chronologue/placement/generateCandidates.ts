@@ -13,6 +13,7 @@
 import { validatePlacement } from './validatePlacement';
 import type { PlacementCandidate, PlacementInterval } from './types';
 import { t } from '../../i18n';
+import { placementDateFromShown, shownPlacementDate, type ZoneReading } from '../../utils/sceneClock';
 
 /**
  * Build the candidate list for a drop interval.
@@ -20,14 +21,16 @@ import { t } from '../../i18n';
  * @param interval - The open interval the drop must land strictly inside.
  * @param currentWhen - The dragged scene's existing When, or null when it has none.
  * @param draggedDurationMs - The dragged scene's parsed `Duration`, or null.
+ * @param sceneClock - The dragged scene's clock. In a book with no home, "same time" is kept on it.
  */
 export function generateCandidates(
     interval: PlacementInterval,
     currentWhen: Date | null,
-    draggedDurationMs: number | null
+    draggedDurationMs: number | null,
+    sceneClock?: ZoneReading
 ): PlacementCandidate[] {
     const proposals = [
-        ...keepTimeAdvanceDay(interval, currentWhen),
+        ...keepTimeAdvanceDay(interval, currentWhen, sceneClock),
         midpoint(interval)
     ];
 
@@ -60,13 +63,16 @@ interface CandidateProposal {
 /**
  * Keep the scene's own time of day and move it to the first day that falls
  * inside the interval — the "it still happens at dawn, just a day later" edit.
+ * The time of day and the day are those the author sees (`shownPlacementDate`):
+ * in a book with no home, a Rome scene keeps its Rome time.
  */
-function keepTimeAdvanceDay(interval: PlacementInterval, currentWhen: Date | null): CandidateProposal[] {
+function keepTimeAdvanceDay(interval: PlacementInterval, currentWhen: Date | null, sceneClock?: ZoneReading): CandidateProposal[] {
     if (!currentWhen) return [];
 
-    const hours = currentWhen.getHours();
-    const minutes = currentWhen.getMinutes();
-    const lower = new Date(interval.lowerMs);
+    const shownWhen = shownPlacementDate(currentWhen, sceneClock);
+    const hours = shownWhen.getHours();
+    const minutes = shownWhen.getMinutes();
+    const lower = shownPlacementDate(new Date(interval.lowerMs), sceneClock);
 
     // At most two tries: that time on the lower bound's day, else the next day.
     for (let dayOffset = 0; dayOffset <= 1; dayOffset += 1) {
@@ -74,12 +80,13 @@ function keepTimeAdvanceDay(interval: PlacementInterval, currentWhen: Date | nul
         const attempt = new Date(lower.getTime());
         attempt.setDate(lower.getDate() + dayOffset);
         attempt.setHours(hours, minutes, 0, 0);
-        const attemptMs = attempt.getTime();
+        const when = placementDateFromShown(attempt, sceneClock);
+        const attemptMs = when.getTime();
         if (attemptMs > interval.lowerMs && attemptMs < interval.upperMs) {
             return [{
                 id: 'keep-time',
                 label: describeKeepTime(lower, attempt),
-                when: attempt
+                when
             }];
         }
     }

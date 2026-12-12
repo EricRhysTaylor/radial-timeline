@@ -15,6 +15,8 @@ export interface PlacementNeighbor {
     path: string;
     title: string;
     when: Date;
+    /** The time the scene shows (`shownSceneWhen`) when that is not `when`: its own clock in a book with no home. */
+    shownWhen?: Date;
     /** Whether the author supplied a time, rather than a date alone. */
     whenHasClock?: boolean;
     /** Parsed `Duration` in milliseconds; null when the scene declares none. */

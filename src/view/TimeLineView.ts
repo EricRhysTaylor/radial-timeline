@@ -7,6 +7,7 @@ import { registerNoteDropCapture } from '../timetable/NoteDropCapture';
 import { getMainPlotName } from '../utils/mainPlot';
 import { membershipOfRing } from './interactions/subplotRings';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
+import { showsHomeClock } from '../utils/sceneClock';
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
@@ -1065,14 +1066,15 @@ export class RadialTimelineView extends ItemView {
     }
 
     /**
-     * Show the Home clock / Local clock switch only when it changes something: a
-     * scene in the timeline is read on a clock other than its book's home clock.
+     * Show the TZ switch (Home / Local) only when it changes something: the book
+     * has a Home time zone and a scene in the timeline is read on another clock.
      */
     private syncClockToggle(): void {
         const el = this.chronologueClockEl;
         const btns = this.chronologueClockBtns;
         if (!el || !btns) return;
-        el.hidden = !this.sceneData.some(scene => scene.clock?.away);
+        // A book with no Home time zone shows each scene's own clock only: there is no home to switch to.
+        el.hidden = !this.sceneData.some(scene => showsHomeClock(scene.clock));
         const local = (this.plugin.settings.chronologueClock ?? 'home') === 'local'; // SAFE: no choice saved means the home clock
         btns.home.classList.toggle('is-active', !local);
         btns.home.setAttribute('aria-pressed', String(!local));

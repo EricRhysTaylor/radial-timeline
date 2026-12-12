@@ -4573,6 +4573,7 @@ export const en = {
             homeTimeZoneName: 'Home time zone',
             homeTimeZoneDesc: 'The clock this book’s scenes are read on, unless a scene’s Time zone or its Place note says otherwise. Leave it empty to read every When as written.',
             homeTimeZonePlaceholder: 'America/Chicago',
+            homeTimeZoneSuggest: 'Some scenes in this book have a Time zone. Set a home time zone to compare their times with home.',
             homeTimeZoneUnknown: '“{{zone}}” is not a time zone Radial Timeline knows. Pick one from the list, like America/Chicago.',
             genreName: 'Genre',
             genreDesc: 'Optional grouping such as sci-fi, romance, mystery, or memoir.',
@@ -7739,6 +7740,7 @@ export const en = {
         },
         sceneClock: {
             awayWhen: '{{local}} in {{place}} · {{home}} at home',
+            localWhen: '{{local}} in {{place}}',
             unknownSceneZone: 'Time zone “{{zone}}” is not a zone name · shown in narrative order. Use a name like America/Chicago.',
             unknownPlaceZone: 'The Place note {{place}} has Time zone “{{zone}}”, which is not a zone name · shown in narrative order. Use a name like Europe/London.',
             unknownHomeZone: 'The book’s Home time zone “{{zone}}” is not a zone name. Pick one in the book’s details.',

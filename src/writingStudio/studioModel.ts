@@ -20,6 +20,13 @@ import { getMainPlotName } from '../utils/mainPlot';
 import { extractPrefixToken } from '../utils/prefixOrder';
 import { buildTimelineChapterResolverItems, PROPERTY_CHAPTER_CONTEXT, resolveChapters, type ChapterContext } from '../utils/timelineChapters';
 import { isBeatNote, sortScenes } from '../utils/sceneHelpers';
+import { shownSceneWhen } from '../utils/sceneClock';
+
+/** A scene's time as the studio shows it, or null when it has none. */
+function shownWhenOf(item: TimelineItem): Date | null {
+    const when = shownSceneWhen(item);
+    return when instanceof Date && !Number.isNaN(when.getTime()) ? when : null;
+}
 
 export interface StudioScene {
     /** Position in manuscript order, from 0. */
@@ -35,6 +42,7 @@ export interface StudioScene {
     /** Every subplot the scene is on, its primary subplot first. */
     subplots: string[];
     synopsis: string | null;
+    /** The time shown for the scene (`shownSceneWhen`): for display, never for order. */
     when: Date | null;
     status: string | null;
     stage: string | null;
@@ -147,7 +155,7 @@ export function buildStudioBook(items: TimelineItem[], context: ChapterContext =
             act: actOf(item),
             subplots: [primary, ...subplots.filter(subplot => subplot !== primary)],
             synopsis: firstString(item.synopsis),
-            when: item.when instanceof Date && !Number.isNaN(item.when.getTime()) ? item.when : null,
+            when: shownWhenOf(item),
             status: firstString(item.status),
             stage: firstString(item['Publish Stage']),
             chapter: resolution.chapterOf.get(path) ?? null,

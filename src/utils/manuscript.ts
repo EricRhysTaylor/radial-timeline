@@ -23,6 +23,7 @@ import {
 } from './bookPagesResolver';
 import { getMainPlotName } from './mainPlot';
 import { formatStoryDate } from './date';
+import { shownSceneWhen } from './sceneClock';
 import { buildWordSceneHeading, buildWordSceneMarker, buildWordTitlePage, hasStoryChapters, isFramingChapterTitle } from './wordManuscriptBlocks';
 import { t } from '../i18n';
 
@@ -751,7 +752,9 @@ export async function getSceneFilesByOrder(
     if (!(file instanceof TFile)) continue;
     files.push(file);
     titles.push(file.basename);
-    whenDates.push(scene.when ? formatExportWhen(scene.when) : null);
+    // The time shown for the scene: its own clock in a book with no home (Eric, 2026-12-11: "local only").
+    const shownWhen = shownSceneWhen(scene);
+    whenDates.push(shownWhen ? formatExportWhen(shownWhen) : null);
     acts.push(parseActNumber(scene.actNumber ?? scene.act));
     const numStr = getScenePrefixNumber(scene.title, scene.number);
     sceneNumbers.push(numStr ? parseInt(numStr, 10) || 0 : 0);

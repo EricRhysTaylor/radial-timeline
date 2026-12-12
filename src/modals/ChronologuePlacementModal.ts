@@ -17,6 +17,7 @@ import { ErtModal } from '../ui/ErtModal';
 import { formatElapsedTime, parseWhenField } from '../utils/date';
 import { formatSceneWhen } from '../utils/whenFormat';
 import { validatePlacement } from '../chronologue/placement/validatePlacement';
+import { placementDateFromShown, shownPlacementDate, type ZoneReading } from '../utils/sceneClock';
 import { t, tCount } from '../i18n';
 import type {
     OverlapWarning,
@@ -40,6 +41,8 @@ export interface PlacementModalContext {
     /** The undated scenes that move with this one (`findUndatedFollowers`). */
     undatedFollowers: UndatedFollowerSummary[];
     accent?: string;
+    /** The dropped scene's clock: in a book with no home its times show, and are typed, on it. */
+    sceneClock?: ZoneReading;
 }
 
 export interface UndatedFollowerSummary {
@@ -212,7 +215,7 @@ export class ChronologuePlacementModal extends ErtModal {
         strip.createDiv({
             cls: 'ert-place-context-cell',
             text: interval.lowerNeighbor
-                ? `${interval.lowerNeighbor.title} · ${formatSceneWhen(interval.lowerNeighbor.when, interval.lowerNeighbor.whenHasClock ?? true)}` // SAFE: a neighbor without the clock flag shows its time rather than hide an authored one
+                ? `${interval.lowerNeighbor.title} · ${formatSceneWhen(interval.lowerNeighbor.shownWhen ?? interval.lowerNeighbor.when, interval.lowerNeighbor.whenHasClock ?? true)}` // SAFE: a neighbor without the clock flag shows its time rather than hide an authored one; with no shown time of its own it shows `when`
                 : t('ui.chronologuePlacementModal.nothingBefore')
         });
         strip.createDiv({ cls: 'ert-place-context-arrow', text: '→' });
@@ -224,7 +227,7 @@ export class ChronologuePlacementModal extends ErtModal {
         strip.createDiv({
             cls: 'ert-place-context-cell',
             text: interval.upperNeighbor
-                ? `${interval.upperNeighbor.title} · ${formatSceneWhen(interval.upperNeighbor.when, interval.upperNeighbor.whenHasClock ?? true)}` // SAFE: a neighbor without the clock flag shows its time rather than hide an authored one
+                ? `${interval.upperNeighbor.title} · ${formatSceneWhen(interval.upperNeighbor.shownWhen ?? interval.upperNeighbor.when, interval.upperNeighbor.whenHasClock ?? true)}` // SAFE: a neighbor without the clock flag shows its time rather than hide an authored one; with no shown time of its own it shows `when`
                 : t('ui.chronologuePlacementModal.nothingAfter')
         });
 
@@ -304,7 +307,7 @@ export class ChronologuePlacementModal extends ErtModal {
 
         const main = row.createDiv({ cls: 'ert-place-row-main' });
         main.createDiv({ cls: 'ert-place-row-label', text: candidate.label });
-        main.createDiv({ cls: 'ert-place-row-when', text: formatSceneWhen(candidate.when, true) });
+        main.createDiv({ cls: 'ert-place-row-when', text: formatSceneWhen(shownPlacementDate(candidate.when, this.context.sceneClock), true) });
         main.createDiv({ cls: 'ert-place-row-elapsed', text: this.describeElapsed(candidate.when) });
 
         if (candidate.overlapWarning) {
@@ -388,7 +391,9 @@ export class ChronologuePlacementModal extends ErtModal {
         const raw = this.customInputValue.trim();
         if (!raw) return null;
         const { interval } = this.activeOption;
-        return validatePlacement(parseWhenField(raw), interval, this.context.draggedDurationMs);
+        // Typed on the clock the window shows: the scene's own, in a book with no home.
+        const typed = parseWhenField(raw);
+        return validatePlacement(typed ? placementDateFromShown(typed, this.context.sceneClock) : null, interval, this.context.draggedDurationMs);
     }
 
     private resolveSelection(): PlacementResult | null {

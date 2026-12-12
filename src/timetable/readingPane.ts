@@ -10,7 +10,7 @@
  * the author moved it above), replacing the note there. The wheel, the table
  * and one note make a three-pane layout, and the pane's back and forward
  * buttons step through the scenes visited.
- * - A note already open anywhere is revealed, never opened twice.
+ * - Reveal an open note unless that would hide the wheel or table in split mode.
  * - Cmd/Ctrl-click opens a new tab in the pane instead of replacing its note.
  * - A pinned note in the pane stays; the new note opens in a tab beside it.
  * - With no pane yet, the first note splits the table downward.
@@ -68,12 +68,15 @@ export async function openInReadingPane(
     app: App,
     file: TFile,
     tableLeaf: WorkspaceLeaf,
-    options: { evt?: MouseEvent; highlight?: OpenMatchHighlight; separate?: boolean } = {},
+    options: { evt?: MouseEvent; highlight?: OpenMatchHighlight; separate?: boolean; sceneWheel?: WorkspaceLeaf } = {},
 ): Promise<void> {
     const state: OpenViewState = options.highlight ? { active: true, eState: { match: options.highlight } } : { active: true };
     const root = tableLeaf.getRoot();
     const notes = [...app.workspace.getLeavesOfType('markdown'), ...app.workspace.getLeavesOfType('empty')]
-        .filter(leaf => leaf.getRoot() === root);
+        .filter(leaf => leaf.getRoot() === root)
+        // A tab behind either tool would replace that tool when revealed.
+        .filter(leaf => !options.sceneWheel ||
+            (leaf.parent !== options.sceneWheel.parent && leaf.parent !== tableLeaf.parent));
     const showing = notes.find(leaf => leaf.view instanceof MarkdownView && leaf.view.file?.path === file.path);
     if (showing && !options.separate) {
         // SAFE: openFile used to carry search-highlight state that openLinkText cannot pass to an already-open leaf
@@ -215,7 +218,7 @@ export async function openFromWheel(
 ): Promise<void> {
     const tableLeaf = showingTimetableLeaf(app, from.ownerDocument);
     const separate = !!sceneWheel && !!evt && !!Keymap.isModEvent(evt);
-    if (tableLeaf) await openInReadingPane(app, file, tableLeaf, { evt, highlight, separate });
+    if (tableLeaf) await openInReadingPane(app, file, tableLeaf, { evt, highlight, separate, sceneWheel });
     else if (sceneWheel) await openBeside(app, sceneWheel, file, separate, highlight);
     else return openOrRevealFile(app, file, false, highlight);
     if (highlight) await revealHighlight(app, file, highlight);

@@ -1,6 +1,7 @@
 import { type App, MarkdownView, type TFile, type WorkspaceLeaf } from 'obsidian';
 import { describe, expect, it, vi } from 'vitest';
-import { adjacentPaneIndex, exchangeCompanion, pickStackedPane, visibleCompanion } from './readingPane';
+import { adjacentPaneIndex, exchangeCompanion, openFromWheel, pickStackedPane, visibleCompanion } from './readingPane';
+import { type LiveTimetable, trackTimetable } from './timetableRegistry';
 
 const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
 
@@ -39,6 +40,48 @@ describe('companion pane', () => {
         expect(adjacentPaneIndex(wheel, [box(0, 0, 399, 720), box(0, 0, 0, 0), box(1104, 0, 1450, 720)])).toBe(2);
         expect(adjacentPaneIndex(wheel, [box(0, 0, 0, 0)])).toBe(-1);
         expect(adjacentPaneIndex(wheel, [box(0, 0, 399, 720)])).toBe(0);
+    });
+});
+
+describe('opening a scene with a visible Timetable', () => {
+    it.each(['wheel', 'table', 'editor'] as const)('keeps both tools visible with an existing copy in the %s group', async group => {
+        const root = {};
+        const doc = {};
+        const file = { path: 'scene.md' } as TFile;
+        const element = { ownerDocument: doc, isConnected: true };
+        const pane = (bounds: ReturnType<typeof box>) => ({
+            parent: {}, getRoot: () => root,
+            view: { containerEl: {
+                ownerDocument: doc, getBoundingClientRect: () => ({ ...bounds, width: bounds.right - bounds.left }),
+                contains: (el: unknown) => el === element
+            } }
+        });
+        const wheel = pane(box(0, 0, 600, 900));
+        const table = pane(box(600, 0, 1200, 440));
+        const editor = { ...pane(box(600, 445, 1200, 900)), openFile: vi.fn(), getViewState: () => ({}) };
+        const existing = pane(box(0, 0, 0, 0));
+        existing.parent = { wheel, table, editor }[group].parent;
+        Object.setPrototypeOf(existing.view, MarkdownView.prototype);
+        Object.assign(existing.view, { file });
+        const revealLeaf = vi.fn();
+        // SAFE: model only the workspace geometry and tab operations used by openFromWheel.
+        const app = { workspace: {
+            getLeavesOfType: (type: string) => type === 'bases' ? [table] : type === 'markdown' ? [existing, editor] : [],
+            revealLeaf, setActiveLeaf: vi.fn()
+        } } as unknown as App;
+        const untrack = trackTimetable({ rootEl: element } as unknown as LiveTimetable);
+        try {
+            await openFromWheel(app, file, element as unknown as Element, undefined, undefined, wheel as unknown as WorkspaceLeaf);
+            if (group === 'editor') {
+                expect(revealLeaf).toHaveBeenCalledWith(existing);
+                expect(editor.openFile).not.toHaveBeenCalled();
+            } else {
+                expect(revealLeaf).not.toHaveBeenCalled();
+                expect(editor.openFile).toHaveBeenCalledWith(file, { active: true });
+            }
+        } finally {
+            untrack();
+        }
     });
 });
 

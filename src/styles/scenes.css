@@ -629,7 +629,6 @@
 .ert-reference-bar .ert-reference-unpin svg {
   color: var(--ert-reference-color);
   fill: currentColor;
-  filter: drop-shadow(0 0 1px var(--text-normal));
 }
 @container (max-width: 370px) {
   .ert-reference-bar {

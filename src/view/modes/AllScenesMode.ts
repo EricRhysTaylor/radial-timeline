@@ -1,12 +1,10 @@
 import { TFile } from 'obsidian';
-import { openFromWheel } from '../../timetable/readingPane';
 import { registerSceneDrop } from '../../timetable/timetableRegistry';
-import { buildSearchHighlight } from '../../services/searchHighlight';
 import type { TimelineItem } from '../../types';
 import { handleDominantSubplotSelection } from '../interactions/DominantSubplotHandler';
 import { SceneInteractionManager } from '../interactions/SceneInteractionManager';
 import { OuterRingDragController, isDragInProgress, isDragInteractionActive, wasRecentlyHandledByDrag } from '../interactions/OuterRingDragController';
-import { maybeHandleZeroDraftClick } from '../interactions/ZeroDraftHandler';
+import { openSceneNote } from '../interactions/openSceneNote';
 import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
@@ -37,24 +35,7 @@ export function setupSceneInteractions(view: RadialTimelineView, group: Element,
             // Handle dominant subplot selection for scenes in multiple subplots
             await handleDominantSubplotSelection(view, group, svgElement, scenes);
 
-            // Built once and reused by both open paths, so a Zero Draft
-            // override lands on the passage too.
-            const highlight = await buildSearchHighlight(view.plugin.app, file, view.plugin.searchState);
-
-            const zeroDraftHandled = await maybeHandleZeroDraftClick({
-                app: view.plugin.app,
-                file,
-                settings: view.plugin.settings,
-                sceneTitle: file.basename || 'Scene',
-                onOverrideOpen: async () => openFromWheel(view.plugin.app, file, svgElement, highlight, evt, group.getAttribute('data-item-type') === 'Scene' ? view.sceneEditorSource : undefined)
-            });
-            if (zeroDraftHandled) {
-                evt.preventDefault();
-                evt.stopPropagation();
-                return;
-            }
-
-            await openFromWheel(view.plugin.app, file, svgElement, highlight, evt, group.getAttribute('data-item-type') === 'Scene' ? view.sceneEditorSource : undefined);
+            await openSceneNote(view, file, group, evt);
         })(); });
 
         view.renderScope.registerDomEvent(group as HTMLElement, 'mouseenter', () => {

@@ -3249,7 +3249,6 @@ export class RadialTimelineView extends ItemView {
                     if (changeResult.changeTypes.has(ChangeType.SEARCH)) {
                         this.rendererService.updateNumberSquaresDOM(container, this.plugin);
                         this.rendererService.updateSearchHighlights(container);
-                        this.sceneDetails.refresh();
                         updated = true;
                     }
                     
@@ -3261,7 +3260,6 @@ export class RadialTimelineView extends ItemView {
                     
                     // Handle synopsis text changes
                     if (changeResult.changeTypes.has(ChangeType.SYNOPSIS)) {
-                        this.sceneDetails.refresh();
                         updated = true;
                     }
 
@@ -3279,6 +3277,8 @@ export class RadialTimelineView extends ItemView {
                     }
                     
                     if (updated) {
+                        if ([ChangeType.SEARCH, ChangeType.SYNOPSIS, ChangeType.SCENE_VISUAL, ChangeType.GOSSAMER]
+                            .some(type => changeResult.changeTypes.has(type))) this.sceneDetails.refresh();
                         // Selective update succeeded
                         this.lastSnapshot = currentSnapshot;
                         return;

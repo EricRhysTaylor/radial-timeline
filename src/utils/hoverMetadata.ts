@@ -16,7 +16,7 @@
  * different, shorter list — so any custom field an author enabled was visible
  * but unsearchable.
  *
- * Consumers: SynopsisManager (rendering) and SearchService (indexing). Neither
+ * Consumers: SceneDetails (rendering) and SearchService (indexing). Neither
  * may re-derive these answers locally.
  */
 
@@ -138,17 +138,14 @@ export function formatHoverMetadataValue(value: unknown): string {
  * Every enabled hover-metadata value for an item, formatted for display.
  * Empty values are omitted — the hover synopsis skips them too.
  */
-export function collectHoverMetadataText(
-    settings: RadialTimelineSettings,
-    scene: TimelineItem
-): string[] {
-    const out: string[] = [];
-    for (const field of resolveHoverMetadataFields(settings, scene)) {
+export function hoverMetadataRows(settings: RadialTimelineSettings, scene: TimelineItem) {
+    return resolveHoverMetadataFields(settings, scene).flatMap(field => {
         const raw = readFrontmatterFieldValue(scene.rawFrontmatter, field.key);
-        if (raw === undefined || raw === null || raw === '') continue;
-        if (Array.isArray(raw) && raw.length === 0) continue;
         const text = formatHoverMetadataValue(raw);
-        if (text) out.push(text);
-    }
-    return out;
+        return text ? [{ field, raw, text }] : [];
+    });
+}
+
+export function collectHoverMetadataText(settings: RadialTimelineSettings, scene: TimelineItem): string[] {
+    return hoverMetadataRows(settings, scene).map(row => row.text);
 }

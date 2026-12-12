@@ -228,8 +228,7 @@ export class RendererService {
 
     /**
      * Rebuild search highlights without full re-render.
-     * Clears previous rt-search-term nodes and rt-search-result classes,
-     * then re-applies highlights using existing logic.
+     * Repaint the wheel markers. SceneDetails renders the inline matches.
      *
      * Reads the term and scope from `plugin.searchState` — deliberately not a
      * parameter, so a caller cannot pass one term while the state holds another.

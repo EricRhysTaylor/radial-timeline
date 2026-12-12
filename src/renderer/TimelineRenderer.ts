@@ -53,7 +53,6 @@ import {
     MICRO_RING_GAP,
     MICRO_RING_WIDTH,
     PROGRESS_RING_RADIUS_OFFSET,
-    MAX_TEXT_WIDTH
 } from './layout/LayoutConstants';
 import { startPerfSegment } from './utils/Performance';
 import { renderCenterGrid } from './components/Grid';
@@ -238,7 +237,6 @@ export function createTimelineSVG(
     const settings = plugin.settings as RadialTimelineSettings;
     const readabilityScale = getReadabilityScale(settings);
     const fontScale = getReadabilityMultiplier(settings);
-    const maxTextWidth = MAX_TEXT_WIDTH * fontScale;
     const readabilityClass = `rt-font-scale-${readabilityScale}`;
 
 
@@ -572,7 +570,6 @@ export function createTimelineSVG(
         ringWidths,
         scenesByActAndSubplot,
         PUBLISH_STAGE_COLORS,
-        maxTextWidth,
         beatLabelFontSize,
         foregroundElements,
         referenceElements,
@@ -779,7 +776,6 @@ export function createTimelineSVG(
             masterSubplotOrder,
             chronologueSceneEntries,
             durationArcRadius: CHRONOLOGUE_DURATION_ARC_RADIUS,
-            maxTextWidth,
             microRingLayout,
             microRingBaseRadius,
             backdropLayout,

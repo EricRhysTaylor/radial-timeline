@@ -9,12 +9,10 @@ import { TFile } from 'obsidian';
 import { setupChronologueShiftController } from '../interactions/ChronologueShiftController';
 import { ChronologueDragController, wasRecentlyHandledByChronologueDrag } from '../interactions/ChronologueDragController';
 import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
-import { openFromWheel } from '../../timetable/readingPane';
 import { registerSceneDrop } from '../../timetable/timetableRegistry';
-import { buildSearchHighlight } from '../../services/searchHighlight';
 import { handleDominantSubplotSelection } from '../interactions/DominantSubplotHandler';
 import { SceneInteractionManager } from '../interactions/SceneInteractionManager';
-import { maybeHandleZeroDraftClick } from '../interactions/ZeroDraftHandler';
+import { openSceneNote } from '../interactions/openSceneNote';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
 import type { RadialTimelineView } from '../TimeLineView';
@@ -390,21 +388,7 @@ function setupSceneClickInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         if (view.plugin.app) {
             const file = view.plugin.app.vault.getAbstractFileByPath(filePath);
             if (file instanceof TFile) {
-                const highlight = await buildSearchHighlight(view.plugin.app, file, view.plugin.searchState);
-
-                const zeroDraftHandled = await maybeHandleZeroDraftClick({
-                    app: view.plugin.app,
-                    file,
-                    settings: view.plugin.settings,
-                    sceneTitle: file.basename || t('ui.chronologueMode.sceneFallback'),
-                    onOverrideOpen: async () => openFromWheel(view.plugin.app, file, svg, highlight, e, g.getAttribute('data-item-type') === 'Scene' ? view.sceneEditorSource : undefined)
-                });
-                if (zeroDraftHandled) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    return;
-                }
-                await openFromWheel(view.plugin.app, file, svg, highlight, e, g.getAttribute('data-item-type') === 'Scene' ? view.sceneEditorSource : undefined);
+                await openSceneNote(view, file, g, e);
             }
         }
     })(); });

@@ -147,3 +147,47 @@ describe('RadialTimelineView render scope', () => {
         expect(cleanup).toHaveBeenCalledTimes(1);
     });
 });
+
+it('remounts one scene panel and one scoped keyboard handler across redraws', () => {
+    const view = makeView();
+    const other = makeView();
+    const handlers = new Set<unknown>();
+    const panels = new Set<object>();
+    const doc = {
+        addEventListener: (_type: string, handler: unknown) => handlers.add(handler),
+        removeEventListener: (_type: string, handler: unknown) => handlers.delete(handler)
+    };
+    const host = {
+        ownerDocument: doc,
+        createDiv: () => {
+            const root = { remove: () => panels.delete(root) };
+            panels.add(root);
+            return root;
+        }
+    };
+    const disconnect = vi.fn();
+    vi.stubGlobal('ResizeObserver', class {
+        observe() {}
+        disconnect = disconnect;
+    });
+    const svg = { querySelectorAll: () => [], classList: { toggle: vi.fn() } };
+    Object.assign(view.app, { vault: { on: vi.fn() }, workspace: { on: vi.fn() } });
+    Object.assign(view.plugin, { searchState: { active: false } });
+    try {
+        for (let render = 0; render < 3; render++) {
+            resetRenderScope(view);
+            // SAFE: the fixture has no scenes and exercises only the lifecycle of the empty panel.
+            view.sceneDetails.mount(host as unknown as HTMLElement, svg as unknown as SVGSVGElement);
+            expect(panels.size).toBe(1);
+            expect(handlers.size).toBe(1);
+        }
+        expect(view.sceneDetails).not.toBe(other.sceneDetails);
+        view.unload();
+        expect(panels.size).toBe(0);
+        expect(handlers.size).toBe(0);
+        expect(disconnect).toHaveBeenCalledTimes(3);
+    } finally {
+        vi.unstubAllGlobals();
+        other.unload();
+    }
+});

@@ -1,6 +1,6 @@
 import type { TimelineItem } from '../types';
 import type { RadialTimelineSettings } from '../types/settings';
-import { formatHoverMetadataValue, readFrontmatterFieldValue, resolveHoverMetadataFields } from '../utils/hoverMetadata';
+import { formatHoverMetadataValue, readFrontmatterFieldValue, hoverMetadataRows } from '../utils/hoverMetadata';
 import { sceneClockPlace, zoneCity } from '../utils/sceneClockLabel';
 import { showsHomeClock } from '../utils/sceneClock';
 import { formatSceneWhen, whenTextNamesDay } from '../utils/whenFormat';
@@ -15,6 +15,7 @@ export interface DetailField {
     label?: string;
     icon?: string;
     numericDate?: string;
+    clock?: { place: string; date: string; time: string };
 }
 
 export function sceneClocks(scene: TimelineItem): DetailField[] {
@@ -25,7 +26,9 @@ export function sceneClocks(scene: TimelineItem): DetailField[] {
     const partial = !hasTime && typeof raw === 'string' && raw.trim() && !whenTextNamesDay(raw);
     function clockRow(id: string, date: Date, place: string): DetailField {
         const label = partial ? String(raw).trim() : formatSceneWhen(date, hasTime);
+        const [day, time = ''] = label.split(' @ ');
         return {
+            clock: { place, date: day, time },
             id, text: place ? label + ' · ' + place : label,
             searchable: true, numericDate: partial ? undefined : date.toLocaleDateString()
         };
@@ -58,11 +61,10 @@ export function sceneFields(scene: TimelineItem, settings: RadialTimelineSetting
     add('synopsis', scene.synopsis);
     add('subplot', scene.subplot);
     add('character', scene.Character);
-    for (const field of resolveHoverMetadataFields(settings, scene)) {
-        const raw = readFrontmatterFieldValue(scene.rawFrontmatter, field.key);
-        const text = formatHoverMetadataValue(raw);
+    for (const { field, raw, text } of hoverMetadataRows(settings, scene)) {
         const key = field.key.toLowerCase().replace(/[\s_-]/g, '');
-        if (!text || (key === 'when' && rows.some(row => row.id === 'when'))) continue;
+        if (key === 'when' && rows.some(row => row.id === 'when')) continue;
+        if (/^(?:previous|current|next)sceneanalysis$/.test(key) || key === 'pendingedits') continue;
         const builtIn = rows.find(row => row.id === (key === 'inthisbook' ? 'book' : key) && row.text === text);
         if (builtIn) {
             builtIn.icon = field.icon;
@@ -70,7 +72,7 @@ export function sceneFields(scene: TimelineItem, settings: RadialTimelineSetting
             continue;
         }
         rows.push({ id: 'custom:' + field.key, label: field.label || field.key, icon: field.icon, raw, text,
-            searchable: !/^(?:previous|current|next)sceneanalysis$/.test(key) && key !== 'pendingedits' });
+            searchable: true });
     }
     return rows;
 }

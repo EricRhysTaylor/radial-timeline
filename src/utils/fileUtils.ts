@@ -50,7 +50,8 @@ export async function revealHighlight(app: App, file: TFile, highlight: OpenMatc
       new Notice(t('ui.sceneDetails.stale'));
       return;
     }
-    const at = Math.min(Math.max(0, offset), cm.state.doc.length);
+    const normalized = highlight.content.slice(0, offset).replace(/\r\n/g, '\n').length;
+    const at = Math.min(normalized, cm.state.doc.length);
     const box = cm.scrollDOM.getBoundingClientRect();
     const drawn = cm.coordsAtPos(at);
     const top = drawn ? drawn.top : cm.documentTop + cm.lineBlockAt(at).top;

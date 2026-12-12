@@ -1,8 +1,6 @@
 import { TFile } from 'obsidian';
-import { openFromWheel } from '../../timetable/readingPane';
-import { buildSearchHighlight } from '../../services/searchHighlight';
 import { SceneInteractionManager } from '../interactions/SceneInteractionManager';
-import { maybeHandleZeroDraftClick } from '../interactions/ZeroDraftHandler';
+import { openSceneNote } from '../interactions/openSceneNote';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
 import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
@@ -113,21 +111,7 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
         const filePath = decodeURIComponent(encodedPath);
         const file = view.plugin.app.vault.getAbstractFileByPath(filePath);
         if (file instanceof TFile) {
-            const highlight = await buildSearchHighlight(view.plugin.app, file, view.plugin.searchState);
-
-            const zeroDraftHandled = await maybeHandleZeroDraftClick({
-                app: view.plugin.app,
-                file,
-                settings: view.plugin.settings,
-                sceneTitle: file.basename || 'Scene',
-                onOverrideOpen: async () => openFromWheel(view.plugin.app, file, svg, highlight, e, g.getAttribute('data-item-type') === 'Scene' ? view.sceneEditorSource : undefined)
-            });
-            if (zeroDraftHandled) {
-                e.preventDefault();
-                e.stopPropagation();
-                return;
-            }
-            await openFromWheel(view.plugin.app, file, svg, highlight, e, g.getAttribute('data-item-type') === 'Scene' ? view.sceneEditorSource : undefined);
+            await openSceneNote(view, file, g, e);
         }
     })(); });
 }

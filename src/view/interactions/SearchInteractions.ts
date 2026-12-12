@@ -24,14 +24,11 @@ export function setupSearchControls(view: SearchView): void {
 
 export function addHighlightRectangles(view: SearchView): void {
     const search = view.plugin.searchState;
-    if (!search.active) return;
-
     const svg = view.contentEl.querySelector('.radial-timeline-svg');
 
-    // Mark search-result classes on scene groups with matched paths
-    if (!svg) {
-        return;
-    }
+    if (!svg) return;
+    svg.querySelectorAll('.rt-search-result').forEach(node => node.classList.remove('rt-search-result'));
+    if (!search.active) return;
 
     const allSceneGroups = svg.querySelectorAll('.rt-scene-group');
     allSceneGroups.forEach((group) => {

@@ -22,7 +22,7 @@ import type { TimelineItem } from '../../types/timeline';
 import { parseDuration, parseWhenField } from '../../utils/date';
 import { formatNumber, escapeXml } from '../../utils/svg';
 import { BACKDROP_RING_HEIGHT, BACKDROP_TITLE_RADIUS_OFFSET } from '../layout/LayoutConstants';
-import { isBeatNote, sortScenes, type PluginRendererFacade } from '../../utils/sceneHelpers';
+import { isBeatNote, sortScenes } from '../../utils/sceneHelpers';
 import { makeSceneId } from '../../utils/numberSquareHelpers';
 
 
@@ -240,19 +240,13 @@ function maxPairwiseOverlapRatio(
 
 
 export type BackdropRingOptions = {
-    plugin: PluginRendererFacade;
-    scenes: TimelineItem[]; // still needed for the synopsis appender's context
     layout: BackdropRingLayout;
     availableRadius: number; // center radius of the outermost lane (lane 0)
-    maxTextWidth: number;
 };
 
 export function renderBackdropRing({
-    plugin,
-    scenes,
     layout,
     availableRadius,
-    maxTextWidth,
 }: BackdropRingOptions): string {
     if (!layout.segments.length) return '';
 

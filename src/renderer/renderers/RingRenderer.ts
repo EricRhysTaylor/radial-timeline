@@ -44,7 +44,6 @@ export interface RingRenderContext {
     ringWidths: number[];
     scenesByActAndSubplot: Record<number, Record<string, TimelineItem[]>>;
     PUBLISH_STAGE_COLORS: StageColorMap;
-    maxTextWidth: number;
     beatLabelFontSize: number;
     /** Chronologue titles, painted above the fixed subplot headlines. */
     foregroundElements: string[];
@@ -73,7 +72,6 @@ export function renderRings(ctx: RingRenderContext): string {
         ringWidths,
         scenesByActAndSubplot,
         PUBLISH_STAGE_COLORS,
-        maxTextWidth,
         outerRingPositionByKey,
         outerRingChapterBoundaryGeometry
     } = ctx;

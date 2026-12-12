@@ -1,4 +1,5 @@
 import type { TimelineItem } from '../types';
+import type { PulseGrade } from '../utils/sceneHelpers';
 
 export function isOverdueAndIncomplete(scene: Pick<TimelineItem, 'due' | 'status'>, today: Date = new Date()): boolean {
   const dueString = scene.due;
@@ -47,16 +48,25 @@ export function selectSavedPulseBlocks(
     : ['currentSceneAnalysis'];
   return keys.flatMap(key => {
     const text = scene[key];
-    return text ? [{ key, text }] : [];
+    return text?.trim() ? [{ key, text }] : [];
   });
 }
 
-/** A saved finding carries its sign at the end of the label. Keep it
- * visible and leave punctuation and slashes in the comment untouched. */
-export function pulseFinding(line: string) {
+// A grade belongs only to the headline of the current scene. Neighbor
+// findings can start with a number and a title, but never take that grade.
+export function pulseFinding(line: string, grade?: PulseGrade) {
   const divider = line.indexOf(' / ');
-  const label = (divider < 0 ? line : line.slice(0, divider)).trim();
-  const sign = label.match(/(?:^|\s)([+?−-])$/u)?.[1];
-  const tone = sign === '+' ? 'positive' : sign === '-' || sign === '−' ? 'negative' : 'neutral';
-  return { label, tone, comment: divider < 0 ? '' : line.slice(divider + 3) };
+  const head = (divider < 0 ? line : line.slice(0, divider)).trim();
+  const comment = divider < 0 ? '' : line.slice(divider + 3);
+  const graded = grade && head.match(/^-?\s*(?:(\d+(?:\.\d+)?)\s+)?([ABC])$/i);
+  if (graded && graded[2].toUpperCase() === grade) {
+    return { label: graded[1] ?? '', symbol: grade, comment };
+  }
+  const sign = head.match(/(?:^|\s)([+?−-])$/u);
+  if (!sign) return { label: head, symbol: '', comment };
+  return {
+    label: head.slice(0, sign.index).trimEnd(),
+    symbol: sign[1] === '-' ? '−' : sign[1],
+    comment
+  };
 }

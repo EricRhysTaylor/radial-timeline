@@ -6,7 +6,7 @@ import { getReadabilityMultiplier } from '../utils/readability';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { resolveScenePov } from '../utils/pov';
 import { bookNarrationMode } from '../utils/books';
-import { buildChronologueSceneSequence, isBeatNote } from '../utils/sceneHelpers';
+import { buildChronologueSceneSequence, isBeatNote, readPulseGrade } from '../utils/sceneHelpers';
 import { getActivePlanetaryProfile } from '../utils/planetaryTime';
 import { getSynopsisHoverWordLimit, truncateToWordLimit } from '../utils/synopsisLimits';
 import { formatHoverMetadataValue } from '../utils/hoverMetadata';
@@ -19,7 +19,7 @@ import { openSceneNote } from '../view/interactions/openSceneNote';
 import { maybeHandleZeroDraftClick } from '../view/interactions/ZeroDraftHandler';
 import { visibleCompanion, exchangeCompanion } from '../timetable/readingPane';
 import { buildMissingWhenMessage } from '../SynopsisManager';
-import { pulseFinding, selectSavedPulseBlocks, isOverdueAndIncomplete } from './SynopsisData';
+import { pulseFinding, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPulseKey } from './SynopsisData';
 import { numericDateMatches, planetaryLineFor, sceneFields, type DetailField } from './sceneDetails';
 import { sceneNavigation, previewBox, previewSection } from './sceneNavigation';
 
@@ -46,6 +46,22 @@ function pinHint(root: HTMLElement) {
             mouse.appendText(t('ui.sceneDetails.rightClick'));
         } else if (part) hint.appendText(part);
     }
+}
+
+function pulsePages(parent: HTMLElement, key: SavedPulseKey) {
+    const pages = parent.createSpan({ cls: 'ert-pulse-pages', attr: { role: 'img' } });
+    const label = t(key === 'previousSceneAnalysis' ? 'ui.sceneDetails.previous'
+        : key === 'nextSceneAnalysis' ? 'ui.sceneDetails.next' : 'ui.sceneDetails.currentScene');
+    setAccessibleLabel(pages, label);
+    setTooltip(pages, label);
+    // Position is tied to the saved analysis, even when a neighbor is absent.
+    for (const slot of ['previousSceneAnalysis', 'currentSceneAnalysis', 'nextSceneAnalysis']) {
+        pages.createSpan().toggleClass('is-active', key === slot);
+    }
+}
+
+function pulseSymbol(parent: HTMLElement, symbol: string) {
+    if (symbol) parent.createSpan({ cls: 'ert-pulse-symbol', text: symbol, attr: { 'data-symbol': symbol } });
 }
 
 function highlight(parent: HTMLElement, text: string, terms: string[]) {
@@ -686,20 +702,34 @@ export class SceneDetails {
             }
         }
         const showTripletNeighbors = !!this.pinned && (this.view.plugin.settings.showFullTripletAnalysis ?? true);
-        for (const block of selectSavedPulseBlocks(scene, showTripletNeighbors)) {
-            const [lead, ...lines] = block.text.split(/\r?\n/);
-            const summary = (block.key === 'currentSceneAnalysis' ? t('ui.sceneDetails.pulse') + '   ' : '') + lead;
+        const blocks = selectSavedPulseBlocks(scene, showTripletNeighbors);
+        if (!blocks.length) return;
+        const pulse = body.createDiv({ cls: 'ert-reference-note ert-reference-pulse' });
+        pulse.createEl('strong', { cls: 'ert-pulse-heading', text: t('ui.sceneDetails.pulse') });
+        const grade = readPulseGrade(scene);
+        for (const block of blocks) {
+            const [lead, ...lines] = block.text.split(/\r?\n/).filter(line => line.trim());
+            if (!lead) continue;
+            const current = block.key === 'currentSceneAnalysis';
+            const headline = pulseFinding(lead, current ? grade : undefined);
             if (!this.pinned) {
-                const pulse = body.createDiv({ cls: 'ert-reference-note ert-preview-pulse' });
-                pulse.createEl('strong', { text: t('ui.sceneDetails.pulse') });
-                pulse.appendText('  ' + lead);
+                pulse.addClass('ert-preview-pulse');
+                if (grade && headline.symbol === grade) pulseSymbol(pulse, grade);
+                const text = headline.symbol === grade ? headline.comment : lead;
+                if (text) pulse.appendText(' ' + text);
                 continue;
             }
-            const detail = body.createEl('details', { cls: 'ert-reference-note' });
-            const title = detail.createEl('summary');
-            const headline = pulseFinding(summary);
-            title.createEl('strong', { text: headline.label, attr: { 'data-tone': headline.tone } });
-            if (headline.comment) title.createSpan({ text: headline.comment });
+
+            const detail = lines.length ? pulse.createEl('details') : undefined;
+            const title = detail ? detail.createEl('summary') : pulse.createDiv();
+            title.addClass('ert-pulse-row');
+            pulsePages(title, block.key);
+            pulseSymbol(title, headline.symbol);
+            const copy = title.createSpan({ cls: 'ert-pulse-copy' });
+            const label = current && headline.symbol === grade ? scene.title : headline.label;
+            if (label) copy.createEl('strong', { text: label });
+            if (headline.comment) copy.createSpan({ text: headline.comment });
+            if (!detail) continue;
             detail.open = this.expanded.has(block.key);
             detail.ontoggle = () => {
                 if (!detail.isConnected) return;
@@ -708,9 +738,11 @@ export class SceneDetails {
             };
             for (const line of lines) {
                 const finding = pulseFinding(line);
-                const item = detail.createDiv();
-                item.createEl('strong', { text: finding.label, attr: { 'data-tone': finding.tone } });
-                if (finding.comment) item.appendText('  ' + finding.comment);
+                const item = detail.createDiv({ cls: 'ert-pulse-row ert-pulse-finding' });
+                pulseSymbol(item, finding.symbol);
+                const bodyText = item.createSpan({ cls: 'ert-pulse-copy' });
+                if (finding.label) bodyText.createEl('strong', { text: finding.label });
+                if (finding.comment) bodyText.appendText(' ' + finding.comment);
             }
         }
     }

@@ -1435,6 +1435,7 @@ export interface RadialTimelineSettings {
     enableAiSceneAnalysis: boolean;
     enableZeroDraftMode?: boolean;
     enableSceneTitleAutoExpand?: boolean;
+    sceneOpenDestination?: 'beside' | 'current';
     /** Show the scene-note cue ruler; header timing remains visible. */
     showSceneTimeCueBar?: boolean;
     /** What sits beside each paragraph tick: the prose's time key, the story clock, or both. Default both. */

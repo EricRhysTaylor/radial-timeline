@@ -4,7 +4,7 @@ import { addMarkdownContents, contentsDepth } from '../publishing/documentConten
  * Encapsulates all command+ribbon registration.
  */
 
-import { App, Notice, TFile, type Menu } from 'obsidian';
+import { App, ItemView, Notice, TFile, type Menu } from 'obsidian';
 import { logoMenuTitle } from '../utils/nativeMenus';
 import { promises as fs } from 'fs'; // SAFE: local template and proof artifact fingerprints.
 import { randomUUID } from 'crypto'; // SAFE: unique local proof job folders.
@@ -98,6 +98,18 @@ export class CommandRegistrar {
 
     private registerCommands(): void {
         this.plugin.addCommand({
+            id: 'toggle-pinned-scene-details',
+            name: t('ui.sceneDetails.toggle'),
+            checkCallback: checking => {
+                const active = this.app.workspace.getActiveViewOfType(ItemView);
+                const view = this.plugin.getTimelineViews().find(candidate => candidate === active);
+                const file = view?.sceneDetails.commandTarget;
+                if (!view || !file) return false;
+                if (!checking) view.sceneDetails.toggle(file);
+                return true;
+            }
+        });
+        this.plugin.addCommand({
             id: 'open-timeline-view',
             name: t('commands.openTimeline'),
             callback: () => {
@@ -188,7 +200,7 @@ export class CommandRegistrar {
                         lines.push(`- curved text (textPath): ${count('textPath')}`);
                         lines.push(`- number squares: ${count('.rt-number-square')}`);
                         lines.push(`- number texts: ${count('.rt-number-text')}`);
-                        lines.push(`- synopsis blocks: ${count('.rt-scene-info')}`);
+                        lines.push(`- details panels: ${view.contentEl.querySelectorAll('.ert-scene-details').length}`);
                     }
                     await navigator.clipboard.writeText(lines.join('\n'));
                     resetPerfMeasurements(this.plugin);

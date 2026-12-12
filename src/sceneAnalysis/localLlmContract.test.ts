@@ -21,13 +21,13 @@ describe('Local LLM contract cleanup', () => {
 
     it('logs validation failures and renders review warning seams', () => {
         const provider = readFileSync(new URL('./aiProvider.ts', import.meta.url), 'utf8');
-        const synopsis = readFileSync(new URL('../SynopsisManager.ts', import.meta.url), 'utf8');
+        const synopsis = readFileSync(new URL('../synopsis/SceneDetailsPanel.ts', import.meta.url), 'utf8');
         const styles = readFileSync(new URL('../styles/scenes.css', import.meta.url), 'utf8');
 
         expect(provider.includes("status: parseFailure ? 'error' : 'success'")).toBe(true);
         expect(provider.includes('normalizationWarnings: parseFailure ? [parseFailure] : undefined')).toBe(true);
         expect(provider.includes('diagnostics: runResult.diagnostics')).toBe(true);
         expect(synopsis.includes('Pulse Review Warning')).toBe(true);
-        expect(styles.includes('.rt-hover-metadata-line.is-pulse-review-warning')).toBe(true);
+        expect(styles.includes('.ert-scene-details .is-pulse-review-warning')).toBe(true);
     });
 });

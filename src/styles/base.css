@@ -1165,11 +1165,6 @@ body.rt-modal-open .radial-timeline-container * {
   opacity: 0;
 }
 
-/* Info container styles */
-.rt-info-container {
-  cursor: pointer;
-}
-
 /* ==========================================================================
    UNIFIED BADGE & CHIP UTILITIES
    Reusable patterns for badges, pills, chips, and meta items across modals

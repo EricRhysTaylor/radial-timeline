@@ -248,10 +248,12 @@ export class ExportStyleClasses {
  *         of the still artwork.
  *  2. `.rt-measure-text` — an invisible <text> node the hover engine reuses for
  *     glyph metrics (SceneInteractionManager). It renders nothing.
+ *  3. The pinned reference and companion editor outlines belong to this pane.
  */
 export function isRuntimeChromeElement(el: { localName: string; classList: DOMTokenList }): boolean {
     if (el.localName === 'foreignObject') return true;
     if (el.classList.contains('rt-measure-text')) return true;
+    if (el.classList.contains('ert-reference-stroke') || el.classList.contains('ert-scene-companion')) return true;
     return false;
 }
 

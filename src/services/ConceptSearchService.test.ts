@@ -41,7 +41,7 @@ describe('verifyMatch', () => {
             scene({ bodyText: undefined, fieldsText: 'Arrival · Homecoming · Ada' }),
             ['Homecoming']
         );
-        expect(result).toEqual({ bodyQuotes: [], source: 'timelineFields' });
+        expect(result).toEqual({ bodyQuotes: [], fieldQuotes: ['Homecoming'], source: 'timelineFields' });
     });
 
     it('marks a scene quoted from both scopes as both', () => {

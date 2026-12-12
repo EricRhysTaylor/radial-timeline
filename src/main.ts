@@ -23,7 +23,6 @@ import { sceneTimeEditorExtension } from './sceneTime/editorRuler';
 import { renderReadingTime } from './sceneTime/readingRuler';
 import { createSearchState, readTimelineSearchSettings, type TimelineSearchState } from './services/searchState';
 import { hexToRgb, rgbToHsl, hslToRgb, rgbToHex } from './utils/colour';
-import SynopsisManager from './SynopsisManager';
 import { RadialTimelineView } from './view/TimeLineView';
 import { InquiryView } from './inquiry/InquiryView';
 import { migrateInquirySidecarToVisible, readInquirySessionsFromVault, writeInquirySessionsToVault } from './inquiry/InquiryArtifactStore';
@@ -347,8 +346,6 @@ export default class RadialTimelinePlugin extends Plugin {
     latestRemainingScenes: number = 0;
     latestScenesPerWeek: number = 0;
 
-    // Add a synopsisManager instance
-    public synopsisManager: SynopsisManager;
 
     // Add property to store the latest status counts for completion estimate
     public latestStatusCounts?: Record<string, number>;
@@ -804,7 +801,6 @@ export default class RadialTimelinePlugin extends Plugin {
         this.searchService = new SearchService(this.app, this);
         this.fileTrackingService = new FileTrackingService(this);
         this.rendererService = new RendererService(this);
-        this.synopsisManager = new SynopsisManager(this);
         this.commandRegistrar = new CommandRegistrar(this, this.app);
         this.sceneHighlighter = new SceneHighlighter(this);
         this.gossamerScoreService = new GossamerScoreService(this.app, this);

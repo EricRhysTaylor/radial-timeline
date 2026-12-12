@@ -31,6 +31,7 @@ import { getMainPlotName } from '../../utils/mainPlot';
 
 /** What the menu needs from whoever opens it: the wheel's view, or the Timetable. */
 export type SceneMenuHost = {
+    sceneDetails?: { pinned?: TFile; toggle(file: TFile): void };
     plugin: {
         app: App;
         settings: RadialTimelineSettings;
@@ -704,6 +705,13 @@ export function showSceneContextMenu(view: SceneMenuHost, target: SceneMenuTarge
     const menu = new Menu();
 
     if (target.itemType === 'Scene') {
+        const details = view.sceneDetails;
+        if (details) {
+            const pinned = details.pinned === file;
+            menu.addItem(item => item.setIcon(pinned ? 'pin-off' : 'pin')
+                .setTitle(t(pinned ? 'ui.sceneDetails.unpin' : 'ui.sceneDetails.pin'))
+                .onClick(() => details.toggle(file)));
+        }
         menu.addItem(item => {
             item.setIcon('book-open-text');
             item.setTitle(t('ui.sceneContextMenu.readInStudio'));

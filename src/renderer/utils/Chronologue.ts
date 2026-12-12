@@ -159,8 +159,6 @@ export type ChronologueOverlayOptions = {
     masterSubplotOrder?: string[];
     chronologueSceneEntries?: ChronologueSceneEntry[];
     durationArcRadius?: number;
-    synopsesElements?: SVGGElement[];
-    maxTextWidth?: number;
     microRingLayout?: BackdropMicroRingLayout;
     microRingBaseRadius?: number;
     backdropLayout?: BackdropRingLayout;
@@ -177,8 +175,6 @@ export function renderChronologueOverlays({
     masterSubplotOrder = [],
     chronologueSceneEntries,
     durationArcRadius = 0,
-    synopsesElements = [],
-    maxTextWidth = 0,
     microRingLayout,
     microRingBaseRadius,
     backdropLayout,
@@ -254,12 +250,8 @@ export function renderChronologueOverlays({
 
             try {
                 svg += renderBackdropRing({
-                    plugin,
-                    scenes,
                     layout: backdropLayout,
                     availableRadius: backdropRadius,
-                    synopsesElements,
-                    maxTextWidth
                 });
             } catch (err) {
                  

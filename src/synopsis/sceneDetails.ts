@@ -1,0 +1,83 @@
+import type { TimelineItem } from '../types';
+import type { RadialTimelineSettings } from '../types/settings';
+import { formatHoverMetadataValue, readFrontmatterFieldValue, hoverMetadataRows } from '../utils/hoverMetadata';
+import { sceneClockPlace, zoneCity } from '../utils/sceneClockLabel';
+import { showsHomeClock } from '../utils/sceneClock';
+import { formatSceneWhen, whenTextNamesDay } from '../utils/whenFormat';
+import { convertFromEarth, type getActivePlanetaryProfile } from '../utils/planetaryTime';
+import { escapeRegExp } from '../utils/regex';
+
+export interface DetailField {
+    id: string;
+    text: string;
+    searchable: boolean;
+    raw?: unknown;
+    label?: string;
+    icon?: string;
+    numericDate?: string;
+    clock?: { place: string; date: string; time: string };
+}
+
+export function sceneClocks(scene: TimelineItem): DetailField[] {
+    const { clock, when } = scene;
+    if (!(when instanceof Date) || !Number.isFinite(when.getTime())) return [];
+    const hasTime = scene.whenHasClock ?? true;
+    const raw = readFrontmatterFieldValue(scene.rawFrontmatter, 'When');
+    const partial = !hasTime && typeof raw === 'string' && raw.trim() && !whenTextNamesDay(raw);
+    function clockRow(id: string, date: Date, place: string): DetailField {
+        const label = partial ? String(raw).trim() : formatSceneWhen(date, hasTime);
+        const [day, time = ''] = label.split(' @ ');
+        return {
+            clock: { place, date: day, time },
+            id, text: place ? label + ' · ' + place : label,
+            searchable: true, numericDate: partial ? undefined : date.toLocaleDateString()
+        };
+    }
+    const rows = [clockRow('when', clock?.away ? clock.local : when, sceneClockPlace(scene))];
+    if (clock && hasTime && showsHomeClock(clock)) rows.push(clockRow('home', when, zoneCity(clock.home)));
+    return rows;
+}
+
+export function planetaryLineFor(scene: TimelineItem, profile: ReturnType<typeof getActivePlanetaryProfile>) {
+    if (!profile || !scene.when) return;
+    const conversion = convertFromEarth(scene.when, profile);
+    if (conversion) return (profile.label || 'LOCAL').toUpperCase() + ': ' + conversion.formatted;
+}
+
+/** One ordered set of full values. Only the passive preview may truncate them. */
+export function sceneFields(scene: TimelineItem, settings: RadialTimelineSettings, planetaryLine?: string): DetailField[] {
+    const rows: DetailField[] = [];
+    function add(id: string, raw: unknown, searchable = true) {
+        const text = formatHoverMetadataValue(raw);
+        if (text) rows.push({ id, text, raw, searchable });
+    }
+    add('title', scene.title);
+    rows.push(...sceneClocks(scene));
+    add('planet', planetaryLine);
+    add('duration', scene.Duration);
+    add('book', scene['In This Book']);
+    if (scene.itemType === 'Beat' || scene.itemType === 'Plot') add('purpose', scene.Purpose, false);
+    if (scene.itemType === 'Backdrop') add('context', scene.Context, false);
+    add('synopsis', scene.synopsis);
+    add('subplot', scene.subplot);
+    add('character', scene.Character);
+    for (const { field, raw, text } of hoverMetadataRows(settings, scene)) {
+        const key = field.key.toLowerCase().replace(/[\s_-]/g, '');
+        if (key === 'when' && rows.some(row => row.id === 'when')) continue;
+        if (/^(?:previous|current|next)sceneanalysis$/.test(key) || key === 'pendingedits') continue;
+        const builtIn = rows.find(row => row.id === (key === 'inthisbook' ? 'book' : key) && row.text === text);
+        if (builtIn) {
+            builtIn.icon = field.icon;
+            builtIn.label = field.label;
+            continue;
+        }
+        rows.push({ id: 'custom:' + field.key, label: field.label || field.key, icon: field.icon, raw, text,
+            searchable: true });
+    }
+    return rows;
+}
+
+export function numericDateMatches(row: DetailField, phrase: string): boolean {
+    const date = row.numericDate;
+    return !!date && !!phrase && new RegExp(escapeRegExp(phrase) + (date.includes('/') ? '(?:/|$)' : ''), 'iu').test(date);
+}

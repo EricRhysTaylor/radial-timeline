@@ -189,19 +189,21 @@ export function buildPasses(scenes: ConceptSearchScene[], budgetTokens = DEFAULT
 }
 
 /** Quotes must occur verbatim in selected scope text. Semantic judgment remains the model's. */
-export function verifyMatch(scene: ConceptSearchScene, quotes: string[]): { bodyQuotes: string[]; source: SearchHitSource } | null {
+export function verifyMatch(scene: ConceptSearchScene, quotes: string[]): { bodyQuotes: string[]; fieldQuotes?: string[]; source: SearchHitSource } | null {
     const source = scene.grounding ?? scene; // SAFE: full sweeps already carry their selected scope; excerpt searches retain it explicitly
     const bodyQuotes: string[] = [];
-    let inFields = false;
+    const fields = new Set<string>();
     for (const quote of quotes) {
         const trimmed = typeof quote === 'string' ? quote.trim() : '';
         if (!trimmed) continue;
         if (source.bodyText?.includes(trimmed)) {
             if (!bodyQuotes.includes(trimmed)) bodyQuotes.push(trimmed);
-        } else if (source.fieldsText?.includes(trimmed)) inFields = true;
+        }
+        if (source.fieldsText?.includes(trimmed)) fields.add(trimmed);
     }
+    const inFields = fields.size > 0;
     if (!bodyQuotes.length && !inFields) return null;
-    return { bodyQuotes, source: bodyQuotes.length ? (inFields ? 'both' : 'body') : 'timelineFields' };
+    return { bodyQuotes, ...(inFields ? { fieldQuotes: [...fields] } : {}), source: bodyQuotes.length ? (inFields ? 'both' : 'body') : 'timelineFields' };
 }
 
 /** Prefer the whole scene; otherwise retain grounded excerpts and nearby context in scene order. */
@@ -325,7 +327,7 @@ export class ConceptSearchService {
             if (!verified) { dropped.add(scene.path); return; }
             const combined = verifyMatch(scene, [...quotes, ...finalQuotes]);
             if (!combined) throw new Error('Search evidence disappeared from its immutable scene snapshot.');
-            const hit: TimelineSearchHit = { path: scene.path, source: combined.source, evidence: combined.bodyQuotes, reason };
+            const hit: TimelineSearchHit = { path: scene.path, source: combined.source, evidence: combined.bodyQuotes, ...(combined.fieldQuotes ? { fieldEvidence: combined.fieldQuotes } : {}), reason };
             hits.push(hit); onHit(hit);
         };
         try {

@@ -8,7 +8,6 @@ import { readTimeReferences } from './model';
 import { renderRings } from '../../renderer/renderers/RingRenderer';
 
 vi.mock('../../renderer/utils/FontMetricsCache', () => ({ estimateBeatLabelWidth: (title: string) => title.length * 8 }));
-vi.mock('../../renderer/utils/SynopsisBuilder', () => ({ appendSynopsisElementForScene: () => undefined }));
 vi.mock('../../renderer/utils/subplotColors', () => ({ readSubplotColor: () => '#996699' }));
 afterEach(() => vi.unstubAllGlobals());
 
@@ -30,7 +29,7 @@ describe('reference occurrences across actual ring layouts', () => {
             subplotColorFor: () => '#996699',
             ringStartRadii: [200, 400, 600], ringWidths: [200, 200, 200],
             scenesByActAndSubplot: { 0: { Family: [scenes[0]], History: [scenes[1]] } },
-            PUBLISH_STAGE_COLORS: { Zero: '#996699' }, maxTextWidth: 120, beatLabelFontSize: 13, synopsesElements: [], foregroundElements, referenceElements });
+            PUBLISH_STAGE_COLORS: { Zero: '#996699' }, beatLabelFontSize: 13, foregroundElements, referenceElements });
         const foreground = foregroundElements.join('');
         const markup = scenesMarkup + foreground + referenceElements.join('');
         expect(scenesMarkup).not.toContain('class="ert-time-reference"');
@@ -160,7 +159,7 @@ describe('reference occurrences across actual ring layouts', () => {
         const layer = source.indexOf('<g class="ert-time-reference-layer">');
         expect(layer).toBeGreaterThan(source.indexOf('svg += chronologueOverlaysHtml'));
         expect(layer).toBeGreaterThan(source.indexOf('svg += boundaryLabelsHtml'));
-        expect(layer).toBeLessThan(source.indexOf('svg += synopsisHTML'));
+        expect(layer).toBeLessThan(source.indexOf('// Close static root container'));
     });
     it('draws every route in theme colors on a matching casing, never in the subplot color', () => {
         const markup = render(['1952', '1990-06-01', '2040'], 400, 520);

@@ -11,10 +11,8 @@
  * Extracted from the 400-line closure in TimeLineView.ts to enable reuse across modes.
  */
 
-import type { App } from 'obsidian';
 import type { RadialTimelineView } from '../TimeLineView';
 import { measureInteraction } from '../../renderer/utils/Performance';
-import { updateSynopsisTitleColor } from './SynopsisTitleColorManager';
 import {
     SceneAngleData,
     needsExpansion,
@@ -36,7 +34,6 @@ export class SceneInteractionManager {
     
     // State tracking
     private currentGroup: Element | null = null;
-    private currentSynopsis: Element | null = null;
     private currentSceneId: string | null = null;
     private rafId: number | null = null;
     private registerFn: ((fn: () => void) => void) | null = null;
@@ -54,7 +51,7 @@ export class SceneInteractionManager {
     // Cleanup registration (for Obsidian's Component system)
     private cleanupCallbacks: (() => void)[] = [];
     
-    constructor(view: RadialTimelineView, svg: SVGSVGElement, totalActs?: number) {
+    constructor(private readonly view: RadialTimelineView, svg: SVGSVGElement, totalActs?: number) {
         this.svg = svg;
         // Prefer segment count from the rendered SVG so hover redistribution matches the actual geometry.
         const svgSegments = this.getSegmentCountFromSvg(svg);
@@ -115,23 +112,6 @@ export class SceneInteractionManager {
 
     
     /**
-     * Get the view (uses getLeavesOfType to avoid persistent reference)
-     */
-    private getView(): RadialTimelineView | null {
-        // Access app through the SVG's owner document
-        const doc = this.svg.ownerDocument;
-        if (!doc || !doc.defaultView) return null;
-        
-        // app is added to the window object by Obsidian (popout windows included)
-        const win = doc.defaultView as Window & { app?: App };
-        if (!win.app) return null;
-
-        const leaves = win.app.workspace.getLeavesOfType('radial-timeline');
-        if (!leaves || leaves.length === 0) return null;
-        return leaves[0].view as RadialTimelineView;
-    }
-    
-    /**
      * Enable or disable title expansion based on settings
      */
     setTitleExpansionEnabled(enabled: boolean): void {
@@ -145,7 +125,7 @@ export class SceneInteractionManager {
      * books is measured, not guessed.
      */
     onSceneHover(group: Element, sceneId: string, mouseEvent?: MouseEvent): void {
-        const view = this.getView();
+        const view = this.view;
         if (!view) return;
         // SAFE: the svg belongs to a live view; its document always has a window
         const win = this.svg.ownerDocument.defaultView!;
@@ -161,30 +141,10 @@ export class SceneInteractionManager {
         
         this.currentGroup = group;
         this.currentSceneId = sceneId;
-        this.currentSynopsis = this.findSynopsisForScene(sceneId);
-        
-        // Apply selection styles
+        view.sceneDetails.hover(group, mouseEvent);
+        if (view.sceneDetails.pinned) return;
         this.applySelection(group, sceneId);
-        
-        // Show synopsis - position it BEFORE making visible to prevent flicker
-        if (this.currentSynopsis) {
-            // If mouse event provided, position immediately to prevent flicker
-            if (mouseEvent) {
-                view.plugin.synopsisManager.updatePosition(
-                    this.currentSynopsis,
-                    mouseEvent,
-                    this.svg,
-                    sceneId
-                );
-            }
-            
-            // Update title color based on mode
-            const currentMode = view.plugin.settings.currentMode || 'narrative';
-            updateSynopsisTitleColor(this.currentSynopsis, sceneId, currentMode);
-            
-            this.currentSynopsis.classList.add('rt-visible');
-        }
-        
+
         // Trigger title expansion if enabled
         if (this.enabled && view.plugin.settings.enableSceneTitleAutoExpand) {
             const sceneTitle = group.querySelector('.rt-scene-title');
@@ -199,7 +159,7 @@ export class SceneInteractionManager {
      * Instrumented: 'hover.leave.js' / 'hover.leave.frame' (see onSceneHover).
      */
     onSceneLeave(): void {
-        const view = this.getView();
+        const view = this.view;
         // SAFE: the svg belongs to a live view; its document always has a window
         const win = this.svg.ownerDocument.defaultView!;
         const leave = () => {
@@ -213,7 +173,7 @@ export class SceneInteractionManager {
             this.clearSelection();
 
             this.currentGroup = null;
-            this.currentSynopsis = null;
+            view?.sceneDetails.leave();
             this.currentSceneId = null;
         };
         if (view) {
@@ -232,8 +192,8 @@ export class SceneInteractionManager {
         const rafId = window.requestAnimationFrame(() => {
             this.rafId = null;
             
-            const view = this.getView();
-            if (!view) return;
+            const view = this.view;
+            if (!view || view.sceneDetails.pinned) return;
 
             // Live-sync title expansion with current setting without requiring view reopen.
             const autoExpandEnabled = Boolean(view.plugin.settings.enableSceneTitleAutoExpand);
@@ -246,15 +206,6 @@ export class SceneInteractionManager {
                 }
             }
 
-            if (!this.currentSynopsis || !this.currentSceneId) return;
-            if (!this.currentSynopsis.classList.contains('rt-visible')) return;
-            
-            view.plugin.synopsisManager.updatePosition(
-                this.currentSynopsis,
-                e,
-                this.svg,
-                this.currentSceneId
-            );
         });
         this.register(() => window.cancelAnimationFrame(rafId));
         this.rafId = rafId;
@@ -293,25 +244,18 @@ export class SceneInteractionManager {
     // Private Helper Methods
     // ========================================================================
     
-    private findSynopsisForScene(sceneId: string): Element | null {
-        return this.svg.querySelector(`.rt-scene-info[data-for-scene="${sceneId}"]`);
-    }
-    
     private clearSelection(): void {
         const all = this.svg.querySelectorAll('.rt-scene-path, .rt-number-square, .rt-number-text, .rt-scene-title, .rt-discontinuity-marker');
         all.forEach(el => el.classList.remove('rt-selected'));
         
         // Only clear muted state when NOT in Gossamer mode
-        const view = this.getView();
+        const view = this.view;
         if (view && view.currentMode !== 'gossamer') {
             all.forEach(el => el.classList.remove('rt-non-selected'));
         }
         
-        if (this.currentSynopsis) {
-            this.currentSynopsis.classList.remove('rt-visible');
-        }
     }
-    
+
     private applySelection(group: Element, sceneId: string): void {
         // Highlight the path
         const pathEl = group.querySelector('.rt-scene-path');
@@ -332,7 +276,7 @@ export class SceneInteractionManager {
         const related = new Set<Element>();
         const currentPathAttr = group.getAttribute('data-path');
         if (currentPathAttr) this.keepPathLit(currentPathAttr, related, group);
-        if (group.getAttribute('data-item-type') === 'Beat' && currentPathAttr && this.getView()?.currentMode === 'narrative') {
+        if (group.getAttribute('data-item-type') === 'Beat' && currentPathAttr && this.view.currentMode === 'narrative') {
             for (const path of beatStagePaths(this.outerRingItems(), currentPathAttr)) this.keepPathLit(path, related, group);
         }
 
@@ -383,7 +327,7 @@ export class SceneInteractionManager {
     private storeOriginalAngles(): void {
         if (this.originalAngles.size > 0) return; // Already stored
         
-        const view = this.getView();
+        const view = this.view;
         if (!view) return;
         
         this.svg.querySelectorAll('.rt-scene-group').forEach((group: Element) => {
@@ -430,7 +374,7 @@ export class SceneInteractionManager {
                 if (originalTransform !== undefined) {
                     const match = originalTransform.match(/translate\(([^,]+),\s*([^)]+)\)/);
                     if (match) {
-                        const view = this.getView();
+                        const view = this.view;
                         if (view) {
                             view.setNumberSquareGroupPosition(
                                 this.svg,
@@ -578,7 +522,7 @@ export class SceneInteractionManager {
                 const squareY = squareRadius * Math.sin(result.newStartAngle);
 
                 // Today's size while the act is squeezed; the reset restores the fitted size.
-                const view = this.getView();
+                const view = this.view;
                 if (view) {
                     view.setNumberSquareGroupPosition(this.svg, sceneId, squareX, squareY, true);
                 }

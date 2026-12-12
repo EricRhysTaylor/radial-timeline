@@ -54,6 +54,8 @@ export interface TimelineSearchHit {
      * no highlight. Ranges are recomputed against the current file on open.
      */
     evidence: string[];
+    /** Verified metadata quotes stay out of the editor. */
+    fieldEvidence?: string[];
     /** LLM assist only: the model's one-line justification. */
     reason?: string;
 }
@@ -236,7 +238,9 @@ export function mergeSearchHit(
     for (const passage of hit.evidence) {
         if (!evidence.includes(passage)) evidence.push(passage);
     }
+    const fields = new Set([...(existing.fieldEvidence ?? []), ...(hit.fieldEvidence ?? [])]);
     into.set(hit.path, {
+        ...(fields.size ? { fieldEvidence: [...fields] } : {}),
         path: hit.path,
         source,
         evidence,

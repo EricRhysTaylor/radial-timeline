@@ -1,16 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import SynopsisManager from './SynopsisManager';
+import { buildMissingWhenMessage as message } from './SynopsisManager';
 import type { TimelineItem } from './types';
 
 function item(title: string, overrides: Partial<TimelineItem> = {}): TimelineItem {
     return { title, date: '', path: `Book/${title}.md`, status: 'Complete', ...overrides };
-}
-
-function message(scene: TimelineItem, context: TimelineItem[]): string | null {
-    // SAFE: tooltip copy needs only plugin.lastSceneData; no DOM or modal lifecycle is exercised.
-    const manager = Object.assign(Object.create(SynopsisManager.prototype), { plugin: { lastSceneData: context } }) as SynopsisManager;
-    const tooltip = manager as unknown as { buildMissingWhenMessage(scene: TimelineItem): string | null };
-    return tooltip.buildMissingWhenMessage(scene);
 }
 
 describe('undated scene hover explanation', () => {

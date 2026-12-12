@@ -34,3 +34,25 @@ export function previewSection(radius: number, hub: number, right: boolean, top:
     const width = Math.max(0, Math.min(box.column, outer - inner));
     return { left: right ? outer - width : radius - outer, width };
 }
+
+// Lay words and key symbols on the upper rim. Measure in CSS pixels so the
+// keycap keeps its shape when a split changes the size of the wheel.
+export function previewHintArc(radius: number, right: boolean, parts: { width: number; kind: string }[]) {
+    const track = Math.max(1, radius - Math.max(13, radius * 0.065));
+    const gap = Math.max(3, Math.min(5, radius * 0.01));
+    const limit = track * 0.48;
+    const length = (widths: number[]) => widths.reduce((sum, width) => width ? sum + width + gap : sum, -gap);
+    let widths = parts.map(part => part.width);
+    // Drop the redundant mouse label first, then keep just the two symbols
+    // if the translated instruction still won't fit above the subplot.
+    if (length(widths) > limit) widths = parts.map(part => part.kind === 'label' ? 0 : part.width);
+    if (length(widths) > limit) widths = parts.map(part => part.kind === 'symbol' ? part.width : 0);
+    let angle = (right ? 0.36 : -0.36) - length(widths) / (2 * track);
+    const angles = widths.map(width => {
+        if (!width) return null;
+        const center = angle + width / (2 * track);
+        angle += (width + gap) / track;
+        return center;
+    });
+    return { track, angles };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sceneNavigation, previewBox, previewSection } from './sceneNavigation';
+import { sceneNavigation, previewBox, previewHintArc, previewSection } from './sceneNavigation';
 
 describe('pinned scene navigation', () => {
     const paths = ['one', 'two', 'three', 'four'];
@@ -41,5 +41,37 @@ describe('curved hover sections', () => {
         expect(title.left).toBeGreaterThan(clock.left);
         expect(clock.left + clock.width + other.left).toBeCloseTo(400);
         expect(previewSection(400, 105, false, 160, 205)).toEqual(clock);
+    });
+});
+
+describe('pin shortcut on the upper rim', () => {
+    const parts = [
+        { kind: 'word', width: 14 }, { kind: 'word', width: 18 },
+        { kind: 'symbol', width: 16 }, { kind: 'word', width: 9 },
+        { kind: 'symbol', width: 10 }, { kind: 'label', width: 47 }
+    ];
+    it('mirrors the arc while keeping the instruction in reading order and above the title', () => {
+        for (const right of [false, true]) {
+            const { track, angles } = previewHintArc(400, right, parts);
+            expect(angles).toHaveLength(parts.length);
+            let edge = -Infinity;
+            angles.forEach((angle, index) => {
+                expect(angle).not.toBeNull();
+                const half = parts[index].width / (2 * track);
+                expect(angle! - half).toBeGreaterThan(edge);
+                edge = angle! + half;
+                for (const a of [angle! - half, edge]) {
+                    expect(Math.sign(a)).toBe(right ? 1 : -1);
+                    expect(-Math.cos(a) * track + 9).toBeLessThan(previewBox(400, right).y);
+                }
+            });
+        }
+    });
+    it('keeps the key and mouse visible across split sizes and long translations', () => {
+        const visible = (radius: number, scale = 1) => previewHintArc(radius, true,
+            parts.map(part => ({ ...part, width: part.width * scale }))).angles.map(angle => angle !== null);
+        expect(visible(220)).toEqual([true, true, true, true, true, false]);
+        expect(visible(160, 1.3)).toEqual([false, false, true, false, true, false]);
+        expect(visible(400)).toEqual([true, true, true, true, true, true]);
     });
 });

@@ -21,7 +21,7 @@ import { visibleCompanion, exchangeCompanion } from '../timetable/readingPane';
 import { buildMissingWhenMessage } from '../SynopsisManager';
 import { pulseFinding, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPulseKey } from './SynopsisData';
 import { numericDateMatches, planetaryLineFor, sceneFields, type DetailField } from './sceneDetails';
-import { sceneNavigation, previewBox, previewSection } from './sceneNavigation';
+import { sceneNavigation, previewBox, previewHintArc, previewSection } from './sceneNavigation';
 
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
     const el = parent.createEl('button', { cls: 'clickable-icon', type: 'button' });
@@ -32,20 +32,21 @@ function button(parent: HTMLElement, icon: string, name: string, click: (event: 
     return el;
 }
 
-// Keep the translated word order and give the two inputs distinct shapes.
-// The count can change after layout without replacing the shortcut markup.
+// Each word is tangent to the rim. Keep the complete translated shortcut
+// available to assistive technology even when the wheel only fits the icons.
 function pinHint(root: HTMLElement) {
-    const hint = root.createDiv({ cls: 'ert-reference-hint ert-preview-section' });
-    hint.createSpan({ cls: 'ert-reference-more' });
-    for (const part of t('ui.sceneDetails.hint').split(/(\{\{key\}\}|\{\{mouse\}\})/)) {
+    const hint = root.createDiv({ cls: 'ert-reference-hint', attr: { role: 'img' } });
+    const mouse = t('ui.sceneDetails.rightClick');
+    setAccessibleLabel(hint, t('ui.sceneDetails.hint', { key: 'P', mouse }));
+    for (const part of t('ui.sceneDetails.hint').split(/(\{\{key\}\}|\{\{mouse\}\}|\s+)/)) {
         if (part === '{{key}}') {
-            hint.createEl('kbd', { cls: 'ert-welcome-keycap', text: 'P' });
+            hint.createEl('kbd', { cls: 'ert-welcome-keycap', text: 'P' }).dataset.kind = 'symbol';
         } else if (part === '{{mouse}}') {
-            const mouse = hint.createSpan({ cls: 'ert-reference-click' });
-            mouse.createSpan({ cls: 'ert-reference-mouse', attr: { 'aria-hidden': 'true' } });
-            mouse.appendText(t('ui.sceneDetails.rightClick'));
-        } else if (part) hint.appendText(part);
+            hint.createSpan({ cls: 'ert-reference-mouse' }).dataset.kind = 'symbol';
+            hint.createSpan({ text: mouse }).dataset.kind = 'label';
+        } else if (part.trim()) hint.createSpan({ text: part });
     }
+    root.createDiv({ cls: 'ert-reference-more ert-preview-section' });
 }
 
 function pulsePages(parent: HTMLElement, key: SavedPulseKey) {
@@ -421,25 +422,34 @@ export class SceneDetails {
             sections.forEach((section, i) => section.setCssProps(adjusted[i]));
         }
         if (!hint) return;
-        // The count can push the hint onto a second line in a narrow split.
-        // Reserve its final height before hiding any partly visible rows.
+        const parts = Array.from(hint.children) as HTMLElement[];
+        const { track, angles } = previewHintArc(radius, this.right,
+            parts.map(part => ({ width: part.offsetWidth, kind: part.dataset.kind ?? 'word' })));
+        hint.setCssProps({ '--ert-hint-offset': -track + 'px' });
+        parts.forEach((part, i) => {
+            // Visibility retains the natural width for the next resize.
+            part.toggleClass('ert-preview-clipped', angles[i] === null);
+            part.setCssProps({ '--ert-hint-angle': (angles[i] ?? 0) + 'rad' });
+        });
+        // Keep the count beside the content it describes. Reserve its height
+        // before deciding which rows are fully visible.
         const rows = sections.flatMap(section => Array.from(section.children));
         const metrics = rows.map(row => ({
             bottom: row.getBoundingClientRect().bottom,
             truncated: row.scrollHeight > row.clientHeight + 1 ||
                 Array.from(row.children).some(child => child.scrollHeight > child.clientHeight + 1)
         }));
-        const more = hint.querySelector<HTMLElement>('.ert-reference-more');
-        const updateHint = () => {
+        const more = root.querySelector<HTMLElement>('.ert-reference-more');
+        const updateCount = () => {
             const limit = body.getBoundingClientRect().bottom + 1;
             const count = metrics.filter(row => row.bottom > limit || row.truncated).length;
-            more?.setText(count ? t('ui.sceneDetails.more', { count }) + ' · ' : '');
+            more?.setText(count ? t('ui.sceneDetails.more', { count }) : '');
             return limit;
         };
-        let limit = updateHint();
-        if (Math.abs(body.getBoundingClientRect().bottom + 1 - limit) > 1) limit = updateHint();
+        let limit = updateCount();
+        if (Math.abs(body.getBoundingClientRect().bottom + 1 - limit) > 1) limit = updateCount();
         rows.forEach((row, i) => row.classList.toggle('ert-preview-clipped', metrics[i].bottom > limit));
-        hint.setCssProps(position(hint));
+        if (more?.textContent) more.setCssProps(position(more));
     }
 
     private groupPreview(body: HTMLElement) {

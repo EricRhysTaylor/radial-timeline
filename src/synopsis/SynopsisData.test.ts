@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { selectSavedPulseBlocks } from './SynopsisData';
+import { pulseFinding, selectSavedPulseBlocks } from './SynopsisData';
 
 describe('saved pulse in the scene hover', () => {
     const scene = {
@@ -30,5 +30,20 @@ describe('saved pulse in the scene hover', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/synopsis/SceneDetailsPanel.ts'), 'utf8');
         expect(source).toContain('selectSavedPulseBlocks(scene, showTripletNeighbors)');
         expect(source).not.toContain('enableAiSceneAnalysis');
+    });
+});
+
+describe('Pulse finding labels', () => {
+    it('uses the saved sign and preserves the comment', () => {
+        expect(pulseFinding('13 The call + / A setup / payoff')).toEqual({
+            label: '13 The call +', tone: 'positive', comment: 'A setup / payoff'
+        });
+        expect(pulseFinding('Lost time - / The journey is missing.').tone).toBe('negative');
+        expect(pulseFinding('Pacing ? / Hard to tell.').tone).toBe('neutral');
+    });
+
+    it('keeps unsigned notes and letter grades neutral even if a comment ends in a sign', () => {
+        expect(pulseFinding('14 B / An open question?').tone).toBe('neutral');
+        expect(pulseFinding('Quiet ending')).toEqual({ label: 'Quiet ending', tone: 'neutral', comment: '' });
     });
 });

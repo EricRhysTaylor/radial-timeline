@@ -19,7 +19,7 @@ import { openSceneNote } from '../view/interactions/openSceneNote';
 import { maybeHandleZeroDraftClick } from '../view/interactions/ZeroDraftHandler';
 import { visibleCompanion, exchangeCompanion } from '../timetable/readingPane';
 import { buildMissingWhenMessage } from '../SynopsisManager';
-import { selectSavedPulseBlocks, isOverdueAndIncomplete } from './SynopsisData';
+import { pulseFinding, selectSavedPulseBlocks, isOverdueAndIncomplete } from './SynopsisData';
 import { numericDateMatches, planetaryLineFor, sceneFields, type DetailField } from './sceneDetails';
 import { sceneNavigation, previewBox, previewSection } from './sceneNavigation';
 
@@ -30,6 +30,22 @@ function button(parent: HTMLElement, icon: string, name: string, click: (event: 
     setTooltip(el, name);
     el.onclick = click;
     return el;
+}
+
+// Keep the translated word order and give the two inputs distinct shapes.
+// The count can change after layout without replacing the shortcut markup.
+function pinHint(root: HTMLElement) {
+    const hint = root.createDiv({ cls: 'ert-reference-hint ert-preview-section' });
+    hint.createSpan({ cls: 'ert-reference-more' });
+    for (const part of t('ui.sceneDetails.hint').split(/(\{\{key\}\}|\{\{mouse\}\})/)) {
+        if (part === '{{key}}') {
+            hint.createEl('kbd', { cls: 'ert-welcome-keycap', text: 'P' });
+        } else if (part === '{{mouse}}') {
+            const mouse = hint.createSpan({ cls: 'ert-reference-click' });
+            mouse.createSpan({ cls: 'ert-reference-mouse', attr: { 'aria-hidden': 'true' } });
+            mouse.appendText(t('ui.sceneDetails.rightClick'));
+        } else if (part) hint.appendText(part);
+    }
 }
 
 function highlight(parent: HTMLElement, text: string, terms: string[]) {
@@ -397,10 +413,11 @@ export class SceneDetails {
             truncated: row.scrollHeight > row.clientHeight + 1 ||
                 Array.from(row.children).some(child => child.scrollHeight > child.clientHeight + 1)
         }));
+        const more = hint.querySelector<HTMLElement>('.ert-reference-more');
         const updateHint = () => {
             const limit = body.getBoundingClientRect().bottom + 1;
             const count = metrics.filter(row => row.bottom > limit || row.truncated).length;
-            hint.setText((count ? t('ui.sceneDetails.more', { count }) + ' · ' : '') + t('ui.sceneDetails.hint'));
+            more?.setText(count ? t('ui.sceneDetails.more', { count }) + ' · ' : '');
             return limit;
         };
         let limit = updateHint();
@@ -588,7 +605,7 @@ export class SceneDetails {
         if (hit?.reason) body.createDiv({ cls: 'ert-reference-reason', text: hit.reason });
         this.notes(body, scene);
         if (!file) this.groupPreview(body);
-        if (!file && !isBeatNote(scene) && scene.itemType !== 'Backdrop') root.createDiv({ cls: 'ert-reference-hint ert-preview-section', text: t('ui.sceneDetails.hint') });
+        if (!file && !isBeatNote(scene) && scene.itemType !== 'Backdrop') pinHint(root);
         body.scrollTop = this.scroll;
         if (focused) root.focus({ preventScroll: true });
         this.layout();
@@ -680,9 +697,9 @@ export class SceneDetails {
             }
             const detail = body.createEl('details', { cls: 'ert-reference-note' });
             const title = detail.createEl('summary');
-            const [label, ...description] = summary.split(' / ');
-            title.createEl('strong', { text: label });
-            if (description.length) title.createSpan({ text: description.join(' / ') });
+            const headline = pulseFinding(summary);
+            title.createEl('strong', { text: headline.label, attr: { 'data-tone': headline.tone } });
+            if (headline.comment) title.createSpan({ text: headline.comment });
             detail.open = this.expanded.has(block.key);
             detail.ontoggle = () => {
                 if (!detail.isConnected) return;
@@ -690,10 +707,10 @@ export class SceneDetails {
                 else this.expanded.delete(block.key);
             };
             for (const line of lines) {
-                const [key, ...value] = line.split(' / ');
+                const finding = pulseFinding(line);
                 const item = detail.createDiv();
-                item.createEl('strong', { text: key });
-                item.appendText('  ' + value.join(' / '));
+                item.createEl('strong', { text: finding.label, attr: { 'data-tone': finding.tone } });
+                if (finding.comment) item.appendText('  ' + finding.comment);
             }
         }
     }

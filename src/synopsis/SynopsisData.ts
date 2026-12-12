@@ -50,3 +50,13 @@ export function selectSavedPulseBlocks(
     return text ? [{ key, text }] : [];
   });
 }
+
+/** A saved finding carries its sign at the end of the label. Keep it
+ * visible and leave punctuation and slashes in the comment untouched. */
+export function pulseFinding(line: string) {
+  const divider = line.indexOf(' / ');
+  const label = (divider < 0 ? line : line.slice(0, divider)).trim();
+  const sign = label.match(/(?:^|\s)([+?−-])$/u)?.[1];
+  const tone = sign === '+' ? 'positive' : sign === '-' || sign === '−' ? 'negative' : 'neutral';
+  return { label, tone, comment: divider < 0 ? '' : line.slice(divider + 3) };
+}

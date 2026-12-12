@@ -6,6 +6,7 @@
 
 import type { TFile } from 'obsidian';
 import type { AIRunAdvancedContext } from '../ai/types';
+import type { PulseGrade } from '../utils/sceneHelpers';
 
 /**
  * Local representation of a manuscript scene.
@@ -25,39 +26,35 @@ export interface SceneData {
  */
 export interface AiProviderResponse {
     result: string | null;
-    parsedAnalysis?: ParsedSceneAnalysis | null;
+    parsedAnalysis?: ScenePulse | null;
     /** Who produced the result, for the update stamp ("Claude Opus 5.5 API"). */
     attribution: string | null;
     providerUsed?: Exclude<'openai' | 'anthropic' | 'google' | 'ollama', 'none'> | null;
     advancedContext?: AIRunAdvancedContext;
 }
 
-/**
- * Beat items returned by LLMs.
- */
-export interface BeatItem {
-    ref_id?: string;
-    ref_label?: string;
-    ref_path?: string;
-    scene: string;
-    title?: string;
-    grade: '+' | '-' | '?' | 'A' | 'B' | 'C';
+/** One pulse point: "+" positive, "-" negative, "?" neutral. */
+export interface PulseFinding {
+    title: string;
+    sign: '+' | '-' | '?';
     comment: string;
 }
 
-export interface SceneAnalysisJsonResponse {
-    previousSceneAnalysis?: BeatItem[];
-    currentSceneAnalysis: BeatItem[];
-    nextSceneAnalysis?: BeatItem[];
+/**
+ * A scene's Pulse as the AI returns it (the schema in
+ * ai/prompts/sceneAnalysis.ts). It stays in this shape until it is saved.
+ */
+export interface ScenePulse {
+    previousSceneAnalysis: PulseFinding[];
+    currentSceneAnalysis: PulseFinding[];
+    nextSceneAnalysis: PulseFinding[];
+    sceneGrade: PulseGrade;
+    improvement: string;
 }
 
-export interface ParsedSceneAnalysis {
-    previousSceneAnalysis: string;
-    currentSceneAnalysis: string;
-    nextSceneAnalysis: string;
-    sceneGrade?: 'A' | 'B' | 'C';
-}
-
-export interface ProcessedCheckOptions {
-    todayOnly?: boolean;
+/** The lines saved in the scene note, one list per property. */
+export interface PulseLines {
+    previousSceneAnalysis: string[];
+    currentSceneAnalysis: string[];
+    nextSceneAnalysis: string[];
 }

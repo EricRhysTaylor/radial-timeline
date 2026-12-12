@@ -2161,15 +2161,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             }
         },
         "maintenance": {
-            "yamlTest": {
-                "starting": "Bắt đầu kiểm tra cập nhật YAML trên {{file}} ...",
-                "errorTfile": "Lỗi: Không thể nhận tfile cho {{file}}",
-                "errorMissingFm": "Lỗi: Tệp giả {{file}} bị thiếu Frontmatter.",
-                "errorParse": "Lỗi: Không thể phân tích cú pháp dữ liệu phản hồi giả API.",
-                "success": "Đã cập nhật thành công YAML trong {{file}}. Vui lòng kiểm tra định dạng tệp.",
-                "failed": "Không thể cập nhật YAML trong {{file}}. Kiểm tra bảng điều khiển để tìm lỗi.",
-                "errorGeneric": "Lỗi trong quá trình kiểm tra cập nhật YAML. Kiểm tra bảng điều khiển."
-            },
             "purge": {
                 "badgeWarning": "Cảnh báo",
                 "title": "Xác nhận nhịp thanh trừng",
@@ -2183,15 +2174,13 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "confirmSubplot": "Xóa nhịp khỏi {{scenes}} trong cốt truyện phụ \"{{name}}\"?",
                 "detailFields": "`previousSceneAnalysis`, `currentSceneAnalysis`, `nextSceneAnalysis`",
                 "detailPulseUpdate": "`Pulse Update` dấu thời gian",
-                "detailPulseLastUpdated": "Dấu thời gian `Pulse Last Updated`",
                 "noticeStart": "Đang xóa nhịp khỏi tất cả các cảnh...",
                 "noticeStartSubplot": "Thanh lọc nhịp từ \"{{name}}\" ...",
                 "resultManuscript": "Đã xóa nhịp khỏi {{purged}} trên {{scenes}}.",
                 "resultSubplot": "Đã xóa nhịp khỏi {{purged}} trên {{scenes}} trong cốt truyện phụ \"{{name}}\".",
                 "archived": "Đã lưu trữ các trường đã xóa: {{path}}",
                 "errorGeneric": "Lỗi khi xóa nhịp. Kiểm tra console để biết chi tiết."
-            },
-            "saveError": "Lỗi khi lưu bản cập nhật cho {{file}}"
+            }
         },
         "synopsis": {
             "notices": {

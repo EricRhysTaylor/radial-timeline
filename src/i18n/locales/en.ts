@@ -2205,15 +2205,6 @@ export const en = {
             },
         },
         maintenance: {
-            yamlTest: {
-                starting: 'Starting YAML update test on {{file}}...',
-                errorTfile: 'Error: Could not get TFile for {{file}}',
-                errorMissingFm: 'Error: Dummy file {{file}} is missing frontmatter.',
-                errorParse: 'Error: Failed to parse dummy API response data.',
-                success: 'Successfully updated YAML in {{file}}. Please check the file formatting.',
-                failed: 'Failed to update YAML in {{file}}. Check console for errors.',
-                errorGeneric: 'Error during YAML update test. Check console.',
-            },
             purge: {
                 badgeWarning: 'Warning',
                 title: 'Confirm purge beats',
@@ -2227,7 +2218,6 @@ export const en = {
                 confirmSubplot: 'Purge beats from {{scenes}} in subplot "{{name}}"?',
                 detailFields: '`previousSceneAnalysis`, `currentSceneAnalysis`, `nextSceneAnalysis` fields',
                 detailPulseUpdate: '`Pulse Update` timestamp',
-                detailPulseLastUpdated: '`Pulse Last Updated` timestamps',
                 noticeStart: 'Purging beats from all scenes...',
                 noticeStartSubplot: 'Purging beats from "{{name}}"...',
                 resultManuscript: 'Purged beats from {{purged}} of {{scenes}}.',
@@ -2235,7 +2225,6 @@ export const en = {
                 archived: 'Archived removed fields: {{path}}',
                 errorGeneric: 'Error purging beats. Check console for details.',
             },
-            saveError: 'Error saving updates to {{file}}',
         },
         synopsis: {
             notices: {

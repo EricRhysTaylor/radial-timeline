@@ -11,7 +11,7 @@ import { cleanEvidenceBody } from '../inquiry/utils/evidenceCleaning';
 import { normalizeBooleanValue } from '../utils/sceneHelpers';
 import type RadialTimelinePlugin from '../main';
 import type { ProcessingMode } from '../modals/SceneAnalysisProcessingModal';
-import type { ProcessedCheckOptions, SceneData } from './types';
+import type { SceneData } from './types';
 import { isPathInExplicitFolderScope } from '../utils/pathScope';
 import { compareSubplotOrder } from '../renderer/utils/Precompute';
 import { createHash } from 'crypto';
@@ -76,25 +76,63 @@ export function getSubplotNamesFromFM(fm: Record<string, unknown>): string[] {
     return [];
 }
 
+/** Every spelling of the Pulse Update property a scene note may carry, current name first. */
+export const PULSE_UPDATE_KEYS = [
+    'Pulse Update',
+    'PulseUpdate',
+    'pulseupdate',
+    'Beats Update',
+    'BeatsUpdate',
+    'beatsupdate',
+    'Review Update',
+    'ReviewUpdate',
+    'reviewupdate'
+];
+
 export function getPulseUpdateFlag(fm: Record<string, unknown> | undefined): unknown {
     if (!fm) return undefined;
-    const keys = [
-        'Pulse Update',
-        'PulseUpdate',
-        'pulseupdate',
-        'Beats Update',
-        'BeatsUpdate',
-        'beatsupdate',
-        'Review Update',
-        'ReviewUpdate',
-        'reviewupdate'
-    ];
-    for (const key of keys) {
+    for (const key of PULSE_UPDATE_KEYS) {
         if (Object.prototype.hasOwnProperty.call(fm, key)) {
             return (fm)[key];
         }
     }
     return undefined;
+}
+
+/** The stamp a finished run leaves in Pulse Update, "<date> by <model>", as opposed to the author's flag. */
+export function isPulseStamp(value: unknown): boolean {
+    return typeof value === 'string' && value.includes(' by ');
+}
+
+export function isSameCalendarDay(timestamp: string | undefined, now: Date = new Date()): boolean {
+    if (!timestamp) return false;
+    const parsed = new Date(timestamp);
+    if (Number.isNaN(parsed.getTime())) return false;
+    return parsed.getFullYear() === now.getFullYear()
+        && parsed.getMonth() === now.getMonth()
+        && parsed.getDate() === now.getDate();
+}
+
+/**
+ * When each scene's Pulse was last written, kept in the plugin's settings as
+ * an ISO time (like Summary's). The stamp in the note is for the author and
+ * is written in their language, so it is never read back as a date.
+ */
+type PulseTimestamps = Pick<RadialTimelinePlugin['settings'], 'aiUpdateTimestamps'>;
+
+export function recordPulseUpdated(settings: PulseTimestamps, path: string, at: Date = new Date()): void {
+    const timestamps = settings.aiUpdateTimestamps ?? (settings.aiUpdateTimestamps = {});
+    timestamps[path] = { ...timestamps[path], pulseUpdated: at.toISOString() };
+}
+
+export function clearPulseUpdated(settings: PulseTimestamps, path: string): void {
+    const sceneTimestamps = settings.aiUpdateTimestamps?.[path];
+    if (sceneTimestamps) delete sceneTimestamps.pulseUpdated;
+}
+
+/** Resume skips a scene whose Pulse was written today. */
+export function wasPulseUpdatedToday(settings: PulseTimestamps, path: string, now: Date = new Date()): boolean {
+    return isSameCalendarDay(settings.aiUpdateTimestamps?.[path]?.pulseUpdated, now);
 }
 
 /**
@@ -151,28 +189,8 @@ export function hasProcessableContent(fm: Record<string, unknown> | undefined): 
     return false;
 }
 
-function wasProcessedToday(frontmatter: Record<string, unknown> | undefined): boolean {
-    if (!frontmatter) return false;
-
-    const pulseLastUpdated = (frontmatter['Pulse Last Updated'] ?? frontmatter['Beats Last Updated']);
-    if (!pulseLastUpdated || typeof pulseLastUpdated !== 'string') return false;
-    const match = pulseLastUpdated.match(/^(.+?)\s+by\s+/);
-    if (!match) return false;
-
-    try {
-        const timestampDate = new Date(match[1]);
-        if (isNaN(timestampDate.getTime())) return false;
-        const today = new Date();
-        return timestampDate.toDateString() === today.toDateString();
-    } catch {
-        return false;
-    }
-}
-
-export function hasBeenProcessedForBeats(
-    frontmatter: Record<string, unknown> | undefined,
-    options: ProcessedCheckOptions = {}
-): boolean {
+/** A scene that already has Pulse: saved analysis, or a timestamp from before the stamp moved into Pulse Update. */
+export function hasBeenProcessedForBeats(frontmatter: Record<string, unknown> | undefined): boolean {
     if (!frontmatter) return false;
 
     const hasTimestamp = !!(frontmatter['Pulse Last Updated'] ?? frontmatter['Beats Last Updated']);
@@ -180,11 +198,6 @@ export function hasBeenProcessedForBeats(
         !!frontmatter['previousSceneAnalysis'] ||
         !!frontmatter['currentSceneAnalysis'] ||
         !!frontmatter['nextSceneAnalysis'];
-
-    if (!hasTimestamp && !hasAnalysis) return false;
-    if (options.todayOnly) {
-        return hasTimestamp && wasProcessedToday(frontmatter);
-    }
 
     return hasTimestamp || hasAnalysis;
 }
@@ -271,18 +284,14 @@ export async function calculateSceneCount(
     if (mode === 'force-all') {
         if (isResuming) {
             return processableScenes.filter(scene =>
-                !hasBeenProcessedForBeats(scene.frontmatter, { todayOnly: true })
+                !wasPulseUpdatedToday(plugin.settings, scene.file.path)
             ).length;
         }
         return processableScenes.length;
     }
 
     if (mode === 'unprocessed') {
-        if (isResuming) {
-            return processableScenes.filter(scene =>
-                !hasBeenProcessedForBeats(scene.frontmatter, { todayOnly: true })
-            ).length;
-        }
+        // Resumed or not, a scene that has Pulse is done.
         return processableScenes.filter(scene =>
             !hasBeenProcessedForBeats(scene.frontmatter)
         ).length;

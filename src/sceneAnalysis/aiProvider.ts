@@ -8,7 +8,7 @@ import { Notice, type Vault } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { getSceneAnalysisJsonSchema, getSceneAnalysisSystemPrompt } from '../ai/prompts/sceneAnalysis';
 import type { AIProviderId, AIRunRequest } from '../ai/types';
-import type { AiProviderResponse, ParsedSceneAnalysis } from './types';
+import type { AiProviderResponse, ScenePulse } from './types';
 import { parsePulseAnalysisResponse } from './responseParsing';
 import { getAIClient } from '../ai/runtime/aiClient';
 import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
@@ -37,7 +37,7 @@ type PulseLogPayload = {
     modelResolved?: string;
     requestPayload?: unknown;
     responseData?: unknown;
-    parsed?: ParsedSceneAnalysis | null;
+    parsed?: ScenePulse | null;
     status: AiLogStatus;
     systemPrompt?: string | null;
     userPrompt?: string | null;
@@ -53,8 +53,9 @@ type PulseLogPayload = {
     diagnostics?: unknown;
 };
 
-const extractEvidenceText = (prompt: string): string => {
-    const match = prompt.match(/(^|\n)Scene [^\n]+:\n/);
+/** The scene text of a Pulse prompt: everything from its first scene heading (buildSceneAnalysisPrompt). */
+export const extractEvidenceText = (prompt: string): string => {
+    const match = prompt.match(/(^|\n)(?:Previous|Current) scene(?: \([^\n]*\))?:\n/);
     if (!match || match.index === undefined) return '';
     const offset = match[1] ? match[1].length : 0;
     return prompt.slice(match.index + offset);
@@ -244,6 +245,8 @@ export async function callAiProvider(
     const systemPrompt = getSceneAnalysisSystemPrompt();
     let modelRequested: string | undefined;
     let modelResolved: string | undefined;
+    // One log entry per call: a failure logged where it happened is not logged again on the way out.
+    let failureLogged = false;
     const providerOverride = provider === 'none' ? undefined : provider;
 
     try {
@@ -279,13 +282,17 @@ export async function callAiProvider(
                 diagnostics: runResult.diagnostics,
                 normalizationWarnings: runResult.error ? [runResult.error] : undefined
             });
+            failureLogged = true;
             throw new Error(runResult.error || t('sceneAnalysis.aiProvider.genericError', { provider: resolvedProvider }));
         }
 
-        const parsedForLog = parsePulseAnalysisResponse(runResult.content, plugin);
-        const parseFailure = !parsedForLog
-            ? (plugin.lastAnalysisError.trim() || 'Pulse analysis response failed validation.')
-            : null;
+        let parsedForLog: ScenePulse | null = null;
+        let parseFailure: string | null = null;
+        try {
+            parsedForLog = parsePulseAnalysisResponse(runResult.content);
+        } catch (parseError) {
+            parseFailure = parseError instanceof Error ? parseError.message : String(parseError);
+        }
         await writePulseLog(plugin, vault, {
             provider: resolvedProvider,
             modelRequested,
@@ -308,6 +315,7 @@ export async function callAiProvider(
             normalizationWarnings: parseFailure ? [parseFailure] : undefined
         });
         if (parseFailure) {
+            failureLogged = true;
             throw new Error(parseFailure);
         }
 
@@ -335,7 +343,7 @@ export async function callAiProvider(
             ? (runResult.provider as PulseLogPayload['provider'])
             : (provider === 'none' ? null : provider);
 
-        if (logProvider) {
+        if (logProvider && !failureLogged) {
             await writePulseLog(plugin, vault, {
                 provider: logProvider,
                 modelRequested,

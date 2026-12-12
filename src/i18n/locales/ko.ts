@@ -2176,15 +2176,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             },
         },
         maintenance: {
-            yamlTest: {
-                starting: '{{file}}에서 YAML 업데이트 테스트 시작 중...',
-                errorTfile: '오류: {{file}}의 TFile을 가져올 수 없습니다',
-                errorMissingFm: '오류: 더미 파일 {{file}}에 프런트매터가 없습니다.',
-                errorParse: '오류: 더미 API 응답 데이터를 구문 분석하지 못했습니다.',
-                success: '{{file}}의 YAML이 성공적으로 업데이트되었습니다. 파일 형식을 확인하세요.',
-                failed: '{{file}}의 YAML 업데이트에 실패했습니다. 콘솔에서 오류를 확인하세요.',
-                errorGeneric: 'YAML 업데이트 테스트 중 오류. 콘솔을 확인하세요.',
-            },
             purge: {
                 badgeWarning: '경고',
                 title: '비트 정리 확인',
@@ -2198,7 +2189,6 @@ export const ko: DeepPartial<TranslationKeys> = {
                 confirmSubplot: '서브플롯 "{{name}}"의 {{scenes}}에서 비트를 정리하시겠습니까?',
                 detailFields: '`previousSceneAnalysis`, `currentSceneAnalysis`, `nextSceneAnalysis` 필드',
                 detailPulseUpdate: '`Pulse Update` 타임스탬프',
-                detailPulseLastUpdated: '`Pulse Last Updated` 타임스탬프',
                 noticeStart: '모든 장면에서 비트 정리 중...',
                 noticeStartSubplot: '"{{name}}"에서 비트 정리 중...',
                 resultManuscript: '{{scenes}} 중 {{purged}}개에서 비트를 정리했습니다.',
@@ -2206,7 +2196,6 @@ export const ko: DeepPartial<TranslationKeys> = {
                 archived: '제거된 필드 아카이브됨: {{path}}',
                 errorGeneric: '비트 정리 오류. 자세한 내용은 콘솔을 확인하세요.',
             },
-            saveError: '{{file}}에 업데이트 저장 오류',
         },
         synopsis: {
             notices: {

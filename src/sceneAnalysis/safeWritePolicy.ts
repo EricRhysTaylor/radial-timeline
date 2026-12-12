@@ -1,5 +1,5 @@
 import type { AIProviderId } from '../ai/types';
-import type { ParsedSceneAnalysis } from './types';
+import type { ScenePulse } from './types';
 
 export const LOCAL_LLM_REVIEW_WARNING = 'Local LLM result needs review. See logs.';
 
@@ -7,8 +7,8 @@ export type SceneAnalysisWriteRoute = 'write' | 'warning' | 'skip';
 
 export async function applySceneAnalysisSafeWrite(input: {
     provider: AIProviderId | null | undefined;
-    parsedAnalysis: ParsedSceneAnalysis | null | undefined;
-    writeAnalysis: (parsed: ParsedSceneAnalysis) => Promise<boolean>;
+    parsedAnalysis: ScenePulse | null | undefined;
+    writeAnalysis: (parsed: ScenePulse) => Promise<boolean>;
     writeWarning: (message: string) => Promise<boolean>;
 }): Promise<{ route: SceneAnalysisWriteRoute; success: boolean }> {
     if (input.parsedAnalysis) {

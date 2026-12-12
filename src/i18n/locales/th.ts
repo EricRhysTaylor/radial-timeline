@@ -2161,15 +2161,6 @@ export const th: DeepPartial<TranslationKeys> = {
             }
         },
         "maintenance": {
-            "yamlTest": {
-                "starting": "เริ่ม YAML อัพเดทการทดสอบ {{file}}...",
-                "errorTfile": "ข้อผิดพลาด: ไม่สามารถรับ tfile สำหรับ {{file}}",
-                "errorMissingFm": "ข้อผิดพลาด: Dummy File {{file}} ไม่มี frontmatter",
-                "errorParse": "ข้อผิดพลาด: ล้มเหลวในการแยกวิเคราะห์ข้อมูลการตอบกลับ API จำลอง",
-                "success": "อัปเดตเรียบร้อยแล้ว YAML ใน {{file}} โปรดตรวจสอบการจัดรูปแบบไฟล์",
-                "failed": "ไม่สามารถอัปเดต YAML ใน {{file}} ตรวจสอบคอนโซลเพื่อหาข้อผิดพลาด",
-                "errorGeneric": "ข้อผิดพลาดระหว่างการทดสอบการอัปเดต YAML ตรวจสอบคอนโซล"
-            },
             "purge": {
                 "badgeWarning": "คำเตือน",
                 "title": "ยืนยันการล้างบีท",
@@ -2183,15 +2174,13 @@ export const th: DeepPartial<TranslationKeys> = {
                 "confirmSubplot": "ล้างบีทจาก {{scenes}} ในพล็อตย่อย \"{{name}}\" หรือไม่?",
                 "detailFields": "`previousSceneAnalysis`, `currentSceneAnalysis`, `nextSceneAnalysis`",
                 "detailPulseUpdate": "`Pulse Update`การประทับเวลา",
-                "detailPulseLastUpdated": "`Pulse Last Updated`การประทับเวลา",
                 "noticeStart": "กำลังล้างบีทจากทุกฉาก...",
                 "noticeStartSubplot": "ล้างบีทจาก \"{{name}}\"...",
                 "resultManuscript": "บีทล้างจาก {{purged}} จาก {{scenes}}",
                 "resultSubplot": "บีทล้างจาก {{purged}} ของ {{scenes}} ในพล็อตย่อย \"{{name}}\"",
                 "archived": "ฟิลด์ที่ถูกลบที่เก็บถาวร: {{path}}",
                 "errorGeneric": "ข้อผิดพลาดในการล้างบีท ตรวจสอบคอนโซลสำหรับรายละเอียด"
-            },
-            "saveError": "เกิดข้อผิดพลาดในการบันทึกการอัปเดตเป็น {{file}}"
+            }
         },
         "synopsis": {
             "notices": {

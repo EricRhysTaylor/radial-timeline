@@ -357,9 +357,6 @@ export default class RadialTimelinePlugin extends Plugin {
     // Track active scene analysis processing modal and status bar item
     public activeBeatsModal: SceneAnalysisProcessingModal | null = null;
 
-    // Last error reported while parsing a Pulse/scene-analysis AI response
-    public lastAnalysisError = '';
-
     // Helper: get all currently open timeline views
     public getTimelineViews(): RadialTimelineView[] { return this.timelineService.getTimelineViews(); }
 

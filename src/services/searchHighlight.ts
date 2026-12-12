@@ -14,9 +14,32 @@
 
 import { TFile, type App } from 'obsidian';
 import { extractBodyAfterFrontmatter } from '../utils/frontmatterDocument';
-import { locateBodyEvidenceRanges } from './SceneBodyIndex';
+import { bodyEvidence } from './SceneBodyIndex';
 import type { TimelineSearchState } from './searchState';
 import type { OpenMatchHighlight } from '../utils/fileUtils';
+
+export interface Passage {
+    content: string;
+    range: [number, number];
+}
+
+/** Re-anchor to the same surrounding prose. Never silently move to a different occurrence. */
+export function resolvePassage(content: string, ranges: Array<[number, number]>, selected: Passage) {
+    const [start, end] = selected.range;
+    if (content === selected.content) return ranges.find(([a, b]) => a === start && b === end);
+    const quote = selected.content.slice(start, end);
+    const before = selected.content.slice(Math.max(0, start - 36), start);
+    const after = selected.content.slice(end, end + 36);
+    const candidates = ranges.filter(([a, b]) => content.slice(a, b) === quote &&
+        content.slice(0, a).endsWith(before) && content.slice(b, b + after.length) === after);
+    return candidates.length === 1 ? candidates[0] : undefined;
+}
+
+export async function readPassages(app: App, file: TFile, evidence: string[]) {
+    const content = await app.vault.cachedRead(file);
+    const body = extractBodyAfterFrontmatter(content, app.metadataCache.getFileCache(file)?.frontmatter ?? {});
+    return { content, bodyStart: content.length - body.length, ...bodyEvidence(content, body, evidence) };
+}
 
 /**
  * Build the highlight for a scene about to be opened, or `undefined` when there
@@ -29,7 +52,8 @@ import type { OpenMatchHighlight } from '../utils/fileUtils';
 export async function buildSearchHighlight(
     app: App,
     file: TFile,
-    search: TimelineSearchState
+    search: TimelineSearchState,
+    selected?: Passage
 ): Promise<OpenMatchHighlight | undefined> {
     if (!search.active) return undefined;
 
@@ -40,12 +64,11 @@ export async function buildSearchHighlight(
     if (!hit || hit.evidence.length === 0) return undefined;
 
     try {
-        const content = await app.vault.cachedRead(file);
-        const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
-        const body = extractBodyAfterFrontmatter(content, frontmatter ?? {});
-        const matches = locateBodyEvidenceRanges(content, body, hit.evidence);
-        if (matches.length === 0) return undefined;
-        return { content, matches };
+        const { content, matches, occurrences } = await readPassages(app, file, hit.evidence);
+        if (!matches.length) return undefined;
+        if (!selected) return { content, matches };
+        const target = resolvePassage(content, occurrences, selected);
+        return target ? { content, matches, target } : undefined;
     } catch (error) {
         // Opening the scene matters more than highlighting inside it.
         const message = error instanceof Error ? error.message : String(error);

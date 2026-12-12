@@ -882,3 +882,9 @@
   stroke-dasharray: none;
   vector-effect: non-scaling-stroke;
 }
+.ert-reference-passage > div {
+  padding-inline-start: 0.8em;
+  margin-block: 0.6em;
+  border-inline-start: 2px solid var(--background-modifier-border);
+}
+.ert-reference-passage button.clickable-icon { color: var(--text-accent); font-size: var(--font-ui-small); }

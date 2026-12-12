@@ -8,7 +8,8 @@
  * - Handles PaneType configuration properly
  */
 
-import { App, TFile, MarkdownView } from 'obsidian';
+import { t } from '../i18n';
+import { App, TFile, MarkdownView, Notice } from 'obsidian';
 import { EditorView } from '@codemirror/view';
 
 /**
@@ -20,10 +21,11 @@ export interface OpenMatchHighlight {
   content: string;
   /** `[start, end)` character ranges to mark. */
   matches: Array<[number, number]>;
+  target?: [number, number];
 }
 
 /**
- * Bring the first highlighted match to the middle of the editor once the note is showing.
+ * Bring the selected match (by default the first) to the middle of the editor once the note is showing.
  *
  * Obsidian marks the match but doesn't scroll to it when the note shows a long Properties block (core search
  * fails the same way), and `Editor.scrollIntoView` does nothing there either. Measuring the match and scrolling
@@ -40,9 +42,15 @@ export async function revealHighlight(app: App, file: TFile, highlight: OpenMatc
   if (!win) return;
   const settle = () => new Promise<void>(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve())));
   // The match was found in the file as read; a buffer that changed since can be shorter, and CodeMirror throws past its end.
-  const at = Math.min(Math.max(0, highlight.matches[0][0]), cm.state.doc.length);
+  const offset = (highlight.target ?? highlight.matches[0])[0];
   for (let pass = 0; pass < 3; pass++) {
     await settle();
+    if (view.file?.path !== file.path || !cm.dom.isConnected) return;
+    if (highlight.target && cm.state.doc.toString() !== highlight.content.replace(/\r\n/g, '\n')) {
+      new Notice(t('ui.sceneDetails.stale'));
+      return;
+    }
+    const at = Math.min(Math.max(0, offset), cm.state.doc.length);
     const box = cm.scrollDOM.getBoundingClientRect();
     const drawn = cm.coordsAtPos(at);
     const top = drawn ? drawn.top : cm.documentTop + cm.lineBlockAt(at).top;

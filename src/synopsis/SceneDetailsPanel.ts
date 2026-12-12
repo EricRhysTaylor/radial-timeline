@@ -1,4 +1,4 @@
-import { setIcon, type TFile } from 'obsidian';
+import { Notice, setIcon, type TFile } from 'obsidian';
 import type { RadialTimelineView } from '../view/TimeLineView';
 import type { TimelineItem } from '../types';
 import { t } from '../i18n';
@@ -14,7 +14,7 @@ import { escapeRegExp } from '../utils/regex';
 import { INNER_RADIUS } from '../renderer/layout/LayoutConstants';
 import { getOuterRingIndex, resolveSubplotColorFromGroup } from '../view/interactions/dragGeometry';
 import { shouldHighlightMetadataTerm } from '../services/searchState';
-import { buildSearchHighlight } from '../services/searchHighlight';
+import { buildSearchHighlight, readPassages, type Passage } from '../services/searchHighlight';
 import { openFromWheel, companionPath } from '../timetable/readingPane';
 import { buildMissingWhenMessage } from '../SynopsisManager';
 import { selectSavedPulseBlocks, isOverdueAndIncomplete } from './SynopsisData';
@@ -309,7 +309,8 @@ export class SceneDetails {
         const subplot = fields.find(row => row.id === 'subplot');
         if (subplot) subplot.text = [...new Set(copies.map(item => item.subplot).filter(Boolean))].join(', ');
         const hit = search.active ? search.hits.get(path) : undefined;
-        const terms = shouldHighlightMetadataTerm(search) ? [search.term] : [];
+        const terms = shouldHighlightMetadataTerm(search) && hit && hit.source !== 'body'
+            ? (hit.fieldEvidence?.length ? hit.fieldEvidence : [search.term]) : [];
         const matches = (row: DetailField) => row.searchable && terms.some(term => numericDateMatches(row, term) || row.text.toLowerCase().includes(term.toLowerCase()));
         const previewLimit = getSynopsisHoverWordLimit(plugin.settings);
         const render = (row: DetailField) => {
@@ -366,12 +367,58 @@ export class SceneDetails {
             }
             render(row);
         }
+        if (hit && hit.source !== 'body' && !fields.some(matches)) {
+            body.createDiv({ cls: 'ert-reference-reason', text: t('ui.sceneDetails.field') });
+        }
+        if (hit && hit.source !== 'timelineFields') {
+            const item = body.createDiv({ cls: 'ert-reference-passage' });
+            item.createEl('strong', { text: t('ui.sceneDetails.body') });
+            const source = file ?? this.view.app.vault.getFileByPath(path);
+            if (source && hit.evidence.length) void this.passages(item, source, hit.evidence);
+        }
         if (hit?.reason) body.createDiv({ cls: 'ert-reference-reason', text: hit.reason });
         this.notes(body, scene);
         if (!file && !isBeatNote(scene) && scene.itemType !== 'Backdrop') root.createDiv({ cls: 'ert-reference-hint' });
         body.scrollTop = this.scroll;
         if (focused) root.focus({ preventScroll: true });
         this.layout();
+    }
+
+    private async passages(parent: HTMLElement, file: TFile, evidence: string[]) {
+        const { app, plugin } = this.view;
+        const search = plugin.searchState;
+        const run = search.runId;
+        const revision = this.revision;
+        const path = file.path;
+        const current = () => revision === this.revision && file.path === path && run === search.runId &&
+            search.hits.get(path)?.evidence === evidence;
+        const open = async (selected: Passage, event: MouseEvent) => {
+            const highlight = await buildSearchHighlight(app, file, search, selected);
+            if (!current()) return;
+            if (!highlight) { new Notice(t('ui.sceneDetails.stale')); return; }
+            await openFromWheel(app, file, parent, highlight, event, this.view.sceneEditorSource);
+        };
+        try {
+            const { content, bodyStart, occurrences } = await readPassages(app, file, evidence);
+            if (!current()) return;
+            if (!occurrences.length) parent.createDiv({ text: t('ui.sceneDetails.stale') });
+            for (const range of occurrences) {
+                const [a, b] = range;
+                const row = parent.createDiv();
+                const start = Math.max(bodyStart, a - 72);
+                const end = Math.min(content.length, b + 72);
+                row.appendText((start > bodyStart ? '…' : '') + content.slice(start, a));
+                row.createEl('mark', { text: content.slice(a, b) });
+                row.appendText(content.slice(b, end) + (end < content.length ? '…' : ''));
+                if (!this.pinned) break;
+                const action = row.createEl('button', { cls: 'clickable-icon', text: t('ui.sceneDetails.passage') });
+                action.onclick = event => { void open({ content, range }, event); };
+            }
+            if (this.body) this.body.scrollTop = this.scroll;
+            this.layout();
+        } catch {
+            if (current()) parent.createDiv({ text: t('ui.sceneDetails.stale') });
+        }
     }
 
     private links(parent: HTMLElement, raw: unknown, path: string, terms: string[]) {

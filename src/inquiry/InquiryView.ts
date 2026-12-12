@@ -189,7 +189,7 @@ import {
     MIN_PROCESSING_MS,
     getExecutionColorValue,
 } from './minimap/InquiryMinimapRenderer';
-import { addTooltipData, balanceTooltipText, setupTooltipsFromDataAttributes } from '../utils/tooltip';
+import { addTooltipData, adoptSvgTooltips } from '../utils/tooltip';
 import { classifySynopsis, type SynopsisQuality } from '../sceneAnalysis/synopsisQuality';
 import { readSceneId } from '../utils/sceneIds';
 import { migrateSceneFrontmatterIds } from '../migrations/sceneIds';
@@ -947,7 +947,7 @@ export class InquiryView extends ItemView {
         this.registerSvgEvent(this.engineTimerIcon, 'click', () => this.clearContextWindow());
         this.registerSvgEvent(this.engineTimerLabel, 'click', () => this.clearContextWindow());
 
-        setupTooltipsFromDataAttributes(this.rootSvg, this.registerDomEvent.bind(this), { rtOnly: true });
+        adoptSvgTooltips(this.rootSvg);
         this.minimap.initElements(shell.minimapGroup, VIEWBOX_SIZE);
         this.renderModeIcons(shell.minimapGroup);
 
@@ -3760,7 +3760,6 @@ export class InquiryView extends ItemView {
     private buildMinimapRenderCallbacks(): Parameters<InquiryMinimapRenderer['renderTicks']>[3] {
         return {
             getItemTitle: (item) => this.getMinimapItemTitleWithWordCount(item),
-            balanceTooltipText,
             registerDomEvent: (el, event, handler) => this.registerDomEvent(el, event, handler),
             onTickClick: (item, event) => { void (async () => {
                 this.clearResultPreview();
@@ -3890,8 +3889,7 @@ export class InquiryView extends ItemView {
             advancedContext,
             progress,
             this.getRTCorpusEstimate().estimatedTokens,
-            (value) => formatTokenEstimate(value),
-            balanceTooltipText
+            (value) => formatTokenEstimate(value)
         );
         this.updateMinimapReuseStatus();
     }
@@ -4922,7 +4920,7 @@ export class InquiryView extends ItemView {
             this.glyphHit.removeAttribute('data-rt-tip-placement');
             return;
         }
-        addTooltipData(this.glyphHit, balanceTooltipText(tooltipText), 'top');
+        addTooltipData(this.glyphHit, tooltipText, 'top');
     }
 
     private updateRings(): void {
@@ -5098,8 +5096,7 @@ export class InquiryView extends ItemView {
         this.minimap.updateFindingStates(
             this.state.isRunning,
             this.isErrorResult(result),
-            findingMap,
-            balanceTooltipText
+            findingMap
         );
     }
 
@@ -5469,14 +5466,12 @@ export class InquiryView extends ItemView {
                     : (isAlert
                         ? (state === 'not-configured' ? t('inquiry.help.configTooltip') : t('inquiry.help.noScenesTooltip'))
                         : (isResults ? t('inquiry.help.resultsTooltip') : (hasSessions ? t('inquiry.help.tooltip') : t('inquiry.help.onboardingTooltip'))))));
-        const balancedTooltip = balanceTooltipText(tooltip);
-
         this.helpToggleButton.removeAttribute('aria-pressed');
         this.helpToggleButton.disabled = isRunning;
         this.helpToggleButton.classList.toggle('is-help-onboarding', !hasSessions && !isAlert && !isResults);
         this.helpToggleButton.classList.toggle('is-help-results', isResults && !corpusAlert);
         this.helpToggleButton.classList.toggle('is-guidance-alert', isAlert);
-        setTooltip(this.helpToggleButton, balancedTooltip, { placement: 'bottom' });
+        setTooltip(this.helpToggleButton, tooltip, { placement: 'bottom' });
     }
 
     private handleGuidanceHelpClick(): void {
@@ -10151,7 +10146,7 @@ export class InquiryView extends ItemView {
                     : t('ui.inquiryView.staleCorpusChanged');
                 addTooltipData(
                     historyRow.group,
-                    balanceTooltipText(t('ui.inquiryView.staleTooltip', { detail })),
+                    t('ui.inquiryView.staleTooltip', { detail }),
                     'top'
                 );
             }

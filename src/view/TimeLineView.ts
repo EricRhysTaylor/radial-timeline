@@ -3811,7 +3811,7 @@ export class RadialTimelineView extends ItemView {
             // Must be done after fragment is in DOM for getBoundingClientRect to work
             const svgForTooltips = container.querySelector('.radial-timeline-svg');
             if (svgForTooltips) {
-                setupTooltips(svgForTooltips as SVGElement, this.registerDomEvent.bind(this));
+                setupTooltips(svgForTooltips as SVGElement);
             }
             
             // ============================================================================
@@ -4039,9 +4039,7 @@ export class RadialTimelineView extends ItemView {
             } else {
                 setIcon(btn, meta.icon);
             }
-            // Narrower balance width than default so the tooltip's native CSS wrap
-            // can't re-break our last line into a widow (e.g. "count." alone).
-            applyTooltip(btn, meta.tooltip, 'bottom', 300, { custom: true });
+            applyTooltip(btn, meta.tooltip, 'bottom');
             signalSelector.appendChild(btn);
             signalButtons.push({ el: btn, signal: signalId });
         });

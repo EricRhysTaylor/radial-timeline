@@ -28,6 +28,8 @@ function fakeText() {
         childNodes: [],
         setAttribute: (name: string, v: string) => attributes.set(name, v),
         removeAttribute: (name: string) => attributes.delete(name),
+        // Writing hover help starts the hover component in the field's window.
+        ownerDocument: { defaultView: {}, addEventListener: () => {}, removeEventListener: () => {} },
     };
     const text = {
         inputEl,

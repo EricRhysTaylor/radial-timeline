@@ -38,7 +38,7 @@ import { WritingStudioView } from './writingStudio/WritingStudioView';
 import { InquiryBriefingPaneView } from './inquiry/briefing/InquiryBriefingPaneView';
 import { RendererService } from './services/RendererService';
 import { RadialTimelineSettingsTab } from './settings/SettingsTab';
-import { cleanupTooltipAnchors } from './utils/tooltip';
+import { stopHoverHelp } from './utils/hoverHelp';
 import type { RadialTimelineSettings, LegacyPersistedSettings, TimelineItem, BookMeta, EmbeddedReleaseNotesBundle, EmbeddedReleaseNotesEntry, GossamerRunFilterSettings } from './types';
 import { ReleaseNotesService } from './services/ReleaseNotesService';
 import { getAllRefactorAlertIds } from './settings/refactorAlerts';
@@ -1905,7 +1905,7 @@ export default class RadialTimelinePlugin extends Plugin {
         // Clean up any other resources
         this.hideBeatsStatusBar();
         // Clean up tooltip anchors appended to document.body
-        cleanupTooltipAnchors();
+        stopHoverHelp();
         // Do not detach leaves here; Obsidian owns leaf teardown.
     }
 

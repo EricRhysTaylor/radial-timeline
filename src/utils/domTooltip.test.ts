@@ -1,10 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { TooltipElement } from '../../tests/mocks/tooltipDom';
 import { setAccessibleLabel, setTooltip, withAccessibleLabel, withTooltip } from './domTooltip';
 
-vi.mock('obsidian', () => ({
-    setTooltip: (element: HTMLElement, text: string) => element.setAttribute('aria-label', text)
-}));
 function fixture() {
     const parent = new TooltipElement();
     const button = parent.appendChild(new TooltipElement());
@@ -37,6 +34,7 @@ describe('single HTML tooltip ownership', () => {
         const text = new TooltipElement(); text.nodeType = 3; text.textContent = 'Save…'; button.appendChild(text);
         setTooltip(element, '  Save  ');
         expect(element.hasAttribute('aria-label')).toBe(false);
+        expect(element.hasAttribute('data-rt-tip')).toBe(false);
     });
     it('excludes hidden names from visible-text comparisons', () => {
         const { button, element } = fixture();
@@ -44,19 +42,27 @@ describe('single HTML tooltip ownership', () => {
         setAccessibleLabel(element, 'Save current file');
         setTooltip(element, 'Save'); expect(element.hasAttribute('aria-label')).toBe(false);
     });
-    it('retains explanatory help and removes the competing native and custom renderers', () => {
+    it('hands explanatory help to the hover component and removes the browser and markup tooltips', () => {
         const { element } = fixture();
         element.setAttribute('title', 'Old'); element.setAttribute('data-tooltip', 'Old'); element.setAttribute('data-rt-tip', 'Old');
         setTooltip(element, 'Removes the profile. Files are preserved.');
         expect(element.getAttribute('aria-label')).toBe('Removes the profile. Files are preserved.');
-        for (const attr of ['title', 'data-tooltip', 'data-rt-tip']) expect(element.hasAttribute(attr)).toBe(false);
+        expect(element.getAttribute('data-rt-tip')).toBe('Removes the profile. Files are preserved.');
+        for (const attr of ['title', 'data-tooltip', 'data-rt-tip-placement']) expect(element.hasAttribute(attr)).toBe(false);
+    });
+    it('writes the side the help is asked to show on, and drops it when no side is asked', () => {
+        const { element } = fixture();
+        setTooltip(element, 'Review timing conflicts.', { placement: 'top' });
+        expect(element.getAttribute('data-rt-tip-placement')).toBe('top');
+        setTooltip(element, 'Review timing conflicts.');
+        expect(element.hasAttribute('data-rt-tip-placement')).toBe(false);
     });
     it('keeps separately authored help when the accessible name changes, then clears it explicitly', () => {
         const { element } = fixture();
-        setTooltip(element, 'Review timing conflicts.'); setAccessibleLabel(element, 'Scene time');
+        setTooltip(element, 'Review timing conflicts.', { placement: 'top' }); setAccessibleLabel(element, 'Scene time');
         expect(element.getAttribute('aria-label')).toBe('Review timing conflicts.');
         setTooltip(element, ''); setAccessibleLabel(element, 'New state');
-        expect(element.hasAttribute('aria-label')).toBe(false);
+        for (const attr of ['aria-label', 'data-rt-tip', 'data-rt-tip-placement']) expect(element.hasAttribute(attr)).toBe(false);
     });
     it.each(['buttonEl', 'extraSettingsEl', 'toggleEl'] as const)('preserves component chaining for %s', key => {
         const { element } = fixture();

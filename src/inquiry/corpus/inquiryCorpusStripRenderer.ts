@@ -1,6 +1,6 @@
 import type { SceneInclusion } from '../../types/settings';
 import { t } from '../../i18n';
-import { addTooltipData, balanceTooltipText } from '../../utils/tooltip';
+import { addTooltipData } from '../../utils/tooltip';
 import { createInquiryPager, updateInquiryPager, type InquiryPager } from '../dom/inquiryPager';
 import {
     CC_BOTTOM_MARGIN,
@@ -574,7 +574,7 @@ export function renderInquiryCorpusStrip(args: {
     refs.ccLabel.setAttribute('x', String(stripCenterX));
     refs.ccLabel.setAttribute('y', '0');
     if (refs.ccLabelGroup) {
-        addTooltipData(refs.ccLabelGroup, balanceTooltipText(t('ui.inquiryCorpusStripRenderer.cycleAllScopesTooltip')), 'top');
+        addTooltipData(refs.ccLabelGroup, t('ui.inquiryCorpusStripRenderer.cycleAllScopesTooltip'), 'top');
     }
     if (refs.ccLabelHit) {
         const scopeW = refs.ccLabel?.getComputedTextLength?.() ?? 0;

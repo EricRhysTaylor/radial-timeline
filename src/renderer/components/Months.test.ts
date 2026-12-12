@@ -64,6 +64,18 @@ describe('renderOuterLabelTexts', () => {
         expect(lines).toEqual([['1.5', '2025'], ['1.1em', '28 Sep']]);
     });
 
+    it('keeps the start and end dates in their stage colors when their scenes are away from home', () => {
+        const { labelsSvg, boundaryLabelsHtml } = renderOuterLabelTexts({ outerLabels: [
+            { ...twelveOClock, shortName: '2025\n8 Dec', isFirst: true, boundaryAtSeam: true, away: true },
+            { ...sixOClock, away: true },
+            { ...twelveOClock, shortName: '2025\n10 Dec', isLast: true, boundaryAtSeam: true, away: true },
+        ], isChronologueMode: true, currentMonthIndex: 0 });
+        expect(boundaryLabelsHtml).toContain('class="rt-month-label-outer rt-date-boundary rt-date-first"');
+        expect(boundaryLabelsHtml).toContain('class="rt-month-label-outer rt-date-boundary rt-date-last"');
+        expect(boundaryLabelsHtml).not.toContain('rt-date-away');
+        expect(labelsSvg).toContain('class="rt-month-label-outer rt-date-away"');
+    });
+
     it('keeps a one-line start date, such as a year alone, off the top edge too', () => {
         const { boundaryLabelsHtml } = renderOuterLabelTexts({ outerLabels: [
             { ...twelveOClock, shortName: '2025', isFirst: true, boundaryAtSeam: true },

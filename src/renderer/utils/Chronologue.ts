@@ -40,7 +40,7 @@ export type ChronologueLabel = {
     precision?: 'year' | 'month' | 'day' | 'time';
     labelKind?: 'year' | 'month' | 'day' | 'time' | 'datetime';
     boundaryAtSeam?: boolean;
-    /** The label's scene happens away from its book's home clock: it wears the away color. */
+    /** The label's scene happens away from its book's home clock. Dates between the start and end wear the away color; the start and end keep their stage colors. */
     away?: boolean;
 };
 
@@ -301,7 +301,8 @@ export function renderOuterLabelTexts({
         } else if (isLast) {
             labelClass = 'rt-month-label-outer rt-date-boundary rt-date-last';
         }
-        if (away) labelClass += ' rt-date-away';
+        // The start and end dates always wear their stage colors; only the dates between them show away.
+        if (away && !isFirst && !isLast) labelClass += ' rt-date-away';
 
         // Planet calendars carry the author's own month names.
         let labelContent = escapeXml(shortName);

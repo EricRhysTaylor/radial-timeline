@@ -49,9 +49,9 @@
   paint-order: stroke;
 }
 
-/* A scene away from its book's home clock: its date label wears the away color, boundary or not. */
-.radial-timeline-container .rt-month-label-outer.rt-date-away,
-.radial-timeline-container .rt-month-label-outer.rt-date-boundary.rt-date-away {
+/* A scene away from its book's home clock: its date label wears the away color.
+   The start and end dates never get this class; they keep their stage colors. */
+.radial-timeline-container .rt-month-label-outer.rt-date-away {
   fill: var(--color-orange);
 }
 

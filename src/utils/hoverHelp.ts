@@ -55,6 +55,8 @@ const SHOW_DELAY_MS = 1000;
 /** Help that closed this recently opens at once on the next control, so a row of buttons reads without a wait at each. */
 const WARM_MS = 300;
 const HIDE_DELAY_MS = 100;
+/** How often open help checks that its control is still on the page. */
+const WATCH_MS = 250;
 /** Space between the target and the box, and between the box and the window edge. */
 const GAP_PX = 8;
 const EDGE_PX = 8;
@@ -77,6 +79,8 @@ let shown = false;
 let hiddenAt = 0;
 let showTimer: number | null = null;
 let hideTimer: number | null = null;
+/** Runs only while help is on screen, to close it if its control goes away. */
+let watchTimer: number | null = null;
 let lastPoint: Point = { x: 0, y: 0 };
 /** Each window the component listens in, with the call that stops it there. */
 const listening = new Map<Document, () => void>();
@@ -93,8 +97,15 @@ export function getHoverText(target: Element): string {
     return readAttr(target, HOVER_TEXT_ATTR, LEGACY_TEXT_ATTR);
 }
 
+const OPPOSITE: Record<TooltipPlacement, TooltipPlacement> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
+
+function isPlacement(value: string): value is TooltipPlacement {
+    return Object.prototype.hasOwnProperty.call(OPPOSITE, value);
+}
+
 export function getHoverPlacement(target: Element): TooltipPlacement {
-    return (readAttr(target, HOVER_PLACEMENT_ATTR, LEGACY_PLACEMENT_ATTR) || 'bottom') as TooltipPlacement;
+    const asked = readAttr(target, HOVER_PLACEMENT_ATTR, LEGACY_PLACEMENT_ATTR);
+    return isPlacement(asked) ? asked : 'bottom';
 }
 
 function followsCursor(target: Element): boolean {
@@ -151,7 +162,7 @@ export function listenForHoverHelp(doc: Document): void {
         listenOn(doc, 'mousemove', onMouseMove),
         // A click or a key press means the author has moved on: the help closes and stays closed.
         listenOn(doc, 'mousedown', dismiss),
-        listenOn(doc, 'keydown', dismiss),
+        listenOn(doc, 'keydown', onKeyDown),
         // Scroll events do not bubble; capture them from any scrolling element.
         listenOn(doc, 'scroll', hide, { capture: true, passive: true }),
     ];
@@ -197,9 +208,12 @@ function onMouseOver(event: MouseEvent): void {
 }
 
 function onMouseOut(event: MouseEvent): void {
-    if (!currentTarget) return;
     // Still inside the target, or onto another one: mouseover handles the switch.
     if (resolveTarget(event.relatedTarget)) return;
+    // The pointer has left, so help that a click closed may open again. Leaving
+    // the window fires no mouseover, so this is the only place that hears it.
+    dismissedTarget = null;
+    if (!currentTarget) return;
     cancelHide();
     hideTimer = window.setTimeout(hide, HIDE_DELAY_MS);
 }
@@ -218,6 +232,19 @@ function dismiss(): void {
     if (!currentTarget) return;
     dismissedTarget = currentTarget;
     hide();
+}
+
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
+
+function onKeyDown(event: KeyboardEvent): void {
+    // Shift and the other modifiers are held while pointing (Shift changes what a drag does in the timeline). They are not typing.
+    if (MODIFIER_KEYS.has(event.key)) return;
+    dismiss();
+}
+
+/** Help whose control was removed or redrawn while the pointer stayed still would point at nothing; close it. */
+function closeIfTargetGone(): void {
+    if (!currentTarget?.isConnected || !getHoverText(currentTarget)) hide();
 }
 
 function cancelHide(): void {
@@ -248,6 +275,10 @@ function hide(): void {
     }
     markActive(currentTarget, false);
     currentTarget = null;
+    if (watchTimer !== null) {
+        window.clearInterval(watchTimer);
+        watchTimer = null;
+    }
     if (!shown) return;
     shown = false;
     hiddenAt = Date.now();
@@ -271,19 +302,25 @@ function fitWidth(tip: HTMLElement): void {
     tip.style.removeProperty('--rt-tooltip-width');
     const natural = tip.getBoundingClientRect();
     if (natural.width <= 0) return;
+    const growsAt = (width: number): boolean => {
+        tip.style.setProperty('--rt-tooltip-width', `${width}px`);
+        return tip.getBoundingClientRect().height > natural.height + 0.5;
+    };
 
+    // Text that did not wrap is already as narrow as it can be: one check, not a search.
+    if (growsAt(natural.width - 1)) {
+        tip.style.setProperty('--rt-tooltip-width', `${Math.ceil(natural.width)}px`);
+        return;
+    }
     let lo = natural.width * 0.5;
-    let hi = natural.width;
+    let hi = natural.width - 1;
     while (hi - lo > 1) {
         const mid = (lo + hi) / 2;
-        tip.style.setProperty('--rt-tooltip-width', `${mid}px`);
-        if (tip.getBoundingClientRect().height > natural.height + 0.5) lo = mid;
+        if (growsAt(mid)) lo = mid;
         else hi = mid;
     }
     tip.style.setProperty('--rt-tooltip-width', `${Math.ceil(hi)}px`);
 }
-
-const OPPOSITE: Record<TooltipPlacement, TooltipPlacement> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
 
 function clamp(value: number, min: number, max: number): number {
     return Math.min(Math.max(value, min), Math.max(min, max));
@@ -373,4 +410,5 @@ function show(target: Element): void {
     markActive(target, true);
     shown = true;
     tip.classList.add('rt-visible');
+    if (watchTimer === null) watchTimer = window.setInterval(closeIfTargetGone, WATCH_MS);
 }

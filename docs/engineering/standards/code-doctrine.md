@@ -268,7 +268,8 @@ addTooltipData(svgGroup, 'Runs this question against the selected corpus.');
 
 - **Writers.** `setTooltip` / `withTooltip` (HTML) and `tooltip` / `addTooltipData` (SVG) write `data-rt-tip` on the target. For HTML the text also stays in `aria-label` for screen readers, and `pulse.css` sets `--no-tooltip: true` on every `[data-rt-tip]` so Obsidian does not draw it a second time.
 - **Sizes.** `hoverContentFor` picks a hint (up to 120 characters, centred) or a card (longer, a list, or a short name over a blank line; left-aligned). Never break lines in the text yourself: the browser evens them out and `fitWidth` narrows the box to them.
-- **Windows.** Writing help calls `listenForHoverHelp` for the target's window. That is what makes help work in Settings when Obsidian opens it in its own window, which it does not announce to plugins. Don't add a second place that starts the listeners.
+- **Windows.** Writing help calls `listenForHoverHelp` for the target's window. That is what makes help work in Settings when Obsidian opens it in its own window, which it does not announce to plugins. `main.ts` also calls it when a workspace window opens, because a view moved there keeps the elements it already had. These are the only two starts.
+- **Closing.** A click, a key (not Shift or another modifier alone) or a scroll closes the help. So does its control leaving the page.
 - **Obsidian's own labels.** An `aria-label` the plugin did not write, inside a target, is still Obsidian's to draw.
 
 ### Source-Grep Regression Guards

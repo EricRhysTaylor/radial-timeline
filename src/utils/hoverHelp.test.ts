@@ -88,6 +88,7 @@ class FakeEl {
             return { ...this.rect, right: this.rect.left + this.rect.width, bottom: this.rect.top + this.rect.height };
         }
         // The hover box: as wide as it is told to be, and as tall as its text then needs.
+        this.ownerDocument.layouts += 1;
         const { textWidth, maxWidth } = this.ownerDocument;
         const asked = parseFloat(this.style.props.get('--rt-tooltip-width') ?? '');
         const width = Number.isNaN(asked) ? Math.min(textWidth, maxWidth) : asked;
@@ -102,6 +103,8 @@ class FakeDoc {
     /** The width the text would take on one line, and the widest the box may be. */
     textWidth = 200;
     maxWidth = 300;
+    /** How many times the hover box was measured: each one makes the browser lay the page out. */
+    layouts = 0;
     body: FakeEl = new FakeEl(this);
     handlers = new Map<string, Handler>();
     win = { createSpan: () => new FakeEl(this) };
@@ -241,12 +244,29 @@ describe('hovering', () => {
         expect(doc.shownText).toBe('Save the book');
     });
 
+    it('opens again after a click once the pointer has left the window and come back', () => {
+        // Leaving the window is a mouseout to nothing; no other element hears the pointer go.
+        const el = control('Save the book');
+        over(el); vi.advanceTimersByTime(1000);
+        doc.fire('mousedown');
+        doc.fire('mouseout', { target: el, relatedTarget: null });
+        over(el); vi.advanceTimersByTime(1000);
+        expect(doc.shownText).toBe('Save the book');
+    });
+
     it('closes on a key press and when the page scrolls', () => {
         const el = mark('Scene 4');
-        over(el); doc.fire('keydown');
+        over(el); doc.fire('keydown', { key: 'a' });
         expect(doc.shownText).toBeNull();
         over(doc.body.add()); over(el); doc.fire('scroll');
         expect(doc.shownText).toBeNull();
+    });
+
+    it('stays open while Shift or another modifier is held', () => {
+        // Shift changes what a drag does in the timeline; holding it is not typing.
+        over(mark('Scene 4'));
+        for (const key of ['Shift', 'Meta', 'Control', 'Alt']) doc.fire('keydown', { key });
+        expect(doc.shownText).toBe('Scene 4');
     });
 
     it('closes when its control is removed from the page', () => {
@@ -255,6 +275,30 @@ describe('hovering', () => {
         el.isConnected = false;
         doc.fire('mousemove', { clientX: 5, clientY: 5 });
         expect(doc.shownText).toBeNull();
+    });
+
+    it('closes when its control is removed while the pointer stays still', () => {
+        // A view that redraws on its own (a run in progress, a file change) sends no mouse event.
+        const el = mark('Scene 4');
+        over(el);
+        el.isConnected = false;
+        vi.advanceTimersByTime(250);
+        expect(doc.shownText).toBeNull();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('takes an unknown side as below', () => {
+        const el = mark('Scene 4'); el.setAttribute('data-rt-tip-placement', 'centre');
+        over(el);
+        expect(doc.tip!.classes.has('rt-placement-bottom')).toBe(true);
+        expect(doc.tip!.style.top).toBe('78px');
+    });
+
+    it('does not search for a width when the text did not wrap', () => {
+        // 200px of text in a 300px box is one line: measure, check once, place.
+        over(mark('Scene 4'));
+        expect(doc.tip!.style.props.get('--rt-tooltip-width')).toBe('200px');
+        expect(doc.layouts).toBeLessThanOrEqual(3);
     });
 
     it('leaves a label inside a control to Obsidian when the plugin did not write it', () => {

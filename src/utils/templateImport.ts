@@ -255,7 +255,7 @@ export async function registerImportedTemplate(
     const previous = plugin.settings.pandocLayouts;
     try {
         created.push(await plugin.app.vault.create(registered.path, templateText));
-        const previewPath = firstPagePng ? getImportedTemplatePreviewPath(registered) : null;
+        const previewPath = firstPagePng ? getImportedTemplatePreviewPath(plugin, registered) : null;
         if (firstPagePng && previewPath) created.push(await plugin.app.vault.createBinary(previewPath, firstPagePng));
         plugin.settings.pandocLayouts = [...registeredLayouts(plugin).filter(item => item.id !== registered.id), registered];
         await plugin.saveSettings();

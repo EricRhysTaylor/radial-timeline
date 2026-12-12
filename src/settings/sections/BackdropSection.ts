@@ -165,9 +165,8 @@ export function renderBackdropSection(params: { app: App; plugin: RadialTimeline
         colorTextInput = hexInput;
         hexInput.inputEl.classList.add('ert-hex-input');
         hexInput.setValue(colorValue);
-        bindHexTextInput(hexInput, async (normalized) => {
+        bindHexTextInput(hexInput, swatchHandle, async (normalized) => {
             await updateMicroBackdrop(index, { color: normalized });
-            swatchHandle.setValue(normalized);
         });
 
         const rangeSetting = new Settings(details)

@@ -1,26 +1,87 @@
 import type { TextComponent } from 'obsidian';
-import { completeHexColor } from '../utils/colour';
+import { t } from '../i18n';
+import { completeHexColor, cssColorToHex } from '../utils/colour';
+import { setTooltip } from '../utils/domTooltip';
 
-/**
- * Wire a hex color text field to `save`. A full #rrggbb saves as it is typed.
- * A shorthand #rgb saves only once the field is committed (Enter or leaving
- * it), and the field then shows the expanded #rrggbb, so typing "#F9E784"
- * never saves "#FF99EE" on the way.
- */
-export function bindHexTextInput(text: TextComponent, save: (hex: string) => void | Promise<void>): void {
+// Only fixed CSS named colors are portable between themes. The canvas also
+// accepts contextual keywords like currentColor and CanvasText.
+const namedColors = new Set(`
+    aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond
+    blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue
+    cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey
+    darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon
+    darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet
+    deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen
+    fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew
+    hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon
+    lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey
+    lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey
+    lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine
+    mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen
+    mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite
+    navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen
+    paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple
+    rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell
+    sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan
+    teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen
+`.trim().split(/\s+/));
+
+function namedColorHex(doc: Document, value: string): string | null {
+    const name = value.replace(/\s+/g, '').toLowerCase();
+    if (!namedColors.has(name)) return null;
+    return cssColorToHex(doc, name)?.toUpperCase() ?? null;
+}
+
+interface ColorPreview {
+    picker: { getValue(): string };
+    setValue(hex: string): void;
+}
+
+/** Full hex saves live. Names and shorthand wait for Enter or blur, since
+ * "blue" can become "blue violet" and "#F9E" can become "#F9E784". */
+export function bindHexTextInput(
+    text: TextComponent, swatch: ColorPreview, save: (hex: string) => void | Promise<void>
+): void {
+    const input = text.inputEl;
+    setTooltip(input, t('ui.colorsSection.colorInputHint'));
+    let beforePreview: string | undefined;
+    let errorTimer: number | undefined;
+    const clearError = () => {
+        window.clearTimeout(errorTimer);
+        input.removeAttribute('aria-invalid');
+    };
+
     text.onChange(async (value) => {
+        clearError();
         const hex = completeHexColor(value, { shorthand: false });
-        if (hex) await save(hex);
+        if (hex) {
+            beforePreview = undefined;
+            swatch.setValue(hex);
+            await save(hex);
+            return;
+        }
+        const preview = namedColorHex(input.ownerDocument, value);
+        if (preview) {
+            beforePreview ??= swatch.picker.getValue();
+            swatch.setValue(preview);
+        } else if (beforePreview !== undefined) {
+            swatch.setValue(beforePreview);
+            beforePreview = undefined;
+        }
     });
-    // The input's own change event: it fires once the field is committed. The
-    // handler lives and dies with the element, so no Component owns it.
-    text.inputEl.onchange = () => {
+
+    input.onchange = () => {
         const value = text.getValue();
-        // A full color was already saved while it was typed.
         if (completeHexColor(value, { shorthand: false })) return;
-        const hex = completeHexColor(value);
-        if (!hex) return;
+        const hex = completeHexColor(value) ?? namedColorHex(input.ownerDocument, value);
+        if (!hex) {
+            input.setAttribute('aria-invalid', 'true');
+            errorTimer = window.setTimeout(clearError, 1400);
+            return;
+        }
+        beforePreview = undefined;
         text.setValue(hex);
+        swatch.setValue(hex);
         void save(hex);
     };
 }

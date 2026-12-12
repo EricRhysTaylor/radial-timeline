@@ -458,7 +458,7 @@
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid .setting-item .setting-item-control input.ert-hex-input {
   flex: 1 1 0;
   min-width: 0;
-  padding-inline: 6px;
+  padding-inline: var(--ert-pad-tight);
   font-family: var(--font-monospace);
 }
 

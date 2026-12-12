@@ -14,7 +14,6 @@ import { registerSceneDrop } from '../../timetable/timetableRegistry';
 import { buildSearchHighlight } from '../../services/searchHighlight';
 import { handleDominantSubplotSelection } from '../interactions/DominantSubplotHandler';
 import { SceneInteractionManager } from '../interactions/SceneInteractionManager';
-import { updateSynopsisTitleColor } from '../interactions/SynopsisTitleColorManager';
 import { maybeHandleZeroDraftClick } from '../interactions/ZeroDraftHandler';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
@@ -92,14 +91,6 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         }
         return sceneId;
     };
-
-    const synopsisBySceneId = new Map<string, Element>();
-    svg.querySelectorAll<SVGElement>('.rt-scene-info[data-for-scene]').forEach(synopsis => {
-        const sceneId = synopsis.getAttribute('data-for-scene');
-        if (sceneId) {
-            synopsisBySceneId.set(sceneId, synopsis);
-        }
-    });
 
     const numberSquareBySceneId = new Map<string, SVGElement>();
     svg.querySelectorAll<SVGElement>('.rt-number-square[data-scene-id]').forEach(square => {
@@ -294,15 +285,12 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         const sid = sceneIdCache.get(g) ?? getSceneIdFromGroup(g);
         if (!sid) return;
 
+        if (view.sceneDetails.pinned) {
+            view.sceneDetails.hover(g, e);
+            return;
+        }
         if (currentHoveredSceneId === sid) {
-            const syn = synopsisBySceneId.get(sid);
-            if (syn) {
-                // Calculate position BEFORE making visible to prevent flicker
-                view.plugin.synopsisManager.updatePosition(syn, e, svg, sid);
-                // Update title color based on Chronologue mode (use subplot color)
-                updateSynopsisTitleColor(syn, sid, 'chronologue');
-                syn.classList.add('rt-visible');
-            }
+            view.sceneDetails.hover(g, e);
             if (g.classList.contains('rt-chronologue-warning')) {
                 showWhenFieldWarning(svg, g, e);
             } else {
@@ -316,29 +304,16 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         currentHoveredSceneId = sid;
 
         if (previousSceneId) {
-            const previousSynopsis = synopsisBySceneId.get(previousSceneId);
-            if (previousSynopsis) {
-                previousSynopsis.classList.remove('rt-visible');
-            }
             unhighlightScene(previousSceneId, true);
         }
 
         // Add scene-hover class to hide subplot labels during hover
         svg.classList.add('scene-hover');
 
-        const syn = synopsisBySceneId.get(sid);
-        if (syn) {
-            // Calculate position BEFORE making visible to prevent flicker in wrong location
-            view.plugin.synopsisManager.updatePosition(syn, e, svg, sid);
-            // Update title color based on Chronologue mode (use subplot color)
-            updateSynopsisTitleColor(syn, sid, 'chronologue');
-            syn.classList.add('rt-visible');
-        }
-
         highlightScene(sid);
 
         // Use manager for scene title expansion
-        manager.onSceneHover(g, sid);
+        manager.onSceneHover(g, sid, e);
 
         // Show warning for scenes without When field
         if (g.classList.contains('rt-chronologue-warning')) {
@@ -363,11 +338,6 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         // If moving to another scene or backdrop, allow the other handler to take over without clearing shared state
         if (related?.closest('.rt-scene-group[data-item-type="Scene"], .rt-scene-group[data-item-type="Backdrop"]')) {
             return;
-        }
-
-        const syn = synopsisBySceneId.get(sid);
-        if (syn) {
-            syn.classList.remove('rt-visible');
         }
 
         if (currentHoveredSceneId) {

@@ -1,3 +1,4 @@
+import { SceneDetails } from '../synopsis/SceneDetailsPanel';
 import { compressedRingLayout } from '../chronologue/compressedRingLayout';
 import { buildChronologueSceneSequence } from '../utils/sceneHelpers';
 import { applySessionTimeAllocations, parseRecordedHours, readSessionTimeJournal, sceneTimeBlocker } from '../services/WritingSessionTimeAllocation';
@@ -201,6 +202,7 @@ export class RadialTimelineView extends ItemView {
     }
 
     // Scene data (scenes)
+    readonly sceneDetails = new SceneDetails(this);
     sceneData: TimelineItem[] = [];
     
     // Set of open scene paths (for tracking open files)
@@ -2680,15 +2682,9 @@ export class RadialTimelineView extends ItemView {
     }
 
     private resolveWritingSessionRingAnchor(timelineRoot: Element): Element | null {
-        const selectors = this.currentMode === 'gossamer'
-            ? ['.rt-gossamer-layer', '.rt-scene-info']
-            : ['.rt-scene-info'];
-        for (const selector of selectors) {
-            const candidate = timelineRoot.querySelector(selector);
-            const directChild = this.findTimelineRootChild(timelineRoot, candidate);
-            if (directChild) return directChild;
-        }
-        return null;
+        return this.currentMode === 'gossamer'
+            ? this.findTimelineRootChild(timelineRoot, timelineRoot.querySelector('.rt-gossamer-layer'))
+            : null;
     }
 
     private findTimelineRootChild(timelineRoot: Element, candidate: Element | null): Element | null {
@@ -3241,6 +3237,7 @@ export class RadialTimelineView extends ItemView {
                     // Handle open files changes
                     if (changeResult.changeTypes.has(ChangeType.OPEN_FILES)) {
                         this.rendererService.updateOpenClasses(container, this.plugin.openScenePaths);
+                        this.sceneDetails.mark();
                         updated = true;
                     }
                     
@@ -3248,6 +3245,7 @@ export class RadialTimelineView extends ItemView {
                     if (changeResult.changeTypes.has(ChangeType.SEARCH)) {
                         this.rendererService.updateNumberSquaresDOM(container, this.plugin);
                         this.rendererService.updateSearchHighlights(container);
+                        this.sceneDetails.refresh();
                         updated = true;
                     }
                     
@@ -3259,7 +3257,7 @@ export class RadialTimelineView extends ItemView {
                     
                     // Handle synopsis text changes
                     if (changeResult.changeTypes.has(ChangeType.SYNOPSIS)) {
-                        this.rendererService.updateSynopsisDOM(container, this.plugin);
+                        this.sceneDetails.refresh();
                         updated = true;
                     }
 
@@ -3686,7 +3684,7 @@ export class RadialTimelineView extends ItemView {
                 }
 
                 // Performance optimization: Use batch operations where possible
-                const allSynopses = Array.from(svgElement.querySelectorAll(".rt-scene-info"));
+                this.sceneDetails.mount(timelineContainer, svgElement);
                 const sceneGroups = Array.from(svgElement.querySelectorAll(".rt-scene-group"));
                 
                 // Track RAF IDs for cleanup
@@ -3754,11 +3752,6 @@ export class RadialTimelineView extends ItemView {
                 // Start processing scene groups in chunks
                 processSceneGroups(0);
                 
-                // All synopses default to the CSS-defined hidden state (opacity 0, pointer-events none)
-                allSynopses.forEach(synopsis => {
-                    synopsis.classList.remove('rt-visible');
-                });
-                
         // Setup search controls after SVG is rendered
         this.setupSearchControls();
 
@@ -3769,7 +3762,7 @@ export class RadialTimelineView extends ItemView {
 
                 if (subplotLabels.length > 0) {
                     const onEnterLeave = (hovering: boolean, targetGroup: Element | null) => {
-                        if (!targetGroup) return;
+                        if (!targetGroup || this.sceneDetails.pinned) return;
                         subplotLabels.forEach(label => {
                             if (hovering) label.classList.add('rt-non-selected'); else label.classList.remove('rt-non-selected');
                         });

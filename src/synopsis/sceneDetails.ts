@@ -53,7 +53,7 @@ export function sceneFields(scene: TimelineItem, settings: RadialTimelineSetting
     add('planet', planetaryLine);
     add('duration', scene.Duration);
     add('book', scene['In This Book']);
-    if (scene.itemType === 'Beat') add('purpose', scene.Purpose, false);
+    if (scene.itemType === 'Beat' || scene.itemType === 'Plot') add('purpose', scene.Purpose, false);
     if (scene.itemType === 'Backdrop') add('context', scene.Context, false);
     add('synopsis', scene.synopsis);
     add('subplot', scene.subplot);

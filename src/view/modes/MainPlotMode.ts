@@ -53,7 +53,7 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
         clearSelection();
         
         // Add scene-hover class to hide subplot labels during hover
-        svg.classList.add('scene-hover');
+        if (!view.sceneDetails.pinned) svg.classList.add('scene-hover');
         
         currentGroup = g;
         

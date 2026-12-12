@@ -23,7 +23,6 @@ import { parseDuration, parseWhenField } from '../../utils/date';
 import { formatNumber, escapeXml } from '../../utils/svg';
 import { BACKDROP_RING_HEIGHT, BACKDROP_TITLE_RADIUS_OFFSET } from '../layout/LayoutConstants';
 import { isBeatNote, sortScenes, type PluginRendererFacade } from '../../utils/sceneHelpers';
-import { appendSynopsisElementForScene } from '../utils/SynopsisBuilder';
 import { makeSceneId } from '../../utils/numberSquareHelpers';
 
 
@@ -245,7 +244,6 @@ export type BackdropRingOptions = {
     scenes: TimelineItem[]; // still needed for the synopsis appender's context
     layout: BackdropRingLayout;
     availableRadius: number; // center radius of the outermost lane (lane 0)
-    synopsesElements: SVGGElement[];
     maxTextWidth: number;
 };
 
@@ -254,7 +252,6 @@ export function renderBackdropRing({
     scenes,
     layout,
     availableRadius,
-    synopsesElements,
     maxTextWidth,
 }: BackdropRingOptions): string {
     if (!layout.segments.length) return '';
@@ -298,14 +295,6 @@ export function renderBackdropRing({
         const sceneUniqueKey = seg.scene.path || `${seg.scene.title || ''}::${seg.scene.number ?? ''}::${String(seg.scene.when ?? '')}`;
         const sceneId = makeSceneId(0, 1, idx, true, true, sceneUniqueKey);
 
-        appendSynopsisElementForScene({
-            plugin,
-            scene: seg.scene,
-            sceneId,
-            maxTextWidth,
-            scenes,
-            targets: synopsesElements,
-        });
 
         const encodedPath = encodeURIComponent(seg.scene.path || '');
         svg += `<g class="rt-scene-group" data-item-type="Backdrop" data-path="${encodedPath}" data-backdrop-lane="${seg.lane}">`;

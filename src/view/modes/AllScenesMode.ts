@@ -172,7 +172,7 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
         clearSelection();
         const sid = getSceneIdFromGroup(g);
         if (!sid) return;
-        svg.classList.add('scene-hover');
+        if (!view.sceneDetails.pinned) svg.classList.add('scene-hover');
         currentGroup = g;
         
         // Use manager for hover interactions - pass mouse event to position synopsis immediately

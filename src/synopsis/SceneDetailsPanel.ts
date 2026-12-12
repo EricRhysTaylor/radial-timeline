@@ -1,0 +1,433 @@
+import { setIcon, type TFile } from 'obsidian';
+import type { RadialTimelineView } from '../view/TimeLineView';
+import type { TimelineItem } from '../types';
+import { t } from '../i18n';
+import { getReadabilityMultiplier } from '../utils/readability';
+import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
+import { resolveScenePov } from '../utils/pov';
+import { bookNarrationMode } from '../utils/books';
+import { buildChronologueSceneSequence, isBeatNote } from '../utils/sceneHelpers';
+import { getActivePlanetaryProfile } from '../utils/planetaryTime';
+import { getSynopsisHoverWordLimit, truncateToWordLimit } from '../utils/synopsisLimits';
+import { formatHoverMetadataValue } from '../utils/hoverMetadata';
+import { escapeRegExp } from '../utils/regex';
+import { INNER_RADIUS } from '../renderer/layout/LayoutConstants';
+import { getOuterRingIndex, resolveSubplotColorFromGroup } from '../view/interactions/dragGeometry';
+import { shouldHighlightMetadataTerm } from '../services/searchState';
+import { buildSearchHighlight } from '../services/searchHighlight';
+import { openFromWheel } from '../timetable/readingPane';
+import { buildMissingWhenMessage } from '../SynopsisManager';
+import { selectSavedPulseBlocks, isOverdueAndIncomplete } from './SynopsisData';
+import { numericDateMatches, planetaryLineFor, sceneFields, type DetailField } from './sceneDetails';
+import { sceneNavigation, previewBox } from './sceneNavigation';
+
+function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
+    const el = parent.createEl('button', { cls: 'clickable-icon', type: 'button' });
+    setIcon(el, icon);
+    setAccessibleLabel(el, name);
+    setTooltip(el, name);
+    el.onclick = click;
+    return el;
+}
+
+function highlight(parent: HTMLElement, text: string, terms: string[]) {
+    const pattern = terms.filter(Boolean).map(escapeRegExp).join('|');
+    if (!pattern) { parent.appendText(text); return; }
+    let end = 0;
+    for (const match of text.matchAll(new RegExp(pattern, 'giu'))) {
+        parent.appendText(text.slice(end, match.index));
+        parent.createEl('mark', { text: match[0] });
+        end = match.index + match[0].length;
+    }
+    parent.appendText(text.slice(end));
+}
+
+/** One controller per view. Only the mounted nodes and listeners belong to a render. */
+export class SceneDetails {
+    pinned?: TFile;
+    private hoverPath?: string;
+    private hovered?: Element;
+    private right = false;
+    private onlyHits = false;
+    private scroll = 0;
+    private expanded = new Set<string>();
+    private root?: HTMLElement;
+    private svg?: SVGSVGElement;
+    private body?: HTMLElement;
+    private groups = new Map<string, Element[]>();
+    private narrative: string[] = [];
+    private wheelRadius = 0;
+    private revision = 0;
+
+    constructor(private view: RadialTimelineView) {}
+
+    get target() {
+        if (this.pinned) return this.pinned;
+        if (!this.hoverPath || this.hovered?.getAttribute('data-item-type') !== 'Scene') return;
+        return this.view.app.vault.getFileByPath(this.hoverPath);
+    }
+
+    mount(host: HTMLElement, svg: SVGSVGElement) {
+        const { renderScope, app } = this.view;
+        const root = host.createDiv({ cls: 'ert-scene-details' });
+        root.hidden = true;
+        this.root = root;
+        this.svg = svg;
+        const outer = getOuterRingIndex(svg);
+        // Read the exact sequence produced by OuterRingSequence, including saga ordering.
+        const narrative = new Set<string>();
+        for (const group of Array.from(svg.querySelectorAll('.rt-scene-group[data-path]'))) {
+            const path = decodeURIComponent(group.getAttribute('data-path') || '');
+            if (!path) continue;
+            const copies = this.groups.get(path) ?? [];
+            copies.push(group);
+            this.groups.set(path, copies);
+            this.wheelRadius = Math.max(this.wheelRadius, Number(group.getAttribute('data-outer-r')));
+            if (Number(group.getAttribute('data-ring')) === outer && group.getAttribute('data-item-type') === 'Scene') narrative.add(path);
+        }
+        this.narrative = [...narrative];
+        const resize = new ResizeObserver(() => this.layout());
+        resize.observe(host);
+        resize.observe(svg);
+        renderScope.registerDomEvent(host.ownerDocument, 'keydown', input => {
+            const event = input as KeyboardEvent;
+            if (app.workspace.activeLeaf !== this.view.leaf || event.defaultPrevented || event.isComposing ||
+                event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return;
+            const el = event.target as HTMLElement;
+            if (el.closest('input, textarea, select, [contenteditable=true], .modal, .menu, .prompt') ||
+                host.ownerDocument.querySelector('.menu, .modal, .prompt, .suggestion-container')) return;
+            const inside = root.contains(el);
+            if (!host.contains(el) && el !== host.ownerDocument.body) return;
+            if (event.key === 'p' && this.target) this.toggle(this.target);
+            else if (inside && event.key === 'Escape' && this.pinned) this.toggle(this.pinned);
+            else if (inside && this.pinned && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+                this.step(event.key === 'ArrowLeft' ? 'previous' : 'next');
+            } else return;
+            event.preventDefault();
+            event.stopPropagation();
+        }, true);
+        renderScope.registerEvent(app.vault.on('modify', file => {
+            if (file === this.pinned || file.path === this.hoverPath) this.refresh();
+        }));
+        renderScope.registerEvent(app.vault.on('delete', file => {
+            if (file === this.pinned) this.close();
+        }));
+        renderScope.register(() => {
+            resize.disconnect();
+            this.revision++;
+            this.scroll = this.body?.scrollTop ?? this.scroll;
+            this.groups.clear();
+            this.wheelRadius = 0;
+            this.hoverPath = this.hovered = this.svg = this.body = this.root = undefined;
+            root.remove();
+        });
+        this.refresh();
+    }
+
+    hover(group: Element, event?: MouseEvent) {
+        if (group === this.hovered) return;
+        this.hovered = group;
+        if (this.pinned) return;
+        this.hoverPath = decodeURIComponent(group.getAttribute('data-path') || '');
+        const bounds = this.svg?.getBoundingClientRect();
+        if (bounds && event) this.right = event.clientX < bounds.left + bounds.width / 2;
+        this.refresh();
+    }
+
+    leave() {
+        this.hoverPath = this.hovered = undefined;
+        if (this.pinned) return;
+        this.revision++;
+        if (this.root) this.root.hidden = true;
+    }
+
+    toggle(file: TFile) {
+        if (this.pinned === file) { this.close(); return; }
+        this.pinned = file;
+        this.hoverPath = undefined;
+        this.svg?.classList.remove('rt-global-fade', 'scene-hover');
+        if (this.view.currentMode !== 'gossamer') {
+            this.svg?.querySelectorAll('.rt-non-selected, .rt-selected').forEach(el => el.classList.remove('rt-non-selected', 'rt-selected'));
+        }
+        this.changeScene();
+    }
+
+    private close() {
+        const group = this.pinned && this.groups.get(this.pinned.path)?.[0];
+        this.pinned = undefined;
+        this.onlyHits = false;
+        this.leave();
+        this.mark();
+        if (group && this.root?.contains(this.root.ownerDocument.activeElement)) {
+            group.setAttribute('tabindex', '-1');
+            (group as SVGElement).focus({ preventScroll: true });
+        }
+    }
+
+    private ordered() {
+        return this.view.currentMode === 'chronologue'
+            ? buildChronologueSceneSequence(this.view.sceneData).map(scene => scene.path).filter((path): path is string => !!path)
+            : this.narrative;
+    }
+
+    private navigation() {
+        const search = this.view.plugin.searchState;
+        return sceneNavigation(this.ordered(), this.pinned?.path ?? '', search.active && this.onlyHits ? search.hits : undefined);
+    }
+
+    private step(direction: 'previous' | 'next') {
+        const path = this.navigation()[direction];
+        const file = path && this.view.app.vault.getFileByPath(path);
+        if (!file) return;
+        this.pinned = file;
+        this.changeScene();
+    }
+
+    private changeScene() {
+        this.expanded.clear();
+        this.scroll = 0;
+        this.body = undefined;
+        this.refresh();
+        this.root?.focus({ preventScroll: true });
+    }
+
+    mark() {
+        const svg = this.svg;
+        if (!svg) return;
+        svg.querySelectorAll('.ert-reference-stroke').forEach(el => el.remove());
+        svg.classList.toggle('ert-reference-active', !!this.pinned);
+        if (!this.pinned) return;
+        for (const group of this.groups.get(this.pinned.path) ?? []) {
+            const start = Number(group.getAttribute('data-start-angle'));
+            const end = Number(group.getAttribute('data-end-angle'));
+            const radius = Number(group.getAttribute('data-inner-r')) + 7;
+            const mid = (start + end) / 2;
+            const half = Math.min(21 / radius, (end - start) * 0.32);
+            if (!(half > 0)) continue;
+            const point = (a: number) => [radius * Math.cos(a), radius * Math.sin(a)].join(' ');
+            const d = 'M ' + point(mid - half) + ' A ' + radius + ' ' + radius + ' 0 0 1 ' + point(mid + half);
+            for (const width of [5, 2.5]) {
+                const stroke = svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'path');
+                stroke.classList.add('ert-reference-stroke');
+                stroke.setAttribute('d', d);
+                stroke.setAttribute('stroke-width', String(width));
+                group.appendChild(stroke);
+            }
+        }
+    }
+
+    private layout() {
+        const { svg, root } = this;
+        const host = root?.parentElement;
+        if (!host || !svg || !root || root.hidden || this.pinned) return;
+        const matrix = svg.getScreenCTM();
+        if (!matrix) return;
+        const bounds = host.getBoundingClientRect();
+        const radius = this.wheelRadius * matrix.a;
+        const box = previewBox(radius, INNER_RADIUS * matrix.a, this.right);
+        root.setCssProps({
+            '--ert-preview-x': (matrix.e - bounds.left + box.x) + 'px',
+            '--ert-preview-y': (matrix.f - bounds.top + box.y) + 'px',
+            '--ert-preview-width': box.width + 'px', '--ert-preview-height': box.height + 'px',
+            '--ert-preview-radius': radius + 'px',
+            '--ert-preview-left': (-radius - box.x) + 'px', '--ert-preview-top': (-radius - box.y) + 'px',
+            '--ert-preview-font': Math.min(15, Math.max(10, box.width / 21)) + 'px'
+        });
+        const body = this.body;
+        const hint = root.querySelector<HTMLElement>('.ert-reference-hint');
+        if (body && hint) {
+            const cutoff = body.getBoundingClientRect().bottom;
+            const hidden = Array.from(body.children).filter(el => el.getBoundingClientRect().bottom > cutoff + 1).length;
+            hint.setText((hidden ? t('ui.sceneDetails.more', { count: hidden }) + ' · ' : '') + t('ui.sceneDetails.hint'));
+        }
+    }
+
+    private header(root: HTMLElement) {
+        const bar = root.createDiv({ cls: 'ert-reference-bar' });
+        const nav = this.navigation();
+        const search = this.view.plugin.searchState;
+        button(bar, 'chevron-left', t('ui.sceneDetails.previous'), () => this.step('previous')).disabled = !nav.previous;
+        button(bar, 'chevron-right', t('ui.sceneDetails.next'), () => this.step('next')).disabled = !nav.next;
+        bar.createSpan({ cls: 'ert-reference-mode', text: t(this.view.currentMode === 'chronologue' ? 'ui.sceneDetails.chrono' : 'ui.sceneDetails.narrative') });
+        bar.createSpan({ text: nav.index >= 0 ? t('ui.sceneDetails.position', { index: nav.index + 1, total: nav.total }) : t('ui.sceneDetails.outside') });
+        if (search.active) {
+            const filter = button(bar, 'list-filter', t(this.onlyHits ? 'ui.sceneDetails.all' : 'ui.sceneDetails.matches'), () => {
+                this.onlyHits = !this.onlyHits;
+                this.refresh();
+            });
+            filter.setAttribute('aria-pressed', String(this.onlyHits));
+            filter.createSpan({ text: t(this.onlyHits ? 'ui.sceneDetails.matches' : 'ui.sceneDetails.all') });
+        }
+        button(bar, 'arrow-right-left', t('ui.sceneDetails.side'), () => {
+            this.right = !this.right;
+            root.classList.toggle('is-right', this.right);
+        });
+        button(bar, 'pin', t('ui.sceneDetails.unpin'), () => this.close()).addClass('ert-reference-unpin');
+        if (!search.active) return;
+        const chip = root.createDiv({ cls: 'ert-reference-query' });
+        const edit = button(chip, 'list-filter', t('ui.sceneDetails.edit'), () => this.view.focusTimelineSearchInput());
+        const count = this.ordered().filter(path => search.hits.has(path)).length;
+        edit.createSpan({ text: search.term });
+        edit.createSpan({ text: count === 1 ? t('ui.sceneDetails.single') : t('ui.sceneDetails.count', { count }) });
+        button(chip, 'x', t('ui.sceneDetails.clear'), () => this.view.plugin.clearSearch());
+    }
+
+    refresh() {
+        const root = this.root;
+        if (!root) return;
+        const { plugin, sceneData } = this.view;
+        const search = plugin.searchState;
+        if (!search.active) this.onlyHits = false;
+        const file = this.pinned;
+        const path = file?.path ?? this.hoverPath;
+        if (!path) return;
+        const copies = sceneData.filter(item => item.path === path);
+        const scene = copies[0];
+        if (!scene) { this.close(); return; }
+        const group = this.groups.get(path)?.[0];
+        const color = group && resolveSubplotColorFromGroup(group);
+        this.revision++;
+        this.scroll = file ? this.body?.scrollTop ?? this.scroll : 0;
+        const focused = root.contains(root.ownerDocument.activeElement);
+        root.empty();
+        root.hidden = false;
+        root.toggleClass('is-right', this.right);
+        root.toggleClass('is-pinned', !!file);
+        root.setCssProps({ '--ert-reference-color': color || 'var(--text-accent)', '--ert-reference-scale': String(getReadabilityMultiplier(plugin.settings)) });
+        if (file) {
+            root.tabIndex = -1;
+            this.header(root);
+            this.mark();
+        } else root.removeAttribute('tabindex');
+        const body = this.body = root.createDiv({ cls: 'ert-reference-body' });
+        const fields = sceneFields(scene, plugin.settings, planetaryLineFor(scene, getActivePlanetaryProfile(plugin.settings)));
+        const subplot = fields.find(row => row.id === 'subplot');
+        if (subplot) subplot.text = [...new Set(copies.map(item => item.subplot).filter(Boolean))].join(', ');
+        const hit = search.active ? search.hits.get(path) : undefined;
+        const terms = shouldHighlightMetadataTerm(search) ? [search.term] : [];
+        const matches = (row: DetailField) => row.searchable && terms.some(term => numericDateMatches(row, term) || row.text.toLowerCase().includes(term.toLowerCase()));
+        const previewLimit = getSynopsisHoverWordLimit(plugin.settings);
+        const render = (row: DetailField) => {
+            const { id, raw } = row;
+            const line = body.createDiv({ cls: 'ert-reference-line' });
+            line.dataset.field = id;
+            const matched = matches(row);
+            let text = row.text;
+            if (!file && !matched && id === 'synopsis') text = truncateToWordLimit(text, previewLimit);
+            if (id === 'title' && file) {
+                const title = line.createEl('button', { cls: 'ert-reference-title', type: 'button' });
+                title.onclick = async event => {
+                    const marks = await buildSearchHighlight(this.view.app, file, plugin.searchState);
+                    await openFromWheel(this.view.app, file, root, marks, event);
+                };
+                highlight(title, text, terms);
+                return;
+            }
+            if (id.startsWith('custom:') || id === 'character') {
+                line.addClass('ert-reference-prop');
+                const label = line.createSpan();
+                if (row.icon) setIcon(label.createSpan(), row.icon);
+                label.appendText(row.label || t('ui.sceneDetails.cast'));
+            }
+            if (id === 'home') line.createSpan({ text: t('ui.sceneDetails.home') + ' · ' });
+            if (id === 'duration') setIcon(line.createSpan(), 'clock-3');
+            const content = line.createSpan();
+            if (terms.some(term => numericDateMatches(row, term))) content.createEl('mark', { text });
+            else if (file && (Array.isArray(raw) || typeof raw === 'string') && /\[\[/.test(String(raw))) {
+                this.links(content, raw, path, row.searchable ? terms : []);
+            } else highlight(content, text, row.searchable ? terms : []);
+            if (matched) line.addClass('is-match');
+        };
+        const primary = fields.filter(row => ['title', 'when', 'home', 'planet', 'duration', 'subplot'].includes(row.id));
+        if (subplot) render(subplot);
+        primary.filter(row => row !== subplot).forEach(render);
+        const warning = buildMissingWhenMessage(scene, sceneData);
+        if (warning) body.createDiv({ cls: 'ert-reference-warning', text: warning });
+        if (scene.itemType === 'Backdrop' && scene.End) body.createDiv({ text: t('ui.synopsisManager.backdropEnd', { end: scene.End }) });
+        const rest = fields.filter(row => !primary.includes(row));
+        if (!file) rest.sort((a, b) => Number(matches(b)) - Number(matches(a)));
+        const pov = resolveScenePov(scene, { narrationMode: bookNarrationMode(scene, plugin.settings) });
+        const povNames = [...pov.syntheticEntries, ...pov.characterMarkers.map(marker => ({ ...marker, text: scene.Character?.[marker.index] }))];
+        for (const row of rest) {
+            if (row.id === 'character' && povNames.length) {
+                const line = body.createDiv({ cls: 'ert-reference-prop' });
+                line.createSpan({ text: t('ui.sceneDetails.pov') });
+                const value = line.createSpan();
+                povNames.forEach(({ text, label }, i) => {
+                    if (i) value.appendText(', ');
+                    highlight(value, formatHoverMetadataValue(text), terms);
+                    value.createEl('sup', { text: label });
+                });
+            }
+            render(row);
+        }
+        if (hit?.reason) body.createDiv({ cls: 'ert-reference-reason', text: hit.reason });
+        this.notes(body, scene);
+        if (!file && !isBeatNote(scene) && scene.itemType !== 'Backdrop') root.createDiv({ cls: 'ert-reference-hint' });
+        body.scrollTop = this.scroll;
+        if (focused) root.focus({ preventScroll: true });
+        this.layout();
+    }
+
+    private links(parent: HTMLElement, raw: unknown, path: string, terms: string[]) {
+        const items = Array.isArray(raw) ? raw : [raw];
+        items.forEach((item, i) => {
+            if (i) parent.appendText(', ');
+            const value = String(item);
+            let end = 0;
+            for (const match of value.matchAll(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g)) {
+                highlight(parent, value.slice(end, match.index), terms);
+                const link = parent.createEl('a', { cls: 'internal-link', href: '#' });
+                highlight(link, formatHoverMetadataValue(match[0]), terms);
+                link.onclick = event => {
+                    event.preventDefault();
+                    void this.view.app.workspace.openLinkText(match[1], path, true);
+                };
+                end = match.index + match[0].length;
+            }
+            highlight(parent, value.slice(end), terms);
+        });
+    }
+
+    private notes(body: HTMLElement, scene: TimelineItem) {
+        if (scene.pendingEdits) {
+            const edit = body.createDiv({ cls: 'ert-reference-note' });
+            edit.createEl('strong', { text: t('ui.sceneDetails.pending') });
+            edit.appendText('  ' + scene.pendingEdits);
+        }
+        if (scene.due && isOverdueAndIncomplete(scene)) body.createDiv({ cls: 'ert-reference-warning', text: t('ui.sceneDetails.due', { date: scene.due }) });
+        const warning = scene.rawFrontmatter?.['Pulse Review Warning'];
+        if (warning) body.createDiv({ cls: 'is-pulse-review-warning', text: String(warning) });
+        if (isBeatNote(scene)) {
+            for (let i = 30; i > 0; i--) {
+                const score = scene[('Gossamer' + i) as keyof TimelineItem];
+                if (typeof score !== 'number') continue;
+                const line = body.createDiv({ cls: 'ert-reference-note' });
+                line.createEl('strong', { text: score + '/100' });
+                line.appendText('  ' + String(scene.rawFrontmatter?.['Gossamer' + i + ' Justification'] ?? ''));
+                break;
+            }
+        }
+        const showTripletNeighbors = !!this.pinned && (this.view.plugin.settings.showFullTripletAnalysis ?? true);
+        for (const block of selectSavedPulseBlocks(scene, showTripletNeighbors)) {
+            const [lead, ...lines] = block.text.split(/\r?\n/);
+            const summary = (block.key === 'currentSceneAnalysis' ? t('ui.sceneDetails.pulse') + '   ' : '') + lead;
+            if (!this.pinned) { body.createDiv({ cls: 'ert-reference-note', text: summary }); continue; }
+            const detail = body.createEl('details', { cls: 'ert-reference-note' });
+            detail.createEl('summary', { text: summary });
+            detail.open = this.expanded.has(block.key);
+            detail.ontoggle = () => {
+                if (!detail.isConnected) return;
+                if (detail.open) this.expanded.add(block.key);
+                else this.expanded.delete(block.key);
+            };
+            for (const line of lines) {
+                const [key, ...value] = line.split(' / ');
+                const item = detail.createDiv();
+                item.createEl('strong', { text: key });
+                item.appendText('  ' + value.join(' / '));
+            }
+        }
+    }
+}
+

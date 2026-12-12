@@ -7190,6 +7190,18 @@ export const en = {
             emptyScene: 'No prose in this scene yet.',
             readFailed: 'Could not read {{name}}.',
         },
+        sceneDetails: {
+            pin: 'Pin scene details', unpin: 'Unpin scene details', toggle: 'Toggle pinned scene details',
+            previous: 'Previous scene', next: 'Next scene', side: 'Move to other side', open: 'Open scene',
+            narrative: 'Narrative', chrono: 'Chronologue', position: '{{index}} of {{total}}', outside: 'Outside results',
+            matches: 'Matches only', all: 'All scenes', edit: 'Edit search', clear: 'Clear search',
+            count: '{{count}} scenes', single: '1 scene', more: '+{{count}} more', hint: 'Pin with P or right-click',
+            home: 'Home', cast: 'Cast', pov: 'POV', pending: 'Pending edit', pulse: 'Pulse', due: 'Due {{date}}',
+            passage: 'Open passage', body: 'Manuscript match', field: 'Timeline field match',
+            stale: 'This passage changed. Refresh the search to locate it again.',
+            destination: 'Open scenes in', beside: 'Beside timeline', current: 'Current tab',
+            destinationHelp: 'Reuse an adjacent editor or split a wide timeline. Narrow panes open in the current tab.'
+        },
         sceneContextMenu: {
             readInStudio: 'Read in Writing Studio',
             updateFailed:'Could not update {{name}}. Review the note frontmatter and try again.',

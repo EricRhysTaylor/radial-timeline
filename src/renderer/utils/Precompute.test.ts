@@ -22,9 +22,6 @@ function makePlugin(settingsOverrides: Record<string, unknown> = {}) {
         openScenePaths: new Set<string>(),
         desaturateColor: (hex: string) => hex,
         calculateCompletionEstimate: () => null,
-        synopsisManager: {
-            generateElement: () => document.createElementNS('http://www.w3.org/2000/svg', 'g'),
-        },
     };
 }
 

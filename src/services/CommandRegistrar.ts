@@ -98,6 +98,17 @@ export class CommandRegistrar {
 
     private registerCommands(): void {
         this.plugin.addCommand({
+            id: 'toggle-pinned-scene-details',
+            name: t('ui.sceneDetails.toggle'),
+            checkCallback: checking => {
+                const view = this.plugin.getTimelineViews().find(candidate => candidate.leaf === this.app.workspace.activeLeaf);
+                const file = view?.sceneDetails.target;
+                if (!view || !file) return false;
+                if (!checking) view.sceneDetails.toggle(file);
+                return true;
+            }
+        });
+        this.plugin.addCommand({
             id: 'open-timeline-view',
             name: t('commands.openTimeline'),
             callback: () => {

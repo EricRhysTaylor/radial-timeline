@@ -27,7 +27,7 @@ describe('saved pulse in the scene hover', () => {
 
     it('draws saved pulse without reading the AI switch', () => {
         // Saved results are the writer's data; only a new analysis needs AI.
-        const source = readFileSync(resolve(process.cwd(), 'src/SynopsisManager.ts'), 'utf8');
+        const source = readFileSync(resolve(process.cwd(), 'src/synopsis/SceneDetailsPanel.ts'), 'utf8');
         expect(source).toContain('selectSavedPulseBlocks(scene, showTripletNeighbors)');
         expect(source).not.toContain('enableAiSceneAnalysis');
     });

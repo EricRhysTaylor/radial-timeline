@@ -82,7 +82,6 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
     const numberLookup = buildSceneNumberLookup(svg);
 
     // Cache synopsis elements for fast lookup (avoiding querySelectorAll on every hover)
-    const allSynopsisElements: Element[] = Array.from(svg.querySelectorAll('.rt-scene-info'));
 
     // Cache scene ID lookups for fast access
     const sceneIdCache = new WeakMap<Element, string>();
@@ -209,12 +208,7 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
 
         // Make all scenes non-select (gray) - CSS handles this automatically
         resetComparisonStates(svg);
-        // Hide all synopsis elements in shift mode using cached array
-        allSynopsisElements.forEach(syn => {
-            if (syn.classList.contains('rt-visible')) {
-                syn.classList.remove('rt-visible');
-            }
-        });
+        view.sceneDetails.leave();
 
         // Check if there's a currently hovered scene and apply shift styling to it
         const hoveredGroups = svg.querySelectorAll('.rt-scene-group[data-item-type="Scene"]:hover');
@@ -260,10 +254,7 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
                 el.classList.remove('rt-selected', 'rt-non-selected');
             });
 
-            // Hide all synopses
-            svg.querySelectorAll('.rt-scene-info.rt-visible').forEach(syn => {
-                syn.classList.remove('rt-visible');
-            });
+            view.sceneDetails.leave();
 
             // Remove scene-hover class from SVG if present
             svg.classList.remove('scene-hover');

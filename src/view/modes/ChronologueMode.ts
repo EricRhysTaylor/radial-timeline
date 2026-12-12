@@ -397,14 +397,14 @@ function setupSceneClickInteractions(view: RadialTimelineView, svg: SVGSVGElemen
                     file,
                     settings: view.plugin.settings,
                     sceneTitle: file.basename || t('ui.chronologueMode.sceneFallback'),
-                    onOverrideOpen: async () => openFromWheel(view.plugin.app, file, svg, highlight, e)
+                    onOverrideOpen: async () => openFromWheel(view.plugin.app, file, svg, highlight, e, g.getAttribute('data-item-type') === 'Scene' ? view.sceneEditorSource : undefined)
                 });
                 if (zeroDraftHandled) {
                     e.preventDefault();
                     e.stopPropagation();
                     return;
                 }
-                await openFromWheel(view.plugin.app, file, svg, highlight, e);
+                await openFromWheel(view.plugin.app, file, svg, highlight, e, g.getAttribute('data-item-type') === 'Scene' ? view.sceneEditorSource : undefined);
             }
         }
     })(); });

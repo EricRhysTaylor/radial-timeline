@@ -202,6 +202,10 @@ export class RadialTimelineView extends ItemView {
     }
 
     // Scene data (scenes)
+    get sceneEditorSource() {
+        return this.plugin.settings.sceneOpenDestination === 'current' ? undefined : this.leaf;
+    }
+
     readonly sceneDetails = new SceneDetails(this);
     sceneData: TimelineItem[] = [];
     

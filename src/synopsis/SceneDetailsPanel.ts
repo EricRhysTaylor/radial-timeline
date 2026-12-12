@@ -15,7 +15,7 @@ import { INNER_RADIUS } from '../renderer/layout/LayoutConstants';
 import { getOuterRingIndex, resolveSubplotColorFromGroup } from '../view/interactions/dragGeometry';
 import { shouldHighlightMetadataTerm } from '../services/searchState';
 import { buildSearchHighlight } from '../services/searchHighlight';
-import { openFromWheel } from '../timetable/readingPane';
+import { openFromWheel, companionPath } from '../timetable/readingPane';
 import { buildMissingWhenMessage } from '../SynopsisManager';
 import { selectSavedPulseBlocks, isOverdueAndIncomplete } from './SynopsisData';
 import { numericDateMatches, planetaryLineFor, sceneFields, type DetailField } from './sceneDetails';
@@ -87,6 +87,7 @@ export class SceneDetails {
         }
         this.narrative = [...narrative];
         const resize = new ResizeObserver(() => this.layout());
+        renderScope.registerEvent(app.workspace.on('active-leaf-change', () => this.mark()));
         resize.observe(host);
         resize.observe(svg);
         renderScope.registerDomEvent(host.ownerDocument, 'keydown', input => {
@@ -121,6 +122,7 @@ export class SceneDetails {
             this.hoverPath = this.hovered = this.svg = this.body = this.root = undefined;
             root.remove();
         });
+        this.mark();
         this.refresh();
     }
 
@@ -194,6 +196,9 @@ export class SceneDetails {
     mark() {
         const svg = this.svg;
         if (!svg) return;
+        svg.querySelectorAll('.ert-scene-companion').forEach(el => el.classList.remove('ert-scene-companion'));
+        const editorPath = companionPath(this.view.leaf);
+        if (editorPath) this.groups.get(editorPath)?.forEach(group => group.classList.add('ert-scene-companion'));
         svg.querySelectorAll('.ert-reference-stroke').forEach(el => el.remove());
         svg.classList.toggle('ert-reference-active', !!this.pinned);
         if (!this.pinned) return;
@@ -318,7 +323,7 @@ export class SceneDetails {
                 const title = line.createEl('button', { cls: 'ert-reference-title', type: 'button' });
                 title.onclick = async event => {
                     const marks = await buildSearchHighlight(this.view.app, file, plugin.searchState);
-                    await openFromWheel(this.view.app, file, root, marks, event);
+                    await openFromWheel(this.view.app, file, root, marks, event, this.view.sceneEditorSource);
                 };
                 highlight(title, text, terms);
                 return;
@@ -430,4 +435,3 @@ export class SceneDetails {
         }
     }
 }
-

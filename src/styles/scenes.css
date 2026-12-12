@@ -876,3 +876,9 @@
 .ert-reference-stroke { fill: none; stroke: var(--background-primary); pointer-events: none; vector-effect: non-scaling-stroke; }
 .ert-reference-stroke + .ert-reference-stroke { stroke: var(--text-normal); }
 .ert-reference-active .rt-scene-group:hover .rt-scene-title { font-weight: var(--font-bold); }
+.radial-timeline-svg .ert-scene-companion .rt-scene-path {
+  stroke: var(--text-normal);
+  stroke-width: 2px;
+  stroke-dasharray: none;
+  vector-effect: non-scaling-stroke;
+}

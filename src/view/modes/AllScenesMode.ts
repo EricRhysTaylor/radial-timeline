@@ -46,7 +46,7 @@ export function setupSceneInteractions(view: RadialTimelineView, group: Element,
                 file,
                 settings: view.plugin.settings,
                 sceneTitle: file.basename || 'Scene',
-                onOverrideOpen: async () => openFromWheel(view.plugin.app, file, svgElement, highlight, evt)
+                onOverrideOpen: async () => openFromWheel(view.plugin.app, file, svgElement, highlight, evt, group.getAttribute('data-item-type') === 'Scene' ? view.sceneEditorSource : undefined)
             });
             if (zeroDraftHandled) {
                 evt.preventDefault();
@@ -54,7 +54,7 @@ export function setupSceneInteractions(view: RadialTimelineView, group: Element,
                 return;
             }
 
-            await openFromWheel(view.plugin.app, file, svgElement, highlight, evt);
+            await openFromWheel(view.plugin.app, file, svgElement, highlight, evt, group.getAttribute('data-item-type') === 'Scene' ? view.sceneEditorSource : undefined);
         })(); });
 
         view.renderScope.registerDomEvent(group as HTMLElement, 'mouseenter', () => {

@@ -98,6 +98,66 @@ export async function openInReadingPane(
     await pane.openFile(file, state); // SAFE: openFile used to show the note in the reading pane, never over the Timetable
 }
 
+const companions = new WeakMap<WorkspaceLeaf, { leaf: WorkspaceLeaf; file: TFile }>();
+
+/** Prefer the nearest editor group on the right. Hidden tabs have no area. */
+export function adjacentPaneIndex(wheel: PaneBox, boxes: PaneBox[]): number {
+    let best = -1;
+    let distance = Infinity;
+    boxes.forEach((box, index) => {
+        if (box.right <= box.left || box.bottom <= box.top) return;
+        const dx = Math.max(0, box.left - wheel.right, wheel.left - box.right);
+        const dy = Math.max(0, box.top - wheel.bottom, wheel.top - box.bottom);
+        const score = Math.hypot(dx, dy) + (box.left >= wheel.right - 1 ? 0 : 10);
+        if (score < distance) { distance = score; best = index; }
+    });
+    return best;
+}
+
+export function companionPath(wheel: WorkspaceLeaf): string | undefined {
+    const companion = companions.get(wheel);
+    if (companion && companion.leaf.view instanceof MarkdownView && companion.leaf.view.file === companion.file &&
+        companion.leaf.view.containerEl.isConnected && !companion.leaf.getViewState().pinned) return companion.file.path;
+    companions.delete(wheel);
+    return undefined;
+}
+
+async function openBeside(app: App, wheel: WorkspaceLeaf, file: TFile, separate: boolean, highlight?: OpenMatchHighlight) {
+    const ws = app.workspace;
+    const notes = [...ws.getLeavesOfType('markdown'), ...ws.getLeavesOfType('empty')].filter(leaf =>
+        leaf.getRoot() === wheel.getRoot() && leaf.parent !== wheel.parent &&
+        leaf.view.containerEl.ownerDocument === wheel.view.containerEl.ownerDocument);
+    const box = (leaf: WorkspaceLeaf) => leaf.view.containerEl.getBoundingClientRect();
+    const state: OpenViewState = highlight ? { active: true, eState: { match: highlight } } : { active: true };
+    const existing = !separate && notes.find(leaf => leaf.getViewState().state?.file === file.path);
+    if (existing) {
+        await ws.revealLeaf(existing);
+        if (highlight) await existing.openFile(file, state); // SAFE: pass the ephemeral match to the requested note.
+        ws.setActiveLeaf(existing, { focus: true });
+        return;
+    }
+    const assigned = companionPath(wheel) && companions.get(wheel)?.leaf;
+    const usable = assigned && notes.includes(assigned) ? assigned : undefined;
+    const pane = usable ?? notes[adjacentPaneIndex(box(wheel), notes.map(box))];
+    let destination: WorkspaceLeaf;
+    if (pane) {
+        const empty = notes.find(leaf => leaf.parent === pane.parent && leaf.getViewState().type === 'empty' && !leaf.getViewState().pinned);
+        if (usable && !separate) destination = usable;
+        else if (empty && !separate) destination = empty;
+        else {
+            ws.setActiveLeaf(pane, { focus: false });
+            destination = ws.getLeaf('tab');
+        }
+    } else if (box(wheel).width >= 800) {
+        destination = ws.createLeafBySplit(wheel, 'vertical');
+    } else {
+        destination = separate ? ws.getLeaf('tab') : wheel;
+    }
+    await destination.openFile(file, state); // SAFE: only the wheel's own companion, a new tab, or the narrow-pane fallback.
+    if (!separate && destination !== wheel) companions.set(wheel, { leaf: destination, file });
+    ws.setActiveLeaf(destination, { focus: true });
+}
+
 /**
  * Open a note clicked on the wheel: in a showing Timetable's reading pane,
  * otherwise as the wheel always has.
@@ -108,12 +168,11 @@ export async function openFromWheel(
     from: Element,
     highlight?: OpenMatchHighlight,
     evt?: MouseEvent,
+    sceneWheel?: WorkspaceLeaf,
 ): Promise<void> {
     const tableLeaf = showingTimetableLeaf(app, from.ownerDocument);
-    if (!tableLeaf) {
-        await openOrRevealFile(app, file, false, highlight);
-        return;
-    }
-    await openInReadingPane(app, file, tableLeaf, { evt, highlight });
+    if (tableLeaf) await openInReadingPane(app, file, tableLeaf, { evt, highlight });
+    else if (sceneWheel) await openBeside(app, sceneWheel, file, !!evt && !!Keymap.isModEvent(evt), highlight);
+    else return openOrRevealFile(app, file, false, highlight);
     if (highlight) await revealHighlight(app, file, highlight);
 }

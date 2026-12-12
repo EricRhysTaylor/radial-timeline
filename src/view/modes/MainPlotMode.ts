@@ -120,14 +120,14 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
                 file,
                 settings: view.plugin.settings,
                 sceneTitle: file.basename || 'Scene',
-                onOverrideOpen: async () => openFromWheel(view.plugin.app, file, svg, highlight, e)
+                onOverrideOpen: async () => openFromWheel(view.plugin.app, file, svg, highlight, e, g.getAttribute('data-item-type') === 'Scene' ? view.sceneEditorSource : undefined)
             });
             if (zeroDraftHandled) {
                 e.preventDefault();
                 e.stopPropagation();
                 return;
             }
-            await openFromWheel(view.plugin.app, file, svg, highlight, e);
+            await openFromWheel(view.plugin.app, file, svg, highlight, e, g.getAttribute('data-item-type') === 'Scene' ? view.sceneEditorSource : undefined);
         }
     })(); });
 }

@@ -455,6 +455,12 @@
   box-shadow: var(--ert-shadow-ring-accent-strong);
 }
 
+:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item .setting-item-control input.ert-hex-input[aria-invalid="true"],
+.ert-ui :is(input.ert-hex-input, input.ert-input--hex)[aria-invalid="true"] {
+  outline: 1px solid var(--text-error);
+  outline-offset: 1px;
+}
+
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid .setting-item .setting-item-control input.ert-hex-input {
   flex: 1 1 0;
   min-width: 0;

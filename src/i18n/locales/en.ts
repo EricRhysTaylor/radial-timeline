@@ -3433,6 +3433,7 @@ export const en = {
             runtimeNovel: 'Toggle Runtime Mode (Audiobook/Novel)',
         },
         colorsSection: {
+            colorInputHint: 'Enter a hex code or color name',
             customPatternsTitle: 'Custom patterns',
             customPatternsDescLead: 'Paste any pattern from ',
             customPatternsDescTail: ' and use it as your Working scene fill. Patterns from Hero Patterns are free under the Creative Commons 4.0 license.',

@@ -8,6 +8,7 @@
 
 import { App, ButtonComponent, Setting, TextComponent } from 'obsidian';
 import { ErtModal } from '../ui/ErtModal';
+import { bindHexTextInput } from '../ui/hexTextInput';
 import { colorSwatch } from '../ui/ui';
 import { t } from '../i18n';
 
@@ -58,12 +59,7 @@ export class CustomBgPresetModal extends ErtModal {
             hexInput = text;
             text.setPlaceholder('#000000').setValue(initialColor);
             text.inputEl.classList.add('ert-input', 'ert-input--hex');
-            text.onChange((val) => {
-                if (/^#[0-9a-f]{6}$/i.test(val)) {
-                    pickedColor = val;
-                    swatch.setValue(val);
-                }
-            });
+            bindHexTextInput(text, swatch, hex => { pickedColor = hex; });
         });
 
         const nameRow = new Setting(contentEl).setName(t('ui.customBgPresetModal.nameLabel'));

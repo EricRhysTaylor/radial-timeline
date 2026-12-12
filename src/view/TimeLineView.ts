@@ -211,7 +211,7 @@ export class RadialTimelineView extends ItemView {
     private modeNavButtons?: Map<string, HTMLButtonElement>;
     private chronologueSubNavEl?: HTMLElement;
     private chronologueTimeScaleEl?: HTMLElement;
-    /** The Home clock / Local clock switch, inside the Time Scale group. */
+    /** The TZ switch (Home / Local), beside the Time Scale chip. */
     private chronologueClockEl?: HTMLElement;
     private chronologueClockBtns?: { home: HTMLButtonElement; local: HTMLButtonElement };
     private chronologueSubNavBtns?: { shift: HTMLButtonElement; alt: HTMLButtonElement };
@@ -1163,13 +1163,23 @@ export class RadialTimelineView extends ItemView {
         timeScaleGroup.className = 'ert-timeline-subnav ert-timeline-time-scale-toggle';
         timeScaleGroup.hidden = this._currentMode !== 'chronologue';
         timeScaleGroup.appendChild(time);
-        // Home clock / Local clock: which clock the rim labels read. Shown only once the book has a scene away from home.
+        // TZ: Home | Local, which clock the rim labels read. One joined control: a
+        // "TZ" tab names it, and the clock in use is lit. Shown only once the book
+        // has a scene away from home.
         const clockGroup = doc.win.createDiv();
-        clockGroup.className = 'ert-timeline-clock-toggle';
+        clockGroup.className = 'ert-timeline-tz-switch';
         clockGroup.setAttribute('role', 'group');
         setAccessibleLabel(clockGroup, t('ui.timeLineView.clockSwitchAria'));
+        const clockTab = doc.win.createSpan();
+        clockTab.className = 'ert-timeline-tz-switch__tab';
+        clockTab.setAttribute('aria-hidden', 'true');
+        clockTab.textContent = t('ui.timeLineView.clockSwitchTab');
+        clockGroup.appendChild(clockTab);
         const homeClock = this.makeSubNavButton(doc, 'clock-home', t('ui.timeLineView.clockHome'), '', t('ui.timeLineView.clockHomeAria'), 'house');
         const localClock = this.makeSubNavButton(doc, 'clock-local', t('ui.timeLineView.clockLocal'), '', t('ui.timeLineView.clockLocalAria'), 'map-pin');
+        // Segments of the joined control, not free-standing sub-mode chips.
+        homeClock.className = 'ert-timeline-tz-switch__seg';
+        localClock.className = 'ert-timeline-tz-switch__seg';
         applyTooltip(homeClock, t('ui.timeLineView.clockHomeAria'), 'bottom');
         applyTooltip(localClock, t('ui.timeLineView.clockLocalAria'), 'bottom');
         const pickClock = async (clock: 'home' | 'local') => {

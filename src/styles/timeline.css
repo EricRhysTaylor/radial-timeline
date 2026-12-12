@@ -1060,7 +1060,8 @@
 .ert-timeline-subnav {
   display: inline-flex;
   align-items: center;
-  gap: var(--size-2-1);
+  /* 6 px between chips in a group; groups sit 12 px apart. */
+  gap: var(--size-2-3);
   /* Sit tight to its mode button, with a clear gap before the next mode, so
      the sub-group reads as nested under that mode, not part of the row. */
   margin-inline-start: var(--size-2-2);
@@ -1082,6 +1083,76 @@
 
 .ert-timeline-time-scale-toggle {
   margin-inline-start: calc(-1 * var(--size-2-1));
+}
+
+/* TZ switch: one joined control beside Time scale, as tall as its chip. A
+   "TZ" tab names it (a label, not a button); Home and Local are its two
+   segments, and the one in use is lit with the same neutral fill as an
+   active Time scale chip. Its own group, so a group's gap from Time scale. */
+.ert-timeline-tz-switch {
+  --ert-tz-switch-line: color-mix(in srgb, var(--text-muted) 60%, var(--background-primary));
+  display: inline-flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  height: 18px;
+  margin-inline-start: calc(var(--size-4-3) - var(--size-2-3));
+  border: 1px solid var(--ert-tz-switch-line);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+  font-size: var(--font-ui-smaller);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ert-timeline-tz-switch[hidden] {
+  display: none;
+}
+
+.ert-timeline-tz-switch__tab {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--size-2-2);
+  border-inline-end: 1px solid var(--ert-tz-switch-line);
+  background: color-mix(in srgb, var(--text-normal) 12%, var(--background-primary));
+  color: var(--text-normal);
+  font-weight: var(--font-bold);
+  letter-spacing: 0.04em;
+}
+
+.ert-timeline-tz-switch .ert-timeline-tz-switch__seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 0 var(--size-2-2);
+  height: auto;
+  margin: 0;
+  padding: 0 var(--size-2-3);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ert-timeline-tz-switch .ert-timeline-tz-switch__seg + .ert-timeline-tz-switch__seg {
+  border-inline-start: 1px solid var(--ert-tz-switch-line);
+}
+
+.ert-timeline-tz-switch .ert-timeline-tz-switch__seg:hover {
+  color: var(--text-normal);
+}
+
+.ert-timeline-tz-switch .ert-timeline-tz-switch__seg.is-active {
+  /* Fill and colour only: a bolder weight would widen the segment and nudge the row. */
+  background: color-mix(in srgb, var(--text-normal) 26%, var(--background-primary));
+  color: var(--text-normal);
+}
+
+.ert-timeline-tz-switch .ert-timeline-tz-switch__seg:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text-muted) 45%, transparent);
 }
 
 /* Sub-modes read as tags/annotations, not buttons: shorter than the mode

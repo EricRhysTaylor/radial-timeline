@@ -36,9 +36,24 @@
 
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid {
   display: grid;
+  /* Keep complete rows of four, two or one. The default theme tops out at
+     700px. Reserve room for the fixed buttons as well as larger UI fonts. */
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--ert-gap-xs) var(--ert-gap-sm);
+  gap: var(--ert-gap-sm);
+  overflow-wrap: anywhere;
   margin-top: 0;
+}
+
+@container ert-settings (width < 690px) or (width < 46em) {
+  :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container ert-settings (width < 360px) or (width < 26em) {
+  :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item .setting-item-control select.ert-setting-dropdown {
@@ -104,22 +119,13 @@
   resize: vertical;
 }
 
-@container ert-settings (max-width: 480px) {
-  :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@container ert-settings (max-width: 360px) {
-  :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid-item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
+  /* Share label, editor and optional shared-color note heights across a row. */
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0;
   padding: var(--ert-gap-sm) var(--ert-pad-cozy);
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
@@ -127,17 +133,18 @@
 }
 
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid-label {
-  font-size: 12px;
+  display: flex;
+  align-items: center;
+  font-size: var(--font-ui-small);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  border-bottom: 1px solid var(--background-modifier-border);
-  padding-bottom: 2px;
-  margin-bottom: 2px;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  line-height: 1.2;
+  color: var(--text-normal);
+  line-height: 1.35;
+  text-wrap: balance;
+  margin-bottom: var(--ert-gap-xs);
+}
+
+:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid-item > .setting-item-description {
+  margin-top: var(--ert-gap-xs);
 }
 
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid-controls {
@@ -147,6 +154,17 @@
   padding: var(--ert-gap-2xs) 0;
   margin-top: 0;
   position: relative;
+}
+
+:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid .ert-color-grid-controls {
+  gap: var(--ert-gap-sm);
+  padding: 0;
+}
+
+:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid .ert-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
 }
 
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid-controls input[type="color"] {
@@ -259,6 +277,11 @@
   font-size: 12px;
 }
 
+/* Keep the description's flex basis horizontal when Obsidian stacks rows. */
+:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-working-pattern-row {
+  flex-direction: row;
+}
+
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-working-pattern-row .setting-item-control {
   gap: var(--ert-gap-sm);
   align-items: center;
@@ -269,7 +292,9 @@
   border-radius: var(--ert-gap-xs);
   background: var(--background-secondary);
   display: block;
-  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 120px;
+  flex: 1 1 0;
   align-self: center;
 }
 
@@ -430,7 +455,16 @@
   box-shadow: var(--ert-shadow-ring-accent-strong);
 }
 
+:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid .setting-item .setting-item-control input.ert-hex-input {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 6px;
+  font-family: var(--font-monospace);
+}
+
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid-controls .setting-item {
+  min-width: 0;
+  background: transparent;
   margin: 0;
   display: flex;
   align-items: center;
@@ -449,6 +483,7 @@
 }
 
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid-controls .setting-item-control {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: var(--ert-gap-xs);

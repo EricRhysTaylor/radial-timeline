@@ -14,6 +14,7 @@ import { normalizePath, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import type { PandocLayoutTemplate } from '../types';
 import { ManuscriptProofPreview } from './ManuscriptProofPreview';
+import { getImportedTemplateFolder } from '../utils/templateImport';
 
 /** Width, in CSS pixels, the saved image is drawn at (doubled for sharp display). */
 const PREVIEW_WIDTH = 300;
@@ -38,18 +39,21 @@ export async function renderPdfPagePng(pdf: Uint8Array, page: number, ownerDocum
 
 /**
  * Where the first-page image of a layout's template lives, or null for a
- * layout whose template is outside the vault (one imported before Radial
- * Timeline kept its own copy).
+ * layout whose template is not Radial Timeline's own copy in the imported
+ * folder. A layout imported under the beta can still point at the author's
+ * own file, anywhere in the vault; an image beside it would be written into
+ * the author's folder and could replace a file of theirs.
  */
-export function getImportedTemplatePreviewPath(layout: Pick<PandocLayoutTemplate, 'path'>): string | null {
-    const path = layout.path.trim();
-    if (path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path) || !/\.tex$/i.test(path)) return null;
-    return normalizePath(path.replace(/\.tex$/i, '.png'));
+export function getImportedTemplatePreviewPath(plugin: RadialTimelinePlugin, layout: Pick<PandocLayoutTemplate, 'path'>): string | null {
+    const path = normalizePath(layout.path.trim());
+    const folder = `${normalizePath(getImportedTemplateFolder(plugin))}/`;
+    if (!path.startsWith(folder) || path.slice(folder.length).includes('/') || !/\.tex$/i.test(path)) return null;
+    return path.replace(/\.tex$/i, '.png');
 }
 
-/** Save or replace the first-page image after a passed check. */
+/** Save or replace the first-page image after a passed check. Only the plugin's own copies have one. */
 export async function writeImportedTemplatePreview(plugin: RadialTimelinePlugin, layout: PandocLayoutTemplate, png: ArrayBuffer): Promise<void> {
-    const path = getImportedTemplatePreviewPath(layout);
+    const path = getImportedTemplatePreviewPath(plugin, layout);
     if (!path) return;
     const existing = plugin.app.vault.getAbstractFileByPath(path);
     if (existing instanceof TFile) await plugin.app.vault.modifyBinary(existing, png);
@@ -58,7 +62,7 @@ export async function writeImportedTemplatePreview(plugin: RadialTimelinePlugin,
 
 /** What the layout's row shows: the saved image and the page of the test PDF it is, or null when there is none. */
 export function getImportedTemplatePreview(plugin: RadialTimelinePlugin, layout: PandocLayoutTemplate): { src: string; page: number } | null {
-    const path = getImportedTemplatePreviewPath(layout);
+    const path = getImportedTemplatePreviewPath(plugin, layout);
     const file = path ? plugin.app.vault.getAbstractFileByPath(path) : null;
     if (!(file instanceof TFile) || !layout.importCheck) return null;
     return { src: plugin.app.vault.getResourcePath(file), page: layout.importCheck.samplePage };

@@ -3346,6 +3346,7 @@ export const en = {
         },
         chronologueDragController: {
             undatedNeighborNotice: 'Give "{{title}}" a When date before placing a scene next to it.',
+            unplacedScene: '“{{title}}” has a When that Chronologue can’t place in time, so it can’t be dragged here.',
             sceneNotFound: 'That scene note could not be found in the vault.',
             noRoom: 'There is no room between those two scenes for another date.',
             datingFollowers: 'Dating the scenes that stay...',
@@ -3391,6 +3392,8 @@ export const en = {
             namesAndMore: '{{names}} and {{count}} more',
             followersManyKept: '{{scenes}} have no When date, so Chronologue shows them beside this scene: {{list}}.',
             followersManyMove: '{{scenes}} have no When date, so Chronologue shows them beside this scene — they move too: {{list}}.',
+            unplacedOneMoves: '“{{title}}” has a When that Chronologue can’t place in time, so it is shown beside this scene. It moves too, and its When stays as you wrote it.',
+            unplacedManyMove: '{{scenes}} have a When that Chronologue can’t place in time, so they are shown beside this scene. They move too, and their When stays as you wrote it: {{list}}.',
             keepWriteEachOwn: 'Writes each the When it shows at now.',
             keepWriteOne: 'Writes When {{when}} to it — the time it shows at now.',
             keepWriteMany: 'Writes When {{when}} to each — the time they show at now.',

@@ -13,7 +13,7 @@
  */
 
 import type { TimelineItem } from '../../types';
-import { formatWhenForYaml, parseWhenField } from '../../utils/date';
+import { formatWhenForYaml, parseWhenField, toRawWhenValue } from '../../utils/date';
 import { buildChronologicalPlacements, sceneKey } from '../../utils/sceneHelpers';
 
 /** Anchoring follows manuscript order, never the date itself — any valid date marks the scene dated. */
@@ -22,9 +22,19 @@ const ANY_DATE = new Date(0);
 export interface UndatedFollower {
     scene: TimelineItem;
     /**
+     * The scene has a When that Chronologue can't place in time (`isUnplacedScene`).
+     * That When stays as the author wrote it, so the scene is never pinned.
+     */
+    unplaced: boolean;
+    /**
+     * For an unplaced scene: it still moves when the undated followers are pinned.
+     * Pinning one can make it the scene an unplaced one is shown beside. False for the rest.
+     */
+    movesWhenKept: boolean;
+    /**
      * The When that pins the scene where the author sees it now: the time it is
      * shown at, as it will be stored. Null when that time cannot be stored
-     * exactly, which rules out keeping it in place.
+     * exactly, or the scene is unplaced, which rules out keeping it in place.
      */
     keepWhen: { when: Date; storedWhen: string } | null;
 }
@@ -49,10 +59,41 @@ export function findUndatedFollowers(sequence: TimelineItem[], draggedPath: stri
 
     // A dated scene is its own anchor, so anything else anchored to the
     // dragged scene is necessarily undated.
-    return sequence
-        .filter(scene => scene.path !== draggedPath
-            && placementsAfter.get(sceneKey(scene))?.anchor?.path === draggedPath)
-        .map(scene => ({ scene, keepWhen: storableTime(placementsNow.get(sceneKey(scene))?.shownAt) }));
+    const followers = sequence.filter(scene => scene.path !== draggedPath
+        && placementsAfter.get(sceneKey(scene))?.anchor?.path === draggedPath);
+
+    // With the undated followers pinned, an unplaced scene after one of them is shown beside it instead.
+    const pinned = new Set(followers.filter(scene => !isUnplacedScene(scene)).map(scene => scene.path));
+    const placementsKept = buildChronologicalPlacements(afterWrite.map(scene => (pinned.has(scene.path) ? { ...scene, when: ANY_DATE } : scene)));
+
+    return followers.map(scene => {
+        // Pinning a scene whose When can't be placed would write an Earth time over the When the author wrote.
+        const unplaced = isUnplacedScene(scene);
+        return {
+            scene,
+            unplaced,
+            movesWhenKept: unplaced && placementsKept.get(sceneKey(scene))?.anchor?.path === draggedPath,
+            keepWhen: unplaced ? null : storableTime(placementsNow.get(sceneKey(scene))?.shownAt)
+        };
+    });
+}
+
+/**
+ * The scene has a When in its properties that Chronologue can't place in time:
+ * a Time zone on another world or one that names no zone, or a When it can't read.
+ * Nothing may write over that When on Chronologue's behalf.
+ */
+export function isUnplacedScene(scene: TimelineItem): boolean {
+    return !(scene.when instanceof Date) && hasWrittenWhen(scene.rawFrontmatter?.When);
+}
+
+/** Anything the author put in When, a list or a mapping included; an empty When is none. */
+function hasWrittenWhen(value: unknown): boolean {
+    if (value === undefined || value === null) return false;
+    if (typeof value === 'string') return value.trim().length > 0;
+    if (Array.isArray(value)) return value.length > 0;
+    if (typeof value === 'object' && !(value instanceof Date)) return Object.keys(value).length > 0;
+    return toRawWhenValue(value) !== null;
 }
 
 /**

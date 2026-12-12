@@ -132,8 +132,12 @@ async function openBeside(app: App, wheel: WorkspaceLeaf, file: TFile, separate:
     const existing = !separate && notes.find(leaf => leaf.getViewState().state?.file === file.path);
     if (existing) {
         await ws.revealLeaf(existing);
-        if (highlight) await existing.openFile(file, state); // SAFE: pass the ephemeral match to the requested note.
         ws.setActiveLeaf(existing, { focus: true });
+        if (highlight) {
+            // Activate a deferred editor before sending Obsidian its search state.
+            await new Promise<void>(resolve => existing.view.containerEl.ownerDocument.win.requestAnimationFrame(() => resolve()));
+            await existing.openFile(file, state); // SAFE: pass the ephemeral match to the requested note.
+        }
         return;
     }
     const assigned = companionPath(wheel) && companions.get(wheel)?.leaf;

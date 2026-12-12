@@ -637,13 +637,19 @@
     font-size: var(--font-ui-smaller);
   }
   .ert-reference-bar button.clickable-icon {
-    padding: 4px;
+    min-width: 24px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .ert-reference-bar button.clickable-icon:not([aria-pressed]) {
+    width: 24px;
+    height: 28px;
   }
   .ert-reference-bar button[aria-pressed] svg {
     display: none;
   }
 }
-@container (max-width: 290px) {
+@container (max-width: 305px) {
   .ert-reference-mode {
     display: none;
   }
@@ -718,7 +724,7 @@
 }
 .ert-reference-clock {
   display: grid;
-  grid-template-columns: 30% 1fr 4.9em;
+  grid-template-columns: 30% 1fr 4.5em;
   align-items: baseline;
   gap: 0.42em;
   margin-block: 0.24em;
@@ -755,12 +761,11 @@
 .ert-reference-bar button[aria-pressed] {
   background: var(--background-secondary);
 }
-.ert-reference-bar button[aria-pressed]::after {
-  content: "⌄";
-}
 @container (max-width: 245px) {
   .ert-reference-clock {
-    font-size: 0.83em;
+    grid-template-columns: 28% 1fr 4.45em;
+    gap: 0.23em;
+    font-size: 0.82em;
   }
 }
 @container (max-width: 185px) {

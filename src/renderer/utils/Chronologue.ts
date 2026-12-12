@@ -16,7 +16,7 @@ import {
 } from '../components/ChronologueTimeline';
 import { renderBackdropRing, type BackdropRingLayout } from '../components/BackdropRing';
 import { outerLabelArc } from '../components/Months';
-import { BACKDROP_RING_HEIGHT, CHRONOLOGUE_BOUNDARY_LINE_SPACING } from '../layout/LayoutConstants';
+import { BACKDROP_RING_HEIGHT, chronologueBoundaryLineDy } from '../layout/LayoutConstants';
 import { whenTextNamesDay } from '../../utils/whenFormat';
 import { splitWhenEra } from '../../utils/date';
 import { showsHomeClock } from '../../utils/sceneClock';
@@ -305,10 +305,11 @@ export function renderOuterLabelTexts({
 
         // Planet calendars carry the author's own month names.
         let labelContent = escapeXml(shortName);
-        if ((isFirst || isLast) && shortName.includes('\n')) {
+        // Start and end dates are always lines, one or two, so the first line's shift keeps them off the top edge.
+        if (isFirst || isLast) {
             const lines = shortName.split('\n');
             labelContent = lines
-                .map((line, i) => `<tspan x="0" dy="${i === 0 ? 0 : CHRONOLOGUE_BOUNDARY_LINE_SPACING}">${escapeXml(line)}</tspan>`)
+                .map((line, i) => `<tspan x="0" dy="${chronologueBoundaryLineDy(i)}">${escapeXml(line)}</tspan>`)
                 .join('');
         }
 

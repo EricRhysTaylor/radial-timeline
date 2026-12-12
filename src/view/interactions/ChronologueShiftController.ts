@@ -13,7 +13,7 @@ import { getActivePlanetaryProfile, validatePlanetaryProfile, convertFromEarth, 
 import { parseWhenField, formatElapsedTime } from '../../utils/date';
 import { t } from '../../i18n';
 import {
-    CHRONOLOGUE_BOUNDARY_LINE_SPACING,
+    chronologueBoundaryLineDy,
     SHIFT_BUTTON_POS_X,
     SHIFT_BUTTON_POS_Y
 } from '../../renderer/layout/LayoutConstants';
@@ -339,7 +339,7 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
                         alienLines.forEach((line, i) => {
                             const tspan = doc.win.createSvg('tspan');
                             tspan.setAttribute('x', '0');
-                            tspan.setAttribute('dy', i === 0 ? '0' : CHRONOLOGUE_BOUNDARY_LINE_SPACING);
+                            tspan.setAttribute('dy', chronologueBoundaryLineDy(i));
                             tspan.textContent = line;
                             textPath.appendChild(tspan);
                         });
@@ -356,11 +356,11 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
                 const earthLabel = label.getAttribute('data-earth-label');
                 if (!restoreEarthLabelNodes(textPath) && earthLabel) {
                     while (textPath.firstChild) textPath.removeChild(textPath.firstChild);
-                    if (earthLabel.includes('\n')) {
+                    if (earthLabel.includes('\n') || label.classList.contains('rt-date-boundary')) {
                         earthLabel.split('\n').forEach((line, i) => {
                             const tspan = doc.win.createSvg('tspan');
                             tspan.setAttribute('x', '0');
-                            tspan.setAttribute('dy', i === 0 ? '0' : CHRONOLOGUE_BOUNDARY_LINE_SPACING);
+                            tspan.setAttribute('dy', chronologueBoundaryLineDy(i));
                             tspan.textContent = line;
                             textPath.appendChild(tspan);
                         });

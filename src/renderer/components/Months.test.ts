@@ -55,6 +55,21 @@ describe('renderOuterLabelTexts', () => {
         expect(anchors[0]).toBe('startOffset="100%" text-anchor="end"');
         expect(anchors[1]).toBe('startOffset="0" text-anchor="start"');
     });
+
+    it('sets the start date close under its year, with the year line kept at the top edge', () => {
+        const { boundaryLabelsHtml } = renderOuterLabelTexts({ outerLabels: [
+            { ...twelveOClock, shortName: '2025\n28 Sep', isFirst: true, boundaryAtSeam: true },
+        ], isChronologueMode: true, currentMonthIndex: 0 });
+        const lines = [...boundaryLabelsHtml.matchAll(/<tspan x="0" dy="([^"]+)">([^<]+)<\/tspan>/g)].map(m => [m[1], m[2]]);
+        expect(lines).toEqual([['1.5', '2025'], ['1.1em', '28 Sep']]);
+    });
+
+    it('keeps a one-line start date, such as a year alone, off the top edge too', () => {
+        const { boundaryLabelsHtml } = renderOuterLabelTexts({ outerLabels: [
+            { ...twelveOClock, shortName: '2025', isFirst: true, boundaryAtSeam: true },
+        ], isChronologueMode: true, currentMonthIndex: 0 });
+        expect(boundaryLabelsHtml).toContain('<tspan x="0" dy="1.5">2025</tspan>');
+    });
 });
 
 describe('perimeter label spacing', () => {

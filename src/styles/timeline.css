@@ -39,9 +39,10 @@
   opacity: 0;
 }
 
-/* First and last date labels (beginning/ending dates) */
+/* First and last date labels (beginning/ending dates). The line spacing and the
+   year line's shift in LayoutConstants.ts are set for this size. */
 .radial-timeline-container .rt-month-label-outer.rt-date-boundary {
-  font-size: 14px;
+  font-size: 17px;
   text-transform: uppercase;
   stroke: #000000;
   stroke-width: 3px;

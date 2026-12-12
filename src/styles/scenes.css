@@ -958,18 +958,33 @@
 .ert-pulse-pages {
   display: flex;
   align-items: center;
+  justify-content: center;
   height: 1.38em;
-  gap: 0.14em;
+  gap: 0.1em;
 }
 .ert-pulse-pages > span {
-  width: 0.52em;
-  height: 0.8em;
+  width: 0.45em;
+  height: 0.75em;
+  border-radius: 0.09em;
   background: var(--ert-pulse-ink);
-  opacity: 0.28;
-  clip-path: polygon(0 0, 62% 0, 100% 26%, 100% 100%, 0 100%);
+  opacity: 0.27;
+  clip-path: polygon(0 0, 64% 0, 100% 23%, 100% 100%, 0 100%);
 }
 .ert-pulse-pages > .is-active {
+  position: relative;
+  width: 0.75em;
+  height: 1.02em;
   opacity: 1;
+}
+.ert-pulse-pages > .is-active::before {
+  content: "";
+  position: absolute;
+  inset: 39% 21% 34%;
+  color: var(--background-primary);
+  background:
+    linear-gradient(currentColor, currentColor) left top / 100% 0.08em no-repeat,
+    linear-gradient(currentColor, currentColor) left bottom / 70% 0.08em no-repeat;
+  opacity: 0.8;
 }
 .ert-pulse-symbol {
   grid-column: 2;

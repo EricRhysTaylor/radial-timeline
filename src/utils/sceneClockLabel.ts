@@ -13,7 +13,7 @@ import { t } from '../i18n';
 import type { TimelineItem } from '../types';
 import { formatSceneWhen } from './whenFormat';
 import { showsHomeClock, type ZoneProblem } from './sceneClock';
-import { zoneName, type StoryZone } from './timeZones';
+import { momentToWallClock, zoneName, type StoryZone } from './timeZones';
 
 /** A zone's main city as people say it: `America/Los_Angeles` → `Los Angeles`, `UTC` → `UTC`. */
 export function zoneCity(zone: StoryZone): string {
@@ -38,10 +38,10 @@ export function sceneClockPlace(scene: Pick<TimelineItem, 'clock'>): string {
 export function awaySceneWhen(scene: Pick<TimelineItem, 'clock' | 'when' | 'whenHasClock'>): string | null {
     if (!scene.clock?.away || !scene.when) return null;
     const hasClock = scene.whenHasClock ?? true; // SAFE: a When read without a recorded clock flag was parsed as a full date and time
-    const local = formatSceneWhen(scene.clock.local, hasClock);
+    const local = formatSceneWhen(scene.clock.localWall ?? scene.clock.local, hasClock);
     const place = sceneClockPlace(scene);
     if (!showsHomeClock(scene.clock)) return t('ui.sceneClock.localWhen', { local, place });
-    return t('ui.sceneClock.awayWhen', { local, place, home: formatSceneWhen(scene.when, hasClock) });
+    return t('ui.sceneClock.awayWhen', { local, place, home: formatSceneWhen(momentToWallClock(scene.clock.moment, scene.clock.home), hasClock) });
 }
 
 /** Why a scene can't be placed in time because of a Time zone. */

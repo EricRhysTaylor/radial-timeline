@@ -14,9 +14,9 @@ import { setAccessibleLabel } from '../utils/domTooltip';
 
 import { App, ToggleComponent } from 'obsidian';
 import { ErtModal } from '../ui/ErtModal';
-import { formatElapsedTime, parseWhenField, parseWhenMoment } from '../utils/date';
+import { formatElapsedTime, parseWhenClock, parseWhenField, parseWhenMoment } from '../utils/date';
 import { formatSceneWhen } from '../utils/whenFormat';
-import { FLOATING_ZONE } from '../utils/timeZones';
+import { FLOATING_ZONE, momentToWallClock } from '../utils/timeZones';
 import { validatePlacement } from '../chronologue/placement/validatePlacement';
 import { placementDateFromShown, shownPlacementDate, showsHomeClock, type ZoneReading } from '../utils/sceneClock';
 import { t, tCount } from '../i18n';
@@ -221,7 +221,7 @@ export class ChronologuePlacementModal extends ErtModal {
         strip.createDiv({
             cls: 'ert-place-context-cell',
             text: interval.lowerNeighbor
-                ? `${interval.lowerNeighbor.title} · ${formatSceneWhen(interval.lowerNeighbor.shownWhen ?? interval.lowerNeighbor.when, interval.lowerNeighbor.whenHasClock ?? true)}` // SAFE: a neighbor without the clock flag shows its time rather than hide an authored one; with no shown time of its own it shows `when`
+                ? `${interval.lowerNeighbor.title} · ${formatSceneWhen(interval.lowerNeighbor.shownWall ?? interval.lowerNeighbor.shownWhen ?? interval.lowerNeighbor.when, interval.lowerNeighbor.whenHasClock ?? true)}` // SAFE: a neighbor without the clock flag shows its time rather than hide an authored one; with no shown time of its own it shows `when`
                 : t('ui.chronologuePlacementModal.nothingBefore')
         });
         strip.createDiv({ cls: 'ert-place-context-arrow', text: '→' });
@@ -233,7 +233,7 @@ export class ChronologuePlacementModal extends ErtModal {
         strip.createDiv({
             cls: 'ert-place-context-cell',
             text: interval.upperNeighbor
-                ? `${interval.upperNeighbor.title} · ${formatSceneWhen(interval.upperNeighbor.shownWhen ?? interval.upperNeighbor.when, interval.upperNeighbor.whenHasClock ?? true)}` // SAFE: a neighbor without the clock flag shows its time rather than hide an authored one; with no shown time of its own it shows `when`
+                ? `${interval.upperNeighbor.title} · ${formatSceneWhen(interval.upperNeighbor.shownWall ?? interval.upperNeighbor.shownWhen ?? interval.upperNeighbor.when, interval.upperNeighbor.whenHasClock ?? true)}` // SAFE: a neighbor without the clock flag shows its time rather than hide an authored one; with no shown time of its own it shows `when`
                 : t('ui.chronologuePlacementModal.nothingAfter')
         });
 
@@ -325,7 +325,10 @@ export class ChronologuePlacementModal extends ErtModal {
 
         const main = row.createDiv({ cls: 'ert-place-row-main' });
         main.createDiv({ cls: 'ert-place-row-label', text: candidate.label });
-        main.createDiv({ cls: 'ert-place-row-when', text: formatSceneWhen(candidate.moment === undefined ? shownPlacementDate(candidate.when, this.context.sceneClock) : candidate.when, true) });
+        const clock = this.context.sceneClock;
+        const shownZone = (showsHomeClock(clock) ? clock?.home : clock?.zone) ?? FLOATING_ZONE;
+        const shown = candidate.moment === undefined ? shownPlacementDate(candidate.when, clock) : momentToWallClock(candidate.moment, shownZone);
+        main.createDiv({ cls: 'ert-place-row-when', text: formatSceneWhen(shown, true) });
         main.createDiv({ cls: 'ert-place-row-elapsed', text: this.describeElapsed(candidate.moment ?? candidate.when.getTime()) });
 
         if (candidate.overlapWarning) {
@@ -563,7 +566,7 @@ function describeKeepWrite(keepDates: string[]): string {
     const distinct = new Set(keepDates);
     if (distinct.size > 1) return t('ui.chronologuePlacementModal.keepWriteEachOwn');
     const [storedWhen] = distinct;
-    const date = parseWhenField(storedWhen);
+    const date = parseWhenClock(storedWhen);
     const when = date ? formatSceneWhen(date, true) : storedWhen;
     return keepDates.length === 1
         ? t('ui.chronologuePlacementModal.keepWriteOne', { when })

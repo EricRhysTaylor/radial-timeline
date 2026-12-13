@@ -24,7 +24,7 @@ export interface ReferenceProblem { index: number; reason: 'array' | 'entry' | '
 export interface ReferenceSnapshot { references: TimeReference[]; problems: ReferenceProblem[] }
 
 /**
- * Strict local calendar parsing; bounds express precision rather than invented clock times.
+ * Strict wall-clock calendar parsing; bounds express precision rather than invented clock times.
  * A trailing era reads as the When does (`1184-06-14 BCE`); there is no year 0.
  */
 export function parseReferenceDate(value: unknown): ReferenceDate | null {
@@ -36,19 +36,19 @@ export function parseReferenceDate(value: unknown): ReferenceDate | null {
     const year = era === 'BCE' ? 1 - Number(match[1]) : Number(match[1]), month = Number(match[2] ?? 1), day = Number(match[3] ?? 1); // SAFE: a year-only or year-month date means its first month and day
     const hour = Number(match[4] ?? 0), minute = Number(match[5] ?? 0), second = Number(match[6] ?? 0);
     const date = new Date(0);
-    date.setFullYear(year, month - 1, day);
-    date.setHours(hour, minute, second, 0);
-    const actual = [date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds()];
+    date.setUTCFullYear(year, month - 1, day);
+    date.setUTCHours(hour, minute, second, 0);
+    const actual = [date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds()];
     const expected = [year, month, day, hour, minute, second];
     if (!actual.every((component, index) => component === expected[index])) return null;
     const precision = match[6] ? 'second' : match[4] ? 'minute' : match[3] ? 'day' : match[2] ? 'month' : 'year';
     const end = new Date(date);
     switch (precision) {
-        case 'year': end.setFullYear(year + 1); break;
-        case 'month': end.setMonth(month); break;
-        case 'day': end.setDate(day + 1); break;
-        case 'minute': end.setMinutes(minute + 1); break;
-        case 'second': end.setSeconds(second + 1); break;
+        case 'year': end.setUTCFullYear(year + 1); break;
+        case 'month': end.setUTCMonth(month); break;
+        case 'day': end.setUTCDate(day + 1); break;
+        case 'minute': end.setUTCMinutes(minute + 1); break;
+        case 'second': end.setUTCSeconds(second + 1); break;
     }
     return { text, precision, start: date.getTime(), end: end.getTime() };
 }

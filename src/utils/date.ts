@@ -375,7 +375,7 @@ export function formatStoryDate(
     markCe = false
 ): string {
     const base: Intl.DateTimeFormatOptions = { ...options, calendar: 'gregory' };
-    const bce = date.getFullYear() <= 0;
+    const bce = (options.timeZone === 'UTC' ? date.getUTCFullYear() : date.getFullYear()) <= 0;
     if (!options.year || (!bce && !markCe)) return new Intl.DateTimeFormat(locale, base).format(date);
     const parts = new Intl.DateTimeFormat(locale, { ...base, era: 'short' }).formatToParts(date);
     if (!isEnglishLocale(locale)) return parts.map(part => part.value).join('');
@@ -389,6 +389,11 @@ export function formatStoryYear(date: Date, locale: string = getFormattingLocale
 }
 
 export function parseDateRangeInput(value: string): { start: Date | null; end: Date | null } | null {
+    const parts = splitDateRangeInput(value);
+    return parts ? { start: parseWhenField(parts[0]), end: parseWhenField(parts[1]) } : null;
+}
+
+export function splitDateRangeInput(value: string): [string, string] | null {
     if (!value || typeof value !== 'string') return null;
     const trimmed = value.trim();
     if (!trimmed) return null;
@@ -406,9 +411,7 @@ export function parseDateRangeInput(value: string): { start: Date | null; end: D
     }
 
     if (!parts || parts.length < 2) return null;
-    const start = parseWhenField(parts[0].trim());
-    const end = parseWhenField(parts[1].trim());
-    return { start, end };
+    return [parts[0].trim(), parts[1].trim()];
 }
 
 /**

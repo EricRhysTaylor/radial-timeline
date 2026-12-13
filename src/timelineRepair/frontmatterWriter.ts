@@ -22,9 +22,13 @@ import { homeDateToSceneWhen, TIME_ZONE_KEY } from '../utils/sceneClock';
 
 /** The same raw property the scene reader maps to When, or When for a new property. */
 export function whenKeyOf(fm: Record<string, unknown>, mappings?: Record<string, string>): string {
+    return authoredTimingKey(fm, 'When', mappings) ?? 'When';
+}
+
+function authoredTimingKey(fm: Record<string, unknown>, canonicalKey: string, mappings?: Record<string, string>): string | undefined {
     const keys = Object.fromEntries(Object.keys(fm).map(key => [key, key]));
-    const key = normalizeFrontmatterKeys(keys, mappings).When;
-    return typeof key === 'string' ? key : 'When';
+    const key = normalizeFrontmatterKeys(keys, mappings)[canonicalKey];
+    return typeof key === 'string' ? key : undefined;
 }
 
 /**
@@ -33,14 +37,15 @@ export function whenKeyOf(fm: Record<string, unknown>, mappings?: Record<string,
  * where the scene template puts it. An empty value is written as the template
  * writes it, `Time zone:` with nothing after it.
  */
-export function setTimeZoneAfterWhen(fm: Record<string, unknown>, text: string, whenKey = whenKeyOf(fm)): void {
+export function setTimeZoneAfterWhen(fm: Record<string, unknown>, text: string, mappings?: Record<string, string>): void {
     const value = text.trim() ? text.trim() : null;
-    const existing = Object.keys(fm).find(key => key.toLowerCase().replace(/[\s_-]/g, '') === 'timezone');
+    const existing = authoredTimingKey(fm, TIME_ZONE_KEY, mappings);
     if (existing) {
         fm[existing] = value;
         return;
     }
     const entries = Object.entries(fm);
+    const whenKey = whenKeyOf(fm, mappings);
     const whenIndex = entries.findIndex(([key]) => key === whenKey);
     entries.splice(whenIndex >= 0 ? whenIndex + 1 : entries.length, 0, [TIME_ZONE_KEY, value]);
     for (const key of Object.keys(fm)) delete fm[key];
@@ -166,7 +171,7 @@ export async function writeFrontmatterUpdates(
                     : (typeof prior === 'number' || typeof prior === 'boolean' ? String(prior) : null);
 
                 fmObj[whenKey] = nextWhen;
-                if (update.timeZone !== undefined) setTimeZoneAfterWhen(fmObj, update.timeZone, whenKey);
+                if (update.timeZone !== undefined) setTimeZoneAfterWhen(fmObj, update.timeZone, options.mappings);
             });
             
             result.success++;

@@ -19,7 +19,8 @@
  */
 
 import type { TimelineItem } from '../../types/timeline';
-import { parseDuration, parseWhenField } from '../../utils/date';
+import { FLOATING_ZONE, sceneMoment } from '../../utils/timeZones';
+import { parseDuration, parseWhenMoment } from '../../utils/date';
 import { formatNumber, escapeXml } from '../../utils/svg';
 import { BACKDROP_RING_HEIGHT, BACKDROP_TITLE_RADIUS_OFFSET } from '../layout/LayoutConstants';
 import { isBeatNote, sortScenes } from '../../utils/sceneHelpers';
@@ -87,7 +88,7 @@ export function buildBackdropRingLayout(scenes: TimelineItem[], compressedAngleA
         if (compressedAngleAt) return compressedAngleAt(timeMs);
         let prevIndex = -1;
         for (let i = 0; i < sortedScenes.length; i++) {
-            const sceneTime = sortedScenes[i].when!.getTime();
+            const sceneTime = sceneMoment(sortedScenes[i])!;
             const condition = bias === 'start' ? sceneTime < timeMs : sceneTime <= timeMs;
             if (condition) prevIndex = i;
             else break;
@@ -98,8 +99,8 @@ export function buildBackdropRingLayout(scenes: TimelineItem[], compressedAngleA
         }
         const prevScene = sortedScenes[prevIndex];
         const nextScene = sortedScenes[prevIndex + 1];
-        const prevTime = prevScene.when!.getTime();
-        const nextTime = nextScene.when!.getTime();
+        const prevTime = sceneMoment(prevScene)!;
+        const nextTime = sceneMoment(nextScene)!;
         const segmentDuration = nextTime - prevTime;
         const progress = segmentDuration > 0 ? (timeMs - prevTime) / segmentDuration : 0;
         const prevAngle = startAngle + (prevIndex * angularSize);
@@ -109,18 +110,17 @@ export function buildBackdropRingLayout(scenes: TimelineItem[], compressedAngleA
     // 3. Compute angular extents for each backdrop.
     const rawSegments: BackdropSegment[] = [];
     backdropItems.forEach(item => {
-        const itemStart = item.when!.getTime();
+        const itemStart = sceneMoment(item)!;
         let itemEnd: number;
         if (item.End) {
-            const parsedEnd = parseWhenField(item.End);
-            itemEnd = parsedEnd ? parsedEnd.getTime() : itemStart;
+            itemEnd = parseWhenMoment(item.End, item.readsOn?.zone ?? item.clock?.zone ?? FLOATING_ZONE) ?? itemStart;
         } else {
             const duration = parseDuration(item.Duration) || 0;
             itemEnd = itemStart + duration;
         }
 
-        const viewStartMs = sortedScenes[0].when!.getTime();
-        const viewEndMs = sortedScenes[sortedScenes.length - 1].when!.getTime();
+        const viewStartMs = sceneMoment(sortedScenes[0])!;
+        const viewEndMs = sceneMoment(sortedScenes[sortedScenes.length - 1])!;
         const clampedStartMs = Math.max(itemStart, viewStartMs);
         const clampedEndMs = Math.min(itemEnd, viewEndMs);
 

@@ -4,7 +4,8 @@
  */
 
 import type { TimelineItem } from '../../types/timeline';
-import { parseDateRangeInput } from '../../utils/date';
+import { FLOATING_ZONE, sceneMoment } from '../../utils/timeZones';
+import { parseWhenMoment, splitDateRangeInput } from '../../utils/date';
 import { escapeXml, formatNumber } from '../../utils/svg';
 import { isBeatNote, sortScenes } from '../../utils/sceneHelpers';
 import { MICRO_RING_WIDTH } from '../layout/LayoutConstants';
@@ -75,7 +76,7 @@ function mapTimestampToSceneIndexAngle(
 
     let prevIndex = -1;
     for (let i = 0; i < sortedScenes.length; i++) {
-        const sceneTime = sortedScenes[i].when!.getTime();
+        const sceneTime = sceneMoment(sortedScenes[i])!;
         const condition = bias === 'start' ? sceneTime < timeMs : sceneTime <= timeMs;
         if (condition) {
             prevIndex = i;
@@ -94,8 +95,8 @@ function mapTimestampToSceneIndexAngle(
 
     const prevScene = sortedScenes[prevIndex];
     const nextScene = sortedScenes[prevIndex + 1];
-    const prevTime = prevScene.when!.getTime();
-    const nextTime = nextScene.when!.getTime();
+    const prevTime = sceneMoment(prevScene)!;
+    const nextTime = sceneMoment(nextScene)!;
     const segmentDuration = nextTime - prevTime;
     const progress = segmentDuration > 0 ? (timeMs - prevTime) / segmentDuration : 0;
     const prevAngle = startAngle + (prevIndex * angularSize);
@@ -117,9 +118,10 @@ export function buildBackdropMicroRingLayout(params: {
         return { segments: [], ticks: [], laneCount: 0 };
     }
 
-    const viewStartMs = sortedScenes[0].when!.getTime();
-    const viewEndMs = sortedScenes[sortedScenes.length - 1].when!.getTime();
+    const viewStartMs = sceneMoment(sortedScenes[0])!;
+    const viewEndMs = sceneMoment(sortedScenes[sortedScenes.length - 1])!;
 
+    const home = sortedScenes.find(scene => scene.readsOn)?.readsOn?.home ?? FLOATING_ZONE;
     const segments: MicroRingSegment[] = [];
     const ticks: MicroRingTick[] = [];
     const fallbackColor = '#ffffff';
@@ -129,10 +131,11 @@ export function buildBackdropMicroRingLayout(params: {
         const range = (config.range || '').trim();
         if (!title || !range) return;
 
-        const parsedRange = parseDateRangeInput(range);
-        if (!parsedRange?.start || !parsedRange?.end) return;
-        let startMs = parsedRange.start.getTime();
-        let endMs = parsedRange.end.getTime();
+        const parsedRange = splitDateRangeInput(range);
+        if (!parsedRange) return;
+        let startMs = parseWhenMoment(parsedRange[0], home);
+        let endMs = parseWhenMoment(parsedRange[1], home);
+        if (startMs === null || endMs === null) return;
         if (endMs < startMs) {
             const temp = startMs;
             startMs = endMs;

@@ -3,6 +3,7 @@ import type { RadialTimelineSettings } from '../types/settings';
 import { formatHoverMetadataValue, readFrontmatterFieldValue, hoverMetadataRows } from '../utils/hoverMetadata';
 import { sceneClockPlace, zoneCity } from '../utils/sceneClockLabel';
 import { showsHomeClock } from '../utils/sceneClock';
+import { momentToWallClock, type WallClock } from '../utils/timeZones';
 import { formatSceneWhen, whenTextNamesDay } from '../utils/whenFormat';
 import { convertFromEarth, type getActivePlanetaryProfile } from '../utils/planetaryTime';
 import { escapeRegExp } from '../utils/regex';
@@ -24,8 +25,8 @@ export function sceneClocks(scene: TimelineItem): DetailField[] {
     const hasTime = scene.whenHasClock ?? true;
     const raw = readFrontmatterFieldValue(scene.rawFrontmatter, 'When');
     const partial = !hasTime && typeof raw === 'string' && raw.trim() && !whenTextNamesDay(raw);
-    function clockRow(id: string, date: Date, place: string): DetailField {
-        const label = partial ? String(raw).trim() : formatSceneWhen(date, hasTime);
+    function clockRow(id: string, date: Date, place: string, wall?: WallClock): DetailField {
+        const label = partial ? String(raw).trim() : formatSceneWhen(wall ?? date, hasTime);
         const [day, time = ''] = label.split(' @ ');
         return {
             clock: { place, date: day, time },
@@ -33,8 +34,8 @@ export function sceneClocks(scene: TimelineItem): DetailField[] {
             searchable: true, numericDate: partial ? undefined : date.toLocaleDateString()
         };
     }
-    const rows = [clockRow('when', clock?.away ? clock.local : when, sceneClockPlace(scene))];
-    if (clock && hasTime && showsHomeClock(clock)) rows.push(clockRow('home', when, zoneCity(clock.home)));
+    const rows = [clockRow('when', clock?.away ? clock.local : when, sceneClockPlace(scene), clock?.localWall)];
+    if (clock && hasTime && showsHomeClock(clock)) rows.push(clockRow('home', when, zoneCity(clock.home), momentToWallClock(clock.moment, clock.home)));
     return rows;
 }
 

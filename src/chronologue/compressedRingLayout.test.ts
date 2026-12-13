@@ -1,6 +1,9 @@
 import { sceneMoment } from '../utils/timeZones';
 import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../types';
+import { placeTimeReferences } from './timeReferences/layout';
+import { buildBackdropRingLayout } from '../renderer/components/BackdropRing';
+import { buildBackdropMicroRingLayout } from '../renderer/components/BackdropMicroRings';
 import { compressedRingLayout } from './compressedRingLayout';
 
 const scene = (path: string, when?: string): TimelineItem => ({
@@ -52,6 +55,30 @@ describe('compressed interactive ring geometry', () => {
         expect(layout.angleAt(startTime)).toBeLessThanOrEqual(p[1].endAngle);
         expect(layout.angleAt(endTime)).toBeLessThanOrEqual(layout.datedEnd);
         expect(layout.angleAt(startTime)).toBeLessThan(layout.angleAt(endTime));
+    });
+    it('lays references, backdrops, and configured ranges on the same scale as scene dates', () => {
+        const start = -Math.PI / 2;
+        const end = 3 * Math.PI / 2;
+        const day = '2026-12-12';
+        const items = [
+            { ...scene('early.md', day), when: new Date(day + 'T09:00:00'), rawFrontmatter: {
+                When: day + ' 09:00', 'Time References': [{ When: day + ' 15:00', Label: 'Midpoint', Kind: 'mention' }],
+            } },
+            { ...scene('late.md', day), when: new Date(day + 'T21:00:00'), rawFrontmatter: { When: day + ' 21:00' } },
+        ];
+        const backdrop: TimelineItem = { itemType: 'Backdrop', date: '', when: new Date(day + 'T15:00:00'), Duration: '1 hour' };
+        const layout = compressedRingLayout(items, start, end)!;
+        const references = placeTimeReferences(items, layout.positions, 100, 180, start, end, undefined, layout.angleAt);
+        const [reference] = references.slots;
+        const [backdropSegment] = buildBackdropRingLayout([...items, backdrop], layout.angleAt).segments;
+        const [micro] = buildBackdropMicroRingLayout({
+            scenes: items, configs: [{ title: 'Micro', color: '#fff', range: day + ' 15:00 – ' + day + ' 16:00' }], compressedAngleAt: layout.angleAt,
+        }).segments;
+        expect(reference.angle).toBeCloseTo(start + (end - start) / 2, 1);
+        expect(backdropSegment.startAngle).toBeCloseTo(reference.angle);
+        expect(backdropSegment.endAngle - backdropSegment.startAngle).toBeGreaterThan(0.4);
+        expect(micro.startAngle).toBeCloseTo(backdropSegment.startAngle);
+        expect(micro.endAngle).toBeCloseTo(backdropSegment.endAngle);
     });
     it('falls back when there is no usable temporal span', () => {
         expect(compressedRingLayout([scene('a'), scene('b')], -1, 1)).toBeNull();

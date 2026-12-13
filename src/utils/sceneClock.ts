@@ -22,7 +22,7 @@
 import { clockDate, dateClock, parseWhenClock } from './date';
 import {
     FLOATING_ZONE, momentToWallClock, parseTimeZoneName, parseWorldZoneName, sameZone, wallClockToMoment, zoneName,
-    type StoryZone,
+    type StoryZone, type WallClock,
 } from './timeZones';
 
 export { sceneMoment } from './timeZones';
@@ -77,6 +77,8 @@ export interface SceneClock {
     moment: number;
     /** The When as written: the scene's own clock, as a local Date for labels. */
     local: Date;
+    /** The exact wall-clock fields as authored, including times absent on the computer's clock. */
+    localWall?: WallClock;
     /** True when the scene's clock is not the book's home clock. */
     away: boolean;
     /** The book's home clock, which the scene's `when` reads. */
@@ -139,7 +141,7 @@ export function readSceneTime(whenText: string, choice: ZoneChoice, home: StoryZ
     if (!when) return null;
     return {
         when,
-        clock: { zone: choice.zone, source: choice.source, placeName: choice.placeName, moment, local, away, home },
+        clock: { zone: choice.zone, source: choice.source, placeName: choice.placeName, moment, local, localWall: wall, away, home },
     };
 }
 

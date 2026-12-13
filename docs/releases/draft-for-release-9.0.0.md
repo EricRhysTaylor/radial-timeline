@@ -22,7 +22,9 @@ Thanks to Devin Newby for asking how to keep scenes in different time zones in o
 
 ## Fixes
 
-- **Dragging in Chronologue** keeps the original **When** for nearby scenes whose dates Chronologue can’t place.
+- **Dragging in Chronologue** keeps the dates of nearby scenes whose clocks Chronologue can’t read. If a scene’s date or clock changes while you review a move, Chronologue asks you to review it again.
+- **Scene Time** preserves seconds you enter and respects custom names for date and time zone properties.
+- **Resume** in Pulse and Summary continues with the scenes still due in that run, even if you ran another pass earlier that day.
 - **Color fields in Settings** now accept names such as Forest Green. The swatch previews the color as you type. Press Enter or Tab to save.
 
 - **Tooltips** fit their text and move to the other side of a control when they would run past the edge of the window.

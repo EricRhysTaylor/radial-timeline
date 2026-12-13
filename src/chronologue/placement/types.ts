@@ -10,6 +10,8 @@
  * and the verdict on a candidate timestamp for it.
  */
 
+import type { WallClock } from '../../utils/timeZones';
+
 /** A dated scene bounding one side of the drop interval. */
 export interface PlacementNeighbor {
     path: string;
@@ -18,6 +20,7 @@ export interface PlacementNeighbor {
     moment?: number;
     /** The time the scene shows (`shownSceneWhen`) when that is not `when`: its own clock in a book with no home. */
     shownWhen?: Date;
+    shownWall?: WallClock;
     /** Whether the author supplied a time, rather than a date alone. */
     whenHasClock?: boolean;
     /** Parsed `Duration` in milliseconds; null when the scene declares none. */

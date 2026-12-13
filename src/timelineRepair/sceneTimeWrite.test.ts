@@ -51,6 +51,18 @@ describe('Scene time Save', () => {
         expect((await frontmatter(app, path)).trim()).toBe('Class: Scene\nStoryWhen: 2026-03-08 02:30:45\nTime zone: Europe/Rome');
     });
 
+    it('saves a mapped Time zone in place without creating a second clock', async () => {
+        const path = 'Book/Rome.md';
+        const app = createInMemoryApp({ [path]: '---\nClass: Scene\nSceneClock: Europe/Rome\nStoryWhen: 2026-03-08 01:30\n---\nText.' });
+        const file = app.vault.getAbstractFileByPath(path) as TFile;
+        const result = await writeFrontmatterUpdates(app as never, [{
+            file, when: parseWhenClock('2026-03-08 01:30')!, whenSource: 'manual',
+            expectedWhenRaw: '2026-03-08 01:30', timeZone: 'UTC',
+        }], { logTool: 'scene-time', mappings: { StoryWhen: 'When', SceneClock: 'Time zone' } });
+        expect(result.success).toBe(1);
+        expect((await frontmatter(app, path)).trim()).toBe('Class: Scene\nSceneClock: UTC\nStoryWhen: 2026-03-08 01:30');
+    });
+
     it('preflights the full placement before pinning any follower', async () => {
         const first = 'Book/Follower.md';
         const second = 'Book/Source.md';

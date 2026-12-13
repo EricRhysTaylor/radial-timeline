@@ -58,6 +58,7 @@ describe('time reference marker hover', () => {
         };
         const handlers = new Map<EventTarget, Map<string, (event: Event) => void>>();
         const view = {
+            sceneData: [],
             plugin: { settings: {} },
             renderScope: {
                 register: () => {},

@@ -15,14 +15,14 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** A date as a reader writes it: 1807, Jul 1811, Nov 27, 1811, Nov 27, 1811, 14:30. BCE dates keep their own text. */
 export function readableReferenceDate(date: ReferenceDate): string {
     const at = new Date(date.start);
-    const year = at.getFullYear();
+    const year = at.getUTCFullYear();
     if (year < 1 || /bce/i.test(date.text)) return date.text;
-    const month = MONTHS[at.getMonth()];
+    const month = MONTHS[at.getUTCMonth()];
     if (date.precision === 'year') return String(year);
     if (date.precision === 'month') return `${month} ${year}`;
-    const day = `${month} ${at.getDate()}, ${year}`;
+    const day = `${month} ${at.getUTCDate()}, ${year}`;
     if (date.precision === 'day') return day;
-    return `${day}, ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+    return `${day}, ${String(at.getUTCHours()).padStart(2, '0')}:${String(at.getUTCMinutes()).padStart(2, '0')}`;
 }
 
 /** A reference's date, or its span: Jul – Aug 1811 within a year, Dec 1811 – Mar 1812 across years. */
@@ -31,7 +31,7 @@ export function readableReferenceSpan(reference: TimeReference): string {
     if (!reference.end) return from;
     const to = readableReferenceDate(reference.end);
     const sameYear = reference.when.precision === 'month' && reference.end.precision === 'month'
-        && new Date(reference.when.start).getFullYear() === new Date(reference.end.start).getFullYear() && from !== reference.when.text;
+        && new Date(reference.when.start).getUTCFullYear() === new Date(reference.end.start).getUTCFullYear() && from !== reference.when.text;
     return sameYear ? `${from.split(' ')[0]} – ${to}` : `${from} – ${to}`;
 }
 

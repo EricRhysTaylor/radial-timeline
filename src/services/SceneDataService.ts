@@ -205,7 +205,6 @@ export class SceneDataService {
                             moment: hasValidWhen ? timing.clock?.moment : undefined,
                             clock: hasValidWhen ? timing.clock : undefined,
                             readsOn: timing.readsOn,
-                            // A zone problem is said only for a note with a When: one without has nothing to place yet.
                             timeZoneProblem: timing.problem,
                             whenHasClock,
                             missingWhen,
@@ -288,6 +287,7 @@ export class SceneDataService {
                         when: when,
                         moment: timing.clock?.moment,
                         clock: timing.clock,
+                        readsOn: timing.readsOn,
                         timeZoneProblem: timing.problem,
                         whenHasClock: typeof whenStr === 'string' ? whenTextHasClock(whenStr) : when !== undefined,
                         path: file.path,

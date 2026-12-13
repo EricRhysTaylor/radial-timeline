@@ -248,13 +248,13 @@ export class ExportStyleClasses {
  *         of the still artwork.
  *  2. `.rt-measure-text` — an invisible <text> node the hover engine reuses for
  *     glyph metrics (SceneInteractionManager). It renders nothing.
- *  3. The pinned reference and companion editor outlines belong to this pane.
+ *  3. Pin, companion editor and title-expansion marks belong to this pane.
  */
 export function isRuntimeChromeElement(el: { localName: string; classList: DOMTokenList }): boolean {
     if (el.localName === 'foreignObject') return true;
     if (el.classList.contains('rt-measure-text')) return true;
-    if (el.classList.contains('ert-reference-stroke') || el.classList.contains('ert-scene-companion')) return true;
-    return false;
+    return el.classList.contains('ert-reference-pin') || el.classList.contains('ert-scene-companion') ||
+        el.classList.contains('ert-scene-expansion-outline');
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

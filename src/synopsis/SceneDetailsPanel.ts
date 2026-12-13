@@ -24,6 +24,8 @@ import { pulseRow, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPul
 import { numericDateMatches, planetaryLineFor, sceneFields, type DetailField } from './sceneDetails';
 import { sceneNavigation, previewBox, previewHintArc, previewSection } from './sceneNavigation';
 
+const SCENE_PIN_SHAPE = 'M -4.2 -9 H 4.2 A 1.1 1.1 0 0 1 4.5 -6.8 L 3 -6.3 V -2.6 L 5.2 -0.4 Q 6 0.5 5.4 1.7 H 1.2 V 5.3 L 0 9 L -1.2 5.3 V 1.7 H -5.4 Q -6 0.5 -5.2 -0.4 L -3 -2.6 V -6.3 L -4.5 -6.8 A 1.1 1.1 0 0 1 -4.2 -9 Z';
+
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
     const el = parent.createEl('button', { cls: 'clickable-icon ert-reference-button', type: 'button' });
     setIcon(el, icon);
@@ -91,6 +93,7 @@ export class SceneDetails {
     private lastScene?: TFile;
     private hovered?: Element;
     private right = false;
+    private hoverRight = false;
     private onlyHits = false;
     private scroll = 0;
     private expanded = new Set<string>();
@@ -221,9 +224,10 @@ export class SceneDetails {
         this.hovered = group;
         this.hoverPath = decodeURIComponent(group.getAttribute('data-path') || '');
         this.lastScene = this.target ?? undefined;
-        if (this.pinned) return;
         const bounds = this.svg?.getBoundingClientRect();
-        if (bounds && event) this.right = event.clientX < bounds.left + bounds.width / 2;
+        if (bounds && event) this.hoverRight = event.clientX < bounds.left + bounds.width / 2;
+        if (this.pinned) return;
+        this.right = this.hoverRight;
         this.refresh();
     }
 
@@ -242,7 +246,7 @@ export class SceneDetails {
             this.right = Math.cos(angle) < 0;
         }
         this.pinned = file;
-        this.hoverPath = undefined;
+        if (this.view.currentMode !== 'narrative') this.hoverPath = undefined;
         this.svg?.classList.remove('rt-global-fade', 'scene-hover');
         if (this.view.currentMode !== 'gossamer') {
             this.svg?.querySelectorAll('.rt-non-selected, .rt-selected').forEach(el => el.classList.remove('rt-non-selected', 'rt-selected'));
@@ -251,15 +255,22 @@ export class SceneDetails {
     }
 
     private close() {
-        const group = this.pinned && this.groups.get(this.pinned.path)?.[0];
+        const hoverPath = this.hoverPath;
+        const hovered = this.view.currentMode === 'narrative' && hoverPath &&
+            this.view.sceneData.some(scene => scene.path === hoverPath) ? this.hovered : undefined;
+        const group = hovered ?? (this.pinned && this.groups.get(this.pinned.path)?.[0]);
+        const returnFocus = this.root?.contains(this.root.ownerDocument.activeElement);
         this.pinned = undefined;
         this.swapButton = undefined;
         this.resume = undefined;
         this.syncToolbar();
         this.onlyHits = false;
-        this.leave();
+        if (hovered) {
+            this.right = this.hoverRight;
+            this.refresh();
+        } else this.leave();
         this.mark();
-        if (group && this.root?.contains(this.root.ownerDocument.activeElement)) {
+        if (group && returnFocus) {
             group.setAttribute('tabindex', '-1');
             (group as SVGElement).focus({ preventScroll: true });
         }
@@ -337,7 +348,7 @@ export class SceneDetails {
     private clearOutlines() {
         for (const observer of this.outlineObservers) observer.disconnect();
         this.outlineObservers = [];
-        this.svg?.querySelectorAll('.ert-scene-companion').forEach(el => el.remove());
+        this.svg?.querySelectorAll('.ert-scene-companion, .ert-reference-pin').forEach(el => el.remove());
     }
 
     mark() {
@@ -368,24 +379,33 @@ export class SceneDetails {
             observer.observe(path, { attributeFilter: ['d'] });
             this.outlineObservers.push(observer);
         });
-        svg.querySelectorAll('.ert-reference-stroke').forEach(el => el.remove());
         if (!this.pinned) return;
         for (const group of this.groups.get(this.pinned.path) ?? []) {
-            const start = Number(group.getAttribute('data-start-angle'));
-            const end = Number(group.getAttribute('data-end-angle'));
-            const radius = Number(group.getAttribute('data-inner-r')) + 7;
-            const mid = (start + end) / 2;
-            const half = Math.min(21 / radius, (end - start) * 0.32);
-            if (!(half > 0)) continue;
-            const point = (a: number) => [radius * Math.cos(a), radius * Math.sin(a)].join(' ');
-            const d = 'M ' + point(mid - half) + ' A ' + radius + ' ' + radius + ' 0 0 1 ' + point(mid + half);
-            for (const width of [5, 2.5]) {
-                const stroke = svg.ownerDocument.win.createSvg('path');
-                stroke.classList.add('ert-reference-stroke');
-                stroke.setAttribute('d', d);
-                stroke.setAttribute('stroke-width', String(width));
-                group.appendChild(stroke);
-            }
+            const titleArc = group.querySelector<SVGPathElement>('path[id^="textPath-"]');
+            if (!titleArc) continue;
+            const inner = Number(group.getAttribute('data-inner-r'));
+            const outer = Number(group.getAttribute('data-outer-r'));
+            const thickness = outer - inner;
+            if (!(thickness > 0)) continue;
+
+            const pin = svg.ownerDocument.win.createSvg('path', {
+                cls: 'ert-reference-pin', attr: { d: SCENE_PIN_SHAPE, 'aria-hidden': 'true' }
+            });
+            const sync = () => {
+                // The title arc moves with the wedge while hover redistributes space.
+                const length = titleArc.getTotalLength();
+                const point = titleArc.getPointAtLength(length / 2);
+                const angle = Math.atan2(point.y, point.x);
+                const radius = inner + Math.min(18, thickness * 0.42);
+                const scale = Math.min(1, thickness / 28, length / 32);
+                pin.setAttribute('transform',
+                    `translate(${radius * Math.cos(angle)} ${radius * Math.sin(angle)}) rotate(42) scale(${scale})`);
+            };
+            sync();
+            group.appendChild(pin);
+            const observer = new MutationObserver(sync);
+            observer.observe(titleArc, { attributeFilter: ['d'] });
+            this.outlineObservers.push(observer);
         }
     }
 

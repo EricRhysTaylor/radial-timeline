@@ -1127,17 +1127,27 @@
   background: var(--rt-color-search);
   border-radius: 2px;
 }
-.ert-reference-stroke {
-  fill: none;
+.ert-reference-pin {
+  fill: var(--text-normal);
   stroke: var(--background-primary);
+  stroke-width: 1.25px;
+  paint-order: stroke fill;
   pointer-events: none;
   vector-effect: non-scaling-stroke;
 }
-.ert-reference-stroke + .ert-reference-stroke {
-  stroke: var(--text-normal);
-}
-.radial-timeline-container:has(.ert-scene-details.is-pinned:not([hidden])) .rt-scene-group:hover .rt-scene-title {
+.radial-timeline-container:has(.ert-scene-details.is-pinned:not([hidden])) .rt-scene-group:hover .rt-scene-title,
+.radial-timeline-container:has(.ert-scene-details.is-pinned:not([hidden])) [data-mode=narrative] .rt-scene-title.rt-selected {
   font-weight: var(--font-bold);
+}
+.ert-scene-expansion-outline {
+  pointer-events: none;
+}
+.ert-scene-expansion-outline > path {
+  fill: none;
+  stroke: var(--text-normal);
+  stroke-width: 1px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 .radial-timeline-svg .ert-scene-companion {
   fill: none;

@@ -195,7 +195,8 @@ describe('isRuntimeChromeElement', () => {
 
     it('flags the hidden text-measurement scaffold', () => {
         expect(isRuntimeChromeElement(target('text', ['rt-measure-text']))).toBe(true);
-        expect(isRuntimeChromeElement(target('path', ['ert-reference-stroke']))).toBe(true);
+        expect(isRuntimeChromeElement(target('path', ['ert-reference-pin']))).toBe(true);
+        expect(isRuntimeChromeElement(target('g', ['ert-scene-expansion-outline']))).toBe(true);
         expect(isRuntimeChromeElement(target('path', ['ert-scene-companion']))).toBe(true);
     });
 

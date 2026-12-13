@@ -39,7 +39,7 @@ export class SceneInteractionManager {
     private registerFn: ((fn: () => void) => void) | null = null;
     
     // Original state storage for reset
-    private originalAngles = new Map<string, { start: number; end: number }>();
+    private originalAngles = new Map<string, { start: number; end: number; path: string | null }>();
     private originalSquareTransforms = new Map<string, string>();
 
     // Groups with suppressed pointer-events during expansion (prevents hover flickering)
@@ -47,6 +47,7 @@ export class SceneInteractionManager {
 
     // Text measurement element (reused to avoid constant creation/destruction)
     private measurementText: SVGTextElement;
+    private expansionOutline?: SVGGElement;
     
     // Cleanup registration (for Obsidian's Component system)
     private cleanupCallbacks: (() => void)[] = [];
@@ -142,7 +143,7 @@ export class SceneInteractionManager {
         this.currentGroup = group;
         this.currentSceneId = sceneId;
         view.sceneDetails.hover(group, mouseEvent);
-        if (view.sceneDetails.pinned) return;
+        if (view.sceneDetails.pinned && view.currentMode !== 'narrative') return;
         this.applySelection(group, sceneId);
 
         // Trigger title expansion if enabled
@@ -193,7 +194,7 @@ export class SceneInteractionManager {
             this.rafId = null;
             
             const view = this.view;
-            if (!view || view.sceneDetails.pinned) return;
+            if (!view || (view.sceneDetails.pinned && view.currentMode !== 'narrative')) return;
 
             // Live-sync title expansion with current setting without requiring view reopen.
             const autoExpandEnabled = Boolean(view.plugin.settings.enableSceneTitleAutoExpand);
@@ -276,6 +277,8 @@ export class SceneInteractionManager {
         const related = new Set<Element>();
         const currentPathAttr = group.getAttribute('data-path');
         if (currentPathAttr) this.keepPathLit(currentPathAttr, related, group);
+        const pinned = this.view.sceneDetails.pinned;
+        if (pinned) this.keepPathLit(encodeURIComponent(pinned.path), related, group);
         if (group.getAttribute('data-item-type') === 'Beat' && currentPathAttr && this.view.currentMode === 'narrative') {
             for (const path of beatStagePaths(this.outerRingItems(), currentPathAttr)) this.keepPathLit(path, related, group);
         }
@@ -333,10 +336,10 @@ export class SceneInteractionManager {
         this.svg.querySelectorAll('.rt-scene-group').forEach((group: Element) => {
             const start = this.getAngleAttr(group, 'data-start-angle-raw', 'data-start-angle');
             const end = this.getAngleAttr(group, 'data-end-angle-raw', 'data-end-angle');
-            this.originalAngles.set(group.id, { start, end });
-            
+            const scenePathEl = group.querySelector<SVGPathElement>('.rt-scene-path');
+            this.originalAngles.set(group.id, { start, end, path: scenePathEl?.getAttribute('d') ?? null });
+
             // Store original number square transforms
-            const scenePathEl = group.querySelector('.rt-scene-path') as SVGPathElement;
             if (scenePathEl) {
                 const sceneId = scenePathEl.id;
                 const numberSquareGroup = view.getSquareGroupForSceneId(this.svg, sceneId);
@@ -350,18 +353,15 @@ export class SceneInteractionManager {
     }
     
     private resetAngularRedistribution(): void {
+        this.expansionOutline?.remove();
+        this.expansionOutline = undefined;
         this.originalAngles.forEach((angles, groupId) => {
             const group = this.svg.getElementById(groupId);
             if (!group) return;
             
-            const innerR = Number(group.getAttribute('data-inner-r')) || 0;
-            const outerR = Number(group.getAttribute('data-outer-r')) || 0;
-            
-            // Reset scene path
-            const path = group.querySelector('.rt-scene-path') as SVGPathElement;
-            if (path) {
-                path.setAttribute('d', buildArcPath(innerR, outerR, angles.start, angles.end));
-            }
+            // Restore the rendered path exactly, including its original radius precision.
+            const path = group.querySelector('.rt-scene-path');
+            if (path && angles.path !== null) path.setAttribute('d', angles.path);
             
             // Reset text path
             applySceneTitleGeometry(group, angles.start, angles.end);
@@ -465,6 +465,7 @@ export class SceneInteractionManager {
         const fontSize = hoveredComputed.fontSize || '18px';
         this.measurementText.style.setProperty('--rt-measurement-font-family', fontFamily);
         this.measurementText.style.setProperty('--rt-measurement-font-size', fontSize);
+        this.measurementText.style.setProperty('--rt-measurement-font-weight', hoveredComputed.fontWeight);
         
         const textBBox = this.measurementText.getBBox();
         const textWidth = textBBox.width;
@@ -528,6 +529,27 @@ export class SceneInteractionManager {
                 }
             }
         });
+        if (this.view.currentMode === 'narrative') this.showExpandedOutline(hoveredGroup);
+    }
+
+    private showExpandedOutline(group: Element): void {
+        const layer = this.svg.querySelector('#timeline-scene-layer');
+        if (!layer) return;
+        const doc = this.svg.ownerDocument.win;
+        const outline = doc.createSvg('g');
+        outline.classList.add('ert-scene-expansion-outline');
+        outline.setAttribute('aria-hidden', 'true');
+
+        // Neighbors can paint over the shared edge of an expanded wedge.
+        // Trace the settled geometry above the wedges and below the numbers.
+        const path = group.getAttribute('data-path');
+        const copies = path ? Array.from(this.svg.querySelectorAll(`.rt-scene-group[data-path="${path}"]`)) : [group];
+        for (const copy of copies) {
+            const d = copy.querySelector('.rt-scene-path')?.getAttribute('d');
+            if (d) outline.appendChild(doc.createSvg('path', { attr: { d } }));
+        }
+        layer.insertBefore(outline, layer.querySelector(':scope > .rt-number-squares'));
+        this.expansionOutline = outline;
     }
 
     private register(fn: () => void): void {

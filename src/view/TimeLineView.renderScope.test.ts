@@ -215,3 +215,25 @@ it('targets the hovered wedge while keeping the reference unchanged until P is p
     expect(details.pinned).toBeUndefined();
     view.unload();
 });
+
+it('keeps the Narrative hover target when closing and repinning Scene Details', () => {
+    const view = makeView();
+    const first = { path: 'first.md' } as TFile;
+    const second = { path: 'second.md' } as TFile;
+    Object.assign(view.app, { vault: { getFileByPath: () => second } });
+    view.sceneData = [{ path: second.path, title: 'Second scene' }];
+    const details = view.sceneDetails;
+    details.toggle(first);
+    details.hover({
+        getAttribute: (name: string) => name === 'data-path' ? second.path : 'Scene'
+    } as Element);
+    expect(details.target).toBe(second);
+    expect(details.pinned).toBe(first);
+
+    details.toggle(first);
+    expect(details.pinned).toBeUndefined();
+    expect(details.target).toBe(second);
+    details.toggle(second);
+    expect(details.pinned).toBe(second);
+    view.unload();
+});

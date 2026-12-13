@@ -3,6 +3,13 @@
 
 Chronologue arranges your scenes by story-world time, so you can build and check the chronological backbone of your story. It is particularly valuable for non-linear narratives, mysteries, thrillers, or any story where **when events happen** differs from **when you reveal them**. The palette matches Narrative mode (subplot colors only) so the timing comparisons stay clean while Progress mode retains the Todo/Working/Overdue and progress-stage overlays.
 
+
+## Scenes in different time zones
+
+Set **Where** in **Scene Time** to put a scene on the clock where it happens. Chronologue orders Earth scenes by when they happen. A scene can also take its **Time zone** from its Place note or the book’s **Home time zone**.
+
+Set **Home time zone** on the book card in Settings to compare scene times with the book’s home clock. In Chronologue, use **TZ** to switch between **Home** and **Local**. A book without a home zone shows each scene on its own clock. [Scene Time](Scene-Time.md)
+
 ## Core Workflow
 
 1.  **Add known timing**: Fill in `When` when the story supports a date (YYYY-MM-DD, optionally HH:MM), and `Duration` when useful (e.g., "2 hours", "3 days", "1 week"). Leave uncertain dates blank.

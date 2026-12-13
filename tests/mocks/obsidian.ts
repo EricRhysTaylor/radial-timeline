@@ -72,8 +72,9 @@ export function getFrontMatterInfo(content: string): {
   frontmatter?: string;
   from?: number;
   to?: number;
-  position?: { start: { offset: number }; end: { offset: number } };
 } {
+  // Real Obsidian's FrontMatterInfo has no `position`: callers that cut the body
+  // must find the fence in the text, as they do in the app.
   if (!content.startsWith('---\n') && !content.startsWith('---\r\n')) {
     return { exists: false };
   }
@@ -90,11 +91,7 @@ export function getFrontMatterInfo(content: string): {
     exists: true,
     frontmatter,
     from: 0,
-    to: endOffset,
-    position: {
-      start: { offset: 0 },
-      end: { offset: endOffset }
-    }
+    to: endOffset
   };
 }
 

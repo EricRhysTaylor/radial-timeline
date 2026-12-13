@@ -241,18 +241,14 @@ export function formatPlanetaryDateAdaptive(
     return parts.join(' · ');
 }
 
-/** Convert the entire period an imprecise Earth date describes, not its noon placeholder. */
-export function formatPlanetaryPrecisionRange(date: Date, profile: PlanetaryProfile, precision: 'year' | 'month' | 'day'): string | null {
-    const start = new Date(date.getTime());
-    start.setUTCHours(0, 0, 0, 0);
-    if (precision === 'year') start.setUTCMonth(0, 1);
-    else if (precision === 'month') start.setUTCDate(1);
-    const end = new Date(start.getTime());
-    if (precision === 'year') end.setUTCFullYear(end.getUTCFullYear() + 1);
-    else if (precision === 'month') end.setUTCMonth(end.getUTCMonth() + 1);
-    else end.setUTCDate(end.getUTCDate() + 1);
-    const first = convertFromEarth(start, profile);
-    const last = convertFromEarth(new Date(end.getTime() - 1), profile);
+/**
+ * Convert the entire period an imprecise Earth date describes, not its noon
+ * placeholder. `period` is the real start and end of that year, month or day
+ * on the scene's own clock (`periodMoments`).
+ */
+export function formatPlanetaryPrecisionRange(period: { start: number; end: number }, profile: PlanetaryProfile, precision: 'year' | 'month' | 'day'): string | null {
+    const first = convertFromEarth(new Date(period.start), profile);
+    const last = convertFromEarth(new Date(period.end - 1), profile);
     if (!first || !last) return null;
     if (precision === 'year') return first.localYear === last.localYear ? `Yr ${first.localYear}` : `Yr ${first.localYear}–${last.localYear}`;
     const yearChanged = first.localYear !== last.localYear;

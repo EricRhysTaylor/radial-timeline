@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { convertFromEarth, formatPlanetaryDateAdaptive, formatPlanetaryPrecisionRange } from './planetaryTime';
 import { createMarsPlanetaryProfile } from './planetaryMars';
+import { FLOATING_ZONE, parseTimeZoneName, periodMoments } from './timeZones';
 
 describe('planetary perimeter labels', () => {
     const conversion = convertFromEarth(new Date(2085, 2, 15, 12), createMarsPlanetaryProfile())!;
@@ -18,8 +19,20 @@ describe('planetary perimeter labels', () => {
 
     it('represents the full possible planetary range for an imprecise Earth date', () => {
         const rapid = { ...createMarsPlanetaryProfile(), hoursPerDay: 1 };
-        const date = new Date(2085, 2, 15, 12);
-        expect(formatPlanetaryPrecisionRange(date, rapid, 'day')).toContain('–');
-        expect(formatPlanetaryPrecisionRange(date, rapid, 'year')).toMatch(/^Yr .+–.+$/);
+        const wall = { year: 2085, monthIndex: 2, day: 15, hour: 12, minute: 0, second: 0 };
+        expect(formatPlanetaryPrecisionRange(periodMoments(wall, FLOATING_ZONE, 'day'), rapid, 'day')).toContain('–');
+        expect(formatPlanetaryPrecisionRange(periodMoments(wall, FLOATING_ZONE, 'year'), rapid, 'year')).toMatch(/^Yr .+–.+$/);
+    });
+
+    it('converts a year in Auckland from its own New Year, not the UTC one', () => {
+        // A calendar whose year is exactly one Earth day, starting at midnight UTC on 1 January 2026.
+        const daily = { ...createMarsPlanetaryProfile(), hoursPerDay: 24, daysPerYear: 1, epochOffsetDays: Date.UTC(2026, 0, 1) / 86400000 };
+        const auckland = parseTimeZoneName('Pacific/Auckland')!;
+        const wall = { year: 2026, monthIndex: 0, day: 1, hour: 12, minute: 0, second: 0 };
+        const auck = formatPlanetaryPrecisionRange(periodMoments(wall, auckland, 'day'), daily, 'day')!;
+        const utc = formatPlanetaryPrecisionRange(periodMoments(wall, FLOATING_ZONE, 'day'), daily, 'day')!;
+        // Auckland's 1 January starts 13 hours before UTC's, back in the calendar's year 0.
+        expect(auck).not.toBe(utc);
+        expect(auck).toMatch(/–/);
     });
 });

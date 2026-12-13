@@ -284,6 +284,28 @@ export function wallClockToMoment(wall: WallClock, zone: StoryZone): number {
     }
 }
 
+/**
+ * The real moments a year, month or day on a zone's clock starts and ends
+ * (`end` is the start of the next one). A When of `2026` in Auckland starts at
+ * 11:00 UTC on 31 December 2025.
+ */
+export function periodMoments(wall: WallClock, zone: StoryZone, precision: 'year' | 'month' | 'day'): { start: number; end: number } {
+    const first: WallClock = {
+        year: wall.year,
+        monthIndex: precision === 'year' ? 0 : wall.monthIndex,
+        day: precision === 'day' ? wall.day : 1,
+        hour: 0, minute: 0, second: 0,
+    };
+    // wallClockAsUtc rolls an overflowing month or day into the next year or month.
+    const next = utcWallClock(wallClockAsUtc({
+        ...first,
+        year: first.year + (precision === 'year' ? 1 : 0),
+        monthIndex: first.monthIndex + (precision === 'month' ? 1 : 0),
+        day: first.day + (precision === 'day' ? 1 : 0),
+    }));
+    return { start: wallClockToMoment(first, zone), end: wallClockToMoment(next, zone) };
+}
+
 /** On a fall-back night the same clock time comes twice; the first of the two wins. */
 function earliestReading(asUtc: number, moment: number, zone: StoryZone): number {
     for (const shift of [3600000, 1800000]) {

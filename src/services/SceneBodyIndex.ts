@@ -159,11 +159,14 @@ export class SceneBodyIndex {
                 if (!reading.current || !(currentFile instanceof TFile) || file.path !== scene.path || currentFile.stat.mtime !== mtime || currentFile.stat.size !== size) {
                     throw new Error('Scene changed while its body was being read; search again for the current text.');
                 }
-                const frontmatter = this.metadataCache.getFileCache(file)?.frontmatter;
+                const cache = this.metadataCache.getFileCache(file);
+                const frontmatterBounds = cache?.frontmatterPosition
+                    ? { position: cache.frontmatterPosition }
+                    : (cache?.frontmatter ?? {});
                 // The canonical helper: prefers Obsidian's frontmatter end
                 // offset and falls back to stripping the YAML fence, so a
                 // missing metadata cache cannot leak frontmatter into the body.
-                const body = extractBodyAfterFrontmatter(raw, frontmatter ?? {});
+                const body = extractBodyAfterFrontmatter(raw, frontmatterBounds);
                 this.entries.set(scene.path, { mtime, size, body });
                 bodies.set(scene.path, body);
             } catch (error) {

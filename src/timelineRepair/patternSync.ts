@@ -12,6 +12,8 @@ import type { TFile } from 'obsidian';
 import type { TimelineItem } from '../types';
 import { findFlashbacks } from './flashbacks';
 import { flagTemporalIssues } from './temporalFlags';
+import { clockDate, dateClock } from '../utils/date';
+import { utcWallClock, wallClockAsUtc, type WallClock } from '../utils/timeZones';
 import { whenTextHasClock } from '../utils/whenFormat';
 import {
     type PatternPresetId,
@@ -26,33 +28,35 @@ import {
 // Pattern Generators
 // ============================================================================
 
+const CALENDAR_DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Advance a wall clock by whole calendar days in UTC so host DST gaps cannot shift the hour. */
+function stepCalendarDays(wall: WallClock, days: number): WallClock {
+    return utcWallClock(wallClockAsUtc(wall) + days * CALENDAR_DAY_MS);
+}
+
 /**
- * The date after `currentDate` in a pattern, and the beat it lands on.
+ * The wall clock after `currentWall` in a pattern, and the beat it lands on.
  */
-function getNextPatternDate(
-    currentDate: Date,
+function getNextPatternWall(
+    currentWall: WallClock,
     beatIndex: number,
     presetId: PatternPresetId
-): { date: Date; beatIndex: number } {
-    const result = new Date(currentDate);
+): { wall: WallClock; beatIndex: number } {
     const pattern = SCAFFOLD_PATTERNS[presetId];
 
     if (pattern.type === 'interval') {
-        result.setDate(result.getDate() + (presetId === 'weekly' ? 7 : 1));
-        return { date: result, beatIndex: 0 };
+        return { wall: stepCalendarDays(currentWall, presetId === 'weekly' ? 7 : 1), beatIndex: 0 };
     }
 
     // Cycle pattern
     const nextBeat = (beatIndex + 1) % pattern.sequence.length;
     const bucket = pattern.sequence[nextBeat];
-    result.setHours(TIME_BUCKET_HOURS[bucket], 0, 0, 0);
-
-    // If we wrapped around, advance the day
-    if (nextBeat === 0) {
-        result.setDate(result.getDate() + 1);
-    }
-
-    return { date: result, beatIndex: nextBeat };
+    const base = nextBeat === 0 ? stepCalendarDays(currentWall, 1) : currentWall;
+    return {
+        wall: { ...base, hour: TIME_BUCKET_HOURS[bucket], minute: 0, second: 0 },
+        beatIndex: nextBeat
+    };
 }
 
 /**
@@ -156,13 +160,14 @@ export function runPatternSync(
      */
     const walkForward = (start: Date, startDateOnly: boolean, from: number, to: number): void => {
         let beatIndex = getInitialBeatIndex(start, patternPreset);
-        let currentDate = new Date(start);
+        let currentWall = dateClock(start);
         for (let i = from; i < to; i++) {
             if (keepsOwnWhen(parsed[i])) continue;
-            const next = getNextPatternDate(currentDate, beatIndex, patternPreset);
-            proposed[i] = { when: next.date, dateOnly: startDateOnly && countsWholeDays, source: 'pattern' };
+            const next = getNextPatternWall(currentWall, beatIndex, patternPreset);
+            const nextDate = clockDate(next.wall) ?? new Date(start);
+            proposed[i] = { when: nextDate, dateOnly: startDateOnly && countsWholeDays, source: 'pattern' };
             beatIndex = next.beatIndex;
-            currentDate = next.date;
+            currentWall = next.wall;
         }
     };
 
@@ -180,12 +185,12 @@ export function runPatternSync(
     } else {
         // Undated scenes before the first start: one day earlier each.
         const first = parsed[starts[0]];
+        const firstWall = dateClock(first.originalWhen as Date);
         let daysBack = 0;
         for (let i = starts[0] - 1; i >= 0; i--) {
             if (keepsOwnWhen(parsed[i])) continue;
             daysBack += 1;
-            const d = new Date(first.originalWhen as Date);
-            d.setDate(d.getDate() - daysBack);
+            const d = clockDate(stepCalendarDays(firstWall, -daysBack)) ?? new Date(first.originalWhen as Date);
             proposed[i] = { when: d, dateOnly: first.dateOnly, source: 'pattern' };
         }
 

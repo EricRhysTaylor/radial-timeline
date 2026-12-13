@@ -55,7 +55,8 @@ export function sceneClocks(scene: TimelineItem): DetailField[] {
  */
 export function planetaryParts(scene: TimelineItem, profile: ReturnType<typeof getActivePlanetaryProfile>) {
     if (!profile || !scene.when) return;
-    const c = convertFromEarth(scene.when, profile);
+    const earth = scene.moment !== undefined && Number.isFinite(scene.moment) ? new Date(scene.moment) : scene.when;
+    const c = convertFromEarth(earth, profile);
     if (!c) return;
     const pad = (n: number) => String(n).padStart(2, '0');
     const month = profile.monthNames?.[c.localMonthIndex]?.trim();

@@ -8,7 +8,7 @@
 
 import { App, ButtonComponent, Setting, TextComponent } from 'obsidian';
 import { ErtModal } from '../ui/ErtModal';
-import { bindHexTextInput } from '../ui/hexTextInput';
+import { bindHexTextInput, resolveHexColorInput } from '../ui/hexTextInput';
 import { colorSwatch } from '../ui/ui';
 import { t } from '../i18n';
 
@@ -72,12 +72,19 @@ export class CustomBgPresetModal extends ErtModal {
         });
 
         const actions = this.mountActions();
+        let busy = false;
         if (isEdit) {
             const deleteBtn = new ButtonComponent(actions).setButtonText(t('ui.customBgPresetModal.deleteButton')).setDestructive();
             deleteBtn.buttonEl.addClass('ert-btn--fit');
             deleteBtn.onClick(async () => {
-                await this.opts.onDelete();
-                this.close();
+                if (busy) return;
+                busy = true;
+                try {
+                    await this.opts.onDelete();
+                    this.close();
+                } finally {
+                    busy = false;
+                }
             });
         }
         actions.createDiv({ cls: 'ert-modal-actions-spacer' });
@@ -87,8 +94,25 @@ export class CustomBgPresetModal extends ErtModal {
         const saveBtn = new ButtonComponent(actions).setButtonText(t('common.save')).setCta();
         saveBtn.buttonEl.addClass('ert-btn--fit');
         saveBtn.onClick(async () => {
-            await this.opts.onSave({ label: pickedLabel || t('ui.customBgPresetModal.defaultLabel', { number: this.opts.index + 1 }), color: pickedColor });
-            this.close();
+            if (busy) return;
+            if (hexInput) {
+                const resolved = resolveHexColorInput(hexInput.inputEl.ownerDocument, hexInput.getValue());
+                if (!resolved) {
+                    hexInput.inputEl.setAttribute('aria-invalid', 'true');
+                    hexInput.inputEl.focus();
+                    return;
+                }
+                pickedColor = resolved;
+                hexInput.setValue(resolved);
+                swatch.setValue(resolved);
+            }
+            busy = true;
+            try {
+                await this.opts.onSave({ label: pickedLabel || t('ui.customBgPresetModal.defaultLabel', { number: this.opts.index + 1 }), color: pickedColor });
+                this.close();
+            } finally {
+                busy = false;
+            }
         });
     }
 }

@@ -27,11 +27,11 @@ vi.mock('./modals/SceneAnalysisProcessingModal', () => ({
             private confirm: (mode: string, weak: undefined, words: undefined, resume: boolean) => Promise<void>,
             private resumable: boolean,
         ) {}
+        open() { modalOpens(); }
         openAndRun() { void this.confirm('all', undefined, undefined, false); }
         resume() {
             if (this.resumable) return this.confirm('all', undefined, undefined, true);
         }
-        open() { modalOpens(); }
     }
 }));
 

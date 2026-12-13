@@ -129,8 +129,13 @@ export function buildChronologueOuterLabels(
     const outerLabels = chronoTicks.map(tick => {
         const scene = tick.sceneIndex === undefined ? undefined : sortedScenes[tick.sceneIndex];
         const clock = scene?.clock;
-        const useLocal = clock && (localClock || !showsHomeClock(clock));
+        // Partial/date-only Whens (year, month, or day with no clock time) stay on the scene's own calendar day.
+        const useLocal = clock && (localClock || !showsHomeClock(clock) || !scene?.whenHasClock);
         const wall = clock && (useLocal ? clock.localWall ?? dateClock(clock.local) : momentToWallClock(clock.moment, clock.home));
+        const moment = scene ? sceneMoment(scene) ?? undefined : undefined;
+        const realEarthDate = tick.earthDate && scene?.moment !== undefined && Number.isFinite(scene.moment)
+            ? new Date(scene.moment).toISOString()
+            : tick.earthDate;
         return {
             name: tick.name,
             shortName: tick.shortName,
@@ -138,9 +143,9 @@ export function buildChronologueOuterLabels(
             isMajor: tick.isMajor,
             isFirst: tick.isFirst,
             isLast: tick.isLast,
-            earthDate: tick.earthDate,
+            earthDate: realEarthDate,
             wall,
-            moment: scene ? sceneMoment(scene) ?? undefined : undefined,
+            moment,
             precision: tick.precision,
             labelKind: tick.labelKind,
             boundaryAtSeam: (!compressed || compressed.undatedCount === 0) && !!(tick.isFirst || tick.isLast),

@@ -14,8 +14,9 @@ import type {
     WhenSource
 } from './types';
 import { getEffectiveWhen, keepsDateOnly, keepsUnreadableWhen } from './types';
-import { calendarDayDelta } from '../utils/date';
+import { calendarDayDelta, clockDate, dateClock } from '../utils/date';
 import { homeDateToSceneWhen, sceneWhenToHomeDate } from '../utils/sceneClock';
+import { utcWallClock, wallClockAsUtc } from '../utils/timeZones';
 import { flagTemporalIssues } from './temporalFlags';
 
 const MAX_UNDO_STACK = 50;
@@ -98,7 +99,14 @@ export function editSceneWhen(
     };
 }
 
-/** Move a scene by whole days. */
+const CALENDAR_DAY_MS = 24 * 60 * 60 * 1000;
+
+function shiftCalendarDays(date: Date, dayDelta: number): Date {
+    const shifted = utcWallClock(wallClockAsUtc(dateClock(date)) + dayDelta * CALENDAR_DAY_MS);
+    return clockDate(shifted) ?? new Date(date);
+}
+
+/** Move a scene by whole days on its own clock so an away scene keeps its hour across Home's DST change. */
 export function shiftSceneDays(
     session: SessionDiffModel,
     sceneIndex: number,
@@ -107,8 +115,9 @@ export function shiftSceneDays(
     const entry = session.entries[sceneIndex];
     if (!entry) return session;
 
-    const newWhen = new Date(getEffectiveWhen(entry));
-    newWhen.setDate(newWhen.getDate() + dayDelta);
+    const readsOn = entry.scene.readsOn;
+    const local = shiftCalendarDays(homeDateToSceneWhen(getEffectiveWhen(entry), readsOn), dayDelta);
+    const newWhen = sceneWhenToHomeDate(local, readsOn);
     return editSceneWhen(session, sceneIndex, newWhen, keepsDateOnly(entry));
 }
 
@@ -165,8 +174,8 @@ function rippleFrom(
         if (entry.isFlashback || keepsUnreadableWhen(entry)) continue;
 
         const before = getEffectiveWhen(entry);
-        const after = new Date(before);
-        after.setDate(after.getDate() + dayDelta);
+        const readsOn = entry.scene.readsOn;
+        const after = sceneWhenToHomeDate(shiftCalendarDays(homeDateToSceneWhen(before, readsOn), dayDelta), readsOn);
 
         rippled.push({ sceneIndex: i, previousWhen: before, newWhen: after });
         // Whole days: a day-only date stays a day.

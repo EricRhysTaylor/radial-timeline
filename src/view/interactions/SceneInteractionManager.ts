@@ -66,8 +66,38 @@ export class SceneInteractionManager {
         this.measurementText.classList.add('rt-measure-text');
         svg.appendChild(this.measurementText);
         
-        // Register cleanup for animation frames
+        // Register cleanup for animation frames and pin-state callback
+        const onPinStateChange = (state: 'pinned' | 'unpinned', hovered?: Element) => {
+            if (state === 'pinned') {
+                if (this.originalAngles.size > 0 || this.hoverOutline) {
+                    this.resetAngularRedistribution();
+                }
+                if (this.view.currentMode !== 'narrative') {
+                    this.clearSelection();
+                }
+                return;
+            }
+            if (hovered && this.view.currentMode === 'narrative') {
+                if (this.originalAngles.size > 0 || this.hoverOutline) {
+                    this.resetAngularRedistribution();
+                }
+                this.clearSelection();
+                const sceneId = hovered.querySelector('.rt-scene-path')?.id ?? this.currentSceneId ?? '';
+                this.currentGroup = hovered;
+                this.currentSceneId = sceneId || null;
+                this.svg.classList.add('scene-hover');
+                this.applySelection(hovered, sceneId);
+                if (this.enabled && this.view.plugin.settings.enableSceneTitleAutoExpand) {
+                    if (hovered.querySelector('.rt-scene-title')) this.redistributeActScenes(hovered);
+                }
+                this.showHoverOutline(hovered);
+            }
+        };
+        if (view.sceneDetails) view.sceneDetails.onPinStateChange = onPinStateChange;
         this.register(() => {
+            if (view.sceneDetails?.onPinStateChange === onPinStateChange) {
+                view.sceneDetails.onPinStateChange = undefined;
+            }
             if (this.rafId !== null) {
                 this.rafWin?.cancelAnimationFrame(this.rafId);
                 this.rafId = null;

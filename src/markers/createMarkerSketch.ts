@@ -20,8 +20,11 @@ export async function createMarkerSketch(plugin: RadialTimelinePlugin, marker: M
         throw new Error(t('markers.changed'));
     }
 
+    const existingLower = new Set(vault.getAllLoadedFiles().map(file => file.path.toLowerCase()));
     let path = `${folder}/${name}.md`;
-    for (let counter = 2; vault.getAbstractFileByPath(path); counter++) path = `${folder}/${name} ${counter}.md`;
+    for (let counter = 2; vault.getAbstractFileByPath(path) || existingLower.has(path.toLowerCase()); counter++) {
+        path = `${folder}/${name} ${counter}.md`;
+    }
     const books = plugin.settings.books;
     const sourceBooks = booksForFile(source.file.path, books);
     const destinationBooks = booksForFile(path, books);

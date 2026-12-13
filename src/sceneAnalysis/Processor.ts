@@ -50,12 +50,17 @@ export interface SceneTriplet {
     next: SceneData | null;
 }
 
+function sceneNumText(scene: SceneData | null): string {
+    if (!scene) return 'N/A';
+    return String(scene.sceneNumberLabel ?? scene.sceneNumber ?? 'N/A'); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+}
+
 /** Scene numbers of a triplet as the progress UI and the log show them. */
 function tripletSceneNumbers(triplet: SceneTriplet): { prevNum: string; currentNum: string; nextNum: string } {
     return {
-        prevNum: triplet.prev ? String(triplet.prev.sceneNumber ?? 'N/A') : 'N/A', // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
-        currentNum: String(triplet.current.sceneNumber ?? 'N/A'), // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
-        nextNum: triplet.next ? String(triplet.next.sceneNumber ?? 'N/A') : 'N/A' // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+        prevNum: sceneNumText(triplet.prev),
+        currentNum: sceneNumText(triplet.current),
+        nextNum: sceneNumText(triplet.next)
     };
 }
 
@@ -112,7 +117,7 @@ function buildQueueItem(scene: SceneData): SceneQueueItem {
         ? scene.frontmatter.Title
         : scene.file.basename.replace(/\.md$/i, '');
     const parsed = parseSceneTitle(rawTitle, scene.sceneNumber ?? undefined);
-    const label = parsed.number || (scene.sceneNumber != null ? String(scene.sceneNumber) : '') || rawTitle;
+    const label = scene.sceneNumberLabel || parsed.number || (scene.sceneNumber != null ? String(scene.sceneNumber) : '') || rawTitle;
     const detail = decodeHtmlEntities(parsed.text || rawTitle);
     return {
         id: scene.file.path,
@@ -197,7 +202,7 @@ async function applyTripletAnalysisResult(input: {
 }
 
 function getLocalReviewErrorMessage(scene: SceneData): string {
-    return t('sceneAnalysis.pipeline.errors.localLlmReview', { num: scene.sceneNumber ?? 'N/A', path: scene.file.path }); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+    return t('sceneAnalysis.pipeline.errors.localLlmReview', { num: sceneNumText(scene), path: scene.file.path });
 }
 
 export async function processWithModal(

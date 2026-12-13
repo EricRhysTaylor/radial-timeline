@@ -220,7 +220,7 @@ export async function runSynopsisBatch(
         const parsed = parseSceneTitle(rawTitle, scene.sceneNumber ?? undefined);
         return {
             id: scene.file.path,
-            label: parsed.number || String(scene.sceneNumber || ''),
+            label: scene.sceneNumberLabel || parsed.number || String(scene.sceneNumber ?? ''),
             detail: decodeHtmlEntities(parsed.text || rawTitle)
         };
     });

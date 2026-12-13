@@ -77,12 +77,16 @@ export async function openInReadingPane(
         // A tab behind either tool would replace that tool when revealed.
         .filter(leaf => !options.sceneWheel ||
             (leaf.parent !== options.sceneWheel.parent && leaf.parent !== tableLeaf.parent));
-    const showing = notes.find(leaf => leaf.view instanceof MarkdownView && leaf.view.file?.path === file.path);
+    const showing = notes.find(leaf => (leaf.view instanceof MarkdownView && leaf.view.file?.path === file.path)
+        || leaf.getViewState().state?.file === file.path);
     if (showing && !options.separate) {
-        // SAFE: openFile used to carry search-highlight state that openLinkText cannot pass to an already-open leaf
-        if (options.highlight) await showing.openFile(file, state);
         await app.workspace.revealLeaf(showing);
         app.workspace.setActiveLeaf(showing, { focus: true });
+        if (options.highlight) {
+            await new Promise<void>(resolve => showing.view.containerEl.ownerDocument.win.requestAnimationFrame(() => resolve()));
+            // SAFE: openFile used to carry search-highlight state that openLinkText cannot pass to an already-open leaf
+            await showing.openFile(file, state);
+        }
         return;
     }
     const others = notes.filter(leaf => leaf.parent !== tableLeaf.parent);
@@ -222,9 +226,9 @@ export async function openFromWheel(
     sceneWheel?: WorkspaceLeaf,
 ): Promise<void> {
     const tableLeaf = showingTimetableLeaf(app, from.ownerDocument);
-    const separate = !!sceneWheel && !!evt && !!Keymap.isModEvent(evt);
+    const separate = !!evt && !!Keymap.isModEvent(evt);
     if (tableLeaf) await openInReadingPane(app, file, tableLeaf, { evt, highlight, separate, sceneWheel });
     else if (sceneWheel) await openBeside(app, sceneWheel, file, separate, highlight);
-    else return openOrRevealFile(app, file, false, highlight);
+    else return openOrRevealFile(app, file, separate, highlight);
     if (highlight) await revealHighlight(app, file, highlight);
 }

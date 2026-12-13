@@ -14,6 +14,8 @@ import { readPartMarker } from '../utils/timelineParts';
 import { searchHitPaths, searchOptionsSignature, type TimelineSearchState } from '../services/searchState';
 import { timelineOwnSubplotColors } from './utils/subplotColors';
 import { buildTimelineSegments } from './utils/TimelineSegments';
+import { zoneName } from '../utils/timeZones';
+import { getSynopsisHoverWordLimit } from '../utils/synopsisLimits';
 
 /**
  * Types of changes that can trigger renders
@@ -69,8 +71,10 @@ export interface TimelineSnapshot {
     aiEnabled: boolean;
     stageTargetDatesHash: string;
     chronologueDurationCap: string | undefined;
+    chronologueClock: string;
     chronologueCalendarDefault: string;
     chronologueLastCalendarView: string;
+    detailsSettingsHash: string;
     discontinuityThreshold: string | undefined;
     showBackdropRing: boolean;
     showCharacterLanes: boolean;
@@ -151,7 +155,7 @@ export function createSnapshot(
                 // The real moment orders the Chronologue; the scene's own clock is its Local clock label.
                 typeof s.moment === 'number' ? String(s.moment) : '',
                 // Whether the book has a home decides which clock the labels show ("local only" without one).
-                s.clock ? `${s.clock.away ? 'away' : 'home'}:${s.clock.home.kind}:${s.clock.local.getTime()}` : '',
+                s.clock ? `${s.clock.away ? 'away' : 'home'}:${s.clock.home.kind}:${zoneName(s.clock.zone) ?? ''}:${zoneName(s.clock.home) ?? ''}:${s.clock.placeName ?? ''}:${s.clock.local.getTime()}` : '',
                 s.timeZoneProblem ? s.timeZoneProblem.text : '',
                 s.Duration || '',
                 // Runtime drives the Narrative runtime view
@@ -285,8 +289,17 @@ export function createSnapshot(
         aiEnabled: settings.enableAiSceneAnalysis,
         stageTargetDatesHash,
         chronologueDurationCap: settings.chronologueDurationCapSelection,
+        chronologueClock: settings.chronologueClock ?? 'home',
         chronologueCalendarDefault: settings.chronologueCalendarDefault ?? 'earth',
         chronologueLastCalendarView: settings.chronologueLastCalendarView ?? 'earth',
+        detailsSettingsHash: JSON.stringify([
+            settings.hoverMetadataFields ?? null,
+            settings.backdropHoverMetadataFields ?? null,
+            settings.beatYamlTemplates ?? null,
+            settings.activePlanetaryProfileId ?? null,
+            settings.planetaryProfiles ?? null,
+            getSynopsisHoverWordLimit(settings)
+        ]),
         discontinuityThreshold: settings.discontinuityThreshold,
         showBackdropRing: settings.showBackdropRing ?? true,
         showCharacterLanes: settings.showCharacterLanes === true,
@@ -343,7 +356,7 @@ export function detectChanges(
         changeTypes.add(ChangeType.SCENE_VISUAL);
     }
     
-    if (prev.pulseContextHash !== current.pulseContextHash) {
+    if (prev.pulseContextHash !== current.pulseContextHash || prev.detailsSettingsHash !== current.detailsSettingsHash) {
         changeTypes.add(ChangeType.SYNOPSIS);
     }
 
@@ -379,6 +392,7 @@ export function detectChanges(
         prev.pulseHeatmap !== current.pulseHeatmap ||
         prev.aiEnabled !== current.aiEnabled ||
         prev.chronologueDurationCap !== current.chronologueDurationCap ||
+        prev.chronologueClock !== current.chronologueClock ||
         prev.chronologueCalendarDefault !== current.chronologueCalendarDefault ||
         prev.chronologueLastCalendarView !== current.chronologueLastCalendarView ||
         prev.discontinuityThreshold !== current.discontinuityThreshold ||

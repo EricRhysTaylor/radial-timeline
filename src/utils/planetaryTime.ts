@@ -244,13 +244,13 @@ export function formatPlanetaryDateAdaptive(
 /** Convert the entire period an imprecise Earth date describes, not its noon placeholder. */
 export function formatPlanetaryPrecisionRange(date: Date, profile: PlanetaryProfile, precision: 'year' | 'month' | 'day'): string | null {
     const start = new Date(date.getTime());
-    start.setHours(0, 0, 0, 0);
-    if (precision === 'year') start.setMonth(0, 1);
-    else if (precision === 'month') start.setDate(1);
+    start.setUTCHours(0, 0, 0, 0);
+    if (precision === 'year') start.setUTCMonth(0, 1);
+    else if (precision === 'month') start.setUTCDate(1);
     const end = new Date(start.getTime());
-    if (precision === 'year') end.setFullYear(end.getFullYear() + 1);
-    else if (precision === 'month') end.setMonth(end.getMonth() + 1);
-    else end.setDate(end.getDate() + 1);
+    if (precision === 'year') end.setUTCFullYear(end.getUTCFullYear() + 1);
+    else if (precision === 'month') end.setUTCMonth(end.getUTCMonth() + 1);
+    else end.setUTCDate(end.getUTCDate() + 1);
     const first = convertFromEarth(start, profile);
     const last = convertFromEarth(new Date(end.getTime() - 1), profile);
     if (!first || !last) return null;

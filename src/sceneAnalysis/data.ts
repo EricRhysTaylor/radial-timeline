@@ -51,6 +51,14 @@ function extractSceneNumber(filename: string): number | null {
     return match ? parseFloat(match[1]) : null;
 }
 
+/** Exact scene number label from filename, preserving trailing decimal zeros ("01.10" -> "1.10"). */
+export function extractSceneNumberLabel(filename: string): string | null {
+    const match = filename.match(/^(\d+)(?:\.(\d+))?/);
+    if (!match) return null;
+    const major = String(parseInt(match[1], 10));
+    return typeof match[2] !== 'undefined' ? `${major}.${match[2]}` : major;
+}
+
 export function compareScenesByOrder(a: SceneData, b: SceneData): number {
     const parse = (name: string) => {
         const m = name.match(/^(\d+)(?:\.(\d+))?/);
@@ -229,10 +237,11 @@ export async function getAllSceneData(
             }
 
             const sceneNumber = extractSceneNumber(file.name);
+            const sceneNumberLabel = extractSceneNumberLabel(file.name);
             const body = cleanEvidenceBody(
                 extractBodyAfterFrontmatter(content, fmInfo).trim()
             );
-            return { file, frontmatter, sceneNumber, body, sourceRevision: sceneSourceRevision(content), sourcePath: file.path };
+            return { file, frontmatter, sceneNumber, sceneNumberLabel, body, sourceRevision: sceneSourceRevision(content), sourcePath: file.path };
         } catch (error) {
             const reason = error instanceof Error ? error.message : String(error);
             throw new Error(`Unable to read scene source "${file.path}": ${reason}`);

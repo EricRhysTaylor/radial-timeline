@@ -84,7 +84,7 @@ Every report is drawn with a saved **style**: its colors, fonts, background and 
 - **Save as new** copies the style under a new name and switches the open report to the copy. Use it to change one report without changing the others.
 - Deleting a style sends the reports that used it back to Default. The Default style cannot be deleted.
 
-The designer has these controls:
+You can [type a color name or hex code](Settings-Core#color-names-and-hex-codes) beside a swatch for text, a solid background, or custom borders. For example, type `MidnightBlue` in **Background** and press **Enter** to set it to `#191970`. You can also use color names when you save a custom background preset.
 
 - **Choose Palette**: Applies curated colors across the text elements, seeded from the Title color.
 - **Title**, **Author**, **% Number**, **Stage / RT**: Font, weight, and color for each text element. The Radial Timeline logo follows the Publish Stage color. The author name is shared by every report.

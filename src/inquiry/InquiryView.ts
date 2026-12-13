@@ -22,6 +22,7 @@ import {
     INQUIRY_MAX_OUTPUT_TOKENS,
     INQUIRY_SCHEMA_VERSION,
     INQUIRY_VIEW_DISPLAY_TEXT,
+    INQUIRY_BRIEFING_VIEW_TYPE,
     INQUIRY_VIEW_TYPE
 } from './constants';
 import {
@@ -281,7 +282,7 @@ import {
 import { InquiryBriefingModal } from './modals/InquiryBriefingModal';
 import type { InquiryBriefingNavigation, InquiryBriefingPayload, InquiryBriefingStep } from './briefing/InquiryBriefingArticle';
 import { briefingNeighborLabel, locateBriefInSequence, type BriefingSide, type InquiryBriefingNeighbor } from './briefing/briefingNavigation';
-import { openInquiryBriefingPane } from './briefing/InquiryBriefingPaneView';
+import { InquiryBriefingPaneView, openInquiryBriefingPane } from './briefing/InquiryBriefingPaneView';
 import type {
     AiSettingsFocus,
     CorpusCcEntry,
@@ -822,6 +823,11 @@ export class InquiryView extends ItemView {
             if (this.state.isRunning || !notesRead()) return;
             metadataCache.offref(ref);
             this.refreshUI({ reason: 'vault notes read' });
+            for (const leaf of this.app.workspace?.getLeavesOfType?.(INQUIRY_BRIEFING_VIEW_TYPE) ?? []) {
+                if (leaf.view instanceof InquiryBriefingPaneView) {
+                    leaf.view.refreshRestoredFromInquiry(this);
+                }
+            }
         });
         this.registerEvent(ref);
     }
@@ -2295,7 +2301,12 @@ export class InquiryView extends ItemView {
      * it out of date, 'refreshed' when only the briefs around it changed.
      */
     stepBriefing(fromPath: string, side: BriefingSide): InquiryBriefingStep {
-        if (this.isInquiryBlocked()) return { kind: 'no-inquiry' };
+        if (this.isInquiryBlocked()) {
+            const session = this.sessionStore.findSessionByBriefPath(fromPath);
+            const file = this.app.vault.getAbstractFileByPath(fromPath);
+            if (!session || !(file instanceof TFile)) return { kind: 'gone' };
+            return { kind: 'outdated', payload: this.buildSessionBriefingPayload(session, file, null, []) };
+        }
         const briefs = this.getCurrentBriefSequence();
         const target = locateBriefInSequence(briefs, fromPath)?.[side];
         const targetSession = target ? this.sessionStore.peekSession(target.sessionKey) : undefined;

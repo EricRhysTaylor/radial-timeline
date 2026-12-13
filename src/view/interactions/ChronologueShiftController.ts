@@ -120,7 +120,7 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
 
     // Create shift button (top-left quadrant)
     // Create buttons logic (Shift is always created, ALT is conditional)
-    const shiftButton = createShiftButton();
+    const shiftButton = createShiftButton(doc);
     svg.appendChild(shiftButton);
 
     let altButton: SVGGElement | null = null;
@@ -131,7 +131,7 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
     const shouldShowAlt = isProfileValid;
 
     if (shouldShowAlt) {
-        altButton = createAltButton();
+        altButton = createAltButton(doc);
         svg.appendChild(altButton);
     }
 
@@ -800,15 +800,15 @@ function createShiftButtonShape(): string {
 /**
  * Create the shift button element
  */
-function createShiftButton(): SVGGElement {
-    const button = activeWindow.createSvg('g');
+function createShiftButton(doc: Document): SVGGElement {
+    const button = doc.win.createSvg('g');
     button.setAttribute('class', 'rt-shift-mode-button');
     button.setAttribute('id', 'shift-mode-toggle');
 
     button.setAttribute('transform', `translate(${SHIFT_BUTTON_POS_X}, ${SHIFT_BUTTON_POS_Y})`);
 
     // Create path element
-    const path = activeWindow.createSvg('path');
+    const path = doc.win.createSvg('path');
     path.setAttribute('d', createShiftButtonShape());
     path.setAttribute('class', 'rt-shift-button-bg');
     path.setAttribute('fill', 'var(--interactive-normal)');
@@ -816,7 +816,7 @@ function createShiftButton(): SVGGElement {
     path.setAttribute('stroke-width', '2');
 
     // Create text element with up arrow
-    const text = activeWindow.createSvg('text');
+    const text = doc.win.createSvg('text');
     text.setAttribute('x', '48.5'); // Center of button (97/2)
     text.setAttribute('y', '45'); // Near bottom like page icons (55 - 12 + 2px offset)
     text.setAttribute('text-anchor', 'middle');
@@ -857,8 +857,8 @@ function updateShiftButtonState(button: SVGGElement, active: boolean): void {
 /**
  * Create the ALT button element (Left of Shift)
  */
-function createAltButton(): SVGGElement {
-    const button = activeWindow.createSvg('g');
+function createAltButton(doc: Document): SVGGElement {
+    const button = doc.win.createSvg('g');
     button.setAttribute('class', 'rt-shift-mode-button rt-alt-button');
     button.setAttribute('id', 'alt-mode-toggle');
 
@@ -874,7 +874,7 @@ function createAltButton(): SVGGElement {
     button.setAttribute('transform', `translate(${posX}, ${posY})`);
 
     // Create path element
-    const path = activeWindow.createSvg('path');
+    const path = doc.win.createSvg('path');
     path.setAttribute('d', createAltButtonShape());
     path.setAttribute('class', 'rt-shift-button-bg');
     path.setAttribute('fill', 'var(--interactive-normal)');
@@ -882,7 +882,7 @@ function createAltButton(): SVGGElement {
     path.setAttribute('stroke-width', '2');
 
     // Create text element
-    const text = activeWindow.createSvg('text');
+    const text = doc.win.createSvg('text');
     text.setAttribute('x', '21.5'); // Center of 43
     text.setAttribute('y', '36'); // Near bottom like page icons (46 - 12 + 2px offset)
     text.setAttribute('text-anchor', 'middle');

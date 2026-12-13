@@ -3144,7 +3144,7 @@
 .ert-session-log-row__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ert-gap-xs);
+  gap: var(--size-4-1);
   align-items: center;
 }
 
@@ -3155,7 +3155,7 @@
 
 .ert-session-log-row__chip {
   font-size: 11px;
-  padding: var(--ert-gap-3xs) var(--ert-gap-tight);
+  padding: var(--size-2-1) var(--size-4-1);
   border-radius: var(--radius-s);
   background: color-mix(in srgb, var(--text-normal) 6%, transparent);
   color: var(--text-normal);

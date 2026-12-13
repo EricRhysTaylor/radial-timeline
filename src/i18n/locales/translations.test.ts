@@ -68,6 +68,17 @@ it('uses Korean in the Korean model recommendations', () => {
         const text = translated[`settings.ai.localModels.${key}`];
         if (text !== undefined) expect(text, key).toMatch(/\p{Script=Hangul}/u);
     }
+    expect(translated['ui.colorsSection.colorInputHint']).toContain('16진수');
+    expect(translated['ui.colorsSection.colorInputHint']).not.toContain('십진수');
+});
+
+it('references each locale’s own retrySketchLink button label in linked-sketch recovery hints', () => {
+    for (const [name, locale] of Object.entries(locales)) {
+        const flat = flatten(locale);
+        const button = flat['markers.retrySketchLink'];
+        expect(flat['markers.sketchLinkFailed'], `${name} sketchLinkFailed`).toContain(button);
+        expect(flat['markers.sketchLinkRetryThisSession'], `${name} sketchLinkRetryThisSession`).toContain(button);
+    }
 });
 
 describe.each(['es', 'fr', 'th', 'vi'])('%s protected author syntax', locale => {

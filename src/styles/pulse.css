@@ -1589,7 +1589,7 @@
   border-radius: var(--radius-s);
 }
 
-.ert-pulse-mark:is(:hover, :focus-visible) {
+button.ert-pulse-mark:is(:hover, :focus-visible) {
   outline: 2px solid var(--text-normal);
   outline-offset: -2px;
 }

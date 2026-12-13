@@ -92,7 +92,10 @@ export function setupPlaceholderRingCreation(view: PlaceholderRingViewAdapter, s
         setSvgAccessibleName(ring, t('ui.createSubplot.emptyRingLabel'));
         appendPlus(ring);
         const target = ring as unknown as HTMLElement;
-        view.renderScope.registerDomEvent(target, 'click', open);
+        view.renderScope.registerDomEvent(target, 'click', (event: Event) => {
+            event.stopPropagation();
+            open();
+        });
         view.renderScope.registerDomEvent(target, 'keydown', (event: Event) => {
             const key = (event as KeyboardEvent).key;
             if (key !== 'Enter' && key !== ' ') return;

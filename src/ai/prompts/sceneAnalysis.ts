@@ -51,6 +51,7 @@ export interface SceneAnalysisPromptScene {
   body: string;
   /** null for a scene whose note has no number. */
   sceneNumber: number | null;
+  sceneNumberLabel?: string | null;
 }
 
 /** The scenes of one Pulse request; prev or next is null at the manuscript's edges. */
@@ -94,7 +95,8 @@ function taskSentence(scenes: SceneAnalysisPromptScenes): string {
 }
 
 function sceneSection(role: 'Previous' | 'Current' | 'Next', scene: SceneAnalysisPromptScene): string {
-  const heading = scene.sceneNumber === null ? `${role} scene:` : `${role} scene (${scene.sceneNumber}):`;
+  const num = scene.sceneNumberLabel ?? scene.sceneNumber;
+  const heading = num === null ? `${role} scene:` : `${role} scene (${num}):`;
   return `${heading}\n${scene.body || 'N/A'}\n`;
 }
 

@@ -6,6 +6,7 @@ import { getReadabilityMultiplier } from '../utils/readability';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { scenePeople, type ScenePerson } from './scenePeople';
 import { bookNarrationMode } from '../utils/books';
+import { isPathInExplicitFolderScope } from '../utils/pathScope';
 import { buildChronologueSceneSequence, isBeatNote } from '../utils/sceneHelpers';
 import { savedPulseLines } from '../sceneAnalysis/pulseLines';
 import { getActivePlanetaryProfile } from '../utils/planetaryTime';
@@ -165,6 +166,12 @@ export class SceneDetails {
     private swapping = false;
     /** The properties last drawn, so an edit the wheel doesn't show still redraws the panel. */
     private drawn?: string;
+    private userScrolled = false;
+    private pendingRename?: TFile;
+    private modifyTimer: number | null = null;
+    private keydownDoc?: Document;
+    private keydownHandler?: (event: KeyboardEvent) => void;
+    onPinStateChange?: (state: 'pinned' | 'unpinned', hovered?: Element) => void;
 
     constructor(private view: RadialTimelineView) {}
 
@@ -226,13 +233,7 @@ export class SceneDetails {
         this.narrative = [...narrative];
         if (this.lastScene && !this.groups.has(this.lastScene.path)) this.lastScene = undefined;
         const resize = new ResizeObserver(() => this.layout());
-        renderScope.registerEvent(app.workspace.on('active-leaf-change', () => this.mark()));
-        renderScope.registerEvent(app.workspace.on('file-open', () => this.mark()));
-        renderScope.registerEvent(app.workspace.on('layout-change', () => this.mark()));
-        resize.observe(host);
-        resize.observe(svg);
-        renderScope.registerDomEvent(host.ownerDocument, 'keydown', input => {
-            const event = input as KeyboardEvent;
+        const onKeyDown = (event: KeyboardEvent) => {
             if (app.workspace.getActiveViewOfType(ItemView) !== this.view || event.defaultPrevented || event.isComposing ||
                 event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return;
             const el = event.target as HTMLElement | null;
@@ -248,18 +249,56 @@ export class SceneDetails {
             } else return;
             event.preventDefault();
             event.stopPropagation();
-        }, true);
+        };
+        const syncKeydownDoc = () => {
+            const doc = host.ownerDocument;
+            if (this.keydownDoc === doc && this.keydownHandler === onKeyDown) return;
+            if (this.keydownDoc && this.keydownHandler) {
+                this.keydownDoc.removeEventListener('keydown', this.keydownHandler, true);
+            }
+            renderScope.registerDomEvent(doc, 'keydown', onKeyDown, true);
+            this.keydownDoc = doc;
+            this.keydownHandler = onKeyDown;
+        };
+        syncKeydownDoc();
+        renderScope.registerEvent(app.workspace.on('active-leaf-change', () => { syncKeydownDoc(); this.mark(); }));
+        renderScope.registerEvent(app.workspace.on('file-open', () => this.mark()));
+        renderScope.registerEvent(app.workspace.on('layout-change', () => { syncKeydownDoc(); this.mark(); }));
+        resize.observe(host);
+        resize.observe(svg);
         renderScope.registerEvent(app.vault.on('modify', file => {
             if (file === this.pinned || file.path === this.hoverPath) {
-                // Drop old excerpts immediately. Metadata updates refresh sceneData separately.
-                this.refresh();
+                // Debounce rapid autosaves while keeping excerpts current.
+                if (this.modifyTimer !== null) window.clearTimeout(this.modifyTimer);
+                this.modifyTimer = window.setTimeout(() => {
+                    this.modifyTimer = null;
+                    this.refresh();
+                }, 200);
             }
+        }));
+        renderScope.registerEvent(app.vault.on('rename', file => {
+            if (!this.pinned || file !== this.pinned) return;
+            const sourcePath = (this.view.plugin.settings.sourcePath || '').trim();
+            if (sourcePath && sourcePath !== '/' && sourcePath !== '.' && !isPathInExplicitFolderScope(file.path, sourcePath)) {
+                this.close();
+                return;
+            }
+            this.pendingRename = this.pinned;
         }));
         renderScope.registerEvent(app.vault.on('delete', file => {
             if (file === this.pinned) this.close();
         }));
         renderScope.register(() => {
             resize.disconnect();
+            if (this.modifyTimer !== null) {
+                window.clearTimeout(this.modifyTimer);
+                this.modifyTimer = null;
+            }
+            if (this.keydownDoc && this.keydownHandler) {
+                this.keydownDoc.removeEventListener('keydown', this.keydownHandler, true);
+                this.keydownDoc = undefined;
+                this.keydownHandler = undefined;
+            }
             this.clearOutlines();
             this.revision++;
             this.scroll = this.body?.scrollTop ?? this.scroll;
@@ -308,6 +347,7 @@ export class SceneDetails {
         if (this.view.currentMode !== 'gossamer') {
             this.svg?.querySelectorAll('.rt-non-selected, .rt-selected').forEach(el => el.classList.remove('rt-non-selected', 'rt-selected'));
         }
+        this.onPinStateChange?.('pinned');
         this.changeScene();
     }
 
@@ -318,12 +358,14 @@ export class SceneDetails {
         const group = hovered ?? (this.pinned && this.groups.get(this.pinned.path)?.[0]);
         const returnFocus = this.root?.contains(this.root.ownerDocument.activeElement);
         this.pinned = undefined;
+        this.pendingRename = undefined;
         this.swapButton = undefined;
         this.resume = undefined;
         this.syncToolbar();
         this.onlyHits = false;
         if (hovered) {
             this.right = this.hoverRight;
+            this.onPinStateChange?.('unpinned', hovered);
             this.refresh();
         } else this.leave();
         this.mark();
@@ -348,6 +390,7 @@ export class SceneDetails {
         const path = this.navigation()[direction];
         const file = path && this.view.app.vault.getFileByPath(path);
         if (!file) return;
+        this.hoverPath = this.hovered = undefined;
         this.pinned = file;
         this.changeScene();
     }
@@ -418,6 +461,8 @@ export class SceneDetails {
         if (this.swapButton) {
             const reason = this.swapBlock(editor);
             this.swapButton.setAttribute('aria-disabled', String(!!reason || this.swapping));
+            const label = reason ? `${t('ui.sceneDetails.swap')} — ${reason}` : t('ui.sceneDetails.swap');
+            setAccessibleLabel(this.swapButton, label);
             setTooltip(this.swapButton, reason ?? t('ui.sceneDetails.swap'));
         }
         if (editorPath) this.groups.get(editorPath)?.forEach(group => {
@@ -619,12 +664,21 @@ export class SceneDetails {
         if (!path) return;
         const copies = sceneData.filter(item => item.path === path);
         const scene = copies[0];
-        if (!scene) { this.close(); return; }
+        if (!scene) {
+            // Only keep the pin transiently when Obsidian renamed the file inside the active book and sceneData has not rebuilt yet.
+            const sourcePath = (plugin.settings.sourcePath || '').trim();
+            const inBook = !sourcePath || sourcePath === '/' || sourcePath === '.' || isPathInExplicitFolderScope(file?.path ?? '', sourcePath);
+            if (file && file === this.pendingRename && inBook && this.view.app.vault.getFileByPath(file.path) === file) return;
+            this.close();
+            return;
+        }
+        if (file && file === this.pendingRename) this.pendingRename = undefined;
         this.drawn = drawnProperties(sceneData, path);
         const group = this.groups.get(path)?.[0];
         const color = group && resolveSubplotColorFromGroup(group);
         this.revision++;
         this.scroll = file ? this.body?.scrollTop ?? this.scroll : 0;
+        this.userScrolled = false;
         const focused = root.contains(root.ownerDocument.activeElement);
         root.empty();
         root.hidden = false;
@@ -637,6 +691,7 @@ export class SceneDetails {
             this.mark();
         } else root.removeAttribute('tabindex');
         const body = this.body = root.createDiv({ cls: 'ert-reference-body' });
+        body.onscroll = () => { this.userScrolled = true; };
         const profile = getActivePlanetaryProfile(plugin.settings);
         const planet = planetaryParts(scene, profile);
         const fields = sceneFields(scene, plugin.settings, planetaryLineFor(scene, profile));
@@ -802,7 +857,7 @@ export class SceneDetails {
             const { content, bodyStart, occurrences } = await readPassages(app, file, evidence);
             if (!current()) return;
             if (!occurrences.length) parent.createDiv({ text: t('ui.sceneDetails.stale') });
-            for (const range of occurrences) {
+            for (const range of occurrences.slice(0, 50)) {
                 const [a, b] = range;
                 const row = parent.createDiv();
                 const start = Math.max(bodyStart, content.lastIndexOf('\n', a - 1) + 1, a - 72);
@@ -815,7 +870,7 @@ export class SceneDetails {
                 const action = row.createEl('button', { cls: 'clickable-icon ert-reference-passage-open', text: t('ui.sceneDetails.passage') });
                 action.onclick = event => { void open({ content, range }, event); };
             }
-            if (this.body && !this.body.scrollTop) this.body.scrollTop = this.scroll;
+            if (this.body && !this.userScrolled) this.body.scrollTop = this.scroll;
             this.layout();
         } catch {
             if (current()) parent.createDiv({ text: t('ui.sceneDetails.stale') });

@@ -220,7 +220,7 @@ Configure custom calendars for sci-fi and fantasy worlds.
 Configure the Chronologue backdrop ring and micro-backdrop rings.
 
 *   **Show backdrop ring**: Display the backdrop ring in Chronologue mode.
-*   **Micro backdrops**: Create thin ring segments with a title, color, and date range for eras, seasons, or milestones without creating full backdrop note files.
+*   **Micro backdrops**: Create thin ring segments with a title, color, and date range for eras, seasons, or milestones without creating full backdrop note files. You can [type a color name or hex code](#color-names-and-hex-codes) beside the swatch.
 
 > [!NOTE]
 > See [Backdrop](Chronologue-Mode#backdrop-notes-and-micro-backdrop-rings).
@@ -231,12 +231,38 @@ Configure the Chronologue backdrop ring and micro-backdrop rings.
 *   **Working pattern**: Choose the live motif used on the timeline for `Working` scenes.
 *   **Custom patterns**: A custom-pattern editor for author-defined motifs.
 
+## Color Names And Hex Codes
+
+Click a swatch to open the color picker, or type a color name or hex code in the field beside it.
+
+In **Settings → Core → Publishing stage colors**, type `Forest Green` in the **Zero** field. The swatch turns green as you type. Press **Enter** or click outside the field to save the color. The field now shows `#228B22`.
+
+<p align="center"><img src="images/settings-color-name.webp" alt="Zero stage with Forest Green in the text field and a green preview swatch" width="272"> <img src="images/settings-color-hex.webp" alt="Zero stage after pressing Enter, with #228B22 beside the same green swatch" width="272"></p>
+
+Radial Timeline recognizes all 148 standard CSS color names in English. Spaces and capitalization are optional, so `Forest Green` and `forestgreen` give you the same color.
+
+| Color name | Saved hex code |
+| --- | --- |
+| `Blue` | `#0000FF` |
+| `cyan` | `#00FFFF` |
+| `Coral` | `#FF7F50` |
+| `MidnightBlue` | `#191970` |
+| `Forest Green` | `#228B22` |
+
+You can also type a hex code with or without the `#`. Six digits save immediately. A three-digit code such as `#f0c` expands to `#ff00cc` when you press **Enter** or leave the field.
+
+If you enter an unrecognized name or an incomplete code, the field briefly shows a red outline. Your previous color stays in place and you can correct the text.
+
 <a name="progress-stage-colors"></a>
 ## Progress Stage Colors
 
-*   **Progress stage colors**: Customize the colors used for the progress stages (`Zero`, `Author`, `House`, `Press`).
+Under **Publishing stage colors**, choose a color for **Zero**, **Author**, **House**, and **Press**. Click a swatch or [type a color](#color-names-and-hex-codes). Use the reset arrow beside a stage to restore its default color.
+
+The stage and subplot palettes keep each swatch, field, and reset arrow together. They show two columns in the default Settings window, one in a narrow window and four when there’s room.
 
 ## Subplot Ring Colors
+
+To change a ring, find its subplot name or ring number and [type a color name or hex code](#color-names-and-hex-codes) beside the swatch.
 
 *   **Subplot ring colors**: Customize the 16-color palette used for subplot rings. Each swatch is named for the subplot that wears it now. Rings take palette colors in ring order, outermost first, and Main Plot always wears the first. A palette color that another subplot wears as its own color goes to no other ring, so no two subplots share a color while the palette has colors left.
 *   **Subplots with their own color**: A subplot created from a Canvas card color keeps that color wherever Radial Timeline shows it: the timeline rings, the subplot key, the Timetable, Panels, Outline and Canvas cards. It takes no palette color, so the next ring takes the one it would have worn. These subplots are listed under the palette for the active book. Change a color there, or reset it to return that subplot to its ring’s palette color. To rename a subplot and keep its color, use the [Subplot manager](Commands#manage-subplots): its color and the Canvas cards given it follow the new name. A name changed by hand in your scenes’ properties is a new subplot to Radial Timeline, which takes a palette color; the old name’s color stays listed here, holding nothing, until you reset it. The color is saved with the book in Radial Timeline’s settings, never in your scenes’ properties. See [Bring ideas from Canvas](Timetable#bring-ideas-from-canvas).

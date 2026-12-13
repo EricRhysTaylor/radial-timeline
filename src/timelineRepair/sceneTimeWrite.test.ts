@@ -125,4 +125,24 @@ describe('Scene time Save', () => {
         const lines = (await frontmatter(app, 'Book/17 Spring.md')).trim().split('\n');
         expect(lines).toEqual(['Class: Scene', 'When: 2026-03', 'Time zone: Europe/Rome']);
     });
+
+    it('uses custom mapped property names when inserting missing When and Time zone', async () => {
+        const app = createInMemoryApp({
+            'Book/18 Mapped.md': '---\nClass: Scene\nTitle: Mapped\n---\nText.',
+        });
+        const file = app.vault.getAbstractFileByPath('Book/18 Mapped.md') as TFile;
+        const result = await writeFrontmatterUpdates(app as never, [{
+            file,
+            when: new Date(2026, 2, 10, 14, 30),
+            whenSource: 'manual',
+            expectedWhenRaw: null,
+            timeZone: 'Europe/Rome',
+        }], {
+            logTool: 'scene-time',
+            mappings: { 'Story Date': 'When', Zone: 'Time zone' },
+        });
+        expect(result.success).toBe(1);
+        const lines = (await frontmatter(app, 'Book/18 Mapped.md')).trim().split('\n');
+        expect(lines).toEqual(['Class: Scene', 'Title: Mapped', 'Story Date: 2026-03-10 14:30', 'Zone: Europe/Rome']);
+    });
 });

@@ -16,7 +16,7 @@
 import { AbstractInputSuggest, ButtonComponent, MarkdownView, Modal, Notice, TFile, type App } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import type { TimelineItem } from '../types';
-import { t } from '../i18n';
+import { getFormattingLocale, t } from '../i18n';
 import { getBookIdForPath } from '../utils/books';
 import { clockDate, formatStoryDate, formatWhenClock, parseWhenClock, toRawWhenValue } from '../utils/date';
 import { whenTextHasClock, whenTextNamesDay } from '../utils/whenFormat';
@@ -74,7 +74,7 @@ export function timeFieldText(wall: Pick<WallClock, 'hour' | 'minute' | 'second'
 
 function localeUsesTwelveHours(): boolean {
     // A day period (AM/PM, or the locale's own) in the formatted hour means a 12-hour clock.
-    return new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).formatToParts(new Date(2000, 0, 1, 15)).some(part => part.type === 'dayPeriod');
+    return new Intl.DateTimeFormat(getFormattingLocale(), { hour: 'numeric' }).formatToParts(new Date(2000, 0, 1, 15)).some(part => part.type === 'dayPeriod');
 }
 
 /**
@@ -425,10 +425,11 @@ export class SceneWhenModal extends Modal {
         if (places.length < 2) return;
 
         this.mapEl.createDiv({ cls: 'ert-scene-when__map-title', text: t('ui.sceneWhen.mapTitle') });
+        const locale = getFormattingLocale();
         const clocks = places.map(place => {
             const wall = momentToWallClock(moment, place.zone);
             const date = new Date(wallClockAsUtc(wall));
-            const clock = `${date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })} ${date.toLocaleDateString([], { weekday: 'short', timeZone: 'UTC' })}`;
+            const clock = `${date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })} ${date.toLocaleDateString(locale, { weekday: 'short', timeZone: 'UTC', calendar: 'gregory' })}`;
             return { place, clock, point: zoneCoordinates(place.zone) };
         });
         const svg = this.mapEl.createSvg('svg', {
@@ -447,9 +448,9 @@ export class SceneWhenModal extends Modal {
             const [x, y] = projectPoint(item.point.lon, item.point.lat);
             const cls = ['ert-scene-when__pin', item.place.home ? 'is-home' : 'is-away'];
             if (sameZone(item.place.zone, this.zone)) cls.push('is-current');
-            const above = index % 2 === 0;
+            const above = y < 68 ? false : y > MAP_HEIGHT - 68 ? true : index % 2 === 0;
             const anchor = x > MAP_WIDTH * 0.8 ? 'end' : x < MAP_WIDTH * 0.2 ? 'start' : 'middle';
-            const labelY = above ? y - 38 : y + 30;
+            const labelY = Math.max(24, Math.min(MAP_HEIGHT - 28, above ? y - 38 : y + 30));
             const group = svg.createSvg('g', { cls });
             group.createSvg('text', { cls: 'ert-scene-when__pin-name', attr: { x: String(x), y: String(labelY), 'text-anchor': anchor } }).textContent = item.place.name;
             group.createSvg('text', { cls: 'ert-scene-when__pin-clock', attr: { x: String(x), y: String(labelY + 22), 'text-anchor': anchor } }).textContent = item.clock;
@@ -473,8 +474,8 @@ export class SceneWhenModal extends Modal {
         const update: FrontmatterUpdate = {
             file: this.file,
             when: fields.wall,
-            includeSeconds: /[:.]\d{2}[:.]\d{2}/.test(this.timeInput.value),
             ...(whenRaw !== undefined ? { whenRaw } : {}),
+            includeSeconds: /[:.]\d{2}[:.]\d{2}/.test(this.timeInput.value),
             dateOnly: !fields.hasTime,
             whenSource: 'manual',
             expectedWhenRaw: this.originalWhen,

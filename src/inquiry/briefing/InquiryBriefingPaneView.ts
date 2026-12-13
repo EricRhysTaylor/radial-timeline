@@ -63,6 +63,15 @@ export class InquiryBriefingPaneView extends ItemView {
         this.app.workspace.requestSaveLayout();
     }
 
+    /** Rebuilds a startup-restored briefing once Obsidian finishes reading vault notes. */
+    refreshRestoredFromInquiry(inquiry: InquiryView): void {
+        if (!this.briefPath) return;
+        const payload = inquiry.buildBriefingPayloadForPath(this.briefPath);
+        if (!payload) return;
+        this.payload = payload;
+        this.render();
+    }
+
     private async restoreFromInquiry(): Promise<void> {
         const briefPath = this.briefPath;
         if (this.payload || !briefPath) return;

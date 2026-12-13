@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatFindingLine, formatGradeLine, formatPulseLines, readFindingLine, readGradeLine, readSavedGrade } from './pulseLines';
+import { extractSceneNumberLabel } from './data';
+import { purgePulseFields } from './Maintenance';
 import { parsePulseAnalysisResponse } from './responseParsing';
 import { readPulseGrade } from '../utils/sceneHelpers';
 import type { PulseFinding, ScenePulse } from './types';
@@ -72,12 +74,31 @@ describe('Pulse lines saved in a scene note', () => {
             'Two lines - / First part second part'
         ]);
     });
+
+    it('preserves trailing decimal zeros in scene numbers like 1.10', () => {
+        expect(extractSceneNumberLabel('01.10 Meeting.md')).toBe('1.10');
+        expect(extractSceneNumberLabel('0 Prologue.md')).toBe('0');
+        const lines = formatPulseLines(pulse, {
+            prev: { sceneNumber: 1.9, sceneNumberLabel: '1.9' },
+            current: { sceneNumber: 1.1, sceneNumberLabel: '1.10' },
+            next: { sceneNumber: 2.2, sceneNumberLabel: '2.20' },
+        });
+        expect(lines.currentSceneAnalysis[0]).toBe(`1.10 B / ${pulse.improvement}`);
+        expect(lines.nextSceneAnalysis[0]).toMatch(/^2\.20 /);
+    });
+
+    it('purges Pulse Review Warning fields alongside Pulse analysis', () => {
+        const fm: Record<string, unknown> = { 'Pulse Review Warning': 'Check JSON', Title: 'Keep' };
+        expect(purgePulseFields(fm)).toBe(true);
+        expect(fm).toEqual({ Title: 'Keep' });
+    });
 });
 
 describe('Pulse lines read back as they were written', () => {
     const findings: Array<[number | null, PulseFinding]> = [
         [13, { title: 'Setup', sign: '+', comment: 'Introduces the letter.' }],
         [null, { title: 'Trust / betrayal', sign: '-', comment: 'Clarify motive / risk.' }],
+        [null, { title: 'Cause / Effect', sign: '+', comment: '' }],
         [14.5, { title: 'Self-made man', sign: '?', comment: 'Who knows? Maybe - maybe not.' }],
         [null, { title: 'Quiet ending', sign: '+', comment: '' }],
         [2, { title: 'B', sign: '-', comment: 'A title that is a letter' }],

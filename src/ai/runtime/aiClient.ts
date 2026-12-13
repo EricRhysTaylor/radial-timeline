@@ -1204,7 +1204,9 @@ export class AIClient {
             const validation = validateJsonResponse(execution.content, request.responseSchema, provider);
             const validationNotes = validation.normalizationWarnings ?? [];
             if (!validation.ok) {
+                let jsonRetryAttempts = 0;
                 if (caps.retryPolicy.retryMalformedJson && caps.retryPolicy.maxAttempts > 0) {
+                    jsonRetryAttempts = 1;
                     // Mirror the original dispatch so the retry sees the same corpus
                     // and capability flags. Stripping evidenceDocuments here once
                     // produced silent hallucinations: the retry succeeded against
@@ -1281,7 +1283,7 @@ export class AIClient {
                     requestPayload: execution.requestPayload,
                     aiTransportLane: execution.aiTransportLane,
                     error: mapErrorToUserMessage(parseError),
-                    retryCount: execution.retryCount,
+                    retryCount: (execution.retryCount ?? 0) + jsonRetryAttempts,
                     sanitizationNotes: execution.sanitizationNotes,
                     diagnostics: execution.diagnostics,
                     advancedContext,

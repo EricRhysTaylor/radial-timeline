@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type RadialTimelinePlugin from '../main';
 import type { Vault } from 'obsidian';
 import type { AIRunResult } from '../ai/types';
-import { buildPulseRunRequest, callAiProvider } from './aiProvider';
+import { buildPulseRunRequest, callAiProvider, extractEvidenceText, PulseRunStoppedError } from './aiProvider';
+import { buildSceneAnalysisPrompt } from '../ai/prompts/sceneAnalysis';
 
 const { run } = vi.hoisted(() => ({ run: vi.fn() }));
 vi.mock('../ai/runtime/aiClient', () => ({ getAIClient: () => ({ run }) }));
@@ -18,18 +19,71 @@ vi.mock('../ai/log', async importOriginal => ({
 
 const result = (patch: Partial<AIRunResult> = {}): AIRunResult => ({
     provider: 'anthropic', modelRequested: 'claude-opus-5-5', modelResolved: 'claude-opus-5-5',
-    content: JSON.stringify({ currentSceneAnalysis: [{ scene: '1', ref_id: 'scn_12345678', grade: 'A', comment: 'Clear stakes.' }] }),
+    content: JSON.stringify({
+        previousSceneAnalysis: [], currentSceneAnalysis: [{ title: 'Stakes', sign: '+', comment: 'Clear stakes.' }],
+        nextSceneAnalysis: [], sceneGrade: 'A', improvement: 'Keep the ending.'
+    }),
     responseData: { usage: { input_tokens: 1000, output_tokens: 100, cache_read_input_tokens: 0 } },
     aiStatus: 'success', reason: 'test', warnings: [], ...patch
 });
 
-const plugin = { settings: { logApiInteractions: false }, lastAnalysisError: '' } as unknown as RadialTimelinePlugin;
+const plugin = { settings: { logApiInteractions: false } } as unknown as RadialTimelinePlugin;
 const vault = { create: vi.fn() } as unknown as Vault;
 
 beforeEach(() => {
     vi.clearAllMocks();
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    plugin.lastAnalysisError = '';
+});
+
+describe('Pulse answer handling', () => {
+    it('returns the answer as typed data', async () => {
+        run.mockResolvedValue(result());
+        const response = await callAiProvider(plugin, vault, 'prompt', null, 'manuscript');
+        expect(response.parsedAnalysis).toMatchObject({ sceneGrade: 'A', improvement: 'Keep the ending.' });
+    });
+    it.each([
+        ['an answer that breaks the schema', { content: JSON.stringify({ currentSceneAnalysis: [{ scene: '1', grade: 'A', comment: 'Old shape.' }] }) }],
+        ['an answer that is not JSON', { content: 'invalid' }],
+        ['a failed run', { aiStatus: 'error' as const, error: 'Failed validation' }]
+    ])('writes one log entry for %s', async (_name, patch) => {
+        run.mockResolvedValue(result(patch));
+        await expect(callAiProvider(plugin, vault, 'prompt', null, 'manuscript')).rejects.toThrow();
+        expect(vi.mocked(vault.create)).toHaveBeenCalledTimes(1);
+    });
+    it('writes one log entry when the runtime throws', async () => {
+        run.mockRejectedValue(new Error('network failed'));
+        await expect(callAiProvider(plugin, vault, 'prompt', null, 'manuscript')).rejects.toThrow('network failed');
+        expect(vi.mocked(vault.create)).toHaveBeenCalledTimes(1);
+    });
+    it('reports a stopped run as stopped, with no error log', async () => {
+        run.mockRejectedValue(new Error('AI request cancelled: permission was withdrawn or the run was stopped.'));
+        await expect(callAiProvider(plugin, vault, 'prompt', null, 'manuscript', '1', undefined, undefined, () => true))
+            .rejects.toBeInstanceOf(PulseRunStoppedError);
+        expect(vi.mocked(vault.create)).not.toHaveBeenCalled();
+        expect(console.error).not.toHaveBeenCalled();
+    });
+    it('keeps a bad answer a failure when Stop comes after it', async () => {
+        run.mockResolvedValue(result({ content: 'invalid' }));
+        const error = await callAiProvider(plugin, vault, 'prompt', null, 'manuscript', '1', undefined, undefined, () => true).catch(e => e);
+        expect(error).not.toBeInstanceOf(PulseRunStoppedError);
+        expect(vi.mocked(vault.create)).toHaveBeenCalledTimes(1);
+    });
+    it('still logs a failure when the run was not stopped', async () => {
+        run.mockRejectedValue(new Error('network failed'));
+        await expect(callAiProvider(plugin, vault, 'prompt', null, 'manuscript', '1', undefined, undefined, () => false))
+            .rejects.toThrow('network failed');
+        expect(vi.mocked(vault.create)).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('Pulse log evidence', () => {
+    it('finds the scene text in the prompt the plugin builds', () => {
+        const scene = (sceneNumber: number | null, body: string) => ({ sceneNumber, body });
+        const middle = buildSceneAnalysisPrompt({ prev: scene(1, 'PREV BODY'), current: scene(2, 'CURRENT BODY'), next: scene(3, 'NEXT BODY') });
+        expect(extractEvidenceText(middle)).toBe('Previous scene (1):\nPREV BODY\n\nCurrent scene (2):\nCURRENT BODY\n\nNext scene (3):\nNEXT BODY\n');
+        const single = buildSceneAnalysisPrompt({ prev: null, current: scene(null, 'ONLY BODY'), next: null });
+        expect(extractEvidenceText(single)).toBe('Current scene:\nONLY BODY\n');
+    });
 });
 
 describe('Pulse provider usage observation', () => {

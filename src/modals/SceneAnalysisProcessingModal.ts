@@ -6,7 +6,6 @@
  * AI Scene Analysis Processing Modal
  * This processes scenes for LLM analysis, not story beats (timeline slices)
  */
-import { executeCommandById } from '../utils/obsidianInternals';
 import { App, Modal, ButtonComponent, Notice, setIcon, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { resolvePulseContentLogsRoot } from '../ai/log';
@@ -22,7 +21,10 @@ import { getLocalLlmSettings, LOCAL_LLM_BACKEND_LABELS } from '../ai/localLlm/se
 import { getActiveBookTitle } from '../utils/books';
 import { t } from '../i18n';
 
-export type ProcessingMode = 'open' | 'flagged' | 'unprocessed' | 'force-all' | 'synopsis-flagged' | 'synopsis-missing-weak' | 'synopsis-missing' | 'synopsis-all';
+/** The work a mode choice starts. isResuming: Resume after a stop, so skip what the stopped run finished. */
+export type ProcessingRun = (mode: ProcessingMode, weakThreshold?: number, targetWords?: number, isResuming?: boolean) => Promise<void>;
+
+export type ProcessingMode ='open' | 'flagged' | 'unprocessed' | 'force-all' | 'synopsis-flagged' | 'synopsis-missing-weak' | 'synopsis-missing' | 'synopsis-all';
 
 export type SceneQueueItem = {
     id: string;
@@ -104,9 +106,10 @@ class ConfirmationModal extends Modal {
  */
 export class SceneAnalysisProcessingModal extends Modal {
     private readonly plugin: RadialTimelinePlugin;
-    private readonly onConfirm: (mode: ProcessingMode, weakThreshold?: number, targetWords?: number) => Promise<void>;
+    private readonly onConfirm: ProcessingRun;
     private readonly getSceneCount: (mode: ProcessingMode, weakThreshold?: number) => Promise<number>;
-    private readonly resumeCommandId?: string; // Optional command ID to trigger on resume
+    /** A run started from the mode choice: Resume reruns it in this window with the same choice. */
+    private readonly resumable: boolean;
     private readonly subplotName?: string; // Optional subplot name for resume (subplot processing only)
     private readonly isEntireSubplot?: boolean; // Track if this is "entire subplot" vs "flagged scenes"
     private readonly taskType: 'pulse' | 'synopsis';
@@ -166,8 +169,8 @@ export class SceneAnalysisProcessingModal extends Modal {
         app: App,
         plugin: RadialTimelinePlugin,
         getSceneCount: (mode: ProcessingMode, weakThreshold?: number) => Promise<number>,
-        onConfirm: (mode: ProcessingMode, weakThreshold?: number, targetWords?: number) => Promise<void>,
-        resumeCommandId?: string,
+        onConfirm: ProcessingRun,
+        resumable: boolean = false,
         subplotName?: string,
         isEntireSubplot?: boolean,
         taskType: 'pulse' | 'synopsis' = 'pulse'
@@ -176,7 +179,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         this.plugin = plugin;
         this.getSceneCount = getSceneCount;
         this.onConfirm = onConfirm;
-        this.resumeCommandId = resumeCommandId;
+        this.resumable = resumable;
         this.subplotName = subplotName;
         this.isEntireSubplot = isEntireSubplot;
         this.taskType = taskType;
@@ -922,10 +925,16 @@ export class SceneAnalysisProcessingModal extends Modal {
         return radioEl;
     }
 
-    private async startProcessing(): Promise<void> {
+    private async startProcessing(isResuming = false): Promise<void> {
         this.isProcessing = true;
         this.abortController = new AbortController();
+        // Resume reruns in this window: nothing from the stopped run may carry over.
         this.processedCount = 0;
+        this.totalCount = 0;
+        this.queueData = [];
+        this.queueStatus.clear();
+        this.queueGrades.clear();
+        this.aiAdvancedContext = null;
         this.errorCount = 0;
         this.warningCount = 0;
         this.errorMessages = [];
@@ -949,7 +958,8 @@ export class SceneAnalysisProcessingModal extends Modal {
             await this.onConfirm(
                 this.selectedMode,
                 this.taskType === 'synopsis' ? this.synopsisWeakThreshold : undefined,
-                this.taskType === 'synopsis' ? this.synopsisTargetWords : undefined
+                this.taskType === 'synopsis' ? this.synopsisTargetWords : undefined,
+                isResuming
             );
 
             // Show appropriate summary even if the last/only scene finished after an abort request
@@ -1638,12 +1648,9 @@ export class SceneAnalysisProcessingModal extends Modal {
 
         contentEl.querySelectorAll('.ert-pulse-summary-tip').forEach(el => el.remove());
 
-        // Only Pulse analysis writes detailed interaction logs in this modal flow.
-        if (this.plugin.settings.logApiInteractions && this.taskType !== 'synopsis') {
+        const noteText = this.getLogNoteText();
+        if (noteText) {
             const logNoteEl = createDiv({ cls: 'ert-pulse-summary-tip' });
-            const noteText = this.logAttempts > 0
-                ? t('sceneAnalysis.processingModal.completion.logsSaved', { path: resolvePulseContentLogsRoot() })
-                : t('sceneAnalysis.processingModal.completion.logsNoRequest');
             logNoteEl.setText(noteText);
             // Place the note inside the progress card, between the queue and the AI Prompt expander.
             if (this.aiAdvancedDetailsEl?.parentElement) {
@@ -1692,11 +1699,17 @@ export class SceneAnalysisProcessingModal extends Modal {
                     .onClick(() => this.close());
             } else {
                 // Standard completion: Resume and/or Close buttons
-                if (remainingScenes > 0 && (this.resumeCommandId || this.subplotName)) {
+                if (remainingScenes > 0 && (this.resumable || this.subplotName)) {
                     new ButtonComponent(this.actionButtonContainer)
                         .setButtonText(t('sceneAnalysis.processingModal.buttons.resume', { remaining: remainingScenes }))
                         .setCta()
-                        .onClick(async () => {
+                        .onClick(() => {
+                            if (this.resumable) {
+                                // Same window, same choice (mode, and for Summary its word
+                                // settings): only the scenes the stopped run left.
+                                void this.startProcessing(true);
+                                return;
+                            }
                             this.close();
 
                             if (this.subplotName) {
@@ -1710,13 +1723,6 @@ export class SceneAnalysisProcessingModal extends Modal {
                                         await processBySubplotNameWithModal(this.plugin, this.plugin.app.vault, subplotName);
                                     }
                                 })(); }, 100);
-                            } else if (this.resumeCommandId) {
-                                this.plugin.settings._isResuming = true;
-                                await this.plugin.saveSettings();
-                                const resumeCommandId = this.resumeCommandId;
-                                window.setTimeout(() => {
-                                    executeCommandById(this.app, resumeCommandId);
-                                }, 100);
                             }
                         });
                 }
@@ -1738,6 +1744,20 @@ export class SceneAnalysisProcessingModal extends Modal {
 
     public noteLogAttempt(): void {
         this.logAttempts++;
+    }
+
+    /**
+     * The completion note about Pulse logs, or null for none. Only Pulse writes
+     * detailed logs here. A run stopped before any log was saved gets no note:
+     * a request did go out, so "no request" would be wrong, and nothing was saved.
+     */
+    private getLogNoteText(): string | null {
+        if (!this.plugin.settings.logApiInteractions || this.taskType === 'synopsis') return null;
+        if (this.logAttempts > 0) {
+            return t('sceneAnalysis.processingModal.completion.logsSaved', { path: resolvePulseContentLogsRoot() });
+        }
+        if (this.isAborted()) return null;
+        return t('sceneAnalysis.processingModal.completion.logsNoRequest');
     }
 
     /**

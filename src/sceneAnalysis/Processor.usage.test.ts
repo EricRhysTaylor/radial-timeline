@@ -5,12 +5,18 @@ import type { SceneAnalysisProcessingModal, ProcessingMode } from '../modals/Sce
 import type { SceneData } from './types';
 import type { PulseUsageReport } from './usage';
 import { summarizePulseUsage } from './usage';
-import { processWithModal, processSubplotWithModal, processEntireSubplotWithModalInternal } from './Processor';
+import { processWithModal, processSubplotWithModal, processEntireSubplotWithModalInternal, isReviewableLocalOutputError } from './Processor';
+import { LOCAL_MALFORMED_JSON_MESSAGE } from '../ai/errors';
 
-const { getAllSceneData, provider, update } = vi.hoisted(() => ({
-    getAllSceneData: vi.fn(), provider: vi.fn(), update: vi.fn()
+const { getAllSceneData, provider, update, updatedToday, Stopped } = vi.hoisted(() => ({
+    getAllSceneData: vi.fn(), provider: vi.fn(), update: vi.fn(), updatedToday: new Set<string>(),
+    Stopped: class extends Error {}
 }));
-vi.mock('./aiProvider', () => ({ callAiProvider: provider }));
+const pulse = {
+    previousSceneAnalysis: [], currentSceneAnalysis: [{ title: 'Stakes', sign: '+', comment: 'Clear' }],
+    nextSceneAnalysis: [], sceneGrade: 'A', improvement: 'Keep the ending'
+};
+vi.mock('./aiProvider', () => ({ callAiProvider: provider, PulseRunStoppedError: Stopped }));
 vi.mock('./FileUpdater', () => ({ updateSceneAnalysis: update, setSceneAnalysisReviewWarning: vi.fn() }));
 vi.mock('./data', () => ({
     getAllSceneData,
@@ -19,6 +25,7 @@ vi.mock('./data', () => ({
     compareScenesByOrder: (a: SceneData, b: SceneData) => a.sceneNumber! - b.sceneNumber!,
     getSubplotNamesFromFM: () => ['Romance'],
     hasBeenProcessedForBeats: (fm: Record<string, unknown>) => fm.done === true,
+    wasPulseUpdatedToday: (_settings: unknown, path: string) => updatedToday.has(path),
     hasProcessableContent: () => true,
     getPulseUpdateFlag: () => true
 }));
@@ -37,7 +44,7 @@ function setup() {
     const modal = {
         recordPulseUsage: vi.fn((_scene: string, value: PulseUsageReport) => reports.push(value)),
         isAborted: vi.fn(() => false), addError: vi.fn(), noteLogAttempt: vi.fn(),
-        setProcessingQueue: vi.fn(), updateProgress: vi.fn()
+        setProcessingQueue: vi.fn(), updateProgress: vi.fn(), markQueueStatus: vi.fn()
     };
     const plugin = {
         settings: {}, openScenePaths: new Set(['1.md', '2.md']),
@@ -47,12 +54,13 @@ function setup() {
 }
 beforeEach(() => {
     vi.clearAllMocks();
+    updatedToday.clear();
     getAllSceneData.mockResolvedValue(scenes.map(scene => ({ ...scene, frontmatter: {} })));
     update.mockResolvedValue(true);
     provider.mockImplementation(async (...args: unknown[]) => {
         const observer = args[7] as (report: PulseUsageReport) => void;
         observer(report);
-        return { result: '{}', parsedAnalysis: { previousSceneAnalysis: '', currentSceneAnalysis: '1 A', nextSceneAnalysis: '' }, attribution: 'Opus', providerUsed: 'anthropic' };
+        return { result: '{}', parsedAnalysis: pulse, attribution: 'Opus', providerUsed: 'anthropic' };
     });
 });
 
@@ -84,13 +92,111 @@ describe.each(paths)('$name completion usage wiring', ({ run }) => {
         expect(summarizePulseUsage(s.reports)).toMatchObject({ count: 1, costUSD: 0.05, partial: true });
         expect(provider).toHaveBeenCalledTimes(1);
     });
+    it('stopping while a scene is with the AI leaves that scene not done, not failed', async () => {
+        const s = setup();
+        provider.mockImplementationOnce(async () => {
+            s.modal.isAborted.mockReturnValue(true);
+            throw new Stopped();
+        });
+        await expect(run(s)).rejects.toThrow();
+        expect(s.modal.addError).not.toHaveBeenCalled();
+        expect(s.modal.markQueueStatus.mock.calls.filter(call => call[1] === 'error')).toEqual([]);
+        expect(s.modal.noteLogAttempt).not.toHaveBeenCalled();
+        expect(provider).toHaveBeenCalledTimes(1);
+    });
 });
+describe('saving a Pulse result', () => {
+    it('saves the lines with the plugin\'s own scene numbers', async () => {
+        const s = setup();
+        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal);
+        expect(update.mock.calls.map(call => call[2].currentSceneAnalysis)).toEqual([
+            ['1 A / Keep the ending', 'Stakes + / Clear'],
+            ['2 A / Keep the ending', 'Stakes + / Clear']
+        ]);
+    });
+    it.each(paths)('$name: saves the settings after each scene, so a stopped run can resume', async ({ run }) => {
+        const s = setup();
+        const savesBeforeEachWrite: number[] = [];
+        update.mockImplementation(async () => {
+            savesBeforeEachWrite.push(vi.mocked(s.plugin.saveSettings).mock.calls.length);
+            return true;
+        });
+        await run(s);
+        expect(savesBeforeEachWrite).toEqual([0, 1]);
+    });
+    it('counts a scene as done when its note was written and only the settings save failed', async () => {
+        const s = setup();
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        vi.mocked(s.plugin.saveSettings).mockRejectedValueOnce(new Error('disk full'));
+        await processEntireSubplotWithModalInternal(s.plugin, s.vault, 'Romance', s.typedModal);
+        expect(s.modal.addError).not.toHaveBeenCalled();
+        expect(s.modal.updateProgress).toHaveBeenCalledTimes(2);
+    });
+    it('asks for and saves nothing about a neighbor whose note has no text', async () => {
+        const s = setup();
+        getAllSceneData.mockResolvedValue([{ ...scenes[0], body: '  ' }, { ...scenes[1] }]);
+        provider.mockImplementation(async (...args: unknown[]) => {
+            (args[7] as (r: PulseUsageReport) => void)(report);
+            const points = [{ title: 'Echo', sign: '+', comment: 'Invented' }];
+            return { result: '{}', parsedAnalysis: { ...pulse, previousSceneAnalysis: points }, attribution: 'Opus', providerUsed: 'anthropic' };
+        });
+        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal);
+        const scene2Prompt = provider.mock.calls[1][2] as string;
+        expect(scene2Prompt).toContain('"previousSceneAnalysis": []');
+        expect(scene2Prompt).not.toContain('Previous scene');
+        expect(update.mock.calls[1][2].previousSceneAnalysis).toEqual([]);
+    });
+});
+describe('Local LLM answers that are not the JSON Pulse needs', () => {
+    it.each([
+        ['the AI client\'s message for a Local model', LOCAL_MALFORMED_JSON_MESSAGE],
+        ['the Pulse parser\'s schema error', 'JSON does not match the response schema: data/sceneGrade must be equal to one of the allowed values'],
+        ['the Pulse parser\'s JSON error', 'Invalid JSON: Unexpected token H']
+    ])('marks the scene for review on %s', (_name, message) => {
+        expect(isReviewableLocalOutputError(new Error(message))).toBe(true);
+    });
+    it('leaves a network failure alone', () => {
+        expect(isReviewableLocalOutputError(new Error('connect ECONNREFUSED 127.0.0.1:11434'))).toBe(false);
+    });
+});
+/** Scene numbers of the scenes a run sent to the AI. */
+const scenesRun = () => provider.mock.calls.map(call => call[5]);
 describe('resumed Pulse batch', () => {
     it('counts only newly executed calls, without importing a previous modal total', async () => {
         const s = setup();
-        s.plugin.settings._isResuming = true;
-        getAllSceneData.mockResolvedValue([{ ...scenes[0], frontmatter: { done: true } }, scenes[1]]);
-        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal);
+        updatedToday.add('1.md');
+        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal, true);
         expect(summarizePulseUsage(s.reports)).toMatchObject({ count: 1, costUSD: 0.05 });
+        expect(scenesRun()).toEqual(['2 Scene']);
+    });
+    it('reruns a scene that has Pulse from an earlier day when all scenes are resumed', async () => {
+        const s = setup();
+        getAllSceneData.mockResolvedValue([{ ...scenes[0], frontmatter: { done: true } }, scenes[1]]);
+        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal, true);
+        expect(scenesRun()).toEqual(['1 Scene', '2 Scene']);
+    });
+    it.each([true, false])('skips every scene that has Pulse in an unprocessed run (resumed: %s)', async resumed => {
+        const s = setup();
+        getAllSceneData.mockResolvedValue([{ ...scenes[0], frontmatter: { done: true } }, scenes[1]]);
+        await processWithModal(s.plugin, s.vault, 'unprocessed', s.typedModal, resumed);
+        expect(scenesRun()).toEqual(['2 Scene']);
+    });
+    it('skips the open scenes done today when an open-scenes run is resumed', async () => {
+        const s = setup();
+        updatedToday.add('1.md');
+        await processWithModal(s.plugin, s.vault, 'open', s.typedModal, true);
+        expect(scenesRun()).toEqual(['2 Scene']);
+    });
+    it('skips the scenes done today when an entire-subplot run is resumed', async () => {
+        const s = setup();
+        updatedToday.add('1.md');
+        await processEntireSubplotWithModalInternal(s.plugin, s.vault, 'Romance', s.typedModal, true);
+        expect(scenesRun()).toEqual(['2 Scene']);
+    });
+    it('runs every scene when an entire-subplot run starts fresh', async () => {
+        const s = setup();
+        updatedToday.add('1.md');
+        await processEntireSubplotWithModalInternal(s.plugin, s.vault, 'Romance', s.typedModal);
+        expect(scenesRun()).toEqual(['1 Scene', '2 Scene']);
     });
 });

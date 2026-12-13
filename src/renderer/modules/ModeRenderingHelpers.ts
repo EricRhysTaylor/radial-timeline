@@ -109,24 +109,28 @@ export const MIN_TIMELINE_RINGS = 3;
 
 /**
  * How many placeholder rings pad the inside of the timeline, toward the hub.
+ * Narrative, Progress and Chronologue pad (Eric, 2026-12-12: "make sure all 4
+ * modes use the 2 dummy rings as needed"). Gossamer doesn't: its rings are only
+ * a plain background for the score traces, so the subplot count doesn't matter
+ * there (Eric, 2026-12-12: "undo that just for Gossamer"). Every mode keeps the
+ * zero state's three placeholders.
  *
- * `ringCount` is the number of real rings (`masterSubplotOrder.length`). In
- * Narrative the outer ring holds every scene in the main plot's slot, so the
- * count already includes it: a Main-Plot-only book is that one ring plus two
- * placeholders, as on the Community. Progress draws the same count with Main
- * Plot alone on the outer ring.
- *
- * Only the ring views (Narrative, Progress) are padded; Chronologue and
- * Gossamer keep their own stacks. A book with no rings at all is the zero
- * state, the same three placeholders in every mode, so the first scene lands
- * on the outer ring without the rings moving.
+ * `sceneRingCount` is the number of scene rings: `masterSubplotOrder` without
+ * Chronologue's Backdrop and MicroBackdrop bands, which are thin fixed-width
+ * strips, not rings of scenes. The outer ring (all scenes in Narrative,
+ * Chronologue and Gossamer; Main Plot alone in Progress) sits in the main
+ * plot's slot, so the count already includes it: a Main-Plot-only book is that
+ * one ring plus two placeholders, as on the Community. A book with no rings is
+ * the zero state, three placeholders, so the first scene lands on the outer
+ * ring without the rings moving.
  */
-const PADDED_RING_VIEWS: readonly string[] = [TimelineMode.NARRATIVE, TimelineMode.PROGRESS];
-
-export function placeholderRingCount(mode: string, ringCount: number): number {
-    const padded = ringCount === 0 || PADDED_RING_VIEWS.includes(mode);
-    return padded ? Math.max(0, MIN_TIMELINE_RINGS - ringCount) : 0;
+export function placeholderRingCount(mode: string, sceneRingCount: number): number {
+    if (mode === TimelineMode.GOSSAMER && sceneRingCount > 0) return 0;
+    return Math.max(0, MIN_TIMELINE_RINGS - sceneRingCount);
 }
+
+/** Chronologue's backdrop bands: entries in `masterSubplotOrder` that hold no scenes. */
+export const BACKDROP_BAND_NAMES: readonly string[] = ['Backdrop', 'MicroBackdrop'];
 
 /**
  * Check if subplot rings align each scene to its outer-ring angle (Sequence)

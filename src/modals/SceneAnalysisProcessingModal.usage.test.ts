@@ -38,7 +38,7 @@ const known: PulseUsageReport = {
 };
 function setup(subplot?: string, task: 'pulse' | 'synopsis' = 'pulse') {
     const plugin = { settings: {} } as unknown as RadialTimelinePlugin;
-    const modal = new SceneAnalysisProcessingModal({} as App, plugin, async () => 2, vi.fn(), undefined, subplot, false, task);
+    const modal = new SceneAnalysisProcessingModal({} as App, plugin, async () => 2, vi.fn(), false, subplot, false, task);
     const root = new Element();
     const prompt = root.createEl('details', { text: 'AI prompt' });
     const promptPre = prompt.createEl('pre', { text: 'Final prompt' });
@@ -81,6 +81,61 @@ describe.each([undefined, 'Romance'])('Pulse completion usage renderer (subplot=
         const next = setup(subplot);
         next.render();
         expect(next.root.querySelectorAll('.ert-pulse-usage')).toHaveLength(0);
+    });
+});
+describe('Pulse completion note about logs', () => {
+    function finished(state: { logs: number; stopped: boolean }) {
+        const plugin = { settings: { logApiInteractions: true } } as unknown as RadialTimelinePlugin;
+        const modal = new SceneAnalysisProcessingModal({} as App, plugin, async () => 1, vi.fn());
+        const controller = new AbortController();
+        if (state.stopped) controller.abort();
+        const inner = modal as unknown as { logAttempts: number; abortController: AbortController; getLogNoteText(): string | null };
+        inner.logAttempts = state.logs;
+        inner.abortController = controller;
+        return inner.getLogNoteText();
+    }
+    it('says nothing when the run was stopped on its only request', () => {
+        expect(finished({ logs: 0, stopped: true })).toBeNull();
+    });
+    it('says no request went out when none did', () => {
+        expect(finished({ logs: 0, stopped: false })).toContain('no AI request reached the server');
+    });
+    it('names the log folder when a stopped run saved logs', () => {
+        expect(finished({ logs: 1, stopped: true })).toContain('Logs saved to');
+    });
+});
+describe('Resume after a stopped run started from the mode choice', () => {
+    /** A window whose run was started with `mode`, with its views stubbed out. */
+    function stoppedRun(mode: 'unprocessed' | 'synopsis-missing', task: 'pulse' | 'synopsis') {
+        const run = vi.fn(async () => undefined);
+        const plugin = {
+            settings: { synopsisTargetWords: 150, synopsisWeakThreshold: 60 },
+            showBeatsStatusBar: vi.fn(), hideBeatsStatusBar: vi.fn()
+        } as unknown as RadialTimelinePlugin;
+        const modal = new SceneAnalysisProcessingModal({} as App, plugin, async () => 2, run, true, undefined, false, task);
+        const inner = modal as unknown as {
+            selectedMode: string; showProgressView(): void; showCompletionSummary(): void;
+            startProcessing(isResuming?: boolean): Promise<void>;
+        };
+        inner.selectedMode = mode;
+        inner.showProgressView = vi.fn();
+        inner.showCompletionSummary = vi.fn();
+        return { run, resume: () => inner.startProcessing(true), start: () => inner.startProcessing() };
+    }
+    it('reruns the stopped run\'s own mode, as a resume', async () => {
+        const { run, resume } = stoppedRun('unprocessed', 'pulse');
+        await resume();
+        expect(run).toHaveBeenCalledWith('unprocessed', undefined, undefined, true);
+    });
+    it('keeps a Summary run\'s word settings', async () => {
+        const { run, resume } = stoppedRun('synopsis-missing', 'synopsis');
+        await resume();
+        expect(run).toHaveBeenCalledWith('synopsis-missing', 60, 150, true);
+    });
+    it('a run started with Start processing is not a resume', async () => {
+        const { run, start } = stoppedRun('unprocessed', 'pulse');
+        await start();
+        expect(run).toHaveBeenCalledWith('unprocessed', undefined, undefined, false);
     });
 });
 it('does not add Pulse usage chrome to Summary refresh', () => {

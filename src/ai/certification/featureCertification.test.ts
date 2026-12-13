@@ -87,8 +87,10 @@ import { getAllSceneData } from '../../sceneAnalysis/data';
 import { buildTripletsByIndex } from '../../sceneAnalysis/TripletBuilder';
 import { getActiveContextPrompt } from '../../sceneAnalysis/Processor';
 import { parsePulseAnalysisResponse } from '../../sceneAnalysis/responseParsing';
-import { buildSceneAnalysisPrompt, getSceneAnalysisJsonSchema, getSceneAnalysisSystemPrompt } from '../prompts/sceneAnalysis';
-import { readSceneId, resolveSceneReferenceId } from '../../utils/sceneIds';
+import { formatPulseLines } from '../../sceneAnalysis/pulseLines';
+import { buildPulseRunRequest } from '../../sceneAnalysis/aiProvider';
+import { buildSceneAnalysisPrompt } from '../prompts/sceneAnalysis';
+import { readSceneId } from '../../utils/sceneIds';
 import { asBeatFrontmatter, readBeatPurpose } from '../../utils/frontmatter';
 import { buildGossamerEvidenceDocument } from '../../gossamer/evidence/buildGossamerEvidence';
 import { buildUnifiedBeatAnalysisCacheParts, getUnifiedBeatAnalysisJsonSchema, type UnifiedBeatInfo } from '../prompts/unifiedBeatAnalysis';
@@ -204,7 +206,6 @@ function createPlugin(app: ReturnType<typeof createInMemoryApp>) {
             aiPricingCacheJson: null,
             aiProviderSnapshotCacheJson: null
         },
-        lastAnalysisError: '',
         saveSettings: vi.fn(async () => undefined),
         getActiveBookTitle: () => BOOK_FOLDER
     } as never;
@@ -281,46 +282,29 @@ async function certifyPulse(plugin: never, app: ReturnType<typeof createInMemory
     const contextPrompt = getActiveContextPrompt(plugin);
     const cases: FeatureCase[] = [];
     for (const triplet of triplets) {
-        const ref = (scene: typeof triplet.current | null) => scene
-            ? resolveSceneReferenceId(readSceneId(scene.frontmatter), scene.file.path)
-            : undefined;
-        const num = (scene: typeof triplet.current | null) => scene ? String(scene.sceneNumber ?? 'N/A') : 'N/A';
         cases.push(await timed(`pulse:${triplet.current.file.basename}`, 'pulse', async () => {
-            const userPrompt = buildSceneAnalysisPrompt(
-                triplet.prev?.body ?? null,
-                triplet.current.body,
-                triplet.next?.body ?? null,
-                num(triplet.prev),
-                num(triplet.current),
-                num(triplet.next),
-                contextPrompt,
-                { prevRefId: ref(triplet.prev), currentRefId: ref(triplet.current)!, nextRefId: ref(triplet.next) }
-            );
-            const run = await client.run({
-                feature: 'PulseAnalysis',
-                task: 'ScenePulseTriplet',
-                requiredCapabilities: ['jsonStrict', 'reasoningStrong'],
-                featureModeInstructions: getSceneAnalysisSystemPrompt(),
-                userInput: userPrompt,
-                returnType: 'json',
-                responseSchema: getSceneAnalysisJsonSchema(),
-                ...pinned(),
-                overrides: { temperature: 0.1, maxOutputMode: 'high', reasoningDepth: 'deep', jsonStrict: true }
-            });
+            // The plugin's own prompt, request and parser, so this certifies what a Pulse run sends.
+            const userPrompt = buildSceneAnalysisPrompt(triplet, contextPrompt);
+            const run = await client.run({ ...buildPulseRunRequest(userPrompt), ...pinned() });
             const usage = extractTokenUsage(run.provider, run.responseData);
             const refusal = refusalOf(run);
+            const costUSD = costOf(usage, run.validation?.providerCacheStatus);
             if (run.aiStatus !== 'success' || !run.content) {
-                return { passed: false, summary: `Run ${run.aiStatus}`, refusal, error: run.error, usage, costUSD: costOf(usage, run.validation?.providerCacheStatus) };
+                return { passed: false, summary: `Run ${run.aiStatus}`, refusal, error: run.error, usage, costUSD };
             }
-            const parsed = parsePulseAnalysisResponse(run.content, plugin);
-            const lastError = (plugin as unknown as { lastAnalysisError: string }).lastAnalysisError;
-            return {
-                passed: parsed !== null,
-                summary: parsed ? 'Parsed and validated by the production Pulse parser.' : `Pulse parser rejected the response: ${lastError}`,
-                usage,
-                costUSD: costOf(usage, run.validation?.providerCacheStatus),
-                sample: parsed
-            };
+            try {
+                const pulse = parsePulseAnalysisResponse(run.content);
+                return {
+                    passed: true,
+                    summary: 'Parsed and validated by the production Pulse parser.',
+                    usage,
+                    costUSD,
+                    sample: formatPulseLines(pulse, triplet)
+                };
+            } catch (error) {
+                const reason = error instanceof Error ? error.message : String(error);
+                return { passed: false, summary: `Pulse parser rejected the response: ${reason}`, usage, costUSD };
+            }
         }));
     }
     return cases;

@@ -1,8 +1,8 @@
 import type { Vault, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
-
-export type ParsedSceneAnalysis = { 'previousSceneAnalysis': string; 'currentSceneAnalysis': string; 'nextSceneAnalysis': string };
+import { PULSE_UPDATE_KEYS, recordPulseUpdated } from './data';
+import type { PulseLines } from './types';
 
 export const PULSE_REVIEW_WARNING_FIELD = 'Pulse Review Warning';
 const PULSE_REVIEW_WARNING_KEYS = [
@@ -27,7 +27,7 @@ function clearPulseReviewWarning(fmObj: Record<string, unknown>): void {
 export async function updateSceneAnalysis(
   vault: Vault,
   file: TFile,
-  parsedAnalysis: ParsedSceneAnalysis,
+  lines: PulseLines,
   plugin: RadialTimelinePlugin,
   attribution: string | null,
   assertSourcesCurrent?: () => void
@@ -42,12 +42,7 @@ export async function updateSceneAnalysis(
       }
     });
 
-    const toArray = (block: string): string[] =>
-      block
-        .split('\n')
-        .map(s => s.replace(/^\s*-\s*/, '').trim())
-        .filter(Boolean);
-
+    const now = new Date();
     await plugin.app.fileManager.processFrontMatter(file, (fm) => {
       assertSourcesCurrent?.();
       const fmObj = fm as Record<string, unknown>;
@@ -57,45 +52,24 @@ export async function updateSceneAnalysis(
       clearPulseReviewWarning(fmObj);
 
       // Use single-field pattern: replace flag with timestamp (cleaner than two fields)
-      const now = new Date();
       const timestamp = now.toLocaleString(undefined, {
         year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
       } as Intl.DateTimeFormatOptions);
+      const stamp = `${timestamp}${attribution ? ` by ${attribution}` : ' by Unknown Model'}`;
 
       // Remove old separate "Pulse Last Updated" field if it exists (legacy cleanup)
       delete fmObj['Pulse Last Updated'];
 
-      const pulseKeys = [
-        'Pulse Update',
-        'PulseUpdate',
-        'pulseupdate',
-        'Beats Update',
-        'BeatsUpdate',
-        'beatsupdate',
-        'Review Update',
-        'ReviewUpdate',
-        'reviewupdate'
-      ];
-      let updatedFlag = false;
-      for (const key of pulseKeys) {
-        if (Object.prototype.hasOwnProperty.call(fmObj, key)) {
-          // Replace flag with timestamp string (interpreted as false by normalizeBooleanValue)
-          fmObj[key] = `${timestamp}${attribution ? ` by ${attribution}` : ' by Unknown Model'}`;
-          updatedFlag = true;
-          break; // Only update the first matching key
-        }
-      }
-      if (!updatedFlag) {
-        fmObj['Pulse Update'] = `${timestamp}${attribution ? ` by ${attribution}` : ' by Unknown Model'}`;
-      }
+      // Replace flag with timestamp string (interpreted as false by normalizeBooleanValue)
+      const flagKey = PULSE_UPDATE_KEYS.find(key => Object.prototype.hasOwnProperty.call(fmObj, key));
+      fmObj[flagKey ?? 'Pulse Update'] = stamp;
 
-      const b1 = parsedAnalysis['previousSceneAnalysis']?.trim();
-      const b2 = parsedAnalysis['currentSceneAnalysis']?.trim();
-      const b3 = parsedAnalysis['nextSceneAnalysis']?.trim();
-      if (b1) fmObj['previousSceneAnalysis'] = toArray(b1);
-      if (b2) fmObj['currentSceneAnalysis'] = toArray(b2);
-      if (b3) fmObj['nextSceneAnalysis'] = toArray(b3);
+      if (lines.previousSceneAnalysis.length) fmObj['previousSceneAnalysis'] = lines.previousSceneAnalysis;
+      if (lines.currentSceneAnalysis.length) fmObj['currentSceneAnalysis'] = lines.currentSceneAnalysis;
+      if (lines.nextSceneAnalysis.length) fmObj['nextSceneAnalysis'] = lines.nextSceneAnalysis;
     });
+    // The note's stamp is for the author; Resume reads this time instead.
+    recordPulseUpdated(plugin.settings, file.path, now);
     return true;
   } catch (e) {
     console.error('[updateSceneBeats] Error updating file:', e);

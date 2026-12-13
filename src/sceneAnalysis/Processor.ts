@@ -20,17 +20,18 @@ import {
     compareScenesByOrder,
     getSubplotNamesFromFM,
     hasBeenProcessedForBeats,
+    wasPulseUpdatedToday,
     hasProcessableContent,
     getPulseUpdateFlag
 } from './data';
 import { normalizeBooleanValue } from '../utils/sceneHelpers';
 import { buildSceneAnalysisPrompt } from '../ai/prompts/sceneAnalysis';
-import { callAiProvider } from './aiProvider';
-import type { ParsedSceneAnalysis, SceneData } from './types';
+import { callAiProvider, PulseRunStoppedError } from './aiProvider';
+import { formatPulseLines } from './pulseLines';
+import type { ScenePulse, SceneData } from './types';
 import { parseSceneTitle, decodeHtmlEntities } from '../utils/text';
 import { parseRuntimeField } from '../utils/runtimeEstimator';
 import { buildPulseTriplet } from '../ai/evidence/pulseTriplet';
-import { readSceneId, resolveSceneReferenceId } from '../utils/sceneIds';
 import { applySceneAnalysisSafeWrite, LOCAL_LLM_REVIEW_WARNING } from './safeWritePolicy';
 import { t } from '../i18n';
 
@@ -50,22 +51,7 @@ export interface SceneTriplet {
     next: SceneData | null;
 }
 
-function buildTripletSceneRefs(triplet: SceneTriplet): {
-    prevRefId?: string;
-    currentRefId: string;
-    nextRefId?: string;
-} {
-    const currentRefId = resolveSceneReferenceId(readSceneId(triplet.current.frontmatter), triplet.current.file.path);
-    const prevRefId = triplet.prev
-        ? resolveSceneReferenceId(readSceneId(triplet.prev.frontmatter), triplet.prev.file.path)
-        : undefined;
-    const nextRefId = triplet.next
-        ? resolveSceneReferenceId(readSceneId(triplet.next.frontmatter), triplet.next.file.path)
-        : undefined;
-    return { prevRefId, currentRefId, nextRefId };
-}
-
-/** Scene numbers of a triplet as the Pulse prompt and progress UI show them. */
+/** Scene numbers of a triplet as the progress UI and the log show them. */
 function tripletSceneNumbers(triplet: SceneTriplet): { prevNum: string; currentNum: string; nextNum: string } {
     return {
         prevNum: triplet.prev ? String(triplet.prev.sceneNumber ?? 'N/A') : 'N/A', // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
@@ -79,17 +65,17 @@ function tripletSceneNumbers(triplet: SceneTriplet): { prevNum: string; currentN
  * run order (manuscript, subplot, entire subplot).
  */
 export function buildTripletPrompt(plugin: RadialTimelinePlugin, triplet: SceneTriplet): string {
-    const { prevNum, currentNum, nextNum } = tripletSceneNumbers(triplet);
-    return buildSceneAnalysisPrompt(
-        triplet.prev ? triplet.prev.body : null,
-        triplet.current.body,
-        triplet.next ? triplet.next.body : null,
-        prevNum,
-        currentNum,
-        nextNum,
-        getActiveContextPrompt(plugin),
-        buildTripletSceneRefs(triplet)
-    );
+    return buildSceneAnalysisPrompt(pulseScenes(triplet), getActiveContextPrompt(plugin));
+}
+
+/**
+ * The scenes a Pulse is asked about and saved for. A neighbor whose note has
+ * no text gives the AI nothing to read, so it counts as absent: the prompt
+ * asks for no points on it and none are saved.
+ */
+export function pulseScenes(triplet: SceneTriplet): SceneTriplet {
+    const withText = (scene: SceneData | null) => (scene?.body.trim() ? scene : null);
+    return { prev: withText(triplet.prev), current: triplet.current, next: withText(triplet.next) };
 }
 
 /**
@@ -147,7 +133,8 @@ async function setLocalReviewWarningIfNeeded(
     await setSceneAnalysisReviewWarning(vault, scene.file, plugin, LOCAL_LLM_REVIEW_WARNING);
 }
 
-function isReviewableLocalOutputError(error: unknown): boolean {
+/** A Local LLM failure that is about the answer's shape, so the scene gets a Pulse Review Warning. */
+export function isReviewableLocalOutputError(error: unknown): boolean {
     const message = (error instanceof Error ? error.message : String(error)).toLowerCase();
     return [
         'json',
@@ -161,22 +148,11 @@ function isReviewableLocalOutputError(error: unknown): boolean {
     ].some(token => message.includes(token));
 }
 
-export function normalizeParsedAnalysisForTriplet(
-    parsedAnalysis: ParsedSceneAnalysis | null | undefined,
-    triplet: SceneTriplet
-): ParsedSceneAnalysis | null {
-    if (!parsedAnalysis) return null;
-    const normalized: ParsedSceneAnalysis = { ...parsedAnalysis };
-    if (!triplet.prev) normalized.previousSceneAnalysis = '';
-    if (!triplet.next) normalized.nextSceneAnalysis = '';
-    return normalized;
-}
-
 async function applyTripletAnalysisResult(input: {
     plugin: RadialTimelinePlugin;
     vault: Vault;
     triplet: SceneTriplet;
-    parsedAnalysis: ParsedSceneAnalysis | null;
+    parsedAnalysis: ScenePulse | null;
     provider: Provider | null | undefined;
     attribution: string | null;
 }): Promise<{ route: 'write' | 'warning' | 'skip'; success: boolean }> {
@@ -184,8 +160,8 @@ async function applyTripletAnalysisResult(input: {
     const result = await applySceneAnalysisSafeWrite({
         provider: input.provider,
         parsedAnalysis: input.parsedAnalysis,
-        writeAnalysis: (analysis) =>
-            updateSceneAnalysis(input.vault, input.triplet.current.file, analysis, input.plugin, input.attribution, assertSourcesCurrent),
+        writeAnalysis: (pulse) =>
+            updateSceneAnalysis(input.vault, input.triplet.current.file, formatPulseLines(pulse, pulseScenes(input.triplet)), input.plugin, input.attribution, assertSourcesCurrent),
         writeWarning: (warning) =>
             setSceneAnalysisReviewWarning(input.vault, input.triplet.current.file, input.plugin, warning)
     });
@@ -193,6 +169,16 @@ async function applyTripletAnalysisResult(input: {
         // Later triplets share this scene as a neighbor; our own analysis write
         // is an accepted new revision, not an author edit invalidating the batch.
         input.triplet.current.sourceRevision = sceneSourceRevision(await input.vault.read(input.triplet.current.file));
+    }
+    if (result.success && result.route === 'write') {
+        // Keeps the time this scene's Pulse was written, so a run that stops
+        // here can resume past it.
+        try {
+            await input.plugin.saveSettings();
+        } catch (error) {
+            // The note already has its Pulse: the scene succeeded. Only Resume loses this scene's time.
+            console.warn('Failed to persist Pulse timestamp settings:', error);
+        }
     }
     return result;
 }
@@ -205,14 +191,10 @@ export async function processWithModal(
     plugin: RadialTimelinePlugin,
     vault: Vault,
     mode: ProcessingMode,
-    modal: SceneAnalysisProcessingModal
+    modal: SceneAnalysisProcessingModal,
+    /** The window's Resume after a stop: skip what this day's run already wrote. */
+    isResuming = false
 ): Promise<void> {
-    const isResuming = plugin.settings._isResuming || false; // SAFE: _isResuming is an optional transient settings flag — absent means a normal (non-resume) run
-    if (isResuming) {
-        plugin.settings._isResuming = false;
-        await plugin.saveSettings();
-    }
-
     const allScenes = await getAllSceneData(plugin, vault);
     allScenes.sort(compareScenesByOrder);
     if (allScenes.length < 1) {
@@ -242,15 +224,14 @@ export async function processWithModal(
             shouldProcess = isFlagged;
         } else if (mode === 'open') {
             shouldProcess = plugin.openScenePaths.has(triplet.current.file.path)
-                && hasProcessableContent(triplet.current.frontmatter);
+                && hasProcessableContent(triplet.current.frontmatter)
+                && !(isResuming && wasPulseUpdatedToday(plugin.settings, triplet.current.file.path));
         } else if (mode === 'force-all') {
-            shouldProcess = isResuming
-                ? !hasBeenProcessedForBeats(triplet.current.frontmatter, { todayOnly: true })
-                : true;
+            // Resume: skip what this day's run already wrote.
+            shouldProcess = !(isResuming && wasPulseUpdatedToday(plugin.settings, triplet.current.file.path));
         } else if (mode === 'unprocessed') {
-            shouldProcess = isResuming
-                ? !hasBeenProcessedForBeats(triplet.current.frontmatter, { todayOnly: true })
-                : !hasBeenProcessedForBeats(triplet.current.frontmatter);
+            // Resumed or not, a scene that has Pulse is done.
+            shouldProcess = !hasBeenProcessedForBeats(triplet.current.frontmatter);
         }
 
         return { triplet, shouldProcess };
@@ -302,6 +283,7 @@ export async function processWithModal(
             modal.startSceneAnimation(tripletMetric.value, currentSceneIndex, totalToProcess, sceneNameForLog);
         }
         const startTime = performance.now();
+        let stopped = false;
 
         try {
             const aiResult = await runAi(userPrompt, null, 'processByManuscriptOrder', sceneNameForLog, {
@@ -320,7 +302,7 @@ export async function processWithModal(
             }
 
             if (aiResult.result) {
-                const parsedAnalysis = normalizeParsedAnalysisForTriplet(aiResult.parsedAnalysis, triplet);
+                const parsedAnalysis = aiResult.parsedAnalysis ?? null;
                 const safeWrite = await applyTripletAnalysisResult({
                     plugin,
                     vault,
@@ -334,7 +316,6 @@ export async function processWithModal(
                     processedCount++;
                     modal.updateProgress(processedCount, totalToProcess, triplet.current.file.basename);
                     markQueueStatus('success', parsedAnalysis?.sceneGrade);
-                    await plugin.saveSettings();
                 } else {
                     markQueueStatus('error');
                     if (safeWrite.route === 'warning') {
@@ -348,12 +329,18 @@ export async function processWithModal(
                 modal.addError(t('sceneAnalysis.pipeline.errors.aiProcessingFailed', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
             }
         } catch (sceneError) {
-            await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
-            markQueueStatus('error');
-            const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);
-            modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path, detail })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+            if (sceneError instanceof PulseRunStoppedError) {
+                // Stopped while with the AI: the scene is not done, and did not
+                // fail. The stop check at the top of the loop ends the run.
+                stopped = true;
+            } else {
+                await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
+                markQueueStatus('error');
+                const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);
+                modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path, detail })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+            }
         } finally {
-            modal.noteLogAttempt();
+            if (!stopped) modal.noteLogAttempt();
         }
     }
 
@@ -390,33 +377,21 @@ export async function processSubplotWithModal(
 
     const contextScenes = filtered.filter(scene => hasProcessableContent(scene.frontmatter));
     const triplets = buildTripletsByIndex(contextScenes, validScenes, (s) => s.file.path);
-    const isResuming = plugin.settings._isResuming || false; // SAFE: _isResuming is an optional transient settings flag — absent means a normal (non-resume) run
-    if (isResuming) {
-        plugin.settings._isResuming = false;
-        await plugin.saveSettings();
-    }
 
-    const subplotTasks = triplets.map(triplet => {
-        const alreadyProcessed = hasBeenProcessedForBeats(triplet.current.frontmatter, { todayOnly: true });
-        const shouldProcess = isResuming ? !alreadyProcessed : true;
-        return { triplet, shouldProcess };
-    });
-    const queueItems = subplotTasks
-        .filter(task => task.shouldProcess)
-        .map(task => buildQueueItem(task.triplet.current));
+    // Every flagged scene runs. A resumed run needs no check of its own: a
+    // finished scene's flag was replaced by its stamp, so it is no longer here.
+    const queueItems = triplets.map(triplet => buildQueueItem(triplet.current));
     if (modal && typeof modal.setProcessingQueue === 'function') {
         modal.setProcessingQueue(queueItems);
     }
     const total = queueItems.length;
     let processedCount = 0;
 
-    for (const { triplet, shouldProcess } of subplotTasks) {
+    for (const triplet of triplets) {
         if (modal.isAborted()) {
             await plugin.saveSettings();
             throw new Error(t('sceneAnalysis.pipeline.notices.abortedByUser'));
         }
-
-        if (!shouldProcess) continue;
 
         const sceneName = triplet.current.file.basename;
         const queueId = triplet.current.file.path;
@@ -447,6 +422,7 @@ export async function processSubplotWithModal(
             modal.startSceneAnimation(tripletMetric.value, currentSceneIndex, total, sceneNameForLog);
         }
         const startTime = performance.now();
+        let stopped = false;
 
         try {
             const aiResult = await runAi(userPrompt, subplotName, 'processBySubplotOrder', sceneNameForLog, {
@@ -465,7 +441,7 @@ export async function processSubplotWithModal(
             }
 
             if (aiResult.result) {
-                const parsedAnalysis = normalizeParsedAnalysisForTriplet(aiResult.parsedAnalysis, triplet);
+                const parsedAnalysis = aiResult.parsedAnalysis ?? null;
                 const safeWrite = await applyTripletAnalysisResult({
                     plugin,
                     vault,
@@ -492,12 +468,18 @@ export async function processSubplotWithModal(
                 modal.addError(t('sceneAnalysis.pipeline.errors.aiProcessingFailed', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
             }
         } catch (sceneError) {
-            await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
-            markQueueStatus('error');
-            const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);
-            modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path, detail })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+            if (sceneError instanceof PulseRunStoppedError) {
+                // Stopped while with the AI: the scene is not done, and did not
+                // fail. The stop check at the top of the loop ends the run.
+                stopped = true;
+            } else {
+                await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
+                markQueueStatus('error');
+                const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);
+                modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path, detail })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+            }
         } finally {
-            modal.noteLogAttempt();
+            if (!stopped) modal.noteLogAttempt();
         }
     }
 
@@ -509,7 +491,9 @@ export async function processEntireSubplotWithModalInternal(
     plugin: RadialTimelinePlugin,
     vault: Vault,
     subplotName: string,
-    modal: SceneAnalysisProcessingModal
+    modal: SceneAnalysisProcessingModal,
+    /** The modal's Resume: skip the scenes this day's run already wrote. */
+    isResuming = false
 ): Promise<void> {
     const allScenes = await getAllSceneData(plugin, vault);
     if (allScenes.length < 1) {
@@ -522,11 +506,6 @@ export async function processEntireSubplotWithModalInternal(
     }
 
     filtered.sort(compareScenesByOrder);
-    const isResuming = plugin.settings._isResuming || false; // SAFE: _isResuming is an optional transient settings flag — absent means a normal (non-resume) run
-    if (isResuming) {
-        plugin.settings._isResuming = false;
-        await plugin.saveSettings();
-    }
 
     // Only scenes with content take part, as in the manuscript and flagged
     // subplot modes: an empty scene is never a triplet's prev/next, and is
@@ -535,11 +514,10 @@ export async function processEntireSubplotWithModalInternal(
     const contextScenes = filtered.filter(scene => hasProcessableContent(scene.frontmatter));
     const triplets = buildTripletsByIndex(contextScenes, contextScenes, (s) => s.file.path);
 
-    const subplotTasks = triplets.map(triplet => {
-        const alreadyProcessed = hasBeenProcessedForBeats(triplet.current.frontmatter, { todayOnly: true });
-        const shouldProcess = isResuming ? !alreadyProcessed : true;
-        return { triplet, shouldProcess };
-    });
+    const subplotTasks = triplets.map(triplet => ({
+        triplet,
+        shouldProcess: !(isResuming && wasPulseUpdatedToday(plugin.settings, triplet.current.file.path))
+    }));
     const queueItems = subplotTasks
         .filter(task => task.shouldProcess)
         .map(task => buildQueueItem(task.triplet.current));
@@ -586,6 +564,7 @@ export async function processEntireSubplotWithModalInternal(
             modal.startSceneAnimation(tripletMetric.value, currentSceneIndex, total, sceneNameForLog);
         }
         const startTime = performance.now();
+        let stopped = false;
 
         try {
             const aiResult = await runAi(userPrompt, subplotName, 'processEntireSubplot', sceneNameForLog, {
@@ -604,7 +583,7 @@ export async function processEntireSubplotWithModalInternal(
             }
 
             if (aiResult.result) {
-                const parsedAnalysis = normalizeParsedAnalysisForTriplet(aiResult.parsedAnalysis, triplet);
+                const parsedAnalysis = aiResult.parsedAnalysis ?? null;
                 const safeWrite = await applyTripletAnalysisResult({
                     plugin,
                     vault,
@@ -631,12 +610,18 @@ export async function processEntireSubplotWithModalInternal(
                 modal.addError(t('sceneAnalysis.pipeline.errors.aiProcessingFailed', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
             }
         } catch (sceneError) {
-            await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
-            markQueueStatus('error');
-            const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);
-            modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path, detail })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+            if (sceneError instanceof PulseRunStoppedError) {
+                // Stopped while with the AI: the scene is not done, and did not
+                // fail. The stop check at the top of the loop ends the run.
+                stopped = true;
+            } else {
+                await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
+                markQueueStatus('error');
+                const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);
+                modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path, detail })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+            }
         } finally {
-            modal.noteLogAttempt();
+            if (!stopped) modal.noteLogAttempt();
         }
     }
 

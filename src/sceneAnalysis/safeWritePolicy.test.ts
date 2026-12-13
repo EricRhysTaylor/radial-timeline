@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applySceneAnalysisSafeWrite, LOCAL_LLM_REVIEW_WARNING } from './safeWritePolicy';
-import type { ParsedSceneAnalysis } from './types';
+import type { ScenePulse } from './types';
 
-const parsedAnalysis: ParsedSceneAnalysis = {
-    previousSceneAnalysis: '',
-    currentSceneAnalysis: '- 12 A / Valid',
-    nextSceneAnalysis: '',
-    sceneGrade: 'A'
+const parsedAnalysis: ScenePulse = {
+    previousSceneAnalysis: [],
+    currentSceneAnalysis: [{ title: 'Stakes', sign: '+', comment: 'Valid' }],
+    nextSceneAnalysis: [],
+    sceneGrade: 'A',
+    improvement: 'Keep the ending'
 };
 
 describe('scene analysis safe write policy', () => {

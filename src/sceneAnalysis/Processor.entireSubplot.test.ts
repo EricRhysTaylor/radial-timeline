@@ -6,13 +6,16 @@ import type { SceneData } from './types';
 import { processEntireSubplotWithModalInternal, processSubplotWithModal } from './Processor';
 
 const { getAllSceneData, provider } = vi.hoisted(() => ({ getAllSceneData: vi.fn(), provider: vi.fn() }));
-vi.mock('./aiProvider', () => ({ callAiProvider: provider }));
+vi.mock('./aiProvider', () => ({ callAiProvider: provider, PulseRunStoppedError: class extends Error {} }));
 vi.mock('./FileUpdater', () => ({ updateSceneAnalysis: vi.fn(async () => true), setSceneAnalysisReviewWarning: vi.fn() }));
 vi.mock('./data', () => ({
     getAllSceneData,
+    assertSceneSourcesUnchanged: vi.fn(async () => () => undefined),
+    sceneSourceRevision: vi.fn(() => 'fixture-revision'),
     compareScenesByOrder: (a: SceneData, b: SceneData) => a.sceneNumber! - b.sceneNumber!,
     getSubplotNamesFromFM: () => ['Romance'],
     hasBeenProcessedForBeats: () => false,
+    wasPulseUpdatedToday: () => false,
     hasProcessableContent: (fm: Record<string, unknown>) => fm.empty !== true,
     getPulseUpdateFlag: () => true
 }));
@@ -35,7 +38,7 @@ function setup() {
         setProcessingQueue: vi.fn(), updateProgress: vi.fn(), setTripletInfo: vi.fn()
     };
     const plugin = { settings: {}, saveSettings: vi.fn(), refreshTimelineIfNeeded: vi.fn() } as unknown as RadialTimelinePlugin;
-    return { modal, typedModal: modal as unknown as SceneAnalysisProcessingModal, plugin, vault: {} as Vault };
+    return { modal, typedModal: modal as unknown as SceneAnalysisProcessingModal, plugin, vault: { read: async () => 'Scene prose' } as unknown as Vault };
 }
 
 /** [prev, current, next] scene numbers as each Pulse call showed them. */
@@ -47,7 +50,7 @@ beforeEach(() => {
     getAllSceneData.mockResolvedValue(scenes.map(scene => ({ ...scene })));
     provider.mockResolvedValue({
         result: '{}',
-        parsedAnalysis: { previousSceneAnalysis: '', currentSceneAnalysis: '1 A', nextSceneAnalysis: '' },
+        parsedAnalysis: { previousSceneAnalysis: [], currentSceneAnalysis: [], nextSceneAnalysis: [], sceneGrade: 'A', improvement: 'Keep' },
         attribution: 'Opus',
         providerUsed: 'anthropic'
     });
@@ -65,6 +68,9 @@ describe('entire-subplot Pulse neighbors', () => {
             ['1', '3', 'N/A']
         ]);
         expect(provider).toHaveBeenCalledTimes(2);
+        // Each scene's Pulse reaches the save step, with no error on the way.
+        expect(s.modal.addError).not.toHaveBeenCalled();
+        expect(s.modal.updateProgress).toHaveBeenCalledTimes(2);
 
         const flagged = setup();
         await processSubplotWithModal(flagged.plugin, flagged.vault, 'Romance', flagged.typedModal);

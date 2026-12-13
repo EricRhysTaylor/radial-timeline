@@ -35,10 +35,13 @@ function rings(mode: string, scenes: TimelineItem[]) {
     return { real: values.masterSubplotOrder.length, placeholders: values.placeholderRings.length, values };
 }
 
+const ALL_MODES = ['narrative', 'progress', 'chronologue', 'gossamer'];
+const PADDED_MODES = ['narrative', 'progress', 'chronologue'];
+
 describe('placeholderRingCount', () => {
-    it('pads the ring views to three, and never pads a view that already has three', () => {
-        for (const mode of ['narrative', 'progress']) {
-            expect(placeholderRingCount(mode, 0)).toBe(3);
+    it('pads to three scene rings, and never pads a stack that already has three', () => {
+        for (const mode of PADDED_MODES) {
+            expect(placeholderRingCount(mode, 0)).toBe(MIN_TIMELINE_RINGS);
             expect(placeholderRingCount(mode, 1)).toBe(2);
             expect(placeholderRingCount(mode, 2)).toBe(1);
             expect(placeholderRingCount(mode, 3)).toBe(0);
@@ -46,43 +49,56 @@ describe('placeholderRingCount', () => {
         }
     });
 
-    it('leaves Chronologue and Gossamer stacks as they are, except the zero state', () => {
-        for (const mode of ['chronologue', 'gossamer']) {
-            expect(placeholderRingCount(mode, 0)).toBe(MIN_TIMELINE_RINGS);
-            expect(placeholderRingCount(mode, 1)).toBe(0);
-            expect(placeholderRingCount(mode, 2)).toBe(0);
-        }
+    it('never pads Gossamer, whose rings are only a background for the traces, except the zero state', () => {
+        expect(placeholderRingCount('gossamer', 0)).toBe(MIN_TIMELINE_RINGS);
+        expect(placeholderRingCount('gossamer', 1)).toBe(0);
+        expect(placeholderRingCount('gossamer', 2)).toBe(0);
     });
 });
 
-describe('the timeline ring stack', () => {
+describe('the timeline ring stack, in all four modes', () => {
     it('0 scenes: three placeholders in every mode', () => {
-        for (const mode of ['narrative', 'progress', 'chronologue', 'gossamer']) {
+        for (const mode of ALL_MODES) {
             const { real, placeholders } = rings(mode, []);
             expect({ mode, real, placeholders }).toEqual({ mode, real: 0, placeholders: 3 });
         }
     });
 
-    it('Main Plot only: one real ring (the outer ring) plus two placeholders', () => {
-        for (const mode of ['narrative', 'progress']) {
-            expect(rings(mode, book(['Main Plot', 'Main Plot']))).toMatchObject({ real: 1, placeholders: 2 });
+    it('Main Plot only: one real ring (the outer ring) plus two placeholders, except Gossamer', () => {
+        for (const mode of PADDED_MODES) {
+            const { real, placeholders } = rings(mode, book(['Main Plot', 'Main Plot']));
+            expect({ mode, real, placeholders }).toEqual({ mode, real: 1, placeholders: 2 });
         }
-        // Gossamer and Chronologue keep the single ring they always drew.
         expect(rings('gossamer', book(['Main Plot']))).toMatchObject({ real: 1, placeholders: 0 });
-        expect(rings('chronologue', book(['Main Plot']))).toMatchObject({ real: 1, placeholders: 0 });
     });
 
-    it('two subplots: Narrative and Progress draw two rings, so one placeholder', () => {
-        // Narrative's outer ring holds every scene in Main Plot's slot; Progress
-        // holds Main Plot alone there. Either way two rings, plus one placeholder.
-        for (const mode of ['narrative', 'progress']) {
-            expect(rings(mode, book(['Main Plot', 'Thread']))).toMatchObject({ real: 2, placeholders: 1 });
+    it('two subplots: two rings plus one placeholder, except Gossamer', () => {
+        // The outer ring sits in Main Plot's slot: every scene in Narrative
+        // and Chronologue, Main Plot alone in Progress.
+        for (const mode of PADDED_MODES) {
+            const { real, placeholders } = rings(mode, book(['Main Plot', 'Thread']));
+            expect({ mode, real, placeholders }).toEqual({ mode, real: 2, placeholders: 1 });
         }
         expect(rings('gossamer', book(['Main Plot', 'Thread']))).toMatchObject({ real: 2, placeholders: 0 });
     });
 
+    it('Chronologue backdrop bands do not count as rings', () => {
+        const backdrop: TimelineItem = {
+            title: 'Storm season', path: 'Book/Backdrop.md', date: '2024-01-01', itemType: 'Backdrop',
+            when: new Date('2024-01-01T00:00:00Z'), End: '2024-02-01'
+        } as TimelineItem;
+        const scenes = [
+            { ...scene(1, 'Main Plot'), when: new Date('2024-01-05T00:00:00Z') },
+            { ...scene(2, 'Main Plot'), when: new Date('2024-01-20T00:00:00Z') },
+            backdrop
+        ];
+        const { values, placeholders } = rings('chronologue', scenes);
+        expect(values.masterSubplotOrder).toContain('Backdrop');
+        expect(placeholders).toBe(2);
+    });
+
     it('four subplots: no placeholders', () => {
-        for (const mode of ['narrative', 'progress', 'chronologue', 'gossamer']) {
+        for (const mode of ALL_MODES) {
             expect(rings(mode, book(['Main Plot', 'A', 'B', 'C']))).toMatchObject({ real: 4, placeholders: 0 });
         }
     });

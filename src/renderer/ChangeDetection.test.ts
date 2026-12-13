@@ -11,6 +11,7 @@ function makeSnapshot(overrides: Partial<TimelineSnapshot> = {}): TimelineSnapsh
     sceneCount: 1,
     sceneHash: 'scene-hash',
     sceneVisualHash: 'scene-visual-hash',
+    pulseContextHash: 'pulse-context-hash',
     openFilePaths: new Set(),
     searchActive: false,
     searchTerm: '',

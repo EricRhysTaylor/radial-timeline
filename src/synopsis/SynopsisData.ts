@@ -55,7 +55,10 @@ export function selectSavedPulseBlocks(
 // A grade belongs only to the headline of the current scene. Neighbor
 // findings can start with a number and a title, but never take that grade.
 export function pulseFinding(line: string, grade?: PulseGrade) {
-  const divider = line.indexOf(' / ');
+  // The writer permits slashes inside titles and comments. On a signed
+  // finding the separator is the slash immediately after the sign.
+  const signed = !grade && /(?:^|\s)[+?−-](?= \/ )/u.exec(line);
+  const divider = signed ? signed.index + signed[0].length : line.indexOf(' / ');
   const head = (divider < 0 ? line : line.slice(0, divider)).trim();
   const comment = divider < 0 ? '' : line.slice(divider + 3);
   const graded = grade && head.match(/^-?\s*(?:(\d+(?:\.\d+)?)\s+)?([ABC])$/i);

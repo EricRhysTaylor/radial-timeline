@@ -109,8 +109,11 @@ export const MIN_TIMELINE_RINGS = 3;
 
 /**
  * How many placeholder rings pad the inside of the timeline, toward the hub.
- * The same rule in all four modes (Eric, 2026-12-12: "make sure all 4 modes
- * use the 2 dummy rings as needed").
+ * Narrative, Progress and Chronologue pad (Eric, 2026-12-12: "make sure all 4
+ * modes use the 2 dummy rings as needed"). Gossamer doesn't: its rings are only
+ * a plain background for the score traces, so the subplot count doesn't matter
+ * there (Eric, 2026-12-12: "undo that just for Gossamer"). Every mode keeps the
+ * zero state's three placeholders.
  *
  * `sceneRingCount` is the number of scene rings: `masterSubplotOrder` without
  * Chronologue's Backdrop and MicroBackdrop bands, which are thin fixed-width
@@ -121,7 +124,8 @@ export const MIN_TIMELINE_RINGS = 3;
  * the zero state, three placeholders, so the first scene lands on the outer
  * ring without the rings moving.
  */
-export function placeholderRingCount(sceneRingCount: number): number {
+export function placeholderRingCount(mode: string, sceneRingCount: number): number {
+    if (mode === TimelineMode.GOSSAMER && sceneRingCount > 0) return 0;
     return Math.max(0, MIN_TIMELINE_RINGS - sceneRingCount);
 }
 

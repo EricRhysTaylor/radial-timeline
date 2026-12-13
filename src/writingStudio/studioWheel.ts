@@ -32,6 +32,7 @@ import { SVG_NS } from '../inquiry/minimap/svgUtils';
 import { compareSubplotOrder } from '../renderer/utils/Precompute';
 import { placeholderRingCount } from '../renderer/modules/ModeRenderingHelpers';
 import { placeholderRingGeometry } from '../renderer/components/PlaceholderRings';
+import { TimelineMode } from '../modes/ModeDefinition';
 import type { StudioBook } from './studioModel';
 
 const VIEW_R = 100;
@@ -67,7 +68,7 @@ export function wheelSubplotOrder(book: StudioBook): string[] {
 
 /** Empty rings inside the subplot rings, so the wheel has the timeline's minimum of three rings. */
 export function wheelPaddingRings(book: StudioBook): number {
-    return placeholderRingCount(wheelSubplotOrder(book).length);
+    return placeholderRingCount(TimelineMode.NARRATIVE, wheelSubplotOrder(book).length);
 }
 
 /** Each scene's angular span, acts sharing the circle equally and scenes their act equally. */

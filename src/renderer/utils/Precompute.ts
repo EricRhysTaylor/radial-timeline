@@ -324,7 +324,7 @@ export function computeCacheableValues(
     // Chronologue's backdrop bands hold no scenes, so they don't count toward
     // the three-ring minimum.
     const sceneRingCount = masterSubplotOrder.filter(name => !BACKDROP_BAND_NAMES.includes(name)).length;
-    const placeholderCount = placeholderRingCount(sceneRingCount);
+    const placeholderCount = placeholderRingCount(currentMode, sceneRingCount);
     const ringGeo = computeRingGeometry({
         size: SVG_SIZE,
         innerRadius: INNER_RADIUS,

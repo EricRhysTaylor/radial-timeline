@@ -36,14 +36,23 @@ function rings(mode: string, scenes: TimelineItem[]) {
 }
 
 const ALL_MODES = ['narrative', 'progress', 'chronologue', 'gossamer'];
+const PADDED_MODES = ['narrative', 'progress', 'chronologue'];
 
 describe('placeholderRingCount', () => {
     it('pads to three scene rings, and never pads a stack that already has three', () => {
-        expect(placeholderRingCount(0)).toBe(MIN_TIMELINE_RINGS);
-        expect(placeholderRingCount(1)).toBe(2);
-        expect(placeholderRingCount(2)).toBe(1);
-        expect(placeholderRingCount(3)).toBe(0);
-        expect(placeholderRingCount(4)).toBe(0);
+        for (const mode of PADDED_MODES) {
+            expect(placeholderRingCount(mode, 0)).toBe(MIN_TIMELINE_RINGS);
+            expect(placeholderRingCount(mode, 1)).toBe(2);
+            expect(placeholderRingCount(mode, 2)).toBe(1);
+            expect(placeholderRingCount(mode, 3)).toBe(0);
+            expect(placeholderRingCount(mode, 4)).toBe(0);
+        }
+    });
+
+    it('never pads Gossamer, whose rings are only a background for the traces, except the zero state', () => {
+        expect(placeholderRingCount('gossamer', 0)).toBe(MIN_TIMELINE_RINGS);
+        expect(placeholderRingCount('gossamer', 1)).toBe(0);
+        expect(placeholderRingCount('gossamer', 2)).toBe(0);
     });
 });
 
@@ -55,20 +64,22 @@ describe('the timeline ring stack, in all four modes', () => {
         }
     });
 
-    it('Main Plot only: one real ring (the outer ring) plus two placeholders', () => {
-        for (const mode of ALL_MODES) {
+    it('Main Plot only: one real ring (the outer ring) plus two placeholders, except Gossamer', () => {
+        for (const mode of PADDED_MODES) {
             const { real, placeholders } = rings(mode, book(['Main Plot', 'Main Plot']));
             expect({ mode, real, placeholders }).toEqual({ mode, real: 1, placeholders: 2 });
         }
+        expect(rings('gossamer', book(['Main Plot']))).toMatchObject({ real: 1, placeholders: 0 });
     });
 
-    it('two subplots: two rings plus one placeholder', () => {
-        // The outer ring sits in Main Plot's slot: every scene in Narrative,
-        // Chronologue and Gossamer, Main Plot alone in Progress.
-        for (const mode of ALL_MODES) {
+    it('two subplots: two rings plus one placeholder, except Gossamer', () => {
+        // The outer ring sits in Main Plot's slot: every scene in Narrative
+        // and Chronologue, Main Plot alone in Progress.
+        for (const mode of PADDED_MODES) {
             const { real, placeholders } = rings(mode, book(['Main Plot', 'Thread']));
             expect({ mode, real, placeholders }).toEqual({ mode, real: 2, placeholders: 1 });
         }
+        expect(rings('gossamer', book(['Main Plot', 'Thread']))).toMatchObject({ real: 2, placeholders: 0 });
     });
 
     it('Chronologue backdrop bands do not count as rings', () => {

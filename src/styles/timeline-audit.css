@@ -6,12 +6,6 @@
  * footer that stays at the bottom while the list scrolls.
  */
 
-.ert-ui.ert-timeline-audit-modal-shell.modal {
-    width: 860px;
-    max-width: 96vw;
-    max-height: 92vh;
-}
-
 .ert-timeline-audit-modal {
     display: flex;
     flex-direction: column;
@@ -349,27 +343,10 @@
     font-weight: var(--font-medium);
 }
 
-/*
- * Note and buttons stay at the bottom of the dialog while the list scrolls.
- * The footer spans the container's side and bottom padding (the --ert-audit-*
- * values mirror `.ert-ui .ert-modal-container`), so no list shows around it.
- * The selector outranks `.ert-ui .ert-modal-container > *`, which sets
- * `position: relative` on every direct child. The top margin pushes the footer
- * to the bottom when the list is short.
- */
-.ert-ui .ert-timeline-audit-modal > .ert-timeline-audit-footer {
-    --ert-audit-footer-pad-x: var(--ert-pad-xl);
-    --ert-audit-footer-pad-bottom: var(--ert-pad-lg);
-    position: sticky;
-    bottom: calc(-1 * var(--ert-audit-footer-pad-bottom));
-    z-index: 2;
+.ert-timeline-audit-footer {
     display: flex;
     flex-direction: column;
     gap: var(--size-4-2);
-    margin: auto calc(-1 * var(--ert-audit-footer-pad-x)) calc(-1 * var(--ert-audit-footer-pad-bottom));
-    padding: var(--size-4-3) var(--ert-audit-footer-pad-x) var(--ert-audit-footer-pad-bottom);
-    border-top: 1px solid var(--background-modifier-border);
-    background: var(--background-primary);
 }
 
 @media (max-width: 640px) {

@@ -65,7 +65,7 @@ export class ZeroDraftModal extends ErtModal {
             }
             header.createDiv({ text: options.title, cls: 'ert-modal-title' });
             if (options.subtitle) {
-                header.createDiv({ text: options.subtitle, cls: 'ert-modal-subtitle' });
+                contentEl.createDiv({ text: options.subtitle, cls: 'ert-modal-subtitle' });
             }
 
             const actionsRow = contentEl.createDiv({ cls: 'ert-modal-actions' });

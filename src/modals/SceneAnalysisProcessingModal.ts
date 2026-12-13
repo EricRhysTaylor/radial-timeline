@@ -293,7 +293,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         const subtitleText = options?.subtitle ?? (this.taskType === 'synopsis'
             ? t('sceneAnalysis.processingModal.subtitleSynopsis')
             : t('sceneAnalysis.processingModal.scope'));
-        const subtitleEl = hero.createDiv({ cls: 'ert-modal-subtitle' });
+        const subtitleEl = parent.createDiv({ cls: 'ert-modal-subtitle' });
         subtitleEl.setText(subtitleText);
         if (options?.trackStatus) {
             this.heroStatusEl = subtitleEl;
@@ -303,7 +303,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         // Add meta pills only if provided (e.g., during progress view)
         const metaItems = options?.metaItems ?? [];
         if (metaItems.length > 0) {
-            const metaEl = hero.createDiv({ cls: 'ert-scene-analysis-meta' });
+            const metaEl = parent.createDiv({ cls: 'ert-scene-analysis-meta' });
             for (const item of metaItems) {
                 metaEl.createSpan({ text: item, cls: 'ert-scene-analysis-meta-item' });
             }

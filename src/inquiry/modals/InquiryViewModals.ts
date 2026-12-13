@@ -53,7 +53,7 @@ export class InquiryPurgeConfirmationModal extends Modal {
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.inquiryViewModals.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.inquiryViewModals.purgeTitle') });
-        header.createDiv({
+        contentEl.createDiv({
             cls: 'ert-modal-subtitle',
             text: t('ui.inquiryViewModals.purgeSubtitle')
         });
@@ -145,7 +145,7 @@ export class InquiryCancelRunModal extends Modal {
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.inquiryViewModals.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: this.text.title });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: this.text.subtitle });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: this.text.subtitle });
 
         if (this.estimateLabel.trim()) {
             contentEl.createDiv({
@@ -275,7 +275,7 @@ export class InquiryOmnibusModal extends Modal {
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         this.badgeEl = header.createSpan({ cls: 'ert-modal-badge' });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.inquiryViewModals.omnibusTitle') });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.inquiryViewModals.omnibusSubtitle') });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.inquiryViewModals.omnibusSubtitle') });
 
         this.configPanel = contentEl.createDiv({ cls: 'ert-omnibus-config-panel ert-stack' });
         this.renderConfigPanel();

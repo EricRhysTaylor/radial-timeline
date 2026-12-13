@@ -199,14 +199,14 @@ export class TimelineScaffoldModal extends Modal {
         aiPill.createSpan({ cls: ERT_CLASSES.BADGE_PILL_TEXT, text: t('timelineScaffoldModal.header.noAiPill') });
         header.createDiv({ cls: 'ert-modal-title', text: t('timelineScaffoldModal.header.title') });
         renderWithYamlTokens(
-            header.createDiv({ cls: 'ert-modal-subtitle' }),
+            contentEl.createDiv({ cls: 'ert-modal-subtitle' }),
             undatedCount > 0
                 ? t('timelineScaffoldModal.header.subtitleFill', { undated: tCount('scene', undatedCount) })
                 : t('timelineScaffoldModal.header.subtitleAllDated')
         );
         if (unreadableCount > 0) {
             renderWithYamlTokens(
-                header.createDiv({ cls: 'ert-modal-subtitle' }),
+                contentEl.createDiv({ cls: 'ert-modal-subtitle' }),
                 t('timelineScaffoldModal.header.subtitleUnreadable', { scenes: tCount('scene', unreadableCount) })
             );
         }

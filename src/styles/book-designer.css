@@ -13,6 +13,17 @@
     margin-top: var(--ert-gap-tight);
 }
 
+/* Separate workbench sections with a single rule instead of nested frames. */
+.ert-ui .ert-book-designer-modal .ert-card-stack > .ert-glass-card.ert-sub-card,
+.ert-ui .ert-manuscript-controls > .ert-panel {
+    border: 0;
+    border-top: 1px solid var(--background-modifier-border);
+    border-radius: 0;
+    padding: var(--ert-pad-md) 0;
+    box-shadow: none;
+    background: transparent;
+}
+
 /* Glass Card Base */
 .ert-manuscript-surface .ert-glass-card.ert-sub-card {
     box-shadow: none;

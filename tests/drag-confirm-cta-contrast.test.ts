@@ -55,11 +55,11 @@ describe('confirm dialog contrast in the subplot color', () => {
     const edge = share(scope, /--ert-confirm-edge: color-mix\(in srgb, var\(--ert-confirm-accent[^)]*\)\) (\d+)%, var\(--text-normal\)\)/);
     const tint = share(cta, /background-color: color-mix\(in srgb, var\(--ert-confirm-accent[^)]*\)\) (\d+)%, var\(--background-primary\)\)/);
     const badgeTint = share(badge, /background: color-mix\(in srgb, var\(--ert-confirm-accent[^)]*\)\) (\d+)%, var\(--background-secondary\)\)/);
-    const titleEnd = share(title, /color-mix\(in srgb, var\(--ert-confirm-ink\) (\d+)%, var\(--text-normal\)\)/);
 
     it('draws text in the ink, marks in the edge, and keeps the button tint on hover', () => {
         expect(badge).toContain('color: var(--ert-confirm-ink)');
-        expect(title).toContain('var(--ert-confirm-ink),');
+        expect(title).toContain('color: var(--ert-confirm-ink)');
+        expect(title).not.toContain('gradient');
         expect(cta).toContain('color: var(--text-normal)');
         expect(cta).toContain('border: 1px solid var(--ert-confirm-edge)');
         expect(hover).not.toContain('background');
@@ -79,9 +79,8 @@ describe('confirm dialog contrast in the subplot color', () => {
             // Button label on its tint; button edge and icons on the dialog.
             expect(contrast(text, mix(accent, primary, tint))).toBeGreaterThanOrEqual(4.5);
             expect(contrast(mix(accent, text, edge), primary)).toBeGreaterThanOrEqual(3);
-            // Title, both gradient stops, on the dialog; badge on its own tint.
+            // Solid title on the dialog; badge on its own tint.
             expect(contrast(inkColor, primary)).toBeGreaterThanOrEqual(4.5);
-            expect(contrast(mix(inkColor, text, titleEnd), primary)).toBeGreaterThanOrEqual(4.5);
             expect(contrast(inkColor, mix(accent, rgb(colors.secondary), badgeTint))).toBeGreaterThanOrEqual(4.5);
         });
     }

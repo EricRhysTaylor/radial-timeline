@@ -66,7 +66,7 @@ export class TimelineImageExportModal extends Modal {
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.timelineImageExportModal.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('commands.exportTimelineImage') });
-        header.createDiv({
+        contentEl.createDiv({
             cls: 'ert-modal-subtitle',
             text: t('ui.timelineImageExportModal.subtitle'),
         });

@@ -37,7 +37,7 @@ class ErtConfirmModal extends ErtModal {
         }
 
         header.createDiv({ cls: 'ert-modal-title', text: this.options.title });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: this.options.message });
+        this.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: this.options.message });
 
         const actions = this.mountActions();
 

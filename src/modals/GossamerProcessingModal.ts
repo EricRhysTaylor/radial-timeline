@@ -112,7 +112,7 @@ export class GossamerProcessingModal extends ErtModal {
 
         hero.createSpan({ text: badgeText, cls: 'ert-modal-badge' });
         hero.createDiv({ text: t('gossamer.processingModal.title', { signal: signalLabelLower }), cls: 'ert-modal-title' });
-        hero.createDiv({ text: subtitle, cls: 'ert-modal-subtitle' });
+        parent.createDiv({ text: subtitle, cls: 'ert-modal-subtitle' });
     }
 
     onClose(): void {

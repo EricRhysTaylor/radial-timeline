@@ -4619,9 +4619,10 @@
   display: none;
 }
 
-.ert-ui.ert-modal-shell.modal > .modal-close-button {
-  top: var(--ert-pad-cozy);
-  right: var(--ert-pad-sm);
+.ert-ui.ert-modal-shell.modal > :is(.modal-header-button, .modal-close-button) {
+  top: 24px;
+  translate: 0 -50%;
+  right: 10px;
   z-index: 3;
 }
 
@@ -4681,6 +4682,8 @@
   max-height: 88vh;
 }
 
+.ert-ui.ert-timeline-audit-modal-shell.modal,
+.ert-ui.ert-timeline-repair-modal-shell.modal,
 .ert-ui.ert-modal--scene-release-consent.modal,
 .ert-ui.ert-modal--ai-context.modal,
 .ert-ui.ert-modal--gossamer-purge-confirm.modal,
@@ -4954,13 +4957,6 @@
   overflow: hidden;
 }
 
-.ert-ui.ert-scope--modal .ert-modal-container--zoned > .ert-modal-header {
-  flex: 0 0 auto;
-  margin-bottom: 0;
-  padding: var(--ert-pad-sm) calc(var(--ert-pad-xl) + 28px) var(--ert-pad-sm) var(--ert-pad-xl);
-  border-bottom: 1px solid var(--background-modifier-border);
-}
-
 .ert-ui .ert-modal-container--zoned > .ert-modal-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -5107,15 +5103,91 @@
   height: auto;
 }
 
-.ert-ui .ert-modal-header {
+/* Instrument Panel. Keep the existing content scroll owner for forms that
+   restore scrollTop when results change. Only the outer bars stick. */
+.ert-ui.ert-modal-shell.modal > .modal-header:has(> .modal-title:empty) {
+  display: none;
+}
+
+.ert-ui.ert-modal-shell.modal > .ert-modal-container:has(> :is(.ert-modal-header, .ert-onb-topbar, .ert-manuscript-workspace)):not(.ert-modal-container--zoned) {
+  --ert-modal-inset: 20px;
+  padding: 0 var(--ert-modal-inset);
+  scroll-padding-block: 56px 80px;
+  gap: var(--ert-gap-md);
+}
+
+.ert-ui.ert-modal-shell .ert-modal-container > :is(.ert-modal-header, .ert-onb-topbar, .ert-modal-footer),
+.ert-ui.ert-modal-shell :is(.ert-modal-container, .ert-manuscript-controls) > .ert-modal-actions {
+  flex-shrink: 0;
+}
+
+.ert-ui.ert-modal-shell :is(.ert-modal-container, .ert-manuscript-controls) > :is(.ert-modal-header, .ert-onb-topbar) {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  box-sizing: border-box;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--ert-gap-xs);
-  padding-right: 28px;
-  padding-bottom: var(--ert-gap-md);
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-xs) var(--ert-gap-md);
+  min-height: 48px;
+  padding: 6px 48px 6px 20px;
+  margin: 0 calc(-1 * var(--ert-modal-inset, 0px));
   border-bottom: 1px solid var(--background-modifier-border);
-  margin-bottom: var(--ert-gap-md);
+  background: var(--background-primary);
+  overflow-wrap: anywhere;
+}
+
+.ert-ui.ert-modal-shell .ert-modal-header > .ert-modal-title {
+  order: -1;
+  margin-inline-end: auto;
+  min-width: 0;
+  font-size: 16px;
+}
+
+.ert-ui.ert-modal-shell .ert-modal-header :is(.ert-modal-badge-row, .ert-modal-context, .ert-modal-badge, .ert-scene-analysis-badge) {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ert-ui.ert-modal-shell :where(.ert-modal-header) :where(.ert-modal-badge, .ert-scene-analysis-badge):not(.is-community-sharing) {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font: 500 var(--font-ui-smaller)/1.35 var(--font-monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ert-ui.ert-modal-shell :is(.ert-modal-container, .ert-manuscript-controls, .ert-marker-note-form) > :is(.ert-modal-actions, .ert-timeline-audit-footer, .ert-gossamer-footer, .ert-scene-when__footer):not(.ert-inline-actions) {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  flex-shrink: 0;
+  margin: auto calc(-1 * var(--ert-modal-inset, 0px)) 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+
+.ert-ui.ert-modal-shell :is(.ert-scene-when__footer, .ert-timeline-audit-footer) > .ert-modal-actions {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.ert-ui.ert-modal-shell .ert-modal-container > :last-child:not(.ert-modal-actions, .ert-timeline-audit-footer, .ert-gossamer-footer, .ert-scene-when__footer, .ert-modal-footer, .ert-marker-note-form, .ert-manuscript-workspace) {
+  margin-bottom: var(--ert-pad-lg);
+}
+
+.ert-ui.ert-modal-shell .ert-modal-footer__lead {
+  flex: 1 1 16rem;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
 }
 
 .ert-ui .ert-modal-badge {
@@ -5171,7 +5243,7 @@
 }
 
 .ert-ui .ert-modal-title {
-  font-size: 1.2rem;
+  font-size: 16px;
   font-weight: 650;
   color: var(--text-normal);
   background: none;
@@ -5258,11 +5330,6 @@
   padding-top: var(--ert-gap-md);
   border-top: 1px solid var(--background-modifier-border);
   margin-top: auto;
-}
-
-.ert-ui.ert-scope--modal .ert-modal-header {
-  margin-bottom: var(--ert-gap-md);
-  gap: var(--ert-gap-xs);
 }
 
 .ert-ui.ert-scope--modal .ert-modal-badge {
@@ -10454,8 +10521,20 @@
   --ert-manuscript-label-width: 80px;
 }
 
+.ert-ui.ert-modal--manuscript-options.modal.is-proof-enabled {
+  width: 1440px;
+}
+
 .ert-ui.ert-scope--modal .ert-manuscript-controls {
-  gap: var(--ert-gap-xl);
+  gap: var(--ert-gap-md);
+}
+
+.ert-ui.ert-scope--modal .ert-manuscript-workspace.is-proof-enabled .ert-manuscript-controls {
+  --ert-modal-inset: 0px;
+}
+
+.ert-ui.ert-modal-shell .ert-manuscript-modal-description p {
+  margin: 0;
 }
 
 .ert-ui.ert-scope--modal .ert-manuscript-controls > .ert-sub-card {

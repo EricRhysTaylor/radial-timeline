@@ -63,7 +63,7 @@ class SaveTemplateModal extends Modal {
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('bookDesigner.saveTemplate.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('bookDesigner.saveTemplate.title') });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: t('bookDesigner.saveTemplate.subtitle') });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('bookDesigner.saveTemplate.subtitle') });
 
         const form = contentEl.createDiv({ cls: 'ert-template-dialog-panel' });
         const nameSetting = new Setting(form)
@@ -135,7 +135,7 @@ class DeleteTemplateModal extends Modal {
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('bookDesigner.saveTemplate.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('bookDesigner.deleteTemplate.title') });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: t('bookDesigner.deleteTemplate.subtitle', { name: this.templateName }) });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('bookDesigner.deleteTemplate.subtitle', { name: this.templateName }) });
 
         const footer = contentEl.createDiv({ cls: 'ert-modal-actions' });
         new ButtonComponent(footer)
@@ -179,7 +179,7 @@ class GenerateDemoProjectModal extends Modal {
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('bookDesigner.demoProject.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('bookDesigner.demoProject.title') });
-        header.createDiv({
+        contentEl.createDiv({
             cls: 'ert-modal-subtitle',
             text: t('bookDesigner.demoProject.subtitle')
         });
@@ -796,10 +796,10 @@ export class BookDesignerModal extends Modal {
         }), t('bookDesigner.modal.wikiAriaLabel'));
         setIcon(wikiLink, 'external-link');
         hero.createDiv({ cls: 'ert-modal-title', text: t('bookDesigner.modal.title') });
-        hero.createDiv({ cls: 'ert-modal-subtitle', text: t('bookDesigner.modal.subtitle') });
         this.updateHeroMeta();
 
         const scrollContainer = contentEl.createDiv({ cls: 'ert-card-stack' });
+        scrollContainer.createDiv({ cls: 'ert-modal-subtitle', text: t('bookDesigner.modal.subtitle') });
 
         // SECTION 1: LOCATION & STRUCTURE
         const structCard = scrollContainer.createDiv({ cls: 'ert-glass-card ert-sub-card' });

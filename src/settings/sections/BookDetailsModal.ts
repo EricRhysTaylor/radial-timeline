@@ -49,7 +49,7 @@ class BookDetailsModal extends Modal {
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.generalSection.metadataBadge') });
         // The book this edits, by name: opened from the Narration section it is the active book.
         header.createDiv({ cls: 'ert-modal-title', text: this.book.title });
-        header.createDiv({
+        contentEl.createDiv({
             cls: 'ert-modal-subtitle',
             text: t('ui.generalSection.metadataSubtitle')
         });

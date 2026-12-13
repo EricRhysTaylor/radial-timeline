@@ -574,7 +574,7 @@ export function renderScenePropertiesSection(params: {
                     const header = modal.contentEl.createDiv({ cls: 'ert-modal-header' });
                     header.createSpan({ text: t('ui.scenePropertiesSection.resetModalBadge'), cls: 'ert-modal-badge' });
                     header.createDiv({ text: t('ui.scenePropertiesSection.resetModalTitle'), cls: 'ert-modal-title' });
-                    header.createDiv({
+                    modal.contentEl.createDiv({
                         text: t('ui.scenePropertiesSection.resetModalSubtitle'),
                         cls: 'ert-modal-subtitle'
                     });

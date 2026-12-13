@@ -161,7 +161,7 @@ class StarterPublishingSetupModal extends Modal {
         setIcon(badgeIcon, 'book-open-text');
         badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_TEXT, text: t('ui.publishSection.starterModalBadge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.publishSection.autoConfigureButton') });
-        header.createDiv({
+        contentEl.createDiv({
             cls: 'ert-modal-subtitle',
             text: t('ui.publishSection.starterModalSubtitle')
         });

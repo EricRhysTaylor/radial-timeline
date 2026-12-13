@@ -106,6 +106,7 @@ export class RuntimeProcessingModal extends ErtModal {
         const { titleEl } = this;
         titleEl.setText('');
         this.applyShell({
+            size: 'lg',
             shellClasses: ['ert-runtime-modal-shell'],
             containerClasses: ['ert-runtime-modal'],
         });
@@ -150,7 +151,7 @@ export class RuntimeProcessingModal extends ErtModal {
         setIcon(modeIcon, modeIconName);
         badge.appendText(t('sceneAnalysis.runtimeModal.badgeRuntime', { mode: modeLabel }));
         header.createDiv({ cls: 'ert-modal-title', text: t('sceneAnalysis.runtimeModal.title') });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: t('sceneAnalysis.runtimeModal.subtitle') });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('sceneAnalysis.runtimeModal.subtitle') });
 
         // ===== SCOPE SECTION =====
         const scopeCard = contentEl.createDiv({ cls: 'ert-panel ert-runtime-section' });
@@ -563,7 +564,7 @@ export class RuntimeProcessingModal extends ErtModal {
 
         header.createSpan({ cls: 'ert-modal-badge', text: t('sceneAnalysis.runtimeModal.badgeRuntimeEstimator', { mode: modeLabel }) });
         header.createDiv({ cls: 'ert-modal-title', text: t('sceneAnalysis.runtimeModal.titleProgress') });
-        this.statusTextEl = header.createDiv({ cls: 'ert-modal-subtitle' });
+        this.statusTextEl = contentEl.createDiv({ cls: 'ert-modal-subtitle' });
         this.statusTextEl.setText(t('sceneAnalysis.runtimeModal.progress.initializing'));
 
         // Progress card

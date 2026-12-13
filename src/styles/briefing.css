@@ -1,4 +1,4 @@
-.ert-briefing-modal {
+.ert-ui.ert-modal-shell.modal.ert-briefing-modal {
   width: min(1180px, calc(100vw - 56px));
   max-width: 1180px;
 }
@@ -93,6 +93,23 @@
   gap: 24px;
   padding-bottom: 18px;
   border-bottom: 1px solid var(--ert-briefing-line);
+}
+
+.ert-briefing-modal .ert-briefing-shell {
+  padding: 0 20px 48px;
+  background: var(--ert-briefing-bg);
+}
+
+.ert-briefing-modal .ert-briefing-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 48px;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm);
+  margin-inline: -20px;
+  padding: 6px 48px 6px 20px;
+  background: var(--ert-briefing-bg);
 }
 
 .ert-briefing-brand {
@@ -756,7 +773,7 @@ a.ert-briefing-scene-ref {
     z-index: auto;
   }
 
-  .ert-briefing-modal {
+  .ert-ui.ert-modal-shell.modal.ert-briefing-modal {
     width: auto;
     max-width: none;
   }

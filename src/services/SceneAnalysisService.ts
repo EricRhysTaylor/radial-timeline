@@ -228,7 +228,7 @@ class SubplotPickerModal extends Modal {
             : t('sceneAnalysis.service.subplotPicker.badge');
         hero.createSpan({ text: badgeText, cls: 'ert-subplot-picker-badge' });
         hero.createDiv({ text: t('sceneAnalysis.service.subplotPicker.title'), cls: 'ert-modal-title' });
-        hero.createDiv({ cls: 'ert-modal-subtitle', text: t('sceneAnalysis.service.subplotPicker.subtitle') });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('sceneAnalysis.service.subplotPicker.subtitle') });
 
         const heroStats = hero.createDiv({ cls: 'ert-subplot-picker-hero-stats' });
         this.heroStats = {

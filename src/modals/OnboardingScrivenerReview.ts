@@ -65,7 +65,7 @@ function renderHeader(container: HTMLElement, title: string, subtitle?: string):
   const header = container.createDiv({ cls: 'ert-modal-header' });
   header.createSpan({ cls: 'ert-modal-badge', text: t('ui.onboardingScrivenerReview.badge') });
   header.createDiv({ cls: 'ert-modal-title', text: title });
-  if (subtitle) header.createDiv({ cls: 'ert-modal-subtitle', text: subtitle });
+  if (subtitle) container.createDiv({ cls: 'ert-modal-subtitle', text: subtitle });
 }
 
 /** What an import without an outline CSV loses, and how to include it. */

@@ -19,7 +19,7 @@ export function confirmAudit(app: App, options: {
         const header = modal.contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: options.badge });
         header.createDiv({ cls: 'ert-modal-title', text: options.title });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: options.subtitle });
+        modal.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: options.subtitle });
         const body = modal.contentEl.createDiv({ cls: ['ert-panel', 'ert-panel--glass'] });
         body.createDiv({ text: t('ui.confirmAudit.scopeLine', { scope: options.scope }), cls: 'ert-modal-subtitle' });
         options.renderBody(body);

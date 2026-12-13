@@ -41,7 +41,7 @@ export class CreateBeatSetModal extends Modal {
     const header = contentEl.createDiv({ cls: 'ert-modal-header' });
     header.createSpan({ cls: 'ert-modal-badge', text: t('ui.createBeatsTemplatesModal.badge') });
     header.createDiv({ cls: 'ert-modal-title', text: t('ui.createBeatsTemplatesModal.title') });
-    header.createDiv({
+    contentEl.createDiv({
       cls: 'ert-modal-subtitle',
       text: t('ui.createBeatsTemplatesModal.subtitle', { beatNotes: tCount('beatNote', this.beatCount), system: this.beatSystem })
     });

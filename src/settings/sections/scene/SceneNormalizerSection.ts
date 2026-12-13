@@ -584,7 +584,7 @@ export function renderSceneNormalizerSection(params: {
                 const header = modal.contentEl.createDiv({ cls: 'ert-modal-header' });
                 header.createSpan({ cls: 'ert-modal-badge', text: t('ui.sceneNormalizerSection.reorderModalBadge') });
                 header.createDiv({ cls: 'ert-modal-title', text: t('ui.sceneNormalizerSection.reorderButton') });
-                header.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.sceneNormalizerSection.reorderModalSubtitle', { scenes: tCount('scene', notesWithDrift.length) }) });
+                modal.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.sceneNormalizerSection.reorderModalSubtitle', { scenes: tCount('scene', notesWithDrift.length) }) });
                 const body = modal.contentEl.createDiv({ cls: ['ert-panel', 'ert-panel--glass'] });
                 body.createDiv({ text: t('ui.sceneNormalizerSection.scopeLine', { scope: auditScopeSummary }), cls: 'ert-modal-subtitle' });
                 body.createDiv({ text: t('ui.sceneNormalizerSection.reorderModalBody') });

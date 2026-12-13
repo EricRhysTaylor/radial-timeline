@@ -61,7 +61,7 @@ export class ExportDeliveryReviewModal extends Modal {
         const receipt = this.receipt;
         const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.exportDeliveryReviewModal.title') });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: receipt.sourceTitle });
+        this.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: receipt.sourceTitle });
         const status = this.contentEl.createDiv({ cls: 'ert-panel ert-stack', attr: { role: 'status', 'aria-live': 'polite' } });
         status.createEl('h4', { cls: 'ert-section-title', text: this.checkError || receipt.problems.length ? t('ui.exportDeliveryReviewModal.checksNeedAttention') : receipt.reviewedAt && isDeliveryReviewed(receipt) ? t('ui.exportDeliveryReviewModal.reviewRecorded') : t('ui.exportDeliveryReviewModal.checksPassed') });
         const primary = receipt.files.filter(file => file.primary);

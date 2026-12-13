@@ -8,8 +8,8 @@
     position: relative;
 }
 
-.ert-ui.ert-scope--modal.ert-bug-report-shell.modal > .modal-close-button {
-    top: 34px;
+.ert-ui.ert-scope--modal.ert-bug-report-shell.modal > :is(.modal-header-button, .modal-close-button) {
+    top: 48px;
 }
 
 .ert-bug-report-shell.ert-bug-report-shell--dragging {

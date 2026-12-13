@@ -31,7 +31,7 @@ const DEFAULT_PROFILE = (): PlanetaryProfile => ({
 // Mars template - built-in for fun! Based on the Darian calendar.
 const MARS_PROFILE = createMarsPlanetaryProfile;
 
-export function renderPlanetaryTimeSection({ app, plugin, containerEl }: SectionParams): void {
+export function renderPlanetaryTimeSection({ app, plugin, containerEl }: SectionParams): () => void {
     containerEl.classList.add(ERT_CLASSES.STACK);
     const profiles = plugin.settings.planetaryProfiles || [];
     if (!plugin.settings.planetaryProfiles) {
@@ -396,4 +396,11 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl }: Section
     renderFields();
     renderPreview();
     applyVisibility(sectionExpanded);
+    // A direct link reveals the controls without changing the saved preference.
+    return () => {
+        if (sectionExpanded) return;
+        sectionExpanded = true;
+        applyVisibility(true);
+        refreshVisibilityButton();
+    };
 }

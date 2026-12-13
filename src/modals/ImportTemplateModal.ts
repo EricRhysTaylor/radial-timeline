@@ -1,3 +1,4 @@
+import { openSetup, setupPrompt } from '../ui/modalSetup';
 import { App, ButtonComponent, DropdownComponent, Modal, Notice, SuggestModal, TFile, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import type { ImportedTemplateCandidate } from '../utils/templateImport';
@@ -119,17 +120,7 @@ export class ImportTemplateModal extends Modal {
     }
 
     onOpen(): void {
-        this.step = 1;
-        this.sourcePath = '';
-        this.usageContext = 'novel';
-        this.templateName = '';
-        this.templateNameTouched = false;
-        this.templateDescription = '';
-        this.templateDescriptionTouched = false;
-        this.candidate = null;
-        this.busy = null;
-        this.check = { state: 'idle' };
-        this.commitInFlight = false;
+        // The instance owns its draft across a trip to Export tools.
         this.closed = false;
         this.candidateRequestToken += 1;
         const { contentEl, modalEl, titleEl } = this;
@@ -602,8 +593,12 @@ export class ImportTemplateModal extends Modal {
             // A font or package this computer lacks is named outright; it is
             // the commonest reason a good template stops, and the fix is not
             // in the template.
-            description = check.reason === 'tools' ? t('ui.importTemplateModal.checkStatusTools')
-                : check.cause?.kind === 'font' ? t('ui.importTemplateModal.checkStatusMissingFont', { name: fontNameWithSpelling(check.cause.name) })
+            if (check.reason === 'tools') {
+                setupPrompt(panel, t('modalSetup.missingTools'), t('ui.manuscriptOptionsModal.openExportTools'),
+                    () => openSetup(this.plugin, 'tools', this), () => this.refreshCandidate(), t('modalSetup.toolsRequired'));
+                return;
+            }
+            description = check.cause?.kind === 'font' ? t('ui.importTemplateModal.checkStatusMissingFont', { name: fontNameWithSpelling(check.cause.name) })
                 : check.cause?.kind === 'package' ? t('ui.importTemplateModal.checkStatusMissingPackage', { name: check.cause.name })
                 : t('ui.importTemplateModal.checkStatusFailed');
             latexLines = check.reason === 'latex' ? check.latexLines : [];
@@ -621,6 +616,10 @@ export class ImportTemplateModal extends Modal {
             latexLines,
         });
 
+        if (check.state === 'failed') {
+            new ButtonComponent(panel).setButtonText(t('ui.onboardingModal.checkAgain'))
+                .onClick(() => void this.refreshCandidate());
+        }
         if (ready) this.renderFactsWithPage(panel, this.getFactRows());
     }
 

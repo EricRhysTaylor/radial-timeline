@@ -1,3 +1,4 @@
+import { setupPrompt } from '../ui/modalSetup';
 import { setAccessibleLabel } from '../utils/domTooltip';
 /*
  * Scrivener import review — the one screen between choosing an export and
@@ -40,6 +41,7 @@ export interface ScrivenerReviewState {
 }
 
 export interface ScrivenerReviewHost {
+  reviewActs: () => void;
   /** The proposals an import of `model` would write. */
   propose: (model: ManuscriptModel, publishStage: Stage) => StructureOnlyImport;
   destinationFor: (book: BookProfile) => string;
@@ -285,10 +287,8 @@ export function renderScrivenerReview(container: HTMLElement, state: ScrivenerRe
           : t('ui.onboardingScrivenerReview.actsSplitEvenly', { count: result.actCount }),
     });
     if (result.highestSourceAct > result.actCount) {
-      resultPanel.createDiv({
-        cls: 'ert-onb-warn',
-        text: t('ui.onboardingScrivenerReview.actOverflow', { highest: result.highestSourceAct, count: result.actCount }),
-      });
+      setupPrompt(resultPanel, t('ui.onboardingScrivenerReview.actOverflow', { highest: result.highestSourceAct, count: result.actCount }),
+        t('modalSetup.acts'), host.reviewActs, refresh);
     }
     const cast: Array<{ label: string; names: string[]; toggleAria: string; toggleText: string; on: boolean; set: (on: boolean) => void }> = [
       {

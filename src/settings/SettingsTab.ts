@@ -1,5 +1,5 @@
 import { setAccessibleLabel, withAccessibleLabel } from '../utils/domTooltip';
-import { App, Component, Notice, PluginSettingTab, SettingPage, setIcon, TextComponent, type SettingDefinitionItem } from 'obsidian';
+import { App, ButtonComponent, Component, type Modal, Notice, PluginSettingTab, SettingPage, setIcon, TextComponent, type SettingDefinitionItem } from 'obsidian';
 import { renderGeneralSection } from './sections/GeneralSection';
 import { renderCompletionEstimatePreview, renderProgressSection } from './sections/ProgressSection';
 import { renderChronologueSection } from './sections/ChronologueSection';
@@ -146,6 +146,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this.disposeActiveBookSections();
         this.disposeAiSection();
         this._aiTabActivationHandler = null;
+        this.expandCalendar = undefined;
     }
 
     hide(): void {
@@ -171,6 +172,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     private readonly _localCheckMemory: LocalCheckMemory = createLocalCheckMemory();
     private _activeTab: RadialTimelineSettingsTabId = 'core';
     private _hasExplicitTabRequest = false;
+    private expandCalendar?: () => void;
     private _forceExpandCoreCompletionPreview = false;
     private _pendingSectionRevealTimer: number | null = null;
     private _tabEls: Partial<Record<RadialTimelineSettingsTabId, HTMLElement>> = {};
@@ -249,6 +251,25 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
                 if (section) containerEl.appendChild(section);
             }
         });
+    }
+
+    /** A dialog launched from Settings covers the controls it needs. Leave a
+     * way back to that same draft beside the actual setting. */
+    public revealBehindDialog(tab: RadialTimelineSettingsTabId, section: string, dialog: Modal): boolean {
+        if (!this.dashboardEl?.isConnected || this.dashboardEl.ownerDocument !== dialog.contentEl.ownerDocument) return false;
+        const target = this.dashboardEl.querySelector<HTMLElement>(`[${ERT_DATA.SECTION}="${section}"]`);
+        if (!target) return false;
+        const title = dialog.contentEl.querySelector('.ert-modal-title')?.textContent;
+        if (!title) return false;
+        dialog.close();
+        this.revealSettingsSection(tab, section, { force: true });
+        const row = target.createDiv({ cls: 'ert-row' });
+        target.prepend(row);
+        new ButtonComponent(row).setButtonText(t('modalSetup.returnTo', { title })).setCta().onClick(() => {
+            row.remove();
+            dialog.open();
+        });
+        return true;
     }
 
     public revealSettingsSection(
@@ -815,6 +836,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         target.closest<HTMLElement>(`[${ERT_DATA.SECTION}].is-hidden`)?.removeClass('is-hidden');
         // Not yet drawn in an open Settings window: nothing to scroll to.
         if (!target.isShown()) return 'missing';
+        if (sectionKey === 'planetary') this.expandCalendar?.();
         const host = this.findSettingsScrollHost(target);
         if (!options.force && host && this.isSectionVisibleWithinHost(target, host)) {
             this.markSettingsSectionRevealed(target);
@@ -1140,7 +1162,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
         const planetarySection = searchableContent.createDiv({ attr: { [ERT_DATA.SECTION]: 'planetary' } });
         this.renderGuarded(t('ui.settingsTab.guardPlanetary'), planetarySection, () => {
-            renderPlanetaryTimeSection({ app: this.app, plugin: this.plugin, containerEl: planetarySection });
+            this.expandCalendar = renderPlanetaryTimeSection({ app: this.app, plugin: this.plugin, containerEl: planetarySection });
         });
 
         backdropSection = searchableContent.createDiv({ attr: { [ERT_DATA.SECTION]: 'backdrop' } });

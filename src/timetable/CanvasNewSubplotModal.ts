@@ -1,3 +1,4 @@
+import { openSetup, setupPrompt } from '../ui/modalSetup';
 import type { App } from 'obsidian';
 import { ErtModal } from '../ui/ErtModal';
 import { t } from '../i18n';
@@ -12,8 +13,9 @@ export interface NewSubplotOptions {
     bookTitle: string;
     /** The subplots a new name may not repeat. */
     directory: readonly DirectoryEntry[];
-    /** The palette, free colors first (canvasSubplotDirectory.paletteChoices). */
-    palette: readonly PaletteChoice[];
+    plugin: import('../main').default;
+    /** Read the current palette again after a settings change. */
+    palette: () => readonly PaletteChoice[];
     /** A name to start with, such as one typed in Bring ideas into your book. */
     name?: string;
     /** The confirm button's label. */
@@ -24,12 +26,11 @@ export interface NewSubplotOptions {
 /** Name a new subplot and give it a palette color no subplot wears yet. */
 export class CanvasNewSubplotModal extends ErtModal {
     private name: string;
-    private color: string | null;
+    private color: string | null = null;
 
     constructor(app: App, private readonly options: NewSubplotOptions) {
         super(app);
         this.name = options.name?.trim() ?? ''; // SAFE: no name to start with leaves the field blank
-        this.color = options.palette.find(choice => !choice.usedBy.length)?.hex ?? null; // SAFE: null when every palette color is in use, which blocks Choose
     }
 
     /** Why the name cannot be used, or null when it can. */
@@ -55,8 +56,10 @@ export class CanvasNewSubplotModal extends ErtModal {
         input.value = this.name;
         const problem = contentEl.createDiv({ cls: 'ert-canvas-sketch-order-hint' });
 
-        const free = this.options.palette.filter(choice => !choice.usedBy.length);
-        const used = this.options.palette.filter(choice => choice.usedBy.length);
+        const palette = this.options.palette();
+        const free = palette.filter(choice => !choice.usedBy.length);
+        this.color = free[0]?.hex ?? null; // SAFE: the whole palette may be in use
+        const used = palette.filter(choice => choice.usedBy.length);
         const swatches: Array<{ el: HTMLButtonElement; hex: string }> = [];
         if (free.length) {
             contentEl.createDiv({ cls: 'ert-section-title', text: t('ui.canvasSketch.paletteFree') });
@@ -69,7 +72,8 @@ export class CanvasNewSubplotModal extends ErtModal {
                 swatches.push({ el, hex: choice.hex });
             }
         } else {
-            contentEl.createDiv({ cls: 'ert-canvas-sketch-order-hint', text: t('ui.canvasSketch.paletteFull') });
+            setupPrompt(contentEl, t('ui.canvasSketch.paletteFull'), t('modalSetup.palette'),
+                () => openSetup(this.options.plugin, 'colors'), () => this.onOpen());
         }
         if (used.length) {
             contentEl.createDiv({ cls: 'ert-section-title', text: t('ui.canvasSketch.paletteUsed') });

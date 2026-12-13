@@ -18,6 +18,36 @@
  */
 
 export const en = {
+    modalSetup: {
+        returnTo: 'Return to {{title}}',
+        calendar: 'Set up your first planetary calendar',
+        calendarSteps: 'Choose Set up calendar, then + to add a profile. Set the day length, year length and epoch. Return here and choose Check again. You can also start with Mars.',
+        calendarAction: 'Set up calendar',
+        mars: 'Use Mars template',
+        pickProfile: 'Choose a profile above to convert dates.',
+        noBeats: 'Choose a beat system for this book before generating beats.',
+        manageBeats: 'Open Beat Manager',
+        acts: 'Review act count',
+        actMismatch: 'This book has {{book}} acts. The vault has {{vault}}. Review the vault’s act count before creating the book.',
+        beatMismatch: 'No beat notes match {{label}}. Choose another system or check the Beat Model on your notes.',
+        saveScores: 'Save your score edits before checking for a different beat system.',
+        selectBeats: 'Choose the beat system that matches this book’s existing beat notes.',
+        targetBeats: 'Select {{book}} in Books, then choose its beat system under Story beats.',
+        toolsRequired: 'Check your PDF tools',
+        aiOff: 'AI is off. Enable AI features and choose a provider to use this option.',
+        aiProvider: 'Choose a provider and model in AI settings.',
+        beatMissing: 'Choose a beat system and create its beat notes for this book.',
+        palette: 'Manage subplot colors',
+        home: 'Set home time zone',
+        ai: 'Configure AI',
+        aiTitle: 'AI setup required',
+        aiModel: 'Choose an available model for this feature in AI settings.',
+        aiKey: 'Add your {{provider}} API key to use this feature.',
+        aiError: 'Could not read the saved AI credentials. Check your provider settings and try again.',
+        ready: 'Setup is complete. Run the command again when you’re ready.',
+        settingsUnavailable: 'Could not open Radial Timeline settings. Open them from Obsidian and check again here.',
+        missingTools: 'Open Export tools and choose Auto locate to find Pandoc and LaTeX. Install any missing tools, then return to this template.',
+    },
     settings: {
         general: {
             sourcePath: {

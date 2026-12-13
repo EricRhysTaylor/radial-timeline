@@ -328,7 +328,19 @@ export class CanvasConvertModal extends ErtModal {
         new CanvasNewSubplotModal(this.app, {
             bookTitle: this.book.title,
             directory: this.directory,
-            palette: paletteChoices(this.palette, [...this.directory, ...others]),
+            plugin: this.plugin,
+            palette: () => {
+                this.palette = paletteHexes(this.containerEl.doc);
+                const rings = ringColorsWith(this.rows, [], this.own);
+                this.directory = this.directory.map(entry => {
+                    const color = subplotColorOn(rings, entry.name);
+                    return entry.pending ? entry : { ...entry, hex: this.hexOf(color) };
+                });
+                for (const [color, hex] of this.cardHexes) {
+                    this.standings.set(color, cardColorStanding(hex, this.directory, this.palette));
+                }
+                return paletteChoices(this.palette, [...this.directory, ...others]);
+            },
             name: typed,
             confirm: t('ui.canvasSketch.useColor'),
             onChoose: choice => {

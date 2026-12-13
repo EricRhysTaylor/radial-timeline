@@ -18,7 +18,7 @@ import { setAccessibleLabel, setTooltip, withTooltip } from './domTooltip';
 import {
     HOVER_ANCHOR_ATTR, HOVER_OFFSET_X_ATTR, HOVER_OFFSET_Y_ATTR, HOVER_PLACEMENT_ATTR, HOVER_TEXT_ATTR,
     LEGACY_ANCHOR_ATTR, LEGACY_OFFSET_X_ATTR, LEGACY_OFFSET_Y_ATTR, LEGACY_PLACEMENT_ATTR, LEGACY_TEXT_ATTR,
-    getHoverPlacement, getHoverText, listenForHoverHelp, type TooltipPlacement,
+    getHoverPlacement, getHoverText, hoverLabelChanged, listenForHoverHelp, type TooltipPlacement,
 } from './hoverHelp';
 
 export type { TooltipPlacement };
@@ -90,6 +90,7 @@ export function addTooltipData(
         element.removeAttribute(legacy);
     }
     listenForHoverHelp(element.ownerDocument);
+    hoverLabelChanged(element);
 }
 
 /**

@@ -1,5 +1,5 @@
 import { type ButtonComponent, type ExtraButtonComponent, type ToggleComponent } from 'obsidian';
-import { HOVER_PLACEMENT_ATTR, HOVER_TEXT_ATTR, listenForHoverHelp, type TooltipPlacement } from './hoverHelp';
+import { HOVER_PLACEMENT_ATTR, HOVER_TEXT_ATTR, hoverLabelChanged, listenForHoverHelp, type TooltipPlacement } from './hoverHelp';
 
 /** Where hover help sits against its control. It moves to the other side when there is no room. */
 export type TooltipOptions = { placement?: TooltipPlacement };
@@ -80,6 +80,7 @@ export function setTooltip(element: HTMLElement, text: string, options?: Tooltip
         element.removeAttribute('aria-label');
         element.removeAttribute(HOVER_TEXT_ATTR);
         element.removeAttribute(HOVER_PLACEMENT_ATTR);
+        hoverLabelChanged(element);
         return;
     }
     hoverText.set(element, text);
@@ -88,6 +89,7 @@ export function setTooltip(element: HTMLElement, text: string, options?: Tooltip
     if (options?.placement) element.setAttribute(HOVER_PLACEMENT_ATTR, options.placement);
     else element.removeAttribute(HOVER_PLACEMENT_ATTR);
     listenForHoverHelp(element.ownerDocument);
+    hoverLabelChanged(element);
 }
 
 /** Retain component chaining while keeping all HTML hover help on one path. */

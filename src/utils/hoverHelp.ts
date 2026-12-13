@@ -16,7 +16,16 @@
  * writes it for HTML controls and tooltip.ts for SVG; both call
  * `listenForHoverHelp` for the target's window. That call is what starts the
  * component there, because Obsidian opens some windows without telling
- * plugins (Settings in its own window, since Obsidian 1.15).
+ * plugins (Settings in its own window, since Obsidian 1.15). Both also call
+ * `hoverLabelChanged`, so help that is open follows its text.
+ *
+ * The plugin turns the component on when it loads (`startHoverHelp`) and off
+ * when it unloads (`stopHoverHelp`). While it is off the writers start
+ * nothing, so a view that finishes drawing after the plugin was turned off
+ * leaves no listeners behind.
+ *
+ * Editorialist has a copy of this component (src/ui/primitives/HoverHelp.ts
+ * there). Keep the two alike.
  *
  * Two sizes, chosen from the text by `hoverContentFor`:
  *  - a hint: centred, lines evened out by the browser;
@@ -57,6 +66,10 @@ const WARM_MS = 300;
 const HIDE_DELAY_MS = 100;
 /** How often open help checks that its control is still on the page. */
 const WATCH_MS = 250;
+/** A tap makes mouse events of its own after the finger lifts. They are ignored for this long. */
+const TOUCH_QUIET_MS = 500;
+/** A pointer within this distance of where it pressed has not moved. */
+const PRESS_SLOP_PX = 1;
 /** Space between the target and the box, and between the box and the window edge. */
 const GAP_PX = 8;
 const EDGE_PX = 8;
@@ -70,12 +83,28 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 type Point = { x: number; y: number };
 
+/** On between the plugin's load and its unload. Off, the writers start nothing. */
+let active = false;
 // One box at a time, in the window of the current hover target.
 let tipEl: HTMLElement | null = null;
 let currentTarget: Element | null = null;
-/** The target whose help a click or key press closed. It stays closed until the pointer leaves. */
+/** The target whose help a press or key press closed. It stays closed until the pointer leaves. */
 let dismissedTarget: Element | null = null;
+/**
+ * Where the pointer was at the author's last press, lift or key press. A
+ * control drawn under a pointer still there stays closed: the author did not
+ * point at it.
+ */
+let pressPoint: Point | null = null;
+/** Where the pointer is, as far as the component has heard. */
+let pointerAt: Point | null = null;
+/** When a finger last touched the screen. */
+let touchedAt = 0;
+/** Whether the author's last press was a key. Only then does focus open help. */
+let lastPressWasKey = false;
 let shown = false;
+/** The text the open box was drawn from. */
+let shownText = '';
 let hiddenAt = 0;
 let showTimer: number | null = null;
 let hideTimer: number | null = null;
@@ -146,12 +175,17 @@ export function hoverContentFor(text: string): HoverContent {
     return { size: isList || length > HOVER_HINT_MAX_CHARS ? 'card' : 'hint', name: null, body: text.trim() };
 }
 
+/** Turn the component on. The plugin calls this first thing when it loads. */
+export function startHoverHelp(): void {
+    active = true;
+}
+
 /**
  * Start the component in a window, once. The writers call this with the
  * window of each target they write hover help for.
  */
 export function listenForHoverHelp(doc: Document): void {
-    if (listening.has(doc)) return;
+    if (!active || listening.has(doc)) return;
     // A closed window keeps its document alive only through this list; let it go.
     for (const [open, stop] of listening) {
         if (!open.defaultView) {
@@ -165,11 +199,14 @@ export function listenForHoverHelp(doc: Document): void {
         listenOn(doc, 'mousemove', onMouseMove),
         listenOn(doc, 'focusin', onFocusIn),
         listenOn(doc, 'focusout', onFocusOut),
-        // A click or a key press means the author has moved on: the help closes and stays closed.
-        listenOn(doc, 'mousedown', dismiss),
-        listenOn(doc, 'keydown', onKeyDown),
+        // A press or a key press means the author has moved on: the help closes and stays closed.
+        // The press is heard on its way down. Some controls stop it, or the mouse events after it,
+        // before either reaches the page (the Gossamer panel, a book card's controls in Settings).
+        listenOn(doc, 'pointerdown', onPointerDown, { capture: true }),
+        listenOn(doc, 'pointerup', onPointerUp, { capture: true }),
+        listenOn(doc, 'keydown', onKeyDown, { capture: true }),
         // Scroll events do not bubble; capture them from any scrolling element.
-        listenOn(doc, 'scroll', hide, { capture: true, passive: true }),
+        listenOn(doc, 'scroll', onScroll, { capture: true, passive: true }),
     ];
     listening.set(doc, () => stops.forEach(stop => stop()));
 }
@@ -189,8 +226,13 @@ export function stopHoverHelpForDocument(doc: Document): void {
     }
 }
 
-/** Stop the component in every window and remove its box. Called when the plugin unloads. */
+/** Turn the component off: stop it in every window and remove its box. Called when the plugin unloads. */
 export function stopHoverHelp(): void {
+    active = false;
+    pressPoint = null;
+    pointerAt = null;
+    touchedAt = 0;
+    lastPressWasKey = false;
     hide();
     for (const stop of listening.values()) stop();
     listening.clear();
@@ -209,6 +251,9 @@ function isFocusVisible(target: Element): boolean {
 }
 
 function onFocusIn(event: FocusEvent): void {
+    // Focus opens help for an author moving through controls with the keyboard. A click into a
+    // text field focuses it too, and the browser counts that field as keyboard-focused.
+    if (!lastPressWasKey) return;
     const target = resolveTarget(event.target);
     if (!target || !isFocusVisible(target)) return;
     dismissedTarget = null;
@@ -226,6 +271,15 @@ function onFocusOut(event: FocusEvent): void {
 }
 
 function onMouseOver(event: MouseEvent): void {
+    pointerAt = { x: event.clientX, y: event.clientY };
+    // A tap's own mouse events are not a pointer resting on a control.
+    if (Date.now() - touchedAt < TOUCH_QUIET_MS) return;
+    // A control drawn under a pointer that has not moved since the author's last press reports
+    // the pointer over it. The author has not pointed at it.
+    if (pressPoint) {
+        if (Math.abs(event.clientX - pressPoint.x) <= PRESS_SLOP_PX && Math.abs(event.clientY - pressPoint.y) <= PRESS_SLOP_PX) return;
+        pressPoint = null;
+    }
     const target = resolveTarget(event.target);
     if (!target) {
         dismissedTarget = null;
@@ -264,6 +318,7 @@ function onMouseOut(event: MouseEvent): void {
 }
 
 function onMouseMove(event: MouseEvent): void {
+    pointerAt = { x: event.clientX, y: event.clientY };
     if (!currentTarget) return;
     if (!currentTarget.isConnected) {
         hide();
@@ -279,11 +334,47 @@ function dismiss(): void {
     hide();
 }
 
+function onPointerDown(event: PointerEvent): void {
+    if (event.pointerType === 'touch') touchedAt = Date.now();
+    lastPressWasKey = false;
+    pressPoint = { x: event.clientX, y: event.clientY };
+    dismiss();
+}
+
+function onPointerUp(event: PointerEvent): void {
+    // A long press: the tap's mouse events come after the finger lifts, however long it rested.
+    if (event.pointerType === 'touch') touchedAt = Date.now();
+    // A click acts when the button lifts, and the hand may have slipped since the press or
+    // dragged something across the view. What the click redraws appears under this point.
+    pressPoint = { x: event.clientX, y: event.clientY };
+}
+
+function onScroll(): void {
+    // What scrolls under a resting pointer is what the author is reading: it may show its help.
+    pressPoint = null;
+    hide();
+}
+
+/**
+ * A writer changed a target's hover text. Help that is open on that target
+ * shows the new text, or closes when the text is gone.
+ */
+export function hoverLabelChanged(target: Element): void {
+    if (!shown || target !== currentTarget) return;
+    const text = getHoverText(target);
+    if (!text) hide();
+    else if (text !== shownText) show(target);
+}
+
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 
 function onKeyDown(event: KeyboardEvent): void {
     // Shift and the other modifiers are held while pointing (Shift changes what a drag does in the timeline). They are not typing.
     if (MODIFIER_KEYS.has(event.key)) return;
+    lastPressWasKey = true;
+    // A key can redraw the view (1 to 4 change the timeline's mode). As after a click, what
+    // appears under a pointer that has not moved stays closed.
+    if (pointerAt) pressPoint = pointerAt;
     dismiss();
 }
 
@@ -342,6 +433,7 @@ function hide(): void {
     }
     if (!shown) return;
     shown = false;
+    shownText = '';
     hiddenAt = Date.now();
     tipEl?.classList.remove('rt-visible');
 }
@@ -472,12 +564,16 @@ function show(target: Element): void {
     place(tip, target, followsCursor(target) ? lastPoint : undefined);
 
     markActive(target, true);
-    priorDescribedBy = target.getAttribute('aria-describedby');
-    describedTarget = target;
-    const ids = priorDescribedBy ? priorDescribedBy.split(/\s+/).filter(Boolean) : [];
-    if (!ids.includes(TOOLTIP_ID)) ids.push(TOOLTIP_ID);
-    target.setAttribute('aria-describedby', ids.join(' '));
+    // Help redrawn with new text is already the target's description: what the target had before is kept.
+    if (describedTarget !== target) {
+        priorDescribedBy = target.getAttribute('aria-describedby');
+        describedTarget = target;
+        const ids = priorDescribedBy ? priorDescribedBy.split(/\s+/).filter(Boolean) : [];
+        if (!ids.includes(TOOLTIP_ID)) ids.push(TOOLTIP_ID);
+        target.setAttribute('aria-describedby', ids.join(' '));
+    }
     shown = true;
+    shownText = text;
     tip.classList.add('rt-visible');
     if (watchTimer === null) watchTimer = window.setInterval(closeIfTargetGone, WATCH_MS);
 }

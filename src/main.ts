@@ -37,7 +37,7 @@ import { WritingStudioView } from './writingStudio/WritingStudioView';
 import { InquiryBriefingPaneView } from './inquiry/briefing/InquiryBriefingPaneView';
 import { RendererService } from './services/RendererService';
 import { RadialTimelineSettingsTab } from './settings/SettingsTab';
-import { listenForHoverHelp, stopHoverHelp, stopHoverHelpForDocument } from './utils/hoverHelp';
+import { listenForHoverHelp, startHoverHelp, stopHoverHelp, stopHoverHelpForDocument } from './utils/hoverHelp';
 import type { RadialTimelineSettings, LegacyPersistedSettings, TimelineItem, BookMeta, EmbeddedReleaseNotesBundle, EmbeddedReleaseNotesEntry, GossamerRunFilterSettings } from './types';
 import { ReleaseNotesService } from './services/ReleaseNotesService';
 import { getAllRefactorAlertIds } from './settings/refactorAlerts';
@@ -649,6 +649,8 @@ export default class RadialTimelinePlugin extends Plugin {
     }
 
     async onload() {
+        // First, so everything drawn while the plugin loads gets its hover help.
+        startHoverHelp();
         ensureButtonComponentCompatibility();
         this.settingsService = new SettingsService(this);
         await this.loadSettings();

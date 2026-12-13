@@ -23,7 +23,7 @@ import { sceneTimeNotice, type SceneTimeNotice } from '../SynopsisManager';
 import { latestGossamerScore } from '../utils/gossamer';
 import { pulseRow, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPulseKey } from './SynopsisData';
 import { formatSceneDetailDate, numericDateMatches, planetaryLineFor, planetaryParts, sceneFields, type DetailField } from './sceneDetails';
-import { sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection } from './sceneNavigation';
+import { sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection, previewWedgeSide } from './sceneNavigation';
 
 const SCENE_PIN_SHAPE = 'M -4.2 -9 H 4.2 A 1.1 1.1 0 0 1 4.5 -6.8 L 3 -6.3 V -2.6 L 5.2 -0.4 Q 6 0.5 5.4 1.7 H 1.2 V 5.3 L 0 9 L -1.2 5.3 V 1.7 H -5.4 Q -6 0.5 -5.2 -0.4 L -3 -2.6 V -6.3 L -4.5 -6.8 A 1.1 1.1 0 0 1 -4.2 -9 Z';
 
@@ -119,6 +119,28 @@ function highlight(parent: HTMLElement, text: string, terms: string[]) {
     parent.appendText(text.slice(end));
 }
 
+// Mark the actual painted cells once per render. Numbers live in a separate
+// foreground layer and must dim with their owner, even on a shared boundary.
+function markPreviewSides(svg: SVGSVGElement) {
+    const sides = new Map<string, string>();
+    for (const cell of Array.from(svg.querySelectorAll('.rt-scene-group, .rt-void-cell'))) {
+        const side = previewWedgeSide(Number(cell.getAttribute('data-start-angle-raw')),
+            Number(cell.getAttribute('data-end-angle-raw')), cell.getAttribute('data-item-type') === 'Beat');
+        if (!side) continue;
+        cell.setAttribute('data-ert-preview-side', side);
+        const id = cell.querySelector('.rt-scene-path')?.id;
+        if (id) sides.set(id, side);
+    }
+    svg.querySelectorAll('.rt-number-square[data-scene-id]').forEach(rect => {
+        const side = sides.get(rect.getAttribute('data-scene-id') ?? '');
+        if (side) rect.closest('.number-square-group')?.setAttribute('data-ert-preview-side', side);
+    });
+    svg.querySelectorAll('.act-border').forEach(line => {
+        const x = Number(line.getAttribute('x2'));
+        if (x) line.setAttribute('data-ert-preview-side', x > 0 ? 'right' : 'left');
+    });
+}
+
 /** One controller per view. Only the mounted nodes and listeners belong to a render. */
 export class SceneDetails {
     pinned?: TFile;
@@ -190,6 +212,7 @@ export class SceneDetails {
         root.hidden = true;
         this.root = root;
         this.svg = svg;
+        if (this.view.currentMode === 'narrative') markPreviewSides(svg);
         const outer = getOuterRingIndex(svg);
         // Read the exact sequence produced by OuterRingSequence, including saga ordering.
         const narrative = new Set<string>();
@@ -458,6 +481,7 @@ export class SceneDetails {
             '--ert-preview-y': (matrix.f - bounds.top + box.y) + 'px',
             '--ert-preview-width': box.width + 'px', '--ert-preview-height': box.height + 'px',
             '--ert-preview-radius': radius + 'px',
+            '--ert-preview-hub': (INNER_RADIUS * matrix.a) + 'px',
             '--ert-preview-left': (-radius - box.x) + 'px', '--ert-preview-top': (-radius - box.y) + 'px',
             '--ert-preview-column': box.column + 'px',
             '--ert-preview-font': Math.min(16, Math.max(11, radius * 0.03)) + 'px'

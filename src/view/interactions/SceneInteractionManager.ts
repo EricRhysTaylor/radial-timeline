@@ -47,7 +47,7 @@ export class SceneInteractionManager {
 
     // Text measurement element (reused to avoid constant creation/destruction)
     private measurementText: SVGTextElement;
-    private expansionOutline?: SVGGElement;
+    private hoverOutline?: SVGGElement;
     
     // Cleanup registration (for Obsidian's Component system)
     private cleanupCallbacks: (() => void)[] = [];
@@ -136,7 +136,7 @@ export class SceneInteractionManager {
     private doSceneHover(view: RadialTimelineView, group: Element, sceneId: string, mouseEvent?: MouseEvent): void {
         // If an expanded state is already active, always return to baseline first.
         // This keeps consecutive hover transitions deterministic.
-        if (this.originalAngles.size > 0) {
+        if (this.originalAngles.size > 0 || this.hoverOutline) {
             this.resetAngularRedistribution();
         }
         
@@ -146,13 +146,14 @@ export class SceneInteractionManager {
         if (view.sceneDetails.pinned && view.currentMode !== 'narrative') return;
         this.applySelection(group, sceneId);
 
-        // Trigger title expansion if enabled
+        // Trace the final geometry even when the title already fits.
         if (this.enabled && view.plugin.settings.enableSceneTitleAutoExpand) {
             const sceneTitle = group.querySelector('.rt-scene-title');
             if (sceneTitle) {
                 this.redistributeActScenes(group);
             }
         }
+        this.showHoverOutline(group);
     }
     
     /**
@@ -166,7 +167,7 @@ export class SceneInteractionManager {
         const leave = () => {
             // Always reset expansion if we have stored angles
             // This ensures we clean up properly even if state changed during hover
-            if (this.originalAngles.size > 0) {
+            if (this.originalAngles.size > 0 || this.hoverOutline) {
                 this.resetAngularRedistribution();
             }
 
@@ -200,10 +201,12 @@ export class SceneInteractionManager {
             const autoExpandEnabled = Boolean(view.plugin.settings.enableSceneTitleAutoExpand);
             if ((!this.enabled || !autoExpandEnabled) && this.originalAngles.size > 0) {
                 this.resetAngularRedistribution();
+                if (this.currentGroup) this.showHoverOutline(this.currentGroup);
             } else if (this.enabled && autoExpandEnabled && this.currentGroup && this.originalAngles.size === 0) {
                 const sceneTitle = this.currentGroup.querySelector('.rt-scene-title');
                 if (sceneTitle) {
                     this.redistributeActScenes(this.currentGroup);
+                    this.showHoverOutline(this.currentGroup);
                 }
             }
 
@@ -353,8 +356,8 @@ export class SceneInteractionManager {
     }
     
     private resetAngularRedistribution(): void {
-        this.expansionOutline?.remove();
-        this.expansionOutline = undefined;
+        this.hoverOutline?.remove();
+        this.hoverOutline = undefined;
         this.originalAngles.forEach((angles, groupId) => {
             const group = this.svg.getElementById(groupId);
             if (!group) return;
@@ -529,10 +532,11 @@ export class SceneInteractionManager {
                 }
             }
         });
-        if (this.view.currentMode === 'narrative') this.showExpandedOutline(hoveredGroup);
     }
 
-    private showExpandedOutline(group: Element): void {
+    private showHoverOutline(group: Element): void {
+        if (this.view.currentMode !== 'narrative' || group.getAttribute('data-item-type') !== 'Scene') return;
+        this.hoverOutline?.remove();
         const layer = this.svg.querySelector('#timeline-scene-layer');
         if (!layer) return;
         const doc = this.svg.ownerDocument.win;
@@ -540,16 +544,20 @@ export class SceneInteractionManager {
         outline.classList.add('ert-scene-expansion-outline');
         outline.setAttribute('aria-hidden', 'true');
 
-        // Neighbors can paint over the shared edge of an expanded wedge.
+        // Neighbors can paint over shared edges on every ring, expanded or not.
         // Trace the settled geometry above the wedges and below the numbers.
         const path = group.getAttribute('data-path');
         const copies = path ? Array.from(this.svg.querySelectorAll(`.rt-scene-group[data-path="${path}"]`)) : [group];
         for (const copy of copies) {
             const d = copy.querySelector('.rt-scene-path')?.getAttribute('d');
-            if (d) outline.appendChild(doc.createSvg('path', { attr: { d } }));
+            if (!d) continue;
+            const edge = doc.createSvg('path', { attr: { d } });
+            const side = copy.getAttribute('data-ert-preview-side');
+            if (side) edge.setAttribute('data-ert-preview-side', side);
+            outline.appendChild(edge);
         }
         layer.insertBefore(outline, layer.querySelector(':scope > .rt-number-squares'));
-        this.expansionOutline = outline;
+        this.hoverOutline = outline;
     }
 
     private register(fn: () => void): void {

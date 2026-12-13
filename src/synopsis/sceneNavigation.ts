@@ -12,6 +12,17 @@ export function sceneNavigation(paths: string[], path: string, hits?: ReadonlyMa
     };
 }
 
+/** The wheel runs clockwise from -π/2. Leave a scene spanning six o'clock
+ * intact, so each ring starts dimming at its first edge on the reading side.
+ * Beat captions run clockwise from the marker, including at Midpoint. */
+export function previewWedgeSide(start: number, end: number, beat = false) {
+    const bottom = Math.PI / 2;
+    const epsilon = 1e-8;
+    if (!(end > start)) return;
+    if (end <= bottom + epsilon) return 'right';
+    if (start >= bottom - epsilon || beat) return 'left';
+}
+
 // The preview occupies the half-wheel opposite the pointer. Its individual
 // sections follow the rim while the text within each section stays aligned.
 export function previewBox(radius: number, right: boolean) {

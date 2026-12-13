@@ -631,7 +631,13 @@
     margin: 0;
   }
 }
-.ert-scene-details:not(.is-pinned)::before {
+/* Dim whole Narrative wedges, including beat captions outside the rim.
+   The progress ring and hub never participate. Keep the mask for other modes. */
+.radial-timeline-container:has(> .ert-scene-details.is-right:not(.is-pinned, [hidden])) > .radial-timeline-svg [data-ert-preview-side="right"],
+.radial-timeline-container:has(> .ert-scene-details:not(.is-right, .is-pinned, [hidden])) > .radial-timeline-svg [data-ert-preview-side="left"] {
+  opacity: 0.13;
+}
+.radial-timeline-container:not(:has(> .radial-timeline-svg[data-mode="narrative"])) > .ert-scene-details:not(.is-pinned)::before {
   content: "";
   z-index: -1;
   position: absolute;
@@ -642,7 +648,7 @@
   border-radius: 50%;
   background: color-mix(in srgb, var(--background-primary) 87%, transparent);
   mask-image: linear-gradient(to right, black 0 50%, transparent 50%),
-    radial-gradient(circle, transparent 0 19.5%, black 19.6%);
+    radial-gradient(circle, transparent var(--ert-preview-hub), black var(--ert-preview-hub));
   mask-composite: intersect;
 }
 .ert-scene-details.is-right::before {

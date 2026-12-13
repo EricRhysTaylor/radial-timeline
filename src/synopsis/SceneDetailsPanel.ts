@@ -6,7 +6,8 @@ import { getReadabilityMultiplier } from '../utils/readability';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { scenePeople, type ScenePerson } from './scenePeople';
 import { bookNarrationMode } from '../utils/books';
-import { buildChronologueSceneSequence, isBeatNote, readPulseGrade } from '../utils/sceneHelpers';
+import { buildChronologueSceneSequence, isBeatNote } from '../utils/sceneHelpers';
+import { savedPulseLines } from '../sceneAnalysis/pulseLines';
 import { getActivePlanetaryProfile } from '../utils/planetaryTime';
 import { getSynopsisHoverWordLimit, truncateToWordLimit } from '../utils/synopsisLimits';
 import { formatHoverMetadataValue, readFrontmatterFieldValue } from '../utils/hoverMetadata';
@@ -19,12 +20,12 @@ import { openSceneNote } from '../view/interactions/openSceneNote';
 import { maybeHandleZeroDraftClick } from '../view/interactions/ZeroDraftHandler';
 import { visibleCompanion, exchangeCompanion } from '../timetable/readingPane';
 import { buildMissingWhenMessage } from '../SynopsisManager';
-import { pulseFinding, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPulseKey } from './SynopsisData';
+import { pulseRow, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPulseKey } from './SynopsisData';
 import { numericDateMatches, planetaryLineFor, sceneFields, type DetailField } from './sceneDetails';
 import { sceneNavigation, previewBox, previewHintArc, previewSection } from './sceneNavigation';
 
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
-    const el = parent.createEl('button', { cls: 'ert-reference-action clickable-icon', type: 'button' });
+    const el = parent.createEl('button', { cls: 'clickable-icon ert-reference-button', type: 'button' });
     setIcon(el, icon);
     setAccessibleLabel(el, name);
     setTooltip(el, name);
@@ -697,7 +698,7 @@ export class SceneDetails {
                 row.createEl('mark', { text: content.slice(a, b) });
                 row.appendText(content.slice(b, end) + (end === b + 72 ? '…' : ''));
                 if (!this.pinned) break;
-                const action = row.createEl('button', { cls: 'ert-reference-action clickable-icon', text: t('ui.sceneDetails.passage') });
+                const action = row.createEl('button', { cls: 'clickable-icon ert-reference-passage-open', text: t('ui.sceneDetails.passage') });
                 action.onclick = event => { void open({ content, range }, event); };
             }
             if (this.body && !this.body.scrollTop) this.body.scrollTop = this.scroll;
@@ -708,7 +709,7 @@ export class SceneDetails {
     }
 
     private internalLink(parent: HTMLElement, target: string, path: string) {
-        const link = parent.createEl('a', { cls: 'ert-reference-link internal-link', href: '#' });
+        const link = parent.createEl('a', { cls: 'internal-link ert-reference-link', href: '#' });
         link.onclick = event => {
             event.preventDefault();
             void this.view.app.workspace.openLinkText(target, path, true);
@@ -755,16 +756,14 @@ export class SceneDetails {
         if (!blocks.length) return;
         const pulse = body.createDiv({ cls: 'ert-reference-note ert-reference-pulse' });
         pulse.createEl('strong', { cls: 'ert-pulse-heading', text: t('ui.sceneDetails.pulse') });
-        const grade = readPulseGrade(scene);
         for (const block of blocks) {
-            const [lead, ...lines] = block.text.split(/\r?\n/).filter(line => line.trim());
+            const [lead, ...lines] = savedPulseLines(block.text);
             if (!lead) continue;
-            const current = block.key === 'currentSceneAnalysis';
-            const headline = pulseFinding(lead, current ? grade : undefined);
+            const headline = pulseRow(lead, block.key === 'currentSceneAnalysis');
             if (!this.pinned) {
                 pulse.addClass('ert-preview-pulse');
-                if (grade && headline.symbol === grade) pulseSymbol(pulse, grade);
-                const text = headline.symbol === grade ? headline.comment : lead;
+                if (headline.graded) pulseSymbol(pulse, headline.symbol);
+                const text = headline.graded ? headline.comment : lead;
                 if (text) pulse.appendText(' ' + text);
                 continue;
             }
@@ -775,7 +774,7 @@ export class SceneDetails {
             pulsePages(title, block.key);
             pulseSymbol(title, headline.symbol);
             const copy = title.createSpan({ cls: 'ert-pulse-copy' });
-            const label = current && headline.symbol === grade ? scene.title : headline.label;
+            const label = headline.graded ? scene.title : headline.label;
             if (label) copy.createEl('strong', { text: label });
             if (headline.comment) copy.createSpan({ text: headline.comment });
             if (!detail) continue;
@@ -786,7 +785,7 @@ export class SceneDetails {
                 else this.expanded.delete(block.key);
             };
             for (const line of lines) {
-                const finding = pulseFinding(line);
+                const finding = pulseRow(line);
                 const item = detail.createDiv({ cls: 'ert-pulse-row ert-pulse-finding' });
                 pulseSymbol(item, finding.symbol);
                 const bodyText = item.createSpan({ cls: 'ert-pulse-copy' });

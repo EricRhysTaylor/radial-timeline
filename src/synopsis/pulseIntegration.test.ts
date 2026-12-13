@@ -11,7 +11,7 @@ import { SceneDataService } from '../services/SceneDataService';
 import { createSearchState } from '../services/searchState';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { extractGradeFromScene, readPulseGrade } from '../utils/sceneHelpers';
-import { pulseFinding, selectSavedPulseBlocks } from './SynopsisData';
+import { pulseRow, selectSavedPulseBlocks } from './SynopsisData';
 
 vi.mock('../utils/logVaultOps', () => ({ snapshotFrontmatterFields: vi.fn() }));
 
@@ -61,17 +61,17 @@ describe('Pulse JSON through scene notes and timeline details', () => {
         const pinned = selectSavedPulseBlocks(scene, true);
         expect(hover).toEqual([pinned[1]]);
         const lead = hover[0].text.split('\n')[0];
-        expect(pulseFinding(lead, readPulseGrade(scene))).toEqual({
-            label: number === null ? '' : String(number), symbol: grade, comment: answer.improvement
+        expect(pulseRow(lead, true)).toEqual({
+            label: number === null ? '' : String(number), symbol: grade, comment: answer.improvement, graded: true
         });
-        expect(pulseFinding(pinned[0].text)).toMatchObject({ label: '13 Setup', symbol: '+' });
-        expect(pulseFinding(pinned[2].text)).toMatchObject({ label: '15 Aftermath', symbol: '?' });
+        expect(pulseRow(pinned[0].text)).toMatchObject({ label: '13 Setup', symbol: '+' });
+        expect(pulseRow(pinned[2].text)).toMatchObject({ label: '15 Aftermath', symbol: '?' });
     });
 
     it('preserves the sign even when a finding title and comment both contain slashes', async () => {
         const scene = await fixture().write('B');
-        expect(pulseFinding(scene.currentSceneAnalysis!.split('\n')[1])).toEqual({
-            label: 'Trust / betrayal', symbol: '−', comment: 'Clarify motive / risk.'
+        expect(pulseRow(scene.currentSceneAnalysis!.split('\n')[1])).toEqual({
+            label: 'Trust / betrayal', symbol: '−', comment: 'Clarify motive / risk.', graded: false
         });
     });
 

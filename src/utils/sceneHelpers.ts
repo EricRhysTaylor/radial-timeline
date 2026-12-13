@@ -10,6 +10,7 @@ import { parseWhenField } from './date';
 import { sceneMoment } from './timeZones';
 import { comparePrefixTokens, extractPrefixToken } from './prefixOrder';
 import { isSearchHit, type TimelineSearchState } from '../services/searchState';
+import { readSavedGrade } from '../sceneAnalysis/pulseLines';
 
 const STATUSES_REQUIRING_WHEN = new Set(['working', 'complete']);
 
@@ -292,18 +293,13 @@ export function extractGradeFromScene(
 export type PulseGrade = 'A' | 'B' | 'C';
 
 /**
- * The one reading of a scene's saved pulse grade: the first line of its
- * current analysis, "[Number] [Grade] / [Comment]", with an optional YAML
- * list marker. The number squares and the Narrative heatmap both use it.
+ * A scene's saved pulse grade, read by the Pulse line module
+ * (sceneAnalysis/pulseLines.ts). The number squares, the Narrative heatmap
+ * and the scene hover all use it.
  */
 export function readPulseGrade(scene: TimelineItem): PulseGrade | undefined {
     const analysisText = scene["currentSceneAnalysis"];
-    if (typeof analysisText !== 'string' || !analysisText) return undefined;
-    const newline = analysisText.indexOf('\n');
-    const firstLine = (newline > -1 ? analysisText.substring(0, newline) : analysisText).trim();
-    if (!firstLine) return undefined;
-    const gradeMatch = firstLine.match(/^-?\s*(?:\d+(?:\.\d+)?\s+)?([ABC])(?![A-Za-z0-9])/i);
-    return gradeMatch?.[1] ? gradeMatch[1].toUpperCase() as PulseGrade : undefined;
+    return readSavedGrade(analysisText);
 }
 
 /**

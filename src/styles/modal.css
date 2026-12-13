@@ -103,12 +103,6 @@
   fill: none;
 }
 
-/* Rename Subplot Modal sizing */
-.ert-rename-subplot-modal.modal {
-  width: min(640px, 92vw);
-  max-height: 92vh;
-}
-
 .ert-scene-analysis-modal {
   display: flex;
   flex-direction: column;

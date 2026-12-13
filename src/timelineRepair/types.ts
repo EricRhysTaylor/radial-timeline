@@ -306,6 +306,8 @@ export interface FrontmatterUpdate {
     when: Date | WallClock;
     /** Retain an explicitly supplied second field. */
     includeSeconds?: boolean;
+    /** Preserve an authored partial When (`2026-03`, `1184 BCE`) when Save did not add day or time precision. */
+    whenRaw?: string;
     /** Preserve day-only evidence instead of writing the parser's default clock time. */
     dateOnly?: boolean;
     /** Provenance for the When change log — never written to frontmatter. */

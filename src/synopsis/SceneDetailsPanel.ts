@@ -235,12 +235,13 @@ export class SceneDetails {
             const event = input as KeyboardEvent;
             if (app.workspace.getActiveViewOfType(ItemView) !== this.view || event.defaultPrevented || event.isComposing ||
                 event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return;
-            const el = event.target as HTMLElement;
+            const el = event.target as HTMLElement | null;
+            if (!el || typeof el.closest !== 'function') return;
             if (el.closest('input, textarea, select, [contenteditable=true], .modal, .menu, .prompt') ||
                 host.ownerDocument.querySelector('.menu, .modal, .prompt, .suggestion-container')) return;
             const inside = root.contains(el);
-            if (!host.contains(el) && !this.toolbar?.contains(el) && el !== host.ownerDocument.body) return;
-            if (event.key === 'p' && this.target) this.toggle(this.target);
+            if (!this.view.containerEl?.contains(el) && !host.contains(el) && !this.toolbar?.contains(el) && el !== host.ownerDocument.body) return;
+            if (event.key.toLowerCase() === 'p' && this.target) this.toggle(this.target);
             else if (event.key === 'Escape' && this.pinned) this.toggle(this.pinned);
             else if (inside && this.pinned && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
                 this.step(event.key === 'ArrowLeft' ? 'previous' : 'next');

@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Vault } from 'obsidian';
 import type RadialTimelinePlugin from './main';
-import { processEntireSubplotWithModal } from './SceneAnalysisCommands';
+import { processByManuscriptOrder, processEntireSubplotWithModal } from './SceneAnalysisCommands';
 
-const { runEntireSubplot } = vi.hoisted(() => ({ runEntireSubplot: vi.fn() }));
+const { runEntireSubplot, modalOpens } = vi.hoisted(() => ({
+    runEntireSubplot: vi.fn(), modalOpens: vi.fn()
+}));
 vi.mock('./main', () => ({ default: class {} }));
 vi.mock('./sceneAnalysis/Maintenance', () => ({}));
 vi.mock('./sceneAnalysis/Processor', () => ({
@@ -12,6 +14,7 @@ vi.mock('./sceneAnalysis/Processor', () => ({
     processEntireSubplotWithModalInternal: runEntireSubplot
 }));
 vi.mock('./sceneAnalysis/data', () => ({
+    calculateSceneCount: vi.fn(async () => 2),
     getAllSceneData: async () => ['1.md', '2.md'].map(path => ({ file: { path }, frontmatter: {} })),
     getSubplotNamesFromFM: () => ['Romance'],
     hasProcessableContent: () => true
@@ -28,6 +31,7 @@ vi.mock('./modals/SceneAnalysisProcessingModal', () => ({
         resume() {
             if (this.resumable) return this.confirm('all', undefined, undefined, true);
         }
+        open() { modalOpens(); }
     }
 }));
 
@@ -45,5 +49,17 @@ describe('Pulse on an entire subplot', () => {
         await modal.resume();
         expect(runEntireSubplot).toHaveBeenCalledTimes(2);
         expect(runEntireSubplot.mock.calls[1].slice(2)).toEqual(['Romance', modal, true]);
+    });
+
+    it('reopens an already-running Pulse modal instead of starting a concurrent manuscript run', async () => {
+        const reopen = vi.fn();
+        const busyPlugin = {
+            app: {},
+            settings: {},
+            activeBeatsModal: { isProcessing: true, open: reopen }
+        } as unknown as RadialTimelinePlugin;
+        await processByManuscriptOrder(busyPlugin, vault);
+        expect(reopen).toHaveBeenCalledTimes(1);
+        expect(modalOpens).not.toHaveBeenCalled();
     });
 });

@@ -8,29 +8,29 @@ import { summarizePulseUsage } from './usage';
 import { processWithModal, processSubplotWithModal, processEntireSubplotWithModalInternal, isReviewableLocalOutputError } from './Processor';
 import { LOCAL_MALFORMED_JSON_MESSAGE } from '../ai/errors';
 
-const { getAllSceneData, provider, update, Stopped } = vi.hoisted(() => ({
-    getAllSceneData: vi.fn(), provider: vi.fn(), update: vi.fn(),
-    Stopped: class extends Error {}
+const { getAllSceneData, provider, update, warnWrite, Stopped, activeProvider } = vi.hoisted(() => ({
+    getAllSceneData: vi.fn(), provider: vi.fn(), update: vi.fn(), warnWrite: vi.fn(async () => true),
+    Stopped: class extends Error {}, activeProvider: { current: 'anthropic' as 'anthropic' | 'ollama' }
 }));
 const pulse = {
     previousSceneAnalysis: [], currentSceneAnalysis: [{ title: 'Stakes', sign: '+', comment: 'Clear' }],
     nextSceneAnalysis: [], sceneGrade: 'A', improvement: 'Keep the ending'
 };
 vi.mock('./aiProvider', () => ({ callAiProvider: provider, PulseRunStoppedError: Stopped }));
-vi.mock('./FileUpdater', () => ({ updateSceneAnalysis: update, setSceneAnalysisReviewWarning: vi.fn() }));
+vi.mock('./FileUpdater', () => ({ updateSceneAnalysis: update, setSceneAnalysisReviewWarning: warnWrite }));
 vi.mock('./data', () => ({
     getAllSceneData,
     assertSceneSourcesUnchanged: vi.fn(async () => () => undefined),
-    sceneSourceRevision: vi.fn(() => "fixture-revision"),
+    sceneSourceRevision: vi.fn((content: string) => `rev:${content}`),
     compareScenesByOrder: (a: SceneData, b: SceneData) => a.sceneNumber! - b.sceneNumber!,
     getSubplotNamesFromFM: () => ['Romance'],
     hasBeenProcessedForBeats: (fm: Record<string, unknown>) => fm.done === true,
-    hasProcessableContent: () => true,
+    hasProcessableContent: (fm: Record<string, unknown>) => fm.empty !== true,
     getPulseUpdateFlag: () => true
 }));
 vi.mock('../ai/runtime/runtimeSelection', () => ({
-    getCanonicalAiSettings: () => ({ provider: 'anthropic' }),
-    resolveConfiguredSelection: () => ({ provider: 'anthropic' })
+    getCanonicalAiSettings: () => ({ provider: activeProvider.current }),
+    resolveConfiguredSelection: () => ({ provider: activeProvider.current })
 }));
 
 const report: PulseUsageReport = { provider: 'anthropic', model: 'claude-opus-5-5', costUSD: 0.05, partial: false, cache: 'hit', cacheDetail: 'HIT' };
@@ -58,6 +58,8 @@ function setup() {
 }
 beforeEach(() => {
     vi.clearAllMocks();
+    activeProvider.current = 'anthropic';
+    warnWrite.mockResolvedValue(true);
     getAllSceneData.mockResolvedValue(scenes.map(scene => ({ ...scene, frontmatter: {} })));
     update.mockResolvedValue(true);
     provider.mockImplementation(async (...args: unknown[]) => {
@@ -206,5 +208,51 @@ describe('resumed Pulse batch', () => {
         s.completed.add('1.md');
         await processEntireSubplotWithModalInternal(s.plugin, s.vault, 'Romance', s.typedModal);
         expect(scenesRun()).toEqual(['1 Scene', '2 Scene']);
+    });
+});
+
+describe('Pulse safety guards', () => {
+    it('skips flagged outline scenes with no processable content in manuscript mode', async () => {
+        const s = setup();
+        getAllSceneData.mockResolvedValue([
+            { ...scenes[0], frontmatter: { empty: true } },
+            { ...scenes[1], frontmatter: {} }
+        ]);
+        await processWithModal(s.plugin, s.vault, 'flagged', s.typedModal);
+        expect(scenesRun()).toEqual(['2 Scene']);
+        expect(update).toHaveBeenCalledTimes(1);
+    });
+
+    it('treats a Local LLM warning-only write as an error, not a successful Pulse', async () => {
+        const s = setup();
+        provider.mockResolvedValueOnce({ result: 'bad', parsedAnalysis: null, attribution: 'Ollama', providerUsed: 'ollama' });
+        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal);
+        expect(warnWrite).toHaveBeenCalledTimes(1);
+        expect(s.modal.markQueueStatus.mock.calls[0]).toEqual(['1.md', 'error', undefined, undefined]);
+        expect(s.modal.addError).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes scene.sourceRevision after writing a Local LLM review warning, and skips if author edited the file', async () => {
+        const s = setup();
+        activeProvider.current = 'ollama';
+        let disk = 'initial';
+        const batch = scenes.map(scene => ({ ...scene, frontmatter: {}, sourceRevision: 'rev:initial' }));
+        getAllSceneData.mockResolvedValue(batch);
+        (s.vault as unknown as { read: () => Promise<string> }).read = async () => disk;
+        warnWrite.mockImplementationOnce(async () => { disk = 'with-warning'; return true; });
+        provider.mockRejectedValueOnce(new Error('Invalid JSON: Unexpected token'));
+        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal);
+        expect(warnWrite).toHaveBeenCalledTimes(1);
+        expect(batch[0].sourceRevision).toBe('rev:with-warning');
+
+        // If the author edited Scene 1 while Ollama was running, do not overwrite warning or sourceRevision.
+        warnWrite.mockClear();
+        disk = 'author-edited';
+        const editedBatch = scenes.map(scene => ({ ...scene, frontmatter: {}, sourceRevision: 'rev:initial' }));
+        getAllSceneData.mockResolvedValue(editedBatch);
+        provider.mockRejectedValueOnce(new Error('Invalid JSON: Unexpected token'));
+        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal);
+        expect(warnWrite).not.toHaveBeenCalled();
+        expect(editedBatch[0].sourceRevision).toBe('rev:initial');
     });
 });

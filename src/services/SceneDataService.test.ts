@@ -61,3 +61,40 @@ describe('SceneDataService beat ingest', () => {
         expect(items.some(item => item.itemType === 'Beat')).toBe(true);
     });
 });
+
+describe('SceneDataService numeric YAML When', () => {
+    it('treats an unquoted YAML year number as date-only, not a clock time', async () => {
+        const sceneFile = makeFile('Story/1 Opening.md');
+        const backdropFile = makeFile('Story/Backdrop 1811.md');
+        const app = {
+            vault: {
+                getMarkdownFiles: () => [sceneFile, backdropFile],
+                getAbstractFileByPath: () => null,
+            },
+            metadataCache: {
+                getFileCache: (file: { path: string }) => ({
+                    frontmatter: file.path === sceneFile.path
+                        ? { Class: 'Scene', When: 1811, Act: 1 }
+                        : { Class: 'Backdrop', When: 1811 }
+                }),
+                getFirstLinkpathDest: () => null,
+            }
+        } as unknown as App;
+
+        const service = new SceneDataService(app, {
+            ...DEFAULT_SETTINGS,
+            sourcePath: 'Story',
+        });
+
+        const items = await service.getSceneData();
+        const scene = items.find(item => item.itemType === 'Scene');
+        const backdrop = items.find(item => item.itemType === 'Backdrop');
+
+        expect(scene?.when).toBeInstanceOf(Date);
+        expect(Number.isNaN(scene?.when?.getTime())).toBe(false);
+        expect(scene?.whenHasClock).toBe(false);
+        expect(backdrop?.when).toBeInstanceOf(Date);
+        expect(Number.isNaN(backdrop?.when?.getTime())).toBe(false);
+        expect(backdrop?.whenHasClock).toBe(false);
+    });
+});

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Component, type TFile } from 'obsidian';
 import { RadialTimelineView } from './TimeLineView';
 import type { LegendSection } from './interactions/LegendPanel';
+import { SceneInteractionManager } from './interactions/SceneInteractionManager';
 import type RadialTimelinePlugin from '../main';
 
 // Every render replaces the SVG. Listeners, cleanups, and timers bound to the
@@ -171,7 +172,11 @@ it('remounts one scene panel and one scoped keyboard handler across redraws', ()
         observe() {}
         disconnect = disconnect;
     });
-    const svg = { querySelectorAll: () => [], classList: { toggle: vi.fn() } };
+    const svg = {
+        querySelectorAll: () => [],
+        classList: { toggle: vi.fn() },
+        getBoundingClientRect: () => ({ left: 0, width: 100 })
+    };
     Object.assign(view.app, { vault: { on: vi.fn() }, workspace: { on: vi.fn(), getLeavesOfType: () => [] } });
     Object.assign(view.plugin, { searchState: { active: false } });
     try {
@@ -258,4 +263,100 @@ it('keeps Timeline Key swatches, pin and missing When warning aligned with the a
         }
     }
     view.unload();
+});
+
+it('keeps P (including CapsLock) and Escape working when a timeline header control has focus', () => {
+    const view = makeView();
+    const sceneFile = { path: 'first.md' } as TFile;
+    let keydown: ((event: KeyboardEvent) => void) | undefined;
+    const headerButton = { closest: () => null } as unknown as HTMLElement;
+    const containerEl = { contains: (node: unknown) => node === headerButton } as unknown as HTMLElement;
+    Object.defineProperty(view, 'containerEl', { value: containerEl });
+    const doc = {
+        body: { closest: () => null },
+        querySelector: () => null,
+        addEventListener: (type: string, handler: (event: KeyboardEvent) => void) => {
+            if (type === 'keydown') keydown = handler;
+        },
+        removeEventListener: vi.fn()
+    };
+    const host = {
+        ownerDocument: doc,
+        contains: () => false,
+        createDiv: () => ({ contains: () => false, remove: vi.fn() })
+    };
+    const svg = {
+        querySelectorAll: () => [],
+        classList: { toggle: vi.fn(), remove: vi.fn() },
+        getBoundingClientRect: () => ({ left: 0, width: 100 })
+    };
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    Object.assign(view.app, {
+        vault: { on: vi.fn(), getFileByPath: () => sceneFile },
+        workspace: { on: vi.fn(), getLeavesOfType: () => [], getActiveViewOfType: () => view }
+    });
+    Object.assign(view.plugin, { searchState: { active: false } });
+    try {
+        view.sceneDetails.mount(host as unknown as HTMLElement, svg as unknown as SVGSVGElement);
+        vi.spyOn(view.sceneDetails as unknown as { refresh: () => void }, 'refresh').mockImplementation(() => {});
+        view.sceneDetails.hover({ getAttribute: (name: string) => name === 'data-path' ? sceneFile.path : 'Scene' } as Element);
+        const toggleSpy = vi.spyOn(view.sceneDetails, 'toggle').mockImplementation(file => {
+            view.sceneDetails.pinned = view.sceneDetails.pinned === file ? undefined : file;
+        });
+        const makeKey = (key: string, target: unknown = headerButton) => ({
+            key, target, defaultPrevented: false, isComposing: false,
+            altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, repeat: false,
+            preventDefault: vi.fn(), stopPropagation: vi.fn()
+        }) as unknown as KeyboardEvent;
+
+        // Non-element target (Document) must not throw.
+        expect(() => keydown?.(makeKey('p', doc))).not.toThrow();
+        expect(toggleSpy).not.toHaveBeenCalled();
+        // CapsLock P while focus is on a header button pins the hovered scene.
+        keydown?.(makeKey('P'));
+        expect(view.sceneDetails.pinned).toBe(sceneFile);
+        // Escape while focus is on a header button unpins it.
+        keydown?.(makeKey('Escape'));
+        expect(view.sceneDetails.pinned).toBeUndefined();
+    } finally {
+        view.unload();
+        vi.unstubAllGlobals();
+    }
+});
+
+it('does not leak renderScope cleanups per pointermove frame in SceneInteractionManager', () => {
+    const view = makeView();
+    const registerSpy = vi.spyOn(view.renderScope, 'register');
+    let nextFrame = 1;
+    const queued: FrameRequestCallback[] = [];
+    const popoutWin = {
+        requestAnimationFrame: vi.fn((cb: FrameRequestCallback) => {
+            queued.push(cb);
+            return nextFrame++;
+        }),
+        cancelAnimationFrame: vi.fn(),
+        createSvg: () => ({ classList: { add: vi.fn() } })
+    };
+    const svg = {
+        getAttribute: () => null,
+        appendChild: vi.fn(),
+        querySelectorAll: () => [],
+        ownerDocument: { defaultView: popoutWin, win: popoutWin }
+    } as unknown as SVGSVGElement;
+
+    const manager = new SceneInteractionManager(view, svg, 3);
+    const initialRegistrations = registerSpy.mock.calls.length;
+
+    for (let i = 0; i < 5; i++) {
+        manager.onMouseMove({} as MouseEvent);
+        queued.shift()?.(0);
+    }
+
+    expect(popoutWin.requestAnimationFrame).toHaveBeenCalledTimes(5);
+    expect(registerSpy.mock.calls.length).toBe(initialRegistrations);
+
+    // Queue an in-flight popout frame, then unload: cancels on popoutWin (never main window).
+    manager.onMouseMove({} as MouseEvent);
+    view.unload();
+    expect(popoutWin.cancelAnimationFrame).toHaveBeenCalledWith(6);
 });

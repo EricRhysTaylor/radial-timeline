@@ -61,6 +61,7 @@ class WhenChangedSinceReview extends Error {}
 
 /** The When text an update writes: the single form the writer, the change log and a snapshot all use. */
 export function formatUpdateWhen(update: FrontmatterUpdate): string {
+    if (update.whenRaw !== undefined) return update.whenRaw;
     const wall = update.when instanceof Date ? dateClock(update.when) : update.when;
     return formatWhenClock(wall, update.dateOnly ? 'day' : update.includeSeconds ? 'second' : 'minute');
 }

@@ -1,4 +1,4 @@
-import { withAccessibleLabel, withTooltip } from '../utils/domTooltip';
+import { setAccessibleLabel, withAccessibleLabel, withTooltip } from '../utils/domTooltip';
 /*
  * Subplot manager modal
  * 
@@ -16,6 +16,7 @@ import { IMPACT_FULL } from '../settings/SettingImpact';
 import { ensureActiveBookFolder } from './EnsureFirstBookModal';
 import { openCreateSubplotDialog } from './CreateSubplotModal';
 import { isReservedSubplotName } from '../services/SubplotCreation';
+import { ErtModal } from '../ui/ErtModal';
 
 /** The main plot's marker: home on the map, pinned to ring 1. Decorative — the text beside it names the role. */
 function appendMainPlotPin(parent: HTMLElement): void {
@@ -263,9 +264,14 @@ export function renameProblem(name: string, nameTaken: (name: string) => boolean
 }
 
 /**
- * Modal for Renaming
+ * Rename subplot: the same layout as Create subplot (Eric, 2026-12-12: the old
+ * layout was "bad design"). The header says what is renamed, the name sits in
+ * a labelled row, and the line under it says which scenes change. Rename
+ * stays off until the name is new and allowed; a refusal shows as it is typed.
  */
-class RenameSubplotModal extends Modal {
+class RenameSubplotModal extends ErtModal {
+    private busy = false;
+
     constructor(
         app: App,
         private readonly options: {
@@ -281,78 +287,79 @@ class RenameSubplotModal extends Modal {
     }
 
     onOpen() {
-        const { contentEl, modalEl } = this;
+        const { contentEl } = this;
         const { oldName, isMainPlot, scenesNote, nameTaken } = this.options;
         contentEl.empty();
-        
-        // Shell & Container (matching PlanetaryTimeModal)
-        modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-rename-subplot-modal');
-        contentEl.addClass('ert-modal-container', 'ert-stack');
-
-        // Header (matching PlanetaryTimeModal)
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
-        header.createSpan({ cls: 'ert-modal-badge', text: t('ui.manageSubplotsModal.renameBadge') });
-        header.createDiv({ cls: 'ert-modal-title', text: t('ui.manageSubplotsModal.renameTitle') });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.manageSubplotsModal.renameSubtitle', { subplot: oldName }) });
+        this.applyShell({ size: 'md', shellClasses: ['ert-rename-subplot-modal'] });
+        const header = this.mountHeader({
+            badge: { text: t('ui.createSubplot.badge') },
+            title: t('ui.manageSubplotsModal.renameTitle'),
+            subtitle: t('ui.manageSubplotsModal.renameSubtitle', { subplot: oldName }),
+        });
         if (isMainPlot) {
             const note = header.createDiv({ cls: 'ert-modal-subtitle ert-main-plot-note' });
             appendMainPlotPin(note);
             note.createSpan({ text: t('ui.manageSubplotsModal.mainPlotRenameNote') });
         }
-        header.createDiv({ cls: 'ert-modal-subtitle', text: scenesNote });
 
-        // Input Field (Large template input field style)
-        // Container with border
-        const inputContainer = contentEl.createDiv({ 
-            cls: 'ert-search-input-container',
-        });
-        
-        const inputEl = inputContainer.createEl('input', { 
-            type: 'text', 
-            value: oldName, 
-            cls: 'ert-input--full' 
-        });
-        let takenEl: HTMLElement | null = null;
+        const nameRow = contentEl.createDiv({ cls: 'setting-item' });
+        nameRow.createDiv({ cls: 'setting-item-name', text: t('ui.createSubplot.nameLabel') });
+        const input = nameRow.createDiv({ cls: 'setting-item-control' }).createEl('input', { type: 'text', value: oldName });
+        setAccessibleLabel(input, t('ui.createSubplot.nameLabel'));
+        const problemEl = contentEl.createDiv({ cls: 'ert-create-subplot__problem', attr: { role: 'alert' } });
+        contentEl.createDiv({ cls: 'ert-create-subplot__result', text: scenesNote });
 
-        scheduleFocusAfterPaint(inputEl, { selectText: true });
+        const actions = this.mountActions();
+        const cancel = actions.createEl('button', { text: t('common.cancel') });
+        cancel.addEventListener('click', () => this.close());
+        // mod-cta: Obsidian's main-button colour, as ButtonComponent.setCta() gives the other dialogs.
+        const confirm = actions.createEl('button', { cls: ['ert-mod-cta', 'mod-cta'], text: t('ui.manageSubplotsModal.renameButton') });
 
-        // Actions
-        const buttonRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
-        
-        const save = async () => {
-            const val = inputEl.value.trim();
-            if (val === oldName) {
-                this.close();
-                return;
-            }
-            if (!val) return;
-            const problem = renameProblem(val, nameTaken);
-            if (problem) {
-                if (!takenEl) {
-                    takenEl = createDiv({ cls: 'ert-pulse-warning' });
-                    inputContainer.after(takenEl);
-                }
-                takenEl.setText(problem);
-                return;
-            }
-            await this.onRename(val);
-            this.close();
+        let failure = '';
+        const wanted = (): string => input.value.trim();
+        const update = (): void => {
+            const name = wanted();
+            const problem = name && name !== oldName ? renameProblem(name, nameTaken) : null;
+            const issue = problem ?? failure;
+            problemEl.setText(issue);
+            problemEl.toggle(!!issue);
+            input.disabled = this.busy;
+            cancel.disabled = this.busy;
+            confirm.disabled = this.busy || !name || name === oldName || !!problem;
         };
-
-        new ButtonComponent(buttonRow)
-            .setButtonText(t('ui.manageSubplotsModal.renameButton'))
-            .setCta()
-            .onClick(save);
-
-        new ButtonComponent(buttonRow)
-            .setButtonText(t('common.cancel'))
-            .onClick(() => this.close());
-        
-        // Handle Enter key
-        inputEl.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') void save();
-            if (e.key === 'Escape') this.close();
+        const save = async (): Promise<void> => {
+            if (confirm.disabled) return;
+            this.busy = true;
+            failure = '';
+            update();
+            try {
+                await this.onRename(wanted());
+                this.busy = false;
+                this.close();
+            } catch (error) {
+                console.error('[RenameSubplot] Could not rename the subplot:', error);
+                failure = error instanceof Error ? error.message : String(error);
+                this.busy = false;
+                update();
+            }
+        };
+        input.addEventListener('input', () => {
+            failure = '';
+            update();
         });
+        input.addEventListener('keydown', (event: KeyboardEvent) => {
+            if (event.key !== 'Enter' || event.isComposing) return;
+            event.preventDefault();
+            void save();
+        });
+        confirm.addEventListener('click', () => { void save(); });
+        update();
+        scheduleFocusAfterPaint(input, { selectText: true });
+    }
+
+    close(): void {
+        if (this.busy) return;
+        super.close();
     }
 
     onClose() {

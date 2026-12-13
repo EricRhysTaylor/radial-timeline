@@ -169,6 +169,21 @@ export function listenForHoverHelp(doc: Document): void {
     listening.set(doc, () => stops.forEach(stop => stop()));
 }
 
+/** Stop the component in one window (for example when a popout closes) and drop its box if it lived there. */
+export function stopHoverHelpForDocument(doc: Document): void {
+    if (currentTarget?.ownerDocument === doc) hide();
+    if (dismissedTarget?.ownerDocument === doc) dismissedTarget = null;
+    if (tipEl?.ownerDocument === doc) {
+        tipEl.remove();
+        tipEl = null;
+    }
+    const stop = listening.get(doc);
+    if (stop) {
+        stop();
+        listening.delete(doc);
+    }
+}
+
 /** Stop the component in every window and remove its box. Called when the plugin unloads. */
 export function stopHoverHelp(): void {
     hide();
@@ -242,9 +257,19 @@ function onKeyDown(event: KeyboardEvent): void {
     dismiss();
 }
 
-/** Help whose control was removed or redrawn while the pointer stayed still would point at nothing; close it. */
+function isTargetLive(target: Element | null): target is Element {
+    if (!target || !target.isConnected || !target.ownerDocument.defaultView) return false;
+    if (typeof target.getClientRects === 'function' && target.getClientRects().length === 0) return false;
+    if (!isSvgElement(target) && !followsCursor(target)) {
+        const rect = target.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) return false;
+    }
+    return true;
+}
+
+/** Help whose control was removed, hidden, or closed with its window would point at nothing; close it. */
 function closeIfTargetGone(): void {
-    if (!currentTarget?.isConnected || !getHoverText(currentTarget)) hide();
+    if (!isTargetLive(currentTarget) || !getHoverText(currentTarget)) hide();
 }
 
 function cancelHide(): void {
@@ -376,7 +401,7 @@ function place(tip: HTMLElement, target: Element, cursor?: Point): void {
 
 function show(target: Element): void {
     const text = getHoverText(target);
-    if (!text || !target.isConnected) {
+    if (!text || !isTargetLive(target)) {
         hide();
         return;
     }
@@ -399,7 +424,8 @@ function show(target: Element): void {
     const tone = target.getAttribute(TONE_ATTR);
     if (tone) {
         tip.classList.add(`rt-tooltip-tone-${tone.replace(/[^a-z0-9_-]/gi, '').toLowerCase()}`);
-        const toneColor = window.getComputedStyle(target).getPropertyValue('--ert-inquiry-minimap-tick-color').trim();
+        const view = target.ownerDocument.defaultView ?? window;
+        const toneColor = view.getComputedStyle(target).getPropertyValue('--ert-inquiry-minimap-tick-color').trim();
         if (toneColor) tip.style.setProperty('--rt-tooltip-tone-color', toneColor);
     }
     tip.style.removeProperty('left');

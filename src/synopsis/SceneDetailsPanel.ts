@@ -4,12 +4,12 @@ import type { TimelineItem } from '../types';
 import { t } from '../i18n';
 import { getReadabilityMultiplier } from '../utils/readability';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
-import { resolveScenePov } from '../utils/pov';
+import { scenePeople, type ScenePerson } from './scenePeople';
 import { bookNarrationMode } from '../utils/books';
 import { buildChronologueSceneSequence, isBeatNote, readPulseGrade } from '../utils/sceneHelpers';
 import { getActivePlanetaryProfile } from '../utils/planetaryTime';
 import { getSynopsisHoverWordLimit, truncateToWordLimit } from '../utils/synopsisLimits';
-import { formatHoverMetadataValue } from '../utils/hoverMetadata';
+import { formatHoverMetadataValue, readFrontmatterFieldValue } from '../utils/hoverMetadata';
 import { escapeRegExp } from '../utils/regex';
 import { INNER_RADIUS } from '../renderer/layout/LayoutConstants';
 import { getOuterRingIndex, resolveSubplotColorFromGroup } from '../view/interactions/dragGeometry';
@@ -444,7 +444,8 @@ export class SceneDetails {
         });
         // Keep the count beside the content it describes. Reserve its height
         // before deciding which rows are fully visible.
-        const rows = sections.flatMap(section => Array.from(section.children));
+        const rows = sections.flatMap(section => Array.from(section.children))
+            .flatMap(child => child.hasClass('ert-reference-fields') ? Array.from(child.children) : [child]);
         const metrics = rows.map(row => ({
             bottom: row.getBoundingClientRect().bottom,
             truncated: row.scrollHeight > row.clientHeight + 1 ||
@@ -469,7 +470,7 @@ export class SceneDetails {
         for (const row of Array.from(body.children)) {
             const field = row.getAttribute('data-field') ?? '';
             const category = ['when', 'home', 'planet', 'duration'].includes(field) ? 'time'
-                : row.classList.contains('ert-reference-prop') ? 'properties'
+                : row.classList.contains('ert-reference-fields') ? 'properties'
                 : row.classList.contains('ert-preview-pulse') ? 'pulse' : '';
             if (!section || !category || category !== previous) {
                 section = body.createDiv({ cls: 'ert-preview-section' });
@@ -552,9 +553,18 @@ export class SceneDetails {
             ? (hit.fieldEvidence?.length ? hit.fieldEvidence : [search.term]) : [];
         const matches = (row: DetailField) => row.searchable && terms.some(term => numericDateMatches(row, term) || row.text.toLowerCase().includes(term.toLowerCase()));
         const previewLimit = getSynopsisHoverWordLimit(plugin.settings);
+        // Size the label column to its contents. A long custom label shouldn't widen POV and Cast.
+        const propertyGroup = (kind: 'people' | 'custom') => {
+            const previous = body.lastElementChild;
+            if (previous?.getAttribute('data-group') === kind) return previous;
+            const group = body.createDiv({ cls: 'ert-reference-fields' });
+            group.dataset.group = kind;
+            return group;
+        };
         const render = (row: DetailField) => {
             const { id, raw } = row;
-            const line = body.createDiv({ cls: 'ert-reference-line' });
+            const custom = id.startsWith('custom:');
+            const line = (custom ? propertyGroup('custom') : body).createDiv({ cls: 'ert-reference-line' });
             line.dataset.field = id;
             const matched = matches(row);
             let text = row.text;
@@ -571,11 +581,11 @@ export class SceneDetails {
                 setTooltip(title, t('ui.sceneDetails.open'));
                 return;
             }
-            if (id.startsWith('custom:') || id === 'character') {
+            if (custom) {
                 line.addClass('ert-reference-prop');
                 const label = line.createSpan();
                 if (row.icon) setIcon(label.createSpan(), row.icon);
-                label.appendText(row.label || t('ui.sceneDetails.cast'));
+                label.appendText(row.label || '');
             }
             if (row.clock) {
                 const { date, place, time } = row.clock;
@@ -611,24 +621,38 @@ export class SceneDetails {
         if (scene.itemType === 'Backdrop' && scene.End) body.createDiv({ text: t('ui.synopsisManager.backdropEnd', { end: scene.End }) });
         const rest = fields.filter(row => !primary.includes(row));
         if (!file) rest.sort((a, b) => Number(matches(b)) - Number(matches(a)));
-        const pov = resolveScenePov(scene, { narrationMode: bookNarrationMode(scene, plugin.settings) });
-        const povNames = [...pov.syntheticEntries, ...pov.characterMarkers.map(marker => ({ ...marker, text: scene.Character?.[marker.index] }))];
-        const cast = rest.find(row => row.id === 'character');
-        // Scalar comma lists are one saved value. Avoid printing that same list twice.
-        if (!cast && povNames.length && !isBeatNote(scene) && scene.itemType !== 'Backdrop') rest.push({ id: 'character', text: '', searchable: false });
+        const character = rest.find(row => row.id === 'character');
+        const matched = !!character && matches(character);
+        const { pov, cast } = scenePeople(scene, bookNarrationMode(scene, plugin.settings),
+            readFrontmatterFieldValue(scene.rawFrontmatter, 'Character'), matched);
+        const people = (id: string, label: string, names: ScenePerson[], icon?: string) => {
+            if (!names.length) return;
+            const line = propertyGroup('people').createDiv({ cls: 'ert-reference-prop ert-reference-people' });
+            line.dataset.field = id;
+            const key = line.createSpan();
+            if (icon) setIcon(key.createSpan(), icon);
+            key.appendText(label);
+            const value = line.createSpan();
+            names.forEach(({ name, display, marker, target }, i) => {
+                if (i) value.appendText(', ');
+                const item = file && target ? this.internalLink(value, target, path) : value.createSpan();
+                highlight(item, display, terms);
+                if (display !== name) {
+                    setAccessibleLabel(item, name);
+                    if (file) setTooltip(item, name);
+                }
+                if (marker) value.createEl('sup', { text: marker });
+            });
+            if (value.querySelector('mark')) line.addClass('is-match');
+        };
+        if (!character && pov.length && !isBeatNote(scene) && scene.itemType !== 'Backdrop') {
+            rest.push({ id: 'character', text: '', searchable: false });
+        }
         for (const row of rest) {
-            if (row.id === 'character' && povNames.length) {
-                const line = body.createDiv({ cls: 'ert-reference-prop' });
-                line.createSpan({ text: t('ui.sceneDetails.pov') });
-                const value = line.createSpan();
-                povNames.forEach(({ text, label }, i) => {
-                    if (i) value.appendText(', ');
-                    highlight(value, formatHoverMetadataValue(text), terms);
-                    value.createEl('sup', { text: label });
-                });
-                if (!row.text || (!row.icon && povNames.map(name => formatHoverMetadataValue(name.text)).join(', ') === row.text)) continue;
-            }
-            render(row);
+            if (row.id === 'character') {
+                people('pov', t('ui.sceneDetails.pov'), pov);
+                people('character', row.label || t('ui.sceneDetails.cast'), cast, row.icon);
+            } else render(row);
         }
         if (hit && hit.source !== 'body' && !fields.some(matches)) {
             body.createDiv({ cls: 'ert-reference-reason', text: t('ui.sceneDetails.field') });
@@ -683,6 +707,15 @@ export class SceneDetails {
         }
     }
 
+    private internalLink(parent: HTMLElement, target: string, path: string) {
+        const link = parent.createEl('a', { cls: 'internal-link', href: '#' });
+        link.onclick = event => {
+            event.preventDefault();
+            void this.view.app.workspace.openLinkText(target, path, true);
+        };
+        return link;
+    }
+
     private links(parent: HTMLElement, raw: unknown, path: string, terms: string[]) {
         const items = Array.isArray(raw) ? raw : [raw];
         items.forEach((item, i) => {
@@ -691,12 +724,7 @@ export class SceneDetails {
             let end = 0;
             for (const match of value.matchAll(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g)) {
                 highlight(parent, value.slice(end, match.index), terms);
-                const link = parent.createEl('a', { cls: 'internal-link', href: '#' });
-                highlight(link, formatHoverMetadataValue(match[0]), terms);
-                link.onclick = event => {
-                    event.preventDefault();
-                    void this.view.app.workspace.openLinkText(match[1], path, true);
-                };
+                highlight(this.internalLink(parent, match[1], path), formatHoverMetadataValue(match[0]), terms);
                 end = match.index + match[0].length;
             }
             highlight(parent, value.slice(end), terms);

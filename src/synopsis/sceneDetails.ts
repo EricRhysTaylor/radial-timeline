@@ -68,7 +68,8 @@ export function sceneFields(scene: TimelineItem, settings: RadialTimelineSetting
         if (key === 'when' && rows.some(row => row.id === 'when')) continue;
         if (/^(?:previous|current|next)sceneanalysis$/.test(key) || key === 'pendingedits') continue;
         const fieldId = key === 'inthisbook' ? 'book' : sharedContext && key === 'context' ? 'synopsis' : key;
-        const builtIn = rows.find(row => row.id === fieldId && row.text === text);
+        // Character ingest resolves aliases. A configured icon still belongs on the same cast row.
+        const builtIn = rows.find(row => row.id === fieldId && (fieldId === 'character' || row.text === text));
         if (builtIn) {
             builtIn.icon = field.icon;
             builtIn.label = field.label;

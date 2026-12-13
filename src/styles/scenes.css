@@ -575,7 +575,7 @@
   margin-left: var(--ert-section-left, 0);
   width: var(--ert-section-width, var(--ert-preview-column));
 }
-.ert-preview-section > .ert-preview-clipped,
+.ert-preview-section .ert-preview-clipped,
 .ert-reference-hint > .ert-preview-clipped {
   visibility: hidden;
 }
@@ -859,15 +859,6 @@
   .ert-reference-clock > span:first-child:empty + span {
     grid-column: 1;
   }
-  .ert-preview-section .ert-reference-prop {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 0.4em;
-  }
-  .ert-preview-section .ert-reference-prop > span:first-child {
-    flex: 0 0 38%;
-    min-width: min-content;
-  }
 }
 
 .ert-reference-line[data-field=duration] {
@@ -886,20 +877,41 @@
   color: var(--text-accent);
 }
 .ert-reference-line:is([data-field=synopsis],[data-field=context],[data-field=book]) {
-  margin: 0.68em 0;
+  margin: 0.5em 0 0.35em;
   white-space: pre-line;
 }
 .ert-reference-line[data-field=book] + [data-field=purpose], .ert-reference-reason {
   color: var(--text-muted);
 }
-.ert-reference-prop {
+.ert-reference-fields {
   display: grid;
-  grid-template-columns: minmax(0, 32%) 1fr;
-  gap: 0.5em;
-  margin-block: 0.21em;
+  grid-template-columns: fit-content(38%) minmax(0, 1fr);
+  column-gap: 0.85em;
   font-size: 0.94em;
+  row-gap: 0.21em;
+  margin-block: 0.15em;
 }
-.ert-reference-note, .ert-reference-passage, .ert-reference-prop[data-field^="custom:"]:not([data-field^="custom:"] + *) {
+.ert-reference-fields[data-group=people] {
+  row-gap: 0.12em;
+}
+.ert-reference-prop {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+.ert-preview-section .ert-reference-people > span:last-child {
+  text-wrap: balance;
+}
+.ert-reference-people a.internal-link:not(:hover) {
+  color: inherit;
+  text-decoration-color: var(--text-faint);
+  text-underline-offset: 0.15em;
+}
+.ert-reference-people sup {
+  line-height: 0;
+}
+.ert-reference-note, .ert-reference-passage, .ert-reference-fields[data-group=custom] {
   margin-top: 0.7em;
   padding-top: 0.65em;
   border-top: 1px solid var(--background-modifier-border);

@@ -33,8 +33,7 @@ export interface NoteTiming {
     clock?: SceneClock;
     /**
      * A Time zone that names no zone, or one on another world: the note has no clock
-     * to place or write a When on. Set with or without a When; the timeline says it
-     * only for a note with one (SceneDataService).
+     * to place or write a When on. Set with or without a When.
      */
     problem?: ZoneProblem;
     /** The clock the note is read on, known with or without a When. */

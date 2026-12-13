@@ -18,7 +18,7 @@
 .ert-scene-when__field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--ert-gap-xs);
   font-size: var(--font-ui-small);
   color: var(--text-muted);
 }
@@ -41,12 +41,12 @@
 }
 
 .ert-scene-when__zone-note {
-  margin-top: 4px;
+  margin-top: var(--ert-gap-xs);
   color: var(--text-faint);
 }
 
 .ert-scene-when__zone-problem {
-  margin-bottom: 4px;
+  margin-bottom: var(--ert-gap-xs);
   color: var(--text-error);
 }
 
@@ -62,7 +62,7 @@
 .ert-scene-when__map {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--ert-gap-tight);
   margin-top: var(--ert-gap-sm);
 }
 

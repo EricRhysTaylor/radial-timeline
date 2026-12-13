@@ -2877,10 +2877,17 @@ export class RadialTimelineView extends ItemView {
                         label: t('ui.timeLineView.legendHoverScene'),
                         detail: mode === 'chronologue'
                             ? t('ui.timeLineView.legendHoverChronologueDetail')
-                            : t('ui.timeLineView.legendHoverDetail'),
+                            : this.plugin.settings.enableSceneTitleAutoExpand
+                                ? [t('ui.sceneDetails.toolbar'), t('settings.configuration.autoExpand.name')].join(' · ')
+                                : t('ui.sceneDetails.toolbar'),
                     },
                     { icon: 'mouse-pointer-click', label: t('ui.timeLineView.legendClickScene'), detail: t('ui.timeLineView.legendClickSceneDetail') },
                     { icon: 'mouse', label: t('ui.timeLineView.legendRightClickScene'), detail: t('ui.timeLineView.legendRightClickSceneDetail') },
+                    {
+                        scenePin: true,
+                        label: t('ui.sceneDetails.pin'),
+                        detail: `P · ${t('ui.sceneDetails.rightClick')} · Esc — ${t('ui.sceneDetails.unpin')}`,
+                    },
                 ],
             },
         ];
@@ -2912,11 +2919,11 @@ export class RadialTimelineView extends ItemView {
         sections.push({
             title: t('ui.timeLineView.legendNumberSquareStates'),
             rows: [
-                {
+                ...(mode === 'chronologue' ? [{
                     swatch: { fill: 'var(--rt-color-due)', stroke: 'var(--rt-color-due)', text: this.randomSceneNumber(), textColor: 'var(--rt-color-empty)' },
                     label: t('ui.timeLineView.legendMissingDate'),
-                    detail: t('ui.timeLineView.legendMissingDateDetail'),
-                },
+                    detail: 'When · Working / Complete',
+                }] : []),
                 {
                     swatch: { fill: 'var(--interactive-accent)', text: this.randomSceneNumber(), textColor: 'var(--rt-color-empty)' },
                     label: t('ui.timeLineView.legendOpenInTab'),
@@ -2933,17 +2940,17 @@ export class RadialTimelineView extends ItemView {
                     detail: t('ui.timeLineView.legendPendingEditsDetail'),
                 },
                 {
-                    swatch: { fill: 'var(--rt-color-empty)', text: this.randomSceneNumber(), textColor: 'var(--rt-grade-a-color)' },
+                    swatch: { fill: 'var(--rt-grade-a-color)', stroke: 'var(--rt-number-grade-border)', text: this.randomSceneNumber(), textColor: 'var(--rt-color-empty)' },
                     label: t('ui.timeLineView.legendGradeA'),
                     detail: t('ui.timeLineView.legendGradeADetail'),
                 },
                 {
-                    swatch: { fill: 'var(--rt-color-empty)', text: this.randomSceneNumber(), textColor: 'var(--rt-grade-b-color)' },
+                    swatch: { fill: 'var(--rt-grade-b-color)', stroke: 'var(--rt-number-grade-border)', text: this.randomSceneNumber(), textColor: 'var(--rt-color-empty)' },
                     label: t('ui.timeLineView.legendGradeB'),
                     detail: t('ui.timeLineView.legendGradeBDetail'),
                 },
                 {
-                    swatch: { fill: 'var(--rt-color-empty)', text: this.randomSceneNumber(), textColor: 'var(--rt-grade-c-color)' },
+                    swatch: { fill: 'var(--rt-grade-c-color)', stroke: 'var(--rt-number-grade-border)', text: this.randomSceneNumber(), textColor: 'var(--rt-color-empty)' },
                     label: t('ui.timeLineView.legendGradeC'),
                     detail: t('ui.timeLineView.legendGradeCDetail'),
                 },

@@ -1063,6 +1063,7 @@ body.rt-modal-open .radial-timeline-container * {
 .rt-measure-text {
   font-family: var(--rt-measurement-font-family, sans-serif);
   font-size: var(--rt-measurement-font-size, 18px);
+  font-weight: var(--rt-measurement-font-weight, normal);
   visibility: hidden;
   position: absolute;
   pointer-events: none;

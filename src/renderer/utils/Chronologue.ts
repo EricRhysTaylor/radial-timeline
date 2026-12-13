@@ -6,7 +6,7 @@ import { computePositions } from './SceneLayout';
 
 import type { TimelineItem } from '../../types';
 import { buildChronologueSceneSequence, type PluginRendererFacade } from '../../utils/sceneHelpers';
-import { calculateTimeSpan, generateChronologicalTicks, durationSelectionToMs, parseDurationDetail } from '../../utils/date';
+import { calculateTimeSpan, dateClock, generateChronologicalTicks, durationSelectionToMs, parseDurationDetail } from '../../utils/date';
 import { escapeXml, formatNumber } from '../../utils/svg';
 import { startPerfSegment } from '../utils/Performance';
 import {
@@ -19,6 +19,7 @@ import { outerLabelArc } from '../components/Months';
 import { BACKDROP_RING_HEIGHT, chronologueBoundaryLineDy } from '../layout/LayoutConstants';
 import { whenTextNamesDay } from '../../utils/whenFormat';
 import { splitWhenEra } from '../../utils/date';
+import { momentToWallClock, sceneMoment, type WallClock } from '../../utils/timeZones';
 import { showsHomeClock } from '../../utils/sceneClock';
 import { contextualChronologueLabels } from '../../chronologue/chronologueLabelText';
 import {
@@ -37,6 +38,9 @@ export type ChronologueLabel = {
     isFirst?: boolean;
     isLast?: boolean;
     earthDate?: string;
+    /** The clock printed on the rim, independent of the computer's time zone. */
+    wall?: WallClock;
+    moment?: number;
     precision?: 'year' | 'month' | 'day' | 'time';
     labelKind?: 'year' | 'month' | 'day' | 'time' | 'datetime';
     boundaryAtSeam?: boolean;
@@ -59,13 +63,13 @@ export function fitChronologueLabels(labels: ChronologueLabel[], radius: number)
     });
     const major = labels.filter(label => label.isMajor && !label.isFirst && !label.isLast);
     const ordered = [...major, ...boundary.filter(label => label.isFirst)]
-        .filter(label => label.earthDate).sort((a, b) => Date.parse(a.earthDate!) - Date.parse(b.earthDate!));
+        .filter(label => label.earthDate).sort((a, b) => (a.moment ?? Date.parse(a.earthDate!)) - (b.moment ?? Date.parse(b.earthDate!)));
     const ranked = major.map((label, index) => {
         const dateIndex = ordered.indexOf(label);
         const previous = dateIndex > 0 ? ordered[dateIndex - 1] : undefined;
-        const date = label.earthDate ? new Date(label.earthDate) : null;
-        const before = previous?.earthDate ? new Date(previous.earthDate) : null;
-        const priority = date && before && date.getFullYear() !== before.getFullYear() ? 2 : date && before && date.getMonth() !== before.getMonth() ? 1 : 0;
+        const date = label.wall ?? (label.earthDate ? dateClock(new Date(label.earthDate)) : null);
+        const before = previous?.wall ?? (previous?.earthDate ? dateClock(new Date(previous.earthDate)) : null);
+        const priority = date && before && date.year !== before.year ? 2 : date && before && date.monthIndex !== before.monthIndex ? 1 : 0;
         return { label, index, priority };
     }).sort((a, b) => b.priority - a.priority || a.index - b.index);
     const selected = new Set<ChronologueLabel>(boundary);
@@ -96,8 +100,9 @@ export function buildChronologueOuterLabels(
     const sortedScenes = buildChronologueSceneSequence(scenes);
 
     const validDates = sortedScenes
-        .map(s => s.when)
-        .filter((when): when is Date => when instanceof Date && !isNaN(when.getTime()));
+        .map(sceneMoment)
+        .filter((moment): moment is number => moment !== null)
+        .map(moment => new Date(moment));
     const timeSpan = validDates.length > 0 ? calculateTimeSpan(validDates) : undefined;
 
     const compressed = compressedTime ? compressedRingLayout(sortedScenes, startAngle, endAngle) : null;
@@ -121,19 +126,27 @@ export function buildChronologueOuterLabels(
         return { ...clocked, whenPrecision } as typeof scene & { whenPrecision: 'year' | 'month' | 'day' | 'time' };
     });
     const chronoTicks = generateChronologicalTicks(datedScenes, sceneStartAngles, sceneAngularSize, timeSpan);
-    const outerLabels = chronoTicks.map(tick => ({
-        name: tick.name,
-        shortName: tick.shortName,
-        angle: tick.angle,
-        isMajor: tick.isMajor,
-        isFirst: tick.isFirst,
-        isLast: tick.isLast,
-        earthDate: tick.earthDate,
-        precision: tick.precision,
-        labelKind: tick.labelKind,
-        boundaryAtSeam: (!compressed || compressed.undatedCount === 0) && !!(tick.isFirst || tick.isLast),
-        away: tick.sceneIndex !== undefined && showsHomeClock(sortedScenes[tick.sceneIndex]?.clock)
-    }));
+    const outerLabels = chronoTicks.map(tick => {
+        const scene = tick.sceneIndex === undefined ? undefined : sortedScenes[tick.sceneIndex];
+        const clock = scene?.clock;
+        const useLocal = clock && (localClock || !showsHomeClock(clock));
+        const wall = clock && (useLocal ? clock.localWall ?? dateClock(clock.local) : momentToWallClock(clock.moment, clock.home));
+        return {
+            name: tick.name,
+            shortName: tick.shortName,
+            angle: tick.angle,
+            isMajor: tick.isMajor,
+            isFirst: tick.isFirst,
+            isLast: tick.isLast,
+            earthDate: tick.earthDate,
+            wall,
+            moment: scene ? sceneMoment(scene) ?? undefined : undefined,
+            precision: tick.precision,
+            labelKind: tick.labelKind,
+            boundaryAtSeam: (!compressed || compressed.undatedCount === 0) && !!(tick.isFirst || tick.isLast),
+            away: showsHomeClock(clock)
+        };
+    });
     // Reference dates live on their overlay tooltip and Timetable subrow.
     stopChronoLabels();
     const spacedLabels = outerLabels;

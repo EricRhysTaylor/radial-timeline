@@ -319,9 +319,9 @@ describe('Chronologue time references', () => {
     it('reads a BCE reference date and its precision', () => {
         const reference = parseReferenceDate('1184-06-14 BCE');
         expect(reference?.precision).toBe('day');
-        expect(reference?.start).toBe(new Date(storyDate(-1183, 6, 14, 0).getTime()).getTime());
+        expect(reference?.start).toBe(Date.UTC(-1183, 5, 14));
         expect(parseReferenceDate('1184 BCE')?.precision).toBe('year');
         expect(parseReferenceDate('0000-01-01')).toBeNull();
-        expect(parseReferenceDate('1811-10-09')?.start).toBe(new Date(1811, 9, 9).getTime());
+        expect(parseReferenceDate('1811-10-09')?.start).toBe(Date.UTC(1811, 9, 9));
     });
 });

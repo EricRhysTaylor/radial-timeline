@@ -116,6 +116,8 @@ export class SceneAnalysisProcessingModal extends Modal {
     private readonly isEntireSubplot?: boolean; // Track if this is "entire subplot" vs "flagged scenes"
     private readonly taskType: 'pulse' | 'synopsis';
 
+    private readonly completedInRun = new Set<string>();
+    private readonly summaryWrittenInRun = new Set<string>();
     private readonly pulseUsage: { scene: string; report: PulseUsageReport }[] = [];
 
     private processedResults: Map<string, string> = new Map(); // Staged Summary results for apply/discard flow.
@@ -126,7 +128,7 @@ export class SceneAnalysisProcessingModal extends Modal {
     public isProcessing: boolean = false;
     private abortController: AbortController | null = null;
     /** Set by openAndRun: the work to start as soon as the modal opens, skipping confirmation. */
-    private skipConfirmation: (() => Promise<void>) | null = null;
+    private skipConfirmation = false;
 
     // Summary-refresh controls
     private synopsisTargetWords: number = 200;
@@ -204,8 +206,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         if (this.isProcessing) {
             this.showProgressView();
         } else if (this.skipConfirmation) {
-            this.showProgressView();
-            void this.runWithoutConfirmation();
+            void this.startProcessing();
         } else {
             this.showConfirmationView();
         }
@@ -216,38 +217,9 @@ export class SceneAnalysisProcessingModal extends Modal {
      * subplot commands use this: the author has already chosen the scope,
      * so there is nothing left to confirm.
      */
-    public openAndRun(work: () => Promise<void>): void {
-        this.skipConfirmation = work;
+    public openAndRun(): void {
+        this.skipConfirmation = true;
         this.open();
-    }
-
-    private async runWithoutConfirmation(): Promise<void> {
-        const work = this.skipConfirmation;
-        if (!work) return;
-        this.isProcessing = true;
-        this.abortController = new AbortController();
-        this.plugin.activeBeatsModal = this;
-        this.plugin.showBeatsStatusBar(0, 0);
-        try {
-            await work();
-            if (this.abortController?.signal.aborted) {
-                this.showCompletionSummary(t('sceneAnalysis.pipeline.notices.abortedRateLimit'));
-            } else {
-                this.showCompletionSummary(this.resolveCompletionStatusMessage());
-            }
-        } catch (error) {
-            if (!this.abortController?.signal.aborted) {
-                this.addError(t('sceneAnalysis.pipeline.notices.fatalError', { error: error instanceof Error ? error.message : String(error) }));
-                this.showCompletionSummary(t('sceneAnalysis.processingModal.completion.stoppedDueToError'));
-            } else {
-                this.showCompletionSummary(t('sceneAnalysis.pipeline.notices.abortedRateLimit'));
-            }
-        } finally {
-            this.isProcessing = false;
-            this.abortController = null;
-            this.plugin.activeBeatsModal = null;
-            this.plugin.hideBeatsStatusBar();
-        }
     }
 
     onClose(): void {
@@ -396,7 +368,10 @@ export class SceneAnalysisProcessingModal extends Modal {
             behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     }
 
-    public markQueueStatus(queueId: string, status: 'success' | 'error', grade?: PulseGrade, improvement?: string): void {
+    /** complete: false when the scene still has work left in this run (a Summary saved, its Synopsis pending). */
+    public markQueueStatus(queueId: string, status: 'success' | 'error', grade?: PulseGrade, improvement?: string, complete = true): void {
+        if (!queueId) return;
+        if (status === 'success' && complete) this.completedInRun.add(queueId);
         const item = this.queueData.find(scene => scene.id === queueId);
         if (!item) return;
         if (this.queueActiveId === queueId) this.updateQueueHighlight();
@@ -438,6 +413,19 @@ export class SceneAnalysisProcessingModal extends Modal {
             mark.addClass(failed ? 'ert-status-error' : 'ert-status-success');
             setIcon(mark, failed ? 'circle-x' : 'check');
         }
+    }
+
+    public completedSceneInRun(path: string): boolean {
+        return this.completedInRun.has(path);
+    }
+
+    public wroteSummaryInRun(path: string): boolean {
+        return this.summaryWrittenInRun.has(path);
+    }
+
+    public markSummarySaved(path: string, needsSynopsis: boolean): void {
+        this.summaryWrittenInRun.add(path);
+        this.markQueueStatus(path, 'success', undefined, undefined, !needsSynopsis);
     }
 
     private selectResult(item?: SceneQueueItem): void {
@@ -883,7 +871,11 @@ export class SceneAnalysisProcessingModal extends Modal {
     private async startProcessing(isResuming = false): Promise<void> {
         this.isProcessing = true;
         this.abortController = new AbortController();
-        // Resume reruns in this window: nothing from the stopped run may carry over.
+        if (!isResuming) {
+            this.completedInRun.clear();
+            this.summaryWrittenInRun.clear();
+        }
+        // Progress and usage start fresh. Saved results belong to this run across stops.
         this.processedCount = 0;
         this.totalCount = 0;
         this.queueData = [];
@@ -1447,7 +1439,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         const hasErrors = this.errorCount > 0;
         const hasWarnings = this.warningCount > 0;
         const hasIssues = hasErrors || hasWarnings;
-        const remainingScenes = Math.max(0, this.totalCount - this.processedCount);
+        const remainingScenes = this.queueData.filter(item => !this.completedSceneInRun(item.id)).length;
 
         const progressSummary = this.totalCount > 0
             ? t('sceneAnalysis.processingModal.progress.progressSummary', { success: successCount, total: this.totalCount })
@@ -1575,31 +1567,12 @@ export class SceneAnalysisProcessingModal extends Modal {
                     .onClick(() => this.close());
             } else {
                 // Standard completion: Resume and/or Close buttons
-                if (remainingScenes > 0 && (this.resumable || this.subplotName)) {
+                if (remainingScenes > 0 && this.resumable) {
                     new ButtonComponent(this.actionButtonContainer)
                         .setButtonText(t('sceneAnalysis.processingModal.buttons.resume', { remaining: remainingScenes }))
                         .setCta()
                         .onClick(() => {
-                            if (this.resumable) {
-                                // Same window, same choice (mode, and for Summary its word
-                                // settings): only the scenes the stopped run left.
-                                void this.startProcessing(true);
-                                return;
-                            }
-                            this.close();
-
-                            if (this.subplotName) {
-                                const subplotName = this.subplotName;
-                                const isEntireSubplot = this.isEntireSubplot;
-                                window.setTimeout(() => { void (async () => {
-                                    const { processBySubplotNameWithModal, processEntireSubplotWithModal } = await import('../SceneAnalysisCommands');
-                                    if (isEntireSubplot) {
-                                        await processEntireSubplotWithModal(this.plugin, this.plugin.app.vault, subplotName, true);
-                                    } else {
-                                        await processBySubplotNameWithModal(this.plugin, this.plugin.app.vault, subplotName);
-                                    }
-                                })(); }, 100);
-                            }
+                            void this.startProcessing(true);
                         });
                 }
 

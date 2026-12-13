@@ -260,12 +260,10 @@
 .rt-number-text.rt-scene-is-open {
   font-weight: normal;
   fill: var(--rt-color-empty);
-  /* white for default case; grade colors override via higher specificity */
 }
 
 .rt-number-text.rt-scene-is-open.rt-selected {
   fill: var(--rt-color-empty);
-  /* white for default case; grade colors override via higher specificity */
   font-weight: bold;
 }
 
@@ -407,34 +405,17 @@
   display: none;
 }
 
-/* Consolidated Grade Colors */
-/* Grade A - Green */
-.rt-number-text.rt-grade-A,
-.rt-number-text.rt-scene-is-open.rt-grade-A,
-.rt-number-text.rt-has-edits.rt-grade-A,
-.rt-number-text.rt-has-edits.rt-selected.rt-grade-A,
-.rt-number-text.rt-has-edits.rt-search-result.rt-selected.rt-grade-A,
-.rt-number-text.rt-scene-is-open.rt-selected.rt-grade-A {
+/* The open-tab accent always gets white ink, including on hover and
+   with pending edits. A search hit uses its own yellow square and dark ink. */
+.rt-number-text.rt-grade-A:where(:not(.rt-scene-is-open)) {
   fill: var(--rt-grade-a-color);
 }
 
-/* Grade B - Yellow */
-.rt-number-text.rt-grade-B,
-.rt-number-text.rt-scene-is-open.rt-grade-B,
-.rt-number-text.rt-has-edits.rt-grade-B,
-.rt-number-text.rt-has-edits.rt-selected.rt-grade-B,
-.rt-number-text.rt-has-edits.rt-search-result.rt-selected.rt-grade-B,
-.rt-number-text.rt-scene-is-open.rt-selected.rt-grade-B {
+.rt-number-text.rt-grade-B:where(:not(.rt-scene-is-open)) {
   fill: var(--rt-grade-b-color);
 }
 
-/* Grade C - Red */
-.rt-number-text.rt-grade-C,
-.rt-number-text.rt-scene-is-open.rt-grade-C,
-.rt-number-text.rt-has-edits.rt-grade-C,
-.rt-number-text.rt-has-edits.rt-selected.rt-grade-C,
-.rt-number-text.rt-has-edits.rt-search-result.rt-selected.rt-grade-C,
-.rt-number-text.rt-scene-is-open.rt-selected.rt-grade-C {
+.rt-number-text.rt-grade-C:where(:not(.rt-scene-is-open)) {
   fill: var(--rt-grade-c-color);
 }
 
@@ -446,8 +427,8 @@
 }
 
 /* Graded number squares (Eric, 2026-12-06): the square takes its Pulse grade
-   colour, with a dark border and a white number. Open, search, Pending Edits
-   and Missing When keep their own fill and a grade-coloured number (above).
+   colour, with a dark border and a white number. The open tab, search,
+   pending edits and missing When states keep their own fills.
    :where() keeps these rules light, so the hover fade and the Shift, Alien
    and Runtime views still mute them. */
 .rt-number-square.rt-grade-A:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {
@@ -631,7 +612,13 @@
     margin: 0;
   }
 }
-.ert-scene-details:not(.is-pinned)::before {
+/* Dim whole Narrative wedges, including beat captions outside the rim.
+   The progress ring and hub never participate. Keep the mask for other modes. */
+.radial-timeline-container:has(> .ert-scene-details.is-right:not(.is-pinned, [hidden])) > .radial-timeline-svg [data-ert-preview-side="right"],
+.radial-timeline-container:has(> .ert-scene-details:not(.is-right, .is-pinned, [hidden])) > .radial-timeline-svg [data-ert-preview-side="left"] {
+  opacity: 0.13;
+}
+.radial-timeline-container:not(:has(> .radial-timeline-svg[data-mode="narrative"])) > .ert-scene-details:not(.is-pinned)::before {
   content: "";
   z-index: -1;
   position: absolute;
@@ -640,13 +627,18 @@
   top: var(--ert-preview-top);
   left: var(--ert-preview-left);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--background-primary) 96%, transparent);
-  mask-image: linear-gradient(to right, black 0 44%, transparent 50%),
-    radial-gradient(circle, transparent 0 19%, black 20%);
+  background: color-mix(in srgb, var(--background-primary) 87%, transparent);
+  mask-image: linear-gradient(to right, black 0 50%, transparent 50%),
+    radial-gradient(circle, transparent var(--ert-preview-hub), black var(--ert-preview-hub));
   mask-composite: intersect;
 }
 .ert-scene-details.is-right::before {
   transform: scaleX(-1);
+}
+.ert-scene-details:not(.is-pinned) .ert-preview-section:not(:empty) {
+  background: var(--background-primary);
+  box-shadow: -5px 0 var(--background-primary), 5px 0 var(--background-primary);
+  border-radius: 4px;
 }
 .ert-scene-details.is-pinned {
   --ert-inset: clamp(8px, 2%, 24px);
@@ -1091,6 +1083,21 @@
   font-size: max(9px, 0.74em);
   white-space: nowrap;
 }
+.ert-reference-hint-backing {
+  position: absolute;
+  z-index: -1;
+  left: calc(var(--ert-preview-left) + var(--ert-preview-radius));
+  top: calc(var(--ert-preview-top) + var(--ert-preview-radius));
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.ert-reference-hint-backing > path {
+  fill: none;
+  stroke: var(--background-primary);
+  stroke-linecap: round;
+}
 .ert-reference-hint.is-echo {
   opacity: 0.68;
 }
@@ -1182,17 +1189,27 @@
   background: var(--rt-color-search);
   border-radius: 2px;
 }
-.ert-reference-stroke {
-  fill: none;
+.ert-reference-pin {
+  fill: var(--text-normal);
   stroke: var(--background-primary);
+  stroke-width: 1.25px;
+  paint-order: stroke fill;
   pointer-events: none;
   vector-effect: non-scaling-stroke;
 }
-.ert-reference-stroke + .ert-reference-stroke {
-  stroke: var(--text-normal);
-}
-.radial-timeline-container:has(.ert-scene-details.is-pinned:not([hidden])) .rt-scene-group:hover .rt-scene-title {
+.radial-timeline-container:has(.ert-scene-details.is-pinned:not([hidden])) .rt-scene-group:hover .rt-scene-title,
+.radial-timeline-container:has(.ert-scene-details.is-pinned:not([hidden])) [data-mode=narrative] .rt-scene-title.rt-selected {
   font-weight: var(--font-bold);
+}
+.ert-scene-expansion-outline {
+  pointer-events: none;
+}
+.ert-scene-expansion-outline > path {
+  fill: none;
+  stroke: var(--text-normal);
+  stroke-width: 1px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 .radial-timeline-svg .ert-scene-companion {
   fill: none;

@@ -16,7 +16,7 @@ describe('author time reference contract', () => {
             expect(parseReferenceDate(value), value).toBeNull();
         }
         expect(parseReferenceDate('2024-02-29')?.precision).toBe('day');
-        expect(new Date(parseReferenceDate('0052')!.start).getFullYear()).toBe(52);
+        expect(new Date(parseReferenceDate('0052')!.start).getUTCFullYear()).toBe(52);
     });
     it('retains diagnostics for invalid entries without hiding valid siblings', () => {
         const result = readTimeReferences([{ Label: 'Wrong', When: '2000', End: '1999', Kind: 'mention' },

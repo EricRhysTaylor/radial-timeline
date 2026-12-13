@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Component, type TFile } from 'obsidian';
 import { RadialTimelineView } from './TimeLineView';
 import { SceneInteractionManager } from './interactions/SceneInteractionManager';
+import type { LegendSection } from './interactions/LegendPanel';
 import type RadialTimelinePlugin from '../main';
 
 // Every render replaces the SVG. Listeners, cleanups, and timers bound to the
@@ -315,4 +316,47 @@ it('does not leak renderScope cleanups per pointermove frame in SceneInteraction
     manager.onMouseMove({} as MouseEvent);
     view.unload();
     expect(popoutWin.cancelAnimationFrame).toHaveBeenCalledWith(6);
+});
+
+it('keeps the Narrative hover target when closing and repinning Scene Details', () => {
+    const view = makeView();
+    const first = { path: 'first.md' } as TFile;
+    const second = { path: 'second.md' } as TFile;
+    Object.assign(view.app, { vault: { getFileByPath: () => second } });
+    view.sceneData = [{ path: second.path, title: 'Second scene' }];
+    const details = view.sceneDetails;
+    details.toggle(first);
+    details.hover({
+        getAttribute: (name: string) => name === 'data-path' ? second.path : 'Scene'
+    } as Element);
+    expect(details.target).toBe(second);
+    expect(details.pinned).toBe(first);
+
+    details.toggle(first);
+    expect(details.pinned).toBeUndefined();
+    expect(details.target).toBe(second);
+    details.toggle(second);
+    expect(details.pinned).toBe(second);
+    view.unload();
+});
+
+it('keeps Timeline Key swatches, pin and missing When warning aligned with the active mode', () => {
+    const view = makeView();
+    // SAFE: inspect the same sections used by the key without mounting Obsidian chrome.
+    const legend = view as unknown as { getTimelineLegendSections(mode: string): LegendSection[] };
+    for (const mode of ['progress', 'narrative', 'chronologue']) {
+        const rows = legend.getTimelineLegendSections(mode).flatMap(section => section.rows);
+        const swatches = rows.map(row => row.swatch).filter(Boolean);
+        expect(rows.some(row => row.scenePin)).toBe(true);
+        expect(swatches.some(item => item?.fill === 'var(--rt-color-due)')).toBe(mode === 'chronologue');
+        expect(swatches).toContainEqual(expect.objectContaining({
+            fill: 'var(--interactive-accent)', textColor: 'var(--rt-color-empty)'
+        }));
+        for (const grade of ['a', 'b', 'c']) {
+            expect(swatches).toContainEqual(expect.objectContaining({
+                fill: 'var(--rt-grade-' + grade + '-color)', stroke: 'var(--rt-number-grade-border)', textColor: 'var(--rt-color-empty)'
+            }));
+        }
+    }
+    view.unload();
 });

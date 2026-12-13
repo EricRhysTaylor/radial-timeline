@@ -20,12 +20,10 @@ import { openSceneNote } from '../view/interactions/openSceneNote';
 import { maybeHandleZeroDraftClick } from '../view/interactions/ZeroDraftHandler';
 import { visibleCompanion, exchangeCompanion } from '../timetable/readingPane';
 import { sceneTimeNotice, type SceneTimeNotice } from '../SynopsisManager';
-import { parseWhenField } from '../utils/date';
-import { formatTableWhen, whenTextHasClock } from '../utils/whenFormat';
 import { latestGossamerScore } from '../utils/gossamer';
 import { pulseRow, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPulseKey } from './SynopsisData';
-import { numericDateMatches, planetaryLineFor, planetaryParts, sceneFields, type DetailField } from './sceneDetails';
-import { sceneNavigation, previewBox, previewHintArc, previewSection } from './sceneNavigation';
+import { formatSceneDetailDate, numericDateMatches, planetaryLineFor, planetaryParts, sceneFields, type DetailField } from './sceneDetails';
+import { SCENE_PIN_SHAPE, sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection, previewWedgeSide } from './sceneNavigation';
 
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
     const el = parent.createEl('button', { cls: 'clickable-icon ert-reference-button', type: 'button' });
@@ -56,6 +54,10 @@ function pinHint(root: HTMLElement) {
     echo.removeAttribute('aria-labelledby');
     echo.setAttribute('aria-hidden', 'true');
     root.appendChild(echo);
+    const doc = root.ownerDocument.win;
+    const backing = doc.createSvg('svg', { cls: 'ert-reference-hint-backing', attr: { 'aria-hidden': 'true' } });
+    backing.append(doc.createSvg('path'), doc.createSvg('path'));
+    root.appendChild(backing);
     root.createDiv({ cls: 'ert-reference-more ert-preview-section' });
 }
 
@@ -98,14 +100,6 @@ function notice(parent: HTMLElement, kind: string, options: {
     return line;
 }
 
-/** A date property as the timetable writes a short date, or as written when it isn't a date. */
-function shortDate(raw: string, withYear: boolean): string {
-    const date = parseWhenField(raw.trim());
-    if (!date) return raw;
-    const year = withYear || date.getFullYear() !== new Date().getFullYear();
-    return formatTableWhen(date, whenTextHasClock(raw), year);
-}
-
 /** Every copy's properties and subplot: what the panel draws from. */
 export function drawnProperties(sceneData: TimelineItem[], path: string): string {
     return JSON.stringify(sceneData.filter(item => item.path === path).map(item => [item.subplot, item.rawFrontmatter ?? null]));
@@ -123,6 +117,28 @@ function highlight(parent: HTMLElement, text: string, terms: string[]) {
     parent.appendText(text.slice(end));
 }
 
+// Mark the actual painted cells once per render. Numbers live in a separate
+// foreground layer and must dim with their owner, even on a shared boundary.
+function markPreviewSides(svg: SVGSVGElement) {
+    const sides = new Map<string, string>();
+    for (const cell of Array.from(svg.querySelectorAll('.rt-scene-group, .rt-void-cell'))) {
+        const side = previewWedgeSide(Number(cell.getAttribute('data-start-angle-raw')),
+            Number(cell.getAttribute('data-end-angle-raw')), cell.getAttribute('data-item-type') === 'Beat');
+        if (!side) continue;
+        cell.setAttribute('data-ert-preview-side', side);
+        const id = cell.querySelector('.rt-scene-path')?.id;
+        if (id) sides.set(id, side);
+    }
+    svg.querySelectorAll('.rt-number-square[data-scene-id]').forEach(rect => {
+        const side = sides.get(rect.getAttribute('data-scene-id') ?? '');
+        if (side) rect.closest('.number-square-group')?.setAttribute('data-ert-preview-side', side);
+    });
+    svg.querySelectorAll('.act-border').forEach(line => {
+        const x = Number(line.getAttribute('x2'));
+        if (x) line.setAttribute('data-ert-preview-side', x > 0 ? 'right' : 'left');
+    });
+}
+
 /** One controller per view. Only the mounted nodes and listeners belong to a render. */
 export class SceneDetails {
     pinned?: TFile;
@@ -130,6 +146,7 @@ export class SceneDetails {
     private lastScene?: TFile;
     private hovered?: Element;
     private right = false;
+    private hoverRight = false;
     private onlyHits = false;
     private scroll = 0;
     private expanded = new Set<string>();
@@ -193,6 +210,7 @@ export class SceneDetails {
         root.hidden = true;
         this.root = root;
         this.svg = svg;
+        if (this.view.currentMode === 'narrative') markPreviewSides(svg);
         const outer = getOuterRingIndex(svg);
         // Read the exact sequence produced by OuterRingSequence, including saga ordering.
         const narrative = new Set<string>();
@@ -263,9 +281,10 @@ export class SceneDetails {
         this.hovered = group;
         this.hoverPath = decodeURIComponent(group.getAttribute('data-path') || '');
         this.lastScene = this.target ?? undefined;
-        if (this.pinned) return;
         const bounds = this.svg?.getBoundingClientRect();
-        if (bounds && event) this.right = event.clientX < bounds.left + bounds.width / 2;
+        if (bounds && event) this.hoverRight = event.clientX < bounds.left + bounds.width / 2;
+        if (this.pinned) return;
+        this.right = this.hoverRight;
         this.refresh();
     }
 
@@ -284,7 +303,7 @@ export class SceneDetails {
             this.right = Math.cos(angle) < 0;
         }
         this.pinned = file;
-        this.hoverPath = undefined;
+        if (this.view.currentMode !== 'narrative') this.hoverPath = undefined;
         this.svg?.classList.remove('rt-global-fade', 'scene-hover');
         if (this.view.currentMode !== 'gossamer') {
             this.svg?.querySelectorAll('.rt-non-selected, .rt-selected').forEach(el => el.classList.remove('rt-non-selected', 'rt-selected'));
@@ -293,15 +312,22 @@ export class SceneDetails {
     }
 
     private close() {
-        const group = this.pinned && this.groups.get(this.pinned.path)?.[0];
+        const hoverPath = this.hoverPath;
+        const hovered = this.view.currentMode === 'narrative' && hoverPath &&
+            this.view.sceneData.some(scene => scene.path === hoverPath) ? this.hovered : undefined;
+        const group = hovered ?? (this.pinned && this.groups.get(this.pinned.path)?.[0]);
+        const returnFocus = this.root?.contains(this.root.ownerDocument.activeElement);
         this.pinned = undefined;
         this.swapButton = undefined;
         this.resume = undefined;
         this.syncToolbar();
         this.onlyHits = false;
-        this.leave();
+        if (hovered) {
+            this.right = this.hoverRight;
+            this.refresh();
+        } else this.leave();
         this.mark();
-        if (group && this.root?.contains(this.root.ownerDocument.activeElement)) {
+        if (group && returnFocus) {
             group.setAttribute('tabindex', '-1');
             (group as SVGElement).focus({ preventScroll: true });
         }
@@ -379,7 +405,7 @@ export class SceneDetails {
     private clearOutlines() {
         for (const observer of this.outlineObservers) observer.disconnect();
         this.outlineObservers = [];
-        this.svg?.querySelectorAll('.ert-scene-companion').forEach(el => el.remove());
+        this.svg?.querySelectorAll('.ert-scene-companion, .ert-reference-pin').forEach(el => el.remove());
     }
 
     mark() {
@@ -410,24 +436,33 @@ export class SceneDetails {
             observer.observe(path, { attributeFilter: ['d'] });
             this.outlineObservers.push(observer);
         });
-        svg.querySelectorAll('.ert-reference-stroke').forEach(el => el.remove());
         if (!this.pinned) return;
         for (const group of this.groups.get(this.pinned.path) ?? []) {
-            const start = Number(group.getAttribute('data-start-angle'));
-            const end = Number(group.getAttribute('data-end-angle'));
-            const radius = Number(group.getAttribute('data-inner-r')) + 7;
-            const mid = (start + end) / 2;
-            const half = Math.min(21 / radius, (end - start) * 0.32);
-            if (!(half > 0)) continue;
-            const point = (a: number) => [radius * Math.cos(a), radius * Math.sin(a)].join(' ');
-            const d = 'M ' + point(mid - half) + ' A ' + radius + ' ' + radius + ' 0 0 1 ' + point(mid + half);
-            for (const width of [5, 2.5]) {
-                const stroke = svg.ownerDocument.win.createSvg('path');
-                stroke.classList.add('ert-reference-stroke');
-                stroke.setAttribute('d', d);
-                stroke.setAttribute('stroke-width', String(width));
-                group.appendChild(stroke);
-            }
+            const titleArc = group.querySelector<SVGPathElement>('path[id^="textPath-"]');
+            if (!titleArc) continue;
+            const inner = Number(group.getAttribute('data-inner-r'));
+            const outer = Number(group.getAttribute('data-outer-r'));
+            const thickness = outer - inner;
+            if (!(thickness > 0)) continue;
+
+            const pin = svg.ownerDocument.win.createSvg('path', {
+                cls: 'ert-reference-pin', attr: { d: SCENE_PIN_SHAPE, 'aria-hidden': 'true' }
+            });
+            const sync = () => {
+                // The title arc moves with the wedge while hover redistributes space.
+                const length = titleArc.getTotalLength();
+                const point = titleArc.getPointAtLength(length / 2);
+                const angle = Math.atan2(point.y, point.x);
+                const radius = inner + Math.min(18, thickness * 0.42);
+                const scale = Math.min(1, thickness / 28, length / 32);
+                pin.setAttribute('transform',
+                    `translate(${radius * Math.cos(angle)} ${radius * Math.sin(angle)}) rotate(42) scale(${scale})`);
+            };
+            sync();
+            group.appendChild(pin);
+            const observer = new MutationObserver(sync);
+            observer.observe(titleArc, { attributeFilter: ['d'] });
+            this.outlineObservers.push(observer);
         }
     }
 
@@ -445,6 +480,7 @@ export class SceneDetails {
             '--ert-preview-y': (matrix.f - bounds.top + box.y) + 'px',
             '--ert-preview-width': box.width + 'px', '--ert-preview-height': box.height + 'px',
             '--ert-preview-radius': radius + 'px',
+            '--ert-preview-hub': (INNER_RADIUS * matrix.a) + 'px',
             '--ert-preview-left': (-radius - box.x) + 'px', '--ert-preview-top': (-radius - box.y) + 'px',
             '--ert-preview-column': box.column + 'px',
             '--ert-preview-font': Math.min(16, Math.max(11, radius * 0.03)) + 'px'
@@ -472,8 +508,14 @@ export class SceneDetails {
         }
         if (!hints.length) return;
         const parts = Array.from(hints[0].children) as HTMLElement[];
-        const { track, angles } = previewHintArc(radius, this.right,
-            parts.map(part => ({ width: part.offsetWidth, kind: part.dataset.kind ?? 'word' })));
+        const metricsByPart = parts.map(part => ({ width: part.offsetWidth, height: part.offsetHeight, kind: part.dataset.kind ?? 'word' }));
+        const { track, angles, start, end: hintEnd } = previewHintArc(radius, this.right, metricsByPart);
+        const backing = root.querySelectorAll('.ert-reference-hint-backing > path');
+        const height = Math.max(0, ...metricsByPart.map((part, i) => angles[i] === null ? 0 : part.height));
+        backing.forEach((path, i) => {
+            path.setAttribute('d', height ? previewHintBacking(track, start, hintEnd, i > 0) : '');
+            path.setAttribute('stroke-width', String(height + 9));
+        });
         // Reverse both the radius and the tangent on the lower arc. The
         // words stay upright, at exactly the same x coordinates as above.
         hints.forEach(hint => {
@@ -684,7 +726,7 @@ export class SceneDetails {
                 if (file) setTooltip(line, problem.message);
             }
             if (scene.itemType === 'Backdrop' && scene.End) {
-                const end = t('ui.synopsisManager.backdropEnd', { end: shortDate(String(scene.End), true) });
+                const end = t('ui.synopsisManager.backdropEnd', { end: formatSceneDetailDate(String(scene.End), true) });
                 notice(body, 'end', { icon: 'arrow-right-to-line', detail: end }).dataset.field = 'time-notice';
             }
         };
@@ -811,7 +853,7 @@ export class SceneDetails {
         }
         if (scene.due && isOverdueAndIncomplete(scene)) {
             notice(notes, 'due', { icon: 'alarm-clock', fix: true, label: t('ui.sceneDetails.overdue'),
-                detail: t('ui.sceneDetails.dueOn', { date: shortDate(String(scene.due), false) }) });
+                detail: t('ui.sceneDetails.dueOn', { date: formatSceneDetailDate(String(scene.due), false) }) });
         }
         const warning = scene.rawFrontmatter?.['Pulse Review Warning'];
         if (warning) notice(notes, 'pulse-warning', { icon: 'alert-triangle', fix: true, detail: formatHoverMetadataValue(warning) });

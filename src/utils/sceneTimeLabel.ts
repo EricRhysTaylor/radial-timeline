@@ -1,5 +1,6 @@
-import { formatLocalDateKey, formatWhenDate, parseDuration, parseWhenField } from './date';
+import { formatWhenClock, parseDuration, parseWhenClock } from './date';
 import { t } from '../i18n';
+import { utcWallClock, wallClockAsUtc } from './timeZones';
 import { formatSceneWhen, whenTextHasClock, whenTextNamesDay } from './whenFormat';
 
 /**
@@ -12,20 +13,21 @@ export function sceneTimeLabel(when: unknown, duration: unknown): { text: string
     const rawWhen = typeof when === 'string' ? when.trim() : '';
     const rawDuration = typeof duration === 'string' || typeof duration === 'number'
         ? String(duration).trim() : '';
-    const start = parseWhenField(rawWhen);
+    const wall = parseWhenClock(rawWhen);
+    const start = wall ? new Date(wallClockAsUtc(wall)) : null;
     const hasClock = whenTextHasClock(rawWhen);
     const clock = (date: Date): string => date.toLocaleTimeString([], {
-        hour: 'numeric', minute: '2-digit',
-        ...(date.getSeconds() ? { second: '2-digit' as const } : {})
+        hour: 'numeric', minute: '2-digit', timeZone: 'UTC',
+        ...(date.getUTCSeconds() ? { second: '2-digit' as const } : {})
     });
     const parts: string[] = [];
     let description = t('sceneTime.label.description', { when: rawWhen || t('sceneTime.label.notSet'), duration: rawDuration || t('sceneTime.label.notSet') });
     if (start && hasClock) {
-        const isDay = start.getHours() >= 6 && start.getHours() < 18;
-        parts.push(`${isDay ? '☀' : '☾'} ${clock(start)} ${start.toLocaleDateString([], { weekday: 'short' })}`);
+        const isDay = start.getUTCHours() >= 6 && start.getUTCHours() < 18;
+        parts.push(`${isDay ? '☀' : '☾'} ${clock(start)} ${start.toLocaleDateString([], { weekday: 'short', timeZone: 'UTC' })}`);
         description += ` · ${t('sceneTime.label.sunMoon')}`;
-    } else if (start && whenTextNamesDay(rawWhen)) {
-        parts.push(formatSceneWhen(start, false));
+    } else if (wall && whenTextNamesDay(rawWhen)) {
+        parts.push(formatSceneWhen(wall, false));
     } else {
         parts.push(rawWhen || t('sceneTime.label.whenNotSet'));
     }
@@ -34,8 +36,8 @@ export function sceneTimeLabel(when: unknown, duration: unknown): { text: string
     if (start && hasClock && durationMs !== null && Number.isFinite(durationMs)) {
         const end = new Date(start.getTime() + durationMs);
         if (Number.isFinite(end.getTime())) {
-            const endDate = formatLocalDateKey(end) !== formatLocalDateKey(start)
-                ? ` (${formatWhenDate(end)})` : '';
+            const endDay = formatWhenClock(utcWallClock(end.getTime()), 'day');
+            const endDate = wall && endDay !== formatWhenClock(wall, 'day') ? ` (${endDay})` : '';
             parts[parts.length - 1] += ` → ${clock(end)}${endDate}`;
         }
     }

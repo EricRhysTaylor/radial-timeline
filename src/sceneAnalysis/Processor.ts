@@ -20,7 +20,6 @@ import {
     compareScenesByOrder,
     getSubplotNamesFromFM,
     hasBeenProcessedForBeats,
-    wasPulseUpdatedToday,
     hasProcessableContent,
     getPulseUpdateFlag
 } from './data';
@@ -206,7 +205,7 @@ export async function processWithModal(
     vault: Vault,
     mode: ProcessingMode,
     modal: SceneAnalysisProcessingModal,
-    /** The window's Resume after a stop: skip what this day's run already wrote. */
+    /** Resume skips the scenes successfully written in this modal's stopped run. */
     isResuming = false
 ): Promise<void> {
     const allScenes = await getAllSceneData(plugin, vault);
@@ -230,6 +229,7 @@ export async function processWithModal(
     const triplets = buildTripletsByIndex(processableContentScenes, processableScenes, (s) => s.file.path);
 
     const tasks = triplets.map(triplet => {
+        if (isResuming && modal.completedSceneInRun(triplet.current.file.path)) return { triplet, shouldProcess: false };
         const pulseUpdateFlag = getPulseUpdateFlag(triplet.current.frontmatter);
         const isFlagged = normalizeBooleanValue(pulseUpdateFlag);
         let shouldProcess = false;
@@ -238,11 +238,9 @@ export async function processWithModal(
             shouldProcess = isFlagged;
         } else if (mode === 'open') {
             shouldProcess = plugin.openScenePaths.has(triplet.current.file.path)
-                && hasProcessableContent(triplet.current.frontmatter)
-                && !(isResuming && wasPulseUpdatedToday(plugin.settings, triplet.current.file.path));
+                && hasProcessableContent(triplet.current.frontmatter);
         } else if (mode === 'force-all') {
-            // Resume: skip what this day's run already wrote.
-            shouldProcess = !(isResuming && wasPulseUpdatedToday(plugin.settings, triplet.current.file.path));
+            shouldProcess = true;
         } else if (mode === 'unprocessed') {
             // Resumed or not, a scene that has Pulse is done.
             shouldProcess = !hasBeenProcessedForBeats(triplet.current.frontmatter);
@@ -506,7 +504,7 @@ export async function processEntireSubplotWithModalInternal(
     vault: Vault,
     subplotName: string,
     modal: SceneAnalysisProcessingModal,
-    /** The modal's Resume: skip the scenes this day's run already wrote. */
+    /** Resume skips the scenes successfully written in this modal's stopped run. */
     isResuming = false
 ): Promise<void> {
     const allScenes = await getAllSceneData(plugin, vault);
@@ -530,7 +528,7 @@ export async function processEntireSubplotWithModalInternal(
 
     const subplotTasks = triplets.map(triplet => ({
         triplet,
-        shouldProcess: !(isResuming && wasPulseUpdatedToday(plugin.settings, triplet.current.file.path))
+        shouldProcess: !(isResuming && modal.completedSceneInRun(triplet.current.file.path))
     }));
     const queueItems = subplotTasks
         .filter(task => task.shouldProcess)

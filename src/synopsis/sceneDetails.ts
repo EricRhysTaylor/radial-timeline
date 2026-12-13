@@ -3,7 +3,9 @@ import type { RadialTimelineSettings } from '../types/settings';
 import { formatHoverMetadataValue, readFrontmatterFieldValue, hoverMetadataRows } from '../utils/hoverMetadata';
 import { sceneClockPlace, zoneCity } from '../utils/sceneClockLabel';
 import { showsHomeClock } from '../utils/sceneClock';
-import { formatSceneWhen, whenTextNamesDay } from '../utils/whenFormat';
+import { momentToWallClock, type WallClock } from '../utils/timeZones';
+import { parseWhenClock } from '../utils/date';
+import { formatSceneWhen, formatTableWhen, whenTextHasClock, whenTextNamesDay } from '../utils/whenFormat';
 import { convertFromEarth, planetaryWeekdayToken, type getActivePlanetaryProfile } from '../utils/planetaryTime';
 import { escapeRegExp } from '../utils/regex';
 import { t } from '../i18n';
@@ -19,14 +21,22 @@ export interface DetailField {
     clock?: { place: string; date: string; time: string };
 }
 
+/** Keep authored precision and wall time when showing an End or Due property. */
+export function formatSceneDetailDate(raw: string, withYear: boolean): string {
+    if (!whenTextNamesDay(raw)) return raw;
+    const wall = parseWhenClock(raw);
+    if (!wall) return raw;
+    return formatTableWhen(wall, whenTextHasClock(raw), withYear || wall.year !== new Date().getFullYear());
+}
+
 export function sceneClocks(scene: TimelineItem): DetailField[] {
     const { clock, when } = scene;
     if (!(when instanceof Date) || !Number.isFinite(when.getTime())) return [];
     const hasTime = scene.whenHasClock ?? true;
     const raw = readFrontmatterFieldValue(scene.rawFrontmatter, 'When');
     const partial = !hasTime && typeof raw === 'string' && raw.trim() && !whenTextNamesDay(raw);
-    function clockRow(id: string, date: Date, place: string): DetailField {
-        const label = partial ? String(raw).trim() : formatSceneWhen(date, hasTime);
+    function clockRow(id: string, date: Date, place: string, wall?: WallClock): DetailField {
+        const label = partial ? String(raw).trim() : formatSceneWhen(wall ?? date, hasTime);
         const [day, time = ''] = label.split(' @ ');
         return {
             clock: { place, date: day, time },
@@ -34,8 +44,8 @@ export function sceneClocks(scene: TimelineItem): DetailField[] {
             searchable: true, numericDate: partial ? undefined : date.toLocaleDateString()
         };
     }
-    const rows = [clockRow('when', clock?.away ? clock.local : when, sceneClockPlace(scene))];
-    if (clock && hasTime && showsHomeClock(clock)) rows.push(clockRow('home', when, zoneCity(clock.home)));
+    const rows = [clockRow('when', clock?.away ? clock.local : when, sceneClockPlace(scene), clock?.localWall)];
+    if (clock && hasTime && showsHomeClock(clock)) rows.push(clockRow('home', when, zoneCity(clock.home), momentToWallClock(clock.moment, clock.home)));
     return rows;
 }
 

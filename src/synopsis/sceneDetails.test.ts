@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanetaryProfile, TimelineItem } from '../types';
-import { planetaryLineFor, planetaryParts } from './sceneDetails';
+import { formatSceneDetailDate, planetaryLineFor, planetaryParts } from './sceneDetails';
 import { gossamerScores } from '../utils/gossamer';
 import { drawnProperties } from './SceneDetailsPanel';
 
@@ -41,5 +41,17 @@ describe('pinned details', () => {
         const after = [{ ...scene, rawFrontmatter: { 'Pending Edits': 'Cut the recap and the shotgun.' } }];
         expect(drawnProperties(after, scene.path)).not.toBe(drawnProperties(before, scene.path));
         expect(drawnProperties(before, scene.path)).toBe(drawnProperties([...before], scene.path));
+    });
+});
+
+describe('Scene Details property dates', () => {
+    it('keeps the written clock through the Pacific daylight-saving gap', () => {
+        expect(formatSceneDetailDate('2026-03-08 02:30', true)).toBe('Sun Mar 8, 2026 · 2:30AM');
+    });
+
+    it('keeps partial and unreadable dates as written', () => {
+        expect(formatSceneDetailDate('2026-03', true)).toBe('2026-03');
+        expect(formatSceneDetailDate('2026', true)).toBe('2026');
+        expect(formatSceneDetailDate('after the storm', true)).toBe('after the storm');
     });
 });

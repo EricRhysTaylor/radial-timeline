@@ -15,7 +15,9 @@
  */
 
 import { getFormattingLocale } from '../i18n';
-import { formatStoryDate, formatStoryYear, isEnglishLocale, parseDurationDetail, splitWhenEra, type DurationUnitKey } from './date';
+import { dateClock, formatStoryDate, isEnglishLocale, parseDurationDetail, splitWhenEra, type DurationUnitKey } from './date';
+
+import { wallClockAsUtc, type WallClock } from './timeZones';
 
 const ENGLISH_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const ENGLISH_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -36,9 +38,7 @@ export function whenTextNamesDay(raw: string): boolean {
     return !/^\d{1,4}(?:[-/]\d{1,2})?$/.test(text) && !/^[A-Za-z]+\s*,?\s*\d{1,4}$/.test(text);
 }
 
-function englishClock(when: Date): string {
-    const hours = when.getHours();
-    const minutes = when.getMinutes();
+function englishClock({ hour: hours, minute: minutes }: WallClock): string {
     if (hours === 0 && minutes === 0) return 'Midnight';
     if (hours === 12 && minutes === 0) return 'Noon';
     const period = hours >= 12 ? 'PM' : 'AM';
@@ -52,17 +52,18 @@ function englishClock(when: Date): string {
  * follow Obsidian's language; English keeps RT's long-standing hover format.
  * A BCE year names its era: `Wed Jun 14, 1184 BCE`.
  */
-export function formatSceneWhen(when: Date, hasClock: boolean, locale: string = getFormattingLocale()): string {
-    if (!(when instanceof Date) || Number.isNaN(when.getTime())) {
-        throw new Error('formatSceneWhen requires a valid Date object');
-    }
+export function formatSceneWhen(when: Date | WallClock, hasClock: boolean, locale: string = getFormattingLocale()): string {
+    const wall = when instanceof Date ? dateClock(when) : when;
+    const dateAtUtc = new Date(wallClockAsUtc(wall));
+    if (!Number.isFinite(dateAtUtc.getTime())) throw new Error('formatSceneWhen requires a valid date');
+    const options = { year: 'numeric', timeZone: 'UTC' } as const;
     if (isEnglishLocale(locale)) {
-        const date = `${ENGLISH_WEEKDAYS[when.getDay()]} ${ENGLISH_MONTHS[when.getMonth()]} ${when.getDate()}, ${formatStoryYear(when, locale)}`;
-        return hasClock ? `${date} @ ${englishClock(when)}` : date;
+        const date = `${ENGLISH_WEEKDAYS[dateAtUtc.getUTCDay()]} ${ENGLISH_MONTHS[wall.monthIndex]} ${wall.day}, ${formatStoryDate(dateAtUtc, options, locale)}`;
+        return hasClock ? `${date} @ ${englishClock(wall)}` : date;
     }
-    const date = formatStoryDate(when, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }, locale);
+    const date = formatStoryDate(dateAtUtc, { ...options, weekday: 'short', month: 'short', day: 'numeric' }, locale);
     if (!hasClock) return date;
-    const clock = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(when);
+    const clock = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(dateAtUtc);
     return `${date} @ ${clock}`;
 }
 
@@ -71,14 +72,20 @@ export function formatSceneWhen(when: Date, hasClock: boolean, locale: string = 
  * table's rows span more than one (otherwise its header shows it once). A BCE
  * year names its era; `markCe` names it on CE years too, for rows that cross eras.
  */
-export function formatTableWhen(when: Date, hasClock: boolean, withYear: boolean, locale: string = getFormattingLocale(), markCe = false): string {
+export function formatTableWhen(when: Date | WallClock, hasClock: boolean, withYear: boolean, locale: string = getFormattingLocale(), markCe = false): string {
+    const wall = when instanceof Date ? dateClock(when) : when;
+    const dateAtUtc = new Date(wallClockAsUtc(wall));
+    const year = withYear ? 'numeric' : undefined;
+    const options = { year, timeZone: 'UTC' } as const;
     if (isEnglishLocale(locale)) {
-        const date = `${ENGLISH_WEEKDAYS[when.getDay()]} ${ENGLISH_MONTHS[when.getMonth()]} ${when.getDate()}${withYear ? `, ${formatStoryYear(when, locale, markCe)}` : ''}`;
-        return hasClock ? `${date} · ${englishClock(when)}` : date;
+        const date = `${ENGLISH_WEEKDAYS[dateAtUtc.getUTCDay()]} ${ENGLISH_MONTHS[wall.monthIndex]} ${wall.day}`;
+        const full = withYear ? `${date}, ${formatStoryDate(dateAtUtc, options, locale, markCe)}` : date;
+        return hasClock ? `${full} · ${englishClock(wall)}` : full;
     }
-    const date = formatStoryDate(when, { weekday: 'short', month: 'short', day: 'numeric', year: withYear ? 'numeric' : undefined }, locale, markCe);
+    const date = formatStoryDate(dateAtUtc, { ...options, weekday: 'short', month: 'short', day: 'numeric' }, locale, markCe);
     if (!hasClock) return date;
-    return `${date} · ${new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(when)}`;
+    const clock = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(dateAtUtc);
+    return `${date} · ${clock}`;
 }
 
 /** Intl's unit for each Duration unit. Months and years spell a short unit: a narrow `m` would read as minutes. */

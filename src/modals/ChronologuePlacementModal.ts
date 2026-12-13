@@ -14,10 +14,11 @@ import { setAccessibleLabel } from '../utils/domTooltip';
 
 import { App, ToggleComponent } from 'obsidian';
 import { ErtModal } from '../ui/ErtModal';
-import { formatElapsedTime, parseWhenField } from '../utils/date';
+import { formatElapsedTime, parseWhenClock, parseWhenField, parseWhenMoment } from '../utils/date';
 import { formatSceneWhen } from '../utils/whenFormat';
+import { FLOATING_ZONE, momentToWallClock } from '../utils/timeZones';
 import { validatePlacement } from '../chronologue/placement/validatePlacement';
-import { placementDateFromShown, shownPlacementDate, type ZoneReading } from '../utils/sceneClock';
+import { placementDateFromShown, shownPlacementDate, showsHomeClock, type ZoneReading } from '../utils/sceneClock';
 import { t, tCount } from '../i18n';
 import type {
     OverlapWarning,
@@ -61,6 +62,7 @@ const MAX_NAMED_FOLLOWERS = 4;
 export interface PlacementResult {
     when: Date;
     storedWhen: string;
+    moment?: number;
     /** Date the undated followers where they stand, so only the dragged scene moves. */
     keepFollowers: boolean;
 }
@@ -219,7 +221,7 @@ export class ChronologuePlacementModal extends ErtModal {
         strip.createDiv({
             cls: 'ert-place-context-cell',
             text: interval.lowerNeighbor
-                ? `${interval.lowerNeighbor.title} · ${formatSceneWhen(interval.lowerNeighbor.shownWhen ?? interval.lowerNeighbor.when, interval.lowerNeighbor.whenHasClock ?? true)}` // SAFE: a neighbor without the clock flag shows its time rather than hide an authored one; with no shown time of its own it shows `when`
+                ? `${interval.lowerNeighbor.title} · ${formatSceneWhen(interval.lowerNeighbor.shownWall ?? interval.lowerNeighbor.shownWhen ?? interval.lowerNeighbor.when, interval.lowerNeighbor.whenHasClock ?? true)}` // SAFE: a neighbor without the clock flag shows its time rather than hide an authored one; with no shown time of its own it shows `when`
                 : t('ui.chronologuePlacementModal.nothingBefore')
         });
         strip.createDiv({ cls: 'ert-place-context-arrow', text: '→' });
@@ -231,7 +233,7 @@ export class ChronologuePlacementModal extends ErtModal {
         strip.createDiv({
             cls: 'ert-place-context-cell',
             text: interval.upperNeighbor
-                ? `${interval.upperNeighbor.title} · ${formatSceneWhen(interval.upperNeighbor.shownWhen ?? interval.upperNeighbor.when, interval.upperNeighbor.whenHasClock ?? true)}` // SAFE: a neighbor without the clock flag shows its time rather than hide an authored one; with no shown time of its own it shows `when`
+                ? `${interval.upperNeighbor.title} · ${formatSceneWhen(interval.upperNeighbor.shownWall ?? interval.upperNeighbor.shownWhen ?? interval.upperNeighbor.when, interval.upperNeighbor.whenHasClock ?? true)}` // SAFE: a neighbor without the clock flag shows its time rather than hide an authored one; with no shown time of its own it shows `when`
                 : t('ui.chronologuePlacementModal.nothingAfter')
         });
 
@@ -323,8 +325,11 @@ export class ChronologuePlacementModal extends ErtModal {
 
         const main = row.createDiv({ cls: 'ert-place-row-main' });
         main.createDiv({ cls: 'ert-place-row-label', text: candidate.label });
-        main.createDiv({ cls: 'ert-place-row-when', text: formatSceneWhen(shownPlacementDate(candidate.when, this.context.sceneClock), true) });
-        main.createDiv({ cls: 'ert-place-row-elapsed', text: this.describeElapsed(candidate.when) });
+        const clock = this.context.sceneClock;
+        const shownZone = (showsHomeClock(clock) ? clock?.home : clock?.zone) ?? FLOATING_ZONE;
+        const shown = candidate.moment === undefined ? shownPlacementDate(candidate.when, clock) : momentToWallClock(candidate.moment, shownZone);
+        main.createDiv({ cls: 'ert-place-row-when', text: formatSceneWhen(shown, true) });
+        main.createDiv({ cls: 'ert-place-row-elapsed', text: this.describeElapsed(candidate.moment ?? candidate.when.getTime()) });
 
         if (candidate.overlapWarning) {
             row.createDiv({
@@ -376,8 +381,8 @@ export class ChronologuePlacementModal extends ErtModal {
             } else if (verdict.kind === 'ok') {
                 feedback.setText(
                     verdict.overlapWarning
-                        ? `${this.describeElapsed(verdict.when)} — ${describeOverlap(verdict.overlapWarning)}`
-                        : this.describeElapsed(verdict.when)
+                        ? `${this.describeElapsed(verdict.moment ?? verdict.when.getTime())} — ${describeOverlap(verdict.overlapWarning)}`
+                        : this.describeElapsed(verdict.moment ?? verdict.when.getTime())
                 );
                 row.removeClass('is-invalid');
             } else {
@@ -408,6 +413,11 @@ export class ChronologuePlacementModal extends ErtModal {
         if (!raw) return null;
         const { interval } = this.activeOption;
         // Typed on the clock the window shows: the scene's own, in a book with no home.
+        const clock = this.context.sceneClock;
+        if (interval.usesMoments) {
+            const shownZone = (showsHomeClock(clock) ? clock?.home : clock?.zone) ?? FLOATING_ZONE;
+            return validatePlacement(parseWhenMoment(raw, shownZone), interval, this.context.draggedDurationMs, clock);
+        }
         const typed = parseWhenField(raw);
         return validatePlacement(typed ? placementDateFromShown(typed, this.context.sceneClock) : null, interval, this.context.draggedDurationMs);
     }
@@ -416,12 +426,12 @@ export class ChronologuePlacementModal extends ErtModal {
         if (this.selectedCandidateId === CUSTOM_ROW_ID) {
             const verdict = this.evaluateCustom();
             if (verdict?.kind !== 'ok') return null;
-            return { when: verdict.when, storedWhen: verdict.storedWhen, keepFollowers: this.keepFollowers };
+            return { when: verdict.when, moment: verdict.moment, storedWhen: verdict.storedWhen, keepFollowers: this.keepFollowers };
         }
 
         const candidate = this.activeOption.candidates.find(item => item.id === this.selectedCandidateId);
         if (!candidate) return null;
-        return { when: candidate.when, storedWhen: candidate.storedWhen, keepFollowers: this.keepFollowers };
+        return { when: candidate.when, moment: candidate.moment, storedWhen: candidate.storedWhen, keepFollowers: this.keepFollowers };
     }
 
     private syncPlaceButton(): void {
@@ -429,14 +439,14 @@ export class ChronologuePlacementModal extends ErtModal {
         this.placeButtonEl.disabled = this.resolveSelection() === null;
     }
 
-    private describeElapsed(when: Date): string {
+    private describeElapsed(moment: number): string {
         const { interval } = this.activeOption;
         const parts: string[] = [];
         if (interval.lowerNeighbor) {
-            parts.push(t('ui.chronologuePlacementModal.elapsedAfter', { elapsed: formatElapsedTime(when.getTime() - interval.lowerNeighbor.when.getTime()), title: interval.lowerNeighbor.title }));
+            parts.push(t('ui.chronologuePlacementModal.elapsedAfter', { elapsed: formatElapsedTime(moment - interval.lowerMs), title: interval.lowerNeighbor.title }));
         }
         if (interval.upperNeighbor) {
-            parts.push(t('ui.chronologuePlacementModal.elapsedBefore', { elapsed: formatElapsedTime(interval.upperNeighbor.when.getTime() - when.getTime()), title: interval.upperNeighbor.title }));
+            parts.push(t('ui.chronologuePlacementModal.elapsedBefore', { elapsed: formatElapsedTime(interval.upperMs - moment), title: interval.upperNeighbor.title }));
         }
         return parts.join(' · ');
     }
@@ -556,7 +566,7 @@ function describeKeepWrite(keepDates: string[]): string {
     const distinct = new Set(keepDates);
     if (distinct.size > 1) return t('ui.chronologuePlacementModal.keepWriteEachOwn');
     const [storedWhen] = distinct;
-    const date = parseWhenField(storedWhen);
+    const date = parseWhenClock(storedWhen);
     const when = date ? formatSceneWhen(date, true) : storedWhen;
     return keepDates.length === 1
         ? t('ui.chronologuePlacementModal.keepWriteOne', { when })

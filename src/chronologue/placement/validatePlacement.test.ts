@@ -1,3 +1,4 @@
+import { parseTimeZoneName } from '../../utils/timeZones';
 import { describe, it, expect } from 'vitest';
 import { validatePlacement } from './validatePlacement';
 import type { PlacementInterval, PlacementNeighbor } from './types';
@@ -163,5 +164,27 @@ describe('validatePlacement', () => {
             );
             expect(validatePlacement(new Date('2024-03-05T09:00:00'), bounds, null).kind).toBe('ok');
         });
+    });
+});
+
+describe('placement across daylight-saving transitions', () => {
+    const chicago = parseTimeZoneName('America/Chicago')!;
+    const rome = parseTimeZoneName('Europe/Rome')!;
+
+    it('places a Rome scene in real time between Chicago scenes across the fall-back hour', () => {
+        const lowerMs = Date.parse('2026-11-01T06:50:00Z');
+        const upperMs = Date.parse('2026-11-01T08:10:00Z');
+        const interval = { lowerMs, upperMs, lowerNeighbor: null, upperNeighbor: null, usesMoments: true };
+        const moment = Date.parse('2026-11-01T07:35:00Z');
+        expect(validatePlacement(moment, interval, null, { zone: rome, home: chicago, away: true }))
+            .toMatchObject({ kind: 'ok', storedWhen: '2026-11-01 08:35', moment });
+    });
+
+    it('rejects the second occurrence of a local time the When format cannot distinguish', () => {
+        const lowerMs = Date.parse('2026-11-01T07:00:00Z');
+        const upperMs = Date.parse('2026-11-01T08:30:00Z');
+        const interval = { lowerMs, upperMs, lowerNeighbor: null, upperNeighbor: null, usesMoments: true };
+        expect(validatePlacement(Date.parse('2026-11-01T07:30:00Z'), interval, null, { zone: chicago, home: chicago, away: false }))
+            .toMatchObject({ kind: 'rejected', reason: 'unparsable' });
     });
 });

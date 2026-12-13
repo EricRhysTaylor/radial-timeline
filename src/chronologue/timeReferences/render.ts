@@ -1,5 +1,6 @@
 import { t } from '../../i18n';
 import type { TimelineItem } from '../../types';
+import { sceneMoment } from '../../utils/timeZones';
 import { escapeXml } from '../../utils/svg';
 import { parseSceneTitle } from '../../utils/text';
 import { makeSceneId } from '../../utils/numberSquareHelpers';
@@ -54,7 +55,7 @@ function dateMark(x: number, y: number, size: number, direction: ReferenceDirect
 /** Where a reference's date lies from its own scene's time: wholly before it, wholly after it, or around it. */
 export function referenceDirection(ref: TimeReference, scene: TimelineItem): ReferenceDirection {
     const own = parseReferenceDate(scene.rawFrontmatter?.When);
-    const start = own?.start ?? (scene.when instanceof Date ? scene.when.getTime() : NaN);
+    const start = own?.start ?? (sceneMoment({ when: scene.clock?.local ?? scene.when }) ?? NaN);
     if (!Number.isFinite(start)) return 'both';
     const end = own?.end ?? start + 1;
     if ((ref.end?.end ?? ref.when.end) <= start) return 'back';

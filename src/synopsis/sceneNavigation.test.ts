@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sceneNavigation, previewBox, previewHintArc, previewSection } from './sceneNavigation';
+import { sceneNavigation, previewBox, previewHintArc, previewSection, previewWedgeSide } from './sceneNavigation';
 
 describe('pinned scene navigation', () => {
     const paths = ['one', 'two', 'three', 'four'];
@@ -11,6 +11,22 @@ describe('pinned scene navigation', () => {
     it('recomputes the index in the active order without wrapping', () => {
         expect(sceneNavigation(paths, 'four', hits)).toMatchObject({ previous: 'one', next: undefined, index: 1 });
         expect(sceneNavigation([...paths].reverse(), 'four')).toMatchObject({ previous: undefined, next: 'three', index: 0 });
+    });
+});
+
+describe('Narrative preview boundaries', () => {
+    const bottom = Math.PI / 2;
+    it('leaves each crossing cell whole and mutes only up to its reading-side edge', () => {
+        for (const width of [0.06, 0.1, 0.4]) {
+            expect(previewWedgeSide(0, bottom - width)).toBe('right');
+            expect(previewWedgeSide(bottom - width, bottom + width / 2)).toBeUndefined();
+            expect(previewWedgeSide(bottom + width / 2, Math.PI)).toBe('left');
+        }
+    });
+    it('respects exact seams despite floating point drift and follows a crossing beat caption', () => {
+        expect(previewWedgeSide(-bottom, bottom + 1e-14)).toBe('right');
+        expect(previewWedgeSide(bottom - 1e-14, 3 * bottom)).toBe('left');
+        expect(previewWedgeSide(bottom - 0.01, bottom + 0.01, true)).toBe('left');
     });
 });
 

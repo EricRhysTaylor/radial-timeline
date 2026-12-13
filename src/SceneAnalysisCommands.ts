@@ -11,7 +11,6 @@ import {
     calculateSceneCount,
     getAllSceneData,
     getSubplotNamesFromFM,
-    wasPulseUpdatedToday,
     hasProcessableContent,
     getPulseUpdateFlag
 } from './sceneAnalysis/data';
@@ -56,8 +55,7 @@ export async function processByManuscriptOrder(
 export async function processEntireSubplotWithModal(
     plugin: RadialTimelinePlugin,
     vault: Vault,
-    subplotName: string,
-    isResuming: boolean = false
+    subplotName: string
 ): Promise<void> {
     // If there's already an active processing modal, just reopen it
     if (plugin.activeBeatsModal && plugin.activeBeatsModal.isProcessing) {
@@ -71,19 +69,7 @@ export async function processEntireSubplotWithModal(
         try {
             const allScenes = await getAllSceneData(plugin, vault);
             const filtered = allScenes.filter(scene => getSubplotNamesFromFM(scene.frontmatter).includes(subplotName));
-            // Count all scenes with processable content (not just flagged ones)
-            const validScenes = filtered.filter(scene => hasProcessableContent(scene.frontmatter));
-            
-            if (isResuming) {
-                // Resume: only count scenes NOT processed today
-                const unprocessedToday = validScenes.filter(scene =>
-                    !wasPulseUpdatedToday(plugin.settings, scene.file.path)
-                );
-                return unprocessedToday.length;
-            } else {
-                // Initial: count all scenes (entire subplot processes everything)
-                return validScenes.length;
-            }
+            return filtered.filter(scene => hasProcessableContent(scene.frontmatter)).length;
         } catch {
             return 0;
         }
@@ -92,10 +78,7 @@ export async function processEntireSubplotWithModal(
     // Pre-check: verify there are scenes to process BEFORE opening modal
     const sceneCount = await getSceneCount();
     if (sceneCount === 0) {
-        const reason = isResuming
-            ? t('sceneAnalysis.pipeline.notices.noRemainingResumingSubplot', { name: subplotName })
-            : t('sceneAnalysis.pipeline.notices.noScenesContentSubplot', { name: subplotName });
-        new Notice(reason);
+        new Notice(t('sceneAnalysis.pipeline.notices.noScenesContentSubplot', { name: subplotName }));
         return;
     }
 
@@ -104,16 +87,16 @@ export async function processEntireSubplotWithModal(
         plugin.app,
         plugin,
         getSceneCount,
-        async () => {
+        async (_mode, _weakThreshold, _targetWords, isResuming) => {
             await processEntireSubplotWithModalInternal(plugin, vault, subplotName, modal, isResuming);
         },
-        false, // Resume starts a new subplot run (subplotName below)
+        true, // Resume the same subplot run
         subplotName, // pass subplot name for resume functionality
         true // isEntireSubplot = true
     );
 
     // Scope is already chosen, so skip the confirmation step.
-    modal.openAndRun(() => processEntireSubplotWithModalInternal(plugin, vault, subplotName, modal, isResuming));
+    modal.openAndRun();
 }
 
 // Internal processing function for entire subplot that works with the modal
@@ -159,11 +142,11 @@ export async function processBySubplotNameWithModal(
         async () => {
             await processSubplotWithModal(plugin, vault, subplotName, modal);
         },
-        false, // Resume starts a new subplot run (subplotName below)
+        true, // Resume the same subplot run
         subplotName, // pass subplot name for resume functionality
         false // isEntireSubplot = false (flagged scenes only)
     );
 
     // Scope is already chosen, so skip the confirmation step.
-    modal.openAndRun(() => processSubplotWithModal(plugin, vault, subplotName, modal));
+    modal.openAndRun();
 }

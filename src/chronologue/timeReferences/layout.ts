@@ -1,5 +1,6 @@
 import type { TimelineItem } from '../../types';
 import { isSceneItem, sceneKey } from '../../utils/sceneHelpers';
+import { FLOATING_ZONE, momentToWallClock, sceneMoment, utcWallClock, wallClockAsUtc, wallClockToMoment } from '../../utils/timeZones';
 import type { PositionInfo } from '../../renderer/utils/SceneLayout';
 import { parseReferenceDate, readTimeReferences, TIME_REFERENCES_KEY, type TimeReference } from './model';
 
@@ -40,20 +41,26 @@ export function referenceRingGeometry(innerR: number, outerR: number) {
     };
 }
 
+function sceneRange(item: TimelineItem): ReferenceDomain | undefined {
+    const moment = sceneMoment(item);
+    if (moment === null) return undefined;
+    const declared = parseReferenceDate(item.rawFrontmatter?.When);
+    const zone = item.readsOn?.zone ?? item.clock?.zone ?? FLOATING_ZONE;
+    if (!declared) {
+        if (item.whenHasClock !== false) return { start: moment, end: moment + 1 };
+        const wall = momentToWallClock(moment, zone);
+        const midnight = { ...wall, hour: 0, minute: 0, second: 0 };
+        return { start: wallClockToMoment(midnight, zone), end: wallClockToMoment(utcWallClock(wallClockAsUtc(midnight) + 86400000), zone) };
+    }
+    return {
+        start: wallClockToMoment(utcWallClock(declared.start), zone),
+        end: wallClockToMoment(utcWallClock(declared.end), zone),
+    };
+}
+
 /** Precision bounds describe the primary When dates only, never reference dates. */
 export function primaryReferenceDomain(items: TimelineItem[]): ReferenceDomain | undefined {
-    const bounds = items.filter(isSceneItem).flatMap(item => {
-        if (!(item.when instanceof Date) || !Number.isFinite(item.when.getTime())) return [];
-        const declared = parseReferenceDate(item.rawFrontmatter?.When);
-        if (declared) return [{ start: declared.start, end: declared.end }];
-        const start = item.when.getTime();
-        if (item.whenHasClock === false) {
-            const day = new Date(start); day.setHours(0, 0, 0, 0);
-            const next = new Date(day); next.setDate(next.getDate() + 1);
-            return [{ start: day.getTime(), end: next.getTime() }];
-        }
-        return [{ start, end: start + 1 }];
-    });
+    const bounds = items.filter(isSceneItem).flatMap(item => sceneRange(item) ?? []);
     return bounds.length ? { start: Math.min(...bounds.map(b => b.start)), end: Math.max(...bounds.map(b => b.end)) } : undefined;
 }
 
@@ -64,19 +71,24 @@ export function placeTimeReferences(items: TimelineItem[], primary: Map<number, 
     innerR: number, outerR: number, startAngle: number, endAngle: number,
     domain = primaryReferenceDomain(items), compressedAngleAt?: (time: number) => number): ReferenceLayout {
     const seen = new Set<string>();
-    const references = items.flatMap(item => {
+    const references = items.flatMap((item, index) => {
         const key = sceneKey(item);
         if (!isSceneItem(item) || !item.path || seen.has(key)) return [];
         seen.add(key);
-        return readTimeReferences(item.rawFrontmatter?.[TIME_REFERENCES_KEY], item.path).references;
-    }).sort((a, b) => a.when.start - b.when.start || a.path.localeCompare(b.path) || a.index - b.index);
+        const zone = item.readsOn?.zone ?? item.clock?.zone ?? FLOATING_ZONE;
+        const toMoment = (time: number) => wallClockToMoment(utcWallClock(time), zone);
+        return readTimeReferences(item.rawFrontmatter?.[TIME_REFERENCES_KEY], item.path).references.map(ref => ({
+            ref, start: toMoment(ref.when.start), finish: toMoment(ref.end?.end ?? ref.when.end), parent: primary.get(index),
+        }));
+    }).sort((a, b) => a.start - b.start || a.ref.path.localeCompare(b.ref.path) || a.ref.index - b.ref.index);
     const geometry = referenceRingGeometry(innerR, outerR);
     const radius = geometry.track;
     const inset = Math.min(18 / radius, (endAngle - startAngle) / 8);
     const anchors = items.flatMap((item, i) => {
         const position = primary.get(i);
-        return isSceneItem(item) && position && item.when instanceof Date && Number.isFinite(item.when.getTime())
-            ? [{ time: parseReferenceDate(item.rawFrontmatter?.When)?.start ?? item.when.getTime(), angle: position.endAngle - Math.min(inset, position.angularSize / 4) }] : [];
+        const range = isSceneItem(item) ? sceneRange(item) : undefined;
+        return position && range
+            ? [{ time: range.start, angle: position.endAngle - Math.min(inset, position.angularSize / 4) }] : [];
     }).sort((a, b) => a.time - b.time || a.angle - b.angle)
         .filter((anchor, i, all) => i === 0 || anchor.time !== all[i - 1].time);
     const angleAt = (time: number): number => {
@@ -88,18 +100,15 @@ export function placeTimeReferences(items: TimelineItem[], primary: Map<number, 
         return a.angle + (b.angle - a.angle) * (time - a.time) / (b.time - a.time);
     };
     const slots: ReferenceSlot[] = [];
-    for (const ref of references) {
-        const finish = ref.end?.end ?? ref.when.end;
-        let extent: ReferenceExtent = !domain ? 'unanchored' : finish <= domain.start ? 'earlier' : ref.when.start >= domain.end ? 'later' : 'within';
+    for (const { ref, start, finish, parent } of references) {
+        let extent: ReferenceExtent = !domain ? 'unanchored' : finish <= domain.start ? 'earlier' : start >= domain.end ? 'later' : 'within';
         if (extent === 'within' && !anchors.length) extent = 'unanchored';
-        const parentIndex = items.findIndex(item => item.path === ref.path);
-        const parent = primary.get(parentIndex);
         if (!parent) continue;
         const seamOffset = Math.min(geometry.seamOffset, (endAngle - startAngle) / 8);
         const angle = extent === 'earlier' ? startAngle - seamOffset : extent === 'later' ? endAngle + seamOffset
             : extent === 'unanchored' ? parent.endAngle - Math.min(inset, parent.angularSize / 4)
-            : angleAt(Math.max(domain!.start, ref.when.start));
-        const clipped = extent === 'within' && (ref.when.start < domain!.start || finish > domain!.end);
+            : angleAt(Math.max(domain!.start, start));
+        const clipped = extent === 'within' && (start < domain!.start || finish > domain!.end);
         const previous = slots.at(-1);
         // Dense dates and off-range dates remain explicit selectable clusters, never discarded.
         if (previous && previous.extent === extent && Math.abs(previous.angle - angle) < 14 / radius) {

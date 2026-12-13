@@ -22,7 +22,9 @@ Pulse works with all supported AI providers:
 
 Local LLM setup is documented under [Settings → AI → Local LLM](Settings-AI#local-llm). Local runs are validated before analysis starts and results are written with the same safeguards as hosted providers.
 
-When a Pulse batch finishes, its card shows the batch's total cost. Cache use and per-scene costs are under **AI prompt & context**.
+While a batch runs, the scene map shows the current scene and the grades saved so far. Select a grade to read that scene’s suggestion while the run continues. Choose **Show latest** to return to the most recent result.
+
+When a Pulse batch finishes, the run window shows the grade totals and batch cost. Cache use and per-scene costs are under **AI prompt & context**.
 
 For the command-specific batch workflows, see:
 

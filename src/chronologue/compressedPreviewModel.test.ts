@@ -1,3 +1,4 @@
+import { parseTimeZoneName } from '../utils/timeZones';
 import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../types';
 import { parseWhenField } from '../utils/date';
@@ -32,4 +33,12 @@ describe('compressed time preview', () => {
         expect(ranges[1].endMs - ranges[1].startMs).toBeGreaterThan(27 * 86400000);
     });
 
+    it('uses the scene zone to measure a day across the spring-forward transition', () => {
+        const chicago = parseTimeZoneName('America/Chicago')!;
+        const day = { ...scene('dst.md', '2026-03-08'), moment: Date.parse('2026-03-08T17:00:00Z'),
+            readsOn: { zone: chicago, home: chicago, away: false } };
+        expect(previewSceneRanges([day]).ranges).toEqual([{
+            id: 'dst.md', startMs: Date.parse('2026-03-08T06:00:00Z'), endMs: Date.parse('2026-03-09T05:00:00Z') - 1,
+        }]);
+    });
 });

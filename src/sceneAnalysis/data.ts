@@ -104,15 +104,6 @@ export function isPulseStamp(value: unknown): boolean {
     return typeof value === 'string' && value.includes(' by ');
 }
 
-export function isSameCalendarDay(timestamp: string | undefined, now: Date = new Date()): boolean {
-    if (!timestamp) return false;
-    const parsed = new Date(timestamp);
-    if (Number.isNaN(parsed.getTime())) return false;
-    return parsed.getFullYear() === now.getFullYear()
-        && parsed.getMonth() === now.getMonth()
-        && parsed.getDate() === now.getDate();
-}
-
 /**
  * When each scene's Pulse was last written, kept in the plugin's settings as
  * an ISO time (like Summary's). The stamp in the note is for the author and
@@ -128,11 +119,6 @@ export function recordPulseUpdated(settings: PulseTimestamps, path: string, at: 
 export function clearPulseUpdated(settings: PulseTimestamps, path: string): void {
     const sceneTimestamps = settings.aiUpdateTimestamps?.[path];
     if (sceneTimestamps) delete sceneTimestamps.pulseUpdated;
-}
-
-/** Resume skips a scene whose Pulse was written today. */
-export function wasPulseUpdatedToday(settings: PulseTimestamps, path: string, now: Date = new Date()): boolean {
-    return isSameCalendarDay(settings.aiUpdateTimestamps?.[path]?.pulseUpdated, now);
 }
 
 /**

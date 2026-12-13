@@ -309,29 +309,24 @@ export function eraYearOf(date: Date): { year: number; era: WhenEra } {
     return year <= 0 ? { year: 1 - year, era: 'BCE' } : { year, era: 'CE' };
 }
 
-/** A When's date in the author's form, without a clock: `2024-03-05`, `1184-06-14 BCE`. */
-export function formatWhenDate(date: Date): string {
-    const { year, era } = eraYearOf(date);
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    const text = `${String(year).padStart(4, '0')}-${month}-${day}`;
-    return era === 'BCE' ? `${text} BCE` : text;
+/** Format a When from calendar fields, independent of the computer's time zone. */
+export function formatWhenClock(wall: WallClock, precision: 'day' | 'minute' | 'second'): string {
+    const year = wall.year <= 0 ? 1 - wall.year : wall.year;
+    const pad = (part: number) => String(part).padStart(2, '0');
+    const date = `${String(year).padStart(4, '0')}-${pad(wall.monthIndex + 1)}-${pad(wall.day)}`;
+    const time = precision === 'day' ? '' : ` ${pad(wall.hour)}:${pad(wall.minute)}`;
+    const seconds = precision === 'second' ? `:${pad(wall.second)}` : '';
+    return `${date}${time}${seconds}${wall.year <= 0 ? ' BCE' : ''}`;
 }
 
-/**
- * The canonical `When` for frontmatter: `2024-03-05 14:30`, `1184-06-14 20:00 BCE`.
- * The year always takes four digits (`0800-01-01 12:00`), which is what the
- * parser's year-first form reads. A CE year never gets an era.
- */
-export function formatWhenForYaml(date: Date): string {
-    const { year, era } = eraYearOf(date);
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    const hour = String(date.getHours()).padStart(2, '0');
-    const minute = String(date.getMinutes()).padStart(2, '0');
+/** A When's date in the author's form, without a clock: `2024-03-05`, `1184-06-14 BCE`. */
+export function formatWhenDate(date: Date): string {
+    return formatWhenClock(dateClock(date), 'day');
+}
 
-    const text = `${String(year).padStart(4, '0')}-${month}-${day} ${hour}:${minute}`;
-    return era === 'BCE' ? `${text} BCE` : text;
+/** The canonical minute-precision When for frontmatter. */
+export function formatWhenForYaml(date: Date): string {
+    return formatWhenClock(dateClock(date), 'minute');
 }
 
 /**
@@ -341,7 +336,7 @@ export function formatWhenForYaml(date: Date): string {
  */
 export function toRawWhenValue(value: unknown): string | null {
     if (typeof value === 'string' && value.trim().length > 0) return value.trim();
-    if (value instanceof Date && !Number.isNaN(value.getTime())) return formatWhenForYaml(value);
+    if (value instanceof Date && !Number.isNaN(value.getTime())) return formatWhenClock(dateClock(value), value.getSeconds() ? 'second' : 'minute');
     // `When: 1811` is a YAML number. It is still the author's When.
     if (typeof value === 'number' && Number.isFinite(value)) return String(value);
     return null;
@@ -380,7 +375,7 @@ export function formatStoryDate(
     markCe = false
 ): string {
     const base: Intl.DateTimeFormatOptions = { ...options, calendar: 'gregory' };
-    const bce = date.getFullYear() <= 0;
+    const bce = (options.timeZone === 'UTC' ? date.getUTCFullYear() : date.getFullYear()) <= 0;
     if (!options.year || (!bce && !markCe)) return new Intl.DateTimeFormat(locale, base).format(date);
     const parts = new Intl.DateTimeFormat(locale, { ...base, era: 'short' }).formatToParts(date);
     if (!isEnglishLocale(locale)) return parts.map(part => part.value).join('');
@@ -394,6 +389,11 @@ export function formatStoryYear(date: Date, locale: string = getFormattingLocale
 }
 
 export function parseDateRangeInput(value: string): { start: Date | null; end: Date | null } | null {
+    const parts = splitDateRangeInput(value);
+    return parts ? { start: parseWhenField(parts[0]), end: parseWhenField(parts[1]) } : null;
+}
+
+export function splitDateRangeInput(value: string): [string, string] | null {
     if (!value || typeof value !== 'string') return null;
     const trimmed = value.trim();
     if (!trimmed) return null;
@@ -411,9 +411,7 @@ export function parseDateRangeInput(value: string): { start: Date | null; end: D
     }
 
     if (!parts || parts.length < 2) return null;
-    const start = parseWhenField(parts[0].trim());
-    const end = parseWhenField(parts[1].trim());
-    return { start, end };
+    return [parts[0].trim(), parts[1].trim()];
 }
 
 /**
@@ -1029,6 +1027,7 @@ export function generateChronologicalTicks(
             name: dateLabel,
             shortName: dateLabel,
             isMajor: true,
+            sceneIndex: validScenes[0].sortedIndex,
             earthDate: singleDate.toISOString(), precision,
             labelKind: precision === 'time' ? 'datetime' : precision
         }];

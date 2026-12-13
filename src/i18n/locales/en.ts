@@ -3350,6 +3350,7 @@ export const en = {
             noRoom: 'There is no room between those two scenes for another date.',
             datingFollowers: 'Dating the scenes that stay...',
             notMoved: '{{error}} {{title}} was not moved.',
+            whenChangedDuringReview: 'The date or clock for “{{title}}” changed while you were choosing a date. Review the placement again.',
             noteNotUpdatedDetail: 'the note could not be updated',
             writeWhenFailed: 'Could not write the When field: {{detail}}',
             refreshing: 'Refreshing timeline...',
@@ -7759,7 +7760,7 @@ export const en = {
             zoneProblemHint: 'Pick a place in Where, or save with Where empty to clear it.',
             zoneProblemPlaceHint: 'Fix the Time zone in that Place note, or pick a place in Where for this scene.',
             otherWorldHint: 'To place this scene now, pick a place on Earth in Where.',
-            changedSinceOpened: 'This scene’s When changed since Scene time opened. Nothing was saved; open it again.',
+            changedSinceOpened: 'This scene’s date or clock changed since Scene time opened. Open it again to review the change.',
             saveFailed: 'Scene time could not save: {{detail}}',
         },
         sceneClock: {

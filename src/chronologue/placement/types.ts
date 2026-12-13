@@ -10,13 +10,17 @@
  * and the verdict on a candidate timestamp for it.
  */
 
+import type { WallClock } from '../../utils/timeZones';
+
 /** A dated scene bounding one side of the drop interval. */
 export interface PlacementNeighbor {
     path: string;
     title: string;
     when: Date;
+    moment?: number;
     /** The time the scene shows (`shownSceneWhen`) when that is not `when`: its own clock in a book with no home. */
     shownWhen?: Date;
+    shownWall?: WallClock;
     /** Whether the author supplied a time, rather than a date alone. */
     whenHasClock?: boolean;
     /** Parsed `Duration` in milliseconds; null when the scene declares none. */
@@ -34,6 +38,8 @@ export interface PlacementNeighbor {
 export interface PlacementInterval {
     /** Exclusive lower bound, ms since epoch. */
     lowerMs: number;
+    /** Bounds are real moments from the scene reader. */
+    usesMoments?: boolean;
     /** Exclusive upper bound, ms since epoch. */
     upperMs: number;
     lowerNeighbor: PlacementNeighbor | null;
@@ -65,6 +71,7 @@ export type PlacementVerdict =
         storedWhen: string;
         /** The stored value read back — what the sort will actually see. */
         when: Date;
+        moment?: number;
         overlapWarning: OverlapWarning | null;
     }
     | { kind: 'rejected'; reason: PlacementRejection; message: string };
@@ -75,6 +82,7 @@ export interface PlacementCandidate {
     label: string;
     /** The stored value read back — identical to what the sort will see. */
     when: Date;
+    moment?: number;
     storedWhen: string;
     overlapWarning: OverlapWarning | null;
 }

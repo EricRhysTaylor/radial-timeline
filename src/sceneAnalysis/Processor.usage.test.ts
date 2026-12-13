@@ -8,8 +8,8 @@ import { summarizePulseUsage } from './usage';
 import { processWithModal, processSubplotWithModal, processEntireSubplotWithModalInternal, isReviewableLocalOutputError } from './Processor';
 import { LOCAL_MALFORMED_JSON_MESSAGE } from '../ai/errors';
 
-const { getAllSceneData, provider, update, warnWrite, updatedToday, Stopped, activeProvider } = vi.hoisted(() => ({
-    getAllSceneData: vi.fn(), provider: vi.fn(), update: vi.fn(), warnWrite: vi.fn(async () => true), updatedToday: new Set<string>(),
+const { getAllSceneData, provider, update, warnWrite, Stopped, activeProvider } = vi.hoisted(() => ({
+    getAllSceneData: vi.fn(), provider: vi.fn(), update: vi.fn(), warnWrite: vi.fn(async () => true),
     Stopped: class extends Error {}, activeProvider: { current: 'anthropic' as 'anthropic' | 'ollama' }
 }));
 const pulse = {
@@ -25,7 +25,6 @@ vi.mock('./data', () => ({
     compareScenesByOrder: (a: SceneData, b: SceneData) => a.sceneNumber! - b.sceneNumber!,
     getSubplotNamesFromFM: () => ['Romance'],
     hasBeenProcessedForBeats: (fm: Record<string, unknown>) => fm.done === true,
-    wasPulseUpdatedToday: (_settings: unknown, path: string) => updatedToday.has(path),
     hasProcessableContent: (fm: Record<string, unknown>) => fm.empty !== true,
     getPulseUpdateFlag: () => true
 }));
@@ -41,20 +40,24 @@ const scenes: SceneData[] = [1, 2].map(n => ({
 }));
 function setup() {
     const reports: PulseUsageReport[] = [];
+    const completed = new Set<string>();
     const modal = {
         recordPulseUsage: vi.fn((_scene: string, value: PulseUsageReport) => reports.push(value)),
         isAborted: vi.fn(() => false), addError: vi.fn(), noteLogAttempt: vi.fn(),
-        setProcessingQueue: vi.fn(), updateProgress: vi.fn(), markQueueStatus: vi.fn()
+        setProcessingQueue: vi.fn(), updateProgress: vi.fn(),
+        completedSceneInRun: (path: string) => completed.has(path),
+        markQueueStatus: vi.fn((path: string, status: 'success' | 'error') => {
+            if (status === 'success') completed.add(path);
+        })
     };
     const plugin = {
         settings: {}, openScenePaths: new Set(['1.md', '2.md']),
         saveSettings: vi.fn(), refreshTimelineIfNeeded: vi.fn()
     } as unknown as RadialTimelinePlugin;
-    return { reports, modal, typedModal: modal as unknown as SceneAnalysisProcessingModal, plugin, vault: { read: async () => "Scene prose" } as Vault };
+    return { reports, modal, completed, typedModal: modal as unknown as SceneAnalysisProcessingModal, plugin, vault: { read: async () => "Scene prose" } as Vault };
 }
 beforeEach(() => {
     vi.clearAllMocks();
-    updatedToday.clear();
     activeProvider.current = 'anthropic';
     warnWrite.mockResolvedValue(true);
     getAllSceneData.mockResolvedValue(scenes.map(scene => ({ ...scene, frontmatter: {} })));
@@ -170,14 +173,15 @@ const scenesRun = () => provider.mock.calls.map(call => call[5]);
 describe('resumed Pulse batch', () => {
     it('counts only newly executed calls, without importing a previous modal total', async () => {
         const s = setup();
-        updatedToday.add('1.md');
+        s.completed.add('1.md');
         await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal, true);
         expect(summarizePulseUsage(s.reports)).toMatchObject({ count: 1, costUSD: 0.05 });
         expect(scenesRun()).toEqual(['2 Scene']);
     });
-    it('reruns a scene that has Pulse from an earlier day when all scenes are resumed', async () => {
+    it('reruns a scene that has Pulse from a different run when all scenes are resumed', async () => {
         const s = setup();
         getAllSceneData.mockResolvedValue([{ ...scenes[0], frontmatter: { done: true } }, scenes[1]]);
+        s.plugin.settings.aiUpdateTimestamps = { '1.md': { pulseUpdated: new Date().toISOString() } };
         await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal, true);
         expect(scenesRun()).toEqual(['1 Scene', '2 Scene']);
     });
@@ -187,21 +191,21 @@ describe('resumed Pulse batch', () => {
         await processWithModal(s.plugin, s.vault, 'unprocessed', s.typedModal, resumed);
         expect(scenesRun()).toEqual(['2 Scene']);
     });
-    it('skips the open scenes done today when an open-scenes run is resumed', async () => {
+    it('skips open scenes saved by the stopped run when an open-scenes run is resumed', async () => {
         const s = setup();
-        updatedToday.add('1.md');
+        s.completed.add('1.md');
         await processWithModal(s.plugin, s.vault, 'open', s.typedModal, true);
         expect(scenesRun()).toEqual(['2 Scene']);
     });
-    it('skips the scenes done today when an entire-subplot run is resumed', async () => {
+    it('skips scenes saved by the stopped run when an entire-subplot run is resumed', async () => {
         const s = setup();
-        updatedToday.add('1.md');
+        s.completed.add('1.md');
         await processEntireSubplotWithModalInternal(s.plugin, s.vault, 'Romance', s.typedModal, true);
         expect(scenesRun()).toEqual(['2 Scene']);
     });
     it('runs every scene when an entire-subplot run starts fresh', async () => {
         const s = setup();
-        updatedToday.add('1.md');
+        s.completed.add('1.md');
         await processEntireSubplotWithModalInternal(s.plugin, s.vault, 'Romance', s.typedModal);
         expect(scenesRun()).toEqual(['1 Scene', '2 Scene']);
     });

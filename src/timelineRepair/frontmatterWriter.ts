@@ -8,7 +8,8 @@
  * Chronologue drag. Each write is recorded in the When change log.
  */
 
-import type { App } from 'obsidian';
+import { getFrontMatterInfo, parseYaml, type App } from 'obsidian';
+import { normalizeFrontmatterKeys } from '../utils/frontmatter';
 import type {
     SessionDiffModel,
     FrontmatterUpdate,
@@ -16,12 +17,18 @@ import type {
 } from './types';
 import { getEffectiveWhen, keepsDateOnly } from './types';
 import { appendWhenChanges, type WhenChangeRecord } from './whenChangeLog';
-import { formatWhenForYaml, formatWhenDate, toRawWhenValue } from '../utils/date';
+import { dateClock, formatWhenClock, toRawWhenValue } from '../utils/date';
 import { homeDateToSceneWhen, TIME_ZONE_KEY } from '../utils/sceneClock';
 
-/** The note's When key as written, in any letter case; `When` when it has none. */
-export function whenKeyOf(fm: Record<string, unknown>): string {
-    return Object.keys(fm).find(key => key.trim().toLowerCase() === 'when') ?? 'When';
+/** The same raw property the scene reader maps to When, or When for a new property. */
+export function whenKeyOf(fm: Record<string, unknown>, mappings?: Record<string, string>): string {
+    return authoredTimingKey(fm, 'When', mappings) ?? 'When';
+}
+
+function authoredTimingKey(fm: Record<string, unknown>, canonicalKey: string, mappings?: Record<string, string>): string | undefined {
+    const keys = Object.fromEntries(Object.keys(fm).map(key => [key, key]));
+    const key = normalizeFrontmatterKeys(keys, mappings)[canonicalKey];
+    return typeof key === 'string' ? key : undefined;
 }
 
 /**
@@ -30,15 +37,15 @@ export function whenKeyOf(fm: Record<string, unknown>): string {
  * where the scene template puts it. An empty value is written as the template
  * writes it, `Time zone:` with nothing after it.
  */
-export function setTimeZoneAfterWhen(fm: Record<string, unknown>, text: string): void {
+export function setTimeZoneAfterWhen(fm: Record<string, unknown>, text: string, mappings?: Record<string, string>): void {
     const value = text.trim() ? text.trim() : null;
-    const existing = Object.keys(fm).find(key => key.toLowerCase().replace(/[\s_-]/g, '') === 'timezone');
+    const existing = authoredTimingKey(fm, TIME_ZONE_KEY, mappings);
     if (existing) {
         fm[existing] = value;
         return;
     }
     const entries = Object.entries(fm);
-    const whenKey = whenKeyOf(fm);
+    const whenKey = whenKeyOf(fm, mappings);
     const whenIndex = entries.findIndex(([key]) => key === whenKey);
     entries.splice(whenIndex >= 0 ? whenIndex + 1 : entries.length, 0, [TIME_ZONE_KEY, value]);
     for (const key of Object.keys(fm)) delete fm[key];
@@ -55,7 +62,8 @@ class WhenChangedSinceReview extends Error {}
 /** The When text an update writes: the single form the writer, the change log and a snapshot all use. */
 export function formatUpdateWhen(update: FrontmatterUpdate): string {
     if (update.whenRaw !== undefined) return update.whenRaw;
-    return update.dateOnly ? formatWhenDate(update.when) : formatWhenForYaml(update.when);
+    const wall = update.when instanceof Date ? dateClock(update.when) : update.when;
+    return formatWhenClock(wall, update.dateOnly ? 'day' : update.includeSeconds ? 'second' : 'minute');
 }
 
 /**
@@ -84,6 +92,31 @@ export function prepareUpdates(session: SessionDiffModel): FrontmatterUpdate[] {
 export interface WriteOptions {
     /** Tool attribution recorded in the When change log (default 'scaffold') */
     logTool?: WhenChangeRecord['tool'];
+    /** Active frontmatter aliases used by the scene reader. */
+    mappings?: Record<string, string>;
+    /** Check the whole gesture before writing and stop at the first late failure. */
+    preflight?: boolean;
+}
+
+function matchesReview(
+    fm: Record<string, unknown>, update: FrontmatterUpdate, mappings?: Record<string, string>,
+): boolean {
+    if (update.expectedWhenRaw !== undefined) {
+        const prior = fm[whenKeyOf(fm, mappings)];
+        const raw = toRawWhenValue(prior);
+        const blank = prior == null || (typeof prior === 'string' && !prior.trim())
+            || (Array.isArray(prior) && prior.length === 0)
+            || (typeof prior === 'object' && !(prior instanceof Date) && Object.keys(prior).length === 0);
+        if (raw !== update.expectedWhenRaw || (raw === null && !blank)) return false;
+    }
+    if (update.expectedClock) {
+        const normalized = normalizeFrontmatterKeys(fm, mappings);
+        // The clock reader accepts scalar values and arrays of place references.
+        const comparable = (value: unknown) => JSON.stringify(value ?? null);
+        return comparable(normalized[TIME_ZONE_KEY]) === comparable(update.expectedClock.timeZone)
+            && comparable(normalized.Place) === comparable(update.expectedClock.place);
+    }
+    return true;
 }
 
 /**
@@ -106,6 +139,20 @@ export async function writeFrontmatterUpdates(
         conflicts: []
     };
 
+    if (options.preflight) {
+        for (const update of updates) {
+            try {
+                const info = getFrontMatterInfo(await app.vault.read(update.file));
+                const fm = info.exists ? parseYaml(info.frontmatter) as Record<string, unknown> | null : null;
+                if (!matchesReview(fm ?? {}, update, options.mappings)) result.conflicts.push(update.file);
+            } catch (error) {
+                result.failed++;
+                result.errors.push({ file: update.file, error: error instanceof Error ? error.message : String(error) });
+            }
+        }
+        if (result.conflicts.length > 0 || result.failed > 0) return result;
+    }
+
     const changeRecords: WhenChangeRecord[] = [];
 
     for (const update of updates) {
@@ -117,22 +164,15 @@ export async function writeFrontmatterUpdates(
 
                 // The scene's own When key, in the letter case it was written (`when:` too):
                 // read and written in place, never a second When beside it.
-                const whenKey = whenKeyOf(fmObj);
-                // Capture the outgoing value for the change log before overwriting.
+                const whenKey = whenKeyOf(fmObj, options.mappings);
+                if (!matchesReview(fmObj, update, options.mappings)) throw new WhenChangedSinceReview();
                 const prior = fmObj[whenKey];
-
-                // The author approved replacing one particular value. If the
-                // note holds another now (edited while the review was open),
-                // throwing leaves the file exactly as it is.
-                if (update.expectedWhenRaw !== undefined && toRawWhenValue(prior) !== update.expectedWhenRaw) {
-                    throw new WhenChangedSinceReview();
-                }
                 previousWhen = typeof prior === 'string'
                     ? prior
                     : (typeof prior === 'number' || typeof prior === 'boolean' ? String(prior) : null);
 
                 fmObj[whenKey] = nextWhen;
-                if (update.timeZone !== undefined) setTimeZoneAfterWhen(fmObj, update.timeZone);
+                if (update.timeZone !== undefined) setTimeZoneAfterWhen(fmObj, update.timeZone, options.mappings);
             });
             
             result.success++;
@@ -149,6 +189,7 @@ export async function writeFrontmatterUpdates(
         } catch (error) {
             if (error instanceof WhenChangedSinceReview) {
                 result.conflicts.push(update.file);
+                if (options.preflight) break;
                 continue;
             }
             result.failed++;
@@ -156,6 +197,7 @@ export async function writeFrontmatterUpdates(
                 file: update.file,
                 error: error instanceof Error ? error.message : String(error)
             });
+            if (options.preflight) break;
         }
     }
 

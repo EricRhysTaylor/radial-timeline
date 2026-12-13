@@ -1,3 +1,6 @@
+/** Shared silhouette for the pinned scene and its Timeline Key entry. */
+export const SCENE_PIN_SHAPE = 'M -4.2 -9 H 4.2 A 1.1 1.1 0 0 1 4.5 -6.8 L 3 -6.3 V -2.6 L 5.2 -0.4 Q 6 0.5 5.4 1.7 H 1.2 V 5.3 L 0 9 L -1.2 5.3 V 1.7 H -5.4 Q -6 0.5 -5.2 -0.4 L -3 -2.6 V -6.3 L -4.5 -6.8 A 1.1 1.1 0 0 1 -4.2 -9 Z';
+
 /** Preserve the reference even when the latest batch doesn't contain it. */
 export function sceneNavigation(paths: string[], path: string, hits?: ReadonlyMap<string, unknown>) {
     const index = paths.indexOf(path);
@@ -10,6 +13,17 @@ export function sceneNavigation(paths: string[], path: string, hits?: ReadonlyMa
         previous: index < 0 ? undefined : before.find(eligible),
         next: index < 0 ? undefined : after.find(eligible)
     };
+}
+
+/** The wheel runs clockwise from -π/2. Leave a scene spanning six o'clock
+ * intact, so each ring starts dimming at its first edge on the reading side.
+ * Beat captions run clockwise from the marker, including at Midpoint. */
+export function previewWedgeSide(start: number, end: number, beat = false) {
+    const bottom = Math.PI / 2;
+    const epsilon = 1e-8;
+    if (!(end > start)) return;
+    if (end <= bottom + epsilon) return 'right';
+    if (start >= bottom - epsilon || beat) return 'left';
 }
 
 // The preview occupies the half-wheel opposite the pointer. Its individual
@@ -47,12 +61,20 @@ export function previewHintArc(radius: number, right: boolean, parts: { width: n
     // if the translated instruction still won't fit above the subplot.
     if (length(widths) > limit) widths = parts.map(part => part.kind === 'label' ? 0 : part.width);
     if (length(widths) > limit) widths = parts.map(part => part.kind === 'symbol' ? part.width : 0);
-    let angle = (right ? 0.36 : -0.36) - length(widths) / (2 * track);
+    const span = Math.max(0, length(widths)) / track;
+    const start = (right ? 0.36 : -0.36) - span / 2;
+    let angle = start;
     const angles = widths.map(width => {
         if (!width) return null;
         const center = angle + width / (2 * track);
         angle += (width + gap) / track;
         return center;
     });
-    return { track, angles };
+    return { track, angles, start, end: start + span };
+}
+
+/** The solid backing follows the shortcut arc at the top and its reflection at the bottom. */
+export function previewHintBacking(track: number, start: number, end: number, echo: boolean): string {
+    const point = (angle: number) => `${track * Math.sin(angle)} ${(echo ? 1 : -1) * track * Math.cos(angle)}`;
+    return `M ${point(start)} A ${track} ${track} 0 0 ${echo ? 0 : 1} ${point(end)}`;
 }

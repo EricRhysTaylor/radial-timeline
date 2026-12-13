@@ -14,7 +14,6 @@
 import { App, TFile } from 'obsidian';
 import type { TimelineItem, RadialTimelineSettings, BookMeta, MatterMeta } from '../types';
 import { frontmatterValueToText, getActiveFrontmatterMappings, normalizeBeatFrontmatterKeys, normalizeFrontmatterKeys, readBeatInThisBook, readSceneNarration } from '../utils/frontmatter';
-import { toRawWhenValue } from '../utils/date';
 import { homeClockForFolder, placeZoneNotes, readNoteTiming, type BookHomeClock, type NoteTiming } from '../utils/sceneTiming';
 import { whenTextHasClock } from '../utils/whenFormat';
 import { normalizeBooleanValue, isStoryBeat } from '../utils/sceneHelpers';
@@ -208,8 +207,7 @@ export class SceneDataService {
                             moment: hasValidWhen ? timing.clock?.moment : undefined,
                             clock: hasValidWhen ? timing.clock : undefined,
                             readsOn: timing.readsOn,
-                            // A zone problem is said only for a note with a When: one without has nothing to place yet.
-                            timeZoneProblem: toRawWhenValue(whenStr) ? timing.problem : undefined,
+                            timeZoneProblem: timing.problem,
                             whenHasClock,
                             missingWhen,
                             path: file.path,
@@ -291,7 +289,8 @@ export class SceneDataService {
                         when: when,
                         moment: timing.clock?.moment,
                         clock: timing.clock,
-                        timeZoneProblem: toRawWhenValue(whenStr) ? timing.problem : undefined,
+                        readsOn: timing.readsOn,
+                        timeZoneProblem: timing.problem,
                         whenHasClock: typeof whenStr === 'string'
                             ? whenTextHasClock(whenStr)
                             : typeof whenStr === 'number' ? false : when !== undefined,

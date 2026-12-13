@@ -155,7 +155,7 @@ describe('findUndatedFollowers', () => {
         expect(isUnplacedScene({ ...scene(1, null), rawFrontmatter: { When: '  ' } })).toBe(false);
         expect(isUnplacedScene({ ...scene(1, null), rawFrontmatter: { When: null } })).toBe(false);
         // No When at all: undated, and a drag may date it.
-        expect(isUnplacedScene({ ...scene(1, null), timeZoneProblem: { problem: 'unknown-zone', text: 'CST', source: 'scene' } })).toBe(false);
+        expect(isUnplacedScene({ ...scene(1, null), timeZoneProblem: { problem: 'unknown-zone', text: 'CST', source: 'scene' } })).toBe(true);
         expect(isUnplacedScene(scene(1, null))).toBe(false);
         expect(isUnplacedScene(written(scene(1, '2025-12-09T22:40:00'), '2025-12-09 22:40'))).toBe(false);
     });

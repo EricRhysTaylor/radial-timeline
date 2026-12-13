@@ -5,8 +5,7 @@ import {
     clearPulseUpdated,
     hasBeenProcessedForBeats,
     isPulseStamp,
-    recordPulseUpdated,
-    wasPulseUpdatedToday
+    recordPulseUpdated
 } from './data';
 import { updateSceneAnalysis } from './FileUpdater';
 import { purgePulseFields } from './Maintenance';
@@ -25,20 +24,10 @@ describe('Pulse update time', () => {
         });
     });
 
-    it('tells Resume which scenes were done today', () => {
-        const settings: { aiUpdateTimestamps?: Record<string, { pulseUpdated?: string }> } = {};
-        recordPulseUpdated(settings, 'today.md', new Date(2026, 11, 12, 0, 5));
-        recordPulseUpdated(settings, 'yesterday.md', new Date(2026, 11, 11, 23, 55));
-        expect(wasPulseUpdatedToday(settings, 'today.md', noon)).toBe(true);
-        expect(wasPulseUpdatedToday(settings, 'yesterday.md', noon)).toBe(false);
-        expect(wasPulseUpdatedToday(settings, 'never.md', noon)).toBe(false);
-    });
-
     it('is forgotten when the scene is purged, and the Summary time is kept', () => {
         const settings = { aiUpdateTimestamps: { 'a.md': { summaryUpdated: 'x', pulseUpdated: noon.toISOString() } } };
         clearPulseUpdated(settings, 'a.md');
         expect(settings.aiUpdateTimestamps['a.md']).toEqual({ summaryUpdated: 'x' });
-        expect(wasPulseUpdatedToday(settings, 'a.md', noon)).toBe(false);
     });
 });
 
@@ -76,10 +65,10 @@ describe('saving a Pulse', () => {
         expect(String(frontmatter['Pulse Update']).endsWith(' by Opus')).toBe(true);
     });
 
-    it('records the time for Resume, whatever language the stamp is written in', async () => {
+    it('records the write time independently of the language of the stamp', async () => {
         const { plugin, file } = setup({});
         await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Opus');
-        expect(wasPulseUpdatedToday(plugin.settings, file.path)).toBe(true);
+        expect(Date.parse(plugin.settings.aiUpdateTimestamps?.[file.path]?.pulseUpdated ?? '')).toBeGreaterThan(0);
     });
 
     it('records no time when the note could not be written', async () => {
@@ -87,7 +76,7 @@ describe('saving a Pulse', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         vi.mocked(plugin.app.fileManager.processFrontMatter).mockRejectedValue(new Error('disk full'));
         expect(await updateSceneAnalysis({} as Vault, file, lines, plugin, 'Opus')).toBe(false);
-        expect(wasPulseUpdatedToday(plugin.settings, file.path)).toBe(false);
+        expect(plugin.settings.aiUpdateTimestamps?.[file.path]?.pulseUpdated).toBeUndefined();
     });
 });
 

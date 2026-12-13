@@ -79,6 +79,10 @@ describe.each(paths)('$name completion usage wiring', ({ run }) => {
         await run(s);
         expect(s.modal.recordPulseUsage).toHaveBeenCalledTimes(2);
         expect(s.modal.addError).toHaveBeenCalledTimes(1);
+        expect(s.modal.markQueueStatus.mock.calls).toEqual([
+            ['1.md', 'error', undefined, undefined],
+            ['2.md', 'success', 'A', 'Keep the ending']
+        ]);
         expect(summarizePulseUsage(s.reports).costUSD).toBe(0.1);
     });
     it('retains a failed request report and keeps unstarted calls out after cancellation', async () => {

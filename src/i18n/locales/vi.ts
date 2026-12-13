@@ -1856,15 +1856,11 @@ export const vi: DeepPartial<TranslationKeys> = {
         "processingModal": {
             "titleSummaryRefresh": "Tóm tắt cảnh làm mới",
             "titleScenePulse": "Phân tích xung cảnh",
-            "titleProcessingSubplot": "Đang xử lý cốt truyện phụ: {{name}}",
             "titleProcessingEntireSubplot": "Đang xử lý toàn bộ cốt truyện phụ: {{name}}",
             "badgeAiSummary": "Tóm tắt AI",
             "badgeAiPulseRun": "Chạy AI Pulse",
             "subtitleSynopsis": "Tạo tóm tắt kho ngữ liệu Inquiry và viết từng cảnh ngay khi hoàn thành. Các giá trị tóm tắt hiện có được thay thế (và tóm tắt lại nếu được bật).",
-            "subtitleEntireSubplot": "Phân tích mọi cảnh trong cốt truyện phụ \"{{name}}\"",
-            "subtitleFlaggedSubplot": "Phân tích các cảnh được gắn cờ trong cốt truyện phụ \"{{name}}\"",
             "modeUnprocessed": "Cảnh thiếu siêu dữ liệu xung",
-            "modeForceAll": "Xử lý lại mọi cảnh đã hoàn thành",
             "modeFlagged": "Phân tích các cảnh được gắn cờ theo thứ tự bản thảo",
             "modeSynopsisFlagged": "Cập nhật các cảnh được gắn cờ",
             "modeSynopsisMissingWeak": "Cập nhật các bản tóm tắt bị thiếu, yếu hoặc cũ",
@@ -1880,13 +1876,9 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "synopsisAllTitle": "Tái tạo tất cả (Cảnh báo)",
                 "synopsisAllDesc": "Tái tạo tóm tắt cho mọi cảnh. Các bản tóm tắt hiện có sẽ được ghi đè.",
                 "openTitle": "Xử lý cảnh mở",
-                "openDesc": "Xử lý các cảnh hiện đang mở trong các tab (trạng thái: đang làm việc hoặc hoàn thành). Sử dụng trong khi chủ động chỉnh sửa - bỏ qua cờ cập nhật xung.",
                 "flaggedTitle": "Xử lý cảnh được gắn cờ (được khuyến nghị)",
-                "flaggedDesc": "Xử lý các cảnh với Pulse Update: Có và Trạng thái: Làm việc hoặc Hoàn thành. Sử dụng khi bạn đã sửa đổi cảnh và muốn cập nhật xung của họ.",
                 "unprocessedTitle": "Xử lý các cảnh chưa xử lý",
-                "unprocessedDesc": "Xử lý các cảnh với trạng thái: hoàn thành hoặc hoạt động chưa có xung. Hoàn hảo để tiếp tục sau khi gián đoạn. Bỏ qua cờ cập nhật xung.",
                 "forceAllTitle": "Xử lý lại tất cả các cảnh",
-                "forceAllDesc": "Xử lý lại tất cả các cảnh với trạng thái: hoàn thành hoặc hoạt động, ngay cả khi chúng đã có xung. Sử dụng khi thay đổi mẫu AI hoặc hoàn thành Phân tích lại. Cảnh báo: Có thể đắt!"
             },
             "controls": {
                 "targetLengthLabel": "Độ dài tóm tắt mục tiêu",
@@ -1920,8 +1912,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "queue": {
                 "title": "Hàng đợi cảnh",
                 "empty": "Các bản dựng hàng đợi sau khi tìm thấy các cảnh đủ điều kiện ...",
-                "noteSynopsis": "Xử lý cảnh để tạo hoặc cập nhật tóm tắt dựa trên nội dung cảnh.",
-                "notePulse": "Bộ ba hoạt hình khi AI tiến lên - bắt đầu, kết thúc và cảnh bị thiếu sẽ tự động xử lý.",
                 "previousLabel": "Trước",
                 "currentLabel": "Hiện tại",
                 "nextLabel": "Tiếp theo",
@@ -1933,9 +1923,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             },
             "progress": {
                 "initializing": "Khởi tạo… Chuẩn bị cảnh đầu tiên (0%)",
-                "initializingPipeline": "Khởi tạo đường ống...",
                 "sceneProgress": "{{current}}/{{total}} Cảnh ({{percentage}})",
-                "processingScene": "Xử lý: {{sceneName}}",
                 "processingSceneEstimate": "Xử lý: {{sceneName}} (~{{seconds}}S)",
                 "progressSummary": "{{success}} / {{total}} Đã cập nhật",
                 "progressSummarySingle": "Đã cập nhật cảnh {{count}}",

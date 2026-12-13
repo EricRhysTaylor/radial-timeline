@@ -1856,15 +1856,11 @@ export const th: DeepPartial<TranslationKeys> = {
         "processingModal": {
             "titleSummaryRefresh": "รีเฟรชฉากสรุป",
             "titleScenePulse": "การวิเคราะห์ชีพจรฉาก",
-            "titleProcessingSubplot": "กำลังประมวลผลพล็อตย่อย: {{name}}",
             "titleProcessingEntireSubplot": "การประมวลผลพล็อตย่อยทั้งหมด: {{name}}",
             "badgeAiSummary": "สรุป AI",
             "badgeAiPulseRun": "การรัน AI Pulse",
             "subtitleSynopsis": "สร้างข้อมูลสรุปคลังข้อมูล Inquiry และเขียนแต่ละฉากทันทีเมื่อเสร็จสิ้น ค่าสรุปที่มีอยู่จะถูกแทนที่ (และเรื่องย่อด้วยหากเปิดใช้งาน)",
-            "subtitleEntireSubplot": "วิเคราะห์ทุกฉากในพล็อตย่อย \"{{name}}\"",
-            "subtitleFlaggedSubplot": "การวิเคราะห์ฉากที่ติดธงในพล็อตย่อย \"{{name}}\"",
             "modeUnprocessed": "ฉากที่ขาดข้อมูลเมตาพัลส์",
-            "modeForceAll": "ประมวลผลใหม่ทุกฉากที่เสร็จสมบูรณ์",
             "modeFlagged": "วิเคราะห์ฉากติดธงตามลำดับต้นฉบับ",
             "modeSynopsisFlagged": "อัพเดทฉากติดธง",
             "modeSynopsisMissingWeak": "อัปเดตข้อมูลสรุปที่หายไป อ่อนแอ หรือเก่า",
@@ -1880,13 +1876,9 @@ export const th: DeepPartial<TranslationKeys> = {
                 "synopsisAllTitle": "สร้างใหม่ทั้งหมด (คำเตือน)",
                 "synopsisAllDesc": "สร้างบทสรุปสำหรับทุกฉาก สรุปที่มีอยู่จะถูกเขียนทับ",
                 "openTitle": "ประมวลผลฉากเปิด",
-                "openDesc": "ประมวลผลฉากที่เปิดอยู่ในแท็บในปัจจุบัน (สถานะ: ทำงานหรือสมบูรณ์) ใช้ขณะแก้ไขอย่างแข็งขัน — ละเว้นแฟล็กการอัปเดตพัลส์",
                 "flaggedTitle": "กระบวนการตั้งค่าสถานะฉาก (แนะนำ)",
-                "flaggedDesc": "ประมวลผลฉากด้วยการอัปเดตพัลส์: ใช่และสถานะ: ทำงานหรือสมบูรณ์ ใช้เมื่อคุณได้แก้ไขฉากและต้องการอัปเดตชีพจร",
                 "unprocessedTitle": "ประมวลผลฉากที่ยังไม่ได้ประมวลผล",
-                "unprocessedDesc": "ประมวลผลฉากที่มีสถานะ: สมบูรณ์หรือทำงานที่ยังไม่มีชีพจร เหมาะสำหรับการกลับมาทำงานอีกครั้งหลังจากหยุดชะงัก ละเว้นแฟล็กการอัปเดตพัลส์",
                 "forceAllTitle": "ประมวลผลทุกฉาก",
-                "forceAllDesc": "ประมวลผลทุกฉากด้วยสถานะ: สมบูรณ์หรือใช้งานได้ แม้ว่าจะมีชีพจรอยู่แล้วก็ตาม ใช้เมื่อเปลี่ยนเทมเพลต AI หรือทำแบบสมบูรณ์ การวิเคราะห์ใหม่ คำเตือน: อาจมีราคาแพง!"
             },
             "controls": {
                 "targetLengthLabel": "ความยาวสรุปเป้าหมาย",
@@ -1920,8 +1912,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "queue": {
                 "title": "คิวฉาก",
                 "empty": "คิวสร้างเมื่อพบฉากที่มีสิทธิ์...",
-                "noteSynopsis": "การประมวลผลฉากเพื่อสร้างหรืออัปเดตบทสรุปตามเนื้อหาฉาก",
-                "notePulse": "Triplets เคลื่อนไหวเมื่อ AI ก้าวหน้า - เริ่มต้น สิ้นสุด และฉากที่หายไปจะจัดการโดยอัตโนมัติ",
                 "previousLabel": "ก่อน",
                 "currentLabel": "ทั่วๆไป",
                 "nextLabel": "ถัดไป",
@@ -1933,9 +1923,7 @@ export const th: DeepPartial<TranslationKeys> = {
             },
             "progress": {
                 "initializing": "การเริ่มต้น... การเตรียมฉากแรก (0%)",
-                "initializingPipeline": "เริ่มต้นท่อ...",
                 "sceneProgress": "{{current}} / {{total}} ฉาก ({{percentage}}%)",
-                "processingScene": "การประมวลผล: {{sceneName}}",
                 "processingSceneEstimate": "การประมวลผล: {{sceneName}} (~{{seconds}}s)",
                 "progressSummary": "{{success}} / {{total}} ปรับปรุงฉากแล้ว",
                 "progressSummarySingle": "{{count}}ฉากอัพเดท",

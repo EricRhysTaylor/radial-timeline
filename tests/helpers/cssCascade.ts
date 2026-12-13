@@ -16,7 +16,7 @@ import { resolve } from 'node:path';
  * rather than miss a rule.
  */
 
-export interface CascadeNode { tag: string; classes: string[] }
+export interface CascadeNode { tag: string; classes: string[]; attributes?: Record<string, string> }
 /** true, false, or null when this simple model cannot decide. */
 export type Match = boolean | null;
 
@@ -136,7 +136,11 @@ function matchPart(part: Part, chain: CascadeNode[], at: number): Match {
         case 'class': return node.classes.includes(part.name);
         case 'id': return false;
         case 'element': return false;
-        case 'attr': return null;
+        case 'attr': {
+            const pair = /^\[([\w-]+)="([^"]*)"\]$/.exec(part.name);
+            if (!pair || !node.attributes || !(pair[1] in node.attributes)) return null;
+            return node.attributes[pair[1]] === pair[2];
+        }
         case 'pseudo': {
             if (LIST_PSEUDO.has(part.name) && part.arg !== undefined) {
                 const someArg = or(splitTop(part.arg, ',').map(arg => matchComplexAt(arg, chain, at)));

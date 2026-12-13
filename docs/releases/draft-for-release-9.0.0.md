@@ -1,0 +1,20 @@
+Put scenes from different time zones on one timeline. And when a detail in your draft calls for a payoff, you can sketch the later scene while the idea is fresh.
+
+## What's new
+
+- **Time zones in Chronologue** let you order scenes by when they happen, even when they’re written on different clocks. Choose a place under **Where** in **Scene Time**. If your book has a **Home time zone**, use **TZ** in Chronologue to switch between **Home** and **Local**.
+
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/a3f6bc52a677fd6f3985b74950a908b681c9c3eb/wiki/images/release-9-0-scene-time-zones.webp" alt="Scene Time for The Villa in Rome, showing the same moment in Minneapolis, London and Rome on a day and night map" width="657"></p>
+
+- **Linked sketches in Markers** help you follow through on a thriller clue, a promise in a romance, or a detail that matters later in a historical novel. On a marker, choose **Link scene… → Create linked sketch…**, name it, and return to the same spot in your draft. The card keeps the link. Use **Promote to scene** and choose its position when you’re ready to show the destination on the mini-wheel.
+
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/a3f6bc52a677fd6f3985b74950a908b681c9c3eb/wiki/images/release-9-0-linked-sketch-before.webp" alt="Before placement in A Study in Scarlet, The blood test pays off is linked as an off-timeline sketch and only the source is marked on the mini-wheel" width="328"></p>
+<p align="center"><sub>Before placement. The sketch is linked on the card.</sub></p>
+
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/a3f6bc52a677fd6f3985b74950a908b681c9c3eb/wiki/images/release-9-0-linked-sketch-after.webp" alt="After placement in A Study in Scarlet, scene 15 is linked on the marker card and the mini-wheel shows both ends of the connection" width="328"></p>
+<p align="center"><sub>After placement. The mini-wheel shows where the detail pays off.</sub></p>
+
+## Fixes
+
+- **Dragging in Chronologue** keeps the original **When** for nearby scenes whose dates Chronologue can’t place.
+- **Color fields in Settings** now accept names such as Forest Green. The swatch previews the color as you type. Press Enter or Tab to save.

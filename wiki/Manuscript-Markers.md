@@ -45,6 +45,14 @@ The card now shows **Linked** and the scene's name. The marker also appears unde
 
 To point the marker at another scene, click **⋯** on the card and choose **Change linked scene**. **Unlink** takes the link away and keeps the marker.
 
+## Create a sketch for an unwritten payoff
+
+1. Click **Link scene…** on the marker’s card and choose **Create linked sketch…**.
+2. Give the sketch a title and click **Create sketch**. You return to the same spot in your draft.
+3. Open the new note from the **Linked** line on the card. When you’re ready, use **Promote to scene** and choose its **Position**. The link follows the scene onto the wheel.
+
+An unwritten sketch stays visible as **Sketch (off timeline)** on the card. If the note saves and the link needs another try, click **Retry link** to attach that sketch. [Working with sketches](Timetable.md)
+
 ## See your markers on the wheel
 
 In **Whole book**, the sidebar draws your book as a small wheel above the list. Each wedge is a scene, in manuscript order.

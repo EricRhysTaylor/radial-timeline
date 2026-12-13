@@ -357,6 +357,18 @@ button.ert-marker-number svg {
     line-height: inherit;
 }
 
+.ert-marker-sketch-retry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--size-4-1) var(--size-4-2);
+}
+
+.ert-marker-sketch-retry > p {
+    flex-basis: 100%;
+    margin: 0;
+}
+
 .ert-marker-scene-link {
     color: var(--ert-marker-link-ink, var(--link-color));
     text-decoration: var(--link-decoration);

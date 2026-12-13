@@ -97,12 +97,6 @@ export const INQUIRY_CORPUS_CC_LAYOUT = {
     bottomMargin: 50
 } as const;
 
-export const INQUIRY_GUIDANCE_LAYOUT = {
-    textY: 360,
-    lineHeight: 18,
-    alertLineHeight: 26
-} as const;
-
 export const INQUIRY_FINDING_ORDER = {
     flow: ['thread', 'arc', 'escalation', 'conflict', 'payoff', 'structure', 'continuity', 'loose_end', 'unclear', 'error', 'none'] as InquiryFinding['kind'][],
     depth: ['arc', 'thread', 'continuity', 'payoff', 'structure', 'loose_end', 'conflict', 'escalation', 'unclear', 'error', 'none'] as InquiryFinding['kind'][]
@@ -180,8 +174,5 @@ export const CC_HEADER_ICON_OFFSET = INQUIRY_CORPUS_CC_LAYOUT.headerIconOffset;
 export const CC_COLUMN_GAP_EXTRA = INQUIRY_CORPUS_CC_LAYOUT.columnGapExtra;
 export const CC_RIGHT_MARGIN = INQUIRY_CORPUS_CC_LAYOUT.rightMargin;
 export const CC_BOTTOM_MARGIN = INQUIRY_CORPUS_CC_LAYOUT.bottomMargin;
-export const GUIDANCE_TEXT_Y = INQUIRY_GUIDANCE_LAYOUT.textY;
-export const GUIDANCE_LINE_HEIGHT = INQUIRY_GUIDANCE_LAYOUT.lineHeight;
-export const GUIDANCE_ALERT_LINE_HEIGHT = INQUIRY_GUIDANCE_LAYOUT.alertLineHeight;
 export const FLOW_FINDING_ORDER = [...INQUIRY_FINDING_ORDER.flow];
 export const DEPTH_FINDING_ORDER = [...INQUIRY_FINDING_ORDER.depth];

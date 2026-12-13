@@ -11,3 +11,11 @@ describe('beat description', () => {
         expect(sceneFields(beat, {} as RadialTimelineSettings)[0].text).toBe('A & B < C');
     });
 });
+
+it('shows a backdrop’s shared Context and synopsis once and keeps the text searchable', () => {
+    const backdrop = { itemType: 'Backdrop', Context: 'A visit', synopsis: 'A visit' } as TimelineItem;
+    const settings = { hoverMetadataFields: [{ key: 'Context', label: 'Context', enabled: true, icon: 'map' }] } as RadialTimelineSettings;
+    const rows = sceneFields(backdrop, settings);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ text: 'A visit', searchable: true });
+});

@@ -57,7 +57,9 @@ export function sceneFields(scene: TimelineItem, settings: RadialTimelineSetting
     add('duration', scene.Duration);
     add('book', scene['In This Book']);
     if (scene.itemType === 'Beat' || scene.itemType === 'Plot') add('purpose', scene.Purpose, false);
-    if (scene.itemType === 'Backdrop') add('context', scene.Context, false);
+    // Backdrop ingest also exposes Context as the searchable synopsis.
+    const sharedContext = scene.itemType === 'Backdrop' && scene.Context === scene.synopsis;
+    if (scene.itemType === 'Backdrop' && !sharedContext) add('context', scene.Context, false);
     add('synopsis', scene.synopsis);
     add('subplot', scene.subplot);
     add('character', scene.Character);
@@ -65,7 +67,8 @@ export function sceneFields(scene: TimelineItem, settings: RadialTimelineSetting
         const key = field.key.toLowerCase().replace(/[\s_-]/g, '');
         if (key === 'when' && rows.some(row => row.id === 'when')) continue;
         if (/^(?:previous|current|next)sceneanalysis$/.test(key) || key === 'pendingedits') continue;
-        const builtIn = rows.find(row => row.id === (key === 'inthisbook' ? 'book' : key) && row.text === text);
+        const fieldId = key === 'inthisbook' ? 'book' : sharedContext && key === 'context' ? 'synopsis' : key;
+        const builtIn = rows.find(row => row.id === fieldId && row.text === text);
         if (builtIn) {
             builtIn.icon = field.icon;
             builtIn.label = field.label;

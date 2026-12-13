@@ -3,6 +3,7 @@ import { ErtModal } from '../ui/ErtModal';
 import { t } from '../i18n';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { directoryEntryNamed, type DirectoryEntry, type PaletteChoice } from './canvasSubplotDirectory';
+import { isReservedSubplotName } from '../services/SubplotCreation';
 
 /** A new subplot's name and the palette color its cards wear. */
 export interface NewSubplotChoice { name: string; color: string }
@@ -34,7 +35,8 @@ export class CanvasNewSubplotModal extends ErtModal {
     /** Why the name cannot be used, or null when it can. */
     private nameProblem(): string | null {
         const taken = this.name ? directoryEntryNamed(this.options.directory, this.name) : null;
-        return taken ? t('ui.canvasSketch.nameTaken', { subplot: taken.name }) : null;
+        if (taken) return t('ui.canvasSketch.nameTaken', { subplot: taken.name });
+        return isReservedSubplotName(this.name) ? t('ui.createSubplot.nameReserved', { name: this.name }) : null;
     }
 
     onOpen(): void {

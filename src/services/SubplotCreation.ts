@@ -51,6 +51,19 @@ export function listSubplotNames(scenes: readonly SubplotSceneOption[]): string[
 /** Ring names the timeline draws for its Backdrop lanes; a subplot of that name would take their place. */
 const RESERVED_RING_NAMES = ['backdrop', 'microbackdrop'];
 
+/**
+ * The names a subplot may not take, in any letter case (Eric, 2026-12-12:
+ * "Reserve the name"). Chronologue draws its backdrop bands under them, and a
+ * subplot of the same name would lose its ring there. Every dialog that names
+ * a subplot asks this: Create subplot, the Subplot Manager's rename, the
+ * Timetable's new subplot, the rows of Bring ideas into your book, and Book
+ * Designer. A Subplot field typed into a scene's properties is the author's
+ * own text and is not checked.
+ */
+export function isReservedSubplotName(name: string): boolean {
+    return RESERVED_RING_NAMES.includes(name.trim().toLowerCase());
+}
+
 export type SubplotNameProblem =
     | { kind: 'taken'; name: string }
     | { kind: 'reserved' };
@@ -65,7 +78,7 @@ export function subplotNameProblem(name: string, existing: readonly string[]): S
     if (!wanted) return null;
     const taken = existing.find(other => other.trim().toLowerCase() === wanted);
     if (taken) return { kind: 'taken', name: taken };
-    return RESERVED_RING_NAMES.includes(wanted) ? { kind: 'reserved' } : null;
+    return isReservedSubplotName(wanted) ? { kind: 'reserved' } : null;
 }
 
 export type SubplotFirstScene =

@@ -15,6 +15,7 @@ import { getActiveBookTitle } from '../utils/books';
 import { IMPACT_FULL } from '../settings/SettingImpact';
 import { ensureActiveBookFolder } from './EnsureFirstBookModal';
 import { openCreateSubplotDialog } from './CreateSubplotModal';
+import { isReservedSubplotName } from '../services/SubplotCreation';
 
 /** The main plot's marker: home on the map, pinned to ring 1. Decorative — the text beside it names the role. */
 function appendMainPlotPin(parent: HTMLElement): void {
@@ -255,6 +256,12 @@ class SubplotDeletionConfirmModal extends Modal {
     }
 }
 
+/** Why a subplot cannot be renamed to this name, or null when it can. */
+export function renameProblem(name: string, nameTaken: (name: string) => boolean): string | null {
+    if (isReservedSubplotName(name)) return t('ui.createSubplot.nameReserved', { name });
+    return nameTaken(name) ? t('ui.manageSubplotsModal.mainPlotNameTaken', { name }) : null;
+}
+
 /**
  * Modal for Renaming
  */
@@ -319,12 +326,13 @@ class RenameSubplotModal extends Modal {
                 return;
             }
             if (!val) return;
-            if (nameTaken(val)) {
+            const problem = renameProblem(val, nameTaken);
+            if (problem) {
                 if (!takenEl) {
                     takenEl = createDiv({ cls: 'ert-pulse-warning' });
                     inputContainer.after(takenEl);
                 }
-                takenEl.setText(t('ui.manageSubplotsModal.mainPlotNameTaken', { name: val }));
+                takenEl.setText(problem);
                 return;
             }
             await this.onRename(val);

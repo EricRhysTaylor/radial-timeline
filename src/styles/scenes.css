@@ -654,7 +654,7 @@
   bottom: 44px;
   left: var(--ert-inset);
   width: min(clamp(345px, 42%, 456px), 100% - 2 * var(--ert-inset));
-  padding: var(--ert-pad-sm) var(--ert-pad-md);
+  padding: var(--ert-pad-sm, 12px) var(--ert-pad-md, 16px);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-l);
   background: var(--background-primary);
@@ -669,17 +669,17 @@
 .ert-reference-bar, .ert-reference-query {
   display: flex;
   align-items: center;
-  gap: var(--ert-gap-xs);
+  gap: var(--ert-gap-xs, 4px);
   font-size: var(--font-ui-small);
   color: var(--text-muted);
-  margin-bottom: var(--ert-gap-cozy);
+  margin-bottom: var(--ert-gap-cozy, 10px);
   flex-wrap: wrap;
 }
 .ert-reference-bar > span {
   white-space: nowrap;
 }
 .ert-reference-bar button {
-  gap: var(--ert-gap-xs);
+  gap: var(--ert-gap-xs, 4px);
   flex: none;
 }
 .ert-reference-bar button:disabled,
@@ -697,14 +697,14 @@
 }
 .ert-reference-search {
   display: flex;
-  gap: var(--ert-gap-tight);
+  gap: var(--ert-gap-tight, 6px);
   align-items: center;
-  margin-bottom: var(--ert-gap-cozy);
+  margin-bottom: var(--ert-gap-cozy, 10px);
 }
 .ert-reference-search > button {
   flex: none;
   font-size: var(--font-ui-small);
-  gap: var(--ert-gap-xs);
+  gap: var(--ert-gap-xs, 4px);
 }
 .ert-reference-open svg {
   width: 0.69em;

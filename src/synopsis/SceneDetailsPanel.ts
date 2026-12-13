@@ -24,7 +24,7 @@ import { numericDateMatches, planetaryLineFor, sceneFields, type DetailField } f
 import { sceneNavigation, previewBox, previewHintArc, previewSection } from './sceneNavigation';
 
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
-    const el = parent.createEl('button', { cls: 'clickable-icon', type: 'button' });
+    const el = parent.createEl('button', { cls: 'clickable-icon', type: 'button' }); // SAFE: Obsidian's native icon button appearance and interaction states.
     setIcon(el, icon);
     setAccessibleLabel(el, name);
     setTooltip(el, name);
@@ -697,7 +697,7 @@ export class SceneDetails {
                 row.createEl('mark', { text: content.slice(a, b) });
                 row.appendText(content.slice(b, end) + (end === b + 72 ? '…' : ''));
                 if (!this.pinned) break;
-                const action = row.createEl('button', { cls: 'clickable-icon', text: t('ui.sceneDetails.passage') });
+                const action = row.createEl('button', { cls: 'clickable-icon', text: t('ui.sceneDetails.passage') }); // SAFE: Obsidian's native appearance for actions next to note links.
                 action.onclick = event => { void open({ content, range }, event); };
             }
             if (this.body && !this.body.scrollTop) this.body.scrollTop = this.scroll;
@@ -708,7 +708,7 @@ export class SceneDetails {
     }
 
     private internalLink(parent: HTMLElement, target: string, path: string) {
-        const link = parent.createEl('a', { cls: 'internal-link', href: '#' });
+        const link = parent.createEl('a', { cls: 'internal-link', href: '#' }); // SAFE: Obsidian's native styling for links to vault notes.
         link.onclick = event => {
             event.preventDefault();
             void this.view.app.workspace.openLinkText(target, path, true);

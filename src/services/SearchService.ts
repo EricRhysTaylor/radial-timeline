@@ -1,10 +1,9 @@
 import { App, Notice } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { RadialTimelineView } from '../view/TimeLineView';
-import { getActivePlanetaryProfile, convertFromEarth } from '../utils/planetaryTime';
-import { collectHoverMetadataText, formatDateForDisplay } from '../utils/hoverMetadata';
+import { getActivePlanetaryProfile } from '../utils/planetaryTime';
+import { sceneFields, numericDateMatches, planetaryLineFor } from '../synopsis/sceneDetails';
 import { isRenderedOnTimeline } from '../utils/sceneHelpers';
-import { frontmatterValueToText } from '../utils/frontmatter';
 import type { RadialTimelineSettings } from '../types/settings';
 import type { TimelineItem } from '../types';
 import { hasSearchScope, mergeSearchHit, type TimelineSearchHit, type TimelineSearchGap } from './searchState';
@@ -36,84 +35,20 @@ export interface TimelineSearchMatchOptions {
     settings: RadialTimelineSettings;
 }
 
-const containsWholePhrase = (haystack: string | undefined, phrase: string, isDate: boolean = false): boolean => {
-    if (!haystack || !phrase || typeof haystack !== 'string') return false;
-    const suffix = isDate && haystack.includes('/') ? '(?:\\/|$)' : '';
-    return new RegExp(escapeRegExp(phrase) + suffix, 'iu').test(haystack);
-};
-
-/**
- * The visible date string, or '' when the scene has no usable date.
- *
- * `formatDateForDisplay` is strict about invalid Dates by design (the renderer
- * wants to know); search sees whatever the vault holds, so it checks first
- * rather than letting a malformed `When:` abort the whole run.
- */
-function displayDateOrEmpty(when: Date | undefined, hasClock: boolean): string {
-    if (!(when instanceof Date) || Number.isNaN(when.getTime())) return '';
-    return formatDateForDisplay(when, hasClock);
-}
-
-function appendSearchValue(fields: string[], value: unknown): void {
-    if (value === undefined || value === null) return;
-    if (Array.isArray(value)) {
-        value.forEach(item => appendSearchValue(fields, item));
-        return;
-    }
-    const text = frontmatterValueToText(value).trim();
-    if (text) fields.push(text);
-}
-
-/**
- * Every string the timeline displays for a scene — the searchable set.
- *
- * This must stay equal to what the hover synopsis renders. Custom fields come
- * from `collectHoverMetadataText`, which is the same resolver and the same
- * formatter the renderer uses; do not re-derive them here.
- */
 export function buildTimelineSearchTextFields(scene: TimelineItem, options: TimelineSearchMatchOptions): string[] {
-    const fields: string[] = [];
-
-    appendSearchValue(fields, scene.title);
-    appendSearchValue(fields, scene.synopsis);
-    // A beat's In This Book line is the author's own words about the novel,
-    // so "tourney" finds Break into Three. The beat system's generic Purpose
-    // stays out: it is the same boilerplate in every book, and matching it
-    // would light up every beat that mentions "the protagonist".
-    appendSearchValue(fields, scene['In This Book']);
-    appendSearchValue(fields, scene.Character);
-    appendSearchValue(fields, scene.subplot);
-    appendSearchValue(fields, scene.Duration);
-    if (options.includeDates && scene.when instanceof Date && !Number.isNaN(scene.when.getTime())) {
-        appendSearchValue(fields, scene.when.toLocaleDateString());
-        appendSearchValue(fields, displayDateOrEmpty(scene.when, scene.whenHasClock ?? true));
-    }
-
-    // The AI Pulse analysis is deliberately NOT searched. It is commentary
-    // *about* a scene — a grade and editorial notes — not something the scene
-    // contains, and it is not reliably about that scene in particular. Matching
-    // it would light up a scene because a critique of it mentioned a meal.
-    appendSearchValue(fields, options.planetaryLine);
-
-    // Custom hover-metadata fields, formatted exactly as displayed. Enabling a
-    // field in hover metadata makes it searchable in the same action.
-    for (const text of collectHoverMetadataText(options.settings, scene)) {
-        fields.push(text);
-    }
-
-    return fields;
+    return sceneFields(scene, options.settings, options.planetaryLine).flatMap(row => {
+        if (!row.searchable) return [];
+        if (row.id !== 'when' && row.id !== 'home') return [row.text];
+        if (!options.includeDates) return [];
+        return row.numericDate ? [row.numericDate, row.text] : [row.text];
+    });
 }
 
 export function timelineSceneMatchesSearch(scene: TimelineItem, phrase: string, options: TimelineSearchMatchOptions): boolean {
-    const textMatched = buildTimelineSearchTextFields(scene, options)
-        .some(field => containsWholePhrase(field, phrase, false));
-    if (textMatched) return true;
-
-    const dateFieldNumeric = scene.when instanceof Date && !Number.isNaN(scene.when.getTime())
-        ? scene.when.toLocaleDateString() : undefined;
-    const dateFieldDisplay = displayDateOrEmpty(scene.when, scene.whenHasClock ?? true);
-    return containsWholePhrase(dateFieldNumeric, phrase, true) ||
-        containsWholePhrase(dateFieldDisplay, phrase, false);
+    if (!phrase) return false;
+    const pattern = new RegExp(escapeRegExp(phrase), 'iu');
+    return sceneFields(scene, options.settings, options.planetaryLine)
+        .some(row => row.searchable && (pattern.test(row.text) || numericDateMatches(row, phrase)));
 }
 
 export class SearchService {
@@ -272,7 +207,7 @@ export class SearchService {
                 searchable.forEach(scene => {
                     if (!scene.path) return;
 
-                    const planetaryLine = this.planetaryLineFor(scene, planetaryProfile);
+                    const planetaryLine = planetaryLineFor(scene, planetaryProfile);
 
                     if (options.timelineFields) {
                         const matched = timelineSceneMatchesSearch(scene, trimmed, {
@@ -365,7 +300,7 @@ export class SearchService {
             }
             if (options.timelineFields) {
                 for (const text of buildTimelineSearchTextFields(scene, {
-                    planetaryLine: this.planetaryLineFor(scene, input.planetaryProfile), settings, includeDates: true
+                    planetaryLine: planetaryLineFor(scene, input.planetaryProfile), settings, includeDates: true
                 })) entry.fields.add(text);
             }
         }
@@ -477,16 +412,6 @@ export class SearchService {
         state.error = message;
         state.progress = undefined;
         this.syncTimelineSearchControls();
-    }
-
-    private planetaryLineFor(
-        scene: TimelineItem,
-        profile: ReturnType<typeof getActivePlanetaryProfile>
-    ): string | undefined {
-        if (!profile || !scene.when) return undefined;
-        const conversion = convertFromEarth(scene.when, profile);
-        if (!conversion) return undefined;
-        return `${(profile.label || 'LOCAL').toUpperCase()}: ${conversion.formatted}`;
     }
 
     /** Stop an in-flight concept run, including the request already sent. */

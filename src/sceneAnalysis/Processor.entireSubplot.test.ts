@@ -6,7 +6,7 @@ import type { SceneData } from './types';
 import { processEntireSubplotWithModalInternal, processSubplotWithModal } from './Processor';
 
 const { getAllSceneData, provider } = vi.hoisted(() => ({ getAllSceneData: vi.fn(), provider: vi.fn() }));
-vi.mock('./aiProvider', () => ({ callAiProvider: provider }));
+vi.mock('./aiProvider', () => ({ callAiProvider: provider, PulseRunStoppedError: class extends Error {} }));
 vi.mock('./FileUpdater', () => ({ updateSceneAnalysis: vi.fn(async () => true), setSceneAnalysisReviewWarning: vi.fn() }));
 vi.mock('./data', () => ({
     getAllSceneData,

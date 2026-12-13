@@ -195,6 +195,8 @@ describe('isRuntimeChromeElement', () => {
 
     it('flags the hidden text-measurement scaffold', () => {
         expect(isRuntimeChromeElement(target('text', ['rt-measure-text']))).toBe(true);
+        expect(isRuntimeChromeElement(target('path', ['ert-reference-stroke']))).toBe(true);
+        expect(isRuntimeChromeElement(target('path', ['ert-scene-companion']))).toBe(true);
     });
 
     it('keeps still artwork (paths, real text, groups, the svg root)', () => {

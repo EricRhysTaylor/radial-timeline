@@ -23,7 +23,6 @@ import { sceneArcPath, renderVoidCellPath } from '../components/SceneArcs';
 import { buildTextPath, FLIPPED_TITLE_DY, isTitleFlipped } from '../components/SceneTitlePath';
 import { renderSceneGroup } from '../components/Scenes';
 import { shouldRenderStoryBeats, shouldShowAllScenesInOuterRing, usesSequenceAlignment } from '../modules/ModeRenderingHelpers';
-import { appendSynopsisElementForScene } from '../utils/SynopsisBuilder';
 import type { StageColorMap } from '../utils/Gossamer';
 import { getReadabilityMultiplier } from '../../utils/readability';
 import type { OuterRingChapterBoundaryGeometry } from '../components/ChapterMarkers';
@@ -45,9 +44,7 @@ export interface RingRenderContext {
     ringWidths: number[];
     scenesByActAndSubplot: Record<number, Record<string, TimelineItem[]>>;
     PUBLISH_STAGE_COLORS: StageColorMap;
-    maxTextWidth: number;
     beatLabelFontSize: number;
-    synopsesElements: SVGGElement[];
     /** Chronologue titles, painted above the fixed subplot headlines. */
     foregroundElements: string[];
     /** Time references, painted above the Chronologue overlays (backdrops, micro-backdrops, seam dates). */
@@ -75,8 +72,6 @@ export function renderRings(ctx: RingRenderContext): string {
         ringWidths,
         scenesByActAndSubplot,
         PUBLISH_STAGE_COLORS,
-        maxTextWidth,
-        synopsesElements,
         outerRingPositionByKey,
         outerRingChapterBoundaryGeometry
     } = ctx;
@@ -213,15 +208,6 @@ export function renderRings(ctx: RingRenderContext): string {
                         });
                     }
 
-                    appendSynopsisElementForScene({
-                        plugin,
-                        scene,
-                        sceneId,
-                        maxTextWidth,
-                        subplotColorFor,
-                        scenes,
-                        targets: synopsesElements
-                    });
 
                     let sceneClasses = 'rt-scene-path';
                     if (scene.path && plugin.openScenePaths.has(scene.path)) sceneClasses += ' rt-scene-is-open';

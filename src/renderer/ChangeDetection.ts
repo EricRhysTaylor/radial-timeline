@@ -43,6 +43,7 @@ export interface TimelineSnapshot {
     sceneCount: number;
     sceneHash: string;
     sceneVisualHash: string;
+    pulseContextHash: string;
     
     // UI state
     openFilePaths: Set<string>;
@@ -129,9 +130,16 @@ export function createSnapshot(
     gossamerRun: GossamerRun | null | undefined,
     runtimeModeActive = false
 ): TimelineSnapshot {
+    // A failed run can write only a warning, and a retry can replace just
+    // the neighbors. These changes affect the details, not the SVG.
+    const pulseContext = [String(settings.showFullTripletAnalysis ?? true)];
     // Create a structural hash for fields that affect scene presence, ordering, geometry, labels, or layout.
     const sceneHash = scenes
         .map(s => {
+            const warning = s.rawFrontmatter?.['Pulse Review Warning'];
+            if (s.previousSceneAnalysis || s.nextSceneAnalysis || warning) {
+                pulseContext.push(JSON.stringify([s.path, s.previousSceneAnalysis, s.nextSceneAnalysis, warning]));
+            }
             const parts = [
                 s.path || s.title || '',
                 s.bookId || '',
@@ -262,6 +270,7 @@ export function createSnapshot(
         sceneCount: scenes.length,
         sceneHash,
         sceneVisualHash,
+        pulseContextHash: pulseContext.join('|'),
         openFilePaths: new Set(openFilePaths),
         searchActive: searchState.active,
         searchTerm: searchState.term,
@@ -334,6 +343,10 @@ export function detectChanges(
         changeTypes.add(ChangeType.SCENE_VISUAL);
     }
     
+    if (prev.pulseContextHash !== current.pulseContextHash) {
+        changeTypes.add(ChangeType.SYNOPSIS);
+    }
+
     // Detect open file changes
     if (!setsEqual(prev.openFilePaths, current.openFilePaths)) {
         changeTypes.add(ChangeType.OPEN_FILES);

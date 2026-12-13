@@ -11,4 +11,4 @@
  * See src/utils/tooltip.ts for full documentation.
  */
 
-export { setupTooltipsFromDataAttributes as setupTooltips } from '../../utils/tooltip';
+export { adoptSvgTooltips as setupTooltips } from '../../utils/tooltip';

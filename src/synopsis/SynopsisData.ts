@@ -1,61 +1,7 @@
-import { decodeHtmlEntities } from '../utils/text';
+import type { TimelineItem } from '../types';
+import type { PulseGrade } from '../utils/sceneHelpers';
 
-export interface SynopsisScene {
-  title?: string;
-  date?: string;
-  path?: string;
-  subplot?: string;
-  act?: string;
-  pov?: string;
-  location?: string;
-  number?: number;
-  synopsis?: string;
-  when?: Date;
-  actNumber?: number;
-  Character?: string[];
-  status?: string | string[];
-  "Publish Stage"?: string;
-  due?: string;
-  pendingEdits?: string;
-}
-
-export function getPublishStageStyle(stageInput: unknown, publishStageColors: Record<string, string>): { stageClass: string; titleColor: string } {
-  const stage = (stageInput as string) || 'Zero';
-  const stageClass = `rt-title-stage-${String(stage).toLowerCase()}`;
-  // A stage string the settings do not know has no colour of its own; show it muted.
-  const titleColor = publishStageColors[stage] || 'var(--text-muted)';
-  return { stageClass, titleColor };
-}
-
-/**
- * Beat hover: once the author has written In This Book, the beat system's
- * generic Purpose sits beneath it as a quieter line. The builder marks that
- * line; generateElement strips the mark and styles it.
- */
-const BEAT_PURPOSE_SECONDARY_PATTERN = /^<beat-purpose-secondary>([\s\S]*)<\/beat-purpose-secondary>$/;
-
-export function markBeatPurposeSecondary(text: string): string {
-  return `<beat-purpose-secondary>${text}</beat-purpose-secondary>`;
-}
-
-/** The purpose text of a marked line, or null when the line is not marked. */
-export function readBeatPurposeSecondary(line: string): string | null {
-  const match = line.match(BEAT_PURPOSE_SECONDARY_PATTERN);
-  return match ? match[1] : null;
-}
-
-export function splitSynopsisLines(contentLines: string[]): { synopsisEndIndex: number; metadataItems: string[] } {
-  let synopsisEndIndex = contentLines.findIndex(line => line === '\u00A0' || line === '');
-  if (synopsisEndIndex === -1) synopsisEndIndex = Math.max(0, contentLines.length - 2);
-  const metadataItems = contentLines.slice(synopsisEndIndex + 1);
-  return { synopsisEndIndex, metadataItems };
-}
-
-export function decodeContentLines(lines: string[]): string[] {
-  return lines.map(line => decodeHtmlEntities(line));
-}
-
-export function isOverdueAndIncomplete(scene: SynopsisScene, today: Date = new Date()): boolean {
+export function isOverdueAndIncomplete(scene: Pick<TimelineItem, 'due' | 'status'>, today: Date = new Date()): boolean {
   const dueString = scene.due;
   if (!dueString || typeof dueString !== 'string') return false;
   const parts = dueString.split('-').map(Number);
@@ -102,6 +48,28 @@ export function selectSavedPulseBlocks(
     : ['currentSceneAnalysis'];
   return keys.flatMap(key => {
     const text = scene[key];
-    return text ? [{ key, text }] : [];
+    return text?.trim() ? [{ key, text }] : [];
   });
+}
+
+// A grade belongs only to the headline of the current scene. Neighbor
+// findings can start with a number and a title, but never take that grade.
+export function pulseFinding(line: string, grade?: PulseGrade) {
+  // The writer permits slashes inside titles and comments. On a signed
+  // finding the separator is the slash immediately after the sign.
+  const signed = !grade && /(?:^|\s)[+?−-](?= \/ )/u.exec(line);
+  const divider = signed ? signed.index + signed[0].length : line.indexOf(' / ');
+  const head = (divider < 0 ? line : line.slice(0, divider)).trim();
+  const comment = divider < 0 ? '' : line.slice(divider + 3);
+  const graded = grade && head.match(/^-?\s*(?:(\d+(?:\.\d+)?)\s+)?([ABC])$/i);
+  if (graded && graded[2].toUpperCase() === grade) {
+    return { label: graded[1] ?? '', symbol: grade, comment };
+  }
+  const sign = head.match(/(?:^|\s)([+?−-])$/u);
+  if (!sign) return { label: head, symbol: '', comment };
+  return {
+    label: head.slice(0, sign.index).trimEnd(),
+    symbol: sign[1] === '-' ? '−' : sign[1],
+    comment
+  };
 }

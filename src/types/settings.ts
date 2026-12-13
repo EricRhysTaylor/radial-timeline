@@ -1435,6 +1435,7 @@ export interface RadialTimelineSettings {
     enableAiSceneAnalysis: boolean;
     enableZeroDraftMode?: boolean;
     enableSceneTitleAutoExpand?: boolean;
+    sceneOpenDestination?: 'beside' | 'current';
     /** Show the scene-note cue ruler; header timing remains visible. */
     showSceneTimeCueBar?: boolean;
     /** What sits beside each paragraph tick: the prose's time key, the story clock, or both. Default both. */
@@ -1490,8 +1491,6 @@ export interface RadialTimelineSettings {
     /** Narrative mode: draw lanes for the four characters who hold POV most often. */
     showCharacterLanes?: boolean;
     readabilityScale?: ReadabilityScale;
-    _isResuming?: boolean;
-    _resumingMode?: 'flagged' | 'unprocessed' | 'force-all';
     lastSeenReleaseNotesVersion?: string;
     // Synopsis generation settings (legacy names — now control Summary generation)
     synopsisTargetWords?: number; // Target word count for AI-generated summaries (default: 200)

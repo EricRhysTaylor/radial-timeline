@@ -1208,14 +1208,12 @@
 .ert-ui.ert-scope--modal .ert-manuscript-range-handle,
 .ert-ui.ert-scope--modal .ert-gossamer-score-item-container,
 .ert-ui.ert-scope--modal .ert-gossamer-score-input,
-.ert-ui.ert-scope--modal .rt-tooltip,
 .ert-ui .ert-scope--modal .ert-pulse-progress-bar,
 .ert-ui .ert-scope--modal .ert-pulse-ruler-item,
 .ert-ui .ert-scope--modal .ert-manuscript-range-card,
 .ert-ui .ert-scope--modal .ert-manuscript-range-handle,
 .ert-ui .ert-scope--modal .ert-gossamer-score-item-container,
-.ert-ui .ert-scope--modal .ert-gossamer-score-input,
-.ert-ui .ert-scope--modal .rt-tooltip {
+.ert-ui .ert-scope--modal .ert-gossamer-score-input {
   box-shadow: none;
 }
 
@@ -2120,85 +2118,85 @@
 }
 
 /* ==========================================================================
-   Custom SVG Tooltips
-   Replaces Obsidian API tooltips for better SVG compatibility
+   Hover help
+   One component draws all hover text: on buttons, in settings and windows,
+   and on the scenes, rings and marks drawn in the timeline and Inquiry
+   (src/utils/tooltip.ts). It takes Obsidian's tooltip variables, so it
+   matches the app and follows the author's theme.
+
+   Two sizes: a hint (centred, lines evened out) and a card (left-aligned).
+   The browser evens out the lines; fitWidth() then narrows the box to them.
    ========================================================================== */
+
+/* Hover help on an HTML control also sits in its aria-label, for screen
+   readers. Obsidian draws any aria-label as its own tooltip, so tell it not
+   to. The setting inherits; the first rule stops it at the control, so a
+   label Obsidian owns inside one still shows. */
+:where([data-rt-tip]) * {
+  --no-tooltip: initial;
+}
+
+[data-rt-tip] {
+  --no-tooltip: true;
+}
 
 .rt-tooltip {
   position: fixed;
-  /* Default to origin; show logic clears stale inline left/top before measuring */
+  /* The show logic clears left and top before it measures. */
   left: 0;
   top: 0;
-  z-index: 9999;
-  /* High z-index to sit above everything */
-  background-color: var(--tooltip-background, var(--background-modifier-message));
-  /* Use the theme's paired tooltip colors in both light and dark modes. */
-  color: var(--tooltip-color, var(--text-on-accent));
-  padding: 5px 9px;
-  border-radius: 5px;
-  font-size: 12px;
-  line-height: 1.3;
-  pointer-events: none;
-  /* Let clicks pass through */
-  opacity: 0;
-  transition: opacity 0.1s ease, transform 0.1s ease;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-  font-family: var(--font-interface);
+  z-index: var(--layer-tooltip);
+  box-sizing: border-box;
   display: inline-block;
   width: var(--rt-tooltip-width, auto);
+  max-width: var(--tooltip-max-width, 300px);
+  padding: var(--tooltip-padding, var(--size-4-2) var(--size-4-3));
+  border-radius: var(--tooltip-radius, var(--radius-l));
+  background-color: var(--tooltip-background, var(--background-modifier-message));
+  color: var(--tooltip-color, var(--text-on-accent));
+  box-shadow: var(--tooltip-shadow, var(--shadow-s));
+  font-family: var(--font-interface);
+  font-size: var(--tooltip-font-size, var(--font-ui-small));
+  font-weight: var(--tooltip-font-weight, var(--font-normal));
+  line-height: var(--tooltip-line-height, var(--line-height-tight));
   text-align: center;
   white-space: pre-wrap;
-  word-wrap: break-word;
   overflow-wrap: anywhere;
-  max-width: 420px;
-  /* Balance line lengths so the last line isn't a short orphan. */
+  /* Even line lengths, so the last line is never one word. */
   text-wrap: balance;
+  /* Let clicks pass through */
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.1s ease;
 }
-
-/* Keep balancing scoped to the custom renderer above, which also measures and
-   tightens its box in updateTooltipWidth(). Native Obsidian tooltips size their
-   box before balanced wrapping, leaving excess horizontal space; do not apply
-   text-wrap to body > .tooltip (including tooltips owned by other plugins). */
 
 .rt-tooltip.rt-visible {
   opacity: 1;
+}
+
+/* A card: an explanation, read from the left like a paragraph. */
+.rt-tooltip.rt-tooltip--card {
+  padding-block: calc(var(--size-4-2) + var(--size-2-1));
+  line-height: 1.4;
+  text-align: left;
+  text-wrap: pretty;
+}
+
+.rt-tooltip__name {
+  margin-bottom: var(--size-2-1);
+  font-weight: var(--font-semibold);
+  color: inherit;
+}
+
+.rt-tooltip__body {
+  color: inherit;
 }
 
 .rt-tooltip.rt-tooltip-tone-empty {
   color: var(--rt-tooltip-tone-color, color-mix(in srgb, var(--rt-color-due) 60%, var(--text-muted)));
 }
 
-.rt-tooltip.rt-tooltip-tone-empty .rt-tooltip__title,
-.rt-tooltip.rt-tooltip-tone-empty .rt-tooltip__body {
-  color: var(--rt-tooltip-tone-color, color-mix(in srgb, var(--rt-color-due) 60%, var(--text-muted)));
-}
-
-.rt-tooltip__title {
-  text-transform: uppercase;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  font-size: 13px;
-  text-align: center;
-  margin-bottom: 6px;
-  color: inherit;
-}
-
-.rt-tooltip.rt-tooltip--titled {
-  padding: 9px 12px;
-  text-align: left;
-  white-space: normal;
-}
-
-.rt-tooltip__body {
-  text-align: justify;
-  text-align-last: center;
-  hyphens: auto;
-  white-space: normal;
-  line-height: 1.4;
-  color: inherit;
-}
-
-/* Tooltip Arrow */
+/* The arrow points at the target; place() moves it along the edge. */
 .rt-tooltip::after {
   content: '';
   position: absolute;
@@ -2207,51 +2205,34 @@
   border: 5px solid transparent;
 }
 
-/* Bottom placement (arrow on top) */
-.rt-tooltip.rt-placement-bottom {
-  transform: translate(-50%, 8px);
-  /* Offset for spacing */
-}
-
+/* Below the target (arrow on top) */
 .rt-tooltip.rt-placement-bottom::after {
   bottom: 100%;
-  left: 50%;
+  left: var(--rt-tooltip-arrow, 50%);
   transform: translateX(-50%);
   border-bottom-color: var(--tooltip-background, var(--background-modifier-message));
 }
 
-/* Top placement (arrow on bottom) */
-.rt-tooltip.rt-placement-top {
-  transform: translate(-50%, -8px);
-}
-
+/* Above the target (arrow on the bottom) */
 .rt-tooltip.rt-placement-top::after {
   top: 100%;
-  left: 50%;
+  left: var(--rt-tooltip-arrow, 50%);
   transform: translateX(-50%);
   border-top-color: var(--tooltip-background, var(--background-modifier-message));
 }
 
-/* Right placement (arrow on left) */
-.rt-tooltip.rt-placement-right {
-  transform: translate(8px, -50%);
-}
-
+/* Right of the target (arrow on the left) */
 .rt-tooltip.rt-placement-right::after {
   right: 100%;
-  top: 50%;
+  top: var(--rt-tooltip-arrow, 50%);
   transform: translateY(-50%);
   border-right-color: var(--tooltip-background, var(--background-modifier-message));
 }
 
-/* Left placement (arrow on right) */
-.rt-tooltip.rt-placement-left {
-  transform: translate(-8px, -50%);
-}
-
+/* Left of the target (arrow on the right) */
 .rt-tooltip.rt-placement-left::after {
   left: 100%;
-  top: 50%;
+  top: var(--rt-tooltip-arrow, 50%);
   transform: translateY(-50%);
   border-left-color: var(--tooltip-background, var(--background-modifier-message));
 }

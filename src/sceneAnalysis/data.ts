@@ -262,7 +262,6 @@ export async function calculateSceneCount(
     vault: Vault,
     mode: ProcessingMode
 ): Promise<number> {
-    const isResuming = plugin.settings._isResuming || false;
     const allScenes = await getAllSceneData(plugin, vault);
     allScenes.sort(compareScenesByOrder);
 
@@ -282,11 +281,6 @@ export async function calculateSceneCount(
     }
 
     if (mode === 'force-all') {
-        if (isResuming) {
-            return processableScenes.filter(scene =>
-                !wasPulseUpdatedToday(plugin.settings, scene.file.path)
-            ).length;
-        }
         return processableScenes.length;
     }
 

@@ -5,17 +5,6 @@ import { RadialTimelineView } from '../TimeLineView';
 
 export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement): void {
     let currentGroup: Element | null = null;
-    let currentSynopsis: Element | null = null;
-
-    const findSynopsisForScene = (sceneId: string): Element | null => {
-        return svg.querySelector(`.rt-scene-info[data-for-scene="${sceneId}"]`);
-    };
-
-    const getSceneIdFromGroup = (group: Element): string | null => {
-        const pathEl = group.querySelector('.rt-scene-path');
-        return pathEl?.id || null;
-    };
-
     // 1a. Beat Slice Hover (delegated fallback): Show synopsis, sync dot+spoke
     const beatSliceOver = (e: PointerEvent) => {
         const g = (e.target as Element).closest('.rt-scene-group[data-item-type="Beat"]');
@@ -31,15 +20,7 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
         svg.classList.add('scene-hover');
         svg.classList.add('gossamer-hover');
 
-        const sid = getSceneIdFromGroup(g);
-        if (sid) {
-            currentSynopsis = findSynopsisForScene(sid);
-            if (currentSynopsis) {
-                currentSynopsis.classList.add('rt-visible');
-                view.plugin.synopsisManager.updatePosition(currentSynopsis, e as unknown as MouseEvent, svg, sid);
-            }
-        }
-
+        view.sceneDetails.hover(g, e as MouseEvent);
         const encodedPath = g.getAttribute('data-path') || '';
         if (encodedPath) {
             // Find either dot or score text for this beat (to get data-beat attribute)
@@ -101,10 +82,7 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
                     !!toEl.closest('.rt-gossamer-score-text'))) return;
 
         svg.classList.remove('scene-hover');
-        if (currentSynopsis) {
-            currentSynopsis.classList.remove('rt-visible');
-            currentSynopsis = null;
-        }
+        view.sceneDetails.leave();
 
         const encodedPath = currentGroup.getAttribute('data-path') || '';
         if (encodedPath) {
@@ -189,16 +167,9 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
             currentGroup = beatGroup;
             beatGroup.classList.add('rt-gossamer-hover');
             
-            const sid = getSceneIdFromGroup(beatGroup);
-            if (sid) {
-                currentSynopsis = findSynopsisForScene(sid);
-                if (currentSynopsis) {
-                    currentSynopsis.classList.add('rt-visible');
-                    view.plugin.synopsisManager.updatePosition(currentSynopsis, e, svg, sid);
-                }
-            }
+            view.sceneDetails.hover(beatGroup, e);
         }
-        
+
         // Highlight spoke, beat outline, and historical dots
         if (beatName) {
             const spoke = svg.querySelector(`.rt-gossamer-spoke[data-beat="${CSS.escape(beatName)}"]`);
@@ -234,10 +205,7 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
         svg.classList.remove('scene-hover');
         svg.classList.remove('gossamer-hover');
 
-        if (currentSynopsis) {
-            currentSynopsis.classList.remove('rt-visible');
-            currentSynopsis = null;
-        }
+        view.sceneDetails.leave();
 
         if (currentGroup) {
             currentGroup.classList.remove('rt-gossamer-hover');

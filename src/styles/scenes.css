@@ -58,29 +58,6 @@
   stroke-width: 1.4px;
 }
 
-/* Mode toggle button styles */
-
-.rt-scene-info {
-  opacity: 0;
-  pointer-events: none;
-  vector-effect: non-scaling-stroke;
-}
-
-.rt-scene-info text {
-  stroke: none;
-  pointer-events: none;
-}
-
-.rt-scene-info [data-bottom-hidden] {
-  display: none;
-}
-
-.ert-hover-strips {
-  fill: var(--rt-color-empty);
-  stroke: none;
-  pointer-events: none;
-}
-
 .rt-subplot-text {
   font-size: 16px;
   fill: var(--text-muted);
@@ -264,34 +241,6 @@
   fill: var(--rt-color-empty);
 }
 
-.rt-search-term {
-  fill: inherit;
-  stroke: var(--rt-color-search);
-  stroke-width: var(--rt-search-stroke-width);
-  stroke-opacity: var(--rt-search-stroke-opacity);
-  paint-order: stroke;
-}
-
-/* Allow inline subplot/character colors to apply in synopsis */
-.rt-info-text.rt-metadata-text tspan[data-item-type=subplot],
-.rt-info-text.rt-metadata-text tspan[data-item-type=character] {
-  fill: var(--rt-dynamic-color, var(--text-normal));
-  stroke: none;
-}
-
-.rt-info-text.rt-metadata-text tspan.rt-pov-character {
-  font-weight: 700;
-}
-
-/* POV marker styling - superscript after first character name */
-.rt-info-text.rt-metadata-text tspan.rt-pov-marker {
-  fill: var(--rt-dynamic-color, var(--text-muted));
-  /* Use character color, fallback to muted */
-  font-size: calc(12px * var(--rt-synopsis-font-scale, var(--rt-font-scale, 1)));
-  /* Smaller than default 18px metadata text */
-  font-weight: 500;
-}
-
 /* Command palette search modal styling */
 .radial-timeline-container .search-container.flex-container {
   display: flex;
@@ -302,97 +251,6 @@
 .radial-timeline-container .search-input {
   width: 600px;
   max-width: 90vw;
-}
-
-.rt-scene-info.rt-visible {
-  opacity: 1;
-  pointer-events: all;
-  visibility: visible;
-  display: block;
-}
-
-/*Synopsis Title*/
-.rt-title-text-main {
-  font-size: 36px;
-  font-weight: 700;
-  --title-color: var(--text-normal);
-  /* No parent fill; child tspans own their colors via custom properties */
-}
-
-/* Date/Time and Duration mini-block (Column 2 of title row) */
-/* This styles the separate text element containing date/time and duration */
-/* Positioned to the right of the main scene title */
-.rt-title-date-time {
-  font-size: 14px;
-  font-weight: 400;
-  font-style: normal;
-}
-
-/* Title tspans use dynamic color (set on hover) or fallback to max publish stage color */
-.rt-title-text-main tspan[data-item-type=title] {
-  fill: var(--rt-dynamic-color, var(--rt-max-publish-stage-color));
-}
-
-/* Date and Duration tspans - small gray text */
-.rt-title-date-time tspan {
-  fill: var(--rt-legacy-gray-light);
-  font-size: 16px;
-  font-weight: 400;
-}
-
-/* Date tspan - explicitly normal (not italic) */
-.rt-title-date-time tspan[data-item-type=date],
-.rt-title-date-time .rt-date-text {
-  font-style: normal;
-}
-
-/* Duration tspan - italic only */
-.rt-title-date-time tspan[data-item-type=duration],
-.rt-title-date-time .rt-duration-text {
-  font-style: italic;
-}
-
-/*Beats text styling*/
-.rt-title-text-secondary {
-  font-size: calc(18px * var(--rt-synopsis-font-scale, var(--rt-font-scale, 1)));
-  fill: var(--rt-legacy-gray);
-  text-transform: uppercase;
-  font-weight: normal;
-}
-
-/* Beat hover: the beat system's generic Purpose, demoted beneath the author's
-   In This Book line. Opacity rather than a new gray keeps it quieter in both themes. */
-.rt-title-text-secondary.ert-beat-purpose-secondary {
-  font-size: calc(15px * var(--rt-synopsis-font-scale, var(--rt-font-scale, 1)));
-  opacity: 0.6;
-}
-
-/* Gossamer justification text - gray, like pulse analysis */
-
-/* Subplot and character text styling - randomized colors in JS file for characters. Subplots follow subplot settings color defined styles*/
-.rt-metadata-text {
-  font-size: calc(18px * var(--rt-synopsis-font-scale, var(--rt-font-scale, 1)));
-  font-weight: normal;
-}
-
-/* Overdue text styling */
-.rt-overdue-text {
-  fill: var(--rt-color-due);
-}
-
-.rt-missing-when-text {
-  fill: var(--rt-color-due);
-  font-style: italic;
-}
-
-/* Pending Edits text styling */
-.rt-pending-edits-text {
-  fill: var(--rt-color-muted-gray);
-}
-
-/* Search highlight parent tspan with dynamic fill */
-.rt-scene-info tspan.rt-with-dynamic-fill {
-  fill: var(--rt-dynamic-fill-color, inherit);
 }
 
 .rt-number-square.rt-scene-is-open {
@@ -491,14 +349,6 @@
 
 .rt-highlight-rect.rt-stage-press {
   fill: var(--rt-publishStageColors-Press, var(--rt-color-press));
-}
-
-.synopsis-spacer {
-  line-height: 1.5em;
-  min-height: 1.5em;
-  display: block;
-  visibility: visible;
-  fill: transparent;
 }
 
 /* Search container styles (scoped to plugin container) */
@@ -622,35 +472,6 @@
   fill: var(--rt-color-empty);
 }
 
-/* Custom Hover Metadata Lines in Synopsis */
-.rt-hover-metadata-line {
-  pointer-events: none;
-  /* Match synopsis body color */
-  color: var(--rt-legacy-gray);
-}
-
-.rt-hover-metadata-icon-g {
-  stroke: var(--rt-legacy-gray);
-  fill: none;
-}
-
-.rt-hover-metadata-text {
-  fill: var(--rt-legacy-gray);
-}
-
-.rt-hover-metadata-line.is-pulse-review-warning {
-  color: var(--text-warning);
-}
-
-.rt-hover-metadata-line.is-pulse-review-warning .rt-hover-metadata-icon-g {
-  stroke: var(--text-warning);
-}
-
-.rt-hover-metadata-line.is-pulse-review-warning .rt-hover-metadata-text {
-  fill: var(--text-warning);
-  font-weight: 600;
-}
-
 /* A Timetable lens or coloring ([data-timetable-overlay]): the scenes it lights
    stand out and the rest of the wheel recedes, as in Chronologue's Shift mode.
    The overlay pass marks each receding element with its role
@@ -718,4 +539,642 @@
   fill: var(--rt-color-empty);
   stroke: var(--rt-legacy-black);
   stroke-width: 2px;
+}
+
+/* The same typesetting serves the inscribed preview and the pinned reading column. */
+.ert-scene-details {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  color: var(--text-normal);
+  text-align: start;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  font-size: calc(var(--ert-preview-font, 14px) * var(--ert-reference-scale));
+}
+.ert-scene-details[hidden] {
+  display: none;
+}
+.ert-scene-details:not(.is-pinned) {
+  container: ert-preview / inline-size;
+  pointer-events: none;
+  user-select: none;
+  left: var(--ert-preview-x);
+  top: var(--ert-preview-y);
+  width: var(--ert-preview-width);
+  height: var(--ert-preview-height);
+}
+.ert-scene-details:not(.is-pinned) .ert-reference-body {
+  padding-right: 0;
+}
+.ert-preview-section {
+  display: flow-root;
+  container-type: inline-size;
+  margin-left: var(--ert-section-left, 0);
+  width: var(--ert-section-width, var(--ert-preview-column));
+}
+.ert-preview-section .ert-preview-clipped,
+.ert-reference-hint > .ert-preview-clipped {
+  visibility: hidden;
+}
+.ert-preview-section .ert-reference-line[data-field=synopsis] {
+  text-wrap: pretty;
+}
+.ert-preview-section .ert-reference-line[data-field=title] {
+  font-size: 1.72em;
+  margin-block: 0.16em 0.3em;
+}
+.ert-preview-section .ert-reference-clock {
+  grid-template-columns: 35% 1fr auto;
+  font-size: 0.91em;
+}
+.ert-preview-section .ert-reference-clock > span:first-child {
+  overflow-wrap: break-word;
+}
+.ert-preview-section .ert-reference-clock strong {
+  min-width: 4.2em;
+}
+.ert-preview-section .ert-reference-line[data-field=duration] {
+  margin-top: 0.32em;
+}
+.ert-preview-section .ert-reference-note > strong {
+  margin-right: 0.4em;
+}
+@container (max-width: 18em) {
+  .ert-preview-section .ert-reference-clock {
+    grid-template-columns: 1fr auto;
+  }
+  .ert-preview-section .ert-reference-clock > span:first-child {
+    grid-column: 1 / -1;
+  }
+  .ert-preview-section .ert-reference-clock > span:first-child:empty + span {
+    grid-column: 1;
+  }
+}
+@container ert-preview (min-width: 42em) {
+  .ert-preview-section[data-section=time]:has([data-field=duration]):has(.ert-reference-clock) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 0.9em;
+  }
+  .ert-preview-section[data-section=time] .ert-reference-clock {
+    grid-column: 1;
+  }
+  .ert-preview-section[data-section=time]:has(.ert-reference-clock) [data-field=duration] {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    padding-left: 0.9em;
+    border-left: 1px solid var(--background-modifier-border);
+    margin: 0;
+  }
+}
+.ert-scene-details:not(.is-pinned)::before {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  width: calc(2 * var(--ert-preview-radius));
+  height: calc(2 * var(--ert-preview-radius));
+  top: var(--ert-preview-top);
+  left: var(--ert-preview-left);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--background-primary) 96%, transparent);
+  mask-image: linear-gradient(to right, black 0 44%, transparent 50%),
+    radial-gradient(circle, transparent 0 19%, black 20%);
+  mask-composite: intersect;
+}
+.ert-scene-details.is-right::before {
+  transform: scaleX(-1);
+}
+.ert-scene-details.is-pinned {
+  --ert-inset: clamp(8px, 2%, 24px);
+  top: 44px;
+  bottom: 44px;
+  left: var(--ert-inset);
+  width: min(clamp(345px, 42%, 456px), 100% - 2 * var(--ert-inset));
+  padding: 12px 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  font-size: calc(14px * var(--ert-reference-scale));
+  container-type: inline-size;
+}
+.ert-scene-details.is-pinned.is-right {
+  left: auto;
+  right: var(--ert-inset);
+}
+.ert-reference-bar, .ert-reference-query {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.ert-reference-bar > span {
+  white-space: nowrap;
+}
+.ert-reference-bar button {
+  gap: 4px;
+  flex: none;
+}
+.ert-reference-bar button:disabled,
+.ert-reference-bar button[aria-disabled=true] {
+  cursor: default;
+  opacity: 0.35;
+}
+.ert-reference-actions {
+  display: flex;
+  gap: inherit;
+  margin-left: auto;
+}
+.ert-reference-search button[aria-pressed=true] {
+  color: var(--text-accent);
+}
+.ert-reference-search {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.ert-reference-search > button {
+  flex: none;
+  font-size: var(--font-ui-small);
+  gap: 4px;
+}
+.ert-reference-open svg {
+  width: 0.69em;
+  height: 0.69em;
+  margin-inline-start: 0.22em;
+  color: var(--text-muted);
+}
+@container (max-width: 370px) {
+  .ert-reference-bar {
+    gap: 3px;
+    font-size: var(--font-ui-smaller);
+  }
+  .ert-reference-bar button.clickable-icon {
+    min-width: 24px;
+    padding: 3px;
+    gap: 2px;
+    width: 24px;
+    height: 28px;
+  }
+  .ert-reference-search button[aria-pressed] svg {
+    display: none;
+  }
+}
+@container (max-width: 305px) {
+  .ert-reference-mode {
+    display: none;
+  }
+}
+.ert-reference-query {
+  min-width: 0;
+  margin-bottom: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: nowrap;
+}
+.ert-reference-query button {
+  gap: 7px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.ert-reference-query button span:first-of-type {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--text-normal);
+}
+.ert-reference-body {
+  min-height: 0;
+  overflow: hidden;
+  padding-right: 5px;
+}
+.ert-scene-details.is-pinned .ert-reference-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  user-select: text;
+  scrollbar-gutter: stable;
+}
+.ert-reference-line[data-field=title], .ert-scene-details button.ert-reference-title {
+  font-size: 1.62em;
+  font-weight: var(--font-bold);
+  letter-spacing: -0.025em;
+  line-height: 1.16;
+  margin: 0.14em 0 0.38em;
+}
+.ert-scene-details button.ert-reference-title {
+  height: auto;
+  display: block;
+  white-space: normal;
+  text-align: start;
+  font-size: inherit;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  padding: 0;
+  margin: 0;
+}
+.ert-scene-details button.ert-reference-title:hover {
+  color: var(--text-accent);
+}
+.ert-reference-line[data-field=subplot] {
+  color: var(--text-muted);
+  font-size: 0.92em;
+}
+.ert-reference-line[data-field=subplot]::before {
+  content: "";
+  display: inline-block;
+  width: 0.78em;
+  height: 0.78em;
+  border-radius: 50%;
+  margin-right: 0.5em;
+  background: var(--ert-reference-color);
+}
+.ert-reference-line:is([data-field=when],[data-field=home],[data-field=duration],[data-field=planet]) {
+  font-size: 0.92em;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-medium);
+}
+.ert-reference-clock {
+  display: grid;
+  grid-template-columns: 30% 1fr 4.5em;
+  align-items: baseline;
+  gap: 0.42em;
+  margin-block: 0.24em;
+}
+.ert-reference-clock > span:first-child {
+  color: var(--color-orange);
+}
+.ert-reference-clock[data-field=home] > span:first-child {
+  color: var(--color-blue);
+}
+.ert-reference-clock > span:first-child:empty {
+  display: none;
+}
+.ert-reference-clock > span:nth-child(2) {
+  color: var(--text-muted);
+}
+.ert-reference-clock > span:first-child:empty + span {
+  grid-column: 1 / 3;
+}
+.ert-reference-clock.is-clock-match {
+  background: var(--text-highlight-bg);
+}
+.ert-reference-clock strong {
+  text-align: end;
+  white-space: nowrap;
+}
+.ert-reference-clock > span:first-child svg {
+  color: currentColor;
+}
+.ert-reference-position::before {
+  content: "·";
+  margin-right: 0.35em;
+}
+.ert-reference-search button[aria-pressed] {
+  background: var(--background-secondary);
+}
+@container (max-width: 245px) {
+  .ert-reference-clock {
+    grid-template-columns: 28% 1fr 4.45em;
+    gap: 0.23em;
+    font-size: 0.82em;
+  }
+}
+@container (max-width: 185px) {
+  .ert-reference-clock {
+    grid-template-columns: 1fr auto;
+  }
+  .ert-reference-clock > span:first-child {
+    grid-column: 1 / -1;
+  }
+  .ert-reference-clock > span:first-child:empty + span {
+    grid-column: 1;
+  }
+}
+
+.ert-reference-line[data-field=duration] {
+  align-items: center;
+}
+.ert-reference-line[data-field=duration], .ert-reference-prop > span:first-child {
+  display: flex;
+  gap: 0.5em;
+  align-items: baseline;
+  color: var(--text-muted);
+}
+.ert-reference-body svg {
+  width: 1em;
+  height: 1em;
+  vertical-align: middle;
+  color: var(--text-accent);
+}
+.ert-reference-line:is([data-field=synopsis],[data-field=context],[data-field=book]) {
+  margin: 0.5em 0 0.35em;
+  white-space: pre-line;
+}
+.ert-reference-line[data-field=book] + [data-field=purpose], .ert-reference-reason {
+  color: var(--text-muted);
+}
+.ert-reference-fields {
+  display: grid;
+  grid-template-columns: fit-content(38%) minmax(0, 1fr);
+  column-gap: 0.85em;
+  font-size: 0.94em;
+  row-gap: 0.21em;
+  margin-block: 0.15em;
+}
+.ert-reference-fields[data-group=people] {
+  row-gap: 0.12em;
+}
+.ert-reference-prop {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+.ert-preview-section .ert-reference-people > span:last-child {
+  text-wrap: balance;
+}
+.ert-reference-people a.internal-link:not(:hover) {
+  color: inherit;
+  text-decoration-color: var(--text-faint);
+  text-underline-offset: 0.15em;
+}
+.ert-reference-people sup {
+  line-height: 0;
+}
+.ert-reference-note, .ert-reference-passage, .ert-reference-fields[data-group=custom] {
+  margin-top: 0.7em;
+  padding-top: 0.65em;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.ert-reference-note strong {
+  color: var(--text-normal);
+}
+.ert-reference-pulse {
+  --ert-pulse-ink: var(--rt-legacy-black);
+  color: var(--text-normal);
+}
+.theme-dark .ert-reference-pulse {
+  --ert-pulse-ink: var(--rt-color-empty);
+}
+.ert-reference-pulse .ert-pulse-heading {
+  font-weight: var(--font-bold);
+}
+.ert-reference-pulse details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ert-pulse-row {
+  display: grid;
+  grid-template-columns: 1.86em 1.48em minmax(0, 1fr) 0.9em;
+  align-items: start;
+  gap: 0.45em;
+  padding-block: 0.43em;
+  color: var(--text-normal);
+  font-weight: var(--font-normal);
+  line-height: 1.38;
+}
+.ert-reference-pulse summary {
+  list-style: none;
+  cursor: pointer;
+}
+.ert-reference-pulse summary:focus-visible {
+  outline: 1px solid var(--text-muted);
+  outline-offset: 2px;
+}
+.ert-reference-pulse summary::after {
+  content: "";
+  grid-column: 4;
+  width: 0.45em;
+  height: 0.45em;
+  margin: 0.43em auto 0;
+  border: solid var(--text-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.ert-reference-pulse details[open] > summary::after {
+  transform: rotate(45deg);
+}
+.ert-reference-pulse summary:hover::after {
+  border-color: var(--text-normal);
+}
+.ert-pulse-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.38em;
+  gap: 0.1em;
+}
+.ert-pulse-pages > span {
+  width: 0.45em;
+  height: 0.75em;
+  border-radius: 0.09em;
+  background: var(--ert-pulse-ink);
+  opacity: 0.27;
+  clip-path: polygon(0 0, 64% 0, 100% 23%, 100% 100%, 0 100%);
+}
+.ert-pulse-pages > .is-active {
+  position: relative;
+  width: 0.75em;
+  height: 1.02em;
+  opacity: 1;
+}
+.ert-pulse-pages > .is-active::before {
+  content: "";
+  position: absolute;
+  inset: 39% 21% 34%;
+  color: var(--background-primary);
+  background:
+    linear-gradient(currentColor, currentColor) left top / 100% 0.08em no-repeat,
+    linear-gradient(currentColor, currentColor) left bottom / 70% 0.08em no-repeat;
+  opacity: 0.8;
+}
+.ert-pulse-symbol {
+  grid-column: 2;
+  display: inline-grid;
+  place-items: center;
+  width: 1.48em;
+  height: 1.42em;
+  font-weight: var(--font-bold);
+  line-height: 1;
+  color: var(--text-normal);
+}
+.ert-pulse-symbol:is([data-symbol="A"],[data-symbol="B"],[data-symbol="C"]) {
+  color: var(--rt-legacy-black);
+  background-color: var(--rt-grade-a-color);
+  border-radius: var(--radius-s);
+}
+.ert-pulse-symbol[data-symbol="B"] {
+  background-color: var(--rt-grade-b-color);
+}
+.ert-pulse-symbol[data-symbol="C"] {
+  background-color: var(--rt-grade-c-color);
+  color: var(--rt-color-empty);
+}
+.ert-pulse-symbol[data-symbol="+"] {
+  color: color-mix(in srgb, var(--rt-grade-a-color) 72%, var(--ert-pulse-ink));
+  filter: saturate(1.55);
+}
+.ert-pulse-symbol[data-symbol="−"] {
+  color: color-mix(in srgb, var(--rt-grade-c-color) 72%, var(--ert-pulse-ink));
+  filter: saturate(1.3);
+}
+.ert-pulse-symbol:is([data-symbol="+"],[data-symbol="−"]) {
+  transform: scale(1.4);
+}
+.ert-pulse-copy {
+  grid-column: 3;
+}
+.ert-pulse-copy > strong {
+  font-weight: var(--font-semibold);
+}
+.ert-pulse-copy > span {
+  display: block;
+  margin-top: 0.12em;
+  color: var(--text-muted);
+}
+.ert-pulse-finding {
+  color: var(--text-muted);
+  padding-block: 0.22em;
+}
+.ert-pulse-finding .ert-pulse-copy {
+  grid-column-end: -1;
+  font-size: 0.94em;
+}
+.ert-pulse-finding strong {
+  display: block;
+}
+.ert-pulse-finding:last-child {
+  margin-bottom: 0.46em;
+}
+.ert-preview-pulse .ert-pulse-symbol {
+  margin-inline-end: 0.3em;
+  vertical-align: baseline;
+}
+.ert-scene-details:not(.is-pinned) :is(.ert-reference-prop > span:last-child, .ert-reference-note) {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ert-scene-details:not(.is-pinned) .ert-reference-line[data-field=synopsis] {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ert-reference-more {
+  color: var(--text-muted);
+  font-size: 0.86em;
+}
+.ert-reference-more:not(:empty) {
+  padding-top: 0.6em;
+  flex-shrink: 0;
+}
+.ert-reference-hint {
+  position: absolute;
+  left: calc(var(--ert-preview-left) + var(--ert-preview-radius));
+  top: calc(var(--ert-preview-top) + var(--ert-preview-radius));
+  color: var(--text-muted);
+  font-size: max(9px, 0.74em);
+  white-space: nowrap;
+}
+.ert-reference-hint.is-echo {
+  opacity: 0.68;
+}
+.ert-reference-hint > * {
+  position: absolute;
+  transform: translate(-50%, -50%) rotate(var(--ert-hint-angle)) translateY(var(--ert-hint-offset));
+}
+.ert-reference-hint .ert-welcome-keycap {
+  font-size: 1em;
+  font-weight: var(--font-semibold);
+  border-color: var(--background-modifier-border-hover);
+  box-shadow: none;
+}
+.ert-reference-mouse {
+  box-sizing: border-box;
+  width: 0.96em;
+  height: 1.36em;
+  border: 1px solid currentColor;
+  border-radius: 0.49em;
+  color: var(--text-normal);
+}
+.ert-reference-mouse::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 52% 50%;
+  border-top-right-radius: 0.48em;
+  background: currentColor;
+}
+.ert-reference-warning, .ert-scene-details .is-pulse-review-warning {
+  color: var(--text-warning);
+}
+.ert-scene-details mark {
+  color: var(--rt-legacy-black);
+  background: var(--rt-color-search);
+  border-radius: 2px;
+}
+.ert-reference-stroke {
+  fill: none;
+  stroke: var(--background-primary);
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+.ert-reference-stroke + .ert-reference-stroke {
+  stroke: var(--text-normal);
+}
+.radial-timeline-container:has(.ert-scene-details.is-pinned:not([hidden])) .rt-scene-group:hover .rt-scene-title {
+  font-weight: var(--font-bold);
+}
+.radial-timeline-svg .ert-scene-companion {
+  fill: none;
+  pointer-events: none;
+  stroke: var(--text-normal);
+  stroke-width: 2px;
+  stroke-dasharray: none;
+  vector-effect: non-scaling-stroke;
+}
+.ert-reference-passage > div {
+  padding-inline-start: 0.8em;
+  margin-block: 0.6em;
+  border-inline-start: 2px solid var(--background-modifier-border);
+}
+.ert-reference-passage button.clickable-icon {
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+}
+
+/* A faded wheel follows the theme, including the arc under the text. */
+.radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment),
+.radial-timeline-svg.scene-hover.rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment) {
+  fill: var(--background-secondary);
+  stroke: var(--background-modifier-border);
+}
+.radial-timeline-svg.scene-hover .rt-scene-title.rt-non-selected {
+  fill: var(--text-muted);
+}
+.radial-timeline-svg:not([data-shift-mode="active"]):not([data-shift-mode="alien"]) .rt-number-square.rt-search-result:not(.rt-non-selected) {
+  fill: var(--rt-color-search);
+}
+
+.radial-timeline-svg.scene-hover .rt-void-cell {
+  fill: var(--background-secondary);
+  stroke: var(--background-modifier-border);
+}
+.radial-timeline-svg.scene-hover .rt-number-square.rt-non-selected {
+  fill: var(--background-modifier-border);
+}
+.radial-timeline-svg.scene-hover .rt-number-text.rt-non-selected {
+  fill: var(--text-muted);
 }

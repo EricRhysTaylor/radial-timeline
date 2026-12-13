@@ -1,4 +1,4 @@
-import { addTooltipData, balanceTooltipText } from '../../utils/tooltip';
+import { addTooltipData } from '../../utils/tooltip';
 import {
     DEBUG_SVG_OVERLAY,
     GLYPH_OFFSET_Y,
@@ -274,7 +274,7 @@ export function createInquiryBriefingPanel(contentEl: HTMLElement): InquiryBrief
     });
     addTooltipData(
         briefingResetButton,
-        balanceTooltipText(t('ui.inquiryDomFactory.resetCorpusTooltip')),
+        t('ui.inquiryDomFactory.resetCorpusTooltip'),
         'top'
     );
     const briefingPurgeButton = briefingFooterEl.createEl('button', {
@@ -283,7 +283,7 @@ export function createInquiryBriefingPanel(contentEl: HTMLElement): InquiryBrief
     });
     addTooltipData(
         briefingPurgeButton,
-        balanceTooltipText(t('ui.inquiryDomFactory.purgeActionItemsTooltip')),
+        t('ui.inquiryDomFactory.purgeActionItemsTooltip'),
         'top'
     );
     briefingFooterEl.createDiv({
@@ -306,7 +306,7 @@ export function createInquiryBriefingPanel(contentEl: HTMLElement): InquiryBrief
     });
     addTooltipData(
         briefingSaveStateButton,
-        balanceTooltipText(t('ui.inquiryDomFactory.saveSessionStateTooltip')),
+        t('ui.inquiryDomFactory.saveSessionStateTooltip'),
         'top'
     );
     const briefingRestoreButton = briefingSessionStateEl.createEl('button', {
@@ -315,7 +315,7 @@ export function createInquiryBriefingPanel(contentEl: HTMLElement): InquiryBrief
     });
     addTooltipData(
         briefingRestoreButton,
-        balanceTooltipText(t('ui.inquiryDomFactory.restoreSessionsTooltip')),
+        t('ui.inquiryDomFactory.restoreSessionsTooltip'),
         'top'
     );
 

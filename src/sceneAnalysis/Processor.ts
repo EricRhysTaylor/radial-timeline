@@ -26,7 +26,7 @@ import {
 } from './data';
 import { normalizeBooleanValue } from '../utils/sceneHelpers';
 import { buildSceneAnalysisPrompt } from '../ai/prompts/sceneAnalysis';
-import { callAiProvider } from './aiProvider';
+import { callAiProvider, PulseRunStoppedError } from './aiProvider';
 import { formatPulseLines } from './pulseLines';
 import type { ScenePulse, SceneData } from './types';
 import { parseSceneTitle, decodeHtmlEntities } from '../utils/text';
@@ -191,14 +191,10 @@ export async function processWithModal(
     plugin: RadialTimelinePlugin,
     vault: Vault,
     mode: ProcessingMode,
-    modal: SceneAnalysisProcessingModal
+    modal: SceneAnalysisProcessingModal,
+    /** The window's Resume after a stop: skip what this day's run already wrote. */
+    isResuming = false
 ): Promise<void> {
-    const isResuming = plugin.settings._isResuming || false; // SAFE: _isResuming is an optional transient settings flag — absent means a normal (non-resume) run
-    if (isResuming) {
-        plugin.settings._isResuming = false;
-        await plugin.saveSettings();
-    }
-
     const allScenes = await getAllSceneData(plugin, vault);
     allScenes.sort(compareScenesByOrder);
     if (allScenes.length < 1) {
@@ -228,7 +224,8 @@ export async function processWithModal(
             shouldProcess = isFlagged;
         } else if (mode === 'open') {
             shouldProcess = plugin.openScenePaths.has(triplet.current.file.path)
-                && hasProcessableContent(triplet.current.frontmatter);
+                && hasProcessableContent(triplet.current.frontmatter)
+                && !(isResuming && wasPulseUpdatedToday(plugin.settings, triplet.current.file.path));
         } else if (mode === 'force-all') {
             // Resume: skip what this day's run already wrote.
             shouldProcess = !(isResuming && wasPulseUpdatedToday(plugin.settings, triplet.current.file.path));
@@ -286,6 +283,7 @@ export async function processWithModal(
             modal.startSceneAnimation(tripletMetric.value, currentSceneIndex, totalToProcess, sceneNameForLog);
         }
         const startTime = performance.now();
+        let stopped = false;
 
         try {
             const aiResult = await runAi(userPrompt, null, 'processByManuscriptOrder', sceneNameForLog, {
@@ -331,12 +329,18 @@ export async function processWithModal(
                 modal.addError(t('sceneAnalysis.pipeline.errors.aiProcessingFailed', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
             }
         } catch (sceneError) {
-            await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
-            markQueueStatus('error');
-            const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);
-            modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path, detail })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+            if (sceneError instanceof PulseRunStoppedError) {
+                // Stopped while with the AI: the scene is not done, and did not
+                // fail. The stop check at the top of the loop ends the run.
+                stopped = true;
+            } else {
+                await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
+                markQueueStatus('error');
+                const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);
+                modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path, detail })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+            }
         } finally {
-            modal.noteLogAttempt();
+            if (!stopped) modal.noteLogAttempt();
         }
     }
 
@@ -418,6 +422,7 @@ export async function processSubplotWithModal(
             modal.startSceneAnimation(tripletMetric.value, currentSceneIndex, total, sceneNameForLog);
         }
         const startTime = performance.now();
+        let stopped = false;
 
         try {
             const aiResult = await runAi(userPrompt, subplotName, 'processBySubplotOrder', sceneNameForLog, {
@@ -463,12 +468,18 @@ export async function processSubplotWithModal(
                 modal.addError(t('sceneAnalysis.pipeline.errors.aiProcessingFailed', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
             }
         } catch (sceneError) {
-            await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
-            markQueueStatus('error');
-            const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);
-            modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path, detail })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+            if (sceneError instanceof PulseRunStoppedError) {
+                // Stopped while with the AI: the scene is not done, and did not
+                // fail. The stop check at the top of the loop ends the run.
+                stopped = true;
+            } else {
+                await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
+                markQueueStatus('error');
+                const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);
+                modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path, detail })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+            }
         } finally {
-            modal.noteLogAttempt();
+            if (!stopped) modal.noteLogAttempt();
         }
     }
 
@@ -553,6 +564,7 @@ export async function processEntireSubplotWithModalInternal(
             modal.startSceneAnimation(tripletMetric.value, currentSceneIndex, total, sceneNameForLog);
         }
         const startTime = performance.now();
+        let stopped = false;
 
         try {
             const aiResult = await runAi(userPrompt, subplotName, 'processEntireSubplot', sceneNameForLog, {
@@ -598,12 +610,18 @@ export async function processEntireSubplotWithModalInternal(
                 modal.addError(t('sceneAnalysis.pipeline.errors.aiProcessingFailed', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
             }
         } catch (sceneError) {
-            await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
-            markQueueStatus('error');
-            const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);
-            modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path, detail })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+            if (sceneError instanceof PulseRunStoppedError) {
+                // Stopped while with the AI: the scene is not done, and did not
+                // fail. The stop check at the top of the loop ends the run.
+                stopped = true;
+            } else {
+                await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
+                markQueueStatus('error');
+                const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);
+                modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path, detail })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+            }
         } finally {
-            modal.noteLogAttempt();
+            if (!stopped) modal.noteLogAttempt();
         }
     }
 

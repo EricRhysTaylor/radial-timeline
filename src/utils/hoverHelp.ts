@@ -1,0 +1,414 @@
+/*
+ * Radial Timeline (tm) Plugin for Obsidian
+ * Copyright (c) 2025 Eric Rhys Taylor
+ * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ */
+
+/**
+ * Hover help for Radial Timeline.
+ *
+ * One component draws all hover text: on buttons, in settings and windows, and
+ * on the scenes, rings and marks drawn in the timeline and Inquiry. Obsidian's
+ * own tooltip is not used. It cannot even out its lines or fit its box to
+ * them, and it cannot anchor to transformed SVG.
+ *
+ * Text reaches the component as `data-rt-tip` on the target. domTooltip.ts
+ * writes it for HTML controls and tooltip.ts for SVG; both call
+ * `listenForHoverHelp` for the target's window. That call is what starts the
+ * component there, because Obsidian opens some windows without telling
+ * plugins (Settings in its own window, since Obsidian 1.15).
+ *
+ * Two sizes, chosen from the text by `hoverContentFor`:
+ *  - a hint: centred, lines evened out by the browser;
+ *  - a card: left-aligned, with a bold name on top when the text gives one.
+ * The box is then narrowed until it fits its lines (`fitWidth`), and kept on
+ * screen (`place`).
+ */
+
+import { listenOn } from './documents';
+import { elementOf } from './eventTargets';
+
+export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
+export type HoverSize = 'hint' | 'card';
+export type HoverContent = { size: HoverSize; name: string | null; body: string };
+
+/** The attributes the component reads from a target. */
+export const HOVER_TEXT_ATTR = 'data-rt-tip';
+export const HOVER_PLACEMENT_ATTR = 'data-rt-tip-placement';
+export const HOVER_ANCHOR_ATTR = 'data-rt-tip-anchor';
+export const HOVER_OFFSET_X_ATTR = 'data-rt-tip-offset-x';
+export const HOVER_OFFSET_Y_ATTR = 'data-rt-tip-offset-y';
+/** The same, as generated SVG markup writes them before `adoptSvgTooltips` runs. */
+export const LEGACY_TEXT_ATTR = 'data-tooltip';
+export const LEGACY_PLACEMENT_ATTR = 'data-tooltip-placement';
+export const LEGACY_ANCHOR_ATTR = 'data-tooltip-anchor';
+export const LEGACY_OFFSET_X_ATTR = 'data-tooltip-offset-x';
+export const LEGACY_OFFSET_Y_ATTR = 'data-tooltip-offset-y';
+
+/** Hover text up to this long is a hint. Longer text reads as a paragraph, so it is a card. */
+export const HOVER_HINT_MAX_CHARS = 120;
+/** A first paragraph up to this long, with no full stop, is the card's name. */
+export const HOVER_NAME_MAX_CHARS = 40;
+
+/** A control waits this long before its help shows: the wait Obsidian's own tooltips have, so the two feel alike side by side. */
+const SHOW_DELAY_MS = 1000;
+/** Help that closed this recently opens at once on the next control, so a row of buttons reads without a wait at each. */
+const WARM_MS = 300;
+const HIDE_DELAY_MS = 100;
+/** How often open help checks that its control is still on the page. */
+const WATCH_MS = 250;
+/** Space between the target and the box, and between the box and the window edge. */
+const GAP_PX = 8;
+const EDGE_PX = 8;
+/** The arrow stays this far from the box's corners. */
+const ARROW_INSET_PX = 12;
+
+const TONE_ATTR = 'data-rt-tip-tone';
+const ACTIVE_CLASS = 'rt-tooltip-active';
+const TARGET_SELECTOR = `[${HOVER_TEXT_ATTR}], .rt-tooltip-target[${LEGACY_TEXT_ATTR}]`;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+type Point = { x: number; y: number };
+
+// One box at a time, in the window of the current hover target.
+let tipEl: HTMLElement | null = null;
+let currentTarget: Element | null = null;
+/** The target whose help a click or key press closed. It stays closed until the pointer leaves. */
+let dismissedTarget: Element | null = null;
+let shown = false;
+let hiddenAt = 0;
+let showTimer: number | null = null;
+let hideTimer: number | null = null;
+/** Runs only while help is on screen, to close it if its control goes away. */
+let watchTimer: number | null = null;
+let lastPoint: Point = { x: 0, y: 0 };
+/** Each window the component listens in, with the call that stops it there. */
+const listening = new Map<Document, () => void>();
+
+function isSvgElement(element: Element): boolean {
+    return element.namespaceURI === SVG_NS;
+}
+
+function readAttr(target: Element, attr: string, legacyAttr: string): string {
+    return target.getAttribute(attr) || target.getAttribute(legacyAttr) || '';
+}
+
+export function getHoverText(target: Element): string {
+    return readAttr(target, HOVER_TEXT_ATTR, LEGACY_TEXT_ATTR);
+}
+
+const OPPOSITE: Record<TooltipPlacement, TooltipPlacement> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
+
+function isPlacement(value: string): value is TooltipPlacement {
+    return Object.prototype.hasOwnProperty.call(OPPOSITE, value);
+}
+
+export function getHoverPlacement(target: Element): TooltipPlacement {
+    const asked = readAttr(target, HOVER_PLACEMENT_ATTR, LEGACY_PLACEMENT_ATTR);
+    return isPlacement(asked) ? asked : 'bottom';
+}
+
+function followsCursor(target: Element): boolean {
+    return readAttr(target, HOVER_ANCHOR_ATTR, LEGACY_ANCHOR_ATTR) === 'cursor';
+}
+
+function getHoverOffset(target: Element): Point {
+    return {
+        x: parseFloat(readAttr(target, HOVER_OFFSET_X_ATTR, LEGACY_OFFSET_X_ATTR)) || 0,
+        y: parseFloat(readAttr(target, HOVER_OFFSET_Y_ATTR, LEGACY_OFFSET_Y_ATTR)) || 0,
+    };
+}
+
+function resolveTarget(eventTarget: EventTarget | null): Element | null {
+    const start = elementOf(eventTarget);
+    if (!start) return null;
+    const target = start.closest(TARGET_SELECTOR);
+    if (!target) return null;
+    // An aria-label this plugin did not write, nearer than the target, is drawn by Obsidian. It owns the hover there.
+    const labelled = start.closest('[aria-label]');
+    if (labelled && labelled !== target && !isSvgElement(labelled)
+        && !labelled.hasAttribute(HOVER_TEXT_ATTR) && target.contains(labelled)) return null;
+    return getHoverText(target) ? target : null;
+}
+
+/** How a text is drawn: its size, and its name when the first short paragraph is one. */
+export function hoverContentFor(text: string): HoverContent {
+    const paragraphs = text.split(/\n{2,}/);
+    const first = paragraphs[0].trim();
+    const named = paragraphs.length >= 2 && first.length > 0 && first.length <= HOVER_NAME_MAX_CHARS
+        && !first.includes('\n') && !/[.!?]$/.test(first);
+    if (named) return { size: 'card', name: first, body: paragraphs.slice(1).join('\n\n').trim() };
+    const isList = /^\s*[-*•]\s/m.test(text);
+    const length = text.replace(/\s+/g, ' ').trim().length;
+    return { size: isList || length > HOVER_HINT_MAX_CHARS ? 'card' : 'hint', name: null, body: text.trim() };
+}
+
+/**
+ * Start the component in a window, once. The writers call this with the
+ * window of each target they write hover help for.
+ */
+export function listenForHoverHelp(doc: Document): void {
+    if (listening.has(doc)) return;
+    // A closed window keeps its document alive only through this list; let it go.
+    for (const [open, stop] of listening) {
+        if (!open.defaultView) {
+            stop();
+            listening.delete(open);
+        }
+    }
+    const stops = [
+        listenOn(doc, 'mouseover', onMouseOver),
+        listenOn(doc, 'mouseout', onMouseOut),
+        listenOn(doc, 'mousemove', onMouseMove),
+        // A click or a key press means the author has moved on: the help closes and stays closed.
+        listenOn(doc, 'mousedown', dismiss),
+        listenOn(doc, 'keydown', onKeyDown),
+        // Scroll events do not bubble; capture them from any scrolling element.
+        listenOn(doc, 'scroll', hide, { capture: true, passive: true }),
+    ];
+    listening.set(doc, () => stops.forEach(stop => stop()));
+}
+
+/** Stop the component in every window and remove its box. Called when the plugin unloads. */
+export function stopHoverHelp(): void {
+    hide();
+    for (const stop of listening.values()) stop();
+    listening.clear();
+    tipEl?.remove();
+    tipEl = null;
+    dismissedTarget = null;
+    hiddenAt = 0;
+}
+
+function onMouseOver(event: MouseEvent): void {
+    const target = resolveTarget(event.target);
+    if (!target) {
+        dismissedTarget = null;
+        hide();
+        return;
+    }
+    if (target === dismissedTarget) return;
+    dismissedTarget = null;
+    cancelHide();
+    if (target === currentTarget) return;
+
+    const warm = shown || Date.now() - hiddenAt < WARM_MS;
+    hide();
+    currentTarget = target;
+    lastPoint = { x: event.clientX, y: event.clientY };
+    // Marks drawn in a view are read by sweeping across them, so they answer at once.
+    if (isSvgElement(target) || warm) {
+        show(target);
+        return;
+    }
+    showTimer = window.setTimeout(() => {
+        showTimer = null;
+        show(target);
+    }, SHOW_DELAY_MS);
+}
+
+function onMouseOut(event: MouseEvent): void {
+    // Still inside the target, or onto another one: mouseover handles the switch.
+    if (resolveTarget(event.relatedTarget)) return;
+    // The pointer has left, so help that a click closed may open again. Leaving
+    // the window fires no mouseover, so this is the only place that hears it.
+    dismissedTarget = null;
+    if (!currentTarget) return;
+    cancelHide();
+    hideTimer = window.setTimeout(hide, HIDE_DELAY_MS);
+}
+
+function onMouseMove(event: MouseEvent): void {
+    if (!currentTarget) return;
+    if (!currentTarget.isConnected) {
+        hide();
+        return;
+    }
+    lastPoint = { x: event.clientX, y: event.clientY };
+    if (shown && tipEl && followsCursor(currentTarget)) place(tipEl, currentTarget, lastPoint);
+}
+
+function dismiss(): void {
+    if (!currentTarget) return;
+    dismissedTarget = currentTarget;
+    hide();
+}
+
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
+
+function onKeyDown(event: KeyboardEvent): void {
+    // Shift and the other modifiers are held while pointing (Shift changes what a drag does in the timeline). They are not typing.
+    if (MODIFIER_KEYS.has(event.key)) return;
+    dismiss();
+}
+
+/** Help whose control was removed or redrawn while the pointer stayed still would point at nothing; close it. */
+function closeIfTargetGone(): void {
+    if (!currentTarget?.isConnected || !getHoverText(currentTarget)) hide();
+}
+
+function cancelHide(): void {
+    if (hideTimer === null) return;
+    window.clearTimeout(hideTimer);
+    hideTimer = null;
+}
+
+function tooltipKeyPeers(target: Element): Element[] {
+    const key = target.getAttribute('data-tooltip-key');
+    if (!key) return [target];
+    return Array.from(target.ownerDocument.querySelectorAll(`[data-tooltip-key="${key}"]`));
+}
+
+function markActive(target: Element | null, active: boolean): void {
+    if (!target) return;
+    for (const peer of tooltipKeyPeers(target)) {
+        peer.classList.toggle(ACTIVE_CLASS, active);
+        peer.closest('.rt-backdrop-micro-outer')?.classList.toggle(ACTIVE_CLASS, active);
+    }
+}
+
+function hide(): void {
+    cancelHide();
+    if (showTimer !== null) {
+        window.clearTimeout(showTimer);
+        showTimer = null;
+    }
+    markActive(currentTarget, false);
+    currentTarget = null;
+    if (watchTimer !== null) {
+        window.clearInterval(watchTimer);
+        watchTimer = null;
+    }
+    if (!shown) return;
+    shown = false;
+    hiddenAt = Date.now();
+    tipEl?.classList.remove('rt-visible');
+}
+
+function ensureTip(doc: Document): HTMLElement {
+    // The box lives in the window of the current hover target; make a new one
+    // when the author hovers in a different window.
+    if (tipEl?.ownerDocument === doc) return tipEl;
+    tipEl?.remove();
+    tipEl = doc.body.createDiv({ cls: 'rt-tooltip' });
+    return tipEl;
+}
+
+/**
+ * Narrow the box to the least width that keeps its line count. The browser
+ * has already evened out the lines; this takes away the space they left.
+ */
+function fitWidth(tip: HTMLElement): void {
+    tip.style.removeProperty('--rt-tooltip-width');
+    const natural = tip.getBoundingClientRect();
+    if (natural.width <= 0) return;
+    const growsAt = (width: number): boolean => {
+        tip.style.setProperty('--rt-tooltip-width', `${width}px`);
+        return tip.getBoundingClientRect().height > natural.height + 0.5;
+    };
+
+    // Text that did not wrap is already as narrow as it can be: one check, not a search.
+    if (growsAt(natural.width - 1)) {
+        tip.style.setProperty('--rt-tooltip-width', `${Math.ceil(natural.width)}px`);
+        return;
+    }
+    let lo = natural.width * 0.5;
+    let hi = natural.width - 1;
+    while (hi - lo > 1) {
+        const mid = (lo + hi) / 2;
+        if (growsAt(mid)) lo = mid;
+        else hi = mid;
+    }
+    tip.style.setProperty('--rt-tooltip-width', `${Math.ceil(hi)}px`);
+}
+
+function clamp(value: number, min: number, max: number): number {
+    return Math.min(Math.max(value, min), Math.max(min, max));
+}
+
+/**
+ * Put the box beside its target, on the asked side when it fits there and on
+ * the other side when it does not, and never off the window. The arrow keeps
+ * pointing at the target.
+ */
+function place(tip: HTMLElement, target: Element, cursor?: Point): void {
+    const view = tip.ownerDocument.defaultView;
+    if (!view) return;
+    const box = tip.getBoundingClientRect();
+    const rect = target.getBoundingClientRect();
+    const anchor = cursor
+        ? { left: cursor.x, right: cursor.x, top: cursor.y, bottom: cursor.y }
+        : { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+    const offset = getHoverOffset(target);
+    const centerX = (anchor.left + anchor.right) / 2 + offset.x;
+    const centerY = (anchor.top + anchor.bottom) / 2 + offset.y;
+
+    const room: Record<TooltipPlacement, boolean> = {
+        top: anchor.top + offset.y - GAP_PX - box.height >= EDGE_PX,
+        bottom: anchor.bottom + offset.y + GAP_PX + box.height <= view.innerHeight - EDGE_PX,
+        left: anchor.left + offset.x - GAP_PX - box.width >= EDGE_PX,
+        right: anchor.right + offset.x + GAP_PX + box.width <= view.innerWidth - EDGE_PX,
+    };
+    const asked = getHoverPlacement(target);
+    const side = !room[asked] && room[OPPOSITE[asked]] ? OPPOSITE[asked] : asked;
+
+    let left: number;
+    let top: number;
+    if (side === 'top' || side === 'bottom') {
+        left = centerX - box.width / 2;
+        top = side === 'bottom' ? anchor.bottom + offset.y + GAP_PX : anchor.top + offset.y - GAP_PX - box.height;
+    } else {
+        top = centerY - box.height / 2;
+        left = side === 'right' ? anchor.right + offset.x + GAP_PX : anchor.left + offset.x - GAP_PX - box.width;
+    }
+    left = clamp(left, EDGE_PX, view.innerWidth - box.width - EDGE_PX);
+    top = clamp(top, EDGE_PX, view.innerHeight - box.height - EDGE_PX);
+
+    const arrow = side === 'top' || side === 'bottom'
+        ? clamp(centerX - left, ARROW_INSET_PX, box.width - ARROW_INSET_PX)
+        : clamp(centerY - top, ARROW_INSET_PX, box.height - ARROW_INSET_PX);
+
+    for (const name of Object.keys(OPPOSITE)) tip.classList.toggle(`rt-placement-${name}`, name === side);
+    tip.style.setProperty('--rt-tooltip-arrow', `${Math.round(arrow)}px`);
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(top)}px`;
+}
+
+function show(target: Element): void {
+    const text = getHoverText(target);
+    if (!text || !target.isConnected) {
+        hide();
+        return;
+    }
+    const tip = ensureTip(target.ownerDocument);
+    const content = hoverContentFor(text);
+
+    tip.empty();
+    if (content.name) {
+        tip.createDiv({ cls: 'rt-tooltip__name', text: content.name });
+        tip.createDiv({ cls: 'rt-tooltip__body', text: content.body });
+    } else {
+        tip.setText(content.body);
+    }
+
+    // Start from the plain box at the window's corner, so the last target's
+    // size and place do not shape this measurement.
+    tip.className = 'rt-tooltip';
+    if (content.size === 'card') tip.classList.add('rt-tooltip--card');
+    tip.style.removeProperty('--rt-tooltip-tone-color');
+    const tone = target.getAttribute(TONE_ATTR);
+    if (tone) {
+        tip.classList.add(`rt-tooltip-tone-${tone.replace(/[^a-z0-9_-]/gi, '').toLowerCase()}`);
+        const toneColor = window.getComputedStyle(target).getPropertyValue('--ert-inquiry-minimap-tick-color').trim();
+        if (toneColor) tip.style.setProperty('--rt-tooltip-tone-color', toneColor);
+    }
+    tip.style.removeProperty('left');
+    tip.style.removeProperty('top');
+    fitWidth(tip);
+    place(tip, target, followsCursor(target) ? lastPoint : undefined);
+
+    markActive(target, true);
+    shown = true;
+    tip.classList.add('rt-visible');
+    if (watchTimer === null) watchTimer = window.setInterval(closeIfTargetGone, WATCH_MS);
+}

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type RadialTimelinePlugin from '../main';
 import type { Vault } from 'obsidian';
 import type { AIRunResult } from '../ai/types';
-import { buildPulseRunRequest, callAiProvider, extractEvidenceText } from './aiProvider';
+import { buildPulseRunRequest, callAiProvider, extractEvidenceText, PulseRunStoppedError } from './aiProvider';
 import { buildSceneAnalysisPrompt } from '../ai/prompts/sceneAnalysis';
 
 const { run } = vi.hoisted(() => ({ run: vi.fn() }));
@@ -53,6 +53,25 @@ describe('Pulse answer handling', () => {
     it('writes one log entry when the runtime throws', async () => {
         run.mockRejectedValue(new Error('network failed'));
         await expect(callAiProvider(plugin, vault, 'prompt', null, 'manuscript')).rejects.toThrow('network failed');
+        expect(vi.mocked(vault.create)).toHaveBeenCalledTimes(1);
+    });
+    it('reports a stopped run as stopped, with no error log', async () => {
+        run.mockRejectedValue(new Error('AI request cancelled: permission was withdrawn or the run was stopped.'));
+        await expect(callAiProvider(plugin, vault, 'prompt', null, 'manuscript', '1', undefined, undefined, () => true))
+            .rejects.toBeInstanceOf(PulseRunStoppedError);
+        expect(vi.mocked(vault.create)).not.toHaveBeenCalled();
+        expect(console.error).not.toHaveBeenCalled();
+    });
+    it('keeps a bad answer a failure when Stop comes after it', async () => {
+        run.mockResolvedValue(result({ content: 'invalid' }));
+        const error = await callAiProvider(plugin, vault, 'prompt', null, 'manuscript', '1', undefined, undefined, () => true).catch(e => e);
+        expect(error).not.toBeInstanceOf(PulseRunStoppedError);
+        expect(vi.mocked(vault.create)).toHaveBeenCalledTimes(1);
+    });
+    it('still logs a failure when the run was not stopped', async () => {
+        run.mockRejectedValue(new Error('network failed'));
+        await expect(callAiProvider(plugin, vault, 'prompt', null, 'manuscript', '1', undefined, undefined, () => false))
+            .rejects.toThrow('network failed');
         expect(vi.mocked(vault.create)).toHaveBeenCalledTimes(1);
     });
 });

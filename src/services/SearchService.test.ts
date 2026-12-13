@@ -138,3 +138,36 @@ describe('literal numeric dates do not interpret regular expressions', () => {
         expect(timelineSceneMatchesSearch(sceneWith({ when: new Date(2020, 1, 2) }), '2/2/2020', { settings: bareSettings })).toBe(true);
     });
 });
+
+describe('search uses the clocks a writer sees', () => {
+    const scene = sceneWith({
+        when: new Date(2085, 3, 1, 3),
+        clock: { local: new Date(2085, 2, 31, 21), moment: Date.UTC(2085, 3, 1, 2),
+            zone: { kind: 'earth', id: 'America/Chicago' }, away: true, source: 'place',
+            placeName: 'Minneapolis', home: { kind: 'earth', id: 'Europe/London' } }
+    });
+    const options = { settings: bareSettings, includeDates: true };
+    it('finds both dates across midnight in literal and concept inputs', () => {
+        for (const term of ['Minneapolis', 'London', 'Mar 31, 2085', 'Apr 1, 2085']) {
+            expect(timelineSceneMatchesSearch(scene, term, options)).toBe(true);
+            expect(buildTimelineSearchTextFields(scene, options).join(' ')).toContain(term);
+        }
+    });
+    it('never searches an internal date when the book has no home or the author wrote no time', () => {
+        for (const local of [
+            { ...scene, clock: { ...scene.clock!, home: { kind: 'floating' as const } } },
+            { ...scene, whenHasClock: false }
+        ]) {
+            expect(timelineSceneMatchesSearch(local, 'Mar 31', options)).toBe(true);
+            expect(timelineSceneMatchesSearch(local, 'Apr 1', options)).toBe(false);
+            expect(buildTimelineSearchTextFields(local, options).join(' ')).not.toContain('Apr 1');
+        }
+    });
+});
+
+it('keeps full enabled values, including the tail of long properties and falsy values', () => {
+    const settings = settingsWith({ hoverMetadataFields: ['Goal', 'Cost', 'Paid'].map(key => field(key)) });
+    const scene = sceneWith({ rawFrontmatter: { Goal: 'long '.repeat(180) + 'destination', Cost: 0, Paid: false } });
+    expect(timelineSceneMatchesSearch(scene, 'destination', { settings })).toBe(true);
+    expect(buildTimelineSearchTextFields(scene, { settings })).toEqual(expect.arrayContaining(['0', 'false']));
+});

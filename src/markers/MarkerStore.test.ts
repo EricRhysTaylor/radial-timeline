@@ -34,12 +34,15 @@ function fixture(initial: [string, string][] = [], storage = new Map<string, unk
         },
         workspace: { onLayoutReady: (load: () => void) => load() },
         loadLocalStorage: (key: string) => storage.get(key) ?? null,
-        saveLocalStorage: (key: string, value: unknown) => { if (value === null) storage.delete(key); else storage.set(key, value); },
+        saveLocalStorage: vi.fn((key: string, value: unknown) => {
+            if (value === null) storage.delete(key);
+            else storage.set(key, value);
+        }),
     } as unknown as App;
     const failedNotices = vi.fn();
     const store = new MarkerStore(app, failedNotices);
     store.onload();
-    return { create, files, store, handlers, fileFor, storage, failedNotices, process };
+    return { create, files, store, handlers, fileFor, storage, failedNotices, process, saveLocalStorage: vi.mocked(app.saveLocalStorage) };
 }
 
 describe('vault marker files', () => {
@@ -167,7 +170,7 @@ describe('linked sketch recovery', () => {
             return sceneId;
         };
         f.process.mockRejectedValueOnce(new Error('disk full'));
-        expect(await f.store.createLinkedSketch(marker, create)).toBe(false);
+        expect(await f.store.createLinkedSketch(marker, create)).toBe('retry');
         expect(f.store.pendingSketchLink(marker.id)).toBe(sceneId);
         await expect(f.store.createLinkedSketch(marker, create)).rejects.toThrow('changed on disk');
         expect(f.create).toHaveBeenCalledTimes(1);
@@ -190,12 +193,47 @@ describe('linked sketch recovery', () => {
             f.files.set(path, JSON.stringify({ ...marker, linkedSceneId: 'another_scene' }));
             return sceneId;
         };
-        expect(await f.store.createLinkedSketch(marker, create)).toBe(false);
+        expect(await f.store.createLinkedSketch(marker, create)).toBe('retry');
         await expect(f.store.retrySketchLink(marker, () => true)).rejects.toThrow('changed on disk');
         await f.store.keepSketchUnlinked(marker.id);
         expect(f.store.pendingSketchLink(marker.id)).toBeUndefined();
         expect(f.files.get(sketchPath)).toBe('Sketch');
         expect(JSON.parse(f.files.get(path)!).linkedSceneId).toBe('another_scene');
+    });
+
+    it('clears a persisted retry when the marker is already linked on startup', async () => {
+        const f = fixture([[path, JSON.stringify({ ...marker, linkedSceneId: sceneId })]], new Map([
+            ['radial-timeline-pending-sketch-links', { schemaVersion: 1, links: [[marker.id, sceneId]] }],
+        ]));
+        await vi.waitFor(() => expect(f.store.list()[0]?.linkedSceneId).toBe(sceneId));
+        expect(f.store.pendingSketchLink(marker.id)).toBeUndefined();
+        expect(f.storage.size).toBe(0);
+        expect(f.process).not.toHaveBeenCalled();
+    });
+
+    it('attaches the sketch even when local recovery storage is unavailable', async () => {
+        const f = fixture([[path, JSON.stringify(marker)]]);
+        vi.spyOn(console, 'warn').mockImplementationOnce(() => undefined).mockImplementationOnce(() => undefined);
+        f.saveLocalStorage.mockImplementation(() => { throw new Error('storage unavailable'); });
+
+        expect(await f.store.createLinkedSketch(marker, async () => sceneId)).toBe('linked');
+        expect(f.store.list()[0].linkedSceneId).toBe(sceneId);
+        expect(f.store.pendingSketchLink(marker.id)).toBeUndefined();
+        vi.mocked(console.warn).mockRestore();
+    });
+
+    it('keeps a retry in this session when neither local storage nor the link saves', async () => {
+        const f = fixture([[path, JSON.stringify(marker)]]);
+        vi.spyOn(console, 'warn').mockImplementationOnce(() => undefined);
+        f.saveLocalStorage.mockImplementationOnce(() => { throw new Error('storage unavailable'); });
+        f.process.mockRejectedValueOnce(new Error('disk full'));
+
+        expect(await f.store.createLinkedSketch(marker, async () => sceneId)).toBe('retry-this-session');
+        expect(f.store.pendingSketchLink(marker.id)).toBe(sceneId);
+        expect(f.storage.size).toBe(0);
+        await f.store.retrySketchLink(marker, () => true);
+        expect(f.store.list()[0].linkedSceneId).toBe(sceneId);
+        vi.mocked(console.warn).mockRestore();
     });
 
     it('can acknowledge a link that reached disk just before local recovery resumed', async () => {

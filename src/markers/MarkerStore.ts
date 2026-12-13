@@ -100,8 +100,10 @@ export class MarkerStore extends Component {
             this.errors.delete(path);
         } else {
             try {
-                this.records.set(path, readMarker(await this.app.vault.read(file), file.name));
+                const marker = readMarker(await this.app.vault.read(file), file.name);
+                this.records.set(path, marker);
                 this.errors.delete(path);
+                if (this.pendingSketchLinks.get(marker.id) === marker.linkedSceneId) this.clearSketchRetry(marker.id);
             } catch {
                 this.records.delete(path);
                 if (!this.errors.has(path)) new Notice(t('markers.invalidFile', { file: file.name }));
@@ -192,20 +194,20 @@ export class MarkerStore extends Component {
     }
 
     /** Create the file once. Keep its ID on this device if attaching it to the marker takes another try. */
-    createLinkedSketch(marker: ManuscriptMarker, createSketch: () => Promise<string>): Promise<boolean> {
+    createLinkedSketch(marker: ManuscriptMarker, createSketch: () => Promise<string>): Promise<'linked' | 'retry' | 'retry-this-session'> {
         return this.run(async () => {
             if (marker.linkedSceneId || this.pendingSketchLinks.has(marker.id)) throw new Error(t('markers.changed'));
             const file = this.getMarkerFile(marker.id);
             this.checkVersion(await this.app.vault.read(file), file, marker);
             const sceneId = await createSketch();
             this.pendingSketchLinks.set(marker.id, sceneId);
+            const persisted = this.savePendingSketchLinks();
             try {
-                this.savePendingSketchLinks();
                 await this.attachSketch(marker, sceneId);
-                return true;
+                return 'linked';
             } catch {
                 this.changed();
-                return false;
+                return persisted ? 'retry' : 'retry-this-session';
             }
         });
     }
@@ -220,7 +222,16 @@ export class MarkerStore extends Component {
     }
 
     keepSketchUnlinked(markerId: string): Promise<void> {
-        return this.run(async () => this.clearSketchRetry(markerId));
+        return this.run(async () => {
+            const sceneId = this.pendingSketchLinks.get(markerId);
+            if (!sceneId) return;
+            this.pendingSketchLinks.delete(markerId);
+            if (!this.savePendingSketchLinks()) {
+                this.pendingSketchLinks.set(markerId, sceneId);
+                throw new Error(t('markers.sketchRetryStorageFailed'));
+            }
+            this.changed();
+        });
     }
 
     private loadPendingSketchLinks(): void {
@@ -234,9 +245,15 @@ export class MarkerStore extends Component {
         }
     }
 
-    private savePendingSketchLinks(): void {
+    private savePendingSketchLinks(): boolean {
         const pending = this.pendingSketchLinks.size ? { schemaVersion: 1, links: [...this.pendingSketchLinks] } : null;
-        this.app.saveLocalStorage(PENDING_SKETCH_LINKS_STORAGE, pending);
+        try {
+            this.app.saveLocalStorage(PENDING_SKETCH_LINKS_STORAGE, pending);
+            return true;
+        } catch (error) {
+            console.warn('Could not save pending marker links on this device.', error);
+            return false;
+        }
     }
 
     private clearSketchRetry(markerId: string): void {

@@ -428,18 +428,18 @@ export class MarkersView extends ItemView {
 
     private draftFocus(): () => void {
         const workspace = this.app.workspace;
-        // Sidebar clicks make activeEditor null while the draft is still open in the main split.
-        const leaf = workspace.getActiveViewOfType(MarkdownView)?.leaf ?? workspace.getMostRecentLeaf(workspace.rootSplit);
+        // Sidebar clicks make activeEditor null while the draft is still open in the main split or a pop-out.
+        const leaf = workspace.getActiveViewOfType(MarkdownView)?.leaf ?? workspace.getMostRecentLeaf();
         if (!(leaf?.view instanceof MarkdownView) || leaf.view.getMode() !== 'source') return () => undefined;
         const { file, editor } = leaf.view;
         const view = findEditorView(this.plugin, editor);
-        if (!file || !view) return () => undefined;
+        if (!file || this.currentFile !== file || !view) return () => undefined;
         const { doc, selection } = view.state;
         const { scrollTop, scrollLeft } = view.scrollDOM;
         return () => view.dom.ownerDocument.defaultView?.requestAnimationFrame(() => {
             const active = workspace.getActiveViewOfType(ItemView)?.leaf;
             if (!view.dom.isConnected || !(leaf.view instanceof MarkdownView) || leaf.view.file !== file
-                || (active !== leaf && (active !== this.leaf || workspace.getMostRecentLeaf(workspace.rootSplit) !== leaf))
+                || (active !== leaf && (active !== this.leaf || workspace.getMostRecentLeaf() !== leaf))
                 || view.state.doc !== doc || !view.state.selection.eq(selection)
                 || view.dom.ownerDocument.activeElement?.closest('.modal-container, .menu')) return;
             workspace.setActiveLeaf(leaf, { focus: false });
@@ -451,8 +451,9 @@ export class MarkersView extends ItemView {
 
     private openCreateSketch(marker: ManuscriptMarker, returnFocus: () => void): void {
         const save = async (title: string) => {
-            const attached = await this.store.createLinkedSketch(marker, () => createMarkerSketch(this.plugin, marker, title));
-            if (!attached) new Notice(t('markers.sketchLinkFailed'));
+            const result = await this.store.createLinkedSketch(marker, () => createMarkerSketch(this.plugin, marker, title));
+            if (result === 'retry') new Notice(t('markers.sketchLinkFailed'));
+            if (result === 'retry-this-session') new Notice(t('markers.sketchLinkRetryThisSession'), 12000);
         };
         new MarkerNoteModal(this.app, '', save, t('markers.createSketchTitle'), {
             label: t('markers.sketchTitle'),

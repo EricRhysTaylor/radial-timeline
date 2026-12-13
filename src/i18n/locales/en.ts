@@ -2329,6 +2329,8 @@ export const en = {
         sketchTitleRequired: 'Enter a title for the sketch.',
         sketchLinkFailed: 'Sketch saved. Use Retry link on the marker to attach it.',
         sketchLinkPending: 'Sketch saved · link pending',
+        sketchLinkRetryThisSession: 'Sketch saved. Use Retry link before closing Obsidian to attach it.',
+        sketchRetryStorageFailed: 'The saved retry could not be cleared on this device.',
         retrySketchLink: 'Retry link',
         keepSketchUnlinked: 'Keep sketch unlinked',
         sketchUnavailable: 'The saved sketch is missing or its ID is ambiguous.',

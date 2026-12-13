@@ -23,7 +23,7 @@ export const en = {
         calendar: 'Set up your first planetary calendar',
         calendarSteps: 'Start with Mars or choose Set up calendar and select + to create your own.',
         calendarAction: 'Set up calendar',
-        mars: 'Use Mars template',
+        mars: 'Mars',
         pickProfile: 'Choose a profile above to convert dates.',
         noBeats: 'Choose a beat system for this book before generating beats.',
         manageBeats: 'Open Beat Manager',

@@ -71,8 +71,8 @@ class FirstBookSetupModal extends ErtModal {
         };
 
         const buttonRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
-        new ButtonComponent(buttonRow).setButtonText(t('ui.ensureFirstBookModal.createBook')).setCta().onClick(() => { void submit(); });
         new ButtonComponent(buttonRow).setButtonText(t('common.cancel')).onClick(() => this.close());
+        new ButtonComponent(buttonRow).setButtonText(t('ui.ensureFirstBookModal.createBook')).setCta().onClick(() => { void submit(); });
 
         inputEl.addEventListener('keydown', (evt: KeyboardEvent) => { // SAFE: direct addEventListener; Modal lifecycle manages cleanup
             if (evt.key === 'Enter') { evt.preventDefault(); void submit(); }

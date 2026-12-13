@@ -25,7 +25,7 @@ describe('writing session completion modal', () => {
         const noteSettingBlock = readRuleBlock(css, '.ert-ui .ert-writing-session-note.setting-item');
         const dateInputBlock = readRuleBlock(css, '.ert-ui input[type="date"].ert-writing-session-date-input');
 
-        expect(modalBlock).toContain('width: 680px');
+        expect(modalBlock).toContain('width: 780px');
         expect(sectionBlock).toContain('display: flex');
         expect(gridBlock).toContain('grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto');
         expect(gridBlock).toContain('align-items: start');

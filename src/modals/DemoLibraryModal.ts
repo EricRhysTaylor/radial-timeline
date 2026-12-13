@@ -1,5 +1,5 @@
 import { setAccessibleLabel } from '../utils/domTooltip';
-import { App, Notice, setIcon } from 'obsidian';
+import { App, ButtonComponent, Notice, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { ErtModal } from '../ui/ErtModal';
 import { BONUS_VAULTS, type BonusVaultDef } from '../settings/bonusVaults';
@@ -55,15 +55,15 @@ export class DemoLibraryModal extends ErtModal {
         card.createEl('h3', { text: demo.title });
         card.createEl('p', { cls: 'ert-modal-subtitle', text: `${demo.author} · ${demo.countLabel}` });
         card.createEl('p', { text: demo.description });
-        const button = card.createEl('button', {
-            cls: 'ert-btn ert-btn--standard-pro',
-            text: installed ? t('ui.demoLibraryModal.openDemo') : available ? t('ui.demoLibraryModal.addDemo') : t('ui.demoLibraryModal.comingSoon'),
-            attr: { type: 'button' }
-        });
-        button.disabled = !installed && !available;
+        const btnComp = new ButtonComponent(card)
+            .setButtonText(installed ? t('ui.demoLibraryModal.openDemo') : available ? t('ui.demoLibraryModal.addDemo') : t('ui.demoLibraryModal.comingSoon'))
+            .setCta()
+            .setDisabled(!installed && !available)
+            .onClick(() => { void this.addDemo(demo); });
+        const button = btnComp.buttonEl;
+        button.type = 'button';
         setAccessibleLabel(button, `${button.textContent}: ${demo.title}`);
         this.buttons.push(button);
-        button.addEventListener('click', () => { void this.addDemo(demo); });
         if (available && demo.archive) {
             const download = card.createEl('a', {
                 text: t('ui.demoLibraryModal.downloadZip', { size: (demo.archive.bytes / 1048576).toFixed(1) }),

@@ -79,16 +79,15 @@ class PurgeConfirmationModal extends Modal {
 
         const buttonRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
         new ButtonComponent(buttonRow)
+            .setButtonText(t('sceneAnalysis.maintenance.purge.buttonCancel'))
+            .onClick(() => this.close());
+        new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.maintenance.purge.buttonPurge'))
             .setDestructive()
             .onClick(() => {
                 this.close();
                 this.onConfirm();
             });
-
-        new ButtonComponent(buttonRow)
-            .setButtonText(t('sceneAnalysis.maintenance.purge.buttonCancel'))
-            .onClick(() => this.close());
     }
 }
 

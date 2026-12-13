@@ -203,15 +203,10 @@
   --ert-control-bg: var(--background-modifier-form-field);
   --ert-control-border: var(--background-modifier-border);
   --ert-control-color: var(--text-normal);
-  --ert-modal-bg: color-mix(in srgb, var(--background-primary) 68%, transparent);
-  --ert-modal-border: color-mix(in srgb, var(--background-modifier-border) 96%, transparent);
-  --ert-modal-blur: blur(24px) saturate(1.12);
-  --ert-modal-tint: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--ert-accent) 10%, transparent) 0%,
-    color-mix(in srgb, var(--background-primary) 4%, transparent) 55%,
-    transparent 82%
-  );
+  --ert-modal-bg: var(--background-primary);
+  --ert-modal-border: var(--background-modifier-border);
+  --ert-modal-blur: none;
+  --ert-modal-tint: transparent;
   --ert-input-width-xs: 6ch;
   --ert-input-width-2digit: 4.75ch;
   --ert-input-width-3digit: 5.75ch;
@@ -2572,32 +2567,34 @@
   font-size: var(--ert-control-font-size);
 }
 
-.ert-ui.ert-scope--settings .ert-typography-modal {
-  width: min(420px, 92vw);
+.ert-ui.ert-scope--modal.ert-typography-modal,
+.ert-ui.ert-scope--modal .ert-typography-modal {
+  width: min(440px, 92vw);
 }
 
-.ert-ui.ert-scope--settings .ert-typography-modal .ert-typography-modal__body {
+.ert-ui.ert-scope--modal .ert-typography-modal__body {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-md);
-  padding: var(--ert-gap-md) 0 0;
 }
 
-.ert-ui.ert-scope--settings .ert-typography-modal .ert-typography-modal__hint {
+.ert-ui.ert-scope--modal .ert-typography-modal__hint {
   margin: 0;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
 }
 
-.ert-ui.ert-scope--settings .ert-typography-modal .ert-typography-modal__input {
+.ert-ui.ert-scope--modal .ert-typography-modal__input {
   width: 100%;
 }
 
-.ert-ui.ert-scope--settings .ert-typography-modal .ert-typography-modal__actions {
+.ert-ui.ert-scope--modal .ert-typography-modal__actions {
   display: flex;
-  justify-content: flex-start;
+  justify-content: flex-end;
   gap: var(--ert-gap-sm);
-  margin-top: var(--ert-gap-md);
+  padding-top: var(--ert-gap-md);
+  border-top: 1px solid var(--background-modifier-border);
 }
 
 /* Settings row marked as "feature paused" — heavily muted so it reads as
@@ -2617,19 +2614,19 @@
 .ert-ui.ert-modal--social,
 .ert-ui .ert-modal--social {
   --ert-modal-tint: transparent;
-  --ert-modal-bg: color-mix(in srgb, var(--background-primary) 78%, transparent);
-  --ert-modal-border: color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
-  --ert-panel-bg: color-mix(in srgb, var(--background-primary) 86%, transparent);
-  --ert-panel-border: color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
+  --ert-modal-bg: var(--background-primary);
+  --ert-modal-border: var(--background-modifier-border);
+  --ert-panel-bg: var(--background-secondary);
+  --ert-panel-border: var(--background-modifier-border);
   --ert-panel-shadow: none;
 }
 
 .ert-ui.ert-modal--social .ert-panel--glass,
 .ert-ui .ert-modal--social .ert-panel--glass {
-  --ert-panel-bg: color-mix(in srgb, var(--background-primary) 78%, transparent);
-  --ert-panel-border: color-mix(in srgb, var(--background-modifier-border) 60%, transparent);
+  --ert-panel-bg: var(--background-secondary);
+  --ert-panel-border: var(--background-modifier-border);
   --ert-panel-shadow: none;
-  --ert-panel-backdrop: blur(12px);
+  --ert-panel-backdrop: none;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -4594,24 +4591,38 @@
 }
 
 /* -------------------------------------------------------------------------- */
-/* ERT modal chrome                                                           */
+/* ERT modal chrome — Instrument Panel single-frame shell                     */
 /* -------------------------------------------------------------------------- */
 
 .ert-ui.ert-modal-shell.modal,
 .ert-ui .ert-modal-shell.modal {
-  --ert-modal-bg: color-mix(in srgb, var(--background-primary) 50%, transparent);
-  --ert-modal-blur: blur(24px) saturate(1.12);
+  --ert-modal-bg: var(--background-primary);
+  --ert-modal-border: var(--background-modifier-border);
+  --ert-modal-blur: none;
   background: var(--ert-modal-bg);
   border: 1px solid var(--ert-modal-border);
-  border-radius: calc(var(--ert-panel-radius) + var(--ert-gap-sm));
-  box-shadow: none;
-  backdrop-filter: var(--ert-modal-blur);
-  -webkit-backdrop-filter: var(--ert-modal-blur);
-  padding: var(--ert-gap-sm);
+  border-radius: 10px;
+  box-shadow: var(--shadow-l);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
   /* Safety net: modals without an explicit size class must never span the viewport.
-     Ultrawide displays were yielding modals 3000+px wide. Modals that need more
-     room set their own width via --sm/--md/per-modal selectors, which override this. */
-  width: min(600px, 92vw);
+     Modals pick one of the four canonical size tiers (--sm/--md/--lg/--xl). */
+  width: min(580px, 92vw);
+}
+
+.ert-ui.ert-modal-shell.modal > .modal-title:empty {
+  display: none;
+}
+
+.ert-ui.ert-modal-shell.modal > .modal-close-button {
+  top: var(--ert-pad-cozy);
+  right: var(--ert-pad-sm);
+  z-index: 3;
 }
 
 .ert-ui.ert-scope--modal,
@@ -4623,131 +4634,79 @@
   --ert-badgePill-shadow: none;
 }
 
+/* Four canonical Instrument Panel modal size tiers */
 .ert-ui.ert-modal-shell--sm.modal,
 .ert-ui .ert-modal-shell--sm.modal {
-  width: 400px;
+  width: 440px;
   max-width: 92vw;
+  max-height: 85vh;
 }
 
 .ert-ui.ert-modal-shell--md.modal,
 .ert-ui .ert-modal-shell--md.modal {
-  width: 500px;
+  width: 580px;
   max-width: 92vw;
+  max-height: 88vh;
 }
 
-/* Per-modal sizes. Each modal adds its own class to modalEl; the size lives
-   here instead of in inline styles. */
-.ert-ui.ert-modal--ensure-first-book.modal {
-  width: 460px;
-  max-width: 92vw;
+.ert-ui.ert-modal-shell--lg.modal,
+.ert-ui .ert-modal-shell--lg.modal {
+  width: 780px;
+  max-width: 94vw;
+  max-height: 90vh;
 }
 
-.ert-ui.ert-modal--system-edit.modal {
-  width: 480px;
-  max-width: 92vw;
-}
-
-.ert-ui.ert-modal--scene-analysis-confirm.modal,
-.ert-ui.ert-modal--book-details.modal {
-  width: 520px;
-  max-width: 92vw;
-}
-
-/* The release terms read as an agreement: a wider measure than a confirm. */
-.ert-ui.ert-modal--scene-release-consent.modal {
-  width: 680px;
-  max-width: 92vw;
-}
-
-.ert-ui.ert-modal--gossamer-normalize-confirm.modal {
-  width: 540px;
-  max-width: 90vw;
-  max-height: 92vh;
-}
-
-.ert-ui.ert-modal--starter-publishing-setup.modal {
-  width: 560px;
-  max-width: 92vw;
-}
-
-.ert-ui.ert-modal--apr-palette.modal,
-.ert-ui.ert-modal--subplot-deletion-confirm.modal {
-  width: 600px;
-  max-width: 92vw;
-}
-
-.ert-ui.ert-modal--create-beats-templates.modal {
-  width: 620px;
-  max-width: 92vw;
-}
-
-.ert-ui.ert-modal--ai-context.modal {
-  width: 660px;
-  max-width: 92vw;
-  max-height: 92vh;
-}
-
-.ert-ui.ert-modal--gossamer-purge-confirm.modal {
-  width: 680px;
-  max-width: 92vw;
-  max-height: 92vh;
-}
-
-.ert-ui.ert-modal--social.modal,
-.ert-ui.ert-modal--planetary-time.modal {
-  width: 720px;
-  max-width: 92vw;
-}
-
-.ert-ui.ert-modal--scene-analysis-processing.modal,
-.ert-ui.ert-modal--subplot-picker.modal {
-  width: 720px;
-  max-width: 92vw;
-  max-height: 92vh;
-}
-
-.ert-ui.ert-modal--export-delivery-review.modal,
-.ert-ui.ert-modal--recent-exports.modal,
-.ert-ui.ert-modal--manuscript-options.modal {
-  width: 800px;
-  max-width: 92vw;
-  max-height: 92vh;
-}
-
-.ert-ui.ert-modal--gossamer-processing.modal {
-  width: 800px;
-  max-width: 90vw;
-  max-height: 92vh;
-}
-
-.ert-ui.ert-modal--scene-analysis-purge-confirm.modal {
-  width: 820px;
-  max-width: 92vw;
-  max-height: 92vh;
-}
-
-.ert-ui.ert-modal--book-designer.modal {
-  width: 860px;
+.ert-ui.ert-modal-shell--xl.modal,
+.ert-ui .ert-modal-shell--xl.modal {
+  width: 960px;
   max-width: 96vw;
   max-height: 92vh;
 }
 
-.ert-ui.ert-modal--gossamer-score.modal {
-  width: 980px;
-  max-width: 98vw;
-  max-height: 92vh;
+/* Per-modal width mappings aligned to the 4 Instrument Panel tiers */
+.ert-ui.ert-modal--ensure-first-book.modal,
+.ert-ui.ert-modal--system-edit.modal {
+  width: 440px;
+  max-width: 92vw;
 }
 
+.ert-ui.ert-modal--scene-analysis-confirm.modal,
+.ert-ui.ert-modal--book-details.modal,
+.ert-ui.ert-modal--gossamer-normalize-confirm.modal,
+.ert-ui.ert-modal--starter-publishing-setup.modal,
+.ert-ui.ert-modal--apr-palette.modal,
+.ert-ui.ert-modal--create-beats-templates.modal {
+  width: 580px;
+  max-width: 92vw;
+  max-height: 88vh;
+}
+
+.ert-ui.ert-modal--scene-release-consent.modal,
+.ert-ui.ert-modal--ai-context.modal,
+.ert-ui.ert-modal--gossamer-purge-confirm.modal,
+.ert-ui.ert-modal--social.modal,
+.ert-ui.ert-modal--planetary-time.modal,
+.ert-ui.ert-modal--scene-analysis-processing.modal,
+.ert-ui.ert-modal--subplot-picker.modal,
+.ert-ui.ert-modal--export-delivery-review.modal,
+.ert-ui.ert-modal--recent-exports.modal,
+.ert-ui.ert-modal--gossamer-processing.modal,
+.ert-ui.ert-modal--scene-analysis-purge-confirm.modal,
 .ert-ui.ert-modal--import-template.modal,
-.ert-ui .ert-modal--import-template.modal {
-  width: 640px;
-  max-width: 94vw;
-}
-
+.ert-ui .ert-modal--import-template.modal,
 .ert-ui.ert-modal--writing-session.modal,
 .ert-ui .ert-modal--writing-session.modal {
-  width: 680px;
+  width: 780px;
   max-width: 94vw;
+  max-height: 90vh;
+}
+
+.ert-ui.ert-modal--manuscript-options.modal,
+.ert-ui.ert-modal--book-designer.modal,
+.ert-ui.ert-modal--gossamer-score.modal {
+  width: 960px;
+  max-width: 96vw;
+  max-height: 92vh;
 }
 
 .ert-ui .ert-writing-session-form {
@@ -4975,30 +4934,141 @@
 
 .ert-ui .ert-modal-container {
   position: relative;
-  isolation: isolate;
-  padding:
-    calc(var(--ert-pad-xl) + var(--ert-gap-2xs))
-    calc(var(--ert-pad-3xl) + var(--ert-pad-cozy))
-    calc(var(--ert-pad-lg) + var(--ert-gap-2xs));
-  border-radius: calc(var(--ert-panel-radius) + var(--ert-gap-sm));
-  background: var(--ert-panel-bg);
-  border: 1px solid var(--ert-panel-border);
-  box-shadow: var(--ert-panel-shadow);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--ert-pad-lg) var(--ert-pad-xl);
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
-.ert-ui .ert-modal-container::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--ert-modal-tint, transparent);
-  pointer-events: none;
-  z-index: 0;
+/* Zoned Instrument Panel container: fixed title bar, scrolling body, pinned footer */
+.ert-ui .ert-modal-container.ert-modal-container--zoned {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
 }
 
-.ert-ui .ert-modal-container>* {
-  position: relative;
-  z-index: 1;
+.ert-ui.ert-scope--modal .ert-modal-container--zoned > .ert-modal-header {
+  flex: 0 0 auto;
+  margin-bottom: 0;
+  padding: var(--ert-pad-sm) calc(var(--ert-pad-xl) + 28px) var(--ert-pad-sm) var(--ert-pad-xl);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui .ert-modal-container--zoned > .ert-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--ert-pad-lg) var(--ert-pad-xl);
+}
+
+.ert-ui .ert-modal-container--zoned > .ert-modal-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ert-gap-md);
+  flex-wrap: wrap;
+  padding: var(--ert-pad-sm) var(--ert-pad-xl);
+  border-top: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+
+.ert-ui .ert-modal-footer__lead {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.ert-ui .ert-modal-footer__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ert-gap-sm);
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.ert-ui .ert-modal-header__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ert-gap-md);
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.ert-ui .ert-modal-header__left,
+.ert-ui .ert-modal-header__right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  min-width: 0;
+}
+
+.ert-ui .ert-modal-context {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ert-ui .ert-modal-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ert-gap-xs);
+  padding: var(--ert-gap-2xs) var(--ert-pad-xs);
+  border-radius: 5px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  font-family: var(--font-monospace);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ert-ui .ert-modal-tag__icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ert-ui .ert-modal-tag__icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.ert-ui .ert-modal-tag--pro {
+  border-color: var(--ert-pro-accent-border);
+  background: color-mix(in srgb, var(--ert-pro-accent-color) 10%, var(--background-secondary));
+  color: var(--ert-pro-accent-color);
+}
+
+.ert-ui .ert-modal-tag--warn {
+  border-color: var(--ert-alert-warning-border);
+  background: var(--ert-alert-warning-bg);
+  color: var(--ert-alert-warning-color);
+}
+
+.ert-ui .ert-modal-tag--ok {
+  border-color: var(--ert-alert-success-border);
+  background: var(--ert-alert-success-bg);
+  color: var(--ert-alert-success-color);
 }
 
 .ert-ui.ert-scope--modal .ert-panel--glass,
@@ -5026,8 +5096,8 @@
 
 .ert-ui .ert-modal-shell input[type="date"],
 .ert-ui .ert-modal-shell input[type="time"] {
-  background-color: rgba(0, 0, 0, 0.25);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: var(--background-modifier-form-field);
+  border: 1px solid var(--background-modifier-border);
   color: var(--text-normal);
   font-family: var(--font-interface);
   font-size: var(--font-ui-medium);
@@ -5042,23 +5112,27 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--ert-gap-xs);
-  margin-bottom: var(--ert-gap-xl);
+  padding-right: 28px;
+  padding-bottom: var(--ert-gap-md);
+  border-bottom: 1px solid var(--background-modifier-border);
+  margin-bottom: var(--ert-gap-md);
 }
 
 .ert-ui .ert-modal-badge {
   display: inline-flex;
   align-items: center;
   gap: var(--ert-gap-tight);
-  padding: var(--ert-pad-tight) var(--ert-pad-sm);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  padding: var(--ert-gap-2xs) var(--ert-pad-xs);
+  border-radius: 5px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  font-family: var(--font-monospace);
   font-size: 0.7rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
 
 /* Community-sharing pill: goes social-yellow when the session will post to the
@@ -5082,10 +5156,9 @@
   align-items: center;
   justify-content: center;
   margin-left: 4px;
-  margin-top: -2px; /* optical centering inside taller modal-badge box */
   color: var(--text-muted);
   cursor: pointer;
-  transition: color 0.2s ease;
+  transition: color 0.15s ease;
 }
 
 .ert-ui .ert-modal-badge__wikiLink:hover {
@@ -5098,27 +5171,24 @@
 }
 
 .ert-ui .ert-modal-title {
-  font-size: 1.8rem;
-  font-weight: 700;
-  background: linear-gradient(to right,
-      var(--text-normal),
-      color-mix(in srgb, var(--text-normal) 70%, var(--text-faint) 30%));
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  letter-spacing: -0.01em;
+  font-size: 1.2rem;
+  font-weight: 650;
+  color: var(--text-normal);
+  background: none;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
   margin: 0;
 }
 
 .ert-ui .ert-modal-subtitle {
-  font-size: 0.95rem;
-  color: color-mix(in srgb, var(--text-normal) 70%, transparent);
-  line-height: 1.4;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  line-height: 1.45;
 }
 
 .ert-ui .ert-modal-subtitle--quiet {
-  opacity: 0.7;
-  margin-top: 8px;
+  opacity: 0.78;
+  margin-top: var(--ert-gap-xs);
 }
 
 .ert-ui .ert-manuscript-modal-description {
@@ -5155,7 +5225,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--ert-gap-sm);
-  margin-top: 8px;
+  margin-top: var(--ert-gap-xs);
 }
 
 .ert-ui .ert-modal-meta-item {
@@ -5163,10 +5233,10 @@
   align-items: center;
   gap: var(--ert-gap-xs);
   padding: var(--ert-gap-xs) var(--ert-gap-md);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 0.75rem;
+  border-radius: 6px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-smaller);
   font-weight: 500;
   color: var(--text-muted);
   transition: background var(--ert-transition), border-color var(--ert-transition), color var(--ert-transition);
@@ -5174,24 +5244,25 @@
 }
 
 .ert-ui .ert-modal-meta-item:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.2);
+  background: var(--background-modifier-hover);
+  border-color: var(--background-modifier-border-hover);
   color: var(--text-normal);
 }
 
 .ert-ui .ert-modal-actions {
   display: flex;
+  align-items: center;
   gap: var(--ert-gap-sm);
   justify-content: flex-end;
-  margin-top: 20px;
+  flex-wrap: wrap;
+  padding-top: var(--ert-gap-md);
+  border-top: 1px solid var(--background-modifier-border);
+  margin-top: auto;
 }
 
 .ert-ui.ert-scope--modal .ert-modal-header {
-  /* Breathing room between the header block (badges + title + subtitle) and
-     whatever form / preview / content follows. Previously 0; that led every
-     modal to crowd its description right against the next form field. */
-  margin-bottom: var(--ert-gap-lg);
-  gap: var(--ert-gap-sm);
+  margin-bottom: var(--ert-gap-md);
+  gap: var(--ert-gap-xs);
 }
 
 .ert-ui.ert-scope--modal .ert-modal-badge {
@@ -5203,7 +5274,7 @@
 }
 
 .ert-ui.ert-scope--modal .ert-modal-actions {
-  margin-top: 0;
+  margin-top: auto;
 }
 
 .ert-ui.ert-scope--modal button:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch):not(.ert-modal-choice) {
@@ -5222,38 +5293,38 @@
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-modal-container {
-  padding: var(--ert-pad-xl) var(--ert-pad-2xl) calc(var(--ert-pad-lg) + var(--ert-gap-2xs));
+  padding: var(--ert-pad-lg) var(--ert-pad-xl);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-steps {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--ert-gap-cozy);
+  gap: var(--ert-gap-xs);
+  padding: var(--ert-gap-xs);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-control-radius);
+  background: var(--background-secondary);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-step {
-  --ert-import-step-accent: color-mix(in srgb, var(--text-faint) 70%, var(--text-normal) 30%);
+  --ert-import-step-accent: var(--text-faint);
   position: relative;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   min-width: 0;
-  min-height: 96px;
-  padding: var(--ert-pad-md) var(--ert-pad-roomy);
-  border-radius: 18px;
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 72%, transparent);
-  background:
-    radial-gradient(circle at 18% 18%, color-mix(in srgb, var(--ert-import-step-accent) 20%, transparent), transparent 58%),
-    linear-gradient(180deg, color-mix(in srgb, var(--background-secondary) 28%, transparent), color-mix(in srgb, var(--background-primary) 24%, transparent));
-  color: color-mix(in srgb, var(--text-muted) 88%, var(--text-normal) 12%);
+  min-height: 32px;
+  padding: var(--ert-gap-xs) var(--ert-pad-sm);
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
   overflow: hidden;
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-step.is-active {
-  border-color: color-mix(in srgb, var(--background-modifier-border) 84%, transparent);
-  background:
-    radial-gradient(circle at 18% 18%, color-mix(in srgb, var(--ert-import-step-accent) 20%, transparent), transparent 58%),
-    linear-gradient(180deg, color-mix(in srgb, var(--background-secondary) 30%, transparent), color-mix(in srgb, var(--background-primary) 22%, transparent));
-  color: color-mix(in srgb, var(--text-normal) 92%, var(--text-muted) 8%);
+  border-color: var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-normal);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-step.is-ready {
@@ -5261,31 +5332,20 @@
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-step.is-active.is-ready {
-  border-color: color-mix(in srgb, var(--text-success) 38%, var(--background-modifier-border));
-  background:
-    radial-gradient(circle at 18% 18%, color-mix(in srgb, var(--text-success) 26%, transparent), transparent 58%),
-    linear-gradient(180deg, color-mix(in srgb, var(--background-secondary) 34%, transparent), color-mix(in srgb, var(--background-primary) 20%, transparent));
-  color: color-mix(in srgb, var(--text-normal) 94%, var(--text-success) 6%);
+  border-color: var(--ert-alert-success-border);
+  background: var(--ert-alert-success-bg);
+  color: var(--text-normal);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-step.is-complete {
   --ert-import-step-accent: var(--text-success);
-  border-color: color-mix(in srgb, var(--text-success) 24%, var(--background-modifier-border));
-  background:
-    radial-gradient(circle at 18% 18%, color-mix(in srgb, var(--text-success) 14%, transparent), transparent 58%),
-    linear-gradient(180deg, color-mix(in srgb, var(--background-secondary) 30%, transparent), color-mix(in srgb, var(--background-primary) 22%, transparent));
-  color: color-mix(in srgb, var(--text-normal) 96%, var(--text-success) 4%);
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-success);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-step-bg {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  width: 74px;
-  height: 74px;
-  color: color-mix(in srgb, var(--ert-import-step-accent) 90%, transparent);
-  opacity: 0.1;
-  pointer-events: none;
+  display: none;
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-step-bg svg {
@@ -5303,15 +5363,16 @@
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-step-label {
   min-width: 0;
-  font-size: 1.08rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  letter-spacing: 0.04em;
   color: inherit;
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-panel {
-  gap: var(--ert-gap-loose);
-  min-height: 420px;
+  gap: var(--ert-gap-md);
+  min-height: 280px;
   justify-content: flex-start;
 }
 
@@ -5323,55 +5384,47 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--ert-gap-md);
+  gap: var(--ert-gap-sm);
   width: 100%;
-  min-height: 264px;
-  padding: var(--ert-pad-xl) var(--ert-pad-xl) calc(var(--ert-pad-lg) + var(--ert-gap-2xs));
-  border-radius: 24px;
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 84%, transparent);
-  background:
-    radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--text-faint) 12%, transparent), transparent 56%),
-    linear-gradient(180deg, color-mix(in srgb, var(--background-secondary) 30%, transparent), color-mix(in srgb, var(--background-primary) 22%, transparent));
+  min-height: 196px;
+  padding: var(--ert-pad-lg);
+  border-radius: var(--ert-panel-radius);
+  border: 1px dashed var(--background-modifier-border);
+  background: var(--background-secondary);
   text-align: center;
-  color: color-mix(in srgb, var(--text-normal) 92%, var(--text-muted) 8%);
+  color: var(--text-normal);
   box-shadow: none;
   cursor: pointer;
   overflow: hidden;
-  transition: color 160ms ease, border-color 160ms ease, background 160ms ease, transform 160ms ease;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker.is-selected {
-  border-color: color-mix(in srgb, var(--text-success) 46%, var(--background-modifier-border));
-  background:
-    radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--text-success) 24%, transparent), transparent 56%),
-    linear-gradient(180deg, color-mix(in srgb, var(--background-secondary) 34%, transparent), color-mix(in srgb, var(--background-primary) 20%, transparent));
-  color: color-mix(in srgb, var(--text-normal) 94%, var(--text-success) 6%);
+  border-style: solid;
+  border-color: var(--ert-alert-success-border);
+  background: var(--ert-alert-success-bg);
+  color: var(--text-normal);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker:not(:disabled):hover,
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker:not(:disabled):focus-visible {
-  border-color: color-mix(in srgb, var(--text-success) 30%, var(--background-modifier-border));
-  background:
-    radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--text-success) 16%, transparent), transparent 58%),
-    linear-gradient(180deg, color-mix(in srgb, var(--background-secondary) 34%, transparent), color-mix(in srgb, var(--background-primary) 20%, transparent));
-  color: color-mix(in srgb, var(--text-normal) 90%, var(--text-success) 10%);
+  border-color: var(--interactive-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 6%, var(--background-secondary));
+  color: var(--text-normal);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker.is-selected:not(:disabled):hover,
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker.is-selected:not(:disabled):focus-visible {
-  border-color: color-mix(in srgb, var(--text-success) 56%, var(--background-modifier-border));
-  background:
-    radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--text-success) 28%, transparent), transparent 58%),
-    linear-gradient(180deg, color-mix(in srgb, var(--background-secondary) 38%, transparent), color-mix(in srgb, var(--background-primary) 18%, transparent));
-  color: color-mix(in srgb, var(--text-normal) 88%, var(--text-success) 12%);
+  border-color: var(--text-success);
+  background: var(--ert-alert-success-bg);
+  color: var(--text-normal);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker.is-dragover {
-  border-color: color-mix(in srgb, var(--text-success) 60%, var(--background-modifier-border));
-  background:
-    radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--text-success) 28%, transparent), transparent 58%),
-    linear-gradient(180deg, color-mix(in srgb, var(--background-secondary) 38%, transparent), color-mix(in srgb, var(--background-primary) 18%, transparent));
-  color: color-mix(in srgb, var(--text-normal) 88%, var(--text-success) 12%);
+  border-style: solid;
+  border-color: var(--interactive-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
+  color: var(--text-normal);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker-visual {
@@ -5384,39 +5437,38 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 132px;
-  height: 132px;
-  border-radius: 30px;
-  background: color-mix(in srgb, var(--background-primary) 44%, transparent);
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
-  color: color-mix(in srgb, var(--text-muted) 72%, var(--text-normal));
+  width: 56px;
+  height: 56px;
+  border-radius: var(--ert-panel-radius);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker.is-selected .ert-import-template-picker-icon {
-  border: 1px solid color-mix(in srgb, var(--text-success) 34%, var(--background-modifier-border));
-  color: color-mix(in srgb, var(--text-success) 82%, var(--text-normal));
+  border: 1px solid var(--ert-alert-success-border);
+  color: var(--text-success);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker-icon svg {
-  width: 72px;
-  height: 72px;
-  stroke-width: 1.7;
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.8;
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker-title {
-  font-size: 2rem;
-  font-weight: 800;
-  line-height: 1.05;
+  font-size: 1.05rem;
+  font-weight: 650;
+  line-height: 1.25;
   color: var(--text-normal);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   word-break: break-word;
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker-desc {
-  font-size: 0.98rem;
-  font-weight: 700;
-  color: color-mix(in srgb, var(--text-muted) 76%, var(--text-normal));
-  letter-spacing: 0.02em;
+  font-size: var(--font-ui-small);
+  font-weight: 400;
+  color: var(--text-muted);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker.is-selected .ert-import-template-picker-desc {
@@ -5458,12 +5510,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 72px;
-  height: 72px;
-  border-radius: 18px;
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 78%, transparent);
-  background: color-mix(in srgb, var(--background-secondary) 30%, transparent);
-  color: color-mix(in srgb, var(--interactive-accent) 70%, var(--text-normal));
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--interactive-accent);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-stepHero--ready .ert-import-template-stepHero-icon,
@@ -5474,8 +5526,8 @@
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-stepHero-icon svg {
-  width: 34px;
-  height: 34px;
+  width: 24px;
+  height: 24px;
   stroke-width: 1.8;
 }
 
@@ -5555,25 +5607,23 @@
   justify-content: center;
 }
 
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-nextBtn {
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--background-secondary) 26%, transparent), color-mix(in srgb, var(--background-primary) 18%, transparent));
-  border-color: color-mix(in srgb, var(--background-modifier-border) 88%, transparent);
+.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-nextBtn:not(.mod-cta) {
+  background: var(--interactive-normal);
+  border-color: var(--background-modifier-border);
   color: var(--text-normal);
 }
 
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-nextBtn.is-ready {
-  background:
-    radial-gradient(circle at 24% 24%, color-mix(in srgb, var(--text-success) 18%, transparent), transparent 54%),
-    linear-gradient(180deg, color-mix(in srgb, var(--background-secondary) 34%, transparent), color-mix(in srgb, var(--background-primary) 18%, transparent));
-  border-color: color-mix(in srgb, var(--text-success) 40%, var(--background-modifier-border));
-  color: color-mix(in srgb, var(--text-normal) 96%, var(--text-success) 4%);
+.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-nextBtn.is-ready:not(.mod-cta) {
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
 }
 
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-nextBtn.is-ready:not(:disabled):hover,
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-nextBtn.is-ready:not(:disabled):focus-visible {
-  border-color: color-mix(in srgb, var(--text-success) 54%, var(--background-modifier-border));
-  color: color-mix(in srgb, var(--text-normal) 88%, var(--text-success) 12%);
+.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-nextBtn.is-ready:not(.mod-cta):not(:disabled):hover,
+.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-nextBtn.is-ready:not(.mod-cta):not(:disabled):focus-visible {
+  background: var(--interactive-accent-hover);
+  border-color: var(--interactive-accent-hover);
+  color: var(--text-on-accent);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-advanced {
@@ -5768,69 +5818,128 @@
   --ert-pill-shadow: none;
 }
 
-.ert-ui.ert-scope--modal.ert-modal--note-creator.modal,
-.ert-ui.ert-scope--modal .ert-modal--note-creator.modal {
-  width: min(760px, 92vw);
-}
-
-.ert-ui.ert-scope--modal.ert-modal--note-creator .ert-modal-container {
-  padding:
-    calc(var(--ert-pad-md) + var(--ert-gap-xs))
-    calc(var(--ert-pad-md) + var(--ert-gap-sm))
-    var(--ert-pad-md);
-}
-
-.ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-panel {
+.ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-groups {
+  display: flex;
+  flex-direction: column;
   gap: var(--ert-gap-md);
-  min-height: 320px;
-  /* Darker interior provides the contrast; no drop shadow needed */
-  --ert-panel-bg: color-mix(in srgb, var(--background-secondary) 92%, var(--background-primary) 8%);
-  --ert-panel-border: color-mix(in srgb, var(--background-modifier-border) 65%, transparent);
-  box-shadow: none;
+  max-height: 58vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-sm);
+}
+
+.ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-group-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ert-gap-sm);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-group-title {
+  font-family: var(--font-monospace);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-group-desc {
+  font-size: 0.78rem;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: var(--ert-gap-md);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ert-gap-sm);
 }
 
 .ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-option {
-  min-height: calc(var(--ert-control-height) + (var(--ert-gap-md) * 3));
+  min-height: 0;
+  padding: 10px 12px;
+  text-align: left;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-option.is-active {
+  border-color: var(--interactive-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
 }
 
 .ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-option__body {
   display: flex;
   flex-direction: column;
-  gap: var(--ert-gap-xs);
+  gap: 3px;
   min-width: 0;
   width: 100%;
   white-space: normal;
 }
 
+.ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-option__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-option__title {
-  font-size: 1rem;
+  font-size: 0.92rem;
   font-weight: 600;
   color: var(--text-normal);
   white-space: normal;
 }
 
+.ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  font-family: var(--font-monospace);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
 .ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-option__desc {
-  font-size: 0.82rem;
-  line-height: 1.4;
+  font-size: 0.78rem;
+  line-height: 1.35;
   color: var(--text-muted);
   white-space: normal;
 }
 
-.ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-option__meta {
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--text-normal) 58%, transparent);
+.ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
 }
 
-@media (max-width: 720px) {
+.ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-hint {
+  margin-right: auto;
+  font-family: var(--font-monospace);
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+@media (max-width: 640px) {
   .ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-grid {
     grid-template-columns: 1fr;
   }
@@ -6367,12 +6476,12 @@
 
 .ert-ui.ert-scope--modal .ert-search-input {
   width: 100%;
-  padding: var(--ert-gap-md) var(--ert-pad-loose);
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(0, 0, 0, 0.25);
+  padding: var(--ert-gap-sm) var(--ert-pad-sm);
+  border-radius: var(--ert-control-radius);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-modifier-form-field);
   color: var(--text-normal);
-  font-size: 1rem;
+  font-size: var(--font-ui-medium);
 }
 
 .ert-ui.ert-scope--modal .ert-search-input::placeholder {
@@ -6381,13 +6490,13 @@
 
 .ert-ui.ert-scope--modal .ert-search-input:focus {
   outline: none;
-  border-color: rgba(255, 255, 255, 0.25);
-  background: rgba(0, 0, 0, 0.35);
+  border-color: var(--background-modifier-border-focus);
+  background: var(--background-modifier-form-field);
 }
 
 .ert-ui.ert-scope--modal .ert-search-input.ert-input-error {
   border-color: var(--text-error);
-  background: rgba(255, 0, 0, 0.08);
+  background: var(--ert-alert-critical-bg);
 }
 
 .ert-ui .ert-prompt-header {
@@ -9505,34 +9614,11 @@
   white-space: nowrap;
 }
 
-/* Standard Pro Button (Subtle Tint - like Dropdowns) */
-.ert-ui.ert-scope--settings .ert-btn--standard-pro,
-.ert-ui.ert-scope--modal .ert-btn--standard-pro {
-  background: rgba(255, 255, 255, 0.05);
-  /* Dark tint */
-  color: var(--text-normal);
-  border: 1px solid var(--ert-pro-accent-border);
-  /* Pro accent tint */
-  box-shadow: none;
-}
-
-.ert-ui.ert-scope--settings .ert-btn--standard-pro:hover:not(:disabled),
-.ert-ui.ert-scope--modal .ert-btn--standard-pro:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--ert-pro-accent-border-strong);
-}
-
-.ert-ui.ert-scope--settings .ert-btn--standard-pro:active:not(:disabled),
-.ert-ui.ert-scope--modal .ert-btn--standard-pro:active:not(:disabled) {
-  background: rgba(255, 255, 255, 0.03);
-  transform: translateY(0);
-}
-
 .ert-ui.ert-scope--settings .ert-btn--destructive,
 .ert-ui.ert-scope--modal .ert-btn--destructive {
   color: var(--text-error);
   background: color-mix(in srgb, var(--text-error) 10%, var(--background-secondary));
-  border-color: color-mix(in srgb, var(--text-error) 35%, var(--background-modifier-border));
+  border: 1px solid color-mix(in srgb, var(--text-error) 35%, var(--background-modifier-border));
 }
 
 .ert-ui.ert-scope--settings .ert-btn--destructive:hover:not(:disabled),

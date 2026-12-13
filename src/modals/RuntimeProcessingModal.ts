@@ -303,15 +303,15 @@ export class RuntimeProcessingModal extends ErtModal {
         settingsBtn.buttonEl.addClass('ert-modal-settings-btn');
 
         new ButtonComponent(buttonRow)
+            .setButtonText(t('sceneAnalysis.runtimeModal.buttons.cancel'))
+            .onClick(() => this.close());
+
+        new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.runtimeModal.buttons.estimate'))
             .setCta()
             .onClick(async () => {
                 await this.startProcessing();
             });
-
-        new ButtonComponent(buttonRow)
-            .setButtonText(t('sceneAnalysis.runtimeModal.buttons.cancel'))
-            .onClick(() => this.close());
 
         // Initial visibility and count
         this.updateScopeVisibility();

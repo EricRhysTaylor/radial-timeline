@@ -403,12 +403,12 @@ export function renderRuntimeSection({ plugin, containerEl }: SectionParams): vo
 
                     const buttonRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
                     new ButtonComponent(buttonRow)
+                        .setButtonText(t('settings.runtime.profile.cancelButton'))
+                        .onClick(() => modal.close());
+                    new ButtonComponent(buttonRow)
                         .setButtonText(t('settings.runtime.profile.okButton'))
                         .setCta()
                         .onClick(() => submit());
-                    new ButtonComponent(buttonRow)
-                        .setButtonText(t('settings.runtime.profile.cancelButton'))
-                        .onClick(() => modal.close());
 
                     modal.open();
                 });

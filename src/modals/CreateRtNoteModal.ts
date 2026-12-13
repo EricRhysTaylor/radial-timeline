@@ -1,7 +1,8 @@
 import { App, ButtonComponent, Modal } from 'obsidian';
 import { scheduleFocusAfterPaint } from '../utils/domFocus';
 import { scheduleClassAfterPaint } from '../utils/domClassEffects';
-import { t, tCount } from '../i18n';
+import { setAccessibleLabel } from '../utils/domTooltip';
+import { t } from '../i18n';
 
 export type RtNoteFamilyId = 'scene' | 'manuscript-matter' | 'story-world';
 export type RtNoteSubtypeId =
@@ -66,21 +67,16 @@ const getRtNoteFamilies = (): RtNoteFamilyOption[] => [
     },
 ];
 
-const findFamily = (familyId: RtNoteFamilyId | null): RtNoteFamilyOption | null => {
-    if (!familyId) return null;
-    return getRtNoteFamilies().find((family) => family.id === familyId) ?? null;
-};
-
+/**
+ * Single-step grouped command sheet for creating any Radial Timeline note type.
+ * Displays all note types grouped by family with live search and 1–9 quick keys.
+ */
 export class CreateRtNoteModal extends Modal {
-    private selectedFamilyId: RtNoteFamilyId | null = null;
-    private headerSubtitleEl: HTMLDivElement | null = null;
-    private headerMetaEl: HTMLDivElement | null = null;
-    private panelDescEl: HTMLDivElement | null = null;
-    private gridEl: HTMLDivElement | null = null;
-    private actionsEl: HTMLDivElement | null = null;
-    private backButton: ButtonComponent | null = null;
-    private familyButtonEls = new Map<RtNoteFamilyId, HTMLButtonElement>();
-    private subtypeButtonEls = new Map<RtNoteSubtypeId, HTMLButtonElement>();
+    private searchInputEl: HTMLInputElement | null = null;
+    private groupsEl: HTMLDivElement | null = null;
+    private visibleIds: RtNoteSubtypeId[] = [];
+    private activeIndex = 0;
+    private itemButtons: HTMLButtonElement[] = [];
 
     constructor(app: App, private readonly onSelectSubtype: (subtypeId: RtNoteSubtypeId) => Promise<void> | void) {
         super(app);
@@ -89,132 +85,167 @@ export class CreateRtNoteModal extends Modal {
     onOpen(): void {
         const { contentEl, modalEl, titleEl } = this;
         titleEl?.setText('');
+        contentEl.empty();
 
         if (modalEl) {
-            modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--md', 'ert-modal--note-creator');
+            modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--lg', 'ert-modal--note-creator');
             modalEl.classList.remove('is-ui-settled');
             scheduleClassAfterPaint(modalEl, 'is-ui-settled');
         }
 
         contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-note-creator-modal');
+
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.createRtNoteModal.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.createRtNoteModal.title') });
-        this.headerSubtitleEl = header.createDiv({ cls: 'ert-modal-subtitle' });
-        this.headerMetaEl = header.createDiv({ cls: 'ert-modal-meta' });
+        header.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.createRtNoteModal.subtitleSheet') });
 
-        const panel = contentEl.createDiv({ cls: 'ert-panel ert-panel--glass ert-note-creator-panel ert-stack' });
-        this.panelDescEl = panel.createDiv({ cls: 'ert-section-desc' });
-        this.gridEl = panel.createDiv({ cls: 'ert-note-creator-grid' });
+        const searchWrap = contentEl.createDiv({ cls: 'ert-search-input-container' });
+        this.searchInputEl = searchWrap.createEl('input', {
+            type: 'text',
+            cls: 'ert-search-input',
+            attr: { placeholder: t('ui.createRtNoteModal.searchPlaceholder') }
+        });
+        setAccessibleLabel(this.searchInputEl, t('ui.createRtNoteModal.searchPlaceholder'));
+        this.searchInputEl.addEventListener('input', () => {
+            this.activeIndex = 0;
+            this.renderGroups();
+        });
+        contentEl.addEventListener('keydown', (evt: KeyboardEvent) => {
+            this.handleKeydown(evt);
+        });
 
-        this.actionsEl = contentEl.createDiv({ cls: 'ert-modal-actions' });
-        // Back sits immediately left of Cancel — both right-aligned via justify-content
-        this.backButton = new ButtonComponent(this.actionsEl)
-            .setButtonText(t('ui.createRtNoteModal.backButton'))
-            .onClick(() => {
-                this.selectedFamilyId = null;
-                this.render();
-            });
-        new ButtonComponent(this.actionsEl)
+        this.groupsEl = contentEl.createDiv({ cls: 'ert-note-creator-groups' });
+
+        const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
+        actions.createSpan({
+            cls: 'ert-note-creator-hint',
+            text: t('ui.createRtNoteModal.shortcutHint')
+        });
+        new ButtonComponent(actions)
             .setButtonText(t('common.cancel'))
             .onClick(() => this.close());
-        this.render();
+
+        this.renderGroups();
+        scheduleFocusAfterPaint(this.searchInputEl);
     }
 
     onClose(): void {
         this.contentEl.empty();
-        this.selectedFamilyId = null;
-        this.headerSubtitleEl = null;
-        this.headerMetaEl = null;
-        this.panelDescEl = null;
-        this.gridEl = null;
-        this.actionsEl = null;
-        this.backButton = null;
-        this.familyButtonEls.clear();
-        this.subtypeButtonEls.clear();
+        this.searchInputEl = null;
+        this.groupsEl = null;
+        this.visibleIds = [];
+        this.itemButtons = [];
+        this.activeIndex = 0;
     }
 
-    private render(): void {
-        const activeFamily = findFamily(this.selectedFamilyId);
-        if (!this.headerSubtitleEl || !this.headerMetaEl || !this.panelDescEl || !this.gridEl || !this.actionsEl) return;
+    private handleKeydown(evt: KeyboardEvent): void {
+        if (evt.isComposing) return;
+        if (evt.key === 'ArrowDown') {
+            if (this.visibleIds.length === 0) return;
+            evt.preventDefault();
+            this.activeIndex = (this.activeIndex + 1) % this.visibleIds.length;
+            this.syncActiveButton();
+            return;
+        }
+        if (evt.key === 'ArrowUp') {
+            if (this.visibleIds.length === 0) return;
+            evt.preventDefault();
+            this.activeIndex = (this.activeIndex - 1 + this.visibleIds.length) % this.visibleIds.length;
+            this.syncActiveButton();
+            return;
+        }
+        if (evt.key === 'Enter' && evt.target === this.searchInputEl) {
+            const target = this.visibleIds[this.activeIndex];
+            if (!target) return;
+            evt.preventDefault();
+            void this.handleSubtypeSelection(target);
+            return;
+        }
+        // Single-key 1–9 selection when the filter box is empty
+        if (!evt.metaKey && !evt.ctrlKey && !evt.altKey && (this.searchInputEl?.value ?? '').trim() === '') {
+            if (/^[1-9]$/.test(evt.key)) {
+                const idx = Number(evt.key) - 1;
+                const target = this.visibleIds[idx];
+                if (target) {
+                    evt.preventDefault();
+                    void this.handleSubtypeSelection(target);
+                }
+            }
+        }
+    }
 
-        this.headerSubtitleEl.setText(
-            activeFamily
-                ? t('ui.createRtNoteModal.subtitleSubtype')
-                : t('ui.createRtNoteModal.subtitleFamily')
-        );
-        this.headerMetaEl.empty();
-        if (activeFamily) {
-            this.headerMetaEl.createSpan({ cls: 'ert-modal-meta-item', text: t('ui.createRtNoteModal.stepTwoOfTwo') });
-            this.headerMetaEl.createSpan({ cls: 'ert-modal-meta-item', text: activeFamily.title });
+    private syncActiveButton(): void {
+        this.itemButtons.forEach((btn, idx) => {
+            btn.classList.toggle('is-active', idx === this.activeIndex);
+        });
+        this.itemButtons[this.activeIndex]?.scrollIntoView({ block: 'nearest' });
+    }
+
+    private renderGroups(): void {
+        if (!this.groupsEl) return;
+        this.groupsEl.empty();
+        this.visibleIds = [];
+        this.itemButtons = [];
+
+        const query = (this.searchInputEl?.value ?? '').trim().toLowerCase();
+        const families = getRtNoteFamilies();
+        let shortcutNum = 1;
+
+        for (const family of families) {
+            const matches = query
+                ? family.subtypes.filter((sub) =>
+                    sub.title.toLowerCase().includes(query)
+                    || sub.description.toLowerCase().includes(query)
+                    || family.title.toLowerCase().includes(query)
+                )
+                : family.subtypes;
+            if (matches.length === 0) continue;
+
+            const section = this.groupsEl.createDiv({ cls: 'ert-note-creator-group' });
+            const groupHeader = section.createDiv({ cls: 'ert-note-creator-group-header' });
+            groupHeader.createSpan({ cls: 'ert-note-creator-group-title', text: family.title });
+            groupHeader.createSpan({ cls: 'ert-note-creator-group-desc', text: family.description });
+
+            const grid = section.createDiv({ cls: 'ert-note-creator-grid' });
+            for (const subtype of matches) {
+                const idx = this.visibleIds.length;
+                this.visibleIds.push(subtype.id);
+                const keyBadge = shortcutNum <= 9 ? String(shortcutNum++) : null;
+
+                const button = grid.createEl('button', {
+                    cls: `ert-modal-choice ert-note-creator-option${idx === this.activeIndex ? ' is-active' : ''}`,
+                    attr: { type: 'button' }
+                });
+                const body = button.createDiv({ cls: 'ert-note-creator-option__body' });
+                const titleRow = body.createDiv({ cls: 'ert-note-creator-option__head' });
+                titleRow.createSpan({ cls: 'ert-note-creator-option__title', text: subtype.title });
+                if (keyBadge && !query) {
+                    titleRow.createEl('kbd', { cls: 'ert-note-creator-kbd', text: keyBadge });
+                }
+                body.createDiv({ cls: 'ert-note-creator-option__desc', text: subtype.description });
+
+                button.addEventListener('click', () => {
+                    void this.handleSubtypeSelection(subtype.id);
+                });
+                button.addEventListener('mouseenter', () => {
+                    this.activeIndex = idx;
+                    this.syncActiveButton();
+                });
+                this.itemButtons.push(button);
+            }
         }
 
-        this.panelDescEl.setText(
-            activeFamily ? activeFamily.description : t('ui.createRtNoteModal.familyPanelDesc')
-        );
-        const grid = this.gridEl;
-        const nextButtons = activeFamily
-            ? activeFamily.subtypes.map((subtype) => this.getSubtypeButton(subtype))
-            : getRtNoteFamilies().map((family) => this.getFamilyButton(family));
-        grid.replaceChildren(...nextButtons);
-
-        if (this.backButton?.buttonEl) {
-            this.backButton.buttonEl.toggleClass('is-hidden', !activeFamily);
-        }
-
-        const firstOption = grid.querySelector<HTMLButtonElement>('.ert-note-creator-option');
-        if (firstOption) {
-            scheduleFocusAfterPaint(firstOption);
+        if (this.visibleIds.length === 0) {
+            this.groupsEl.createDiv({
+                cls: 'ert-note-creator-empty',
+                text: t('ui.createRtNoteModal.noMatches')
+            });
         }
     }
 
     private async handleSubtypeSelection(subtypeId: RtNoteSubtypeId): Promise<void> {
         this.close();
         await this.onSelectSubtype(subtypeId);
-    }
-
-    private getFamilyButton(family: RtNoteFamilyOption): HTMLButtonElement {
-        const existing = this.familyButtonEls.get(family.id);
-        if (existing) return existing;
-
-        const { button, optionBody } = this.createOptionButton(family.title, family.description);
-        optionBody.createDiv({
-            cls: 'ert-note-creator-option__meta',
-            text: tCount('noteType', family.subtypes.length),
-        });
-        button.addEventListener('click', () => {
-            this.selectedFamilyId = family.id;
-            this.render();
-        });
-        this.familyButtonEls.set(family.id, button);
-        return button;
-    }
-
-    private getSubtypeButton(subtype: RtNoteSubtypeOption): HTMLButtonElement {
-        const existing = this.subtypeButtonEls.get(subtype.id);
-        if (existing) return existing;
-
-        const { button } = this.createOptionButton(subtype.title, subtype.description);
-        button.addEventListener('click', () => {
-            void this.handleSubtypeSelection(subtype.id);
-        });
-        this.subtypeButtonEls.set(subtype.id, button);
-        return button;
-    }
-
-    private createOptionButton(title: string, description: string): { button: HTMLButtonElement; optionBody: HTMLDivElement } {
-        const button = this.contentEl.ownerDocument.win.createEl('button');
-        button.className = 'ert-modal-choice ert-note-creator-option';
-        button.type = 'button';
-        const optionBody = button.createDiv({ cls: 'ert-note-creator-option__body' });
-        optionBody.createDiv({
-            cls: 'ert-note-creator-option__title',
-            text: title,
-        });
-        optionBody.createDiv({
-            cls: 'ert-note-creator-option__desc',
-            text: description,
-        });
-        return { button, optionBody };
     }
 }

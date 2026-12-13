@@ -801,7 +801,7 @@ export const en = {
         header: {
             badge: '{{scenes}} • {{dated}} dated',
             noAiPill: 'No AI',
-            title: 'Date Scaffold',
+            title: 'Date scaffold',
             subtitleFill: 'Fills in a `When` date for {{undated}}, spaced by the pattern you pick. Each new date continues from the dated scene before it. Dated scenes keep their dates.',
             subtitleAllDated: 'Every scene has a `When` date, so there is nothing to fill. You can move a date below, and turn on Ripple to move the scenes after it too.',
             subtitleUnreadable: '{{scenes}} have a `When` this tool can’t read as a date, such as "Spring 1811". They keep it, marked "Can’t read". To replace one, set a date on its row.',
@@ -842,8 +842,8 @@ export const en = {
             historyItem: '{{stamp}} · {{prev}} → {{next}}',
         },
         footer: {
-            snapshotNote: 'Apply saves a snapshot of each `When` date it changes. Restore Last Snapshot puts them back.',
-            restoreButton: 'Restore Last Snapshot',
+            snapshotNote: 'Apply saves a snapshot of each `When` date it changes. Restore last snapshot puts them back.',
+            restoreButton: 'Restore last snapshot',
             restoreTooltip: 'Put dates back to how they were before an Apply. The latest snapshot is from {{label}}.',
             restoreEmptyTooltip: 'No snapshot yet. Apply saves one each time it changes dates, here or in Date Audit.',
             cancelButton: 'Cancel',
@@ -875,7 +875,7 @@ export const en = {
         },
     },
     timelineAuditModal: {
-        header: { aiPill: 'AI optional', title: 'Date Audit' },
+        header: { aiPill: 'AI optional', title: 'Date audit' },
         loading: { title: 'Checking dates…' },
         empty: {
             noResults: 'The dates could not be checked.',
@@ -930,7 +930,7 @@ export const en = {
         evidenceSource: { summary: 'From the summary', synopsis: 'From the synopsis', body: 'From the text', ai: 'Quoted by AI' },
         timelineRole: { mainline: 'main story', flashback: 'flashback', flashForward: 'flash-forward', parallel: 'parallel action', unclear: 'unclear' },
         actions: {
-            snapshotNote: 'Apply saves a snapshot of each `When` date it changes. Restore it from Date Scaffold.',
+            snapshotNote: 'Apply saves a snapshot of each `When` date it changes. Restore it from Date scaffold.',
             reRunAudit: 'Check again',
             close: 'Close',
             applyAccepted: 'Apply accepted dates',
@@ -1085,6 +1085,8 @@ export const en = {
     },
     common: {
         cancel: 'Cancel',
+        close: 'Close',
+        done: 'Done',
         save: 'Save',
         more: 'More',
         /**
@@ -1682,7 +1684,7 @@ export const en = {
             reset: 'Reset',
             demoProject: 'Demo Project',
             deleteLayout: 'Delete layout',
-            createBook: 'Create Book',
+            createBook: 'Create book',
             save: 'Save',
             delete: 'Delete',
             cancel: 'Cancel',
@@ -1813,7 +1815,7 @@ export const en = {
             manuscriptInfoHeading: 'Manuscript Information',
             repeatReading: '{{signal}} was already scored on this unchanged manuscript at {{time}}. Scoring again adds another reading to the run history; it does not replace the earlier one.',
             keyMissing: '⚠️ {{provider}} saved key not configured. Please set your key in Settings → AI.',
-            beginButton: 'Begin Analysis',
+            beginButton: 'Begin analysis',
             cancelButton: 'Cancel',
             assemblingManuscript: 'Assembling manuscript...',
             statusHeading: 'Status',
@@ -2139,7 +2141,7 @@ export const en = {
             },
             buttons: {
                 settingsTooltip: 'Open runtime settings',
-                estimate: 'Estimate Runtimes',
+                estimate: 'Estimate runtimes',
                 cancel: 'Cancel',
                 abort: 'Abort',
                 close: 'Close',
@@ -4026,10 +4028,14 @@ export const en = {
             placeTitle: 'Place',
             placeDesc: 'Setting profile: description, layout, role in story, history.',
             badge: 'Create',
-            title: 'Create RT note',
+            title: 'Create Radial Timeline note',
             backButton: 'Back',
             subtitleSubtype: 'Choose the exact note type you want to create.',
             subtitleFamily: 'Select a note family first, then choose the specific note type.',
+            subtitleSheet: 'Pick a note type or filter by name. Press 1–9 for quick selection.',
+            searchPlaceholder: 'Filter note types…',
+            noMatches: 'No note types match your filter.',
+            shortcutHint: 'Press 1–9 to pick, or type to filter',
             stepTwoOfTwo: 'Step 2 of 2',
             familyPanelDesc: 'These groups match the main note categories used across Radial Timeline.',
         },
@@ -5415,7 +5421,7 @@ export const en = {
         manageSubplotsModal: {
             badge: 'Configuration',
             subtitle: 'Rename or remove subplots across the timeline. Orphaned scenes will be moved to Main Plot.',
-            activeSubplots: 'Active Subplots · {{count}}',
+            activeSubplots: 'Active subplots · {{count}}',
             renameTooltip: 'Rename',
             mainPlotCannotDelete: 'Main Plot cannot be deleted',
             mainPlotMeta: 'Main plot · ring 1 · {{scenes}}',

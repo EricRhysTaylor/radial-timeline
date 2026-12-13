@@ -1041,16 +1041,16 @@ export function renderInquirySection(params: SectionParams): void {
 
                 const footer = contentEl.createDiv({ cls: 'ert-modal-actions' });
                 new ButtonComponent(footer)
+                    .setButtonText(t('settings.inquiry.modal.cancel'))
+                    .onClick(() => {
+                        finish(false);
+                        confirmModal.close();
+                    });
+                new ButtonComponent(footer)
                     .setButtonText(confirmText)
                     .setCta()
                     .onClick(() => {
                         finish(true);
-                        confirmModal.close();
-                    });
-                new ButtonComponent(footer)
-                    .setButtonText(t('settings.inquiry.modal.cancel'))
-                    .onClick(() => {
-                        finish(false);
                         confirmModal.close();
                     });
 

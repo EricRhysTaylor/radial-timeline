@@ -7,11 +7,12 @@
 
 /* Flat/section card variant */
 .ert-glass-card.ert-sub-card {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-control-radius);
   box-shadow: none;
-  padding: 18px 20px;
-  margin-top: 12px;
+  padding: var(--ert-pad-sm) var(--ert-pad-md);
+  margin-top: var(--ert-gap-sm);
 }
 
 .ert-sub-card {
@@ -192,16 +193,16 @@
 }
 
 .ert-manuscript-pill.is-active {
-  background: linear-gradient(120deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.08));
-  border-color: rgba(255, 255, 255, 0.3);
+  background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-secondary));
+  border-color: var(--interactive-accent);
   box-shadow: none;
 }
 
 /* Pro-styled pills (magenta accent) */
 
 .ert-manuscript-pill.ert-manuscript-pill-pro.is-active {
-  background: linear-gradient(120deg, rgba(217, 70, 239, 0.22), rgba(217, 70, 239, 0.12));
-  border-color: rgba(217, 70, 239, 0.55);
+  background: color-mix(in srgb, var(--ert-pro-accent-color) 16%, var(--background-secondary));
+  border-color: var(--ert-pro-accent-border-strong);
   box-shadow: none;
 }
 
@@ -209,14 +210,14 @@
 .ert-manuscript-pill.ert-manuscript-pill-pro.is-disabled {
   opacity: 0.45;
   cursor: not-allowed;
-  border-color: rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--background-modifier-border);
+  background: var(--background-secondary);
 }
 
 .ert-manuscript-pill.ert-manuscript-pill-pro.is-disabled:hover {
   transform: none;
-  border-color: rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--background-modifier-border);
+  background: var(--background-secondary);
 }
 
 /* Standard disabled pills */
@@ -233,17 +234,17 @@
 
 /* Warning state for data-ert-toggle buttons (e.g. beats already exist) */
 [data-ert-toggle].is-warn {
-  opacity: 0.45;
+  opacity: 0.72;
   cursor: not-allowed;
-  border-color: rgba(220, 60, 60, 0.4);
-  background: rgba(220, 60, 60, 0.08);
-  color: rgba(220, 100, 100, 0.85);
+  border-color: color-mix(in srgb, var(--text-error) 45%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--text-error) 10%, var(--background-secondary));
+  color: var(--text-error);
 }
 
 [data-ert-toggle].is-warn:hover {
   transform: none;
-  border-color: rgba(220, 60, 60, 0.4);
-  background: rgba(220, 60, 60, 0.08);
+  border-color: color-mix(in srgb, var(--text-error) 45%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--text-error) 10%, var(--background-secondary));
 }
 
 /* Pro dropdown options (for Core users - shows magenta hint) */
@@ -899,8 +900,8 @@
   margin-top: 2px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
 }
 
 .ert-manuscript-range-shell {
@@ -917,9 +918,9 @@
 
 .ert-manuscript-range-card {
   padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border-radius: var(--ert-control-radius);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -931,9 +932,9 @@
 }
 
 .ert-manuscript-range-card-active {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.06));
-  border-color: rgba(255, 255, 255, 0.2);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
+  border-color: var(--interactive-accent);
+  box-shadow: none;
 }
 
 .ert-manuscript-range-label {
@@ -954,9 +955,9 @@
 
 .ert-manuscript-scene-chip {
   padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  background: rgba(255, 255, 255, 0.04);
+  border-radius: var(--ert-control-radius);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -993,8 +994,8 @@
   position: relative;
   height: 12px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.16));
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
 }
 
 .ert-manuscript-range-track.is-disabled {
@@ -1052,14 +1053,14 @@
 .ert-manage-subplots-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
 }
 
 .ert-manage-subplots-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px 18px;
+  gap: 10px;
+  padding: 12px 14px;
   margin-top: 0;
   flex: 1 1 auto;
   min-height: 0;
@@ -1069,12 +1070,18 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  font-family: var(--font-monospace);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 .ert-manage-subplots-scroll {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 8px;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -1082,26 +1089,94 @@
 }
 
 .ert-manage-subplots-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-control-radius);
+  background: var(--background-secondary);
+}
+
+.ert-manage-subplots-row.is-editing {
+  border-color: var(--interactive-accent);
+  background: var(--background-primary);
+}
+
+.ert-manage-subplots-row.is-confirming-delete {
+  border-color: color-mix(in srgb, var(--text-error) 55%, var(--background-modifier-border));
+  background: var(--background-primary);
+}
+
+.ert-manage-subplots-row-main {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.02);
-  margin-bottom: 4px;
+}
+
+.ert-manage-subplots-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  margin-inline-end: 8px;
+  background: var(--ert-subplot-dot-color, var(--interactive-accent));
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
+}
+
+.ert-manage-subplots-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ert-manage-subplots-inline-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ert-manage-subplots-inline-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ert-manage-subplots-inline-note,
+.ert-manage-subplots-inline-meta {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.ert-manage-subplots-inline-warning {
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  color: var(--text-error);
+  line-height: 1.4;
+}
+
+.ert-manage-subplots-inline-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .ert-manage-subplots-info {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .ert-manage-subplots-name {
   display: flex;
   align-items: center;
-  font-size: 1em;
+  font-size: 0.96em;
+  font-weight: 600;
   color: var(--text-normal);
 }
 
@@ -1179,16 +1254,16 @@
   display: flex;
   gap: 14px;
   padding: var(--ert-pad-sm) var(--ert-pad-md);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--ert-control-radius);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
   cursor: pointer;
   align-items: start;
 }
 
 .ert-pulse-mode-option:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.15);
+  background: var(--background-modifier-hover);
+  border-color: var(--background-modifier-border-hover);
 }
 
 .ert-scene-analysis-modal .ert-pulse-mode-option:has(input:checked) {
@@ -2035,10 +2110,10 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 16px 18px;
-  background: transparent;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 14px 16px;
+  background: var(--background-primary);
+  border-radius: var(--ert-control-radius);
+  border: 1px solid var(--background-modifier-border);
   box-sizing: border-box;
 }
 
@@ -2074,8 +2149,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   justify-content: center;
   gap: 4px;
   padding: 0 16px;
-  border-left: 1px solid rgba(255, 255, 255, 0.1);
-  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 1px solid var(--background-modifier-border);
+  border-right: 1px solid var(--background-modifier-border);
 }
 
 .ert-gossamer-beat-purpose {
@@ -2111,9 +2186,9 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   gap: 8px;
   min-width: 0;
   padding: 10px 12px;
-  border: 1px dashed color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
-  border-radius: 8px;
-  background-color: color-mix(in srgb, var(--background-secondary) 40%, transparent);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-control-radius);
+  background-color: var(--background-secondary);
 }
 
 .ert-gossamer-footer__group--maintenance {
@@ -2121,10 +2196,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-gossamer-footer__group--ai {
-  flex: 0 1 360px;
-  max-width: 360px;
-  border-style: solid;
-  border-color: color-mix(in srgb, var(--interactive-accent) 45%, var(--background-modifier-border));
+  flex: 1 1 320px;
+  border-left: 2px solid var(--interactive-accent);
 }
 
 /* Button rows inside footer groups — .ert-row has no flex/gap outside the
@@ -2181,7 +2254,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   align-items: center;
   justify-content: flex-end;
   margin-left: auto;
-  padding-top: 18px; /* align visually with buttons inside bordered groups */
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
 }
 
 /* Reactive paste feedback — 1.5s flash then reset. */
@@ -2283,11 +2357,11 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   padding: 10px 12px;
   font-size: 12px;
   font-weight: 500;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--ert-control-radius);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
   min-height: 52px;
   box-sizing: border-box;
 }
@@ -2301,10 +2375,10 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-gossamer-score-item-container:hover {
-  background-color: rgba(255, 255, 255, 0.08);
+  background-color: var(--background-modifier-hover);
   border-color: var(--interactive-accent);
-  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.35);
-  transform: translateY(-2px);
+  box-shadow: none;
+  transform: none;
 }
 
 /* Icon column - left side */
@@ -2312,19 +2386,20 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  color: var(--text-muted);
-  transition: color 0.2s ease, transform 0.2s ease;
+  width: 22px;
+  height: 22px;
+  color: var(--text-faint);
+  opacity: 0.45;
+  transition: color 0.15s ease, opacity 0.15s ease;
   flex-shrink: 0;
   flex-grow: 0;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.4);
+  background: transparent;
 }
 
 .ert-gossamer-score-item-container:hover .ert-gossamer-icon-column {
   color: var(--text-error);
-  transform: scale(1.05);
+  opacity: 1;
 }
 
 /* Text column - right side - DEPRECATED in favor of header/body split, but keeping for legacy if needed */
@@ -2374,14 +2449,16 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   flex-shrink: 0;
   min-height: 38px;
   padding: 4px 8px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background-color: rgba(0, 0, 0, 0.4);
+  border-radius: var(--ert-control-radius);
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-modifier-form-field);
   color: var(--text-normal);
-  font-size: 28px;
+  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 24px;
   font-weight: 600;
   text-align: right;
-  box-shadow: inset 0 6px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: none;
 }
 
 .ert-gossamer-score-input.ert-input-error {

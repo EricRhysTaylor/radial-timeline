@@ -2422,18 +2422,18 @@ export function renderBeatPropertiesSection(params: {
                     const actionsRow = contentEl.createDiv({ cls: ['ert-modal-actions', 'ert-inline-actions'] });
 
                     new ButtonComponent(actionsRow)
+                        .setButtonText(t('settings.beats.resetModal.cancelText'))
+                        .onClick(() => {
+                            modal.close();
+                            resolve(false);
+                        });
+
+                    new ButtonComponent(actionsRow)
                         .setButtonText(t('settings.beats.resetModal.resetText'))
                         .setDestructive()
                         .onClick(() => {
                             modal.close();
                             resolve(true);
-                        });
-
-                    new ButtonComponent(actionsRow)
-                        .setButtonText(t('settings.beats.resetModal.cancelText'))
-                        .onClick(() => {
-                            modal.close();
-                            resolve(false);
                         });
 
                     modal.open();
@@ -2668,6 +2668,10 @@ export function renderBeatPropertiesSection(params: {
             const confirmInput = confirmEl.createEl('input', { type: 'text', attr: { placeholder: 'DELETE' } });
 
             const footer = modal.contentEl.createDiv({ cls: 'ert-modal-actions' });
+            new ButtonComponent(footer).setButtonText(t('settings.beats.deleteModal.cancelText')).onClick(() => {
+                resolve(false);
+                modal.close();
+            });
             const actionBtn = new ButtonComponent(footer)
                 .setButtonText(actionLabel)
                 .setDestructive()
@@ -2684,10 +2688,6 @@ export function renderBeatPropertiesSection(params: {
             confirmInput.addEventListener('input', () => {
                 actionBtn.setDisabled(confirmInput.value.trim() !== 'DELETE');
                 confirmInput.classList.remove('ert-input-error');
-            });
-            new ButtonComponent(footer).setButtonText(t('settings.beats.deleteModal.cancelText')).onClick(() => {
-                resolve(false);
-                modal.close();
             });
             modal.onClose = () => resolve(false);
             modal.open();
@@ -2980,6 +2980,7 @@ export function renderBeatPropertiesSection(params: {
                 });
                 nameInput.value = defaultName;
                 const actionsDiv = contentEl.createDiv({ cls: ['ert-modal-actions', 'ert-inline-actions'] });
+                new ButtonComponent(actionsDiv).setButtonText(t('settings.beats.saveModal.cancelText')).onClick(() => { modal.close(); resolve(null); });
                 new ButtonComponent(actionsDiv).setButtonText(t('settings.beats.saveModal.saveText')).setCta().onClick(() => {
                     const name = normalizeBeatSetNameInput(nameInput.value, '');
                     if (!name || !hasBeatReadableText(name)) {
@@ -2989,7 +2990,6 @@ export function renderBeatPropertiesSection(params: {
                     modal.close();
                     resolve(name);
                 });
-                new ButtonComponent(actionsDiv).setButtonText(t('settings.beats.saveModal.cancelText')).onClick(() => { modal.close(); resolve(null); });
                 nameInput.addEventListener('keydown', (e) => {
                     if (e.key === 'Enter') {
                         e.preventDefault();

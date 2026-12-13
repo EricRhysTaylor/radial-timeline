@@ -256,25 +256,8 @@ class SubplotPickerModal extends Modal {
         this.updateStats(this.selectedSubplot);
 
         const buttonRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
-        new ButtonComponent(buttonRow)
-            .setButtonText(t('sceneAnalysis.service.subplotPicker.processFlagged'))
-            .setCta()
-            .onClick(async () => {
-                this.close();
-                await this.service.processBySubplotName(this.selectedSubplot);
-            });
-
-        new ButtonComponent(buttonRow)
-            .setButtonText(t('sceneAnalysis.service.subplotPicker.processEntire'))
-            .setCta()
-            .onClick(async () => {
-                this.close();
-                await this.service.processEntireSubplot(this.selectedSubplot);
-            });
-
-        new ButtonComponent(buttonRow)
+        const purgeBtn = new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.service.subplotPicker.purgeAll'))
-            .setDestructive()
             .onClick(async () => {
                 try {
                     this.close();
@@ -283,10 +266,26 @@ class SubplotPickerModal extends Modal {
                     new Notice(t('sceneAnalysis.service.errorPrefix', { error: error instanceof Error ? error.message : String(error) }));
                 }
             });
+        purgeBtn.buttonEl.addClass('ert-modal-settings-btn', 'ert-btn--destructive');
 
         new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.service.subplotPicker.cancel'))
             .onClick(() => this.close());
+
+        new ButtonComponent(buttonRow)
+            .setButtonText(t('sceneAnalysis.service.subplotPicker.processEntire'))
+            .onClick(async () => {
+                this.close();
+                await this.service.processEntireSubplot(this.selectedSubplot);
+            });
+
+        new ButtonComponent(buttonRow)
+            .setButtonText(t('sceneAnalysis.service.subplotPicker.processFlagged'))
+            .setCta()
+            .onClick(async () => {
+                this.close();
+                await this.service.processBySubplotName(this.selectedSubplot);
+            });
     }
 
     private createHeroStat(container: HTMLElement, label: string): HTMLElement {
@@ -302,8 +301,6 @@ class SubplotPickerModal extends Modal {
             throw new Error(t('sceneAnalysis.service.subplotPicker.unknownSelection', { name: subplotName }));
         }
         this.statsEl.empty();
-        const summaryLine = t('sceneAnalysis.service.subplotPicker.stats', { flagged: stats.flagged, processable: stats.processable, total: stats.total });
-        this.statsEl.createDiv({ cls: 'ert-subplot-picker-stats-line', text: summaryLine });
 
         const isLocalLlm = this.service.isLocalLlmMode();
         const infoText = isLocalLlm

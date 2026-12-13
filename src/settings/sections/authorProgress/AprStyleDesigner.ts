@@ -251,11 +251,15 @@ export function renderAprStyleDesigner(parent: HTMLElement, { app, plugin, profi
 
         const openCustomModal = (): void => {
             const modal = new Modal(app);
-            modal.modalEl.addClass('ert-typography-modal');
-            modal.titleEl.setText(t('settings.authorProgress.styling.customFontModal.title'));
+            modal.titleEl.setText('');
+            modal.modalEl.addClass('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--sm', 'ert-typography-modal');
+            modal.contentEl.addClass('ert-modal-container', 'ert-stack');
             modal.onClose = () => {
                 updateOptions(currentFont);
             };
+
+            const header = modal.contentEl.createDiv({ cls: 'ert-modal-header' });
+            header.createDiv({ text: t('settings.authorProgress.styling.customFontModal.title'), cls: 'ert-modal-title' });
 
             const body = modal.contentEl.createDiv({ cls: 'ert-typography-modal__body' });
             body.createEl('p', { text: t('settings.authorProgress.styling.customFontModal.hint'), cls: 'ert-typography-modal__hint' });
@@ -269,7 +273,13 @@ export function renderAprStyleDesigner(parent: HTMLElement, { app, plugin, profi
                 input.setValue(currentFont);
             }
 
-            const actions = modal.contentEl.createDiv({ cls: 'ert-typography-modal__actions' });
+            const actions = modal.contentEl.createDiv({ cls: 'ert-modal-actions ert-typography-modal__actions' });
+            new ButtonComponent(actions)
+                .setButtonText(t('settings.authorProgress.styling.customFontModal.cancel'))
+                .onClick(() => {
+                    modal.close();
+                });
+
             new ButtonComponent(actions)
                 .setButtonText(t('settings.authorProgress.styling.customFontModal.save'))
                 .setCta()
@@ -282,12 +292,6 @@ export function renderAprStyleDesigner(parent: HTMLElement, { app, plugin, profi
                     await onSave(value);
                     currentFont = value;
                     updateOptions(currentFont);
-                    modal.close();
-                });
-
-            new ButtonComponent(actions)
-                .setButtonText(t('settings.authorProgress.styling.customFontModal.cancel'))
-                .onClick(() => {
                     modal.close();
                 });
 

@@ -196,15 +196,15 @@ export class GossamerProcessingModal extends ErtModal {
         const buttonRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
 
         new ButtonComponent(buttonRow)
+            .setButtonText(t('gossamer.processingModal.cancelButton'))
+            .onClick(() => this.close());
+
+        new ButtonComponent(buttonRow)
             .setButtonText(t('gossamer.processingModal.beginButton'))
             .setCta()
             .onClick(async () => {
                 await this.startProcessing();
             });
-
-        new ButtonComponent(buttonRow)
-            .setButtonText(t('gossamer.processingModal.cancelButton'))
-            .onClick(() => this.close());
     }
 
     private async startProcessing(): Promise<void> {

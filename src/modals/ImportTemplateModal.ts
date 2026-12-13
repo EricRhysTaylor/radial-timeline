@@ -432,8 +432,13 @@ export class ImportTemplateModal extends Modal {
                     this.render();
                 }
             });
+        this.backButton.buttonEl.addClass('ert-modal-settings-btn');
+        this.cancelButton = new ButtonComponent(this.actionsEl)
+            .setButtonText(t('common.cancel'))
+            .onClick(() => this.close());
         this.nextButton = new ButtonComponent(this.actionsEl)
             .setButtonText(t('ui.importTemplateModal.next'))
+            .setCta()
             .onClick(() => {
                 if (this.step < 4) {
                     this.step = (this.step + 1) as ImportTemplateStep;
@@ -445,9 +450,6 @@ export class ImportTemplateModal extends Modal {
             .setButtonText(t('ui.importTemplateModal.saveTemplate'))
             .setCta()
             .onClick(() => void this.commit());
-        this.cancelButton = new ButtonComponent(this.actionsEl)
-            .setButtonText(t('common.cancel'))
-            .onClick(() => this.close());
     }
 
     private setButtonVisible(button: ButtonComponent | null | undefined, visible: boolean): void {
@@ -457,8 +459,8 @@ export class ImportTemplateModal extends Modal {
     }
 
     private updateActionButtonsVisibility(): void {
-        // Steps 1-3: Back / Next / Cancel (all grouped on the right).
-        // Step 4: Back / Save / Cancel (all grouped on the right).
+        // Steps 1-3: Back (left), Cancel / Next (right).
+        // Step 4: Back (left), Cancel / Save (right).
         this.setButtonVisible(this.backButton, this.step > 1);
         this.setButtonVisible(this.nextButton, this.step < 4);
         this.setButtonVisible(this.saveButton, this.step === 4);

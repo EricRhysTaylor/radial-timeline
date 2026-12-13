@@ -24,13 +24,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
-  border-radius: var(--ert-radius-md, 10px);
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
   background: var(--interactive-accent);
   color: var(--text-on-accent);
-  font-size: 26px;
-  font-weight: 800;
+  font-family: var(--font-monospace);
+  font-size: 13px;
+  font-weight: 700;
   line-height: 1;
 }
 
@@ -46,12 +47,14 @@
    classes (see rt-ui.css) so onboarding headers match every other ERT modal.
    These onboarding classes are layout hooks only. */
 
-/* Top bar: modal pill (left) and stage step indicator (right) on one line. */
+/* Top bar: modal pill (left) and stage step indicator (right) on one line.
+   Right padding clears Obsidian's .modal-close-button in the single-frame shell. */
 .ert-ui .ert-onb-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--ert-gap-sm);
+  padding-right: 28px;
   margin-bottom: var(--ert-gap-sm);
 }
 

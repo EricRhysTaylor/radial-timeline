@@ -68,8 +68,8 @@ export class SystemEditModal extends Modal {
             if (shouldClose) this.close();
         };
 
-        new ButtonComponent(buttonRow).setButtonText(t('settings.beats.systemEditModal.saveText')).setCta().onClick(() => { void save(); });
         new ButtonComponent(buttonRow).setButtonText(t('settings.beats.systemEditModal.cancelText')).onClick(() => this.close());
+        new ButtonComponent(buttonRow).setButtonText(t('settings.beats.systemEditModal.saveText')).setCta().onClick(() => { void save(); });
 
         nameInput.addEventListener('keydown', (evt: KeyboardEvent) => { // SAFE: direct addEventListener; Modal lifecycle manages cleanup
             if (evt.key === 'Enter') { evt.preventDefault(); void save(); }

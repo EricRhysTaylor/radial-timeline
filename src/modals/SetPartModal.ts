@@ -228,17 +228,14 @@ export class SetPartModal extends ErtModal {
         }
 
         const actions = this.mountActions();
-        new ButtonComponent(actions)
-            .setButtonText(t('ui.setPartModal.saveButton'))
-            .setCta()
-            .onClick(save);
         if (this.currentValue !== undefined) {
-            new ButtonComponent(actions)
+            const clearBtn = new ButtonComponent(actions)
                 .setButtonText(t('ui.setPartModal.clearButton'))
                 .onClick(() => {
                     this.resolve({ clear: true });
                     this.close();
                 });
+            clearBtn.buttonEl.addClass('ert-modal-settings-btn', 'ert-btn--destructive');
         }
         new ButtonComponent(actions)
             .setButtonText(t('common.cancel'))
@@ -246,6 +243,10 @@ export class SetPartModal extends ErtModal {
                 this.resolve(null);
                 this.close();
             });
+        new ButtonComponent(actions)
+            .setButtonText(t('ui.setPartModal.saveButton'))
+            .setCta()
+            .onClick(save);
     }
 
     onClose(): void {

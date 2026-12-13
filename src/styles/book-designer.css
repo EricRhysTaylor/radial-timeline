@@ -16,10 +16,12 @@
 /* Glass Card Base */
 .ert-manuscript-surface .ert-glass-card.ert-sub-card {
     box-shadow: none;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    padding: var(--ert-pad-xs) var(--ert-pad-md) var(--ert-pad-loose);
+    border: 1px solid var(--background-modifier-border);
+    padding: var(--ert-pad-sm) var(--ert-pad-md);
     gap: var(--ert-gap-cozy);
     margin-top: 0; /* remove inherited pulse margin in Book Designer */
+    border-radius: var(--ert-control-radius);
+    background: var(--background-primary);
 }
 
 .ert-book-designer-modal .ert-book-designer-badge {
@@ -58,9 +60,9 @@
     display: flex;
     flex-direction: column;
     gap: var(--ert-gap-xs);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.02);
-    border-radius: 10px;
+    border: 1px solid var(--background-modifier-border);
+    background: var(--background-secondary);
+    border-radius: var(--ert-control-radius);
     padding: var(--ert-pad-cozy) var(--ert-pad-sm);
     height: 100%;
 }
@@ -251,7 +253,7 @@
 
 .ert-book-designer-modal .ert-manuscript-duo-grid > .ert-manuscript-group-setting:first-child {
     padding-right: 24px;
-    border-right: 1px solid rgba(255, 255, 255, 0.12);
+    border-right: 1px solid var(--background-modifier-border);
 }
 
 .ert-book-designer-modal .ert-manuscript-duo-grid > .ert-manuscript-group-setting:nth-child(2) {
@@ -302,7 +304,7 @@
     /* Reset borders and spacing for stack */
 .ert-manuscript-surface .ert-manuscript-duo-grid > div {
         border-right: none;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        border-bottom: 1px solid var(--background-modifier-border);
         padding: 0 0 var(--ert-pad-sm) 0;
         margin-bottom: var(--ert-gap-md);
     }
@@ -335,9 +337,9 @@
     align-items: center;
     gap: var(--ert-gap-tight);
     padding: var(--ert-pad-tight) var(--ert-pad-cozy);
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background: rgba(255, 255, 255, 0.04);
+    border-radius: var(--ert-control-radius);
+    border: 1px solid var(--background-modifier-border);
+    background: var(--background-secondary);
     height: 100%;
 }
 
@@ -432,7 +434,7 @@
 
 .ert-manuscript-surface .ert-manuscript-preview-guide {
     fill: none;
-    stroke: rgba(255, 255, 255, 0.10);
+    stroke: var(--background-modifier-border);
     stroke-width: 1;
 }
 
@@ -448,8 +450,8 @@
 }
 
 .ert-manuscript-surface .ert-manuscript-preview-core {
-    fill: rgba(0, 0, 0, 0.0);
-    stroke: rgba(255, 255, 255, 0.10);
+    fill: transparent;
+    stroke: var(--background-modifier-border);
     stroke-width: 1;
 }
 

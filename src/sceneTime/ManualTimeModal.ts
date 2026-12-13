@@ -40,6 +40,7 @@ class ManualTimeModal extends ErtModal {
         });
 
         const actions = this.mountActions();
+        new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => this.close());
         const assign = new ButtonComponent(actions).setButtonText(t('sceneTime.manual.assignButton')).setCta();
         assign.onClick(async () => {
             let minutes: number;
@@ -56,7 +57,6 @@ class ManualTimeModal extends ErtModal {
             try { await this.service.assignSelection(this.file, this.source, this.quote, minutes, action); this.close(); }
             catch (error) { new Notice(String(error)); assign.setDisabled(false); }
         });
-        new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => this.close());
         field.inputEl.focus();
     }
 

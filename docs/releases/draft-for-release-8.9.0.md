@@ -1,5 +1,7 @@
 Manuscript Markers helps you follow through on details you discover as you write. An offhand remark can crack the case in a thriller, a small promise can give a reunion weight in a romance, and an early choice can explain a turning point in a biography. Mark the detail while it’s fresh and keep writing. When you know where it pays off, link it to that scene.
 
+Thanks to Devin Newby for the ideas about marking clues and linking foreshadowing to its payoff that inspired Manuscript Markers.
+
 ## What's new
 
 - **Capture a marker** by selecting text in an Obsidian scene and right-clicking **Mark selection**. Use **Add marker** for a note about the scene as a whole. Press Enter to save your one-line note and return to the same spot.

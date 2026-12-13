@@ -8,7 +8,7 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/cb7d598a5d8b0081bed81f766e42e035d143ccb4/wiki/images/release-8-6-1-drop-mark.webp" alt="Medium Timetable panels for Pride &amp; Prejudice while a scene is dragged: Bingley Arrives, the beat Opening Image, and scene 2 turned over to Chapter II with a purple border and a purple bar down its left edge where the scene will land" width="800"></p>
 
-- **Scene time:** the margin now shows the story's clock beside each time phrase, in short units: 9p, +90m, 10:30p, Apr 7. The first paragraph shows the start date. A time someone mentions in dialogue no longer moves the clock.
+- **Scene time:** the margin now shows the story's clock beside each time phrase, in short units: 9p, +90m, 10:30p, Apr 7. The first paragraph shows the start date. A time someone mentions in dialogue no longer moves the clock. Thanks to Devin Newby for suggesting a running story clock and asking Scene Time to show durations in the units authors write, such as days and weeks.
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/ba9ba7903ebcb5328e91c60c2188efe3a62f6fd0/wiki/images/release-8-6-1-scene-clock.webp" alt="A scene note with the Scene time strip in its margin: 9p with Sat Mar 31 2085 at the first paragraph, +90m and 10:30p at Ninety minutes to the concert, and +1wk with Apr 7 10:30p at the paragraph about a week of papers" width="1000"></p>
 

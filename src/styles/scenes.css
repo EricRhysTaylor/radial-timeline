@@ -1077,6 +1077,9 @@
   font-size: max(9px, 0.74em);
   white-space: nowrap;
 }
+.ert-reference-hint.is-echo {
+  opacity: 0.68;
+}
 .ert-reference-hint > * {
   position: absolute;
   transform: translate(-50%, -50%) rotate(var(--ert-hint-angle)) translateY(var(--ert-hint-offset));

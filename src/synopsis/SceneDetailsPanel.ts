@@ -46,6 +46,12 @@ function pinHint(root: HTMLElement) {
             hint.createSpan({ text: mouse }).dataset.kind = 'label';
         } else if (part.trim()) hint.createSpan({ text: part });
     }
+    // A visual echo only. Keep a single accessible instruction.
+    const echo = hint.cloneNode(true) as HTMLElement;
+    echo.addClass('is-echo');
+    echo.removeAttribute('aria-labelledby');
+    echo.setAttribute('aria-hidden', 'true');
+    root.appendChild(echo);
     root.createDiv({ cls: 'ert-reference-more ert-preview-section' });
 }
 
@@ -401,7 +407,7 @@ export class SceneDetails {
             '--ert-preview-font': Math.min(16, Math.max(11, radius * 0.03)) + 'px'
         });
         const body = this.body;
-        const hint = root.querySelector<HTMLElement>('.ert-reference-hint');
+        const hints = root.querySelectorAll<HTMLElement>('.ert-reference-hint');
         if (!body) return;
         const sections = Array.from(body.querySelectorAll<HTMLElement>(':scope > .ert-preview-section'));
         // Batch measurements. The common column width keeps reflow off the
@@ -421,15 +427,20 @@ export class SceneDetails {
             const adjusted = sections.map(position);
             sections.forEach((section, i) => section.setCssProps(adjusted[i]));
         }
-        if (!hint) return;
-        const parts = Array.from(hint.children) as HTMLElement[];
+        if (!hints.length) return;
+        const parts = Array.from(hints[0].children) as HTMLElement[];
         const { track, angles } = previewHintArc(radius, this.right,
             parts.map(part => ({ width: part.offsetWidth, kind: part.dataset.kind ?? 'word' })));
-        hint.setCssProps({ '--ert-hint-offset': -track + 'px' });
-        parts.forEach((part, i) => {
-            // Visibility retains the natural width for the next resize.
-            part.toggleClass('ert-preview-clipped', angles[i] === null);
-            part.setCssProps({ '--ert-hint-angle': (angles[i] ?? 0) + 'rad' });
+        // Reverse both the radius and the tangent on the lower arc. The
+        // words stay upright, at exactly the same x coordinates as above.
+        hints.forEach(hint => {
+            const direction = hint.hasClass('is-echo') ? -1 : 1;
+            hint.setCssProps({ '--ert-hint-offset': -track * direction + 'px' });
+            angles.forEach((angle, i) => {
+                const part = hint.children[i] as HTMLElement;
+                part.toggleClass('ert-preview-clipped', angle === null);
+                part.setCssProps({ '--ert-hint-angle': (angle ?? 0) * direction + 'rad' });
+            });
         });
         // Keep the count beside the content it describes. Reserve its height
         // before deciding which rows are fully visible.

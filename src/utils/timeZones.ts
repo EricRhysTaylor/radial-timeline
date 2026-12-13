@@ -293,12 +293,6 @@ function earliestReading(asUtc: number, moment: number, zone: StoryZone): number
     return moment;
 }
 
-/** Same clock reading, field by field. */
-export function sameWallClock(a: WallClock, b: WallClock): boolean {
-    return a.year === b.year && a.monthIndex === b.monthIndex && a.day === b.day
-        && a.hour === b.hour && a.minute === b.minute && a.second === b.second;
-}
-
 /**
  * The real moment of a scene: its `moment`, or for an item read without zones
  * (a test, an import, a backdrop from an older reader) its `when` read on the

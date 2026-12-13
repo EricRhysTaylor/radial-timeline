@@ -11,7 +11,7 @@ import { sleep } from '../utils/sleep';
 import { Vault, Notice } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { SceneAnalysisProcessingModal, type ProcessingMode, type SceneQueueItem } from '../modals/SceneAnalysisProcessingModal';
-import { getAllSceneData, compareScenesByOrder, assertSceneSourcesUnchanged, isSameCalendarDay } from './data';
+import { getAllSceneData, compareScenesByOrder, assertSceneSourcesUnchanged } from './data';
 import { classifySynopsis } from './synopsisQuality';
 import {
     buildSummaryRunRequest,
@@ -49,14 +49,6 @@ function isSummaryStale(scene: SceneData, plugin: RadialTimelinePlugin): boolean
 
     // Check Completed date (Status changing to Complete typically updates Due)
     return false;
-}
-
-function wasSummaryUpdatedToday(scene: SceneData, plugin: RadialTimelinePlugin, now: Date = new Date()): boolean {
-    return isSameCalendarDay(plugin.settings.aiUpdateTimestamps?.[scene.file.path]?.summaryUpdated, now);
-}
-
-function wasSynopsisUpdatedToday(scene: SceneData, plugin: RadialTimelinePlugin, now: Date = new Date()): boolean {
-    return isSameCalendarDay(plugin.settings.aiUpdateTimestamps?.[scene.file.path]?.synopsisUpdated, now);
 }
 
 function normalizeErrorMessage(error: unknown): string {
@@ -179,7 +171,7 @@ export async function runSynopsisBatch(
     modal: SceneAnalysisProcessingModal,
     weakThreshold?: number,
     targetWords?: number,
-    /** Resume after a stop: skip scenes whose Summary this day's run already wrote. */
+    /** Resume after a stop: keep the results already saved in this modal's run. */
     isResuming = false
 ): Promise<void> {
     const scope = resolveSummaryRefreshScope(plugin);
@@ -201,7 +193,6 @@ export async function runSynopsisBatch(
     const target = targetWords ?? resolveSummaryTargetWords(plugin.settings);
     const alsoUpdateSynopsis = plugin.settings.alsoUpdateSynopsis ?? false;
     const synopsisMaxWords = getSynopsisGenerationWordLimit(plugin.settings);
-    const today = new Date();
 
     // Scene selection targets Summary quality and freshness gates.
     const scenesToProcess = allScenes.filter(scene => {
@@ -211,14 +202,9 @@ export async function runSynopsisBatch(
         else if (mode === 'synopsis-missing-weak') selected = quality === 'missing' || quality === 'weak' || isSummaryStale(scene, plugin);
         else if (mode === 'synopsis-missing') selected = quality === 'missing';
         else if (mode === 'synopsis-all') selected = true;
-        if (!selected) return false;
-
-        if (!isResuming) return true;
-
-        if (alsoUpdateSynopsis) {
-            return !wasSummaryUpdatedToday(scene, plugin, today) || !wasSynopsisUpdatedToday(scene, plugin, today);
-        }
-        return !wasSummaryUpdatedToday(scene, plugin, today);
+        if (isResuming && modal.completedSceneInRun(scene.file.path)) return false;
+        // A saved Summary may no longer match the original selection while its requested synopsis is pending.
+        return selected || (isResuming && alsoUpdateSynopsis && modal.wroteSummaryInRun(scene.file.path));
     });
 
     if (scenesToProcess.length === 0) {
@@ -248,7 +234,7 @@ export async function runSynopsisBatch(
 
         const sceneName = scene.file.basename;
         const currentSummary = (scene.frontmatter.Summary as string) || '';
-        const alreadySummaryUpdatedToday = wasSummaryUpdatedToday(scene, plugin, today);
+        const summaryAlreadySaved = isResuming && modal.wroteSummaryInRun(scene.file.path);
 
         // Show current item info (including old summary for preview)
         if (modal.setSynopsisPreview) {
@@ -268,7 +254,7 @@ export async function runSynopsisBatch(
             // is written: a stamp must never name a model that did not run.
             let attribution: string | null = null;
 
-            if (!isResuming || !alreadySummaryUpdatedToday || !newSummary) {
+            if (!summaryAlreadySaved || !newSummary) {
                 const sent = await sendSummaryRefreshRequest(plugin, { ...buildSummaryRunRequest(scene, target), shouldAbort: () => modal.isAborted() });
                 modal.setAiAdvancedContext(sent.advancedContext ?? null);
                 const parsed = parseSummaryReply(sent.reply);
@@ -310,7 +296,7 @@ export async function runSynopsisBatch(
             }
 
             if (attribution === null) {
-                // Resumed run: the Summary was already refreshed today and the
+                // The Summary was saved in this run and the
                 // Synopsis pass failed (its warning is above). Nothing new to write.
                 if (modal.markQueueStatus) modal.markQueueStatus(scene.file.path, 'error');
                 continue;
@@ -321,7 +307,7 @@ export async function runSynopsisBatch(
                 await persistSummaryForScene(
                     plugin,
                     scene.file.path,
-                    { summary: newSummary, synopsis: newSynopsis },
+                    { summary: summaryAlreadySaved && currentSummary ? undefined : newSummary, synopsis: newSynopsis },
                     attribution,
                     assertSourcesCurrent
                 );
@@ -333,9 +319,7 @@ export async function runSynopsisBatch(
                 if (modal.updateProgress) {
                     modal.updateProgress(processedCount, scenesToProcess.length, sceneName);
                 }
-                if (modal.markQueueStatus) {
-                    modal.markQueueStatus(scene.file.path, 'success');
-                }
+                modal.markSummarySaved(scene.file.path, alsoUpdateSynopsis && newSynopsis === undefined);
             } catch (saveError) {
                 const message = saveError instanceof Error ? saveError.message : String(saveError);
                 modal.addError(t('sceneAnalysis.synopsis.aiErrors.saveError', { name: sceneName, message }));

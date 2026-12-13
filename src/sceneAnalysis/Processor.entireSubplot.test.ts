@@ -15,7 +15,6 @@ vi.mock('./data', () => ({
     compareScenesByOrder: (a: SceneData, b: SceneData) => a.sceneNumber! - b.sceneNumber!,
     getSubplotNamesFromFM: () => ['Romance'],
     hasBeenProcessedForBeats: () => false,
-    wasPulseUpdatedToday: () => false,
     hasProcessableContent: (fm: Record<string, unknown>) => fm.empty !== true,
     getPulseUpdateFlag: () => true
 }));

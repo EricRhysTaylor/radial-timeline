@@ -88,7 +88,7 @@ async function readFile(app: InMemoryApp, path: string): Promise<string> {
 }
 
 describe('Scope leak protections', () => {
-    it('Summary refresh writes only active-book scenes', async () => {
+    it.each([false, true])('Summary refresh writes only active-book scenes (resuming=%s)', async isResuming => {
         const app = createInMemoryApp({
             'Books/BookA/01 A1.md': sceneDoc('A1'),
             'Books/BookA/02 A2.md': sceneDoc('A2'),
@@ -102,8 +102,15 @@ describe('Scope leak protections', () => {
             settings: createScopedSettings(),
             saveSettings: vi.fn().mockResolvedValue(undefined)
         };
+        if (isResuming) {
+            const earlierRun = new Date().toISOString();
+            plugin.settings.aiUpdateTimestamps['Books/BookA/01 A1.md'] = { summaryUpdated: earlierRun };
+            plugin.settings.aiUpdateTimestamps['Books/BookA/02 A2.md'] = { summaryUpdated: earlierRun };
+        }
         const modal = {
             isAborted: () => false,
+            completedSceneInRun: (path: string) => path.endsWith('/02 A2.md'),
+            wroteSummaryInRun: (path: string) => path.endsWith('/02 A2.md'),
             addError: vi.fn(),
             addWarning: vi.fn(),
             setProcessingQueue: vi.fn(),
@@ -111,7 +118,8 @@ describe('Scope leak protections', () => {
             setAiAdvancedContext: vi.fn(),
             startSceneAnimation: vi.fn(),
             updateProgress: vi.fn(),
-            markQueueStatus: vi.fn()
+            markQueueStatus: vi.fn(),
+            markSummarySaved: vi.fn()
         };
 
         await runSynopsisBatch(
@@ -120,16 +128,20 @@ describe('Scope leak protections', () => {
             'synopsis-all',
             modal as unknown as SceneAnalysisProcessingModal,
             75,
-            160
+            160,
+            isResuming
         );
 
         const a1 = await readFile(app, 'Books/BookA/01 A1.md');
+        const a2 = await readFile(app, 'Books/BookA/02 A2.md');
         const b1 = await readFile(app, 'Books/BookB/01 B1.md');
 
         expect(a1).toContain('Summary: Scoped summary for');
         // Stamped with the model that answered, never a configured-model guess.
         expect(a1).toMatch(/Summary Update: .* by GPT-6 Luna API/);
         expect(a1).not.toContain('gpt-6.2-sol');
+        // Both were stamped today, but only A2 was saved by the run being resumed.
+        expect(a2.includes('Summary: Scoped summary for')).toBe(!isResuming);
         expect(b1).not.toContain('Summary: Scoped summary for');
         expect(b1).not.toContain('Summary Update:');
         expect(Object.keys(plugin.settings.aiUpdateTimestamps)).toHaveLength(3);

@@ -1,5 +1,9 @@
-/** One YAML frontmatter block at the top of a note: opening fence, contents, closing fence. */
-const FRONTMATTER_BLOCK_SOURCE = '^---[ \\t]*\\r?\\n[\\s\\S]*?\\r?\\n---[ \\t]*';
+/**
+ * One YAML frontmatter block at the top of a note: opening fence, contents,
+ * closing fence. The contents may be empty (`---\n---`), and the closing fence
+ * must be a line of its own, so a later `---` rule in the text never ends it.
+ */
+const FRONTMATTER_BLOCK_SOURCE = '^---[ \\t]*\\r?\\n(?:[\\s\\S]*?\\r?\\n)??---[ \\t]*(?=\\r?\\n|$)';
 const FRONTMATTER_BLOCK_RE = new RegExp(FRONTMATTER_BLOCK_SOURCE);
 /** The block plus the line break that ends its closing fence. */
 const FRONTMATTER_BLOCK_WITH_BREAK_RE = new RegExp(`${FRONTMATTER_BLOCK_SOURCE}(?:\\r?\\n|$)`);

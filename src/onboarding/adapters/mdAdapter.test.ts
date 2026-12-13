@@ -30,6 +30,15 @@ describe('stripFrontmatter', () => {
     expect(stripFrontmatter(content)).toBe('The body starts here.');
   });
 
+  it('leaves no closing fence at the start of the body', () => {
+    const content = '---\nClass: Scene\n---\n\nThe body starts here.\n\n---\n\nPart two.';
+    expect(stripFrontmatter(content)).toBe('\nThe body starts here.\n\n---\n\nPart two.');
+  });
+
+  it('removes an empty properties block', () => {
+    expect(stripFrontmatter('---\n---\nThe body starts here.')).toBe('The body starts here.');
+  });
+
   it('returns content unchanged when there is no frontmatter', () => {
     expect(stripFrontmatter('No frontmatter at all.')).toBe('No frontmatter at all.');
   });

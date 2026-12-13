@@ -19,9 +19,12 @@ import { readPassages, type Passage } from '../services/searchHighlight';
 import { openSceneNote } from '../view/interactions/openSceneNote';
 import { maybeHandleZeroDraftClick } from '../view/interactions/ZeroDraftHandler';
 import { visibleCompanion, exchangeCompanion } from '../timetable/readingPane';
-import { buildMissingWhenMessage } from '../SynopsisManager';
+import { sceneTimeNotice, type SceneTimeNotice } from '../SynopsisManager';
+import { parseWhenField } from '../utils/date';
+import { formatTableWhen, whenTextHasClock } from '../utils/whenFormat';
+import { latestGossamerScore } from '../utils/gossamer';
 import { pulseRow, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPulseKey } from './SynopsisData';
-import { numericDateMatches, planetaryLineFor, sceneFields, type DetailField } from './sceneDetails';
+import { numericDateMatches, planetaryLineFor, planetaryParts, sceneFields, type DetailField } from './sceneDetails';
 import { sceneNavigation, previewBox, previewHintArc, previewSection } from './sceneNavigation';
 
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
@@ -72,6 +75,42 @@ function pulseSymbol(parent: HTMLElement, symbol: string) {
     if (symbol) parent.createSpan({ cls: 'ert-pulse-symbol', text: symbol, attr: { 'data-symbol': symbol } });
 }
 
+const TIME_ICONS: Record<SceneTimeNotice['kind'], string> = {
+    undated: 'calendar-off', invalid: 'calendar-x', zone: 'globe', 'other-world': 'orbit'
+};
+
+/**
+ * A special line: an icon (or a score badge), a bold label and its detail.
+ * `fix` lines are orange: something the author can fix. The rest are information.
+ */
+function notice(parent: HTMLElement, kind: string, options: {
+    icon?: string; badge?: string; fix?: boolean; label?: string; detail?: string; terms?: string[]; separator?: string
+}) {
+    const { icon, badge, fix, label, detail, terms = [], separator = ' · ' } = options;
+    const line = parent.createDiv({ cls: 'ert-reference-notice' });
+    line.dataset.notice = kind;
+    line.toggleClass('is-fix', !!fix);
+    if (badge) line.createSpan({ cls: 'ert-reference-score', text: badge });
+    else if (icon) setIcon(line.createSpan({ cls: 'ert-reference-notice-icon' }), icon);
+    const copy = line.createSpan({ cls: 'ert-reference-notice-copy' });
+    if (label) highlight(copy.createEl('strong'), label, terms);
+    if (detail) highlight(copy.createSpan(), (label ? separator : '') + detail, terms);
+    return line;
+}
+
+/** A date property as the timetable writes a short date, or as written when it isn't a date. */
+function shortDate(raw: string, withYear: boolean): string {
+    const date = parseWhenField(raw.trim());
+    if (!date) return raw;
+    const year = withYear || date.getFullYear() !== new Date().getFullYear();
+    return formatTableWhen(date, whenTextHasClock(raw), year);
+}
+
+/** Every copy's properties and subplot: what the panel draws from. */
+export function drawnProperties(sceneData: TimelineItem[], path: string): string {
+    return JSON.stringify(sceneData.filter(item => item.path === path).map(item => [item.subplot, item.rawFrontmatter ?? null]));
+}
+
 function highlight(parent: HTMLElement, text: string, terms: string[]) {
     const pattern = terms.filter(Boolean).map(escapeRegExp).join('|');
     if (!pattern) { parent.appendText(text); return; }
@@ -107,6 +146,8 @@ export class SceneDetails {
     private watching?: { leaf: WorkspaceLeaf; event: EventRef };
     private resume?: { file: TFile; state: Record<string, unknown> };
     private swapping = false;
+    /** The properties last drawn, so an edit the wheel doesn't show still redraws the panel. */
+    private drawn?: string;
 
     constructor(private view: RadialTimelineView) {}
 
@@ -446,7 +487,7 @@ export class SceneDetails {
         // Keep the count beside the content it describes. Reserve its height
         // before deciding which rows are fully visible.
         const rows = sections.flatMap(section => Array.from(section.children))
-            .flatMap(child => child.hasClass('ert-reference-fields') ? Array.from(child.children) : [child]);
+            .flatMap(child => child.hasClass('ert-reference-fields') || child.hasClass('ert-reference-notices') ? Array.from(child.children) : [child]);
         const metrics = rows.map(row => ({
             bottom: row.getBoundingClientRect().bottom,
             truncated: row.scrollHeight > row.clientHeight + 1 ||
@@ -470,7 +511,7 @@ export class SceneDetails {
         let section: HTMLElement | undefined;
         for (const row of Array.from(body.children)) {
             const field = row.getAttribute('data-field') ?? '';
-            const category = ['when', 'home', 'planet', 'duration'].includes(field) ? 'time'
+            const category = ['when', 'home', 'planet', 'duration', 'time-notice'].includes(field) ? 'time'
                 : row.classList.contains('ert-reference-fields') ? 'properties'
                 : row.classList.contains('ert-preview-pulse') ? 'pulse' : '';
             if (!section || !category || category !== previous) {
@@ -518,6 +559,12 @@ export class SceneDetails {
         button(chip, 'x', t('ui.sceneDetails.clear'), () => this.view.plugin.clearSearch());
     }
 
+    /** Redraw when the shown scene's properties changed, even if nothing on the wheel did. */
+    refreshIfChanged() {
+        const path = this.pinned?.path ?? this.hoverPath;
+        if (this.root && path && drawnProperties(this.view.sceneData, path) !== this.drawn) this.refresh();
+    }
+
     refresh() {
         const root = this.root;
         if (!root) return;
@@ -530,6 +577,7 @@ export class SceneDetails {
         const copies = sceneData.filter(item => item.path === path);
         const scene = copies[0];
         if (!scene) { this.close(); return; }
+        this.drawn = drawnProperties(sceneData, path);
         const group = this.groups.get(path)?.[0];
         const color = group && resolveSubplotColorFromGroup(group);
         this.revision++;
@@ -546,7 +594,9 @@ export class SceneDetails {
             this.mark();
         } else root.removeAttribute('tabindex');
         const body = this.body = root.createDiv({ cls: 'ert-reference-body' });
-        const fields = sceneFields(scene, plugin.settings, planetaryLineFor(scene, getActivePlanetaryProfile(plugin.settings)));
+        const profile = getActivePlanetaryProfile(plugin.settings);
+        const planet = planetaryParts(scene, profile);
+        const fields = sceneFields(scene, plugin.settings, planetaryLineFor(scene, profile));
         const subplot = fields.find(row => row.id === 'subplot');
         if (subplot) subplot.text = [...new Set(copies.map(item => item.subplot).filter(Boolean))].join(', ');
         const hit = search.active ? search.hits.get(path) : undefined;
@@ -564,6 +614,12 @@ export class SceneDetails {
         };
         const render = (row: DetailField) => {
             const { id, raw } = row;
+            if (id === 'planet' && planet) {
+                const line = notice(body, 'planet', { icon: 'orbit', label: planet.label, detail: planet.date, terms });
+                line.dataset.field = id;
+                if (matches(row)) line.addClass('is-match');
+                return;
+            }
             const custom = id.startsWith('custom:');
             const line = (custom ? propertyGroup('custom') : body).createDiv({ cls: 'ert-reference-line' });
             line.dataset.field = id;
@@ -616,10 +672,25 @@ export class SceneDetails {
         };
         const primary = fields.filter(row => ['title', 'when', 'home', 'planet', 'duration', 'subplot'].includes(row.id));
         if (subplot) render(subplot);
-        primary.filter(row => row !== subplot).forEach(render);
-        const warning = buildMissingWhenMessage(scene, sceneData);
-        if (warning) body.createDiv({ cls: 'ert-reference-warning', text: warning });
-        if (scene.itemType === 'Backdrop' && scene.End) body.createDiv({ text: t('ui.synopsisManager.backdropEnd', { end: scene.End }) });
+        // What's wrong with the scene's time, and a backdrop's end, sit under its date.
+        const timeNotes = () => {
+            const problem = sceneTimeNotice(scene, sceneData);
+            if (problem) {
+                const line = notice(body, problem.kind, { icon: TIME_ICONS[problem.kind], fix: problem.fix, label: problem.label, detail: problem.detail });
+                line.dataset.field = 'time-notice';
+                line.setAttribute('role', 'note');
+                setAccessibleLabel(line, problem.message);
+                if (file) setTooltip(line, problem.message);
+            }
+            if (scene.itemType === 'Backdrop' && scene.End) {
+                const end = t('ui.synopsisManager.backdropEnd', { end: shortDate(String(scene.End), true) });
+                notice(body, 'end', { icon: 'arrow-right-to-line', detail: end }).dataset.field = 'time-notice';
+            }
+        };
+        const shown = primary.filter(row => row !== subplot);
+        const after = [...shown].reverse().find(row => row.id === 'home' || row.id === 'when') ?? shown.find(row => row.id === 'title');
+        shown.forEach(row => { render(row); if (row === after) timeNotes(); });
+        if (!after) timeNotes();
         const rest = fields.filter(row => !primary.includes(row));
         if (!file) rest.sort((a, b) => Number(matches(b)) - Number(matches(a)));
         const character = rest.find(row => row.id === 'character');
@@ -733,24 +804,21 @@ export class SceneDetails {
     }
 
     private notes(body: HTMLElement, scene: TimelineItem) {
+        const notes = body.createDiv({ cls: 'ert-reference-notices' });
         if (scene.pendingEdits) {
-            const edit = body.createDiv({ cls: 'ert-reference-note' });
-            edit.createEl('strong', { text: t('ui.sceneDetails.pending') });
-            edit.appendText('  ' + scene.pendingEdits);
+            notice(notes, 'pending', { icon: 'pencil', label: t('ui.sceneDetails.pending'), detail: String(scene.pendingEdits), separator: ' ' });
         }
-        if (scene.due && isOverdueAndIncomplete(scene)) body.createDiv({ cls: 'ert-reference-warning', text: t('ui.sceneDetails.due', { date: scene.due }) });
+        if (scene.due && isOverdueAndIncomplete(scene)) {
+            notice(notes, 'due', { icon: 'alarm-clock', fix: true, label: t('ui.sceneDetails.overdue'),
+                detail: t('ui.sceneDetails.dueOn', { date: shortDate(String(scene.due), false) }) });
+        }
         const warning = scene.rawFrontmatter?.['Pulse Review Warning'];
-        if (warning) body.createDiv({ cls: 'is-pulse-review-warning', text: formatHoverMetadataValue(warning) });
-        if (isBeatNote(scene)) {
-            for (let i = 30; i > 0; i--) {
-                const score = scene[('Gossamer' + i) as keyof TimelineItem];
-                if (typeof score !== 'number') continue;
-                const line = body.createDiv({ cls: 'ert-reference-note' });
-                line.createEl('strong', { text: score + '/100' });
-                line.appendText('  ' + formatHoverMetadataValue(scene.rawFrontmatter?.['Gossamer' + i + ' Justification']));
-                break;
-            }
+        if (warning) notice(notes, 'pulse-warning', { icon: 'alert-triangle', fix: true, detail: formatHoverMetadataValue(warning) });
+        const latest = isBeatNote(scene) && latestGossamerScore(scene.rawFrontmatter ?? {}, this.view.plugin.gossamerSelectedSignal);
+        if (latest) {
+            notice(notes, 'gossamer', { badge: String(latest.score), label: t('ui.sceneDetails.gossamerRun', { run: latest.run }), detail: latest.justification });
         }
+        if (!notes.childElementCount) notes.remove();
         const showTripletNeighbors = !!this.pinned && (this.view.plugin.settings.showFullTripletAnalysis ?? true);
         const blocks = selectSavedPulseBlocks(scene, showTripletNeighbors);
         if (!blocks.length) return;

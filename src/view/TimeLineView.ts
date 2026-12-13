@@ -3234,7 +3234,8 @@ export class RadialTimelineView extends ItemView {
                 
                 // Decide rendering strategy
                 if (changeResult.updateStrategy === 'none') {
-                    // No changes - skip render entirely
+                    // Nothing on the wheel changed. A pinned scene's other properties may have.
+                    this.sceneDetails.refreshIfChanged();
                     return;
                 } else if (changeResult.updateStrategy === 'selective' && this.rendererService) {
                     // Selective update using RendererService
@@ -3281,6 +3282,7 @@ export class RadialTimelineView extends ItemView {
                     if (updated) {
                         if ([ChangeType.SEARCH, ChangeType.SYNOPSIS, ChangeType.SCENE_VISUAL, ChangeType.GOSSAMER]
                             .some(type => changeResult.changeTypes.has(type))) this.sceneDetails.refresh();
+                        else this.sceneDetails.refreshIfChanged();
                         // Selective update succeeded
                         this.lastSnapshot = currentSnapshot;
                         return;

@@ -197,9 +197,14 @@ async function openBeside(app: App, wheel: WorkspaceLeaf, file: TFile, separate:
     } else if (box(wheel).width >= 800) {
         destination = ws.createLeafBySplit(wheel, 'vertical');
     } else {
-        destination = separate ? ws.getLeaf('tab') : wheel;
+        // Too narrow to split. A tab beside the timeline's own keeps the timeline open.
+        if (assigned && !separate) destination = assigned;
+        else {
+            ws.setActiveLeaf(wheel, { focus: false });
+            destination = ws.getLeaf('tab');
+        }
     }
-    await destination.openFile(file, state); // SAFE: only the wheel's own companion, a new tab, or the narrow-pane fallback.
+    await destination.openFile(file, state); // SAFE: only the wheel's own companion or a new tab, never the wheel itself.
     if (!separate && destination !== wheel) companions.set(wheel, { leaf: destination, file });
     ws.setActiveLeaf(destination, { focus: true });
 }

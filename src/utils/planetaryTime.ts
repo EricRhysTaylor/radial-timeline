@@ -201,7 +201,7 @@ function planetaryMonthToken(profile: PlanetaryProfile, monthIndex: number): str
  * The weekday's abbreviation. An unnamed week prints no weekday: a bare
  * number beside the month and day would read as part of the date.
  */
-function planetaryWeekdayToken(profile: PlanetaryProfile, weekdayIndex: number): string | null {
+export function planetaryWeekdayToken(profile: PlanetaryProfile, weekdayIndex: number): string | null {
     const name = profile.weekdayNames?.[weekdayIndex]?.trim();
     return name ? abbreviate(name) : null;
 }

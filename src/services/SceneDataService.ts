@@ -19,7 +19,7 @@ import { homeClockForFolder, placeZoneNotes, readNoteTiming, type BookHomeClock,
 import { whenTextHasClock } from '../utils/whenFormat';
 import { normalizeBooleanValue, isStoryBeat } from '../utils/sceneHelpers';
 import { stripWikiLinks } from '../utils/text';
-import { filterBeatsBySystem } from '../utils/gossamer';
+import { filterBeatsBySystem, gossamerScores } from '../utils/gossamer';
 import { clampActNumber, getConfiguredActCount } from '../utils/acts';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { readSceneId } from '../utils/sceneIds';
@@ -456,12 +456,8 @@ export class SceneDataService {
                 Range: beatSource.Range as string | undefined,
                 "Suggest Placement": beatSource["Suggest Placement"] as string | undefined,
                 itemType: "Beat", // Modern standard - renderer should use isBeatNote() helper
-                // Include all Gossamer score fields (Gossamer1-30)
-                Gossamer1: beatSource.Gossamer1 as number | undefined,
-                Gossamer2: beatSource.Gossamer2 as number | undefined,
-                Gossamer3: beatSource.Gossamer3 as number | undefined,
-                Gossamer4: beatSource.Gossamer4 as number | undefined,
-                Gossamer5: beatSource.Gossamer5 as number | undefined,
+                // Every Gossamer run, not just the first five: change detection and the details panel read them all
+                ...gossamerScores(beatSource),
                 "Publish Stage": beatSource["Publish Stage"] as string | undefined,
                 // Raw frontmatter for accessing Gossamer Justification and other dynamic fields
                 rawFrontmatter: beatSource

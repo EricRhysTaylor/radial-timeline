@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildMissingWhenMessage as message } from './SynopsisManager';
+import { buildMissingWhenMessage as message, sceneTimeNotice } from './SynopsisManager';
 import type { TimelineItem } from './types';
 
 function item(title: string, overrides: Partial<TimelineItem> = {}): TimelineItem {
@@ -30,5 +30,27 @@ describe('undated scene hover explanation', () => {
     it('distinguishes invalid date text from a valid blank date', () => {
         const target = item('1 Opening', { missingWhen: true, rawFrontmatter: { When: 'not a date' } });
         expect(message(target, [target])).toContain('Invalid When');
+    });
+});
+
+describe('scene details time notice', () => {
+    it('gives each problem a short label and detail, and keeps the full sentence', () => {
+        const anchor = item('1 The Warning', { when: new Date(1888, 0, 7) });
+        const undated = item('2 Birlstone', { missingWhen: true });
+        expect(sceneTimeNotice(undated, [anchor, undated])).toMatchObject({
+            kind: 'undated', label: 'No date', detail: 'after 1 The Warning', fix: true,
+            message: 'Undated · follows 1 The Warning in narrative order.'
+        });
+        const unreadable = item('3 Tragedy', { missingWhen: true, rawFrontmatter: { When: 'the night before' } });
+        expect(sceneTimeNotice(unreadable, [unreadable])).toMatchObject({ kind: 'invalid', label: 'Can’t read When', detail: '“the night before”' });
+    });
+
+    it('names an unknown zone, and says a zone on another world is not placed yet', () => {
+        const zone = item('5 People', { timeZoneProblem: { problem: 'unknown-zone', text: 'Poseidonia', source: 'scene' } });
+        expect(sceneTimeNotice(zone, [zone])).toMatchObject({ kind: 'zone', label: 'Unknown time zone', detail: '“Poseidonia”', fix: true });
+        const place = item('6 Docks', { timeZoneProblem: { problem: 'unknown-zone', text: 'Poseidonia', source: 'place', placeName: 'Atlantis' } });
+        expect(sceneTimeNotice(place, [place])?.detail).toBe('“Poseidonia” in Atlantis');
+        const mars = item('7 Olympus', { timeZoneProblem: { problem: 'other-world', text: 'Mars/Olympus', source: 'scene', world: 'Mars' } });
+        expect(sceneTimeNotice(mars, [mars])).toMatchObject({ kind: 'other-world', label: 'Not placed yet', detail: '“Mars/Olympus” is on Mars', fix: false });
     });
 });

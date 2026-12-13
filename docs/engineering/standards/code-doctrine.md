@@ -256,11 +256,21 @@ setTooltip(svgGroup, 'Run question');
 // Allowed — SVG accessible name with no hover tooltip
 setSvgAccessibleName(svgGroup, 'Run question');   // src/utils/tooltip.ts (<desc> + aria-labelledby)
 
-// Allowed — Radial Timeline's SVG-safe styled tooltip system
+// Allowed — Radial Timeline's hover help, for SVG and HTML alike
 addTooltipData(svgGroup, 'Runs this question against the selected corpus.');
 ```
 
-**HTML** names use `setAccessibleLabel` / `withAccessibleLabel` from `src/utils/domTooltip.ts`; these keep names accessible through hidden labels and `aria-labelledby` without creating hover help. Explanations use that module's `setTooltip` / `withTooltip`. Never write native `title` attributes or call Obsidian/component `setTooltip` directly. Identical visible labels are suppressed by the shared adapter. Serialized SVG descriptions use `<desc>`, never `<title>`; custom tooltip setup supplies accessible names and owns hover help. HTML help inside an SVG custom target takes precedence so both renderers cannot appear together. `src/utils/tooltip.ts` already documents that Obsidian's tooltip API is unreliable on SVG; this is the same boundary, stated as a hard rule. Enforced across production UI by `tooltipOwnership.test.ts` and for the glyph by the source-grep guard in [`InquiryGlyph.aria.test.ts`](../../../src/inquiry/components/InquiryGlyph.aria.test.ts).
+**HTML** names use `setAccessibleLabel` / `withAccessibleLabel` from `src/utils/domTooltip.ts`; these keep names accessible through hidden labels and `aria-labelledby` without creating hover help. Explanations use that module's `setTooltip` / `withTooltip`. Never write native `title` attributes or call Obsidian/component `setTooltip` directly. Identical visible labels are suppressed by the shared adapter. Serialized SVG descriptions use `<desc>`, never `<title>`; `adoptSvgTooltips` supplies accessible names and hands hover help to the component. Enforced across production UI by `tooltipOwnership.test.ts` and for the glyph by the source-grep guard in [`InquiryGlyph.aria.test.ts`](../../../src/inquiry/components/InquiryGlyph.aria.test.ts).
+
+### One Hover Component Draws All Hover Help
+
+`src/utils/hoverHelp.ts` draws every tooltip the plugin owns, on HTML controls and SVG marks (2026-12-12). Obsidian's tooltip is not used: it cannot even out its lines or fit its box to them, so one word was often left alone on the last line.
+
+- **Writers.** `setTooltip` / `withTooltip` (HTML) and `tooltip` / `addTooltipData` (SVG) write `data-rt-tip` on the target. For HTML the text also stays in `aria-label` for screen readers, and `pulse.css` sets `--no-tooltip: true` on every `[data-rt-tip]` so Obsidian does not draw it a second time.
+- **Sizes.** `hoverContentFor` picks a hint (up to 120 characters, centred) or a card (longer, a list, or a short name over a blank line; left-aligned). Never break lines in the text yourself: the browser evens them out and `fitWidth` narrows the box to them.
+- **Windows.** Writing help calls `listenForHoverHelp` for the target's window. That is what makes help work in Settings when Obsidian opens it in its own window, which it does not announce to plugins. `main.ts` also calls it when a workspace window opens, because a view moved there keeps the elements it already had. These are the only two starts.
+- **Closing.** A click, a key (not Shift or another modifier alone) or a scroll closes the help. So does its control leaving the page.
+- **Obsidian's own labels.** An `aria-label` the plugin did not write, inside a target, is still Obsidian's to draw.
 
 ### Source-Grep Regression Guards
 

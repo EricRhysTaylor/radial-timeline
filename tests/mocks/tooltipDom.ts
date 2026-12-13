@@ -11,7 +11,11 @@ export class TooltipElement extends EventTarget {
         createElement: () => new TooltipElement(),
         createElementNS: (ns: string) => { const e = new TooltipElement(); e.namespaceURI = ns; return e; },
         // Obsidian installs createSpan on each window; production code reaches it through ownerDocument.win.
-        win: { createSpan: () => new TooltipElement() }
+        win: { createSpan: () => new TooltipElement() },
+        // Writing hover help starts the hover component in the element's window (hoverHelp.ts).
+        defaultView: {},
+        addEventListener: () => {},
+        removeEventListener: () => {}
     };
     get childNodes() { return this.children; }
     setAttribute(name: string, value: string) { this.attributes.set(name, value); }

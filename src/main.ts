@@ -38,7 +38,7 @@ import { WritingStudioView } from './writingStudio/WritingStudioView';
 import { InquiryBriefingPaneView } from './inquiry/briefing/InquiryBriefingPaneView';
 import { RendererService } from './services/RendererService';
 import { RadialTimelineSettingsTab } from './settings/SettingsTab';
-import { cleanupTooltipAnchors } from './utils/tooltip';
+import { listenForHoverHelp, stopHoverHelp } from './utils/hoverHelp';
 import type { RadialTimelineSettings, LegacyPersistedSettings, TimelineItem, BookMeta, EmbeddedReleaseNotesBundle, EmbeddedReleaseNotesEntry, GossamerRunFilterSettings } from './types';
 import { ReleaseNotesService } from './services/ReleaseNotesService';
 import { getAllRefactorAlertIds } from './settings/refactorAlerts';
@@ -811,6 +811,8 @@ export default class RadialTimelinePlugin extends Plugin {
         this.themeService = new ThemeService(this);
         // Popout windows have their own document — apply RT CSS variables as each opens.
         this.registerEvent(this.app.workspace.on('window-open', (win) => this.themeService.applyCssVariablesToDocument(win.doc)));
+        // A view moved to its own window keeps the elements it had, so nothing writes hover help there: start it now.
+        this.registerEvent(this.app.workspace.on('window-open', (win) => listenForHoverHelp(win.doc)));
         this.timelineMetricsService = new TimelineMetricsService(this);
         this.writingSessionService = new WritingSessionService(this);
         // Normalize session settings once and reconcile any session abandoned
@@ -1902,7 +1904,7 @@ export default class RadialTimelinePlugin extends Plugin {
         // Clean up any other resources
         this.hideBeatsStatusBar();
         // Clean up tooltip anchors appended to document.body
-        cleanupTooltipAnchors();
+        stopHoverHelp();
         // Do not detach leaves here; Obsidian owns leaf teardown.
     }
 

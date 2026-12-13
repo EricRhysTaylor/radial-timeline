@@ -1,11 +1,8 @@
 import { TooltipElement } from '../../../tests/mocks/tooltipDom';
 import { describe, expect, it, vi } from 'vitest';
-import { Component, setTooltip } from 'obsidian';
+import { Component } from 'obsidian';
 import { abbreviateLocalModelId, buildLocalFeatureLabels, createLocalLlmModelPills } from './AiLocalLlmModelPills';
 import type { LocalLlmCapabilityAssessment } from '../../ai/localLlm/capabilityInference';
-vi.mock('../../../tests/mocks/obsidian.ts', async original => ({
-    ...await original<typeof import('obsidian')>(), setTooltip: vi.fn()
-}));
 class ElementStub extends TooltipElement {
     children: ElementStub[] = []; text = ''; classes = new Set<string>(); attributes = new Map<string, string>();
     createSpan(options: { text?: string; cls?: string }) {
@@ -38,7 +35,7 @@ describe('Local LLM model choices', () => {
         expect(p.list.children.find(child => child.id === pill.attributes.get('aria-labelledby'))?.textContent).toContain(id);
         expect(pill.attributes.get('role')).toBe('button'); expect(pill.attributes.get('tabindex')).toBe('0');
         expect(p.legend.children).toHaveLength(4);
-        expect(setTooltip).toHaveBeenLastCalledWith(pill, expect.stringContaining('Gossamer — ✗ Unlikely to work'), { placement: 'top' });
+        expect(pill.attributes.get('data-rt-tip')).toContain('Gossamer — ✗ Unlikely to work'); expect(pill.attributes.get('data-rt-tip-placement')).toBe('top');
         expect(buildLocalFeatureLabels(capability).join(' · ')).toBe('Summary · Pulses (may struggle) · Gossamer (unlikely to work) · Inquiry (may struggle)'); p.scope.unload();
     });
     it('names every feature in the summary, since every feature runs on a Local model', () => {
@@ -56,7 +53,7 @@ describe('Local LLM model choices', () => {
         const pill = p.list.children[0];
         expect(pill.classes.has('ert-ai-local-model-pill--noted')).toBe(true);
         expect(pill.allText()).toContain(note);
-        expect(setTooltip).toHaveBeenLastCalledWith(pill, expect.stringMatching(new RegExp(`^${note}\\n`)), { placement: 'top' });
+        expect(pill.attributes.get('data-rt-tip')).toMatch(new RegExp(`^${note}\\n`)); expect(pill.attributes.get('data-rt-tip-placement')).toBe('top');
         pill.dispatchEvent(new Event('click')); expect(p.select).toHaveBeenCalledExactlyOnceWith('qwen3.8:27b'); p.scope.unload();
     });
     it('adds no note when the model is inside the filter', () => {

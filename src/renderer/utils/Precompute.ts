@@ -4,7 +4,7 @@
  */
 
 import type { TimelineItem } from '../../types';
-import { BACKDROP_BAND_NAMES, placeholderRingCount, resolveSubplotOuterRadius, shouldRenderStoryBeats } from '../modules/ModeRenderingHelpers';
+import { placeholderRingCount, resolveSubplotOuterRadius, shouldRenderStoryBeats } from '../modules/ModeRenderingHelpers';
 import { isBeatNote, isMatterNote, sortScenes, usesWhenOrdering, type PluginRendererFacade } from '../../utils/sceneHelpers';
 import {
     SVG_SIZE,
@@ -322,8 +322,9 @@ export function computeCacheableValues(
     // indices (ring 0 innermost) and every renderer reading ringStartRadii and
     // ringWidths is unchanged; the placeholders' own bands are returned apart.
     // Chronologue's backdrop bands hold no scenes, so they don't count toward
-    // the three-ring minimum.
-    const sceneRingCount = masterSubplotOrder.filter(name => !BACKDROP_BAND_NAMES.includes(name)).length;
+    // the three-ring minimum. Count the bands this function inserted, not
+    // entries by name: an author's own subplot may be called "Backdrop".
+    const sceneRingCount = NUM_RINGS - Number(shouldIncludeBackdrop) - Number(shouldIncludeMicroBackdrop);
     const placeholderCount = placeholderRingCount(currentMode, sceneRingCount);
     const ringGeo = computeRingGeometry({
         size: SVG_SIZE,

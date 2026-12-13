@@ -788,6 +788,7 @@ export class InquiryView extends ItemView {
         this.loadTargetCache({ adoptPersistedSelection: !this.startupFreshMode });
         this.renderDesktopLayout();
         this.refreshUI();
+        this.refreshOnceNotesAreRead();
         this.recoverInquiryRunOnOpen();
 
         // SVG text cannot be measured while the leaf is hidden (display:none),
@@ -801,6 +802,28 @@ export class InquiryView extends ItemView {
                 this.showResultsPreview(this.state.activeResult);
             }
         }));
+    }
+
+    /**
+     * A tab Obsidian restores at startup can open before Obsidian has read the
+     * notes: a note it has not reached has no cache, so its Class is unknown
+     * and the book counts no scenes. The view reads its scenes again once
+     * every note is read. Obsidian sends `resolved` each time its link queue
+     * empties, which can happen while notes are still being read, so each
+     * one checks the notes again. Nothing is registered when every note is
+     * already read.
+     */
+    private refreshOnceNotesAreRead(): void {
+        const { vault, metadataCache } = this.app;
+        const notesRead = (): boolean => vault.getMarkdownFiles().every(file => metadataCache.getFileCache(file) !== null);
+        if (notesRead()) return;
+        const ref = metadataCache.on('resolved', () => {
+            // A submitted corpus stays as it was sent, as in onBookSettingsChanged.
+            if (this.state.isRunning || !notesRead()) return;
+            metadataCache.offref(ref);
+            this.refreshUI({ reason: 'vault notes read' });
+        });
+        this.registerEvent(ref);
     }
 
     /**

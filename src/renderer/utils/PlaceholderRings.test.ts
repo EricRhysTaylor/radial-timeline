@@ -30,8 +30,10 @@ function book(subplots: string[]): TimelineItem[] {
     return subplots.map((subplot, i) => scene(i + 1, subplot));
 }
 
-function rings(mode: string, scenes: TimelineItem[]) {
-    const values = computeCacheableValues(makePlugin(mode) as never, scenes, { ownSubplotColors: new Map() });
+function rings(mode: string, scenes: TimelineItem[], settings: Record<string, unknown> = {}) {
+    const plugin = makePlugin(mode);
+    Object.assign(plugin.settings, settings);
+    const values = computeCacheableValues(plugin as never, scenes, { ownSubplotColors: new Map() });
     return { real: values.masterSubplotOrder.length, placeholders: values.placeholderRings.length, values };
 }
 
@@ -82,19 +84,39 @@ describe('the timeline ring stack, in all four modes', () => {
         expect(rings('gossamer', book(['Main Plot', 'Thread']))).toMatchObject({ real: 2, placeholders: 0 });
     });
 
+    const backdrop: TimelineItem = {
+        title: 'Storm season', path: 'Book/Backdrop.md', date: '2024-01-01', itemType: 'Backdrop',
+        when: new Date('2024-01-01T00:00:00Z'), End: '2024-02-01'
+    } as TimelineItem;
+    const datedMainPlot = [
+        { ...scene(1, 'Main Plot'), when: new Date('2024-01-05T00:00:00Z') },
+        { ...scene(2, 'Main Plot'), when: new Date('2024-01-20T00:00:00Z') }
+    ];
+
     it('Chronologue backdrop bands do not count as rings', () => {
-        const backdrop: TimelineItem = {
-            title: 'Storm season', path: 'Book/Backdrop.md', date: '2024-01-01', itemType: 'Backdrop',
-            when: new Date('2024-01-01T00:00:00Z'), End: '2024-02-01'
-        } as TimelineItem;
-        const scenes = [
-            { ...scene(1, 'Main Plot'), when: new Date('2024-01-05T00:00:00Z') },
-            { ...scene(2, 'Main Plot'), when: new Date('2024-01-20T00:00:00Z') },
-            backdrop
-        ];
-        const { values, placeholders } = rings('chronologue', scenes);
+        const { values, placeholders } = rings('chronologue', [...datedMainPlot, backdrop]);
         expect(values.masterSubplotOrder).toContain('Backdrop');
         expect(placeholders).toBe(2);
+    });
+
+    it('Chronologue micro backdrop band does not count as a ring either', () => {
+        const microRings = { chronologueBackdropMicroRings: [{ title: 'Drought', range: '2024-01-06 to 2024-01-18', color: '#aa8844' }] };
+        const { values, placeholders } = rings('chronologue', [...datedMainPlot, backdrop], microRings);
+        expect(values.masterSubplotOrder).toEqual(['Main Plot', 'Backdrop', 'MicroBackdrop']);
+        expect(placeholders).toBe(2);
+    });
+
+    it('Chronologue with backdrops and no scenes: three empty rings inside the backdrop band', () => {
+        const { values, placeholders } = rings('chronologue', [backdrop]);
+        expect(values.masterSubplotOrder).toEqual(['Backdrop']);
+        expect(placeholders).toBe(3);
+    });
+
+    it('a subplot the author named "Backdrop" is a ring like any other', () => {
+        for (const mode of ['narrative', 'progress']) {
+            const { real, placeholders } = rings(mode, book(['Main Plot', 'Backdrop', 'Thread']));
+            expect({ mode, real, placeholders }).toEqual({ mode, real: 3, placeholders: 0 });
+        }
     });
 
     it('four subplots: no placeholders', () => {

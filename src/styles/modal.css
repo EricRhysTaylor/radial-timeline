@@ -2849,8 +2849,6 @@
 .theme-light .ert-scene-analysis-modal .ert-glass-card,
 .theme-light .ert-scene-analysis-modal .ert-pulse-summary-tip,
 .theme-light .ert-pulse-mode-option,
-.theme-light .ert-pulse-ruler-item,
-.theme-light .ert-pulse-ruler-item.ert-synopsis-pending,
 .theme-light .ert-glass-card.ert-sub-card,
 .theme-light .ert-manuscript-surface .ert-glass-card.ert-sub-card,
 .theme-light .ert-manuscript-surface .ert-manuscript-card-block,
@@ -2873,7 +2871,6 @@
 .theme-light .ert-scene-analysis-meta-item,
 .theme-light .ert-manuscript-scene-chip,
 .theme-light .ert-manuscript-range-track,
-.theme-light .ert-pulse-ruler-chip,
 .theme-light .ert-manuscript-pill.ert-manuscript-pill-pro.is-disabled,
 .theme-light .ert-manuscript-pill.ert-manuscript-pill-pro.is-disabled:hover,
 .theme-light .ert-purge-list code,
@@ -2898,7 +2895,6 @@
   border-color: var(--background-modifier-border-focus);
 }
 
-.theme-light .ert-pulse-ruler-block,
 .theme-light .ert-synopsis-control-divider,
 .theme-light .ert-planetary-modal .setting-item + .setting-item,
 .theme-light .ert-ui.ert-scope--modal .ert-omnibus-group {

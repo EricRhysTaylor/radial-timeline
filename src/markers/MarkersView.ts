@@ -11,9 +11,10 @@ import { bookChapterContext } from '../utils/timelineChapters';
 import { buildStudioBook, type StudioBook } from '../writingStudio/studioModel';
 import { SVG_NS } from '../inquiry/minimap/svgUtils';
 import { buildMarkerWheel, inBookOrder, markerColor, markerDot, type WheelMarker } from './markerWheel';
+import { createMarkerSketch } from './createMarkerSketch';
 import { MarkerStore } from './MarkerStore';
 import { formatMarkerExport, locatePassage, ManuscriptMarker, uniqueScene } from './model';
-import { bookNotes, booksForFile, describeError, MarkerScene, markerScene, proseBody, selectedPassage } from './sceneContext';
+import { bookNotes, booksForFile, describeError, findEditorView, MarkerScene, markerScene, proseBody, selectedPassage } from './sceneContext';
 
 export const MARKERS_VIEW_TYPE = 'radial-timeline-markers';
 
@@ -63,13 +64,17 @@ function menuButton(parent: HTMLElement, label: string, build: (menu: Menu) => v
 }
 
 export class MarkerNoteModal extends Modal {
-    constructor(app: App, private note: string, private save: (note: string) => Promise<void> | void, private heading = t('markers.edit')) { super(app); }
+    constructor(
+        app: App, private note: string, private save: (note: string) => Promise<void> | void,
+        private heading = t('markers.edit'),
+        private options: { label?: string; submit?: string; onSaved?: () => void } = {},
+    ) { super(app); }
 
     onOpen(): void {
         this.setTitle(this.heading);
         const form = this.contentEl.createEl('form', { cls: 'ert-marker-note-form' });
-        const input = setAccessibleLabel(form.createEl('input', { attr: { type: 'text' }, value: this.note }), t('markers.prompt'));
-        const submit = form.createEl('button', { text: t('markers.save'), cls: 'ert-marker-submit', attr: { type: 'submit' } });
+        const input = setAccessibleLabel(form.createEl('input', { attr: { type: 'text', ...(this.options.label ? { placeholder: this.options.label } : {}) }, value: this.note }), this.options.label ?? t('markers.prompt'));
+        const submit = form.createEl('button', { text: this.options.submit ?? t('markers.save'), cls: 'ert-marker-submit', attr: { type: 'submit' } });
         form.onsubmit = async event => {
             event.preventDefault();
             const note = input.value.trim();
@@ -78,6 +83,7 @@ export class MarkerNoteModal extends Modal {
             try {
                 await this.save(note);
                 this.close();
+                this.options.onSaved?.();
             } catch (error) {
                 new Notice(describeError(error));
                 submit.disabled = false;
@@ -89,14 +95,30 @@ export class MarkerNoteModal extends Modal {
     }
 }
 
-class MarkerScenePicker extends FuzzySuggestModal<MarkerScene> {
-    constructor(app: App, private scenes: MarkerScene[], private choose: (scene: MarkerScene) => void, prompt: string) {
+const CREATE_SKETCH = 'create-sketch';
+type SceneChoice = MarkerScene | typeof CREATE_SKETCH;
+
+class MarkerScenePicker extends FuzzySuggestModal<SceneChoice> {
+    constructor(
+        app: App, private scenes: MarkerScene[], private choose: (scene: MarkerScene) => void,
+        prompt: string, private createSketch?: () => void,
+    ) {
         super(app);
         this.setPlaceholder(prompt);
     }
-    getItems(): MarkerScene[] { return this.scenes; }
-    getItemText(scene: MarkerScene): string { return scene.file.basename; }
-    onChooseItem(scene: MarkerScene): void { this.choose(scene); }
+
+    getItems(): SceneChoice[] {
+        return this.createSketch ? [CREATE_SKETCH, ...this.scenes] : this.scenes;
+    }
+
+    getItemText(scene: SceneChoice): string {
+        return scene === CREATE_SKETCH ? t('markers.createSketch') : scene.file.basename;
+    }
+
+    onChooseItem(scene: SceneChoice): void {
+        if (scene === CREATE_SKETCH) this.createSketch?.();
+        else this.choose(scene);
+    }
 }
 
 export class MarkersView extends ItemView {
@@ -404,6 +426,57 @@ export class MarkersView extends ItemView {
         link.onauxclick = event => { if (event.button === 1) activate(event); };
     }
 
+    private draftFocus(): () => void {
+        const workspace = this.app.workspace;
+        // Sidebar clicks make activeEditor null while the draft is still open in the main split.
+        const leaf = workspace.activeEditor ? workspace.activeLeaf : workspace.getMostRecentLeaf(workspace.rootSplit);
+        if (!(leaf?.view instanceof MarkdownView) || leaf.view.getMode() !== 'source') return () => undefined;
+        const { file, editor } = leaf.view;
+        const view = findEditorView(this.plugin, editor);
+        if (!file || !view) return () => undefined;
+        const { doc, selection } = view.state;
+        const { scrollTop, scrollLeft } = view.scrollDOM;
+        return () => view.dom.ownerDocument.defaultView?.requestAnimationFrame(() => {
+            const active = workspace.activeLeaf;
+            if (!view.dom.isConnected || !(leaf.view instanceof MarkdownView) || leaf.view.file !== file
+                || (active !== leaf && (active !== this.leaf || workspace.getMostRecentLeaf(workspace.rootSplit) !== leaf))
+                || view.state.doc !== doc || !view.state.selection.eq(selection)
+                || view.dom.ownerDocument.activeElement?.closest('.modal-container, .menu')) return;
+            workspace.setActiveLeaf(leaf, { focus: false });
+            view.contentDOM.focus({ preventScroll: true });
+            view.scrollDOM.scrollTop = scrollTop;
+            view.scrollDOM.scrollLeft = scrollLeft;
+        });
+    }
+
+    private openCreateSketch(marker: ManuscriptMarker, returnFocus: () => void): void {
+        const save = async (title: string) => {
+            const attached = await this.store.createLinkedSketch(marker, () => createMarkerSketch(this.plugin, marker, title));
+            if (!attached) new Notice(t('markers.sketchLinkFailed'));
+        };
+        new MarkerNoteModal(this.app, '', save, t('markers.createSketchTitle'), {
+            label: t('markers.sketchTitle'),
+            submit: t('markers.createSketchSave'),
+            onSaved: returnFocus,
+        }).open();
+    }
+
+    private renderSketchRetry(parent: HTMLElement, marker: ManuscriptMarker, sceneId: string, notes: MarkerScene[]): void {
+        const row = parent.createDiv({ cls: 'ert-marker-sketch-retry' });
+        row.createEl('p', { text: t('markers.sketchLinkPending'), cls: 'ert-marker-muted' });
+        const sketch = uniqueScene(notes, sceneId);
+        if (sketch && (sketch.kind === 'Sketch' || sketch.kind === 'Scene')) this.sceneLink(row, sketch);
+        button(row, t('markers.retrySketchLink'), () => {
+            const returnFocus = this.draftFocus();
+            const canLink = (id: string) => {
+                const target = uniqueScene(bookNotes(this.plugin, marker.bookFolder), id);
+                return !!target && (target.kind === 'Sketch' || target.kind === 'Scene')
+                    && booksForFile(target.file.path, this.plugin.settings.books).length === 1;
+            };
+            this.perform(this.store.retrySketchLink(marker, canLink).then(returnFocus));
+        }).addClass('ert-marker-text-action');
+    }
+
     private renderMarker(
         parent: HTMLElement, marker: ManuscriptMarker, source: MarkerScene | undefined,
         linked: MarkerScene | undefined, notes: MarkerScene[], number: number | undefined,
@@ -479,20 +552,25 @@ export class MarkersView extends ItemView {
                 reanchor.hidden = !!highlight || this.currentFile !== source.file;
             }).catch(() => { detached.hidden = false; });
         }
+        const retryId = this.store.pendingSketchLink(marker.id);
         const pick = (asSource: boolean) => {
+            const returnFocus = this.draftFocus();
+            const create = !asSource && source && !marker.linkedSceneId && !retryId
+                ? () => this.openCreateSketch(marker, returnFocus) : undefined;
             const available = notes.filter(scene => scene.kind === 'Scene' && scene.id && scene.id !== marker.sourceSceneId
                 && uniqueScene(notes, scene.id) && booksForFile(scene.file.path, this.plugin.settings.books).length === 1);
-            if (!available.length) { new Notice(t('markers.noTargets')); return; }
+            if (!available.length && !create) { new Notice(t('markers.noTargets')); return; }
             new MarkerScenePicker(this.app, available, scene => {
                 if (!scene.id) return;
                 const changes = asSource
                     ? { sourceSceneId: scene.id, linkedSceneId: marker.linkedSceneId === scene.id ? null : marker.linkedSceneId }
                     : { linkedSceneId: scene.id };
                 this.perform(this.store.update(marker, changes));
-            }, t(asSource ? 'markers.reattach' : 'markers.link')).open();
+            }, t(asSource ? 'markers.reattach' : 'markers.link'), create).open();
         };
         if (!source) button(quickActions, t('markers.reattach'), () => pick(true)).addClass('ert-marker-text-action');
-        if (!marker.linkedSceneId) {
+        if (retryId) this.renderSketchRetry(route, marker, retryId, notes);
+        if (!marker.linkedSceneId && !retryId) {
             const pending = route.createDiv({ cls: 'ert-marker-link-action' });
             markerGlyph(pending, 'link-2');
             button(pending, t('markers.linkAction'), () => pick(false)).addClass('ert-marker-text-action');
@@ -507,6 +585,8 @@ export class MarkersView extends ItemView {
                     this.perform(this.store.update(marker, { linkedSceneId: null }));
                 }));
             }
+            if (retryId) menu.addItem(item => item.setTitle(t('markers.keepSketchUnlinked')).setIcon('unlink')
+                .onClick(() => this.perform(this.store.keepSketchUnlinked(marker.id))));
             menu.addSeparator();
             menu.addItem(item => item.setTitle(t('markers.delete')).setIcon('trash-2').setWarning(true).onClick(() => {
                 const confirm = new Modal(this.app).setTitle(t('markers.delete'));

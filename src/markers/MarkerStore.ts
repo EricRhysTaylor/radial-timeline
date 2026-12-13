@@ -1,6 +1,7 @@
 import { App, Component, Notice, TAbstractFile, TFile, TFolder } from 'obsidian';
 import { t } from '../i18n';
 import { rebaseVaultPath } from '../utils/pathScope';
+import { isOpaqueSceneId } from '../utils/sceneIds';
 import { systemFolderPath } from '../utils/systemFolder';
 import { ManuscriptMarker, markerFilePattern, readMarker } from './model';
 
@@ -8,9 +9,12 @@ export const MARKERS_FOLDER = systemFolderPath('Markers');
 /** Markers that could not be saved yet, kept in this vault's local storage so a reload or quit does not lose them. */
 export const UNSAVED_MARKERS_STORAGE = 'radial-timeline-unsaved-markers';
 
+const PENDING_SKETCH_LINKS_STORAGE = 'radial-timeline-pending-sketch-links';
+
 export class MarkerStore extends Component {
     private records = new Map<string, ManuscriptMarker>();
     private failed = new Map<string, ManuscriptMarker>();
+    private pendingSketchLinks = new Map<string, string>();
     private errors = new Set<string>();
     private listeners = new Set<() => void>();
     private queue: Promise<unknown> = Promise.resolve();
@@ -21,6 +25,7 @@ export class MarkerStore extends Component {
     onload(): void {
         const { vault, workspace } = this.app;
         this.loadUnsaved();
+        this.loadPendingSketchLinks();
         const sync = (file: TAbstractFile) => {
             const path = file.path;
             if (file instanceof TFile && this.isMarkerPath(path)) void this.run(() => this.refresh(path));
@@ -182,29 +187,105 @@ export class MarkerStore extends Component {
         }));
     }
 
+    pendingSketchLink(markerId: string): string | undefined {
+        return this.pendingSketchLinks.get(markerId);
+    }
+
+    /** Create the file once. Keep its ID on this device if attaching it to the marker takes another try. */
+    createLinkedSketch(marker: ManuscriptMarker, createSketch: () => Promise<string>): Promise<boolean> {
+        return this.run(async () => {
+            if (marker.linkedSceneId || this.pendingSketchLinks.has(marker.id)) throw new Error(t('markers.changed'));
+            const file = this.getMarkerFile(marker.id);
+            this.checkVersion(await this.app.vault.read(file), file, marker);
+            const sceneId = await createSketch();
+            this.pendingSketchLinks.set(marker.id, sceneId);
+            try {
+                this.savePendingSketchLinks();
+                await this.attachSketch(marker, sceneId);
+                return true;
+            } catch {
+                this.changed();
+                return false;
+            }
+        });
+    }
+
+    retrySketchLink(marker: ManuscriptMarker, canLink: (sceneId: string) => boolean): Promise<void> {
+        return this.run(async () => {
+            const sceneId = this.pendingSketchLinks.get(marker.id);
+            if (!sceneId) return;
+            if (!canLink(sceneId)) throw new Error(t('markers.sketchUnavailable'));
+            await this.attachSketch(marker, sceneId);
+        });
+    }
+
+    keepSketchUnlinked(markerId: string): Promise<void> {
+        return this.run(async () => this.clearSketchRetry(markerId));
+    }
+
+    private loadPendingSketchLinks(): void {
+        const pending = this.app.loadLocalStorage(PENDING_SKETCH_LINKS_STORAGE) as { schemaVersion?: unknown; links?: unknown } | null;
+        if (pending?.schemaVersion !== 1 || !Array.isArray(pending.links)) return;
+        for (const entry of pending.links) {
+            if (!Array.isArray(entry)) continue;
+            const [markerId, sceneId] = entry;
+            if (typeof markerId === 'string' && markerFilePattern.test(markerId + '.json')
+                && typeof sceneId === 'string' && isOpaqueSceneId(sceneId)) this.pendingSketchLinks.set(markerId, sceneId);
+        }
+    }
+
+    private savePendingSketchLinks(): void {
+        const pending = this.pendingSketchLinks.size ? { schemaVersion: 1, links: [...this.pendingSketchLinks] } : null;
+        this.app.saveLocalStorage(PENDING_SKETCH_LINKS_STORAGE, pending);
+    }
+
+    private clearSketchRetry(markerId: string): void {
+        if (!this.pendingSketchLinks.delete(markerId)) return;
+        this.savePendingSketchLinks();
+        this.changed();
+    }
+
+    private async attachSketch(marker: ManuscriptMarker, sceneId: string): Promise<void> {
+        const file = this.getMarkerFile(marker.id);
+        await this.app.vault.process(file, raw => {
+            const latest = readMarker(raw, file.name);
+            if (latest.bookFolder !== marker.bookFolder || latest.sourceSceneId !== marker.sourceSceneId || sceneId === latest.sourceSceneId) {
+                throw new Error(t('markers.changed'));
+            }
+            if (latest.linkedSceneId === sceneId) return raw;
+            if (latest.linkedSceneId) throw new Error(t('markers.changed'));
+            return JSON.stringify({ ...latest, linkedSceneId: sceneId, updatedAt: new Date().toISOString() }, null, 2) + '\n';
+        });
+        this.clearSketchRetry(marker.id);
+        await this.refresh(file.path);
+    }
+
+    private getMarkerFile(markerId: string): TFile {
+        const file = this.app.vault.getFileByPath(systemFolderPath('Markers', markerId + '.json'));
+        if (!file) throw new Error(t('markers.changed'));
+        return file;
+    }
+
     private checkVersion(raw: string, file: TFile, marker: ManuscriptMarker): void {
         if (JSON.stringify(readMarker(raw, file.name)) !== JSON.stringify(marker)) throw new Error(t('markers.changed'));
     }
 
     private async write(previous: ManuscriptMarker, next: ManuscriptMarker): Promise<void> {
-        const path = systemFolderPath('Markers', previous.id + '.json');
-        const file = this.app.vault.getFileByPath(path);
-        if (!file) throw new Error(t('markers.changed'));
+        const file = this.getMarkerFile(previous.id);
         await this.app.vault.process(file, raw => {
             this.checkVersion(raw, file, previous);
             return JSON.stringify(next, null, 2) + '\n';
         });
-        await this.refresh(path);
+        await this.refresh(file.path);
     }
 
     delete(marker: ManuscriptMarker): Promise<void> {
         return this.run(async () => {
-            const path = systemFolderPath('Markers', marker.id + '.json');
-            const file = this.app.vault.getFileByPath(path);
-            if (!file) throw new Error(t('markers.changed'));
+            const file = this.getMarkerFile(marker.id);
             this.checkVersion(await this.app.vault.read(file), file, marker);
             await this.app.fileManager.trashFile(file);
-            await this.refresh(path);
+            this.clearSketchRetry(marker.id);
+            await this.refresh(file.path);
         });
     }
 

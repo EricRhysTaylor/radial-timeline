@@ -23,9 +23,7 @@ import { sceneTimeNotice, type SceneTimeNotice } from '../SynopsisManager';
 import { latestGossamerScore } from '../utils/gossamer';
 import { pulseRow, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPulseKey } from './SynopsisData';
 import { formatSceneDetailDate, numericDateMatches, planetaryLineFor, planetaryParts, sceneFields, type DetailField } from './sceneDetails';
-import { sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection, previewWedgeSide } from './sceneNavigation';
-
-const SCENE_PIN_SHAPE = 'M -4.2 -9 H 4.2 A 1.1 1.1 0 0 1 4.5 -6.8 L 3 -6.3 V -2.6 L 5.2 -0.4 Q 6 0.5 5.4 1.7 H 1.2 V 5.3 L 0 9 L -1.2 5.3 V 1.7 H -5.4 Q -6 0.5 -5.2 -0.4 L -3 -2.6 V -6.3 L -4.5 -6.8 A 1.1 1.1 0 0 1 -4.2 -9 Z';
+import { SCENE_PIN_SHAPE, sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection, previewWedgeSide } from './sceneNavigation';
 
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
     const el = parent.createEl('button', { cls: 'clickable-icon ert-reference-button', type: 'button' });

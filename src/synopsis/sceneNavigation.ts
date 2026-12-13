@@ -1,3 +1,6 @@
+/** Shared silhouette for the pinned scene and its Timeline Key entry. */
+export const SCENE_PIN_SHAPE = 'M -4.2 -9 H 4.2 A 1.1 1.1 0 0 1 4.5 -6.8 L 3 -6.3 V -2.6 L 5.2 -0.4 Q 6 0.5 5.4 1.7 H 1.2 V 5.3 L 0 9 L -1.2 5.3 V 1.7 H -5.4 Q -6 0.5 -5.2 -0.4 L -3 -2.6 V -6.3 L -4.5 -6.8 A 1.1 1.1 0 0 1 -4.2 -9 Z';
+
 /** Preserve the reference even when the latest batch doesn't contain it. */
 export function sceneNavigation(paths: string[], path: string, hits?: ReadonlyMap<string, unknown>) {
     const index = paths.indexOf(path);

@@ -260,12 +260,10 @@
 .rt-number-text.rt-scene-is-open {
   font-weight: normal;
   fill: var(--rt-color-empty);
-  /* white for default case; grade colors override via higher specificity */
 }
 
 .rt-number-text.rt-scene-is-open.rt-selected {
   fill: var(--rt-color-empty);
-  /* white for default case; grade colors override via higher specificity */
   font-weight: bold;
 }
 
@@ -407,34 +405,17 @@
   display: none;
 }
 
-/* Consolidated Grade Colors */
-/* Grade A - Green */
-.rt-number-text.rt-grade-A,
-.rt-number-text.rt-scene-is-open.rt-grade-A,
-.rt-number-text.rt-has-edits.rt-grade-A,
-.rt-number-text.rt-has-edits.rt-selected.rt-grade-A,
-.rt-number-text.rt-has-edits.rt-search-result.rt-selected.rt-grade-A,
-.rt-number-text.rt-scene-is-open.rt-selected.rt-grade-A {
+/* The open-tab accent always gets white ink, including on hover and
+   with pending edits. A search hit uses its own yellow square and dark ink. */
+.rt-number-text.rt-grade-A:where(:not(.rt-scene-is-open)) {
   fill: var(--rt-grade-a-color);
 }
 
-/* Grade B - Yellow */
-.rt-number-text.rt-grade-B,
-.rt-number-text.rt-scene-is-open.rt-grade-B,
-.rt-number-text.rt-has-edits.rt-grade-B,
-.rt-number-text.rt-has-edits.rt-selected.rt-grade-B,
-.rt-number-text.rt-has-edits.rt-search-result.rt-selected.rt-grade-B,
-.rt-number-text.rt-scene-is-open.rt-selected.rt-grade-B {
+.rt-number-text.rt-grade-B:where(:not(.rt-scene-is-open)) {
   fill: var(--rt-grade-b-color);
 }
 
-/* Grade C - Red */
-.rt-number-text.rt-grade-C,
-.rt-number-text.rt-scene-is-open.rt-grade-C,
-.rt-number-text.rt-has-edits.rt-grade-C,
-.rt-number-text.rt-has-edits.rt-selected.rt-grade-C,
-.rt-number-text.rt-has-edits.rt-search-result.rt-selected.rt-grade-C,
-.rt-number-text.rt-scene-is-open.rt-selected.rt-grade-C {
+.rt-number-text.rt-grade-C:where(:not(.rt-scene-is-open)) {
   fill: var(--rt-grade-c-color);
 }
 
@@ -446,8 +427,8 @@
 }
 
 /* Graded number squares (Eric, 2026-12-06): the square takes its Pulse grade
-   colour, with a dark border and a white number. Open, search, Pending Edits
-   and Missing When keep their own fill and a grade-coloured number (above).
+   colour, with a dark border and a white number. The open tab, search,
+   pending edits and missing When states keep their own fills.
    :where() keeps these rules light, so the hover fade and the Shift, Alien
    and Runtime views still mute them. */
 .rt-number-square.rt-grade-A:where(:not(.rt-scene-is-open, .rt-search-result, .rt-has-edits, .rt-missing-when, .rt-non-selected)) {

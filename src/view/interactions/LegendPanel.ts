@@ -17,6 +17,7 @@ import { withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
  */
 
 import { setIcon, type Component, type Workspace } from 'obsidian';
+import { SCENE_PIN_SHAPE } from '../../synopsis/sceneNavigation';
 
 export interface LegendDetailSegment {
     text: string;
@@ -35,6 +36,7 @@ export interface LegendSwatch {
 export interface LegendRow {
     icon?: string;
     swatch?: LegendSwatch;
+    scenePin?: boolean;
     /** Ring squares in these colors; a null entry is an outlined (planned) square. */
     rings?: Array<string | null>;
     /**
@@ -133,6 +135,11 @@ function renderRow(sectionEl: HTMLElement, row: LegendRow): void {
         if (row.swatch.stroke) props['--ert-legend-swatch-stroke'] = row.swatch.stroke;
         if (row.swatch.textColor) props['--ert-legend-swatch-text'] = row.swatch.textColor;
         swatchEl.setCssProps(props);
+    } else if (row.scenePin) {
+        const win = iconEl.win;
+        const svg = win.createSvg('svg', { attr: { viewBox: '-10 -10 20 20', 'aria-hidden': 'true' } });
+        svg.appendChild(win.createSvg('path', { attr: { d: SCENE_PIN_SHAPE, transform: 'rotate(42)', fill: 'currentColor' } }));
+        iconEl.appendChild(svg);
     } else if (row.rings) {
         iconEl.addClass('ert-timeline-legend__icon--rings');
         for (const color of row.rings) {

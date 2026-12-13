@@ -25,7 +25,6 @@ import { dateToAngle } from '../utils/date';
 // Import new DOM updaters
 import { updateSceneFills } from '../renderer/dom/SceneDOMUpdater';
 import { updateNumberSquareStates } from '../renderer/dom/NumberSquareDOMUpdater';
-import { updateSynopsisText, updateSynopsisVisibility } from '../renderer/dom/SynopsisDOMUpdater';
 import { updateSubplotLabels } from '../renderer/dom/SubplotLabelDOMUpdater';
 import { createTimelineSVG as buildTimelineSVG } from '../renderer/TimelineRenderer';
 import { adjustBeatLabelsAfterRender } from '../renderer/dom/BeatLabelAdjuster';
@@ -185,25 +184,6 @@ export class RendererService {
     }
 
     /**
-     * Update synopsis text content (DOM update)
-     * Accepts either (container, scenes) or (container, plugin) for compatibility
-     */
-    updateSynopsisDOM(container: HTMLElement, pluginOrScenes: RadialTimelinePlugin | TimelineItem[]): boolean {
-        const svg = container.querySelector<SVGSVGElement>('.radial-timeline-svg');
-        if (!svg) return false;
-        
-        // Handle both signatures
-        if (Array.isArray(pluginOrScenes)) {
-            return updateSynopsisText(svg, pluginOrScenes);
-        }
-        // If plugin passed, get scenes from it
-        const scenes = pluginOrScenes.lastSceneData || [];
-        updateSynopsisText(svg, scenes);
-        updateSynopsisVisibility(svg, pluginOrScenes.openScenePaths || new Set());
-        return true;
-    }
-
-    /**
      * Update subplot labels for mode changes (DOM update)
      */
     updateSubplotLabelsDOM(container: HTMLElement, newLabels: Map<string, string>): boolean {
@@ -248,8 +228,7 @@ export class RendererService {
 
     /**
      * Rebuild search highlights without full re-render.
-     * Clears previous rt-search-term nodes and rt-search-result classes,
-     * then re-applies highlights using existing logic.
+     * Repaint the wheel markers. SceneDetails renders the inline matches.
      *
      * Reads the term and scope from `plugin.searchState` — deliberately not a
      * parameter, so a caller cannot pass one term while the state holds another.
@@ -260,16 +239,6 @@ export class RendererService {
         const svg = container.querySelector<SVGSVGElement>('.radial-timeline-svg');
         if (!svg) return false;
 
-        // Remove existing inline tspan markers for synopsis text highlighting
-        const existing = svg.querySelectorAll('.rt-search-term');
-        existing.forEach(node => {
-            const parent = node.parentNode;
-            if (!parent) return node.remove();
-            const textNode = svg.ownerDocument.createTextNode(node.textContent || '');
-            parent.replaceChild(textNode, node);
-        });
-
-        // Re-apply text highlights if search is active
         try {
             // addHighlightRectangles expects a view-like object with contentEl + plugin
             addHighlightRectanglesExt({
@@ -419,14 +388,9 @@ export class RendererService {
             return false;
         }
 
-        const firstSynopsis = svg.querySelector('.rt-scene-info');
-        if (firstSynopsis) {
-            if (spokesNode) firstSynopsis.parentNode?.insertBefore(spokesNode, firstSynopsis);
-            if (layerNode) firstSynopsis.parentNode?.insertBefore(layerNode, firstSynopsis);
-        } else {
-            if (spokesNode) svg.appendChild(spokesNode);
-            if (layerNode) svg.appendChild(layerNode);
-        }
+        const root = svg.querySelector('#timeline-scene-layer')?.parentElement ?? svg;
+        if (spokesNode) root.appendChild(spokesNode);
+        if (layerNode) root.appendChild(layerNode);
 
         applyGossamerMask();
         return true;

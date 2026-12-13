@@ -70,12 +70,12 @@ export function findBodyMatches(body: string, phrase: string): string[] {
  * "body scope searches prose only" true all the way through to the highlight,
  * rather than lighting up a stray occurrence inside the YAML.
  */
-export function locateBodyEvidenceRanges(
+export function bodyEvidence(
     content: string,
     body: string,
     evidence: string[]
-): Array<[number, number]> {
-    if (!content || !body || evidence.length === 0) return [];
+) {
+    if (!content || !body || evidence.length === 0) return { occurrences: [], matches: [] };
 
     const bodyOffset = content.length - body.length;
     const ranges: Array<[number, number]> = [];
@@ -103,7 +103,11 @@ export function locateBodyEvidenceRanges(
         }
         merged.push([range[0], range[1]]);
     }
-    return merged;
+    return { occurrences: ranges, matches: merged };
+}
+
+export function locateBodyEvidenceRanges(content: string, body: string, evidence: string[]) {
+    return bodyEvidence(content, body, evidence).matches;
 }
 
 export class SceneBodyIndex {

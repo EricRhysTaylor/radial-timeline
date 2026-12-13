@@ -8,7 +8,8 @@
  * - Handles PaneType configuration properly
  */
 
-import { App, TFile, MarkdownView } from 'obsidian';
+import { t } from '../i18n';
+import { App, TFile, MarkdownView, Notice } from 'obsidian';
 import { EditorView } from '@codemirror/view';
 
 /**
@@ -20,10 +21,11 @@ export interface OpenMatchHighlight {
   content: string;
   /** `[start, end)` character ranges to mark. */
   matches: Array<[number, number]>;
+  target?: [number, number];
 }
 
 /**
- * Bring the first highlighted match to the middle of the editor once the note is showing.
+ * Bring the selected match (by default the first) to the middle of the editor once the note is showing.
  *
  * Obsidian marks the match but doesn't scroll to it when the note shows a long Properties block (core search
  * fails the same way), and `Editor.scrollIntoView` does nothing there either. Measuring the match and scrolling
@@ -31,23 +33,37 @@ export interface OpenMatchHighlight {
  * line's estimated height, and the next pass measures it exactly. Reading view keeps Obsidian's own behavior.
  */
 export async function revealHighlight(app: App, file: TFile, highlight: OpenMatchHighlight): Promise<void> {
-  const view = app.workspace.getActiveViewOfType(MarkdownView);
-  if (!view || view.file?.path !== file.path || view.getMode() !== 'source' || !highlight.matches.length) return;
-  const host = view.contentEl.querySelector('.cm-editor');
-  const cm = host?.instanceOf(HTMLElement) ? EditorView.findFromDOM(host) : null;
-  if (!cm) return;
-  const win = cm.dom.ownerDocument.defaultView;
+  if (!highlight.matches.length) return;
+  const offset = (highlight.target ?? highlight.matches[0])[0];
+  const normalized = highlight.content.slice(0, offset).replace(/\r\n/g, '\n').length;
+  const expected = highlight.target && highlight.content.replace(/\r\n/g, '\n');
+  // A deferred tab can still be loading its editor and restoring its previous scroll
+  // position after revealLeaf resolves. Measure the live editor on each frame.
+  const win = app.workspace.getActiveViewOfType(MarkdownView)?.contentEl.ownerDocument.defaultView;
   if (!win) return;
-  const settle = () => new Promise<void>(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve())));
-  // The match was found in the file as read; a buffer that changed since can be shorter, and CodeMirror throws past its end.
-  const at = Math.min(Math.max(0, highlight.matches[0][0]), cm.state.doc.length);
-  for (let pass = 0; pass < 3; pass++) {
-    await settle();
+  let centered = 0;
+  for (let pass = 0; pass < 8; pass++) {
+    await new Promise<void>(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve())));
+    const view = app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view || view.file?.path !== file.path || view.getMode() !== 'source') return;
+    const host = view.contentEl.querySelector('.cm-editor');
+    const cm = host?.instanceOf(HTMLElement) ? EditorView.findFromDOM(host) : null;
+    if (!cm || !cm.scrollDOM.clientHeight) continue;
+    if (expected && cm.state.doc.toString() !== expected) {
+      if (pass < 2) continue;
+      new Notice(t('ui.sceneDetails.stale'));
+      return;
+    }
+    const at = Math.min(normalized, cm.state.doc.length);
     const box = cm.scrollDOM.getBoundingClientRect();
     const drawn = cm.coordsAtPos(at);
     const top = drawn ? drawn.top : cm.documentTop + cm.lineBlockAt(at).top;
     const offCenter = top - (box.top + box.height / 2);
-    if (drawn && Math.abs(offCenter) < box.height / 4) return;
+    if (drawn && Math.abs(offCenter) < box.height / 4) {
+      if (++centered >= 2) return;
+      continue;
+    }
+    centered = 0;
     view.editor.scrollTo(null, Math.max(0, view.editor.getScrollInfo().top + offCenter));
   }
 }

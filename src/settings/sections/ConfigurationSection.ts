@@ -261,6 +261,22 @@ export function renderConfigurationSection(params: { app: App; plugin: RadialTim
         }
     });
 
+    createDenseRow(displayContainer, {
+        title: t('ui.sceneDetails.destination'),
+        description: t('ui.sceneDetails.destinationHelp'),
+        icon: 'columns-2',
+        control: setting => {
+            setting.addDropdown(dropdown => dropdown
+                .addOption('beside', t('ui.sceneDetails.beside'))
+                .addOption('current', t('ui.sceneDetails.current'))
+                .setValue(plugin.settings.sceneOpenDestination ?? 'beside')
+                .onChange(async value => {
+                    plugin.settings.sceneOpenDestination = value === 'beside' ? 'beside' : 'current';
+                    await plugin.saveSettings();
+                }));
+        }
+    });
+
     const chapterMarkerSetting = createDenseRow(displayContainer, {
         title: t('settings.configuration.chapterMarkers.name'),
         description: buildChapterMarkerDescription(),

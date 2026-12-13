@@ -40,8 +40,8 @@ describe('RadialTimelineView layer ordering', () => {
         expect(source).toContain("console.warn('[WritingSession] Failed to render session ring overlay.'");
         expect(fn).toContain("this.currentMode === 'gossamer'");
         expect(fn).toContain('const firstAnchor = this.resolveWritingSessionRingAnchor(timelineRoot);');
-        expect(fn).toContain("['.rt-gossamer-layer', '.rt-scene-info']");
-        expect(fn).toContain('timelineRoot.querySelector(selector)');
+        expect(fn).toContain("timelineRoot.querySelector('.rt-gossamer-layer')");
+        expect(source).toContain('this.sceneDetails.mount(timelineContainer, svgElement)');
         expect(fn).toContain('anchor.parentElement !== timelineRoot');
         expect(fn).toContain('timelineRoot.insertBefore(imported, firstAnchor);');
         expect(fn).not.toContain('Node.DOCUMENT_POSITION');

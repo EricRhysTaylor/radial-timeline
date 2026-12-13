@@ -53,7 +53,6 @@ import {
     MICRO_RING_GAP,
     MICRO_RING_WIDTH,
     PROGRESS_RING_RADIUS_OFFSET,
-    MAX_TEXT_WIDTH
 } from './layout/LayoutConstants';
 import { startPerfSegment } from './utils/Performance';
 import { renderCenterGrid } from './components/Grid';
@@ -68,7 +67,6 @@ import { renderPlaceholderRings } from './components/PlaceholderRings';
 import { renderActLabels, renderNarrativeActLabels } from './components/ActLabels';
 import { renderTargetDateTick, type TargetTickEnhancedData } from './components/ProgressTicks';
 import { renderProgressRing, resolveProgressEstimate, resolveProgressRingDate } from './components/ProgressRing';
-import { serializeSynopsesToString } from './components/Synopses';
 import { renderCalendarSpokesLayer } from './utils/MonthSpokes';
 import { resolveSubplotOuterRadius, shouldShowSubplotRings, shouldShowAllScenesInOuterRing, usesSequenceAlignment } from './modules/ModeRenderingHelpers';
 import { collectNarrativeRuntimeEntries } from './utils/NarrativeRuntime';
@@ -76,7 +74,6 @@ import { renderCharacterLanes } from './components/CharacterLanes';
 import { collectCharacterLaneEntries } from './utils/CharacterLanes';
 import { renderNarrativeRuntimeOverlay } from './components/NarrativeRuntimeOverlay';
 import { collectChronologueSceneEntries, type ChronologueSceneEntry } from './components/ChronologueTimeline';
-import { appendSynopsisElementForScene } from './utils/SynopsisBuilder';
 import { renderGossamerOverlay, type StageColorMap } from './utils/Gossamer';
 import { renderVersionIndicator } from './components/VersionIndicator';
 import { renderAuthorProgressIndicator } from './components/AuthorProgressIndicator';
@@ -240,10 +237,8 @@ export function createTimelineSVG(
     const settings = plugin.settings as RadialTimelineSettings;
     const readabilityScale = getReadabilityScale(settings);
     const fontScale = getReadabilityMultiplier(settings);
-    const maxTextWidth = MAX_TEXT_WIDTH * fontScale;
     const readabilityClass = `rt-font-scale-${readabilityScale}`;
 
-    // Synopses are hidden by CSS until hover - no need to log anything
 
     // The runtime view belongs to Narrative mode: runtime follows the order the
     // book presents its scenes.
@@ -284,7 +279,7 @@ export function createTimelineSVG(
     const shouldApplyNumberSquareColors = currentMode !== 'gossamer';
     const isNarrativeMode = currentMode === 'narrative';
 
-    // The one subplot color lookup for this render: rings, labels, number squares, synopses and flags all paint from it.
+    // The one subplot color lookup for this render: rings, labels, number squares and flags all paint from it.
     // Read once per subplot name: a palette slot is a computed-style read, and every scene asks.
     const subplotColorCache = new Map<string, string>();
     const subplotColorFor = (subplotName: string | undefined): string => {
@@ -488,8 +483,6 @@ export function createTimelineSVG(
     svg += renderTargetDateTick({ plugin, progressRadius, dateToAngle, enhancedData: targetTickEnhancedData });
 
 
-    // Synopses at end to be above all other elements
-    const synopsesElements: SVGGElement[] = [];
 
     // Create a Map to store grade information by sceneId (NEW)
     const sceneGrades = new Map<string, string>();
@@ -530,16 +523,6 @@ export function createTimelineSVG(
         // Extract grade from 2beats using helper function
         extractGradeFromScene(scene, sceneId, sceneGrades, plugin);
 
-        appendSynopsisElementForScene({
-            alienModeActive: options?.alienModeActive === true,
-            plugin,
-            scene,
-            sceneId,
-            maxTextWidth,
-            subplotColorFor,
-            scenes,
-            targets: synopsesElements
-        });
     });
 
     // Open the scene layer – scenes, the subplot headlines over their fill, act labels/borders and number squares
@@ -587,9 +570,7 @@ export function createTimelineSVG(
         ringWidths,
         scenesByActAndSubplot,
         PUBLISH_STAGE_COLORS,
-        maxTextWidth,
         beatLabelFontSize,
-        synopsesElements,
         foregroundElements,
         referenceElements,
         outerRingPositionByKey,
@@ -795,8 +776,6 @@ export function createTimelineSVG(
             masterSubplotOrder,
             chronologueSceneEntries,
             durationArcRadius: CHRONOLOGUE_DURATION_ARC_RADIUS,
-            synopsesElements,
-            maxTextWidth,
             microRingLayout,
             microRingBaseRadius,
             backdropLayout,
@@ -808,8 +787,6 @@ export function createTimelineSVG(
         });
     }
 
-    // Serialize synopses to string and store HTML for later insertion
-    const synopsisHTML = serializeSynopsesToString(synopsesElements);
 
     // --- Gossamer momentum layer ---
     svg += renderGossamerOverlay({
@@ -822,7 +799,6 @@ export function createTimelineSVG(
         publishStageColors: PUBLISH_STAGE_COLORS
     });
 
-    // Add synopses LAST so they appear on top of everything (including gossamer traces and Chronologue arcs)
     svg += chronologueOverlaysHtml;
 
     // Render boundary date labels on top of chronologue arcs
@@ -831,10 +807,9 @@ export function createTimelineSVG(
     }
 
     // Time references after the Chronologue overlays, so no backdrop, micro-backdrop or seam date covers a mark
-    // or its line; synopses still paint over them.
+    // or its line.
     if (referenceElements.length) svg += `<g class="ert-time-reference-layer">${referenceElements.join('')}</g>`;
 
-    svg += synopsisHTML;
 
     // Close static root container
     svg += `</g>`;
@@ -869,11 +844,7 @@ export function createTimelineSVG(
         });
     }
 
-    // Add JavaScript to handle synopsis visibility
-    const scriptSection = ``;
-
-    // If not in debug mode, close SVG normally
-    svg += `${scriptSection}</svg>`;
+    svg += '</svg>';
 
     const generatedSvgString = svg; // Assuming svg holds the final string
 

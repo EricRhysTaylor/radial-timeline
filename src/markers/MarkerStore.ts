@@ -228,7 +228,7 @@ export class MarkerStore extends Component {
         if (pending?.schemaVersion !== 1 || !Array.isArray(pending.links)) return;
         for (const entry of pending.links) {
             if (!Array.isArray(entry)) continue;
-            const [markerId, sceneId] = entry;
+            const [markerId, sceneId]: unknown[] = entry;
             if (typeof markerId === 'string' && markerFilePattern.test(markerId + '.json')
                 && typeof sceneId === 'string' && isOpaqueSceneId(sceneId)) this.pendingSketchLinks.set(markerId, sceneId);
         }

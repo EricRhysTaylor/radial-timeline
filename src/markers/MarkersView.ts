@@ -14,7 +14,7 @@ import { buildMarkerWheel, inBookOrder, markerColor, markerDot, type WheelMarker
 import { createMarkerSketch } from './createMarkerSketch';
 import { MarkerStore } from './MarkerStore';
 import { formatMarkerExport, locatePassage, ManuscriptMarker, uniqueScene } from './model';
-import { bookNotes, booksForFile, describeError, findEditorView, MarkerScene, markerScene, proseBody, selectedPassage } from './sceneContext';
+import { bookNotes, booksForFile, describeError, findEditorView, MarkerScene, proseBody, selectedPassage } from './sceneContext';
 
 export const MARKERS_VIEW_TYPE = 'radial-timeline-markers';
 
@@ -429,7 +429,7 @@ export class MarkersView extends ItemView {
     private draftFocus(): () => void {
         const workspace = this.app.workspace;
         // Sidebar clicks make activeEditor null while the draft is still open in the main split.
-        const leaf = workspace.activeEditor ? workspace.activeLeaf : workspace.getMostRecentLeaf(workspace.rootSplit);
+        const leaf = workspace.getActiveViewOfType(MarkdownView)?.leaf ?? workspace.getMostRecentLeaf(workspace.rootSplit);
         if (!(leaf?.view instanceof MarkdownView) || leaf.view.getMode() !== 'source') return () => undefined;
         const { file, editor } = leaf.view;
         const view = findEditorView(this.plugin, editor);
@@ -437,7 +437,7 @@ export class MarkersView extends ItemView {
         const { doc, selection } = view.state;
         const { scrollTop, scrollLeft } = view.scrollDOM;
         return () => view.dom.ownerDocument.defaultView?.requestAnimationFrame(() => {
-            const active = workspace.activeLeaf;
+            const active = workspace.getActiveViewOfType(ItemView)?.leaf;
             if (!view.dom.isConnected || !(leaf.view instanceof MarkdownView) || leaf.view.file !== file
                 || (active !== leaf && (active !== this.leaf || workspace.getMostRecentLeaf(workspace.rootSplit) !== leaf))
                 || view.state.doc !== doc || !view.state.selection.eq(selection)

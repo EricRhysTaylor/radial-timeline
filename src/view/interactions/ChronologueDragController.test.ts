@@ -26,6 +26,7 @@ vi.mock('../../utils/sleep', () => ({ sleep: () => Promise.resolve() }));
 interface DragHarness {
     sourceGroup: SVGGElement | null;
     sourcePath: string | null;
+    view: { sceneData: TimelineItem[] };
     currentTarget: { group: SVGGElement; path: string; startAngle: number } | null;
     committing: boolean;
     onPointerUp(event: PointerEvent): Promise<void>;
@@ -44,6 +45,7 @@ function harness(): DragHarness {
     const sceneData = ['A', 'B', 'C'].map((name, index) => ({
         path: `${name}.md`, title: name, itemType: 'Scene',
         when: new Date(2026, 0, index + 1, 9), Duration: '1 hour',
+        rawFrontmatter: { When: `2026-01-0${index + 1} 09:00` },
     } as TimelineItem));
     const controller = Object.assign(Object.create(ChronologueDragController.prototype), {
         view: {
@@ -63,7 +65,7 @@ function harness(): DragHarness {
 
 beforeEach(() => {
     pending.resolvers.length = 0;
-    pending.writes.mockReset().mockResolvedValue({ success: 1, failed: 0, errors: [] });
+    pending.writes.mockReset().mockResolvedValue({ success: 1, failed: 0, errors: [], conflicts: [] });
 });
 
 describe('Chronologue placement owns the pointer while confirmation is open', () => {
@@ -84,6 +86,38 @@ describe('Chronologue placement owns the pointer while confirmation is open', ()
         expect(pending.writes).toHaveBeenCalledTimes(place ? 1 : 0);
         expect(drag.committing).toBe(false);
         expect(drag.sourcePath).toBeNull();
+    });
+
+    it('only writes over the dragged date shown when the review opened', async () => {
+        const drag = harness();
+        const place = drag.onPointerUp({} as PointerEvent);
+        drag.view.sceneData[0].rawFrontmatter!.When = '2026-01-04 09:00';
+        pending.resolvers[0]({
+            when: new Date(2026, 0, 2, 12), storedWhen: '2026-01-02 12:00', keepFollowers: false,
+        });
+        await place;
+        expect(pending.writes.mock.calls[0][1]).toMatchObject([{ expectedWhenRaw: '2026-01-01 09:00' }]);
+    });
+
+    it('does not move the dragged scene if a follower gained a date during review', async () => {
+        const drag = harness();
+        drag.view.sceneData[1].when = undefined;
+        drag.view.sceneData[1].rawFrontmatter = {};
+        drag.view.sceneData.push({
+            ...drag.view.sceneData[2], path: 'D.md', title: 'D', when: new Date(2026, 0, 4, 9),
+        });
+        drag.currentTarget!.path = 'D.md';
+        const place = drag.onPointerUp({} as PointerEvent);
+        expect(pending.resolvers).toHaveLength(1);
+        pending.writes.mockResolvedValueOnce({
+            success: 0, failed: 0, errors: [], conflicts: [new TFile('B.md')],
+        });
+        pending.resolvers[0]({
+            when: new Date(2026, 0, 2, 12), storedWhen: '2026-01-02 12:00', keepFollowers: true,
+        });
+        await place;
+        expect(pending.writes).toHaveBeenCalledTimes(1);
+        expect(pending.writes.mock.calls[0][1]).toMatchObject([{ expectedWhenRaw: null }]);
     });
 
     it('keeps the drop target while the pointer moves into the dialog', async () => {

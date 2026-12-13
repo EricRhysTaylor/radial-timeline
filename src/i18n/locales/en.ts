@@ -3352,6 +3352,7 @@ export const en = {
             noRoom: 'There is no room between those two scenes for another date.',
             datingFollowers: 'Dating the scenes that stay...',
             notMoved: '{{error}} {{title}} was not moved.',
+            whenChangedDuringReview: 'The When for “{{title}}” changed while you were choosing a date. Review the placement again.',
             noteNotUpdatedDetail: 'the note could not be updated',
             writeWhenFailed: 'Could not write the When field: {{detail}}',
             refreshing: 'Refreshing timeline...',

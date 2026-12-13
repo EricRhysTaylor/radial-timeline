@@ -19,7 +19,7 @@ import { Notice, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { TimelineItem } from '../../types';
 import { buildChronologueSceneSequence } from '../../utils/sceneHelpers';
-import { formatWhenForYaml, parseDuration } from '../../utils/date';
+import { formatWhenForYaml, parseDuration, toRawWhenValue } from '../../utils/date';
 import { homeDateToSceneWhen, shownPlacementDate, type ZoneReading } from '../../utils/sceneClock';
 import { writeFrontmatterUpdates } from '../../timelineRepair/frontmatterWriter';
 import {
@@ -354,6 +354,7 @@ export class ChronologueDragController {
             return;
         }
 
+        const expectedWhenRaw = toRawWhenValue(draggedScene.rawFrontmatter?.When);
         const draggedDurationMs = parseDuration(draggedScene.Duration);
         const currentWhen = draggedScene.when instanceof Date ? draggedScene.when : null; // SAFE: an undated scene simply gets no keep-the-time candidate
         const placementOptions = this.buildOptions(resolution, sequence, sourcePath, currentWhen, draggedDurationMs, draggedScene.readsOn);
@@ -410,9 +411,13 @@ export class ChronologueDragController {
             const sceneWhen = homeDateToSceneWhen(placement.when, draggedScene.readsOn);
             const writeResult = await writeFrontmatterUpdates(
                 this.view.plugin.app,
-                [{ file, when: sceneWhen, whenSource: 'manual' }],
+                [{ file, when: sceneWhen, whenSource: 'manual', expectedWhenRaw }],
                 { logTool: 'chronologue' }
             );
+            if (writeResult.conflicts.length > 0) {
+                await modal.finishWithDismiss(t('ui.chronologueDragController.whenChangedDuringReview', { title: file.basename }), true);
+                return;
+            }
             if (writeResult.success === 0) {
                 const detail = writeResult.errors[0]?.error ?? t('ui.chronologueDragController.noteNotUpdatedDetail'); // SAFE: a zero-success write with no recorded error still needs author-facing wording
                 console.error('Chronologue placement write failed:', writeResult.errors);
@@ -453,10 +458,18 @@ export class ChronologueDragController {
                 return t('ui.chronologueDragController.keepFailed', { title: describeScene(follower.scene) });
             }
             // Shown on the home clock; a follower read on another clock keeps the same moment on its own.
-            updates.push({ file, when: homeDateToSceneWhen(follower.keepWhen.when, follower.scene.readsOn), whenSource: 'manual' });
+            updates.push({
+                file,
+                when: homeDateToSceneWhen(follower.keepWhen.when, follower.scene.readsOn),
+                whenSource: 'manual',
+                expectedWhenRaw: toRawWhenValue(follower.scene.rawFrontmatter?.When),
+            });
         }
 
         const result = await writeFrontmatterUpdates(this.view.plugin.app, updates, { logTool: 'chronologue' });
+        if (result.conflicts.length > 0) {
+            return t('ui.chronologueDragController.whenChangedDuringReview', { title: result.conflicts[0].basename });
+        }
         if (result.failed === 0) return null;
         console.error('Chronologue placement: dating undated followers failed:', result.errors);
         const first = result.errors[0];

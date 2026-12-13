@@ -38,6 +38,19 @@ describe('Scene time Save', () => {
         expect(lines).toEqual(['Class: Scene', 'when: 2025-12-09 22:45', 'Time zone: Europe/Rome']);
     });
 
+    it('preserves a structured When added after a blank date was reviewed', async () => {
+        const path = 'Book/15 The Call.md';
+        const original = '---\nClass: Scene\nWhen: [morning, evening]\n---\nText.';
+        const app = createInMemoryApp({ [path]: original });
+        const file = app.vault.getAbstractFileByPath(path) as TFile;
+        const result = await writeFrontmatterUpdates(app as never, [{
+            file, when: new Date(2026, 0, 2, 12), whenSource: 'manual', expectedWhenRaw: null,
+        }]);
+        expect(result.conflicts).toEqual([file]);
+        expect(result.success).toBe(0);
+        expect(await app.vault.read(file)).toBe(original);
+    });
+
     it('empties a Time zone the way the template writes an empty one', async () => {
         const app = createInMemoryApp({
             'Book/16 Via Giulia.md': '---\nClass: Scene\nWhen: 2025-12-10 09:00\nTime zone: CST\n---\nText.',

@@ -123,8 +123,15 @@ export async function writeFrontmatterUpdates(
                 // The author approved replacing one particular value. If the
                 // note holds another now (edited while the review was open),
                 // throwing leaves the file exactly as it is.
-                if (update.expectedWhenRaw !== undefined && toRawWhenValue(prior) !== update.expectedWhenRaw) {
-                    throw new WhenChangedSinceReview();
+                if (update.expectedWhenRaw !== undefined) {
+                    const currentWhen = toRawWhenValue(prior);
+                    // Unsupported YAML values are not blank dates. Preserve a value added after review.
+                    const blankWhen = prior == null || (typeof prior === 'string' && !prior.trim())
+                        || (Array.isArray(prior) && prior.length === 0)
+                        || (typeof prior === 'object' && !(prior instanceof Date) && Object.keys(prior).length === 0);
+                    if (currentWhen !== update.expectedWhenRaw || (currentWhen === null && !blankWhen)) {
+                        throw new WhenChangedSinceReview();
+                    }
                 }
                 previousWhen = typeof prior === 'string'
                     ? prior

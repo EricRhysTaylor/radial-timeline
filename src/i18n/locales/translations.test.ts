@@ -42,11 +42,32 @@ describe.each(Object.keys(locales))('%s translations', locale => {
         expect(stale).toEqual([]);
     });
 
+    it('does not count copied English actions as translations', () => {
+        const keys = [
+            'settings.ai.localModels.copied',
+            'timelineScaffoldModal.footer.applyButtonCount',
+            'timelineScaffoldModal.apply.confirmButton',
+            'timelineAuditModal.actions.applyAcceptedCount',
+            'timelineScaffoldModal.list.was',
+            'timelineScaffoldModal.list.wasText',
+        ];
+        expect(keys.filter(key => translated[key] === english[key])).toEqual([]);
+    });
+
     it('does not drop source text or retain temporary translation tokens', () => {
         const invalid = Object.keys(translated).filter(key =>
             (english[key]?.trim() && !translated[key].trim()) || /[⟦⟧]|ZXQKEEP\d+ZXQ/.test(translated[key]));
         expect(invalid).toEqual([]);
     });
+});
+
+it('uses Korean in the Korean model recommendations', () => {
+    const translated = flatten(locales.ko);
+    const keys = ['strengthLight', 'memoryNeeded', 'contextK', 'contextM'];
+    for (const key of keys) {
+        const text = translated[`settings.ai.localModels.${key}`];
+        if (text !== undefined) expect(text, key).toMatch(/\p{Script=Hangul}/u);
+    }
 });
 
 describe.each(['es', 'fr', 'th', 'vi'])('%s protected author syntax', locale => {

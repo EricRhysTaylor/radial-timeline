@@ -161,10 +161,10 @@ export async function processSynopsisByManuscriptOrder(
         plugin.app,
         plugin,
         (mode, weakThreshold) => calculateSynopsisSceneCount(plugin, vault, mode, weakThreshold),
-        async (mode, weakThreshold, targetWords) => {
-            await runSynopsisBatch(plugin, vault, mode, modal, weakThreshold, targetWords);
+        async (mode, weakThreshold, targetWords, isResuming) => {
+            await runSynopsisBatch(plugin, vault, mode, modal, weakThreshold, targetWords, isResuming);
         },
-        'radial-timeline:refresh-scene-synopses-ai',
+        true, // Resume reruns in the same window with the same choice
         undefined,
         undefined,
         'synopsis' // Legacy task identifier for Summary refresh mode.
@@ -178,7 +178,9 @@ export async function runSynopsisBatch(
     mode: ProcessingMode,
     modal: SceneAnalysisProcessingModal,
     weakThreshold?: number,
-    targetWords?: number
+    targetWords?: number,
+    /** Resume after a stop: skip scenes whose Summary this day's run already wrote. */
+    isResuming = false
 ): Promise<void> {
     const scope = resolveSummaryRefreshScope(plugin);
     if (scope.reason) {
@@ -199,13 +201,7 @@ export async function runSynopsisBatch(
     const target = targetWords ?? resolveSummaryTargetWords(plugin.settings);
     const alsoUpdateSynopsis = plugin.settings.alsoUpdateSynopsis ?? false;
     const synopsisMaxWords = getSynopsisGenerationWordLimit(plugin.settings);
-    const isResuming = plugin.settings._isResuming || false;
     const today = new Date();
-
-    if (isResuming) {
-        plugin.settings._isResuming = false;
-        void plugin.saveSettings();
-    }
 
     // Scene selection targets Summary quality and freshness gates.
     const scenesToProcess = allScenes.filter(scene => {
@@ -301,6 +297,8 @@ export async function runSynopsisBatch(
                     newSynopsis = parsed.text;
                     attribution ??= synopsisAttribution;
                 } catch (synErr) {
+                    // Stopped: the outer catch ends the run without a warning.
+                    if (modal.isAborted()) throw synErr;
                     console.warn(`Synopsis generation failed for ${sceneName}:`, synErr);
                     const reason = explainSummaryRefreshFailure(synErr, {
                         sceneBody: newSummary,
@@ -344,6 +342,8 @@ export async function runSynopsisBatch(
                 if (modal.markQueueStatus) modal.markQueueStatus(scene.file.path, 'error');
             }
         } catch (err) {
+            // Stopped while with the AI: the scene is not done, and did not fail.
+            if (modal.isAborted()) break;
             const reason = explainSummaryRefreshFailure(err, {
                 sceneBody: scene.body,
                 sceneName,

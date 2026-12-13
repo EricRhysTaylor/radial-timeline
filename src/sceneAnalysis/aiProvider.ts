@@ -220,6 +220,14 @@ export function buildPulseRunRequest(userPrompt: string): AIRunRequest {
     };
 }
 
+/** Thrown when a Pulse call ends because the author stopped the run. */
+export class PulseRunStoppedError extends Error {
+    constructor() {
+        super('Pulse run stopped.');
+        this.name = 'PulseRunStoppedError';
+    }
+}
+
 export async function callAiProvider(
     plugin: RadialTimelinePlugin,
     vault: Vault,
@@ -327,6 +335,10 @@ export async function callAiProvider(
             advancedContext: runResult.advancedContext
         };
     } catch (error) {
+        // The author pressed Stop while this scene was with the AI. That is not
+        // a failure: no notice, no error log, and the run counts it as not done.
+        // A failure already logged above is a real answer problem, even if Stop came after it.
+        if (!failureLogged && shouldAbort?.()) throw new PulseRunStoppedError();
         const detailedMessage = error instanceof Error ? error.message : String(error);
         console.error(
             `[API][BeatsCommands][callAiProvider] Error during ${provider} API call:`,

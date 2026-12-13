@@ -37,11 +37,10 @@ export async function processByManuscriptOrder(
         plugin.app,
         plugin,
         (mode: ProcessingMode) => calculateSceneCount(plugin, vault, mode),
-        async (mode: ProcessingMode) => {
-            // This is the actual processing logic
-            await processWithModal(plugin, vault, mode, modal);
+        async (mode, _weakThreshold, _targetWords, isResuming) => {
+            await processWithModal(plugin, vault, mode, modal, isResuming);
         },
-        'radial-timeline:update-beats-manuscript-order' // pass command ID for resume functionality
+        true // Resume reruns in the same window with the same mode
     );
     
     modal.open();
@@ -101,7 +100,7 @@ export async function processEntireSubplotWithModal(
         async () => {
             await processEntireSubplotWithModalInternal(plugin, vault, subplotName, modal, isResuming);
         },
-        undefined, // no resumeCommandId for subplot processing
+        false, // Resume starts a new subplot run (subplotName below)
         subplotName, // pass subplot name for resume functionality
         true // isEntireSubplot = true
     );
@@ -153,7 +152,7 @@ export async function processBySubplotNameWithModal(
         async () => {
             await processSubplotWithModal(plugin, vault, subplotName, modal);
         },
-        undefined, // no resumeCommandId for subplot processing
+        false, // Resume starts a new subplot run (subplotName below)
         subplotName, // pass subplot name for resume functionality
         false // isEntireSubplot = false (flagged scenes only)
     );

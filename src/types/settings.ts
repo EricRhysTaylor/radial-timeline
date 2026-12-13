@@ -1490,8 +1490,6 @@ export interface RadialTimelineSettings {
     /** Narrative mode: draw lanes for the four characters who hold POV most often. */
     showCharacterLanes?: boolean;
     readabilityScale?: ReadabilityScale;
-    _isResuming?: boolean;
-    _resumingMode?: 'flagged' | 'unprocessed' | 'force-all';
     lastSeenReleaseNotesVersion?: string;
     // Synopsis generation settings (legacy names — now control Summary generation)
     synopsisTargetWords?: number; // Target word count for AI-generated summaries (default: 200)

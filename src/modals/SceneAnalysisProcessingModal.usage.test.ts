@@ -38,7 +38,7 @@ const known: PulseUsageReport = {
 };
 function setup(subplot?: string, task: 'pulse' | 'synopsis' = 'pulse') {
     const plugin = { settings: {} } as unknown as RadialTimelinePlugin;
-    const modal = new SceneAnalysisProcessingModal({} as App, plugin, async () => 2, vi.fn(), undefined, subplot, false, task);
+    const modal = new SceneAnalysisProcessingModal({} as App, plugin, async () => 2, vi.fn(), false, subplot, false, task);
     const root = new Element();
     const prompt = root.createEl('details', { text: 'AI prompt' });
     const promptPre = prompt.createEl('pre', { text: 'Final prompt' });
@@ -83,22 +83,38 @@ describe.each([undefined, 'Romance'])('Pulse completion usage renderer (subplot=
         expect(next.root.querySelectorAll('.ert-pulse-usage')).toHaveLength(0);
     });
 });
-describe('Resume chosen, then the window closed without a run', () => {
-    it('does not turn a later run into a resumed one', () => {
-        const { modal } = setup();
-        const plugin = (modal as unknown as { plugin: RadialTimelinePlugin }).plugin;
-        plugin.saveSettings = vi.fn(async () => undefined);
-        plugin.settings._isResuming = true;
-        modal.onClose();
-        expect(plugin.settings._isResuming).toBe(false);
-        expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+describe('Resume after a stopped run started from the mode choice', () => {
+    /** A window whose run was started with `mode`, with its views stubbed out. */
+    function stoppedRun(mode: 'unprocessed' | 'synopsis-missing', task: 'pulse' | 'synopsis') {
+        const run = vi.fn(async () => undefined);
+        const plugin = {
+            settings: { synopsisTargetWords: 150, synopsisWeakThreshold: 60 },
+            showBeatsStatusBar: vi.fn(), hideBeatsStatusBar: vi.fn()
+        } as unknown as RadialTimelinePlugin;
+        const modal = new SceneAnalysisProcessingModal({} as App, plugin, async () => 2, run, true, undefined, false, task);
+        const inner = modal as unknown as {
+            selectedMode: string; showProgressView(): void; showCompletionSummary(): void;
+            startProcessing(isResuming?: boolean): Promise<void>;
+        };
+        inner.selectedMode = mode;
+        inner.showProgressView = vi.fn();
+        inner.showCompletionSummary = vi.fn();
+        return { run, resume: () => inner.startProcessing(true), start: () => inner.startProcessing() };
+    }
+    it('reruns the stopped run\'s own mode, as a resume', async () => {
+        const { run, resume } = stoppedRun('unprocessed', 'pulse');
+        await resume();
+        expect(run).toHaveBeenCalledWith('unprocessed', undefined, undefined, true);
     });
-    it('saves nothing when no Resume is waiting', () => {
-        const { modal } = setup();
-        const plugin = (modal as unknown as { plugin: RadialTimelinePlugin }).plugin;
-        plugin.saveSettings = vi.fn(async () => undefined);
-        modal.onClose();
-        expect(plugin.saveSettings).not.toHaveBeenCalled();
+    it('keeps a Summary run\'s word settings', async () => {
+        const { run, resume } = stoppedRun('synopsis-missing', 'synopsis');
+        await resume();
+        expect(run).toHaveBeenCalledWith('synopsis-missing', 60, 150, true);
+    });
+    it('a run started with Start processing is not a resume', async () => {
+        const { run, start } = stoppedRun('unprocessed', 'pulse');
+        await start();
+        expect(run).toHaveBeenCalledWith('unprocessed', undefined, undefined, false);
     });
 });
 it('does not add Pulse usage chrome to Summary refresh', () => {

@@ -8,14 +8,15 @@ import { summarizePulseUsage } from './usage';
 import { processWithModal, processSubplotWithModal, processEntireSubplotWithModalInternal, isReviewableLocalOutputError } from './Processor';
 import { LOCAL_MALFORMED_JSON_MESSAGE } from '../ai/errors';
 
-const { getAllSceneData, provider, update, updatedToday } = vi.hoisted(() => ({
-    getAllSceneData: vi.fn(), provider: vi.fn(), update: vi.fn(), updatedToday: new Set<string>()
+const { getAllSceneData, provider, update, updatedToday, Stopped } = vi.hoisted(() => ({
+    getAllSceneData: vi.fn(), provider: vi.fn(), update: vi.fn(), updatedToday: new Set<string>(),
+    Stopped: class extends Error {}
 }));
 const pulse = {
     previousSceneAnalysis: [], currentSceneAnalysis: [{ title: 'Stakes', sign: '+', comment: 'Clear' }],
     nextSceneAnalysis: [], sceneGrade: 'A', improvement: 'Keep the ending'
 };
-vi.mock('./aiProvider', () => ({ callAiProvider: provider }));
+vi.mock('./aiProvider', () => ({ callAiProvider: provider, PulseRunStoppedError: Stopped }));
 vi.mock('./FileUpdater', () => ({ updateSceneAnalysis: update, setSceneAnalysisReviewWarning: vi.fn() }));
 vi.mock('./data', () => ({
     getAllSceneData,
@@ -43,7 +44,7 @@ function setup() {
     const modal = {
         recordPulseUsage: vi.fn((_scene: string, value: PulseUsageReport) => reports.push(value)),
         isAborted: vi.fn(() => false), addError: vi.fn(), noteLogAttempt: vi.fn(),
-        setProcessingQueue: vi.fn(), updateProgress: vi.fn()
+        setProcessingQueue: vi.fn(), updateProgress: vi.fn(), markQueueStatus: vi.fn()
     };
     const plugin = {
         settings: {}, openScenePaths: new Set(['1.md', '2.md']),
@@ -89,6 +90,18 @@ describe.each(paths)('$name completion usage wiring', ({ run }) => {
         });
         await expect(run(s)).rejects.toThrow();
         expect(summarizePulseUsage(s.reports)).toMatchObject({ count: 1, costUSD: 0.05, partial: true });
+        expect(provider).toHaveBeenCalledTimes(1);
+    });
+    it('stopping while a scene is with the AI leaves that scene not done, not failed', async () => {
+        const s = setup();
+        provider.mockImplementationOnce(async () => {
+            s.modal.isAborted.mockReturnValue(true);
+            throw new Stopped();
+        });
+        await expect(run(s)).rejects.toThrow();
+        expect(s.modal.addError).not.toHaveBeenCalled();
+        expect(s.modal.markQueueStatus.mock.calls.filter(call => call[1] === 'error')).toEqual([]);
+        expect(s.modal.noteLogAttempt).not.toHaveBeenCalled();
         expect(provider).toHaveBeenCalledTimes(1);
     });
 });
@@ -151,24 +164,27 @@ const scenesRun = () => provider.mock.calls.map(call => call[5]);
 describe('resumed Pulse batch', () => {
     it('counts only newly executed calls, without importing a previous modal total', async () => {
         const s = setup();
-        s.plugin.settings._isResuming = true;
         updatedToday.add('1.md');
-        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal);
+        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal, true);
         expect(summarizePulseUsage(s.reports)).toMatchObject({ count: 1, costUSD: 0.05 });
         expect(scenesRun()).toEqual(['2 Scene']);
     });
     it('reruns a scene that has Pulse from an earlier day when all scenes are resumed', async () => {
         const s = setup();
-        s.plugin.settings._isResuming = true;
         getAllSceneData.mockResolvedValue([{ ...scenes[0], frontmatter: { done: true } }, scenes[1]]);
-        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal);
+        await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal, true);
         expect(scenesRun()).toEqual(['1 Scene', '2 Scene']);
     });
     it.each([true, false])('skips every scene that has Pulse in an unprocessed run (resumed: %s)', async resumed => {
         const s = setup();
-        s.plugin.settings._isResuming = resumed;
         getAllSceneData.mockResolvedValue([{ ...scenes[0], frontmatter: { done: true } }, scenes[1]]);
-        await processWithModal(s.plugin, s.vault, 'unprocessed', s.typedModal);
+        await processWithModal(s.plugin, s.vault, 'unprocessed', s.typedModal, resumed);
+        expect(scenesRun()).toEqual(['2 Scene']);
+    });
+    it('skips the open scenes done today when an open-scenes run is resumed', async () => {
+        const s = setup();
+        updatedToday.add('1.md');
+        await processWithModal(s.plugin, s.vault, 'open', s.typedModal, true);
         expect(scenesRun()).toEqual(['2 Scene']);
     });
     it('skips the scenes done today when an entire-subplot run is resumed', async () => {

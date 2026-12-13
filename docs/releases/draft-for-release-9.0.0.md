@@ -1,4 +1,6 @@
-Put scenes from different time zones on one timeline. And when a detail in your draft calls for a payoff, you can sketch the later scene while the idea is fresh.
+Put scenes from different time zones on one timeline. When a detail in your draft calls for a payoff, you can sketch the later scene while the idea is fresh.
+
+Thanks to Devin Newby for asking how to keep scenes in different time zones in order, and for the clue and payoff ideas that inspired Manuscript Markers in 8.9.0.
 
 ## What's new
 

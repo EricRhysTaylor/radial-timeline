@@ -89,7 +89,16 @@ export const es: DeepPartial<TranslationKeys> = {
             "showEstimate": {
                 "name": "Mostrar fecha estimada de finalización",
                 "desc": "Muestre una marca de verificación y una etiqueta en la línea de tiempo para la fecha de finalización estimada. Sugerencia: cuando complete una escena, establezca el estado en Completar y debido a la fecha de finalización para mejorar la estimación. La acción de hacer clic con el botón derecho de la línea de tiempo hace esto automáticamente."
-            }
+            },
+            chapterSource: {
+                name: 'Fuente de capítulo',
+                desc: 'De donde provienen los capítulos del libro activo. Los marcadores de capítulo, Timetable, Writing Studio y Publish todos leen los capítulos desde aquí, en el orden de las escenas del timeline.',
+                property: 'Propiedad de capítulo en escenas',
+                folderLevel: 'Carpeta, nivel {{level}} ({{examples}})',
+                noFolders: 'No hay carpetas en este nivel',
+                noBook: 'Añade un libro en Configuración → Libros para elegir de donde provienen sus capítulos.',
+                splitWarning: '{{desc}} Dividir carpetas: {{chapters}}. Las escenas de otro capítulo caen entre sus escenas; ajusta el orden de las escenas o mueve las escenas.',
+            },
         },
         "ai": {
             "hero": {
@@ -213,7 +222,12 @@ export const es: DeepPartial<TranslationKeys> = {
                 "actionsName": "Acciones de configuración local",
                 "validateButton": "Validar LLM local",
                 "validationDeadline": "Se agotó la validación local de LLM después de los 60 s. El servidor aceptó la conexión pero nunca terminó una solicitud. Verifique: (1) Un modelo grande puede todavía se está cargando: la primera solicitud después de iniciar un servidor puede tardar entre 30 y 60 años, así que intente nuevamente; (2) Si la URL base dice \"localhost\", intente \"127.0.0.1\" en su lugar: macOS puede resolver localhost a IPv6 mientras que el servidor solo escucha en IPv4; (3) Confirme que el servidor aún está funcionando.",
-                "loadModelsTooltip": "Cargar modelos desde el servidor local seleccionado"
+                "loadModelsTooltip": "Cargar modelos desde el servidor local seleccionado",
+                configDesc: 'Configuración de servidor',
+                serverDesc: 'Más de un servidor en ejecución. Elige el que usar.',
+                legendInquiryEligible: 'Mejor para Inquirir',
+                actionsDesc: 'Ejecuta las comprobaciones de nuevo después de iniciar o cambiar tu servidor.',
+                outsideCountryFilter: 'Fuera de tu filtro de país del desarrollador',
             },
             "localLlmConfig": {
                 "serverName": "Servidor local",
@@ -224,7 +238,40 @@ export const es: DeepPartial<TranslationKeys> = {
                 "manualModelName": "ID del modelo manual (fallback)",
                 "jsonModeName": "Modo estructurado JSON",
                 "contextWindowName": "Ventana de contexto (tokens)",
-                "contextWindowInvalid": "Ingresa un número entero entre {{min}} y {{max}}, o déjalo vacío."
+                "contextWindowInvalid": "Ingresa un número entero entre {{min}} y {{max}}, o déjalo vacío.",
+                serverDesc: 'La aplicación que ejecuta tus modelos.',
+                baseUrlDesc: 'La dirección del servidor. Ollama utiliza http://localhost:11434/v1 y LM Studio utiliza http://localhost:1234/v1.',
+                baseUrlPlainTextWarning: 'Esta dirección no está en tu computadora o red local y la conexión no está encriptada. Tu texto del manuscrito viajará en texto plano.',
+                unencryptedBlocked: 'Radial Timeline envía solo http plano a un servidor en esta computadora. Usa una dirección https, o activa la opción Permitir conexiones no encriptadas a continuación para un servidor en una red que confías.',
+                unencryptedRefused: 'No enviado: el http plano solo está permitido para un servidor local en esta computadora. Usa una dirección https, o activa Permitir conexiones no encriptadas en Configuración → IA → Configuración Local LLM.',
+                allowUnencryptedName: 'Permitir conexiones no encriptadas',
+                allowUnencryptedDesc: 'Enviar a un servidor en otra computadora mediante http plano. Cualquier persona en esa red puede leer tu texto del manuscrito.',
+                apiKeyName: 'Clave de API (opcional)',
+                apiKeyDesc: 'Solo para un servidor que pida una clave, como LocalAI. Deja vacía en caso contrario.',
+                apiKeyNone: 'No se ha guardado una clave.',
+                apiKeySaved: 'Se ha guardado una clave en el almacenamiento secreto de Obsidian.',
+                apiKeyPlaceholder: 'Pega la clave de API del servidor',
+                apiKeyRemove: 'Eliminar clave',
+                apiKeySavedNotice: 'Clave del servidor local guardada.',
+                apiKeyRemovedNotice: 'Clave del servidor local eliminada.',
+                apiKeySaveFailedNotice: 'No se pudo guardar la clave del servidor local en el almacenamiento secreto de Obsidian.',
+                apiKeyNoSecretStorage: 'Guardar una clave requiere el almacenamiento secreto de Obsidian, lo cual no tiene esta versión.',
+                manualModelDesc: 'Escribe el nombre del modelo si no está en la lista de modelos anterior.',
+                jsonModeDesc: 'Cómo pide Radial Timeline respuestas estructuradas al servidor.',
+                jsonModeDetails: '\'Formato de respuesta\' hace que el servidor imponga la forma. Es la opción más segura, pero puede ser varias veces más lenta. \'Solo prompt\' pide que la forma esté en el prompt y normalmente es más rápida. Radial Timeline verifica cada respuesta de cualquier manera. Estado y Validación del LLM Local muestra cuál modo es más rápido en tu computadora.',
+                advancedTitle: 'Avanzado',
+                advancedDesc: 'Los servidores locales no reportan sus límites. Establece estos para coincidir con tu servidor.',
+                advancedSummary: '{{context}} contexto · {{answer}} respuesta · {{minutes}} mínimo',
+                advancedTooltip: 'Mostrar u ocultar Avanzado',
+                contextWindowDesc: '¿Cuántos tokens mantiene tu servidor para este modelo? Deja vacío para 32,000.',
+                contextWindowDetails: 'Asegúrate de que el número coincida con el que usa tu servidor. Ollama corre un pequeño ventanero a menos que aumentes OLLAMA_CONTEXT_LENGTH o el num_ctx del modelo. Un número mayor que el de tu servidor corta los prompts sin aviso.',
+                answerLimitName: 'Límite de respuesta (tokens)',
+                answerLimitDesc: 'El máximo de tokens que el modelo puede escribir en una respuesta. Deja vacío para 4,000.',
+                answerLimitDetails: 'Si las respuestas se detienen en medio, aumenta este valor. Un modelo de razonamiento servido por llama.cpp, por ejemplo a través de LocalAI, cuenta su pensamiento hacia este límite. Una respuesta puede usar como máximo la mitad del ventanero de contexto.',
+                answerLimitInvalid: 'Ingresa un número entero entre {{min}} y {{max}}, o déjalo vacío.',
+                waitName: 'Límite de tiempo por respuesta (minutos)',
+                waitDesc: '¿Durante cuánto tiempo esperar por una respuesta. Un modelo de razonamiento grande puede tomar varios minutos.',
+                waitInvalid: 'Introduce un número entero de minutos desde {{min}} hasta {{max}}.',
             },
             "config": {
                 "inquiryTitle": "Inquiry",
@@ -245,7 +292,53 @@ export const es: DeepPartial<TranslationKeys> = {
                 "weakThresholdInvalid": "El umbral de resumen débil debe estar entre 10 y 300 palabras.",
                 "alsoUpdateSynopsisName": "También actualizar Sinopsis",
                 "alsoUpdateSynopsisDesc": "Cuando está habilitado, la actualización de la escena de Resumen también escribe el Sinopsis usando el máximo de palabras configurado para Sinopsis."
-            }
+            },
+            localModels: {
+                title: 'Modelos recomendados',
+                desc: 'Modelos que se adapten a tu computadora. Descarga uno con Ollama o LM Studio, luego elige uno bajo Local LLM Status / Validación.',
+                memoryName: 'La memoria de tu computadora',
+                memoryDescMac: 'Lee desde esta Mac. Cambialo para ver las recomendaciones para otra computadora.',
+                memoryDescOther: 'Elige la memoria de tu tarjeta gráfica. En una Mac, elige su memoria.',
+                memoryOption: '{{gb}} GB',
+                memoryBelowMin: 'Esta computadora tiene menos de 32 GB. La resumen debería funcionar; las características más grandes podrían tener dificultades.',
+                countryName: 'País del desarrollador',
+                countryDesc: 'Muestra los modelos según el país de su desarrollador y del cual se basan los modelos.',
+                countryAll: 'Todos los países',
+                countrySome: '{{shown}} de {{total}} mostrados',
+                countrySelectAll: 'Seleccionar todo',
+                countrySelectNone: 'Seleccionar ninguno',
+                countryModels: '{{count}} modelos',
+                countryModelsOne: '{{count}} modelo',
+                countryUnknown: 'No registrado',
+                countryUnknownDesc: 'Otros modelos',
+                countryNotice: 'Nota:',
+                firstPickHidden: 'Su filtro por país ha ocultado la recomendación principal para {{gb}} GB de memoria.',
+                noPicks: 'No hay modelos recomendados que coincidan con su filtro por país para {{gb}} GB de memoria.',
+                lastTested: 'Última prueba: {{date}}',
+                untested: 'No probado por Radial Timeline',
+                installed: 'instalado',
+                strengthAllFeatures: 'Todos los funciones, incluyendo Inquiry',
+                strengthProse: 'Prosa fuerte y edición',
+                strengthLongContext: 'Manuscritos largos en una pasada',
+                strengthStructured: 'Respuestas estructuradas confiables',
+                strengthLight: 'Ligero y rápido',
+                memoryNeeded: 'Necesita aproximadamente {{gb}} GB',
+                contextK: '{{k}}K contexto',
+                contextM: '{{m}}M contexto',
+                editorialistGood: 'Bueno para Editorialist',
+                editorialistFair: 'Justo para Editorialista',
+                editorialistNotRecommended: 'No recomendado para Editorialista',
+                ollamaLabel: 'Ollama',
+                lmStudioLabel: 'Búsqueda LM Studio',
+                copy: 'Copia',
+                copied: 'Copiado: {{text}}',
+                copyFailed: 'No se pudo copiar. Seleccione el texto y cópielo: {{text}}',
+                modelPage: 'Página del modelo',
+                modelScope: 'ModelScope',
+                privacy: 'Un modelo local corre en tu computadora.',
+                listUpdated: 'Lista de modelos actualizada {{date}}.',
+                expandTooltip: 'Muestra o oculta modelos recomendados',
+            },
         },
         "progress": {
             "heading": "Progreso y estado",
@@ -738,7 +831,12 @@ export const es: DeepPartial<TranslationKeys> = {
                 "strokeDarkStrokes": "fronteras oscuras",
                 "strokeNoStrokes": "Sin fronteras",
                 "strokeCustomColor": "Color personalizado",
-                "strokeSyncBackground": "Sincronizar con el fondo"
+                "strokeSyncBackground": "Sincronizar con el fondo",
+                background: {
+                    name: 'Fondo',
+                    desc: 'Transparente, o un color sólido.',
+                    transparent: 'Transparente',
+                },
             },
             "publishing": {
                 "frequencyDaily": "Diario",
@@ -846,7 +944,8 @@ export const es: DeepPartial<TranslationKeys> = {
                 "author": "A",
                 "house": "H",
                 "press": "P"
-            }
+            },
+            runtimeMissing: 'tiempo de ejecución',
         }
     },
     "ribbon": {
@@ -1163,7 +1262,10 @@ export const es: DeepPartial<TranslationKeys> = {
             "sketch": {
                 "one": "{{count}} boceto",
                 "other": "{{count}} bocetos"
-            }
+            },
+            date: {
+                other: '{{count}} fechas',
+            },
         }
     },
     "notices": {
@@ -1216,7 +1318,8 @@ export const es: DeepPartial<TranslationKeys> = {
         "rangeEmpty": "El rango seleccionado está vacío.",
         "wordCountToggle": "Actualizar `Words` en la `YAML` de la escena",
         "includeSynopsis": "Incluir sinopsis de escena",
-        "includeSynopsisNote": "Añade el campo Sinopsis de cada escena."
+        "includeSynopsisNote": "Añade el campo Sinopsis de cada escena.",
+        wordScenesTitle: 'Título',
     },
     "planetary": {
         "heading": "Sistema de calendario planetario",
@@ -3194,7 +3297,8 @@ export const es: DeepPartial<TranslationKeys> = {
             "writeFollowersFailed": "No se pudo escribir cuando a las escenas que se quedan.",
             "placementLabel": "Colocación",
             "beforeOpening": "Antes de la escena de apertura",
-            "afterClosing": "Después de la escena de cierre"
+            "afterClosing": "Después de la escena de cierre",
+            whenChangedDuringReview: 'La fecha o la hora de «{{title}}» cambió mientras elegías una fecha. Revisa la ubicación de nuevo.',
         },
         "chronologueMode": {
             "sceneFallback": "Escena",
@@ -3561,6 +3665,10 @@ export const es: DeepPartial<TranslationKeys> = {
             "disconnectFailed": "No se pudo desconectar la parte comunitaria.",
             "timelineConfirmMessage": "Radial Timeline envía el orden de las escenas, los actos, las subtramas, el estado y la etapa de publicación. También envía títulos, sinopsis, reparto, narración y fechas de la historia, guardados de forma privada hasta que reveles una escena. Una línea de tiempo nueva llega privada, y una ya publicada sigue publicada. Tú eliges qué escenas ven los lectores.",
             "timelineDetailPov": "Narración",
+            requestKindUpdate: 'Actualizar',
+            requestReview: 'Crítica',
+            vaultPickerCancel: 'Cancelar',
+            vaultPickerConnect: 'Conectar',
         },
         "conceptSearchService": {
             "consecutiveFailures": "Modelo local devuelto {{attempts}} Respuestas inutilizables en una fila: {{error}}",
@@ -4306,8 +4414,14 @@ export const es: DeepPartial<TranslationKeys> = {
             "fileLabel": "Presentar",
             "chooseTemplate": "Elija plantilla",
             "stepMeta": "Paso {{step}} de 4",
+            finalSummary: 'Resumen',
         },
         "importedLayoutSummary": {
+            labelBookDetails: 'Detalles del libro',
+            bookDetailsTitle: 'Título',
+            trailSettings: 'Configuración',
+            trailPublish: 'Publicar',
+            fileOpen: 'Abrir',
         },
         "inquiryBriefingGrouping": {
             "today": "Hoy dia",
@@ -4550,7 +4664,10 @@ export const es: DeepPartial<TranslationKeys> = {
             "previewFreshEstWithCached": "EST fresco · {{fresh}} / {{cached}} Almacenamiento en caché",
             "previewFreshEst": "EST fresco · {{fresh}}",
             "previewCostEstimateUnavailable": "Costo · Estimación no disponible",
-            "sceneFallbackLabel": "Escena"
+            "sceneFallbackLabel": "Escena",
+            titleBarHelp: 'Ayuda',
+            titleBarBriefing: 'Instrucciones',
+            setupOpenAi: 'Abrir configuración de IA',
         },
         "inquiryViewModals": {
             "badge": "Inquiry",
@@ -4650,7 +4767,8 @@ export const es: DeepPartial<TranslationKeys> = {
             "resultTerminatedTitle": "Ejecución terminada para evitar la facturación no almacenada en caché (precio completo)",
             "resultTerminatedDetail": "{{completed}} de {{total}} completado y guardado antes de la terminación.",
             "resultStopped": "Pase ómnibus se detuvo. {{completed}} de {{total}} completado.",
-            "resultComplete": "Pase ómnibus completo. {{briefs}} y {{logs}} creados."
+            "resultComplete": "Pase ómnibus completo. {{briefs}} y {{logs}} creados.",
+            stopping: 'Deteniendo…',
         },
         "latexPreviewModal": {
             "title": "generado LaTeX",
@@ -5033,7 +5151,8 @@ export const es: DeepPartial<TranslationKeys> = {
             "fileNotFound": "Archivo no encontrado: {{path}}",
             "openScenesOption": "Escenas abiertas ({{count}})",
             "itemsSelected": "{{items}} seleccionado",
-            "sceneNumber": "Escena {{number}}"
+            "sceneNumber": "Escena {{number}}",
+            savedManuscriptNotice: 'Guardado "{{name}}".',
         },
         "metadataSection": {
             "remapName": "Remapear las teclas de campo de la materia principal",
@@ -5439,6 +5558,7 @@ export const es: DeepPartial<TranslationKeys> = {
             "menuTimeline": "Línea de tiempo",
             "cardMemoryNotSaved": "Las escenas se crearon y vincularon, pero Radial Timeline no pudo guardar qué tarjetas del Canvas se convirtieron en escenas. {{message}}",
             "keyConvertDetail": "Selecciona las tarjetas que quieras y luego haz clic en el botón de convertir de la barra de título. Las tarjetas que dejes fuera se quedan en el Canvas.",
+            showTimeline: 'Mostrar en la línea de tiempo',
         },
         "promoteToScene": {
             "menuItem": "Promover a la escena",
@@ -5908,6 +6028,7 @@ export const es: DeepPartial<TranslationKeys> = {
             "storyImageSourcePlaceNone": "Lugar: no se encontró ninguno para {{name}}",
             "noteDropAnchorHint": "El boceto se coloca justo después de la escena que elijas.",
             "existingReadFailed": "No se pudo leer el horario existente en {{path}}.",
+            canvasDropName: 'Título',
         },
         "progressSection": {
             "pressCelebration1Title": "Escribiste un libro.",
@@ -6232,7 +6353,10 @@ export const es: DeepPartial<TranslationKeys> = {
             "repairFailed": "No se pudo reparar los metadatos de la materia: {{error}}",
             "repairDetectedOn": "Detectado en {{notes}} en el libro activo.",
             "repairableNow": "Reparable ahora: {{count}}",
-            "repairUnresolved": "{{notes}} Requiere que la clase se configure en Frontmatter o Backmatter."
+            "repairUnresolved": "{{notes}} Requiere que la clase se configure en Frontmatter o Backmatter.",
+            importedStateReady: 'Listo',
+            importedCheckAgain: 'comprobar de nuevo',
+            importedCheckNow: 'Comprobar plantilla',
         },
         "publishingProgress": {
             "addDetailsAction": "Agregar detalles",
@@ -6663,6 +6787,12 @@ export const es: DeepPartial<TranslationKeys> = {
             "sectionUnavailable": "{{label}} No disponible",
             "guardPov": "Configuración de narración",
             "quickLinkPov": "Narración",
+            search: {
+                sceneProperties: 'Propiedades de la escena',
+                bookDetails: 'Detalles del libro',
+                advancedConfiguration: 'Configuración avanzada',
+                publishingColors: 'Publicación de colores de escenario',
+            },
         },
         "spendLabel": {
             "estimate": "est. {{cost}}",
@@ -6992,7 +7122,8 @@ export const es: DeepPartial<TranslationKeys> = {
             "linkWiki": "Documentación completa",
             "linkCommunity": "Comunidad",
             "linkIssues": "Informes de errores / solicitudes de funciones",
-            "backupNotice": "Haga una copia de seguridad de su bóveda de Obsidian con regularidad para protegerse contra la pérdida de datos. Más información en [Guía de copias de seguridad de Obsidian]. La sincronización no protege contra todas las formas de pérdida de datos. La recuperación de archivos de Obsidian guarda instantáneas de sus notas, y [Obsidian Sync] o iCloud mantienen una copia en sus otros dispositivos."
+            "backupNotice": "Haga una copia de seguridad de su bóveda de Obsidian con regularidad para protegerse contra la pérdida de datos. Más información en [Guía de copias de seguridad de Obsidian]. La sincronización no protege contra todas las formas de pérdida de datos. La recuperación de archivos de Obsidian guarda instantáneas de sus notas, y [Obsidian Sync] o iCloud mantienen una copia en sus otros dispositivos.",
+            showAgain: 'Bienvenida',
         },
         "writingSessionCompletionModal": {
             allocateScenes: "Asignar esta sesión a escenas",
@@ -7217,10 +7348,247 @@ export const es: DeepPartial<TranslationKeys> = {
             "discardTitle": "descartar cambios?",
             "discardSubtitle": "Se perderán ediciones no guardadas.",
             "discardButton": "Descarte"
-        }
+        },
+        aprReports: {
+            defaultReportName: 'Predeterminado',
+            defaultStyleName: 'Predeterminado',
+            styleName: 'Estilo',
+        },
+        createSubplot: {
+            nameLabel: 'Nombre de la subtrama',
+            firstSceneTitle: 'Primera escena',
+        },
+        bookRenumber: {
+            sectionTitle: 'que cambia',
+            settingCounting: 'Comprobando…',
+        },
+        wordManuscript: {
+            sceneNumber: 'Escena {{number}}',
+        },
+        inquiryGuided: {
+            toAskMany: '{{count}} preguntas',
+            cancel: 'Cancelar',
+            close: 'Cerrar',
+            questionOf: 'Pregunta {{current}} de {{total}}',
+            stopping: 'Deteniendo…',
+            resume: 'Reanudar',
+        },
+        storyMapReview: {
+            close: 'Cerrar',
+            book: 'Libro',
+            scope: 'Alcance',
+        },
+        writingStudio: {
+            noScenes: 'Este libro aún no tiene escenas.',
+            stripTimeline: 'Línea de tiempo',
+            stripClose: 'Cerrar',
+            previous: 'Anterior',
+            next: 'Siguiente',
+            unitScene: 'Escena',
+            unitChapter: 'Capítulo',
+            contents: 'Contenido',
+            detailsChapter: 'Capítulo',
+            detailsAct: 'Acto',
+            detailsWhen: 'Cuando',
+            detailsSubplots: 'Subtramas',
+            detailsStatus: 'Estado',
+            detailsWords: 'Palabras',
+            detailsSynopsis: 'Sinopsis',
+        },
+        sceneDetails: {
+            currentScene: 'Escena actual',
+            open: 'Abrir escena',
+            narrative: 'Narrativa',
+            all: 'Todas las escenas',
+            count: '{{count}} escenas',
+            cast: 'Reparto',
+        },
+        sceneReleaseModal: {
+            badge: 'Comunidad',
+            figureWords: 'Palabras',
+            figureReaders: 'lectores',
+            figureBook: 'Libro',
+        },
+        bookFromCommunity: {
+            cardReview: 'Crítica',
+            cardContinue: 'Continuar',
+            modalBadge: 'Comunidad',
+            close: 'Cerrar',
+            figureScenes: 'Escenas',
+            figureActs: 'Actos',
+            figureSubplots: 'Subtramas',
+            folderName: 'Carpeta',
+            createButton: 'crear libro',
+            continueButton: 'Continuar',
+        },
+        sceneWhen: {
+            badge: 'Tiempo de escena',
+            time: 'Tiempo',
+            changedSinceOpened: 'La fecha o la hora de esta escena cambió desde que abriste Hora de la escena. Vuelve a abrirla para revisar el cambio.',
+        },
     },
     "sketchPlacement": {
         "loadFailed": "No se pudieron leer las posiciones de los bocetos de Radial Timeline/Sketch Placement/placements.json: {{detail}}. Los bocetos se muestran al final de su acto y su colocación queda en pausa hasta que el archivo se pueda leer de nuevo.",
         "unsupportedFile": "Archivo de colocación de bocetos no compatible",
+    },
+    timelineScaffoldModal: {
+        header: {
+            badge: '{{scenes}} • {{dated}} fechado',
+            noAiPill: 'Sin IA',
+            title: 'Scaffolding de fechas',
+            subtitleFill: 'Rellena una fecha `When` para {{undated}}, espaciada según el patrón que elijas. Cada nueva fecha continúa desde la escena fechada anterior. Las escenas fechadas conservan sus fechas.',
+            subtitleAllDated: 'Todas las escenas tienen una fecha `When`, por lo que no hay nada que rellenar. Puedes mover una fecha abajo y, además, activar Ripple para mover las escenas después de ella también.',
+            subtitleUnreadable: '{{scenes}} tiene un `When` este herramienta no puede leerlo como una fecha, por ejemplo "Primavera 1811". Se lo mantiene marcado como "No lecturable". Para reemplazarlo, establece una fecha en su fila.',
+        },
+        spacing: {
+            name: 'Espaciado',
+        },
+        start: {
+            name: 'La primera escena comienza en',
+            dateLabel: 'Fecha de inicio',
+            timeLabel: 'Tiempo de inicio',
+        },
+        rebuild: {
+            title: 'Reemplazar tus cambios?',
+            body: 'Este calcula nuevamente cada nueva fecha. Las fechas que cambiaste en este diálogo se reemplazan.',
+            confirmButton: 'Reemplazar',
+        },
+        list: {
+            inPlace: 'en {{place}}',
+            filterNeedsReview: 'Revisión pendiente ({{count}})',
+            needsReviewHelp: 'Escenas datadas antes de la escena siguiente en el libro. Haz clic para mostrar solo estas.',
+            ripple: 'Ripple',
+            rippleHelp: 'Cuando muevas una escena a otro día, cada escena posterior se moverá por el mismo número de días y mantendrá su hora del día. Los flashbacks permanecerán en su lugar. Cambiar la hora dentro de un día no mueve nada más.',
+            undoTooltip: 'Deshacer el último cambio de fecha (Cmd/Ctrl+Z)',
+            redoTooltip: 'Volver a hacer (Cmd/Ctrl+Shift+Z)',
+            noScenes: 'Este libro aún no tiene escenas.',
+            emptyFilter: 'No hay escenas que revisar.',
+            chipNew: 'nueva',
+            chipEdited: 'editado',
+            chipShifted: 'desplazado',
+            chipFlashback: 'flashback',
+            chipNeedsReview: 'requiere revisión',
+            chipCantRead: 'no puede leer',
+            cantReadLabel: 'no es una fecha que el esqueleto pueda leer. Aplicar lo deja como escrito.',
+            chipCantPlace: 'no se puede colocar',
+            zoneProblemLabel: '{{reason}} Aplicar lo deja como escrito.',
+            untitled: 'Intitulado',
+            was: 'fue {{date}} · {{label}}',
+            wasText: 'fue {{text}}',
+            dayBack: 'Un día antes',
+            dayForward: 'Un día después',
+            historyTooltip: 'Fechas anteriores de esta escena. Elige una para volverla a colocar.',
+            historyEmpty: 'No se registra cambio de fecha para esta escena.',
+            historyItem: '{{stamp}} · {{prev}} → {{next}}',
+        },
+        footer: {
+            snapshotNote: 'Aplica guarda una copia de cada `When` fecha que cambia. Restaurar Última Copia los vuelve a poner.',
+            restoreButton: 'Restaurar Última Copia',
+            restoreTooltip: 'Vuelve las fechas a cómo estaban antes de un Aplicar. La última copia es de {{label}}.',
+            restoreEmptyTooltip: 'No hay copia aún. Aplicar guarda una cada vez que cambia las fechas, aquí o en Auditoría de Fechas.',
+            cancelButton: 'Cancelar',
+            applyButton: 'Aplicar fechas',
+            applyButtonCount: 'Aplicar {{dates}}',
+        },
+        apply: {
+            confirmTitle: 'Aplicar fechas',
+            confirmBody: 'Escribir la fecha When de {{scenes}}? Se guarda una copia primero.',
+            confirmButton: 'Aplicar {{dates}}',
+            successNotice: 'Aplicado {{dates}}. Copia guardada.',
+            partialNotice: 'Aplicado {{dates}}. {{failed}} no pudo escribirse.',
+            snapshotFailedNotice: 'No se pudo guardar la copia, así que no se cambió ninguna fecha. ({{message}})',
+            conflictNotice: 'Dejado como están: {{names}}. Sus fechas cambiaron mientras este diálogo estaba abierto.',
+        },
+        restore: {
+            menuItem: '{{label}} · {{scenes}} · {{tool}}',
+            toolScaffold: 'Scaffold',
+            toolAudit: 'Audit',
+            confirmTitle: 'Restaurar fechas',
+            confirmBody: 'Deshacer el Apply de {{label}}? Cambió {{scenes}}.',
+            confirmButton: 'Restaurar',
+            successNotice: 'Restaurado {{restored}} de {{scenes}}.',
+            partialNotice: 'Restaurado {{scenes}}. {{failed}} no pudo escribirse.',
+            failedNotice: 'Restauración fallida: {{error}}',
+            changedSinceNotice: 'Dejados así: {{names}}. Sus fechas cambiaron después de aplicar este snapshot.',
+            unverifiedNotice: 'Dejados así: {{names}}. El original Apply no pudo ser verificado desde este snapshot más antiguo y el registro de cambios de fecha.',
+            noFrontmatterNotice: 'Dejados así: {{names}}. Estas notas no tienen bloque de propiedades.',
+        },
+    },
+    timelineAuditModal: {
+        header: {
+            aiPill: 'Opcional AI',
+            title: 'Auditoría de fechas',
+        },
+        loading: {
+            title: 'Verificando fechas…',
+        },
+        empty: {
+            noResults: 'No se pudieron verificar las fechas.',
+            noProblems: 'No se encontraron problemas de fecha en {{scenes}}.',
+            noFindings: 'No hay escena para mostrar aquí.',
+        },
+        summary: {
+            noProblems: 'no se encontraron problemas de fecha',
+            undated: '{{count}} sin fecha',
+        },
+        filters: {
+            needsLook: 'Necesita una revisión ({{count}})',
+            suggestions: 'Fechas sugeridas ({{count}})',
+            all: 'Todos los escenarios ({{count}})',
+        },
+        status: {
+            aligned: 'No hay problema',
+            undated: 'Sin fecha',
+            warning: 'Advertencia',
+            contradiction: 'Contradicción',
+        },
+        aiCard: {
+            title: 'Escaneo AI',
+            description: 'Opcional. {{provider}} lee el texto de cada escenario y verifica su fecha contra él. Una fecha sugerida se escribe solo después de aceptarla.',
+            actionStart: 'Ejecutar escaneo AI',
+            actionReRun: 'Ejecutar escaneo AI de nuevo',
+            actionStop: 'Detener escaneo',
+            actionRunning: 'Escaneo AI en curso…',
+        },
+        aiScope: {
+            flagged: 'Escenas que necesitan una revisión ({{count}})',
+            manuscript: 'Todo el libro ({{count}})',
+            flaggedSummary: '{{scenes}} que necesitan una revisión',
+            manuscriptSummary: 'Todo el libro, {{scenes}}',
+            providerLocal: 'Tu modelo local',
+            providerConfigured: 'Tu proveedor de IA',
+        },
+        aiStatus: {
+            progress: 'Leíendo la escena {{current}} de {{total}}: {{scene}}',
+        },
+        detail: {
+            openSceneButton: 'Abrir escena',
+        },
+        timelineRole: {
+            flashback: 'flashback',
+        },
+        actions: {
+            reRunAudit: 'comprobar de nuevo',
+            close: 'Cerrar',
+            applyAcceptedCount: 'Aplicar {{dates}}',
+        },
+        leave: {
+            confirmButton: 'Abrir escena',
+        },
+        notices: {
+            snapshotFailed: 'No se pudo guardar la copia, así que no se cambió ninguna fecha. ({{message}})',
+            applySuccess: 'Aplicado {{dates}}. Copia guardada.',
+            applyPartial: 'Aplicado {{dates}}. {{failed}} no pudo escribirse.',
+            applyConflict: 'Dejado como están: {{names}}. Sus fechas cambiaron mientras este diálogo estaba abierto.',
+        },
+    },
+    markers: {
+        save: 'Guardar',
+        cancel: 'Cancelar',
+        edit: 'Editar',
+        copy: 'Copia',
+        createSketchSave: 'Crear boceto',
+        sketchTitle: 'Título del boceto',
+        source: 'Fuente',
     },
 };

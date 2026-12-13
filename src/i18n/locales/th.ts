@@ -89,7 +89,16 @@ export const th: DeepPartial<TranslationKeys> = {
             "showEstimate": {
                 "name": "แสดงวันที่คาดการณ์การเสร็จสิ้น",
                 "desc": "แสดงเครื่องหมายถูกและป้ายกำกับบนไทม์ไลน์สำหรับวันที่เสร็จสิ้นโดยประมาณ เคล็ดลับ: เมื่อคุณจบฉากแล้ว ให้ตั้งค่าสถานะเป็น Complete and เนื่องจากวันที่เสร็จสิ้นเพื่อปรับปรุงการประมาณการ ไทม์ไลน์คลิกขวาที่ดำเนินการให้เสร็จสิ้นจะดำเนินการโดยอัตโนมัติ"
-            }
+            },
+            chapterSource: {
+                name: 'ชื่อแหล่งบท',
+                desc: 'แหล่งที่บทของหนังสือที่ใช้งานอยู่มาจากรายการนี้ บทตัวชี้, ตารางเวลา, ห้องเขียน และเผยแพร่ทั้งหมดจะอ่านบทจากที่นี่ตามลำดับของฉากในเวลา线',
+                property: 'คุณสมบัติบทในฉาก',
+                folderLevel: 'โฟลเดอร์ ระดับ {{level}} ({{examples}})',
+                noFolders: 'ไม่มีโฟลเดอร์ในระดับนี้',
+                noBook: 'เพิ่มหนังสือในตั้งต้น → หนังสือ เพื่อเลือกที่มาของบทของมัน',
+                splitWarning: '{{desc}} แบ่งโฟลเดอร์: {{chapters}}. ฉากของบทอื่นจะอยู่ระหว่างฉากของมัน ปรับลำดับของฉากหรือย้ายฉาก',
+            },
         },
         "ai": {
             "hero": {
@@ -213,7 +222,12 @@ export const th: DeepPartial<TranslationKeys> = {
                 "actionsName": "การกระทำการตั้งค่าท้องถิ่น",
                 "validateButton": "ตรวจสอบ Local LLM",
                 "validationDeadline": "การตรวจสอบ LLM ในพื้นที่หมดเวลาหลังจาก 60 วินาที เซิร์ฟเวอร์ยอมรับการเชื่อมต่อแต่ไม่เสร็จสิ้นคำขอ ตรวจสอบ: (1) โมเดลขนาดใหญ่อาจ ยังคงโหลดอยู่ — คำขอแรกหลังจากเริ่มเซิร์ฟเวอร์อาจใช้เวลา 30-60 วินาที ดังนั้นลองอีกครั้ง (2) หาก URL พื้นฐานระบุว่า \"localhost\" ให้ลอง \"127.0.0.1\" แทน — macOS อาจแก้ไข localhost เป็น IPv6 ในขณะที่เซิร์ฟเวอร์ฟังบน IPv4 เท่านั้น (3) ยืนยันว่าเซิร์ฟเวอร์ยังคงทำงานอยู่",
-                "loadModelsTooltip": "โหลดโมเดลจากเซิร์ฟเวอร์ท้องถิ่นที่เลือก"
+                "loadModelsTooltip": "โหลดโมเดลจากเซิร์ฟเวอร์ท้องถิ่นที่เลือก",
+                configDesc: 'ตั้งค่าเซิร์ฟเวอร์เองเมื่อ Auto ไม่สามารถหาได้',
+                serverDesc: 'มีเซิร์ฟเวอร์มากกว่าหนึ่งเซิร์ฟเวอร์กำลังทำงาน โปรดเลือกเซิร์ฟเวอร์ที่ใช้',
+                legendInquiryEligible: 'เหมาะกับการสอบถาม',
+                actionsDesc: 'ดำเนินการตรวจสอบอีกครั้งหลังจากคุณเริ่มหรือเปลี่ยนเซิร์ฟเวอร์',
+                outsideCountryFilter: 'กรองประเทศพัฒนาการของคุณ',
             },
             "localLlmConfig": {
                 "serverName": "เซิร์ฟเวอร์ท้องถิ่น",
@@ -224,7 +238,40 @@ export const th: DeepPartial<TranslationKeys> = {
                 "manualModelName": "รหัสโมเดลแบบกำหนดเอง (สำรอง)",
                 "jsonModeName": "โหมด JSON แบบมีโครงสร้าง",
                 "contextWindowName": "หน้าต่างบริบท (โทเค็น)",
-                "contextWindowInvalid": "ป้อนจำนวนเต็มระหว่าง {{min}} ถึง {{max}} หรือปล่อยว่าง"
+                "contextWindowInvalid": "ป้อนจำนวนเต็มระหว่าง {{min}} ถึง {{max}} หรือปล่อยว่าง",
+                serverDesc: 'แอปที่รันแบบจำลองของคุณ',
+                baseUrlDesc: 'ที่อยู่ของเซิร์ฟเวอร์. Ollama ใช้ http://localhost:11434/v1 และ LM Studio ใช้ http://localhost:1234/v1.',
+                baseUrlPlainTextWarning: 'ที่อยู่นี้ไม่อยู่บนคอมพิวเตอร์หรือเครือข่ายท้องถิ่น และการเชื่อมต่อไม่ได้ถูกเข้ารหัส. ข้อความของคุณจะเดินทางในรูปแบบข้อความธรรมดา.',
+                unencryptedBlocked: 'Radial Timeline ส่งข้อมูลแบบ http ธรรมดาเพียงอย่างเดียวไปยังเซิร์ฟเวอร์บนคอมพิวเตอร์นี้. ใช้ที่อยู่ https หรือเปิดการอนุญาตการเชื่อมต่อที่ไม่ได้ถูกเข้ารหัสในตัวเลือกต่อไป',
+                unencryptedRefused: 'ไม่ได้ส่ง: การใช้ http ธรรมดาเป็นไปได้เพียงอย่างเดียวสำหรับเซิร์ฟเวอร์ท้องถิ่นบนคอมพิวเตอร์นี้. ใช้ที่อยู่ https หรือเปิดการอนุญาตการเชื่อมต่อที่ไม่ได้ถูกเข้ารหัสในตั้งต้น → AI → การตั้งค่าแบบจำลอง LLM ท้องถิ่น',
+                allowUnencryptedName: 'อนุญาตให้เชื่อมต่อผ่านการเข้ารหัสที่ไม่ได้รับการเข้ารหัส',
+                allowUnencryptedDesc: 'ส่งข้อมูลไปยังเซิร์ฟเวอร์บนคอมพิวเตอร์อื่นผ่าน http ทั่วไป ผู้ใช้ทุกคนในเครือข่ายสามารถอ่านข้อความของคุณได้',
+                apiKeyName: 'คีย์ API (ถ้ามี)',
+                apiKeyDesc: 'เพียงแค่สำหรับเซิร์ฟเวอร์ที่ต้องการคีย์ เช่น LocalAI อย่าใส่ค่าที่ไม่ใช่ในกรณีอื่น',
+                apiKeyNone: 'ไม่มีคีย์ถูกบันทึก',
+                apiKeySaved: 'คีย์ถูกบันทึกในที่ซ่อนของ Obsidian',
+                apiKeyPlaceholder: 'ติดต่อคีย์ API ของเซิร์ฟเวอร์',
+                apiKeyRemove: 'ลบคีย์',
+                apiKeySavedNotice: 'คีย์ของเซิร์ฟเวอร์ท้องถิ่นได้ถูกบันทึก',
+                apiKeyRemovedNotice: 'คีย์ของเซิร์ฟเวอร์ท้องถิ่นได้ถูกลบ',
+                apiKeySaveFailedNotice: 'คีย์ของเซิร์ฟเวอร์ท้องถิ่นไม่สามารถบันทึกได้ในที่เก็บความลับของ Obsidian',
+                apiKeyNoSecretStorage: 'การบันทึกคีย์ต้องใช้ที่เก็บความลับของ Obsidian ซึ่งเวอร์ชันนี้ของ Obsidian ไม่มี',
+                manualModelDesc: 'กรุณากรอกชื่อโมเดลถ้าไม่มีในรายการโมเดลข้างต้น',
+                jsonModeDesc: 'วิธีที่ Radial Timeline ขอคำตอบที่มีโครงสร้างจากเซิร์ฟเวอร์',
+                jsonModeDetails: '"รูปแบบคำตอบ" ทำให้เซิร์ฟเวอร์บังคับให้รูปแบบนี้ นี่คือตัวเลือกที่ปลอดภัยที่สุด แต่อาจช้ากว่าหลายเท่า "เพียงข้อความในคำถาม" ทำให้รูปแบบถูกกำหนดในคำถามและมักเร็วกว่า ไทม์ไลน์รัศมีตรวจสอบคำตอบทุกทาง สถานะและการตรวจสอบของ LLM ท้องถิ่นแสดงว่าโหมดใดเร็วขึ้นบนคอมพิวเตอร์ของคุณ',
+                advancedTitle: 'สูง',
+                advancedDesc: 'เซิร์ฟเวอร์ท้องถิ่นไม่รายงานขีดจำกัด ตั้งค่าให้ตรงกับเซิร์ฟเวอร์ของคุณ',
+                advancedSummary: '{{context}} บริบท · {{answer}} คำตอบ · {{minutes}} ขั้นต่ำ',
+                advancedTooltip: 'แสดงหรือซ่อนข้อมูลเพิ่มเติม',
+                contextWindowDesc: 'จำนวนโทเคนที่เซิร์ฟเวอร์ของคุณใช้สำหรับโมเดลนี้ ถ้าเว้นว่างจะใช้ 32,000',
+                contextWindowDetails: 'ตั้งค่าให้ตรงกับค่าที่เซิร์ฟเวอร์ใช้ โอลาม่าจะใช้หน้าต่างเล็กน้อยถ้าไม่มีการปรับค่า OLLAMA_CONTEXT_LENGTH หรือค่า num_ctx ของโมเดล จำนวนที่มากกว่าค่าของเซิร์ฟเวอร์จะตัดคำตอบโดยไม่เตือน',
+                answerLimitName: 'ข้อจำกัดของคำตอบ (โทเคน)',
+                answerLimitDesc: 'จำนวนตัวอักษรสูงสุดที่โมเดลสามารถเขียนในคำตอบเดียวได้ ถ้าไม่กรอกค่าจะเป็น 4,000',
+                answerLimitDetails: 'ถ้าคำตอบถูกตัดส่วนกลาง ให้เพิ่มค่าขึ้น โมเดลที่ใช้การคิดผ่าน llama.cpp ตัวอย่างเช่นผ่าน LocalAI นับการคิดของมันเข้าสู่ขีดจำกัดนี้ คำตอบสามารถใช้ตัวอักษรได้ไม่เกินครึ่งหนึ่งของขนาดหน้าต่างข้อมูล',
+                answerLimitInvalid: 'ป้อนจำนวนเต็มระหว่าง {{min}} ถึง {{max}} หรือปล่อยว่าง',
+                waitName: 'เวลาจำกัดต่อคำตอบ (นาที)',
+                waitDesc: 'เวลาที่ใช้สำหรับคำตอบหนึ่งคำตอบ โมเดลที่ใช้การคิดผ่านขนาดใหญ่สามารถใช้เวลาหลายนาทีได้',
+                waitInvalid: 'กรอกจำนวนเต็มของนาทีจาก {{min}} ถึง {{max}}',
             },
             "config": {
                 "inquiryTitle": "Inquiry",
@@ -245,7 +292,48 @@ export const th: DeepPartial<TranslationKeys> = {
                 "weakThresholdInvalid": "เกณฑ์สรุปอ่อนแอต้องอยู่ระหว่าง 10 ถึง 300 คำ",
                 "alsoUpdateSynopsisName": "อัปเดตสรุปด้วย",
                 "alsoUpdateSynopsisDesc": "เมื่อเปิดใช้งาน การอัปเดตฉากสรุปจะเขียนสรุปโดยใช้จำนวนคำสูงสุดที่กำหนดไว้สำหรับสรุป"
-            }
+            },
+            localModels: {
+                title: 'โมเดลที่แนะนำ',
+                desc: 'โมเดลที่เหมาะกับคอมพิวเตอร์ของคุณ ดาวน์โหลดโมเดลด้วย Ollama หรือ LM Studio แล้วเลือกโมเดลภายใต้สถานะ LLM ท้องถิ่น / การตรวจสอบ',
+                memoryName: 'ความจำของคอมพิวเตอร์ของคุณ',
+                memoryDescMac: 'อ่านข้อมูลจาก Mac นี้ เปลี่ยนค่าเพื่อดูผลลัพธ์สำหรับคอมพิวเตอร์อื่น',
+                memoryDescOther: 'เลือกความจำของ Graphics Card ของคุณ บน Mac ให้เลือกความจำของมัน',
+                memoryOption: '{{gb}} GB',
+                memoryBelowMin: 'คอมพิวเตอร์นี้มีน้อยกว่า 32 GB สรุปสามารถทำงานได้ แต่ฟีเจอร์ที่ใหญ่กว่าอาจมีปัญหา',
+                countryName: 'ประเทศผู้พัฒนา',
+                countryDesc: 'แสดงโมเดลโดยแบ่งตามประเทศของผู้พัฒนา รวมถึงประเทศของโมเดลที่ใช้ในการพัฒนา',
+                countryAll: 'ประเทศทั้งหมด',
+                countrySome: '{{shown}} ของ {{total}} ถูกแสดง',
+                countrySelectAll: 'เลือกทั้งหมด',
+                countrySelectNone: 'เลือกไม่มี',
+                countryModels: '{{count}} โมเดล',
+                countryModelsOne: '{{count}} โมเดล',
+                countryUnknown: 'ไม่ได้บันทึก',
+                countryUnknownDesc: 'โมเดลอื่น',
+                countryNotice: 'หมายเหตุ:',
+                firstPickHidden: 'ประเทศของคุณได้ซ่อนคำแนะนำที่ดีที่สุดสำหรับ {{gb}} GB ของหน่วยความจำ',
+                noPicks: 'ไม่มีโมเดลที่แนะนำที่ตรงกับกรองประเทศของคุณสำหรับ {{gb}} GB ของหน่วยความจำ',
+                untested: 'ไม่ได้ทดสอบโดย Radial Timeline',
+                installed: 'ที่ติดตั้ง',
+                strengthAllFeatures: 'ทุกฟีเจอร์ รวมถึง Inquiry',
+                strengthProse: 'ภาษาเขียนที่แข็งแกร่งและการแก้ไข',
+                strengthLongContext: 'Manuscript ยาวในครั้งเดียว',
+                strengthStructured: 'คำตอบที่มีโครงสร้างแน่นอน',
+                strengthLight: 'แสงและเร็ว',
+                memoryNeeded: 'ต้องการประมาณ {{gb}} GB',
+                contextK: '{{k}}K บริบท',
+                contextM: '{{m}}M บริบท',
+                editorialistGood: 'เหมาะกับนักบรรณาธิการ',
+                editorialistFair: 'เหมาะสมกับนักบรรณาธิการ',
+                editorialistNotRecommended: 'ไม่แนะนำสำหรับนักบรรณาธิการ',
+                ollamaLabel: 'Ollama',
+                copy: 'สำเนา',
+                copied: 'Copied: {{text}}',
+                modelScope: 'ModelScope',
+                listUpdated: 'รายการแบบจำลองได้ถูกอัปเดต {{date}}.',
+                expandTooltip: 'แสดงหรือซ่อนแบบจำลองที่แนะนำ',
+            },
         },
         "progress": {
             "heading": "ความคืบหน้าและสถานะ",
@@ -738,7 +826,12 @@ export const th: DeepPartial<TranslationKeys> = {
                 "strokeDarkStrokes": "ขอบมืด",
                 "strokeNoStrokes": "ไม่มีพรมแดน",
                 "strokeCustomColor": "สีที่กำหนดเอง",
-                "strokeSyncBackground": "ซิงค์กับพื้นหลัง"
+                "strokeSyncBackground": "ซิงค์กับพื้นหลัง",
+                background: {
+                    name: 'พื้นหลัง',
+                    desc: 'โปร่งใส หรือสีที่แน่นอน',
+                    transparent: 'โปรไฟล์ผู้เขียน / การออกแบบ / พื้นหลัง /โปร่งใส',
+                },
             },
             "publishing": {
                 "frequencyDaily": "ทุกวัน",
@@ -846,7 +939,8 @@ export const th: DeepPartial<TranslationKeys> = {
                 "author": "A",
                 "house": "H",
                 "press": "P"
-            }
+            },
+            runtimeMissing: 'รันไทม์',
         }
     },
     "ribbon": {
@@ -1163,7 +1257,10 @@ export const th: DeepPartial<TranslationKeys> = {
             "sketch": {
                 "one": "แบบร่าง {{count}} รายการ",
                 "other": "แบบร่าง {{count}} รายการ"
-            }
+            },
+            date: {
+                other: 'วันที่ {{count}} รายการ',
+            },
         }
     },
     "notices": {
@@ -1216,7 +1313,8 @@ export const th: DeepPartial<TranslationKeys> = {
         "rangeEmpty": "ช่วงที่เลือกว่างเปล่า",
         "wordCountToggle": "อัปเดต `Words` ในฉาก `YAML`",
         "includeSynopsis": "รวมคำอธิบายฉาก",
-        "includeSynopsisNote": "เพิ่มฟิลด์ Synopsis จากแต่ละฉาก"
+        "includeSynopsisNote": "เพิ่มฟิลด์ Synopsis จากแต่ละฉาก",
+        wordScenesTitle: 'ชื่อเรื่อง',
     },
     "planetary": {
         "heading": "ระบบปฏิทินดาวเคราะห์",
@@ -3194,7 +3292,8 @@ export const th: DeepPartial<TranslationKeys> = {
             "writeFollowersFailed": "ไม่สามารถเขียนได้เมื่อถึงฉากที่เข้าพัก",
             "placementLabel": "การวางลูก",
             "beforeOpening": "ก่อนฉากเปิด",
-            "afterClosing": "หลังฉากปิดฉาก"
+            "afterClosing": "หลังฉากปิดฉาก",
+            whenChangedDuringReview: 'วันที่หรือเวลาของ “{{title}}” เปลี่ยนไประหว่างที่คุณเลือกวันที่ โปรดตรวจสอบตำแหน่งอีกครั้ง',
         },
         "chronologueMode": {
             "sceneFallback": "ฉาก",
@@ -3561,6 +3660,10 @@ export const th: DeepPartial<TranslationKeys> = {
             "disconnectFailed": "ไม่สามารถยกเลิกการแชร์ชุมชนได้",
             "timelineConfirmMessage": "Radial Timeline จะส่งลำดับฉาก องก์ พล็อตย่อย สถานะ และขั้นการเผยแพร่ รวมถึงชื่อเรื่อง เรื่องย่อ ตัวละคร มุมมองการเล่า และวันที่ในเรื่อง ซึ่งจะเก็บไว้เป็นส่วนตัวจนกว่าคุณจะเปิดเผยฉาก ไทม์ไลน์ใหม่จะมาถึงแบบส่วนตัว ส่วนไทม์ไลน์ที่เผยแพร่อยู่แล้วจะยังคงเผยแพร่ต่อไป คุณเลือกได้ว่าผู้อ่านจะเห็นฉากใด",
             "timelineDetailPov": "มุมมองการเล่า",
+            requestKindUpdate: 'ก้าวไกล',
+            requestReview: 'ทบทวน',
+            vaultPickerCancel: 'ยกเลิก',
+            vaultPickerConnect: 'ต่อ',
         },
         "conceptSearchService": {
             "consecutiveFailures": "โมเดลโลคัลส่งคืน {{attempts}} ไม่สามารถใช้การตอบกลับในแถว: {{error}}",
@@ -4306,8 +4409,14 @@ export const th: DeepPartial<TranslationKeys> = {
             "fileLabel": "ไฟล์",
             "chooseTemplate": "เลือกเทมเพลต",
             "stepMeta": "ขั้นตอน {{step}} จาก 4",
+            finalSummary: 'สรุป',
         },
         "importedLayoutSummary": {
+            labelBookDetails: 'รายละเอียดหนังสือ',
+            bookDetailsTitle: 'ชื่อเรื่อง',
+            trailSettings: 'การตั้งค่า',
+            trailPublish: 'ประกาศ',
+            fileOpen: 'เปิด',
         },
         "inquiryBriefingGrouping": {
             "today": "ทุกวันนี้",
@@ -4550,7 +4659,11 @@ export const th: DeepPartial<TranslationKeys> = {
             "previewFreshEstWithCached": "สด · {{fresh}} / {{cached}} แคช",
             "previewFreshEst": "สด EST · {{fresh}}",
             "previewCostEstimateUnavailable": "ค่าใช้จ่าย · ประมาณการไม่พร้อมใช้งาน",
-            "sceneFallbackLabel": "ฉาก"
+            "sceneFallbackLabel": "ฉาก",
+            titleBarHelp: 'ความช่วยเหลือ',
+            titleBarBriefing: 'การแจ้งความ',
+            titleBarLocal: 'ประจำท้องถิ่น',
+            setupOpenAi: 'เปิดการตั้งค่า AI',
         },
         "inquiryViewModals": {
             "badge": "Inquiry",
@@ -4650,7 +4763,8 @@ export const th: DeepPartial<TranslationKeys> = {
             "resultTerminatedTitle": "เรียกใช้การสิ้นสุดเพื่อป้องกันการเรียกเก็บเงินที่ไม่ได้แคช (ราคาเต็ม)",
             "resultTerminatedDetail": "{{completed}} ของ {{total}} เสร็จสมบูรณ์และบันทึกก่อนการสิ้นสุด",
             "resultStopped": "บัตรโดยสารรถโดยสารหยุด {{completed}}ของ {{total}} เสร็จสมบูรณ์",
-            "resultComplete": "รถโดยสารประจำทางเสร็จสมบูรณ์ {{briefs}} และ {{logs}} สร้างแล้ว"
+            "resultComplete": "รถโดยสารประจำทางเสร็จสมบูรณ์ {{briefs}} และ {{logs}} สร้างแล้ว",
+            stopping: 'หยุด…',
         },
         "latexPreviewModal": {
             "title": "สร้าง LaTeX",
@@ -5033,7 +5147,8 @@ export const th: DeepPartial<TranslationKeys> = {
             "fileNotFound": "ไม่พบไฟล์: {{path}}",
             "openScenesOption": "เปิดฉาก ({{count}})",
             "itemsSelected": "{{items}} เลือกแล้ว",
-            "sceneNumber": "ฉาก {{number}}"
+            "sceneNumber": "ฉาก {{number}}",
+            savedManuscriptNotice: 'บันทึกไว้ "{{name}}"',
         },
         "metadataSection": {
             "remapName": "คีย์ฟิลด์ FrontMatter รีแมป",
@@ -5439,6 +5554,7 @@ export const th: DeepPartial<TranslationKeys> = {
             "menuTimeline": "ไทม์ไลน์",
             "cardMemoryNotSaved": "สร้างและเชื่อมฉากแล้ว แต่ Radial Timeline บันทึกไม่ได้ว่าการ์ด Canvas ใบใดกลายเป็นฉาก {{message}}",
             "keyConvertDetail": "เลือกการ์ดที่ต้องการ แล้วคลิกปุ่มแปลงในแถบชื่อเรื่อง การ์ดที่ไม่ได้เลือกจะยังอยู่บน Canvas",
+            showTimeline: 'แสดงบนไทม์ไลน์',
         },
         "promoteToScene": {
             "menuItem": "โปรโมทไปฉาก",
@@ -5908,6 +6024,7 @@ export const th: DeepPartial<TranslationKeys> = {
             "storyImageSourcePlaceNone": "ภาพสถานที่: ไม่พบสำหรับ {{name}}",
             "noteDropAnchorHint": "สเก็ตช์จะอยู่ถัดจากฉากที่คุณเลือกทันที",
             "existingReadFailed": "อ่านตารางเวลาที่มีอยู่ที่ {{path}} ไม่ได้",
+            canvasDropName: 'ชื่อเรื่อง',
         },
         "progressSection": {
             "pressCelebration1Title": "คุณเขียนหนังสือ",
@@ -6232,7 +6349,10 @@ export const th: DeepPartial<TranslationKeys> = {
             "repairFailed": "ไม่สามารถซ่อมแซมข้อมูลเมตาของเรื่อง: {{error}}",
             "repairDetectedOn": "ตรวจพบใน {{notes}} ในหนังสือที่ใช้งานอยู่",
             "repairableNow": "ซ่อมแซมได้ในขณะนี้: {{count}}",
-            "repairUnresolved": "{{notes}}ต้องตั้งค่าคลาสเป็น frontmatter หรือ backmatter"
+            "repairUnresolved": "{{notes}}ต้องตั้งค่าคลาสเป็น frontmatter หรือ backmatter",
+            importedStateReady: 'พร้อมแล้ว',
+            importedCheckAgain: 'ตรวจสอบอีกครั้ง',
+            importedCheckNow: 'เช็คแม่แบบ',
         },
         "publishingProgress": {
             "addDetailsAction": "เพิ่มรายละเอียด",
@@ -6663,6 +6783,12 @@ export const th: DeepPartial<TranslationKeys> = {
             "sectionUnavailable": "{{label}}ไม่พร้อมใช้งาน",
             "guardPov": "การตั้งค่ามุมมองการเล่า",
             "quickLinkPov": "มุมมองการเล่า",
+            search: {
+                sceneProperties: 'คุณสมบัติของฉาก',
+                bookDetails: 'รายละเอียดหนังสือ',
+                advancedConfiguration: 'การกำหนดค่าขั้นสูง',
+                publishingColors: 'การเผยแพร่สีเวที',
+            },
         },
         "spendLabel": {
             "estimate": "โดยประมาณ {{cost}}",
@@ -6900,6 +7026,7 @@ export const th: DeepPartial<TranslationKeys> = {
             "legendTimeReferenceBeyondDetail": "วันที่ที่อยู่นอกหนังสือ รวมไว้ที่จุดเริ่มต้น",
             "legendTimeReferenceBoth": "ทั้งสองทาง",
             "legendTimeReferenceBothDetail": "ช่วงเวลารอบเวลาของฉากเอง หรือวันที่ทั้งสองฝั่ง",
+            clockLocal: 'ประจำท้องถิ่น',
         },
         "timelineAuditAiService": {
             "preparing": "กำลังเตรียมการสแกน AI ลำดับเหตุการณ์…",
@@ -6992,7 +7119,8 @@ export const th: DeepPartial<TranslationKeys> = {
             "linkWiki": "เอกสารฉบับเต็ม",
             "linkCommunity": "ชุมชน",
             "linkIssues": "รายงานข้อบกพร่อง / คำขอคุณสมบัติ",
-            "backupNotice": "สำรองข้อมูลของคุณ Obsidian ห้องนิรภัยเป็นประจำเพื่อป้องกันการสูญหายของข้อมูล เรียนรู้เพิ่มเติมได้ที่ [Obsidian คู่มือการสำรองข้อมูล]. Sync ไม่ได้ป้องกันการสูญหายของข้อมูลทุกรูปแบบ การกู้คืนไฟล์ของ Obsidian จะเก็บสแนปช็อตของโน้ตของคุณ และ [Obsidian ซิงค์] หรือ iCloud จะเก็บสำเนาไว้ในอุปกรณ์อื่นของคุณ"
+            "backupNotice": "สำรองข้อมูลของคุณ Obsidian ห้องนิรภัยเป็นประจำเพื่อป้องกันการสูญหายของข้อมูล เรียนรู้เพิ่มเติมได้ที่ [Obsidian คู่มือการสำรองข้อมูล]. Sync ไม่ได้ป้องกันการสูญหายของข้อมูลทุกรูปแบบ การกู้คืนไฟล์ของ Obsidian จะเก็บสแนปช็อตของโน้ตของคุณ และ [Obsidian ซิงค์] หรือ iCloud จะเก็บสำเนาไว้ในอุปกรณ์อื่นของคุณ",
+            showAgain: 'ต้อนรับ',
         },
         "writingSessionCompletionModal": {
             allocateScenes: "จัดสรรเซสชันนี้ให้แต่ละฉาก",
@@ -7217,10 +7345,142 @@ export const th: DeepPartial<TranslationKeys> = {
             "discardTitle": "ยกเลิกการเปลี่ยนแปลง?",
             "discardSubtitle": "การแก้ไขที่ยังไม่ได้บันทึกจะหายไป",
             "discardButton": "ทิ้ง"
-        }
+        },
+        aprReports: {
+            defaultReportName: 'ค่าเริ่มต้น',
+            defaultStyleName: 'ค่าเริ่มต้น',
+            styleName: 'สไตล์',
+        },
+        createSubplot: {
+            badge: 'พล็อตย่อย',
+            nameLabel: 'ชื่อพล็อตย่อย',
+            firstSceneTitle: 'ฉากแรก',
+        },
+        bookRenumber: {
+            sectionTitle: 'สิ่งที่เปลี่ยนแปลง',
+            settingCounting: 'กำลังตรวจสอบ…',
+        },
+        wordManuscript: {
+            sceneNumber: 'ฉาก {{number}}',
+        },
+        inquiryGuided: {
+            toAskMany: '{{count}} คำถาม',
+            cancel: 'ยกเลิก',
+            close: 'ปิด',
+            questionOf: 'คำถาม {{current}}ของ {{total}}',
+            stopping: 'หยุด…',
+            resume: 'ประวัติย่อ',
+        },
+        storyMapReview: {
+            close: 'ปิด',
+            book: 'หนังสือ',
+            scope: 'ขอบเขต',
+        },
+        writingStudio: {
+            stripTimeline: 'ไทม์ไลน์',
+            stripClose: 'ปิด',
+            previous: 'ก่อน',
+            next: 'ถัดไป',
+            unitScene: 'ฉาก',
+            unitChapter: 'บท',
+            contents: 'เนื้อหา',
+            detailsChapter: 'บท',
+            detailsAct: 'องก์',
+            detailsWhen: 'เมื่อ',
+            detailsSubplots: 'พล็อตย่อย',
+            detailsStatus: 'สถานะ',
+            detailsWords: 'คำ',
+            detailsSynopsis: 'เรื่องย่อ',
+        },
+        sceneDetails: {
+            currentScene: 'ฉากปัจจุบัน',
+            open: 'เปิดฉาก',
+            narrative: 'การเล่าเรื่อง',
+            count: '{{count}} ฉาก',
+            cast: 'ตัวละคร',
+        },
+        sceneReleaseModal: {
+            badge: 'ชุมชน',
+            figureWords: 'คำ',
+            figureReaders: 'ผู้อ่าน',
+            figureBook: 'หนังสือ',
+        },
+        bookFromCommunity: {
+            cardReview: 'ทบทวน',
+            cardContinue: 'ดำเนินการต่อ',
+            modalBadge: 'ชุมชน',
+            close: 'ปิด',
+            figureScenes: 'ฉาก',
+            figureActs: 'องก์',
+            figureSubplots: 'พล็อตย่อย',
+            folderName: 'โฟลเดอร์',
+            createButton: 'สร้างหนังสือ',
+            continueButton: 'ดำเนินการต่อ',
+        },
+        sceneWhen: {
+            badge: 'เวลาฉาก',
+            time: 'เวลา',
+            changedSinceOpened: 'วันที่หรือเวลาของฉากนี้เปลี่ยนไปหลังจากเปิดหน้าต่างเวลาของฉาก โปรดเปิดอีกครั้งเพื่อตรวจสอบการเปลี่ยนแปลง',
+        },
     },
     "sketchPlacement": {
         "loadFailed": "อ่านตำแหน่งสเก็ตช์จาก Radial Timeline/Sketch Placement/placements.json ไม่ได้: {{detail}} สเก็ตช์จะแสดงที่ท้ายองก์ของตัวเอง และการจัดวางสเก็ตช์จะหยุดไว้ชั่วคราวจนกว่าจะอ่านไฟล์ได้อีกครั้ง",
         "unsupportedFile": "ไฟล์ตำแหน่งสเก็ตช์ที่ไม่รองรับ",
+    },
+    timelineScaffoldModal: {
+        header: {
+            badge: '{{scenes}} • {{dated}} วันที่',
+            noAiPill: 'ไม่มี AI',
+            title: 'วันที่โครงสร้าง',
+            subtitleFill: 'เติมวันที่ `When` สำหรับ {{undated}} ที่คุณเลือก วันที่แต่ละช่วงจะต่อจากช่วงที่ถูกตั้งไว้ก่อนหน้า ช่วงที่ถูกตั้งวันที่จะรักษาวันที่ไว้',
+            subtitleAllDated: 'ทุกช่วงมีวันที่ `When` ดังนั้นไม่ต้องเติม คุณสามารถย้ายวันที่ลงมาได้ และเปิด Ripple เพื่อย้ายช่วงที่ตามมาด้วย',
+            subtitleUnreadable: '{{scenes}} มี `When` ที่เครื่องมือนี้ไม่สามารถอ่านเป็นวันที่ได้ เช่น "ฤดู 1811" พวกเขาจะรักษาไว้ พร้อมข้อความ "ไม่สามารถอ่านได้" ถ้าต้องการแทนที่หนึ่ง ตั้งวันที่บนแถวของมัน',
+        },
+        spacing: {
+            name: 'การเว้นระยะ',
+        },
+        start: {
+            name: 'เริ่มต้นฉากแรก',
+            dateLabel: 'วันที่เริ่มต้น',
+            timeLabel: 'เวลาเริ่มต้น',
+        },
+        rebuild: {
+            title: 'เปลี่ยนการเปลี่ยนแปลงของคุณ?',
+            body: 'ข้อมูลนี้จะคำนวณวันที่ใหม่ทุกครั้ง วันที่ที่คุณเปลี่ยนในช่องนี้จะถูกแทนที่',
+            confirmButton: 'แทนที่',
+        },
+        list: {
+            inPlace: 'ใน {{place}}',
+            filterNeedsReview: 'ต้องการการตรวจสอบ ({{count}})',
+            chipNew: 'ใหม่',
+            untitled: 'ไม่มีชื่อ',
+        },
+        footer: {
+            cancelButton: 'ยกเลิก',
+        },
+    },
+    timelineAuditModal: {
+        status: {
+            warning: 'คำเตือน',
+        },
+        detail: {
+            openSceneButton: 'เปิดฉาก',
+        },
+        actions: {
+            reRunAudit: 'ตรวจสอบอีกครั้ง',
+            close: 'ปิด',
+        },
+        leave: {
+            confirmButton: 'เปิดฉาก',
+        },
+    },
+    markers: {
+        save: 'บันทึก',
+        cancel: 'ยกเลิก',
+        edit: 'แก้ไข',
+        copy: 'สำเนา',
+        createSketchSave: 'สร้างเค้าโครง',
+        sketchTitle: 'ชื่อเค้าโครง',
+        source: 'แหล่ง',
     },
 };

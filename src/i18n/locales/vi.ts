@@ -89,7 +89,16 @@ export const vi: DeepPartial<TranslationKeys> = {
             "showEstimate": {
                 "name": "Hiển thị ngày hoàn thành ước tính",
                 "desc": "Hiển thị dấu tích và nhãn trên dòng thời gian cho ngày hoàn thành ước tính. Mẹo: Khi bạn hoàn thành một cảnh, hãy đặt trạng thái để hoàn thành và Do ngày hoàn thành để cải thiện dự toán. Dòng thời gian nhấp chuột phải hoàn thành hành động tự động thực hiện điều này."
-            }
+            },
+            chapterSource: {
+                name: 'Nguồn chương',
+                desc: 'Các chương của cuốn sách hoạt động lấy từ đâu. Các dấu chương, Lịch trình, Studio Viết và Đăng tất cả các chương đều lấy từ đây, theo thứ tự cảnh trong thời tuyến.',
+                property: 'Tính năng chương trên cảnh',
+                folderLevel: 'Thư mục, cấp {{level}} ({{examples}})',
+                noFolders: 'Không có thư mục ở cấp này',
+                noBook: 'Không có cuốn sách ở đây',
+                splitWarning: '{{desc}} Chia thư mục: {{chapters}}. Các cảnh của chương khác sẽ nằm giữa các cảnh này; điều chỉnh thứ tự cảnh hoặc di chuyển các cảnh.',
+            },
         },
         "ai": {
             "hero": {
@@ -213,7 +222,12 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "actionsName": "Hành động cấu hình cục bộ",
                 "validateButton": "Xác thực Local LLM",
                 "validationDeadline": "Xác thực LLM cục bộ đã hết thời gian chờ sau 60 giây. Máy chủ đã chấp nhận kết nối nhưng không bao giờ hoàn thành một yêu cầu. Kiểm tra: (1) Một mô hình lớn có thể vẫn đang tải - yêu cầu đầu tiên sau khi khởi động máy chủ có thể mất 30-60 giây, vì vậy hãy thử lại; (2) Nếu URL cơ sở cho biết \"localhost\", hãy thử Thay vào đó, \"127.0.0.1\" - macOS có thể giải quyết localhost thành IPv6 trong khi máy chủ chỉ nghe trên IPv4; (3) Xác nhận máy chủ vẫn đang chạy.",
-                "loadModelsTooltip": "Tải các mô hình từ máy chủ cục bộ đã chọn"
+                "loadModelsTooltip": "Tải các mô hình từ máy chủ cục bộ đã chọn",
+                configDesc: 'Đặt máy chủ tự mình khi Auto không tìm thấy nó.',
+                serverDesc: 'Đang chạy nhiều máy chủ. Chọn máy chủ cần sử dụng.',
+                legendInquiryEligible: 'Dùng tốt cho Thăm hỏi',
+                actionsDesc: 'Chạy lại các kiểm tra sau khi bạn bắt đầu hoặc thay đổi máy chủ.',
+                outsideCountryFilter: 'Ngoài quốc gia phát triển',
             },
             "localLlmConfig": {
                 "serverName": "Máy chủ cục bộ",
@@ -224,7 +238,40 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "manualModelName": "ID mô hình thủ công (dự phòng)",
                 "jsonModeName": "Chế độ JSON có cấu trúc",
                 "contextWindowName": "Cửa sổ bối cảnh (token)",
-                "contextWindowInvalid": "Nhập một số nguyên từ {{min}} đến {{max}}, hoặc để trống."
+                "contextWindowInvalid": "Nhập một số nguyên từ {{min}} đến {{max}}, hoặc để trống.",
+                serverDesc: 'Ứng dụng chạy các mô hình của bạn.',
+                baseUrlDesc: 'Địa chỉ của máy chủ. Ollama sử dụng http://localhost:11434/v1 và LM Studio sử dụng http://localhost:1234/v1.',
+                baseUrlPlainTextWarning: 'Địa chỉ này không trên máy tính hoặc mạng cục bộ của bạn và kết nối không được mã hóa. Văn bản của bạn sẽ di chuyển dưới dạng văn bản rõ ràng.',
+                unencryptedBlocked: 'Radial Timeline gửi http rõ ràng chỉ đến máy chủ này. Sử dụng địa chỉ https, hoặc bật Allow unencrypted connections dưới đây cho một máy chủ trên mạng bạn tin cậy.',
+                unencryptedRefused: 'Không được gửi: http rõ ràng chỉ được cho phép cho một máy chủ cục bộ trên máy tính này. Sử dụng một địa chỉ https, hoặc bật Allow unencrypted connections trong Settings → AI → Local LLM Configuration.',
+                allowUnencryptedName: 'Cho phép kết nối không được mã hóa',
+                allowUnencryptedDesc: 'Gửi đến một máy chủ trên máy tính khác qua http rõ ràng. Ai đó trên mạng đó có thể đọc văn bản của bạn.',
+                apiKeyName: 'Khóa API (tùy chọn)',
+                apiKeyDesc: 'Chỉ cho một máy chủ yêu cầu khóa, ví dụ như LocalAI. Để trống nếu không.',
+                apiKeyNone: 'Không có khóa được lưu.',
+                apiKeySaved: 'Một khóa đã được lưu trong bộ nhớ bí mật của Obsidian.',
+                apiKeyPlaceholder: 'Dán khóa API của máy chủ',
+                apiKeyRemove: 'Xóa khóa',
+                apiKeySavedNotice: 'Khóa máy chủ đã được lưu.',
+                apiKeyRemovedNotice: 'Khóa máy chủ đã được xóa.',
+                apiKeySaveFailedNotice: 'Khóa máy chủ không thể được lưu vào bộ nhớ bí mật của Obsidian.',
+                apiKeyNoSecretStorage: 'Lưu khóa cần bộ nhớ bí mật của Obsidian, mà phiên bản này không có.',
+                manualModelDesc: 'Nhập tên mô hình nếu nó không có trong danh sách mô hình trên.',
+                jsonModeDesc: 'Cách Radial Timeline yêu cầu máy chủ cung cấp câu trả lời có cấu trúc.',
+                jsonModeDetails: '"Format trả lời" khiến server bắt buộc phải tuân theo hình dạng. Đây là lựa chọn an toàn nhất, nhưng có thể chậm hơn nhiều lần. "Chỉ prompt" yêu cầu hình dạng được xác định trong prompt và thường nhanh hơn. Radial Timeline kiểm tra kết quả trong mọi trường hợp. Trạng thái / Kiểm tra Local LLM hiển thị chế độ nào nhanh hơn trên máy tính của bạn.',
+                advancedTitle: 'Tiên tiến',
+                advancedDesc: 'Các server địa phương không báo cáo giới hạn của chúng. Đặt các giá trị này tương ứng với server của bạn.',
+                advancedSummary: '{{context}} context · {{answer}} answer · {{minutes}} min',
+                advancedTooltip: 'Hiển thị / Ẩn Advanced',
+                contextWindowDesc: 'Số token mà server của bạn lưu trữ cho mô hình này. Để trống để 32.000.',
+                contextWindowDetails: 'Hãy đảm bảo số lượng tương ứng với số lượng mà server của bạn sử dụng. Ollama chạy với một khung nhỏ trừ khi bạn tăng OLLAMA_CONTEXT_LENGTH hoặc số num_ctx của mô hình. Một số lớn hơn số lượng của server sẽ cắt ngắn prompt mà không cảnh báo.',
+                answerLimitName: 'Giới hạn trả lời (token)',
+                answerLimitDesc: 'Số token lớn nhất mà mô hình có thể viết trong một câu trả lời. Để trống để 4.000.',
+                answerLimitDetails: 'Nếu câu trả lời dừng lại giữa chừng, hãy tăng giá trị này. Một mô hình suy luận được cung cấp qua llama.cpp, ví dụ thông qua LocalAI, sẽ tính cả quá trình suy nghĩ vào giới hạn này. Một câu trả lời có thể sử dụng tối đa một nửa của khung context.',
+                answerLimitInvalid: 'Nhập một số nguyên từ {{min}} đến {{max}}, hoặc để trống.',
+                waitName: 'Thời gian giới hạn cho mỗi câu trả lời (phút)',
+                waitDesc: 'Thời gian chờ để nhận một câu trả lời. Một mô hình suy luận lớn có thể mất vài phút.',
+                waitInvalid: 'Nhập một số nguyên phút từ {{min}} đến {{max}}.',
             },
             "config": {
                 "inquiryTitle": "Inquiry",
@@ -245,7 +292,46 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "weakThresholdInvalid": "Ngưỡng tóm tắt yếu phải nằm trong khoảng 10 đến 300 từ.",
                 "alsoUpdateSynopsisName": "Cập nhật cả Tóm tắt",
                 "alsoUpdateSynopsisDesc": "Khi được kích hoạt, việc làm mới cảnh Tóm tắt cũng ghi Tóm tắt bằng số từ tối đa đã cấu hình."
-            }
+            },
+            localModels: {
+                title: 'Mô hình được đề xuất',
+                desc: 'Các mô hình phù hợp với máy tính của bạn. Tải một mô hình bằng Ollama hoặc LM Studio, sau đó chọn nó trong phần Trạng thái Local LLM / Kiểm tra.',
+                memoryName: 'Bộ nhớ của máy tính bạn',
+                memoryDescMac: 'Đọc từ bộ nhớ này cho Mac. Thay đổi nó để xem các lựa chọn cho máy tính khác.',
+                memoryDescOther: 'Chọn bộ nhớ của card đồ họa. Trên Mac, chọn bộ nhớ của nó.',
+                memoryOption: '{{gb}} GB',
+                memoryBelowMin: 'Máy tính này có ít hơn 32 GB. Tóm tắt nên hoạt động; các tính năng lớn có thể gặp khó khăn.',
+                countryName: 'Quốc gia phát triển',
+                countryDesc: 'Hiển thị các mô hình theo quốc gia của nhà phát triển và của các mô hình mà chúng được xây dựng trên',
+                countryAll: 'Tất cả các quốc gia',
+                countrySome: '{{shown}} của {{total}} được hiển thị',
+                countrySelectAll: 'Chọn tất cả',
+                countrySelectNone: 'Chọn không',
+                countryModels: '{{count}} mô hình',
+                countryModelsOne: '{{count}} mô hình',
+                countryUnknown: 'Chưa ghi nhận',
+                countryUnknownDesc: 'Các mô hình khác',
+                countryNotice: 'Cảnh báo:',
+                firstPickHidden: 'Bộ lọc quốc gia của bạn đã che giấu gợi ý hàng đầu cho {{gb}} GB bộ nhớ.',
+                noPicks: 'Không có mô hình được đề xuất nào phù hợp với bộ lọc quốc gia cho {{gb}} GB bộ nhớ.',
+                lastTested: 'Đã kiểm thử lần cuối: {{date}}',
+                untested: 'Chưa được kiểm thử bởi Radial Timeline',
+                installed: 'Được cài đặt',
+                strengthAllFeatures: 'Tất cả tính năng, bao gồm Inquiry',
+                strengthProse: 'Văn học mạnh mẽ và chỉnh sửa',
+                strengthLongContext: 'Các tác phẩm dài trong một lần qua',
+                strengthStructured: 'Câu trả lời có cấu trúc đáng tin cậy',
+                strengthLight: 'Nhẹ và nhanh',
+                memoryNeeded: 'Cần khoảng {{gb}} GB',
+                contextK: '{{k}}K ngữ cảnh',
+                contextM: '{{m}}M ngữ cảnh',
+                editorialistGood: 'Dùng cho Editorialist',
+                ollamaLabel: 'Ollama',
+                copy: 'Sao chép',
+                copied: 'Copied: {{text}}',
+                modelScope: 'ModelScope',
+                expandTooltip: 'Hiển thị hoặc ẩn các mô hình được đề xuất',
+            },
         },
         "progress": {
             "heading": "Tiến độ và trạng thái",
@@ -738,7 +824,12 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "strokeDarkStrokes": "đường viền tối",
                 "strokeNoStrokes": "không có biên giới",
                 "strokeCustomColor": "Màu tùy chỉnh",
-                "strokeSyncBackground": "Đồng bộ hóa với nền"
+                "strokeSyncBackground": "Đồng bộ hóa với nền",
+                background: {
+                    name: 'Nền',
+                    desc: 'Minh bạch, hoặc màu sắc cố định.',
+                    transparent: 'Minh bạch',
+                },
             },
             "publishing": {
                 "frequencyDaily": "Hàng ngày",
@@ -846,7 +937,8 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "author": "A",
                 "house": "H",
                 "press": "P"
-            }
+            },
+            runtimeMissing: 'thời gian chạy',
         }
     },
     "ribbon": {
@@ -1163,7 +1255,10 @@ export const vi: DeepPartial<TranslationKeys> = {
             "sketch": {
                 "one": "{{count}} bản phác thảo",
                 "other": "{{count}} bản phác thảo"
-            }
+            },
+            date: {
+                other: '{{count}} mốc thời gian',
+            },
         }
     },
     "notices": {
@@ -1216,7 +1311,8 @@ export const vi: DeepPartial<TranslationKeys> = {
         "rangeEmpty": "Phạm vi đã chọn trống.",
         "wordCountToggle": "Cập nhật `Words` trong cảnh `YAML`",
         "includeSynopsis": "Bao gồm tóm tắt cảnh",
-        "includeSynopsisNote": "Thêm trường Tóm tắt từ mỗi cảnh."
+        "includeSynopsisNote": "Thêm trường Tóm tắt từ mỗi cảnh.",
+        wordScenesTitle: 'Tiêu đề',
     },
     "planetary": {
         "heading": "Hệ thống lịch hành tinh",
@@ -3194,7 +3290,8 @@ export const vi: DeepPartial<TranslationKeys> = {
             "writeFollowersFailed": "Không thể viết khi nào đến những cảnh ở lại.",
             "placementLabel": "Vị trí",
             "beforeOpening": "Trước cảnh mở đầu",
-            "afterClosing": "Sau cảnh kết thúc"
+            "afterClosing": "Sau cảnh kết thúc",
+            whenChangedDuringReview: 'Ngày hoặc giờ của “{{title}}” đã thay đổi trong lúc bạn chọn ngày. Hãy kiểm tra lại vị trí.',
         },
         "chronologueMode": {
             "sceneFallback": "Cảnh",
@@ -3561,6 +3658,10 @@ export const vi: DeepPartial<TranslationKeys> = {
             "disconnectFailed": "Không thể ngắt kết nối chia sẻ cộng đồng.",
             "timelineConfirmMessage": "Radial Timeline gửi thứ tự cảnh, hồi, cốt truyện phụ, trạng thái và giai đoạn xuất bản. Radial Timeline cũng gửi tiêu đề, tóm tắt, nhân vật, ngôi kể và ngày trong truyện, được lưu riêng tư cho đến khi bạn tiết lộ một cảnh. Dòng thời gian mới được gửi ở chế độ riêng tư, còn dòng thời gian đã công khai vẫn công khai. Bạn chọn những cảnh độc giả được xem.",
             "timelineDetailPov": "Ngôi kể",
+            requestKindUpdate: 'Cập nhật',
+            requestReview: 'Đánh giá',
+            vaultPickerCancel: 'Hủy',
+            vaultPickerConnect: 'Liên kết',
         },
         "conceptSearchService": {
             "consecutiveFailures": "Mô hình cục bộ trả về {{attempts}} trả lời không sử dụng được liên tiếp: {{error}}",
@@ -4306,8 +4407,14 @@ export const vi: DeepPartial<TranslationKeys> = {
             "fileLabel": "Báo sưu tập",
             "chooseTemplate": "Chọn mẫu",
             "stepMeta": "bước {{step}} của 4",
+            finalSummary: 'Tóm tắt',
         },
         "importedLayoutSummary": {
+            labelBookDetails: 'Chi tiết sách',
+            bookDetailsTitle: 'Tiêu đề',
+            trailSettings: 'Cài đặt',
+            trailPublish: 'Công bố',
+            fileOpen: 'Mở',
         },
         "inquiryBriefingGrouping": {
             "today": "Hôm nay",
@@ -4550,7 +4657,11 @@ export const vi: DeepPartial<TranslationKeys> = {
             "previewFreshEstWithCached": "EST tươi · {{fresh}} / {{cached}}",
             "previewFreshEst": "est tươi · {{fresh}}",
             "previewCostEstimateUnavailable": "Chi phí · Ước tính không có sẵn",
-            "sceneFallbackLabel": "Cảnh"
+            "sceneFallbackLabel": "Cảnh",
+            titleBarHelp: 'Trợ giúp',
+            titleBarBriefing: 'Cuộc họp',
+            titleBarLocal: 'địa phương',
+            setupOpenAi: 'Mở Cài đặt AI',
         },
         "inquiryViewModals": {
             "badge": "Inquiry",
@@ -4650,7 +4761,8 @@ export const vi: DeepPartial<TranslationKeys> = {
             "resultTerminatedTitle": "Chạy kết thúc để ngăn thanh toán chưa được lưu trữ (đầy đủ giá)",
             "resultTerminatedDetail": "{{completed}} của {{total}} đã hoàn thành và lưu trước khi kết thúc.",
             "resultStopped": "Thẻ Omnibus dừng lại. {{completed}} của {{total}} đã hoàn thành.",
-            "resultComplete": "Hoàn thành thẻ omnibus. {{briefs}} và {{logs}} được tạo."
+            "resultComplete": "Hoàn thành thẻ omnibus. {{briefs}} và {{logs}} được tạo.",
+            stopping: 'Dừng lại…',
         },
         "latexPreviewModal": {
             "title": "LaTeX được tạo",
@@ -5033,7 +5145,8 @@ export const vi: DeepPartial<TranslationKeys> = {
             "fileNotFound": "Không tìm thấy tệp: {{path}}",
             "openScenesOption": "Cảnh mở ({{count}})",
             "itemsSelected": "{{items}} đã chọn",
-            "sceneNumber": "cảnh {{number}}"
+            "sceneNumber": "cảnh {{number}}",
+            savedManuscriptNotice: 'Đã lưu "{{name}}".',
         },
         "metadataSection": {
             "remapName": "Remap Frontmatter Keys trường",
@@ -5439,6 +5552,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             "menuTimeline": "Dòng thời gian",
             "cardMemoryNotSaved": "Các cảnh đã được tạo và liên kết, nhưng Radial Timeline không lưu được những thẻ Canvas nào đã trở thành cảnh. {{message}}",
             "keyConvertDetail": "Chọn các thẻ bạn muốn, rồi nhấp nút chuyển đổi trên thanh tiêu đề. Các thẻ bạn không chọn vẫn ở trên Canvas.",
+            showTimeline: 'Hiển thị trên dòng thời gian',
         },
         "promoteToScene": {
             "menuItem": "Quảng cáo cho cảnh",
@@ -5908,6 +6022,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             "storyImageSourcePlaceNone": "Địa điểm: không tìm thấy ảnh nào cho {{name}}",
             "noteDropAnchorHint": "Bản phác thảo sẽ nằm ngay sau cảnh bạn chọn.",
             "existingReadFailed": "Không thể đọc tệp thời gian biểu hiện có tại {{path}}.",
+            canvasDropName: 'Tiêu đề',
         },
         "progressSection": {
             "pressCelebration1Title": "Bạn đã viết một cuốn sách.",
@@ -6232,7 +6347,10 @@ export const vi: DeepPartial<TranslationKeys> = {
             "repairFailed": "Không thể sửa chữa siêu dữ liệu vấn đề: {{error}}",
             "repairDetectedOn": "được phát hiện trên {{notes}} trong sách hoạt động.",
             "repairableNow": "Có thể sửa chữa ngay bây giờ: {{count}}",
-            "repairUnresolved": "{{notes}} yêu cầu lớp được đặt thành Frontmatter hoặc backmatter."
+            "repairUnresolved": "{{notes}} yêu cầu lớp được đặt thành Frontmatter hoặc backmatter.",
+            importedStateReady: 'Sẵn sàng',
+            importedCheckAgain: 'Kiểm tra lại',
+            importedCheckNow: 'Kiểm tra mẫu',
         },
         "publishingProgress": {
             "addDetailsAction": "Thêm chi tiết",
@@ -6663,6 +6781,12 @@ export const vi: DeepPartial<TranslationKeys> = {
             "sectionUnavailable": "{{label}} không khả dụng",
             "guardPov": "Cài đặt ngôi kể",
             "quickLinkPov": "Ngôi kể",
+            search: {
+                sceneProperties: 'Thuộc tính cảnh',
+                bookDetails: 'Chi tiết sách',
+                advancedConfiguration: 'Cấu hình nâng cao',
+                publishingColors: 'Xuất bản màu sắc sân khấu',
+            },
         },
         "spendLabel": {
             "estimate": "EST. {{cost}}",
@@ -6900,6 +7024,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             "legendTimeReferenceBeyondDetail": "các ngày nằm ngoài cuốn sách, gom lại ở điểm bắt đầu",
             "legendTimeReferenceBoth": "Cả hai chiều",
             "legendTimeReferenceBothDetail": "một khoảng bao quanh thời điểm của chính cảnh, hoặc các ngày ở cả hai phía",
+            clockLocal: 'địa phương',
         },
         "timelineAuditAiService": {
             "preparing": "Chuẩn bị quét niên đại AI…",
@@ -6992,7 +7117,8 @@ export const vi: DeepPartial<TranslationKeys> = {
             "linkWiki": "Tài liệu đầy đủ",
             "linkCommunity": "cộng đồng",
             "linkIssues": "Báo cáo lỗi / Yêu cầu tính năng",
-            "backupNotice": "Hãy sao lưu kho Obsidian của bạn thường xuyên để tránh mất dữ liệu. Tìm hiểu thêm tại [Hướng dẫn sao lưu Obsidian]. Đồng bộ không bảo vệ khỏi mọi hình thức mất dữ liệu. Khôi phục tệp của Obsidian lưu các bản chụp ghi chú của bạn, và [Obsidian Sync] hoặc iCloud giữ một bản sao trên các thiết bị khác của bạn."
+            "backupNotice": "Hãy sao lưu kho Obsidian của bạn thường xuyên để tránh mất dữ liệu. Tìm hiểu thêm tại [Hướng dẫn sao lưu Obsidian]. Đồng bộ không bảo vệ khỏi mọi hình thức mất dữ liệu. Khôi phục tệp của Obsidian lưu các bản chụp ghi chú của bạn, và [Obsidian Sync] hoặc iCloud giữ một bản sao trên các thiết bị khác của bạn.",
+            showAgain: 'CHÀO MỪNG',
         },
         "writingSessionCompletionModal": {
             allocateScenes: "Phân bổ phiên này cho các cảnh",
@@ -7217,10 +7343,246 @@ export const vi: DeepPartial<TranslationKeys> = {
             "discardTitle": "loại bỏ các thay đổi?",
             "discardSubtitle": "Các chỉnh sửa chưa được lưu sẽ bị mất.",
             "discardButton": "loại bỏ"
-        }
+        },
+        aprReports: {
+            defaultReportName: 'Mặc định',
+            defaultStyleName: 'Mặc định',
+            styleName: 'Phong cách',
+        },
+        createSubplot: {
+            nameLabel: 'Tên cốt truyện phụ',
+            firstSceneTitle: 'Cảnh đầu tiên',
+        },
+        bookRenumber: {
+            sectionTitle: 'những gì thay đổi',
+            settingCounting: 'Kiểm tra…',
+        },
+        wordManuscript: {
+            sceneNumber: 'cảnh {{number}}',
+        },
+        inquiryGuided: {
+            toAskMany: '{{count}} câu hỏi',
+            cancel: 'Hủy',
+            close: 'Đóng',
+            questionOf: 'Câu hỏi {{current}} của {{total}}',
+            stopping: 'Dừng lại…',
+            resume: 'Tiếp tục',
+        },
+        storyMapReview: {
+            close: 'Đóng',
+            book: 'Sách',
+            scope: 'Phạm vi',
+        },
+        writingStudio: {
+            noScenes: 'Cuốn sách này hiện chưa có cảnh nào.',
+            stripTimeline: 'Dòng thời gian',
+            stripClose: 'Đóng',
+            previous: 'Trước',
+            next: 'Tiếp theo',
+            unitScene: 'Cảnh',
+            unitChapter: 'Chương',
+            contents: 'Nội dung',
+            detailsChapter: 'Chương',
+            detailsAct: 'Hồi',
+            detailsWhen: 'Khi nào',
+            detailsSubplots: 'Cốt truyện phụ',
+            detailsStatus: 'Trạng thái',
+            detailsWords: 'Từ',
+            detailsSynopsis: 'Tóm tắt',
+        },
+        sceneDetails: {
+            currentScene: 'cảnh hiện tại',
+            open: 'Mở cảnh',
+            narrative: 'Tự sự',
+            count: '{{count}} cảnh',
+            cast: 'Nhân vật',
+        },
+        sceneReleaseModal: {
+            badge: 'cộng đồng',
+            figureWords: 'Từ',
+            figureReaders: 'độc giả',
+            figureBook: 'Sách',
+        },
+        bookFromCommunity: {
+            cardReview: 'Đánh giá',
+            cardContinue: 'Tiếp tục',
+            modalBadge: 'cộng đồng',
+            close: 'Đóng',
+            figureScenes: 'Cảnh',
+            figureActs: 'Hồi',
+            figureSubplots: 'Cốt truyện phụ',
+            folderName: 'Thư mục',
+            createButton: 'Tạo sách',
+            continueButton: 'Tiếp tục',
+        },
+        sceneWhen: {
+            badge: 'Thời gian cảnh',
+            time: 'Thời gian',
+            changedSinceOpened: 'Ngày hoặc giờ của cảnh này đã thay đổi kể từ khi bạn mở cửa sổ Thời gian cảnh. Hãy mở lại để kiểm tra thay đổi.',
+        },
     },
     "sketchPlacement": {
         "loadFailed": "Không thể đọc vị trí bản phác thảo từ Radial Timeline/Sketch Placement/placements.json: {{detail}}. Các bản phác thảo hiển thị ở cuối hồi của chúng, và việc sắp đặt bản phác thảo tạm dừng cho đến khi đọc lại được tệp.",
         "unsupportedFile": "Tệp vị trí bản phác thảo không được hỗ trợ",
+    },
+    timelineScaffoldModal: {
+        header: {
+            badge: '{{scenes}} • {{dated}} ngày',
+            noAiPill: 'Không AI',
+            title: 'Ngày khung',
+            subtitleFill: 'Điền một `When` ngày cho {{undated}}, được phân bổ theo mẫu bạn chọn. Mỗi ngày mới tiếp tục từ cảnh trước nó. Các cảnh được ghi ngày giữ nguyên ngày của chúng.',
+            subtitleAllDated: 'Mỗi cảnh đều có một `When` ngày, vì vậy không cần điền gì. Bạn có thể di chuyển một ngày xuống dưới, và bật Ripple để di chuyển các cảnh sau nó nữa.',
+            subtitleUnreadable: '{{scenes}} có một `When` công cụ này không thể đọc như một ngày, ví dụ: "Mùa xuân 1811". Chúng được giữ lại, được đánh dấu là "Không thể đọc". Để thay thế một trong chúng, hãy đặt một ngày trên hàng của nó.',
+        },
+        spacing: {
+            name: 'Khoảng cách',
+        },
+        start: {
+            name: 'Cảnh đầu tiên bắt đầu vào',
+            dateLabel: 'Ngày bắt đầu',
+            timeLabel: 'Thời gian bắt đầu',
+        },
+        rebuild: {
+            title: 'Thay thế các thay đổi của bạn?',
+            body: 'Công cụ này sẽ tính lại mọi ngày mới. Các ngày bạn đã thay đổi trong hộp thoại này sẽ được thay thế.',
+            confirmButton: 'Thay thế',
+        },
+        list: {
+            inPlace: 'trong {{place}}',
+            filterNeedsReview: 'Cần kiểm tra ({{count}})',
+            needsReviewHelp: 'Các cảnh được định ngày trước các cảnh tiếp theo trong cuốn sách. Nhấp vào để chỉ hiển thị những cảnh này.',
+            ripple: 'Ripple',
+            rippleHelp: 'Khi: Khi bạn di chuyển một cảnh sang một ngày khác, mọi cảnh sau sẽ di chuyển cùng số ngày và giữ thời gian trong ngày của mình. Các cảnh hồi tưởng sẽ vẫn ở nguyên chỗ.',
+            undoTooltip: 'Hoàn tác thay đổi ngày cuối cùng (Cmd/Ctrl+Z)',
+            redoTooltip: 'Làm lại (Cmd/Ctrl+Shift+Z)',
+            noScenes: 'Cuốn sách này hiện chưa có cảnh nào.',
+            emptyFilter: 'Không có cảnh nào cần kiểm tra.',
+            chipNew: 'mới',
+            chipEdited: 'đã chỉnh sửa',
+            chipShifted: 'đã dịch chuyển',
+            chipFlashback: 'hồi tưởng',
+            chipNeedsReview: 'cần kiểm tra',
+            chipCantRead: 'không thể đọc',
+            cantReadLabel: 'Không phải là một ngày mà khung thời gian có thể đọc. Ứng dụng để lại nguyên văn.',
+            chipCantPlace: 'Không thể đặt',
+            zoneProblemLabel: '{{reason}} Ứng dụng để lại nguyên văn.',
+            untitled: 'không có tiêu đề',
+            was: 'là {{date}} · {{label}}',
+            wasText: 'là {{text}}',
+            dayBack: 'Một ngày trước',
+            dayForward: 'Một ngày sau',
+            historyTooltip: 'Các ngày trước của cảnh này. Chọn một ngày để đưa lại.',
+            historyEmpty: 'Không có thay đổi ngày được ghi nhận cho cảnh này.',
+            historyItem: '{{stamp}} · {{prev}} → {{next}}',
+        },
+        footer: {
+            snapshotNote: 'Áp dụng lưu một bản chụp của mỗi `When` khi nó được thay đổi. Khôi phục Bản chụp Cuối cùng sẽ đưa chúng trở lại.',
+            restoreButton: 'Khôi phục Bản chụp Cuối cùng',
+            restoreTooltip: 'Đưa các ngày trở lại như trước khi có một lần Áp dụng. Bản chụp mới nhất là từ {{label}}.',
+            restoreEmptyTooltip: 'Chưa có bản chụp nào. Áp dụng lưu một bản mỗi khi nó thay đổi ngày, ở đây hoặc trong Audit Ngày.',
+            cancelButton: 'Hủy',
+            applyButton: 'Áp dụng ngày',
+            applyButtonCount: 'Áp dụng {{dates}}',
+        },
+        apply: {
+            confirmTitle: 'Áp dụng ngày',
+            confirmBody: 'Viết ngày When của {{scenes}}? Một bản chụp sẽ được lưu trước.',
+            confirmButton: 'Áp dụng {{dates}}',
+            successNotice: 'Áp dụng {{dates}}. Bản chụp đã được lưu.',
+            partialNotice: 'Áp dụng {{dates}}. {{failed}} không thể được viết.',
+            snapshotFailedNotice: 'Bản chụp không thể được lưu, vì vậy không có ngày nào được thay đổi. ({{message}})',
+            conflictNotice: 'Giữ nguyên như hiện tại: {{names}}. Ngày tháng đã thay đổi trong thời gian này dialog mở.',
+        },
+        restore: {
+            menuItem: '{{label}} · {{scenes}} · {{tool}}',
+            toolScaffold: 'Scaffold',
+            toolAudit: 'Audit',
+            confirmTitle: 'Khôi phục ngày tháng',
+            confirmBody: 'Huỷ tác dụng của {{label}}? Nó đã thay đổi {{scenes}}.',
+            confirmButton: 'Khôi phục',
+            successNotice: 'Đã khôi phục {{restored}} của {{scenes}}.',
+            partialNotice: 'Đã khôi phục {{scenes}}. {{failed}} không thể được ghi.',
+            failedNotice: 'Khôi phục thất bại: {{error}}',
+            changedSinceNotice: 'Dữ liệu được giữ nguyên: {{names}}. Ngày tháng đã thay đổi sau khi áp dụng bản chụp này.',
+            unverifiedNotice: 'Dữ liệu được giữ nguyên: {{names}}. Việc áp dụng ban đầu không thể được xác minh từ bản chụp cũ này và log thay đổi ngày tháng.',
+            noFrontmatterNotice: 'Dữ liệu được giữ nguyên: {{names}}. Những chú thích này không có phần thuộc tính.',
+        },
+    },
+    timelineAuditModal: {
+        header: {
+            aiPill: 'Tùy chọn AI',
+            title: 'Kiểm tra ngày tháng',
+        },
+        loading: {
+            title: 'Đang kiểm tra ngày tháng...',
+        },
+        empty: {
+            noResults: 'Không thể kiểm tra ngày tháng.',
+            noProblems: 'Không tìm thấy vấn đề ngày tháng nào trong {{scenes}}.',
+            noFindings: 'Không có cảnh để hiển thị ở đây.',
+        },
+        summary: {
+            noProblems: 'không tìm thấy vấn đề ngày tháng',
+            undated: '{{count}} không có ngày',
+        },
+        filters: {
+            needsLook: 'Cần một lần xem ({{count}})',
+            suggestions: 'Ngày đề xuất ({{count}})',
+            all: 'Tất cả các cảnh ({{count}})',
+        },
+        status: {
+            aligned: 'Không có vấn đề',
+            undated: 'Không có ngày',
+            warning: 'Cảnh báo',
+            contradiction: 'Mâu thuẫn',
+        },
+        aiCard: {
+            title: 'Quét AI',
+            description: 'Tùy chọn. {{provider}} sẽ đọc từng cảnh và kiểm tra ngày với nội dung. Ngày đề xuất chỉ được ghi sau khi bạn chấp nhận.',
+            actionStart: 'Chạy quét AI',
+            actionReRun: 'Chạy quét AI lại',
+            actionStop: 'Dừng quét',
+            actionRunning: 'Đang quét AI...',
+        },
+        aiScope: {
+            flagged: 'Các cảnh cần xem ({{count}})',
+            manuscript: 'Toàn bộ cuốn sách ({{count}})',
+            flaggedSummary: '{{scenes}} cần xem',
+            manuscriptSummary: 'Toàn bộ cuốn sách, {{scenes}}',
+            providerLocal: 'Mô hình cục bộ của bạn',
+            providerConfigured: 'Nhà cung cấp AI của bạn',
+        },
+        aiStatus: {
+            progress: 'Đang đọc cảnh {{current}} của {{total}}: {{scene}}',
+        },
+        detail: {
+            openSceneButton: 'Mở cảnh',
+        },
+        timelineRole: {
+            flashback: 'hồi tưởng',
+        },
+        actions: {
+            reRunAudit: 'Kiểm tra lại',
+            close: 'Đóng',
+            applyAcceptedCount: 'Áp dụng {{dates}}',
+        },
+        leave: {
+            confirmButton: 'Mở cảnh',
+        },
+        notices: {
+            snapshotFailed: 'Bản chụp không thể được lưu, vì vậy không có ngày nào được thay đổi. ({{message}})',
+            applySuccess: 'Áp dụng {{dates}}. Bản chụp đã được lưu.',
+            applyPartial: 'Áp dụng {{dates}}. {{failed}} không thể được viết.',
+            applyConflict: 'Giữ nguyên như hiện tại: {{names}}. Ngày tháng đã thay đổi trong thời gian này dialog mở.',
+        },
+    },
+    markers: {
+        save: 'Lưu',
+        cancel: 'Hủy',
+        edit: 'Chỉnh sửa',
+        copy: 'Sao chép',
+        createSketchSave: 'Tạo bản phác thảo',
+        sketchTitle: 'Tiêu đề bản phác thảo',
+        source: 'Nguồn',
     },
 };

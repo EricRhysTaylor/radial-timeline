@@ -5429,7 +5429,6 @@ export const en = {
             removeMeta: 'Scenes in only this subplot will be moved to Main Plot',
             removeConfirm: 'Are you sure you want to remove "{{subplot}}" from the timeline?',
             removeButton: 'Remove subplot',
-            renameBadge: 'Edit',
             renameTitle: 'Rename subplot',
             renameSubtitle: 'Enter a new name for "{{subplot}}"',
             renameButton: 'Rename',

@@ -157,6 +157,7 @@ export class CreateSubplotModal extends ErtModal {
             update();
             try {
                 await this.options.onCreate(this.name, first);
+                this.busy = false;
                 this.close();
             } catch (error) {
                 console.error('[CreateSubplot] Could not create the subplot:', error);
@@ -178,6 +179,11 @@ export class CreateSubplotModal extends ErtModal {
         confirm.addEventListener('click', () => { void create(); });
         update();
         scheduleFocusAfterPaint(input);
+    }
+
+    close(): void {
+        if (this.busy) return;
+        super.close();
     }
 
     onClose(): void {

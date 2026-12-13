@@ -81,6 +81,9 @@ let showTimer: number | null = null;
 let hideTimer: number | null = null;
 /** Runs only while help is on screen, to close it if its control goes away. */
 let watchTimer: number | null = null;
+const TOOLTIP_ID = 'rt-hover-help-tooltip';
+let describedTarget: Element | null = null;
+let priorDescribedBy: string | null = null;
 let lastPoint: Point = { x: 0, y: 0 };
 /** Each window the component listens in, with the call that stops it there. */
 const listening = new Map<Document, () => void>();
@@ -160,6 +163,8 @@ export function listenForHoverHelp(doc: Document): void {
         listenOn(doc, 'mouseover', onMouseOver),
         listenOn(doc, 'mouseout', onMouseOut),
         listenOn(doc, 'mousemove', onMouseMove),
+        listenOn(doc, 'focusin', onFocusIn),
+        listenOn(doc, 'focusout', onFocusOut),
         // A click or a key press means the author has moved on: the help closes and stays closed.
         listenOn(doc, 'mousedown', dismiss),
         listenOn(doc, 'keydown', onKeyDown),
@@ -193,6 +198,31 @@ export function stopHoverHelp(): void {
     tipEl = null;
     dismissedTarget = null;
     hiddenAt = 0;
+}
+
+function isFocusVisible(target: Element): boolean {
+    try {
+        return target.matches(':focus-visible');
+    } catch {
+        return false;
+    }
+}
+
+function onFocusIn(event: FocusEvent): void {
+    const target = resolveTarget(event.target);
+    if (!target || !isFocusVisible(target)) return;
+    dismissedTarget = null;
+    cancelHide();
+    if (target === currentTarget && shown) return;
+    hide();
+    currentTarget = target;
+    show(target);
+}
+
+function onFocusOut(event: FocusEvent): void {
+    if (currentTarget && resolveTarget(event.target) === currentTarget && resolveTarget(event.relatedTarget) !== currentTarget) {
+        hide();
+    }
 }
 
 function onMouseOver(event: MouseEvent): void {
@@ -298,6 +328,12 @@ function hide(): void {
         window.clearTimeout(showTimer);
         showTimer = null;
     }
+    if (describedTarget) {
+        if (priorDescribedBy !== null) describedTarget.setAttribute('aria-describedby', priorDescribedBy);
+        else describedTarget.removeAttribute('aria-describedby');
+        describedTarget = null;
+        priorDescribedBy = null;
+    }
     markActive(currentTarget, false);
     currentTarget = null;
     if (watchTimer !== null) {
@@ -316,6 +352,8 @@ function ensureTip(doc: Document): HTMLElement {
     if (tipEl?.ownerDocument === doc) return tipEl;
     tipEl?.remove();
     tipEl = doc.body.createDiv({ cls: 'rt-tooltip' });
+    tipEl.setAttribute('role', 'tooltip');
+    tipEl.id = TOOLTIP_ID;
     return tipEl;
 }
 
@@ -434,6 +472,11 @@ function show(target: Element): void {
     place(tip, target, followsCursor(target) ? lastPoint : undefined);
 
     markActive(target, true);
+    priorDescribedBy = target.getAttribute('aria-describedby');
+    describedTarget = target;
+    const ids = priorDescribedBy ? priorDescribedBy.split(/\s+/).filter(Boolean) : [];
+    if (!ids.includes(TOOLTIP_ID)) ids.push(TOOLTIP_ID);
+    target.setAttribute('aria-describedby', ids.join(' '));
     shown = true;
     tip.classList.add('rt-visible');
     if (watchTimer === null) watchTimer = window.setInterval(closeIfTargetGone, WATCH_MS);

@@ -37,6 +37,10 @@ interface ColorPreview {
     setValue(hex: string): void;
 }
 
+export function resolveHexColorInput(doc: Document, value: string): string | null {
+    return completeHexColor(value) ?? namedColorHex(doc, value);
+}
+
 /** Full hex saves live. Names and shorthand wait for Enter or blur, since
  * "blue" can become "blue violet" and "#F9E" can become "#F9E784". */
 export function bindHexTextInput(
@@ -70,10 +74,25 @@ export function bindHexTextInput(
         }
     });
 
+    input.addEventListener?.('keydown', (event: KeyboardEvent) => {
+        if (event.key !== 'Escape') return;
+        const revert = beforePreview ?? swatch.picker.getValue();
+        const dirty = beforePreview !== undefined
+            || input.getAttribute('aria-invalid') === 'true'
+            || (!!revert && text.getValue().trim().toUpperCase() !== revert.trim().toUpperCase());
+        if (!revert || !dirty) return;
+        event.preventDefault();
+        event.stopPropagation();
+        clearError();
+        beforePreview = undefined;
+        swatch.setValue(revert);
+        text.setValue(revert);
+    });
+
     input.onchange = () => {
         const value = text.getValue();
         if (completeHexColor(value, { shorthand: false })) return;
-        const hex = completeHexColor(value) ?? namedColorHex(input.ownerDocument, value);
+        const hex = resolveHexColorInput(input.ownerDocument, value);
         if (!hex) {
             input.setAttribute('aria-invalid', 'true');
             errorTimer = window.setTimeout(clearError, 1400);

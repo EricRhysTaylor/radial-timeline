@@ -119,6 +119,8 @@ export class SceneAnalysisProcessingModal extends Modal {
     private readonly completedInRun = new Set<string>();
     private readonly summaryWrittenInRun = new Set<string>();
     private readonly pulseUsage: { scene: string; report: PulseUsageReport }[] = [];
+    private runBookId: string | undefined;
+    private runSourcePath: string | undefined;
 
     private processedResults: Map<string, string> = new Map(); // Staged Summary results for apply/discard flow.
     private processedSynopsisResults: Map<string, string> = new Map(); // Optional staged Synopsis writes (legacy key).
@@ -869,9 +871,14 @@ export class SceneAnalysisProcessingModal extends Modal {
     }
 
     private async startProcessing(isResuming = false): Promise<void> {
+        if (isResuming && this.bookChangedSinceRunStart()) {
+            return;
+        }
         this.isProcessing = true;
         this.abortController = new AbortController();
         if (!isResuming) {
+            this.runBookId = this.plugin.settings.activeBookId;
+            this.runSourcePath = this.plugin.settings.sourcePath;
             this.completedInRun.clear();
             this.summaryWrittenInRun.clear();
         }
@@ -912,7 +919,8 @@ export class SceneAnalysisProcessingModal extends Modal {
             );
 
             // Show appropriate summary even if the last/only scene finished after an abort request
-            if (this.abortController && this.abortController.signal.aborted) {
+            if (this.isAborted()) {
+                this.hasPendingSynopsisResults = false;
                 this.showCompletionSummary(t('sceneAnalysis.processingModal.completion.aborted'));
             } else {
                 this.showCompletionSummary(this.resolveCompletionStatusMessage());
@@ -968,6 +976,20 @@ export class SceneAnalysisProcessingModal extends Modal {
         this.renderAiAdvancedContext();
 
         this.errorListEl = bodyEl.createDiv({ cls: 'ert-pulse-error-list ert-glass-card ert-hidden' });
+        if (this.errorMessages.length > 0 || this.warningMessages.length > 0) {
+            this.errorListEl.removeClass('ert-hidden');
+            for (const { message, hint } of this.errorMessages) {
+                const errorItem = this.errorListEl.createDiv({ cls: 'ert-pulse-error-item' });
+                renderIssueText(errorItem, message);
+                if (hint) {
+                    errorItem.createDiv({ cls: 'ert-pulse-error-hint', text: t('sceneAnalysis.processingModal.completion.possibleFix', { hint }) });
+                }
+            }
+            for (const warning of this.warningMessages) {
+                const warningItem = this.errorListEl.createDiv({ cls: 'ert-pulse-error-item ert-pulse-warning-item' });
+                renderIssueText(warningItem, warning);
+            }
+        }
 
         this.actionButtonContainer = contentEl.createDiv({ cls: 'ert-modal-actions' });
         this.abortButtonEl = new ButtonComponent(this.actionButtonContainer)
@@ -1396,11 +1418,18 @@ export class SceneAnalysisProcessingModal extends Modal {
      * every scene errored is a failure, and a mixed run is a partial — the
      * header must not contradict the "N failed" count directly beneath it.
      */
+    private bookChangedSinceRunStart(): boolean {
+        if (this.runBookId === undefined && this.runSourcePath === undefined) return false;
+        return this.plugin.settings.activeBookId !== this.runBookId
+            || this.plugin.settings.sourcePath !== this.runSourcePath;
+    }
+
     private resolveCompletionStatusMessage(): string {
-        if (this.errorCount === 0) {
+        const remainingScenes = this.queueData.filter(item => !this.completedSceneInRun(item.id)).length;
+        if (this.errorCount === 0 && this.warningCount === 0 && remainingScenes === 0) {
             return t('sceneAnalysis.processingModal.completion.successMessage');
         }
-        return this.processedCount > 0
+        return this.processedCount > 0 || this.errorCount === 0
             ? t('sceneAnalysis.processingModal.completion.partialMessage')
             : t('sceneAnalysis.processingModal.completion.failedMessage');
     }
@@ -1425,21 +1454,21 @@ export class SceneAnalysisProcessingModal extends Modal {
         // Drop the meta pills (model / mode) on completion; that info is already in the header badge.
         contentEl.querySelectorAll('.ert-scene-analysis-meta').forEach(el => el.remove());
 
-        if (this.progressBarEl) {
-            this.paintProgress();
-            this.progressBarEl.removeClass('ert-progress-complete', 'ert-progress-error');
-            if (this.errorCount > 0) {
-                this.progressBarEl.addClass('ert-progress-error');
-            } else {
-                this.progressBarEl.addClass('ert-progress-complete');
-            }
-        }
-
         const successCount = Math.max(0, this.processedCount);
         const hasErrors = this.errorCount > 0;
         const hasWarnings = this.warningCount > 0;
         const hasIssues = hasErrors || hasWarnings;
         const remainingScenes = this.queueData.filter(item => !this.completedSceneInRun(item.id)).length;
+
+        if (this.progressBarEl) {
+            this.paintProgress();
+            this.progressBarEl.removeClass('ert-progress-complete', 'ert-progress-error');
+            if (hasErrors) {
+                this.progressBarEl.addClass('ert-progress-error');
+            } else if (!hasWarnings && remainingScenes === 0) {
+                this.progressBarEl.addClass('ert-progress-complete');
+            }
+        }
 
         const progressSummary = this.totalCount > 0
             ? t('sceneAnalysis.processingModal.progress.progressSummary', { success: successCount, total: this.totalCount })
@@ -1481,6 +1510,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         contentEl.querySelectorAll('.ert-pulse-summary').forEach(el => el.remove());
         if (hasIssues) {
             const summaryContainer = contentEl.createDiv({ cls: 'ert-pulse-summary ert-glass-card' });
+            this.actionButtonContainer?.before(summaryContainer);
             summaryContainer.createEl('h3', { text: t('sceneAnalysis.processingModal.completion.processingDetailsHeading'), cls: 'ert-pulse-summary-title' });
             const summaryStats = summaryContainer.createDiv({ cls: 'ert-pulse-summary-stats' });
             if (hasErrors) {
@@ -1567,7 +1597,7 @@ export class SceneAnalysisProcessingModal extends Modal {
                     .onClick(() => this.close());
             } else {
                 // Standard completion: Resume and/or Close buttons
-                if (remainingScenes > 0 && this.resumable) {
+                if (remainingScenes > 0 && this.resumable && !this.bookChangedSinceRunStart()) {
                     new ButtonComponent(this.actionButtonContainer)
                         .setButtonText(t('sceneAnalysis.processingModal.buttons.resume', { remaining: remainingScenes }))
                         .setCta()
@@ -1584,7 +1614,7 @@ export class SceneAnalysisProcessingModal extends Modal {
     }
 
     public isAborted(): boolean {
-        return this.abortController?.signal.aborted ?? false;
+        return (this.abortController?.signal.aborted ?? false) || this.bookChangedSinceRunStart();
     }
 
     public getAbortSignal(): AbortSignal | null {

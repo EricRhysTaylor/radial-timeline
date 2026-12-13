@@ -280,7 +280,8 @@ export function setupGossamerMode(view: RadialTimelineView, svg: SVGSVGElement):
         
         if (target.closest('.rt-gossamer-dot') || 
             target.closest('.rt-gossamer-score-text') ||
-            target.closest('.rt-scene-group[data-item-type="Beat"]')) {
+            target.closest('.rt-scene-group[data-item-type="Beat"]') ||
+            target.closest('.ert-placeholder-ring')) {
             return;
         }
         

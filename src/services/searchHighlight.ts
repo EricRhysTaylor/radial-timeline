@@ -37,7 +37,11 @@ export function resolvePassage(content: string, ranges: Array<[number, number]>,
 
 export async function readPassages(app: App, file: TFile, evidence: string[]) {
     const content = await app.vault.cachedRead(file);
-    const body = extractBodyAfterFrontmatter(content, app.metadataCache.getFileCache(file)?.frontmatter ?? {});
+    const cache = app.metadataCache.getFileCache(file);
+    const frontmatterBounds = cache?.frontmatterPosition
+        ? { position: cache.frontmatterPosition }
+        : (cache?.frontmatter ?? {});
+    const body = extractBodyAfterFrontmatter(content, frontmatterBounds);
     return { content, bodyStart: content.length - body.length, ...bodyEvidence(content, body, evidence) };
 }
 

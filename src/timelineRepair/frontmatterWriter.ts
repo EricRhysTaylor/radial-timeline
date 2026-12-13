@@ -9,7 +9,7 @@
  */
 
 import { getFrontMatterInfo, parseYaml, type App } from 'obsidian';
-import { normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { authorKeyFromMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import type {
     SessionDiffModel,
     FrontmatterUpdate,
@@ -20,9 +20,9 @@ import { appendWhenChanges, type WhenChangeRecord } from './whenChangeLog';
 import { dateClock, formatWhenClock, toRawWhenValue } from '../utils/date';
 import { homeDateToSceneWhen, TIME_ZONE_KEY } from '../utils/sceneClock';
 
-/** The same raw property the scene reader maps to When, or When for a new property. */
+/** The same raw property the scene reader maps to When, or the mapped When key for a new property. */
 export function whenKeyOf(fm: Record<string, unknown>, mappings?: Record<string, string>): string {
-    return authoredTimingKey(fm, 'When', mappings) ?? 'When';
+    return authoredTimingKey(fm, 'When', mappings) ?? authorKeyFromMappings('When', mappings);
 }
 
 function authoredTimingKey(fm: Record<string, unknown>, canonicalKey: string, mappings?: Record<string, string>): string | undefined {
@@ -47,7 +47,8 @@ export function setTimeZoneAfterWhen(fm: Record<string, unknown>, text: string, 
     const entries = Object.entries(fm);
     const whenKey = whenKeyOf(fm, mappings);
     const whenIndex = entries.findIndex(([key]) => key === whenKey);
-    entries.splice(whenIndex >= 0 ? whenIndex + 1 : entries.length, 0, [TIME_ZONE_KEY, value]);
+    const zoneKey = authorKeyFromMappings(TIME_ZONE_KEY, mappings);
+    entries.splice(whenIndex >= 0 ? whenIndex + 1 : entries.length, 0, [zoneKey, value]);
     for (const key of Object.keys(fm)) delete fm[key];
     for (const [key, entry] of entries) fm[key] = entry;
 }
@@ -81,7 +82,13 @@ export function prepareUpdates(session: SessionDiffModel): FrontmatterUpdate[] {
             // A scene's own date is never written back. One that changed was
             // moved by Ripple, which the author turned on: their change.
             whenSource: entry.source === 'authored' ? 'manual' : entry.source,
-            expectedWhenRaw: entry.originalWhenRaw ?? null // SAFE: a scene with no When is expected to still have none
+            expectedWhenRaw: entry.originalWhenRaw ?? null, // SAFE: a scene with no When is expected to still have none
+            ...(entry.scene.rawFrontmatter ? {
+                expectedClock: {
+                    timeZone: entry.scene.rawFrontmatter[TIME_ZONE_KEY],
+                    place: entry.scene.rawFrontmatter.Place
+                }
+            } : {})
         }));
 }
 

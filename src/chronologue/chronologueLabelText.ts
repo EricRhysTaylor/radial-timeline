@@ -17,7 +17,7 @@ export function contextualChronologueLabels(labels: ChronologueLabel[]): Chronol
         .sort((a, b) => (a.label.moment ?? a.date.getTime()) - (b.label.moment ?? b.date.getTime()));
     const markCe = dated.some(item => item.date.getUTCFullYear() <= 0) && dated.some(item => item.date.getUTCFullYear() > 0);
     const replacements = new Map<ChronologueLabel, ChronologueLabel>();
-    let previous: { date: Date; precision: NonNullable<ChronologueLabel['precision']> } | undefined;
+    let previous: { date: Date; precision: NonNullable<ChronologueLabel['precision']>; moment?: number } | undefined;
     let reportedMonth: number | undefined;
     let reportedWeekday: number | undefined;
     for (const { label, date } of dated) {
@@ -25,7 +25,8 @@ export function contextualChronologueLabels(labels: ChronologueLabel[]): Chronol
         const boundary = !!(label.isFirst || label.isLast);
         const yearChanged = !previous || date.getUTCFullYear() !== previous.date.getUTCFullYear();
         const sameDay = !!previous && date.getUTCFullYear() === previous.date.getUTCFullYear() && date.getUTCMonth() === previous.date.getUTCMonth() && date.getUTCDate() === previous.date.getUTCDate();
-        const sameInstant = sameDay && precision === 'time' && previous?.precision === 'time' && date.getTime() === previous.date.getTime();
+        const sameRealMoment = label.moment === undefined || previous?.moment === undefined || label.moment === previous.moment;
+        const sameInstant = sameDay && precision === 'time' && previous?.precision === 'time' && date.getTime() === previous.date.getTime() && sameRealMoment;
         const sameKnownDate = sameDay && precision === 'day' && (previous?.precision === 'day' || previous?.precision === 'time');
         const sameKnownMonth = precision === 'month' && !!previous && !yearChanged && date.getUTCMonth() === previous.date.getUTCMonth() && previous.precision !== 'year';
         const sameKnownYear = precision === 'year' && !!previous && !yearChanged;
@@ -69,7 +70,7 @@ export function contextualChronologueLabels(labels: ChronologueLabel[]): Chronol
             }
         }
         replacements.set(label, { ...label, name: text, shortName: text, labelKind: kind });
-        previous = { date, precision };
+        previous = { date, precision, moment: label.moment };
     }
     return labels.map(label => replacements.get(label) ?? label);
 }

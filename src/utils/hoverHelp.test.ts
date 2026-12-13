@@ -173,7 +173,7 @@ describe('the windows hover help works in', () => {
     it('lets go of a window that has closed', () => {
         const closed = new FakeDoc();
         listenForHoverHelp(closed as unknown as Document);
-        expect(closed.handlers.size).toBe(6);
+        expect(closed.handlers.size).toBe(8);
         closed.defaultView = null;
         listenForHoverHelp(doc as unknown as Document);
         expect(closed.handlers.size).toBe(0);
@@ -399,5 +399,15 @@ describe('hovering', () => {
         expect(popout.handlers.size).toBe(0);
         expect(popout.tip).toBeNull();
         expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('wires role=tooltip and aria-describedby while hover help is shown', () => {
+        const el = control('Save the book');
+        over(el);
+        vi.advanceTimersByTime(1000);
+        expect(doc.tip?.getAttribute('role')).toBe('tooltip');
+        expect(el.getAttribute('aria-describedby')).toBe('rt-hover-help-tooltip');
+        doc.fire('mousedown');
+        expect(el.getAttribute('aria-describedby')).toBeNull();
     });
 });

@@ -1,5 +1,5 @@
 import { formatWhenClock, parseDuration, parseWhenClock } from './date';
-import { t } from '../i18n';
+import { getFormattingLocale, t } from '../i18n';
 import { utcWallClock, wallClockAsUtc } from './timeZones';
 import { formatSceneWhen, whenTextHasClock, whenTextNamesDay } from './whenFormat';
 
@@ -16,7 +16,8 @@ export function sceneTimeLabel(when: unknown, duration: unknown): { text: string
     const wall = parseWhenClock(rawWhen);
     const start = wall ? new Date(wallClockAsUtc(wall)) : null;
     const hasClock = whenTextHasClock(rawWhen);
-    const clock = (date: Date): string => date.toLocaleTimeString([], {
+    const locale = getFormattingLocale();
+    const clock = (date: Date): string => date.toLocaleTimeString(locale, {
         hour: 'numeric', minute: '2-digit', timeZone: 'UTC',
         ...(date.getUTCSeconds() ? { second: '2-digit' as const } : {})
     });
@@ -24,7 +25,7 @@ export function sceneTimeLabel(when: unknown, duration: unknown): { text: string
     let description = t('sceneTime.label.description', { when: rawWhen || t('sceneTime.label.notSet'), duration: rawDuration || t('sceneTime.label.notSet') });
     if (start && hasClock) {
         const isDay = start.getUTCHours() >= 6 && start.getUTCHours() < 18;
-        parts.push(`${isDay ? '☀' : '☾'} ${clock(start)} ${start.toLocaleDateString([], { weekday: 'short', timeZone: 'UTC' })}`);
+        parts.push(`${isDay ? '☀' : '☾'} ${clock(start)} ${start.toLocaleDateString(locale, { weekday: 'short', timeZone: 'UTC', calendar: 'gregory' })}`);
         description += ` · ${t('sceneTime.label.sunMoon')}`;
     } else if (wall && whenTextNamesDay(rawWhen)) {
         parts.push(formatSceneWhen(wall, false));

@@ -146,4 +146,34 @@ describe('Chronologue rim clock', () => {
         const labels = buildChronologueOuterLabels({ settings: { chronologueClock: 'local' } } as never, scenes, 700, 760);
         expect(labels.find(label => label.moment === scenes[1].moment)?.shortName).toMatch(/2:30/);
     });
+
+    it('keeps a partial year in an away zone on its authored year in Home clock mode', () => {
+        const home = parseTimeZoneName('America/Los_Angeles')!;
+        const tokyo = parseTimeZoneName('Asia/Tokyo')!;
+        const first = readSceneTime('2026', { zone: tokyo, source: 'scene' }, home)!;
+        const second = readSceneTime('2027', { zone: tokyo, source: 'scene' }, home)!;
+        const scenes = [
+            { ...first, moment: first.clock.moment, path: '1.md', title: '1', date: '2026', itemType: 'Scene' as const, whenHasClock: false, rawFrontmatter: { When: '2026' } },
+            { ...second, moment: second.clock.moment, path: '2.md', title: '2', date: '2027', itemType: 'Scene' as const, whenHasClock: false, rawFrontmatter: { When: '2027' } },
+        ];
+        const labels = buildChronologueOuterLabels({ settings: { chronologueClock: 'home' } } as never, scenes, 700, 760);
+        expect(labels.find(label => label.isFirst)?.shortName).toContain('2026');
+        expect(labels.find(label => label.isFirst)?.shortName).not.toContain('2025');
+    });
+
+    it('keeps distinct real moments in Local clock mode even when their wall clocks match', () => {
+        const home = parseTimeZoneName('UTC')!;
+        const london = parseTimeZoneName('Europe/London')!;
+        const ny = parseTimeZoneName('America/New_York')!;
+        const s1 = readSceneTime('2026-06-10 15:00', { zone: london, source: 'scene' }, home)!;
+        const s2 = readSceneTime('2026-06-10 15:00', { zone: ny, source: 'scene' }, home)!;
+        const s3 = readSceneTime('2026-06-11 15:00', { zone: ny, source: 'scene' }, home)!;
+        const scenes = [
+            { ...s1, moment: s1.clock.moment, path: '1.md', title: '1', date: '2026-06-10 15:00', itemType: 'Scene' as const, whenHasClock: true, rawFrontmatter: { When: '2026-06-10 15:00' } },
+            { ...s2, moment: s2.clock.moment, path: '2.md', title: '2', date: '2026-06-10 15:00', itemType: 'Scene' as const, whenHasClock: true, rawFrontmatter: { When: '2026-06-10 15:00' } },
+            { ...s3, moment: s3.clock.moment, path: '3.md', title: '3', date: '2026-06-11 15:00', itemType: 'Scene' as const, whenHasClock: true, rawFrontmatter: { When: '2026-06-11 15:00' } },
+        ];
+        const labels = buildChronologueOuterLabels({ settings: { chronologueClock: 'local' } } as never, scenes, 700, 760);
+        expect(labels.find(label => label.moment === s2.clock.moment)?.isMajor).toBe(true);
+    });
 });

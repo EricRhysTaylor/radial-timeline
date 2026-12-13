@@ -38,7 +38,7 @@ export interface PulseFindingLine {
 }
 
 /** The scenes a Pulse was run on; prev or next is null at the manuscript's edges. */
-export type PulseLineScenes = Triplet<{ sceneNumber: number | null }>;
+export type PulseLineScenes = Triplet<{ sceneNumber: number | null; sceneNumberLabel?: string | null }>;
 
 const DIVIDER = ' / ';
 
@@ -53,22 +53,26 @@ function joinLine(lead: string[], comment: string): string {
     return tail ? `${head}${DIVIDER}${tail}` : head;
 }
 
-function numberText(sceneNumber: number | null): string {
-    return sceneNumber !== null ? String(sceneNumber) : '';
+function numberText(sceneNumber: number | string | null | undefined): string {
+    return sceneNumber !== null && sceneNumber !== undefined && sceneNumber !== '' ? String(sceneNumber) : '';
 }
 
 /** "[Number] Grade / Improvement". A scene with no number gets none. */
-export function formatGradeLine(sceneNumber: number | null, grade: PulseGrade, improvement: string): string {
+export function formatGradeLine(sceneNumber: number | string | null, grade: PulseGrade, improvement: string): string {
     return joinLine([numberText(sceneNumber), grade], improvement);
 }
 
 /** "[Number] Title Sign / Comment". */
-export function formatFindingLine(sceneNumber: number | null, finding: PulseFinding): string {
+export function formatFindingLine(sceneNumber: number | string | null, finding: PulseFinding): string {
     return joinLine([numberText(sceneNumber), oneLine(finding.title), finding.sign], finding.comment);
 }
 
-function findingLines(findings: PulseFinding[], sceneNumber: number | null): string[] {
+function findingLines(findings: PulseFinding[], sceneNumber: number | string | null): string[] {
     return findings.map((finding, index) => formatFindingLine(index === 0 ? sceneNumber : null, finding));
+}
+
+function sceneLabelOf(scene: { sceneNumber: number | null; sceneNumberLabel?: string | null }): number | string | null {
+    return scene.sceneNumberLabel ?? scene.sceneNumber;
 }
 
 /**
@@ -78,12 +82,12 @@ function findingLines(findings: PulseFinding[], sceneNumber: number | null): str
  */
 export function formatPulseLines(pulse: ScenePulse, scenes: PulseLineScenes): PulseLines {
     return {
-        previousSceneAnalysis: scenes.prev ? findingLines(pulse.previousSceneAnalysis, scenes.prev.sceneNumber) : [],
+        previousSceneAnalysis: scenes.prev ? findingLines(pulse.previousSceneAnalysis, sceneLabelOf(scenes.prev)) : [],
         currentSceneAnalysis: [
-            formatGradeLine(scenes.current.sceneNumber, pulse.sceneGrade, pulse.improvement),
+            formatGradeLine(sceneLabelOf(scenes.current), pulse.sceneGrade, pulse.improvement),
             ...findingLines(pulse.currentSceneAnalysis, null)
         ],
-        nextSceneAnalysis: scenes.next ? findingLines(pulse.nextSceneAnalysis, scenes.next.sceneNumber) : []
+        nextSceneAnalysis: scenes.next ? findingLines(pulse.nextSceneAnalysis, sceneLabelOf(scenes.next)) : []
     };
 }
 
@@ -117,6 +121,12 @@ function toSign(symbol: string): PulseSign {
 export function readFindingLine(line: string): PulseFindingLine {
     const text = line.trim();
     const signed = SIGN_BEFORE_DIVIDER.exec(text);
+    if (!signed) {
+        const endSign = text.match(SIGN_AT_END);
+        if (endSign) {
+            return { label: text.slice(0, endSign.index).trimEnd(), sign: toSign(endSign[1]), comment: '' };
+        }
+    }
     const divider = signed ? signed.index + signed[0].length : text.indexOf(DIVIDER);
     const head = (divider < 0 ? text : text.slice(0, divider)).trim();
     const comment = divider < 0 ? '' : text.slice(divider + DIVIDER.length).trim();

@@ -60,9 +60,16 @@ export async function updateSceneAnalysis(
       // Remove old separate "Pulse Last Updated" field if it exists (legacy cleanup)
       delete fmObj['Pulse Last Updated'];
 
-      // Replace flag with timestamp string (interpreted as false by normalizeBooleanValue)
-      const flagKey = PULSE_UPDATE_KEYS.find(key => Object.prototype.hasOwnProperty.call(fmObj, key));
-      fmObj[flagKey ?? 'Pulse Update'] = stamp;
+      // Replace flag with timestamp string (interpreted as false by normalizeBooleanValue),
+      // matching any case/spacing variant and clearing secondary legacy alias flags.
+      const normalizedTargets = new Set(PULSE_UPDATE_KEYS.map(key => key.toLowerCase().replace(/[\s_-]/g, '')));
+      const matchingKeys = Object.keys(fmObj).filter(key => normalizedTargets.has(key.toLowerCase().replace(/[\s_-]/g, '')));
+      const flagKey = PULSE_UPDATE_KEYS.find(key => Object.prototype.hasOwnProperty.call(fmObj, key)) ?? matchingKeys[0];
+      const targetKey = flagKey ?? 'Pulse Update';
+      fmObj[targetKey] = stamp;
+      for (const extraKey of matchingKeys) {
+        if (extraKey !== targetKey) delete fmObj[extraKey];
+      }
 
       if (lines.previousSceneAnalysis.length) fmObj['previousSceneAnalysis'] = lines.previousSceneAnalysis;
       if (lines.currentSceneAnalysis.length) fmObj['currentSceneAnalysis'] = lines.currentSceneAnalysis;

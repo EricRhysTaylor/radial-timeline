@@ -86,8 +86,15 @@ function parseMonthName(value: string): number | null {
  * Years from 100 on take the same `new Date(year, …)` path as always.
  */
 export function createLocalDate(year: number, monthIndex: number, day: number, hour = 12, minute = 0, second = 0): Date | null {
-    const date = new Date(year >= 100 ? year : 2000, monthIndex, day, hour, minute, second, 0);
-    if (year < 100) date.setFullYear(year, monthIndex, day);
+    let date: Date;
+    if (year >= 100) {
+        date = new Date(year, monthIndex, day, hour, minute, second, 0);
+    } else {
+        // Avoid dummy year 2000's host DST spring-forward rule shifting ancient/BCE hours.
+        date = new Date(0);
+        date.setFullYear(year, monthIndex, day);
+        date.setHours(hour, minute, second, 0);
+    }
     return isNaN(date.getTime()) ? null : date;
 }
 

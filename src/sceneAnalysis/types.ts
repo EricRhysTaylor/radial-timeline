@@ -15,6 +15,8 @@ export interface SceneData {
     file: TFile;
     frontmatter: Record<string, unknown>;
     sceneNumber: number | null;
+    /** Exact decimal scene label from the filename (e.g. "1.10" without trailing-zero truncation). */
+    sceneNumberLabel?: string | null;
     body: string;
     /** Full source revision captured locally; never added to scene YAML or provider prompts. */
     sourceRevision?: string;

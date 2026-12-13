@@ -42,7 +42,7 @@ const SUMMARY_REFRESH_OVERRIDES: AIRunRequest['overrides'] = {
 };
 
 function sceneNumberLabel(scene: SceneData): string {
-    return String(scene.sceneNumber || 'N/A'); // SAFE: unnumbered scene files have no number; the prompt labels them N/A
+    return String(scene.sceneNumberLabel ?? scene.sceneNumber ?? 'N/A'); // SAFE: unnumbered scene files have no number; the prompt labels them N/A
 }
 
 /** The Summary pass: an extended factual summary of the scene's full text. */

@@ -121,7 +121,7 @@ export async function buildSnapshotFromFiles(
     for (const target of targets) {
         const content = await app.vault.read(target.file);
         const frontmatter = readFrontmatterText(content);
-        const field = frontmatter?.fields.find(field => field.key === 'When');
+        const field = frontmatter?.fields.find(field => field.key.trim().toLowerCase() === 'when');
         const raw = frontmatter && field ? frontmatter.raw.slice(field.valueStart, field.valueEnd) : '';
         if (field?.anchored || /[\r\n]/.test(raw)) {
             throw new Error(t('ui.timetable.timelineDropComplexProperty'));
@@ -354,7 +354,7 @@ function restoreWhenLine(content: string, plan: RestorePlan): RestoreOutcome {
     const frontmatter = readFrontmatterText(content);
     if (!frontmatter) return { kind: 'no-frontmatter' };
 
-    const field = frontmatter.fields.find(field => field.key === 'When');
+    const field = frontmatter.fields.find(field => field.key.trim().toLowerCase() === 'when');
     const current = field?.value ?? null;
     const previous = parseSnapshotWhen(plan.previous);
     if (current === previous) return { kind: 'restored', content };

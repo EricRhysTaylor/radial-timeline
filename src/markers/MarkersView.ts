@@ -443,6 +443,10 @@ export class MarkersView extends ItemView {
                 || view.state.doc !== doc || !view.state.selection.eq(selection)
                 || view.dom.ownerDocument.activeElement?.closest('.modal-container, .menu')) return;
             workspace.setActiveLeaf(leaf, { focus: false });
+            const targetWin = view.dom.ownerDocument.defaultView;
+            if (targetWin && targetWin !== this.contentEl.ownerDocument.defaultView) {
+                targetWin.focus();
+            }
             view.contentDOM.focus({ preventScroll: true });
             view.scrollDOM.scrollTop = scrollTop;
             view.scrollDOM.scrollLeft = scrollLeft;

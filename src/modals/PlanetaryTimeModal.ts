@@ -1,4 +1,4 @@
-import { openSetup, setupPrompt } from '../ui/modalSetup';
+import { openSetup, setupPanel } from '../ui/modalSetup';
 import { createMarsPlanetaryProfile, MARS_TEMPLATE_ID } from '../utils/planetaryMars';
 import { withAccessibleLabel, withTooltip } from '../utils/domTooltip';
 import { App, Modal, Setting as Settings, TextComponent, ButtonComponent, ExtraButtonComponent, setIcon } from 'obsidian';
@@ -13,6 +13,7 @@ export class PlanetaryTimeModal extends Modal {
     private get profiles(): PlanetaryProfile[] {
         return this.plugin.settings.planetaryProfiles ?? [];
     }
+    private unsubscribeCalendar?: () => void;
     private convertButton?: ButtonComponent;
     private copyButton?: ExtraButtonComponent;
     private direction: PlanetaryTimeConversionDirection = 'earth-to-planet';
@@ -47,7 +48,19 @@ export class PlanetaryTimeModal extends Modal {
         this.earthTimeValue = this.formatTimeInput(now);
     }
 
+    onClose(): void {
+        this.unsubscribeCalendar?.();
+        this.unsubscribeCalendar = undefined;
+    }
+
     onOpen(): void {
+        // Settings may be in a separate window. Follow saved profiles even when
+        // the converter never loses focus, keeping the entered dates intact.
+        this.unsubscribeCalendar = this.plugin.settingsTab?.onCalendarChange(() => this.renderConverter());
+        this.renderConverter();
+    }
+
+    private renderConverter(): void {
         const { contentEl, modalEl } = this;
         contentEl.empty();
 
@@ -65,11 +78,8 @@ export class PlanetaryTimeModal extends Modal {
         contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('planetary.modal.converterDesc') });
 
         if (!this.profiles.length) {
-            setupPrompt(contentEl, t('modalSetup.calendarSteps'), t('modalSetup.calendarAction'),
-                () => openSetup(this.plugin, 'calendar'), () => this.onOpen(), t('modalSetup.calendar'));
-            const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
-            new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => this.close());
-            const mars = new ButtonComponent(actions).setButtonText(t('modalSetup.mars'))
+            const { actions } = setupPanel(contentEl, t('modalSetup.calendarSteps'), t('modalSetup.calendar'));
+            const mars = new ButtonComponent(actions).setButtonText(t('modalSetup.mars')).setCta()
                 .onClick(async () => {
                     mars.setDisabled(true);
                     const settings = this.plugin.settings;
@@ -80,8 +90,12 @@ export class PlanetaryTimeModal extends Modal {
                     settings.activePlanetaryProfileId = MARS_TEMPLATE_ID;
                     await this.plugin.saveSettings();
                     this.plugin.onSettingChanged(IMPACT_FULL);
-                    this.onOpen();
+                    if (mars.buttonEl.isConnected) this.renderConverter();
                 });
+            new ButtonComponent(actions).setButtonText(t('modalSetup.calendarAction'))
+                .onClick(() => openSetup(this.plugin, 'calendar'));
+            const footer = contentEl.createDiv({ cls: 'ert-modal-actions' });
+            new ButtonComponent(footer).setButtonText(t('common.cancel')).onClick(() => this.close());
             return;
         }
 

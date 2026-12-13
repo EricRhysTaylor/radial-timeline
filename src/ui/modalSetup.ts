@@ -23,10 +23,7 @@ export function openSetup(plugin: RadialTimelinePlugin, target: keyof typeof des
     plugin.settingsTab.revealSettingsSection(tab, section, { force: true });
 }
 
-/** Keep the draft mounted. Settings can open in another window, so let the
- * author explicitly recheck without depending on a focus or close event. */
-export function setupPrompt(parent: HTMLElement, message: string, label: string,
-    open: () => void, recheck: () => void | Promise<void>, title?: string): HTMLElement {
+export function setupPanel(parent: HTMLElement, message: string, title?: string) {
     const panel = parent.createDiv({ cls: 'ert-setup-prompt' });
     const icon = panel.createSpan({ cls: 'ert-setup-prompt__icon', attr: { 'aria-hidden': 'true' } });
     setIcon(icon, 'triangle-alert');
@@ -34,6 +31,13 @@ export function setupPrompt(parent: HTMLElement, message: string, label: string,
     if (title) body.createEl('strong', { text: title });
     body.createDiv({ text: message, attr: { role: 'status' } });
     const actions = body.createDiv({ cls: 'ert-setup-prompt__actions' });
+    return { panel, actions };
+}
+
+/** Keep the draft mounted and let the author explicitly retry a blocked operation. */
+export function setupPrompt(parent: HTMLElement, message: string, label: string,
+    open: () => void, recheck: () => void | Promise<void>, title?: string): HTMLElement {
+    const { panel, actions } = setupPanel(parent, message, title);
     const configure = new ButtonComponent(actions).setButtonText(label).onClick(open);
     if (title) configure.setCta();
     new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.checkAgain')).onClick(() => { void recheck(); });

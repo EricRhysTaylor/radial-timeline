@@ -173,6 +173,13 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     private _activeTab: RadialTimelineSettingsTabId = 'core';
     private _hasExplicitTabRequest = false;
     private expandCalendar?: () => void;
+    private readonly calendarListeners = new Set<() => void>();
+
+    onCalendarChange(listener: () => void): () => void {
+        this.calendarListeners.add(listener);
+        return () => this.calendarListeners.delete(listener);
+    }
+
     private _forceExpandCoreCompletionPreview = false;
     private _pendingSectionRevealTimer: number | null = null;
     private _tabEls: Partial<Record<RadialTimelineSettingsTabId, HTMLElement>> = {};
@@ -1162,7 +1169,10 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
         const planetarySection = searchableContent.createDiv({ attr: { [ERT_DATA.SECTION]: 'planetary' } });
         this.renderGuarded(t('ui.settingsTab.guardPlanetary'), planetarySection, () => {
-            this.expandCalendar = renderPlanetaryTimeSection({ app: this.app, plugin: this.plugin, containerEl: planetarySection });
+            this.expandCalendar = renderPlanetaryTimeSection({
+                app: this.app, plugin: this.plugin, containerEl: planetarySection,
+                onChange: () => this.calendarListeners.forEach(listener => listener()),
+            });
         });
 
         backdropSection = searchableContent.createDiv({ attr: { [ERT_DATA.SECTION]: 'backdrop' } });

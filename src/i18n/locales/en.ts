@@ -21,7 +21,7 @@ export const en = {
     modalSetup: {
         returnTo: 'Return to {{title}}',
         calendar: 'Set up your first planetary calendar',
-        calendarSteps: 'Choose Set up calendar, then + to add a profile. Set the day length, year length and epoch. Return here and choose Check again. You can also start with Mars.',
+        calendarSteps: 'Start with Mars or choose Set up calendar and select + to create your own.',
         calendarAction: 'Set up calendar',
         mars: 'Use Mars template',
         pickProfile: 'Choose a profile above to convert dates.',

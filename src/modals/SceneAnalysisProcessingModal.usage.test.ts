@@ -144,3 +144,32 @@ it('does not add Pulse usage chrome to Summary refresh', () => {
     render();
     expect(root.querySelectorAll('.ert-pulse-usage')).toHaveLength(0);
 });
+
+
+describe('Scene progress across interrupted runs', () => {
+    it('keeps the actual triplet active after a failed scene, even when the success count is behind', () => {
+        const { modal } = setup();
+        modal.setProcessingQueue([
+            { id: 'a', label: '1' }, { id: 'b', label: '4' }, { id: 'c', label: '7' }
+        ]);
+        modal.markQueueStatus('a', 'error');
+        modal.setTripletInfo('3', '4', '5', 'b');
+        modal.startSceneAnimation(100, 0, 3, '4 The ball');
+        expect(modal).toMatchObject({ queueActiveId: 'b', triplet: ['3', '4', '5'] });
+        modal.markQueueStatus('b', 'success', 'B', 'Clarify the stakes.');
+        expect(modal).toMatchObject({ queueActiveId: undefined, latestResult: { id: 'b' } });
+        modal.setProcessingQueue([{ id: 'a', label: '1' }]);
+        expect(modal).toMatchObject({ latestResult: undefined, triplet: undefined, queueStatus: new Map() });
+    });
+
+    it('leaves the bar at the saved fraction on a partial finish', () => {
+        const { modal } = setup();
+        const setCssProps = vi.fn();
+        Object.assign(modal, {
+            totalCount: 4, processedCount: 1, titleEl: { setText: vi.fn() },
+            progressBarEl: { setCssProps, removeClass: vi.fn(), addClass: vi.fn() }
+        });
+        (modal as unknown as { showCompletionSummary(status: string): void }).showCompletionSummary('Stopped');
+        expect(setCssProps).toHaveBeenLastCalledWith({ '--progress-width': '25%' });
+    });
+});

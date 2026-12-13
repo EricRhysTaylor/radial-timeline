@@ -19,6 +19,8 @@ import { redactSensitiveValue } from '../ai/credentials/redactSensitive';
 import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { getLocalLlmSettings, LOCAL_LLM_BACKEND_LABELS } from '../ai/localLlm/settings';
 import { getActiveBookTitle } from '../utils/books';
+import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
+import type { PulseGrade } from '../utils/sceneHelpers';
 import { t } from '../i18n';
 
 /** The work a mode choice starts. isResuming: Resume after a stop, so skip what the stopped run finished. */
@@ -140,14 +142,16 @@ export class SceneAnalysisProcessingModal extends Modal {
     private errorListEl?: HTMLElement;
     private abortButtonEl?: ButtonComponent;
     private actionButtonContainer?: HTMLElement;
-    private queueScrollEl?: HTMLElement;
     private queueTrackEl?: HTMLElement;
     private queueNoteEl?: HTMLElement;
-    private queueItems: HTMLElement[] = [];
+    private resultEl?: HTMLElement;
+    private latestResult?: SceneQueueItem;
+    private selectedResult?: SceneQueueItem;
+    private triplet?: [string, string, string];
+    private queueItems = new Map<string, HTMLElement>();
     private queueData: SceneQueueItem[] = [];
     private queueActiveId?: string;
-    private queueStatus: Map<string, 'success' | 'error'> = new Map();
-    private queueGrades: Map<string, 'A' | 'B' | 'C'> = new Map();
+    private queueStatus = new Map<string, { status: 'success' | 'error'; grade?: PulseGrade; improvement?: string }>();
     private aiAdvancedContext: AIRunAdvancedContext | null = null;
     private aiAdvancedPreEl?: HTMLElement;
     private aiAdvancedDetailsEl?: HTMLElement;
@@ -163,9 +167,6 @@ export class SceneAnalysisProcessingModal extends Modal {
     private logAttempts: number = 0;
     private progressSnapshotText: string = '';
     private statusSnapshotText: string = '';
-
-    // Animation state for progress bar estimation
-    private animationIntervalId: number | null = null;
 
     constructor(
         app: App,
@@ -226,8 +227,6 @@ export class SceneAnalysisProcessingModal extends Modal {
             window.cancelAnimationFrame(this.pendingRafId);
             this.pendingRafId = null;
         }
-        // Clean up animation interval
-        this.stopSceneAnimation();
     }
 
     /**
@@ -262,6 +261,7 @@ export class SceneAnalysisProcessingModal extends Modal {
 
     private getModeLabel(mode: ProcessingMode): string {
         switch (mode) {
+            case 'open': return t('sceneAnalysis.processingModal.modeOptions.openTitle');
             case 'unprocessed': return t('sceneAnalysis.processingModal.modeUnprocessed');
             case 'force-all': return t('sceneAnalysis.processingModal.modeForceAll');
             case 'flagged': return t('sceneAnalysis.processingModal.modeFlagged');
@@ -271,18 +271,6 @@ export class SceneAnalysisProcessingModal extends Modal {
             case 'synopsis-all': return t('sceneAnalysis.processingModal.modeSynopsisAll');
             default: return mode;
         }
-    }
-
-    private getProcessingSubtitle(): string {
-        if (this.taskType === 'synopsis') {
-            return t('sceneAnalysis.processingModal.subtitleSynopsis');
-        }
-        if (this.subplotName) {
-            return this.isEntireSubplot
-                ? t('sceneAnalysis.processingModal.subtitleEntireSubplot', { name: this.subplotName })
-                : t('sceneAnalysis.processingModal.subtitleFlaggedSubplot', { name: this.subplotName });
-        }
-        return this.getModeLabel(this.selectedMode);
     }
 
     private renderProcessingHero(
@@ -300,7 +288,9 @@ export class SceneAnalysisProcessingModal extends Modal {
         const badgeText = parts.join(' · ');
         hero.createSpan({ text: badgeText, cls: 'ert-scene-analysis-badge' });
         hero.createDiv({ text: this.getProcessingTitle(), cls: 'ert-modal-title' });
-        const subtitleText = options?.subtitle ?? this.getProcessingSubtitle();
+        const subtitleText = options?.subtitle ?? (this.taskType === 'synopsis'
+            ? t('sceneAnalysis.processingModal.subtitleSynopsis')
+            : t('sceneAnalysis.processingModal.scope'));
         const subtitleEl = hero.createDiv({ cls: 'ert-modal-subtitle' });
         subtitleEl.setText(subtitleText);
         if (options?.trackStatus) {
@@ -322,7 +312,8 @@ export class SceneAnalysisProcessingModal extends Modal {
     public setProcessingQueue(queue: SceneQueueItem[]): void {
         this.queueData = queue.slice();
         this.queueStatus.clear();
-        this.queueGrades.clear();
+        this.latestResult = this.selectedResult = undefined;
+        this.triplet = undefined;
         this.queueActiveId = undefined;
         this.totalCount = queue.length;
         if (this.isProcessing && this.progressTextEl && queue.length > 0 && this.processedCount === 0) {
@@ -333,91 +324,94 @@ export class SceneAnalysisProcessingModal extends Modal {
     }
 
     private renderQueueItems(): void {
-        if (!this.queueTrackEl) return;
-        this.queueTrackEl.empty();
-        this.queueItems = [];
-
-        if (this.queueData.length === 0) {
-            this.queueTrackEl.createSpan({ cls: 'ert-pulse-ruler-empty', text: t('sceneAnalysis.processingModal.queue.empty') });
+        const track = this.queueTrackEl;
+        if (!track) return;
+        track.empty();
+        this.queueItems.clear();
+        if (!this.queueData.length) {
+            track.createSpan({ cls: 'ert-pulse-ruler-empty', text: t('sceneAnalysis.processingModal.queue.empty') });
             return;
         }
 
         for (const item of this.queueData) {
-            const entry = this.queueTrackEl.createDiv({ cls: 'ert-pulse-ruler-item' });
-            entry.setAttr('data-queue-id', item.id);
-
-            // Background icon container (for grade-based icons or synopsis icons)
-            const iconBg = entry.createDiv({ cls: 'ert-pulse-card-icon-bg' });
-            iconBg.setAttr('aria-hidden', 'true');
-
-            // For synopsis mode, add "?" icon for unprocessed scenes
-            if (this.taskType === 'synopsis') {
-                setIcon(iconBg, 'help-circle');
-                entry.addClass('ert-synopsis-pending');
-            }
-
-            // Content wrapper to sit above the background
-            const content = entry.createDiv({ cls: 'ert-pulse-card-content' });
-
-            const primaryLabel = item.label?.trim() || '—';
-            content.createSpan({ cls: 'ert-pulse-ruler-value', text: primaryLabel });
-
-            const secondary = item.detail?.trim();
-            if (secondary && secondary !== primaryLabel) {
-                content.createSpan({ cls: 'ert-pulse-ruler-label', text: secondary });
-            }
-
-            // Grade placeholder - always present to reserve space, prevents resize when grade arrives (pulse mode only)
-            if (this.taskType !== 'synopsis') {
-                const gradePlaceholder = content.createDiv({ cls: 'ert-pulse-grade ert-pulse-grade-placeholder' });
-                gradePlaceholder.setAttr('aria-hidden', 'true');
-            }
-
-            const status = this.queueStatus.get(item.id);
-            const grade = this.queueGrades.get(item.id);
-            if (status) {
-                this.applyQueueStatus(entry, status, grade);
-            } else if (grade) {
-                this.applyQueueStatus(entry, 'success', grade);
-            }
-
-            this.queueItems.push(entry);
+            const entry = track.createDiv({ cls: 'ert-pulse-ruler-item' });
+            const label = item.label.trim();
+            const number = /^#?\d+(?:\.\d+)?$/.test(label) ? label : '—';
+            entry.createSpan({ cls: 'ert-pulse-ruler-value', text: number });
+            this.queueItems.set(item.id, entry);
+            this.paintResult(item);
         }
-
-        this.updateQueueHighlight();
+        this.updateQueueHighlight(this.queueActiveId);
+        this.renderResult();
     }
 
-    private updateQueueHighlight(activeId?: string): void {
-        if (activeId) {
-            this.queueActiveId = activeId;
-        }
-        if (!this.queueTrackEl || !this.queueScrollEl) return;
+    private updateQueueHighlight(id?: string): void {
+        const previous = this.queueItems.get(this.queueActiveId ?? '');
+        previous?.removeClass('ert-is-active');
+        previous?.removeAttribute('aria-current');
+        previous?.querySelector('.ert-pulse-scanning')?.remove();
+        this.queueActiveId = id;
+        const entry = this.queueItems.get(id ?? '');
+        if (!entry || !id || this.queueStatus.has(id)) return;
+        entry.addClass('ert-is-active');
+        entry.setAttr('aria-current', 'step');
+        setIcon(entry.createSpan({ cls: 'ert-pulse-scanning', attr: { 'aria-hidden': 'true' } }), 'activity');
+        this.followScene(entry);
+    }
 
-        const activeIndex = this.queueActiveId
-            ? this.queueData.findIndex(item => item.id === this.queueActiveId)
-            : -1;
+    private followScene(entry: HTMLElement, explicit = false): void {
+        const track = this.queueTrackEl;
+        if (!track || this.selectedResult || (!explicit && track.contains(track.ownerDocument.activeElement))) return;
+        const top = entry.offsetTop;
+        if (top >= track.scrollTop && top + entry.offsetHeight <= track.scrollTop + track.clientHeight) return;
+        track.scrollTo({ top: top - (track.clientHeight - entry.offsetHeight) / 2,
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    }
 
-        this.queueItems.forEach((itemEl, index) => {
-            itemEl.toggleClass('ert-is-active', index === activeIndex);
-            itemEl.toggleClass('ert-is-complete', activeIndex !== -1 && index < activeIndex);
-        });
-
-        if (activeIndex >= 0) {
-            const activeEl = this.queueItems[activeIndex];
-            const container = this.queueScrollEl;
-            if (activeEl && container) {
-                const target = Math.max(0, activeEl.offsetLeft - (container.clientWidth / 2 - activeEl.clientWidth / 2));
-                container.scrollTo({ left: target, behavior: 'smooth' });
-            }
+    /** complete: false when the scene still has work left in this run (a Summary saved, its Synopsis pending). */
+    public markQueueStatus(queueId: string, status: 'success' | 'error', grade?: PulseGrade, improvement?: string, complete = true): void {
+        if (!queueId) return;
+        if (status === 'success' && complete) this.completedInRun.add(queueId);
+        const item = this.queueData.find(scene => scene.id === queueId);
+        if (!item) return;
+        if (this.queueActiveId === queueId) this.updateQueueHighlight();
+        const graded = status === 'success' && this.taskType === 'pulse' ? grade : undefined;
+        this.queueStatus.set(queueId, graded ? { status, grade: graded, improvement } : { status });
+        this.paintResult(item);
+        if (graded) {
+            this.latestResult = item;
+            if (!this.selectedResult) this.renderResult();
         }
     }
 
-    private updateQueueHighlightByIndex(index: number): void {
-        if (this.queueData.length === 0) return;
-        const safeIndex = Math.min(Math.max(index, 0), this.queueData.length - 1);
-        const queueId = this.queueData[safeIndex]?.id;
-        if (queueId) {
-            this.updateQueueHighlight(queueId);
+    private sceneTitle(item: SceneQueueItem): string {
+        return [item.label, item.detail !== item.label ? item.detail : ''].filter(Boolean).join(' ');
+    }
+
+    private paintResult(item: SceneQueueItem): void {
+        const entry = this.queueItems.get(item.id);
+        if (!entry) return;
+        const result = this.queueStatus.get(item.id);
+        const title = this.sceneTitle(item);
+        const failed = result?.status === 'error';
+        const state = failed ? t('sceneAnalysis.processingModal.queue.failed')
+            : result?.grade ?? (result ? t('sceneAnalysis.processingModal.queue.updated') : '');
+        setTooltip(entry, [title, state].filter(Boolean).join(' · '));
+        if (!result) return;
+
+        entry.querySelector('.ert-pulse-mark')?.remove();
+        if (result.grade) {
+            const button = entry.createEl('button', {
+                cls: 'ert-pulse-mark ert-pulse-symbol', text: result.grade,
+                attr: { type: 'button', 'data-symbol': result.grade,
+                    'aria-pressed': String(this.selectedResult === item) }
+            });
+            setAccessibleLabel(button, title + ' · ' + result.grade);
+            button.addEventListener('click', () => this.selectResult(this.selectedResult === item ? undefined : item));
+        } else {
+            const mark = entry.createSpan({ cls: 'ert-pulse-mark', attr: { 'aria-hidden': 'true' } });
+            mark.addClass(failed ? 'ert-status-error' : 'ert-status-success');
+            setIcon(mark, failed ? 'circle-x' : 'check');
         }
     }
 
@@ -431,70 +425,35 @@ export class SceneAnalysisProcessingModal extends Modal {
 
     public markSummarySaved(path: string, needsSynopsis: boolean): void {
         this.summaryWrittenInRun.add(path);
-        this.markQueueStatus(path, 'success', undefined, !needsSynopsis);
+        this.markQueueStatus(path, 'success', undefined, undefined, !needsSynopsis);
     }
 
-    public markQueueStatus(queueId: string, status: 'success' | 'error', grade?: 'A' | 'B' | 'C', complete = true): void {
-        if (!queueId) return;
-        if (status === 'success' && complete) this.completedInRun.add(queueId);
-        this.queueStatus.set(queueId, status);
-        if (grade) {
-            this.queueGrades.set(queueId, grade);
-        }
-        const entry = this.queueItems.find(item => item.getAttribute('data-queue-id') === queueId);
-        if (entry) {
-            this.applyQueueStatus(entry, status, grade);
+    private selectResult(item?: SceneQueueItem): void {
+        this.queueItems.get(this.selectedResult?.id ?? '')?.querySelector('button')?.setAttr('aria-pressed', 'false');
+        this.selectedResult = item;
+        if (item) this.queueItems.get(item.id)?.querySelector('button')?.setAttr('aria-pressed', 'true');
+        this.renderResult();
+        if (!item) {
+            const active = this.queueItems.get(this.queueActiveId ?? this.latestResult?.id ?? '');
+            if (active) this.followScene(active, true);
         }
     }
 
-    private applyQueueStatus(entry: HTMLElement, status: 'success' | 'error', grade?: 'A' | 'B' | 'C'): void {
-        // Remove old status classes
-        entry.removeClass('ert-status-success', 'ert-status-error', 'ert-grade-a', 'ert-grade-b', 'ert-grade-c', 'ert-synopsis-pending', 'ert-synopsis-complete');
-
-        // For errors only (API failures), apply error styling
-        if (status === 'error') {
-            entry.addClass('ert-status-error');
-            const iconBg = entry.querySelector('.ert-pulse-card-icon-bg');
-            if (iconBg) {
-                iconBg.empty();
-                setIcon(iconBg as HTMLElement, 'x-circle');
-            }
-            return;
-        }
-
-        // Summary-refresh mode uses completion state instead of Pulse grades.
-        if (this.taskType === 'synopsis') {
-            entry.addClass('ert-synopsis-complete');
-
-            // Add checkmark icon in background
-            const iconBg = entry.querySelector('.ert-pulse-card-icon-bg');
-            if (iconBg) {
-                iconBg.empty();
-                setIcon(iconBg as HTMLElement, 'check');
-            }
-            return;
-        }
-
-        // Pulse mode: style by grade
-        if (grade) {
-            entry.addClass(`ert-grade-${grade.toLowerCase()}`);
-
-            // Find existing grade placeholder and update it (don't create new element to prevent resize)
-            const gradeEl = entry.querySelector('.ert-pulse-grade') as HTMLElement;
-            if (gradeEl) {
-                gradeEl.setText(grade);
-                gradeEl.removeClass('ert-pulse-grade-placeholder');
-                gradeEl.addClass(`ert-pulse-grade-${grade.toLowerCase()}`);
-                gradeEl.removeAttribute('aria-hidden');
-            }
-
-            // Add background icon based on grade
-            const iconBg = entry.querySelector('.ert-pulse-card-icon-bg');
-            if (iconBg) {
-                iconBg.empty();
-                const iconName = grade === 'A' ? 'rainbow' : grade === 'B' ? 'mountain' : 'recycle';
-                setIcon(iconBg as HTMLElement, iconName);
-            }
+    private renderResult(): void {
+        const panel = this.resultEl;
+        const item = this.selectedResult ?? this.latestResult;
+        if (!panel) return;
+        panel.empty();
+        if (!item) return;
+        const result = this.queueStatus.get(item.id);
+        if (!result?.grade) return;
+        panel.createSpan({ cls: 'ert-pulse-symbol', text: result.grade, attr: { 'data-symbol': result.grade } });
+        const copy = panel.createDiv({ cls: 'ert-pulse-result-copy' });
+        copy.createEl('strong', { text: this.sceneTitle(item) });
+        if (result.improvement) copy.createDiv({ text: result.improvement });
+        if (this.selectedResult) {
+            panel.createEl('button', { text: t('sceneAnalysis.processingModal.queue.latest') })
+                .addEventListener('click', () => this.selectResult());
         }
     }
 
@@ -511,8 +470,10 @@ export class SceneAnalysisProcessingModal extends Modal {
             { label: t('sceneAnalysis.processingModal.queue.nextLabel'), value: nextNum, fallback: t('sceneAnalysis.processingModal.queue.endOfBoundary', { boundary: boundaryLabel }) }
         ];
 
-        for (const chip of chips) {
+        for (const [index, chip] of chips.entries()) {
             const chipEl = this.queueNoteEl.createSpan({ cls: 'ert-pulse-ruler-chip' });
+            const pages = chipEl.createSpan({ cls: 'ert-pulse-pages', attr: { 'aria-hidden': 'true' } });
+            for (let i = 0; i < 3; i++) pages.createSpan().toggleClass('is-active', i === index);
             chipEl.createSpan({ cls: 'ert-pulse-ruler-chip-label', text: chip.label });
             chipEl.createSpan({ cls: 'ert-pulse-ruler-chip-value', text: this.formatTripletValue(chip.value, chip.fallback) });
         }
@@ -753,7 +714,9 @@ export class SceneAnalysisProcessingModal extends Modal {
         // Show loading state initially
         countEl.setText(t('sceneAnalysis.processingModal.count.calculating'));
 
+        let revision = 0;
         const updateCount = async () => {
+            const request = ++revision;
             countEl.empty();
             countEl.setText(t('sceneAnalysis.processingModal.count.calculating'));
 
@@ -762,6 +725,7 @@ export class SceneAnalysisProcessingModal extends Modal {
                     this.selectedMode,
                     this.taskType === 'synopsis' ? this.synopsisWeakThreshold : undefined
                 );
+                if (request !== revision) return;
                 // ~6 seconds per scene (1.5s delay + 3-5s API call) = 0.1 minutes
                 const estimatedMinutes = Math.ceil(count * 0.1);
                 countEl.empty();
@@ -779,6 +743,7 @@ export class SceneAnalysisProcessingModal extends Modal {
                     warning.setText(t('sceneAnalysis.processingModal.count.largeBatchWarning'));
                 }
             } catch (error) {
+                if (request !== revision) return;
                 countEl.empty();
                 countEl.setText(t('sceneAnalysis.processingModal.count.errorCalculating', { error: error instanceof Error ? error.message : String(error) }));
             }
@@ -877,7 +842,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         description: string,
         isDefault: boolean
     ): HTMLInputElement {
-        const optionEl = container.createDiv({ cls: 'ert-pulse-mode-option' });
+        const optionEl = container.createEl('label', { cls: 'ert-pulse-mode-option' });
 
         const radioEl = optionEl.createEl('input', {
             type: 'radio',
@@ -893,20 +858,12 @@ export class SceneAnalysisProcessingModal extends Modal {
             }
         });
 
-        const labelContainer = optionEl.createDiv({ cls: 'ert-pulse-mode-label' });
-        const titleEl = labelContainer.createDiv({ cls: 'ert-pulse-mode-title' });
+        const labelContainer = optionEl.createSpan({ cls: 'ert-pulse-mode-label' });
+        const titleEl = labelContainer.createSpan({ cls: 'ert-pulse-mode-title' });
         titleEl.setText(title);
 
-        const descEl = labelContainer.createDiv({ cls: 'ert-pulse-mode-desc' });
+        const descEl = labelContainer.createSpan({ cls: 'ert-pulse-mode-desc' });
         descEl.setText(description);
-
-        // Make the entire option clickable
-        optionEl.addEventListener('click', () => {
-            radioEl.checked = true;
-            this.selectedMode = mode;
-            // Trigger change event to update scene count
-            radioEl.dispatchEvent(new Event('change'));
-        });
 
         return radioEl;
     }
@@ -922,8 +879,10 @@ export class SceneAnalysisProcessingModal extends Modal {
         this.processedCount = 0;
         this.totalCount = 0;
         this.queueData = [];
+        this.queueActiveId = undefined;
         this.queueStatus.clear();
-        this.queueGrades.clear();
+        this.latestResult = this.selectedResult = undefined;
+        this.triplet = undefined;
         this.aiAdvancedContext = null;
         this.errorCount = 0;
         this.warningCount = 0;
@@ -935,7 +894,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         this.logAttempts = 0;
         this.pulseUsage.length = 0;
         this.progressSnapshotText = t('sceneAnalysis.processingModal.progress.initializing');
-        this.statusSnapshotText = t('sceneAnalysis.processingModal.progress.initializingPipeline');
+        this.statusSnapshotText = '';
 
         // Notify plugin that processing has started
         this.plugin.activeBeatsModal = this;
@@ -979,36 +938,28 @@ export class SceneAnalysisProcessingModal extends Modal {
         this.ensureModalShell();
         titleEl.setText('');
         this.renderProcessingHero(contentEl, {
-            trackStatus: true
+            trackStatus: true,
+            subtitle: this.subplotName ? '' : this.getModeLabel(this.selectedMode)
         });
 
         const bodyEl = contentEl.createDiv({ cls: 'ert-pulse-progress-body' });
         const progressCard = bodyEl.createDiv({ cls: 'ert-pulse-progress-card ert-glass-card' });
 
-        const progressContainer = progressCard.createDiv({ cls: 'ert-pulse-progress-container' });
-        const progressBg = progressContainer.createDiv({ cls: 'ert-pulse-progress-bg' });
+        const line = progressCard.createDiv({ cls: 'ert-pulse-run-line', attr: { role: 'status' } });
+        this.statusTextEl = line.createDiv({ cls: 'ert-pulse-status-text', text: this.statusSnapshotText });
+        this.progressTextEl = line.createDiv({ cls: 'ert-pulse-progress-text', text: this.progressSnapshotText });
+        const progressBg = progressCard.createDiv({ cls: 'ert-pulse-progress-bg' });
         this.progressBarEl = progressBg.createDiv({ cls: 'ert-pulse-progress-bar' });
-        // Start at 0% for smooth animation
-        this.progressBarEl.setCssProps({ '--progress-width': '0%' });
-
-        this.progressTextEl = progressCard.createDiv({ cls: 'ert-pulse-progress-text' });
-        this.progressTextEl.setText(this.progressSnapshotText);
-
-        this.statusTextEl = progressCard.createDiv({ cls: 'ert-pulse-status-text' });
-        this.statusTextEl.setText(this.statusSnapshotText);
-
-        const rulerBlock = progressCard.createDiv({ cls: 'ert-pulse-ruler-block' });
-        rulerBlock.createDiv({ cls: 'ert-pulse-ruler-title', text: t('sceneAnalysis.processingModal.queue.title') });
-        this.queueScrollEl = rulerBlock.createDiv({ cls: 'ert-pulse-ruler-scroll mod-styled-scrollbar' });
-        this.queueTrackEl = this.queueScrollEl.createDiv({ cls: 'ert-pulse-ruler-track' });
-        this.queueItems = [];
+        this.paintProgress();
+        this.queueNoteEl = progressCard.createDiv({ cls: 'ert-pulse-ruler-note' });
+        if (this.triplet) this.setTripletNote(...this.triplet);
+        this.queueTrackEl = progressCard.createDiv({
+            cls: 'ert-pulse-ruler-track mod-styled-scrollbar',
+            attr: { role: 'group' }
+        });
+        setAccessibleLabel(this.queueTrackEl, t('sceneAnalysis.processingModal.queue.title'));
+        this.resultEl = progressCard.createDiv({ cls: 'ert-pulse-result', attr: { role: 'status' } });
         this.renderQueueItems();
-        this.queueNoteEl = rulerBlock.createDiv({ cls: 'ert-pulse-ruler-note' });
-        if (this.taskType === 'synopsis') {
-            this.queueNoteEl.setText(t('sceneAnalysis.processingModal.queue.noteSynopsis'));
-        } else {
-            this.queueNoteEl.setText(t('sceneAnalysis.processingModal.queue.notePulse'));
-        }
 
         const advancedDetails = progressCard.createEl('details', { cls: 'ert-ai-advanced-details' });
         this.aiAdvancedDetailsEl = advancedDetails;
@@ -1043,7 +994,7 @@ export class SceneAnalysisProcessingModal extends Modal {
     }
 
     public setSynopsisPreview(oldSynopsis: string, newSynopsis: string): void {
-        if (!this.heroStatusEl) return;
+        if (!this.heroStatusEl || newSynopsis === t('sceneAnalysis.processingModal.synopsisPreview.generating')) return;
 
         // Use the hero status area for the preview - single line with inline label
         this.heroStatusEl.empty();
@@ -1052,11 +1003,8 @@ export class SceneAnalysisProcessingModal extends Modal {
         // "Previous Summary:" label inline
         previewLine.createSpan({ cls: 'ert-synopsis-preview-label', text: t('sceneAnalysis.processingModal.synopsisPreview.previousLabel') });
 
-        // Old summary in italics (only show if there's a new summary, not during "Generating...")
-        if (newSynopsis !== t('sceneAnalysis.processingModal.synopsisPreview.generating')) {
-            const oldText = previewLine.createSpan({ cls: 'ert-synopsis-preview-old' });
-            oldText.setText(oldSynopsis || t('sceneAnalysis.processingModal.synopsisPreview.noSummary'));
-        }
+        previewLine.createSpan({ cls: 'ert-synopsis-preview-old',
+            text: oldSynopsis || t('sceneAnalysis.processingModal.synopsisPreview.noSummary') });
     }
 
     /**
@@ -1211,7 +1159,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         }
     }
 
-    public updateProgress(current: number, total: number, sceneName: string): void {
+    public updateProgress(current: number, total: number, _sceneName: string): void {
         if (!this.isProcessing) return;
 
         // Track statistics
@@ -1223,35 +1171,17 @@ export class SceneAnalysisProcessingModal extends Modal {
         // Update status bar
         this.plugin.showBeatsStatusBar(current, total);
 
-        if (this.progressBarEl) {
-            // Get current progress to avoid backward jumps
-            const currentStyle = this.progressBarEl.style.getPropertyValue('--progress-width');
-            const currentPercent = parseFloat(currentStyle || '0');
-
-            // Only update if moving forward (prevents animation from jumping backward)
-            if (percentage >= currentPercent) {
-                // SAFE: inline style used for CSS custom property (--progress-width) to enable smooth progress animation
-                this.progressBarEl.style.setProperty('--progress-width', `${percentage}%`);
-            }
-        }
+        this.paintProgress();
 
         if (this.progressTextEl) {
             this.progressSnapshotText = t('sceneAnalysis.processingModal.progress.sceneProgress', { current, total, percentage });
             this.progressTextEl.setText(this.progressSnapshotText);
         }
+    }
 
-        if (this.statusTextEl) {
-            this.statusSnapshotText = t('sceneAnalysis.processingModal.progress.processingScene', { sceneName });
-            this.statusTextEl.setText(this.statusSnapshotText);
-        }
-
-        if (this.heroStatusEl && this.taskType !== 'synopsis') {
-            this.heroStatusEl.setText(t('sceneAnalysis.processingModal.progress.processingScene', { sceneName }));
-        }
-
-        if (!this.queueActiveId && this.queueData.length > 0) {
-            this.updateQueueHighlightByIndex(Math.min(current, this.queueData.length - 1));
-        }
+    private paintProgress(): void {
+        const percent = this.totalCount ? this.processedCount / this.totalCount * 100 : 0;
+        this.progressBarEl?.setCssProps({ '--progress-width': percent + '%' });
     }
 
     /**
@@ -1268,75 +1198,24 @@ export class SceneAnalysisProcessingModal extends Modal {
             // Sanity check: if avg < 1 second, these are legacy ratio-based samples - ignore them
             // Real API calls take at least 2-3 seconds even for the fastest models
             if (avgCallTime >= 1) {
-                // Cap at 85% to avoid overshooting (animation completes slightly before actual call)
-                return avgCallTime * 0.85;
+                return avgCallTime;
             }
         }
 
         // Default: 10 seconds per call (reasonable for most API providers)
-        return 10 * 0.85;
+        return 10;
     }
 
-    /**
-     * Start smooth animation of progress bar during API wait.
-     * Animates from current position toward estimated completion for this scene.
-     */
-    public startSceneAnimation(tripletMetric: number, sceneIndex: number, total: number, sceneName: string): void {
-        // Clear any existing animation
-        this.stopSceneAnimation();
-
-        this.updateQueueHighlightByIndex(sceneIndex);
-
-        const estimatedSeconds = this.estimateDuration(tripletMetric);
-
-        // Get current progress bar position
-        const currentStyle = this.progressBarEl?.style.getPropertyValue('--progress-width');
-        const currentPercent = parseFloat(currentStyle || '0');
-
-        // Calculate target: don't go past what this scene's completion would be
-        const sceneEndPercent = total > 0 ? ((sceneIndex + 1) / total) * 100 : 100;
-        const targetPercent = Math.min(sceneEndPercent * 0.85, 95); // Cap at 95% until actual completion
-
-        // Only animate forward, never backward
-        if (currentPercent >= targetPercent) {
-            return;
+    // The tile animates while waiting. Only confirmed updates move the progress bar.
+    public startSceneAnimation(tripletMetric: number, sceneIndex: number, _total: number, sceneName: string): void {
+        if (this.taskType === 'synopsis') {
+            this.updateQueueHighlight(this.queueData[sceneIndex]?.id);
+            this.heroStatusEl?.setText(this.getModeLabel(this.selectedMode));
         }
-
-        // Animate in 200ms steps
-        const steps = Math.max(1, Math.ceil(estimatedSeconds * 5));
-        let step = 0;
-
-        // Update status with estimate
-        if (this.statusTextEl) {
-            this.statusSnapshotText = t('sceneAnalysis.processingModal.progress.processingSceneEstimate', { sceneName, seconds: Math.ceil(estimatedSeconds) });
-            this.statusTextEl.setText(this.statusSnapshotText);
-        }
-
-        this.animationIntervalId = this.plugin.registerInterval(window.setInterval(() => { // SAFE: setInterval wrapped with plugin.registerInterval for cleanup
-            step++;
-            const progress = step / steps;
-            // Smooth easing: starts fast, slows down near the end
-            const easedProgress = 1 - Math.pow(1 - progress, 2);
-            const newPercent = currentPercent + (targetPercent - currentPercent) * easedProgress;
-
-            if (this.progressBarEl) {
-                this.progressBarEl.style.setProperty('--progress-width', `${newPercent}%`);
-            }
-
-            if (step >= steps) {
-                this.stopSceneAnimation();
-            }
-        }, 200));
-    }
-
-    /**
-     * Stop any running animation interval.
-     */
-    private stopSceneAnimation(): void {
-        if (this.animationIntervalId !== null) {
-            window.clearInterval(this.animationIntervalId);
-            this.animationIntervalId = null;
-        }
+        this.statusSnapshotText = t('sceneAnalysis.processingModal.progress.processingSceneEstimate', {
+            sceneName, seconds: Math.ceil(this.estimateDuration(tripletMetric))
+        });
+        this.statusTextEl?.setText(this.statusSnapshotText);
     }
 
     /**
@@ -1344,8 +1223,6 @@ export class SceneAnalysisProcessingModal extends Modal {
      * Stores raw call times (not ratios) since API time doesn't correlate with content length.
      */
     public recordProcessingTime(_tripletMetric: number, actualSeconds: number): void {
-        // Stop any running animation
-        this.stopSceneAnimation();
 
         // Only calibrate if we have a meaningful time
         if (actualSeconds <= 0) return;
@@ -1398,21 +1275,10 @@ export class SceneAnalysisProcessingModal extends Modal {
         }
     }
 
-    public setTripletInfo(prevNum: string, currentNum: string, nextNum: string, queueId?: string, sceneLabel?: string): void {
-        this.setTripletNote(prevNum, currentNum, nextNum);
-        if (this.queueData.length > 0) {
-            const targetId = queueId ?? this.findQueueIdForScene(currentNum);
-            this.updateQueueHighlight(targetId);
-        }
-        if (sceneLabel) {
-            if (this.heroStatusEl) {
-                this.heroStatusEl.setText(t('sceneAnalysis.processingModal.progress.processingScene', { sceneName: sceneLabel }));
-            }
-            if (this.statusTextEl) {
-                this.statusSnapshotText = t('sceneAnalysis.processingModal.progress.processingScene', { sceneName: sceneLabel });
-                this.statusTextEl.setText(this.statusSnapshotText);
-            }
-        }
+    public setTripletInfo(prevNum: string, currentNum: string, nextNum: string, queueId?: string, _sceneLabel?: string): void {
+        this.triplet = [prevNum, currentNum, nextNum];
+        this.setTripletNote(...this.triplet);
+        this.updateQueueHighlight(queueId ?? this.findQueueIdForScene(currentNum));
     }
 
     public recordPulseUsage(scene: string, report: PulseUsageReport): void {
@@ -1542,13 +1408,25 @@ export class SceneAnalysisProcessingModal extends Modal {
     private showCompletionSummary(statusMessage: string): void {
         const { contentEl, titleEl } = this;
         titleEl.setText('');
-        this.stopSceneAnimation();
+        this.updateQueueHighlight();
+        this.queueNoteEl?.empty();
+        if (this.queueNoteEl && this.latestResult) {
+            const counts = { A: 0, B: 0, C: 0 };
+            for (const { grade } of this.queueStatus.values()) {
+                if (grade) counts[grade]++;
+            }
+            for (const [grade, count] of Object.entries(counts)) {
+                const tally = this.queueNoteEl.createSpan({ cls: 'ert-pulse-tally' });
+                tally.createSpan({ cls: 'ert-pulse-symbol', text: grade, attr: { 'data-symbol': grade } });
+                tally.createSpan({ text: String(count) });
+            }
+        }
 
         // Drop the meta pills (model / mode) on completion; that info is already in the header badge.
         contentEl.querySelectorAll('.ert-scene-analysis-meta').forEach(el => el.remove());
 
         if (this.progressBarEl) {
-            this.progressBarEl.setCssProps({ '--progress-width': '100%' });
+            this.paintProgress();
             this.progressBarEl.removeClass('ert-progress-complete', 'ert-progress-error');
             if (this.errorCount > 0) {
                 this.progressBarEl.addClass('ert-progress-error');

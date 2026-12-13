@@ -129,9 +129,6 @@ export function placeholderRingCount(mode: string, sceneRingCount: number): numb
     return Math.max(0, MIN_TIMELINE_RINGS - sceneRingCount);
 }
 
-/** Chronologue's backdrop bands: entries in `masterSubplotOrder` that hold no scenes. */
-export const BACKDROP_BAND_NAMES: readonly string[] = ['Backdrop', 'MicroBackdrop'];
-
 /**
  * Check if subplot rings align each scene to its outer-ring angle (Sequence)
  * rather than spreading to fill their segment (Fill).

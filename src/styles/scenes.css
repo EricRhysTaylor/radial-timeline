@@ -755,7 +755,9 @@
 .ert-reference-body {
   min-height: 0;
   overflow: hidden;
-  padding-right: 5px;
+  /* macOS draws its scroll bar over the text (scrollbar-gutter reserves
+     nothing for it), so keep the text and chevrons clear of the bar. */
+  padding-right: var(--size-4-4);
 }
 .ert-scene-details.is-pinned .ert-reference-body {
   overflow-y: auto;

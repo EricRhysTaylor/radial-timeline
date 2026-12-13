@@ -229,7 +229,7 @@ export async function runSynopsisBatch(
 
     let processedCount = 0;
 
-    for (const scene of scenesToProcess) {
+    for (const [index, scene] of scenesToProcess.entries()) {
         if (modal.isAborted()) break;
 
         const sceneName = scene.file.basename;
@@ -244,7 +244,7 @@ export async function runSynopsisBatch(
         // --- Step 1: Generate Summary (primary artifact) ---
         if (modal.startSceneAnimation) {
             const words = typeof scene.frontmatter.Words === 'number' ? scene.frontmatter.Words : 500;
-            modal.startSceneAnimation(words * 0.4, processedCount, scenesToProcess.length, sceneName);
+            modal.startSceneAnimation(words * 0.4, index, scenesToProcess.length, sceneName);
         }
 
         try {

@@ -6,6 +6,7 @@ import {
     buildCommunityShareModeUpdate,
     buildDefaultCommunityShareSettings,
     canShareAprToCommunity,
+    connectedErrorNote,
     deriveCommunityShareMode,
     deskLampChoices,
     expectsBookListSync,
@@ -199,6 +200,35 @@ describe('hasActiveCommunityConnection', () => {
         }).connection;
         expect(half).not.toHaveProperty('bookListSyncedAt');
         expect(half).not.toHaveProperty('bookListSyncError');
+    });
+
+    it('keeps an error code only beside its error', () => {
+        const failed = normalizeCommunityShareSettings({
+            connection: {
+                status: 'connected', connectionId: 'conn-1',
+                bookListSyncError: 'x', bookListSyncErrorCode: 'connection_secret_missing', bookListSyncFailedAt: '2026-11-02T00:00:00.000Z'
+            },
+            lastError: 'y',
+            lastErrorCode: 'connection_secret_missing'
+        });
+        expect(failed.connection.bookListSyncErrorCode).toBe('connection_secret_missing');
+        expect(failed.lastErrorCode).toBe('connection_secret_missing');
+        const cleared = normalizeCommunityShareSettings({
+            ...failed,
+            connection: { ...failed.connection, bookListSyncError: undefined },
+            lastError: undefined
+        });
+        expect(cleared.connection).not.toHaveProperty('bookListSyncErrorCode');
+        expect(cleared.lastErrorCode).toBeUndefined();
+    });
+
+    it('leaves a missing key\'s error out of the Connection row by its code, in any language', () => {
+        const spanish = 'Falta el secreto de la conexión privada. Vuelva a conectar la comunidad compartida.';
+        expect(connectedErrorNote(normalizeCommunityShareSettings({ lastError: spanish, lastErrorCode: 'connection_secret_missing' }))).toBeUndefined();
+        expect(connectedErrorNote(normalizeCommunityShareSettings({ lastError: 'Could not reach the Community website.', lastErrorCode: 'network_error' })))
+            .toBe('Could not reach the Community website.');
+        // Saved before codes: shown as it reads.
+        expect(connectedErrorNote(normalizeCommunityShareSettings({ lastError: spanish }))).toBe(spanish);
     });
 });
 

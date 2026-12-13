@@ -1091,6 +1091,8 @@ export interface CommunityShareConnectionSettings {
     bookListSyncedAt?: string;
     /** Why the latest book-list sync failed. Cleared by the next success. */
     bookListSyncError?: string;
+    /** The CommunityShareError code of that failure, kept with the error. The Mailbox reads it, never the wording. */
+    bookListSyncErrorCode?: string;
     /** ISO time of that failed attempt. Cleared with the error. */
     bookListSyncFailedAt?: string;
 }
@@ -1160,6 +1162,11 @@ export interface CommunityShareSettings {
     preview: CommunitySharePreviewState;
     publishHistory: CommunitySharePublishHistoryEntry[];
     lastError?: string;
+    /**
+     * The CommunityShareError code of lastError, kept with it; absent for an
+     * error without one. Settings reads it, never the translated wording.
+     */
+    lastErrorCode?: string;
     /**
      * What the website has confirmed receiving from the one-time daily-activity
      * season backfill. Scoped to the recipient: a backfill delivered to one

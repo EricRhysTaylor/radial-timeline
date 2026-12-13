@@ -73,7 +73,7 @@ export const COMMUNITY_SYNC_OVERDUE_MS = 7 * 24 * 60 * 60e3;
  */
 export type CommunitySyncState =
     | { status: 'healthy'; syncedAt: number }
-    | { status: 'failed'; error: string }
+    | { status: 'failed'; error: string; code?: string }
     | { status: 'overdue'; syncedAt: number | null }
     | { status: 'pending' }
     | { status: 'syncing' };
@@ -92,8 +92,8 @@ function parseTime(value: string | undefined): number | null {
  */
 export function communitySyncState(share: CommunityShareSettings, now: number, hasBooks: boolean): CommunitySyncState | null {
     if (!expectsBookListSync(share) || !hasBooks) return null;
-    const { bookListSyncError, bookListSyncedAt, connectedAt } = share.connection;
-    if (bookListSyncError) return { status: 'failed', error: bookListSyncError };
+    const { bookListSyncError, bookListSyncErrorCode, bookListSyncedAt, connectedAt } = share.connection;
+    if (bookListSyncError) return { status: 'failed', error: bookListSyncError, code: bookListSyncErrorCode };
     const syncedAt = parseTime(bookListSyncedAt);
     if (syncedAt !== null) {
         return now - syncedAt > COMMUNITY_SYNC_OVERDUE_MS ? { status: 'overdue', syncedAt } : { status: 'healthy', syncedAt };
@@ -136,8 +136,10 @@ export function communitySyncRow(state: CommunitySyncState, now: number): Commun
             return { text: t('ui.communityMailbox.syncing'), warning: false, canSync: false };
         case 'failed':
             // A sync without the connection key fails the same way every
-            // time; only a new connection code fixes it.
-            if (state.error === t('ui.communityShareClient.secretMissing')) {
+            // time; only a new connection code fixes it. Read from the saved
+            // code: the wording is in the interface language of the computer
+            // that saved it.
+            if (state.code === 'connection_secret_missing') {
                 return { text: t('ui.communityMailbox.reconnectNeeded'), detail: t('ui.communityMailbox.reconnectDetail'), warning: true, canSync: false, reconnect: true };
             }
             return { text: t('ui.communityMailbox.syncFailed'), detail: state.error, warning: true, canSync: true };

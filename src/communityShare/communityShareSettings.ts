@@ -181,19 +181,30 @@ export function expectsBookListSync(settings: CommunityShareSettings): settings 
     return hasActiveCommunityConnection(settings) && !settings.sharingPaused;
 }
 
-type BookListSyncFields = Pick<CommunityShareConnectionSettings, 'bookListSyncedAt' | 'bookListSyncError' | 'bookListSyncFailedAt'>;
+type BookListSyncFields = Pick<CommunityShareConnectionSettings, 'bookListSyncedAt' | 'bookListSyncError' | 'bookListSyncErrorCode' | 'bookListSyncFailedAt'>;
 
-/** The book-list sync record: ISO times and a message, each kept only when it is a non-empty string. */
+/** The book-list sync record: ISO times, a message and its code, each kept only when it is a non-empty string. */
 function normalizeBookListSync(connection: Partial<CommunityShareConnectionSettings>): BookListSyncFields {
     const text = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined);
     const syncedAt = text(connection.bookListSyncedAt);
     const error = text(connection.bookListSyncError);
+    const code = text(connection.bookListSyncErrorCode);
     const failedAt = text(connection.bookListSyncFailedAt);
     return {
         ...(syncedAt ? { bookListSyncedAt: syncedAt } : {}),
-        // A failure is the error and its time together; half of one is dropped.
-        ...(error && failedAt ? { bookListSyncError: error, bookListSyncFailedAt: failedAt } : {})
+        // A failure is the error and its time together; half of one is dropped. Its code goes with it.
+        ...(error && failedAt ? { bookListSyncError: error, bookListSyncFailedAt: failedAt, ...(code ? { bookListSyncErrorCode: code } : {}) } : {})
     };
+}
+
+/**
+ * The last error, as a note under a connected vault's Connection row. A missing
+ * key has the reconnect help there already, so its error is not said again.
+ * Read from the saved code: the wording is in the language of the computer
+ * that saved it.
+ */
+export function connectedErrorNote(settings: CommunityShareSettings): string | undefined {
+    return settings.lastErrorCode === 'connection_secret_missing' ? undefined : settings.lastError;
 }
 
 /** APR is a curated project artifact available from Level 2 upward. */
@@ -534,6 +545,8 @@ export function normalizeCommunityShareSettings(raw?: Partial<CommunityShareSett
         },
         publishHistory,
         lastError: input?.lastError,
+        // The code belongs to its message: none without one.
+        lastErrorCode: input?.lastError && typeof input.lastErrorCode === 'string' && input.lastErrorCode ? input.lastErrorCode : undefined,
         dailyBackfill: normalizeDailyBackfill(input?.dailyBackfill),
         deskLamps: normalizeDeskLamps(input?.deskLamps),
         timelineShares: normalizeTimelineShares(input?.timelineShares),

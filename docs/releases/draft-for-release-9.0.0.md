@@ -18,3 +18,7 @@ Put scenes from different time zones on one timeline. And when a detail in your 
 
 - **Dragging in Chronologue** keeps the original **When** for nearby scenes whose dates Chronologue can’t place.
 - **Color fields in Settings** now accept names such as Forest Green. The swatch previews the color as you type. Press Enter or Tab to save.
+- **Writing on two computers** now stays quiet on the computer you’re not using. Before, it showed “Your Radial Timeline settings changed on another computer” about every 30 seconds while you wrote on the other one, and redrew the timeline each time.
+- **The Scene Time bar** above each scene now redraws only when you change a Scene Time setting.
+- **Opening a very large vault** is faster on a computer where your Radial Timeline settings haven’t arrived yet.
+- **Reconnect in Community settings** works the same in every language. When this computer has lost its connection key, the **Connection** row shows the Reconnect help once. Before, the missing-key message could show under it too, if it was saved while Obsidian was set to another language.

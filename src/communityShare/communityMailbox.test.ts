@@ -299,7 +299,11 @@ describe('Community sync row', () => {
     });
 
     it('asks to reconnect, not to sync again, when the connection key is missing', () => {
-        const missing = share({ bookListSyncError: 'The private connection secret is missing. Reconnect Community Share.' });
+        // Saved by a computer set to Spanish: the code decides, not the wording.
+        const missing = share({
+            bookListSyncError: 'Falta el secreto de la conexión privada. Vuelva a conectar la comunidad compartida.',
+            bookListSyncErrorCode: 'connection_secret_missing'
+        });
         expect(rowFor(missing)).toEqual({
             text: 'Reconnect Community',
             detail: 'This computer isn’t connected to Community. Click to open settings and paste a new connection code.',
@@ -310,6 +314,16 @@ describe('Community sync row', () => {
         const state = communitySyncState(missing, NOW, true)!;
         expect(communitySyncTooltip(state, NOW + MIN, NOW)).toBeNull();
         expect(communitySyncNativeText(state, NOW + MIN, NOW)).toBe('Reconnect Community. This computer isn’t connected: open settings to paste a new code.');
+    });
+
+    it('reads an error saved without a code as a failed sync, whatever it says', () => {
+        const message = 'The private connection secret is missing. Reconnect Community Share.';
+        expect(rowFor(share({ bookListSyncError: message }))).toEqual({
+            text: "Couldn't sync with Community",
+            detail: message,
+            warning: true,
+            canSync: true
+        });
     });
 
     it('stays healthy at exactly 7 days and turns red once a sync is more than 7 days old', () => {

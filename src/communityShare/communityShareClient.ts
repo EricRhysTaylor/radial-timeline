@@ -1153,7 +1153,10 @@ export async function syncCommunityProjects(
         // connected, and its launch notice says so too).
         if (!(error instanceof CommunityShareError
             && (BOOK_LIST_SYNC_NOT_DUE.has(error.code) || isThisComputersKeyProblem(error.code)))) {
-            await recordBookListSync(plugin, attemptConnectionId, { failed: error instanceof Error ? error.message : String(error) });
+            await recordBookListSync(plugin, attemptConnectionId, {
+                failed: error instanceof Error ? error.message : String(error),
+                code: error instanceof CommunityShareError ? error.code : undefined
+            });
         }
         throw error;
     }
@@ -1194,7 +1197,7 @@ const refusedDescriptionsShown = new Set<string>();
 async function recordBookListSync(
     plugin: RadialTimelinePlugin,
     attemptConnectionId: string | undefined,
-    outcome: { synced: ProjectSyncSuccess; requestedAt: number } | { failed: string }
+    outcome: { synced: ProjectSyncSuccess; requestedAt: number } | { failed: string; code: string | undefined }
 ): Promise<void> {
     const live = normalizeCommunityShareSettings(plugin.settings.communityShare);
     if (!attemptConnectionId || live.connection.connectionId !== attemptConnectionId) return;
@@ -1202,7 +1205,7 @@ async function recordBookListSync(
     if ('failed' in outcome) {
         commitCommunityShare(plugin, current => ({
             ...current,
-            connection: { ...current.connection, bookListSyncError: outcome.failed, bookListSyncFailedAt: at }
+            connection: { ...current.connection, bookListSyncError: outcome.failed, bookListSyncErrorCode: outcome.code, bookListSyncFailedAt: at }
         }));
     } else {
         const bound = outcome.synced.connection_project_id;
@@ -1742,7 +1745,8 @@ async function runShareSync(plugin: RadialTimelinePlugin): Promise<'synced' | 's
                 at,
                 message: stopped ? `${message} Sharing stopped.` : message
             }),
-            lastError: reported ? live.lastError : message
+            lastError: reported ? live.lastError : message,
+            lastErrorCode: reported ? live.lastErrorCode : error instanceof CommunityShareError ? error.code : undefined
         }));
         await plugin.saveSettings();
         return 'failed';

@@ -5,6 +5,7 @@ import {
     COMMUNITY_SHARE_FIELD_KEYS,
     buildCommunityShareModeUpdate,
     canShareTimelineToCommunity,
+    connectedErrorNote,
     deriveCommunityShareMode,
     modeIncludesActivity,
     normalizeCommunityShareSettings,
@@ -361,7 +362,7 @@ export async function runSharingButton(plugin: RadialTimelinePlugin, button: Sha
     } catch (error) {
         const message = error instanceof CommunityShareError ? error.message : options.failed;
         const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
-        plugin.settings.communityShare = normalizeCommunityShareSettings({ ...current, lastError: message });
+        plugin.settings.communityShare = normalizeCommunityShareSettings({ ...current, lastError: message, lastErrorCode: error instanceof CommunityShareError ? error.code : undefined });
         void plugin.saveSettings();
         new Notice(message);
         button.setButtonText(options.idleText);
@@ -551,7 +552,8 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                             const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
                             plugin.settings.communityShare = normalizeCommunityShareSettings({
                                 ...current,
-                                lastError: message
+                                lastError: message,
+                                lastErrorCode: error instanceof CommunityShareError ? error.code : undefined
                             });
                             void plugin.saveSettings();
                             new Notice(message);
@@ -654,7 +656,7 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                 } catch (error) {
                     const message = error instanceof CommunityShareError ? error.message : t('ui.communityShareSection.disconnectFailed');
                     const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
-                    plugin.settings.communityShare = normalizeCommunityShareSettings({ ...current, lastError: message });
+                    plugin.settings.communityShare = normalizeCommunityShareSettings({ ...current, lastError: message, lastErrorCode: error instanceof CommunityShareError ? error.code : undefined });
                     void plugin.saveSettings();
                     new Notice(message);
                     button.setButtonText(t('ui.communityShareSection.disconnectButton'));
@@ -662,8 +664,9 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                 }
             }));
         renderConnectionCodeSetting(replacementContainer);
-        if (settings.lastError && settings.lastError !== t('ui.communityShareClient.secretMissing')) {
-            statusRow.descEl.createDiv({ cls: [ERT_CLASSES.FIELD_NOTE, 'ert-field-note--paragraph'], text: settings.lastError });
+        const errorNote = connectedErrorNote(settings);
+        if (errorNote) {
+            statusRow.descEl.createDiv({ cls: [ERT_CLASSES.FIELD_NOTE, 'ert-field-note--paragraph'], text: errorNote });
         }
     } else {
         const codeRow = renderConnectionCodeSetting(activationSection);
@@ -1036,7 +1039,8 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                     previewHash: undefined,
                     payloadHash: undefined
                 },
-                lastError: message
+                lastError: message,
+                lastErrorCode: error instanceof CommunityShareError ? error.code : undefined
             }));
             await plugin.saveSettings();
             rerender();

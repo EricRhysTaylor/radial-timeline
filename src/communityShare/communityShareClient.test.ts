@@ -1816,6 +1816,7 @@ describe('Community Share activation without a book', () => {
             const settings = connectUnbound(harness);
             settings.connection.bookListSyncedAt = '2026-10-01T00:00:00.000Z';
             settings.connection.bookListSyncError = 'Could not reach the Community website.';
+            settings.connection.bookListSyncErrorCode = 'network_error';
             settings.connection.bookListSyncFailedAt = '2026-10-02T00:00:00.000Z';
             const { plugin } = harness;
             vi.clearAllMocks();
@@ -1827,6 +1828,7 @@ describe('Community Share activation without a book', () => {
             const connection = plugin.settings.communityShare.connection;
             expect(Date.parse(connection.bookListSyncedAt ?? '')).toBeGreaterThanOrEqual(before);
             expect(connection.bookListSyncError).toBeUndefined();
+            expect(connection.bookListSyncErrorCode).toBeUndefined();
             expect(connection.bookListSyncFailedAt).toBeUndefined();
             expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
         });
@@ -1847,6 +1849,7 @@ describe('Community Share activation without a book', () => {
 
             const connection = plugin.settings.communityShare.connection;
             expect(connection.bookListSyncError).toBe('The Community website is resting.');
+            expect(connection.bookListSyncErrorCode).toBe('unavailable');
             expect(Date.parse(connection.bookListSyncFailedAt ?? '')).toBeGreaterThanOrEqual(before);
             expect(connection.bookListSyncedAt).toBe('2026-10-01T00:00:00.000Z');
             expect(plugin.saveSettings).toHaveBeenCalledTimes(1);

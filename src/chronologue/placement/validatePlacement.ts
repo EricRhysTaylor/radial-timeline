@@ -13,7 +13,9 @@
  * than by the drop position.
  */
 
-import { formatWhenForYaml, parseWhenField } from '../../utils/date';
+import { clockDate, formatWhenClock, formatWhenForYaml, parseWhenField, parseWhenMoment } from '../../utils/date';
+import { FLOATING_ZONE, momentToWallClock } from '../../utils/timeZones';
+import { showsHomeClock, type ZoneReading } from '../../utils/sceneClock';
 import { t } from '../../i18n';
 import type { OverlapWarning, PlacementInterval, PlacementVerdict } from './types';
 
@@ -31,11 +33,12 @@ export const MIN_INTERVAL_MS = 2 * 60 * 1000;
  * @param draggedDurationMs - Parsed `Duration` of the dragged scene, or null.
  */
 export function validatePlacement(
-    candidate: Date | null,
+    candidate: Date | number | null,
     interval: PlacementInterval,
-    draggedDurationMs: number | null
+    draggedDurationMs: number | null,
+    clock?: ZoneReading,
 ): PlacementVerdict {
-    if (!(candidate instanceof Date) || Number.isNaN(candidate.getTime())) {
+    if (candidate === null || !Number.isFinite(typeof candidate === 'number' ? candidate : candidate.getTime())) {
         return {
             kind: 'rejected',
             reason: 'unparsable',
@@ -52,9 +55,15 @@ export function validatePlacement(
     }
 
     // Round-trip through the stored form. This is the whole point of the check.
-    const storedWhen = formatWhenForYaml(candidate);
-    const readBack = parseWhenField(storedWhen);
-    if (!readBack) {
+    const zone = clock?.zone ?? FLOATING_ZONE;
+    const wall = typeof candidate === 'number' ? momentToWallClock(candidate, zone) : null;
+    const storedWhen = candidate instanceof Date ? formatWhenForYaml(candidate) : formatWhenClock(wall!, 'minute');
+    const moment = wall ? parseWhenMoment(storedWhen, zone) : null;
+    const readBack = moment === null ? parseWhenField(storedWhen)
+        : clockDate(momentToWallClock(moment, showsHomeClock(clock) ? clock!.home : zone));
+    // A repeated wall time parses to its first occurrence. Refuse to present
+    // the second occurrence as a choice when When cannot store it.
+    if (!readBack || (typeof candidate === 'number' && (moment === null || Math.abs(moment - candidate) >= 60000))) {
         return {
             kind: 'rejected',
             reason: 'unparsable',
@@ -62,7 +71,7 @@ export function validatePlacement(
         };
     }
 
-    const storedMs = readBack.getTime();
+    const storedMs = moment ?? readBack.getTime();
     if (storedMs <= interval.lowerMs || storedMs >= interval.upperMs) {
         return {
             kind: 'rejected',
@@ -75,6 +84,7 @@ export function validatePlacement(
         kind: 'ok',
         storedWhen,
         when: readBack,
+        ...(moment !== null ? { moment } : {}),
         overlapWarning: detectOverlap(storedMs, interval, draggedDurationMs)
     };
 }
@@ -101,7 +111,7 @@ function detectOverlap(
 ): OverlapWarning | null {
     const previous = interval.lowerNeighbor;
     if (previous && previous.durationMs !== null && previous.durationMs > 0) {
-        const previousEnd = previous.when.getTime() + previous.durationMs;
+        const previousEnd = interval.lowerMs + previous.durationMs;
         if (previousEnd > storedMs) {
             return {
                 kind: 'previous_runs_past',
@@ -114,7 +124,7 @@ function detectOverlap(
     const next = interval.upperNeighbor;
     if (next && draggedDurationMs !== null && draggedDurationMs > 0) {
         const draggedEnd = storedMs + draggedDurationMs;
-        const nextStart = next.when.getTime();
+        const nextStart = interval.upperMs;
         if (draggedEnd > nextStart) {
             return {
                 kind: 'dragged_runs_past',

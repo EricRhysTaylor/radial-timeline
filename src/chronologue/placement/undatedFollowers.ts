@@ -13,7 +13,9 @@
  */
 
 import type { TimelineItem } from '../../types';
-import { formatWhenForYaml, parseWhenField, toRawWhenValue } from '../../utils/date';
+import { formatWhenClock, parseWhenMoment, toRawWhenValue } from '../../utils/date';
+import { FLOATING_ZONE, momentToWallClock, type StoryZone } from '../../utils/timeZones';
+import { showsHomeClock } from '../../utils/sceneClock';
 import { buildChronologicalPlacements, sceneKey } from '../../utils/sceneHelpers';
 
 /** Anchoring follows manuscript order, never the date itself — any valid date marks the scene dated. */
@@ -36,7 +38,7 @@ export interface UndatedFollower {
      * shown at, as it will be stored. Null when that time cannot be stored
      * exactly, or the scene is unplaced, which rules out keeping it in place.
      */
-    keepWhen: { when: Date; storedWhen: string } | null;
+    keepWhen: { storedWhen: string; shownWhen: string } | null;
 }
 
 /**
@@ -73,18 +75,20 @@ export function findUndatedFollowers(sequence: TimelineItem[], draggedPath: stri
             scene,
             unplaced,
             movesWhenKept: unplaced && placementsKept.get(sceneKey(scene))?.anchor?.path === draggedPath,
-            keepWhen: unplaced ? null : storableTime(placementsNow.get(sceneKey(scene))?.shownAt)
+            keepWhen: unplaced ? null : storableTime(
+                placementsNow.get(sceneKey(scene))?.time,
+                scene.readsOn?.zone ?? FLOATING_ZONE,
+                (showsHomeClock(scene.readsOn) ? scene.readsOn?.home : scene.readsOn?.zone) ?? FLOATING_ZONE,
+            )
         };
     });
 }
 
 /**
- * The scene has a When in its properties that Chronologue can't place in time:
- * a Time zone on another world or one that names no zone, or a When it can't read.
- * Nothing may write over that When on Chronologue's behalf.
+ * Chronologue needs both a readable clock and an empty or readable When before placing a scene.
  */
 export function isUnplacedScene(scene: TimelineItem): boolean {
-    return !(scene.when instanceof Date) && hasWrittenWhen(scene.rawFrontmatter?.When);
+    return !!scene.timeZoneProblem || (!(scene.when instanceof Date) && hasWrittenWhen(scene.rawFrontmatter?.When));
 }
 
 /** Anything the author put in When, a list or a mapping included; an empty When is none. */
@@ -102,10 +106,9 @@ function hasWrittenWhen(value: unknown): boolean {
  * pinned a little earlier than where the scene stands — and could reorder
  * against a scene inside that minute.
  */
-function storableTime(time: number | undefined): UndatedFollower['keepWhen'] {
+function storableTime(time: number | undefined, zone: StoryZone, shownZone: StoryZone): UndatedFollower['keepWhen'] {
     if (time === undefined || !Number.isFinite(time)) return null;
-    const storedWhen = formatWhenForYaml(new Date(time));
-    const when = parseWhenField(storedWhen);
-    if (!when || when.getTime() !== time) return null;
-    return { when, storedWhen };
+    const storedWhen = formatWhenClock(momentToWallClock(time, zone), 'minute');
+    if (parseWhenMoment(storedWhen, zone) !== time) return null;
+    return { storedWhen, shownWhen: formatWhenClock(momentToWallClock(time, shownZone), 'minute') };
 }

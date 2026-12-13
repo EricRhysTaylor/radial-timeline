@@ -6,12 +6,14 @@
 
 import { formatNumber } from '../../utils/svg';
 import type { TimelineItem } from '../../types';
-import { parseWhenField, calculateTimeSpan, parseDuration, detectDiscontinuities, detectSceneOverlaps, prepareScenesForDiscontinuityDetection, calculateAutoDiscontinuityThreshold } from '../../utils/date';
+import { parseWhenField, parseDuration, detectDiscontinuities, detectSceneOverlaps, prepareScenesForDiscontinuityDetection, calculateAutoDiscontinuityThreshold } from '../../utils/date';
+import { sceneMoment } from '../../utils/timeZones';
 import { sceneKey } from '../../utils/sceneHelpers';
 
 export interface ChronologueSceneEntry {
     scene: TimelineItem;
     date: Date;
+    moment?: number;
     sourceIndex: number;
 }
 
@@ -29,14 +31,15 @@ export function collectChronologueSceneEntries(scenes: TimelineItem[]): Chronolo
                 ? scene.when
                 : parseWhenField(typeof scene.when === 'string' ? scene.when : '');
         if (!whenDate) return;
+        const moment = sceneMoment({ ...scene, when: whenDate }) ?? undefined;
 
         const key = scene.path
             ? `path:${scene.path}`
-            : `title:${scene.title ?? ''}::${whenDate.getTime()}`;
+            : `title:${scene.title ?? ''}::${moment}`;
 
         if (seenKeys.has(key)) return;
         seenKeys.add(key);
-        entries.push({ scene, date: whenDate, sourceIndex: index });
+        entries.push({ scene, date: whenDate, moment, sourceIndex: index });
     });
 
     return entries;
@@ -61,14 +64,14 @@ export function renderChronologueTimelineArc(
     precomputedEntries?: ChronologueSceneEntry[]
 ): string {
     const sceneEntries = precomputedEntries ?? collectChronologueSceneEntries(scenes);
-    const validDates = sceneEntries.map(entry => entry.date);
+    const moments = sceneEntries.map(entryMoment);
 
-    if (validDates.length === 0) {
+    if (moments.length === 0) {
         return ''; // No valid dates to render
     }
     
     // Calculate time span
-    const timeSpan = calculateTimeSpan(validDates);
+    const timeSpanTotalMs = Math.max(...moments) - Math.min(...moments);
     
     let svg = '';
     
@@ -81,7 +84,7 @@ export function renderChronologueTimelineArc(
         const durationSegments = renderDurationTickArcs({
             sceneEntries,
             arcRadius,
-            timeSpanTotalMs: timeSpan.totalMs,
+            timeSpanTotalMs,
             scenePositions
         });
         if (durationSegments) {
@@ -110,7 +113,7 @@ function renderDurationTickArcs(params: DurationTickArcParams): string | null {
     
     const sortedEntries = sceneEntries
         .slice()
-        .sort((a, b) => a.date.getTime() - b.date.getTime());
+        .sort((a, b) => entryMoment(a) - entryMoment(b));
 
     // Parse all durations and categorize them
     interface DurationInfo {
@@ -151,6 +154,7 @@ function renderDurationTickArcs(params: DurationTickArcParams): string | null {
     // Detect overlaps (when scene.when + duration > nextScene.when)
     const overlapIndices = detectSceneOverlaps(sortedEntries.map(entry => ({
         when: entry.date,
+        moment: entryMoment(entry),
         Duration: entry.scene.Duration
     })));
 
@@ -304,7 +308,7 @@ export function renderChronologicalBackboneArc(
     const timestampToEntry = new Map<number, ChronologueSceneEntry>();
     sceneEntries.forEach(entry => {
         if (entry.scene.itemType === 'Scene') {
-            timestampToEntry.set(entry.date.getTime(), entry);
+            timestampToEntry.set(entryMoment(entry), entry);
         }
     });
     
@@ -319,20 +323,20 @@ export function renderChronologicalBackboneArc(
         
         const currScene = preparedScenes[sceneIndex];
         const previousScene = preparedScenes[sceneIndex - 1];
-        if (previousScene && compressedGaps.some(gap => previousScene.when.getTime() <= gap.startMs && currScene.when.getTime() >= gap.endMs)) return;
+        if (previousScene && compressedGaps.some(gap => previousScene.moment <= gap.startMs && currScene.moment >= gap.endMs)) return;
         const nextScene = sceneIndex < preparedScenes.length - 1 ? preparedScenes[sceneIndex + 1] : null;
         
         // Check if adjacent scenes have very close timestamps
         const TIME_TOLERANCE_MS = 60000; // 1 minute
         const hasAdjacentSameTime = nextScene && 
-            Math.abs(currScene.when.getTime() - nextScene.when.getTime()) < TIME_TOLERANCE_MS;
+            Math.abs(currScene.moment - nextScene.moment) < TIME_TOLERANCE_MS;
         
         if (hasAdjacentSameTime) {
             return;
         }
         
         // Find the scene entry for positioning
-        const sceneEntry = timestampToEntry.get(currScene.when.getTime());
+        const sceneEntry = timestampToEntry.get(currScene.moment);
         if (!sceneEntry) return;
         
         // Where this scene sits on the outer ring — same canonical key the
@@ -366,3 +370,7 @@ export function renderChronologicalBackboneArc(
     return svg;
 }
 
+
+function entryMoment(entry: ChronologueSceneEntry): number {
+    return entry.moment ?? sceneMoment({ moment: entry.scene.moment, when: entry.date }) ?? entry.date.getTime();
+}

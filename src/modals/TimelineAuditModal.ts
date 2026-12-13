@@ -17,6 +17,7 @@ import { renderWithYamlTokens } from '../utils/yamlTokenRender';
 import { buildAuditApplyPlan } from '../timelineAudit/apply';
 import { captureAcceptedSuggestions, restoreAcceptedSuggestions, type AcceptedSuggestion } from '../timelineAudit/reviewDecisions';
 import { formatUpdateWhen, writeFrontmatterUpdates } from '../timelineRepair/frontmatterWriter';
+import { getActiveFrontmatterMappings } from '../utils/frontmatter';
 import { buildSnapshotFromFiles, saveTimelineSnapshot } from '../timelineRepair/timelineSnapshot';
 import { runAuditPipeline } from '../timelineAudit/AuditPipeline';
 import { formatAuditStatusLabel, getAuditFindingReason, needsALook } from '../timelineAudit/presentation';
@@ -649,7 +650,7 @@ export class TimelineAuditModal extends Modal {
                 return;
             }
 
-            const applied = await writeFrontmatterUpdates(this.app, whenUpdates, { logTool: 'audit' });
+            const applied = await writeFrontmatterUpdates(this.app, whenUpdates, { logTool: 'audit', mappings: getActiveFrontmatterMappings(this.plugin.settings) });
             if (applied.conflicts.length > 0) {
                 new Notice(t('timelineAuditModal.notices.applyConflict', {
                     names: applied.conflicts.map(file => file.basename).join(', ')

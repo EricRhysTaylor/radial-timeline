@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TFile } from 'obsidian';
 import { createInMemoryApp } from '../../tests/helpers/inMemoryObsidian';
+import { parseWhenClock } from '../utils/date';
 import { writeFrontmatterUpdates } from './frontmatterWriter';
 
 async function frontmatter(app: ReturnType<typeof createInMemoryApp>, path: string): Promise<string> {
@@ -36,6 +37,37 @@ describe('Scene time Save', () => {
         expect(result.success).toBe(1);
         const lines = (await frontmatter(app, 'Book/14 The Villa.md')).trim().split('\n');
         expect(lines).toEqual(['Class: Scene', 'when: 2025-12-09 22:45', 'Time zone: Europe/Rome']);
+    });
+
+    it('keeps an aliased Rome clock and its seconds during a Pacific daylight-saving gap', async () => {
+        const path = 'Book/Rome.md';
+        const app = createInMemoryApp({ [path]: '---\nClass: Scene\nStoryWhen: 2026-03-08 01:30\n---\nText.' });
+        const file = app.vault.getAbstractFileByPath(path) as TFile;
+        const result = await writeFrontmatterUpdates(app as never, [{
+            file, when: parseWhenClock('2026-03-08 02:30:45')!, includeSeconds: true,
+            whenSource: 'manual', expectedWhenRaw: '2026-03-08 01:30', timeZone: 'Europe/Rome',
+        }], { logTool: 'scene-time', mappings: { StoryWhen: 'When' } });
+        expect(result.success).toBe(1);
+        expect((await frontmatter(app, path)).trim()).toBe('Class: Scene\nStoryWhen: 2026-03-08 02:30:45\nTime zone: Europe/Rome');
+    });
+
+    it('preflights the full placement before pinning any follower', async () => {
+        const first = 'Book/Follower.md';
+        const second = 'Book/Source.md';
+        const unpinned = '---\nClass: Scene\n---\nText.';
+        const newerClock = '---\nClass: Scene\nStoryWhen: 2026-03-08 01:30\nTime zone: Europe/Rome\n---\nText.';
+        const app = createInMemoryApp({ [first]: unpinned, [second]: newerClock });
+        const follower = app.vault.getAbstractFileByPath(first) as TFile;
+        const source = app.vault.getAbstractFileByPath(second) as TFile;
+        const when = parseWhenClock('2026-03-08 06:30')!;
+        const result = await writeFrontmatterUpdates(app as never, [
+            { file: follower, when, whenSource: 'manual', expectedWhenRaw: null },
+            { file: source, when, whenSource: 'manual', expectedWhenRaw: '2026-03-08 01:30',
+                expectedClock: { timeZone: 'America/Chicago', place: undefined } },
+        ], { logTool: 'chronologue', preflight: true, mappings: { StoryWhen: 'When' } });
+        expect(result.conflicts).toEqual([source]);
+        expect(await app.vault.read(follower)).toBe(unpinned);
+        expect(await app.vault.read(source)).toBe(newerClock);
     });
 
     it('preserves a structured When added after a blank date was reviewed', async () => {

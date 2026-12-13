@@ -10,6 +10,7 @@ import type { RadialTimelineSettings } from '../../types/settings';
 // TimeLineView <-> controller cycle stays inert at module init.
 import { RadialTimelineView } from '../TimeLineView';
 import { getActivePlanetaryProfile, validatePlanetaryProfile, convertFromEarth, formatElapsedTimePlanetary, formatPlanetaryDateAdaptive, formatPlanetaryPrecisionRange, planetaryMonthName } from '../../utils/planetaryTime';
+import { sceneMoment } from '../../utils/timeZones';
 import { parseWhenField, formatElapsedTime } from '../../utils/date';
 import { t } from '../../i18n';
 import {
@@ -968,16 +969,16 @@ function showElapsedTime(
         return null;
     };
 
-    const date1 = parseSceneDate(scene1);
-    const date2 = parseSceneDate(scene2);
+    const moment1 = sceneMoment({ moment: scene1.moment, when: parseSceneDate(scene1) });
+    const moment2 = sceneMoment({ moment: scene2.moment, when: parseSceneDate(scene2) });
 
-    if (!date1 || !date2 || !geometry1 || !geometry2) {
+    if (moment1 === null || moment2 === null || !geometry1 || !geometry2) {
         return;
     }
 
     const isAlienMode = svg.getAttribute('data-shift-mode') === 'alien';
     const profile = settings ? getActivePlanetaryProfile(settings) : null;
-    const elapsedMs = Math.abs(date2.getTime() - date1.getTime());
+    const elapsedMs = Math.abs(moment2 - moment1);
     const elapsedTimeText = isAlienMode && profile
         ? formatElapsedTimePlanetary(elapsedMs, profile, clickCount)
         : formatElapsedTime(elapsedMs, clickCount);
@@ -985,7 +986,7 @@ function showElapsedTime(
     // Always draw clockwise from the chronologically earlier scene to the later
     // one, so the arc covers the timeline content and never crosses the
     // start/end gap.
-    const firstSceneIsEarlier = date1.getTime() <= date2.getTime();
+    const firstSceneIsEarlier = moment1 <= moment2;
     drawComparisonArc(svg, {
         startAngle: firstSceneIsEarlier ? geometry1.startAngle : geometry2.startAngle,
         endAngle: firstSceneIsEarlier ? geometry2.startAngle : geometry1.startAngle,

@@ -88,7 +88,7 @@ function ringsKeepingFollowers(
     followers: UndatedFollower[],
     interval: PlacementInterval
 ): string[][] {
-    const keep = new Map(followers.map(follower => [follower.scene.path, follower.keepWhen?.when]));
+    const keep = new Map(followers.map(follower => [follower.scene.path, (follower.keepWhen ? parseWhenField(follower.keepWhen.storedWhen) ?? undefined : undefined)]));
     const pinned = items.map(item => (keep.has(item.path) ? { ...item, when: keep.get(item.path) } : item));
     return ringsAfterPlacement(pinned, draggedPath, interval);
 }

@@ -390,8 +390,6 @@ export function buildChronologicalPlacements(scenes: TimelineItem[]) {
         beforeAnchor: boolean;
         /** The real moment, for order. */
         time: number;
-        /** The time the ring shows, on the home clock (`when`), for a follower kept where it stands. */
-        shownAt: number;
         bookOrder: number;
         anchorOrder: number;
         manuscriptOrder: number;
@@ -404,10 +402,6 @@ export function buildChronologicalPlacements(scenes: TimelineItem[]) {
             return parsed ? sceneMoment({ when: parsed }) : null;
         }
         return sceneMoment(scene);
-    };
-    const shown = (scene: TimelineItem): number | null => {
-        const when = typeof scene.when === 'string' ? parseWhenField(scene.when) : scene.when;
-        return when instanceof Date && !Number.isNaN(when.getTime()) ? when.getTime() : null;
     };
     const orderedBooks = [...books.values()].sort((a, b) =>
         (a[0].bookIndex ?? 0) - (b[0].bookIndex ?? 0)
@@ -429,7 +423,6 @@ export function buildChronologicalPlacements(scenes: TimelineItem[]) {
                 anchor: placementAnchor,
                 beforeAnchor: when === null && !anchor && !!firstAnchor,
                 time: when ?? (placementAnchor ? dated(placementAnchor)! : Number.NEGATIVE_INFINITY),
-                shownAt: (when !== null ? shown(scene) : placementAnchor ? shown(placementAnchor) : null) ?? Number.NEGATIVE_INFINITY,
                 bookOrder,
                 anchorOrder: when !== null ? manuscriptOrder : anchorOrder,
                 manuscriptOrder

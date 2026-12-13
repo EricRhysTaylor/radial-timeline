@@ -1,5 +1,6 @@
 import type { TimelineItem } from '../types';
-import { splitWhenEra } from '../utils/date';
+import { parseWhenClock, splitWhenEra } from '../utils/date';
+import { FLOATING_ZONE, sceneMoment, utcWallClock, wallClockAsUtc, wallClockToMoment } from '../utils/timeZones';
 import { whenTextNamesDay } from '../utils/whenFormat';
 import type { TimeRange } from './compressedTimeScale';
 
@@ -14,25 +15,27 @@ export function previewSceneRanges(scenes: TimelineItem[]): { ranges: TimeRange[
     const titles = new Map<string, string>();
     let excluded = 0;
     for (const [id, scene] of unique) {
-        const date = scene.when;
+        const moment = sceneMoment(scene);
         const raw = scene.rawFrontmatter?.When;
-        if (!(date instanceof Date) || !Number.isFinite(date.getTime()) || (typeof raw !== 'string' && typeof raw !== 'number')) { excluded++; continue; }
+        if (moment === null || (typeof raw !== 'string' && typeof raw !== 'number')) { excluded++; continue; }
         const text = String(raw);
-        const start = new Date(date.getTime());
-        const end = new Date(date.getTime());
-        if (!scene.whenHasClock) {
-            start.setHours(0, 0, 0, 0);
+        let startMs = moment;
+        let endMs = moment;
+        const wall = scene.whenHasClock ? null : parseWhenClock(text);
+        if (wall) {
+            const zone = scene.readsOn?.zone ?? FLOATING_ZONE;
             const yearOnly = /^\d{1,4}$/.test(splitWhenEra(text).body);
             const monthOnly = !yearOnly && !whenTextNamesDay(text);
-            if (yearOnly) start.setMonth(0, 1);
-            else if (monthOnly) start.setDate(1);
-            end.setTime(start.getTime());
-            if (yearOnly) end.setFullYear(end.getFullYear() + 1);
-            else if (monthOnly) end.setMonth(end.getMonth() + 1);
-            else end.setDate(end.getDate() + 1);
-            end.setTime(end.getTime() - 1);
+            const start = new Date(wallClockAsUtc({ ...wall, hour: 0, minute: 0, second: 0 }));
+            if (yearOnly) start.setUTCMonth(0, 1);
+            else if (monthOnly) start.setUTCDate(1);
+            startMs = wallClockToMoment(utcWallClock(start.getTime()), zone);
+            if (yearOnly) start.setUTCFullYear(start.getUTCFullYear() + 1);
+            else if (monthOnly) start.setUTCMonth(start.getUTCMonth() + 1);
+            else start.setUTCDate(start.getUTCDate() + 1);
+            endMs = wallClockToMoment(utcWallClock(start.getTime()), zone) - 1;
         }
-        ranges.push({ id, startMs: start.getTime(), endMs: end.getTime() });
+        ranges.push({ id, startMs, endMs });
         titles.set(id, `${scene.title ?? id} · ${text}`);
     }
     return { ranges, titles, excluded };

@@ -19,9 +19,11 @@ import { Notice, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { TimelineItem } from '../../types';
 import { buildChronologueSceneSequence } from '../../utils/sceneHelpers';
-import { formatWhenForYaml, parseDuration, toRawWhenValue } from '../../utils/date';
-import { homeDateToSceneWhen, shownPlacementDate, type ZoneReading } from '../../utils/sceneClock';
-import { writeFrontmatterUpdates } from '../../timelineRepair/frontmatterWriter';
+import { parseDuration, parseWhenClock, toRawWhenValue } from '../../utils/date';
+import { homeDateToSceneWhen, TIME_ZONE_KEY, type ZoneReading } from '../../utils/sceneClock';
+import { getActiveFrontmatterMappings } from '../../utils/frontmatter';
+import { zoneProblemMessage } from '../../utils/sceneClockLabel';
+import { formatUpdateWhen, writeFrontmatterUpdates } from '../../timelineRepair/frontmatterWriter';
 import {
     ChronologuePlacementModal,
     type PlacementOption
@@ -349,15 +351,17 @@ export class ChronologueDragController {
 
         // A scene on Mars, or with a When Chronologue can't read, would get an Earth time over the When its author wrote.
         if (isUnplacedScene(draggedScene)) {
-            new Notice(t('ui.chronologueDragController.unplacedScene', { title: draggedScene.title || file.basename }), 6000); // SAFE: the filename is the author-visible identity when a note has no Title
+            new Notice(draggedScene.timeZoneProblem ? zoneProblemMessage(draggedScene.timeZoneProblem)
+                : t('ui.chronologueDragController.unplacedScene', { title: draggedScene.title || file.basename }), 6000); // SAFE: the filename is the author-visible identity when a note has no Title
             this.reset();
             return;
         }
 
-        const expectedWhenRaw = toRawWhenValue(draggedScene.rawFrontmatter?.When);
+        const reviewed = timingAtReview(draggedScene);
+        const mappings = getActiveFrontmatterMappings(this.view.plugin.settings);
         const draggedDurationMs = parseDuration(draggedScene.Duration);
         const currentWhen = draggedScene.when instanceof Date ? draggedScene.when : null; // SAFE: an undated scene simply gets no keep-the-time candidate
-        const placementOptions = this.buildOptions(resolution, sequence, sourcePath, currentWhen, draggedDurationMs, draggedScene.readsOn);
+        const placementOptions = this.buildOptions(resolution, sequence, sourcePath, currentWhen, draggedDurationMs, draggedScene.readsOn, draggedScene.moment);
         if (placementOptions.length === 0) {
             new Notice(t('ui.chronologueDragController.noRoom'), 6000);
             this.reset();
@@ -365,6 +369,7 @@ export class ChronologueDragController {
         }
 
         const followers = findUndatedFollowers(sequence, sourcePath);
+        const followerUpdates = this.prepareFollowerUpdates(followers.filter(follower => !follower.unplaced));
 
         this.committing = true;
         const modal = new ChronologuePlacementModal(this.view.plugin.app, placementOptions, {
@@ -376,7 +381,7 @@ export class ChronologueDragController {
                 unplaced: follower.unplaced,
                 movesWhenKept: follower.movesWhenKept,
                 // Shown on the follower's own clock in a book with no home (Eric, 2026-12-11: "local only").
-                keepWhen: follower.keepWhen ? formatWhenForYaml(shownPlacementDate(follower.keepWhen.when, follower.scene.readsOn)) : null
+                keepWhen: follower.keepWhen?.shownWhen ?? null
             })),
             accent: this.modalAccent ?? this.accentColor, // SAFE: publish-stage colour is the documented accent when a scene has no subplot colour
             sceneClock: draggedScene.readsOn,
@@ -390,41 +395,34 @@ export class ChronologueDragController {
         }
 
         try {
-            if (placement.keepFollowers) {
-                modal.updateProgress(t('ui.chronologueDragController.datingFollowers'));
-                // An unplaced scene keeps the When its author wrote; it moves with this one, as the window says.
-                const keepError = await this.keepFollowersInPlace(followers.filter(follower => !follower.unplaced));
-                if (keepError) {
-                    await modal.finishWithDismiss(
-                        t('ui.chronologueDragController.notMoved', { error: keepError, title: draggedScene.title || file.basename }), // SAFE: filename identity, same rule as the modal title
-                        true
-                    );
-                    return;
-                }
-            }
-
-            // writeFrontmatterUpdates catches per-file errors and reports them in
-            // its result — it does not throw. Reporting success without reading
-            // that result would tell the author the scene moved when When is
-            // unchanged, and the timeline refresh below would silently disagree.
-            // The ring places scenes on the home clock; a scene away from home writes the same moment on its own clock.
-            const sceneWhen = homeDateToSceneWhen(placement.when, draggedScene.readsOn);
-            const writeResult = await writeFrontmatterUpdates(
-                this.view.plugin.app,
-                [{ file, when: sceneWhen, whenSource: 'manual', expectedWhenRaw }],
-                { logTool: 'chronologue' }
-            );
-            if (writeResult.conflicts.length > 0) {
-                await modal.finishWithDismiss(t('ui.chronologueDragController.whenChangedDuringReview', { title: file.basename }), true);
+            if (placement.keepFollowers && typeof followerUpdates === 'string') {
+                await modal.finishWithDismiss(followerUpdates, true);
                 return;
             }
-            if (writeResult.success === 0) {
+            const pinned = placement.keepFollowers && Array.isArray(followerUpdates) ? followerUpdates : [];
+            if (pinned.length) modal.updateProgress(t('ui.chronologueDragController.datingFollowers'));
+
+            const candidate = placement.moment === undefined ? homeDateToSceneWhen(placement.when, draggedScene.readsOn)
+                : parseWhenClock(placement.storedWhen);
+            if (!candidate) throw new Error(t('ui.validatePlacement.cannotStore'));
+            const update: FrontmatterUpdate = { file, when: candidate, whenSource: 'manual', ...reviewed };
+            const writeResult = await writeFrontmatterUpdates(
+                this.view.plugin.app,
+                [...pinned, update],
+                { logTool: 'chronologue', mappings, preflight: true }
+            );
+            if (writeResult.success > 0 && writeResult.success < pinned.length + 1) this.options.onRefresh();
+            if (writeResult.conflicts.length > 0) {
+                await modal.finishWithDismiss(t('ui.chronologueDragController.whenChangedDuringReview', { title: writeResult.conflicts[0].basename }), true);
+                return;
+            }
+            if (writeResult.success !== pinned.length + 1) {
                 const detail = writeResult.errors[0]?.error ?? t('ui.chronologueDragController.noteNotUpdatedDetail'); // SAFE: a zero-success write with no recorded error still needs author-facing wording
                 console.error('Chronologue placement write failed:', writeResult.errors);
                 await modal.finishWithDismiss(t('ui.chronologueDragController.writeWhenFailed', { detail }), true);
                 return;
             }
-            new Notice(`${draggedScene.title || file.basename} → ${sceneWhen === placement.when ? placement.storedWhen : formatWhenForYaml(sceneWhen)}`, 2000); // SAFE: filename identity again, same rule as the modal title
+            new Notice(`${draggedScene.title || file.basename} → ${formatUpdateWhen(update)}`, 2000); // SAFE: filename identity again, same rule as the modal title
             modal.updateProgress(t('ui.chronologueDragController.refreshing'));
             // Let Obsidian's metadata cache catch up before the re-render reads it.
             await sleep(100);
@@ -442,40 +440,18 @@ export class ChronologueDragController {
         }
     }
 
-    /**
-     * Pin each undated follower at the time it is shown at now, so the dragged
-     * scene moves alone. Runs before the dragged scene is written: a failure
-     * here leaves it unmoved rather than half the gesture applied. A follower
-     * dated before the failure stands exactly where it already stood.
-     *
-     * @returns An author-facing error, or null when every follower was dated.
-     */
-    private async keepFollowersInPlace(followers: UndatedFollower[]): Promise<string | null> {
+    /** Capture each follower's reviewed date and clock before opening the placement dialog. */
+    private prepareFollowerUpdates(followers: UndatedFollower[]): FrontmatterUpdate[] | string {
         const updates: FrontmatterUpdate[] = [];
         for (const follower of followers) {
             const file = this.view.plugin.app.vault.getAbstractFileByPath(follower.scene.path ?? '');
-            if (!(file instanceof TFile) || !follower.keepWhen) {
+            const when = follower.keepWhen ? parseWhenClock(follower.keepWhen.storedWhen) : null;
+            if (!(file instanceof TFile) || !when) {
                 return t('ui.chronologueDragController.keepFailed', { title: describeScene(follower.scene) });
             }
-            // Shown on the home clock; a follower read on another clock keeps the same moment on its own.
-            updates.push({
-                file,
-                when: homeDateToSceneWhen(follower.keepWhen.when, follower.scene.readsOn),
-                whenSource: 'manual',
-                expectedWhenRaw: toRawWhenValue(follower.scene.rawFrontmatter?.When),
-            });
+            updates.push({ file, when, whenSource: 'manual', ...timingAtReview(follower.scene) });
         }
-
-        const result = await writeFrontmatterUpdates(this.view.plugin.app, updates, { logTool: 'chronologue' });
-        if (result.conflicts.length > 0) {
-            return t('ui.chronologueDragController.whenChangedDuringReview', { title: result.conflicts[0].basename });
-        }
-        if (result.failed === 0) return null;
-        console.error('Chronologue placement: dating undated followers failed:', result.errors);
-        const first = result.errors[0];
-        return first
-            ? t('ui.chronologueDragController.writeFollowerFailed', { file: first.file.basename, error: first.error })
-            : t('ui.chronologueDragController.writeFollowersFailed');
+        return updates;
     }
 
     /**
@@ -489,7 +465,8 @@ export class ChronologueDragController {
         sourcePath: string,
         currentWhen: Date | null,
         draggedDurationMs: number | null,
-        sceneClock: ZoneReading | undefined
+        sceneClock: ZoneReading | undefined,
+        currentMoment?: number,
     ): PlacementOption[] {
         const toOption = (
             id: PlacementOption['id'],
@@ -501,7 +478,7 @@ export class ChronologueDragController {
                 id,
                 label,
                 interval: candidate.interval,
-                candidates: generateCandidates(candidate.interval, currentWhen, draggedDurationMs, sceneClock)
+                candidates: generateCandidates(candidate.interval, currentWhen, draggedDurationMs, sceneClock, currentMoment)
             };
         };
 
@@ -553,4 +530,13 @@ export class ChronologueDragController {
 /** The author-visible name of a scene: its Title, else its filename. */
 function describeScene(scene: TimelineItem): string {
     return scene.title || fileStem(scene.path ?? ''); // SAFE: the filename is the author-visible identity when a note has no Title
+}
+
+
+function timingAtReview(scene: TimelineItem): Pick<FrontmatterUpdate, 'expectedWhenRaw' | 'expectedClock'> {
+    const fm = scene.rawFrontmatter;
+    return {
+        expectedWhenRaw: toRawWhenValue(fm?.When),
+        expectedClock: structuredClone({ timeZone: fm?.[TIME_ZONE_KEY], place: fm?.Place }),
+    };
 }

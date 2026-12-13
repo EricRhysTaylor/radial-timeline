@@ -9,6 +9,7 @@
 import type { TFile } from 'obsidian';
 import type { TimelineItem } from '../types';
 import { getFormattingLocale, t, tCount } from '../i18n';
+import type { WallClock } from '../utils/timeZones';
 import { whenTextHasClock } from '../utils/whenFormat';
 
 // ============================================================================
@@ -302,7 +303,9 @@ export interface SessionDiffModel {
  */
 export interface FrontmatterUpdate {
     file: TFile;
-    when: Date;
+    when: Date | WallClock;
+    /** Retain an explicitly supplied second field. */
+    includeSeconds?: boolean;
     /** Preserve day-only evidence instead of writing the parser's default clock time. */
     dateOnly?: boolean;
     /** Provenance for the When change log — never written to frontmatter. */
@@ -313,6 +316,8 @@ export interface FrontmatterUpdate {
      * anything else. Omitted by a caller that writes the moment the author acts.
      */
     expectedWhenRaw?: string | null;
+    /** The Time zone and Place values used to calculate the proposed When. */
+    expectedClock?: { timeZone: unknown; place: unknown };
     /**
      * The scene's Time zone to write with its When (the Scene time popover's
      * Save): a standard zone name, or '' to leave the property empty. Omitted, the

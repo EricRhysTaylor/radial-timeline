@@ -13,7 +13,10 @@
 import { validatePlacement } from './validatePlacement';
 import type { PlacementCandidate, PlacementInterval } from './types';
 import { t } from '../../i18n';
-import { placementDateFromShown, shownPlacementDate, type ZoneReading } from '../../utils/sceneClock';
+import { placementDateFromShown, shownPlacementDate, showsHomeClock, type ZoneReading } from '../../utils/sceneClock';
+
+import { dateClock } from '../../utils/date';
+import { FLOATING_ZONE, momentToWallClock, utcWallClock, wallClockAsUtc, wallClockToMoment } from '../../utils/timeZones';
 
 /**
  * Build the candidate list for a drop interval.
@@ -27,10 +30,12 @@ export function generateCandidates(
     interval: PlacementInterval,
     currentWhen: Date | null,
     draggedDurationMs: number | null,
-    sceneClock?: ZoneReading
+    sceneClock?: ZoneReading,
+    currentMoment?: number,
 ): PlacementCandidate[] {
     const proposals = [
-        ...keepTimeAdvanceDay(interval, currentWhen, sceneClock),
+        ...(interval.usesMoments ? keepMomentClock(interval, currentWhen, sceneClock, currentMoment)
+            : keepTimeAdvanceDay(interval, currentWhen, sceneClock)),
         midpoint(interval)
     ];
 
@@ -38,7 +43,7 @@ export function generateCandidates(
     const seenStored = new Set<string>();
 
     for (const proposal of proposals) {
-        const verdict = validatePlacement(proposal.when, interval, draggedDurationMs);
+        const verdict = validatePlacement(proposal.when, interval, draggedDurationMs, sceneClock);
         if (verdict.kind !== 'ok') continue;
         if (seenStored.has(verdict.storedWhen)) continue;
         seenStored.add(verdict.storedWhen);
@@ -46,6 +51,7 @@ export function generateCandidates(
             id: proposal.id,
             label: proposal.label,
             when: verdict.when,
+            ...(verdict.moment !== undefined ? { moment: verdict.moment } : {}),
             storedWhen: verdict.storedWhen,
             overlapWarning: verdict.overlapWarning
         });
@@ -57,7 +63,7 @@ export function generateCandidates(
 interface CandidateProposal {
     id: string;
     label: string;
-    when: Date;
+    when: Date | number;
 }
 
 /**
@@ -101,11 +107,29 @@ function describeKeepTime(lowerBound: Date, attempt: Date): string {
     return sameDay ? t('ui.generateCandidates.sameTimeSameDay') : t('ui.generateCandidates.sameTimeNextDay');
 }
 
+function keepMomentClock(
+    interval: PlacementInterval, currentWhen: Date | null, clock?: ZoneReading, currentMoment?: number,
+): CandidateProposal[] {
+    if (!currentWhen) return [];
+    const zone = (showsHomeClock(clock) ? clock?.home : clock?.zone) ?? FLOATING_ZONE;
+    const current = currentMoment === undefined ? dateClock(currentWhen) : momentToWallClock(currentMoment, zone);
+    const lower = momentToWallClock(interval.lowerMs, zone);
+    const localDay = wallClockAsUtc({ ...lower, hour: current.hour, minute: current.minute, second: 0 });
+    for (let day = 0; day <= 1; day++) {
+        const when = wallClockToMoment(utcWallClock(localDay + day * 86400000), zone);
+        if (when > interval.lowerMs && when < interval.upperMs) {
+            return [{ id: 'keep-time', label: t(day === 0 ? 'ui.generateCandidates.sameTimeSameDay' : 'ui.generateCandidates.sameTimeNextDay'), when }];
+        }
+    }
+    return [];
+}
+
 /** The centre of the interval — always available when there is any room at all. */
 function midpoint(interval: PlacementInterval): CandidateProposal {
+    const moment = Math.floor((interval.lowerMs + interval.upperMs) / 2);
     return {
         id: 'midpoint',
         label: t('ui.generateCandidates.midway'),
-        when: new Date(Math.floor((interval.lowerMs + interval.upperMs) / 2))
+        when: interval.usesMoments ? moment : new Date(moment)
     };
 }

@@ -18,20 +18,21 @@ import type RadialTimelinePlugin from '../main';
 import type { TimelineItem } from '../types';
 import { t } from '../i18n';
 import { getBookIdForPath } from '../utils/books';
-import { clockDate, formatStoryDate, formatWhenDate, formatWhenForYaml, parseWhenClock, toRawWhenValue } from '../utils/date';
+import { clockDate, formatStoryDate, formatWhenClock, parseWhenClock, toRawWhenValue } from '../utils/date';
 import { whenTextHasClock } from '../utils/whenFormat';
 import {
     chooseSceneZone, isZoneProblem, placeLinkTargets, TIME_ZONE_KEY, type PlaceZoneNote, type ZoneProblem, type ZoneSource,
 } from '../utils/sceneClock';
 import { zoneCity, zoneProblemMessage } from '../utils/sceneClockLabel';
 import {
-    FLOATING_ZONE, momentToWallClock, parseTimeZoneName, sameZone, wallClockToMoment, zoneName,
+    FLOATING_ZONE, momentToWallClock, parseTimeZoneName, sameZone, wallClockAsUtc, wallClockToMoment, zoneName,
     type StoryZone, type WallClock,
 } from '../utils/timeZones';
 import { placeNotePlaces, searchZonePlaces, zoneSummary, type ZonePlace } from '../utils/zonePlaces';
 import { globeOutlinePath, MAP_HEIGHT, MAP_WIDTH, nightPath, projectPoint, worldLandPath, zoneCoordinates } from '../utils/worldMap';
-import { writeFrontmatterUpdates } from '../timelineRepair/frontmatterWriter';
+import { formatUpdateWhen, writeFrontmatterUpdates } from '../timelineRepair/frontmatterWriter';
 import { setAccessibleLabel } from '../utils/domTooltip';
+import type { FrontmatterUpdate } from '../timelineRepair/types';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 
 /** A place the book uses, for a pin on the map. */
@@ -146,9 +147,12 @@ export class SceneWhenModal extends Modal {
     private zoneSource: ZoneSource | 'picked' = 'none';
     private zonePlaceName: string | undefined;
     private originalWhen: string | null = null;
+    private originalClock: FrontmatterUpdate['expectedClock'];
+    private mappings: Record<string, string> | undefined;
     private ownTimeZone: string | null = null;
     /** A Time zone this scene can't be read on (its own, or its Place note's): said in the window, never replaced quietly. */
     private zoneProblem: ZoneProblem | null = null;
+    private fallbackProblem: ZoneProblem | null = null;
     /** Where holds text that is neither a picked place nor a zone name: Save waits for a pick. */
     private whereUnresolved = false;
 
@@ -193,11 +197,12 @@ export class SceneWhenModal extends Modal {
         const items = await this.plugin.getSceneData(book ? { sourcePath: book.sourceFolder } : undefined);
         this.scenes = items.filter(item => item.itemType === 'Scene');
 
-        const mappings = getActiveFrontmatterMappings(settings);
+        const mappings = this.mappings = getActiveFrontmatterMappings(settings);
         const raw = this.app.metadataCache.getFileCache(this.file)?.frontmatter;
         const fm = raw ? normalizeFrontmatterKeys(raw, mappings) : {};
         this.originalWhen = toRawWhenValue(fm.When);
         const own = fm[TIME_ZONE_KEY];
+        this.originalClock = { timeZone: own, place: fm.Place };
         this.ownTimeZone = typeof own === 'string' && own.trim() ? own.trim() : null;
 
         // Place notes this book's scenes name, for search and for the names on the map.
@@ -227,6 +232,7 @@ export class SceneWhenModal extends Modal {
             return note ? [note] : [];
         });
         const fallback = chooseSceneZone({ sceneZone: null, places: ownPlaces, homeTimeZone: this.homeText });
+        this.fallbackProblem = isZoneProblem(fallback) ? fallback : null;
         this.fallback = isZoneProblem(fallback) ? { zone: this.home, source: this.homeText ? 'home' : 'none' } : fallback;
         const current = chooseSceneZone({ sceneZone: this.ownTimeZone, places: ownPlaces, homeTimeZone: this.homeText });
         if (isZoneProblem(current)) {
@@ -247,11 +253,10 @@ export class SceneWhenModal extends Modal {
         const form = contentEl.createDiv({ cls: 'ert-scene-when__form' });
 
         const wall = this.originalWhen ? parseWhenClock(this.originalWhen) : null;
-        const local = wall ? clockDate(wall) : null;
         const row = form.createDiv({ cls: 'ert-scene-when__row' });
         const dateLabel = row.createEl('label', { cls: 'ert-scene-when__field ert-scene-when__field--date', text: t('ui.sceneWhen.date') });
         this.dateInput = dateLabel.createEl('input', { type: 'text', cls: 'ert-input', attr: { placeholder: 'YYYY-MM-DD' } });
-        this.dateInput.value = local ? formatWhenDate(local) : '';
+        this.dateInput.value = wall ? formatWhenClock(wall, 'day') : '';
         const timeLabel = row.createEl('label', { cls: 'ert-scene-when__field ert-scene-when__field--time', text: t('ui.sceneWhen.time') });
         this.timeInput = timeLabel.createEl('input', { type: 'text', cls: 'ert-input', attr: { placeholder: t('ui.sceneWhen.timePlaceholder') } });
         this.timeInput.value = wall && this.originalWhen && whenTextHasClock(this.originalWhen) ? timeFieldText(wall) : '';
@@ -357,11 +362,14 @@ export class SceneWhenModal extends Modal {
         const moment = wallClockToMoment(fields.wall, this.zone);
 
         this.zoneLineEl.empty();
-        if (this.zoneProblem && !this.whereInput.value.trim()) {
-            const hint = this.zoneProblem.problem === 'other-world'
+        const unresolvedClock = !this.whereInput.value.trim() ? this.fallbackProblem : null;
+        if (unresolvedClock) this.saveButton.setDisabled(true);
+        const problem = unresolvedClock ?? this.zoneProblem;
+        if (problem && !this.whereInput.value.trim()) {
+            const hint = problem.problem === 'other-world'
                 ? t('ui.sceneWhen.otherWorldHint')
-                : this.zoneProblem.source === 'place' ? t('ui.sceneWhen.zoneProblemPlaceHint') : t('ui.sceneWhen.zoneProblemHint');
-            this.zoneLineEl.createDiv({ cls: 'ert-scene-when__zone-problem', text: `${zoneProblemMessage(this.zoneProblem)} ${hint}` });
+                : problem.source === 'place' ? t('ui.sceneWhen.zoneProblemPlaceHint') : t('ui.sceneWhen.zoneProblemHint');
+            this.zoneLineEl.createDiv({ cls: 'ert-scene-when__zone-problem', text: `${zoneProblemMessage(problem)} ${hint}` });
         }
         if (this.zone.kind === 'floating') {
             this.zoneLineEl.appendText(t('ui.sceneWhen.floating'));
@@ -389,8 +397,8 @@ export class SceneWhenModal extends Modal {
         this.mapEl.createDiv({ cls: 'ert-scene-when__map-title', text: t('ui.sceneWhen.mapTitle') });
         const clocks = places.map(place => {
             const wall = momentToWallClock(moment, place.zone);
-            const date = clockDate(wall);
-            const clock = date ? `${date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} ${date.toLocaleDateString([], { weekday: 'short' })}` : '';
+            const date = new Date(wallClockAsUtc(wall));
+            const clock = `${date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })} ${date.toLocaleDateString([], { weekday: 'short', timeZone: 'UTC' })}`;
             return { place, clock, point: zoneCoordinates(place.zone) };
         });
         const svg = this.mapEl.createSvg('svg', {
@@ -422,9 +430,7 @@ export class SceneWhenModal extends Modal {
 
     private async save(): Promise<void> {
         const fields = this.readFields();
-        if ('error' in fields || this.whereUnresolved) return;
-        const when = clockDate(fields.wall);
-        if (!when) return;
+        if ('error' in fields || this.whereUnresolved || (!this.whereInput.value.trim() && this.fallbackProblem)) return;
         const timeZone = timeZoneToSave({
             whereEmpty: !this.whereInput.value.trim(),
             ownTimeZone: this.ownTimeZone,
@@ -432,14 +438,17 @@ export class SceneWhenModal extends Modal {
             fallbackZone: this.fallback.zone,
         });
         this.saveButton.setDisabled(true);
-        const result = await writeFrontmatterUpdates(this.app, [{
+        const update: FrontmatterUpdate = {
             file: this.file,
-            when,
+            when: fields.wall,
+            includeSeconds: /[:.]\d{2}[:.]\d{2}/.test(this.timeInput.value),
             dateOnly: !fields.hasTime,
             whenSource: 'manual',
             expectedWhenRaw: this.originalWhen,
+            expectedClock: this.originalClock,
             ...(timeZone !== undefined ? { timeZone } : {}),
-        }], { logTool: 'scene-time' });
+        };
+        const result = await writeFrontmatterUpdates(this.app, [update], { logTool: 'scene-time', mappings: this.mappings });
         if (result.conflicts.length > 0) {
             new Notice(t('ui.sceneWhen.changedSinceOpened'));
             this.saveButton.setDisabled(false);
@@ -450,7 +459,7 @@ export class SceneWhenModal extends Modal {
             this.saveButton.setDisabled(false);
             return;
         }
-        new Notice(`${this.file.basename} → ${fields.hasTime ? formatWhenForYaml(when) : formatWhenDate(when)}${timeZone ? ` · ${timeZone}` : ''}`, 2500);
+        new Notice(`${this.file.basename} → ${formatUpdateWhen(update)}${timeZone ? ` · ${timeZone}` : ''}`, 2500);
         this.close();
     }
 }

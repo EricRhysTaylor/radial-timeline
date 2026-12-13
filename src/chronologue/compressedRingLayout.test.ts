@@ -1,3 +1,4 @@
+import { sceneMoment } from '../utils/timeZones';
 import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../types';
 import { compressedRingLayout } from './compressedRingLayout';
@@ -29,8 +30,8 @@ describe('compressed interactive ring geometry', () => {
         const p = items.map((_, i) => layout.positions.get(i)!);
         expect(p[0].angularSize).toBeGreaterThan(p[1].angularSize * 5);
         expect(p[1].angularSize).toBeLessThan(p[2].angularSize);
-        expect(layout.angleAt(items[1].when!.getTime())).toBeCloseTo(p[1].startAngle, 5);
-        expect(layout.angleAt(items[2].when!.getTime())).toBeCloseTo(p[2].startAngle, 5);
+        expect(layout.angleAt(sceneMoment(items[1])!)).toBeCloseTo(p[1].startAngle, 5);
+        expect(layout.angleAt(sceneMoment(items[2])!)).toBeCloseTo(p[2].startAngle, 5);
         p.forEach(position => expect(position.angularSize).toBeGreaterThan(0));
     });
     it('retains all scenes, including equal dates and undated scenes', () => {

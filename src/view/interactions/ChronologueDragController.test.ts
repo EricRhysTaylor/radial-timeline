@@ -18,7 +18,8 @@ vi.mock('../../modals/ChronologuePlacementModal', () => ({
         finishWithDismiss(): Promise<void> { return Promise.resolve(); }
     },
 }));
-vi.mock('../../timelineRepair/frontmatterWriter', () => ({
+vi.mock('../../timelineRepair/frontmatterWriter', async importOriginal => ({
+    ...await importOriginal<typeof import('../../timelineRepair/frontmatterWriter')>(),
     writeFrontmatterUpdates: pending.writes,
 }));
 vi.mock('../../utils/sleep', () => ({ sleep: () => Promise.resolve() }));
@@ -50,7 +51,7 @@ function harness(): DragHarness {
     const controller = Object.assign(Object.create(ChronologueDragController.prototype), {
         view: {
             sceneData,
-            plugin: { app: { vault: { getAbstractFileByPath: (path: string) => new TFile(path) } } },
+            plugin: { settings: {}, app: { vault: { getAbstractFileByPath: (path: string) => new TFile(path) } } },
         },
         options: { onRefresh: vi.fn() },
         overlays: { clear: vi.fn(), showTick: vi.fn(), showArc: vi.fn() },
@@ -117,7 +118,7 @@ describe('Chronologue placement owns the pointer while confirmation is open', ()
         });
         await place;
         expect(pending.writes).toHaveBeenCalledTimes(1);
-        expect(pending.writes.mock.calls[0][1]).toMatchObject([{ expectedWhenRaw: null }]);
+        expect(pending.writes.mock.calls[0][1]).toMatchObject([{ expectedWhenRaw: null }, { expectedWhenRaw: '2026-01-01 09:00' }]);
     });
 
     it('keeps the drop target while the pointer moves into the dialog', async () => {
@@ -143,7 +144,7 @@ describe('a Chronologue timeline in a popout window follows each press there', (
     function press() {
         popout = new EventTarget();
         const drag = harness() as DragHarness & { dragging: boolean; startDrag(evt: Event, group: SVGGElement): void };
-        const view = (drag as unknown as { view: { chronologueState: object; plugin: { app: object } } }).view;
+        const view = (drag as unknown as { view: { chronologueState: object; plugin: { settings: {}, app: object } } }).view;
         view.chronologueState = { shift: false, alien: false };
         Object.assign(view.plugin.app, { metadataCache: { getFileCache: () => null } });
         Object.assign(drag, { dragging: false, sourceGroup: null, sourcePath: null, currentTarget: null });

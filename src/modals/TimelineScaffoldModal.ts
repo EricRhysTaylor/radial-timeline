@@ -47,6 +47,7 @@ import {
 } from '../timelineRepair/sessionDiff';
 import { readWhenHistory, readWhenChangeLog } from '../timelineRepair/whenChangeLog';
 import { prepareUpdates, writeFrontmatterUpdates, formatUpdateWhen } from '../timelineRepair/frontmatterWriter';
+import { getActiveFrontmatterMappings } from '../utils/frontmatter';
 import {
     buildSnapshotFromFiles,
     saveTimelineSnapshot,
@@ -660,7 +661,7 @@ export class TimelineScaffoldModal extends Modal {
             return;
         }
 
-        const result = await writeFrontmatterUpdates(this.app, updates);
+        const result = await writeFrontmatterUpdates(this.app, updates, { mappings: getActiveFrontmatterMappings(this.plugin.settings) });
         if (result.conflicts.length > 0) {
             new Notice(t('timelineScaffoldModal.apply.conflictNotice', {
                 names: result.conflicts.map(file => file.basename).join(', ')

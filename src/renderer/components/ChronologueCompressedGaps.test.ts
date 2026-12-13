@@ -1,3 +1,4 @@
+import { sceneMoment } from '../../utils/timeZones';
 import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../../types';
 import { renderChronologicalBackboneArc } from './ChronologueTimeline';
@@ -11,7 +12,7 @@ const positions = new Map(scenes.map((item, i) => [item.path!, { startAngle: i, 
 describe('compressed gap markers', () => {
     it('uses one infinity symbol for a compressed gap already detected by the ordinary threshold', () => {
         const markup = renderChronologicalBackboneArc(scenes, 700, 760, 3, positions, undefined, 86400000,
-            [{ startMs: scenes[0].when!.getTime(), endMs: scenes[1].when!.getTime(), angle: 0.5 }]);
+            [{ startMs: sceneMoment(scenes[0])!, endMs: sceneMoment(scenes[1])!, angle: 0.5 }]);
         expect(markup.match(/rt-discontinuity-marker/g)).toHaveLength(2);
         expect(markup.match(/rt-compressed-gap-marker/g)).toHaveLength(1);
         expect(markup).not.toContain('stroke-dasharray');
@@ -20,7 +21,7 @@ describe('compressed gap markers', () => {
     });
     it('centers the compressed marker in the scene after the gap, like Shift', () => {
         const markup = renderChronologicalBackboneArc(scenes, 700, 760, 3, positions, undefined, 86400000,
-            [{ startMs: scenes[0].when!.getTime(), endMs: scenes[1].when!.getTime(), angle: 0.5, scenePath: 'b.md' }]);
+            [{ startMs: sceneMoment(scenes[0])!, endMs: sceneMoment(scenes[1])!, angle: 0.5, scenePath: 'b.md' }]);
         const tag = markup.match(/<text[^>]*rt-compressed-gap-marker[^>]*>/)?.[0] ?? '';
         const x = Number(tag.match(/x="([^"]+)"/)?.[1]);
         const y = Number(tag.match(/y="([^"]+)"/)?.[1]);
@@ -29,7 +30,7 @@ describe('compressed gap markers', () => {
     });
     it('marks compressed gaps even when only two scenes have dates', () => {
         const markup = renderChronologicalBackboneArc(scenes.slice(0, 2), 700, 760, 3, positions, undefined, undefined,
-            [{ startMs: scenes[0].when!.getTime(), endMs: scenes[1].when!.getTime(), angle: 0.5 }]);
+            [{ startMs: sceneMoment(scenes[0])!, endMs: sceneMoment(scenes[1])!, angle: 0.5 }]);
         expect(markup.match(/rt-compressed-gap-marker/g)).toHaveLength(1);
         expect(markup).toContain('∞');
     });

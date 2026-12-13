@@ -253,6 +253,18 @@ export class SceneAnalysisProcessingModal extends Modal {
         }
         // Clean up animation interval
         this.stopSceneAnimation();
+        this.dropUnusedResume();
+    }
+
+    /**
+     * Resume applies to the run this window starts, which clears the flag as it
+     * begins. Closed without a run, the flag must not turn a later run into a
+     * resumed one.
+     */
+    private dropUnusedResume(): void {
+        if (!this.plugin.settings._isResuming) return;
+        this.plugin.settings._isResuming = false;
+        void this.plugin.saveSettings();
     }
 
     /**

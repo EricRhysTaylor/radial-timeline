@@ -2177,15 +2177,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             },
         },
         maintenance: {
-            yamlTest: {
-                starting: '{{file}} で YAML 更新テストを開始中...',
-                errorTfile: 'エラー：{{file}} の TFile を取得できませんでした',
-                errorMissingFm: 'エラー：ダミーファイル {{file}} にフロントマターがありません。',
-                errorParse: 'エラー：ダミー API 応答データの解析に失敗しました。',
-                success: '{{file}} の YAML を正常に更新しました。ファイル形式を確認してください。',
-                failed: '{{file}} の YAML 更新に失敗しました。エラーはコンソールを確認してください。',
-                errorGeneric: 'YAML 更新テスト中のエラー。コンソールを確認してください。',
-            },
             purge: {
                 badgeWarning: '警告',
                 title: 'ビートのパージを確認',
@@ -2199,7 +2190,6 @@ export const ja: DeepPartial<TranslationKeys> = {
                 confirmSubplot: 'サブプロット「{{name}}」の {{scenes}}からビートをパージしますか？',
                 detailFields: '`previousSceneAnalysis`、`currentSceneAnalysis`、`nextSceneAnalysis` フィールド',
                 detailPulseUpdate: '`Pulse Update` タイムスタンプ',
-                detailPulseLastUpdated: '`Pulse Last Updated` タイムスタンプ',
                 noticeStart: 'すべてのシーンからビートをパージ中...',
                 noticeStartSubplot: '「{{name}}」からビートをパージ中...',
                 resultManuscript: '{{scenes}}のうち {{purged}} からビートをパージしました。',
@@ -2207,7 +2197,6 @@ export const ja: DeepPartial<TranslationKeys> = {
                 archived: '削除されたフィールドをアーカイブしました：{{path}}',
                 errorGeneric: 'ビートのパージエラー。詳細はコンソールを確認してください。',
             },
-            saveError: '{{file}} への更新の保存エラー',
         },
         synopsis: {
             notices: {

@@ -11,7 +11,7 @@ import {
     calculateSceneCount,
     getAllSceneData,
     getSubplotNamesFromFM,
-    hasBeenProcessedForBeats,
+    wasPulseUpdatedToday,
     hasProcessableContent,
     getPulseUpdateFlag
 } from './sceneAnalysis/data';
@@ -24,7 +24,6 @@ import { t } from './i18n';
 
 export { calculateSceneCount, calculateFlaggedCount, getDistinctSubplotNames } from './sceneAnalysis/data';
 export {
-    testYamlUpdateFormatting,
     purgeBeatsByManuscriptOrder,
     purgeBeatsBySubplotName
 } from './sceneAnalysis/Maintenance';
@@ -71,8 +70,8 @@ export async function processEntireSubplotWithModal(
             
             if (isResuming) {
                 // Resume: only count scenes NOT processed today
-                const unprocessedToday = validScenes.filter(scene => 
-                    !hasBeenProcessedForBeats(scene.frontmatter, { todayOnly: true })
+                const unprocessedToday = validScenes.filter(scene =>
+                    !wasPulseUpdatedToday(plugin.settings, scene.file.path)
                 );
                 return unprocessedToday.length;
             } else {
@@ -100,7 +99,7 @@ export async function processEntireSubplotWithModal(
         plugin,
         getSceneCount,
         async () => {
-            await processEntireSubplotWithModalInternal(plugin, vault, subplotName, modal);
+            await processEntireSubplotWithModalInternal(plugin, vault, subplotName, modal, isResuming);
         },
         undefined, // no resumeCommandId for subplot processing
         subplotName, // pass subplot name for resume functionality
@@ -108,7 +107,7 @@ export async function processEntireSubplotWithModal(
     );
 
     // Scope is already chosen, so skip the confirmation step.
-    modal.openAndRun(() => processEntireSubplotWithModalInternal(plugin, vault, subplotName, modal));
+    modal.openAndRun(() => processEntireSubplotWithModalInternal(plugin, vault, subplotName, modal, isResuming));
 }
 
 // Internal processing function for entire subplot that works with the modal

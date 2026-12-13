@@ -2161,15 +2161,6 @@ export const es: DeepPartial<TranslationKeys> = {
             }
         },
         "maintenance": {
-            "yamlTest": {
-                "starting": "Inicio YAML Test de actualización en {{file}}...",
-                "errorTfile": "Error: no se pudo obtener tfile para {{file}}",
-                "errorMissingFm": "Error: Falta el archivo ficticio {{file}} Falta.",
-                "errorParse": "Error: no se pudo analizar los datos de respuesta ficticios de API.",
-                "success": "Actualizado con éxito YAML en {{file}}. Por favor, compruebe el formato del archivo.",
-                "failed": "No se pudo actualizar YAML en {{file}}. Compruebe la consola de errores.",
-                "errorGeneric": "Error durante la prueba de actualización de YAML. Comprobar consola."
-            },
             "purge": {
                 "badgeWarning": "Advertencia",
                 "title": "Confirmar beats de purga",
@@ -2183,15 +2174,13 @@ export const es: DeepPartial<TranslationKeys> = {
                 "confirmSubplot": "Purgar beats de {{scenes}} en la subtrama \"{{name}}\"?",
                 "detailFields": "`previousSceneAnalysis`, `currentSceneAnalysis`, `nextSceneAnalysis` Campos",
                 "detailPulseUpdate": "`Pulse Update` Marca de tiempo",
-                "detailPulseLastUpdated": "`Pulse Last Updated` Marcas de tiempo",
                 "noticeStart": "Purgando beats de todas las escenas...",
                 "noticeStartSubplot": "Purga beats de \"{{name}}\"...",
                 "resultManuscript": "beats purgados de {{purged}} de {{scenes}}.",
                 "resultSubplot": "Beats purgados de {{purged}} de {{scenes}} en la subtrama \"{{name}}\".",
                 "archived": "Campos eliminados archivados: {{path}}",
                 "errorGeneric": "Beats de purga de errores. Consulte la consola para obtener más detalles."
-            },
-            "saveError": "Error al guardar actualizaciones a {{file}}"
+            }
         },
         "synopsis": {
             "notices": {

@@ -2178,15 +2178,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             },
         },
         maintenance: {
-            yamlTest: {
-                starting: '正在 {{file}} 上启动 YAML 更新测试...',
-                errorTfile: '错误：无法获取 {{file}} 的 TFile',
-                errorMissingFm: '错误：虚拟文件 {{file}} 缺少前置内容。',
-                errorParse: '错误：解析虚拟 API 响应数据失败。',
-                success: '已成功更新 {{file}} 中的 YAML。请检查文件格式。',
-                failed: '更新 {{file}} 中的 YAML 失败。请检查控制台中的错误。',
-                errorGeneric: 'YAML 更新测试期间出错。请检查控制台。',
-            },
             purge: {
                 badgeWarning: '警告',
                 title: '确认清除节拍',
@@ -2200,7 +2191,6 @@ export const zh: DeepPartial<TranslationKeys> = {
                 confirmSubplot: '从副情节 "{{name}}" 中的 {{scenes}}清除节拍吗？',
                 detailFields: '`previousSceneAnalysis`、`currentSceneAnalysis`、`nextSceneAnalysis` 字段',
                 detailPulseUpdate: '`Pulse Update` 时间戳',
-                detailPulseLastUpdated: '`Pulse Last Updated` 时间戳',
                 noticeStart: '正在从所有场景清除节拍...',
                 noticeStartSubplot: '正在从 "{{name}}" 清除节拍...',
                 resultManuscript: '已从 {{scenes}}中的 {{purged}} 个清除节拍。',
@@ -2208,7 +2198,6 @@ export const zh: DeepPartial<TranslationKeys> = {
                 archived: '已归档移除的字段：{{path}}',
                 errorGeneric: '清除节拍时出错。详情请查看控制台。',
             },
-            saveError: '保存对 {{file}} 的更新时出错',
         },
         synopsis: {
             notices: {

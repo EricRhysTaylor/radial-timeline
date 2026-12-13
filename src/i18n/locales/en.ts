@@ -2205,15 +2205,6 @@ export const en = {
             },
         },
         maintenance: {
-            yamlTest: {
-                starting: 'Starting YAML update test on {{file}}...',
-                errorTfile: 'Error: Could not get TFile for {{file}}',
-                errorMissingFm: 'Error: Dummy file {{file}} is missing frontmatter.',
-                errorParse: 'Error: Failed to parse dummy API response data.',
-                success: 'Successfully updated YAML in {{file}}. Please check the file formatting.',
-                failed: 'Failed to update YAML in {{file}}. Check console for errors.',
-                errorGeneric: 'Error during YAML update test. Check console.',
-            },
             purge: {
                 badgeWarning: 'Warning',
                 title: 'Confirm purge beats',
@@ -2227,7 +2218,6 @@ export const en = {
                 confirmSubplot: 'Purge beats from {{scenes}} in subplot "{{name}}"?',
                 detailFields: '`previousSceneAnalysis`, `currentSceneAnalysis`, `nextSceneAnalysis` fields',
                 detailPulseUpdate: '`Pulse Update` timestamp',
-                detailPulseLastUpdated: '`Pulse Last Updated` timestamps',
                 noticeStart: 'Purging beats from all scenes...',
                 noticeStartSubplot: 'Purging beats from "{{name}}"...',
                 resultManuscript: 'Purged beats from {{purged}} of {{scenes}}.',
@@ -2235,7 +2225,6 @@ export const en = {
                 archived: 'Archived removed fields: {{path}}',
                 errorGeneric: 'Error purging beats. Check console for details.',
             },
-            saveError: 'Error saving updates to {{file}}',
         },
         synopsis: {
             notices: {
@@ -3346,6 +3335,7 @@ export const en = {
         },
         chronologueDragController: {
             undatedNeighborNotice: 'Give "{{title}}" a When date before placing a scene next to it.',
+            unplacedScene: '“{{title}}” has a When that Chronologue can’t place in time, so it can’t be dragged here.',
             sceneNotFound: 'That scene note could not be found in the vault.',
             noRoom: 'There is no room between those two scenes for another date.',
             datingFollowers: 'Dating the scenes that stay...',
@@ -3391,6 +3381,8 @@ export const en = {
             namesAndMore: '{{names}} and {{count}} more',
             followersManyKept: '{{scenes}} have no When date, so Chronologue shows them beside this scene: {{list}}.',
             followersManyMove: '{{scenes}} have no When date, so Chronologue shows them beside this scene — they move too: {{list}}.',
+            unplacedOneMoves: '“{{title}}” has a When that Chronologue can’t place in time, so it is shown beside this scene. It moves too, and its When stays as you wrote it.',
+            unplacedManyMove: '{{scenes}} have a When that Chronologue can’t place in time, so they are shown beside this scene. They move too, and their When stays as you wrote it: {{list}}.',
             keepWriteEachOwn: 'Writes each the When it shows at now.',
             keepWriteOne: 'Writes When {{when}} to it — the time it shows at now.',
             keepWriteMany: 'Writes When {{when}} to each — the time they show at now.',
@@ -3433,6 +3425,7 @@ export const en = {
             runtimeNovel: 'Toggle Runtime Mode (Audiobook/Novel)',
         },
         colorsSection: {
+            colorInputHint: 'Enter a hex code or color name',
             customPatternsTitle: 'Custom patterns',
             customPatternsDescLead: 'Paste any pattern from ',
             customPatternsDescTail: ' and use it as your Working scene fill. Patterns from Hero Patterns are free under the Creative Commons 4.0 license.',

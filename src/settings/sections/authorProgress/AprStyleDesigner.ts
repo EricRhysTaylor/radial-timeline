@@ -505,10 +505,9 @@ export function renderAprStyleDesigner(parent: HTMLElement, { app, plugin, profi
             colorConfig.setTextRef?.(colorText);
             colorText.inputEl.classList.add('ert-input', 'ert-input--hex');
             colorText.setPlaceholder(colorConfig.fallback).setValue(colorConfig.value);
-            bindHexTextInput(colorText, async (hex) => {
+            bindHexTextInput(colorText, colorPicker, async (hex) => {
                 if (isSyncing) return;
                 await setAprSetting(colorConfig.key, hex as AprStyleSettings[typeof colorConfig.key]);
-                colorPicker?.setValue(hex);
                 colorConfig.onAfterChange?.(hex);
                 updateAutoState();
             });
@@ -783,7 +782,7 @@ export function renderAprStyleDesigner(parent: HTMLElement, { app, plugin, profi
         bgTextInput = text;
         text.setPlaceholder('#0d0d0f').setValue(currentBg);
         text.inputEl.classList.add('ert-input', 'ert-input--hex');
-        bindHexTextInput(text, setBackgroundColor);
+        bindHexTextInput(text, bgSwatch, setBackgroundColor);
     });
 
     showTransparent(currentTransparent);
@@ -925,9 +924,8 @@ export function renderAprStyleDesigner(parent: HTMLElement, { app, plugin, profi
     spokeColorInput.inputEl.classList.add('ert-input', 'ert-input--hex');
     spokeColorInput.setPlaceholder(fallbackColor).setValue(initialEffective);
     spokeColorInput.setDisabled(!isCustomMode);
-    bindHexTextInput(spokeColorInput, async (hex) => {
+    bindHexTextInput(spokeColorInput, spokeColorPicker, async (hex) => {
         await setAprSetting('aprSpokeColor', hex as AprStyleSettings['aprSpokeColor']);
-        spokeColorPickerRef?.setValue(hex);
     });
 
     // Exposed so the background-color controls can keep the border swatch in sync when mode is 'sync'.

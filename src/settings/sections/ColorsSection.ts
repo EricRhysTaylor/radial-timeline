@@ -112,10 +112,7 @@ function renderOwnSubplotColors(container: HTMLElement, plugin: RadialTimelinePl
                 inputRef = text;
                 text.inputEl.classList.add('ert-hex-input');
                 text.setValue(color);
-                bindHexTextInput(text, async (value) => {
-                    const hex = await save(value);
-                    if (hex) swatchHandle.setValue(hex);
-                });
+                bindHexTextInput(text, swatchHandle, async (hex) => { await save(hex); });
             })
             .addExtraButton(button => {
                 withTooltip(button.setIcon('reset'), t('ui.colorsSection.ownColorClear'))
@@ -467,12 +464,11 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
                 textInputRef = textInput;
                 textInput.inputEl.classList.add('ert-hex-input');
                 textInput.setValue(color);
-                bindHexTextInput(textInput, async (hex) => {
+                bindHexTextInput(textInput, swatchHandle, async (hex) => {
                     (plugin.settings.publishStageColors as Record<string, string>)[stage] = hex;
                     await plugin.saveSettings();
                     plugin.setCSSColorVariables();
                     plugin.onSettingChanged(IMPACT_FULL);
-                    swatchHandle.setValue(hex);
                 });
             })
             .addExtraButton(button => {
@@ -545,7 +541,7 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
                 inputRef = text;
                 text.inputEl.classList.add('ert-hex-input');
                 text.setValue(current);
-                bindHexTextInput(text, async (hex) => {
+                bindHexTextInput(text, swatchHandle, async (hex) => {
                     const next = [...(plugin.settings.subplotColors || DEFAULT_SETTINGS.subplotColors)];
                     next[i] = hex;
                     plugin.settings.subplotColors = next;
@@ -553,7 +549,6 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
                     plugin.setCSSColorVariables();
                     plugin.onSettingChanged(IMPACT_FULL);
                     void markOwnShared();
-                    swatchHandle.setValue(hex);
                 });
             })
             .addExtraButton(button => {

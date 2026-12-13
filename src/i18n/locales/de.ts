@@ -2176,15 +2176,6 @@ export const de: DeepPartial<TranslationKeys> = {
             },
         },
         maintenance: {
-            yamlTest: {
-                starting: 'YAML-Update-Test wird gestartet auf {{file}}...',
-                errorTfile: 'Fehler: TFile für {{file}} konnte nicht geholt werden',
-                errorMissingFm: 'Fehler: Dummy-Datei {{file}} hat keine Frontmatter.',
-                errorParse: 'Fehler: Dummy-API-Antwortdaten konnten nicht geparst werden.',
-                success: 'YAML in {{file}} erfolgreich aktualisiert. Bitte prüfen Sie die Dateiformatierung.',
-                failed: 'YAML in {{file}} konnte nicht aktualisiert werden. Fehler in der Konsole prüfen.',
-                errorGeneric: 'Fehler beim YAML-Update-Test. Konsole prüfen.',
-            },
             purge: {
                 badgeWarning: 'Warnung',
                 title: 'Beats-Bereinigung bestätigen',
@@ -2198,7 +2189,6 @@ export const de: DeepPartial<TranslationKeys> = {
                 confirmSubplot: 'Beats aus {{scenes}} in Nebenhandlung "{{name}}" bereinigen?',
                 detailFields: 'Felder `previousSceneAnalysis`, `currentSceneAnalysis`, `nextSceneAnalysis`',
                 detailPulseUpdate: '`Pulse Update`-Zeitstempel',
-                detailPulseLastUpdated: '`Pulse Last Updated`-Zeitstempel',
                 noticeStart: 'Beats werden aus allen Szenen bereinigt...',
                 noticeStartSubplot: 'Beats werden aus "{{name}}" bereinigt...',
                 resultManuscript: 'Beats aus {{purged}} von {{scenes}} bereinigt.',
@@ -2206,7 +2196,6 @@ export const de: DeepPartial<TranslationKeys> = {
                 archived: 'Entfernte Felder archiviert: {{path}}',
                 errorGeneric: 'Fehler beim Bereinigen der Beats. Details in der Konsole.',
             },
-            saveError: 'Fehler beim Speichern der Aktualisierungen für {{file}}',
         },
         synopsis: {
             notices: {

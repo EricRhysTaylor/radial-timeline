@@ -11,7 +11,7 @@ import { sleep } from '../utils/sleep';
 import { Vault, Notice } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { SceneAnalysisProcessingModal, type ProcessingMode, type SceneQueueItem } from '../modals/SceneAnalysisProcessingModal';
-import { getAllSceneData, compareScenesByOrder, assertSceneSourcesUnchanged } from './data';
+import { getAllSceneData, compareScenesByOrder, assertSceneSourcesUnchanged, isSameCalendarDay } from './data';
 import { classifySynopsis } from './synopsisQuality';
 import {
     buildSummaryRunRequest,
@@ -49,15 +49,6 @@ function isSummaryStale(scene: SceneData, plugin: RadialTimelinePlugin): boolean
 
     // Check Completed date (Status changing to Complete typically updates Due)
     return false;
-}
-
-function isSameCalendarDay(timestamp: string | undefined, now: Date = new Date()): boolean {
-    if (!timestamp) return false;
-    const parsed = new Date(timestamp);
-    if (Number.isNaN(parsed.getTime())) return false;
-    return parsed.getFullYear() === now.getFullYear()
-        && parsed.getMonth() === now.getMonth()
-        && parsed.getDate() === now.getDate();
 }
 
 function wasSummaryUpdatedToday(scene: SceneData, plugin: RadialTimelinePlugin, now: Date = new Date()): boolean {

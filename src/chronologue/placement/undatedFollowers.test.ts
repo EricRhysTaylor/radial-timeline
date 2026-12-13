@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { TimelineItem } from '../../types';
 import { buildChronologueSceneSequence } from '../../utils/sceneHelpers';
-import { findUndatedFollowers } from './undatedFollowers';
+import type { ZoneProblem } from '../../utils/sceneClock';
+import { findUndatedFollowers, isUnplacedScene } from './undatedFollowers';
 
 function scene(manuscriptNumber: number, iso: string | null): TimelineItem {
     const title = `${String(manuscriptNumber).padStart(2, '0')} Scene ${manuscriptNumber}`;
@@ -13,6 +14,11 @@ function scene(manuscriptNumber: number, iso: string | null): TimelineItem {
         when: iso ? new Date(iso) : undefined,
         itemType: 'Scene'
     };
+}
+
+/** The scene as SceneDataService reads it when its properties carry this When text. */
+function written(item: TimelineItem, whenText: string, timeZoneProblem?: ZoneProblem): TimelineItem {
+    return { ...item, rawFrontmatter: { When: whenText }, ...(timeZoneProblem ? { timeZoneProblem } : {}) };
 }
 
 function followersOf(scenes: TimelineItem[], manuscriptNumber: number): number[] {
@@ -104,6 +110,54 @@ describe('findUndatedFollowers', () => {
         ];
         const [follower] = findUndatedFollowers(buildChronologueSceneSequence(scenes), scenes[0].path!);
         expect(follower.keepWhen).toBeNull();
+    });
+
+    it('never pins a follower that has a When Chronologue cannot place: on another world, on a zone that names no zone, or unreadable', () => {
+        // Found by hand on 2026-12-12: "Keep them where they are" wrote 2025-12-09 22:40 over
+        // Morning Edition's own When, 2025-12-11 08:00, written for Tharsis Gate on Mars.
+        const mars = written(scene(2, null), '2025-12-11 08:00', { problem: 'other-world', text: 'Mars / Tharsis Gate', source: 'place', placeName: 'Tharsis Gate', world: 'Mars' });
+        const cst = written(scene(3, null), '2025-12-11 09:00', { problem: 'unknown-zone', text: 'CST', source: 'scene' });
+        const unreadable = written(scene(4, null), 'the morning after');
+        const scenes = [scene(1, '2025-12-09T22:40:00'), mars, cst, unreadable, scene(5, null)];
+        const followers = findUndatedFollowers(buildChronologueSceneSequence(scenes), scenes[0].path!);
+
+        expect(followers.map(follower => [follower.scene.number, follower.unplaced, follower.keepWhen?.storedWhen ?? null])).toEqual([
+            [2, true, null],
+            [3, true, null],
+            [4, true, null],
+            [5, false, '2025-12-09 22:40']
+        ]);
+    });
+
+    it('says which unplaced followers still move once the undated ones are kept where they are', () => {
+        // Kept, 2 gets a When, and 3 is then shown beside 2: it stays. 4 comes before any pin, so it still moves.
+        const marsAfterPin = written(scene(3, null), '2025-12-11 08:00', { problem: 'other-world', text: 'Mars / Tharsis Gate', source: 'place', world: 'Mars' });
+        const scenes = [
+            scene(1, '2025-12-09T22:40:00'),
+            scene(2, null),
+            marsAfterPin,
+            scene(5, '2025-12-12T09:00:00')
+        ];
+        const leading = written(scene(0, null), '2025-12-11 08:00', { problem: 'other-world', text: 'Mars / Tharsis Gate', source: 'place', world: 'Mars' });
+        const followers = findUndatedFollowers(buildChronologueSceneSequence([leading, ...scenes]), scenes[0].path!);
+
+        expect(followers.map(follower => [follower.scene.number, follower.unplaced, follower.movesWhenKept])).toEqual([
+            [0, true, true],
+            [2, false, false],
+            [3, true, false]
+        ]);
+    });
+
+    it('marks a scene unplaced only when its properties carry a When that Chronologue cannot place', () => {
+        expect(isUnplacedScene(written(scene(1, null), '2025-12-11 08:00', { problem: 'other-world', text: 'Mars / Tharsis Gate', source: 'place', world: 'Mars' }))).toBe(true);
+        expect(isUnplacedScene(written(scene(1, null), 'the morning after'))).toBe(true);
+        expect(isUnplacedScene({ ...scene(1, null), rawFrontmatter: { When: ['2025-12-11', 'morning'] } })).toBe(true);
+        expect(isUnplacedScene({ ...scene(1, null), rawFrontmatter: { When: '  ' } })).toBe(false);
+        expect(isUnplacedScene({ ...scene(1, null), rawFrontmatter: { When: null } })).toBe(false);
+        // No When at all: undated, and a drag may date it.
+        expect(isUnplacedScene({ ...scene(1, null), timeZoneProblem: { problem: 'unknown-zone', text: 'CST', source: 'scene' } })).toBe(false);
+        expect(isUnplacedScene(scene(1, null))).toBe(false);
+        expect(isUnplacedScene(written(scene(1, '2025-12-09T22:40:00'), '2025-12-09 22:40'))).toBe(false);
     });
 
     it('returns nothing for a scene that is not in the sequence', () => {

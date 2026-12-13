@@ -83,6 +83,24 @@ describe.each([undefined, 'Romance'])('Pulse completion usage renderer (subplot=
         expect(next.root.querySelectorAll('.ert-pulse-usage')).toHaveLength(0);
     });
 });
+describe('Resume chosen, then the window closed without a run', () => {
+    it('does not turn a later run into a resumed one', () => {
+        const { modal } = setup();
+        const plugin = (modal as unknown as { plugin: RadialTimelinePlugin }).plugin;
+        plugin.saveSettings = vi.fn(async () => undefined);
+        plugin.settings._isResuming = true;
+        modal.onClose();
+        expect(plugin.settings._isResuming).toBe(false);
+        expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+    });
+    it('saves nothing when no Resume is waiting', () => {
+        const { modal } = setup();
+        const plugin = (modal as unknown as { plugin: RadialTimelinePlugin }).plugin;
+        plugin.saveSettings = vi.fn(async () => undefined);
+        modal.onClose();
+        expect(plugin.saveSettings).not.toHaveBeenCalled();
+    });
+});
 it('does not add Pulse usage chrome to Summary refresh', () => {
     const { modal, root, render } = setup(undefined, 'synopsis');
     modal.recordPulseUsage('32', known);

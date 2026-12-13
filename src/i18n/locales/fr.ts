@@ -2161,15 +2161,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             }
         },
         "maintenance": {
-            "yamlTest": {
-                "starting": "Démarrage YAML Mettre à jour le test sur {{file}}...",
-                "errorTfile": "Erreur : impossible d'obtenir tFile pour {{file}}",
-                "errorMissingFm": "Erreur : le fichier factice {{file}} est manquant Frontmatter.",
-                "errorParse": "Erreur : Échec de l'analyse des données de réponse factice API.",
-                "success": "Mise à jour avec succès YAML dans {{file}}. Veuillez vérifier le formatage du fichier.",
-                "failed": "Échec de la mise à jour YAML dans {{file}}. Vérifiez la console pour les erreurs.",
-                "errorGeneric": "Erreur lors du test de mise à jour YAML. Vérifiez la console."
-            },
             "purge": {
                 "badgeWarning": "Avertissement",
                 "title": "Confirmer les beats de purge",
@@ -2183,15 +2174,13 @@ export const fr: DeepPartial<TranslationKeys> = {
                 "confirmSubplot": "Purger les beats de {{scenes}} dans la sous-intrigue \"{{name}}\" ?",
                 "detailFields": "`previousSceneAnalysis`, `currentSceneAnalysis`, `nextSceneAnalysis` Champs",
                 "detailPulseUpdate": "`Pulse Update` Horodatage",
-                "detailPulseLastUpdated": "`Pulse Last Updated` Horodatages",
                 "noticeStart": "Purger les beats de toutes les scènes...",
                 "noticeStartSubplot": "Purger les beats de \"{{name}}\"...",
                 "resultManuscript": "beats purgés de {{purged}} de {{scenes}}.",
                 "resultSubplot": "Les beats purgés de {{purged}} de {{scenes}} dans la sous-intrigue \"{{name}}\".",
                 "archived": "Champs supprimés archivés : {{path}}",
                 "errorGeneric": "Erreur de purge des beats. Vérifiez la console pour les détails."
-            },
-            "saveError": "Erreur lors de la sauvegarde des mises à jour à {{file}}"
+            }
         },
         "synopsis": {
             "notices": {

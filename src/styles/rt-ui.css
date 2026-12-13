@@ -498,9 +498,9 @@
 .ert-ui.ert-scope--settings .ert-resource-link {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--ert-gap-tight);
   min-width: 0;
-  padding: 10px;
+  padding: var(--ert-pad-cozy);
   border: 1px solid var(--background-modifier-border);
   border-radius: 10px;
   background: color-mix(in srgb, var(--background-secondary) 60%, transparent);

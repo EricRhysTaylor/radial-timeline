@@ -130,7 +130,21 @@ async function setLocalReviewWarningIfNeeded(
 ): Promise<void> {
     if (!isLocalLlmPulseProvider(plugin)) return;
     if (error && !isReviewableLocalOutputError(error)) return;
-    await setSceneAnalysisReviewWarning(vault, scene.file, plugin, LOCAL_LLM_REVIEW_WARNING);
+    if (scene.sourceRevision !== undefined) {
+        try {
+            if (sceneSourceRevision(await vault.read(scene.file)) !== scene.sourceRevision) return;
+        } catch {
+            return;
+        }
+    }
+    const warned = await setSceneAnalysisReviewWarning(vault, scene.file, plugin, LOCAL_LLM_REVIEW_WARNING);
+    if (warned) {
+        try {
+            scene.sourceRevision = sceneSourceRevision(await vault.read(scene.file));
+        } catch {
+            // Warning was written; leave sourceRevision untouched if the re-read fails.
+        }
+    }
 }
 
 /** A Local LLM failure that is about the answer's shape, so the scene gets a Pulse Review Warning. */
@@ -204,7 +218,7 @@ export async function processWithModal(
     const processableScenes = allScenes.filter(scene => {
         if (mode === 'flagged') {
             const pulseUpdateFlag = getPulseUpdateFlag(scene.frontmatter);
-            return normalizeBooleanValue(pulseUpdateFlag);
+            return normalizeBooleanValue(pulseUpdateFlag) && hasProcessableContent(scene.frontmatter);
         }
         if (mode === 'open') {
             return plugin.openScenePaths.has(scene.file.path) && hasProcessableContent(scene.frontmatter);
@@ -312,7 +326,7 @@ export async function processWithModal(
                     attribution: aiResult.attribution
                 });
 
-                if (safeWrite.success) {
+                if (safeWrite.route === 'write' && safeWrite.success) {
                     processedCount++;
                     modal.updateProgress(processedCount, totalToProcess, triplet.current.file.basename);
                     markQueueStatus('success', parsedAnalysis?.sceneGrade, parsedAnalysis?.improvement);
@@ -451,7 +465,7 @@ export async function processSubplotWithModal(
                     attribution: aiResult.attribution
                 });
 
-                if (safeWrite.success) {
+                if (safeWrite.route === 'write' && safeWrite.success) {
                     processedCount++;
                     modal.updateProgress(processedCount, total, sceneName);
                     markQueueStatus('success', parsedAnalysis?.sceneGrade, parsedAnalysis?.improvement);
@@ -593,7 +607,7 @@ export async function processEntireSubplotWithModalInternal(
                     attribution: aiResult.attribution
                 });
 
-                if (safeWrite.success) {
+                if (safeWrite.route === 'write' && safeWrite.success) {
                     processedCount++;
                     modal.updateProgress(processedCount, total, sceneName);
                     markQueueStatus('success', parsedAnalysis?.sceneGrade, parsedAnalysis?.improvement);

@@ -36,6 +36,7 @@ export class SceneInteractionManager {
     private currentGroup: Element | null = null;
     private currentSceneId: string | null = null;
     private rafId: number | null = null;
+    private rafWin: Window | null = null;
     private registerFn: ((fn: () => void) => void) | null = null;
     
     // Original state storage for reset
@@ -67,8 +68,9 @@ export class SceneInteractionManager {
         // Register cleanup for animation frames
         this.register(() => {
             if (this.rafId !== null) {
-                window.cancelAnimationFrame(this.rafId);
+                this.rafWin?.cancelAnimationFrame(this.rafId);
                 this.rafId = null;
+                this.rafWin = null;
             }
         });
     }
@@ -188,9 +190,13 @@ export class SceneInteractionManager {
      */
     onMouseMove(e: MouseEvent): void {
         if (this.rafId !== null) return;
-        
-        const rafId = window.requestAnimationFrame(() => {
+
+        const win = this.svg.ownerDocument.defaultView;
+        if (!win) return;
+        this.rafWin = win;
+        const rafId = win.requestAnimationFrame(() => {
             this.rafId = null;
+            this.rafWin = null;
             
             const view = this.view;
             if (!view || view.sceneDetails.pinned) return;
@@ -207,7 +213,6 @@ export class SceneInteractionManager {
             }
 
         });
-        this.register(() => window.cancelAnimationFrame(rafId));
         this.rafId = rafId;
     }
     
@@ -216,8 +221,9 @@ export class SceneInteractionManager {
      */
     cleanup(): void {
         if (this.rafId !== null) {
-            window.cancelAnimationFrame(this.rafId);
+            this.rafWin?.cancelAnimationFrame(this.rafId);
             this.rafId = null;
+            this.rafWin = null;
         }
         
         if (this.measurementText && this.measurementText.parentNode) {

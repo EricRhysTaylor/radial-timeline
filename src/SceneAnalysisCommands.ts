@@ -32,6 +32,13 @@ export async function processByManuscriptOrder(
     plugin: RadialTimelinePlugin,
     vault: Vault
 ): Promise<void> {
+    // If there's already an active processing modal, just reopen it
+    if (plugin.activeBeatsModal && plugin.activeBeatsModal.isProcessing) {
+        plugin.activeBeatsModal.open();
+        new Notice(t('sceneAnalysis.synopsis.notices.reopeningSession'));
+        return;
+    }
+
     // Create modal with scene count calculator
     const modal = new SceneAnalysisProcessingModal(
         plugin.app,

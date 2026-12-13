@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hoverContentFor, listenForHoverHelp, stopHoverHelp, HOVER_HINT_MAX_CHARS } from './hoverHelp';
+import { hoverContentFor, listenForHoverHelp, stopHoverHelp, stopHoverHelpForDocument, HOVER_HINT_MAX_CHARS } from './hoverHelp';
 import { setTooltip } from './domTooltip';
 import { addTooltipData } from './tooltip';
 
@@ -357,5 +357,47 @@ describe('hovering', () => {
         expect([doc.tip!.style.left, doc.tip!.style.top]).toEqual(['300px', '308px']);
         doc.fire('mousemove', { clientX: 420, clientY: 310 });
         expect([doc.tip!.style.left, doc.tip!.style.top]).toEqual(['320px', '318px']);
+    });
+
+    it('hides hover help when its target becomes hidden (zero bounding box) before or after showing', () => {
+        const el = control('Save the book');
+        over(el);
+        el.rect = { left: 0, top: 0, width: 0, height: 0 };
+        vi.advanceTimersByTime(1000);
+        expect(doc.shownText).toBeNull();
+
+        const visible = control('Open settings');
+        over(visible);
+        vi.advanceTimersByTime(1000);
+        expect(doc.shownText).toBe('Open settings');
+        visible.rect = { left: 0, top: 0, width: 0, height: 0 };
+        vi.advanceTimersByTime(250);
+        expect(doc.shownText).toBeNull();
+    });
+
+    it('closes hover help and stops its watch timer when its popout window closes', () => {
+        const popout = new FakeDoc();
+        listenForHoverHelp(popout as unknown as Document);
+        const el = control('In popout', undefined, popout);
+        over(el);
+        vi.advanceTimersByTime(1000);
+        expect(popout.shownText).toBe('In popout');
+        popout.defaultView = null;
+        vi.advanceTimersByTime(250);
+        expect(popout.shownText).toBeNull();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('cleans up listeners, tip, and timer immediately on stopHoverHelpForDocument', () => {
+        const popout = new FakeDoc();
+        listenForHoverHelp(popout as unknown as Document);
+        const el = control('In popout', undefined, popout);
+        over(el);
+        vi.advanceTimersByTime(1000);
+        expect(popout.shownText).toBe('In popout');
+        stopHoverHelpForDocument(popout as unknown as Document);
+        expect(popout.handlers.size).toBe(0);
+        expect(popout.tip).toBeNull();
+        expect(vi.getTimerCount()).toBe(0);
     });
 });

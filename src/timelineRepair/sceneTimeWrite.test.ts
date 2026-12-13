@@ -49,4 +49,23 @@ describe('Scene time Save', () => {
         const lines = (await frontmatter(app, 'Book/16 Via Giulia.md')).trim().split('\n');
         expect(lines[2]).toMatch(/^Time zone:\s*(null)?$/);
     });
+
+    it('preserves a partial When verbatim when saving a Time zone', async () => {
+        const app = createInMemoryApp({
+            'Book/17 Spring.md': '---\nClass: Scene\nWhen: 2026-03\n---\nText.',
+        });
+        const file = app.vault.getAbstractFileByPath('Book/17 Spring.md') as TFile;
+        const result = await writeFrontmatterUpdates(app as never, [{
+            file,
+            when: new Date(2026, 2, 1, 12, 0),
+            whenRaw: '2026-03',
+            dateOnly: true,
+            whenSource: 'manual',
+            expectedWhenRaw: '2026-03',
+            timeZone: 'Europe/Rome',
+        }], { logTool: 'scene-time' });
+        expect(result.success).toBe(1);
+        const lines = (await frontmatter(app, 'Book/17 Spring.md')).trim().split('\n');
+        expect(lines).toEqual(['Class: Scene', 'When: 2026-03', 'Time zone: Europe/Rome']);
+    });
 });

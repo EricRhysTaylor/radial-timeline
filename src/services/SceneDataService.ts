@@ -127,7 +127,9 @@ export class SceneDataService {
 
                     const hasValidWhen = when instanceof Date && !isNaN(when.getTime());
                     const normalizedWhen = hasValidWhen ? when : undefined;
-                    const whenHasClock = typeof whenStr === 'string' ? whenTextHasClock(whenStr) : hasValidWhen;
+                    const whenHasClock = typeof whenStr === 'string'
+                        ? whenTextHasClock(whenStr)
+                        : typeof whenStr === 'number' ? false : hasValidWhen;
                     const missingWhen = !hasValidWhen;
                     const isoDate = hasValidWhen && normalizedWhen
                         ? normalizedWhen.toISOString().split('T')[0]
@@ -290,7 +292,9 @@ export class SceneDataService {
                         moment: timing.clock?.moment,
                         clock: timing.clock,
                         timeZoneProblem: toRawWhenValue(whenStr) ? timing.problem : undefined,
-                        whenHasClock: typeof whenStr === 'string' ? whenTextHasClock(whenStr) : when !== undefined,
+                        whenHasClock: typeof whenStr === 'string'
+                            ? whenTextHasClock(whenStr)
+                            : typeof whenStr === 'number' ? false : when !== undefined,
                         path: file.path,
                         title: file.basename, // Use filename as title, as requested
                         synopsis: backdropContext, // Backdrop hover context

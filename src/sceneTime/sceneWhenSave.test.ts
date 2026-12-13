@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseClockTime, timeFieldText, timeZoneToSave } from './SceneWhenModal';
+import { dateFieldText, parseClockTime, partialWhenToPreserve, timeFieldText, timeZoneToSave } from './SceneWhenModal';
+import { parseWhenClock } from '../utils/date';
 import { homeDateToSceneWhen } from '../utils/sceneClock';
 import { FLOATING_ZONE, parseTimeZoneName, type StoryZone } from '../utils/timeZones';
 
@@ -27,6 +28,28 @@ describe('what Scene time saves in Time zone', () => {
 
     it('writes nothing for an empty Where on a scene with no Time zone', () => {
         expect(timeZoneToSave({ whereEmpty: true, ownTimeZone: null, zone: FLOATING_ZONE, fallbackZone: FLOATING_ZONE })).toBeUndefined();
+    });
+
+    it('preserves an other-world Time zone when Where is left empty', () => {
+        expect(timeZoneToSave({
+            whereEmpty: true,
+            ownTimeZone: 'Mars / Tharsis Gate',
+            zone: chicago,
+            fallbackZone: chicago,
+            preserveOwnZone: true,
+        })).toBeUndefined();
+    });
+});
+
+describe('partial When precision in Scene time', () => {
+    it('shows and preserves partial dates when no day or clock time is added', () => {
+        for (const raw of ['2026-03', '2026', 'April 2085', '1184 BCE']) {
+            expect(dateFieldText(raw, parseWhenClock(raw))).toBe(raw);
+            expect(partialWhenToPreserve(raw, false)).toBe(raw);
+            expect(partialWhenToPreserve(raw, true)).toBeUndefined();
+        }
+        expect(dateFieldText('Spring 2026', null)).toBe('');
+        expect(partialWhenToPreserve('2026-03-15', false)).toBeUndefined();
     });
 });
 

@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Vault } from 'obsidian';
 import type RadialTimelinePlugin from './main';
-import { processEntireSubplotWithModal } from './SceneAnalysisCommands';
+import { processByManuscriptOrder, processEntireSubplotWithModal } from './SceneAnalysisCommands';
 
-const { runEntireSubplot, updatedToday } = vi.hoisted(() => ({ runEntireSubplot: vi.fn(), updatedToday: new Set<string>() }));
+const { runEntireSubplot, updatedToday, modalOpens } = vi.hoisted(() => ({
+    runEntireSubplot: vi.fn(), updatedToday: new Set<string>(), modalOpens: vi.fn()
+}));
 vi.mock('./main', () => ({ default: class {} }));
 vi.mock('./sceneAnalysis/Maintenance', () => ({}));
 vi.mock('./sceneAnalysis/Processor', () => ({
@@ -12,6 +14,7 @@ vi.mock('./sceneAnalysis/Processor', () => ({
     processEntireSubplotWithModalInternal: runEntireSubplot
 }));
 vi.mock('./sceneAnalysis/data', () => ({
+    calculateSceneCount: vi.fn(async () => 2),
     getAllSceneData: async () => ['1.md', '2.md'].map(path => ({ file: { path }, frontmatter: {} })),
     getSubplotNamesFromFM: () => ['Romance'],
     hasProcessableContent: () => true,
@@ -21,6 +24,7 @@ vi.mock('./sceneAnalysis/data', () => ({
 vi.mock('./modals/SceneAnalysisProcessingModal', () => ({
     SceneAnalysisProcessingModal: class {
         constructor(_app: unknown, _plugin: unknown, public getSceneCount: () => Promise<number>) {}
+        open() { modalOpens(); }
         openAndRun(run: () => Promise<void>) { void run(); }
     }
 }));
@@ -54,5 +58,17 @@ describe('Pulse on an entire subplot', () => {
         updatedToday.add('2.md');
         await processEntireSubplotWithModal(plugin, vault, 'Romance', true);
         expect(runEntireSubplot).not.toHaveBeenCalled();
+    });
+
+    it('reopens an already-running Pulse modal instead of starting a concurrent manuscript run', async () => {
+        const reopen = vi.fn();
+        const busyPlugin = {
+            app: {},
+            settings: {},
+            activeBeatsModal: { isProcessing: true, open: reopen }
+        } as unknown as RadialTimelinePlugin;
+        await processByManuscriptOrder(busyPlugin, vault);
+        expect(reopen).toHaveBeenCalledTimes(1);
+        expect(modalOpens).not.toHaveBeenCalled();
     });
 });

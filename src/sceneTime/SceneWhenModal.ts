@@ -19,7 +19,7 @@ import type { TimelineItem } from '../types';
 import { t } from '../i18n';
 import { getBookIdForPath } from '../utils/books';
 import { clockDate, formatStoryDate, formatWhenDate, formatWhenForYaml, parseWhenClock, toRawWhenValue } from '../utils/date';
-import { whenTextHasClock } from '../utils/whenFormat';
+import { whenTextHasClock, whenTextNamesDay } from '../utils/whenFormat';
 import {
     chooseSceneZone, isZoneProblem, placeLinkTargets, TIME_ZONE_KEY, type PlaceZoneNote, type ZoneProblem, type ZoneSource,
 } from '../utils/sceneClock';
@@ -79,14 +79,40 @@ function localeUsesTwelveHours(): boolean {
 /**
  * What Save writes in the scene's Time zone: a zone name, '' to empty it, or
  * undefined to leave it alone. An empty Where empties the scene's own Time zone,
- * so it reads its Place note or the book's home again. Otherwise Time zone is
- * written when the scene has one, or when the zone picked is not the one the
- * scene reads anyway.
+ * so it reads its Place note or the book's home again — unless `preserveOwnZone`
+ * keeps an other-world zone the author did not replace with an Earth place.
+ * Otherwise Time zone is written when the scene has one, or when the zone picked
+ * is not the one the scene reads anyway.
  */
-export function timeZoneToSave(input: { whereEmpty: boolean; ownTimeZone: string | null; zone: StoryZone; fallbackZone: StoryZone }): string | undefined {
-    if (input.whereEmpty) return input.ownTimeZone !== null ? '' : undefined;
+export function timeZoneToSave(input: {
+    whereEmpty: boolean;
+    ownTimeZone: string | null;
+    zone: StoryZone;
+    fallbackZone: StoryZone;
+    preserveOwnZone?: boolean;
+}): string | undefined {
+    if (input.whereEmpty) {
+        if (input.preserveOwnZone) return undefined;
+        return input.ownTimeZone !== null ? '' : undefined;
+    }
     if (input.ownTimeZone === null && sameZone(input.zone, input.fallbackZone)) return undefined;
     return zoneName(input.zone) ?? '';
+}
+
+/** Initial text for the Date field: keeps partial When precision (`2026-03`, `1184 BCE`) instead of inventing `-01`. */
+export function dateFieldText(originalWhen: string | null, wall: WallClock | null): string {
+    if (originalWhen && wall && !whenTextNamesDay(originalWhen)) return originalWhen;
+    const local = wall ? clockDate(wall) : null;
+    return local ? formatWhenDate(local) : '';
+}
+
+/** Partial When text to keep verbatim on Save when the author did not add a day or clock time. */
+export function partialWhenToPreserve(dateText: string, hasTime: boolean): string | undefined {
+    const trimmed = dateText.trim();
+    if (!hasTime && trimmed && !whenTextNamesDay(trimmed) && parseWhenClock(trimmed)) {
+        return trimmed;
+    }
+    return undefined;
 }
 
 /** The places the book uses: its home, then each zone its scenes are read in, named by Place note or city. */
@@ -151,6 +177,7 @@ export class SceneWhenModal extends Modal {
     private zoneProblem: ZoneProblem | null = null;
     /** Where holds text that is neither a picked place nor a zone name: Save waits for a pick. */
     private whereUnresolved = false;
+    private closed = false;
 
     private dateInput!: HTMLInputElement;
     private timeInput!: HTMLInputElement;
@@ -173,6 +200,7 @@ export class SceneWhenModal extends Modal {
         header.createDiv({ cls: 'ert-modal-title', text: this.file.basename });
         contentEl.createDiv({ cls: 'ert-scene-when__loading', text: t('ui.sceneWhen.loading') });
         void this.load().then(() => this.render(), (error: unknown) => {
+            if (this.closed) return;
             console.error('[Scene time] Could not read the book', error);
             new Notice(t('ui.sceneWhen.loadFailed', { detail: error instanceof Error ? error.message : String(error) }));
             this.close();
@@ -180,6 +208,7 @@ export class SceneWhenModal extends Modal {
     }
 
     onClose(): void {
+        this.closed = true;
         this.contentEl.empty();
     }
 
@@ -242,16 +271,16 @@ export class SceneWhenModal extends Modal {
     }
 
     private render(): void {
+        if (this.closed) return;
         const { contentEl } = this;
         contentEl.querySelector('.ert-scene-when__loading')?.remove();
         const form = contentEl.createDiv({ cls: 'ert-scene-when__form' });
 
         const wall = this.originalWhen ? parseWhenClock(this.originalWhen) : null;
-        const local = wall ? clockDate(wall) : null;
         const row = form.createDiv({ cls: 'ert-scene-when__row' });
         const dateLabel = row.createEl('label', { cls: 'ert-scene-when__field ert-scene-when__field--date', text: t('ui.sceneWhen.date') });
         this.dateInput = dateLabel.createEl('input', { type: 'text', cls: 'ert-input', attr: { placeholder: 'YYYY-MM-DD' } });
-        this.dateInput.value = local ? formatWhenDate(local) : '';
+        this.dateInput.value = dateFieldText(this.originalWhen, wall);
         const timeLabel = row.createEl('label', { cls: 'ert-scene-when__field ert-scene-when__field--time', text: t('ui.sceneWhen.time') });
         this.timeInput = timeLabel.createEl('input', { type: 'text', cls: 'ert-input', attr: { placeholder: t('ui.sceneWhen.timePlaceholder') } });
         this.timeInput.value = wall && this.originalWhen && whenTextHasClock(this.originalWhen) ? timeFieldText(wall) : '';
@@ -353,7 +382,8 @@ export class SceneWhenModal extends Modal {
             return;
         }
         const local = clockDate(fields.wall);
-        this.dateHintEl.setText(local ? formatStoryDate(local, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '');
+        const partial = partialWhenToPreserve(this.dateInput.value, fields.hasTime);
+        this.dateHintEl.setText(partial ?? (local ? formatStoryDate(local, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : ''));
         const moment = wallClockToMoment(fields.wall, this.zone);
 
         this.zoneLineEl.empty();
@@ -430,16 +460,20 @@ export class SceneWhenModal extends Modal {
             ownTimeZone: this.ownTimeZone,
             zone: this.zone,
             fallbackZone: this.fallback.zone,
+            preserveOwnZone: this.zoneProblem?.problem === 'other-world',
         });
+        const whenRaw = partialWhenToPreserve(this.dateInput.value, fields.hasTime);
         this.saveButton.setDisabled(true);
         const result = await writeFrontmatterUpdates(this.app, [{
             file: this.file,
             when,
+            ...(whenRaw !== undefined ? { whenRaw } : {}),
             dateOnly: !fields.hasTime,
             whenSource: 'manual',
             expectedWhenRaw: this.originalWhen,
             ...(timeZone !== undefined ? { timeZone } : {}),
         }], { logTool: 'scene-time' });
+        if (this.closed) return;
         if (result.conflicts.length > 0) {
             new Notice(t('ui.sceneWhen.changedSinceOpened'));
             this.saveButton.setDisabled(false);
@@ -450,7 +484,7 @@ export class SceneWhenModal extends Modal {
             this.saveButton.setDisabled(false);
             return;
         }
-        new Notice(`${this.file.basename} → ${fields.hasTime ? formatWhenForYaml(when) : formatWhenDate(when)}${timeZone ? ` · ${timeZone}` : ''}`, 2500);
+        new Notice(`${this.file.basename} → ${whenRaw ?? (fields.hasTime ? formatWhenForYaml(when) : formatWhenDate(when))}${timeZone ? ` · ${timeZone}` : ''}`, 2500);
         this.close();
     }
 }

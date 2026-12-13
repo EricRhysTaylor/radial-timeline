@@ -319,12 +319,13 @@ class RenameSubplotModal extends ErtModal {
         const wanted = (): string => input.value.trim();
         const update = (): void => {
             const name = wanted();
-            const issue = (name && name !== oldName ? renameProblem(name, nameTaken) : null) ?? failure;
+            const problem = name && name !== oldName ? renameProblem(name, nameTaken) : null;
+            const issue = problem ?? failure;
             problemEl.setText(issue);
             problemEl.toggle(!!issue);
             input.disabled = this.busy;
             cancel.disabled = this.busy;
-            confirm.disabled = this.busy || !name || name === oldName || !!issue;
+            confirm.disabled = this.busy || !name || name === oldName || !!problem;
         };
         const save = async (): Promise<void> => {
             if (confirm.disabled) return;
@@ -333,6 +334,7 @@ class RenameSubplotModal extends ErtModal {
             update();
             try {
                 await this.onRename(wanted());
+                this.busy = false;
                 this.close();
             } catch (error) {
                 console.error('[RenameSubplot] Could not rename the subplot:', error);
@@ -353,6 +355,11 @@ class RenameSubplotModal extends ErtModal {
         confirm.addEventListener('click', () => { void save(); });
         update();
         scheduleFocusAfterPaint(input, { selectText: true });
+    }
+
+    close(): void {
+        if (this.busy) return;
+        super.close();
     }
 
     onClose() {

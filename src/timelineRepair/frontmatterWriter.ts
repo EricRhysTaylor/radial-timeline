@@ -54,6 +54,7 @@ class WhenChangedSinceReview extends Error {}
 
 /** The When text an update writes: the single form the writer, the change log and a snapshot all use. */
 export function formatUpdateWhen(update: FrontmatterUpdate): string {
+    if (update.whenRaw !== undefined) return update.whenRaw;
     return update.dateOnly ? formatWhenDate(update.when) : formatWhenForYaml(update.when);
 }
 

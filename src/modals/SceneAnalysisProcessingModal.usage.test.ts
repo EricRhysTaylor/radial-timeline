@@ -83,6 +83,27 @@ describe.each([undefined, 'Romance'])('Pulse completion usage renderer (subplot=
         expect(next.root.querySelectorAll('.ert-pulse-usage')).toHaveLength(0);
     });
 });
+describe('Pulse completion note about logs', () => {
+    function finished(state: { logs: number; stopped: boolean }) {
+        const plugin = { settings: { logApiInteractions: true } } as unknown as RadialTimelinePlugin;
+        const modal = new SceneAnalysisProcessingModal({} as App, plugin, async () => 1, vi.fn());
+        const controller = new AbortController();
+        if (state.stopped) controller.abort();
+        const inner = modal as unknown as { logAttempts: number; abortController: AbortController; getLogNoteText(): string | null };
+        inner.logAttempts = state.logs;
+        inner.abortController = controller;
+        return inner.getLogNoteText();
+    }
+    it('says nothing when the run was stopped on its only request', () => {
+        expect(finished({ logs: 0, stopped: true })).toBeNull();
+    });
+    it('says no request went out when none did', () => {
+        expect(finished({ logs: 0, stopped: false })).toContain('no AI request reached the server');
+    });
+    it('names the log folder when a stopped run saved logs', () => {
+        expect(finished({ logs: 1, stopped: true })).toContain('Logs saved to');
+    });
+});
 describe('Resume after a stopped run started from the mode choice', () => {
     /** A window whose run was started with `mode`, with its views stubbed out. */
     function stoppedRun(mode: 'unprocessed' | 'synopsis-missing', task: 'pulse' | 'synopsis') {

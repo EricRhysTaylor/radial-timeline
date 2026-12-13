@@ -1648,12 +1648,9 @@ export class SceneAnalysisProcessingModal extends Modal {
 
         contentEl.querySelectorAll('.ert-pulse-summary-tip').forEach(el => el.remove());
 
-        // Only Pulse analysis writes detailed interaction logs in this modal flow.
-        if (this.plugin.settings.logApiInteractions && this.taskType !== 'synopsis') {
+        const noteText = this.getLogNoteText();
+        if (noteText) {
             const logNoteEl = createDiv({ cls: 'ert-pulse-summary-tip' });
-            const noteText = this.logAttempts > 0
-                ? t('sceneAnalysis.processingModal.completion.logsSaved', { path: resolvePulseContentLogsRoot() })
-                : t('sceneAnalysis.processingModal.completion.logsNoRequest');
             logNoteEl.setText(noteText);
             // Place the note inside the progress card, between the queue and the AI Prompt expander.
             if (this.aiAdvancedDetailsEl?.parentElement) {
@@ -1747,6 +1744,20 @@ export class SceneAnalysisProcessingModal extends Modal {
 
     public noteLogAttempt(): void {
         this.logAttempts++;
+    }
+
+    /**
+     * The completion note about Pulse logs, or null for none. Only Pulse writes
+     * detailed logs here. A run stopped before any log was saved gets no note:
+     * a request did go out, so "no request" would be wrong, and nothing was saved.
+     */
+    private getLogNoteText(): string | null {
+        if (!this.plugin.settings.logApiInteractions || this.taskType === 'synopsis') return null;
+        if (this.logAttempts > 0) {
+            return t('sceneAnalysis.processingModal.completion.logsSaved', { path: resolvePulseContentLogsRoot() });
+        }
+        if (this.isAborted()) return null;
+        return t('sceneAnalysis.processingModal.completion.logsNoRequest');
     }
 
     /**

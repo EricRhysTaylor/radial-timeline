@@ -1948,15 +1948,11 @@
   --ert-panel-shadow-elev: var(--ert-social-glow);
 }
 
-.ert-ui.ert-scope--settings.ert-skin--social .ert-card--hero,
 .ert-ui.ert-scope--settings.ert-skin--social .ert-section--hero,
-.ert-ui.ert-scope--settings .ert-skin--social .ert-card--hero,
 .ert-ui.ert-scope--settings .ert-skin--social .ert-section--hero,
 .ert-ui.ert-scope--settings.ert-skin--social .ert-card--apr,
 .ert-ui.ert-scope--settings .ert-skin--social .ert-card--apr,
-.ert-ui.ert-skin--apr .ert-card--hero,
 .ert-ui.ert-skin--apr .ert-section--hero,
-.ert-ui .ert-skin--apr .ert-card--hero,
 .ert-ui .ert-skin--apr .ert-section--hero,
 .ert-ui.ert-skin--apr .ert-card--apr,
 .ert-ui .ert-skin--apr .ert-card--apr {
@@ -2130,15 +2126,102 @@
   color: var(--text-error);
 }
 
+/* Settings tab cards (Core, Social, Community, Inquiry, Publishing, AI,
+   Advanced) follow the Instrument Panel dialogs: one flat frame, a quiet
+   context line where the pill was, a solid title, and a plain list under a
+   divider. No tint, gradient or glow. Colour stays only where it says
+   something: Pro, Social and a needed refresh tint the context line. */
+.ert-ui.ert-scope--settings .ert-card--hero {
+  background: var(--background-primary);
+  background-image: none;
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: none;
+}
+
+.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill {
+  gap: var(--ert-gap-xs);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: 500 var(--font-ui-smaller)/1.35 var(--font-monospace);
+  letter-spacing: 0.05em;
+}
+
+.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill__text {
+  letter-spacing: inherit;
+}
+
+.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill__icon {
+  width: 14px;
+  height: 14px;
+}
+
+.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill--pro {
+  color: var(--ert-pro-accent-color);
+}
+
+.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill--apr {
+  color: var(--ert-social-accent-color-base);
+}
+
+/* On a white card the bright accents are too faint for small text: darken them. */
+.theme-light .ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill--pro:not(.ert-badgePill--alert) {
+  color: color-mix(in srgb, var(--ert-pro-accent-color) 70%, var(--text-normal));
+}
+
+.theme-light .ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill--apr:not(.ert-badgePill--alert) {
+  color: color-mix(in srgb, var(--ert-social-accent-color-base) 45%, var(--text-normal));
+}
+
+.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill--alert {
+  color: var(--text-error);
+}
+
+/* The YouTube play button keeps its own red (settings.css). */
+.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill__wikiLink:not(.ert-video-link) {
+  color: var(--text-muted);
+  border-color: transparent;
+}
+
+.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill__wikiLink:not(.ert-video-link):hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  border-color: transparent;
+}
+
+.ert-ui.ert-scope--settings .ert-card--hero .ert-hero-title {
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
 .ert-ui.ert-scope--settings .ert-hero-features {
-  margin: 0 0 0 0;
-  padding: calc(var(--ert-gap-sm) + var(--ert-gap-xs) / 2) var(--ert-pad-sm);
-  background: rgba(var(--ert-accent-rgb), 0.06);
-  border-radius: var(--ert-control-radius);
+  margin: 0;
+  padding: var(--ert-pad-sm) 0 0;
+  border-top: 1px solid var(--background-modifier-border);
+  border-radius: 0;
+  background: none;
 }
 
 .ert-ui.ert-scope--settings .ert-hero-features .ert-kicker {
-  margin-bottom: var(--ert-gap-sm);
+  margin: 0 0 var(--ert-gap-xs);
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  color: var(--text-normal);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-hero-features .ert-feature-icon {
+  color: var(--text-muted);
+}
+
+/* A row that jumps to its section keeps the accent, so it reads as a link. */
+.ert-ui.ert-scope--settings .ert-hero-features .ert-feature-item--link .ert-feature-icon {
+  color: var(--ert-accent);
 }
 
 .ert-ui.ert-scope--settings .ert-hero-features .ert-feature-icon svg {

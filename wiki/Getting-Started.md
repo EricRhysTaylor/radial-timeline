@@ -14,7 +14,7 @@ The Welcome screen offers these starting points:
 
 The Welcome screen shows once in a new vault. Close it and an empty book opens on an empty timeline that says **Your timeline is ready**, with three empty rings waiting for your scenes and subplots. Drag a note or a block of text onto it to add a sketch or scene, or **Open Timetable** to start from an outline. The small **Welcome** link under it, or **Radial timeline: Welcome screen** in the Command Palette, brings the Welcome screen back.
 
-The timeline always shows at least three rings in Narrative and Progress. Until your book has enough subplots to fill them, the inner rings are empty placeholders; each new subplot takes one.
+The timeline always shows at least three rings, in every mode. Until your book has enough subplots to fill them, the inner rings are empty placeholders; each new subplot takes one.
 
 > [!TIP]
 > **Coming from Scrivener, Word, or another tool?** [Import a manuscript](Onboard-Existing-Manuscript) lets you select an export directly and review scene notes before writing them. A supplied Scrivener outline CSV determines import order; without one, numbered filenames determine it. You map exported metadata once during import. See [Scene Properties (Core + Advanced)](YAML-Frontmatter) for the full schema.

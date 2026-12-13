@@ -345,9 +345,18 @@ it('keeps Timeline Key swatches, pin and missing When warning aligned with the a
     // SAFE: inspect the same sections used by the key without mounting Obsidian chrome.
     const legend = view as unknown as { getTimelineLegendSections(mode: string): LegendSection[] };
     for (const mode of ['progress', 'narrative', 'chronologue']) {
-        const rows = legend.getTimelineLegendSections(mode).flatMap(section => section.rows);
+        const sections = legend.getTimelineLegendSections(mode);
+        const rows = sections.flatMap(section => section.rows);
         const swatches = rows.map(row => row.swatch).filter(Boolean);
-        expect(rows.some(row => row.scenePin)).toBe(true);
+        expect(sections.at(-1)?.rows[0].scenePin).toBe(true);
+        const controls = sections.find(section => section.rows.some(row => row.icon === 'panel-left'))?.rows;
+        expect(controls).toEqual(expect.arrayContaining([
+            expect.objectContaining({ scenePin: true }),
+            expect.objectContaining({ icon: 'chevron-left', pairedIcon: 'chevron-right' }),
+            expect.objectContaining({ icon: 'arrow-left-right' }),
+            expect.objectContaining({ icon: 'panel-left', pairedIcon: 'panel-right' }),
+            expect.objectContaining({ icon: 'x', detail: 'Esc' }),
+        ]));
         expect(swatches.some(item => item?.fill === 'var(--rt-color-due)')).toBe(mode === 'chronologue');
         expect(swatches).toContainEqual(expect.objectContaining({
             fill: 'var(--interactive-accent)', textColor: 'var(--rt-color-empty)'

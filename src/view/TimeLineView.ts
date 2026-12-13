@@ -2883,11 +2883,17 @@ export class RadialTimelineView extends ItemView {
                     },
                     { icon: 'mouse-pointer-click', label: t('ui.timeLineView.legendClickScene'), detail: t('ui.timeLineView.legendClickSceneDetail') },
                     { icon: 'mouse', label: t('ui.timeLineView.legendRightClickScene'), detail: t('ui.timeLineView.legendRightClickSceneDetail') },
-                    {
-                        scenePin: true,
-                        label: t('ui.sceneDetails.pin'),
-                        detail: `P · ${t('ui.sceneDetails.rightClick')} · Esc — ${t('ui.sceneDetails.unpin')}`,
-                    },
+                ],
+            },
+            {
+                title: t('ui.sceneDetails.toolbar'),
+                rows: [
+                    { scenePin: true, label: t('ui.sceneDetails.pin'), detail: `P · ${t('ui.sceneDetails.rightClick')}` },
+                    { icon: 'chevron-left', pairedIcon: 'chevron-right', label: [t('ui.sceneDetails.previous'), t('ui.sceneDetails.next')].join(' / ') },
+                    { icon: 'arrow-left-right', label: t('ui.sceneDetails.swap') },
+                    { icon: 'panel-left', pairedIcon: 'panel-right', label: [t('ui.sceneDetails.left'), t('ui.sceneDetails.right')].join(' / ') },
+                    ...(this.plugin.searchState?.active ? [{ icon: 'list-filter', label: t('ui.sceneDetails.matches'), detail: t('ui.sceneDetails.all') }] : []),
+                    { icon: 'x', label: t('ui.sceneDetails.close'), detail: 'Esc' },
                 ],
             },
         ];
@@ -2978,6 +2984,7 @@ export class RadialTimelineView extends ItemView {
         sections.push({
             title: t('ui.timeLineView.legendRightClickMenu'),
             rows: [
+                { scenePin: true, label: [t('ui.sceneDetails.pin'), t('ui.sceneDetails.unpin')].join(' / ') },
                 {
                     icon: 'circle-dot',
                     label: t('ui.timeLineView.legendSetStatus'),

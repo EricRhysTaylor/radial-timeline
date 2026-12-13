@@ -1,5 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { sceneNavigation, previewBox, previewHintArc, previewSection, previewWedgeSide } from './sceneNavigation';
+import { chronologuePin, sceneNavigation, previewBox, previewHintArc, previewSection, previewWedgeSide } from './sceneNavigation';
+
+describe('Chronologue pin placement', () => {
+    it('clears the fitted badge and the double arrow at Happy Marriages', () => {
+        const start = 4.609385942562076;
+        const pin = chronologuePin(start, 1.5 * Math.PI, 665, 750, 22, 18);
+        expect(pin).toMatchObject({ radius: 707.5, scale: 1 });
+        if (!pin) throw Error('missing pin');
+        expect((pin.angle - start) * pin.radius).toBeGreaterThan(22);
+        // The arrow sits 15 units above the inner edge and grows by 35% on hover.
+        expect(pin.radius - 10).toBeGreaterThan(665 + 15 + 13.5);
+    });
+
+    it('uses badge height on a vertical tangent and width on a horizontal tangent', () => {
+        const top = chronologuePin(-Math.PI / 2, 0, 400, 500, 38, 20);
+        const side = chronologuePin(0, Math.PI / 2, 400, 500, 38, 20);
+        if (!top || !side) throw Error('missing pin');
+        expect((top.angle + Math.PI / 2) * top.radius).toBeCloseTo(33);
+        expect(side.angle * side.radius).toBeCloseTo(24);
+    });
+
+    it('moves outside the badge in a crowded slice and avoids invalid geometry', () => {
+        expect(chronologuePin(0, 0.04, 665, 750, 22, 18)).toEqual({ angle: 0, radius: 724.5, scale: 0.55 });
+        expect(chronologuePin(0, 0, 665, 750, 22, 18)).toBeUndefined();
+    });
+});
 
 describe('pinned scene navigation', () => {
     const paths = ['one', 'two', 'three', 'four'];

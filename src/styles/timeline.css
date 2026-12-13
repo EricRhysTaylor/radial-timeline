@@ -2601,6 +2601,7 @@
 
 .ert-timeline-legend--compact .ert-timeline-legend__label {
   font-size: 12px;
+  white-space: normal;
 }
 
 .ert-timeline-legend--compact .ert-timeline-legend__detail {

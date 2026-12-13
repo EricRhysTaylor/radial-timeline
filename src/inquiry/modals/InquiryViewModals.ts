@@ -94,6 +94,9 @@ export class InquiryPurgeConfirmationModal extends Modal {
         }
 
         const buttonRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
+        new ButtonComponent(buttonRow)
+            .setButtonText(affectedCount > 0 ? t('common.cancel') : t('ui.inquiryViewModals.close'))
+            .onClick(() => this.close());
         if (affectedCount > 0) {
             new ButtonComponent(buttonRow)
                 .setButtonText(t('ui.inquiryViewModals.purgeButton', { scenes: tCount('scene', affectedCount) }))
@@ -103,9 +106,6 @@ export class InquiryPurgeConfirmationModal extends Modal {
                     await this.onConfirm();
                 });
         }
-        new ButtonComponent(buttonRow)
-            .setButtonText(affectedCount > 0 ? t('common.cancel') : t('ui.inquiryViewModals.close'))
-            .onClick(() => this.close());
     }
 
     onClose(): void {
@@ -660,8 +660,36 @@ export class InquiryOmnibusModal extends Modal {
         if (!this.actionsEl) return;
         this.actionsEl.empty();
 
+        new ButtonComponent(this.actionsEl)
+            .setButtonText(t('common.cancel'))
+            .onClick(() => {
+                this.resolveOnce(null);
+                this.close();
+            });
+
         const prior = this.options.priorProgress;
-        if (prior && this.options.resumeAvailable) {
+        const canResume = Boolean(prior && this.options.resumeAvailable);
+
+        const runButton = new ButtonComponent(this.actionsEl)
+            .setButtonText(canResume ? t('ui.inquiryViewModals.restartOmnibus') : t('ui.inquiryViewModals.runOmnibus'));
+        if (!canResume) {
+            runButton.setCta();
+        }
+        this.runButton = runButton;
+        if (this.runDisabledReason || this.getEffectiveQuestionCount() === 0) {
+            runButton.setDisabled(true);
+        }
+        runButton.onClick(() => {
+            if (this.runDisabledReason || this.getEffectiveQuestionCount() === 0) return;
+            this.resolveOnce({
+                scope: this.selectedScope,
+                createIndex: this.createIndex,
+                excludedQuestionIds: [...this.excludedIds]
+            });
+            this.switchToRunning();
+        });
+
+        if (canResume) {
             const resumeBtn = new ButtonComponent(this.actionsEl)
                 .setButtonText(t('ui.inquiryViewModals.resumeOmnibus'))
                 .setCta();
@@ -681,30 +709,6 @@ export class InquiryOmnibusModal extends Modal {
             });
             setTooltip(resumeBtn.buttonEl, t('ui.inquiryViewModals.resumeTooltip'));
         }
-
-        const runButton = new ButtonComponent(this.actionsEl)
-            .setButtonText(prior && this.options.resumeAvailable ? t('ui.inquiryViewModals.restartOmnibus') : t('ui.inquiryViewModals.runOmnibus'))
-            .setCta();
-        this.runButton = runButton;
-        if (this.runDisabledReason || this.getEffectiveQuestionCount() === 0) {
-            runButton.setDisabled(true);
-        }
-        runButton.onClick(() => {
-            if (this.runDisabledReason || this.getEffectiveQuestionCount() === 0) return;
-            this.resolveOnce({
-                scope: this.selectedScope,
-                createIndex: this.createIndex,
-                excludedQuestionIds: [...this.excludedIds]
-            });
-            this.switchToRunning();
-        });
-
-        new ButtonComponent(this.actionsEl)
-            .setButtonText(t('common.cancel'))
-            .onClick(() => {
-                this.resolveOnce(null);
-                this.close();
-            });
     }
 
     switchToRunning(): void {

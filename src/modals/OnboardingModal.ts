@@ -759,14 +759,11 @@ export class OnboardingModal extends Modal {
       this.renderStatusRow(status, t('ui.onboardingModal.chaptersFoundLabel'), String(candidateCount), candidateCount > 0);
     }
     const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
-    new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.chooseAnotherManuscript')).onClick(() => void this.showSourceSelection());
+    const chooseAnotherBtn = new ButtonComponent(actions)
+      .setButtonText(t('ui.onboardingModal.chooseAnotherManuscript'))
+      .onClick(() => void this.showSourceSelection());
+    chooseAnotherBtn.buttonEl?.addClass?.('ert-modal-settings-btn');
     new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.checkAgain')).onClick(() => void this.showPreflight());
-    const canStart = !ingestReason && candidateCount > 0 && this.model !== null;
-    new ButtonComponent(actions)
-      .setButtonText(this.useAi ? t('ui.onboardingModal.continueWithAi') : t('ui.onboardingModal.continueWithoutAi'))
-      .setCta()
-      .setDisabled(!canStart || (this.useAi && !this.aiAvailable))
-      .onClick(() => this.showSplitCheckpoint());
     // Show AI setup only when the author requested AI assistance.
     if (this.useAi && !this.aiAvailable) {
       new ButtonComponent(actions)
@@ -777,6 +774,12 @@ export class OnboardingModal extends Modal {
         });
     }
     new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.close')).onClick(() => this.close());
+    const canStart = !ingestReason && candidateCount > 0 && this.model !== null;
+    new ButtonComponent(actions)
+      .setButtonText(this.useAi ? t('ui.onboardingModal.continueWithAi') : t('ui.onboardingModal.continueWithoutAi'))
+      .setCta()
+      .setDisabled(!canStart || (this.useAi && !this.aiAvailable))
+      .onClick(() => this.showSplitCheckpoint());
   }
 
   /** Checkpoint 1 — confirm the scene split and reading order before any AI runs. */
@@ -892,21 +895,21 @@ export class OnboardingModal extends Modal {
       });
     }
     const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
+    new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => {
+      activeSession = null; // explicit cancel discards the run
+      this.close();
+    });
+    const doneCount = this.proposals.filter((proposal) => proposal.frontmatter).length;
+    const continueBtn = new ButtonComponent(actions)
+      .setButtonText(doneCount > 0 ? t('ui.onboardingModal.resumeExtraction', { count: doneCount }) : t('ui.onboardingModal.continue'))
+      .onClick(() => void this.runExtraction());
+    if (!offerAutoSplit) continueBtn.setCta();
     if (offerAutoSplit) {
       new ButtonComponent(actions)
         .setButtonText(t('ui.onboardingModal.autoSplitButton'))
         .setCta()
         .onClick(() => void this.runSplitProposal());
     }
-    const doneCount = this.proposals.filter((proposal) => proposal.frontmatter).length;
-    const continueBtn = new ButtonComponent(actions)
-      .setButtonText(doneCount > 0 ? t('ui.onboardingModal.resumeExtraction', { count: doneCount }) : t('ui.onboardingModal.continue'))
-      .onClick(() => void this.runExtraction());
-    if (!offerAutoSplit) continueBtn.setCta();
-    new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => {
-      activeSession = null; // explicit cancel discards the run
-      this.close();
-    });
   }
 
   /** A labeled checkbox row; returns the input for enable/disable wiring. */
@@ -1254,15 +1257,15 @@ export class OnboardingModal extends Modal {
   /** Apply/Cancel row for the Review screen (shared by both option-panel paths). */
   private renderReviewActions(contentEl: HTMLElement, okCount: number): void {
     const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
+    new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => {
+      activeSession = null; // explicit cancel discards the run
+      this.close();
+    });
     new ButtonComponent(actions)
       .setButtonText(t('ui.onboardingModal.applyWriteScenes', { count: okCount }))
       .setCta()
       .setDisabled(okCount === 0)
       .onClick(() => void this.applyProposals());
-    new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => {
-      activeSession = null; // explicit cancel discards the run
-      this.close();
-    });
   }
 
   /** One accordion row: headline metadata always visible, detail lazily built on open. */

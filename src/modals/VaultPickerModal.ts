@@ -35,7 +35,7 @@ class VaultPickerModal extends ErtModal {
 
     onOpen(): void {
         this.contentEl.empty();
-        this.applyShell({ width: 'min(520px, 92vw)' });
+        this.applyShell({ size: 'md' });
 
         const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.communityShareSection.vaultPickerTitle') });
@@ -69,8 +69,7 @@ class VaultPickerModal extends ErtModal {
         const actions = this.mountActions();
         new ButtonComponent(actions)
             .setButtonText(t('ui.communityShareSection.vaultPickerCancel'))
-            .onClick(() => this.finish(null))
-            .buttonEl.addClass('ert-btn', 'ert-btn--standard-pro');
+            .onClick(() => this.finish(null));
         new ButtonComponent(actions)
             .setButtonText(t('ui.communityShareSection.vaultPickerConnect'))
             .setCta()

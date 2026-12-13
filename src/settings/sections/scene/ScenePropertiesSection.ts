@@ -583,13 +583,13 @@ export function renderScenePropertiesSection(params: {
                     body.createDiv({ text: t('ui.scenePropertiesSection.resetModalWarning'), cls: 'ert-purge-warning' });
 
                     const footer = modal.contentEl.createDiv({ cls: ['ert-modal-actions', 'ert-inline-actions'] });
-                    new ButtonComponent(footer).setButtonText(t('ui.scenePropertiesSection.resetButton')).setDestructive().onClick(() => {
-                        modal.close();
-                        resolve(true);
-                    });
                     new ButtonComponent(footer).setButtonText(t('common.cancel')).onClick(() => {
                         modal.close();
                         resolve(false);
+                    });
+                    new ButtonComponent(footer).setButtonText(t('ui.scenePropertiesSection.resetButton')).setDestructive().onClick(() => {
+                        modal.close();
+                        resolve(true);
                     });
 
                     modal.open();

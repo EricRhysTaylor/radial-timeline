@@ -1,34 +1,36 @@
 /* Bug Report Modal — compact, draggable */
 
-.ert-bug-report-shell {
+.ert-ui.ert-scope--modal.ert-bug-report-shell.modal {
     /* Override default modal centering so transform can move it freely. */
     transition: none;
     /* Make room for the dragbar that sits at the top of the shell. */
-    padding-top: 22px;
+    padding-top: 24px;
     position: relative;
+}
+
+.ert-ui.ert-scope--modal.ert-bug-report-shell.modal > .modal-close-button {
+    top: 34px;
 }
 
 .ert-bug-report-shell.ert-bug-report-shell--dragging {
     user-select: none;
 }
 
-/* Full-width drag strip on the outer modal shell (the "glassy" top edge). */
+/* Full-width drag strip at the top edge of the single-frame Instrument Panel shell. */
 .ert-bug-report-dragbar {
     position: absolute;
     top: 0;
     left: 0;
     right: 0;
-    height: 22px;
+    height: 24px;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: grab;
     border-top-left-radius: inherit;
     border-top-right-radius: inherit;
-    background: color-mix(in srgb, var(--background-secondary) 70%, transparent);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, transparent);
+    background: var(--background-secondary);
+    border-bottom: 1px solid var(--background-modifier-border);
 }
 
 .ert-bug-report-shell--dragging .ert-bug-report-dragbar {

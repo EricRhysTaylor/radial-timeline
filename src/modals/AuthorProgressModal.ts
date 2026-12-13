@@ -89,13 +89,13 @@ export class AuthorProgressModal extends Modal {
                 openSettingsTab(this.app);
             });
         settingsBtn.buttonEl.addClass('ert-modal-settings-btn');
+        new ButtonComponent(footer)
+            .setButtonText(t('ui.authorProgressModal.closeButton'))
+            .onClick(() => this.close());
         this.publishButton = new ButtonComponent(footer)
             .setButtonText(t('ui.authorProgressModal.publishButton'))
             .setCta()
             .onClick(() => this.publish());
-        new ButtonComponent(footer)
-            .setButtonText(t('ui.authorProgressModal.closeButton'))
-            .onClick(() => this.close());
 
         await this.loadProgress();
         this.render();

@@ -90,12 +90,11 @@ export class FolderLocationModal extends ErtModal {
                 this.close();
                 revealFolderInExplorer(this.app, this.options.value || this.options.placeholder);
             });
-        revealButton.buttonEl.addClass('ert-btn', 'ert-btn--standard-pro');
+        revealButton.buttonEl.addClass('ert-modal-settings-btn');
 
-        const cancelButton = new ButtonComponent(actions)
+        new ButtonComponent(actions)
             .setButtonText(t('common.cancel'))
             .onClick(() => this.close());
-        cancelButton.buttonEl.addClass('ert-btn', 'ert-btn--standard-pro');
 
         new ButtonComponent(actions)
             .setButtonText(t('common.save'))

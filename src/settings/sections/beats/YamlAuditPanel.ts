@@ -1112,6 +1112,7 @@ export function renderYamlAuditPanel(parentEl: HTMLElement, options: {
             }
 
             const footer = modal.contentEl.createDiv({ cls: 'ert-modal-actions' });
+            new ButtonComponent(footer).setButtonText(t('common.cancel')).onClick(() => { resolve(false); modal.close(); });
             const deleteBtn = new ButtonComponent(footer)
                 .setButtonText(t('settings.beats.audit.deleteCustomText'))
                 .setDestructive()
@@ -1140,7 +1141,6 @@ export function renderYamlAuditPanel(parentEl: HTMLElement, options: {
                 confirmInput?.addEventListener('input', updateDeleteState);
                 acknowledgeInput?.addEventListener('change', updateDeleteState);
             }
-            new ButtonComponent(footer).setButtonText(t('common.cancel')).onClick(() => { resolve(false); modal.close(); });
 
             modal.onClose = () => resolve(false);
             modal.open();
@@ -1270,6 +1270,7 @@ export function renderYamlAuditPanel(parentEl: HTMLElement, options: {
             const confirmInput = confirmEl.createEl('input', { type: 'text', attr: { placeholder: 'REORDER' } });
 
             const footer = modal.contentEl.createDiv({ cls: 'ert-modal-actions' });
+            new ButtonComponent(footer).setButtonText(t('common.cancel')).onClick(() => { resolve(false); modal.close(); });
             const reorderConfirmBtn = new ButtonComponent(footer)
                 .setButtonText(t('ui.yamlAuditPanel.reorderButton'))
                 .setCta()
@@ -1287,7 +1288,6 @@ export function renderYamlAuditPanel(parentEl: HTMLElement, options: {
                 reorderConfirmBtn.setDisabled(confirmInput.value.trim() !== 'REORDER');
                 confirmInput.classList.remove('ert-input-error');
             });
-            new ButtonComponent(footer).setButtonText(t('common.cancel')).onClick(() => { resolve(false); modal.close(); });
 
             modal.onClose = () => resolve(false);
             modal.open();

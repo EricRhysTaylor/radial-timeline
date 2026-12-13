@@ -28,7 +28,14 @@ export class SceneTimeModal extends ErtModal {
         this.titleEl.empty();
         this.mountHeader({ title: t('sceneTime.modal.title'), subtitle: t('sceneTime.modal.subtitle'), badge: { text: this.file.basename } });
         const snapshot = this.service.snapshot(this.file, this.source());
-        if (!snapshot) { contentEl.createEl('p', { text: t('sceneTime.errors.notScene') }); return; }
+        if (!snapshot) {
+            contentEl.createEl('p', { text: t('sceneTime.errors.notScene') });
+            const actions = this.mountActions();
+            new ButtonComponent(actions)
+                .setButtonText(t('common.close'))
+                .onClick(() => this.close());
+            return;
+        }
         const metadata = this.service.metadata(this.file)!;
         const planned = typeof metadata.Duration === 'string' ? parseDuration(metadata.Duration) : null;
         const body = contentEl.createDiv({ cls: 'ert-card-stack' });
@@ -85,5 +92,9 @@ export class SceneTimeModal extends ErtModal {
             renderCueForm(card, this.service, this.file, cue, `ert-time-entry-${index}`, key => this.render(key));
         }
         contentEl.querySelector('.ert-time-selected')?.scrollIntoView({ block: 'nearest' });
+        const actions = this.mountActions();
+        new ButtonComponent(actions)
+            .setButtonText(t('common.close'))
+            .onClick(() => this.close());
     }
 }

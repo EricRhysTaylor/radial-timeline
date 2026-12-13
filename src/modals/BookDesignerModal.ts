@@ -87,13 +87,13 @@ class SaveTemplateModal extends Modal {
 
         const footer = contentEl.createDiv({ cls: 'ert-modal-actions' });
         new ButtonComponent(footer)
+            .setButtonText(t('bookDesigner.buttons.cancel'))
+            .onClick(() => this.close());
+
+        new ButtonComponent(footer)
             .setButtonText(t('bookDesigner.buttons.save'))
             .setCta()
             .onClick(() => this.handleSave());
-
-        new ButtonComponent(footer)
-            .setButtonText(t('bookDesigner.buttons.cancel'))
-            .onClick(() => this.close());
 
         footer.querySelectorAll('button').forEach(btn => {
             btn.classList.add('ert-cursor-pointer');
@@ -139,16 +139,16 @@ class DeleteTemplateModal extends Modal {
 
         const footer = contentEl.createDiv({ cls: 'ert-modal-actions' });
         new ButtonComponent(footer)
+            .setButtonText(t('bookDesigner.buttons.cancel'))
+            .onClick(() => this.close());
+
+        new ButtonComponent(footer)
             .setButtonText(t('bookDesigner.buttons.delete'))
-            .setCta()
+            .setDestructive()
             .onClick(() => {
                 this.onConfirm();
                 this.close();
             });
-
-        new ButtonComponent(footer)
-            .setButtonText(t('bookDesigner.buttons.cancel'))
-            .onClick(() => this.close());
 
         footer.querySelectorAll('button').forEach(btn => {
             btn.classList.add('ert-cursor-pointer');
@@ -208,13 +208,13 @@ class GenerateDemoProjectModal extends Modal {
 
         const footer = contentEl.createDiv({ cls: 'ert-modal-actions' });
         new ButtonComponent(footer)
+            .setButtonText(t('bookDesigner.buttons.cancel'))
+            .onClick(() => this.close());
+
+        new ButtonComponent(footer)
             .setButtonText(t('bookDesigner.demoProject.generate'))
             .setCta()
             .onClick(() => this.handleGenerate());
-
-        new ButtonComponent(footer)
-            .setButtonText(t('bookDesigner.buttons.cancel'))
-            .onClick(() => this.close());
 
         footer.querySelectorAll('button').forEach(btn => {
             btn.classList.add('ert-cursor-pointer');
@@ -1196,7 +1196,7 @@ export class BookDesignerModal extends Modal {
                     void this.generateNonlinearDemoProject(startDate);
                 }).open();
             });
-        demoProjectButton.buttonEl.addClass('ert-btn', 'ert-btn--standard-pro', 'ert-book-designer-demo-btn');
+        demoProjectButton.buttonEl.addClass('ert-book-designer-demo-btn');
 
         templateCard.createDiv({
             cls: 'ert-sub-card-note',
@@ -1222,6 +1222,10 @@ export class BookDesignerModal extends Modal {
         const footer = contentEl.createDiv({ cls: 'ert-modal-actions' });
 
         new ButtonComponent(footer)
+            .setButtonText(t('bookDesigner.buttons.cancel'))
+            .onClick(() => this.close());
+
+        new ButtonComponent(footer)
             .setButtonText(t('bookDesigner.buttons.createBook'))
             .setCta()
             .onClick(() => {
@@ -1234,10 +1238,6 @@ export class BookDesignerModal extends Modal {
                 this.close();
                 void this.generateBook();
             });
-
-        new ButtonComponent(footer)
-            .setButtonText(t('bookDesigner.buttons.cancel'))
-            .onClick(() => this.close());
 
         // Add cursor pointer to footer buttons
         footer.querySelectorAll('button').forEach(btn => {

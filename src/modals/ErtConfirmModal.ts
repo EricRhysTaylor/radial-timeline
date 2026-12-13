@@ -23,7 +23,7 @@ class ErtConfirmModal extends ErtModal {
 
     onOpen(): void {
         this.contentEl.empty();
-        this.applyShell({ width: 'min(480px, 92vw)' });
+        this.applyShell({ size: 'sm' });
 
         const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
 
@@ -41,14 +41,13 @@ class ErtConfirmModal extends ErtModal {
 
         const actions = this.mountActions();
 
-        const cancelButton = new ButtonComponent(actions)
+        new ButtonComponent(actions)
             .setButtonText(this.options.cancelText ?? 'Cancel')
             .onClick(() => {
                 this.resolved = true;
                 this.close();
                 this.onResolve(false);
             });
-        cancelButton.buttonEl.addClass('ert-btn', 'ert-btn--standard-pro');
 
         new ButtonComponent(actions)
             .setButtonText(this.options.confirmText ?? 'Continue')

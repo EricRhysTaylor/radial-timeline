@@ -12,7 +12,7 @@
  * and then leaves them to find it again by eye.
  */
 
-import { TFile, type App } from 'obsidian';
+import { getFrontMatterInfo, TFile, type App } from 'obsidian';
 import { extractBodyAfterFrontmatter } from '../utils/frontmatterDocument';
 import { bodyEvidence } from './SceneBodyIndex';
 import type { TimelineSearchState } from './searchState';
@@ -37,11 +37,9 @@ export function resolvePassage(content: string, ranges: Array<[number, number]>,
 
 export async function readPassages(app: App, file: TFile, evidence: string[]) {
     const content = await app.vault.cachedRead(file);
-    const cache = app.metadataCache.getFileCache(file);
-    const frontmatterBounds = cache?.frontmatterPosition
-        ? { position: cache.frontmatterPosition }
-        : (cache?.frontmatter ?? {});
-    const body = extractBodyAfterFrontmatter(content, frontmatterBounds);
+    // The properties are found in the text just read. The metadata cache can still
+    // hold where they ended before the author's last properties edit.
+    const body = extractBodyAfterFrontmatter(content, getFrontMatterInfo(content));
     return { content, bodyStart: content.length - body.length, ...bodyEvidence(content, body, evidence) };
 }
 

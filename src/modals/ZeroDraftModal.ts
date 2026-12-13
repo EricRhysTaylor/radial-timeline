@@ -69,6 +69,13 @@ export class ZeroDraftModal extends ErtModal {
             }
 
             const actionsRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
+            new ButtonComponent(actionsRow)
+                .setButtonText(t('common.cancel'))
+                .onClick(() => {
+                    modal.close();
+                    resolve(false);
+                });
+
             const confirmBtn = new ButtonComponent(actionsRow)
                 .setButtonText(options.confirmText);
             if (options.confirmWarning) {
@@ -80,13 +87,6 @@ export class ZeroDraftModal extends ErtModal {
                 modal.close();
                 resolve(true);
             });
-
-            new ButtonComponent(actionsRow)
-                .setButtonText(t('common.cancel'))
-                .onClick(() => {
-                    modal.close();
-                    resolve(false);
-                });
 
             modal.open();
         });

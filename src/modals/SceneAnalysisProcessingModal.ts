@@ -90,16 +90,16 @@ class ConfirmationModal extends Modal {
         const buttonRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
 
         new ButtonComponent(buttonRow)
+            .setButtonText(t('sceneAnalysis.confirm.cancelButton'))
+            .onClick(() => this.close());
+
+        new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.confirm.continueButton'))
             .setCta()
             .onClick(() => {
                 this.close();
                 this.onConfirm();
             });
-
-        new ButtonComponent(buttonRow)
-            .setButtonText(t('sceneAnalysis.confirm.cancelButton'))
-            .onClick(() => this.close());
     }
 }
 
@@ -766,6 +766,31 @@ export class SceneAnalysisProcessingModal extends Modal {
         // Action buttons
         const buttonRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
 
+        // Only show purge button for pulse mode (not synopsis), safely separated left
+        if (this.taskType !== 'synopsis') {
+            const purgeBtn = new ButtonComponent(buttonRow)
+                .setButtonText(t('sceneAnalysis.processingModal.buttons.purge'))
+                .onClick(async () => {
+                    try {
+                        // Dynamic import to avoid circular dependency
+                        const { purgeBeatsByManuscriptOrder } = await import('../SceneAnalysisCommands');
+
+                        // Close this modal before showing purge confirmation
+                        this.close();
+
+                        // Execute purge (it has its own confirmation dialog)
+                        await purgeBeatsByManuscriptOrder(this.plugin, this.plugin.app.vault);
+                    } catch (error) {
+                        new Notice(t('sceneAnalysis.processingModal.errorPrefix', { error: error instanceof Error ? error.message : String(error) }));
+                    }
+                });
+            purgeBtn.buttonEl.addClass('ert-modal-settings-btn', 'ert-btn--destructive');
+        }
+
+        new ButtonComponent(buttonRow)
+            .setButtonText(t('sceneAnalysis.processingModal.buttons.cancel'))
+            .onClick(() => this.close());
+
         new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.processingModal.buttons.start'))
             .setCta()
@@ -798,31 +823,6 @@ export class SceneAnalysisProcessingModal extends Modal {
                     new Notice(t('sceneAnalysis.processingModal.errorPrefix', { error: error instanceof Error ? error.message : String(error) }));
                 }
             });
-
-        // Only show purge button for pulse mode (not synopsis)
-        if (this.taskType !== 'synopsis') {
-            new ButtonComponent(buttonRow)
-                .setButtonText(t('sceneAnalysis.processingModal.buttons.purge'))
-                .setDestructive()
-                .onClick(async () => {
-                    try {
-                        // Dynamic import to avoid circular dependency
-                        const { purgeBeatsByManuscriptOrder } = await import('../SceneAnalysisCommands');
-
-                        // Close this modal before showing purge confirmation
-                        this.close();
-
-                        // Execute purge (it has its own confirmation dialog)
-                        await purgeBeatsByManuscriptOrder(this.plugin, this.plugin.app.vault);
-                    } catch (error) {
-                        new Notice(t('sceneAnalysis.processingModal.errorPrefix', { error: error instanceof Error ? error.message : String(error) }));
-                    }
-                });
-        }
-
-        new ButtonComponent(buttonRow)
-            .setButtonText(t('sceneAnalysis.processingModal.buttons.cancel'))
-            .onClick(() => this.close());
     }
 
     /**
@@ -1063,16 +1063,16 @@ export class SceneAnalysisProcessingModal extends Modal {
         const buttonRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
 
         new ButtonComponent(buttonRow)
+            .setButtonText(t('sceneAnalysis.processingModal.buttons.discard'))
+            .onClick(() => this.close());
+
+        new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.processingModal.buttons.applyChanges', { count: results.size }))
             .setCta()
             .onClick(async () => {
                 await this.applyChanges();
                 this.close();
             });
-
-        new ButtonComponent(buttonRow)
-            .setButtonText(t('sceneAnalysis.processingModal.buttons.discard'))
-            .onClick(() => this.close());
     }
 
     private async applyChanges(): Promise<void> {

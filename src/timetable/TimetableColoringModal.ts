@@ -30,8 +30,8 @@ export class TimetableColoringModal extends ErtModal {
         const message = form.createDiv({ cls: 'ert-color-key-editor__message', attr: { role: 'status' } });
         const list = form.createDiv({ cls: 'ert-color-key-editor__list' });
         const actions = this.mountActions();
-        const save = new ButtonComponent(actions).setButtonText(t('ui.timetable.colorKey.apply')).setCta();
         new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => this.close());
+        const save = new ButtonComponent(actions).setButtonText(t('ui.timetable.colorKey.apply')).setCta();
         const configuration = (): SavedColoring | null => {
             const dateGrouping = grouping === 'categories' ? undefined : readDateGrouping({ kind: grouping, start, end });
             if (dateGrouping === null) return null;

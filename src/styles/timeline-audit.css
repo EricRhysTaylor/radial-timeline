@@ -16,7 +16,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--size-4-3);
-    padding: var(--size-4-4);
     overflow-y: auto;
 }
 
@@ -359,8 +358,8 @@
  * to the bottom when the list is short.
  */
 .ert-ui .ert-timeline-audit-modal > .ert-timeline-audit-footer {
-    --ert-audit-footer-pad-x: calc(var(--ert-pad-3xl) + var(--ert-pad-cozy));
-    --ert-audit-footer-pad-bottom: calc(var(--ert-pad-lg) + var(--ert-gap-2xs));
+    --ert-audit-footer-pad-x: var(--ert-pad-xl);
+    --ert-audit-footer-pad-bottom: var(--ert-pad-lg);
     position: sticky;
     bottom: calc(-1 * var(--ert-audit-footer-pad-bottom));
     z-index: 2;
@@ -370,7 +369,7 @@
     margin: auto calc(-1 * var(--ert-audit-footer-pad-x)) calc(-1 * var(--ert-audit-footer-pad-bottom));
     padding: var(--size-4-3) var(--ert-audit-footer-pad-x) var(--ert-audit-footer-pad-bottom);
     border-top: 1px solid var(--background-modifier-border);
-    background: var(--ert-panel-bg);
+    background: var(--background-primary);
 }
 
 @media (max-width: 640px) {

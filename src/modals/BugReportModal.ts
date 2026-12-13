@@ -133,7 +133,6 @@ export class BugReportModal extends ErtModal {
         const captureBtn = new ButtonComponent(screenshotRow)
             .setButtonText(t('ui.bugReportModal.captureButton'))
             .onClick(() => void this.handleCapture());
-        captureBtn.buttonEl.addClass('ert-btn', 'ert-btn--standard-pro');
         const captureIcon = captureBtn.buttonEl.createSpan({ cls: 'ert-bug-report-btn-icon' });
         setIcon(captureIcon, 'camera');
         captureBtn.buttonEl.prepend(captureIcon);
@@ -145,7 +144,6 @@ export class BugReportModal extends ErtModal {
         const attachBtn = new ButtonComponent(screenshotRow)
             .setButtonText(t('ui.bugReportModal.attachButton'))
             .onClick(() => fileInput.click());
-        attachBtn.buttonEl.addClass('ert-btn', 'ert-btn--standard-pro');
         const attachIcon = attachBtn.buttonEl.createSpan({ cls: 'ert-bug-report-btn-icon' });
         setIcon(attachIcon, 'paperclip');
         attachBtn.buttonEl.prepend(attachIcon);
@@ -185,6 +183,27 @@ export class BugReportModal extends ErtModal {
         const actions = this.contentEl.createDiv({ cls: 'ert-modal-actions ert-bug-report-actions' });
 
         const connected = this.isCommunityConnected();
+
+        const emailBtn = withTooltip(new ButtonComponent(actions)
+            .setButtonText(t('ui.bugReportModal.emailButton')), t('ui.bugReportModal.emailTooltip'))
+            .onClick(() => void this.handleSend('email'));
+        emailBtn.buttonEl.addClass('ert-bug-report-secondary');
+
+        // Connected, the row holds three sends; the window's X closes it (Eric, 2026-12-05).
+        if (!connected) {
+            new ButtonComponent(actions)
+                .setButtonText(t('ui.bugReportModal.closeButton'))
+                .onClick(() => this.close());
+        }
+
+        const github = new ButtonComponent(actions)
+            .setButtonText(t('ui.bugReportModal.postGithubButton'))
+            .onClick(() => void this.handleSend('github'));
+        if (!connected) {
+            github.setCta();
+        }
+        this.sendButtons.push(github);
+
         if (connected) {
             const community = withTooltip(new ButtonComponent(actions)
                 .setButtonText(t('ui.bugReportModal.communityButton'))
@@ -194,30 +213,7 @@ export class BugReportModal extends ErtModal {
             this.sendButtons.push(community);
         }
 
-        const github = new ButtonComponent(actions)
-            .setButtonText(t('ui.bugReportModal.postGithubButton'))
-            .onClick(() => void this.handleSend('github'));
-        if (connected) {
-            github.buttonEl.addClass('ert-btn', 'ert-btn--standard-pro', 'ert-bug-report-secondary');
-        } else {
-            github.setCta();
-        }
-        this.sendButtons.push(github);
         this.updateSendEnabled();
-
-        const emailBtn = withTooltip(new ButtonComponent(actions)
-            .setButtonText(t('ui.bugReportModal.emailButton')), t('ui.bugReportModal.emailTooltip'))
-            .onClick(() => void this.handleSend('email'));
-        emailBtn.buttonEl.addClass('ert-btn', 'ert-btn--standard-pro', 'ert-bug-report-secondary');
-
-        // Connected, the row holds three sends; the window's X closes it (Eric, 2026-12-05).
-        if (!connected) {
-            const cancelBtn = new ButtonComponent(actions)
-                .setButtonText(t('ui.bugReportModal.closeButton'))
-                .onClick(() => this.close());
-            cancelBtn.buttonEl.addClass('ert-btn', 'ert-btn--standard-pro');
-        }
-
         return actions;
     }
 

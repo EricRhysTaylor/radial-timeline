@@ -607,13 +607,13 @@ export class DesignedStyleWizardModal extends Modal {
         // layout in place. Bundled-fork mode (initialSpec without layoutId)
         // creates a new designed layout, so it reads "Save" like archetype mode.
         const isUpdatingExistingForFooter = this.isEditMode && !!this.layoutId;
+        new ButtonComponent(footerRight)
+            .setButtonText(t('common.cancel'))
+            .onClick(() => this.close());
         this.saveButton = new ButtonComponent(footerRight)
             .setButtonText(isUpdatingExistingForFooter ? t('ui.designedStyleWizardModal.updateStyle') : t('ui.designedStyleWizardModal.saveStyle'))
             .setCta()
             .onClick(() => { void this.handleSave(); });
-        new ButtonComponent(footerRight)
-            .setButtonText(t('common.cancel'))
-            .onClick(() => this.close());
 
         // Initial preview render — runs after saveButton is constructed so
         // the validation-driven disabled toggle is wired from the start.

@@ -186,6 +186,21 @@ it('invalidates an in-flight read even when an edit keeps the same size and time
     expect((await index.load([{ path: 'a.md' }] as never)).bodies.get('a.md')).toBe('new!');
 });
 
+it('cuts the properties from the text it read, not where the cache last saw them end', async () => {
+    // The author just added "Coast" to Place. The cache still ends the properties
+    // where the old, shorter block ended (offset 21), until Obsidian reads the file again.
+    const text = '---\nPlace: Secret Coast\n---\nShe reached the shore.';
+    const file = Object.assign(new TFile('a.md'), { stat: { mtime: 1, ctime: 1, size: text.length } });
+    const staleCache = { frontmatterPosition: { start: { offset: 0 }, end: { offset: 21 } }, frontmatter: { Place: 'Secret' } };
+    const index = new SceneBodyIndex({
+        vault: { getAbstractFileByPath: () => file, cachedRead: async () => text },
+        metadataCache: { getFileCache: () => staleCache },
+    } as never);
+    const body = (await index.load([{ path: 'a.md' }] as never)).bodies.get('a.md');
+    expect(body?.trim()).toBe('She reached the shore.');
+    expect(findBodyMatches(body ?? '', 'Coast')).toEqual([]);
+});
+
 it('keeps literal match evidence after a Unicode character whose lowercase expands', () => {
     const body = 'İstanbul coast';
     const evidence = findBodyMatches(body, 'COAST');

@@ -19,7 +19,7 @@ import { outerLabelArc } from '../components/Months';
 import { BACKDROP_RING_HEIGHT, chronologueBoundaryLineDy } from '../layout/LayoutConstants';
 import { whenTextNamesDay } from '../../utils/whenFormat';
 import { splitWhenEra } from '../../utils/date';
-import { momentToWallClock, sceneMoment, type WallClock } from '../../utils/timeZones';
+import { FLOATING_ZONE, momentToWallClock, periodMoments, sceneMoment, type WallClock } from '../../utils/timeZones';
 import { showsHomeClock } from '../../utils/sceneClock';
 import { contextualChronologueLabels } from '../../chronologue/chronologueLabelText';
 import {
@@ -38,6 +38,8 @@ export type ChronologueLabel = {
     isFirst?: boolean;
     isLast?: boolean;
     earthDate?: string;
+    /** For a year, month or day: when that period starts and ends on the label's clock, in real moments. */
+    earthPeriod?: { start: number; end: number };
     /** The clock printed on the rim, independent of the computer's time zone. */
     wall?: WallClock;
     moment?: number;
@@ -136,6 +138,11 @@ export function buildChronologueOuterLabels(
         const realEarthDate = tick.earthDate && scene?.moment !== undefined && Number.isFinite(scene.moment)
             ? new Date(scene.moment).toISOString()
             : tick.earthDate;
+        // A year, month or day spans that whole period on the clock the label prints, in real moments.
+        const period = tick.precision === 'year' || tick.precision === 'month' || tick.precision === 'day';
+        const periodWall = wall ?? (scene?.when instanceof Date ? dateClock(scene.when) : undefined);
+        const periodZone = clock ? (useLocal ? clock.zone : clock.home) : FLOATING_ZONE;
+        const earthPeriod = period && periodWall ? periodMoments(periodWall, periodZone, tick.precision as 'year' | 'month' | 'day') : undefined;
         return {
             name: tick.name,
             shortName: tick.shortName,
@@ -144,6 +151,7 @@ export function buildChronologueOuterLabels(
             isFirst: tick.isFirst,
             isLast: tick.isLast,
             earthDate: realEarthDate,
+            earthPeriod,
             wall,
             moment,
             precision: tick.precision,
@@ -297,7 +305,7 @@ export function renderOuterLabelTexts({
     let boundaryLabelsHtml = '';
 
     outerLabels.forEach((label, index) => {
-        const { shortName, isFirst, isLast, earthDate, precision, labelKind, away } = label;
+        const { shortName, isFirst, isLast, earthDate, earthPeriod, precision, labelKind, away } = label;
         const pathId = `monthLabelPath-${index}`;
         // A flipped label's path runs back toward its tick, so it ends there
         const anchor = outerLabelArc(label).flipped || (label.boundaryAtSeam && isLast) ? 'startOffset="100%" text-anchor="end"' : 'startOffset="0" text-anchor="start"';
@@ -325,7 +333,9 @@ export function renderOuterLabelTexts({
         }
 
         // Add data-earth-date so alien (planetary) mode can swap labels
-        const earthDateAttr = earthDate ? ` data-earth-date="${escapeXml(earthDate)}"` : '';
+        const earthDateAttr = earthDate
+            ? ` data-earth-date="${escapeXml(earthDate)}"${earthPeriod ? ` data-earth-period-start="${earthPeriod.start}" data-earth-period-end="${earthPeriod.end}"` : ''}`
+            : '';
         const precisionAttr = precision ? ` data-date-precision="${precision}" data-label-kind="${labelKind ?? precision}"` : '';
 
         const labelHtml = `

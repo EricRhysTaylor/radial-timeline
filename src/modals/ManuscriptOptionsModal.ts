@@ -193,6 +193,9 @@ class SaveExportTemplateModal extends Modal {
 
         const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
         new ButtonComponent(actions)
+            .setButtonText(t('common.cancel'))
+            .onClick(() => this.close());
+        new ButtonComponent(actions)
             .setButtonText(t('ui.manuscriptOptionsModal.createPreset'))
             .setCta()
             .onClick(() => {
@@ -204,9 +207,6 @@ class SaveExportTemplateModal extends Modal {
                 this.onSave(trimmed);
                 this.close();
             });
-        new ButtonComponent(actions)
-            .setButtonText(t('common.cancel'))
-            .onClick(() => this.close());
     }
 }
 
@@ -239,15 +239,15 @@ class DeletePublishingItemModal extends Modal {
 
         const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
         new ButtonComponent(actions)
+            .setButtonText(t('common.cancel'))
+            .onClick(() => this.close());
+        new ButtonComponent(actions)
             .setButtonText(t('ui.manuscriptOptionsModal.delete'))
             .setDestructive()
             .onClick(() => {
                 this.onConfirm();
                 this.close();
             });
-        new ButtonComponent(actions)
-            .setButtonText(t('common.cancel'))
-            .onClick(() => this.close());
     }
 }
 

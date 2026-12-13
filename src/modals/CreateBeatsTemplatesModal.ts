@@ -86,20 +86,20 @@ export class CreateBeatSetModal extends Modal {
     const buttonContainer = contentEl.createDiv({ cls: 'ert-modal-actions' });
 
     new ButtonComponent(buttonContainer)
-      .setButtonText(t('ui.createBeatsTemplatesModal.createButton', { notes: tCount('note', this.beatCount) }))
-      .setCta()
+      .setButtonText(t('common.cancel'))
       .onClick(() => {
         if (this.resolve) {
-          this.resolve({ confirmed: true });
+          this.resolve({ confirmed: false });
         }
         this.close();
       });
 
     new ButtonComponent(buttonContainer)
-      .setButtonText(t('common.cancel'))
+      .setButtonText(t('ui.createBeatsTemplatesModal.createButton', { notes: tCount('note', this.beatCount) }))
+      .setCta()
       .onClick(() => {
         if (this.resolve) {
-          this.resolve({ confirmed: false });
+          this.resolve({ confirmed: true });
         }
         this.close();
       });

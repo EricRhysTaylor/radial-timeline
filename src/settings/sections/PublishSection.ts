@@ -184,15 +184,6 @@ class StarterPublishingSetupModal extends Modal {
         });
 
         const actions = contentEl.createDiv({ cls: 'ert-modal-actions ert-template-pack-actions' });
-        const generateButton = new ButtonComponent(actions)
-            .setButtonText(t('ui.publishSection.autoConfigureButton'));
-        generateButton.setCta();
-        generateButton.buttonEl.addClass('ert-btn');
-        generateButton.onClick(() => {
-                this.resolved = true;
-                this.close();
-                this.onConfirm(true);
-            });
         new ButtonComponent(actions)
             .setButtonText(t('common.cancel'))
             .onClick(() => {
@@ -200,6 +191,15 @@ class StarterPublishingSetupModal extends Modal {
                 this.close();
                 this.onConfirm(false);
             });
+        const generateButton = new ButtonComponent(actions)
+            .setButtonText(t('ui.publishSection.autoConfigureButton'));
+        generateButton.setCta();
+        generateButton.buttonEl.addClass('ert-btn');
+        generateButton.onClick(() => {
+            this.resolved = true;
+            this.close();
+            this.onConfirm(true);
+        });
     }
 
     onClose(): void {

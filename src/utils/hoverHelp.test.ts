@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hoverContentFor, listenForHoverHelp, stopHoverHelp, stopHoverHelpForDocument, HOVER_HINT_MAX_CHARS } from './hoverHelp';
+import { hoverContentFor, listenForHoverHelp, startHoverHelp, stopHoverHelp, stopHoverHelpForDocument, HOVER_HINT_MAX_CHARS } from './hoverHelp';
 import { setTooltip } from './domTooltip';
 import { addTooltipData } from './tooltip';
 
@@ -70,7 +71,10 @@ class FakeEl {
     appendChild(child: FakeEl) { return this.add(child); }
     remove() { if (this.parentElement) this.parentElement.children = this.parentElement.children.filter(child => child !== this); }
     contains(other: FakeEl | null) { for (let node = other; node; node = node.parentElement) if (node === this) return true; return false; }
+    /** Whether the browser would draw a focus ring on this element: after Tab, and on any text field. */
+    focusVisible = false;
     matches(selector: string) {
+        if (selector === ':focus-visible') return this.focusVisible;
         return selector.split(',').some(part => {
             const found = /^(?:\.([\w-]+))?(?:\[([\w-]+)\])?$/.exec(part.trim());
             if (!found) throw new Error(`FakeEl cannot match ${part}`);
@@ -107,8 +111,13 @@ class FakeDoc {
     layouts = 0;
     body: FakeEl = new FakeEl(this);
     handlers = new Map<string, Handler>();
+    /** The events the component hears on their way down to a control, before the control can stop them. */
+    captured = new Set<string>();
     win = { createSpan: () => new FakeEl(this) };
-    addEventListener(name: string, handler: Handler) { this.handlers.set(name, handler); }
+    addEventListener(name: string, handler: Handler, options?: AddEventListenerOptions) {
+        this.handlers.set(name, handler);
+        if (options?.capture) this.captured.add(name);
+    }
     removeEventListener(name: string, handler: Handler) { if (this.handlers.get(name) === handler) this.handlers.delete(name); }
     createElementNS(ns: string) { const el = new FakeEl(this); el.namespaceURI = ns; return el; }
     fire(name: string, event: object = {}) { this.handlers.get(name)?.(event as Event); }
@@ -122,6 +131,9 @@ class FakeDoc {
 
 let doc: FakeDoc;
 const over = (el: FakeEl, x = 0, y = 0) => el.ownerDocument.fire('mouseover', { target: el, clientX: x, clientY: y });
+/** A press on a control. A control may stop the mouse events that follow, so the page hears only this. */
+const press = (el: FakeEl, x = 0, y = 0, pointerType = 'mouse') => el.ownerDocument.fire('pointerdown', { target: el, clientX: x, clientY: y, pointerType });
+const lift = (el: FakeEl, x = 0, y = 0, pointerType = 'mouse') => el.ownerDocument.fire('pointerup', { target: el, clientX: x, clientY: y, pointerType });
 const control = (text: string, rect = { left: 100, top: 50, width: 20, height: 20 }, inDoc = doc) => {
     const el = inDoc.body.add();
     el.setAttribute('data-rt-tip', text); el.setAttribute('aria-label', text); el.rect = rect;
@@ -134,11 +146,26 @@ beforeEach(() => {
     vi.stubGlobal('window', globalThis);
     vi.stubGlobal('Element', FakeEl);
     doc = new FakeDoc();
+    startHoverHelp();
 });
 afterEach(() => {
     stopHoverHelp();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+});
+
+describe('turning hover help on', () => {
+    it('is the first thing the plugin does when it loads', () => {
+        // Off, the writers start nothing. If this call went missing, no hover help would show anywhere.
+        const main = readFileSync(new URL('../main.ts', import.meta.url), 'utf8');
+        expect(main).toMatch(/async onload\(\) \{\n(\s*\/\/[^\n]*\n)*\s*startHoverHelp\(\);/);
+    });
+
+    it('starts nothing until then', () => {
+        stopHoverHelp();
+        setTooltip(doc.body.add() as unknown as HTMLElement, 'Save the book');
+        expect(doc.handlers.size).toBe(0);
+    });
 });
 
 describe('the windows hover help works in', () => {
@@ -173,7 +200,7 @@ describe('the windows hover help works in', () => {
     it('lets go of a window that has closed', () => {
         const closed = new FakeDoc();
         listenForHoverHelp(closed as unknown as Document);
-        expect(closed.handlers.size).toBe(8);
+        expect(closed.handlers.size).toBe(9);
         closed.defaultView = null;
         listenForHoverHelp(doc as unknown as Document);
         expect(closed.handlers.size).toBe(0);
@@ -185,6 +212,17 @@ describe('the windows hover help works in', () => {
         stopHoverHelp();
         expect(doc.handlers.size).toBe(0);
         expect(doc.tip).toBeNull();
+    });
+
+    it('does not start again when help is written after the plugin unloads', () => {
+        // A view that finishes drawing after the plugin was turned off still writes its help.
+        listenForHoverHelp(doc as unknown as Document);
+        stopHoverHelp();
+        const late = doc.body.add();
+        setTooltip(late as unknown as HTMLElement, 'Save the book');
+        const ring = doc.body.add(); ring.namespaceURI = SVG_NS;
+        addTooltipData(ring as unknown as SVGElement, 'Scene 4: The Ball');
+        expect(doc.handlers.size).toBe(0);
     });
 });
 
@@ -233,32 +271,200 @@ describe('hovering', () => {
 
     it('closes on a click and stays closed until the pointer leaves the control', () => {
         const el = control('Save the book'); const icon = el.add(); const elsewhere = doc.body.add();
-        over(el); vi.advanceTimersByTime(1000);
-        doc.fire('mousedown');
+        over(el, 104, 60); vi.advanceTimersByTime(1000);
+        press(el, 104, 60);
         expect(doc.shownText).toBeNull();
-        over(icon); vi.advanceTimersByTime(3000);
+        over(icon, 110, 60); vi.advanceTimersByTime(3000);
         expect(doc.shownText).toBeNull();
-        over(elsewhere); over(el); vi.advanceTimersByTime(999);
+        over(elsewhere, 300, 60); over(el, 118, 60); vi.advanceTimersByTime(999);
         expect(doc.shownText).toBeNull();
         vi.advanceTimersByTime(1);
         expect(doc.shownText).toBe('Save the book');
     });
 
+    it('closes on a press on a control that stops the mouse events', () => {
+        // The Gossamer panel and the book cards in Settings stop mousedown before it reaches the page,
+        // so the page never hears it. The press is heard on its way down, before the control can stop it.
+        const el = control('Momentum');
+        over(el, 104, 60); vi.advanceTimersByTime(1000);
+        press(el, 104, 60);
+        expect(doc.shownText).toBeNull();
+        expect(doc.captured.has('pointerdown')).toBe(true);
+        expect(doc.handlers.has('mousedown')).toBe(false);
+    });
+
+    it('does not open when the press comes during the wait', () => {
+        const el = control('Momentum');
+        over(el, 104, 60); vi.advanceTimersByTime(600);
+        press(el, 104, 60);
+        vi.advanceTimersByTime(3000);
+        expect(doc.shownText).toBeNull();
+    });
+
+    it('stays closed when its control is redrawn under a pointer that has not moved', () => {
+        // A click that redraws the view puts a new mark under the pointer, and the browser reports the pointer over it.
+        const scene = mark('Scene 4: The Ball');
+        over(scene, 300, 200);
+        press(scene, 300, 200);
+        scene.isConnected = false;
+        const redrawn = mark('Scene 4: The Ball');
+        over(redrawn, 300, 200);
+        expect(doc.shownText).toBeNull();
+        // The pointer moves on: help opens as usual.
+        over(mark('Scene 5: The Letter'), 340, 200);
+        expect(doc.shownText).toBe('Scene 5: The Letter');
+    });
+
     it('opens again after a click once the pointer has left the window and come back', () => {
         // Leaving the window is a mouseout to nothing; no other element hears the pointer go.
         const el = control('Save the book');
-        over(el); vi.advanceTimersByTime(1000);
-        doc.fire('mousedown');
+        over(el, 104, 60); vi.advanceTimersByTime(1000);
+        press(el, 104, 60);
         doc.fire('mouseout', { target: el, relatedTarget: null });
-        over(el); vi.advanceTimersByTime(1000);
+        over(el, 118, 60); vi.advanceTimersByTime(1000);
         expect(doc.shownText).toBe('Save the book');
+    });
+
+    it('ignores the mouse events a tap makes', () => {
+        // A finger that slid a little: the mouse events arrive after it lifts, where it lifted.
+        const el = control('Save the book');
+        press(el, 104, 60, 'touch'); vi.advanceTimersByTime(700);
+        lift(el, 109, 63, 'touch');
+        over(el, 109, 63); vi.advanceTimersByTime(3000);
+        expect(doc.shownText).toBeNull();
+        // A mouse on the same control later is a pointer again.
+        doc.fire('mouseout', { target: el, relatedTarget: null });
+        over(el, 112, 60); vi.advanceTimersByTime(1000);
+        expect(doc.shownText).toBe('Save the book');
+    });
+
+    it('shows the new text when help changes while it is open', () => {
+        // The Gossamer cache note adds the last run's cost while the pointer rests on it.
+        const pill = doc.body.add(); pill.rect = { left: 100, top: 50, width: 60, height: 20 };
+        setTooltip(pill as unknown as HTMLElement, 'Anthropic keeps this book ready for the next run.');
+        over(pill, 104, 60); vi.advanceTimersByTime(1000);
+        setTooltip(pill as unknown as HTMLElement, 'Anthropic keeps this book ready for the next run. (Last run: $0.02)');
+        expect(doc.shownText).toBe('Anthropic keeps this book ready for the next run. (Last run: $0.02)');
+    });
+
+    it('shows the new text on a mark drawn in a view', () => {
+        const ring = doc.body.add(); ring.namespaceURI = SVG_NS; ring.rect = { left: 100, top: 50, width: 20, height: 20 };
+        addTooltipData(ring as unknown as SVGElement, 'Scene 4: The Ball');
+        over(ring, 104, 60);
+        addTooltipData(ring as unknown as SVGElement, 'Scene 4: The Ball (moved)');
+        expect(doc.shownText).toBe('Scene 4: The Ball (moved)');
+    });
+
+    it('leaves open help alone when the same text is written again', () => {
+        const pill = doc.body.add(); pill.rect = { left: 100, top: 50, width: 60, height: 20 };
+        setTooltip(pill as unknown as HTMLElement, 'Anthropic keeps this book ready.');
+        over(pill, 104, 60); vi.advanceTimersByTime(1000);
+        const measured = doc.layouts;
+        setTooltip(pill as unknown as HTMLElement, 'Anthropic keeps this book ready.');
+        expect(doc.shownText).toBe('Anthropic keeps this book ready.');
+        expect(doc.layouts).toBe(measured);
+    });
+
+    it('closes at once when its help is taken away', () => {
+        const pill = doc.body.add(); pill.rect = { left: 100, top: 50, width: 60, height: 20 };
+        setTooltip(pill as unknown as HTMLElement, 'Anthropic keeps this book ready.');
+        over(pill, 104, 60); vi.advanceTimersByTime(1000);
+        setTooltip(pill as unknown as HTMLElement, '');
+        expect(doc.shownText).toBeNull();
+
+        const ring = doc.body.add(); ring.namespaceURI = SVG_NS; ring.rect = { left: 200, top: 50, width: 20, height: 20 };
+        addTooltipData(ring as unknown as SVGElement, 'Scene 4: The Ball');
+        over(ring, 204, 60);
+        expect(doc.shownText).toBe('Scene 4: The Ball');
+        addTooltipData(ring as unknown as SVGElement, '');
+        expect(doc.shownText).toBeNull();
+    });
+
+    it('does not open help whose text changed while it was still waiting', () => {
+        const pill = doc.body.add(); pill.rect = { left: 100, top: 50, width: 60, height: 20 };
+        setTooltip(pill as unknown as HTMLElement, 'Anthropic keeps this book ready.');
+        over(pill, 104, 60); vi.advanceTimersByTime(400);
+        setTooltip(pill as unknown as HTMLElement, 'Google keeps this book ready.');
+        expect(doc.shownText).toBeNull();
+        vi.advanceTimersByTime(600);
+        expect(doc.shownText).toBe('Google keeps this book ready.');
+    });
+
+    it("gives a control its own description back after its help changed while open", () => {
+        const pill = doc.body.add(); pill.rect = { left: 100, top: 50, width: 60, height: 20 };
+        pill.setAttribute('aria-describedby', 'cache-note');
+        setTooltip(pill as unknown as HTMLElement, 'Anthropic keeps this book ready.');
+        over(pill, 104, 60); vi.advanceTimersByTime(1000);
+        setTooltip(pill as unknown as HTMLElement, 'Google keeps this book ready.');
+        expect(pill.getAttribute('aria-describedby')).toBe('cache-note rt-hover-help-tooltip');
+        press(pill, 104, 60);
+        expect(pill.getAttribute('aria-describedby')).toBe('cache-note');
     });
 
     it('closes on a key press and when the page scrolls', () => {
         const el = mark('Scene 4');
-        over(el); doc.fire('keydown', { key: 'a' });
+        over(el, 104, 60); doc.fire('keydown', { key: 'a' });
         expect(doc.shownText).toBeNull();
-        over(doc.body.add()); over(el); doc.fire('scroll');
+        over(doc.body.add(), 300, 60); over(el, 118, 60);
+        expect(doc.shownText).toBe('Scene 4');
+        doc.fire('scroll');
+        expect(doc.shownText).toBeNull();
+    });
+
+    it('stays closed when a key redraws the view under a pointer that has not moved', () => {
+        // 1 to 4 change the timeline's mode. The view stops some keys, so the key is heard on its way down.
+        const scene = mark('Scene 4: The Ball');
+        over(scene, 300, 200);
+        doc.fire('mousemove', { clientX: 306, clientY: 204 });
+        doc.fire('keydown', { key: '2' });
+        scene.isConnected = false;
+        over(mark('Scene 4: The Ball'), 306, 204);
+        expect(doc.shownText).toBeNull();
+        over(mark('Scene 5: The Letter'), 340, 200);
+        expect(doc.shownText).toBe('Scene 5: The Letter');
+        expect(doc.captured.has('keydown')).toBe(true);
+    });
+
+    it('stays closed when the hand slipped between the press and the lift', () => {
+        // The click acts on the lift. What it redraws appears where the pointer is then.
+        const scene = mark('Scene 4: The Ball');
+        over(scene, 300, 200);
+        press(scene, 300, 200); lift(scene, 303, 202);
+        scene.isConnected = false;
+        over(mark('Scene 4: The Ball'), 303, 202);
+        expect(doc.shownText).toBeNull();
+    });
+
+    it('opens for what scrolls under a resting pointer after a click', () => {
+        const first = control('The first book'); const second = control('The second book');
+        over(first, 104, 60); press(first, 104, 60); lift(first, 104, 60);
+        doc.fire('scroll');
+        over(second, 104, 60); vi.advanceTimersByTime(1000);
+        expect(doc.shownText).toBe('The second book');
+    });
+
+    it('forgets the last press when the plugin unloads', () => {
+        const el = mark('Scene 4');
+        over(el, 104, 60); press(el, 104, 60);
+        stopHoverHelp(); startHoverHelp(); listenForHoverHelp(doc as unknown as Document);
+        over(mark('Scene 5'), 104, 60);
+        expect(doc.shownText).toBe('Scene 5');
+    });
+
+    it('opens at once on a control reached with the keyboard', () => {
+        const el = control('Save the book'); el.focusVisible = true;
+        doc.fire('keydown', { key: 'Tab' });
+        doc.fire('focusin', { target: el });
+        expect(doc.shownText).toBe('Save the book');
+    });
+
+    it('does not open when a click puts the cursor in a text field', () => {
+        // The browser counts a text field as keyboard-focused however it was focused.
+        const field = control('Where this book mostly happens.'); field.focusVisible = true;
+        over(field, 104, 60);
+        press(field, 104, 60);
+        doc.fire('focusin', { target: field });
+        vi.advanceTimersByTime(3000);
         expect(doc.shownText).toBeNull();
     });
 
@@ -407,7 +613,7 @@ describe('hovering', () => {
         vi.advanceTimersByTime(1000);
         expect(doc.tip?.getAttribute('role')).toBe('tooltip');
         expect(el.getAttribute('aria-describedby')).toBe('rt-hover-help-tooltip');
-        doc.fire('mousedown');
+        press(el);
         expect(el.getAttribute('aria-describedby')).toBeNull();
     });
 });

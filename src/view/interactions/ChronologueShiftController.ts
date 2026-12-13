@@ -307,8 +307,10 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
                     const rawKind = label.getAttribute('data-label-kind');
                     const kind = rawKind === 'year' || rawKind === 'month' || rawKind === 'time' || rawKind === 'datetime' ? rawKind : 'day';
                     const precision = label.getAttribute('data-date-precision');
-                    const range = precision === 'year' || precision === 'month' || precision === 'day'
-                        ? formatPlanetaryPrecisionRange(earthDate, profile, precision) : null;
+                    const periodStart = Number(label.getAttribute('data-earth-period-start') ?? NaN);
+                    const periodEnd = Number(label.getAttribute('data-earth-period-end') ?? NaN);
+                    const range = (precision === 'year' || precision === 'month' || precision === 'day') && Number.isFinite(periodStart) && Number.isFinite(periodEnd)
+                        ? formatPlanetaryPrecisionRange({ start: periodStart, end: periodEnd }, profile, precision) : null;
                     const monthName = planetaryMonthName(profile, conversion.localMonthIndex);
                     const isBoundary = label.classList.contains('rt-date-boundary');
 

@@ -65,11 +65,15 @@
   text-align: right;
 }
 
-/* "No AI" / "AI optional" in the date tools' headers: the Pro pill design
-   (ert-badgePill--pro), at the right edge of the badge row. */
+/* "No AI" / "AI optional" in the date tools' headers: quiet Instrument Panel
+   hairline tag at the right edge of the badge row so it never competes with
+   the primary action button. */
 .ert-ui .ert-modal-badge-row > .ert-timeline-tool-pill {
   align-self: center;
   margin-left: auto;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
 }
 
 /* The row spans the header, so the pill reaches the dialog's right margin. */
@@ -114,20 +118,21 @@
 .ert-scene-analysis-badge,
 .ert-subplot-picker-badge {
   display: inline-block;
-  padding: var(--ert-pad-tight) var(--ert-pad-sm);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  padding: var(--ert-gap-2xs) var(--ert-pad-xs);
+  border-radius: 5px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  font-family: var(--font-monospace);
   font-size: 0.7rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
 
 .ert-scene-analysis-meta {
-  margin-top: 12px;
+  margin-top: var(--ert-gap-sm);
   display: flex;
   flex-wrap: wrap;
   gap: var(--ert-gap-cozy);
@@ -136,26 +141,26 @@
 .ert-scene-analysis-meta-item {
   display: inline-block;
   padding: var(--ert-pad-xs) var(--ert-pad-loose);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--ert-control-radius);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
   font-size: 0.85rem;
   color: var(--text-muted);
   line-height: 1.4;
 }
 
 .ert-scene-analysis-modal .ert-glass-card {
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 14px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-control-radius);
   box-shadow: none;
 }
 
 .ert-scene-analysis-modal .ert-pulse-summary-tip {
   margin: var(--ert-gap-md) 0;
   padding: var(--ert-pad-sm) var(--ert-pad-md);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-control-radius);
   font-size: 0.9em;
   color: var(--text-muted);
   line-height: 1.45;
@@ -331,12 +336,14 @@
 .ert-planetary-modal-result {
   margin-top: 0;
   font-weight: 700;
-  font-size: 1.2rem;
+  font-size: 1.15rem;
+  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
   color: var(--text-normal);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--background-secondary);
   padding: var(--ert-pad-sm) var(--ert-pad-md);
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--ert-control-radius);
+  border: 1px solid var(--background-modifier-border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -350,7 +357,7 @@
 }
 
 .ert-planetary-modal .setting-item + .setting-item {
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--background-modifier-border);
 }
 
 .ert-planetary-direction {
@@ -574,18 +581,17 @@
 /* Match date and time inputs to the same theme style */
 .ert-planetary-modal input[type="date"],
 .ert-planetary-modal input[type="time"] {
-  background-color: var(--background-primary-alt);
+  background-color: var(--background-modifier-form-field);
   color: var(--text-normal);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--input-radius);
   padding: var(--size-2-3) var(--size-4-3);
   font-size: var(--font-ui-medium);
-  color-scheme: dark;
 }
 
-.ert-planetary-modal input[type="date"]::-webkit-calendar-picker-indicator,
-.ert-planetary-modal input[type="time"]::-webkit-calendar-picker-indicator {
-  filter: invert(0.7) sepia(0.3) hue-rotate(10deg);
+.theme-dark .ert-planetary-modal input[type="date"]::-webkit-calendar-picker-indicator,
+.theme-dark .ert-planetary-modal input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.7);
   opacity: 0.7;
 }
 
@@ -824,19 +830,19 @@
   box-sizing: border-box;
   padding: var(--ert-pad-sm) var(--ert-pad-loose);
   margin-bottom: 8px;
-  background: none;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-control-radius);
   cursor: pointer;
 }
 
 .ert-drag-confirm-history-item:hover {
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: var(--background-modifier-border-hover);
 }
 
 .ert-drag-confirm-history-item:focus-visible {
   outline: none;
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: var(--background-modifier-border-focus);
 }
 
 .ert-drag-confirm-history-header {
@@ -988,9 +994,9 @@
 
 .ert-subplot-picker-hero-stat {
   padding: var(--ert-pad-cozy) var(--ert-pad-sm);
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(0, 0, 0, 0.25);
+  border-radius: var(--ert-control-radius);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-xs);
@@ -1036,9 +1042,9 @@
 }
 
 .ert-subplot-picker-stats {
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border-radius: var(--ert-control-radius);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
   padding: var(--ert-pad-sm) var(--ert-pad-md);
   display: flex;
   flex-direction: column;
@@ -1109,9 +1115,9 @@
 }
 
 .ert-gossamer-proc-stat-item {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-control-radius);
   padding: var(--ert-pad-sm) var(--ert-pad-md);
   display: flex;
   flex-direction: column;
@@ -1412,8 +1418,8 @@
   display: inline-block;
   vertical-align: baseline;
   font-family: var(--font-monospace);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
   border-radius: 6px;
   line-height: 1.25;
   padding: var(--ert-gap-3xs) var(--ert-gap-tight);
@@ -1765,7 +1771,7 @@
   grid-column: 1 / -1;
   margin-top: var(--ert-gap-xs);
   padding-top: var(--ert-gap-xs);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--background-modifier-border);
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -2156,9 +2162,9 @@
   width: var(--ert-input-width-3digit);
   min-width: var(--ert-input-width-3digit);
   padding: var(--ert-control-pad-y) var(--ert-control-pad-x);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--background-modifier-border);
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--background-modifier-form-field);
   color: var(--text-normal);
   font-size: 0.95rem;
   font-family: var(--font-monospace);
@@ -2170,7 +2176,7 @@
 .ert-synopsis-control-input:focus {
   outline: none;
   border-color: var(--interactive-accent);
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--background-modifier-form-field);
 }
 
 .ert-synopsis-control-help {
@@ -2192,7 +2198,7 @@
 
 .ert-synopsis-control-divider {
   border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--background-modifier-border);
   margin: var(--ert-gap-xs) 0;
 }
 
@@ -2633,8 +2639,8 @@
    footer stops at the scroller's padding, so the frame's bottom gap is the panel's margin instead:
    the footer meets the dialog's edge and no card scrolls past below it. */
 .ert-ui.ert-scope--modal.ert-canvas-convert.modal { padding-bottom: 0; }
-.ert-ui.ert-scope--modal.ert-canvas-convert .ert-modal-container { margin-bottom: var(--ert-gap-sm); }
-.ert-ui.ert-scope--modal.ert-canvas-convert .ert-modal-actions { position: sticky; bottom: 0; z-index: 1; padding-block: var(--size-4-3); background: var(--background-primary); }
+.ert-ui.ert-scope--modal.ert-canvas-convert .ert-modal-container { padding-bottom: 0; }
+.ert-ui.ert-scope--modal.ert-canvas-convert .ert-modal-actions { position: sticky; bottom: 0; z-index: 1; margin-inline: calc(-1 * var(--ert-pad-xl)); padding: var(--size-4-3) var(--ert-pad-xl) var(--ert-pad-lg); background: var(--background-primary); }
 .ert-canvas-sketch-act { color: var(--text-muted); font-size: var(--font-ui-small); font-weight: var(--font-medium); }
 .ert-canvas-sketch-title {
     overflow-wrap: anywhere;
@@ -2830,81 +2836,6 @@
     color: var(--text-muted);
 }
 
-/* Light theme: section edges in modals.
-   The cards, option boxes, stat boxes, rows, dividers, badges, pills, chips and inputs
-   below draw their edge in translucent white, often over a translucent white fill. That
-   reads as a light gray line in the dark theme, but on a light background both disappear
-   and everything floats. In the light theme they take Obsidian's own border colour
-   instead. Each selector repeats the element's own rule with .theme-light in front, so it
-   outranks that rule; the dark theme never matches. Hover and chosen states take
-   Obsidian's hover border, and a focused search box its focus border. State colours set in
-   files that load after this one (a grade or error on a scene tile, the accent on a
-   hovered score, an input error, a coloured badge) still win. */
-.theme-light .ert-scene-analysis-modal .ert-glass-card,
-.theme-light .ert-scene-analysis-modal .ert-pulse-summary-tip,
-.theme-light .ert-pulse-mode-option,
-.theme-light .ert-glass-card.ert-sub-card,
-.theme-light .ert-manuscript-surface .ert-glass-card.ert-sub-card,
-.theme-light .ert-manuscript-surface .ert-manuscript-card-block,
-.theme-light .ert-manuscript-surface .ert-manuscript-checkbox-item,
-.theme-light .ert-manuscript-output-status,
-.theme-light .ert-manuscript-range-card,
-.theme-light .ert-manage-subplots-row,
-.theme-light .ert-subplot-picker-hero-stat,
-.theme-light .ert-subplot-picker-stats,
-.theme-light .ert-gossamer-proc-stat-item,
-.theme-light .ert-gossamer-score-entry,
-.theme-light .ert-gossamer-score-item-container,
-.theme-light .ert-planetary-modal-result,
-.theme-light .ert-drag-confirm-history-item,
-.theme-light .ert-inquiry-purge-list-container,
-.theme-light .ert-ui .ert-modal-badge,
-.theme-light .ert-ui .ert-modal-meta-item,
-.theme-light .ert-scene-analysis-badge,
-.theme-light .ert-subplot-picker-badge,
-.theme-light .ert-scene-analysis-meta-item,
-.theme-light .ert-manuscript-scene-chip,
-.theme-light .ert-manuscript-range-track,
-.theme-light .ert-manuscript-pill.ert-manuscript-pill-pro.is-disabled,
-.theme-light .ert-manuscript-pill.ert-manuscript-pill-pro.is-disabled:hover,
-.theme-light .ert-purge-list code,
-.theme-light .ert-synopsis-control-input:not(:focus),
-.theme-light .ert-gossamer-score-input,
-.theme-light .ert-ui .ert-modal-shell input[type="date"],
-.theme-light .ert-ui .ert-modal-shell input[type="time"],
-.theme-light .ert-ui.ert-scope--modal .ert-search-input {
-  border-color: var(--background-modifier-border);
-}
-
-.theme-light .ert-pulse-mode-option:hover,
-.theme-light .ert-manuscript-range-card-active,
-.theme-light .ert-manuscript-pill.is-active,
-.theme-light .ert-drag-confirm-history-item:hover,
-.theme-light .ert-drag-confirm-history-item:focus-visible,
-.theme-light .ert-ui .ert-modal-meta-item:hover {
-  border-color: var(--background-modifier-border-hover);
-}
-
-.theme-light .ert-ui.ert-scope--modal .ert-search-input:focus:not(.ert-input-error) {
-  border-color: var(--background-modifier-border-focus);
-}
-
-.theme-light .ert-synopsis-control-divider,
-.theme-light .ert-planetary-modal .setting-item + .setting-item,
-.theme-light .ert-ui.ert-scope--modal .ert-omnibus-group {
-  border-top-color: var(--background-modifier-border);
-}
-
-.theme-light .ert-gossamer-justification-container {
-  border-left-color: var(--background-modifier-border);
-  border-right-color: var(--background-modifier-border);
-}
-
-.theme-light .ert-book-designer-modal .ert-manuscript-duo-grid > .ert-manuscript-group-setting:first-child {
-  border-right-color: var(--background-modifier-border);
-}
-
-.theme-light .ert-manuscript-surface .ert-manuscript-duo-grid > div {
-  border-bottom-color: var(--background-modifier-border);
-}
-/* End light theme: section edges in modals. */
+/* Modal section edges now use theme-native Obsidian border tokens directly
+   (var(--background-modifier-border)), so dark and light themes render with
+   consistent contrast without a separate .theme-light override block. */

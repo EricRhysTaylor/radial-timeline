@@ -161,6 +161,25 @@ describe('Chronologue rim clock', () => {
         expect(labels.find(label => label.isFirst)?.shortName).not.toContain('2025');
     });
 
+    it('spans a year-only When over that year on the scene\'s own clock, east of UTC+12 too', () => {
+        const home = parseTimeZoneName('America/Los_Angeles')!;
+        const auckland = parseTimeZoneName('Pacific/Auckland')!;
+        const first = readSceneTime('2026', { zone: auckland, source: 'scene' }, home)!;
+        const second = readSceneTime('2027', { zone: auckland, source: 'scene' }, home)!;
+        const scenes = [
+            { ...first, moment: first.clock.moment, path: '1.md', title: '1', date: '2026', itemType: 'Scene' as const, whenHasClock: false, rawFrontmatter: { When: '2026' } },
+            { ...second, moment: second.clock.moment, path: '2.md', title: '2', date: '2027', itemType: 'Scene' as const, whenHasClock: false, rawFrontmatter: { When: '2027' } },
+        ];
+        const labels = buildChronologueOuterLabels({ settings: { chronologueClock: 'home' } } as never, scenes, 700, 760);
+        const label = labels.find(item => item.isFirst)!;
+        // Auckland is 13 hours ahead in January: its 2026 starts at 11:00 UTC on 31 December 2025.
+        expect(new Date(label.earthPeriod!.start).toISOString()).toBe('2025-12-31T11:00:00.000Z');
+        expect(new Date(label.earthPeriod!.end).toISOString()).toBe('2026-12-31T11:00:00.000Z');
+        const { boundaryLabelsHtml } = renderOuterLabelTexts({ outerLabels: [label], isChronologueMode: true, currentMonthIndex: 0 });
+        expect(boundaryLabelsHtml).toContain(`data-earth-period-start="${label.earthPeriod!.start}"`);
+        expect(boundaryLabelsHtml).toContain(`data-earth-period-end="${label.earthPeriod!.end}"`);
+    });
+
     it('keeps distinct real moments in Local clock mode even when their wall clocks match', () => {
         const home = parseTimeZoneName('UTC')!;
         const london = parseTimeZoneName('Europe/London')!;

@@ -24,8 +24,8 @@ export function confirmAudit(app: App, options: {
         body.createDiv({ text: t('ui.confirmAudit.scopeLine', { scope: options.scope }), cls: 'ert-modal-subtitle' });
         options.renderBody(body);
         const footer = modal.contentEl.createDiv({ cls: 'ert-modal-actions' });
-        new ButtonComponent(footer).setButtonText(options.action).setCta().onClick(() => { resolve(true); modal.close(); });
         new ButtonComponent(footer).setButtonText(t('common.cancel')).onClick(() => { resolve(false); modal.close(); });
+        new ButtonComponent(footer).setButtonText(options.action).setCta().onClick(() => { resolve(true); modal.close(); });
         modal.onClose = () => resolve(false);
         modal.open();
     });

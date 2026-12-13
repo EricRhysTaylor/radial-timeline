@@ -131,8 +131,8 @@ class BookDetailsModal extends Modal {
             await this.onSubmit({ narrationMode, genre, projectStage, publicLabel, publicDescription, homeTimeZone: zone ? zoneName(zone) ?? undefined : undefined });
             this.close();
         };
-        new ButtonComponent(actions).setButtonText(t('common.save')).setCta().onClick(() => { void save(); });
         new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => this.close());
+        new ButtonComponent(actions).setButtonText(t('common.save')).setCta().onClick(() => { void save(); });
     }
 
     /**

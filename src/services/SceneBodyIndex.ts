@@ -12,7 +12,7 @@
  * not to display. The two search scopes stay disjoint.
  */
 
-import { TFile, type App, type Vault, type MetadataCache } from 'obsidian';
+import { getFrontMatterInfo, TFile, type App, type Vault } from 'obsidian';
 import type { TimelineItem } from '../types';
 import { extractBodyAfterFrontmatter } from '../utils/frontmatterDocument';
 import { escapeRegExp } from '../utils/regex';
@@ -112,13 +112,11 @@ export function locateBodyEvidenceRanges(content: string, body: string, evidence
 
 export class SceneBodyIndex {
     private readonly vault: Vault;
-    private readonly metadataCache: MetadataCache;
     private readonly entries = new Map<string, SceneBodyEntry>();
     private readonly pendingReads = new Set<{ path: string; current: boolean }>();
 
     constructor(app: App) {
         this.vault = app.vault;
-        this.metadataCache = app.metadataCache;
     }
 
     /**
@@ -159,14 +157,11 @@ export class SceneBodyIndex {
                 if (!reading.current || !(currentFile instanceof TFile) || file.path !== scene.path || currentFile.stat.mtime !== mtime || currentFile.stat.size !== size) {
                     throw new Error('Scene changed while its body was being read; search again for the current text.');
                 }
-                const cache = this.metadataCache.getFileCache(file);
-                const frontmatterBounds = cache?.frontmatterPosition
-                    ? { position: cache.frontmatterPosition }
-                    : (cache?.frontmatter ?? {});
-                // The canonical helper: prefers Obsidian's frontmatter end
-                // offset and falls back to stripping the YAML fence, so a
-                // missing metadata cache cannot leak frontmatter into the body.
-                const body = extractBodyAfterFrontmatter(raw, frontmatterBounds);
+                // The properties are found in the text just read, never from the
+                // metadata cache: it can still hold where they ended before the
+                // author's last properties edit, and its offset would cut the
+                // new text in the wrong place.
+                const body = extractBodyAfterFrontmatter(raw, getFrontMatterInfo(raw));
                 this.entries.set(scene.path, { mtime, size, body });
                 bodies.set(scene.path, body);
             } catch (error) {

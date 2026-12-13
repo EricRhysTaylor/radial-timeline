@@ -653,18 +653,19 @@ export class GossamerScoreModal extends Modal {
     });
     aiMeta.createSpan({ text: t('gossamer.scoreModal.aiMetaSuffix', { count: this.entries.length, label: activeSignalLabel }) });
 
-    // Group 3: Commit cluster (standard dialog actions) — Save (primary) then Cancel.
+    // Group 3: Commit cluster (standard dialog actions) — Cancel then Save (primary).
     const commitGroup = footer.createDiv({ cls: 'ert-gossamer-footer__commit' });
+    const cancelBtn = new ButtonComponent(commitGroup)
+      .setButtonText(t('gossamer.scoreModal.cancelButton'))
+      .onClick(() => this.close());
     const saveBtn = new ButtonComponent(commitGroup)
       .setButtonText(t('gossamer.scoreModal.saveButton'))
+      .setCta()
       .setDisabled(true)
       .onClick(async () => {
         await this.saveScores();
       });
     this.saveBtn = saveBtn;
-    const cancelBtn = new ButtonComponent(commitGroup)
-      .setButtonText(t('gossamer.scoreModal.cancelButton'))
-      .onClick(() => this.close());
 
     // Tooltips (Delete button omitted — its label already says what it does).
     tooltipForComponent(
@@ -1093,18 +1094,18 @@ export class GossamerScoreModal extends Modal {
       const buttonContainer = contentEl.createDiv({ cls: 'ert-modal-actions ert-gossamer-confirm-actions' });
 
       new ButtonComponent(buttonContainer)
+        .setButtonText(t('gossamer.scoreModal.deleteConfirmCancel'))
+        .onClick(() => {
+          modal.close();
+          resolve(false);
+        });
+
+      new ButtonComponent(buttonContainer)
         .setButtonText(opts.confirmLabel)
         .setDestructive()
         .onClick(() => {
           modal.close();
           resolve(true);
-        });
-
-      new ButtonComponent(buttonContainer)
-        .setButtonText(t('gossamer.scoreModal.deleteConfirmCancel'))
-        .onClick(() => {
-          modal.close();
-          resolve(false);
         });
 
       modal.open();
@@ -1369,15 +1370,15 @@ class NormalizeConfirmationModal extends Modal {
 
     const buttonRow = contentEl.createDiv({ cls: 'ert-modal-actions ert-gossamer-confirm-actions' });
     new ButtonComponent(buttonRow)
+      .setButtonText(t('gossamer.scoreModal.normalizeConfirmCancel'))
+      .onClick(() => this.close());
+
+    new ButtonComponent(buttonRow)
       .setButtonText(t('gossamer.scoreModal.normalizeConfirmButton'))
       .setDestructive()
       .onClick(() => {
         this.close();
         this.onConfirm();
       });
-
-    new ButtonComponent(buttonRow)
-      .setButtonText(t('gossamer.scoreModal.normalizeConfirmCancel'))
-      .onClick(() => this.close());
   }
 }

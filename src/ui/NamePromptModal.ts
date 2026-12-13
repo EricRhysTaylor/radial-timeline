@@ -40,7 +40,7 @@ export class NamePromptModal extends ErtModal {
     onOpen(): void {
         const { contentEl } = this;
         contentEl.empty();
-        this.applyShell(this.options.shell ?? { width: '420px' });
+        this.applyShell(this.options.shell ?? { size: 'sm' });
         this.mountHeader({
             title: this.options.title,
             subtitle: this.options.subtitle,
@@ -67,8 +67,8 @@ export class NamePromptModal extends ErtModal {
         };
 
         const actions = this.mountActions();
-        new ButtonComponent(actions).setButtonText(this.options.actionLabel).setCta().onClick(() => { void submit(); });
         new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => this.close());
+        new ButtonComponent(actions).setButtonText(this.options.actionLabel).setCta().onClick(() => { void submit(); });
 
         inputEl.addEventListener('keydown', (evt: KeyboardEvent) => { // SAFE: direct addEventListener; Modal lifecycle manages cleanup
             if (evt.key === 'Enter') {

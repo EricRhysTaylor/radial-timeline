@@ -71,10 +71,18 @@ export class MarkerNoteModal extends Modal {
     ) { super(app); }
 
     onOpen(): void {
-        this.setTitle(this.heading);
-        const form = this.contentEl.createEl('form', { cls: 'ert-marker-note-form' });
-        const input = setAccessibleLabel(form.createEl('input', { attr: { type: 'text', ...(this.options.label ? { placeholder: this.options.label } : {}) }, value: this.note }), this.options.label ?? t('markers.prompt'));
-        const submit = form.createEl('button', { text: this.options.submit ?? t('markers.save'), cls: 'ert-marker-submit', attr: { type: 'submit' } });
+        this.titleEl.setText('');
+        this.modalEl.addClass('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--sm');
+        this.contentEl.addClass('ert-modal-container', 'ert-stack');
+        const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
+        header.createDiv({ cls: 'ert-modal-title', text: this.heading });
+
+        const form = this.contentEl.createEl('form', { cls: 'ert-marker-note-form ert-stack' });
+        const input = setAccessibleLabel(form.createEl('input', { cls: 'ert-input ert-input--full', attr: { type: 'text', ...(this.options.label ? { placeholder: this.options.label } : {}) }, value: this.note }), this.options.label ?? t('markers.prompt'));
+        const actions = form.createDiv({ cls: 'ert-modal-actions' });
+        const cancel = actions.createEl('button', { text: t('markers.cancel'), attr: { type: 'button' } });
+        cancel.onclick = () => this.close();
+        const submit = actions.createEl('button', { text: this.options.submit ?? t('markers.save'), cls: 'mod-cta ert-marker-submit', attr: { type: 'submit' } });
         form.onsubmit = async event => {
             event.preventDefault();
             const note = input.value.trim();
@@ -594,11 +602,17 @@ export class MarkersView extends ItemView {
                 .onClick(() => this.perform(this.store.keepSketchUnlinked(marker.id))));
             menu.addSeparator();
             menu.addItem(item => item.setTitle(t('markers.delete')).setIcon('trash-2').setWarning(true).onClick(() => {
-                const confirm = new Modal(this.app).setTitle(t('markers.delete'));
-                confirm.contentEl.createEl('p', { text: marker.note });
-                const controls = confirm.contentEl.createDiv({ cls: 'ert-marker-actions' });
+                const confirm = new Modal(this.app);
+                confirm.titleEl.setText('');
+                confirm.modalEl.addClass('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--sm');
+                confirm.contentEl.addClass('ert-modal-container', 'ert-stack');
+                const header = confirm.contentEl.createDiv({ cls: 'ert-modal-header' });
+                header.createDiv({ cls: 'ert-modal-title', text: t('markers.delete') });
+                confirm.contentEl.createEl('p', { text: marker.note, cls: 'ert-modal-subtitle' });
+                const controls = confirm.contentEl.createDiv({ cls: 'ert-modal-actions ert-marker-actions' });
                 button(controls, t('markers.cancel'), () => confirm.close());
-                button(controls, t('markers.delete'), () => { confirm.close(); this.perform(this.store.delete(marker)); });
+                const delBtn = button(controls, t('markers.delete'), () => { confirm.close(); this.perform(this.store.delete(marker)); });
+                delBtn.addClass('ert-btn--destructive');
                 confirm.open();
             }));
         });

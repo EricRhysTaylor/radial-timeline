@@ -601,8 +601,8 @@ export function renderSceneNormalizerSection(params: {
                     preview.after.forEach((key) => afterList.createEl('li', { text: key }));
                 }
                 const footer = modal.contentEl.createDiv({ cls: 'ert-modal-actions' });
-                new ButtonComponent(footer).setButtonText(t('ui.sceneNormalizerSection.reorderConfirmButton')).setCta().onClick(() => { resolve(true); modal.close(); });
                 new ButtonComponent(footer).setButtonText(t('common.cancel')).onClick(() => { resolve(false); modal.close(); });
+                new ButtonComponent(footer).setButtonText(t('ui.sceneNormalizerSection.reorderConfirmButton')).setCta().onClick(() => { resolve(true); modal.close(); });
                 modal.onClose = () => resolve(false);
                 modal.open();
             });

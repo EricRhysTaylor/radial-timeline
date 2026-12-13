@@ -7203,11 +7203,17 @@ export const en = {
             narrative: 'Narrative', chrono: 'Chronologue', position: '{{index}} of {{total}}', outside: 'Outside results',
             matches: 'Matches only', all: 'All scenes', edit: 'Edit search', clear: 'Clear search',
             count: '{{count}} scenes', single: '1 scene', more: '+{{count}} more', hint: 'Pin {{key}} or {{mouse}}', rightClick: 'right-click',
-            home: 'Home', cast: 'Cast', pov: 'POV', pending: 'Pending edit', pulse: 'Pulse', due: 'Due {{date}}',
+            home: 'Home', cast: 'Cast', pov: 'POV', pending: 'Pending edit', pulse: 'Pulse',
+            overdue: 'Overdue', dueOn: 'due {{date}}', gossamerRun: 'Gossamer run {{run}}',
+            noDate: 'No date', after: 'after {{scene}}', before: 'before {{scene}}', narrativeOrder: 'in narrative order',
+            badWhen: 'Can’t read When', quoted: '“{{text}}”',
+            badZone: 'Unknown time zone', badHomeZone: 'Unknown Home time zone', zoneInPlace: '“{{zone}}” in {{place}}',
+            otherWorld: 'Not placed yet', otherWorldZone: '“{{zone}}” is on {{world}}',
+            planet: 'Planet', planetYear: 'Year {{year}}', planetDate: '{{year}}, {{date}}, {{time}}', planetMonthDay: 'month {{month}}, day {{day}}',
             passage: 'Open passage', body: 'Manuscript match', field: 'Timeline field match',
             stale: 'This passage changed. Refresh the search to locate it again.',
             destination: 'Open scenes in', beside: 'Beside timeline', current: 'Current tab',
-            destinationHelp: 'Reuse an adjacent editor or split a wide timeline. Narrow panes open in the current tab.'
+            destinationHelp: 'Reuse an adjacent editor or split a wide timeline. In a narrow pane, scenes open in a tab next to the timeline.'
         },
         sceneContextMenu: {
             readInStudio: 'Read in Writing Studio',

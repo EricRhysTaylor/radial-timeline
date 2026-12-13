@@ -89,6 +89,11 @@ describe('Choosing a color once: which subplot each card color makes', () => {
     it('makes a new subplot from a new name on a free palette color, which it wears', () => {
         expect(plan({ key: '#aa00ff', name: ' Romance ' })).toEqual([['#aa00ff', { kind: 'new', subplot: 'Romance', color: '#aa00ff' }]]);
     });
+    it('never makes a subplot named Backdrop or MicroBackdrop, even on a free palette color, and Create waits', () => {
+        expect(plan({ key: '#aa00ff', name: ' Backdrop ' })).toEqual([['#aa00ff', { kind: 'reserved', subplot: 'Backdrop' }]]);
+        expect(plan({ key: '#aa00ff', name: 'microbackdrop', palette: '#314cb6' })).toEqual([['#aa00ff', { kind: 'reserved', subplot: 'microbackdrop' }]]);
+        expect(plansWaitOnAuthor(new Map(plan({ key: '#aa00ff', name: 'Backdrop' })))).toBe(true);
+    });
     it('keeps an existing subplot, in the book’s spelling, on the color it already wears', () => {
         expect(plan({ key: '1', name: 'the SERVANT', hex: '#e93147', standing: outside })).toEqual([['1', { kind: 'existing', subplot: 'The Servant' }]]);
         expect(plan({ key: '2', name: 'Main Plot', hex: '#00ff00' })).toEqual([['2', { kind: 'existing', subplot: 'Main Plot' }]]);

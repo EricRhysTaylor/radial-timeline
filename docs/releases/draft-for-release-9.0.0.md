@@ -16,7 +16,7 @@ Thanks to Devin Newby for asking how to keep scenes in different time zones in o
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/a3f6bc52a677fd6f3985b74950a908b681c9c3eb/wiki/images/release-9-0-linked-sketch-after.webp" alt="After placement in A Study in Scarlet, scene 15 is linked on the marker card and the mini-wheel shows both ends of the connection" width="328"></p>
 <p align="center"><sub>After placement. The mini-wheel shows where the detail pays off.</sub></p>
 
-- **Pinned Scene Details** let you keep a scene’s synopsis, cast and Pulse findings beside the wheel while you open and edit another scene. Hover a scene and press **P** with the timeline focused, or choose **Pin scene details** in its right-click menu. Use **Swap with editor** to trade places with the scene open beside the timeline.
+- **Pinned Scene Details** let you keep a scene’s synopsis, cast and Pulse findings beside the wheel while you open and edit another scene. Hover a scene and press **P** with the timeline focused, or choose **Pin scene details** in its right-click menu. A pushpin marks the scene on the wheel. Other scenes still highlight on hover and expand if **Auto-expand clipped scene titles** is enabled. The hover preview has a clear background behind the text and both pin hints. Use **Swap with editor** to trade places with the scene open beside the timeline.
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/8c6cb61d1f652b285526eea13ee7f57985f17d8e/wiki/images/release-9-0-scene-details.webp" alt="Scene Details pinned to Bingley Arrives in Pride and Prejudice, with its synopsis, POV, cast and Pulse notes" width="499"></p>
 

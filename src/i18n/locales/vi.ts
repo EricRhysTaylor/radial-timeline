@@ -1,6 +1,6 @@
 /* Radial Timeline — Vietnamese interface translations.
- * Machine translated with local on-device models; automated coverage,
- * placeholder and author-syntax checks. English source: en.ts.
+ * Coverage, placeholders and author syntax are checked automatically.
+ * English source: en.ts.
  */
 import type { TranslationKeys } from './en';
 
@@ -8206,7 +8206,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             pov: 'Điểm nhìn',
             pending: 'Chỉnh sửa đang chờ',
             pulse: 'Pulse',
-            due: 'Hạn {{date}}',
             passage: 'Mở đoạn văn',
             body: 'Kết quả khớp trong bản thảo',
             field: 'Kết quả khớp trong trường dòng thời gian',
@@ -8214,7 +8213,25 @@ export const vi: DeepPartial<TranslationKeys> = {
             destination: 'Mở cảnh tại',
             beside: 'Bên cạnh dòng thời gian',
             current: 'Tab hiện tại',
-            destinationHelp: 'Dùng lại trình chỉnh sửa liền kề hoặc chia khung dòng thời gian nếu đủ rộng. Trong khung hẹp, cảnh mở ở tab hiện tại.',
+            destinationHelp: "Dùng lại trình chỉnh sửa bên cạnh hoặc chia ngăn dòng thời gian nếu ngăn đủ rộng. Nếu ngăn hẹp, cảnh sẽ mở trong tab bên cạnh dòng thời gian.",
+            overdue: "Quá hạn",
+            dueOn: "hạn {{date}}",
+            gossamerRun: "Lần chạy Gossamer {{run}}",
+            noDate: "Chưa có ngày",
+            after: "sau {{scene}}",
+            before: "trước {{scene}}",
+            narrativeOrder: "theo thứ tự kể chuyện",
+            badWhen: "Không đọc được When",
+            quoted: "“{{text}}”",
+            badZone: "Không nhận dạng được múi giờ",
+            badHomeZone: "Không nhận dạng được múi giờ gốc",
+            zoneInPlace: "“{{zone}}” tại {{place}}",
+            otherWorld: "Chưa thể xếp theo thời gian",
+            otherWorldZone: "“{{zone}}” thuộc {{world}}",
+            planet: "Hành tinh",
+            planetYear: "Năm {{year}}",
+            planetDate: "{{year}}, {{date}}, {{time}}",
+            planetMonthDay: "ngày {{day}} tháng {{month}}",
         },
         sceneReleaseModal: {
             badge: 'cộng đồng',

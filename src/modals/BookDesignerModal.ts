@@ -3,6 +3,7 @@ import { App, Modal, Setting, Notice, normalizePath, ButtonComponent, DropdownCo
 import { t } from '../i18n';
 import type RadialTimelinePlugin from '../main';
 import { createBeatNotesFromSet } from '../utils/beatsTemplates';
+import { isReservedSubplotName } from '../services/SubplotCreation';
 import { generateSceneContent, SceneCreationData } from '../utils/sceneGenerator';
 import { getTemplateParts } from '../utils/yamlTemplateNormalize';
 import { parseDuration, parseDurationDetail } from '../utils/date';
@@ -1224,6 +1225,12 @@ export class BookDesignerModal extends Modal {
             .setButtonText(t('bookDesigner.buttons.createBook'))
             .setCta()
             .onClick(() => {
+                // A reserved subplot name keeps the designer open, so the author fixes the list without losing the layout.
+                const reserved = this.reservedSubplotName();
+                if (reserved) {
+                    new Notice(t('ui.createSubplot.nameReserved', { name: reserved }));
+                    return;
+                }
                 this.close();
                 void this.generateBook();
             });
@@ -1738,6 +1745,11 @@ export class BookDesignerModal extends Modal {
             beats: builtinBeatResult.created,
             skipped: skippedSummary,
         }));
+    }
+
+    /** The first name in the subplot list that a subplot may not take (see isReservedSubplotName), or null. */
+    reservedSubplotName(): string | null {
+        return this.subplots.split('\n').map(s => s.trim()).find(isReservedSubplotName) ?? null; // SAFE: null means every name may be used
     }
 
     async generateBook(): Promise<void> {

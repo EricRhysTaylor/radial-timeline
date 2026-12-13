@@ -27,7 +27,7 @@ Narrative Mode is your primary manuscript-order workspace. It displays all scene
 
 ## Pin Scene Details
 
-Hover a scene to see its synopsis and other details on the wheel. Press **P** with focus on the timeline, or right-click the scene and choose **Pin scene details**, to keep the preview open. The **Scene details** button in the title bar opens the panel for the current scene.
+Hover a scene to see its synopsis and other details on the wheel. The reading side of the wheel dims, and solid backgrounds behind the preview and both shortcut hints keep the text readable. Press **P** with focus on the timeline, or right-click the scene and choose **Pin scene details**, to keep the preview open. The **Scene details** button in the title bar opens the panel for the current scene.
 
 A slanted pushpin marks the scene held in the panel. Hovering another scene highlights its wedge. **Settings → Advanced → Auto-expand clipped scene titles** also lets that wedge widen on hover. Press **P** over another scene to pin its details, or open that scene in the editor while the panel stays on the first one. Use the arrows to move through the manuscript, **Move to right** or **Move to left** to switch sides, and **Swap with editor** to exchange the pinned scene with the one open beside the timeline. Press **Escape** or click **Close scene details** to dismiss the panel.
 

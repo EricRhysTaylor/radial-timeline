@@ -28,6 +28,7 @@ describe('Local LLM contract cleanup', () => {
         expect(provider.includes('normalizationWarnings: parseFailure ? [parseFailure] : undefined')).toBe(true);
         expect(provider.includes('diagnostics: runResult.diagnostics')).toBe(true);
         expect(synopsis.includes('Pulse Review Warning')).toBe(true);
-        expect(styles.includes('.ert-scene-details .is-pulse-review-warning')).toBe(true);
+        expect(synopsis.includes("'pulse-warning', { icon: 'alert-triangle', fix: true")).toBe(true);
+        expect(styles.includes('.ert-reference-notice.is-fix')).toBe(true);
     });
 });

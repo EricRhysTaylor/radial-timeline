@@ -15,7 +15,7 @@
  */
 
 import { getFormattingLocale } from '../i18n';
-import { dateClock, formatStoryDate, formatStoryYear, isEnglishLocale, parseDurationDetail, splitWhenEra, type DurationUnitKey } from './date';
+import { dateClock, formatStoryDate, isEnglishLocale, parseDurationDetail, splitWhenEra, type DurationUnitKey } from './date';
 
 import { wallClockAsUtc, type WallClock } from './timeZones';
 
@@ -72,14 +72,20 @@ export function formatSceneWhen(when: Date | WallClock, hasClock: boolean, local
  * table's rows span more than one (otherwise its header shows it once). A BCE
  * year names its era; `markCe` names it on CE years too, for rows that cross eras.
  */
-export function formatTableWhen(when: Date, hasClock: boolean, withYear: boolean, locale: string = getFormattingLocale(), markCe = false): string {
+export function formatTableWhen(when: Date | WallClock, hasClock: boolean, withYear: boolean, locale: string = getFormattingLocale(), markCe = false): string {
+    const wall = when instanceof Date ? dateClock(when) : when;
+    const dateAtUtc = new Date(wallClockAsUtc(wall));
+    const year = withYear ? 'numeric' : undefined;
+    const options = { year, timeZone: 'UTC' } as const;
     if (isEnglishLocale(locale)) {
-        const date = `${ENGLISH_WEEKDAYS[when.getDay()]} ${ENGLISH_MONTHS[when.getMonth()]} ${when.getDate()}${withYear ? `, ${formatStoryYear(when, locale, markCe)}` : ''}`;
-        return hasClock ? `${date} · ${englishClock(dateClock(when))}` : date;
+        const date = `${ENGLISH_WEEKDAYS[dateAtUtc.getUTCDay()]} ${ENGLISH_MONTHS[wall.monthIndex]} ${wall.day}`;
+        const full = withYear ? `${date}, ${formatStoryDate(dateAtUtc, options, locale, markCe)}` : date;
+        return hasClock ? `${full} · ${englishClock(wall)}` : full;
     }
-    const date = formatStoryDate(when, { weekday: 'short', month: 'short', day: 'numeric', year: withYear ? 'numeric' : undefined }, locale, markCe);
+    const date = formatStoryDate(dateAtUtc, { ...options, weekday: 'short', month: 'short', day: 'numeric' }, locale, markCe);
     if (!hasClock) return date;
-    return `${date} · ${new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(when)}`;
+    const clock = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(dateAtUtc);
+    return `${date} · ${clock}`;
 }
 
 /** Intl's unit for each Duration unit. Months and years spell a short unit: a narrow `m` would read as minutes. */

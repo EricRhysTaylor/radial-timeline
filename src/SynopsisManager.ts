@@ -4,15 +4,55 @@ import { zoneProblemMessage } from './utils/sceneClockLabel';
 import { t } from './i18n';
 import type { TimelineItem } from './types';
 
-export function buildMissingWhenMessage(scene: TimelineItem, context: TimelineItem[]): string | null {
+/**
+ * Why a scene isn't placed in time: a short label and detail for the scene
+ * details panel, and the full sentence that says what to do about it.
+ * `fix` is false only when the author can't fix it (a zone on another world).
+ */
+export interface SceneTimeNotice {
+    kind: 'undated' | 'invalid' | 'zone' | 'other-world';
+    label: string;
+    detail: string;
+    message: string;
+    fix: boolean;
+}
+
+export function sceneTimeNotice(scene: TimelineItem, context: TimelineItem[]): SceneTimeNotice | null {
     // A Time zone that names no zone always says so: the When is written, but can't be placed.
-    if (scene.timeZoneProblem) return zoneProblemMessage(scene.timeZoneProblem);
+    const problem = scene.timeZoneProblem;
+    if (problem) {
+        const message = zoneProblemMessage(problem);
+        if (problem.problem === 'other-world') {
+            return { kind: 'other-world', label: t('ui.sceneDetails.otherWorld'), message, fix: false,
+                detail: t('ui.sceneDetails.otherWorldZone', { zone: problem.text, world: problem.world ?? '' }) };
+        }
+        return {
+            kind: 'zone', message, fix: true,
+            label: t(problem.source === 'home' ? 'ui.sceneDetails.badHomeZone' : 'ui.sceneDetails.badZone'),
+            detail: problem.source === 'place'
+                ? t('ui.sceneDetails.zoneInPlace', { zone: problem.text, place: problem.placeName ?? '' })
+                : t('ui.sceneDetails.quoted', { text: problem.text })
+        };
+    }
     if (!shouldDisplayMissingWhenWarning(scene)) return null;
     const rawWhen = typeof scene.rawFrontmatter?.When === 'string' ? scene.rawFrontmatter.When.trim() : '';
-    if (rawWhen && !parseWhenField(rawWhen)) return t('sceneTime.label.invalidWhen');
-    const placement = buildChronologicalPlacements(context).get(sceneKey(scene));
-    if (!placement?.anchor) return t('sceneTime.label.undatedNarrative');
-    return t(placement.beforeAnchor ? 'sceneTime.label.undatedBefore' : 'sceneTime.label.undatedAfter', {
-      scene: placement.anchor.title || ''
-    });
-  }
+    if (rawWhen && !parseWhenField(rawWhen)) {
+        return { kind: 'invalid', label: t('ui.sceneDetails.badWhen'), detail: t('ui.sceneDetails.quoted', { text: rawWhen }),
+            message: t('sceneTime.label.invalidWhen'), fix: true };
+    }
+    const anchor = buildChronologicalPlacements(context).get(sceneKey(scene));
+    const label = t('ui.sceneDetails.noDate');
+    if (!anchor?.anchor) {
+        return { kind: 'undated', label, detail: t('ui.sceneDetails.narrativeOrder'), message: t('sceneTime.label.undatedNarrative'), fix: true };
+    }
+    const title = anchor.anchor.title || '';
+    return {
+        kind: 'undated', label, fix: true,
+        detail: t(anchor.beforeAnchor ? 'ui.sceneDetails.before' : 'ui.sceneDetails.after', { scene: title }),
+        message: t(anchor.beforeAnchor ? 'sceneTime.label.undatedBefore' : 'sceneTime.label.undatedAfter', { scene: title })
+    };
+}
+
+export function buildMissingWhenMessage(scene: TimelineItem, context: TimelineItem[]): string | null {
+    return sceneTimeNotice(scene, context)?.message ?? null;
+}

@@ -1,6 +1,7 @@
 import { cssColorToHex } from '../utils/colour';
 import { normalizeOwnSubplotColor } from '../utils/ownSubplotColors';
 import type { CardColorStanding } from './canvasSubplotDirectory';
+import { isReservedSubplotName } from '../services/SubplotCreation';
 
 type Box = { x?: number; y?: number; width?: number; height?: number };
 type Group = Box & { label?: string };
@@ -67,7 +68,9 @@ export type CardColorSubplot =
     /** No subplot yet: Create waits for one. */
     | { kind: 'unassigned' }
     /** A new name with no palette color of its own yet: Create waits for one. */
-    | { kind: 'needsColor'; subplot: string };
+    | { kind: 'needsColor'; subplot: string }
+    /** A name no subplot may take (isReservedSubplotName): Create waits for another. */
+    | { kind: 'reserved'; subplot: string };
 
 /** One row in Bring ideas into your book: the selected cards of one color, or of one color the card menu gave one subplot. */
 export interface CardColorRow {
@@ -84,7 +87,7 @@ export interface CardColorRow {
 
 /** True while some row stops Create until the author chooses for it. */
 export function plansWaitOnAuthor(plans: ReadonlyMap<string, CardColorSubplot>): boolean {
-    return [...plans.values()].some(plan => plan.kind === 'unassigned' || plan.kind === 'needsColor');
+    return [...plans.values()].some(plan => plan.kind === 'unassigned' || plan.kind === 'needsColor' || plan.kind === 'reserved');
 }
 
 /**
@@ -110,7 +113,7 @@ export function planCardColorSubplots(
     const spelling = new Map<string, string>();
     for (const row of rows) {
         const typed = row.name.trim();
-        if (!typed || existing(typed) !== null) continue;
+        if (!typed || isReservedSubplotName(typed) || existing(typed) !== null) continue;
         const waiting = pending(typed);
         const name = typed.toLowerCase();
         if (!spelling.has(name)) spelling.set(name, waiting?.name ?? typed); // SAFE: a name no new subplot holds keeps the spelling typed
@@ -126,6 +129,7 @@ export function planCardColorSubplots(
     for (const row of rows) {
         const typed = row.name.trim();
         if (!typed) { plans.set(row.key, { kind: 'unassigned' }); continue; }
+        if (isReservedSubplotName(typed)) { plans.set(row.key, { kind: 'reserved', subplot: typed }); continue; }
         const known = existing(typed);
         if (known !== null) { plans.set(row.key, { kind: 'existing', subplot: known }); continue; }
         const name = typed.toLowerCase();

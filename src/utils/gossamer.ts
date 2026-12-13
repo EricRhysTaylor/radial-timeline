@@ -87,7 +87,7 @@ export const GOSSAMER_LEGACY_FIELDS = [
   'Gossamer Last Updated'
 ];
 
-const GOSSAMER_MAX_HISTORY = 30;
+export const GOSSAMER_MAX_HISTORY = 30;
 
 type GossamerSlotMetadata = {
   runId?: string;
@@ -157,15 +157,15 @@ function readSignalForSlot(
 /**
  * A beat's latest Gossamer score for one signal, read from its frontmatter
  * the way the timeline reads it (the highest slot whose signal matches;
- * legacy slots count as momentum), with the score before it and the
+ * legacy slots count as momentum), with its run number, the score before it and the
  * latest score's justification. Null when the beat has no score for that
  * signal.
  */
 export function latestGossamerScore(
   frontmatter: Record<string, unknown>,
   signal: GossamerSignalType
-): { score: number; previous?: number; justification?: string } | null {
-  let latest: { score: number; previous?: number; justification?: string } | null = null;
+): { score: number; run: number; previous?: number; justification?: string } | null {
+  let latest: { score: number; run: number; previous?: number; justification?: string } | null = null;
   for (let i = GOSSAMER_MAX_HISTORY; i >= 1; i--) {
     const score = parseGossamerScoreValue(readGossamerFieldValue(frontmatter, getGossamerScoreKey(i)));
     if (score === undefined) continue;
@@ -175,10 +175,20 @@ export function latestGossamerScore(
       return latest;
     }
     const justification = readGossamerFieldValue(frontmatter, getGossamerJustificationKey(i));
-    latest = { score };
+    latest = { score, run: i };
     if (typeof justification === 'string' && justification.trim().length > 0) latest.justification = justification.trim();
   }
   return latest;
+}
+
+/** A beat's Gossamer1 to Gossamer30 values, as its timeline item carries them. */
+export function gossamerScores(source: Record<string, unknown>): Partial<Record<`Gossamer${number}`, number>> {
+  const scores: Partial<Record<`Gossamer${number}`, number>> = {};
+  for (let i = 1; i <= GOSSAMER_MAX_HISTORY; i++) {
+    const value = source[getGossamerScoreKey(i)];
+    if (value !== undefined) scores[`Gossamer${i}`] = value as number;
+  }
+  return scores;
 }
 
 export function createGossamerRunId(): string {

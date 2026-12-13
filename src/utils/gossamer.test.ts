@@ -228,8 +228,13 @@ describe('latestGossamerScore', () => {
             Gossamer3: 62,
             'Gossamer3 Justification': ' Stakes rise. ',
         };
-        expect(latestGossamerScore(fm, 'momentum')).toEqual({ score: 62, previous: 40, justification: 'Stakes rise.' });
-        expect(latestGossamerScore(fm, 'tension')).toEqual({ score: 55 });
+        expect(latestGossamerScore(fm, 'momentum')).toEqual({ score: 62, run: 3, previous: 40, justification: 'Stakes rise.' });
+        expect(latestGossamerScore(fm, 'tension')).toEqual({ score: 55, run: 2 });
         expect(latestGossamerScore(fm, 'activity')).toBeNull();
+    });
+
+    it('reads runs after the fifth', () => {
+        const fm = { Gossamer5: 55, Gossamer6: 81, 'Gossamer6 Justification': 'The drawbridge drives it.' };
+        expect(latestGossamerScore(fm, 'momentum')).toEqual({ score: 81, run: 6, previous: 55, justification: 'The drawbridge drives it.' });
     });
 });

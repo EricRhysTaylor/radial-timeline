@@ -1,6 +1,6 @@
 /* Radial Timeline — Spanish interface translations.
- * Machine translated with local on-device models; automated coverage,
- * placeholder and author-syntax checks. English source: en.ts.
+ * Coverage, placeholders and author syntax are checked automatically.
+ * English source: en.ts.
  */
 import type { TranslationKeys } from './en';
 
@@ -8206,7 +8206,6 @@ export const es: DeepPartial<TranslationKeys> = {
             pov: 'Punto de vista',
             pending: 'Edición pendiente',
             pulse: 'Pulse',
-            due: 'Vence el {{date}}',
             passage: 'Abrir pasaje',
             body: 'Coincidencia en el manuscrito',
             field: 'Coincidencia en un campo de la cronología',
@@ -8214,7 +8213,25 @@ export const es: DeepPartial<TranslationKeys> = {
             destination: 'Abrir escenas en',
             beside: 'Junto a la cronología',
             current: 'Pestaña actual',
-            destinationHelp: 'Reutiliza un editor adyacente o divide una cronología ancha. En paneles estrechos, las escenas se abren en la pestaña actual.',
+            destinationHelp: "Reutiliza un editor adyacente o divide el panel de la cronología si hay espacio. Si el panel es estrecho, las escenas se abren en una pestaña junto a la cronología.",
+            overdue: "Vencido",
+            dueOn: "fecha límite: {{date}}",
+            gossamerRun: "Evaluación {{run}} de Gossamer",
+            noDate: "Sin fecha",
+            after: "después de {{scene}}",
+            before: "antes de {{scene}}",
+            narrativeOrder: "en orden narrativo",
+            badWhen: "No se puede leer When",
+            quoted: "«{{text}}»",
+            badZone: "Zona horaria desconocida",
+            badHomeZone: "Zona horaria de referencia desconocida",
+            zoneInPlace: "«{{zone}}» en {{place}}",
+            otherWorld: "Pendiente de ubicar",
+            otherWorldZone: "«{{zone}}» está en {{world}}",
+            planet: "Planeta",
+            planetYear: "Año {{year}}",
+            planetDate: "{{year}}, {{date}}, {{time}}",
+            planetMonthDay: "mes {{month}}, día {{day}}",
         },
         sceneReleaseModal: {
             badge: 'Comunidad',

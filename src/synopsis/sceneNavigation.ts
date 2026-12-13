@@ -47,12 +47,20 @@ export function previewHintArc(radius: number, right: boolean, parts: { width: n
     // if the translated instruction still won't fit above the subplot.
     if (length(widths) > limit) widths = parts.map(part => part.kind === 'label' ? 0 : part.width);
     if (length(widths) > limit) widths = parts.map(part => part.kind === 'symbol' ? part.width : 0);
-    let angle = (right ? 0.36 : -0.36) - length(widths) / (2 * track);
+    const span = Math.max(0, length(widths)) / track;
+    const start = (right ? 0.36 : -0.36) - span / 2;
+    let angle = start;
     const angles = widths.map(width => {
         if (!width) return null;
         const center = angle + width / (2 * track);
         angle += (width + gap) / track;
         return center;
     });
-    return { track, angles };
+    return { track, angles, start, end: start + span };
+}
+
+/** The solid backing follows the shortcut arc at the top and its reflection at the bottom. */
+export function previewHintBacking(track: number, start: number, end: number, echo: boolean): string {
+    const point = (angle: number) => `${track * Math.sin(angle)} ${(echo ? 1 : -1) * track * Math.cos(angle)}`;
+    return `M ${point(start)} A ${track} ${track} 0 0 ${echo ? 0 : 1} ${point(end)}`;
 }

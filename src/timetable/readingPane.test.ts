@@ -138,3 +138,43 @@ describe('scene exchange', () => {
         expect(await exchangeCompanion(app, wheel, visibleCompanion(app, wheel)!, second)).toBeUndefined();
     });
 });
+
+describe('opening a scene from a narrow timeline', () => {
+    // A timeline pane too narrow to split, with no note open beside it.
+    function workspace() {
+        const rect = { left: 0, top: 0, right: 600, bottom: 700, width: 600, height: 700 };
+        const opened: { leaf: string; file: string }[] = [];
+        const leaf = (name: string, parent: object): WorkspaceLeaf => {
+            const view = Object.assign(new MarkdownView(), {
+                file: undefined as TFile | undefined,
+                containerEl: { isConnected: true, ownerDocument: undefined, getBoundingClientRect: () => rect }
+            });
+            const self = {
+                view, parent, getRoot: () => 'root', getViewState: () => ({ type: 'markdown', pinned: false, state: {} }),
+                openFile: async (file: TFile) => { view.file = file; opened.push({ leaf: name, file: file.path }); }
+            };
+            return self as unknown as WorkspaceLeaf;
+        };
+        const group = {};
+        const wheel = leaf('wheel', group);
+        const tabs: WorkspaceLeaf[] = [];
+        const app = {
+            workspace: {
+                getLeavesOfType: () => [],
+                getLeaf: () => { const tab = leaf('tab' + (tabs.length + 1), group); tabs.push(tab); return tab; },
+                createLeafBySplit: () => leaf('split', {}),
+                setActiveLeaf: () => {}
+            }
+        } as unknown as App;
+        return { app, wheel, opened };
+    }
+    const file = (path: string) => ({ path, basename: path }) as TFile;
+    const from = { ownerDocument: undefined } as unknown as Element;
+
+    it('opens the scene in a tab and keeps the timeline, then reuses that tab', async () => {
+        const { app, wheel, opened } = workspace();
+        await openFromWheel(app, file('1 The Warning.md'), from, undefined, undefined, wheel);
+        await openFromWheel(app, file('2 The Cipher.md'), from, undefined, undefined, wheel);
+        expect(opened).toEqual([{ leaf: 'tab1', file: '1 The Warning.md' }, { leaf: 'tab1', file: '2 The Cipher.md' }]);
+    });
+});

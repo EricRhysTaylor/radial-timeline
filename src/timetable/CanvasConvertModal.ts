@@ -363,7 +363,12 @@ export class CanvasConvertModal extends ErtModal {
             const plan = outcome.plans.get(key);
             const row = rows.get(key);
             if (!plan || !row) continue;
-            rowEl.toggleClass('is-blocked', plan.kind === 'unassigned' || plan.kind === 'needsColor');
+            rowEl.toggleClass('is-blocked', plan.kind === 'unassigned' || plan.kind === 'needsColor' || plan.kind === 'reserved');
+            if (plan.kind === 'reserved') {
+                const reason = t('ui.createSubplot.nameReserved', { name: plan.subplot });
+                mark(state, reason, reason);
+                continue;
+            }
             if (plan.kind === 'unassigned') {
                 // Once the row has a subplot, its cards take that subplot's color and the mark goes.
                 const outside = this.standings.get(row.color)?.kind === 'outside';

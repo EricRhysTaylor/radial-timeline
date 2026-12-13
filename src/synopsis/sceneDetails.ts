@@ -4,9 +4,11 @@ import { formatHoverMetadataValue, readFrontmatterFieldValue, hoverMetadataRows 
 import { sceneClockPlace, zoneCity } from '../utils/sceneClockLabel';
 import { showsHomeClock } from '../utils/sceneClock';
 import { momentToWallClock, type WallClock } from '../utils/timeZones';
-import { formatSceneWhen, whenTextNamesDay } from '../utils/whenFormat';
-import { convertFromEarth, type getActivePlanetaryProfile } from '../utils/planetaryTime';
+import { parseWhenClock } from '../utils/date';
+import { formatSceneWhen, formatTableWhen, whenTextHasClock, whenTextNamesDay } from '../utils/whenFormat';
+import { convertFromEarth, planetaryWeekdayToken, type getActivePlanetaryProfile } from '../utils/planetaryTime';
 import { escapeRegExp } from '../utils/regex';
+import { t } from '../i18n';
 
 export interface DetailField {
     id: string;
@@ -17,6 +19,14 @@ export interface DetailField {
     icon?: string;
     numericDate?: string;
     clock?: { place: string; date: string; time: string };
+}
+
+/** Keep authored precision and wall time when showing an End or Due property. */
+export function formatSceneDetailDate(raw: string, withYear: boolean): string {
+    if (!whenTextNamesDay(raw)) return raw;
+    const wall = parseWhenClock(raw);
+    if (!wall) return raw;
+    return formatTableWhen(wall, whenTextHasClock(raw), withYear || wall.year !== new Date().getFullYear());
 }
 
 export function sceneClocks(scene: TimelineItem): DetailField[] {
@@ -39,10 +49,30 @@ export function sceneClocks(scene: TimelineItem): DetailField[] {
     return rows;
 }
 
-export function planetaryLineFor(scene: TimelineItem, profile: ReturnType<typeof getActivePlanetaryProfile>) {
+/**
+ * The scene's moment on the active planet: the planet's name, then a date
+ * anyone can read. A calendar without month names spells out month and day.
+ */
+export function planetaryParts(scene: TimelineItem, profile: ReturnType<typeof getActivePlanetaryProfile>) {
     if (!profile || !scene.when) return;
-    const conversion = convertFromEarth(scene.when, profile);
-    if (conversion) return (profile.label || 'LOCAL').toUpperCase() + ': ' + conversion.formatted;
+    const c = convertFromEarth(scene.when, profile);
+    if (!c) return;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const month = profile.monthNames?.[c.localMonthIndex]?.trim();
+    const weekday = planetaryWeekdayToken(profile, c.localWeekdayIndex);
+    const day = month ? `${month} ${c.localDayOfMonth}`
+        : t('ui.sceneDetails.planetMonthDay', { month: c.localMonthIndex + 1, day: c.localDayOfMonth });
+    const year = [profile.epochLabel?.trim(), t('ui.sceneDetails.planetYear', { year: c.localYear })].filter(Boolean).join(' ');
+    return {
+        label: profile.label?.trim() || t('ui.sceneDetails.planet'),
+        date: t('ui.sceneDetails.planetDate', { year, date: weekday ? `${weekday} ${day}` : day, time: `${pad(c.localHours)}:${pad(c.localMinutes)}` })
+    };
+}
+
+/** The planet line as one searchable string. */
+export function planetaryLineFor(scene: TimelineItem, profile: ReturnType<typeof getActivePlanetaryProfile>) {
+    const parts = planetaryParts(scene, profile);
+    if (parts) return `${parts.label} · ${parts.date}`;
 }
 
 /** One ordered set of full values. Only the passive preview may truncate them. */

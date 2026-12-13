@@ -1,6 +1,6 @@
 /* Radial Timeline — Thai interface translations.
- * Machine translated with local on-device models; automated coverage,
- * placeholder and author-syntax checks. English source: en.ts.
+ * Coverage, placeholders and author syntax are checked automatically.
+ * English source: en.ts.
  */
 import type { TranslationKeys } from './en';
 
@@ -8206,7 +8206,6 @@ export const th: DeepPartial<TranslationKeys> = {
             pov: 'มุมมอง',
             pending: 'การแก้ไขที่รอดำเนินการ',
             pulse: 'Pulse',
-            due: 'ครบกำหนด {{date}}',
             passage: 'เปิดข้อความตอนนี้',
             body: 'รายการที่ตรงกันในต้นฉบับ',
             field: 'รายการที่ตรงกันในช่องไทม์ไลน์',
@@ -8214,7 +8213,25 @@ export const th: DeepPartial<TranslationKeys> = {
             destination: 'ตำแหน่งที่เปิดฉาก',
             beside: 'ข้างไทม์ไลน์',
             current: 'แท็บปัจจุบัน',
-            destinationHelp: 'ใช้ตัวแก้ไขที่อยู่ติดกัน หรือแบ่งไทม์ไลน์ที่กว้างพอ หากบานหน้าต่างแคบ ระบบจะเปิดฉากในแท็บปัจจุบัน',
+            destinationHelp: "ใช้ตัวแก้ไขที่อยู่ข้างกัน หรือแบ่งช่องไทม์ไลน์ที่กว้างพอ หากช่องแคบ ฉากจะเปิดในแท็บข้างไทม์ไลน์",
+            overdue: "เลยกำหนด",
+            dueOn: "ครบกำหนด {{date}}",
+            gossamerRun: "การรัน Gossamer ครั้งที่ {{run}}",
+            noDate: "ไม่มีวันที่",
+            after: "หลัง {{scene}}",
+            before: "ก่อน {{scene}}",
+            narrativeOrder: "ตามลำดับการเล่าเรื่อง",
+            badWhen: "อ่าน When ไม่ได้",
+            quoted: "“{{text}}”",
+            badZone: "ไม่รู้จักเขตเวลา",
+            badHomeZone: "ไม่รู้จักเขตเวลาหลัก",
+            zoneInPlace: "“{{zone}}” ใน {{place}}",
+            otherWorld: "ยังจัดวางตามเวลาไม่ได้",
+            otherWorldZone: "“{{zone}}” อยู่บน {{world}}",
+            planet: "ดาวเคราะห์",
+            planetYear: "ปี {{year}}",
+            planetDate: "{{year}} {{date}} เวลา {{time}}",
+            planetMonthDay: "เดือน {{month}} วันที่ {{day}}",
         },
         sceneReleaseModal: {
             badge: 'ชุมชน',

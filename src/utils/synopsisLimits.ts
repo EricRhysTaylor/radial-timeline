@@ -27,13 +27,6 @@ export function getSynopsisKeepWordLimit(maxWords: number): number {
     return Math.min(300, maxWords + SYNOPSIS_HOVER_EXTRA_WORDS);
 }
 
-export function getSynopsisHoverLineLimit(settings: SynopsisLimitSettings): number {
-    // Hover gets modest extra headroom; vertical clipping still happens later
-    // when the synopsis actually runs out of usable space on the radial layout.
-    const words = getSynopsisHoverWordLimit(settings);
-    return Math.max(3, Math.min(12, Math.ceil(words / 8) + 1));
-}
-
 export function truncateToWordLimit(text: string, maxWords: number): string {
     const normalized = String(text ?? '').replace(/\s+/g, ' ').trim();
     if (!normalized) return '';

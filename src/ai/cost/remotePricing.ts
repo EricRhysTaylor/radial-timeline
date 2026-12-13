@@ -1,7 +1,6 @@
 import { parsePricingFile, type ProviderPricingTable } from './providerPricing';
-import { loadRemoteDataFile, type RemoteDataFileCache, type RemoteDataFileOptions, type RemoteDataFileResult } from '../registry/remoteDataFile';
+import { loadRemoteDataFile, type RemoteDataFileOptions, type RemoteDataFileResult } from '../registry/remoteDataFile';
 
-export type RemotePricingCache = RemoteDataFileCache<ProviderPricingTable>;
 export type RemotePricingOptions = Omit<RemoteDataFileOptions<ProviderPricingTable>, 'label' | 'parse'>;
 export type RemotePricingLoadResult = RemoteDataFileResult<ProviderPricingTable>;
 

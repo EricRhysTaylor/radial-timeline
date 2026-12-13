@@ -147,7 +147,7 @@ describe('renderNumberSquares — grade fill, Missing When and size', () => {
     }
 
     it('puts the Pulse grade on the square, so the square takes the grade fill', () => {
-        const graded = { ...scene(1, 'Main Plot'), currentSceneAnalysis: 'B Tension sags midway' };
+        const graded = { ...scene(1, 'Main Plot'), currentSceneAnalysis: '1 B / Tension sags midway' };
         const svg = render({}, [graded, scene(2, 'Main Plot'), scene(3, 'Voyage')]);
         const classes = squareClasses(svg);
         expect(classes.get('1')).toContain('rt-grade-B');

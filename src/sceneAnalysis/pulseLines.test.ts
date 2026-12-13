@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { formatPulseLines } from './pulseLines';
+import { formatFindingLine, formatGradeLine, formatPulseLines, readFindingLine, readGradeLine, readSavedGrade } from './pulseLines';
 import { parsePulseAnalysisResponse } from './responseParsing';
 import { readPulseGrade } from '../utils/sceneHelpers';
-import type { ScenePulse } from './types';
+import type { PulseFinding, ScenePulse } from './types';
 import type { TimelineItem } from '../types';
 
 const pulse: ScenePulse = {
@@ -71,6 +71,57 @@ describe('Pulse lines saved in a scene note', () => {
             '7 B / Cut the second flashback',
             'Two lines - / First part second part'
         ]);
+    });
+});
+
+describe('Pulse lines read back as they were written', () => {
+    const findings: Array<[number | null, PulseFinding]> = [
+        [13, { title: 'Setup', sign: '+', comment: 'Introduces the letter.' }],
+        [null, { title: 'Trust / betrayal', sign: '-', comment: 'Clarify motive / risk.' }],
+        [14.5, { title: 'Self-made man', sign: '?', comment: 'Who knows? Maybe - maybe not.' }],
+        [null, { title: 'Quiet ending', sign: '+', comment: '' }],
+        [2, { title: 'B', sign: '-', comment: 'A title that is a letter' }],
+        [null, { title: '', sign: '-', comment: 'A finding with no title' }],
+        [null, { title: '', sign: '+', comment: 'Another with no title' }]
+    ];
+
+    it.each(findings)('finding line for scene %s', (sceneNumber, finding) => {
+        const read = readFindingLine(formatFindingLine(sceneNumber, finding));
+        const label = [sceneNumber === null ? '' : String(sceneNumber), finding.title].filter(Boolean).join(' ');
+        expect(read).toEqual({ label, sign: finding.sign, comment: finding.comment });
+    });
+
+    it.each([[24, 'A'], [4.5, 'B'], [null, 'C']] as const)('grade line for scene %s', (sceneNumber, grade) => {
+        const line = formatGradeLine(sceneNumber, grade, 'Sharpen the reveal / cut the aside.');
+        expect(readGradeLine(line)).toEqual({
+            sceneNumber: sceneNumber === null ? '' : String(sceneNumber), grade, improvement: 'Sharpen the reveal / cut the aside.'
+        });
+        expect(readFindingLine(line).sign).toBeNull();
+    });
+
+    it('reads every line of a saved Pulse back to the answer it came from', () => {
+        const saved = formatPulseLines(pulse, { prev: scene(23), current: scene(24), next: scene(25) });
+        const current = saved.currentSceneAnalysis;
+        expect(readGradeLine(current[0])).toEqual({ sceneNumber: '24', grade: 'B', improvement: pulse.improvement });
+        expect(current.slice(1).map(readFindingLine)).toEqual(
+            pulse.currentSceneAnalysis.map(({ title, sign, comment }) => ({ label: title, sign, comment }))
+        );
+        expect(readFindingLine(saved.previousSceneAnalysis[0]).label).toBe('23 First-rescue echo');
+        expect(readFindingLine(saved.nextSceneAnalysis[0]).label).toBe('25 Trust and secrecy');
+    });
+
+    it('reads a grade only from a whole grade line', () => {
+        expect(readSavedGrade('- 14 b / Missed beat')).toBe('B');
+        expect(readSavedGrade('\n  C\n')).toBe('C');
+        // A first line that merely starts with a capital letter is not a grade.
+        expect(readSavedGrade('A quiet ending / No grade')).toBeUndefined();
+        expect(readSavedGrade('14 Chapter B / Earlier')).toBeUndefined();
+        expect(readSavedGrade('14 B + / A finding, not a grade')).toBeUndefined();
+        expect(readPulseGrade({ currentSceneAnalysis: 'A quiet ending / No grade' } as TimelineItem)).toBeUndefined();
+    });
+
+    it('reads a minus sign typed as "−" as "-"', () => {
+        expect(readFindingLine('Lost time − / Typed with a minus sign')).toMatchObject({ label: 'Lost time', sign: '-' });
     });
 });
 

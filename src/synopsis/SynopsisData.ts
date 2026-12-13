@@ -1,5 +1,6 @@
 import type { TimelineItem } from '../types';
 import type { PulseGrade } from '../utils/sceneHelpers';
+import { readFindingLine, readGradeLine } from '../sceneAnalysis/pulseLines';
 
 export function isOverdueAndIncomplete(scene: Pick<TimelineItem, 'due' | 'status'>, today: Date = new Date()): boolean {
   const dueString = scene.due;
@@ -52,24 +53,26 @@ export function selectSavedPulseBlocks(
   });
 }
 
-// A grade belongs only to the headline of the current scene. Neighbor
-// findings can start with a number and a title, but never take that grade.
-export function pulseFinding(line: string, grade?: PulseGrade) {
-  // The writer permits slashes inside titles and comments. On a signed
-  // finding the separator is the slash immediately after the sign.
-  const signed = !grade && /(?:^|\s)[+?−-](?= \/ )/u.exec(line);
-  const divider = signed ? signed.index + signed[0].length : line.indexOf(' / ');
-  const head = (divider < 0 ? line : line.slice(0, divider)).trim();
-  const comment = divider < 0 ? '' : line.slice(divider + 3);
-  const graded = grade && head.match(/^-?\s*(?:(\d+(?:\.\d+)?)\s+)?([ABC])$/i);
-  if (graded && graded[2].toUpperCase() === grade) {
-    return { label: graded[1] ?? '', symbol: grade, comment };
-  }
-  const sign = head.match(/(?:^|\s)([+?−-])$/u);
-  if (!sign) return { label: head, symbol: '', comment };
-  return {
-    label: head.slice(0, sign.index).trimEnd(),
-    symbol: sign[1] === '-' ? '−' : sign[1],
-    comment
-  };
+/** A saved Pulse line as the hover shows it: a label, a symbol to draw, and a comment. */
+export interface PulseRow {
+  label: string;
+  /** "A", "B" or "C" on the grade line; "+", "−" (minus sign) or "?" on a finding; empty when none. */
+  symbol: PulseGrade | '+' | '−' | '?' | '';
+  comment: string;
+  /** True when this is the current scene's grade line. */
+  graded: boolean;
+}
+
+/**
+ * Reads a saved Pulse line for the hover, with the Pulse line module that
+ * also writes it. Only the current scene's first line can be its grade line:
+ * a neighbor's first line can start with a number and a title, but never
+ * takes a grade.
+ */
+export function pulseRow(line: string, gradeLine = false): PulseRow {
+  const graded = gradeLine ? readGradeLine(line) : null;
+  if (graded) return { label: graded.sceneNumber, symbol: graded.grade, comment: graded.improvement, graded: true };
+  const finding = readFindingLine(line);
+  const symbol = finding.sign === '-' ? '−' : finding.sign ?? '';
+  return { label: finding.label, symbol, comment: finding.comment, graded: false };
 }

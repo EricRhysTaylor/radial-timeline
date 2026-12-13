@@ -1027,6 +1027,7 @@ export function generateChronologicalTicks(
             name: dateLabel,
             shortName: dateLabel,
             isMajor: true,
+            sceneIndex: validScenes[0].sortedIndex,
             earthDate: singleDate.toISOString(), precision,
             labelKind: precision === 'time' ? 'datetime' : precision
         }];

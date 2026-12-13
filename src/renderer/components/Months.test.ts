@@ -1,3 +1,5 @@
+import { readSceneTime } from '../../utils/sceneClock';
+import { parseTimeZoneName } from '../../utils/timeZones';
 import { describe, expect, it } from 'vitest';
 import { outerLabelArc, renderMonthLabelDefs } from './Months';
 import { buildChronologueOuterLabels, fitChronologueLabels, renderOuterLabelTexts } from '../utils/Chronologue';
@@ -126,5 +128,22 @@ describe('compressed Chronologue boundary dates', () => {
         expect(last.boundaryAtSeam).toBe(true);
         expect(outerLabelArc(first).startAngle).toBeGreaterThan(-Math.PI / 2);
         expect(outerLabelArc(last).endAngle).toBeLessThan(-Math.PI / 2);
+    });
+});
+
+describe('Chronologue rim clock', () => {
+    it("prints the scene's 02:30 even when the computer skipped that time", () => {
+        const home = parseTimeZoneName('America/Chicago')!;
+        const zone = parseTimeZoneName('Europe/Rome')!;
+        const scenes = ['00:30', '02:30', '04:30'].map((time, index) => {
+            const written = '2026-03-08 ' + time;
+            const value = readSceneTime(written, { zone, source: 'scene' }, home)!;
+            return {
+                ...value, moment: value.clock.moment, path: String(index) + '.md', date: written,
+                itemType: 'Scene' as const, whenHasClock: true, rawFrontmatter: { When: written },
+            };
+        });
+        const labels = buildChronologueOuterLabels({ settings: { chronologueClock: 'local' } } as never, scenes, 700, 760);
+        expect(labels.find(label => label.moment === scenes[1].moment)?.shortName).toMatch(/2:30/);
     });
 });

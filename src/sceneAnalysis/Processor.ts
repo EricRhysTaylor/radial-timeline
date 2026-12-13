@@ -266,9 +266,9 @@ export async function processWithModal(
         const sceneNameForLog = triplet.current.file.basename;
         const tripletForLog = buildPulseTriplet(prevNum, currentNum, nextNum).scenes;
         const queueId = triplet.current.file.path;
-        const markQueueStatus = (status: 'success' | 'error', grade?: 'A' | 'B' | 'C') => {
+        const markQueueStatus = (status: 'success' | 'error', grade?: 'A' | 'B' | 'C', improvement?: string) => {
             if (modal && typeof modal.markQueueStatus === 'function') {
-                modal.markQueueStatus(queueId, status, grade);
+                modal.markQueueStatus(queueId, status, grade, improvement);
             }
         };
 
@@ -315,7 +315,7 @@ export async function processWithModal(
                 if (safeWrite.success) {
                     processedCount++;
                     modal.updateProgress(processedCount, totalToProcess, triplet.current.file.basename);
-                    markQueueStatus('success', parsedAnalysis?.sceneGrade);
+                    markQueueStatus('success', parsedAnalysis?.sceneGrade, parsedAnalysis?.improvement);
                 } else {
                     markQueueStatus('error');
                     if (safeWrite.route === 'warning') {
@@ -395,9 +395,9 @@ export async function processSubplotWithModal(
 
         const sceneName = triplet.current.file.basename;
         const queueId = triplet.current.file.path;
-        const markQueueStatus = (status: 'success' | 'error', grade?: 'A' | 'B' | 'C') => {
+        const markQueueStatus = (status: 'success' | 'error', grade?: 'A' | 'B' | 'C', improvement?: string) => {
             if (modal && typeof modal.markQueueStatus === 'function') {
-                modal.markQueueStatus(queueId, status, grade);
+                modal.markQueueStatus(queueId, status, grade, improvement);
             }
         };
 
@@ -454,7 +454,7 @@ export async function processSubplotWithModal(
                 if (safeWrite.success) {
                     processedCount++;
                     modal.updateProgress(processedCount, total, sceneName);
-                    markQueueStatus('success', parsedAnalysis?.sceneGrade);
+                    markQueueStatus('success', parsedAnalysis?.sceneGrade, parsedAnalysis?.improvement);
                 } else {
                     markQueueStatus('error');
                     if (safeWrite.route === 'warning') {
@@ -537,9 +537,9 @@ export async function processEntireSubplotWithModalInternal(
 
         const sceneName = triplet.current.file.basename;
         const queueId = triplet.current.file.path;
-        const markQueueStatus = (status: 'success' | 'error', grade?: 'A' | 'B' | 'C') => {
+        const markQueueStatus = (status: 'success' | 'error', grade?: 'A' | 'B' | 'C', improvement?: string) => {
             if (modal && typeof modal.markQueueStatus === 'function') {
-                modal.markQueueStatus(queueId, status, grade);
+                modal.markQueueStatus(queueId, status, grade, improvement);
             }
         };
 
@@ -596,7 +596,7 @@ export async function processEntireSubplotWithModalInternal(
                 if (safeWrite.success) {
                     processedCount++;
                     modal.updateProgress(processedCount, total, sceneName);
-                    markQueueStatus('success', parsedAnalysis?.sceneGrade);
+                    markQueueStatus('success', parsedAnalysis?.sceneGrade, parsedAnalysis?.improvement);
                 } else {
                     markQueueStatus('error');
                     if (safeWrite.route === 'warning') {

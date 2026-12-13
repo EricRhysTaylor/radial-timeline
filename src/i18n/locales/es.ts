@@ -1856,15 +1856,11 @@ export const es: DeepPartial<TranslationKeys> = {
         "processingModal": {
             "titleSummaryRefresh": "Actualización de la escena de resumen",
             "titleScenePulse": "Análisis de pulso de escena",
-            "titleProcessingSubplot": "Subtrama de procesamiento: {{name}}",
             "titleProcessingEntireSubplot": "Procesando toda la subtrama: {{name}}",
             "badgeAiSummary": "Resumen de IA",
             "badgeAiPulseRun": "Ejecución de pulso",
             "subtitleSynopsis": "Genera Inquiry resúmenes de corpus y escribe cada escena inmediatamente a medida que se completa. Los valores de resumen existentes se reemplazan (y también la sinopsis si está habilitada).",
-            "subtitleEntireSubplot": "Analizando cada escena en la subtrama \"{{name}}\"",
-            "subtitleFlaggedSubplot": "Análisis de escenas marcadas en la subtrama \"{{name}}\"",
             "modeUnprocessed": "Escenas faltan metadatos de pulso",
-            "modeForceAll": "Reprocesando cada escena completada",
             "modeFlagged": "Analizar escenas marcadas en orden manuscrito",
             "modeSynopsisFlagged": "Actualizar escenas marcadas",
             "modeSynopsisMissingWeak": "Actualizar resúmenes faltantes, débiles o obsoletos",
@@ -1880,13 +1876,9 @@ export const es: DeepPartial<TranslationKeys> = {
                 "synopsisAllTitle": "Regenerar todo (advertencia)",
                 "synopsisAllDesc": "Regenera resúmenes para cada escena. Los resúmenes existentes se sobrescribirán.",
                 "openTitle": "Procesar escenas abiertas",
-                "openDesc": "Procesos de escenas abiertas actualmente en pestañas (estado: funcionando o completa). Usar mientras edita activamente: ignora el indicador de actualización de pulso.",
                 "flaggedTitle": "Escenas marcadas de proceso (recomendado)",
-                "flaggedDesc": "Procesa escenas con actualización de Pulse: Sí y Estado: Trabajando o Completo. Úsalo cuando hayas revisado escenas y quieras actualizar su pulso.",
                 "unprocessedTitle": "Procesar escenas sin procesar",
-                "unprocessedDesc": "Procesa escenas con estado: completas o funcionando que aún no tienen pulso. Perfecto para reanudar después de las interrupciones. Ignora el indicador de actualización de pulso.",
                 "forceAllTitle": "Reprocesar todas las escenas",
-                "forceAllDesc": "Reprocesa todas las escenas con status: completa o funcionando, incluso si ya tienen pulso. Usar al cambiar plantillas de IA o hacer completa reanálisis. ADVERTENCIA: ¡Puede ser caro!"
             },
             "controls": {
                 "targetLengthLabel": "Longitud objetivo del resumen",
@@ -1920,8 +1912,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "queue": {
                 "title": "cola de escena",
                 "empty": "Las compilaciones de colas una vez que se encuentran escenas elegibles...",
-                "noteSynopsis": "Procesando escenas para generar o actualizar resúmenes basados en contenido de escena.",
-                "notePulse": "Los trillizos se animan a medida que avanza la IA: comienza, termina y falta escenas que se manejan automáticamente.",
                 "previousLabel": "Anterior",
                 "currentLabel": "Corriente",
                 "nextLabel": "Siguiente",
@@ -1933,9 +1923,7 @@ export const es: DeepPartial<TranslationKeys> = {
             },
             "progress": {
                 "initializing": "Inicializando… Preparando la Primera Escena (0%)",
-                "initializingPipeline": "Inicialización de tuberías...",
                 "sceneProgress": "{{current}} / {{total}} Escenas ({{percentage}}%)",
-                "processingScene": "Procesamiento: {{sceneName}}",
                 "processingSceneEstimate": "Procesamiento: {{sceneName}} (~{{seconds}}s)",
                 "progressSummary": "{{success}} / {{total}} Escenas actualizadas",
                 "progressSummarySingle": "{{count}} Escena actualizada",

@@ -1157,13 +1157,11 @@
 }
 
 .ert-ui.ert-scope--modal .ert-pulse-progress-bar,
-.ert-ui.ert-scope--modal .ert-pulse-ruler-item,
 .ert-ui.ert-scope--modal .ert-manuscript-range-card,
 .ert-ui.ert-scope--modal .ert-manuscript-range-handle,
 .ert-ui.ert-scope--modal .ert-gossamer-score-item-container,
 .ert-ui.ert-scope--modal .ert-gossamer-score-input,
 .ert-ui .ert-scope--modal .ert-pulse-progress-bar,
-.ert-ui .ert-scope--modal .ert-pulse-ruler-item,
 .ert-ui .ert-scope--modal .ert-manuscript-range-card,
 .ert-ui .ert-scope--modal .ert-manuscript-range-handle,
 .ert-ui .ert-scope--modal .ert-gossamer-score-item-container,
@@ -1174,24 +1172,32 @@
 .ert-pulse-modes {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--ert-gap-xs);
 }
 
 .ert-pulse-mode-option {
   display: flex;
   gap: 14px;
-  padding: 14px;
+  padding: var(--ert-pad-sm) var(--ert-pad-md);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.06);
   cursor: pointer;
-  transition: all 0.2s ease;
+  align-items: start;
 }
 
 .ert-pulse-mode-option:hover {
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(255, 255, 255, 0.15);
-  transform: translateY(-1px);
+}
+
+.ert-scene-analysis-modal .ert-pulse-mode-option:has(input:checked) {
+  background: color-mix(in srgb, var(--interactive-accent) 9%, transparent);
+  border-color: var(--interactive-accent);
+}
+
+.ert-pulse-mode-option:has(input:focus-visible) {
+  outline: 2px solid var(--interactive-accent);
 }
 
 .ert-pulse-mode-option input[type="radio"] {
@@ -1202,7 +1208,7 @@
 .ert-pulse-mode-label {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 .ert-pulse-mode-title {
@@ -1218,8 +1224,8 @@
 }
 
 .ert-pulse-count {
-  margin-top: 18px;
-  padding: 14px 18px;
+  margin-top: 0;
+  padding: var(--ert-pad-sm) var(--ert-pad-md);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1227,8 +1233,9 @@
 
 .ert-pulse-count-number {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ert-gap-xs);
 }
 
 .ert-pulse-count-text,
@@ -1236,7 +1243,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 1rem;
+  font-size: var(--font-ui-small);
 }
 
 .ert-pulse-label {
@@ -1384,342 +1391,273 @@
   border-left: 2px solid var(--text-warning);
 }
 
-.ert-pulse-ruler-block {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 8px;
-  padding-top: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  overflow: visible;
+.ert-ui.ert-scope--modal .ert-scene-analysis-modal.ert-modal-container {
+  padding: var(--ert-pad-lg) clamp(14px, 3vw, 26px);
+  gap: var(--ert-gap-md);
+  overflow-wrap: anywhere;
 }
 
-.ert-pulse-ruler-title {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+.ert-ui.ert-scope--modal .ert-scene-analysis-modal .ert-modal-header {
+  margin: 0;
+  gap: var(--ert-gap-xs);
+}
+
+.ert-scene-analysis-modal .ert-scene-analysis-badge {
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: none;
+  letter-spacing: 0.06em;
+}
+
+.ert-ui .ert-scene-analysis-modal .ert-modal-title {
+  font-size: 1.38rem;
+}
+
+.ert-scene-analysis-modal .ert-modal-subtitle:empty,
+.ert-pulse-ruler-note:empty,
+.ert-pulse-status-text:empty,
+.ert-pulse-result:empty {
+  display: none;
+}
+
+.ert-scene-analysis-modal .ert-pulse-progress-body {
+  margin: 0;
+  gap: var(--ert-gap-md);
+}
+
+.ert-scene-analysis-modal .ert-pulse-progress-card {
+  padding: var(--ert-pad-md);
+  gap: var(--ert-gap-md);
+  min-width: 0;
+}
+
+.ert-pulse-run-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-xs) var(--ert-gap-md);
+}
+
+.ert-pulse-run-line .ert-pulse-status-text {
+  font-size: 1rem;
+  font-weight: var(--font-semibold);
+  text-align: start;
+  min-height: 0;
+}
+
+.ert-pulse-run-line .ert-pulse-progress-text {
+  font: var(--font-ui-small) var(--font-interface);
+  font-variant-numeric: tabular-nums;
+}
+
+.ert-scene-analysis-modal .ert-pulse-progress-bg {
+  background: var(--background-modifier-border);
+  height: 4px;
+}
+
+.ert-scene-analysis-modal .ert-pulse-progress-bar {
+  background: var(--interactive-accent);
+}
+
+.ert-scene-analysis-modal .ert-pulse-progress-bar.ert-progress-complete {
+  background: var(--rt-grade-a-color);
+}
+
+.ert-scene-analysis-modal .ert-pulse-progress-bar.ert-progress-error {
+  background: var(--rt-grade-c-color);
+}
+
+.ert-pulse-ruler-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ert-gap-xs);
+  --ert-pulse-ink: var(--text-muted);
+}
+
+.ert-pulse-ruler-note:has(.ert-pulse-tally) {
+  justify-content: flex-start;
+  gap: var(--ert-gap-lg);
+}
+
+.ert-pulse-tally {
+  display: flex;
+  gap: var(--ert-gap-xs);
+  align-items: center;
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.ert-pulse-ruler-chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ert-gap-xs);
+  font-size: var(--font-ui-small);
   color: var(--text-muted);
-  font-weight: 600;
+  text-align: center;
 }
 
-.ert-pulse-ruler-scroll {
-  width: 100%;
-  overflow-x: auto;
-  overflow-y: visible;
-  /* Increased padding to accommodate scaled-up cards (scale 1.12 = ~17px extra on each side for 140px card) */
-  padding-top: 12px;
-  padding-bottom: 16px;
-  padding-left: 20px;
-  padding-right: 20px;
-  scroll-padding-left: 24px;
-  scroll-padding-right: 24px;
+.ert-pulse-ruler-chip:nth-child(2) {
+  --ert-pulse-ink: var(--text-accent);
+  color: var(--text-normal);
 }
 
+.ert-pulse-ruler-chip-value {
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One stable position per scene. Only the current row scrolls into view. */
 .ert-pulse-ruler-track {
-  display: flex;
-  gap: 10px;
-  min-width: min-content;
-  /* Extra padding to accommodate scaled-up active card */
-  padding: 10px 8px;
-  overflow: visible;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.18rem, 1fr));
+  gap: 4px;
+  max-height: calc(9rem + 12px);
+  overflow-y: auto;
+  padding: 2px;
+  overscroll-behavior: contain;
+}
+
+.ert-pulse-ruler-empty {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
 }
 
 .ert-pulse-ruler-item {
   position: relative;
-  flex: 0 0 auto;
-  width: 140px;
-  /* Fixed height to prevent resize when grade appears - accommodates value + label + grade badge */
-  min-height: 136px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 2px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 12px;
-  /* Tiles other than the current one fade only a little, so their titles still read; the current one
-     stands out by its size, tint and edge. */
-  opacity: 0.85;
-  transition: all 0.3s ease;
-  overflow: hidden;
-}
-
-/* Background icon container for hero cards */
-.ert-pulse-card-icon-bg {
-  position: absolute;
-  inset: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  overflow: hidden;
-  border-radius: 10px;
-}
-
-.ert-pulse-card-icon-bg svg {
-  width: 100%;
-  height: 100%;
-  max-width: 100%;
-  max-height: 100%;
-  opacity: 0.12;
-  flex-shrink: 0;
-  stroke-width: 2.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* Content wrapper sits above the background */
-.ert-pulse-card-content {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
+  display: grid;
+  grid-template-rows: 1.32rem 1fr;
+  justify-items: stretch;
+  text-align: center;
+  height: 3rem;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .ert-pulse-ruler-value {
-  font-size: 1.15rem;
-  font-weight: 800;
-  width: 100%;
-  text-align: center;
-  white-space: normal;
-  line-height: 1.15;
-  background: linear-gradient(90deg, #fff, #f2d7a3);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.ert-pulse-ruler-label {
-  font-size: 0.82rem;
-  letter-spacing: 0.01em;
-  color: rgba(255, 255, 255, 0.78);
-  width: 100%;
-  text-align: center;
-  white-space: normal;
-  line-height: 1.2;
-  max-height: 2.4em;
+  font-size: var(--font-ui-smaller);
+  line-height: 1.32rem;
   overflow: hidden;
-}
-
-/* Light theme: the near-white text above vanishes on a light tile, so tiles take Obsidian's text colour. */
-.theme-light .ert-pulse-ruler-value,
-.theme-light .ert-pulse-ruler-label {
-  background: none;
-  color: var(--text-normal);
-  -webkit-text-fill-color: var(--text-normal);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ert-pulse-ruler-item.ert-is-active {
-  opacity: 1;
-  background: rgba(255, 153, 0, 0.15);
-  border-color: rgba(255, 153, 0, 0.3);
-  transform: scale(1.1);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  z-index: 2;
+  outline: 2px solid var(--interactive-accent);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
 }
 
-/* Error styling (API failures only) */
-.ert-pulse-ruler-item.ert-status-error {
-  background: rgba(255, 95, 109, 0.18);
-  border-color: rgba(255, 95, 109, 0.4);
+.ert-pulse-ruler-item:has([aria-pressed="true"]) {
+  outline: 2px solid var(--text-normal);
 }
 
-.ert-pulse-ruler-item.ert-status-error .ert-pulse-card-icon-bg {
-  opacity: 1;
+.ert-pulse-scanning,
+.ert-pulse-mark {
+  display: grid;
+  place-items: center;
+  color: var(--text-accent);
 }
 
-.ert-pulse-ruler-item.ert-status-error .ert-pulse-card-icon-bg svg {
-  color: #ff7a88;
-  opacity: 0.3;
-  width: 50%;
-  height: 50%;
-  stroke-width: 5.6;
+.ert-pulse-mark.ert-status-error {
+  color: var(--text-error);
 }
 
-.ert-pulse-ruler-item.ert-status-error.ert-is-active {
-  background: rgba(255, 95, 109, 0.35);
-  border-color: rgba(255, 95, 109, 0.55);
+.ert-pulse-mark.ert-status-success {
+  color: var(--text-success);
 }
 
-.ert-pulse-ruler-item.ert-status-error .ert-pulse-ruler-value,
-.ert-pulse-ruler-item.ert-status-error .ert-pulse-ruler-label {
-  background: none;
-  color: #ffe0e5;
-  -webkit-text-fill-color: #ffe0e5;
+/* The grade is the same symbol used on the timeline hover. */
+.ert-ui.ert-scope--modal .ert-scene-analysis-modal .ert-pulse-ruler-item button.ert-pulse-mark.ert-pulse-symbol {
+  grid-column: 1;
+  grid-row: 2;
+  min-height: 0;
+  height: auto;
+  width: 100%;
+  box-shadow: none;
+  padding: 0;
+  font-size: 1.05rem;
+  border-radius: var(--radius-s);
 }
 
-/* Light theme: the pale pink text above disappears on the pale pink tile, so write it in a deep red. */
-.theme-light .ert-pulse-ruler-item.ert-status-error .ert-pulse-ruler-value,
-.theme-light .ert-pulse-ruler-item.ert-status-error .ert-pulse-ruler-label {
-  color: color-mix(in srgb, var(--text-error) 35%, var(--text-normal));
-  -webkit-text-fill-color: color-mix(in srgb, var(--text-error) 35%, var(--text-normal));
+.ert-pulse-mark:is(:hover, :focus-visible) {
+  outline: 2px solid var(--text-normal);
+  outline-offset: -2px;
 }
 
-/* ========================================
-   Grade-based Hero Card Styling
-   ======================================== */
-
-/* Grade A - Intense Green / Rainbow */
-.ert-pulse-ruler-item.ert-grade-a {
-  opacity: 1;
-  background: linear-gradient(145deg, rgba(46, 204, 113, 0.25) 0%, rgba(39, 174, 96, 0.15) 50%, rgba(46, 204, 113, 0.08) 100%);
-  border-width: 3px;
-  border-color: rgba(46, 204, 113, 0.7);
-  box-shadow: 0 8px 24px rgba(46, 204, 113, 0.25), inset 0 0 30px rgba(46, 204, 113, 0.08);
+.ert-pulse-result {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ert-gap-md);
+  border-top: 1px solid var(--background-modifier-border);
+  padding-top: var(--ert-pad-md);
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+  color: var(--text-normal);
 }
 
-.ert-pulse-ruler-item.ert-grade-a .ert-pulse-card-icon-bg {
-  opacity: 1;
+.ert-pulse-result > .ert-pulse-symbol {
+  flex: none;
+  font-size: 1.65rem;
 }
 
-.ert-pulse-ruler-item.ert-grade-a .ert-pulse-card-icon-bg svg {
-  color: #2ecc71;
-  opacity: 0.18;
+.ert-pulse-result-copy {
+  flex: 1;
+  max-height: 7.25em;
+  overflow: auto;
 }
 
-.ert-pulse-ruler-item.ert-grade-a .ert-pulse-ruler-value,
-.ert-pulse-ruler-item.ert-grade-a .ert-pulse-ruler-label {
-  background: none;
-  color: color-mix(in srgb, var(--color-green) 35%, var(--text-normal));
-  -webkit-text-fill-color: color-mix(in srgb, var(--color-green) 35%, var(--text-normal));
-  text-shadow: none;
+.ert-pulse-result-copy strong {
+  font-size: var(--font-ui-medium);
 }
 
-.ert-pulse-ruler-item.ert-grade-a.ert-is-active {
-  transform: scale(1.06);
-  box-shadow: 0 6px 16px rgba(46, 204, 113, 0.28), inset 0 0 28px rgba(46, 204, 113, 0.1);
-}
-
-/* Grade B - Orange / Mountain */
-.ert-pulse-ruler-item.ert-grade-b {
-  opacity: 1;
-  background: linear-gradient(145deg, rgba(243, 156, 18, 0.25) 0%, rgba(230, 126, 34, 0.15) 50%, rgba(243, 156, 18, 0.08) 100%);
-  border-width: 3px;
-  border-color: rgba(243, 156, 18, 0.7);
-  box-shadow: 0 8px 24px rgba(243, 156, 18, 0.25), inset 0 0 30px rgba(243, 156, 18, 0.08);
-}
-
-.ert-pulse-ruler-item.ert-grade-b .ert-pulse-card-icon-bg {
-  opacity: 1;
-}
-
-.ert-pulse-ruler-item.ert-grade-b .ert-pulse-card-icon-bg svg {
-  color: #f39c12;
-  opacity: 0.18;
-}
-
-.ert-pulse-ruler-item.ert-grade-b .ert-pulse-ruler-value,
-.ert-pulse-ruler-item.ert-grade-b .ert-pulse-ruler-label {
-  background: none;
-  color: color-mix(in srgb, var(--color-orange) 35%, var(--text-normal));
-  -webkit-text-fill-color: color-mix(in srgb, var(--color-orange) 35%, var(--text-normal));
-  text-shadow: none;
-}
-
-.ert-pulse-ruler-item.ert-grade-b.ert-is-active {
-  transform: scale(1.06);
-  box-shadow: 0 6px 16px rgba(243, 156, 18, 0.28), inset 0 0 28px rgba(243, 156, 18, 0.1);
-}
-
-/* Grade C - Red / Recycle */
-.ert-pulse-ruler-item.ert-grade-c {
-  opacity: 1;
-  background: linear-gradient(145deg, rgba(231, 76, 60, 0.25) 0%, rgba(192, 57, 43, 0.15) 50%, rgba(231, 76, 60, 0.08) 100%);
-  border-width: 3px;
-  border-color: rgba(231, 76, 60, 0.7);
-  box-shadow: 0 8px 24px rgba(231, 76, 60, 0.25), inset 0 0 30px rgba(231, 76, 60, 0.08);
-}
-
-.ert-pulse-ruler-item.ert-grade-c .ert-pulse-card-icon-bg {
-  opacity: 1;
-}
-
-.ert-pulse-ruler-item.ert-grade-c .ert-pulse-card-icon-bg svg {
-  color: #e74c3c;
-  opacity: 0.18;
-}
-
-.ert-pulse-ruler-item.ert-grade-c .ert-pulse-ruler-value,
-.ert-pulse-ruler-item.ert-grade-c .ert-pulse-ruler-label {
-  background: none;
-  color: color-mix(in srgb, var(--color-red) 35%, var(--text-normal));
-  -webkit-text-fill-color: color-mix(in srgb, var(--color-red) 35%, var(--text-normal));
-  text-shadow: none;
-}
-
-.ert-pulse-ruler-item.ert-grade-c.ert-is-active {
-  transform: scale(1.06);
-  box-shadow: 0 6px 16px rgba(231, 76, 60, 0.28), inset 0 0 28px rgba(231, 76, 60, 0.1);
-}
-
-/* ========================================
-   Synopsis Mode Styling
-   ======================================== */
-
-/* Synopsis Pending - "?" icon, subtle styling */
-.ert-pulse-ruler-item.ert-synopsis-pending {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.1);
-}
-
-.ert-pulse-ruler-item.ert-synopsis-pending .ert-pulse-card-icon-bg {
-  opacity: 0.3;
-  overflow: hidden;
-}
-
-.ert-pulse-ruler-item.ert-synopsis-pending .ert-pulse-card-icon-bg svg {
+.ert-scene-analysis-modal .ert-ai-advanced-details {
+  font-size: var(--font-ui-small);
   color: var(--text-muted);
-  opacity: 0.4;
-  width: 64%;
-  height: 64%;
-  stroke-width: 3.2;
 }
 
-/* Synopsis Active - pulsing animation with theme color */
-.ert-pulse-ruler-item.ert-synopsis-pending.ert-is-active {
-  opacity: 1;
-  background: rgba(var(--interactive-accent-rgb, 136, 87, 255), 0.15);
-  border-color: rgba(var(--interactive-accent-rgb, 136, 87, 255), 0.4);
-  transform: none;
-  animation: none;
-  box-shadow: 0 6px 16px rgba(var(--interactive-accent-rgb, 136, 87, 255), 0.32);
+.ert-scene-analysis-modal .ert-ai-advanced-details summary {
+  cursor: pointer;
 }
 
-/* Synopsis Complete - checkmark fills the card */
-.ert-pulse-ruler-item.ert-synopsis-complete {
-  opacity: 1;
-  background: linear-gradient(145deg, rgba(46, 204, 113, 0.2) 0%, rgba(39, 174, 96, 0.12) 50%, rgba(46, 204, 113, 0.06) 100%);
-  border-width: 3px;
-  border-color: rgba(46, 204, 113, 0.5);
-  box-shadow: 0 6px 18px rgba(46, 204, 113, 0.2);
+.ert-scene-analysis-modal .ert-modal-actions {
+  flex-wrap: wrap;
 }
 
-.ert-pulse-ruler-item.ert-synopsis-complete .ert-pulse-card-icon-bg {
-  opacity: 1;
-  overflow: hidden;
+@media (prefers-reduced-motion: no-preference) {
+  .ert-pulse-scanning {
+    animation: ert-pulse-breathe 1.3s ease-in-out infinite alternate;
+  }
+
+  .ert-pulse-mark,
+  .ert-pulse-result > .ert-pulse-symbol {
+    animation: ert-pulse-reveal 260ms cubic-bezier(0.2, 0.85, 0.35, 1);
+  }
 }
 
-.ert-pulse-ruler-item.ert-synopsis-complete .ert-pulse-card-icon-bg svg {
-  color: #2ecc71;
-  opacity: 0.32;
-  width: 64%;
-  height: 64%;
-  stroke-width: 3.2;
+@keyframes ert-pulse-reveal {
+  from { opacity: 0; transform: translateY(4px) scale(0.88); }
+  to { opacity: 1; transform: none; }
 }
 
-.ert-pulse-ruler-item.ert-synopsis-complete .ert-pulse-ruler-value,
-.ert-pulse-ruler-item.ert-synopsis-complete .ert-pulse-ruler-label {
-  color: color-mix(in srgb, var(--color-green) 35%, var(--text-normal));
-  -webkit-text-fill-color: color-mix(in srgb, var(--color-green) 35%, var(--text-normal));
-  text-shadow: none;
+@keyframes ert-pulse-breathe {
+  from { opacity: 0.75; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ert-scene-analysis-modal .ert-pulse-progress-bar {
+    transition: none;
+  }
 }
 
 /* Synopsis Preview - Inline Layout */
@@ -1739,105 +1677,6 @@
 .ert-synopsis-preview-old {
   font-style: italic;
   color: var(--text-muted);
-}
-
-.ert-pulse-ruler-item.ert-is-complete {
-  opacity: 0.92;
-}
-
-/* Scene grade display in queue items - now styled as hero badge */
-.ert-pulse-grade {
-  font-size: 1.3rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  margin-top: 6px;
-  padding: 4px 12px;
-  border-radius: 8px;
-  text-align: center;
-  /* Fixed dimensions to prevent layout shift when grade appears */
-  min-width: 48px;
-  min-height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Invisible placeholder that reserves space before grade arrives */
-.ert-pulse-grade-placeholder {
-  visibility: hidden;
-}
-
-.ert-pulse-grade-a {
-  color: color-mix(in srgb, var(--color-green) 35%, var(--text-normal));
-  -webkit-text-fill-color: color-mix(in srgb, var(--color-green) 35%, var(--text-normal));
-  text-shadow: none;
-  background: rgba(46, 204, 113, 0.2);
-  border: 1px solid rgba(46, 204, 113, 0.4);
-}
-
-.ert-pulse-grade-b {
-  color: color-mix(in srgb, var(--color-orange) 35%, var(--text-normal));
-  -webkit-text-fill-color: color-mix(in srgb, var(--color-orange) 35%, var(--text-normal));
-  text-shadow: none;
-  background: rgba(243, 156, 18, 0.2);
-  border: 1px solid rgba(243, 156, 18, 0.4);
-}
-
-.ert-pulse-grade-c {
-  color: color-mix(in srgb, var(--color-red) 35%, var(--text-normal));
-  -webkit-text-fill-color: color-mix(in srgb, var(--color-red) 35%, var(--text-normal));
-  text-shadow: none;
-  background: rgba(231, 76, 60, 0.2);
-  border: 1px solid rgba(231, 76, 60, 0.4);
-}
-
-/* Dark theme: the tile's tint, the big icon and the badge's tint stack up behind the grade text into a
-   mid tone that pale text can't read on, so the icon is fainter here and the badge keeps only its outline. */
-.theme-dark .ert-pulse-ruler-item.ert-grade-a .ert-pulse-card-icon-bg svg,
-.theme-dark .ert-pulse-ruler-item.ert-grade-b .ert-pulse-card-icon-bg svg,
-.theme-dark .ert-pulse-ruler-item.ert-grade-c .ert-pulse-card-icon-bg svg {
-  opacity: 0.08;
-}
-
-.theme-dark .ert-pulse-ruler-item.ert-synopsis-complete .ert-pulse-card-icon-bg svg {
-  opacity: 0.14;
-}
-
-.theme-dark .ert-pulse-grade {
-  background: none;
-}
-
-.ert-pulse-ruler-note {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
-/* Pulse ruler chip pattern */
-.ert-pulse-ruler-chip {
-  padding: 8px 12px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.02);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.ert-pulse-ruler-chip-label {
-  text-transform: uppercase;
-  font-size: 0.65rem;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-}
-
-.ert-pulse-ruler-chip-value {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--text-normal);
 }
 
 .ert-success-text {

@@ -1856,15 +1856,11 @@ export const fr: DeepPartial<TranslationKeys> = {
         "processingModal": {
             "titleSummaryRefresh": "Actualisation des scènes",
             "titleScenePulse": "Analyse des impulsions de scène",
-            "titleProcessingSubplot": "Sous-intrigue de traitement : {{name}}",
             "titleProcessingEntireSubplot": "Traitement de la sous-intrigue entière : {{name}}",
             "badgeAiSummary": "Résumé de l'IA",
             "badgeAiPulseRun": "Exécution d'impulsions AI",
             "subtitleSynopsis": "Génère des résumés de corpus Inquiry et écrit chaque scène immédiatement au fur et à mesure. Les valeurs de résumé existantes sont remplacées (et synopsis également si activées).",
-            "subtitleEntireSubplot": "Analyse de chaque scène dans la sous-intrigue \"{{name}}\"",
-            "subtitleFlaggedSubplot": "Analyse des scènes signalées dans la sous-intrigue \"{{name}}\"",
             "modeUnprocessed": "Scènes manquantes Metadata",
-            "modeForceAll": "Retraitement de chaque scène terminée",
             "modeFlagged": "Analyser les scènes signalées par ordre de manuscrit",
             "modeSynopsisFlagged": "Mettre à jour les scènes signalées",
             "modeSynopsisMissingWeak": "Mettre à jour les résumés manquants, faibles ou périmés",
@@ -1880,13 +1876,9 @@ export const fr: DeepPartial<TranslationKeys> = {
                 "synopsisAllTitle": "Régénérer tout (avertissement)",
                 "synopsisAllDesc": "Régénére des résumés pour chaque scène. Les résumés existants seront écrasés.",
                 "openTitle": "Traiter les scènes ouvertes",
-                "openDesc": "Traite les scènes actuellement ouvertes dans les onglets (état : fonctionnel ou complet). Utiliser lors de la modification active — Ignore l'indicateur de mise à jour de Pulse.",
                 "flaggedTitle": "Traiter les scènes signalées (recommandé)",
-                "flaggedDesc": "Traiter les scènes avec Pulse Update : Oui et Statut : Fonctionnement ou complet. Utilisez lorsque vous avez révisé des scènes et souhaitez mettre à jour leur pouls.",
                 "unprocessedTitle": "Traiter les scènes non traitées",
-                "unprocessedDesc": "Traiter les scènes avec le statut : terminé ou fonctionnel qui n'a pas encore de pouls. Parfait pour reprendre après les interruptions. Ignores Pulse Update flag.",
                 "forceAllTitle": "Retraiter toutes les scènes",
-                "forceAllDesc": "Retraite toutes les scènes avec Statut : terminée ou fonctionnelle, même si elles ont déjà du pouls. Utilisez-le lors du changement de modèles d'IA ou de la réalisation complète réanalyse. Attention : peut être coûteux !"
             },
             "controls": {
                 "targetLengthLabel": "Longueur cible du résumé",
@@ -1920,8 +1912,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "queue": {
                 "title": "file d'attente des scènes",
                 "empty": "La file d'attente se construit une fois que les scènes éligibles sont trouvées...",
-                "noteSynopsis": "Traiter des scènes pour générer ou mettre à jour des résumés en fonction du contenu de la scène.",
-                "notePulse": "Les triplets s'animent au fur et à mesure que l'IA avance - démarre, se termine et les scènes manquantes sont gérées automatiquement.",
                 "previousLabel": "Précédent",
                 "currentLabel": "Actuel",
                 "nextLabel": "Suivant",
@@ -1933,9 +1923,7 @@ export const fr: DeepPartial<TranslationKeys> = {
             },
             "progress": {
                 "initializing": "Initialisation… Préparation de la première scène (0%)",
-                "initializingPipeline": "Initialisation du pipeline...",
                 "sceneProgress": "{{current}} / {{total}} scènes ({{percentage}}%)",
-                "processingScene": "Traitement : {{sceneName}}",
                 "processingSceneEstimate": "Traitement : {{sceneName}} (~{{seconds}}S)",
                 "progressSummary": "{{success}} / {{total}} Scènes mises à jour",
                 "progressSummarySingle": "{{count}} Mise à jour de la scène",

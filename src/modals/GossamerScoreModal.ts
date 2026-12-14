@@ -1,3 +1,4 @@
+import { openSetup, setupPrompt } from '../ui/modalSetup';
 /*
  * Gossamer Score Entry Modal - Manual entry of beat momentum scores
  */
@@ -400,7 +401,7 @@ export class GossamerScoreModal extends Modal {
     const bookTitle = getActiveBookTitle(this.plugin.settings);
     const badgeParts = [t('gossamer.scoreModal.badgePrefix', { signal: signalMeta.label.toLowerCase() }), bookTitle].filter(Boolean);
     headerEl.createSpan({ text: badgeParts.join(' · '), cls: 'ert-modal-badge' });
-    headerEl.createDiv({ text: t('gossamer.scoreModal.beatSystemTitle', { label: beatModelLabel }), cls: 'ert-modal-title' });
+    headerEl.createDiv({ text: selectedBeatModel ? t('gossamer.scoreModal.beatSystemTitle', { label: beatModelLabel }) : t('commands.gossamerScoreManager'), cls: 'ert-modal-title' });
     const heroSubtitle = contentEl.createDiv({ cls: 'ert-modal-subtitle' });
     heroSubtitle.setText(t('gossamer.scoreModal.subtitle', { signal: signalMeta.label.toLowerCase() }));
     const heroMeta = contentEl.createDiv({ cls: 'ert-modal-meta' });
@@ -408,15 +409,27 @@ export class GossamerScoreModal extends Modal {
     heroMeta.createSpan({ text: t('gossamer.scoreModal.beatsDetectedMeta', { count: actualCount }), cls: 'ert-modal-meta-item' });
 
     // Show warning if no beats match
-    if (actualCount === 0) {
-      const noBeatsWarning = contentEl.createDiv({
-        text: !selectedBeatModel
-          ? t('gossamer.scoreModal.noActiveBeatSystem', { signal: signalMeta.label.toLowerCase() })
-          : settingsSystem === 'Custom'
-          ? t('gossamer.scoreModal.noBeatsCustom', { label: beatModelLabel })
-          : t('gossamer.scoreModal.noBeatsForModel', { label: beatModelLabel })
-      });
-      noBeatsWarning.addClass('ert-gossamer-warning');
+    if (!selectedBeatModel || actualCount === 0) {
+      const message = !beatsWithModel.length ? t('modalSetup.beatMissing')
+        : selectedBeatModel ? t('modalSetup.beatMismatch', { label: beatModelLabel })
+          : t('modalSetup.selectBeats');
+      const prompt = setupPrompt(contentEl, message,
+        t('modalSetup.manageBeats'), () => openSetup(this.plugin, 'beats'), async () => {
+          if (this.hasPendingChanges()) {
+            new Notice(t('modalSetup.saveScores'));
+            return;
+          }
+          const items = await this.plugin.getSceneData({ filterBeatsBySystem: false });
+          if (!prompt.isConnected || this.hasPendingChanges()) return;
+          this.entries = [];
+          this.plotBeats = items.filter(item => item.itemType === 'Beat');
+          this.onOpen();
+        });
+      if (!actualCount) {
+        new ButtonComponent(contentEl.createDiv({ cls: 'ert-modal-actions' }))
+          .setButtonText(t('common.close')).onClick(() => this.close());
+        return;
+      }
     } else if (countMismatch && plotSystemTemplate) {
       const warningEl = contentEl.createDiv({
         text: t('gossamer.scoreModal.countMismatch', { expected: plotSystemTemplate.beatCount, label: beatModelLabel, actual: actualCount })

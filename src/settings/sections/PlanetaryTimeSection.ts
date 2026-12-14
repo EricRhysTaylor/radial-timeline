@@ -14,6 +14,7 @@ interface SectionParams {
     app: App;
     plugin: RadialTimelinePlugin;
     containerEl: HTMLElement;
+    onChange: () => void;
 }
 
 const DEFAULT_PROFILE = (): PlanetaryProfile => ({
@@ -31,12 +32,18 @@ const DEFAULT_PROFILE = (): PlanetaryProfile => ({
 // Mars template - built-in for fun! Based on the Darian calendar.
 const MARS_PROFILE = createMarsPlanetaryProfile;
 
-export function renderPlanetaryTimeSection({ app, plugin, containerEl }: SectionParams): void {
+export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange }: SectionParams): () => void {
     containerEl.classList.add(ERT_CLASSES.STACK);
     const profiles = plugin.settings.planetaryProfiles || [];
     if (!plugin.settings.planetaryProfiles) {
         plugin.settings.planetaryProfiles = profiles;
     }
+
+    const saveCalendar = async () => {
+        await plugin.saveSettings();
+        plugin.onSettingChanged(IMPACT_FULL);
+        onChange();
+    };
 
     // Section header
     const planetaryHeading = new Settings(containerEl)
@@ -128,8 +135,7 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl }: Section
                     profiles.push(marsProfile);
                     activeProfileId = marsProfile.id;
                     plugin.settings.activePlanetaryProfileId = activeProfileId;
-                    await plugin.saveSettings();
-                    plugin.onSettingChanged(IMPACT_FULL);
+                    await saveCalendar();
                     renderSelector();
                     renderFields();
                     renderPreview();
@@ -137,8 +143,7 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl }: Section
                 }
                 activeProfileId = value;
                 plugin.settings.activePlanetaryProfileId = value;
-                await plugin.saveSettings();
-                plugin.onSettingChanged(IMPACT_FULL);
+                await saveCalendar();
                 renderFields();
                 renderPreview();
                 updateActiveIcon();
@@ -162,8 +167,7 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl }: Section
                         profiles.push(profile);
                         activeProfileId = profile.id;
                         plugin.settings.activePlanetaryProfileId = activeProfileId;
-                        await plugin.saveSettings();
-                        plugin.onSettingChanged(IMPACT_FULL);
+                        await saveCalendar();
                         renderSelector();
                         renderFields();
                         renderPreview();
@@ -209,8 +213,7 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl }: Section
                 profiles.splice(index, 1);
                 activeProfileId = profiles[0]?.id;
                 plugin.settings.activePlanetaryProfileId = activeProfileId;
-                await plugin.saveSettings();
-                plugin.onSettingChanged(IMPACT_FULL);
+                await saveCalendar();
                 renderSelector();
                 renderFields();
                 renderPreview();
@@ -253,8 +256,7 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl }: Section
             plugin.settings.activePlanetaryProfileId = updated.id;
             activeProfileId = updated.id;
         }
-        await plugin.saveSettings();
-        plugin.onSettingChanged(IMPACT_FULL);
+        await saveCalendar();
         if (input) flash(input, 'success');
         renderPreview();
         updateActiveIcon();
@@ -396,4 +398,11 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl }: Section
     renderFields();
     renderPreview();
     applyVisibility(sectionExpanded);
+    // A direct link reveals the controls without changing the saved preference.
+    return () => {
+        if (sectionExpanded) return;
+        sectionExpanded = true;
+        applyVisibility(true);
+        refreshVisibilityButton();
+    };
 }

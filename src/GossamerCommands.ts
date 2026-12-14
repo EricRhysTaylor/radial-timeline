@@ -593,15 +593,10 @@ function setInMemoryRun(plugin: RadialTimelinePlugin, run: GossamerRun): void {
  * Open Gossamer score entry modal
  */
 export async function openGossamerScoreEntry(plugin: RadialTimelinePlugin): Promise<void> {
-  // Get story beat notes filtered by Beat Model setting (same as gossamer rendering)
-  const scenes = await plugin.getSceneData();
+  // The manager distinguishes an empty book from a different beat model.
+  const scenes = await plugin.getSceneData({ filterBeatsBySystem: false });
   const plotBeats = scenes.filter(s => s.itemType === 'Beat');
   
-  if (plotBeats.length === 0) {
-    new Notice(t('gossamer.notices.noStoryBeats'));
-    return;
-  }
-
   // Open score entry modal
   const modal = new GossamerScoreModal(plugin.app, plugin, plotBeats);
   modal.open();
@@ -778,7 +773,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
   // Get beat system from settings (used by both pre-check and processing)
   const settingsBeatSystem = resolveSelectedBeatModelFromSettings(plugin.settings);
   if (!settingsBeatSystem) {
-    new Notice(t('gossamer.notices.noActiveBeatSystemRun'));
+    await openGossamerScoreEntry(plugin);
     return;
   }
   const recognizedSystems = ['Save The Cat', 'Hero\'s Journey', 'Classic Dramatic Structure'];
@@ -1249,7 +1244,11 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
   try {
     // Beats to show in confirmation — the same list the run submits.
     const { plotBeats, beats } = await loadGossamerBeats(plugin, beatSystem);
-    
+    if (!plotBeats.length) {
+      await openGossamerScoreEntry(plugin);
+      return;
+    }
+
     // Get sorted scene files (single source of truth)
     const { files: sceneFiles } = await getSortedSceneFiles(plugin);
     const resolvedEvidence = await resolveGossamerEvidence({

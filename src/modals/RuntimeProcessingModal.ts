@@ -1,3 +1,4 @@
+import { checkAiAction } from '../ui/aiSetup';
 import { withAccessibleLabel } from '../utils/domTooltip';
 /*
  * Radial Timeline Plugin for Obsidian
@@ -277,10 +278,10 @@ export class RuntimeProcessingModal extends ErtModal {
             .setValue(this.selectedMode)
             .onChange((value) => {
                 this.selectedMode = value as RuntimeMode;
-                this.updateModeDescription();
+                updateMode();
             });
         
-        this.updateModeDescription();
+        const setup = modeCard.createDiv();
 
         // ===== SCENE COUNT SECTION =====
         const countCard = contentEl.createDiv({ cls: 'ert-panel ert-runtime-section' });
@@ -307,12 +308,23 @@ export class RuntimeProcessingModal extends ErtModal {
             .setButtonText(t('sceneAnalysis.runtimeModal.buttons.cancel'))
             .onClick(() => this.close());
 
-        new ButtonComponent(buttonRow)
+        const estimate = new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.runtimeModal.buttons.estimate'))
             .setCta()
             .onClick(async () => {
                 await this.startProcessing();
             });
+
+        const updateMode = () => {
+            this.updateModeDescription();
+            setup.empty();
+            if (this.selectedMode === 'ai') {
+                checkAiAction(this.plugin, 'RuntimeAI', setup, estimate, () => this.updateModeDescription());
+            } else {
+                estimate.setDisabled(false);
+            }
+        };
+        updateMode();
 
         // Initial visibility and count
         this.updateScopeVisibility();
@@ -432,7 +444,6 @@ export class RuntimeProcessingModal extends ErtModal {
     private updateModeDescription(): void {
         if (!this.modeDescEl) return;
 
-        const providerLabel = this.getProviderLabel();
         
         let description: string;
         
@@ -440,9 +451,11 @@ export class RuntimeProcessingModal extends ErtModal {
             case 'local':
                 description = t('sceneAnalysis.runtimeModal.modes.localDesc');
                 break;
-            case 'ai':
-                description = t('sceneAnalysis.runtimeModal.modes.aiDesc', { provider: providerLabel });
+            case 'ai': {
+                const provider = this.getProviderLabel();
+                description = provider ? t('sceneAnalysis.runtimeModal.modes.aiDesc', { provider }) : '';
                 break;
+            }
             default:
                 description = '';
         }
@@ -452,8 +465,8 @@ export class RuntimeProcessingModal extends ErtModal {
 
     private getProviderLabel(): string {
         const aiSettings = getCanonicalAiSettings(this.plugin);
-        const selection = resolveConfiguredSelection(aiSettings, { feature: 'RuntimeEstimate' });
-        if (!selection) return t('sceneAnalysis.runtimeModal.provider.aiDisabled');
+        const selection = resolveConfiguredSelection(aiSettings, { feature: 'RuntimeAI' });
+        if (!selection || !this.plugin.settings.enableAiSceneAnalysis) return '';
         if (selection.provider === 'ollama') {
             const baseUrl = getLocalLlmSettings(aiSettings).baseUrl || 'localhost';
             return t('sceneAnalysis.runtimeModal.provider.providerLabelLocal', { provider: CANONICAL_PROVIDER_LABELS.ollama, model: selection.model.id, baseUrl });

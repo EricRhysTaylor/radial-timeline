@@ -165,6 +165,8 @@ export class SceneWhenModal extends Modal {
     private scenes: TimelineItem[] = [];
     private home: StoryZone = FLOATING_ZONE;
     private homeText: string | undefined;
+    private bookId?: string;
+    private ownPlaces: PlaceZoneNote[] = [];
     private placeNotes: ZonePlace[] = [];
     /** What the scene reads without a Time zone of its own: its Place note's zone, else the home. */
     private fallback: { zone: StoryZone; source: ZoneSource; placeName?: string } = { zone: FLOATING_ZONE, source: 'none' };
@@ -219,6 +221,7 @@ export class SceneWhenModal extends Modal {
         const settings = this.plugin.settings;
         const bookId = getBookIdForPath(settings.books, this.file.path);
         const book = settings.books.find(profile => profile.id === bookId);
+        this.bookId = book?.id;
         this.homeText = book?.homeTimeZone;
         const home = this.homeText ? parseTimeZoneName(this.homeText) : FLOATING_ZONE;
         this.home = home ?? FLOATING_ZONE;
@@ -259,20 +262,39 @@ export class SceneWhenModal extends Modal {
             const note = place ? notes.find(item => item.path === place.path) : undefined;
             return note ? [note] : [];
         });
-        const fallback = chooseSceneZone({ sceneZone: null, places: ownPlaces, homeTimeZone: this.homeText });
+        this.ownPlaces = ownPlaces;
+        this.refreshFallback();
+        const current = chooseSceneZone({ sceneZone: this.ownTimeZone, places: ownPlaces, homeTimeZone: this.homeText });
+        if (isZoneProblem(current)) this.zoneProblem = current;
+        const chosen = isZoneProblem(current) ? this.fallback : current;
+        this.zone = chosen.zone;
+        this.zoneSource = chosen.source;
+        this.zonePlaceName = chosen.placeName;
+    }
+
+    private refreshFallback(): void {
+        const fallback = chooseSceneZone({ sceneZone: null, places: this.ownPlaces, homeTimeZone: this.homeText });
         this.fallbackProblem = isZoneProblem(fallback) ? fallback : null;
         this.fallback = isZoneProblem(fallback) ? { zone: this.home, source: this.homeText ? 'home' : 'none' } : fallback;
-        const current = chooseSceneZone({ sceneZone: this.ownTimeZone, places: ownPlaces, homeTimeZone: this.homeText });
-        if (isZoneProblem(current)) {
-            this.zoneProblem = current;
-            this.zone = this.fallback.zone;
-            this.zoneSource = this.fallback.source;
-            this.zonePlaceName = this.fallback.placeName;
-        } else {
-            this.zone = current.zone;
-            this.zoneSource = current.source;
-            this.zonePlaceName = current.placeName;
-        }
+    }
+
+    private async editHome(): Promise<void> {
+        const { openBookDetails } = await import('../settings/sections/BookDetailsModal');
+        const book = this.plugin.settings.books.find(item => item.id === this.bookId);
+        if (!book || this.closed) return;
+        openBookDetails(this.plugin, book, () => {
+            if (this.closed) return;
+            this.homeText = book.homeTimeZone;
+            this.home = this.homeText ? parseTimeZoneName(this.homeText) ?? FLOATING_ZONE : FLOATING_ZONE;
+            this.refreshFallback();
+            if (this.zoneProblem?.source === 'home') this.zoneProblem = this.fallbackProblem;
+            if (!this.whereInput.value.trim()) {
+                this.zone = this.fallback.zone;
+                this.zoneSource = this.fallback.source;
+                this.zonePlaceName = this.fallback.placeName;
+            }
+            this.update();
+        });
     }
 
     private render(): void {
@@ -411,6 +433,10 @@ export class SceneWhenModal extends Modal {
             if (source) parts.push(source);
             this.zoneLineEl.appendText(parts.join(' · '));
             if (this.home.kind === 'floating') this.zoneLineEl.createDiv({ cls: 'ert-scene-when__zone-note', text: t('ui.sceneWhen.noHome') });
+        }
+        if (this.home.kind === 'floating' && this.bookId) {
+            const action = this.zoneLineEl.createDiv({ cls: 'ert-scene-when__zone-note' });
+            new ButtonComponent(action).setButtonText(t('modalSetup.home')).onClick(() => this.editHome());
         }
         this.renderMap(moment);
     }

@@ -195,7 +195,13 @@ export function addSubplotColorMenu(menu: Menu, host: SubplotMenuHost, nodes: It
             new CanvasNewSubplotModal(app, {
                 bookTitle: book.title,
                 directory: read.directory,
-                palette: paletteChoices(paletteHexes(doc), read.directory),
+                plugin: host.plugin,
+                palette: () => {
+                    const latest = host.ringsNow(book.id);
+                    const directory = latest ? readCanvasSubplots(host.plugin.settings, book, bookPlacementItems(host.plugin, book.id).map(item => item.row),
+                        canvasPath, data, doc, hexOf, latest).directory : read.directory;
+                    return paletteChoices(paletteHexes(doc), directory);
+                },
                 confirm: t('ui.canvasSketch.colorCards', { cards: tCount('card', cards.length) }),
                 onChoose: choice => choose(host, book, canvasPath, cards, { subplot: choice.name, hex: choice.color, created: true }, made),
             }).open();

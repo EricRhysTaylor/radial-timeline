@@ -35,7 +35,7 @@ describe('reserved subplot names', () => {
 
     it('the Timetable\'s new subplot refuses them', () => {
         const modal = new CanvasNewSubplotModal({} as App, {
-            bookTitle: 'Book', directory: [], palette: [], name: 'Backdrop', confirm: 'Choose', onChoose: () => undefined,
+            bookTitle: 'Book', directory: [], plugin: {} as RadialTimelinePlugin, palette: () => [], name: 'Backdrop', confirm: 'Choose', onChoose: () => undefined,
         });
         expect((modal as unknown as { nameProblem: () => string | null }).nameProblem()).toBe(RESERVED_MESSAGE);
     });

@@ -10895,3 +10895,32 @@
     vector-effect: non-scaling-stroke;
 }
 @media (max-width: 600px) { .ert-community-wheel-card { flex-wrap: wrap; } }
+
+/* Configuration prompts inside Instrument Panel dialogs. */
+.ert-ui.ert-scope--modal .ert-setup-prompt {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+  padding: var(--size-4-3);
+  border: 1px solid var(--ert-alert-warning-border);
+  border-radius: var(--radius-m);
+  background: var(--ert-alert-warning-bg);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.ert-ui.ert-scope--modal .ert-setup-prompt__icon {
+  color: var(--ert-alert-warning-color);
+  display: flex;
+  flex: none;
+}
+
+.ert-ui.ert-scope--modal .ert-setup-prompt__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-2);
+}

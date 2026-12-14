@@ -1,3 +1,5 @@
+import { openSetup, setupPanel } from '../ui/modalSetup';
+import { createMarsPlanetaryProfile, MARS_TEMPLATE_ID } from '../utils/planetaryMars';
 import { withAccessibleLabel, withTooltip } from '../utils/domTooltip';
 import { App, Modal, Setting as Settings, TextComponent, ButtonComponent, ExtraButtonComponent, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
@@ -8,8 +10,12 @@ import { IMPACT_FULL } from '../settings/SettingImpact';
 
 export class PlanetaryTimeModal extends Modal {
     private plugin: RadialTimelinePlugin;
-    private profiles: PlanetaryProfile[];
-    private activeId: string | undefined;
+    private get profiles(): PlanetaryProfile[] {
+        return this.plugin.settings.planetaryProfiles ?? [];
+    }
+    private unsubscribeCalendar?: () => void;
+    private convertButton?: ButtonComponent;
+    private copyButton?: ExtraButtonComponent;
     private direction: PlanetaryTimeConversionDirection = 'earth-to-planet';
     private earthDateValue: string;
     private earthTimeValue: string;
@@ -31,8 +37,6 @@ export class PlanetaryTimeModal extends Modal {
     constructor(app: App, plugin: RadialTimelinePlugin) {
         super(app);
         this.plugin = plugin;
-        this.profiles = plugin.settings.planetaryProfiles || [];
-        this.activeId = plugin.settings.activePlanetaryProfileId || '';
         if (
             plugin.settings.planetaryTimeLastDirection === 'earth-to-planet'
             || plugin.settings.planetaryTimeLastDirection === 'planet-to-earth'
@@ -44,7 +48,19 @@ export class PlanetaryTimeModal extends Modal {
         this.earthTimeValue = this.formatTimeInput(now);
     }
 
+    onClose(): void {
+        this.unsubscribeCalendar?.();
+        this.unsubscribeCalendar = undefined;
+    }
+
     onOpen(): void {
+        // Settings may be in a separate window. Follow saved profiles even when
+        // the converter never loses focus, keeping the entered dates intact.
+        this.unsubscribeCalendar = this.plugin.settingsTab?.onCalendarChange(() => this.renderConverter());
+        this.renderConverter();
+    }
+
+    private renderConverter(): void {
         const { contentEl, modalEl } = this;
         contentEl.empty();
 
@@ -62,7 +78,24 @@ export class PlanetaryTimeModal extends Modal {
         contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('planetary.modal.converterDesc') });
 
         if (!this.profiles.length) {
-            contentEl.createDiv({ text: t('planetary.modal.noProfile') });
+            const { actions } = setupPanel(contentEl, t('modalSetup.calendarSteps'), t('modalSetup.calendar'));
+            const mars = new ButtonComponent(actions).setButtonText(t('modalSetup.mars')).setCta()
+                .onClick(async () => {
+                    mars.setDisabled(true);
+                    const settings = this.plugin.settings;
+                    const profiles = settings.planetaryProfiles ??= [];
+                    if (!profiles.some(profile => profile.id === MARS_TEMPLATE_ID)) {
+                        profiles.push(createMarsPlanetaryProfile());
+                    }
+                    settings.activePlanetaryProfileId = MARS_TEMPLATE_ID;
+                    await this.plugin.saveSettings();
+                    this.plugin.onSettingChanged(IMPACT_FULL);
+                    if (mars.buttonEl.isConnected) this.renderConverter();
+                });
+            new ButtonComponent(actions).setButtonText(t('modalSetup.calendarAction'))
+                .onClick(() => openSetup(this.plugin, 'calendar'));
+            const footer = contentEl.createDiv({ cls: 'ert-modal-actions' });
+            new ButtonComponent(footer).setButtonText(t('common.cancel')).onClick(() => this.close());
             return;
         }
 
@@ -72,13 +105,11 @@ export class PlanetaryTimeModal extends Modal {
         profileSetting.addDropdown(drop => {
             drop.addOption('', t('planetary.active.disabled'));
             this.profiles.forEach(p => { drop.addOption(p.id, p.label || t('ui.planetaryTimeModal.unnamedProfile')); });
-            drop.setValue(this.activeId || '');
+            drop.setValue(this.getActiveProfile()?.id ?? '');
             drop.onChange((value) => { void (async () => {
-                this.activeId = value;
                 this.plugin.settings.activePlanetaryProfileId = value;
                 await this.plugin.saveSettings();
                 this.plugin.onSettingChanged(IMPACT_FULL);
-                this.syncHeaderBadge();
                 this.renderInputs();
                 this.renderResult();
             })(); });
@@ -90,13 +121,12 @@ export class PlanetaryTimeModal extends Modal {
         const directionControl = directionSetting.controlEl.createDiv({ cls: 'ert-planetary-direction' });
         this.directionButtons['earth-to-planet'] = this.createDirectionButton(directionControl, 'earth-to-planet');
         this.directionButtons['planet-to-earth'] = this.createDirectionButton(directionControl, 'planet-to-earth');
-        this.syncDirectionButtons();
 
         this.inputEl = contentEl.createDiv({ cls: 'ert-planetary-modal-inputs' });
         this.renderInputs();
 
         const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
-        new ButtonComponent(actions)
+        this.convertButton = new ButtonComponent(actions)
             .setButtonText(t('planetary.modal.convert'))
             .setCta()
             .onClick(() => this.renderResult());
@@ -105,10 +135,10 @@ export class PlanetaryTimeModal extends Modal {
         const iconEl = this.resultEl.createDiv({ cls: 'ert-planetary-result-icon' });
         setIcon(iconEl, 'orbit');
         this.resultTextEl = this.resultEl.createDiv({ cls: 'ert-planetary-result-text' });
-        const copyButton = withAccessibleLabel(new ExtraButtonComponent(resultRow)
+        this.copyButton = withAccessibleLabel(new ExtraButtonComponent(resultRow)
             .setIcon('copy'), t('ui.planetaryTimeModal.copyYamlTooltip'))
             .onClick(() => this.copyYaml());
-        copyButton.extraSettingsEl.addClass('ert-iconBtn', 'ert-planetary-copy-button');
+        this.copyButton.extraSettingsEl.addClass('ert-iconBtn', 'ert-planetary-copy-button');
         this.renderResult();
     }
 
@@ -140,7 +170,6 @@ export class PlanetaryTimeModal extends Modal {
         this.direction = direction;
         this.plugin.settings.planetaryTimeLastDirection = direction;
         void this.plugin.saveSettings();
-        this.syncDirectionButtons();
         this.renderInputs();
         this.renderResult();
     }
@@ -371,8 +400,10 @@ export class PlanetaryTimeModal extends Modal {
         this.lastProfile = null;
         this.lastYaml = null;
         const profile = this.getActiveProfile();
+        this.convertButton?.setDisabled(!profile);
+        this.copyButton?.extraSettingsEl.toggle(!!profile);
         if (!profile) {
-            this.resultTextEl.setText(t('planetary.modal.noProfile'));
+            this.resultTextEl.setText(t('modalSetup.pickProfile'));
             return;
         }
         if (this.direction === 'planet-to-earth') {
@@ -449,10 +480,8 @@ export class PlanetaryTimeModal extends Modal {
     }
 
     private getActiveProfile(): PlanetaryProfile | null {
-        if (!this.profiles.length) return null;
-        if (!this.activeId) return null;
-        const match = this.profiles.find(p => p.id === this.activeId);
-        return match || null;
+        const activeId = this.plugin.settings.activePlanetaryProfileId;
+        return this.profiles.find(profile => profile.id === activeId) ?? null;
     }
 
     private formatDateInput(d: Date): string {

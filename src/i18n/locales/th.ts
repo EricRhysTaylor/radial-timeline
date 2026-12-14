@@ -173,8 +173,8 @@ export const th: DeepPartial<TranslationKeys> = {
                 "statusChecking": "กำลังตรวจสอบ — มีคีย์ถูกจัดเก็บไว้ในที่จัดเก็บลับ Obsidian ภายใต้ชื่อ “{{secret}}” กำลังตรวจสอบกับ {{provider}}…",
                 "statusNotConfigured": "ไม่มีคีย์ — ไม่มีอะไรถูกจัดเก็บไว้ในที่จัดเก็บลับ Obsidian ภายใต้ชื่อ “{{secret}}”",
                 "statusNoSecretStorage": "ที่จัดเก็บลับ Obsidian ไม่สามารถใช้งานได้ในเวอร์ชันนี้ของ Obsidian ดังนั้นจึงไม่สามารถจัดเก็บคีย์ {{provider}} ได้",
-                "statusNoSecretName": "ไม่มีคีย์ — ตั้งชื่อที่จัดเก็บลับ Obsidian ด้านบนก่อนจัดเก็บคีย์ {{provider}}",
-                "helperNotConfigured": "วางคีย์ {{provider}} ด้านล่าง คีย์นี้จะถูกจัดเก็บเฉพาะในที่จัดเก็บลับ Obsidian บนอุปกรณ์นี้ ไม่เคยเก็บในไฟล์การตั้งค่า",
+                "statusNoSecretName": "ไม่มีคีย์ — ตั้งชื่อที่จัดเก็บลับ Obsidian ด้านล่างก่อนจัดเก็บคีย์ {{provider}}",
+                "helperNotConfigured": "วางคีย์ API ของ {{provider}} ด้านล่าง คีย์นี้จะถูกจัดเก็บเฉพาะในที่จัดเก็บลับ Obsidian บนอุปกรณ์นี้ และไม่เคยเขียนลงในไฟล์การตั้งค่า",
                 "helperRejected": "วางคีย์ {{provider}} ใหม่ด้านล่างเพื่อแทนที่คีย์ที่จัดเก็บไว้",
                 "helperNetworkBlocked": "คุณยังสามารถแทนที่คีย์ที่จัดเก็บไว้ด้านล่างได้",
                 "helperChecking": "โดยทั่วไปใช้เวลาประมาณหนึ่งหรือสองวินาที",
@@ -270,7 +270,7 @@ export const th: DeepPartial<TranslationKeys> = {
             },
             localModels: {
                 title: 'โมเดลที่แนะนำ',
-                desc: 'โมเดลที่เหมาะกับคอมพิวเตอร์ของคุณ ดาวน์โหลดโมเดลด้วย Ollama หรือ LM Studio แล้วเลือกโมเดลภายใต้สถานะ LLM ท้องถิ่น / การตรวจสอบ',
+                desc: 'โมเดลที่เหมาะกับคอมพิวเตอร์ของคุณ ดาวน์โหลดโมเดลด้วย Ollama หรือ LM Studio แล้วเลือกใน เอนจิน → โมเดล',
                 memoryName: 'ความจำของคอมพิวเตอร์ของคุณ',
                 memoryDescMac: 'อ่านข้อมูลจาก Mac นี้ เปลี่ยนค่าเพื่อดูผลลัพธ์สำหรับคอมพิวเตอร์อื่น',
                 memoryDescOther: 'เลือกความจำของ Graphics Card ของคุณ บน Mac ให้เลือกความจำของมัน',
@@ -2673,7 +2673,8 @@ export const th: DeepPartial<TranslationKeys> = {
             "setKeyNameFirstNotice": "ตั้งชื่อคีย์ที่บันทึกไว้ {{provider}} ก่อน",
             "saveKeyFailedNotice": "ไม่สามารถบันทึก {{provider}} แบบส่วนตัว",
             "refreshStatusFailedNotice": "ไม่สามารถรีเฟรชสถานะข้อมูลรับรอง {{provider}}",
-            "requiresSecretStorage": "{{provider}} ต้องการ Obsidian ที่เก็บข้อมูลลับ ไม่รองรับฟิลด์คีย์ข้อความธรรมดาที่เก่ากว่าอีกต่อไป"
+            "requiresSecretStorage": "{{provider}} ต้องการ Obsidian ที่เก็บข้อมูลลับ ไม่รองรับฟิลด์คีย์ข้อความธรรมดาที่เก่ากว่าอีกต่อไป",
+            "secretNameLooksLikeApiKeyNotice": "ข้อความนี้ดูเหมือนคีย์ API ของ {{provider}} โปรดวางคีย์ในช่องคีย์ API แบบซ่อนด้านบน ไม่ใช่ในชื่อความลับ"
         },
         "aiLocalLlmValidation": {
             "completeNotice": "การตรวจสอบ LLM ในพื้นที่เสร็จสมบูรณ์",
@@ -2703,6 +2704,7 @@ export const th: DeepPartial<TranslationKeys> = {
             "promptTitle": "รวดเร็ว",
             "beatScoringRequest": "คำขอให้คะแนนบีท",
             "roleTemplate": "เทมเพลตบทบาท AI (กำหนดผู้เขียน)",
+            "neutralRoleTemplate": "บทบาทการให้คะแนนที่เป็นกลาง",
             "beatScoringInstructions": "คำแนะนำการให้คะแนนบีท",
             "zoneQuestion": "คำถามโซน",
             "editorialInstructions": "คำแนะนำการวิเคราะห์บทบรรณาธิการ",
@@ -2887,14 +2889,14 @@ export const th: DeepPartial<TranslationKeys> = {
             "cacheRemainingHours": "{{hours}}h ที่เหลืออยู่",
             "cacheRemainingMinutes": "{{minutes}}m ที่เหลืออยู่",
             "keyRejectedTitle": "คีย์ถูกปฏิเสธ",
-            "keyRejectedDetail": "{{provider}} · แทนที่คีย์ที่บันทึกไว้ในส่วนคีย์ API เพื่อเรียกใช้",
-            "keyRejectedForecast": "{{provider}} ปฏิเสธคีย์ที่บันทึกไว้ แทนที่ด้วยคีย์ API เพื่อคาดการณ์",
+            "keyRejectedDetail": "{{provider}} · แทนที่คีย์ที่บันทึกไว้ด้านล่างเพื่อเรียกใช้",
+            "keyRejectedForecast": "{{provider}} ปฏิเสธคีย์ที่บันทึกไว้ แทนที่ด้านล่างเพื่อคาดการณ์",
             "unreachableTitle": "ผู้ให้บริการไม่สามารถเข้าถึงได้",
             "unreachableDetail": "{{provider}} · การตรวจสอบคีย์ไม่สามารถเข้าถึงผู้ให้บริการได้",
             "unreachableForecast": "ไม่สามารถติดต่อ {{provider}} เพื่อตรวจสอบคีย์ได้ การคาดการณ์จะดำเนินการต่อเมื่อตรวจสอบความถูกต้องแล้ว",
             "noKeyTitle": "ไม่มีคีย์ API",
-            "noKeyDetail": "{{provider}} · วางคีย์ในส่วนคีย์ API เพื่อเรียกใช้",
-            "noKeyForecast": "ไม่มีการบันทึกคีย์ {{provider}} วางหนึ่งอันภายใต้คีย์ API เพื่อคาดการณ์"
+            "noKeyDetail": "{{provider}} · วางคีย์ API ด้านล่างเพื่อเรียกใช้",
+            "noKeyForecast": "ไม่มีการบันทึกคีย์ {{provider}} วางคีย์ด้านล่างเพื่อคาดการณ์"
         },
         "aprConstants": {
             "ringDesc": "วงแหวนความคืบหน้าเท่านั้น - ความลึกลับสูงสุด",

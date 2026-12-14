@@ -173,8 +173,8 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "statusChecking": "Đang kiểm tra — một khóa được lưu trong bộ lưu trữ bí mật Obsidian dưới tên “{{secret}}”; đang xác minh với {{provider}}…",
                 "statusNotConfigured": "Không có khóa — không có gì được lưu trong bộ lưu trữ bí mật Obsidian dưới tên “{{secret}}”.",
                 "statusNoSecretStorage": "Bộ lưu trữ bí mật Obsidian không khả dụng trong phiên bản Obsidian này, nên không thể lưu bất kỳ khóa {{provider}} nào.",
-                "statusNoSecretName": "Không có khóa — hãy thiết lập tên bộ lưu trữ bí mật Obsidian ở trên trước khi lưu khóa {{provider}}.",
-                "helperNotConfigured": "Dán khóa {{provider}} bên dưới. Khóa này chỉ được lưu trong bộ lưu trữ bí mật Obsidian trên thiết bị này, không bao giờ trong tệp cài đặt.",
+                "statusNoSecretName": "Không có khóa — hãy thiết lập tên bộ lưu trữ bí mật Obsidian ở dưới trước khi lưu khóa {{provider}}.",
+                "helperNotConfigured": "Dán khóa API {{provider}} bên dưới. Khóa này chỉ được lưu trong bộ lưu trữ bí mật Obsidian trên thiết bị này, không bao giờ trong tệp cài đặt.",
                 "helperRejected": "Dán một khóa {{provider}} mới bên dưới để thay thế khóa đã lưu.",
                 "helperNetworkBlocked": "Bạn vẫn có thể thay thế khóa đã lưu bên dưới.",
                 "helperChecking": "Điều này thường mất một hoặc hai giây.",
@@ -270,7 +270,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             },
             localModels: {
                 title: 'Mô hình được đề xuất',
-                desc: 'Các mô hình phù hợp với máy tính của bạn. Tải một mô hình bằng Ollama hoặc LM Studio, sau đó chọn nó trong phần Trạng thái Local LLM / Kiểm tra.',
+                desc: 'Các mô hình phù hợp với máy tính của bạn. Tải một mô hình bằng Ollama hoặc LM Studio, sau đó chọn trong Động cơ → Mô hình.',
                 memoryName: 'Bộ nhớ của máy tính bạn',
                 memoryDescMac: 'Đọc từ bộ nhớ này cho Mac. Thay đổi nó để xem các lựa chọn cho máy tính khác.',
                 memoryDescOther: 'Chọn bộ nhớ của card đồ họa. Trên Mac, chọn bộ nhớ của nó.',
@@ -2673,7 +2673,8 @@ export const vi: DeepPartial<TranslationKeys> = {
             "setKeyNameFirstNotice": "Đặt tên khóa đã lưu {{provider}} trước tiên.",
             "saveKeyFailedNotice": "Không thể lưu khóa {{provider}} một cách riêng tư.",
             "refreshStatusFailedNotice": "Không thể làm mới trạng thái thông tin đăng nhập {{provider}}.",
-            "requiresSecretStorage": "{{provider}} Yêu cầu Obsidian Bí mật lưu trữ. Các trường khóa văn bản rõ cũ không còn được hỗ trợ nữa."
+            "requiresSecretStorage": "{{provider}} Yêu cầu Obsidian Bí mật lưu trữ. Các trường khóa văn bản rõ cũ không còn được hỗ trợ nữa.",
+            "secretNameLooksLikeApiKeyNotice": "Chuỗi đó trông giống khóa API {{provider}}. Hãy dán khóa vào trường khóa API đã ẩn ở trên, không phải vào tên bí mật."
         },
         "aiLocalLlmValidation": {
             "completeNotice": "Xác thực LLM cục bộ hoàn tất.",
@@ -2703,6 +2704,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             "promptTitle": "Đúng",
             "beatScoringRequest": "Yêu cầu chấm điểm nhịp",
             "roleTemplate": "Mẫu vai trò AI (do tác giả xác định)",
+            "neutralRoleTemplate": "Vai trò chấm điểm trung lập",
             "beatScoringInstructions": "Hướng dẫn chấm điểm nhịp",
             "zoneQuestion": "Câu hỏi khu vực",
             "editorialInstructions": "Hướng dẫn phân tích biên tập",
@@ -2887,14 +2889,14 @@ export const vi: DeepPartial<TranslationKeys> = {
             "cacheRemainingHours": "{{hours}}h còn lại",
             "cacheRemainingMinutes": "{{minutes}}m còn lại",
             "keyRejectedTitle": "khóa bị từ chối",
-            "keyRejectedDetail": "{{provider}} · thay khóa đã lưu trong mục Khóa API để chạy",
-            "keyRejectedForecast": "{{provider}} đã từ chối khóa đã lưu. Hãy thay nó trong mục Khóa API để dự báo.",
+            "keyRejectedDetail": "{{provider}} · thay khóa đã lưu bên dưới để chạy",
+            "keyRejectedForecast": "{{provider}} đã từ chối khóa đã lưu. Hãy thay khóa bên dưới để dự báo.",
             "unreachableTitle": "nhà cung cấp không thể truy cập",
             "unreachableDetail": "{{provider}} · Xác thực khóa không thể đến nhà cung cấp",
             "unreachableForecast": "Không thể liên lạc với {{provider}} để xác thực khóa. Dự báo tiếp tục sau khi nó xác thực.",
             "noKeyTitle": "Không có khóa API",
-            "noKeyDetail": "{{provider}} · dán khóa vào mục Khóa API để chạy",
-            "noKeyForecast": "Chưa lưu khóa {{provider}} nào. Hãy dán một khóa vào mục Khóa API để dự báo."
+            "noKeyDetail": "{{provider}} · dán khóa API bên dưới để chạy",
+            "noKeyForecast": "Chưa lưu khóa {{provider}} nào. Hãy dán một khóa bên dưới để dự báo."
         },
         "aprConstants": {
             "ringDesc": "Chỉ vòng tiến trình - Bí ẩn tối đa",

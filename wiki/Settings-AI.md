@@ -30,7 +30,7 @@ This section shows, for the active book, how much Inquiry and Gossamer send to t
 *   **How passes work…** opens a short explanation of single-pass and multi-pass runs.
 *   Each card gives the total sent and how many passes the run takes. Below the total, each line names one part of the request, such as your scenes or the instructions, with its size.
 *   The cards fill in while Inquiry is open, because Inquiry measures the book. If Inquiry is closed, click **Open Inquiry**.
-*   With **Local LLM**, one line replaces the cards: the run is free and stays on your computer.
+*   With **Local LLM**, the cards show how much of the book is sent against the local model's context window. The cloud **Cost estimate** table is hidden.
 *   **Cost estimate**: Click it to open the price table for your current book. Closed, its line shows your model's price for a fresh run and, when a cache is active, for a cached one. Settings remembers whether you left it open.
 
 The section is hidden while the cloud provider has no key.
@@ -58,10 +58,10 @@ Provider citations are off for every provider. Each Inquiry finding still lists 
 
 ## API Keys
 
-Store each cloud provider’s key in **Obsidian secret storage** on this device. The secret name identifies the saved key; enter the API key itself in the provider’s key field.
+Store each cloud provider’s key in **Obsidian secret storage** on this device. Under **Engine**, the selected provider shows its key status first and a masked API key input when no valid key is saved.
 
 *   Radial Timeline validates saved keys with the provider and shows their status.
-*   **Replace key…** updates the saved key; **Copy key name** copies its secret-storage name.
+*   **Replace key...** updates the saved key. **Copy key name** copies its secret-storage name and opens **Obsidian secret name** if you want to use a different secret name.
 *   Secure key saving requires an Obsidian build with secret storage.
 
 ## AI Processing
@@ -123,7 +123,7 @@ The card is folded until you need it. Folded, it shows the numbers in use, such 
 <a name="recommended-models"></a>
 ### Recommended models
 
-**Recommended models** lists models that fit your computer. Download one with Ollama or LM Studio, then choose it under **Local LLM Status / Validation**. The card sits under **Advanced**.
+**Recommended models** lists models that fit your computer. Download one with Ollama or LM Studio, then choose it in **Engine → Model**. The card sits under **Advanced**.
 
 <p align="center"><img src="images/settings-ai-recommended-models.png" alt="The Recommended models card in the dark theme, set to 64 GB: the Developer country tiles China, France, United States and Not recorded all selected, and cards for Gemma 4 31B, Qwen3.8 27B and Muse Glimmer 30B, each with Copy buttons for Ollama and LM Studio search" width="600"></p>
 <p align="center"><sub>Recommended models for a computer with 64 GB of memory</sub></p>

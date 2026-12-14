@@ -356,6 +356,7 @@ export const buildCanonicalGossamerExecutionEstimate = async (
     const prepared = await getAIClient(params.plugin).prepareRunEstimate({
         feature: 'Gossamer',
         task: 'BeatMomentumAnalysis',
+        bypassRoleTemplate: true,
         requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap'],
         featureModeInstructions: 'Evaluate narrative momentum at each beat using only the submitted manuscript and beat list.',
         userInput: params.promptText,
@@ -659,12 +660,20 @@ export async function estimateGossamerTokens(params: {
         promptEnvelopeCharsAdded: (params.promptOverheadTokens ?? FORECAST_PROMPT_OVERHEAD_TOKENS) * FORECAST_CHARS_PER_TOKEN
     };
     if (params.provider && params.modelId && params.beatSystem && (params.beats?.length ?? 0) > 0 && evidenceChars > 0) {
-        providerExecutionEstimate = await buildCanonicalGossamerExecutionEstimate({
+        try {
+            providerExecutionEstimate = await buildCanonicalGossamerExecutionEstimate({
                 plugin: params.plugin,
                 provider: params.provider,
                 modelId: params.modelId,
                 promptText: buildUnifiedBeatAnalysisPrompt(evidence.text, params.beats ?? [], params.beatSystem)
             });
+        } catch {
+            providerExecutionEstimate = {
+                estimatedTokens: 0,
+                method: 'unavailable',
+                promptEnvelopeCharsAdded: 0
+            };
+        }
     }
     logCountingForensics({
         path: 'gossamer',

@@ -8,6 +8,7 @@ import {
     GEMINI_CACHE_TTL_DEFAULT_SECONDS,
     normalizeGeminiCacheTtlSeconds
 } from './cacheWindows';
+import { looksLikeRawApiKey } from '../credentials/credentials';
 
 export interface AiSettingsValidationResult {
     value: AiSettingsV1;
@@ -32,7 +33,12 @@ export function validateAiSettings(input?: AiSettingsV1 | null): AiSettingsValid
     const pickSecretId = (value: unknown): string | undefined => {
         if (typeof value !== 'string') return undefined;
         const trimmed = value.trim();
-        return trimmed.length ? trimmed : undefined;
+        if (!trimmed.length) return undefined;
+        if (looksLikeRawApiKey(trimmed)) {
+            warnings.push('Ignored raw API key found in credential secret-name field; falling back to default secret name.');
+            return undefined;
+        }
+        return trimmed;
     };
 
     const inputCredentials = (input?.credentials && typeof input.credentials === 'object')

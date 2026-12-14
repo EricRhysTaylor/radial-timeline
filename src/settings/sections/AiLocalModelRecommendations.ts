@@ -82,12 +82,13 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         cls: [ERT_CLASSES.CARD, ERT_CLASSES.PANEL, ERT_CLASSES.STACK, 'ert-ai-local-models']
     });
     const header = section.createDiv({ cls: 'ert-ai-local-llm-status-header' });
+    const chevron = withAccessibleLabel(header.createEl('button', {
+        cls: 'clickable-icon ert-ai-local-llm-status-chevron',
+        attr: { type: 'button', 'aria-expanded': 'true' }
+    }), t('settings.ai.localModels.expandTooltip'));
     header.createDiv({ cls: 'ert-section-title', text: t('settings.ai.localModels.title') });
     // Folded, the header says what the list is set to: memory and countries.
     const headerSummary = header.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
-    const chevron = withAccessibleLabel(header.createEl('button', {
-        cls: 'clickable-icon ert-ai-local-llm-status-chevron'
-    }), t('settings.ai.localModels.expandTooltip'));
     const body = section.createDiv({ cls: ERT_CLASSES.STACK });
     const renderScope = options.scope.addChild(new Component());
     let expanded: boolean | null = null; // null: decided by whether a model is installed
@@ -162,11 +163,14 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         const links = card.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-ai-local-models-links` });
         links.createEl('a', {
             text: t('settings.ai.localModels.modelPage'),
-            href: `https://huggingface.co/${entry.get.huggingFace}`
+            href: `https://huggingface.co/${entry.get.huggingFace}`,
+            attr: { target: '_blank', rel: 'noopener' }
         });
+        links.createSpan({ cls: 'ert-field-note', text: '·', attr: { 'aria-hidden': 'true' } });
         links.createEl('a', {
             text: t('settings.ai.localModels.modelScope'),
-            href: `https://modelscope.cn/search?search=${encodeURIComponent(entry.name)}`
+            href: `https://modelscope.cn/search?search=${encodeURIComponent(entry.name)}`,
+            attr: { target: '_blank', rel: 'noopener' }
         });
     }
 
@@ -269,6 +273,7 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         body.empty();
         const open = isExpanded();
         section.toggleClass('is-collapsed', !open);
+        chevron.setAttribute('aria-expanded', String(open));
         setIcon(chevron, open ? 'chevron-down' : 'chevron-right');
         body.toggleClass('ert-settings-hidden', !open);
         const settings = options.getSettings();

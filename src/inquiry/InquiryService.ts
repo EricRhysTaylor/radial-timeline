@@ -51,7 +51,8 @@ export class InquiryService {
     async activateView(): Promise<void> {
         const leaves = this.app.workspace.getLeavesOfType(INQUIRY_VIEW_TYPE);
         if (leaves.length > 0) {
-            void this.app.workspace.revealLeaf(leaves[0]);
+            await this.app.workspace.revealLeaf(leaves[0]);
+            await leaves[0].loadIfDeferred?.();
             return;
         }
 
@@ -60,7 +61,8 @@ export class InquiryService {
             type: INQUIRY_VIEW_TYPE,
             active: true
         });
-        void this.app.workspace.revealLeaf(leaf);
+        await this.app.workspace.revealLeaf(leaf);
+        await leaf.loadIfDeferred?.();
     }
 
     /**

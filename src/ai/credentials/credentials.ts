@@ -52,6 +52,25 @@ export function getCredentialSecretId(
     return typeof value === 'string' ? value.trim() : '';
 }
 
+const RAW_API_KEY_PATTERNS: readonly RegExp[] = [
+    /^sk[-_][A-Za-z0-9_-]{16,}$/,
+    /^AIza[0-9A-Za-z_-]{20,}$/,
+    /^(?:gsk|xai|rk|pk|hf|pplx)[-_][A-Za-z0-9_-]{16,}$/,
+    /^Bearer\s+[A-Za-z0-9._~+/=-]{16,}$/i,
+];
+
+/**
+ * True when a string looks like a raw provider API key rather than a secret-storage
+ * identifier (e.g. `rt.anthropic.api-key` or `openai-main`). Secret names live in
+ * `data.json`, so an author pasting their real key into the name box must be stopped
+ * before it is written to disk.
+ */
+export function looksLikeRawApiKey(candidate: string): boolean {
+    const trimmed = candidate.trim();
+    if (!trimmed) return false;
+    return RAW_API_KEY_PATTERNS.some(pattern => pattern.test(trimmed));
+}
+
 export function setCredentialSecretId(
     aiSettings: AiSettingsV1,
     provider: CredentialProvider,
@@ -59,9 +78,11 @@ export function setCredentialSecretId(
 ): void {
     const canonical = toCanonicalProvider(provider);
     if (!canonical) return;
+    const trimmed = secretId.trim();
+    if (looksLikeRawApiKey(trimmed)) return;
     const field = toSecretField(canonical);
     if (!aiSettings.credentials) aiSettings.credentials = {};
-    aiSettings.credentials[field] = secretId.trim();
+    aiSettings.credentials[field] = trimmed;
 }
 
 export async function getCredential(

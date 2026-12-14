@@ -3,7 +3,7 @@ import type { App } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { AiSettingsV1 } from '../../ai/types';
 import { validateProviderKeyQuick, type CloudProviderId } from '../../ai/credentials/keyValidation';
-import { getCredentialSecretId, setCredentialSecretId } from '../../ai/credentials/credentials';
+import { getCredentialSecretId, looksLikeRawApiKey, setCredentialSecretId } from '../../ai/credentials/credentials';
 import { getSecret, setSecret } from '../../ai/credentials/secretStorage';
 import { t } from '../../i18n';
 
@@ -35,7 +35,6 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
         inputEl.autocomplete = 'new-password';
         inputEl.spellcheck = false;
     };
-    const doc = options.section.ownerDocument;
     // Descriptions are composed straight into Setting.descEl. A
     // DocumentFragment handed to setDesc() rendered as the literal text
     // "[object DocumentFragment]" in the live plugin, so no fragment is
@@ -129,25 +128,32 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
             body.createSpan({ cls: 'ert-ai-provider-key-state__helper', text: helperText });
         }
 
-        if ((next === 'ready' || next === 'network_blocked') && secretStorageAvailable) {
+        if (secretStorageAvailable) {
             const actions = keyStatusSetting.controlEl;
 
-            const replaceBtn = doc.win.createEl('button');
-            replaceBtn.className = 'ert-ai-provider-key-action';
-            replaceBtn.type = 'button';
-            replaceBtn.textContent = t('settings.ai.credential.replaceKeyButton');
-            statusScope.registerDomEvent(replaceBtn, 'click', () => {
-                replaceRequested = true;
-                setProviderState(providerState);
-                secureKeyInput?.focus();
-            });
-            actions.appendChild(replaceBtn);
+            if (next === 'ready' || next === 'network_blocked') {
+                const replaceBtn = actions.createEl('button', {
+                    cls: 'ert-ai-provider-key-action',
+                    text: t('settings.ai.credential.replaceKeyButton'),
+                    attr: { type: 'button' }
+                });
+                replaceBtn.className = 'ert-ai-provider-key-action';
+                replaceBtn.type = 'button';
+                statusScope.registerDomEvent(replaceBtn, 'click', () => {
+                    replaceRequested = true;
+                    setProviderState(providerState);
+                    secureKeyInput?.focus();
+                });
+            }
 
-            if (secretId) {
-                const copyBtn = doc.win.createEl('button');
+            if (secretId && next !== 'checking') {
+                const copyBtn = actions.createEl('button', {
+                    cls: 'ert-ai-provider-key-action',
+                    text: t('settings.ai.credential.copyKeyNameButton'),
+                    attr: { type: 'button' }
+                });
                 copyBtn.className = 'ert-ai-provider-key-action';
                 copyBtn.type = 'button';
-                copyBtn.textContent = t('settings.ai.credential.copyKeyNameButton');
                 statusScope.registerDomEvent(copyBtn, 'click', () => {
                     revealSecretName = true;
                     setProviderState(providerState);
@@ -156,17 +162,17 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
                         .then(() => new Notice(t('settings.ai.credential.keyNameCopiedNotice')))
                         .catch(() => new Notice(t('settings.ai.credential.keyNameCopyFailNotice')));
                 });
-                actions.appendChild(copyBtn);
             }
         }
 
         const showSecretIdRow = !secretStorageAvailable
-            || next !== 'ready'
+            || !secretId
             || revealSecretName;
         setSettingRowVisible(secretIdSetting, showSecretIdRow);
 
         if (secureKeySetting) {
-            const shouldShowInput = replaceRequested || next === 'not_configured' || next === 'rejected';
+            const shouldShowInput = Boolean(secretId)
+                && (replaceRequested || next === 'not_configured' || next === 'rejected');
             setSettingRowVisible(secureKeySetting, shouldShowInput);
             if (!shouldShowInput && secureKeyInput) secureKeyInput.value = '';
         }
@@ -225,13 +231,32 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
         text
             .setPlaceholder(`${options.provider}-main`)
             .setValue(getCredentialSecretId(aiSettings, options.provider));
+        scope.registerDomEvent(text.inputEl, 'keydown', (event: KeyboardEvent) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                text.inputEl.blur();
+            }
+        });
         scope.registerDomEvent(text.inputEl, 'blur', () => {
             void (async () => {
                 const ai = ensureCanonicalAiSettings();
                 const nextId = text.getValue().trim();
+                if (looksLikeRawApiKey(nextId)) {
+                    text.setValue(getCredentialSecretId(ai, options.provider));
+                    if (!secretStorageAvailable) {
+                        new Notice(t('ui.aiCredentialPanel.requiresSecretStorage', { provider: options.providerName }));
+                        return;
+                    }
+                    replaceRequested = true;
+                    setProviderState(providerState);
+                    new Notice(t('ui.aiCredentialPanel.secretNameLooksLikeApiKeyNotice', { provider: options.providerName }));
+                    secureKeyInput?.focus();
+                    return;
+                }
                 invalidate();
                 setCredentialSecretId(ai, options.provider, nextId);
                 await persistCanonical();
+                text.setValue(getCredentialSecretId(ensureCanonicalAiSettings(), options.provider));
                 await refresh();
             })().catch(() => { if (!disposed) new Notice(t('ui.aiCredentialPanel.saveSecretNameFailedNotice', { provider: options.providerName })); });
         });
@@ -243,8 +268,13 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
 
     if (secretStorageAvailable) {
         secureKeySetting = new Settings(options.section)
-            .setName(t('ui.aiCredentialPanel.apiKeyName', { provider: options.providerName }))
-            .setDesc(t('ui.aiCredentialPanel.apiKeyDesc'));
+            .setName(t('ui.aiCredentialPanel.apiKeyName', { provider: options.providerName }));
+        secureKeySetting.descEl.createSpan({ text: `${t('ui.aiCredentialPanel.apiKeyDesc')} ` });
+        secureKeySetting.descEl.createEl('a', {
+            text: t('ui.aiCredentialPanel.getKeyLink'),
+            href: options.docsUrl,
+            attr: { target: '_blank', rel: 'noopener' }
+        });
         secureKeySetting.addText(text => {
             text.inputEl.addClass('ert-input--full');
             configureSensitiveInput(text.inputEl);
@@ -292,8 +322,16 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
         });
         secureKeySetting.settingEl.addClass('ert-setting-full-width-input');
         setSettingRowVisible(secureKeySetting, false);
-        setProviderState(providerState);
     }
+
+    // Visual order: status first, masked API key input second, optional secret name last.
+    options.section.appendChild(keyStatusSetting.settingEl);
+    if (secureKeySetting) {
+        options.section.appendChild(secureKeySetting.settingEl);
+    }
+    options.section.appendChild(secretIdSetting.settingEl);
+
+    setProviderState(secretStorageAvailable ? providerState : 'not_configured');
 
     void refresh();
 

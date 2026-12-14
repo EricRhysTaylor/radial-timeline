@@ -435,6 +435,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
                 el.classList.add('ert-settings-hidden');
             }
         });
+        if (show) {
+            this.refreshProviderDimming();
+        }
         if (this._aiSectionLifecycle) {
             this.inquiryPanel?.refresh();
         }

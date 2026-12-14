@@ -139,9 +139,10 @@ describe('AI settings models table', () => {
         expect(source.includes("const showLocalLlmConfigDetails = isOllama && getLocalLlmConfigurationMode() === 'custom';")).toBe(true);
         expect(source.includes("localLlmConfigSectionEl.toggleClass('ert-settings-hidden', !showLocalLlmConfigDetails);")).toBe(true);
         expect(source.includes("localLlmStatusSectionEl.toggleClass('ert-settings-hidden', !showLocalLlmStatusDetails);")).toBe(true);
-        // "What gets sent to the AI" hides while the key is blocked; Local drops only the payload cards.
+        // "What gets sent to the AI" hides while the key is blocked; Local keeps the payload cards and drops the cloud pricing table.
         expect(source.includes("largeHandlingSection.toggleClass('ert-settings-hidden', payloadVisibility.cloudKeyBlocked);")).toBe(true);
-        expect(source.includes("capacityGrid.toggleClass('ert-settings-hidden', !corpus || payloadVisibility.isOllama);")).toBe(true);
+        expect(source.includes("capacityGrid.toggleClass('ert-settings-hidden', !corpus);")).toBe(true);
+        expect(source.includes("costEstimateSection.toggleClass('ert-settings-hidden', !corpus || payloadVisibility.isOllama);")).toBe(true);
     });
 
     it('keeps the key and the limits in a folded Advanced card that every Local setup sees and failed checks open', () => {
@@ -165,12 +166,12 @@ describe('AI settings models table', () => {
         expect(source.includes('capabilitiesDesc')).toBe(false);
     });
 
-    it('uses medium dropdown sizing for all AI Strategy controls', () => {
+    it('uses fit-selected dropdown sizing for AI Strategy and Editorial role controls', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
         expect(source.includes('providerDropdown = dropdown;')).toBe(true);
         expect(source.includes('modelOverrideDropdown = dropdown;')).toBe(true);
         expect(source.includes('accessTierDropdown = dropdown;')).toBe(true);
-        expect(source.match(/dropdown\.selectEl\.addClass\('ert-input', 'ert-input--md'\);/g)?.length).toBe(3);
+        expect(source.match(/dropdown\.selectEl\.addClass\('ert-input', 'ert-input--fit-selected'\);/g)?.length).toBe(4);
     });
 
     it('curates OpenAI model picker to canonical public aliases', () => {
@@ -211,9 +212,10 @@ describe('AI settings models table', () => {
         // 'Estimated provider input' moved into the pure panel view-model.
         const panelEstimateSource = readFileSync(resolve(process.cwd(), 'src/settings/sections/aiPanelEstimate.ts'), 'utf8');
         expect(panelEstimateSource.includes("t('ui.aiPanelEstimate.providerInput'")).toBe(true);
-        // "What gets sent to the AI" hides while the key is blocked; Local drops only the payload cards.
+        // "What gets sent to the AI" hides while the key is blocked; Local keeps the payload cards and drops the cloud pricing table.
         expect(source.includes("largeHandlingSection.toggleClass('ert-settings-hidden', payloadVisibility.cloudKeyBlocked);")).toBe(true);
-        expect(source.includes("capacityGrid.toggleClass('ert-settings-hidden', !corpus || payloadVisibility.isOllama);")).toBe(true);
+        expect(source.includes("capacityGrid.toggleClass('ert-settings-hidden', !corpus);")).toBe(true);
+        expect(source.includes("costEstimateSection.toggleClass('ert-settings-hidden', !corpus || payloadVisibility.isOllama);")).toBe(true);
     });
 
     it('renders structured Inquiry and Gossamer request composition strings', () => {

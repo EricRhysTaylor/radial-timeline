@@ -27,7 +27,7 @@ import { resolveCitationsEnabled } from '../../ai/caps/computeCaps';
 import { getModelUiSignals } from '../../ai/caps/engineCapabilities';
 import { getAIClient } from '../../ai/runtime/aiClient';
 import { getLocalLlmClient } from '../../ai/localLlm/client';
-import { isUnencryptedNetworkUrl, isUnencryptedOffNetworkUrl } from '../../ai/localLlm/networkLocality';
+import { isLoopbackUrl, isUnencryptedNetworkUrl, isUnencryptedOffNetworkUrl } from '../../ai/localLlm/networkLocality';
 import {
     migrateLegacyKeysToSecretStorage,
     needsLegacyKeyMigration
@@ -92,6 +92,7 @@ import {
 } from './aiPanelEstimate';
 import { formatTokenHeadline, formatTokenShorthand } from '../../ai/estimates';
 import { resolveAccessTier } from '../../ai/runtime/runtimeSelection';
+import { fitSelectToSelectedLabel } from '../selectSizing';
 import { docsUrl } from '../../utils/docsUrl';
 
 type Provider = 'anthropic' | 'google' | 'openai' | 'ollama';
@@ -259,9 +260,9 @@ export function renderAiSection(params: {
     const costEstimateSection = aiSettingsGroup.createEl('details', { cls: 'ert-ai-disclosure ert-ai-cost-fold' });
     costEstimateSection.open = aiPanelFolds.cost;
     const costEstimateSummaryEl = costEstimateSection.createEl('summary', { cls: 'ert-ai-disclosure__summary' });
+    const costEstimateChevron = costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__chevron', attr: { 'aria-hidden': 'true' } });
     costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__title', text: t('settings.ai.costEstimate.title') });
     const costEstimateSummaryMeta = costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__meta' });
-    const costEstimateChevron = costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__chevron', attr: { 'aria-hidden': 'true' } });
     const syncCostFold = (): void => {
         setIcon(costEstimateChevron, costEstimateSection.open ? 'chevron-down' : 'chevron-right');
         costEstimateSummaryMeta.toggleClass('ert-settings-hidden', costEstimateSection.open);
@@ -456,19 +457,30 @@ export function renderAiSection(params: {
     // the way to fix it, in place of "not loaded" in every cell.
     const corpusNotice = largeHandlingSection.createDiv({ cls: 'ert-ai-corpus-notice ert-settings-hidden' });
     const corpusNoticeText = corpusNotice.createDiv({ cls: 'ert-ai-corpus-notice__text' });
-    new ButtonComponent(corpusNotice)
+    const openInquiryButton = new ButtonComponent(corpusNotice)
         .setButtonText(t('settings.ai.panel.openInquiry'))
-        .setCta()
-        .onClick(() => {
-            executeCommandById(app, 'radial-timeline:open-inquiry-view');
-        });
-    const capacityGrid = largeHandlingSection.createDiv({ cls: 'ert-ai-capacity-grid' });
-    // A local model needs no ledger: one line in the cards' place says why.
-    const localPayloadNote = largeHandlingSection.createDiv({
-        cls: 'ert-ai-capacity-note ert-settings-hidden',
-        text: t('ui.inquiryViewModals.costLocal')
+        .setCta();
+    openInquiryButton.onClick(async () => {
+        openInquiryButton.setDisabled(true);
+        try {
+            const inquiryService = plugin.getInquiryService();
+            if (typeof inquiryService.activateView === 'function') {
+                await inquiryService.activateView();
+                const view = inquiryService.getInquiryViews?.()[0];
+                if (view && typeof view.whenOpened === 'function') {
+                    await view.whenOpened();
+                }
+            } else {
+                executeCommandById(app, 'radial-timeline:open-inquiry-view');
+            }
+        } finally {
+            if (!aiSectionDisposed) openInquiryButton.setDisabled(false);
+        }
+        if (aiSectionDisposed) return;
+        applyPayloadVisibility();
+        void refreshRoutingUi();
     });
-    capacityGrid.after(localPayloadNote);
+    const capacityGrid = largeHandlingSection.createDiv({ cls: 'ert-ai-capacity-grid' });
     const createCapacityCell = (label: string): { cellEl: HTMLElement; valueEl: HTMLElement; labelEl: HTMLElement; chipEl: HTMLElement } => {
         const cell = capacityGrid.createDiv({ cls: 'ert-ai-capacity-cell' });
         const head = cell.createDiv({ cls: 'ert-ai-capacity-head' });
@@ -580,6 +592,10 @@ export function renderAiSection(params: {
         }
     });
 
+    const fitAiSelect = (dropdown: DropdownComponent | null, maxPx = 320): void => {
+        if (!dropdown) return;
+        fitSelectToSelectedLabel(dropdown.selectEl, { minPx: 140, maxPx, extraPx: 18 });
+    };
     const contextTemplateSetting = new Settings(roleContextSection)
         .setName(t('settings.ai.panel.roleName'))
         .setDesc(t('settings.ai.panel.roleDesc'));
@@ -592,20 +608,27 @@ export function renderAiSection(params: {
             roleTemplateDropdown?.addOption(template.id, template.name || template.id);
         });
         roleTemplateDropdown.setValue(getResolvedRoleTemplate().id);
+        fitAiSelect(roleTemplateDropdown, 340);
     };
     contextTemplateSetting.addDropdown(dropdown => {
         roleTemplateDropdown = dropdown;
+        dropdown.selectEl.addClass('ert-input', 'ert-input--fit-selected');
         fillRoleTemplates();
         dropdown.onChange(async value => {
             ensureCanonicalAiSettings().roleTemplateId = value;
+            fitAiSelect(roleTemplateDropdown, 340);
             await persistCanonical();
+            void refreshRoutingUi();
         });
     });
     contextTemplateSetting.addButton(button => button
         .setButtonText(t('settings.ai.panel.editTemplates'))
         .setClass('ert-ai-zone__action')
         .onClick(() => {
-            new AiContextModal(app, plugin, () => fillRoleTemplates()).open();
+            new AiContextModal(app, plugin, () => {
+                fillRoleTemplates();
+                void refreshRoutingUi();
+            }).open();
         }));
     const aiConfigBody = roleContextSection.createDiv({ cls: ERT_CLASSES.STACK });
 
@@ -818,6 +841,7 @@ export function renderAiSection(params: {
         const selectedState = providerKeyStates[selectEl.value];
         selectEl.toggleClass('is-ready', selectedState === 'ready');
         selectEl.toggleClass('is-warning', isCloudKeyBlockedState(selectedState));
+        fitAiSelect(providerDropdown);
         // The title bar's tag follows the active provider's state.
         drawHeader();
     };
@@ -852,7 +876,7 @@ export function renderAiSection(params: {
     let providerDropdown: DropdownComponent | null = null;
     providerSetting.addDropdown(dropdown => {
         providerDropdown = dropdown;
-        dropdown.selectEl.addClass('ert-input', 'ert-input--md');
+        dropdown.selectEl.addClass('ert-input', 'ert-input--fit-selected');
         dropdown.addOption('anthropic', providerOptionBaseLabels.anthropic);
         dropdown.addOption('openai', providerOptionBaseLabels.openai);
         dropdown.addOption('google', providerOptionBaseLabels.google);
@@ -897,11 +921,12 @@ export function renderAiSection(params: {
     let modelOverrideDropdown: DropdownComponent | null = null;
     modelOverrideSetting.addDropdown(dropdown => {
         modelOverrideDropdown = dropdown;
-        dropdown.selectEl.addClass('ert-input', 'ert-input--md');
+        dropdown.selectEl.addClass('ert-input', 'ert-input--fit-selected');
         dropdown.onChange(async value => {
             if (isSyncingRoutingUi) return;
             const aiSettings = ensureCanonicalAiSettings();
             if (aiSettings.provider === 'ollama') {
+                fitAiSelect(modelOverrideDropdown);
                 await selectLocalLlmModel(value);
                 return;
             }
@@ -910,6 +935,7 @@ export function renderAiSection(params: {
             } else {
                 aiSettings.modelPolicy = { type: 'pinned', pinnedAlias: value };
             }
+            fitAiSelect(modelOverrideDropdown);
             await persistCanonical();
             void refreshRoutingUi();
         });
@@ -928,7 +954,7 @@ export function renderAiSection(params: {
     let accessTierDropdown: DropdownComponent | null = null;
     accessTierSetting.addDropdown(dropdown => {
         accessTierDropdown = dropdown;
-        dropdown.selectEl.addClass('ert-input', 'ert-input--md');
+        dropdown.selectEl.addClass('ert-input', 'ert-input--fit-selected');
         dropdown.addOption('1', t('settings.ai.accessTier.tier1'));
         dropdown.addOption('2', t('settings.ai.accessTier.tier2'));
         dropdown.addOption('3', t('settings.ai.accessTier.tier3'));
@@ -939,6 +965,7 @@ export function renderAiSection(params: {
             const provider = aiSettings.provider === 'none' ? 'openai' : aiSettings.provider;
             if (provider === 'ollama') {
                 setLocalLlmConfigurationMode(value === 'custom' ? 'custom' : 'auto');
+                fitAiSelect(accessTierDropdown);
                 await persistCanonical();
                 renderLocalLlmModelList();
                 renderLocalLlmStatus();
@@ -949,6 +976,7 @@ export function renderAiSection(params: {
             if (provider === 'anthropic') aiSettings.aiAccessProfile.anthropicTier = numTier;
             else if (provider === 'openai') aiSettings.aiAccessProfile.openaiTier = numTier;
             else if (provider === 'google') aiSettings.aiAccessProfile.googleTier = numTier;
+            fitAiSelect(accessTierDropdown);
             await persistCanonical();
             void refreshRoutingUi();
         });
@@ -1467,7 +1495,7 @@ export function renderAiSection(params: {
             renderCostComparisonRows(lastCostComparisonRows);
         }
     }, 1000);
-    plugin.register(() => {
+    panelScope.register(() => {
         window.clearInterval(previewCertificateIntervalId);
     });
 
@@ -1515,7 +1543,9 @@ export function renderAiSection(params: {
         if (typeof contextWindow === 'number' && Number.isFinite(contextWindow) && contextWindow > 0) {
             pills.push({ text: t('ui.aiSection.localContextPill', { count: Math.round(contextWindow / 1000) }) });
         }
-        pills.push({ text: t('ui.aiSection.onDevicePill') });
+        if (isLoopbackUrl(getOllamaBaseUrl())) {
+            pills.push({ text: t('ui.aiSection.onDevicePill') });
+        }
 
         lastLocalPreviewCertificate = {
             tone: validated ? 'success' : 'warning',
@@ -1626,7 +1656,8 @@ export function renderAiSection(params: {
     /**
      * One place decides what "What gets sent to the AI" shows: nothing while
      * the cloud key is blocked; the Open Inquiry line until Inquiry has
-     * measured the book; the per-feature payload for cloud providers only.
+     * measured the book; the per-feature payload cards for every provider;
+     * and the cloud pricing table for cloud providers only.
      */
     const payloadVisibility = { isOllama: false, cloudKeyBlocked: false };
     const applyPayloadVisibility = (): void => {
@@ -1635,9 +1666,8 @@ export function renderAiSection(params: {
         largeHandlingSection.toggleClass('ert-settings-hidden', payloadVisibility.cloudKeyBlocked);
         corpusNotice.toggleClass('ert-settings-hidden', Boolean(corpus));
         corpusNoticeText.setText(t('settings.ai.panel.corpusNotLoaded', { book: bookTitle }));
-        capacityGrid.toggleClass('ert-settings-hidden', !corpus || payloadVisibility.isOllama);
-        localPayloadNote.toggleClass('ert-settings-hidden', !corpus || !payloadVisibility.isOllama);
-        costEstimateSection.toggleClass('ert-settings-hidden', !corpus);
+        capacityGrid.toggleClass('ert-settings-hidden', !corpus);
+        costEstimateSection.toggleClass('ert-settings-hidden', !corpus || payloadVisibility.isOllama);
         payloadMeta.setText(corpus
             // The counts are for what Inquiry measured, which may be the
             // whole saga rather than the active book: name it that way.
@@ -1936,6 +1966,89 @@ export function renderAiSection(params: {
     // the author changed them cannot put a stale label back.
     let routingRefreshId = 0;
 
+    const refreshPayloadForecastCards = async (options: {
+        provider: AIProviderId;
+        modelId: string;
+        safeBudgetTokens: number;
+        superseded: () => boolean;
+        skipProviderCount?: boolean;
+    }): Promise<void> => {
+        const forecasts = await computeVaultForecasts(options.skipProviderCount ? undefined : {
+            provider: options.provider,
+            modelId: options.modelId
+        });
+        if (options.superseded()) return;
+        const inquiryForecastInput: FeatureForecastInput = forecasts.inquiry.available
+            ? {
+                  kind: 'available',
+                  providerCount: forecasts.inquiry.providerCount,
+                  corpusBreakdown: forecasts.inquiry.breakdown,
+                  promptBreakdown: toBuilderPromptBreakdown(forecasts.inquiry.promptBreakdown),
+                  sceneCount: forecasts.inquiry.sceneCount,
+                  outlineCount: forecasts.inquiry.outlineCount,
+                  referenceCount: forecasts.inquiry.referenceCount,
+                  safeInputBudget: options.safeBudgetTokens,
+                  providerKnownPassCount: forecasts.inquiry.providerCount.source === 'provider_count'
+                      ? forecasts.inquiry.expectedPassCount
+                      : undefined,
+                  noRoomForBookText: forecasts.inquiry.noRoomForBookText
+              }
+            : { kind: 'pending', reason: t('ui.aiSection.corpusContextNotLoaded') };
+        const inquiryViewModel = buildPanelViewModel({
+            feature: 'inquiry',
+            provider: options.provider,
+            modelId: options.modelId,
+            forecast: inquiryForecastInput
+        });
+        renderPanelViewModelHeader({
+            tokenEl: capacityInquiryToken,
+            chipEl: capacityInquiry.chipEl,
+            viewModel: inquiryViewModel
+        });
+        renderPanelViewModelSections(capacityInquirySections, inquiryViewModel);
+
+        const gossamerForecastInput: FeatureForecastInput = {
+            kind: 'available',
+            providerCount: forecasts.gossamer.providerCount,
+            corpusBreakdown: forecasts.gossamer.breakdown,
+            promptBreakdown: toBuilderPromptBreakdown(forecasts.gossamer.promptBreakdown),
+            sceneCount: forecasts.gossamer.sceneCount,
+            outlineCount: forecasts.gossamer.outlineCount,
+            referenceCount: forecasts.gossamer.referenceCount,
+            safeInputBudget: options.safeBudgetTokens
+            // No providerKnownPassCount — Gossamer is always single-pass.
+        };
+        const gossamerViewModel = buildPanelViewModel({
+            feature: 'gossamer',
+            provider: options.provider,
+            modelId: options.modelId,
+            forecast: gossamerForecastInput
+        });
+        renderPanelViewModelHeader({
+            tokenEl: capacityGossamerToken,
+            chipEl: capacityGossamer.chipEl,
+            viewModel: gossamerViewModel
+        });
+        renderPanelViewModelSections(capacityGossamerSections, gossamerViewModel);
+    };
+
+    const refreshOfflineLocalPayloadForecastCards = async (superseded: () => boolean): Promise<void> => {
+        if (!getCurrentCorpusContext()) return;
+        const localInfo = resolveLocalLlmModelInfoFor(getLocalLlmSettings(ensureCanonicalAiSettings()));
+        const safeBudgetTokens = Math.max(0, (localInfo.contextWindow ?? 32_000) - (localInfo.maxOutput ?? 4_000));
+        try {
+            await refreshPayloadForecastCards({
+                provider: 'ollama',
+                modelId: getOllamaModelId(),
+                safeBudgetTokens,
+                superseded,
+                skipProviderCount: true
+            });
+        } catch {
+            // Keep the pending cards if the book snapshot is unavailable while offline.
+        }
+    };
+
     const runRefreshRoutingUi = async (): Promise<void> => {
         const refreshId = ++routingRefreshId;
         const setNoRoomIfCurrent = (value: boolean): void => {
@@ -1998,6 +2111,7 @@ export function renderAiSection(params: {
                         : 'auto';
                     setDropdownValueSafe(modelOverrideDropdown, overrideValue, 'auto');
                 }
+                fitAiSelect(modelOverrideDropdown);
             }
 
             if (accessTierDropdown) {
@@ -2044,6 +2158,7 @@ export function renderAiSection(params: {
                 accessTierDropdown?.setValue('1');
             }
         }
+        fitAiSelect(accessTierDropdown);
 
         apiKeysFold.toggleClass('ert-settings-hidden', isOllama);
         apiKeysFold.toggleClass('ert-settings-visible', !isOllama);
@@ -2106,18 +2221,25 @@ export function renderAiSection(params: {
             feature: 'gossamer',
             forecast: { kind: 'pending', reason: t('ui.aiSection.calculatingReason') }
         }));
-        void refreshCostComparisonTable();
+        if (!isOllama) {
+            void refreshCostComparisonTable();
+        } else {
+            costComparisonRequestId += 1;
+            setActiveCostComparisonRow(null, null);
+        }
 
         if (isOllama) {
             if (localDiscovery.discovering || localDiscovery.loading) {
                 renderPreviewUnavailable(t('ui.aiSection.checkingServerTitle'), t('ui.aiSection.checkingServerDetail'));
                 setActiveCostComparisonRow(null, null);
+                await refreshOfflineLocalPayloadForecastCards(superseded);
                 return;
             }
             if (!localLlmDetectedServers.length) {
                 setNoRoomIfCurrent(false);
                 renderPreviewUnavailable(t('ui.aiSection.noServerTitle'), t('ui.aiSection.noServerDetail'));
                 setActiveCostComparisonRow(null, null);
+                await refreshOfflineLocalPayloadForecastCards(superseded);
                 return;
             }
         }
@@ -2188,63 +2310,12 @@ export function renderAiSection(params: {
                 renderResolvedPreview(previewState);
                 setActiveCostComparisonRow(provider, displayModel.id);
             }
-            const forecasts = await computeVaultForecasts({
-                provider,
-                modelId: estimate.model.id
-            });
-            if (superseded()) return;
-            const inquiryForecastInput: FeatureForecastInput = forecasts.inquiry.available
-                ? {
-                      kind: 'available',
-                      providerCount: forecasts.inquiry.providerCount,
-                      corpusBreakdown: forecasts.inquiry.breakdown,
-                      promptBreakdown: toBuilderPromptBreakdown(forecasts.inquiry.promptBreakdown),
-                      sceneCount: forecasts.inquiry.sceneCount,
-                      outlineCount: forecasts.inquiry.outlineCount,
-                      referenceCount: forecasts.inquiry.referenceCount,
-                      safeInputBudget: safeBudgetTokens,
-                      providerKnownPassCount: forecasts.inquiry.providerCount.source === 'provider_count'
-                          ? forecasts.inquiry.expectedPassCount
-                          : undefined,
-                      noRoomForBookText: forecasts.inquiry.noRoomForBookText
-                  }
-                : { kind: 'pending', reason: t('ui.aiSection.corpusContextNotLoaded') };
-            const inquiryViewModel = buildPanelViewModel({
-                feature: 'inquiry',
+            await refreshPayloadForecastCards({
                 provider,
                 modelId: estimate.model.id,
-                forecast: inquiryForecastInput
+                safeBudgetTokens,
+                superseded
             });
-            renderPanelViewModelHeader({
-                tokenEl: capacityInquiryToken,
-                chipEl: capacityInquiry.chipEl,
-                viewModel: inquiryViewModel
-            });
-            renderPanelViewModelSections(capacityInquirySections, inquiryViewModel);
-
-            const gossamerForecastInput: FeatureForecastInput = {
-                kind: 'available',
-                providerCount: forecasts.gossamer.providerCount,
-                corpusBreakdown: forecasts.gossamer.breakdown,
-                promptBreakdown: toBuilderPromptBreakdown(forecasts.gossamer.promptBreakdown),
-                sceneCount: forecasts.gossamer.sceneCount,
-                outlineCount: forecasts.gossamer.outlineCount,
-                referenceCount: forecasts.gossamer.referenceCount,
-                safeInputBudget: safeBudgetTokens
-                // No providerKnownPassCount — Gossamer is always single-pass.
-            };
-            const gossamerViewModel = buildPanelViewModel({
-                feature: 'gossamer',
-                provider,
-                modelId: estimate.model.id,
-                forecast: gossamerForecastInput
-            });
-            renderPanelViewModelHeader({
-                tokenEl: capacityGossamerToken,
-                chipEl: capacityGossamer.chipEl,
-                viewModel: gossamerViewModel
-            });
-            renderPanelViewModelSections(capacityGossamerSections, gossamerViewModel);
         } catch (error) {
             setNoRoomIfCurrent(false);
             if (superseded()) return;
@@ -2256,6 +2327,7 @@ export function renderAiSection(params: {
                 // of a false "No eligible model" contradiction.
                 renderLocalResolvedPreview();
                 setActiveCostComparisonRow(null, null);
+                await refreshOfflineLocalPayloadForecastCards(superseded);
                 return;
             }
             renderResolvedPreview({
@@ -2311,9 +2383,6 @@ export function renderAiSection(params: {
         cls: ['ert-provider-section', 'ert-provider-openai', ERT_CLASSES.STACK]
     });
     params.setProviderSections({ anthropic: anthropicSection, google: googleSection, openai: openaiSection });
-    params.addAiRelatedElement(anthropicSection);
-    params.addAiRelatedElement(googleSection);
-    params.addAiRelatedElement(openaiSection);
 
     const secretStorageAvailable = isSecretStorageAvailable(app);
 
@@ -2499,12 +2568,12 @@ export function renderAiSection(params: {
     // the card folds down to this one line (the preview card above already
     // carries the full story) and expands on click or on any problem.
     const localLlmStatusHeader = localLlmStatusSection.createDiv({ cls: 'ert-ai-local-llm-status-header' });
-    localLlmStatusHeader.createDiv({ cls: 'ert-section-title', text: t('settings.ai.localLlm.statusTitle') });
-    const localLlmStatusHeaderSummary = localLlmStatusHeader.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
     const localLlmStatusChevron = withAccessibleLabel(localLlmStatusHeader.createEl('button', {
         cls: 'clickable-icon ert-ai-local-llm-status-chevron',
-        attr: { type: 'button' }
+        attr: { type: 'button', 'aria-expanded': 'true' }
     }), t('ui.aiSection.toggleStatusDetails'));
+    localLlmStatusHeader.createDiv({ cls: 'ert-section-title', text: t('settings.ai.localLlm.statusTitle') });
+    const localLlmStatusHeaderSummary = localLlmStatusHeader.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
     let localLlmStatusManuallyExpanded = false;
     localLlmScope.registerDomEvent(localLlmStatusHeader, 'click', () => {
         if (!localLlmStatusSection.hasClass('is-collapsible')) return;
@@ -2565,12 +2634,12 @@ export function renderAiSection(params: {
     });
     localLlmAdvancedSectionEl = localLlmAdvancedSection;
     const localLlmAdvancedHeader = localLlmAdvancedSection.createDiv({ cls: 'ert-ai-local-llm-status-header' });
-    localLlmAdvancedHeader.createDiv({ cls: 'ert-section-title', text: t('settings.ai.localLlmConfig.advancedTitle') });
-    const localLlmAdvancedSummary = localLlmAdvancedHeader.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
     const localLlmAdvancedChevron = withAccessibleLabel(localLlmAdvancedHeader.createEl('button', {
         cls: 'clickable-icon ert-ai-local-llm-status-chevron',
-        attr: { type: 'button' }
+        attr: { type: 'button', 'aria-expanded': 'false' }
     }), t('settings.ai.localLlmConfig.advancedTooltip'));
+    localLlmAdvancedHeader.createDiv({ cls: 'ert-section-title', text: t('settings.ai.localLlmConfig.advancedTitle') });
+    const localLlmAdvancedSummary = localLlmAdvancedHeader.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
     const localLlmAdvancedBody = localLlmAdvancedSection.createDiv({ cls: ERT_CLASSES.STACK });
     localLlmAdvancedBody.createDiv({ cls: 'ert-section-desc', text: t('settings.ai.localLlmConfig.advancedDesc') });
     let localLlmAdvancedFold: LocalLlmAdvancedFold = { expanded: null, checksFailed: false, failedCheckAt: null };
@@ -2578,6 +2647,7 @@ export function renderAiSection(params: {
         const open = isLocalLlmAdvancedOpen(localLlmAdvancedFold);
         localLlmAdvancedSection.toggleClass('is-collapsed', !open);
         localLlmAdvancedBody.toggleClass('ert-settings-hidden', !open);
+        localLlmAdvancedChevron.setAttribute('aria-expanded', String(open));
         setIcon(localLlmAdvancedChevron, open ? 'chevron-down' : 'chevron-right');
         const localLlm = getLocalLlmSettings(ensureCanonicalAiSettings());
         const limits = localLlmAdvancedLimits(resolveLocalLlmModelInfoFor(localLlm));
@@ -3294,6 +3364,7 @@ export function renderAiSection(params: {
         localLlmStatusSection.toggleClass('is-collapsible', statusHealthy);
         localLlmStatusSection.toggleClass('is-collapsed', statusCollapsed);
         localLlmStatusChevron.toggleClass('ert-settings-hidden', !statusHealthy);
+        localLlmStatusChevron.setAttribute('aria-expanded', String(!statusCollapsed));
         setIcon(localLlmStatusChevron, statusCollapsed ? 'chevron-right' : 'chevron-down');
         localLlmStatusHeaderSummary.setText(statusCollapsed
             ? [statusValue, statusStamp, abbreviateLocalModelId(selectedModelId)].filter(Boolean).join(' · ')

@@ -72,13 +72,14 @@
   color: var(--text-normal);
 }
 
-/* The Provider menu reads green while its key works, amber when it can't run. */
-.ert-ui.ert-scope--settings .ert-settings-panel select.dropdown.is-ready {
-  color: var(--text-success);
-}
-
-.ert-ui.ert-scope--settings .ert-settings-panel select.dropdown.is-warning {
-  color: var(--text-warning);
+/* Controls stay neutral when healthy; status lives in option text, the
+   title-bar tag, the Engine readout, and the Status row. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-setting-full-width-input .setting-item-control input[type="text"],
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-setting-full-width-input .setting-item-control input[type="password"] {
+  height: var(--ert-control-height);
+  padding: var(--ert-control-pad-y) var(--ert-control-pad-x);
+  font-size: var(--font-ui-small);
+  border-radius: var(--ert-control-radius);
 }
 
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-zone__note {
@@ -111,8 +112,8 @@
   box-shadow: none;
 }
 
-/* A Local section's header is a fold's head: title, its summary pushed
-   right, the chevron last. */
+/* A Local section's header is a fold's head: leading chevron, title, and
+   monospace summary pushed right (matching Inquiry disclosures). */
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section .ert-ai-local-llm-status-header {
   display: flex;
   align-items: center;
@@ -128,15 +129,30 @@
 
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section .ert-ai-local-llm-status-header-summary {
   margin-inline-start: auto;
-  font-size: 12px;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   text-align: end;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section .ert-ai-local-llm-status-chevron {
-  order: 3;
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section button.clickable-icon.ert-ai-local-llm-status-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   margin-inline-start: 0;
+  padding: 0;
+  min-height: 18px;
+  width: 18px;
+  height: 18px;
   color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section button.clickable-icon.ert-ai-local-llm-status-chevron svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 /* Inquiry has not measured the book yet: one line and the way to do it. */
@@ -193,13 +209,11 @@
 
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__meta {
   margin-inline-start: auto;
-  font-size: 12px;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   text-align: end;
-}
-
-.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__meta.ert-settings-hidden + .ert-ai-disclosure__chevron {
-  margin-inline-start: auto;
 }
 
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__body {
@@ -239,44 +253,6 @@
   gap: var(--ert-gap-tight);
   flex-wrap: wrap;
   justify-content: flex-end;
-}
-
-.ert-ui.ert-scope--settings .ert-local-llm-advisory {
-  margin: var(--ert-gap-lg) 0 var(--ert-gap-xl) 0;
-  padding: var(--ert-pad-loose) var(--ert-pad-roomy);
-  background: rgba(255, 165, 0, 0.08);
-  border: 1px solid rgba(255, 165, 0, 0.25);
-  border-left: 4px solid rgba(255, 165, 0, 0.6);
-  border-radius: 8px;
-  color: var(--text-normal);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.ert-ui.ert-scope--settings .ert-local-llm-advisory-title {
-  display: block;
-  margin-bottom: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-model-picker-select {
-  flex: 0 0 var(--rt-settings-select-width);
-}
-
-.ert-ui.ert-scope--settings .ert-model-guidance {
-  margin-top: var(--ert-gap-tight);
-  font-size: 13px;
-  color: var(--text-muted);
-  font-style: italic;
-  line-height: 1.5;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-models-panel {
-  margin-top: 8px;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-models-refreshed {
-  font-size: 12px;
-  color: var(--text-muted);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-models-table {
@@ -354,17 +330,6 @@
   background: color-mix(in srgb, var(--background-secondary) 70%, transparent);
 }
 
-.ert-ui.ert-scope--settings .ert-ai-models-provider {
-  padding: var(--ert-pad-tight) var(--ert-pad-cozy);
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-faint);
-  background: color-mix(in srgb, var(--background-secondary) 55%, transparent);
-  border-bottom: 1px solid var(--background-modifier-border);
-}
-
 .ert-ui.ert-scope--settings .ert-ai-models-cell {
   min-width: 0;
   font-size: 12px;
@@ -395,58 +360,6 @@
   color: var(--color-green);
   white-space: nowrap;
   vertical-align: middle;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-models-provider-mark {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 1px solid var(--background-modifier-border);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-models-name {
-  font-weight: 600;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-models-alias {
-  color: var(--text-faint);
-  font-family: var(--font-monospace);
-  font-size: 11px;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-models-tags .ert-badgePill {
-  margin: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-model-details {
-  margin-top: 10px;
-  padding: var(--ert-pad-cozy);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-  background: var(--background-secondary);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-model-details-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-normal);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-model-warning {
-  color: var(--text-warning);
-  font-size: 12px;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-model-raw-pre {
-  max-height: 220px;
-  overflow: auto;
-  margin-top: 8px;
 }
 
 /* A green run's one actionable finding: readable, not alarming — nothing is

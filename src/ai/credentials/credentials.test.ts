@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
-import { getCredential, migrateLegacyKeysToSecretStorage } from './credentials';
+import { validateAiSettings } from '../settings/validateAiSettings';
+import { getCredential, looksLikeRawApiKey, migrateLegacyKeysToSecretStorage, setCredentialSecretId } from './credentials';
 
 type MockPlugin = {
     app: {
@@ -99,5 +100,33 @@ describe('AI credentials', () => {
         expect(serialized.includes('openaiSecretId')).toBe(true);
         expect(serialized.includes('anthropicSecretId')).toBe(true);
         expect(serialized.includes('googleSecretId')).toBe(true);
+    });
+
+    it('detects raw API keys across provider formats and heals pre-existing raw keys in secret-name settings', () => {
+        const fakeAnthropic = ['sk', 'ant', 'fixture1234567890abcdef'].join('-');
+        const fakeOpenAiProj = ['sk', 'proj', 'fixture1234567890abcdef'].join('-');
+        const fakeGroq = ['gsk', 'fixture1234567890abcdef'].join('_');
+        const fakeGoogle = ['AIza', 'SyFixture1234567890abcdef'].join('');
+        const fakeHf = ['hf', 'fixture1234567890abcdef'].join('_');
+        const fakeBearer = `Bearer ${['sk', 'fixture1234567890abcdef'].join('-')}`;
+
+        expect(looksLikeRawApiKey(fakeAnthropic)).toBe(true);
+        expect(looksLikeRawApiKey(fakeOpenAiProj)).toBe(true);
+        expect(looksLikeRawApiKey(fakeGroq)).toBe(true);
+        expect(looksLikeRawApiKey(fakeGoogle)).toBe(true);
+        expect(looksLikeRawApiKey(fakeHf)).toBe(true);
+        expect(looksLikeRawApiKey(fakeBearer)).toBe(true);
+        expect(looksLikeRawApiKey('rt.openai.api-key')).toBe(false);
+        expect(looksLikeRawApiKey('openai-main')).toBe(false);
+
+        const ai = buildDefaultAiSettings();
+        setCredentialSecretId(ai, 'openai', fakeOpenAiProj);
+        expect(ai.credentials?.openaiSecretId).toBe('rt.openai.api-key');
+
+        const dirty = buildDefaultAiSettings();
+        dirty.credentials = { ...dirty.credentials, openaiSecretId: fakeGroq };
+        const validated = validateAiSettings(dirty);
+        expect(validated.value.credentials?.openaiSecretId).toBe('rt.openai.api-key');
+        expect(validated.warnings.some(w => w.includes('Ignored raw API key'))).toBe(true);
     });
 });

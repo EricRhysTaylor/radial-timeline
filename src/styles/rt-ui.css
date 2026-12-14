@@ -2924,16 +2924,6 @@
   cursor: pointer;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-local-models .ert-ai-local-llm-status-chevron,
-.ert-ui.ert-scope--settings .ert-ai-local-llm-advanced .ert-ai-local-llm-status-chevron {
-  margin-left: auto;
-}
-
-/* Advanced's summary sits beside the chevron, not pushed against it. */
-.ert-ui.ert-scope--settings .ert-ai-local-llm-advanced .ert-ai-local-llm-status-header-summary + .ert-ai-local-llm-status-chevron {
-  margin-left: 0;
-}
-
 /* A setting's longer help, behind "More" under its one-line description. */
 .ert-ui.ert-scope--settings .ert-setting-details > summary {
   width: fit-content;

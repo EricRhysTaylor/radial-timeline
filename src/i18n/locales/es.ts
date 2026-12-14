@@ -173,8 +173,8 @@ export const es: DeepPartial<TranslationKeys> = {
                 "statusChecking": "Verificando — una clave se almacena en el almacenamiento secreto de Obsidian como “{{secret}}”; validándola con {{provider}}…",
                 "statusNotConfigured": "Sin clave — nada se almacena en el almacenamiento secreto de Obsidian como “{{secret}}”.",
                 "statusNoSecretStorage": "El almacenamiento secreto de Obsidian no está disponible en esta versión de Obsidian, por lo que no se puede almacenar ninguna clave {{provider}}.",
-                "statusNoSecretName": "Sin clave — establezca un nombre de almacenamiento secreto de Obsidian arriba antes de almacenar una clave {{provider}}.",
-                "helperNotConfigured": "Pegue una clave {{provider}} a continuación. Se almacena únicamente en el almacenamiento secreto de Obsidian en este dispositivo, nunca en un archivo de configuración.",
+                "statusNoSecretName": "Sin clave — establezca un nombre de almacenamiento secreto de Obsidian abajo antes de almacenar una clave {{provider}}.",
+                "helperNotConfigured": "Pegue abajo su clave de API de {{provider}}. Se almacena únicamente en el almacenamiento secreto de Obsidian en este dispositivo, nunca en un archivo de configuración.",
                 "helperRejected": "Pegue una nueva clave {{provider}} a continuación para reemplazar la almacenada.",
                 "helperNetworkBlocked": "Aún puede reemplazar la clave almacenada a continuación.",
                 "helperChecking": "Esto normalmente toma un segundo o dos.",
@@ -270,7 +270,7 @@ export const es: DeepPartial<TranslationKeys> = {
             },
             localModels: {
                 title: 'Modelos recomendados',
-                desc: 'Modelos que se adapten a tu computadora. Descarga uno con Ollama o LM Studio, luego elige uno bajo Local LLM Status / Validación.',
+                desc: 'Modelos adecuados para tu equipo. Descarga uno con Ollama o LM Studio y elígelo en Motor → Modelo.',
                 memoryName: 'La memoria de tu computadora',
                 memoryDescMac: 'Lee desde esta Mac. Cambialo para ver las recomendaciones para otra computadora.',
                 memoryDescOther: 'Elige la memoria de tu tarjeta gráfica. En una Mac, elige su memoria.',
@@ -2673,7 +2673,8 @@ export const es: DeepPartial<TranslationKeys> = {
             "setKeyNameFirstNotice": "Establezca primero un nombre de clave guardado {{provider}}.",
             "saveKeyFailedNotice": "No se puede guardar la tecla {{provider}} de forma privada.",
             "refreshStatusFailedNotice": "No se puede actualizar {{provider}} Estado de credencial.",
-            "requiresSecretStorage": "{{provider}} Requiere Obsidian Almacenamiento secreto. Ya no se admiten los campos de clave de texto sin formato antiguos."
+            "requiresSecretStorage": "{{provider}} Requiere Obsidian Almacenamiento secreto. Ya no se admiten los campos de clave de texto sin formato antiguos.",
+            "secretNameLooksLikeApiKeyNotice": "Eso parece una clave de API de {{provider}}. Pegue las claves arriba en el campo oculto de clave de API, no en el nombre del secreto."
         },
         "aiLocalLlmValidation": {
             "completeNotice": "Validación LLM local completa.",
@@ -2703,6 +2704,7 @@ export const es: DeepPartial<TranslationKeys> = {
             "promptTitle": "Rápido",
             "beatScoringRequest": "Solicitud de puntuación de beats",
             "roleTemplate": "Plantilla de rol de IA (definida por un autor)",
+            "neutralRoleTemplate": "Rol de puntuación neutral",
             "beatScoringInstructions": "Instrucciones de puntuación de beats",
             "zoneQuestion": "cuestión de zona",
             "editorialInstructions": "Instrucciones de análisis editorial",
@@ -2887,14 +2889,14 @@ export const es: DeepPartial<TranslationKeys> = {
             "cacheRemainingHours": "{{hours}}h restante",
             "cacheRemainingMinutes": "{{minutes}}m restante",
             "keyRejectedTitle": "Clave rechazada",
-            "keyRejectedDetail": "{{provider}} · reemplace la clave guardada en Claves de API para ejecutar",
-            "keyRejectedForecast": "{{provider}} rechazó la clave guardada. Reemplácela en Claves de API para pronosticar.",
+            "keyRejectedDetail": "{{provider}} · reemplace abajo la clave guardada para ejecutar",
+            "keyRejectedForecast": "{{provider}} rechazó la clave guardada. Reemplácela abajo para pronosticar.",
             "unreachableTitle": "Proveedor inalcanzable",
             "unreachableDetail": "{{provider}} · La validación de claves no pudo llegar al proveedor",
             "unreachableForecast": "{{provider}} no se pudo alcanzar para validar la clave. Los pronósticos se reanudan una vez que se valida.",
             "noKeyTitle": "Sin clave de API",
-            "noKeyDetail": "{{provider}} · pegue una clave en Claves de API para ejecutar",
-            "noKeyForecast": "No hay ninguna clave de {{provider}} guardada. Pegue una en Claves de API para pronosticar."
+            "noKeyDetail": "{{provider}} · pegue abajo una clave de API para ejecutar",
+            "noKeyForecast": "No hay ninguna clave de {{provider}} guardada. Pegue una abajo para pronosticar."
         },
         "aprConstants": {
             "ringDesc": "Solo anillo de progreso: misterio máximo",

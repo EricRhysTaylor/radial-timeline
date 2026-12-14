@@ -9793,7 +9793,7 @@
 
 .ert-ui.ert-scope--settings .ert-goals-stats-summary__chevron.ert-iconBtn {
   flex: 0 0 auto;
-  margin-left: var(--ert-gap-xs);
+  margin-inline-start: auto;
 }
 
 .ert-ui.ert-scope--settings .ert-goals-stats-summary__chevron svg {
@@ -9802,38 +9802,15 @@
   stroke-width: 2;
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stats-summary__community {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--ert-gap-xs);
-  margin-left: auto;
-}
-
-.ert-ui.ert-scope--settings .ert-goals-stats-summary__community-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-2xs);
-  border: 1px solid color-mix(in srgb, var(--text-muted) 18%, transparent);
-  border-radius: 999em;
-  padding: var(--ert-gap-2xs) var(--ert-pad-xs);
-  color: var(--text-faint);
-  font-size: var(--font-ui-smaller);
-  line-height: 1;
-}
-
-.ert-ui.ert-scope--settings .ert-goals-stats-summary__community-pill svg {
-  width: 0.8rem;
-  height: 0.8rem;
-}
-
 .ert-ui.ert-scope--settings .ert-goals-stats-body {
+  display: grid;
+  gap: var(--ert-gap-sm);
   padding: 0 var(--ert-pad-comfy) var(--ert-pad-comfy);
 }
 
 .ert-ui.ert-scope--settings .ert-goals-stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: var(--ert-gap-md);
 }
 
@@ -10028,10 +10005,6 @@
     align-items: flex-start;
   }
 
-  .ert-ui.ert-scope--settings .ert-goals-stats-summary__community {
-    flex-basis: 100%;
-    margin-left: calc(2rem + var(--ert-gap-md));
-  }
 }
 
 /* Finished demo chooser: token scope is provided by ErtModal. */

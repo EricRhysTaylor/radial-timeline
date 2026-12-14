@@ -872,6 +872,12 @@ export function renderAiSection(params: {
         .setDesc(t('settings.ai.provider.desc'));
     providerSetting.settingEl.setAttr('data-ert-role', 'ai-setting:provider');
 
+    // Its own line, not the row's native description: the strategy-row layout
+    // removes that description from the page, and with it this sentence.
+    const providerDisclosureEl = quickSetupSection.createDiv({
+        cls: 'ert-ai-provider-disclosure',
+        attr: { 'data-ert-role': 'ai-setting:provider-disclosure' }
+    });
     /**
      * Say where the author's manuscript actually goes, on the control that
      * decides it.
@@ -885,12 +891,6 @@ export function renderAiSection(params: {
      * and a plugin that implied otherwise would be asserting a fact about
      * someone else's conduct.
      */
-    // Its own line, not the row's native description: the strategy-row layout
-    // removes that description from the page, and with it this sentence.
-    const providerDisclosureEl = quickSetupSection.createDiv({
-        cls: 'ert-ai-provider-disclosure',
-        attr: { 'data-ert-role': 'ai-setting:provider-disclosure' }
-    });
     const refreshProviderDisclosure = (provider: string): void => {
         const label = providerOptionBaseLabels[provider] ?? provider;
         providerDisclosureEl.setText(

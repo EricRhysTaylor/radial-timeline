@@ -416,8 +416,9 @@ async function mountAiSection(provider: 'anthropic' | 'openai' | 'google' | 'oll
 
 describe('AI settings Provider privacy disclosure', () => {
     beforeEach(() => resetFakeDom());
+    afterEach(() => vi.unstubAllGlobals());
 
-    it('renders the active cloud provider privacy disclosure in the live Provider row on mount', async () => {
+    it('shows the active cloud provider privacy disclosure on the AI tab when it opens', async () => {
         const view = await mountAiSection('anthropic');
         await view.settle();
 
@@ -427,7 +428,7 @@ describe('AI settings Provider privacy disclosure', () => {
         view.lifecycle.dispose();
     });
 
-    it('updates the visible Provider row disclosure across OpenAI, Google, and Local LLM', async () => {
+    it('changes the visible disclosure on the AI tab for OpenAI, Google, and Local LLM', async () => {
         const view = await mountAiSection('anthropic');
         await view.settle();
 

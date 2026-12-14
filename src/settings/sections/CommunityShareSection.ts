@@ -803,8 +803,9 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     const panelId = 'ert-community-workspace-panel';
     const tabs = section.createDiv({
         cls: 'ert-mini-tabs ert-community-tabs',
-        attr: { role: 'tablist', 'aria-label': t('ui.settingsTab.communityHeaderTitle') },
+        attr: { role: 'tablist' },
     });
+    setAccessibleLabel(tabs, t('ui.settingsTab.communityHeaderTitle'));
     const switchWorkspace = (next: CommunityWorkspace, restoreFocus: boolean): void => {
         if (viewState.workspace === next) return;
         viewState.workspace = next;

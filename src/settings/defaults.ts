@@ -93,7 +93,7 @@ export const DEFAULT_SETTINGS: RadialTimelineSettings = {
     // on load and must not be re-seeded by defaults.
     showCompletionEstimate: true, // Default: show the estimate tick
     completionEstimateWindowDays: 30, // Rolling window (days) for completion estimate pace
-    coreCompletionPreviewExpanded: true,
+    coreCompletionPreviewExpanded: false,
     povPreviewExpanded: true,
     enableAiSceneAnalysis: false, // AI ships OFF: no AI connection until the writer opts in AND configures a provider (owner decision 2026-07-16; existing users keep their persisted choice)
     showFullTripletAnalysis: true,

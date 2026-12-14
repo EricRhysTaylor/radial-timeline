@@ -20,7 +20,7 @@ To import an existing draft, use **Choose manuscript**. **Scan for exports** sug
 
 ## Progress And Status
 
-Manage your project milestones and status tracking.
+Choose **Progress** in Quick links to see how many scenes have cleared the active stage. When a forecast is available, expand the row to see the weekly pace and monthly projection. Without a reliable forecast, the row shows the latest recorded completion or a short setup hint. Completing a stage or finishing the book unlocks a short message in the same row.
 
 **Stage target dates:**
 
@@ -39,12 +39,10 @@ Target dates are validated to ensure proper stage ordering. Overdue dates are hi
 
 **How the completion estimate works**
 
-*   Scope: Only the active stage (highest stage with any incomplete scenes). Other stages do not affect pace or remaining.
-*   Total scenes for the active stage: `max(unique stage scenes, highest scene number seen anywhere)`. This lets an early high-numbered scene (for example, `Scene 70`) set a floor even if few notes exist.
-*   Remaining: Total - Completed (stage-scoped, deduped by path, clamped to `>= 0`).
-*   Date: Requires at least 2 completed scenes in the window for a confident pace. With fewer, the geometry stays but the label shows `?`.
-*   Pace window: The estimate uses completions from the last 30 days.
-*   Staleness colors: fresh (`<= 7d`), warn (`8-10d`), late (`11-20d`), stalled (`>20d` or no pace/insufficient samples, red `?`).
+*   The active stage is the one with the most dated completions in the past 30 days. Ties favor the later stage. Without recent completions, the highest stage with unfinished work takes priority.
+*   The count uses unique scene paths in the active book. A scene clears this stage when it is complete here or has advanced to a later stage.
+*   Pace uses dated completions across stages. Use the timeline’s **Complete** action to set the status and completion date together.
+*   A finish date needs two or more completions in the 30-day window and at least one in the last 20 days. The timeline can still show a question mark when there is too little data to predict a date.
 
 > [!NOTE]
 > Learn more in [Workflow Overview](Getting-Started#daily-workflow) and [Progress Mode](Progress-Mode).
@@ -60,7 +58,7 @@ Sessions is a Core workflow for writing accountability and basic planning.
 *   **Daily word target**: Optional typed-word target for writing sessions.
 *   **Daily target type**: Choose whether the session control and writing stats track time, typed words, or both.
 *   **Weekly writing goal**: How many days per week you want to meet the daily session target.
-*   **Writing stats**: A collapsible local stats panel summarizes today, the last 7 days, and the last 30 days from timer records and scene completion dates.
+*   **Writing stats**: Expand this panel to review today, the last 7 days, the last 30 days and the year to date. Periods without recorded activity share a short summary.
 *   **Timeline count/session button**: The compact title-bar button opens the writing-session popover. Start an open-ended session or a countdown sprint, then pause, resume, stop, or discard it there.
 *   **Session ring**: While a session is active, a thin timer ring appears just outside the rainbow progress ring. It fills toward the active time or word target.
 *   **Save session details**: Saving a timer session opens a confirmation panel for minutes, words added, scenes completed, pages edited, and an optional note. Tick **Allocate this session to scenes** to give each scene its minutes and words, and **Update scene Total Time with this session** to add those minutes to each scene's hours.

@@ -1,4 +1,4 @@
-import { setAccessibleLabel, setTooltip, withAccessibleLabel } from '../../utils/domTooltip';
+import { setTooltip } from '../../utils/domTooltip';
 import type { App, Component } from 'obsidian';
 import { Setting as ObsidianSetting, Notice, setIcon} from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
@@ -10,26 +10,9 @@ import { STAGE_ORDER } from '../../utils/constants';
 import { getActiveBook, getActiveBookTitle, getActiveStageTargetDates } from '../../utils/books';
 import { ERT_CLASSES } from '../../ui/classes';
 import { IMPACT_FULL, IMPACT_PROGRESS_TICKS } from '../SettingImpact';
-import { splitIntoBalancedLinesOptimal } from '../../utils/text';
 import { scheduleCommunityProjectSync } from '../../communityShare/communityShareClient';
 
 type Stage = typeof STAGE_ORDER[number];
-type Quote = { text: string; author: string };
-
-function renderQuoteBlock(
-    container: HTMLElement,
-    quote: Quote,
-    quoteClass: string,
-    authorClass: string
-): void {
-    const quoteEl = container.createDiv({ cls: quoteClass });
-    const availableWidth = Math.max(420, Math.min(760, (container.clientWidth || 0) - 140 || 640));
-    const balancedLines = splitIntoBalancedLinesOptimal(`"${quote.text}"`, availableWidth, 1.35);
-    balancedLines.forEach(line => {
-        quoteEl.createDiv({ cls: 'ert-completion-quote-line', text: line });
-    });
-    container.createDiv({ cls: authorClass, text: `— ${quote.author}` });
-}
 
 /**
  * Creates an inline SVG target tick icon for settings rows.
@@ -163,455 +146,154 @@ function validateStageOrder(plugin: RadialTimelinePlugin, stage: Stage, newDate:
 }
 
 
+// Keep milestone messages behind a disclosure. Loading a book must never
+// write a preference or force the forecast open for the next book.
+function milestoneMessages() {
+    return {
+        press: [
+            { title: t('ui.progressSection.pressCelebration1Title'), subtitle: t('ui.progressSection.pressCelebration1Subtitle') },
+            { title: t('ui.progressSection.pressCelebration2Title'), subtitle: t('ui.progressSection.pressCelebration2Subtitle') },
+            { title: t('ui.progressSection.pressCelebration3Title'), subtitle: t('ui.progressSection.pressCelebration3Subtitle') },
+            { title: t('ui.progressSection.pressCelebration4Title'), subtitle: t('ui.progressSection.pressCelebration4Subtitle') },
+            { title: t('ui.progressSection.pressCelebration5Title'), subtitle: t('ui.progressSection.pressCelebration5Subtitle') },
+            { title: t('ui.progressSection.pressCelebration6Title'), subtitle: t('ui.progressSection.pressCelebration6Subtitle') },
+            { title: t('ui.progressSection.pressCelebration7Title'), subtitle: t('ui.progressSection.pressCelebration7Subtitle') },
+            { title: t('ui.progressSection.pressCelebration8Title'), subtitle: t('ui.progressSection.pressCelebration8Subtitle') },
+        ],
+        zero: [
+            { title: t('ui.progressSection.zeroCelebration1Title'), subtitle: t('ui.progressSection.zeroCelebration1Subtitle') },
+            { title: t('ui.progressSection.zeroCelebration2Title'), subtitle: t('ui.progressSection.zeroCelebration2Subtitle') },
+            { title: t('ui.progressSection.zeroCelebration3Title'), subtitle: t('ui.progressSection.zeroCelebration3Subtitle') },
+            { title: t('ui.progressSection.zeroCelebration4Title'), subtitle: t('ui.progressSection.zeroCelebration4Subtitle') },
+            { title: t('ui.progressSection.zeroCelebration5Title'), subtitle: t('ui.progressSection.zeroCelebration5Subtitle') },
+            { title: t('ui.progressSection.zeroCelebration6Title'), subtitle: t('ui.progressSection.zeroCelebration6Subtitle') },
+            { title: t('ui.progressSection.zeroCelebration7Title'), subtitle: t('ui.progressSection.zeroCelebration7Subtitle') },
+            { title: t('ui.progressSection.zeroCelebration8Title'), subtitle: t('ui.progressSection.zeroCelebration8Subtitle') },
+        ],
+        author: [
+            { title: t('ui.progressSection.authorCelebration1Title'), subtitle: t('ui.progressSection.authorCelebration1Subtitle') },
+            { title: t('ui.progressSection.authorCelebration2Title'), subtitle: t('ui.progressSection.authorCelebration2Subtitle') },
+            { title: t('ui.progressSection.authorCelebration3Title'), subtitle: t('ui.progressSection.authorCelebration3Subtitle') },
+            { title: t('ui.progressSection.authorCelebration4Title'), subtitle: t('ui.progressSection.authorCelebration4Subtitle') },
+            { title: t('ui.progressSection.authorCelebration5Title'), subtitle: t('ui.progressSection.authorCelebration5Subtitle') },
+            { title: t('ui.progressSection.authorCelebration6Title'), subtitle: t('ui.progressSection.authorCelebration6Subtitle') },
+            { title: t('ui.progressSection.authorCelebration7Title'), subtitle: t('ui.progressSection.authorCelebration7Subtitle') },
+            { title: t('ui.progressSection.authorCelebration8Title'), subtitle: t('ui.progressSection.authorCelebration8Subtitle') },
+        ],
+        house: [
+            { title: t('ui.progressSection.houseCelebration1Title'), subtitle: t('ui.progressSection.houseCelebration1Subtitle') },
+            { title: t('ui.progressSection.houseCelebration2Title'), subtitle: t('ui.progressSection.houseCelebration2Subtitle') },
+            { title: t('ui.progressSection.houseCelebration3Title'), subtitle: t('ui.progressSection.houseCelebration3Subtitle') },
+            { title: t('ui.progressSection.houseCelebration4Title'), subtitle: t('ui.progressSection.houseCelebration4Subtitle') },
+            { title: t('ui.progressSection.houseCelebration5Title'), subtitle: t('ui.progressSection.houseCelebration5Subtitle') },
+            { title: t('ui.progressSection.houseCelebration6Title'), subtitle: t('ui.progressSection.houseCelebration6Subtitle') },
+            { title: t('ui.progressSection.houseCelebration7Title'), subtitle: t('ui.progressSection.houseCelebration7Subtitle') },
+            { title: t('ui.progressSection.houseCelebration8Title'), subtitle: t('ui.progressSection.houseCelebration8Subtitle') },
+        ],
+    };
+}
+
 export function renderCompletionEstimatePreview(params: {
     app: App;
     plugin: RadialTimelinePlugin;
     containerEl: HTMLElement;
-    frameClass?: string;
+    scope: Component;
     forceExpanded?: boolean;
-}): () => void {
-    const { app, plugin, containerEl, frameClass } = params;
+}): void {
+    const { app, plugin, containerEl, scope } = params;
+    const panel = containerEl.createDiv({ cls: 'ert-stage-progress', attr: { 'data-preview': 'completion' } });
+    let disposed = false;
+    scope.register(() => { disposed = true; });
+    const formatDate = (date: Date) => new Intl.DateTimeFormat(getFormattingLocale(), {
+        year: 'numeric', month: 'short', day: 'numeric'
+    }).format(date);
 
-    // --- Completion Estimate Preview ---
-    const previewClasses = ['ert-previewFrame', 'ert-stack'];
-    if (frameClass) previewClasses.push(frameClass);
-    const previewContainer = containerEl.createDiv({
-        cls: previewClasses,
-        attr: { 'data-preview': 'completion' }
-    });
-    let isExpanded = params.forceExpanded ? true : plugin.settings.coreCompletionPreviewExpanded !== false;
-
-    // Quotes for different states
-    const startingQuotes: Quote[] = [
-        { text: t('ui.progressSection.quoteStart1'), author: "Mark Twain" },
-        { text: t('ui.progressSection.quoteStart2'), author: "Louis L'Amour" },
-        { text: t('ui.progressSection.quoteStart3'), author: "Octavia E. Butler" },
-        { text: t('ui.progressSection.quoteStart4'), author: "Terry Pratchett" },
-        { text: t('ui.progressSection.quoteStart5'), author: "Lewis Carroll" },
-    ];
-
-    const perseveranceQuotes: Quote[] = [
-        { text: t('ui.progressSection.quotePersevere1'), author: "Jodi Picoult" },
-        { text: t('ui.progressSection.quotePersevere2'), author: "W. Somerset Maugham" },
-        { text: t('ui.progressSection.quotePersevere3'), author: "Ernest Hemingway" },
-        { text: t('ui.progressSection.quotePersevere4'), author: "Thomas Mann" },
-        { text: t('ui.progressSection.quotePersevere5'), author: "Anne Lamott" },
-        { text: t('ui.progressSection.quotePersevere6'), author: "James Thurber" },
-        { text: t('ui.progressSection.quotePersevere7'), author: "George Orwell" },
-    ];
-
-    function getRandomQuote(quotes: Quote[]): Quote {
-        return quotes[Math.floor(Math.random() * quotes.length)];
+    function summary(title: string, note?: string, icon?: string, details?: HTMLDetailsElement): void {
+        const row = details
+            ? details.createEl('summary', { cls: 'ert-stage-progress__row' })
+            : panel.createDiv({ cls: 'ert-stage-progress__row' });
+        if (icon) setIcon(row.createSpan({ attr: { 'aria-hidden': 'true' } }), icon);
+        row.createSpan({ cls: 'ert-stage-progress__title', text: title });
+        if (note) row.createSpan({ cls: 'ert-stage-progress__note', text: note });
+        if (details) setIcon(row.createSpan({ cls: 'ert-stage-progress__arrow', attr: { 'aria-hidden': 'true' } }), 'chevron-right');
     }
 
-    const saveExpandedState = (next: boolean) => {
-        // Saved only when it changes. The finished-book card asks for this on
-        // every draw, and each save rewrites data.json, which can make Obsidian
-        // draw the open Settings page again: a save on every draw never stops.
-        if (plugin.settings.coreCompletionPreviewExpanded === next) return;
-        plugin.settings.coreCompletionPreviewExpanded = next;
-        void plugin.saveSettings();
-    };
-
-    const renderSummaryRow = (summary: {
-        title: string;
-        subtitle?: string;
-        quote?: Quote;
-    }, options?: { hideToggle?: boolean }) => {
-        const summaryRow = previewContainer.createDiv({ cls: 'ert-completion-summary-row' });
-        const summaryBody = summaryRow.createDiv({ cls: 'ert-completion-summary' });
-        if (summary.quote) {
-            renderQuoteBlock(
-                summaryBody,
-                summary.quote,
-                'ert-completion-summary-text',
-                'ert-completion-summary-author'
-            );
-        } else {
-            summaryBody.createDiv({ cls: 'ert-completion-summary-text', text: summary.title });
-            if (summary.subtitle) {
-                summaryBody.createDiv({ cls: 'ert-completion-summary-author', text: summary.subtitle });
-            }
-        }
-
-        if (options?.hideToggle) {
+    function milestone(type?: string): void {
+        const stage = type === 'book-complete' || type === 'stage-press-complete' ? 'press'
+            : type === 'stage-house-complete' ? 'house'
+            : type === 'stage-author-complete' ? 'author'
+            : type === 'stage-zero-complete' ? 'zero' : null;
+        if (!stage) {
+            summary(t('ui.progressSection.completeScenesHint'));
             return;
         }
-
-        const toggleButton = withAccessibleLabel(summaryRow.createEl('button', {
-            cls: 'ert-iconBtn ert-completion-summary-toggle',
-            attr: { type: 'button', 'aria-expanded': String(isExpanded) }
-        }), isExpanded ? t('ui.progressSection.collapsePreview') : t('ui.progressSection.expandPreview'));
-        setIcon(toggleButton, isExpanded ? 'chevron-down' : 'chevron-right');
-        setAccessibleLabel(toggleButton, isExpanded ? t('ui.progressSection.collapsePreview') : t('ui.progressSection.expandPreview'));
-        toggleButton.addEventListener('click', () => {
-            isExpanded = !isExpanded;
-            saveExpandedState(isExpanded);
-            void renderCompletionPreview(true);
-        });
-    };
-
-    const getCachedScenes = () => {
-        if (!Array.isArray(plugin.lastSceneData)) return null;
-        return plugin.lastSceneData.filter(scene => scene.itemType === 'Scene' || !scene.itemType);
-    };
-
-    let pendingPreviewFetch = false;
-    const schedulePreviewFetch = () => {
-        if (pendingPreviewFetch) return;
-        pendingPreviewFetch = true;
-        const run = () => {
-            pendingPreviewFetch = false;
-            void renderCompletionPreview(true);
+        const titles = {
+            press: t('ui.progressSection.bookCompleteHeading'),
+            house: t('ui.progressSection.houseCompleteTitle'),
+            author: t('ui.progressSection.authorCompleteTitle'),
+            zero: t('ui.progressSection.zeroCompleteTitle'),
         };
-        window.requestIdleCallback(run);
-    };
+        const details = panel.createEl('details');
+        summary(titles[stage], undefined, 'circle-check', details);
+        const messages = milestoneMessages()[stage];
+        const message = messages[Math.floor(Math.random() * messages.length)];
+        details.createDiv({ cls: 'ert-stage-progress__detail', text: message.title + ' ' + message.subtitle });
+    }
 
-    async function renderCompletionPreview(allowFetch: boolean): Promise<void> {
-        previewContainer.empty();
-        previewContainer.removeClass('ert-completion-preview-empty', 'ert-completion-preview-collapsed');
+    function renderEstimate(estimate: CompletionEstimate): void {
+        const { stage, total, remaining, date, rate, lastProgressDate, windowDays } = estimate;
+        const title = t('ui.progressSection.stageCount', { stage, completed: total - remaining, total });
+        const last = lastProgressDate && lastProgressDate.getTime() <= Date.now()
+            ? t('ui.progressSection.lastCompletion', { date: formatDate(lastProgressDate) })
+            : undefined;
+        // A single sample can position a timeline tick, but cannot support a forecast.
+        if (!date || estimate.labelText === '?' || rate <= 0 || estimate.staleness === 'stalled') {
+            summary(title, last ?? t('ui.progressSection.paceHint', { days: windowDays }));
+            return;
+        }
+        const details = panel.createEl('details');
+        const expanded = params.forceExpanded || plugin.settings.coreCompletionPreviewExpanded === true;
+        details.open = expanded;
+        let previous = expanded;
+        scope.registerDomEvent(details, 'toggle', () => {
+            if (details.open === previous) return;
+            previous = details.open;
+            plugin.settings.coreCompletionPreviewExpanded = details.open;
+            void plugin.saveSettings();
+        });
+        summary(title, t('ui.progressSection.forecastDate', { date: formatDate(date) }), undefined, details);
+        const pace = t('ui.progressSection.pace', {
+            remaining, rate: rate.toLocaleString(getFormattingLocale(), { maximumFractionDigits: 1 }), days: windowDays,
+        });
+        details.createDiv({ cls: 'ert-stage-progress__detail', text: last ? pace + ' · ' + last : pace });
+        const projection = details.createDiv({ cls: 'ert-completion-projection' });
+        projection.createDiv({ cls: 'ert-completion-projection-heading', text: t('settings.progress.completionEstimate.projectionHeading') });
+        renderMonthlyProjection(projection.createDiv({ cls: 'ert-completion-projection-grid' }), estimate);
+    }
 
+    async function load(): Promise<void> {
+        summary(t('ui.progressSection.loadingEstimates'));
         try {
-            const cachedScenes = getCachedScenes();
-            const scenes = cachedScenes ?? (allowFetch ? await getAllScenes(app, plugin) : null);
-            if (!cachedScenes && Array.isArray(scenes)) {
-                plugin.lastSceneData = scenes;
-            }
-            if (!scenes) {
-                const loadingMessage = t('ui.progressSection.loadingEstimates');
-                renderSummaryRow({
-                    title: t('ui.progressSection.completionEstimateTitle'),
-                    subtitle: loadingMessage
-                });
-                if (!isExpanded) {
-                    previewContainer.addClass('ert-completion-preview-collapsed');
-                    schedulePreviewFetch();
-                    return;
-                }
-                previewContainer.addClass('ert-completion-preview-empty');
-                const heading = previewContainer.createDiv({ cls: 'ert-planetary-preview-heading' });
-                heading.setText(t('ui.progressSection.completionEstimateTitle'));
-                const body = previewContainer.createDiv({ cls: 'ert-planetary-preview-body ert-completion-preview-body' });
-                body.createDiv({ cls: 'ert-completion-no-data', text: loadingMessage });
-                schedulePreviewFetch();
+            // Timeline data can belong to a saga or the previous book. Read the
+            // active folder and discard requests from a replaced settings section.
+            const scenes = await getAllScenes(app, plugin);
+            if (disposed) return;
+            panel.empty();
+            if (!scenes.length) {
+                summary(t('ui.progressSection.createScenesHint'));
                 return;
             }
-            if (scenes.length === 0) {
-                const quote = getRandomQuote(startingQuotes);
-                renderSummaryRow({
-                    title: quote.text,
-                    subtitle: quote.author,
-                    quote
-                });
-                if (!isExpanded) {
-                    previewContainer.addClass('ert-completion-preview-collapsed', 'ert-completion-preview-empty');
-                    return;
-                }
-                previewContainer.addClass('ert-completion-preview-empty');
-                const heading = previewContainer.createDiv({ cls: 'ert-planetary-preview-heading' });
-                heading.setText(t('ui.progressSection.completionEstimateTitle'));
-                const body = previewContainer.createDiv({ cls: 'ert-planetary-preview-body ert-completion-preview-body' });
-                body.createDiv({ cls: 'ert-completion-empty-hint', text: t('ui.progressSection.createScenesHint') });
-                return;
-            }
-
-            // Calculate completion estimate using the plugin's service
-            const estimate: CompletionEstimate | null = plugin.calculateCompletionEstimate(scenes);
-
-            if (!estimate) {
-                previewContainer.removeClass('ert-completion-preview-warn', 'ert-completion-preview-late', 'ert-completion-preview-stalled');
-
-                // Use shared MilestonesService - single source of truth
-                // This ensures the hero cards match the timeline indicator exactly
-                // Note: This is the MILESTONES system, separate from TimelineMetricsService (estimation/tick tracking)
-                const milestone = plugin.milestonesService.detectMilestone(scenes);
-
-                if (!milestone || !milestone.type.includes('complete')) {
-                    renderSummaryRow({
-                        title: t('ui.progressSection.completionEstimateTitle'),
-                        subtitle: t('ui.progressSection.completeScenesHint')
-                    });
-                    if (!isExpanded) {
-                        previewContainer.addClass('ert-completion-preview-collapsed');
-                        return;
-                    }
-                    // Not actually complete - show a simple "no estimate available" message
-                    const heading = previewContainer.createDiv({ cls: 'ert-planetary-preview-heading' });
-                    heading.setText(t('ui.progressSection.completionEstimateTitle'));
-                    const body = previewContainer.createDiv({ cls: 'ert-planetary-preview-body ert-completion-preview-body' });
-                    body.createDiv({ cls: 'ert-completion-no-data', text: t('ui.progressSection.completeScenesHint') });
-                    return;
-                }
-
-                // Show hero card based on milestone type (single source of truth)
-                if (milestone.type === 'stage-press-complete' || milestone.type === 'book-complete') {
-                    isExpanded = true;
-                    saveExpandedState(true);
-                    // Final gold celebration once Press stage is fully complete.
-                    previewContainer.addClass('ert-completion-preview-book-complete');
-
-                    const bgIcon = previewContainer.createDiv({ cls: 'ert-completion-complete-bg-icon' });
-                    setIcon(bgIcon, 'shell');
-
-                    const heading = previewContainer.createDiv({ cls: 'ert-planetary-preview-heading' });
-                    heading.setText(t('ui.progressSection.bookCompleteHeading'));
-
-                    const pressCelebrations = [
-                        { title: t('ui.progressSection.pressCelebration1Title'), subtitle: t('ui.progressSection.pressCelebration1Subtitle') },
-                        { title: t('ui.progressSection.pressCelebration2Title'), subtitle: t('ui.progressSection.pressCelebration2Subtitle') },
-                        { title: t('ui.progressSection.pressCelebration3Title'), subtitle: t('ui.progressSection.pressCelebration3Subtitle') },
-                        { title: t('ui.progressSection.pressCelebration4Title'), subtitle: t('ui.progressSection.pressCelebration4Subtitle') },
-                        { title: t('ui.progressSection.pressCelebration5Title'), subtitle: t('ui.progressSection.pressCelebration5Subtitle') },
-                        { title: t('ui.progressSection.pressCelebration6Title'), subtitle: t('ui.progressSection.pressCelebration6Subtitle') },
-                        { title: t('ui.progressSection.pressCelebration7Title'), subtitle: t('ui.progressSection.pressCelebration7Subtitle') },
-                        { title: t('ui.progressSection.pressCelebration8Title'), subtitle: t('ui.progressSection.pressCelebration8Subtitle') },
-                    ];
-                    const celebration = pressCelebrations[Math.floor(Math.random() * pressCelebrations.length)];
-
-                    const body = previewContainer.createDiv({ cls: 'ert-planetary-preview-body ert-completion-preview-body' });
-                    const completeContent = body.createDiv({ cls: 'ert-completion-complete' });
-                    completeContent.createDiv({ cls: 'ert-completion-complete-title', text: celebration.title });
-                    completeContent.createDiv({ cls: 'ert-completion-complete-subtitle', text: celebration.subtitle });
-                } else if (milestone.type === 'stage-zero-complete') {
-                    renderSummaryRow({
-                        title: t('ui.progressSection.zeroCompleteTitle'),
-                        subtitle: t('ui.progressSection.zeroCompleteSubtitle')
-                    });
-                    if (!isExpanded) {
-                        previewContainer.addClass('ert-completion-preview-collapsed');
-                        return;
-                    }
-                    // Zero draft complete - first major milestone! Sprout icon
-                    previewContainer.addClass('ert-completion-preview-zero-complete');
-
-                    const bgIcon = previewContainer.createDiv({ cls: 'ert-completion-complete-bg-icon' });
-                    setIcon(bgIcon, 'sprout');
-
-                    const heading = previewContainer.createDiv({ cls: 'ert-planetary-preview-heading' });
-                    heading.setText(t('ui.progressSection.zeroCompleteTitle'));
-
-                    const zeroCelebrations = [
-                        { title: t('ui.progressSection.zeroCelebration1Title'), subtitle: t('ui.progressSection.zeroCelebration1Subtitle') },
-                        { title: t('ui.progressSection.zeroCelebration2Title'), subtitle: t('ui.progressSection.zeroCelebration2Subtitle') },
-                        { title: t('ui.progressSection.zeroCelebration3Title'), subtitle: t('ui.progressSection.zeroCelebration3Subtitle') },
-                        { title: t('ui.progressSection.zeroCelebration4Title'), subtitle: t('ui.progressSection.zeroCelebration4Subtitle') },
-                        { title: t('ui.progressSection.zeroCelebration5Title'), subtitle: t('ui.progressSection.zeroCelebration5Subtitle') },
-                        { title: t('ui.progressSection.zeroCelebration6Title'), subtitle: t('ui.progressSection.zeroCelebration6Subtitle') },
-                        { title: t('ui.progressSection.zeroCelebration7Title'), subtitle: t('ui.progressSection.zeroCelebration7Subtitle') },
-                        { title: t('ui.progressSection.zeroCelebration8Title'), subtitle: t('ui.progressSection.zeroCelebration8Subtitle') },
-                    ];
-                    const celebration = zeroCelebrations[Math.floor(Math.random() * zeroCelebrations.length)];
-
-                    const body = previewContainer.createDiv({ cls: 'ert-planetary-preview-body ert-completion-preview-body' });
-                    const completeContent = body.createDiv({ cls: 'ert-completion-complete' });
-                    completeContent.createDiv({ cls: 'ert-completion-complete-title', text: celebration.title });
-                    completeContent.createDiv({ cls: 'ert-completion-complete-subtitle', text: celebration.subtitle });
-                } else if (milestone.type === 'stage-author-complete') {
-                    renderSummaryRow({
-                        title: t('ui.progressSection.authorCompleteTitle'),
-                        subtitle: t('ui.progressSection.authorCompleteSubtitle')
-                    });
-                    if (!isExpanded) {
-                        previewContainer.addClass('ert-completion-preview-collapsed');
-                        return;
-                    }
-                    // Author stage complete - the sapling grows! Tree-pine icon
-                    previewContainer.addClass('ert-completion-preview-author-complete');
-
-                    const bgIcon = previewContainer.createDiv({ cls: 'ert-completion-complete-bg-icon' });
-                    setIcon(bgIcon, 'tree-pine');
-
-                    const heading = previewContainer.createDiv({ cls: 'ert-planetary-preview-heading' });
-                    heading.setText(t('ui.progressSection.authorCompleteTitle'));
-
-                    const authorCelebrations = [
-                        { title: t('ui.progressSection.authorCelebration1Title'), subtitle: t('ui.progressSection.authorCelebration1Subtitle') },
-                        { title: t('ui.progressSection.authorCelebration2Title'), subtitle: t('ui.progressSection.authorCelebration2Subtitle') },
-                        { title: t('ui.progressSection.authorCelebration3Title'), subtitle: t('ui.progressSection.authorCelebration3Subtitle') },
-                        { title: t('ui.progressSection.authorCelebration4Title'), subtitle: t('ui.progressSection.authorCelebration4Subtitle') },
-                        { title: t('ui.progressSection.authorCelebration5Title'), subtitle: t('ui.progressSection.authorCelebration5Subtitle') },
-                        { title: t('ui.progressSection.authorCelebration6Title'), subtitle: t('ui.progressSection.authorCelebration6Subtitle') },
-                        { title: t('ui.progressSection.authorCelebration7Title'), subtitle: t('ui.progressSection.authorCelebration7Subtitle') },
-                        { title: t('ui.progressSection.authorCelebration8Title'), subtitle: t('ui.progressSection.authorCelebration8Subtitle') },
-                    ];
-                    const celebration = authorCelebrations[Math.floor(Math.random() * authorCelebrations.length)];
-
-                    const body = previewContainer.createDiv({ cls: 'ert-planetary-preview-body ert-completion-preview-body' });
-                    const completeContent = body.createDiv({ cls: 'ert-completion-complete' });
-                    completeContent.createDiv({ cls: 'ert-completion-complete-title', text: celebration.title });
-                    completeContent.createDiv({ cls: 'ert-completion-complete-subtitle', text: celebration.subtitle });
-                } else if (milestone.type === 'stage-house-complete') {
-                    renderSummaryRow({
-                        title: t('ui.progressSection.houseCompleteTitle'),
-                        subtitle: t('ui.progressSection.houseCompleteSubtitle')
-                    });
-                    if (!isExpanded) {
-                        previewContainer.addClass('ert-completion-preview-collapsed');
-                        return;
-                    }
-                    // House stage complete - the forest grows! Trees icon
-                    previewContainer.addClass('ert-completion-preview-house-complete');
-
-                    const bgIcon = previewContainer.createDiv({ cls: 'ert-completion-complete-bg-icon' });
-                    setIcon(bgIcon, 'trees');
-
-                    const heading = previewContainer.createDiv({ cls: 'ert-planetary-preview-heading' });
-                    heading.setText(t('ui.progressSection.houseCompleteTitle'));
-
-                    const houseCelebrations = [
-                        { title: t('ui.progressSection.houseCelebration1Title'), subtitle: t('ui.progressSection.houseCelebration1Subtitle') },
-                        { title: t('ui.progressSection.houseCelebration2Title'), subtitle: t('ui.progressSection.houseCelebration2Subtitle') },
-                        { title: t('ui.progressSection.houseCelebration3Title'), subtitle: t('ui.progressSection.houseCelebration3Subtitle') },
-                        { title: t('ui.progressSection.houseCelebration4Title'), subtitle: t('ui.progressSection.houseCelebration4Subtitle') },
-                        { title: t('ui.progressSection.houseCelebration5Title'), subtitle: t('ui.progressSection.houseCelebration5Subtitle') },
-                        { title: t('ui.progressSection.houseCelebration6Title'), subtitle: t('ui.progressSection.houseCelebration6Subtitle') },
-                        { title: t('ui.progressSection.houseCelebration7Title'), subtitle: t('ui.progressSection.houseCelebration7Subtitle') },
-                        { title: t('ui.progressSection.houseCelebration8Title'), subtitle: t('ui.progressSection.houseCelebration8Subtitle') },
-                    ];
-                    const celebration = houseCelebrations[Math.floor(Math.random() * houseCelebrations.length)];
-
-                    const body = previewContainer.createDiv({ cls: 'ert-planetary-preview-body ert-completion-preview-body' });
-                    const completeContent = body.createDiv({ cls: 'ert-completion-complete' });
-                    completeContent.createDiv({ cls: 'ert-completion-complete-title', text: celebration.title });
-                    completeContent.createDiv({ cls: 'ert-completion-complete-subtitle', text: celebration.subtitle });
-                }
-                return;
-            }
-
-            // Apply stage color and staleness styling
-            previewContainer.removeClass(
-                'ert-completion-preview-warn', 'ert-completion-preview-late', 'ert-completion-preview-stalled', 'ert-completion-preview-fresh',
-                'ert-completion-stage-Zero', 'ert-completion-stage-Author', 'ert-completion-stage-House', 'ert-completion-stage-Press'
-            );
-            previewContainer.addClass(`ert-completion-stage-${estimate.stage}`);
-            if (estimate.staleness !== 'fresh') {
-                previewContainer.addClass(`ert-completion-preview-${estimate.staleness}`);
-            }
-
-            const summaryQuote = estimate.staleness !== 'fresh' ? getRandomQuote(perseveranceQuotes) : undefined;
-            renderSummaryRow(
-                summaryQuote
-                    ? {
-                        title: summaryQuote.text,
-                        subtitle: summaryQuote.author,
-                        quote: summaryQuote
-                    }
-                    : {
-                        title: t('settings.progress.completionEstimate.heading', { stage: estimate.stage }),
-                        subtitle: t('ui.progressSection.scenesCompleteSubtitle', { completed: estimate.total - estimate.remaining, total: estimate.total })
-                    }
-            );
-            if (!isExpanded) {
-                previewContainer.addClass('ert-completion-preview-collapsed');
-                return;
-            }
-
-            const heading = previewContainer.createDiv({ cls: 'ert-planetary-preview-heading' });
-            heading.setText(t('settings.progress.completionEstimate.heading', { stage: estimate.stage }));
-
-            const body = previewContainer.createDiv({ cls: 'ert-planetary-preview-body ert-completion-preview-body' });
-
-            // Key metrics row
-            const metricsRow = body.createDiv({ cls: 'ert-completion-metrics-row' });
-
-            // Completed / Total
-            const completedMetric = metricsRow.createDiv({ cls: 'ert-completion-metric' });
-            completedMetric.createDiv({ cls: 'ert-completion-metric-value', text: t('settings.progress.completionEstimate.completedFraction', { completed: estimate.total - estimate.remaining, total: estimate.total }) });
-            completedMetric.createDiv({ cls: 'ert-completion-metric-label', text: t('settings.progress.completionEstimate.scenesComplete') });
-
-            // Remaining
-            const remainingMetric = metricsRow.createDiv({ cls: 'ert-completion-metric' });
-            remainingMetric.createDiv({ cls: 'ert-completion-metric-value', text: String(estimate.remaining) });
-            remainingMetric.createDiv({ cls: 'ert-completion-metric-label', text: t('settings.progress.completionEstimate.remaining') });
-
-            // Rate
-            const rateMetric = metricsRow.createDiv({ cls: 'ert-completion-metric' });
-            const rateValue = estimate.rate > 0 ? estimate.rate.toFixed(1) : '—';
-            rateMetric.createDiv({ cls: 'ert-completion-metric-value', text: rateValue });
-            rateMetric.createDiv({ cls: 'ert-completion-metric-label', text: t('settings.progress.completionEstimate.perWeek') });
-
-            // Staleness indicator
-            if (estimate.staleness !== 'fresh') {
-                const stalenessRow = body.createDiv({ cls: 'ert-completion-staleness-row' });
-                const stalenessText = getStalenessMessage(estimate);
-                stalenessRow.createSpan({ cls: 'ert-completion-staleness-icon', text: getStalenessIcon(estimate.staleness) });
-                stalenessRow.createSpan({ cls: 'ert-completion-staleness-text', text: stalenessText });
-            }
-
-            // Estimated completion date
-            const dateRow = body.createDiv({ cls: 'ert-completion-date-row' });
-            if (estimate.date && estimate.labelText !== '?') {
-                const dateFormatter = new Intl.DateTimeFormat(getFormattingLocale(), {
-                    weekday: 'long',
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric'
-                });
-                dateRow.createDiv({ cls: 'ert-completion-date-label', text: t('settings.progress.completionEstimate.estimatedCompletion') });
-                dateRow.createDiv({ cls: 'ert-completion-date-value', text: dateFormatter.format(estimate.date) });
-
-                // Days until completion
-                const today = new Date();
-                today.setHours(0, 0, 0, 0);
-                const daysUntil = Math.ceil((estimate.date.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
-                if (daysUntil > 0) {
-                    dateRow.createDiv({ cls: 'ert-completion-days-until', text: t('settings.progress.completionEstimate.daysFromNow', { days: daysUntil }) });
-                }
-            } else {
-                dateRow.createDiv({ cls: 'ert-completion-date-label', text: t('settings.progress.completionEstimate.estimatedCompletion') });
-                dateRow.createDiv({ cls: 'ert-completion-date-value ert-completion-date-unknown', text: '?' });
-                dateRow.createDiv({ cls: 'ert-completion-days-until', text: t('settings.progress.completionEstimate.insufficientData') });
-            }
-
-            // Monthly projection breakdown
-            if (estimate.date && estimate.rate > 0) {
-                const projectionSection = body.createDiv({ cls: 'ert-completion-projection' });
-                const projectionHeading = estimate.labelText === '?'
-                    ? t('settings.progress.completionEstimate.projectionHeadingLastPace')
-                    : t('settings.progress.completionEstimate.projectionHeading');
-                projectionSection.createDiv({ cls: 'ert-completion-projection-heading', text: projectionHeading });
-
-                const projectionGrid = projectionSection.createDiv({ cls: 'ert-completion-projection-grid' });
-                renderMonthlyProjection(projectionGrid, estimate);
-            }
-
-            // Last progress info
-            if (estimate.lastProgressDate) {
-                const lastProgressRow = body.createDiv({ cls: 'ert-completion-last-progress' });
-                const daysSince = Math.floor((Date.now() - estimate.lastProgressDate.getTime()) / (24 * 60 * 60 * 1000));
-                const dateFormatter = new Intl.DateTimeFormat(getFormattingLocale(), { month: 'short', day: 'numeric' });
-                lastProgressRow.setText(t('settings.progress.completionEstimate.lastProgress', { date: dateFormatter.format(estimate.lastProgressDate), days: daysSince, window: estimate.windowDays }));
-            }
-
-        } catch (e) {
-            previewContainer.empty();
-            const heading = previewContainer.createDiv({ cls: 'ert-planetary-preview-heading' });
-            heading.setText(t('ui.progressSection.completionEstimateTitle'));
-            const body = previewContainer.createDiv({ cls: 'ert-planetary-preview-body ert-completion-preview-body' });
-            body.createDiv({ cls: 'ert-completion-error', text: t('ui.progressSection.estimateError') });
-            console.error('Completion estimate preview error:', e);
+            const estimate = plugin.calculateCompletionEstimate(scenes);
+            if (estimate) renderEstimate(estimate);
+            else milestone(plugin.milestonesService.detectMilestone(scenes)?.type);
+        } catch (error) {
+            if (disposed) return;
+            panel.empty();
+            summary(t('ui.progressSection.estimateError'), undefined, 'triangle-alert');
+            console.error('Completion estimate preview error', error);
         }
     }
-
-    function getStalenessIcon(staleness: CompletionEstimate['staleness']): string {
-        switch (staleness) {
-            case 'warn': return '⚠️';
-            case 'late': return '🔴';
-            case 'stalled': return '❌';
-            default: return '✓';
-        }
-    }
-
-    function getStalenessMessage(estimate: CompletionEstimate): string {
-        if (!estimate.lastProgressDate) return t('ui.progressSection.noRecentProgress');
-        const daysSince = Math.floor((Date.now() - estimate.lastProgressDate.getTime()) / (24 * 60 * 60 * 1000));
-        switch (estimate.staleness) {
-            case 'warn': return t('ui.progressSection.progressSlowing', { days: daysSince });
-            case 'late': return t('ui.progressSection.fallingBehind', { days: daysSince });
-            case 'stalled': return t('ui.progressSection.stalled', { days: daysSince });
-            default: return '';
-        }
-    }
+    void load();
 
     function renderMonthlyProjection(container: HTMLElement, estimate: CompletionEstimate): void {
         if (!estimate.date || estimate.rate <= 0) return;
@@ -619,7 +301,10 @@ export function renderCompletionEstimatePreview(params: {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
         const targetDate = estimate.date;
-        const scenesPerDay = estimate.rate / 7;
+        // Use the forecast date itself. Rounding a weekly pace independently
+        // each month can finish the table early or leave it short of 100%.
+        const calendarDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+        const duration = calendarDay(targetDate) - calendarDay(today);
 
         // Get the active book's stage target dates for markers
         const stageTargetDates = getActiveStageTargetDates(plugin.settings);
@@ -628,8 +313,6 @@ export function renderCompletionEstimatePreview(params: {
         let cumulative = estimate.total - estimate.remaining;
         interface MonthData {
             month: string;
-            monthStart: Date;
-            monthEnd: Date;
             added: number;
             cumulative: number;
             isLast: boolean;
@@ -645,17 +328,9 @@ export function renderCompletionEstimatePreview(params: {
             const monthStart = new Date(current);
             const monthEnd = new Date(current.getFullYear(), current.getMonth() + 1, 0);
 
-            // Calculate days in this month that fall within our projection
-            const projectionStart = i === 0 ? today : monthStart;
-            const projectionEnd = monthEnd > targetDate ? targetDate : monthEnd;
-
-            if (projectionStart > projectionEnd) {
-                current = new Date(current.getFullYear(), current.getMonth() + 1, 1);
-                continue;
-            }
-
-            const daysInPeriod = Math.max(0, Math.ceil((projectionEnd.getTime() - projectionStart.getTime()) / (24 * 60 * 60 * 1000)) + 1);
-            const scenesThisMonth = Math.min(remaining, Math.round(daysInPeriod * scenesPerDay));
+            const elapsed = calendarDay(monthEnd) - calendarDay(today);
+            const scenesThisMonth = elapsed >= duration ? remaining
+                : Math.floor(estimate.remaining * elapsed / duration) - (estimate.remaining - remaining);
 
             if (scenesThisMonth > 0 || i === 0) {
                 remaining -= scenesThisMonth;
@@ -679,8 +354,6 @@ export function renderCompletionEstimatePreview(params: {
                 const shortYear = String(monthStart.getFullYear()).slice(-2);
                 months.push({
                     month: `${monthFormatter.format(monthStart)} '${shortYear}`,
-                    monthStart,
-                    monthEnd,
                     added: scenesThisMonth,
                     cumulative: Math.min(cumulative, estimate.total),
                     isLast: remaining <= 0 || monthEnd >= targetDate,
@@ -703,14 +376,11 @@ export function renderCompletionEstimatePreview(params: {
 
         const dateFormatter = new Intl.DateTimeFormat(getFormattingLocale(), { month: 'short', day: 'numeric' });
 
-        for (let idx = 0; idx < months.length; idx++) {
-            const m = months[idx];
-            const isFuture = idx > 0; // First month is current, rest are future projections
+        for (const m of months) {
             const hasTargets = m.stageTargets.length > 0;
             const rowClasses = [
                 'ert-completion-projection-row',
                 m.isLast ? 'ert-completion-projection-final' : '',
-                isFuture && estimate.staleness !== 'fresh' ? `ert-completion-projection-${estimate.staleness}` : '',
                 hasTargets ? 'ert-completion-projection-has-target' : ''
             ].filter(Boolean).join(' ');
 
@@ -740,27 +410,19 @@ export function renderCompletionEstimatePreview(params: {
             row.createSpan({ cls: 'ert-completion-projection-added', text: `+${m.added}` });
             row.createSpan({ cls: 'ert-completion-projection-cumulative', text: String(m.cumulative) });
 
-            const percent = Math.round((m.cumulative / estimate.total) * 100);
+            const percent = m.cumulative === estimate.total ? 100 : Math.floor(m.cumulative / estimate.total * 100);
             const progressContainer = row.createSpan({ cls: 'ert-completion-projection-progress' });
-            const barClasses = [
-                'ert-completion-projection-bar',
-                isFuture && estimate.staleness !== 'fresh' ? `ert-completion-bar-${estimate.staleness}` : ''
-            ].filter(Boolean).join(' ');
-            const progressBar = progressContainer.createDiv({ cls: barClasses });
+            const track = progressContainer.createSpan({ cls: 'ert-completion-projection-track' });
+            const progressBar = track.createSpan({ cls: 'ert-completion-projection-bar' });
             progressBar.setCssStyles({ width: `${percent}%` });
             progressContainer.createSpan({ cls: 'ert-completion-projection-percent', text: `${percent}%` });
         }
     }
 
-    // Initial render
-    void renderCompletionPreview(false);
-
-    return () => {
-        void renderCompletionPreview(true);
-    };
 }
 
 export function renderProgressSection(params: {
+    forceExpanded?: boolean;
     /** Owns this render's listeners; the settings tab re-renders the section when the active book changes. */
     scope: Component;
     plugin: RadialTimelinePlugin;
@@ -775,6 +437,7 @@ export function renderProgressSection(params: {
     addHeadingIcon(progressHeading, 'activity');
     addWikiLink(progressHeading, 'Settings-Core#progress-and-status');
     applyErtHeaderLayout(progressHeading);
+    renderCompletionEstimatePreview({ app: plugin.app, plugin, containerEl, scope, forceExpanded: params.forceExpanded });
 
     const stackEl = containerEl.createDiv({ cls: ERT_CLASSES.STACK });
 

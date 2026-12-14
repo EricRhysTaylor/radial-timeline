@@ -30,10 +30,6 @@
   align-items: center;
 }
 
-.ert-ui.ert-scope--settings .ert-scene-properties-row--advanced {
-  margin-left: calc(var(--ert-gap-md) + var(--ert-gap-xs));
-}
-
 .ert-ui.ert-scope--settings .ert-scene-properties-subordinate {
   margin-left: calc(var(--ert-gap-md) + var(--ert-gap-xs));
   border-left: 2px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
@@ -207,6 +203,7 @@
 }
 
 .ert-ui.ert-scope--settings .ert-template-entries {
+  container: ert-fields / inline-size;
   display: flex;
   flex-direction: column;
   gap: calc(var(--ert-gap-sm) + (var(--ert-gap-xs) / 2));
@@ -214,10 +211,15 @@
   --ert-iconBtn-radius: var(--ert-control-radius);
 }
 
-.ert-ui.ert-scope--settings .ert-template-indent {
-  --ert-template-indent-accent: var(--ert-accent);
-  padding-left: calc(var(--ert-gap-md) + var(--ert-gap-xs) + (var(--ert-gap-xs) / 2));
-  border-left: calc(var(--ert-gap-xs) / 2) solid var(--ert-template-indent-accent);
+/* Base and custom fields are peer zones in the same editor. */
+.ert-ui.ert-scope--settings .ert-template-base-summary + .ert-template-entries {
+  padding-top: var(--ert-pad-cozy);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui.ert-scope--settings .ert-template-section-label {
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
 }
 
 .ert-ui.ert-scope--settings .ert-template-hint-row {
@@ -249,8 +251,8 @@
 }
 
 .ert-ui.ert-scope--settings .ert-custom-beat-wrapper {
-  padding-left: calc(var(--ert-gap-md) + var(--ert-gap-xs) + (var(--ert-gap-xs) / 2));
-  border-left: calc(var(--ert-gap-xs) / 2) solid var(--interactive-accent);
+  padding-top: var(--ert-pad-cozy);
+  border-top: 1px solid var(--background-modifier-border);
   margin-bottom: calc(var(--ert-gap-md) + var(--ert-gap-xs) + (var(--ert-gap-xs) / 2));
 }
 
@@ -477,6 +479,50 @@
 /* Beat YAML add row — no drag handle or spacer, so 5 columns instead of 7 */
 .ert-ui.ert-scope--settings .ert-yaml-row--add-beat {
   grid-template-columns: auto auto 1fr 1fr auto;
+}
+
+/* Long icon names need space. In a narrow editor the key and default
+   value share their own line, in the same order as the wide row. */
+.ert-ui.ert-scope--settings .ert-template-entries .ert-hover-icon-wrapper > input.ert-icon-input {
+  width: 16em;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.ert-ui.ert-scope--settings .ert-template-entries .ert-yaml-row--hover-meta {
+  grid-template-columns: auto 0 auto auto minmax(0, 0.75fr) minmax(0, 1.25fr) auto;
+  gap: var(--ert-gap-sm);
+}
+
+.ert-ui.ert-scope--settings .ert-template-entries .ert-yaml-row > input {
+  text-overflow: ellipsis;
+}
+
+@container ert-fields (max-width: 640px) {
+  .ert-ui.ert-scope--settings .ert-template-entries .ert-yaml-row:is(.ert-yaml-row--hover-meta, .ert-yaml-row--add-beat) {
+    grid-template-columns: 20px minmax(0, calc(42% - 28px)) minmax(0, 1fr) auto auto;
+    gap: var(--ert-gap-sm);
+  }
+
+  .ert-ui.ert-scope--settings .ert-template-entries .ert-grid-spacer {
+    display: none;
+  }
+
+  .ert-ui.ert-scope--settings .ert-template-entries .ert-hover-icon-wrapper {
+    grid-column: 2 / 4;
+  }
+
+  .ert-ui.ert-scope--settings .ert-template-entries .ert-yaml-row .ert-icon-input {
+    flex: 1;
+  }
+
+  .ert-ui.ert-scope--settings .ert-template-entries .ert-yaml-row > input:first-of-type {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+
+  .ert-ui.ert-scope--settings .ert-template-entries .ert-yaml-row > input:nth-of-type(2) {
+    grid-area: 2 / 3 / 3 / -1;
+  }
 }
 
 /* Migration-needed row highlight */

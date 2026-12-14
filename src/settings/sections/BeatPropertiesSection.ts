@@ -2149,7 +2149,7 @@ export function renderBeatPropertiesSection(params: {
             });
 
             // Editable advanced entries
-            const listEl = beatYamlContainer.createDiv({ cls: ['ert-template-entries', 'ert-template-indent'] });
+            const listEl = beatYamlContainer.createDiv({ cls: 'ert-template-entries' });
 
             if (data.length > 0) {
                 listEl.createDiv({ cls: 'ert-template-section-label', text: t('settings.beats.beatFields.customFieldsHeading') });
@@ -3214,7 +3214,7 @@ export function renderBeatPropertiesSection(params: {
             });
 
             // Editable advanced entries
-            const listEl = backdropYamlContainer.createDiv({ cls: ['ert-template-entries', 'ert-template-indent'] });
+            const listEl = backdropYamlContainer.createDiv({ cls: 'ert-template-entries' });
 
             if (data.length > 0) {
                 listEl.createDiv({ cls: 'ert-template-section-label', text: t('settings.beats.beatFields.customFieldsHeading') });

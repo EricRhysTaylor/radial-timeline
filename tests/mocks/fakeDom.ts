@@ -46,6 +46,7 @@ export class FakeElement {
     button: FakeButton | null = null;
     setting: FakeSetting | null = null;
     style: Record<string, string> = {};
+    setCssStyles(styles: Record<string, string>): void { Object.assign(this.style, styles); }
     attributes: Record<string, string> = {};
     id = '';
     /** An `input`'s type, and a checkbox's state. */

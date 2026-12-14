@@ -67,7 +67,7 @@ export function renderScenePropertiesSection(params: {
     const advancedSetting = new Settings(sectionStack)
         .setName(t('ui.scenePropertiesSection.advancedName'))
         .setDesc(t('ui.scenePropertiesSection.advancedDesc'));
-    advancedSetting.settingEl.addClass('ert-scene-properties-row', 'ert-scene-properties-row--advanced');
+    advancedSetting.settingEl.addClass('ert-scene-properties-row');
     const advancedStatusEl = advancedSetting.nameEl.createSpan({ cls: 'ert-scene-properties-status' });
     advancedSetting.nameEl.prepend(advancedStatusEl);
     const advancedStateEl = advancedSetting.controlEl.createSpan({ cls: 'ert-scene-properties-state' });
@@ -96,7 +96,7 @@ export function renderScenePropertiesSection(params: {
         cls: ERT_CLASSES.ICON_BTN,
         attr: { type: 'button' }
     }), t('ui.scenePropertiesSection.showEditor'));
-    const advancedPanel = sectionStack.createDiv({ cls: ['ert-panel', 'ert-advanced-template-card', 'ert-scene-properties-panel', 'ert-scene-properties-subordinate'] });
+    const advancedPanel = sectionStack.createDiv({ cls: ['ert-panel', 'ert-advanced-template-card', 'ert-scene-properties-panel'] });
     const hoverPreviewContainer = sectionStack.createDiv({
         cls: ['ert-previewFrame', 'ert-previewFrame--center', 'ert-previewFrame--flush', 'ert-scene-properties-subordinate'],
         attr: { 'data-preview': 'metadata' }
@@ -264,7 +264,7 @@ export function renderScenePropertiesSection(params: {
             advancedPanel.toggleClass('ert-settings-hidden', !expanded);
             if (!expanded) return;
 
-            const listEl = advancedPanel.createDiv({ cls: ['ert-template-entries', 'ert-template-indent'] });
+            const listEl = advancedPanel.createDiv({ cls: 'ert-template-entries' });
 
             // Chapter is a Core property. This row only chooses whether hover reveals it.
             const renderChapterRow = () => {

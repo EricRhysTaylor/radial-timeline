@@ -178,7 +178,9 @@ function createRangeCard(plugin: RadialTimelinePlugin, container: HTMLElement, s
     const metrics = card.createDiv({ cls: 'ert-goals-stat-grid' });
     createMetric(metrics, 'timer', t('ui.goalsSessionsSection.metricLogged'), formatMinutes(stats.minutesLogged), 'time');
     createMetric(metrics, 'list-checks', t('ui.goalsSessionsSection.metricSessions'), String(stats.sessionsCompleted), 'sessions');
-    createMetric(metrics, status === 'met' ? 'check-circle-2' : 'alert-triangle', t('ui.goalsSessionsSection.metricGoal'), goalValue, status === 'missed' ? 'warning' : 'goal', targetDays ? t('ui.goalsSessionsSection.unitDays') : undefined);
+    if (targetDays) {
+        createMetric(metrics, status === 'met' ? 'check-circle-2' : 'alert-triangle', t('ui.goalsSessionsSection.metricGoal'), goalValue, status === 'missed' ? 'warning' : 'goal', t('ui.goalsSessionsSection.unitDays'));
+    }
     createMetric(metrics, 'pencil', t('ui.goalsSessionsSection.metricWritten'), String(stats.wordsDrafted), 'draft', t('ui.goalsSessionsSection.unitWords'));
     createMetric(metrics, 'book-open-text', t('ui.goalsSessionsSection.metricDraft'), String(stats.freshScenesCompleted), 'fresh', t('ui.goalsSessionsSection.unitScenes'));
     createMetric(metrics, 'refresh-cw', t('ui.goalsSessionsSection.metricRevisions'), String(stats.revisionScenesCompleted), 'revision', t('ui.goalsSessionsSection.unitScenes'));
@@ -194,7 +196,7 @@ function createRangeCard(plugin: RadialTimelinePlugin, container: HTMLElement, s
         item.createSpan({ cls: 'ert-goals-stage-pill__value', text: String(count) });
     });
 
-    renderSessionLogPreview(plugin, card, stats);
+    if (stats.sessionsCompleted > 0) renderSessionLogPreview(plugin, card, stats);
 }
 
 /**
@@ -245,11 +247,28 @@ function renderSessionLogPreview(plugin: RadialTimelinePlugin, card: HTMLElement
     };
 }
 
+export function hasWritingActivity(stats: WritingRangeStats): boolean {
+    return stats.sessionsCompleted > 0 || stats.minutesLogged > 0 || stats.wordsDrafted > 0
+        || stats.freshScenesCompleted > 0 || stats.revisionScenesCompleted > 0;
+}
+
 function renderStatsBody(plugin: RadialTimelinePlugin, container: HTMLElement, stats: WritingRangeStats[]): void {
     container.empty();
+    const active = stats.filter(hasWritingActivity);
+    if (!active.length) {
+        container.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: t('ui.goalsSessionsSection.emptyStats') });
+        return;
+    }
+    const quiet = stats.filter(stat => !hasWritingActivity(stat));
+    if (quiet.length) {
+        container.createDiv({
+            cls: ERT_CLASSES.FIELD_NOTE,
+            text: t('ui.goalsSessionsSection.quietStats', { ranges: quiet.map(formatRangeLabel).join(' · ') }),
+        });
+    }
     const cards = container.createDiv({ cls: 'ert-goals-stats-grid' });
     const weeklyGoalDays = plugin.getWritingSessionService().getSettings().defaults.weeklyGoalDays ?? 7;
-    stats.forEach(stat => createRangeCard(plugin, cards, stat, weeklyGoalDays));
+    active.forEach(stat => createRangeCard(plugin, cards, stat, weeklyGoalDays));
 }
 
 function renderStatsError(container: HTMLElement, message: string): void {
@@ -269,17 +288,10 @@ function renderWritingStatsPanel(plugin: RadialTimelinePlugin, containerEl: HTML
         cls: 'ert-goals-stats-summary__desc',
         text: t('ui.goalsSessionsSection.writingStatsDesc'),
     });
-    const community = summary.createSpan({ cls: 'ert-goals-stats-summary__community' });
-    const communityOnline = community.createSpan({ cls: 'ert-goals-stats-summary__community-pill' });
-    setIcon(communityOnline.createSpan(), 'radio');
-    communityOnline.createSpan({ text: t('ui.goalsSessionsSection.communityPill', { count: 34 }) });
-    const friendsOnline = community.createSpan({ cls: 'ert-goals-stats-summary__community-pill' });
-    setIcon(friendsOnline.createSpan(), 'users');
-    friendsOnline.createSpan({ text: t('ui.goalsSessionsSection.friendsPill', { count: 3 }) });
     const chevron = withAccessibleLabel(summary.createEl('button', {
         cls: 'ert-iconBtn ert-goals-stats-summary__chevron',
         attr: { type: 'button', 'aria-expanded': details.open ? 'true' : 'false' },
-    }), t('ui.goalsSessionsSection.expandStats'));
+    }), details.open ? t('ui.goalsSessionsSection.collapseStats') : t('ui.goalsSessionsSection.expandStats'));
     setIcon(chevron, details.open ? 'chevron-down' : 'chevron-right');
     chevron.onclick = (event: MouseEvent) => {
         event.preventDefault();
@@ -291,6 +303,7 @@ function renderWritingStatsPanel(plugin: RadialTimelinePlugin, containerEl: HTML
         chevron.setAttribute('aria-expanded', details.open ? 'true' : 'false');
         setIcon(chevron, details.open ? 'chevron-down' : 'chevron-right');
         const settings = plugin.getWritingSessionService().getSettings();
+        if (settings.defaults.writingStatsOpen === details.open) return;
         settings.defaults.writingStatsOpen = details.open;
         void plugin.saveSettings();
     };

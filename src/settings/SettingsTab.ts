@@ -1,7 +1,7 @@
 import { setAccessibleLabel, withAccessibleLabel } from '../utils/domTooltip';
 import { App, ButtonComponent, Component, type Modal, Notice, PluginSettingTab, SettingPage, setIcon, TextComponent, type SettingDefinitionItem } from 'obsidian';
 import { renderGeneralSection } from './sections/GeneralSection';
-import { renderCompletionEstimatePreview, renderProgressSection } from './sections/ProgressSection';
+import { renderProgressSection } from './sections/ProgressSection';
 import { renderChronologueSection } from './sections/ChronologueSection';
 import { renderBackdropSection } from './sections/BackdropSection';
 import { renderBeatPropertiesSection } from './sections/BeatPropertiesSection';
@@ -286,7 +286,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
     private renderProgressStatus(containerEl: HTMLElement, scope: Component): void {
         this.renderGuarded(t('ui.settingsTab.guardProgress'), containerEl, () => {
-            renderProgressSection({ scope, plugin: this.plugin, containerEl });
+            const forceExpanded = this._forceExpandCoreCompletionPreview;
+            this._forceExpandCoreCompletionPreview = false;
+            renderProgressSection({ scope, plugin: this.plugin, containerEl, forceExpanded });
         });
     }
 
@@ -1114,9 +1116,6 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         const alertsRow = coreStack.createDiv({ attr: { [ERT_DATA.SECTION]: CORE_ALERTS_SECTION_KEY } });
         this.renderRefactorAlerts(alertsRow);
 
-        const forceExpandCompletionPreview = this._forceExpandCoreCompletionPreview;
-        this._forceExpandCoreCompletionPreview = false;
-
         let backdropSection: HTMLElement | null = null;
         let chronologueSection: HTMLElement | null = null;
         let generalSection: HTMLElement | null = null;
@@ -1124,17 +1123,6 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         let goalsSessionsSection: HTMLElement | null = null;
 
         const quickLinksRow = coreStack.createDiv();
-
-        const completionRow = coreStack.createDiv();
-        this.renderGuarded(t('ui.settingsTab.guardCompletionEstimate'), completionRow, () => {
-            renderCompletionEstimatePreview({
-                app: this.app,
-                plugin: this.plugin,
-                containerEl: completionRow,
-                frameClass: 'ert-previewFrame--flush',
-                forceExpanded: forceExpandCompletionPreview
-            });
-        });
 
         const coreBody = coreStack.createDiv();
         const searchableContent = coreBody.createDiv({ cls: `ert-settings-searchable-content ${ERT_CLASSES.STACK}` });
@@ -1225,6 +1213,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         // Order mirrors the on-page section order so the links read top-to-bottom.
         this.renderCoreQuickLinks(quickLinksRow, [
             { label: t('ui.settingsTab.quickLinkBooks'), section: 'general' },
+            { label: t('timeline.modes.progress.name'), section: 'progress-status' },
             { label: t('ui.settingsTab.quickLinkSessions'), section: 'goals-sessions' },
             { label: t('ui.settingsTab.quickLinkBeats'), section: 'beats-story' },
             { label: t('ui.settingsTab.quickLinkProperties'), section: 'scene-properties' },

@@ -37,7 +37,8 @@ describe('Goals & Sessions settings UI', () => {
         expect(source).toContain("metric.createDiv({ cls: 'ert-goals-stat__label', text: label })");
         expect(source).toContain("if (unit) head.createDiv({ cls: 'ert-goals-stat__unit', text: unit })");
         expect(source).toContain("t('ui.goalsSessionsSection.metricWritten'), String(stats.wordsDrafted), 'draft', t('ui.goalsSessionsSection.unitWords')");
-        expect(source).toContain("targetDays ? t('ui.goalsSessionsSection.unitDays') : undefined");
+        expect(source).toMatch(/if \(targetDays\) \{\s*createMetric\([^;]+metricGoal[^;]+unitDays/);
+        expect(source).toContain("targetDays ? goalValue : t('ui.goalsSessionsSection.noGoal')");
         expect(source).toContain("t('ui.goalsSessionsSection.metricDraft'), String(stats.freshScenesCompleted), 'fresh', t('ui.goalsSessionsSection.unitScenes')");
         expect(source).toContain("t('ui.goalsSessionsSection.metricRevisions'), String(stats.revisionScenesCompleted), 'revision', t('ui.goalsSessionsSection.unitScenes')");
         expect(statBlock).toContain('grid-template-rows: auto auto');
@@ -59,7 +60,7 @@ describe('Goals & Sessions settings UI', () => {
         expect(source).toContain('details.open = plugin.getWritingSessionService().getSettings().defaults.writingStatsOpen === true');
         expect(source).toContain('settings.defaults.writingStatsOpen = details.open');
         expect(source).toContain("chevron.setAttribute('aria-expanded'");
-        expect(chevronBlock).toContain('margin-left: var(--ert-gap-xs)');
+        expect(chevronBlock).toContain('margin-inline-start: auto');
         expect(markerBlock).toContain("content: ''");
         expect(css).not.toContain('.ert-goals-stats-details[open] .ert-goals-stats-summary__chevron svg');
         expect(css).not.toContain('transform: rotate(180deg)');

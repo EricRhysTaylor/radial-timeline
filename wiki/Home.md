@@ -24,13 +24,17 @@ Radial Timeline maps your manuscript in Obsidian. Explore scenes, subplots, stor
 | Short | [Build Your Novel Structure Instantly](https://youtu.be/0vkLaI_LewM) | [Book Designer](Book-Designer) |
 
 ## What It Does
-Arrange scenes by act, subplot, and manuscript or chronological order. Hover for a synopsis and saved Pulse feedback; highlight a scene across its subplots to follow connected story threads.
+Arrange scenes by act, subplot, and manuscript or chronological order. Hover for a synopsis and saved Pulse feedback; highlight a scene across its subplots to follow connected story threads. Press **P** to [pin Scene Details](Narrative-Mode#pin-scene-details) beside the wheel while you work on another scene.
+
+[Chronologue](Chronologue-Mode#scenes-in-different-time-zones) keeps scenes from different time zones in the order they happen. Choose a place under **Where** in [Scene Time](Scene-Time), and click **TZ** to switch between your book's **Home** clock and each scene's **Local** clock.
 
 The [Timetable](Timetable) opens beside the timeline as a table, scene panels, or an outline: review scene properties, write sketches, drag notes into the book, promote notes to scenes, map subplots on a Canvas, and turn a Canvas straight into scenes. [Export to PDF, Word, Markdown](Manuscript-Export) also publishes folders and standalone Markdown files.
 
 [Writing Studio](Writing-Studio) shows your book as one continuous text, every scene in order, so you can read it the way a reader will. A small wheel lights the scene you are reading, and **Open source note** lets you edit it beside the text.
 
-[Manuscript Markers](Manuscript-Markers) keep a note on a detail you want to pay off later. Mark a passage as you write, then link it to the scene where it pays off.
+[Manuscript Markers](Manuscript-Markers) keep a note on a detail you want to pay off later. Mark a passage as you write, then link it to the scene where it pays off. If that scene isn't written yet, [create a linked sketch](Manuscript-Markers#create-a-sketch-for-an-unwritten-payoff) and keep writing.
+
+The **Core**, **Social**, **Inquiry** and **Publish** [settings](Settings) tabs open with a title bar that names the active book. Inquiry settings open on your **Questions**, Social puts each report campaign on its own tab, and Publish shows each PDF style as sample spreads.
 
 ## The 4 Critical Timelines
 Radial Timeline™ captures and visualizes all 4 critical timelines:

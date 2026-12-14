@@ -52,17 +52,23 @@ The mode buttons run in this order: Progress, Narrative, Chronologue, and Gossam
 
 In Chronologue, **time references** point from a scene to the dates it mentions, with arrowheads that show which way each date lies; hover a scene's source circle to see every reference at once.
 
+Scenes set in different **[time zones](https://docs.radialtimeline.com/Scene-Time/)** stay in the order they happen. Choose a place under **Where** in **Scene Time**. If your book has a **Home time zone**, click **TZ** in Chronologue to switch between **Home** and **Local** clocks.
+
+Hover a scene to read its synopsis, cast and Pulse findings. Press **P**, or choose **Pin scene details** in its right-click menu, to keep those **[Scene Details](https://docs.radialtimeline.com/Narrative-Mode/#pin-scene-details)** beside the wheel while you open and edit other scenes.
+
 Beside the timeline, the **[Timetable](https://docs.radialtimeline.com/Timetable/)** lays the same book out in an Obsidian Bases view: as rows, as Panels with character portraits, or as an Outline next to your planning documents, where you place scenes and sketches by dragging them. Right-click a column and the timeline takes its colors at once, with a key you can search. **Canvas subplot branches** give each subplot its own lane on an Obsidian Canvas, running across or down the page, and the Canvas lights up the scene you Shift-hover on the timeline. Drop text from any note onto a lane and it becomes a scene in that spot. When the manuscript moves on, the Canvas says so and builds an updated copy that carries your own cards along. Turn a mind map on a Canvas into numbered scenes in one step.
 
 **[Writing Studio](https://docs.radialtimeline.com/Writing-Studio/)** shows your book as one continuous text, every scene in order, so you can read it the way a reader will. A small wheel lights the scene you are reading, with the book's contents and the scene's details beside the text. Click **Open source note** to edit the scene as you read.
 
 Share a book's timeline with the **[Radial Timeline Community](https://community.radialtimeline.com/go/readme-community)** from **[Settings → Community](https://docs.radialtimeline.com/Settings-Community/#share-your-timeline)**. It arrives private, you reveal scenes one by one, and a live timeline stays up to date as you write. When a scene is ready, ask for it on Community and send it from Radial Timeline, to the readers you name or to every Community member. The **Send** dialog shows exactly what they will read. You can update it or take it down at any time.
 
-**[Inquiry](https://docs.radialtimeline.com/Inquiry/)** asks AI questions about your whole book, in three zones: Setup, Pressure and Payoff. It pins each finding to the scenes it cites, on a glyph beside the timeline, and saves the results as briefings you can read later.
+**[Inquiry](https://docs.radialtimeline.com/Inquiry/)** asks AI questions about your whole book, in three zones: Setup, Pressure and Payoff. Ask one question, or click **Ask all** to ask every question in one run, with an index note that links every brief. It pins each finding to the scenes it cites, on a glyph beside the timeline, and saves the results as briefings you can read later.
 
-**[Manuscript Markers](https://docs.radialtimeline.com/Manuscript-Markers/)** catch a detail the moment you write it. Mark a passage, add a one-line note, and link it to the scene where it pays off. The **Markers** sidebar shows them across the whole book on a small wheel.
+**[Manuscript Markers](https://docs.radialtimeline.com/Manuscript-Markers/)** catch a detail the moment you write it. Mark a passage, add a one-line note, and link it to the scene where it pays off. If that scene isn't written yet, choose **Create linked sketch…** and keep writing; **Promote to scene** puts it on the timeline when you're ready. The **Markers** sidebar shows them across the whole book on a small wheel.
 
-Export your manuscript to Word or PDF from **Settings → Publish**. Start from one of four built-in layouts, design a PDF style of your own, or import your own Pandoc LaTeX template. Radial Timeline builds a test PDF with it before you use it.
+Export your manuscript to Word or PDF from **Settings → Publish**. Compare the built-in layouts on sample spreads, design a PDF style of your own, or import your own Pandoc LaTeX template. Radial Timeline builds a test PDF with it before you use it.
+
+The **Core**, **Social**, **Inquiry** and **Publish** settings tabs open with a title bar that names the active book. **Settings → Inquiry** opens on your **Questions**, with books and source rules under **Sources & corpus**. **Settings → Social** puts each Author Progress Report campaign on its own tab, beside **Default**. When a dialog needs something you haven't set up yet, such as Pandoc or a beat system, it says what is missing and links to the setting.
 
 ## Docs (How-to & Setup)
 

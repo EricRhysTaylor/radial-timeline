@@ -1,4 +1,4 @@
-Put scenes from different time zones on one timeline. When a detail in your draft calls for a payoff, you can sketch the later scene while the idea is fresh. You can also keep one scene’s details in view while you work on another.
+Put scenes from different time zones on one timeline. When a detail in your draft calls for a payoff, you can sketch the later scene while the idea is fresh. You can also keep one scene’s details in view while you work on another. Settings and dialogs get a cleaner layout that names the active book.
 
 Thanks to Devin Newby for asking how to keep scenes in different time zones in order, and for the clue and payoff ideas that inspired Manuscript Markers in 8.9.0.
 
@@ -20,6 +20,10 @@ Thanks to Devin Newby for asking how to keep scenes in different time zones in o
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/8c6cb61d1f652b285526eea13ee7f57985f17d8e/wiki/images/release-9-0-scene-details.webp" alt="Scene Details pinned to Bingley Arrives in Pride and Prejudice, with its synopsis, POV, cast and Pulse notes" width="499"></p>
 
+- **PDF styles** now show each layout as sample pages, so you can compare them before you export. Choose a style, or click **Customize a copy** to make your own and see an approximate page as you change it. Find it in **Settings → Publish → PDF styles**.
+
+- **Settings and dialogs** have a title bar that names the active book. **Settings → Inquiry** opens on your **Questions**, with books and source rules under **Sources & corpus**. **Settings → Social** gives each report campaign its own tab. When a dialog needs a step you haven’t set up, such as Pandoc, it says what is missing and links to the setting.
+
 ## Fixes
 
 - **Dragging in Chronologue** keeps the original dates of nearby scenes Chronologue can’t place. If a scene’s date or clock changes while you review a move, Chronologue asks you to review it again.
@@ -28,3 +32,5 @@ Thanks to Devin Newby for asking how to keep scenes in different time zones in o
 - **Pulse run window** shows a compact scene map with grades as updates are saved. Select a grade to read its suggestion, or choose **Show latest** to return to the newest result.
 - **Color fields in Settings** now accept names such as Forest Green. The swatch previews the color as you type. Press Enter or Tab to save.
 - **Tooltips** fit their text and move to the other side of a control when they would run past the edge of the window.
+- **Author Progress Report** publishes only from a working preview. It now tells you whether the file saved and whether Community received it. Click **Retry send** to try the upload again.
+- **Export** includes the whole scene when its properties block is empty. Before, such a scene lost its text above any later `---` line. Scenes imported from Markdown no longer start with a stray `---`.

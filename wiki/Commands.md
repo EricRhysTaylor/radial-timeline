@@ -148,10 +148,11 @@ Related: [Date scaffold](#date-scaffold), [Chronologue Mode](Chronologue-Mode).
 
 Opens the subplot manager for bulk cleanup. Use it when subplot names have drifted.
 
-Lists active subplots with scene counts and gives you bulk actions:
+The title bar names the active book and how many subplots it has. Each subplot shows its ring color and a bar for its scene count, with **Rename** and **Delete** buttons on its row:
 
 *   **Rename** a subplot in the active book's scene files. Its own color, if it has one, and the Canvas cards given it go with the new name; renaming here rather than in each scene's properties is what keeps them.
-*   **Remove** a subplot from the timeline.
+*   **Delete** a subplot from the timeline. The row asks you to confirm before anything changes.
+*   **Create subplot** at the bottom of the dialog starts a new one.
 
 The main plot is marked with a map pin. It stays in ring 1 whatever it is called and includes any scene without a Subplot. Each book names its own main plot (**Main Plot** until you rename it): renaming it updates only the active book's scenes, the dialog says how many before anything is written, and a name another subplot already uses is refused. The main plot can't be deleted. Removing a subplot moves any scenes that only belonged to it back to the main plot.
 

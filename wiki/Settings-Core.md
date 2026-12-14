@@ -3,12 +3,14 @@
 
 Configure book profiles, progress tracking, runtime estimation, story beats, scene properties, chronology, narration, planetary time, and ring colors.
 
+The **Core** title bar names the active book and changes when you switch books.
+
 ## Books
 
 To import an existing draft, use **Choose manuscript**. **Scan for exports** suggests potential local exports; scanning runs automatically when no configured book folder is usable. Review export completeness, narrative order, and metadata in [Import a manuscript](Onboard-Existing-Manuscript).
 
 *   **Book profile manager**: Create one profile per book, set the title, and link each profile to its manuscript folder.
-*   **Active book**: The active book drives the timeline view, central title, and exports.
+*   **Active book**: The active book drives the timeline view, central title, and exports. Its card shows a check mark. A card whose folder is missing shows a crossed circle instead.
 *   **Linked folder**: Each book profile stores its own folder path. That is where Radial Timeline looks for that book's notes.
 *   **Book details**: Set how the book is narrated (see [Narration](#narration)), and add optional genre, project stage, public label, and description. The description adds optional details on the Community website.
 *   **Scene count**: Each book card shows how many `Class: Scene` notes are currently found in that folder.
@@ -98,7 +100,7 @@ Runtime estimation is configured from the Core tab.
 
 Configure the structural pacing guide for your story. [Gossamer Mode](Gossamer-Mode) scores the beats you set up here.
 
-*   **Story beats system**: Choose a built-in structure (**Save the Cat**, **Hero's Journey**, **Classic Dramatic Structure**, **Podcast Narrative Arc**, **YouTube Explainer Arc**, **Documentary Narrative Arc**, **Romance Tropes Ladder**, **Thriller Escalation Ladder**) or a custom system.
+*   **Story beats system**: Each beat system you've loaded has its own tab; click a tab to show that system's settings below it, or **Add system** to open the library. Choose a built-in structure (**Save the Cat**, **Hero's Journey**, **Classic Dramatic Structure**, **Podcast Narrative Arc**, **YouTube Explainer Arc**, **Documentary Narrative Arc**, **Romance Tropes Ladder**, **Thriller Escalation Ladder**) or a custom system.
 *   **Custom story beat system editor**: Name your system (the name is written to each beat note's `Beat Model` field), add beats with **+**, assign each beat to an act, and drag to reorder within or across acts. Edit names inline; after renaming or reordering, use **Repair beat notes** to update existing files. **Create blank system** starts a new one: give it a **System name** before you save it, and **Save changes** adds it to your library under that name, so its beat notes carry it too.
 *   **Create beat notes**: Generates one beat note per beat in the active book folder, with `Class: Beat`, `Purpose`, `Beat Model`, `Range` and the other beat properties filled in, so Gossamer recognizes them at once. The button is disabled when every beat already has a note, and shows how many notes it will create.
 *   **Beat filename numbering**: Generated beat notes use decimal minor prefixes (for example, `7.01 Midpoint.md`) so scene integer slots remain canonical.

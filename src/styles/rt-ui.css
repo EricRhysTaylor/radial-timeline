@@ -5092,6 +5092,74 @@
   padding-inline: 0;
 }
 
+/* Core navigation follows the width of the settings pane, including pop-out windows. */
+.ert-ui .ert-coreQuickLinks {
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  justify-content: space-between;
+  column-gap: var(--ert-gap-md);
+  padding-bottom: var(--ert-pad-xs);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui .ert-coreQuickLinks:empty {
+  display: none;
+}
+
+.ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-coreQuickLinks > button {
+  justify-content: start;
+  gap: var(--ert-gap-xs);
+  min-width: 0;
+  height: auto;
+  min-height: var(--ert-iconBtn-size);
+  padding: var(--ert-gap-xs) 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ert-ui .ert-coreQuickLinks__icon {
+  display: flex;
+  flex: none;
+  transform: translateY(var(--ert-gap-2xs));
+  opacity: 0.62;
+}
+
+.ert-ui .ert-coreQuickLinks__icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-coreQuickLinks > button:is(:hover, :focus-visible) {
+  color: var(--text-accent);
+  text-decoration: underline;
+  text-underline-offset: var(--ert-gap-xs);
+}
+
+@container ert-settings (width < 36rem) {
+  .ert-ui .ert-coreQuickLinks {
+    grid-template-columns: repeat(4, auto);
+  }
+}
+
+@container ert-settings (width < 26rem) {
+  .ert-ui .ert-coreQuickLinks {
+    grid-template-columns: repeat(3, auto);
+  }
+}
+
+@container ert-settings (width < 19rem) {
+  .ert-ui .ert-coreQuickLinks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Rows built on the shared row grid keep the grid but lose its inset. */
 .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .setting-item.ert-settingRow {
   padding: var(--size-4-3) 0;
@@ -9076,62 +9144,6 @@
 
 .ert-ui.ert-scope--settings .ert-pillBtn__label {
   line-height: 1;
-}
-
-.ert-ui.ert-scope--settings .ert-coreQuickLinks {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-coreQuickLinks__label {
-  flex-basis: 100%;
-  text-align: center;
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.ert-ui.ert-scope--settings .ert-coreQuickLinks__pill {
-  padding: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs)) var(--ert-gap-sm);
-  min-height: 24px;
-  border: 1px dotted color-mix(in srgb, var(--background-modifier-border) 96%, transparent);
-  background: color-mix(in srgb, var(--background-secondary) 38%, transparent);
-  box-shadow: none;
-  color: var(--text-muted);
-  gap: var(--ert-gap-2xs);
-  border-radius: 8px;
-  transition: none;
-}
-
-.ert-ui.ert-scope--settings .ert-coreQuickLinks__pill:hover:not(:disabled),
-.ert-ui.ert-scope--settings .ert-coreQuickLinks__pill:focus-visible {
-  border-color: color-mix(in srgb, var(--interactive-accent) 34%, var(--background-modifier-border));
-  background: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-secondary));
-  color: var(--text-normal);
-  box-shadow: none;
-}
-
-.ert-ui.ert-scope--settings .ert-coreQuickLinks__pill .ert-pillBtn__icon {
-  order: 2;
-  margin-left: 0;
-  position: relative;
-  top: 2px;
-}
-
-.ert-ui.ert-scope--settings .ert-coreQuickLinks__pill .ert-pillBtn__label {
-  order: 1;
-  line-height: 1;
-}
-
-.ert-ui.ert-scope--settings .ert-coreQuickLinks__pill .ert-pillBtn__icon svg {
-  width: 12px;
-  height: 12px;
-  opacity: 0.62;
 }
 
 .ert-ui.ert-scope--settings select.ert-typography-select.ert-typography-select--warning {

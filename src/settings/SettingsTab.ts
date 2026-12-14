@@ -349,7 +349,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             let attempts = 0;
             const attempt = (): void => {
                 this._pendingSectionRevealTimer = null;
-                const state = this.scrollToSettingsSection(sectionKey, { force: attempts === 0 && options.force });
+                const state = this.scrollToSettingsSection(sectionKey, attempts === 0 && options.force ? 'force' : 'check');
                 attempts += 1;
                 if (state !== 'visible' && attempts < 12) {
                     this._pendingSectionRevealTimer = window.setTimeout(attempt, 180);
@@ -888,7 +888,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     }
 
     /** Scroll a section into view: 'missing' (not drawn yet), 'visible' (already in view) or 'scrolled'. */
-    private scrollToSettingsSection(sectionKey: string, options: { force?: boolean } = {}): 'missing' | 'visible' | 'scrolled' {
+    private scrollToSettingsSection(sectionKey: string, mode: 'check' | 'force' | 'jump'): 'missing' | 'visible' | 'scrolled' {
         const target = (this.dashboardEl ?? this.containerEl).querySelector<HTMLElement>(`[${ERT_DATA.SECTION}="${sectionKey}"]`);
         if (!target) return 'missing';
         if (this.publishHost?.contains(target)) {
@@ -900,8 +900,10 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         // Not yet drawn in an open Settings window: nothing to scroll to.
         if (!target.isShown()) return 'missing';
         if (sectionKey === 'planetary') this.expandCalendar?.();
-        const host = this.findSettingsScrollHost(target);
-        if (!options.force && host && this.isSectionVisibleWithinHost(target, host)) {
+        // Quick links start inside the open panel. Jump immediately, then let Tab continue from the section.
+        if (mode === 'jump') target.scrollIntoView({ behavior: 'instant', block: 'start' });
+        const host = mode === 'check' && this.findSettingsScrollHost(target);
+        if (mode === 'jump' || (host && this.isSectionVisibleWithinHost(target, host))) {
             this.markSettingsSectionRevealed(target);
             return 'visible';
         }
@@ -945,26 +947,32 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         });
     }
 
-    private renderCoreQuickLinks(containerEl: HTMLElement, links: Array<{ label: string; section: string }>): void {
-        // Links name sections by key, not element: the active-book panels re-render in place.
-        const findSection = (key: string) => (this.dashboardEl ?? this.containerEl).querySelector<HTMLElement>(`[${ERT_DATA.SECTION}="${key}"]`);
-        const valid = links.filter(link => findSection(link.section) !== null);
-        if (!valid.length) return;
+    private renderCoreQuickLinks(nav: HTMLElement, content: HTMLElement): void {
+        const labels = new Map([
+            ['general', t('ui.settingsTab.quickLinkBooks')],
+            ['progress-status', t('timeline.modes.progress.name')],
+            ['goals-sessions', t('ui.settingsTab.quickLinkSessions')],
+            ['runtime', t('ui.timeLineView.subNavRuntime')],
+            ['beats-story', t('ui.settingsTab.quickLinkBeats')],
+            ['scene-properties', t('ui.settingsTab.quickLinkProperties')],
+            ['chronologue', t('ui.settingsTab.quickLinkChronology')],
+            ['pov', t('ui.settingsTab.quickLinkPov')],
+            ['planetary', t('ui.settingsTab.quickLinkPlanetary')],
+            ['backdrop', t('ui.settingsTab.quickLinkBackdrop')],
+            ['colors-working-pattern', t('ui.settingsTab.quickLinkColors')],
+            ['release-notes', t('ui.settingsTab.quickLinkReleaseNotes')],
+        ]);
 
-        const root = containerEl.createDiv({ cls: 'ert-coreQuickLinks' });
-
-        root.createSpan({ cls: 'ert-coreQuickLinks__label', text: t('ui.settingsTab.quickLinksLabel') });
-        valid.forEach(({ label: text, section }) => {
-            const button = root.createEl('button', {
-                cls: `${ERT_CLASSES.PILL_BTN} ${ERT_CLASSES.PILL_BTN_STANDARD} ert-coreQuickLinks__pill`,
-                attr: { type: 'button' }
-            });
-            button.createSpan({ cls: ERT_CLASSES.PILL_BTN_LABEL, text });
-            const iconEl = button.createSpan({ cls: ERT_CLASSES.PILL_BTN_ICON });
-            setIcon(iconEl, 'corner-right-down');
-            this.plugin.registerDomEvent(button, 'click', () => {
-                findSection(section)?.scrollIntoView({ block: 'start' });
-            });
+        // Follow the sections on this page. Resolve the key again on click because a book change replaces panels.
+        content.querySelectorAll(`[${ERT_DATA.SECTION}]`).forEach(target => {
+            const key = target.getAttribute(ERT_DATA.SECTION);
+            if (!key) return;
+            const text = labels.get(key);
+            if (!text) return;
+            const button = nav.createEl('button', { text, attr: { type: 'button' } });
+            const icon = button.createSpan({ cls: 'ert-coreQuickLinks__icon', attr: { 'aria-hidden': 'true' } });
+            setIcon(icon, 'corner-right-down');
+            button.onclick = () => { this.scrollToSettingsSection(key, 'jump'); };
         });
     }
 
@@ -1127,7 +1135,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         let progressSection: HTMLElement | null = null;
         let goalsSessionsSection: HTMLElement | null = null;
 
-        const quickLinksRow = coreStack.createDiv();
+        const quickLinks = coreStack.createEl('nav', { cls: 'ert-coreQuickLinks' });
+        setAccessibleLabel(quickLinks, t('ui.settingsTab.quickLinksLabel'));
 
         const coreBody = coreStack.createDiv();
         const searchableContent = coreBody.createDiv({ cls: `ert-settings-searchable-content ${ERT_CLASSES.STACK}` });
@@ -1215,20 +1224,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             void renderReleaseNotesSection({ plugin: this.plugin, containerEl: releaseNotesSection, component: this.releaseNotesComponent! });
         });
 
-        // Order mirrors the on-page section order so the links read top-to-bottom.
-        this.renderCoreQuickLinks(quickLinksRow, [
-            { label: t('ui.settingsTab.quickLinkBooks'), section: 'general' },
-            { label: t('timeline.modes.progress.name'), section: 'progress-status' },
-            { label: t('ui.settingsTab.quickLinkSessions'), section: 'goals-sessions' },
-            { label: t('ui.settingsTab.quickLinkBeats'), section: 'beats-story' },
-            { label: t('ui.settingsTab.quickLinkProperties'), section: 'scene-properties' },
-            { label: t('ui.settingsTab.quickLinkChronology'), section: 'chronologue' },
-            { label: t('ui.settingsTab.quickLinkPov'), section: 'pov' },
-            { label: t('ui.settingsTab.quickLinkPlanetary'), section: 'planetary' },
-            { label: t('ui.settingsTab.quickLinkBackdrop'), section: 'backdrop' },
-            { label: t('ui.settingsTab.quickLinkColors'), section: 'colors-working-pattern' },
-            { label: t('ui.settingsTab.quickLinkReleaseNotes'), section: 'release-notes' }
-        ]);
+        this.renderCoreQuickLinks(quickLinks, searchableContent);
 
         this.renderGuarded(t('ui.settingsTab.guardSocial'), socialContent, () => {
             this._redrawSocialHeader = renderAuthorProgressSection({ app: this.app, plugin: this.plugin, containerEl: socialContent });

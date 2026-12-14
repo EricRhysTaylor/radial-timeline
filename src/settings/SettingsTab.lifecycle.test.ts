@@ -171,6 +171,49 @@ describe('settings panels that read the active book', () => {
     });
 });
 
+describe('Core quick links', () => {
+    it('follows the visible section order, skips unlisted anchors and resolves rebuilt sections on click', () => {
+        const { tab } = mountPanels();
+        const buttons: { text: string; onclick?: () => void }[] = [];
+        const nav = { createEl: (tagName: string, options: { text: string }) => {
+            expect(tagName).toBe('button');
+            buttons.push(options);
+            return options;
+        } };
+        const keys = ['general', 'progress-status', 'goals-sessions', 'runtime', 'scene-properties',
+            'beats-story', 'beats-acts', 'chronologue', 'pov', 'planetary', 'backdrop', 'colors-working-pattern', 'release-notes'];
+        const makeTarget = (key: string) => ({
+            getAttribute: () => key, isShown: () => true, scrollIntoView: vi.fn(),
+        });
+        const targets = keys.map(makeTarget);
+        const page = {
+            querySelectorAll: () => targets,
+            querySelector: (selector: string) => targets.find(t => selector === `[data-ert-section="${t.getAttribute()}"]`),
+        };
+        const expandCalendar = vi.fn();
+        Object.assign(tab, { dashboardEl: page, expandCalendar });
+        // SAFE: exercise the private renderer with the dashboard's section anchors.
+        const internal = tab as unknown as {
+            renderCoreQuickLinks(root: typeof nav, content: typeof page): void;
+            markSettingsSectionRevealed(target: unknown): void;
+        };
+        const reveal = vi.spyOn(internal, 'markSettingsSectionRevealed').mockImplementation(() => {});
+        internal.renderCoreQuickLinks(nav, page);
+        expect(buttons.map(button => button.text)).toEqual([
+            'Books', 'Progress', 'Sessions', 'Runtime', 'Properties', 'Beats',
+            'Chronology', 'Narration', 'Planet Calendar', 'Backdrop', 'Colors', 'Release Notes',
+        ]);
+        const old = targets[4];
+        targets[4] = makeTarget('scene-properties');
+        for (const button of buttons) button.onclick?.();
+        expect(old.scrollIntoView).not.toHaveBeenCalled();
+        const linked = targets.filter(target => target.getAttribute() !== 'beats-acts');
+        expect(reveal.mock.calls.map(([target]) => target)).toEqual(linked);
+        for (const target of linked) expect(target.scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
+        expect(expandCalendar).toHaveBeenCalledOnce();
+    });
+});
+
 describe('opening Settings at a section', () => {
     const rect = (top: number, height: number) => ({ top, bottom: top + height, height }) as DOMRect;
     const host = (scrollTop: number, clientHeight: number, scrollHeight: number) =>

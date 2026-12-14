@@ -120,7 +120,7 @@ export class WritingSessionCompletionModal extends Modal {
         const badgeBaseText = this.formatHeaderMeta();
         const badge = header.createSpan({ cls: 'ert-modal-badge', text: badgeBaseText });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.writingSessionCompletionModal.title') });
-        header.createDiv({
+        contentEl.createDiv({
             cls: 'ert-modal-subtitle',
             text: t('ui.writingSessionCompletionModal.subtitle'),
         });

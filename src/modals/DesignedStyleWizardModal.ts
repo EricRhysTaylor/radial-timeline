@@ -575,7 +575,7 @@ export class DesignedStyleWizardModal extends Modal {
         this.wizardModeBadgeLabelEl = modeBadge.createSpan({ cls: 'ert-modal-badge__label' });
         addVideoLinkToElement(modeBadge, 'pdf-export', ERT_CLASSES.MODAL_BADGE_WIKI);
         this.wizardTitleEl = header.createDiv({ cls: 'ert-modal-title' });
-        this.wizardSubtitleEl = header.createDiv({ cls: 'ert-modal-subtitle' });
+        this.wizardSubtitleEl = contentEl.createDiv({ cls: 'ert-modal-subtitle' });
         this.refreshHeaderCopy();
 
         // Two-column main grid.

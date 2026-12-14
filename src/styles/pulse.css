@@ -293,7 +293,14 @@
 }
 
 .ert-manuscript-scope-input {
+  position: relative;
   min-width: 220px;
+}
+
+/* Obsidian measures the longest option in a hidden select. Keep the
+   measurement inside this column without constraining its natural width. */
+.ert-manuscript-scope-input .dropdown.is-measuring {
+  inset-inline-start: 0;
 }
 
 .ert-manuscript-preset-grid {
@@ -1050,69 +1057,30 @@
 
 /* Manage Subplots Modal */
 
-.ert-manage-subplots-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.ert-manage-subplots-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  margin-top: 0;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
-.ert-manage-subplots-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-monospace);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.ert-manage-subplots-scroll {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding-bottom: 4px;
+.ert-ui .ert-manage-subplots-modal > .ert-modal-body.ert-manage-subplots-list {
+  padding: 0;
+  gap: 0;
 }
 
 .ert-manage-subplots-row {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px 14px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-control-radius);
-  background: var(--background-secondary);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  overflow-wrap: anywhere;
+}
+
+.ert-manage-subplots-row + .ert-manage-subplots-row {
+  border-top: 1px solid var(--background-modifier-border);
 }
 
 .ert-manage-subplots-row.is-editing {
-  border-color: var(--interactive-accent);
-  background: var(--background-primary);
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
 }
 
 .ert-manage-subplots-row.is-confirming-delete {
-  border-color: color-mix(in srgb, var(--text-error) 55%, var(--background-modifier-border));
-  background: var(--background-primary);
-}
-
-.ert-manage-subplots-row-main {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 12px;
+  background: color-mix(in srgb, var(--text-error) 8%, transparent);
 }
 
 .ert-manage-subplots-dot {
@@ -1121,7 +1089,6 @@
   height: 10px;
   border-radius: 999px;
   flex-shrink: 0;
-  margin-inline-end: 8px;
   background: var(--ert-subplot-dot-color, var(--interactive-accent));
   border: 1px solid color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
 }
@@ -1130,8 +1097,8 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--background-modifier-border);
+  grid-column: 2 / -1;
+  min-width: 0;
 }
 
 .ert-manage-subplots-inline-controls {
@@ -1204,10 +1171,28 @@
 }
 
 .ert-manage-subplots-count {
-  font-size: 0.85em;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font: var(--font-ui-smaller)/1.4 var(--font-monospace);
   color: var(--text-muted);
-  margin-top: 2px;
-  font-weight: 600;
+  margin-top: 4px;
+}
+
+.ert-manage-subplots-track {
+  width: min(108px, 100%);
+  height: 4px;
+  background: var(--background-modifier-border);
+  border-radius: 2px;
+}
+
+.ert-manage-subplots-track > span {
+  display: block;
+  height: 100%;
+  width: var(--ert-scene-share);
+  border-radius: inherit;
+  background: var(--ert-subplot-dot-color, var(--interactive-accent));
 }
 
 .ert-manage-subplots-actions {
@@ -1215,20 +1200,23 @@
   gap: 8px;
 }
 
-.ert-manage-subplots-btn {
-  padding: 4px;
-  height: 32px;
-  width: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.ert-ui.ert-scope--modal .ert-manage-subplots-delete-btn {
+  color: var(--text-error);
   background: transparent;
-  box-shadow: none;
+  border: 1px solid color-mix(in srgb, var(--text-error) 24%, transparent);
 }
 
-.ert-manage-subplots-btn svg {
-  width: 18px;
-  height: 18px;
+@media (max-width: 560px) {
+  .ert-manage-subplots-actions {
+    grid-column: 2 / -1;
+    flex-wrap: wrap;
+  }
+  .ert-manage-subplots-inline-controls {
+    flex-wrap: wrap;
+  }
+  .ert-manage-subplots-inline-input {
+    flex-basis: 100%;
+  }
 }
 
 .ert-ui.ert-scope--modal .ert-pulse-progress-bar,
@@ -1467,26 +1455,7 @@
 }
 
 .ert-ui.ert-scope--modal .ert-scene-analysis-modal.ert-modal-container {
-  padding: var(--ert-pad-lg) clamp(14px, 3vw, 26px);
-  gap: var(--ert-gap-md);
   overflow-wrap: anywhere;
-}
-
-.ert-ui.ert-scope--modal .ert-scene-analysis-modal .ert-modal-header {
-  margin: 0;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-scene-analysis-modal .ert-scene-analysis-badge {
-  padding: 0;
-  margin: 0;
-  border: none;
-  background: none;
-  letter-spacing: 0.06em;
-}
-
-.ert-ui .ert-scene-analysis-modal .ert-modal-title {
-  font-size: 1.38rem;
 }
 
 .ert-scene-analysis-modal .ert-modal-subtitle:empty,
@@ -2175,9 +2144,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   align-items: flex-start;
   gap: 16px;
   flex-wrap: wrap;
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
+  max-height: 40vh;
+  overflow-y: auto;
 }
 
 .ert-gossamer-footer__group {

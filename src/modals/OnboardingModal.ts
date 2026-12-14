@@ -362,7 +362,7 @@ export class OnboardingModal extends Modal {
     const header = contentEl.createDiv({ cls: 'ert-modal-header' });
     header.createSpan({ cls: 'ert-modal-badge', text: t('ui.onboardingModal.importBadge') });
     header.createDiv({ cls: 'ert-modal-title', text: t('ui.onboardingModal.importTitle') });
-    header.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.onboardingModal.importSubtitle') });
+    contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.onboardingModal.importSubtitle') });
 
     const panel = contentEl.createDiv({ cls: 'ert-panel ert-stack' });
     const found = panel.createDiv({ cls: 'ert-stack' });
@@ -449,7 +449,7 @@ export class OnboardingModal extends Modal {
     const header = contentEl.createDiv({ cls: 'ert-modal-header' });
     header.createSpan({ cls: 'ert-modal-badge', text: t('ui.onboardingModal.importBadge') });
     header.createDiv({ cls: 'ert-modal-title', text: basename(folder) });
-    header.createDiv({ cls: 'ert-modal-subtitle', text: registered
+    contentEl.createDiv({ cls: 'ert-modal-subtitle', text: registered
       ? t('ui.onboardingModal.registeredBookSubtitle', { title: registered.title })
       : t('ui.onboardingModal.existingBookSubtitle') });
     const panel = contentEl.createDiv({ cls: 'ert-panel ert-stack' });
@@ -1490,7 +1490,7 @@ export class OnboardingModal extends Modal {
   private renderHeader(title: string, subtitle?: string): void {
     const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
     header.createDiv({ cls: 'ert-modal-title', text: title });
-    if (subtitle) header.createDiv({ cls: 'ert-modal-subtitle', text: subtitle });
+    if (subtitle) this.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: subtitle });
   }
 
   /**

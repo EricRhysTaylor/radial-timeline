@@ -179,7 +179,7 @@ class SaveExportTemplateModal extends Modal {
 
         const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
         hero.createDiv({ cls: 'ert-modal-title', text: t('ui.manuscriptOptionsModal.savePresetTitle') });
-        hero.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.manuscriptOptionsModal.savePresetSubtitle') });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.manuscriptOptionsModal.savePresetSubtitle') });
 
         const body = contentEl.createDiv({ cls: 'ert-template-dialog-panel' });
         let currentName = this.defaultName;
@@ -233,7 +233,7 @@ class DeletePublishingItemModal extends Modal {
         const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
         const isSavedManuscript = this.itemLabel === 'saved manuscript';
         hero.createDiv({ cls: 'ert-modal-title', text: isSavedManuscript ? t('ui.manuscriptOptionsModal.deleteSavedManuscriptTitle') : t('ui.manuscriptOptionsModal.deleteExportPresetTitle') });
-        hero.createDiv({ cls: 'ert-modal-subtitle', text: isSavedManuscript
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: isSavedManuscript
             ? t('ui.manuscriptOptionsModal.deleteSavedManuscriptSubtitle', { name: this.templateName })
             : t('ui.manuscriptOptionsModal.deleteExportPresetSubtitle', { name: this.templateName }) });
 
@@ -678,7 +678,7 @@ export class ManuscriptOptionsModal extends Modal {
         const enabled = this.exportType === 'manuscript' && this.outputFormat === 'pdf';
         this.proofPane.toggleClass('ert-hidden', !enabled);
         this.controlsEl?.parentElement?.toggleClass('is-proof-enabled', enabled);
-        this.modalEl.setCssStyles({ width: enabled ? '1440px' : '800px' }); // SAFE: Obsidian modal sizing; shared ERT shell remains unchanged.
+        this.modalEl.toggleClass('is-proof-enabled', enabled);
         if (this.proofReceipt && this.destinationError) this.proofStaleReason = t('ui.manuscriptOptionsModal.staleDestination');
         if (this.proofReceipt && !this.destinationError && getManuscriptProofConfigurationKey(this.plugin, this.buildSubmissionResult()) !== this.proofReceipt.configurationKey) {
             this.proofStaleReason = t('ui.manuscriptOptionsModal.staleSettingsChanged');
@@ -1148,9 +1148,9 @@ export class ManuscriptOptionsModal extends Modal {
             cls: 'ert-modal-title',
             text: t('ui.manuscriptOptionsModal.modalTitle')
         });
-        const description = hero.createDiv({ cls: 'ert-modal-subtitle ert-manuscript-modal-description' });
+        const description = container.createDiv({ cls: 'ert-modal-subtitle ert-manuscript-modal-description' });
         description.createEl('p', { text: t('ui.manuscriptOptionsModal.subtitle') });
-        const bookContextRow = hero.createDiv({ cls: 'ert-modal-meta' });
+        const bookContextRow = container.createDiv({ cls: 'ert-modal-meta' });
         const manageBooksLink = bookContextRow.createEl('a', {
             cls: 'ert-modal-meta-item',
             text: t('ui.manuscriptOptionsModal.manageBooks'),
@@ -1662,17 +1662,6 @@ export class ManuscriptOptionsModal extends Modal {
         this.exportReadinessEl = container.createDiv({ cls: 'ert-panel ert-stack ert-hidden', attr: { role: 'status', 'aria-live': 'polite' } });
         this.readbackEl = container.createDiv({ cls: 'ert-sub-card-note ert-hidden' });
         const actions = container.createDiv({ cls: 'ert-modal-actions' });
-        this.actionButton = new ButtonComponent(actions)
-            .setButtonText(this.getPrimaryActionLabel())
-            .setCta()
-            .onClick(() => {
-                if (this.exportCompleted) {
-                    this.close();
-                    return;
-                }
-                void this.submit();
-            });
-
         this.openFolderButton = new ButtonComponent(actions)
             .setButtonText(this.getOpenFolderButtonLabel())
             .onClick(() => this.openOutcomeFolder());
@@ -1687,6 +1676,17 @@ export class ManuscriptOptionsModal extends Modal {
             .setButtonText(t('manuscriptModal.actionCancel'))
             .onClick(() => {
                 void this.persistCurrentSnapshot().finally(() => this.close());
+            });
+
+        this.actionButton = new ButtonComponent(actions)
+            .setButtonText(this.getPrimaryActionLabel())
+            .setCta()
+            .onClick(() => {
+                if (this.exportCompleted) {
+                    this.close();
+                    return;
+                }
+                void this.submit();
             });
 
         this.outputStatusEl = container.createDiv({ cls: 'ert-manuscript-output-status ert-sub-card-note ert-hidden' });

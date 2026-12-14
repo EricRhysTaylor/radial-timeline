@@ -23,7 +23,7 @@ export class AiPassStrategyDetailsModal extends Modal {
         // Hero header
         const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
         hero.createDiv({ cls: 'ert-modal-title', text: t('ui.aiPassStrategyDetailsModal.title') });
-        hero.createDiv({
+        contentEl.createDiv({
             cls: 'ert-modal-subtitle',
             text: t('ui.aiPassStrategyDetailsModal.subtitle')
         });

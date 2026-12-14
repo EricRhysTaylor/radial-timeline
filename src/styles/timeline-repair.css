@@ -7,12 +7,6 @@
  * Modal Shell
  * ============================================================================ */
 
-.ert-ui.ert-timeline-repair-modal-shell.modal {
-    width: 900px;
-    max-width: 95vw;
-    max-height: 92vh;
-}
-
 /* The scene list is the only part that scrolls, so the header, the spacing
    choices and the Apply row stay in view. */
 .ert-timeline-repair-modal {

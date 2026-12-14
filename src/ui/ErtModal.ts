@@ -30,7 +30,7 @@ export interface ErtModalHeaderOptions {
     /** Optional wiki/docs link icon placed beside the context readout. */
     wikiUrl?: string;
     wikiLabel?: string;
-    /** Legacy eyebrow badge above title (styled as a quiet Instrument Panel chip). */
+    /** Compact context shown opposite the title. */
     badge?: {
         text: string;
         /** Override default badge class. Defaults to `ert-modal-badge`. */
@@ -121,7 +121,7 @@ export abstract class ErtModal extends Modal {
         }
 
         if (options.subtitle) {
-            header.createDiv({ cls: 'ert-modal-subtitle', text: options.subtitle });
+            this.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: options.subtitle });
         }
         return header;
     }

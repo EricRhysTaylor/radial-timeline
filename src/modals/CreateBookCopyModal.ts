@@ -22,7 +22,7 @@ export class CreateBookCopyModal extends ErtModal {
         this.applyShell({ width: 'min(520px, 92vw)' });
         const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.createBookCopyModal.title') });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.createBookCopyModal.subtitle') });
+        this.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.createBookCopyModal.subtitle') });
         const form = this.contentEl.createDiv({ cls: 'ert-stack' });
         let kind: BookCopyKind = 'submission-snapshot';
         let name = 'Submission snapshot';

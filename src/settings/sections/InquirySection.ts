@@ -1028,7 +1028,7 @@ export function renderInquirySection(params: SectionParams): void {
                 const header = contentEl.createDiv({ cls: 'ert-modal-header' });
                 header.createSpan({ cls: 'ert-modal-badge', text: t('settings.inquiry.modal.badge') });
                 header.createDiv({ cls: 'ert-modal-title', text: title });
-                header.createDiv({
+                contentEl.createDiv({
                     cls: 'ert-modal-subtitle',
                     text: subtitle
                 });

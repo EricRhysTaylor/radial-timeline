@@ -2414,7 +2414,7 @@ export function renderBeatPropertiesSection(params: {
                     const header = contentEl.createDiv({ cls: 'ert-modal-header' });
                     header.createSpan({ text: t('settings.beats.resetModal.badge'), cls: 'ert-modal-badge' });
                     header.createDiv({ text: t('settings.beats.resetModal.title'), cls: 'ert-modal-title' });
-                    header.createDiv({ text: t('settings.beats.resetModal.subtitle'), cls: 'ert-modal-subtitle' });
+                    contentEl.createDiv({ text: t('settings.beats.resetModal.subtitle'), cls: 'ert-modal-subtitle' });
 
                     const body = contentEl.createDiv({ cls: ['ert-panel', 'ert-panel--glass'] });
                     body.createDiv({ text: t('settings.beats.resetModal.confirmText'), cls: 'ert-purge-warning' });
@@ -2646,7 +2646,7 @@ export function renderBeatPropertiesSection(params: {
             const header = modal.contentEl.createDiv({ cls: 'ert-modal-header' });
             header.createSpan({ cls: 'ert-modal-badge', text: systemTag ?? title });
             header.createDiv({ cls: 'ert-modal-title', text: actionLabel });
-            header.createDiv({
+            modal.contentEl.createDiv({
                 cls: 'ert-modal-subtitle',
                 text: t('settings.beats.deleteModal.subtitleWithNotes')
             });
@@ -2971,7 +2971,7 @@ export function renderBeatPropertiesSection(params: {
                 const header = contentEl.createDiv({ cls: 'ert-modal-header' });
                 header.createSpan({ cls: 'ert-modal-badge', text: t('settings.beats.saveModal.badge') });
                 header.createDiv({ cls: 'ert-modal-title', text: modalTitle });
-                header.createDiv({ cls: 'ert-modal-subtitle', text: modalSubtitle });
+                contentEl.createDiv({ cls: 'ert-modal-subtitle', text: modalSubtitle });
                 const inputRow = contentEl.createDiv({ cls: ['ert-panel', 'ert-panel--glass'] });
                 const nameInput = inputRow.createEl('input', {
                     type: 'text',

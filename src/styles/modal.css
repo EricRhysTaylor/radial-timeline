@@ -43,13 +43,6 @@
   margin-top: 10px;
 }
 
-/* Runtime Estimator Modal sizing */
-.ert-runtime-modal-shell.modal {
-  width: 860px;
-  max-width: 94vw;
-  max-height: 92vh;
-}
-
 /* Badge row — keeps PRO pill and mode badge on one line */
 .ert-modal-badge-row {
   display: flex;
@@ -74,13 +67,6 @@
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
   color: var(--text-muted);
-}
-
-/* The row spans the header, so the pill reaches the dialog's right margin. */
-.ert-ui .ert-timeline-repair-modal .ert-modal-badge-row,
-.ert-ui .ert-timeline-audit-modal .ert-modal-badge-row {
-  align-self: stretch;
-  width: 100%;
 }
 
 /* Pro badge styling - used in manuscript modal and runtime modal */
@@ -131,20 +117,32 @@
   margin-bottom: 0;
 }
 
-.ert-scene-analysis-meta {
-  margin-top: var(--ert-gap-sm);
+.ert-scene-analysis-meta,
+.ert-gossamer-proc-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ert-gap-cozy);
+  gap: 1px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-control-radius);
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.ert-scene-analysis-meta-item,
+.ert-gossamer-proc-stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-xs);
+  flex: 1 1 7rem;
+  min-width: 0;
+  padding: var(--ert-pad-sm);
+  background: var(--background-secondary);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .ert-scene-analysis-meta-item {
-  display: inline-block;
-  padding: var(--ert-pad-xs) var(--ert-pad-loose);
-  border-radius: var(--ert-control-radius);
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  font-size: 0.85rem;
+  font-size: var(--font-ui-small);
   color: var(--text-muted);
   line-height: 1.4;
 }
@@ -279,20 +277,6 @@
 
 .ert-gossamer-score-modal .ert-glass-card {
   padding: var(--ert-pad-sm) var(--ert-pad-loose);
-}
-
-.ert-modal-shell.ert-modal--manage-subplots {
-  width: min(700px, 90vw);
-  max-height: calc(92vh - 100px);
-}
-
-.ert-manage-subplots-modal {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-lg);
-  height: 100%;
-  min-height: calc(80vh - 100px);
-  max-height: calc(90vh - 100px);
 }
 
 /* Height-safe shells for tall modals */
@@ -593,12 +577,6 @@
 .theme-dark .ert-planetary-modal input[type="time"]::-webkit-calendar-picker-indicator {
   filter: invert(0.7);
   opacity: 0.7;
-}
-
-.ert-planetary-modal .ert-modal-header {
-  padding-bottom: 12px;
-  margin-bottom: 0;
-  border-bottom: none;
 }
 
 .ert-planetary-modal-result-row {
@@ -933,7 +911,7 @@
   display: none;
 }
 
-.ert-drag-confirm-modal .modal-close-button.is-locked-close {
+.ert-modal-shell :is(.modal-header-button, .modal-close-button).is-locked-close {
   visibility: hidden;
   pointer-events: none;
 }
@@ -957,12 +935,7 @@
 }
 
 .ert-ui.ert-scope--modal .ert-drag-confirm-modal .ert-modal-title {
-  background: linear-gradient(90deg,
-      var(--ert-confirm-ink),
-      color-mix(in srgb, var(--ert-confirm-ink) 66%, var(--text-normal)));
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--ert-confirm-ink);
 }
 
 /* Begin / Dismiss wear the subplot's color: it tints the theme's background
@@ -1106,22 +1079,6 @@
 
 .ert-gossamer-proc-manuscript-info {
   margin-top: 12px;
-}
-
-.ert-gossamer-proc-stats {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--ert-gap-md);
-}
-
-.ert-gossamer-proc-stat-item {
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-control-radius);
-  padding: var(--ert-pad-sm) var(--ert-pad-md);
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
 }
 
 .ert-gossamer-proc-stat-label {
@@ -2633,14 +2590,8 @@
 .ert-canvas-subplot-used__item { color: var(--text-muted); font-size: var(--font-ui-small); }
 /* While Create runs: the dialog dims, its close button goes, and Create says it is at work. */
 .ert-ui.ert-scope--modal.ert-canvas-convert.is-busy { cursor: progress; }
-.ert-ui.ert-scope--modal.ert-canvas-convert.is-busy .modal-close-button { visibility: hidden; }
+.ert-ui.ert-scope--modal.ert-canvas-convert.is-busy :is(.modal-header-button, .modal-close-button) { visibility: hidden; }
 .ert-ui.ert-scope--modal.ert-canvas-convert.is-busy .ert-modal-container > :not(.ert-modal-actions) { opacity: 0.5; }
-/* A long map makes a long dialog: its buttons stay in reach. The dialog itself scrolls, and a sticky
-   footer stops at the scroller's padding, so the frame's bottom gap is the panel's margin instead:
-   the footer meets the dialog's edge and no card scrolls past below it. */
-.ert-ui.ert-scope--modal.ert-canvas-convert.modal { padding-bottom: 0; }
-.ert-ui.ert-scope--modal.ert-canvas-convert .ert-modal-container { padding-bottom: 0; }
-.ert-ui.ert-scope--modal.ert-canvas-convert .ert-modal-actions { position: sticky; bottom: 0; z-index: 1; margin-inline: calc(-1 * var(--ert-pad-xl)); padding: var(--size-4-3) var(--ert-pad-xl) var(--ert-pad-lg); background: var(--background-primary); }
 .ert-canvas-sketch-act { color: var(--text-muted); font-size: var(--font-ui-small); font-weight: var(--font-medium); }
 .ert-canvas-sketch-title {
     overflow-wrap: anywhere;
@@ -2667,16 +2618,6 @@
 .ert-ui.ert-scope--modal .ert-scene-text-send .ert-modal-actions {
     padding-top: var(--size-4-4);
     border-top: 1px solid var(--background-modifier-border);
-}
-.ert-gossamer-proc-stats.ert-scene-text-send__figures {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-}
-.ert-scene-text-send__figures .ert-gossamer-proc-stat-item {
-    min-width: 0;
-    background: var(--background-secondary);
-    border-color: var(--background-modifier-border);
 }
 /* "As readers will see it": a small label over the text box, the figures' label style. */
 .ert-scene-text-send__label {
@@ -2764,18 +2705,6 @@
 .ert-ui.ert-scope--modal .ert-bookFromCommunity .ert-modal-actions {
     padding-top: var(--size-4-4);
     border-top: 1px solid var(--background-modifier-border);
-}
-
-.ert-gossamer-proc-stats.ert-bookFromCommunity__figures {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-}
-
-/* Theme surfaces, so the cells read in the light theme as well as the dark. */
-.ert-bookFromCommunity__figures .ert-gossamer-proc-stat-item {
-    background: var(--background-secondary);
-    border-color: var(--background-modifier-border);
 }
 
 .ert-bookFromCommunity__folder {

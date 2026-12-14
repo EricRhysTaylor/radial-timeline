@@ -176,7 +176,7 @@ export class AddSceneConfirmModal extends ErtModal {
     }
 
     private setCloseControlDisabled(disabled: boolean): void {
-        const closeBtn = this.modalEl.querySelector<HTMLElement>('.modal-close-button');
+        const closeBtn = this.modalEl.querySelector<HTMLElement>('.modal-header-button, .modal-close-button');
         if (!closeBtn) return;
         closeBtn.classList.toggle('is-locked-close', disabled);
     }

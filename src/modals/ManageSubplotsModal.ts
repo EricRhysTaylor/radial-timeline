@@ -1,4 +1,4 @@
-import { setAccessibleLabel, withAccessibleLabel, withTooltip } from '../utils/domTooltip';
+import { setAccessibleLabel } from '../utils/domTooltip';
 /*
  * Subplot manager modal
  *
@@ -6,7 +6,8 @@ import { setAccessibleLabel, withAccessibleLabel, withTooltip } from '../utils/d
  * and inline delete confirmation (no modal-on-modal nesting).
  */
 
-import { App, Modal, ButtonComponent, debounce, setIcon, type EventRef } from 'obsidian';
+import { App, ButtonComponent, debounce, setIcon, type EventRef } from 'obsidian';
+import { ErtModal } from '../ui/ErtModal';
 import type RadialTimelinePlugin from '../main';
 import { SubplotManagementService, SubplotStats, isSubplotNameTaken } from '../services/SubplotManagementService';
 import { t, tCount } from '../i18n';
@@ -30,7 +31,7 @@ export function renameProblem(name: string, nameTaken: (name: string) => boolean
     return nameTaken(name) ? t('ui.manageSubplotsModal.mainPlotNameTaken', { name }) : null;
 }
 
-export class ManageSubplotsModal extends Modal {
+export class ManageSubplotsModal extends ErtModal {
     private plugin: RadialTimelinePlugin;
     private service: SubplotManagementService;
     private subplots: SubplotStats[] = [];
@@ -41,6 +42,7 @@ export class ManageSubplotsModal extends Modal {
     private busy = false;
 
     // UI Elements
+    private contextEl: HTMLElement | null = null;
     private listContainer: HTMLElement | null = null;
     private indexRef: EventRef | null = null;
 
@@ -51,21 +53,17 @@ export class ManageSubplotsModal extends Modal {
     }
 
     onOpen() {
-        const { contentEl, modalEl } = this;
-        contentEl.empty();
-
-        modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal--manage-subplots');
-        contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-manage-subplots-modal');
-
-        const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
-        hero.createSpan({ text: t('ui.manageSubplotsModal.badge'), cls: 'ert-modal-badge' });
-        hero.createDiv({ text: t('commands.subplotManager'), cls: 'ert-modal-title' });
-        hero.createDiv({ text: t('ui.manageSubplotsModal.subtitle'), cls: 'ert-modal-subtitle' });
-
-        const card = contentEl.createDiv({ cls: 'ert-manage-subplots-card ert-glass-card' });
-        this.listContainer = card.createDiv({ cls: 'ert-manage-subplots-list' });
-
-        const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
+        this.contentEl.empty();
+        this.applyShell({
+            zoned: true,
+            size: 'lg',
+            shellClasses: ['ert-modal--manage-subplots'],
+            containerClasses: ['ert-manage-subplots-modal'],
+        });
+        const header = this.mountHeader({ title: t('commands.subplotManager') });
+        this.contextEl = header.createSpan({ cls: 'ert-modal-context' });
+        this.listContainer = this.createBody('ert-manage-subplots-list');
+        const { actions } = this.createFooter({ note: t('ui.manageSubplotsModal.removeMeta') });
         new ButtonComponent(actions)
             .setButtonText(t('common.done'))
             .onClick(() => this.close());
@@ -100,20 +98,7 @@ export class ManageSubplotsModal extends Modal {
         // returns), and leaves again if its Undo runs: the list follows the index.
         const reload = debounce(() => {
             if (!this.editingName && !this.confirmingDeleteName) {
-                // Escape closes any active inline editor/delete confirmation without dismissing the modal,
-        // and blocks dismissal while an async rename/delete write is in flight.
-        this.scope.register([], 'Escape', () => {
-            if (this.busy) return false;
-            if (this.editingName || this.confirmingDeleteName) {
-                this.editingName = null;
-                this.confirmingDeleteName = null;
-                this.renderList();
-                return false;
-            }
-            return true;
-        });
-
-        void this.loadSubplots();
+                void this.loadSubplots();
             }
         }, 200);
         this.indexRef = this.app.metadataCache.on('changed', reload);
@@ -143,77 +128,66 @@ export class ManageSubplotsModal extends Modal {
 
         this.listContainer.empty();
 
-        const header = this.listContainer.createDiv({ cls: 'ert-manage-subplots-header' });
-        header.setText(t('ui.manageSubplotsModal.activeSubplots', { count: sorted.length }));
+        const book = getActiveBookTitle(this.plugin.settings);
+        const count = t('ui.manageSubplotsModal.activeSubplots', { count: sorted.length });
+        this.contextEl?.setText(`${book} · ${count}`);
+        const largest = Math.max(1, ...sorted.map(subplot => subplot.count));
 
-        const scrollArea = this.listContainer.createDiv({ cls: 'ert-manage-subplots-scroll' });
-
-        sorted.forEach(subplot => {
+        for (const subplot of sorted) {
             const isMainPlot = subplot.name === mainPlot;
             const isEditing = this.editingName === subplot.name;
             const isConfirmingDelete = this.confirmingDeleteName === subplot.name;
 
-            const row = scrollArea.createDiv({
+            const row = this.listContainer.createDiv({
                 cls: `ert-manage-subplots-row${isEditing ? ' is-editing' : ''}${isConfirmingDelete ? ' is-confirming-delete' : ''}`
             });
 
-            const mainRow = row.createDiv({ cls: 'ert-manage-subplots-row-main' });
-
-            const info = mainRow.createDiv({ cls: 'ert-manage-subplots-info' });
-            const nameEl = info.createDiv({ cls: 'ert-manage-subplots-name' });
-
-            // Real timeline ring color dot
             const assignedColor = ringColors.get(subplot.name);
-            const dot = nameEl.createSpan({
-                cls: 'ert-manage-subplots-dot',
-                attr: { 'aria-hidden': 'true' }
-            });
             if (assignedColor) {
-                dot.style.setProperty('--ert-subplot-dot-color', subplotColorCss(assignedColor)); // SAFE: dynamic ring color swatch from canonical subplotColors
+                row.style.setProperty('--ert-subplot-dot-color', subplotColorCss(assignedColor)); // SAFE: canonical ring color
+            }
+            row.createSpan({ cls: 'ert-manage-subplots-dot', attr: { 'aria-hidden': 'true' } });
+            if (isEditing) {
+                this.renderInlineRename(row, subplot.name, isMainPlot);
+                continue;
             }
 
+            const info = row.createDiv({ cls: 'ert-manage-subplots-info' });
+            const nameEl = info.createDiv({ cls: 'ert-manage-subplots-name' });
             if (isMainPlot) appendMainPlotPin(nameEl);
             nameEl.createSpan({ text: subplot.name });
-
             const countEl = info.createDiv({ cls: 'ert-manage-subplots-count' });
-            const sceneCount = tCount('scene', subplot.count);
-            countEl.setText(isMainPlot ? t('ui.manageSubplotsModal.mainPlotMeta', { scenes: sceneCount }) : sceneCount);
+            const track = countEl.createSpan({ cls: 'ert-manage-subplots-track', attr: { 'aria-hidden': 'true' } });
+            track.createSpan().style.setProperty('--ert-scene-share', `${100 * subplot.count / largest}%`); // SAFE: relative scene count
+            const scenes = tCount('scene', subplot.count);
+            countEl.createSpan({ text: isMainPlot ? t('ui.manageSubplotsModal.mainPlotMeta', { scenes }) : scenes });
 
-            const actions = mainRow.createDiv({ cls: 'ert-manage-subplots-actions' });
-
-            const renameBtn = withAccessibleLabel(new ButtonComponent(actions)
-                .setIcon('pencil-line'), t('ui.manageSubplotsModal.renameTooltip'))
+            if (isConfirmingDelete) {
+                this.renderInlineDelete(row, subplot.name);
+                continue;
+            }
+            const actions = row.createDiv({ cls: 'ert-manage-subplots-actions' });
+            new ButtonComponent(actions)
+                .setButtonText(t('ui.manageSubplotsModal.renameButton'))
                 .setDisabled(this.busy)
                 .onClick(() => {
                     if (this.busy) return;
-                    this.editingName = isEditing ? null : subplot.name;
+                    this.editingName = subplot.name;
                     this.confirmingDeleteName = null;
                     this.renderList();
                 });
-            renameBtn.buttonEl.classList.add('ert-pulse-icon-button', 'ert-manage-subplots-btn');
-            if (isEditing) renameBtn.buttonEl.classList.add('is-active');
-
-            const deleteBtn = withTooltip(new ButtonComponent(actions)
-                .setIcon('eraser'), isMainPlot ? t('ui.manageSubplotsModal.mainPlotCannotDelete') : t('ui.manageSubplotsModal.deleteTooltip'))
-                .setDisabled(isMainPlot || this.busy)
+            if (isMainPlot) continue;
+            const remove = new ButtonComponent(actions)
+                .setButtonText(t('ui.manageSubplotsModal.deleteTooltip'))
+                .setDisabled(this.busy)
                 .onClick(() => {
                     if (this.busy) return;
-                    this.confirmingDeleteName = isConfirmingDelete ? null : subplot.name;
+                    this.confirmingDeleteName = subplot.name;
                     this.editingName = null;
                     this.renderList();
                 });
-            deleteBtn.buttonEl.classList.add('ert-pulse-icon-button', 'ert-manage-subplots-btn', 'ert-manage-subplots-delete-btn');
-            if (isMainPlot) {
-                deleteBtn.buttonEl.classList.add('ert-manage-subplots-disabled');
-            }
-            if (isConfirmingDelete) deleteBtn.buttonEl.classList.add('is-active');
-
-            if (isEditing) {
-                this.renderInlineRename(row, subplot.name, isMainPlot);
-            } else if (isConfirmingDelete) {
-                this.renderInlineDelete(row, subplot.name);
-            }
-        });
+            remove.buttonEl.addClass('ert-manage-subplots-delete-btn');
+        }
     }
 
     private renderInlineRename(row: HTMLElement, oldName: string, isMainPlot: boolean): void {
@@ -242,7 +216,7 @@ export class ManageSubplotsModal extends Modal {
         cancelBtn.buttonEl.type = 'button';
 
         const confirmBtn = new ButtonComponent(inputRow)
-            .setButtonText(t('ui.manageSubplotsModal.renameButton'))
+            .setButtonText(t('common.save'))
             .setCta();
         confirmBtn.buttonEl.type = 'button';
 
@@ -356,6 +330,7 @@ export class ManageSubplotsModal extends Modal {
             if (evt.key === 'Escape') {
                 evt.preventDefault();
                 evt.stopPropagation();
+                if (this.busy) return;
                 this.confirmingDeleteName = null;
                 this.renderList();
             }
@@ -379,6 +354,7 @@ export class ManageSubplotsModal extends Modal {
     onClose() {
         if (this.indexRef) this.app.metadataCache.offref(this.indexRef);
         this.indexRef = null;
+        this.contextEl = null;
         this.listContainer = null;
         this.editingName = null;
         this.confirmingDeleteName = null;

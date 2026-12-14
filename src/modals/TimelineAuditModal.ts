@@ -246,7 +246,7 @@ export class TimelineAuditModal extends Modal {
             return;
         }
 
-        header.createDiv({ cls: 'ert-modal-subtitle', text: this.describeResult(displayed) });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: this.describeResult(displayed) });
 
         this.renderAiScan(contentEl);
 

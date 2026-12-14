@@ -49,7 +49,7 @@ class PurgeConfirmationModal extends Modal {
         const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
         hero.createSpan({ text: t('sceneAnalysis.maintenance.purge.badgeWarning'), cls: 'ert-modal-badge' });
         hero.createDiv({ text: t('sceneAnalysis.maintenance.purge.title'), cls: 'ert-modal-title' });
-        hero.createDiv({ text: t('sceneAnalysis.maintenance.purge.subtitle'), cls: 'ert-modal-subtitle' });
+        contentEl.createDiv({ text: t('sceneAnalysis.maintenance.purge.subtitle'), cls: 'ert-modal-subtitle' });
 
         const card = contentEl.createDiv({ cls: 'ert-glass-card ert-purge-confirm-card' });
 

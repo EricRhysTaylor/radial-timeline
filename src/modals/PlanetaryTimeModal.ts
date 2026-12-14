@@ -59,7 +59,7 @@ export class PlanetaryTimeModal extends Modal {
         this.badgeEl = header.createSpan({ cls: 'ert-modal-badge' });
         this.syncHeaderBadge();
         header.createDiv({ cls: 'ert-modal-title', text: t('planetary.modal.title') });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: t('planetary.modal.converterDesc') });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('planetary.modal.converterDesc') });
 
         if (!this.profiles.length) {
             contentEl.createDiv({ text: t('planetary.modal.noProfile') });

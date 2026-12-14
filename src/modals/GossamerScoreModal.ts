@@ -401,9 +401,9 @@ export class GossamerScoreModal extends Modal {
     const badgeParts = [t('gossamer.scoreModal.badgePrefix', { signal: signalMeta.label.toLowerCase() }), bookTitle].filter(Boolean);
     headerEl.createSpan({ text: badgeParts.join(' · '), cls: 'ert-modal-badge' });
     headerEl.createDiv({ text: t('gossamer.scoreModal.beatSystemTitle', { label: beatModelLabel }), cls: 'ert-modal-title' });
-    const heroSubtitle = headerEl.createDiv({ cls: 'ert-modal-subtitle' });
+    const heroSubtitle = contentEl.createDiv({ cls: 'ert-modal-subtitle' });
     heroSubtitle.setText(t('gossamer.scoreModal.subtitle', { signal: signalMeta.label.toLowerCase() }));
-    const heroMeta = headerEl.createDiv({ cls: 'ert-modal-meta' });
+    const heroMeta = contentEl.createDiv({ cls: 'ert-modal-meta' });
     heroMeta.createSpan({ text: t('gossamer.scoreModal.signalMeta', { label: signalMeta.label }), cls: 'ert-modal-meta-item' });
     heroMeta.createSpan({ text: t('gossamer.scoreModal.beatsDetectedMeta', { count: actualCount }), cls: 'ert-modal-meta-item' });
 
@@ -1086,7 +1086,7 @@ export class GossamerScoreModal extends Modal {
       const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
       hero.createSpan({ text: t('gossamer.scoreModal.deleteConfirmBadge'), cls: 'ert-modal-badge' });
       hero.createDiv({ text: opts.title, cls: 'ert-modal-title' });
-      hero.createDiv({ cls: 'ert-modal-subtitle', text: opts.subtitle });
+      contentEl.createDiv({ cls: 'ert-modal-subtitle', text: opts.subtitle });
 
       const card = contentEl.createDiv({ cls: 'ert-glass-card ert-purge-confirm-card' });
       card.createDiv({ text: opts.body, cls: 'ert-purge-message' });
@@ -1317,7 +1317,7 @@ class NormalizeConfirmationModal extends Modal {
     const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
     hero.createSpan({ text: t('gossamer.scoreModal.normalizeConfirmBadge'), cls: 'ert-modal-badge' });
     hero.createDiv({ text: t('gossamer.scoreModal.normalizeConfirmTitle'), cls: 'ert-modal-title' });
-    hero.createDiv({ cls: 'ert-modal-subtitle', text: t('gossamer.scoreModal.normalizeConfirmSubtitle') });
+    contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('gossamer.scoreModal.normalizeConfirmSubtitle') });
 
     const card = contentEl.createDiv({ cls: 'ert-glass-card ert-purge-confirm-card' });
 

@@ -145,11 +145,11 @@ export class ImportTemplateModal extends Modal {
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.importTemplateModal.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.importTemplateModal.title') });
-        header.createDiv({
+        contentEl.createDiv({
             cls: 'ert-modal-subtitle',
             text: t('ui.importTemplateModal.subtitle'),
         });
-        const meta = header.createDiv({ cls: 'ert-modal-meta' });
+        const meta = contentEl.createDiv({ cls: 'ert-modal-meta' });
         this.stepMetaEl = meta.createSpan({ cls: 'ert-modal-meta-item' });
         this.railEl = contentEl.createDiv({ cls: 'ert-import-template-steps' });
         this.panelEl = contentEl.createDiv({ cls: 'ert-panel ert-panel--glass ert-stack ert-import-template-panel' });

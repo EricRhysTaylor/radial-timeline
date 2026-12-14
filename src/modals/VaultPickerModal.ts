@@ -39,7 +39,7 @@ class VaultPickerModal extends ErtModal {
 
         const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.communityShareSection.vaultPickerTitle') });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.communityShareSection.vaultPickerSubtitle') });
+        this.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.communityShareSection.vaultPickerSubtitle') });
 
         const list = this.contentEl.createDiv({ cls: 'ert-vault-picker', attr: { role: 'radiogroup' } });
         const rows: HTMLElement[] = [];

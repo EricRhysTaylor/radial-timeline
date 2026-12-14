@@ -104,7 +104,7 @@ export class BugReportModal extends ErtModal {
     private mountHeaderText(): void {
         const header = this.contentEl.createDiv({ cls: 'ert-modal-header ert-bug-report-header' });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.bugReportModal.title') });
-        header.createDiv({
+        this.contentEl.createDiv({
             cls: 'ert-modal-subtitle',
             text: t('ui.bugReportModal.subtitle'),
         });

@@ -71,7 +71,7 @@ export class AuthorProgressModal extends Modal {
         badge.createSpan({ text: t('ui.authorProgressModal.badge') });
 
         header.createDiv({ text: t('ui.authorProgressModal.title'), cls: 'ert-modal-title' });
-        header.createDiv({ text: t('ui.authorProgressModal.subtitle'), cls: 'ert-modal-subtitle' });
+        contentEl.createDiv({ text: t('ui.authorProgressModal.subtitle'), cls: 'ert-modal-subtitle' });
 
         // The file comes first: handing it off is what this dialog is for.
         this.shareSlotEl = contentEl.createDiv({ cls: 'ert-apr-shareSlot ert-apr-shareSlot--lead' });

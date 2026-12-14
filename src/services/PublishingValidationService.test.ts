@@ -473,3 +473,28 @@ describe('PublishingValidationService imported templates', () => {
         expect(collect(layout).some(issue => issue.code.startsWith('export_template_import_'))).toBe(false);
     });
 });
+
+describe('generated copyright page selection', () => {
+    it('only requires a rights year when a selected page uses BookMeta', () => {
+        const plugin = createValidationPlugin([]);
+        const book = plugin.settings.books[0];
+        const meta = makeFile('Book/000 BookMeta.md');
+        const note = makeFile('Book/0.2 Copyright.md');
+        let enabled = false;
+        let useBookMeta = true;
+        plugin.app.vault.getMarkdownFiles = () => [meta, note];
+        plugin.app.metadataCache.getFileCache = file => ({ frontmatter: file === meta
+            ? { Class: 'BookMeta', Book: { title: 'Ithaca', author: 'Homer' }, Rights: { copyright_holder: 'The editor' } }
+            : { Class: 'Frontmatter', Role: 'copyright', UseBookMeta: useBookMeta, Enabled: enabled } });
+        const service = new PublishingValidationService(plugin);
+        const needsYear = () => service.collect(book.id, { exportType: 'manuscript', outputFormat: 'docx', includeMatter: true })
+            .activeBookMetaIssues.some(issue => issue.level === 'error' && issue.field === 'Rights.year');
+        expect(needsYear()).toBe(true);
+        book.omittedGeneratedPages = ['bookmeta:copyright'];
+        expect(needsYear()).toBe(false);
+        enabled = true;
+        expect(needsYear()).toBe(true);
+        useBookMeta = false;
+        expect(needsYear()).toBe(false);
+    });
+});

@@ -1,90 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { buildPublishingProgressStages } from './publishingProgress';
+import { publishWorkspace, setupProblem } from './publishingProgress';
+import type { ValidationIssue } from '../types';
 
-describe('publishingProgress', () => {
-    it('requires Book Details for formatted output while leaving Book Pages optional', () => {
-        const stages = buildPublishingProgressStages({
-            hasBookMeta: false,
-            bookMetaSummary: { state: 'blocked' },
-            matterSummary: { state: 'ready' },
-            matterCount: 0,
-            layoutSummary: { state: 'ready', validCount: 0, totalCount: 0 },
-            pandocPathValid: false,
-            exportSummary: { state: 'blocked', topMessage: 'Locate Pandoc' },
-        });
-
-        expect(stages.map(stage => stage.id)).toEqual([
-            'book-details',
-            'book-pages',
-            'pdf-style',
-            'export-check',
-        ]);
-        // Only Book Pages may be skipped for formatted output.
-        expect(stages[0].statusLabel).toBe('Setup');
-        expect(stages[0].statusKey).toBe('setup');
-        expect(stages[1].statusLabel).toBe('Optional');
-        expect(stages[1].statusKey).toBe('optional');
-        // Missing tools/styles is a calm 'Setup', never a red 'Blocked'.
-        expect(stages[2].statusLabel).toBe('Setup');
-        expect(stages[3].statusLabel).toBe('Setup');
-        expect(stages[3].statusKey).toBe('setup');
-        // PDF Style is the quick-start anchor.
-        expect(stages[2].quickStart).toBe(true);
+describe('Publish destinations', () => {
+    it.each([
+        ['pdf-style', 'pdf-style'], ['book-details', 'book-details'], ['word-title-page', 'book-details'],
+        ['book-pages', 'book-pages'], ['export-check', 'export-check'], ['pandoc-advanced', 'export-check'],
+    ])('reveals %s in %s', (key, target) => {
+        expect(publishWorkspace(key)).toBe(target);
     });
 
-    it('does not declare a formatted export ready when title and author are missing', () => {
-        const stages = buildPublishingProgressStages({
-            hasBookMeta: false,
-            bookMetaSummary: { state: 'ready' },
-            matterSummary: { state: 'ready' },
-            matterCount: 0,
-            layoutSummary: { state: 'ready', validCount: 2, totalCount: 2 },
-            pandocPathValid: true,
-            exportSummary: { state: 'blocked', topMessage: 'Add title and author' },
-        });
-
-        // Missing Book Details blocks formatted output; pages are optional.
-        expect(stages[0].statusKey).toBe('setup');
-        expect(stages[1].statusKey).toBe('optional');
-        // A valid style does not erase required metadata.
-        expect(stages[2].statusKey).toBe('ready');
-        expect(stages[3].statusKey).toBe('blocked');
-        expect(stages[3].detail).toBe('Add title and author');
+    const error: ValidationIssue = { code: 'export_pandoc_missing', scope: 'export', level: 'error', message: 'Locate Pandoc' };
+    it('keeps Markdown independent of missing tools, metadata and styles', () => {
+        expect(setupProblem('markdown', [error])).toBeUndefined();
+        expect(setupProblem('docx', [error])?.workspace).toBe('export-check');
+        expect(setupProblem('pdf', [{ ...error, code: 'export_latex_engine_missing' }])?.workspace).toBe('export-check');
     });
-
-    it('marks the setup row ready when publishing inputs are complete', () => {
-        const stages = buildPublishingProgressStages({
-            hasBookMeta: true,
-            bookMetaSummary: { state: 'ready', topMessage: 'Book Details found' },
-            matterSummary: { state: 'ready', topMessage: 'Matter pages are ready' },
-            matterCount: 4,
-            layoutSummary: { state: 'ready', validCount: 2, totalCount: 2, topMessage: 'Layouts are ready' },
-            pandocPathValid: true,
-            exportSummary: { state: 'ready' },
-        });
-
-        expect(stages.every(stage => stage.statusLabel === 'Ready')).toBe(true);
-        expect(stages.every(stage => stage.statusKey === 'ready')).toBe(true);
-        expect(stages[0].actionLabel).toBe('Open details');
-        expect(stages[1].actionLabel).toBe('Review pages');
-        expect(stages[2].actionLabel).toBe('Review styles');
-        expect(stages[3].actionLabel).toBe('Review export');
-        expect(stages[3].detail).toBe('Ready to export. Generate your PDF.');
+    it('routes required fields to details while leaving rights year recommendations nonblocking', () => {
+        const year: ValidationIssue = { ...error, scope: 'book-meta', code: 'book_meta_recommended_missing', level: 'warning' };
+        expect(setupProblem('pdf', [year])).toBeUndefined();
+        expect(setupProblem('docx', [year, { ...year, code: 'book_meta_required_missing', level: 'error' }])?.workspace).toBe('book-details');
     });
-
-    it('never says ready to export when Pandoc is missing', () => {
-        const stages = buildPublishingProgressStages({
-            hasBookMeta: true,
-            bookMetaSummary: { state: 'ready' },
-            matterSummary: { state: 'ready' },
-            matterCount: 0,
-            layoutSummary: { state: 'ready', validCount: 2, totalCount: 2 },
-            pandocPathValid: false,
-            exportSummary: { state: 'ready' },
-        });
-
-        expect(stages[3].statusLabel).toBe('Setup');
-        expect(stages[3].detail).toBe('One-time setup: install export tools for PDF.');
-        expect(stages[3].actionLabel).not.toBe('Review export');
+    it('routes changed templates to styles and matter errors to pages', () => {
+        expect(setupProblem('pdf', [{ ...error, code: 'export_template_import_changed' }])?.workspace).toBe('pdf-style');
+        expect(setupProblem('pdf', [{ ...error, scope: 'matter' }])?.workspace).toBe('book-pages');
     });
 });

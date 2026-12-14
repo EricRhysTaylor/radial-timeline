@@ -6847,6 +6847,278 @@
   box-sizing: border-box;
 }
 
+.ert-publish-panel .ert-pub-warn {
+  margin-inline-start: var(--ert-gap-xs);
+  font-size: var(--font-ui-small);
+  font-weight: 400;
+}
+.ert-publish-panel .ert-matter-preview-link button.ert-matter-preview-label {
+  padding: 0;
+  height: auto;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  text-align: start;
+  white-space: normal;
+}
+.ert-ui.modal.ert-pub-choices {
+  width: min(500px, 92vw);
+}
+.ert-pub-choices .modal-content > h4 {
+  margin: var(--ert-pad-md) 0 var(--ert-gap-xs);
+}
+.ert-pub-choices .ert-modal-actions {
+  justify-content: space-between;
+  padding-top: var(--ert-pad-md);
+}
+.ert-pub-page-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  padding-block: var(--ert-gap-xs);
+  cursor: pointer;
+}
+.ert-publish-panel .ert-matter-preview-badges button.ert-pub-move {
+  color: var(--text-muted);
+  box-shadow: none;
+  background: none;
+  padding: var(--ert-gap-xs);
+  height: auto;
+}
+.ert-publish-panel .ert-matter-preview-badges button.ert-pub-move:hover {
+  background: var(--background-modifier-hover);
+}
+.ert-ui.ert-scope--settings .ert-publish-panel .ert-bookmeta-module--details {
+  display: flex;
+  flex-direction: column;
+}
+.ert-ui.ert-scope--settings .ert-publish-panel .ert-bookmeta-module--details .ert-bookmeta-primary {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--ert-gap-sm);
+}
+.ert-publish-panel .ert-bookmeta-primary-field--title {
+  grid-column: 1 / -1;
+}
+.ert-ui.ert-scope--settings .ert-publish-panel .ert-bookmeta-source-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-xs);
+  align-items: center;
+  justify-content: start;
+}
+.ert-publish-panel .ert-bookmeta-source-row button {
+  margin-inline-start: auto;
+}
+@container ert-publish (max-width: 500px) {
+  .ert-ui.ert-scope--settings .ert-publish-panel .ert-bookmeta-module--details .ert-bookmeta-primary {
+    grid-template-columns: 1fr;
+  }
+  .ert-publish-panel .ert-matter-preview-badges {
+    flex-wrap: wrap;
+  }
+}
+.ert-publish-panel .ert-pub-stage .setting-item.ert-layout-row-setting {
+  border-top: none;
+}
+.ert-publish-panel .ert-pub-tabs button[aria-pressed] {
+  border-radius: 0;
+}
+.ert-publish-panel .ert-pub-fold summary .ert-pub-warn {
+  float: right;
+}
+/* Publish workspaces share one active book and one export entry point. */
+.ert-publish-panel {
+  container: ert-publish / inline-size;
+}
+.ert-pub-toolbar, .ert-pub-picker, .ert-pub-formats, .ert-pub-controls, .ert-pub-tabs,
+.ert-pub-library, .ert-pub-notices, .ert-pub-segment {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm);
+}
+.ert-pub-toolbar, .ert-pub-picker {
+  justify-content: space-between;
+  padding-block: var(--ert-pad-md);
+}
+.ert-pub-toolbar button, .ert-pub-tabs button {
+  gap: var(--ert-gap-xs);
+}
+.ert-publish-panel :is(.ert-pub-formats, .ert-pub-controls, .ert-pub-tabs, .ert-pub-notices) button,
+.ert-publish-panel button.ert-pub-spread {
+  box-shadow: none;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  height: auto;
+  padding: var(--ert-gap-xs);
+  color: var(--text-muted);
+}
+.ert-publish-panel :is(.ert-pub-formats, .ert-pub-controls, .ert-pub-tabs) button:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.ert-pub-formats .is-ready svg {
+  color: var(--text-success);
+}
+.ert-pub-formats .is-warning svg, .ert-pub-warn, .ert-publish-panel .ert-pub-notices button {
+  color: var(--text-warning);
+}
+.ert-pub-notices button {
+  white-space: normal;
+  text-align: start;
+}
+.ert-pub-notices:not(:empty) {
+  margin-bottom: var(--ert-gap-sm);
+}
+.ert-pub-tabs {
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.ert-publish-panel .ert-pub-tabs button {
+  padding: var(--ert-pad-sm) var(--ert-pad-cozy);
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-weight: 500;
+}
+.ert-publish-panel .ert-pub-tabs button[aria-pressed="true"] {
+  color: var(--text-normal);
+  border-color: var(--interactive-accent);
+}
+.ert-pub-segment {
+  background: var(--background-secondary);
+  padding: var(--ert-gap-xs);
+  border-radius: var(--radius-m);
+  gap: var(--ert-gap-2xs);
+}
+.ert-pub-segment button, .ert-pub-library button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  padding: var(--ert-gap-xs) var(--ert-pad-sm);
+}
+.ert-pub-segment button[aria-pressed="false"] {
+  color: var(--text-muted);
+  background: transparent;
+  box-shadow: none;
+}
+.ert-pub-library {
+  padding-bottom: var(--ert-gap-md);
+}
+.ert-pub-library button[aria-pressed="true"] {
+  color: var(--text-accent);
+}
+.ert-pub-workspace {
+  padding-top: var(--ert-gap-xs);
+}
+.ert-publish-panel .ert-pub-workspace.ert-hidden, .ert-publish-panel .ert-pub-library.ert-hidden {
+  display: none;
+}
+.ert-pub-stage {
+  padding: var(--ert-pad-md);
+  background: var(--background-secondary);
+  border-radius: var(--radius-l);
+  border: 1px solid var(--background-modifier-border);
+  margin-bottom: var(--ert-gap-md);
+}
+.ert-pub-stage.has-sample {
+  display: grid;
+  grid-template-columns: 1.24fr minmax(0, 1fr);
+  gap: var(--ert-gap-md);
+  align-items: center;
+}
+.ert-pub-sample {
+  min-width: 0;
+}
+.ert-pub-spread, .ert-publish-panel button.ert-pub-spread {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ert-gap-2xs);
+  width: 100%;
+  padding: 0;
+  cursor: zoom-in;
+  overflow: hidden;
+  border-radius: 3px;
+  box-shadow: 0 3px 9px #0002;
+}
+.ert-pub-spread img {
+  display: block;
+  width: 100%;
+}
+.ert-ui.modal.ert-pub-zoom {
+  width: min(90vw, 104vh);
+}
+.ert-pub-controls, .ert-pub-tool-status {
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  padding-block: var(--ert-gap-xs);
+}
+.ert-pub-stage .ert-layout-row-title {
+  font-size: var(--font-ui-large);
+  font-weight: 600;
+}
+.ert-pub-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--ert-gap-xs) var(--ert-gap-sm);
+  font-size: var(--font-ui-small);
+  margin-bottom: 0;
+}
+.ert-pub-facts dd {
+  margin: 0;
+  color: var(--text-normal);
+}
+.ert-pub-fold {
+  padding-block: var(--ert-pad-sm);
+  border-top: 1px solid var(--background-modifier-border);
+}
+.ert-pub-fold > summary, .ert-style-wizard summary {
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.ert-pub-fold[open] > summary {
+  margin-bottom: var(--ert-gap-md);
+}
+.ert-pub-actions .setting-item-info {
+  display: none;
+}
+.ert-pub-actions .setting-item-control {
+  flex-wrap: wrap;
+}
+.ert-pub-side {
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: var(--ert-pad-sm);
+}
+.ert-ui.ert-scope--settings .ert-publish-panel .ert-layout-special-mode {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+@container ert-publish (max-width: 560px) {
+  .ert-pub-stage.has-sample {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ert-pub-sample {
+    width: min(100%, 360px);
+    margin-inline: auto;
+  }
+  .ert-pub-tabs, .ert-pub-segment {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .ert-publish-panel .ert-pub-tabs button {
+    white-space: normal;
+  }
+}
+
 .ert-ui.ert-scope--settings .ert-layout-rows {
   display: flex;
   flex-direction: column;
@@ -7279,10 +7551,6 @@
   }
 }
 
-.ert-ui.ert-scope--settings .ert-layout-special-toggle {
-  margin-left: 2px;
-}
-
 .ert-ui.ert-scope--settings .ert-layout-special-panel {
   margin-top: var(--ert-gap-sm);
   padding: var(--ert-gap-sm) var(--ert-pad-sm) var(--ert-gap-sm);
@@ -7307,26 +7575,6 @@
 .ert-ui.ert-scope--settings .ert-layout-special-empty {
   font-size: 0.78rem;
   color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-layout-special-mode {
-  display: grid;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-layout-special-mode-row {
-  display: grid;
-  grid-template-columns: 90px minmax(0, 1fr);
-  gap: var(--ert-gap-sm);
-  align-items: center;
-}
-
-.ert-ui.ert-scope--settings .ert-layout-special-mode-select {
-  /* Width is governed by the ert-input--xl utility applied in markup.
-     Not forcing 100% here lets the utility win so the select stays
-     readable instead of stretching across the grid column. */
-  min-width: 0;
-  max-width: 100%;
 }
 
 .ert-ui.ert-scope--settings .ert-layout-epigraph-rows {
@@ -7847,377 +8095,6 @@
   justify-content: center;
   margin-left: 0;
   margin-top: var(--ert-gap-sm);
-}
-
-/* Each form is its own card: a border, rounded corners and a gap of page
-   background between cards, so four same-status (same-colour) cards still
-   read as four. The footer rule inside a card is only an internal separator. */
-.ert-ui.ert-scope--settings .ert-publishing-status-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--ert-gap-sm);
-}
-
-/* Visual order of the publish section panels (DOM order differs from display order) */
-.ert-ui.ert-scope--settings .ert-publish-order--stages {
-  order: 5;
-  container: ert-publish-stages / inline-size;
-}
-.ert-ui.ert-scope--settings .ert-publish-order--pandoc-intro { order: 10; }
-.ert-ui.ert-scope--settings .ert-publish-order--book-details { order: 20; }
-.ert-ui.ert-scope--settings .ert-publish-order--word-title-page { order: 25; }
-.ert-ui.ert-scope--settings .ert-publish-order--book-pages { order: 30; }
-.ert-ui.ert-scope--settings .ert-publish-order--pdf-style { order: 40; }
-.ert-ui.ert-scope--settings .ert-publish-order--advanced-toggle { order: 49; }
-.ert-ui.ert-scope--settings .ert-publish-order--export-check { order: 50; }
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col {
-  --ert-stage-accent: color-mix(in srgb, var(--text-muted) 55%, var(--background-modifier-border));
-  border: 1px solid color-mix(in srgb, var(--ert-stage-accent) 34%, var(--background-modifier-border));
-  border-radius: var(--ert-panel-radius);
-  padding: var(--ert-pad-sm);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--ert-stage-accent) 7%, transparent), transparent 62%),
-    color-mix(in srgb, var(--background-secondary) 82%, var(--ert-stage-accent) 3%);
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  gap: var(--ert-gap-sm);
-  min-width: 0;
-  min-height: 182px;
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col[role="button"] {
-  cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    box-shadow 140ms ease,
-    transform 140ms ease;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col[role="button"]:hover {
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--ert-stage-accent) 11%, transparent), transparent 62%),
-    color-mix(in srgb, var(--background-secondary) 78%, var(--ert-stage-accent) 6%);
-  border-color: color-mix(in srgb, var(--ert-stage-accent) 62%, var(--background-modifier-border));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-normal) 8%, transparent);
-  transform: translateY(-1px);
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col[role="button"]:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--ert-stage-accent) 42%, transparent);
-  outline-offset: 1px;
-}
-
-/* The stage mark sits in the card's top-right corner, inset by the card's
-   padding, behind the text. On the quick-start card it drops below the
-   "Start here" tab, which owns the corner. */
-.ert-ui.ert-scope--settings .ert-publishing-status-col-glyph {
-  position: absolute;
-  top: var(--ert-pad-sm);
-  right: var(--ert-pad-sm);
-  width: 44px;
-  height: 44px;
-  color: var(--ert-stage-accent);
-  opacity: 0.16;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col.is-quick-start .ert-publishing-status-col-glyph {
-  top: calc(var(--ert-pad-sm) + var(--ert-pad-md));
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col-glyph svg {
-  width: 100%;
-  height: 100%;
-  stroke-width: 1.8;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col[role="button"]:hover .ert-publishing-status-col-glyph,
-.ert-ui.ert-scope--settings .ert-publishing-status-col[role="button"]:focus-visible .ert-publishing-status-col-glyph {
-  opacity: 0.24;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col[role="button"]:hover .ert-publishing-status-col-icon,
-.ert-ui.ert-scope--settings .ert-publishing-status-col[role="button"]:focus-visible .ert-publishing-status-col-icon {
-  border-color: color-mix(in srgb, var(--ert-stage-accent) 58%, var(--background-modifier-border));
-  background: color-mix(in srgb, var(--ert-stage-accent) 15%, var(--background-secondary));
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col-header {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--ert-gap-sm);
-  min-width: 0;
-  position: relative;
-  z-index: 1;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid color-mix(in srgb, var(--ert-stage-accent) 42%, var(--background-modifier-border));
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--ert-stage-accent) 10%, var(--background-secondary));
-  color: var(--ert-stage-accent);
-  flex: 0 0 auto;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col-icon svg {
-  width: 17px;
-  height: 17px;
-  stroke-width: 2.1;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col-heading {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-3xs);
-  min-width: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col-kicker {
-  font-family: var(--font-monospace);
-  font-size: 0.62rem;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--ert-stage-accent) 76%, var(--text-muted));
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col-title {
-  font-size: 0.98rem;
-  font-weight: 700;
-  color: var(--text-normal);
-  line-height: 1.12;
-  white-space: nowrap;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col-value {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 0 var(--ert-gap-sm);
-  border: 1px solid color-mix(in srgb, var(--ert-stage-accent) 38%, var(--background-modifier-border));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ert-stage-accent) 10%, var(--background-secondary));
-  font-family: var(--font-monospace);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--ert-stage-accent) 82%, var(--text-normal));
-  line-height: 1;
-  position: relative;
-  z-index: 1;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col-desc {
-  align-self: start;
-  font-size: 0.86rem;
-  color: var(--text-muted);
-  line-height: 1.42;
-  max-width: 22ch;
-  position: relative;
-  z-index: 1;
-}
-
-/* Optional — calm, neutral-positive. A "you can skip this" state, not an
-   alarm. Slightly cooler than the raw surface so it reads as a real card
-   without pulling the eye ahead of the green go-states. */
-.ert-ui.ert-scope--settings .ert-publishing-status-col--optional {
-  --ert-stage-accent: color-mix(in srgb, var(--text-accent) 42%, var(--text-muted));
-  background: color-mix(in srgb, var(--background-secondary) 90%, var(--ert-stage-accent) 6%);
-}
-
-/* Setup — calm amber "a one-time setup step is needed", distinct from the red
-   error state. Used for the export-tools step before Pandoc is installed. */
-.ert-ui.ert-scope--settings .ert-publishing-status-col--setup {
-  --ert-stage-accent: color-mix(in srgb, var(--ert-alert-warning-color) 70%, var(--text-muted));
-  background: color-mix(in srgb, var(--ert-stage-accent) 6%, var(--background-secondary) 90%);
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col--attention {
-  --ert-stage-accent: color-mix(in srgb, var(--ert-alert-warning-color) 88%, var(--text-normal));
-  background: color-mix(in srgb, var(--ert-stage-accent) 7%, var(--background-secondary) 88%);
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col--blocked {
-  --ert-stage-accent: color-mix(in srgb, var(--text-error) 92%, var(--text-normal));
-  background: color-mix(in srgb, var(--ert-stage-accent) 8%, var(--background-secondary) 88%);
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col--ready {
-  --ert-stage-accent: color-mix(in srgb, var(--text-success) 92%, var(--text-normal));
-  background: color-mix(in srgb, var(--ert-stage-accent) 7%, var(--background-secondary) 88%);
-}
-
-/* Quick-start anchor: the zero-config card an author starts from. A brighter
-   ring + a "Start here" badge draw the eye here first, ahead of the optional
-   cards and the calm setup card. */
-.ert-ui.ert-scope--settings .ert-publishing-status-col.is-quick-start {
-  border-color: color-mix(in srgb, var(--ert-stage-accent) 72%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col-quickstart {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 2;
-  padding: var(--ert-gap-3xs) var(--ert-gap-sm);
-  border-bottom-left-radius: var(--radius-s);
-  background: color-mix(in srgb, var(--ert-stage-accent) 85%, var(--background-primary));
-  color: var(--background-primary);
-  font-family: var(--font-monospace);
-  font-size: 0.58rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  line-height: 1.2;
-}
-
-/* The four forms stay in one row in the usual settings pane. The stages panel
-   (.ert-publish-order--stages) is the query container, so the breakpoints
-   follow the width the cards actually get. These rules come after the card
-   rules above so they win at equal specificity.
-   Narrow four-across cards: the "Start here" tab needs room above the
-   kicker. Every card gets the same top padding so the rows line up. */
-@container ert-publish-stages (max-width: 760px) {
-  .ert-ui.ert-scope--settings .ert-publishing-status-col {
-    padding-top: calc(var(--ert-pad-sm) + var(--ert-gap-xs));
-  }
-}
-
-@container ert-publish-stages (max-width: 520px) {
-  .ert-ui.ert-scope--settings .ert-publishing-status-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container ert-publish-stages (max-width: 300px) {
-  .ert-ui.ert-scope--settings .ert-publishing-status-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col-footer {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    "folio proof"
-    "folio action";
-  align-items: end;
-  gap: var(--ert-gap-3xs) var(--ert-gap-xs);
-  min-width: 0;
-  padding-top: var(--ert-gap-sm);
-  border-top: 1px solid color-mix(in srgb, var(--ert-stage-accent) 20%, transparent);
-  position: relative;
-  z-index: 1;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col-folio {
-  grid-area: folio;
-  font-family: var(--font-monospace);
-  font-size: 1.42rem;
-  font-weight: 700;
-  line-height: 0.9;
-  color: color-mix(in srgb, var(--ert-stage-accent) 34%, var(--text-muted));
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col-proof {
-  grid-area: proof;
-  min-width: 0;
-  font-family: var(--font-monospace);
-  font-size: 0.62rem;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--text-muted) 80%, transparent);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col-actionLabel {
-  grid-area: action;
-  min-width: 0;
-  font-size: 0.78rem;
-  font-weight: 600;
-  line-height: 1.15;
-  color: color-mix(in srgb, var(--text-normal) 88%, var(--ert-stage-accent));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-col[role="button"]:hover .ert-publishing-status-col-actionLabel,
-.ert-ui.ert-scope--settings .ert-publishing-status-col[role="button"]:focus-visible .ert-publishing-status-col-actionLabel {
-  color: color-mix(in srgb, var(--text-normal) 72%, var(--ert-stage-accent));
-}
-
-.ert-ui.ert-scope--settings .ert-publishing-status-action {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  flex-wrap: wrap;
-  padding: 0;
-  margin-top: 0;
-  min-height: 0;
-  background: transparent;
-  border: none;
-}
-
-.ert-ui.ert-scope--settings .ert-advanced-config-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-  padding: var(--ert-pad-tight) 0;
-  cursor: pointer;
-}
-
-.ert-ui.ert-scope--settings .ert-advanced-config-toggle .ert-advanced-config-icon {
-  display: inline-flex;
-  color: var(--text-muted);
-  width: 16px;
-  height: 16px;
-}
-
-.ert-ui.ert-scope--settings .ert-advanced-config-toggle .ert-advanced-config-icon svg {
-  width: 14px;
-  height: 14px;
-}
-
-.ert-ui.ert-scope--settings .ert-advanced-config-link {
-  font-size: var(--font-ui-small);
-  color: var(--text-muted);
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.ert-ui.ert-scope--settings .ert-advanced-config-link:hover {
-  color: var(--text-normal);
-  text-decoration: underline;
-}
-
-/* The Advanced configuration link is only needed while its panel is closed,
-   however the panel was opened (the link, a failed Pandoc check, or a settings search). */
-.ert-ui.ert-scope--settings [data-ert-section="export-check"]:not(.is-hidden) ~ .ert-advanced-config-toggle {
-  display: none;
-}
-
-.ert-ui.ert-scope--settings [data-ert-section="export-check"].is-hidden {
-  display: none;
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-preview-body {

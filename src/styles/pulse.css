@@ -2448,15 +2448,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .ert-ui .ert-style-wizard-modal.modal {
   width: min(1050px, 96vw);
   max-width: 96vw;
-  /* Pin BOTH height and max-height to the same value so the modal stays a
-     constant size regardless of which category panel is active. Obsidian
-     centers the modal via flex on the parent — fighting that with top/
-     transform overrides shifted it off-center. The right fix is to make
-     the modal a stable size; then its computed center never moves.
-     Trimmed 200px off the previous full-height value so the modal feels
-     less imposing on tall screens. */
-  height: calc(100vh - 200px - var(--ert-pad-xs));
-  max-height: calc(100vh - 200px - var(--ert-pad-xs));
+  height: min(700px, 92vh);
+  max-height: 94vh;
 }
 
 .ert-style-wizard {
@@ -2492,28 +2485,13 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   cursor: not-allowed;
 }
 
-/* Per-category "Publishing note" callout — short editorial framing shown
-   between the reset bar and the category-specific controls. Intentionally
-   muted: it's context, not chrome that competes with the form below.
-
-   Visual treatment: subtle accent rule on the left (var(--interactive-accent))
-   to mark it as informational, slightly muted body text, small uppercase
-   label header. Matches the rhythm of other in-modal callouts elsewhere in
-   the wizard without inventing a new alert flavor. */
 .ert-style-wizard__publishing-note {
-  border-left: 2px solid var(--interactive-accent);
-  padding: var(--ert-gap-tight) var(--ert-pad-cozy);
-  margin-bottom: var(--ert-gap-sm);
-  background: color-mix(in srgb, var(--interactive-accent) 6%, transparent);
-  border-radius: 0 var(--ert-iconBtn-radius) var(--ert-iconBtn-radius) 0;
+  margin-top: var(--ert-gap-sm);
+  font-size: var(--font-ui-small);
 }
 .ert-style-wizard__publishing-note-label {
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--text-muted);
-  font-weight: 600;
-  margin-bottom: var(--ert-gap-2xs);
+  margin-bottom: var(--ert-gap-xs);
 }
 .ert-style-wizard__publishing-note-body {
   font-size: 0.85rem;
@@ -2606,9 +2584,9 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 
 .ert-style-wizard__main {
   display: grid;
-  /* Asymmetric split: left column gets +100px (identity + large preview);
-   * right column shrinks by 100px (just the dropdown + active panel). */
-  grid-template-columns: minmax(0, calc(50% + 50px)) minmax(0, calc(50% - 50px));
+  grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
+  min-height: 0;
+  flex: 1;
   gap: var(--ert-gap-md);
   align-items: stretch;
 }
@@ -2627,37 +2605,85 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   min-width: 0;
 }
 
-.ert-style-wizard__col-left .ert-style-wizard__preview {
-  flex: 1 1 auto;
+.ert-style-wizard__col-left {
+  overflow-y: auto;
 }
-
+.ert-style-wizard__main > .ert-style-wizard__col-right {
+  overflow: hidden;
+}
 .ert-style-wizard__category-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ert-gap-sm);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ert-gap-xs);
 }
-
-.ert-style-wizard__category-control {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-tight);
+.ert-style-wizard__category-row button {
+  box-shadow: none;
+  background: transparent;
+  border-radius: 0;
+  height: auto;
+  padding: var(--ert-gap-sm) var(--ert-gap-2xs);
+  border-bottom: 2px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  white-space: normal;
 }
-
-.ert-style-wizard__category-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.ert-style-wizard__category-row button[aria-pressed="true"] {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+.ert-style-wizard__category-row button:hover {
+  background: var(--background-modifier-hover);
+}
+.ert-style-wizard.is-choosing .ert-style-wizard__main {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ert-style-wizard.is-choosing :is(.ert-style-wizard__col-left, .ert-style-wizard__category-row,
+  .ert-style-wizard__actions-left, .mod-cta, .ert-style-wizard__archetype-subtitle) {
+    display: none;
+  }
+.ert-style-page {
+  display: block;
+  margin-inline: auto;
+  max-height: min(38vh, 370px);
+  max-width: 100%;
+  width: auto;
+  align-self: center;
+  background: #fff;
+  box-shadow: 0 3px 10px #0002;
+}
+.ert-style-hint {
+  font-size: var(--font-ui-smaller);
   color: var(--text-muted);
 }
-
-.ert-style-wizard__category-icon .svg-icon {
-  width: 16px;
-  height: 16px;
+.ert-style-wizard__archetype-card img {
+  width: 100%;
+  max-height: 37vh;
+  object-fit: contain;
 }
-
-/* Category dropdown width comes from the canonical ert-input--md utility
- * (~18ch). No override needed here. */
+.ert-style-wizard .ert-style-wizard__archetype-card {
+  height: auto;
+  padding: var(--ert-pad-sm);
+  white-space: normal;
+  justify-content: flex-start;
+  text-align: left;
+}
+.ert-style-wizard .ert-style-wizard__archetype-grid {
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+}
+.ert-style-wizard details.ert-style-wizard__meta-row, .ert-style-wizard details.ert-style-wizard__glossary {
+  display: block;
+}
+@media (max-width: 900px) {
+  .ert-style-wizard__main {
+    overflow-y: auto;
+    display: block;
+  }
+  .ert-style-wizard__col-right {
+    margin-top: var(--ert-gap-md);
+  }
+  .ert-style-page {
+    max-height: 28vh;
+  }
+}
 
 .ert-style-wizard__active-panel {
   padding: var(--ert-pad-sm);
@@ -2678,41 +2704,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   gap: var(--ert-gap-sm);
 }
 
-/* Side-by-side feature column + pictogram column inside the preview. The
- * preview never scrolls — if it needs more room it pushes the config
- * sections below it further down the modal. Both columns use min-width: 0
- * so long feature values wrap inside their cell instead of bleeding under
- * the pictogram column. */
-.ert-style-wizard__preview-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  gap: var(--ert-gap-md);
-  align-items: start;
-}
-
-.ert-style-wizard__preview-features {
-  min-width: 0;
-}
-
-.ert-style-wizard__preview-features .ert-layout-feature-value {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.ert-style-wizard__preview-visual {
-  min-width: 0;
-  justify-self: end;
-}
-
-@media (max-width: 1040px) {
-  .ert-style-wizard__preview-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .ert-style-wizard__preview-visual {
-    justify-self: start;
-  }
+.ert-style-wizard__preview-features, .ert-style-wizard__preview-visual {
+  margin-top: var(--ert-gap-md);
 }
 
 .ert-style-wizard__archetype {
@@ -3001,34 +2994,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   font-size: 0.85rem;
   flex: 1;
   min-width: 120px;
-}
-
-.ert-style-wizard__preview-header {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-  padding-bottom: var(--ert-gap-xs);
-  border-bottom: 1px solid var(--ert-panel-border);
-}
-
-.ert-style-wizard__preview-title {
-  font-weight: 600;
-  font-size: 1rem;
-  flex: 1;
-}
-
-.ert-style-wizard__preview-meta {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-}
-
-.ert-style-wizard__preview-empty {
-  padding: var(--ert-pad-md);
-  font-size: 0.9rem;
-  color: var(--text-muted);
-  text-align: center;
 }
 
 .ert-style-wizard__preview-error {

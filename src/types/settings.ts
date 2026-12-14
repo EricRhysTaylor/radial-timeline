@@ -670,6 +670,8 @@ export interface BookProfile {
      * pipeline consumes this field when assembling front/back matter.
      */
     bookPageOrder?: string[];
+    /** Generated page IDs omitted from this book. Custom notes use Enabled. */
+    omittedGeneratedPages?: string[];
     /**
      * Where this book's chapters come from (utils/timelineChapters). Absent
      * means the `Chapter` scene property, the long-standing behavior.

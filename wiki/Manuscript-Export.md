@@ -76,7 +76,7 @@ Pages are US Letter with 1" margins, and Word opens the file as a current docume
 
 ### Title page
 
-Every Word export opens with a title page. Your contact details go top left and the word count top right. The title and author sit in the middle. Type your contact details under **Settings → Publish → Word title page**, one line each: your name, address, phone and email. They print as you type them.
+Every Word export opens with a title page. Your contact details go top left and the word count top right. The title and author sit in the middle. Type your contact details under **Settings → Publish → Book details → Word title page**, one line each: your name, address, phone and email. They print as you type them.
 
 ### Scenes in Word
 
@@ -118,9 +118,9 @@ The selected novel PDF layout is remembered per book. Narrative Mode uses that s
 
 ## Design Your Own PDF Style
 
-**Settings → Publish → PDF style → Design your own…** opens the style designer. You start from one of the four built-in layouts (Basic, Standard, Professional, or Signature) and make it yours; there is no blank page to fill in. The pencil beside a built-in layout opens the same designer with that layout already chosen.
+**Settings → Publish → PDF styles → Design your own…** opens the style designer. Start from Basic, Standard, Professional or Signature. Choose **Customize a copy** on a bundled style to start with it already selected. See [Designing a PDF style](Publishing#designing-a-pdf-style).
 
-Use the **Category** menu to move through the settings:
+Select a section above the controls to change one part of the design at a time.
 
 *   **Page** — paper size (6×9 trade, US Letter, A4, or a custom size), margins, and mirrored margins for a bound book
 *   **Body** — font, size, line spacing, and paragraph indent
@@ -128,7 +128,7 @@ Use the **Category** menu to move through the settings:
 *   **Folio** — where the page number sits and its numeral style
 *   **Parts**, **Chapters**, **Scenes**, and **Epigraph** — how each division opens
 
-The preview on the left redraws as you change settings. **Save style** adds your style to the PDF style list, where you can choose it for any export. The built-in layouts stay as they are, and the pencil beside your own style opens it again for editing.
+The sketch on the left updates as you change settings. Use the PDF proof to check final typography. **Save style** adds a separate design to your library. To revise it, select it under **PDF styles**, choose **Edit style**, then **Update style**.
 
 Each numeric setting stays inside a range that has been printed from all four layouts: margins from 0.75 to 1.25 in, type from 10 to 13 pt, line spacing from 1.0 to 2.0, and so on. A value typed outside its range moves to the nearest end. A style you saved earlier with a value outside these ranges keeps printing as before; the designer points the value out and changes it only if you do.
 
@@ -146,7 +146,7 @@ The Basic layout uses Arial, which comes with macOS and Windows but not with mos
 
 ## Import Your Own LaTeX Template
 
-**Settings → Publish → PDF style → Import template…** turns a Pandoc LaTeX template you already have (a `.tex` file) into a PDF style. Use it for a design the style designer's settings cannot reach. An imported style is your own template, used exactly as written: Radial Timeline has not tested it, and it is marked **Imported template** in Settings and in the export dialog.
+**Settings → Publish → PDF styles → Import template…** turns a Pandoc LaTeX template you already have (a `.tex` file) into a PDF style. Use it for a design the style designer's settings cannot reach. An imported style is your own template, used exactly as written: Radial Timeline has not tested it, and it is marked **Imported template** in Settings and in the export dialog.
 
 The dialog has four steps:
 

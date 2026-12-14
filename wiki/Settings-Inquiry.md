@@ -1,46 +1,39 @@
-The Inquiry tab controls how Inquiry scans your vault, manages prompts, tunes corpus thresholds, and writes action notes.
+Open **Settings → Inquiry** to choose the questions you ask and the material Inquiry reads. **Questions** opens first when your book has the sources it needs. If something is missing, **Sources & corpus** opens first.
 
-<p align="center"><img src="images/settings-inquiry.png" alt="Settings → Inquiry tab" width="600"></p>
-<p align="center"><sub>Settings → Inquiry</sub></p>
+<p align="center"><img src="images/settings-inquiry.png" alt="Inquiry settings with the Setup questions visible" width="600"></p>
 
-For the operating guide to the Inquiry View itself, see [Inquiry](Inquiry).
+To run questions and read the results, see [Inquiry](Inquiry).
 
 <a name="prompts"></a>
-## Inquiry Prompts
+## Questions
 
-*   **Built-in questions**: Each zone (Setup, Pressure, Payoff) ships with 9 built-in questions: 4 core questions and 5 signature questions.
-*   **Custom questions**: Add your own prompts per zone on top of the built-ins, up to 8 per zone.
-*   **Order and defaults**: Drag to reorder questions within a zone, toggle individual questions on or off, and use the restore button to return to the built-in defaults.
+Choose **Setup**, **Pressure** or **Payoff**. Each zone holds up to nine questions. Drag the handle beside a question to move it within the zone.
 
-> [!NOTE]
-> The behavior of these prompts in the live view is documented in [Inquiry](Inquiry#prompts).
+- Click **+ Add question** to write a question or choose a template.
+- Click the pencil to edit a question. **Done** saves your changes. If you edit the last template in a zone, **Save as custom question** keeps the template and adds your version beside it.
+- Use the trash button to remove a question. To remove the first question, move another question above it first.
+- **Load full extended set** replaces the questions in all three zones. Review the confirmation before replacing custom questions.
+
+You can switch zones or check sources while you write. Save your edits before closing Settings.
 
 <a name="sources"></a>
-## Inquiry Sources
+## Sources & corpus
 
-*   **Books for Inquiry**: Choose which book profiles Inquiry scans. Use **Open Book Manager** to edit the profiles themselves.
-*   **Material rules**: Class table controlling which YAML classes are scanned and whether each applies to the **Book**, **Saga**, and/or **Reference** scope.
-*   **Supporting material folders**: Add support-material vault paths beyond the book folders. Supports wildcards (e.g., `/Book 1-7 */`) and `/` for vault root.
-*   **Presets**: **Default** (recommended), **Light** (fast, lower token usage), and **Deep** (comprehensive, higher token usage) apply preconfigured source selections.
+**Books for Inquiry** shows the scenes and outlines found in each book. Click **Manage books →** to change the folders or book order in **Core → Books**. Book analysis uses the active book. Saga analysis can use several books together.
 
-### How Inquiry Identifies Books
+**Sources ready** means Inquiry found the material it needs for the active book. To set up your provider, open **AI settings →**.
 
-Inquiry uses the book profiles you configure in **Settings -> Core -> Books**.
-
-Each book profile contributes one book folder to Inquiry. In **Book** scope, Inquiry uses the active book profile. In **Saga** scope, it can scan across the included book profiles together.
-
-**Supporting material folders** are separate. They add reference material alongside your book profiles.
+- Choose **Default**, **Light** or **Deep** under **Material preset** to set the class rules.
+- Expand **Class rules** to choose which note classes contribute to Book, Saga and Reference analysis.
+- Expand **Supporting material folders** to add characters, places or research. Folder paths support wildcards such as `/Book 1-7 */`. Enter `/` to include the whole vault.
 
 <a name="corpus"></a>
-## Corpus (CC)
+### Corpus thresholds (CC)
 
-*   **Thresholds**: Tune the word-count tiers (`Empty`, `Sketchy`, `Medium`, `Substantive`) used in Corpus cards. Counts are content-only (frontmatter excluded). A reset control restores the defaults.
+Set the word counts for **Empty**, **Sketchy**, **Medium** and **Substantive**. Inquiry counts the text below the note properties. **Reset thresholds** restores all four defaults.
 
-Corpus automatically marks notes in the `Empty` and `Sketchy` tiers.
+See [Corpus & Material Modes](Inquiry#corpus-material-modes) for how these settings affect a run.
 
-> [!NOTE]
-> See [Corpus & Material Modes](Inquiry#corpus-material-modes) for how Inquiry uses these settings in actual runs.
+### Auto-populate Pending Edits
 
-## Configuration
-
-*   **Auto-populate Pending Edits**: Automatically write Inquiry action notes to the `Pending Edits` YAML field on hit scenes after each run. The target field is fixed to `Pending Edits`.
+Turn this on to write action notes to the `Pending Edits` property on matching scenes after each Inquiry run. You can also write notes manually from **Recent Inquiry Sessions**.

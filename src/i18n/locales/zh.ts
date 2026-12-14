@@ -3723,8 +3723,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             wikiAriaLabel: '在文档中阅读更多',
             connectHeading: '连接 Radial Timeline',
             connectionCodeName: '连接码',
-            connectionCodeDesc: '将此仓库关联到您已保存的社区个人资料，以便您随时准备发布。',
-            connectionCodePlaceholder: '来自 radialtimeline.com 的连接码',
             connectButton: '连接',
             connectingButton: '正在连接...',
             connectedProfileNotice: '社区分享已连接到您的个人资料。您同步的第一本书将自动关联。',

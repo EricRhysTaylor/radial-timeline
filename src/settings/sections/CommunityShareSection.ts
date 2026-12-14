@@ -593,62 +593,70 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     const renderConnectionCodeSetting = (targetEl: HTMLElement): Setting => {
         let tokenValue = '';
         let connectButton: ButtonComponent | null = null;
+        let connecting = false;
+        const refreshButton = () => {
+            const label = connecting
+                ? t('ui.communityShareSection.connectingButton')
+                : tokenValue
+                    ? t('ui.communityShareSection.connectButton')
+                    : t('ui.communityShareSection.getCodeButton');
+            connectButton?.setButtonText(label).setDisabled(connecting || (tokenValue.length > 0 && tokenValue.length < 16));
+        };
         return new Setting(targetEl)
             .setName(t('ui.communityShareSection.connectionCodeName'))
-            .setDesc(t('ui.communityShareSection.connectionCodeDesc'))
             .addText(text => {
                 text.setPlaceholder(t('ui.communityShareSection.connectionCodePlaceholder'));
                 text.onChange(value => {
                     tokenValue = value.trim();
-                    connectButton?.setDisabled(tokenValue.length < 16);
+                    refreshButton();
                 });
             })
             .addButton(button => {
                 connectButton = button;
-                button
-                    .setButtonText(t('ui.communityShareSection.connectButton'))
-                    .setDisabled(true)
-                    .onClick(async () => {
-                        button.setDisabled(true);
-                        button.setButtonText(t('ui.communityShareSection.connectingButton'));
-                        try {
-                            // Pick your vault: join the vault these settings
-                            // name, or ask which one this is.
-                            const result = await connectWithCode(plugin, tokenValue, look => pickVaultWithModal(plugin.app, look));
-                            if (!result) {
-                                button.setButtonText(t('ui.communityShareSection.connectButton'));
-                                button.setDisabled(tokenValue.length < 16);
-                                return;
-                            }
-                            new Notice(result.added_computer === true
-                                ? t('ui.communityShareSection.joinedVaultNotice')
-                                : result.project_id === null
-                                    ? t('ui.communityShareSection.connectedProfileNotice')
-                                    : t('ui.communityShareSection.connectedProjectNotice', { project: result.project_title || t('ui.communityShareSection.yourWebsiteProject') })); // SAFE: UX label for a bound project whose title the server left blank
-                            // Sync the vault's books right away so a connection
-                            // activated without a book binds now, not on the next
-                            // plugin load. Fire-and-forget: failures only log.
-                            // The section is drawn again once the books have
-                            // synced, so a "Same book?" question shows at once.
-                            void syncCommunityProjectsIfConnected(plugin).finally(() => {
-                                redraw();
-                            });
+                refreshButton();
+                button.onClick(async () => {
+                    if (connecting) return;
+                    if (!tokenValue) {
+                        window.open(COMMUNITY_PLUGIN_CONNECTION_URL, '_blank', 'noopener');
+                        return;
+                    }
+                    connecting = true;
+                    refreshButton();
+                    try {
+                        // Pick your vault: join the vault these settings
+                        // name, or ask which one this is.
+                        const result = await connectWithCode(plugin, tokenValue, look => pickVaultWithModal(plugin.app, look));
+                        if (!result) return;
+                        new Notice(result.added_computer === true
+                            ? t('ui.communityShareSection.joinedVaultNotice')
+                            : result.project_id === null
+                                ? t('ui.communityShareSection.connectedProfileNotice')
+                                : t('ui.communityShareSection.connectedProjectNotice', { project: result.project_title || t('ui.communityShareSection.yourWebsiteProject') })); // SAFE: UX label for a bound project whose title the server left blank
+                        // Sync the vault's books right away so a connection
+                        // activated without a book binds now, not on the next
+                        // plugin load. Fire-and-forget: failures only log.
+                        // The section is drawn again once the books have
+                        // synced, so a "Same book?" question shows at once.
+                        void syncCommunityProjectsIfConnected(plugin).finally(() => {
                             redraw();
-                        } catch (error) {
-                            const message = error instanceof CommunityShareError
-                                ? error.message
-                                : t('ui.communityShareSection.connectFailed');
-                            const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
-                            plugin.settings.communityShare = normalizeCommunityShareSettings({
-                                ...current,
-                                lastError: message
-                            });
-                            void plugin.saveSettings();
-                            new Notice(message);
-                            button.setButtonText(t('ui.communityShareSection.connectButton'));
-                            button.setDisabled(tokenValue.length < 16);
-                        }
-                    });
+                        });
+                        redraw();
+                    } catch (error) {
+                        const message = error instanceof CommunityShareError
+                            ? error.message
+                            : t('ui.communityShareSection.connectFailed');
+                        const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
+                        plugin.settings.communityShare = normalizeCommunityShareSettings({
+                            ...current,
+                            lastError: message
+                        });
+                        void plugin.saveSettings();
+                        new Notice(message);
+                    } finally {
+                        connecting = false;
+                        refreshButton();
+                    }
+                });
             });
     };
 
@@ -667,7 +675,10 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
         statusRow.addButton(button => {
             let connectionHealthy = false;
             let checked = false;
+            let reconnectLink: HTMLAnchorElement | undefined;
             const renderState = (replacing: boolean) => {
+                // Get Code opens the same page while the code row is visible.
+                reconnectLink?.classList.toggle('ert-hidden', replacing);
                 button.buttonEl.empty();
                 if (replacing) {
                     const iconEl = button.buttonEl.createSpan();
@@ -729,7 +740,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
                         text: t(refused ? 'ui.communityShareSection.keyRefusedHelp' : 'ui.communityShareSection.reconnectHelp')
                     });
                     help.appendText(' ');
-                    help.createEl('a', { text: t('ui.communityShareSection.reconnectWebsite'), href: COMMUNITY_PLUGIN_CONNECTION_URL, attr: { target: '_blank', rel: 'noopener' } });
+                    reconnectLink = help.createEl('a', { text: t('ui.communityShareSection.reconnectWebsite'), href: COMMUNITY_PLUGIN_CONNECTION_URL, attr: { target: '_blank', rel: 'noopener' } });
                 }
             });
             button.onClick(() => {

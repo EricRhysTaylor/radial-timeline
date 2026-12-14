@@ -3728,8 +3728,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "wikiAriaLabel": "Đọc thêm trong tài liệu",
             "connectHeading": "Kết nối Radial Timeline",
             "connectionCodeName": "Mã kết nối",
-            "connectionCodeDesc": "Liên kết kho này với hồ sơ cộng đồng đã lưu của bạn để việc xuất bản đã sẵn sàng khi bạn sẵn sàng.",
-            "connectionCodePlaceholder": "Mã kết nối từ radialtimeline.com",
             "connectButton": "Liên kết",
             "connectingButton": "Kết nối ...",
             "connectedProfileNotice": "Chia sẻ cộng đồng được kết nối với hồ sơ của bạn. Cuốn sách được đồng bộ hóa đầu tiên của bạn sẽ tự động liên kết.",

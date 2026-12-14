@@ -347,6 +347,7 @@ class DomText {
     getValue(): string { return this.value; }
     setPlaceholder(text: string): this { this.placeholder = text; return this; }
     onChange(fn: (val: string) => unknown): this { this.handler = fn; return this; }
+    input(value: string): void { this.setValue(value); this.handler(value); }
 }
 
 class DomSetting {
@@ -357,6 +358,7 @@ class DomSetting {
     nameEl: DomElement;
     descEl: DomElement;
     controlEl: DomElement;
+    textField: DomText | null = null;
     dropdown: DomDropdown | null = null;
     toggle: DomToggle | null = null;
 
@@ -385,7 +387,11 @@ class DomSetting {
         cb(this.toggle);
         return this;
     }
-    addText(cb: (txt: DomText) => unknown): this { cb(new DomText(this.controlEl)); return this; }
+    addText(cb: (txt: DomText) => unknown): this {
+        this.textField = new DomText(this.controlEl);
+        cb(this.textField);
+        return this;
+    }
 }
 
 class DomModal {
@@ -438,6 +444,7 @@ vi.mock('../../../tests/mocks/obsidian', async (original) => ({
 }));
 
 import * as obsidian from 'obsidian';
+import * as pickVault from '../../communityShare/pickVault';
 import { TFile, TFolder } from 'obsidian';
 import { buildCommunityShareModeUpdate, buildDefaultCommunityShareSettings } from '../../communityShare/communityShareSettings';
 import { SCENE_AUTHOR_AGREEMENT_VERSION } from '../../communityShare/sceneAgreement';
@@ -759,6 +766,7 @@ function createWorkbenchHarness(options: {
 describe('Settings → Community Instrument Panel workbench', () => {
     beforeEach(() => {
         vi.stubGlobal('window', {
+            open: vi.fn(),
             setTimeout: vi.fn(() => 0),
             clearTimeout: vi.fn(),
             requestAnimationFrame: (cb: FrameRequestCallback) => { cb(0); return 0; },
@@ -804,6 +812,75 @@ describe('Settings → Community Instrument Panel workbench', () => {
         expect(manageBtn).toBeDefined();
         manageBtn!.click();
         expect(connected.container.find('ert-field-note').map(el => el.content)).toContain(VERBATIM_PRICING_ANCHOR);
+    });
+
+    it('opens Plugin connection from the empty field, including after a saved Sync warning', async () => {
+        const h = createWorkbenchHarness({ connected: false });
+        const connect = vi.spyOn(pickVault, 'connectWithCode').mockResolvedValue(null);
+        for (const lastError of [undefined, 'Let Obsidian Sync finish, then paste the code again.']) {
+            Object.assign(h.plugin.settings.communityShare, { lastError });
+            h.mount();
+            const row = h.container.find('setting-item').find(el => el.setting?.name === 'Connection code')!;
+            expect(row.all().filter(el => el.tag === 'a')).toHaveLength(0);
+            expect(row.buttons).toHaveLength(1);
+            expect(row.buttons[0].text).toBe('Get Code');
+            await row.buttons[0].click();
+            expect(window.open).toHaveBeenCalledWith('https://community.radialtimeline.com/me#plugin-connection', '_blank', 'noopener');
+            if (lastError) expect(row.content).toContain(lastError);
+        }
+        expect(window.open).toHaveBeenCalledTimes(2);
+        expect(connect).not.toHaveBeenCalled();
+    });
+
+    it('uses one button to submit a complete code and restores Get Code on clearing the field', async () => {
+        const h = createWorkbenchHarness({ connected: false });
+        const connect = vi.spyOn(pickVault, 'connectWithCode').mockResolvedValue(null);
+        h.mount();
+        const row = h.container.find('setting-item').find(el => el.setting?.name === 'Connection code')!;
+        const field = row.setting!.textField!;
+        const button = row.buttons[0];
+        field.input('abc');
+        expect(button.text).toBe('Connect');
+        expect(button.disabled).toBe(true);
+        field.input('  1234567890abcdef  ');
+        expect(button.text).toBe('Connect');
+        expect(button.disabled).toBe(false);
+        const pending = button.click();
+        expect(button.disabled).toBe(true);
+        expect(button.text).toBe('Connecting...');
+        await pending;
+        expect(connect).toHaveBeenCalledWith(h.plugin, '1234567890abcdef', expect.any(Function));
+        expect(button.text).toBe('Connect');
+        expect(button.disabled).toBe(false);
+        field.input('   ');
+        expect(button.text).toBe('Get Code');
+        expect(button.disabled).toBe(false);
+        expect(window.open).not.toHaveBeenCalled();
+    });
+
+    it('shows Get Code when replacing a connection', async () => {
+        const h = createWorkbenchHarness();
+        h.mount();
+        await vi.waitFor(() => expect(h.container.find('ert-modal-tag--ok')[0]?.content).toBe('Connected'));
+        h.container.all().find(el => el.getAttribute('data-rt-tip') === 'Manage connection')!.click();
+        expect(h.container.content).not.toContain('Get Code');
+        await h.container.buttons.find(button => button.buttonEl.content === 'Replace connection')!.click();
+        expect(h.container.content).toContain('Get Code');
+    });
+
+    it('shows one way to get a code when reconnecting a computer without a key', async () => {
+        const h = createWorkbenchHarness();
+        h.app.secretStorage.getSecret = () => null;
+        h.mount();
+        await vi.waitFor(() => expect(h.container.content).toContain('Open Plugin connection'));
+        const helpLink = h.container.all().find(el => el.text === 'Open Plugin connection')!;
+        const reconnect = h.container.buttons.find(button => button.buttonEl.content === 'Reconnect')!;
+        await reconnect.click();
+        expect(helpLink.classList.contains('ert-hidden')).toBe(true);
+        expect(h.container.content).toContain('Get Code');
+        await reconnect.click();
+        expect(helpLink.classList.contains('ert-hidden')).toBe(false);
+        expect(h.container.content).not.toContain('Get Code');
     });
 
     it('keeps both underline workspaces (.ert-mini-tabs) visible with waiting badges and forces send on scene-release deep link', async () => {

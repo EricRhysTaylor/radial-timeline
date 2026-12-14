@@ -1,8 +1,8 @@
 /**
  * Settings → Community → Community → Vault: the website's list of waiting
  * books is read fresh each time Settings opens, kept only for the rerenders of
- * one open view. A website or network that does not answer leaves the card
- * closed and dimmed, No books waiting, and logs nothing.
+ * one open view. A website or network that does not answer leaves the workspace
+ * muted with No books waiting, explains how a book gets here, and logs nothing.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -43,9 +43,9 @@ function openSettings() {
     render();
     return {
         render,
-        /** The Community → Vault card: its details element and its one-line summary. */
-        direction: () => screen.find('ert-community-direction')[0],
-        line: () => screen.find('ert-community-direction__line')[0].text,
+        /** The Community → Vault status badge. */
+        status: () => screen.find('ert-community-import__status')[0],
+        line: () => screen.find('ert-community-import__status')[0].text,
         books: () => screen.settings,
         screen,
     };
@@ -72,8 +72,8 @@ describe('Community → Vault', () => {
         expect(state.list).toHaveBeenCalledTimes(2);
         expect(second.books()[0].name).toBe(OFFER.title);
         expect(second.line()).toBe('1 book waiting');
-        expect(second.direction().classList.contains('is-muted')).toBe(false);
-        expect((second.direction() as unknown as { open: boolean }).open).toBe(true);
+        expect(second.status().classList.contains('is-muted')).toBe(false);
+        expect(second.status().classList.contains('ert-community-badge--warn')).toBe(true);
     });
 
     it('reads again after the link or the preview forgets the list', async () => {
@@ -102,7 +102,7 @@ describe('Community → Vault', () => {
     it.each([
         ['a 404', () => Promise.reject(Object.assign(new Error('Not found'), { code: 'not_found' }))],
         ['no network', () => Promise.reject(new TypeError('net::ERR_INTERNET_DISCONNECTED'))],
-    ])('stays closed and dimmed, says how a book gets here, and logs nothing on %s', async (_name, answer) => {
+    ])('shows a muted empty state, says how a book gets here, and logs nothing on %s', async (_name, answer) => {
         const logs = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'log')];
         state.list.mockReset().mockImplementation(answer);
         const view = openSettings();
@@ -110,9 +110,7 @@ describe('Community → Vault', () => {
         await Promise.resolve();
         view.render();
         expect(view.books()).toEqual([]);
-        const row = view.direction();
-        expect(row.classList.contains('is-muted')).toBe(true);
-        expect((row as unknown as { open: boolean }).open).toBe(false);
+        expect(view.status().classList.contains('is-muted')).toBe(true);
         expect(view.line()).toBe(t('ui.bookFromCommunity.importNone'));
         expect(view.screen.content).toContain(t('ui.bookFromCommunity.importEmpty'));
         for (const log of logs) expect(log).not.toHaveBeenCalled();

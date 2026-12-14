@@ -7,7 +7,7 @@ import { renderBackdropSection } from './sections/BackdropSection';
 import { renderBeatPropertiesSection } from './sections/BeatPropertiesSection';
 import { renderAuthorProgressSection } from './sections/AuthorProgressSection';
 import { setSelectedSocialReportId } from './sections/CampaignManagerSection';
-import { renderCommunityShareSection } from './sections/CommunityShareSection';
+import { renderCommunityShareSection, setSelectedCommunityWorkspace } from './sections/CommunityShareSection';
 import type { QuestionSession } from './sections/inquiry/questionLibrary';
 import { renderInquirySection, type InquirySettingsTarget } from './sections/InquirySection';
 import { validateProviderKeyQuick } from '../ai/credentials/keyValidation';
@@ -44,7 +44,7 @@ import type { AIProviderId } from '../ai/types';
 import { getCanonicalAiSettings } from '../ai/runtime/runtimeSelection';
 import { getLocalLlmBackend } from '../ai/localLlm/backends';
 import { getLocalLlmSettings } from '../ai/localLlm/settings';
-import { CORE_ALERTS_SECTION_KEY, type RadialTimelineSettingsTabId } from './settingsAnchors';
+import { COMMUNITY_PRIVATE_SCENES_SECTION_KEY, CORE_ALERTS_SECTION_KEY, type RadialTimelineSettingsTabId } from './settingsAnchors';
 import { docsUrl } from '../utils/docsUrl';
 import { renderInstrumentHeader } from '../ui/ErtModal';
 
@@ -159,6 +159,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this.inquiryPanel?.dispose();
         this.inquiryPanel = undefined;
         this._redrawSocialHeader = undefined;
+        this._redrawCommunitySection = undefined;
         this.expandCalendar = undefined;
     }
 
@@ -218,6 +219,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     }
 
     private _redrawSocialHeader?: () => void;
+    private _redrawCommunitySection?: () => void;
 
     /** Settings changed while this window is open (another computer's, through Sync): draw it again on the same tab. */
     public redrawIfOpen(): void {
@@ -258,8 +260,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             this._coreHeaderContext.setText(this.plugin.getActiveBookTitle());
         }
         if (this.publishHost?.isConnected) this.renderPublishPanel();
-        // Social's title bar shows the active book too.
+        // Social's title bar and Community's active book follow the active book too.
         this._redrawSocialHeader?.();
+        if (this.dashboardEl?.isConnected) this._redrawCommunitySection?.();
         this.inquiryPanel?.refresh();
         // AI's title bar and "What gets sent to the AI" name the active book.
         this._aiSectionLifecycle?.refreshActiveBook();
@@ -339,6 +342,10 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this._hasExplicitTabRequest = true;
         this.updateRenderedTabState();
         if (tab === 'ai') this._aiTabActivationHandler?.();
+        if (tab === 'community' && sectionKey === COMMUNITY_PRIVATE_SCENES_SECTION_KEY) {
+            setSelectedCommunityWorkspace('send', this._tabContentEls.community ?? this.dashboardEl ?? undefined);
+            this._redrawCommunitySection?.();
+        }
         if (this._pendingSectionRevealTimer !== null) {
             window.clearTimeout(this._pendingSectionRevealTimer);
             this._pendingSectionRevealTimer = null;
@@ -1054,7 +1061,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             attr: { [ERT_DATA.SECTION]: 'social' }
         });
         const communityContent = containerEl.createDiv({
-            cls: 'ert-settings-tab-content ert-settings-community-content ert-ui ert-scope--settings',
+            cls: 'ert-settings-tab-content ert-settings-community-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact',
             attr: { [ERT_DATA.SECTION]: 'community' }
         });
         const inquiryContent = containerEl.createDiv({
@@ -1233,7 +1240,18 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         });
 
         this.renderGuarded(t('ui.settingsTab.guardCommunity'), communityContent, () => {
-            renderCommunityShareSection({ app: this.app, plugin: this.plugin, containerEl: communityContent });
+            this._redrawCommunitySection = renderCommunityShareSection({
+                app: this.app,
+                plugin: this.plugin,
+                containerEl: communityContent,
+                openCoreBooks: () => {
+                    if (this.plugin.settings.lastSettingsTab !== 'core') {
+                        this.plugin.settings.lastSettingsTab = 'core';
+                        void this.plugin.saveSettings();
+                    }
+                    this.revealSettingsSection('core', 'general', { force: true });
+                },
+            });
         });
 
         const inquiryStack = inquiryContent.createDiv({ cls: ERT_CLASSES.STACK });

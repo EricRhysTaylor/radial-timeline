@@ -1,0 +1,1029 @@
+/**
+ * Settings → Community Instrument Panel workbench contract:
+ * - Instrument header + Manage connection drawer + verbatim Brand/messaging-canon.md §5 Pricing Anchor
+ * - Two underline workspaces (.ert-mini-tabs) kept visible with waiting count badges
+ * - Active book heading shortcut to Core → Books with tooltip & accessible label
+ * - One book, one wheel focal card keeping timeline publication distinct from reader availability
+ * - Single ongoing toggle switch (Keep timeline updated) + collapsible scene-metadata checkboxes
+ * - Explicit two-step action verbs (Review scene → Send scene, Review book → Add to vault)
+ * - Book-switch race safety across in-flight timeline and scene-text reads
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+interface CreateOpts {
+    cls?: string | string[];
+    text?: string;
+    href?: string;
+    type?: string;
+    value?: string;
+    attr?: Record<string, string>;
+}
+
+const dom = vi.hoisted(() => {
+class DomWindow {
+    private listeners = new Map<string, Set<() => void>>();
+    addEventListener(type: string, listener: () => void): void {
+        const set = this.listeners.get(type) ?? new Set();
+        set.add(listener);
+        this.listeners.set(type, set);
+    }
+    removeEventListener(type: string, listener: () => void): void {
+        this.listeners.get(type)?.delete(listener);
+    }
+    createSpan(options?: CreateOpts | string): DomElement {
+        return new DomElement('span', options);
+    }
+    createSvg(tag: string, options?: CreateOpts | string): DomElement {
+        const el = new DomElement(tag, options);
+        el.namespaceURI = 'http://www.w3.org/2000/svg';
+        return el;
+    }
+}
+
+const sharedWin = new DomWindow();
+
+class DomElement {
+    nodeType = 1;
+    namespaceURI = 'http://www.w3.org/1999/xhtml';
+    parentElement: DomElement | null = null;
+    isConnected = true;
+    ownerDocument = {
+        win: sharedWin,
+        defaultView: null,
+        createElement: (tag: string) => new DomElement(tag),
+        createElementNS: (ns: string, tag: string) => {
+            const el = new DomElement(tag);
+            el.namespaceURI = ns;
+            return el;
+        },
+        addEventListener: () => {},
+        removeEventListener: () => {},
+    };
+    children: DomElement[] = [];
+    text = '';
+    cls = '';
+    href = '';
+    id = '';
+    type = '';
+    value = '';
+    checked = false;
+    disabled = false;
+    open = false;
+    options: Array<{ value: string; text: string }> = [];
+    selectedIndex = 0;
+    style: Record<string, string> & { setProperty?: (k: string, v: string) => void } = {
+        setProperty(k: string, v: string) { this[k] = v; },
+    };
+    button: DomButton | null = null;
+    setting: DomSetting | null = null;
+    attributes: Record<string, string> = {};
+    private listeners = new Map<string, Array<(evt?: unknown) => void>>();
+
+    classList = {
+        add: (...names: string[]): void => {
+            for (const name of names) {
+                for (const token of name.split(/\s+/).filter(Boolean)) {
+                    if (!this.classList.contains(token)) {
+                        this.cls = this.cls ? `${this.cls} ${token}` : token;
+                    }
+                }
+            }
+        },
+        remove: (...names: string[]): void => {
+            const drop = new Set(names.flatMap(n => n.split(/\s+/)).filter(Boolean));
+            this.cls = this.cls.split(/\s+/).filter(n => n && !drop.has(n)).join(' ');
+        },
+        toggle: (name: string, force?: boolean): boolean => {
+            const on = force ?? !this.classList.contains(name);
+            if (on) this.classList.add(name);
+            else this.classList.remove(name);
+            return on;
+        },
+        contains: (name: string): boolean => this.cls.split(/\s+/).includes(name),
+    };
+
+    constructor(public tag = 'div', options?: CreateOpts | string) {
+        if (options) this.applyOptions(options);
+    }
+
+    private applyOptions(options: CreateOpts | string): void {
+        const o = typeof options === 'string' ? { cls: options } : options;
+        if (o.cls) this.classList.add(...(Array.isArray(o.cls) ? o.cls : [o.cls]));
+        if (o.text !== undefined) this.text = o.text;
+        if (o.href !== undefined) this.href = o.href;
+        if (o.type !== undefined) this.type = o.type;
+        if (o.value !== undefined) this.value = o.value;
+        if (o.attr) this.attributes = { ...o.attr };
+    }
+
+    get childNodes(): Array<{ nodeType: number; textContent: string; hasAttribute?: (k: string) => boolean; getAttribute?: (k: string) => string | null; namespaceURI?: string; childNodes: unknown[] }> {
+        const textNodes = this.text ? [{ nodeType: 3, textContent: this.text, childNodes: [] }] : [];
+        return [...textNodes, ...this.children];
+    }
+
+    get textContent(): string {
+        if (this.hasAttribute('hidden')) return '';
+        return this.text + this.children.map(child => child.textContent).join('');
+    }
+
+    set textContent(val: string) {
+        this.text = val;
+        this.children = [];
+    }
+
+    private spawn(tag: string, options?: CreateOpts | string, ns?: string): DomElement {
+        const el = new DomElement(tag, options);
+        if (ns) el.namespaceURI = ns;
+        this.appendChild(el);
+        return el;
+    }
+
+    get firstChild(): DomElement | null {
+        return this.children[0] ?? null;
+    }
+
+    get innerHTML(): string {
+        return this.textContent;
+    }
+
+    appendChild(child: DomElement): DomElement {
+        if (child.parentElement) {
+            child.parentElement.children = child.parentElement.children.filter(c => c !== child);
+        }
+        child.parentElement = this;
+        child.isConnected = this.isConnected;
+        this.children.push(child);
+        return child;
+    }
+
+    insertBefore(child: DomElement, ref: DomElement | null): DomElement {
+        if (!ref) return this.appendChild(child);
+        if (child.parentElement) {
+            child.parentElement.children = child.parentElement.children.filter(c => c !== child);
+        }
+        child.parentElement = this;
+        child.isConnected = this.isConnected;
+        const idx = this.children.indexOf(ref);
+        if (idx >= 0) this.children.splice(idx, 0, child);
+        else this.children.push(child);
+        return child;
+    }
+
+    remove(): void {
+        if (this.parentElement) {
+            this.parentElement.children = this.parentElement.children.filter(c => c !== this);
+            this.parentElement = null;
+        }
+        this.isConnected = false;
+    }
+
+    createDiv(options?: CreateOpts | string): DomElement { return this.spawn('div', options); }
+    createSpan(options?: CreateOpts | string): DomElement { return this.spawn('span', options); }
+    createEl(tag: string, options?: CreateOpts | string): DomElement { return this.spawn(tag, options); }
+    createSvg(tag: string, options?: CreateOpts | string): DomElement {
+        return this.spawn(tag, options, 'http://www.w3.org/2000/svg');
+    }
+    appendText(text: string): void { this.spawn('#text', { text }); }
+    setText(text: string): void { this.text = text; this.children = []; }
+    empty(): void {
+        for (const child of this.children) child.isConnected = false;
+        this.children = [];
+        this.text = '';
+    }
+    addClass(...names: string[]): void { this.classList.add(...names); }
+    removeClass(...names: string[]): void { this.classList.remove(...names); }
+    toggleClass(name: string, on?: boolean): void { this.classList.toggle(name, on); }
+    hasClass(name: string): boolean { return this.classList.contains(name); }
+    setAttr(name: string, value: string): void { this.attributes[name] = value; }
+    setAttribute(name: string, value: string): void { this.attributes[name] = value; }
+    getAttribute(name: string): string | null { return this.attributes[name] ?? null; }
+    hasAttribute(name: string): boolean { return Object.prototype.hasOwnProperty.call(this.attributes, name); }
+    removeAttribute(name: string): void { delete this.attributes[name]; }
+    isShown(): boolean { return this.isConnected && !this.classList.contains('ert-hidden') && !this.classList.contains('ert-settings-hidden'); }
+    scrollIntoView(): void {}
+    focus(): void {}
+    closest(): DomElement | null { return null; }
+
+    addEventListener(type: string, listener: (evt?: unknown) => void): void {
+        this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+    }
+    removeEventListener(type: string, listener: (evt?: unknown) => void): void {
+        this.listeners.set(type, (this.listeners.get(type) ?? []).filter(fn => fn !== listener));
+    }
+
+    click(): void {
+        if (this.disabled) throw new Error(`Control "${this.content}" is disabled`);
+        if (typeof this.onclick === 'function') this.onclick();
+        for (const fn of this.listeners.get('click') ?? []) fn({ preventDefault: () => {} });
+    }
+    onclick: (() => void) | null = null;
+
+    toggleCheckbox(): void {
+        if (this.disabled) throw new Error('Checkbox is disabled');
+        this.checked = !this.checked;
+        for (const fn of this.listeners.get('change') ?? []) fn();
+    }
+
+    querySelector(selector: string): DomElement | null {
+        const attrMatch = /^([a-z]*)\[([\w-]+)="([^"]*)"\]$/.exec(selector);
+        if (attrMatch) {
+            const [, tag, name, val] = attrMatch;
+            return this.all().find(el => (!tag || el.tag === tag) && el.attributes[name] === val) ?? null;
+        }
+        const scopeCls = /^:scope\s*>\s*\.([\w-]+)$/.exec(selector);
+        if (scopeCls) {
+            return this.children.find(el => el.classList.contains(scopeCls[1])) ?? null;
+        }
+        if (selector.startsWith('.')) {
+            const cls = selector.slice(1);
+            return this.all().find(el => el.classList.contains(cls)) ?? null;
+        }
+        return null;
+    }
+
+    querySelectorAll(selector: string): DomElement[] {
+        if (selector.startsWith('.')) {
+            const cls = selector.slice(1);
+            return this.all().filter(el => el.classList.contains(cls));
+        }
+        return [];
+    }
+
+    all(): DomElement[] {
+        return this.children.flatMap(child => [child, ...child.all()]);
+    }
+
+    get content(): string {
+        if (this.hasAttribute('hidden')) return '';
+        return [this.text, ...this.children.map(c => c.content)].filter(Boolean).join(' ');
+    }
+
+    find(cls: string): DomElement[] {
+        return this.all().filter(el => el.classList.contains(cls));
+    }
+
+    get buttons(): DomButton[] {
+        return this.all().flatMap(el => (el.button ? [el.button] : []));
+    }
+
+    get toggles(): DomToggle[] {
+        return this.all().flatMap(el => (el.setting?.toggle ? [el.setting.toggle] : []));
+    }
+
+    get checkboxes(): DomElement[] {
+        return this.all().filter(el => el.tag === 'input' && el.type === 'checkbox');
+    }
+}
+
+class DomButton {
+    text = '';
+    disabled = false;
+    cta = false;
+    buttonEl: DomElement;
+    private handler: () => unknown = () => undefined;
+
+    constructor(parent: DomElement) {
+        this.buttonEl = parent.createEl('button');
+        this.buttonEl.button = this;
+    }
+    setButtonText(text: string): this { this.text = text; this.buttonEl.text = text; return this; }
+    setCta(): this { this.cta = true; return this; }
+    setDisabled(disabled: boolean): this { this.disabled = disabled; this.buttonEl.disabled = disabled; return this; }
+    onClick(handler: () => unknown): this { this.handler = handler; return this; }
+    async click(): Promise<void> {
+        if (this.disabled) throw new Error(`Button "${this.text}" is disabled`);
+        await this.handler();
+    }
+}
+
+class DomDropdown {
+    options: Array<{ value: string; label: string }> = [];
+    value = '';
+    disabled = false;
+    selectEl = new DomElement('select');
+    private handler: (val: string) => unknown = () => undefined;
+    addOption(value: string, label: string): this {
+        this.options.push({ value, label });
+        this.selectEl.options.push({ value, text: label });
+        return this;
+    }
+    setValue(value: string): this {
+        this.value = value;
+        const idx = this.selectEl.options.findIndex(o => o.value === value);
+        if (idx >= 0) this.selectEl.selectedIndex = idx;
+        return this;
+    }
+    getValue(): string { return this.value; }
+    setDisabled(disabled: boolean): this { this.disabled = disabled; return this; }
+    onChange(fn: (val: string) => unknown): this { this.handler = fn; return this; }
+    async choose(value: string): Promise<void> { this.value = value; await this.handler(value); }
+}
+
+class DomToggle {
+    value = false;
+    disabled = false;
+    toggleEl = new DomElement('div', 'checkbox-container');
+    private handler: (val: boolean) => unknown = () => undefined;
+    setValue(val: boolean): this { this.value = val; return this; }
+    setDisabled(disabled: boolean): this { this.disabled = disabled; return this; }
+    onChange(fn: (val: boolean) => unknown): this { this.handler = fn; return this; }
+    async flip(val: boolean): Promise<void> {
+        if (this.disabled) throw new Error('Toggle is disabled');
+        this.value = val;
+        await this.handler(val);
+    }
+}
+
+class DomText {
+    value = '';
+    placeholder = '';
+    inputEl: DomElement;
+    private handler: (val: string) => unknown = () => undefined;
+    constructor(parent: DomElement) {
+        this.inputEl = parent.createEl('input', { type: 'text' });
+    }
+    setValue(val: string): this { this.value = val; this.inputEl.value = val; return this; }
+    getValue(): string { return this.value; }
+    setPlaceholder(text: string): this { this.placeholder = text; return this; }
+    onChange(fn: (val: string) => unknown): this { this.handler = fn; return this; }
+}
+
+class DomSetting {
+    name = '';
+    heading = false;
+    settingEl: DomElement;
+    infoEl: DomElement;
+    nameEl: DomElement;
+    descEl: DomElement;
+    controlEl: DomElement;
+    dropdown: DomDropdown | null = null;
+    toggle: DomToggle | null = null;
+
+    constructor(parent: DomElement) {
+        this.settingEl = parent.createDiv('setting-item');
+        this.settingEl.setting = this;
+        this.infoEl = this.settingEl.createDiv('setting-item-info');
+        this.nameEl = this.infoEl.createDiv('setting-item-name');
+        this.descEl = this.infoEl.createDiv('setting-item-description');
+        this.controlEl = this.settingEl.createDiv('setting-item-control');
+    }
+    setName(name: string): this { this.name = name; this.nameEl.text = name; return this; }
+    setDesc(desc: string): this { this.descEl.text = desc; return this; }
+    setHeading(): this { this.heading = true; return this; }
+    setClass(cls: string): this { this.settingEl.addClass(cls); return this; }
+    addButton(cb: (btn: DomButton) => unknown): this { cb(new DomButton(this.controlEl)); return this; }
+    addDropdown(cb: (dd: DomDropdown) => unknown): this {
+        this.dropdown = new DomDropdown();
+        this.controlEl.appendChild(this.dropdown.selectEl);
+        cb(this.dropdown);
+        return this;
+    }
+    addToggle(cb: (t: DomToggle) => unknown): this {
+        this.toggle = new DomToggle();
+        this.controlEl.appendChild(this.toggle.toggleEl);
+        cb(this.toggle);
+        return this;
+    }
+    addText(cb: (txt: DomText) => unknown): this { cb(new DomText(this.controlEl)); return this; }
+}
+
+class DomModal {
+    static opened: DomModal[] = [];
+    contentEl = new DomElement('div');
+    modalEl = new DomElement('div');
+    containerEl = new DomElement('div');
+    titleEl = new DomElement('div');
+    scope = { register: () => undefined };
+    isOpen = false;
+    constructor(public app: unknown) {}
+    open(): void {
+        this.isOpen = true;
+        DomModal.opened.push(this);
+        this.onOpen();
+    }
+    close(): void {
+        if (!this.isOpen) return;
+        this.isOpen = false;
+        this.onClose();
+    }
+    onOpen(): void {}
+    onClose(): void {}
+}
+
+const domNotices: string[] = [];
+class DomNotice {
+    constructor(msg: unknown) {
+        domNotices.push(typeof msg === 'string' ? msg : String(msg));
+    }
+    hide(): void {}
+}
+
+return { DomElement, DomButton, DomDropdown, DomToggle, DomText, DomSetting, DomModal, DomNotice, domNotices };
+});
+
+type DomElement = InstanceType<typeof dom.DomElement>;
+const { DomElement, DomModal, domNotices } = dom;
+
+vi.mock('../../../tests/mocks/obsidian', async (original) => ({
+    ...await original<typeof import('../../../tests/mocks/obsidian')>(),
+    Modal: dom.DomModal,
+    ButtonComponent: dom.DomButton,
+    DropdownComponent: dom.DomDropdown,
+    TextComponent: dom.DomText,
+    Setting: dom.DomSetting,
+    Notice: dom.DomNotice,
+    setIcon: (el: DomElement, icon: string) => { el.setAttribute('data-icon', icon); },
+    requestUrl: vi.fn(),
+}));
+
+import * as obsidian from 'obsidian';
+import { TFile, TFolder } from 'obsidian';
+import { buildCommunityShareModeUpdate, buildDefaultCommunityShareSettings } from '../../communityShare/communityShareSettings';
+import { SCENE_AUTHOR_AGREEMENT_VERSION } from '../../communityShare/sceneAgreement';
+import { DEFAULT_SETTINGS } from '../defaults';
+import { SceneTextSendModal } from '../../modals/SceneTextSendModal';
+import { BookFromCommunityModal } from '../../modals/BookFromCommunityModal';
+import { COMMUNITY_PRIVATE_SCENES_SECTION_KEY } from '../settingsAnchors';
+import { RadialTimelineSettingsTab } from '../SettingsTab';
+import { forgetBookTransferList } from './CommunityBookFromCommunityBlock';
+import { forgetSceneTextState } from './CommunitySceneTextBlock';
+import { renderCommunityShareSection, type CommunityShareSectionProps } from './CommunityShareSection';
+
+const VERBATIM_PRICING_ANCHOR =
+    "Everything the plugin does is free to use right now. If we ever charge, it will be for services that cost us money to run, and we'll say so plainly. Your manuscript is never sold.";
+
+const PROJECT_A = '11111111-1111-4111-8111-111111111111';
+const PROJECT_B = '22222222-2222-4222-8222-222222222222';
+const REQUEST_A = '55555555-5555-4555-8555-555555555555';
+const TRANSFER_1 = '77777777-7777-4777-8777-777777777777';
+
+const PREVIEW_DOC_A = {
+    anonymized: true as const,
+    book: { actCount: 3 },
+    scenes: [
+        { id: 'scn_00000001', order: 1, act: 1, subplots: ['Main Plot'], status: 'complete', publishStage: 'author', revealed: true },
+        { id: 'scn_00000002', order: 2, act: 2, subplots: ['Main Plot'], status: 'working', publishStage: 'zero', revealed: false },
+    ],
+};
+
+const PREVIEW_DOC_B = {
+    anonymized: true as const,
+    book: { actCount: 3 },
+    scenes: Array.from({ length: 18 }, (_, idx) => ({
+        id: `scn_b00000${String(idx + 1).padStart(2, '0')}`,
+        order: idx + 1,
+        act: (idx % 3) + 1,
+        subplots: ['Main Plot'],
+        status: 'todo',
+        publishStage: 'zero',
+        revealed: false,
+    })),
+};
+
+function createWorkbenchHarness(options: {
+    connected?: boolean;
+    readerAccess?: 'available' | 'unavailable' | 'unknown';
+    shareStatus?: 'active' | 'private';
+    hiddenSceneFields?: string[];
+    genericRings?: boolean;
+    incomingOffers?: Array<{ transfer_id: string; title: string; scene_count: number; released_text_count: number; include_released_text: boolean; opened_at: string; expires_at: string }>;
+    pendingRequests?: boolean;
+} = {}) {
+    const isConnected = options.connected ?? true;
+    const cs = {
+        ...buildDefaultCommunityShareSettings(),
+        ...buildCommunityShareModeUpdate('scene_text'),
+        scheduledPublishEnabled: isConnected,
+        sceneTextTermsVersion: SCENE_AUTHOR_AGREEMENT_VERSION,
+        preview: {
+            status: 'ready' as const,
+            generatedAt: '2026-12-13T18:00:00Z',
+            previewHash: '9b4e10c7abcd1234',
+            payloadHash: '8a3d20f9abcd1234',
+        },
+        connection: isConnected
+            ? {
+                status: 'connected' as const,
+                connectionId: `conn-${Math.random().toString(36).slice(2, 8)}`,
+                profileId: 'profile-1',
+                projectId: PROJECT_A,
+                connectedAt: '2026-11-22T12:00:00Z',
+                lastSyncedAt: '2026-12-13T17:45:00Z',
+                secretId: 'rt.community-share.connection-secret',
+            }
+            : { status: 'disconnected' as const },
+        timelineShares: isConnected
+            ? {
+                'book-a': { profileId: 'profile-1', enabled: true, lastSentAt: '2026-12-13T17:45:00Z' },
+                'book-b': { profileId: 'profile-1', enabled: true, lastSentAt: '2026-12-13T16:00:00Z' },
+            }
+            : undefined,
+    };
+
+    const bookA = { id: 'book-a', title: 'Draft A', publicLabel: 'The Paper Orchard', sourceFolder: 'Books/Orchard' };
+    const bookB = { id: 'book-b', title: 'Salt & Smoke', sourceFolder: 'Books/Salt' };
+
+    const notes: Record<string, string> = {
+        'Books/Orchard/02 A Reply in Bark.md': '---\nClass: Scene\n---\nThe letter was still there in the morning.',
+    };
+
+    const app = {
+        loadLocalStorage: () => null,
+        saveLocalStorage: () => {},
+        workspace: { layoutReady: true },
+        secretStorage: {
+            getSecret: () => (isConnected ? 'rtcs_valid-secret-key' : null),
+            setSecret: () => undefined,
+        },
+        vault: {
+            getAbstractFileByPath: (p: string) => {
+                if (p in notes) return new TFile(p);
+                if (p === 'Books' || p === 'Books/Orchard' || p === 'Books/Salt') return new TFolder(p);
+                return null;
+            },
+            getFolderByPath: (p: string) => (p === 'Books' || p === 'Books/Orchard' || p === 'Books/Salt' ? new TFolder(p) : null),
+            getAllLoadedFiles: () => [
+                new TFolder('Books'),
+                new TFolder('Books/Orchard'),
+                new TFolder('Books/Salt'),
+                new TFile('Books/Orchard/02 A Reply in Bark.md'),
+            ],
+            getMarkdownFiles: () => [new TFile('Books/Orchard/02 A Reply in Bark.md')],
+            read: vi.fn(async (file: TFile) => notes[file.path] ?? ''),
+        },
+        metadataCache: { getFileCache: () => ({ frontmatter: { Class: 'Scene' } }) },
+    };
+
+    const plugin = {
+        manifest: { version: '8.11.0' },
+        app,
+        settings: {
+            ...DEFAULT_SETTINGS,
+            communityShare: cs,
+            books: [bookA, bookB],
+            activeBookId: 'book-a',
+        },
+        getActiveBookTitle: () => {
+            const active = plugin.settings.books.find(b => b.id === plugin.settings.activeBookId) ?? plugin.settings.books[0];
+            return active?.publicLabel || active?.title || 'Untitled';
+        },
+        getSceneDataService: () => ({
+            getSceneDataWithBookMeta: async ({ sourcePath }: { sourcePath?: string } = {}) => ({
+                items: sourcePath === 'Books/Orchard'
+                    ? [{ itemType: 'Scene', title: '02 A Reply in Bark', date: '', path: 'Books/Orchard/02 A Reply in Bark.md', subplot: 'Main Plot', sceneId: 'scn_00000002' }]
+                    : [],
+                bookMeta: null,
+            }),
+        }),
+        getSceneData: async () => [],
+        getWritingSessionService: () => ({
+            getSettings: () => ({ records: [] }),
+            getCompletedSessions: () => [],
+            getRangeStats: async () => ({
+                daysActive: 0,
+                minutesLogged: 0,
+                wordsDrafted: 0,
+                wordsLogged: 0,
+                sessionsCompleted: 0,
+                currentStreakDays: 0,
+                minutesByMode: { drafting: 0, revising: 0, editing: 0, planning: 0 },
+                scenesCompletedByStage: { Zero: 0, Author: 0, House: 0, Press: 0 },
+            }),
+        }),
+        saveSettings: vi.fn(async () => undefined),
+        registerDomEvent: (el: DomElement, type: string, handler: (e?: unknown) => void) => {
+            el.addEventListener(type, handler);
+        },
+    };
+
+    let currentHiddenFields = [...(options.hiddenSceneFields ?? ['synopsis'])];
+    let currentGenericRings = options.genericRings ?? false;
+
+    const reqSpy = vi.spyOn(obsidian, 'requestUrl');
+    reqSpy.mockReset();
+    reqSpy.mockImplementation((async (req: { url: string; body?: string }) => {
+        const parsed = req.body ? JSON.parse(req.body) as Record<string, unknown> : {};
+        if (req.url.endsWith('/community-share-context')) {
+            if (parsed.include === 'history') {
+                return {
+                    status: 200,
+                    text: JSON.stringify({
+                        ok: true,
+                        sharing: { vaultSharingPaused: null, accountPaused: null, history: [] },
+                    }),
+                };
+            }
+            return {
+                status: 200,
+                text: JSON.stringify({
+                    ok: true,
+                    profile: { id: 'profile-1', handle: 'erictaylor', display_name: 'Eric Taylor' },
+                    connected_project_id: PROJECT_A,
+                    projects: [
+                        { id: PROJECT_A, slug: 'paper-orchard', title: 'The Paper Orchard', visibility: 'public', status: 'revising', plugin_book_key: 'book-a' },
+                        { id: PROJECT_B, slug: 'salt-smoke', title: 'Salt & Smoke', visibility: 'private', status: 'drafting', plugin_book_key: 'book-b' },
+                    ],
+                }),
+            };
+        }
+        if (req.url.endsWith('/community-share-publish')) {
+            return {
+                status: 200,
+                text: JSON.stringify({
+                    ok: true,
+                    action: 'publish',
+                    report_id: '33333333-3333-4333-8333-333333333333',
+                    published_at: '2026-12-13T18:00:00Z',
+                }),
+            };
+        }
+        if (req.url.endsWith('/timeline-transfer-sync')) {
+            if (parsed.action === 'read') {
+                return {
+                    status: 200,
+                    text: JSON.stringify({
+                        ok: true,
+                        transfer_id: TRANSFER_1,
+                        expires_at: '2026-12-20T00:00:00Z',
+                        document: {
+                            book: { title: 'The Glass Orchard', actCount: 3 },
+                            scenes: [
+                                { id: 'scn_12345678', order: 1, title: '01 Arrival', act: 1, subplots: ['Main Plot'], status: 'todo', publishStage: 'zero', characters: [] },
+                            ],
+                        },
+                        released_text: [],
+                        drafts: [],
+                    }),
+                };
+            }
+            return {
+                status: 200,
+                text: JSON.stringify({
+                    ok: true,
+                    transfers: options.incomingOffers ?? [
+                        {
+                            transfer_id: TRANSFER_1,
+                            title: 'The Glass Orchard',
+                            scene_count: 14,
+                            released_text_count: 2,
+                            include_released_text: true,
+                            opened_at: '2026-12-13T15:00:00Z',
+                            expires_at: '2026-12-20T15:00:00Z',
+                        },
+                    ],
+                }),
+            };
+        }
+        if (req.url.endsWith('/timeline-share-sync')) {
+            if (parsed.action === 'set_details') {
+                if (Array.isArray(parsed.hidden_scene_fields)) currentHiddenFields = parsed.hidden_scene_fields as string[];
+                if (typeof parsed.generic_subplot_names === 'boolean') currentGenericRings = parsed.generic_subplot_names;
+            }
+            const isBookB = parsed.plugin_book_key === 'book-b';
+            return {
+                status: 200,
+                text: JSON.stringify({
+                    ok: true,
+                    shared: true,
+                    project_id: isBookB ? PROJECT_B : PROJECT_A,
+                    reader_access: isBookB ? 'unavailable' : (options.readerAccess ?? 'available'),
+                    preview_document: isBookB ? PREVIEW_DOC_B : PREVIEW_DOC_A,
+                    share: {
+                        status: isBookB ? 'private' : (options.shareStatus ?? 'active'),
+                        scene_count: isBookB ? 18 : 2,
+                        revealed_count: isBookB ? 0 : 1,
+                        hidden_scene_fields: currentHiddenFields,
+                        generic_subplot_names: currentGenericRings,
+                    },
+                }),
+            };
+        }
+        if (req.url.endsWith('/scene-release-sync')) {
+            const isBookB = parsed.plugin_book_key === 'book-b';
+            if (parsed.action === 'requests') {
+                const includeReq = !isBookB && (options.pendingRequests ?? true);
+                return {
+                    status: 200,
+                    text: JSON.stringify({
+                        ok: true,
+                        requests: includeReq
+                            ? [{
+                                id: REQUEST_A,
+                                scene_id: 'scn_00000002',
+                                scene_title: '02 A Reply in Bark',
+                                kind: 'release',
+                                rating: 'general',
+                                audience: 'named',
+                                asked_at: '2026-12-13T14:45:00Z',
+                                expires_at: '2026-12-27T14:45:00Z',
+                                release_id: null,
+                                release_version: null,
+                            }]
+                            : [],
+                    }),
+                };
+            }
+            return {
+                status: 200,
+                text: JSON.stringify({
+                    project_id: isBookB ? PROJECT_B : PROJECT_A,
+                    consent: true,
+                    standing: null,
+                    has_timeline: true,
+                    limit: 3,
+                    releases: [],
+                }),
+            };
+        }
+        return { status: 200, text: JSON.stringify({ ok: true }) };
+    }) as never);
+
+    const openCoreBooks = vi.fn();
+    const container = new DomElement('div');
+
+    const mount = () => {
+        container.empty();
+        const props: CommunityShareSectionProps & { openCoreBooks?: () => void } = {
+            app: app as never,
+            plugin: plugin as never,
+            containerEl: container as unknown as HTMLElement,
+            openCoreBooks,
+        };
+        return renderCommunityShareSection(props);
+    };
+
+    return { app, plugin, container, openCoreBooks, reqSpy, mount, setHidden: (next: string[]) => { currentHiddenFields = next; } };
+}
+
+describe('Settings → Community Instrument Panel workbench', () => {
+    beforeEach(() => {
+        vi.stubGlobal('window', {
+            setTimeout: vi.fn(() => 0),
+            clearTimeout: vi.fn(),
+            requestAnimationFrame: (cb: FrameRequestCallback) => { cb(0); return 0; },
+        });
+        domNotices.length = 0;
+        DomModal.opened = [];
+        forgetSceneTextState();
+        forgetBookTransferList();
+    });
+
+    afterEach(() => {
+        forgetSceneTextState();
+        forgetBookTransferList();
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    it('renders the Instrument Header and verbatim Pricing Anchor on the connection surface without the retired hero card', async () => {
+        const disconnected = createWorkbenchHarness({ connected: false });
+        disconnected.mount();
+
+        expect(disconnected.container.find('ert-card--hero')).toEqual([]);
+        expect(disconnected.container.content).not.toContain('Your books, both ways');
+        expect(disconnected.container.content).not.toContain('Community highlights');
+        expect(disconnected.container.find('ert-modal-title')[0]?.text).toBe('Community');
+        expect(disconnected.container.find('ert-modal-tag')).toEqual([]);
+
+        const notes = disconnected.container.find('ert-field-note').map(el => el.content);
+        expect(notes).toContain(VERBATIM_PRICING_ANCHOR);
+
+        // Connected & healthy: header shows Connected tag, My Books link, and Manage connection button;
+        // drawer starts folded and reveals neutral Replace connection + verbatim Pricing Anchor when opened.
+        const connected = createWorkbenchHarness({ connected: true });
+        connected.mount();
+        await vi.waitFor(() => {
+            expect(connected.container.find('ert-modal-tag--ok')[0]?.content).toBe('Connected');
+        });
+        expect(connected.container.find('ert-btn--connected')).toEqual([]);
+
+        const manageBtn = connected.container.all().find(
+            el => el.tag === 'button' && el.getAttribute('data-rt-tip') === 'Manage connection'
+        );
+        expect(manageBtn).toBeDefined();
+        manageBtn!.click();
+        expect(connected.container.find('ert-field-note').map(el => el.content)).toContain(VERBATIM_PRICING_ANCHOR);
+    });
+
+    it('keeps both underline workspaces (.ert-mini-tabs) visible with waiting badges and forces send on scene-release deep link', async () => {
+        const h = createWorkbenchHarness({ connected: true, pendingRequests: true });
+        const redraw = h.mount();
+
+        await vi.waitFor(() => {
+            const tabStrip = h.container.find('ert-mini-tabs')[0];
+            expect(tabStrip).toBeDefined();
+            const tabs = tabStrip.find('ert-mini-tab');
+            expect(tabs).toHaveLength(2);
+            expect(tabs[0].content).toContain('Vault → Community');
+            expect(tabs[0].content).toContain('1 scene request');
+            expect(tabs[1].content).toContain('Community → Vault');
+            expect(tabs[1].content).toContain('1 book');
+        });
+
+        // Switch to Community → Vault: preserved across rerenders and independent of active book changes.
+        const importTab = () => h.container.find('ert-mini-tab')[1];
+        importTab().click();
+        expect(importTab().classList.contains('is-active')).toBe(true);
+        expect(h.container.content).toContain('Books from Community');
+        expect(h.container.content).toContain('The Glass Orchard');
+
+        h.plugin.settings.activeBookId = 'book-b';
+        expect(typeof redraw).toBe('function');
+        (redraw as unknown as () => void)();
+        expect(importTab().classList.contains('is-active')).toBe(true);
+        expect(h.container.content).toContain('The Glass Orchard');
+
+        // Deep-link revealSettingsSection('community', COMMUNITY_PRIVATE_SCENES_SECTION_KEY) forces Vault → Community.
+        h.plugin.settings.activeBookId = 'book-a';
+        const settingsTab = new RadialTimelineSettingsTab(h.app as never, h.plugin as never);
+        Object.assign(settingsTab as unknown as Record<string, unknown>, {
+            dashboardEl: h.container,
+            _redrawCommunitySection: redraw,
+        });
+        settingsTab.revealSettingsSection('community', COMMUNITY_PRIVATE_SCENES_SECTION_KEY, { force: true });
+        expect(h.container.find('ert-mini-tab')[0].classList.contains('is-active')).toBe(true);
+        expect(h.container.querySelector(`[data-ert-section="${COMMUNITY_PRIVATE_SCENES_SECTION_KEY}"]`)).not.toBeNull();
+    });
+
+    it('makes the active book heading a Core → Books shortcut button with tooltip and accessible label', async () => {
+        const h = createWorkbenchHarness({ connected: true });
+        h.mount();
+
+        await vi.waitFor(() => {
+            expect(h.container.find('ert-community-wheel-card')).toHaveLength(1);
+        });
+
+        const shortcut = h.container.all().find(
+            el => el.tag === 'button' && el.content.includes('The Paper Orchard')
+        );
+        expect(shortcut).toBeDefined();
+        expect(shortcut!.getAttribute('data-rt-tip')).toBe('Switch active book in Core → Books');
+        expect(shortcut!.getAttribute('aria-labelledby')).toBeTruthy();
+        expect(h.container.content).toContain('ACTIVE BOOK');
+
+        shortcut!.click();
+        expect(h.openCoreBooks).toHaveBeenCalledTimes(1);
+    });
+
+    it('renders the wheel focal card with distinct publication vs. reader availability and reserves switches to Keep timeline updated', async () => {
+        const liveAvailable = createWorkbenchHarness({ shareStatus: 'active', readerAccess: 'available' });
+        liveAvailable.mount();
+
+        await vi.waitFor(() => {
+            expect(liveAvailable.container.find('ert-community-wheel')).toHaveLength(1);
+        });
+        const cardText = liveAvailable.container.find('ert-community-wheel-card')[0].content;
+        expect(cardText).toContain('At last check: available to readers');
+        expect(cardText).toContain('1 of 2 scenes revealed');
+        expect(cardText).toContain('Timeline published');
+        expect(cardText).toContain('Website checked');
+        expect(cardText).toContain('View timeline on Community');
+        expect(liveAvailable.container.find('is-available')).toHaveLength(1);
+
+        // Only 1 toggle switch exists in the entire workspace (Keep timeline updated).
+        expect(liveAvailable.container.toggles).toHaveLength(1);
+
+        // Saved privately vs published stays explicitly distinct from reader availability.
+        const savedPrivate = createWorkbenchHarness({ shareStatus: 'private', readerAccess: 'unavailable' });
+        savedPrivate.mount();
+        await vi.waitFor(() => {
+            expect(savedPrivate.container.find('ert-community-wheel-card')[0]?.content).toContain('Timeline saved privately');
+        });
+        const privateCard = savedPrivate.container.find('ert-community-wheel-card')[0].content;
+        expect(privateCard).toContain('At last check: not available to readers');
+        expect(privateCard).toContain('Timeline saved privately');
+        expect(savedPrivate.container.find('is-available')).toEqual([]);
+    });
+
+    it('collapses revealed-scene metadata to a readable summary over 5 checkboxes + separate generic ring checkbox, and rechecks on failed save', async () => {
+        const h = createWorkbenchHarness({ hiddenSceneFields: ['synopsis'], genericRings: false });
+        h.mount();
+
+        await vi.waitFor(() => {
+            expect(h.container.checkboxes).toHaveLength(6);
+        });
+
+        expect(h.container.content).toContain('What readers see on revealed scenes');
+        expect(h.container.content).toContain('Title, Cast, Narration, Story date · Original ring names');
+        expect(h.container.content).toContain('Use generic ring names');
+        expect(h.container.content).toContain('These choices apply to all revealed scenes. Scene text is sent separately.');
+
+        // Simulate a failed save on Title checkbox: locks all checkboxes in flight, then rechecks website state.
+        const baseImpl = h.reqSpy.getMockImplementation()!;
+        let rejectSave: ((err: Error) => void) | null = null;
+        let timelineFetchesAfterReject = 0;
+        let saveRejected = false;
+        h.reqSpy.mockImplementation((async (req: { url: string; body?: string }) => {
+            const parsed = req.body ? JSON.parse(req.body) as Record<string, unknown> : {};
+            if (req.url.endsWith('/timeline-share-sync') && parsed.action === 'set_details') {
+                return new Promise((_resolve, reject) => {
+                    rejectSave = (err: Error) => {
+                        saveRejected = true;
+                        h.setHidden(['synopsis', 'title']);
+                        reject(err);
+                    };
+                });
+            }
+            if (req.url.endsWith('/timeline-share-sync') && saveRejected) {
+                timelineFetchesAfterReject += 1;
+            }
+            return baseImpl(req as never);
+        }) as never);
+
+        const [titleBox, , castBox] = h.container.checkboxes;
+        expect(titleBox.checked).toBe(true);
+        titleBox.toggleCheckbox();
+        expect(castBox.disabled).toBe(true);
+
+        await vi.waitFor(() => {
+            expect(rejectSave).not.toBeNull();
+        });
+        rejectSave!(new Error('network lost'));
+        await vi.waitFor(() => {
+            expect(timelineFetchesAfterReject).toBeGreaterThanOrEqual(1);
+            expect(h.container.content).toContain('Cast, Narration, Story date · Original ring names');
+        });
+    });
+
+    it('uses explicit two-step action verbs: Review scene → Send scene, and Review book → Add to vault', async () => {
+        const h = createWorkbenchHarness({ connected: true, pendingRequests: true });
+        h.mount();
+
+        await vi.waitFor(() => {
+            expect(h.container.buttons.some(b => b.text === 'Review scene')).toBe(true);
+        });
+
+        const reviewSceneBtn = h.container.buttons.find(b => b.text === 'Review scene')!;
+        await reviewSceneBtn.click();
+        const sendModal = DomModal.opened.at(-1) as unknown as SceneTextSendModal;
+        expect(sendModal).toBeInstanceOf(SceneTextSendModal);
+        await vi.waitFor(() => {
+            const sendScreen = sendModal.contentEl as unknown as DomElement;
+            expect(sendScreen.buttons.map(b => b.text)).toEqual(['Decline', 'Send scene']);
+        });
+        sendModal.close();
+
+        // Switch to Community → Vault and verify Review book → Add to vault.
+        h.container.find('ert-mini-tab')[1].click();
+        const reviewBookBtn = h.container.buttons.find(b => b.text === 'Review book');
+        expect(reviewBookBtn).toBeDefined();
+        await reviewBookBtn!.click();
+        const transferModal = DomModal.opened.at(-1) as unknown as BookFromCommunityModal;
+        expect(transferModal).toBeInstanceOf(BookFromCommunityModal);
+        await vi.waitFor(() => {
+            const transferScreen = transferModal.contentEl as unknown as DomElement;
+            expect(transferScreen.buttons.map(b => b.text)).toContain('Add to vault');
+            expect(transferScreen.buttons.map(b => b.text)).not.toContain('Create book');
+        });
+        transferModal.close();
+    });
+
+    it('guards book-scoped async reads so a slow response from Book A never blocks or overwrites newly selected Book B', async () => {
+        const h = createWorkbenchHarness({ connected: true, pendingRequests: true });
+        const baseImpl = h.reqSpy.getMockImplementation()!;
+
+        let resolveBookATimeline: () => void = () => {};
+        let resolveBookARequests: () => void = () => {};
+        const bookATimelineGate = new Promise<void>(r => { resolveBookATimeline = r; });
+        const bookARequestsGate = new Promise<void>(r => { resolveBookARequests = r; });
+
+        h.reqSpy.mockImplementation((async (req: { url: string; body?: string }) => {
+            const parsed = req.body ? JSON.parse(req.body) as Record<string, unknown> : {};
+            if (req.url.endsWith('/timeline-share-sync') && parsed.plugin_book_key === 'book-a') {
+                await bookATimelineGate;
+            }
+            if (req.url.endsWith('/scene-release-sync') && parsed.plugin_book_key === 'book-a') {
+                await bookARequestsGate;
+            }
+            return baseImpl(req as never);
+        }) as never);
+
+        // 1. Mount with Book A active; its timeline & scene-text requests remain in flight.
+        const redraw = h.mount();
+
+        // 2. Switch to Book B before Book A answers; Book B must fetch immediately and render its own 18-scene state.
+        h.plugin.settings.activeBookId = 'book-b';
+        if (typeof redraw === 'function') {
+            (redraw as unknown as () => void)();
+        } else {
+            h.mount();
+        }
+
+        await vi.waitFor(() => {
+            expect(h.container.content).toContain('0 of 18 scenes revealed');
+        });
+        expect(h.container.content).toContain('Salt & Smoke');
+        expect(h.container.content).not.toContain('02 A Reply in Bark');
+
+        // 3. Now Book A's slow responses arrive; Book B must remain untouched on screen.
+        resolveBookATimeline();
+        resolveBookARequests();
+        await new Promise(r => setTimeout(r, 20));
+
+        expect(h.container.content).toContain('Salt & Smoke');
+        expect(h.container.content).toContain('0 of 18 scenes revealed');
+        expect(h.container.content).not.toContain('1 of 2 scenes revealed');
+        expect(h.container.content).not.toContain('02 A Reply in Bark');
+    });
+});

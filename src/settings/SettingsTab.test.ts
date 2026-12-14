@@ -33,7 +33,7 @@ describe('settings section navigation anchors', () => {
         expect(socialIndex).toBeGreaterThan(-1);
         expect(socialIndex).toBeLessThan(communityIndex);
         expect(communityIndex).toBeLessThan(inquiryIndex);
-        expect(settingsSource.includes("renderCommunityShareSection({ app: this.app, plugin: this.plugin, containerEl: communityContent })")).toBe(true);
+        expect(settingsSource).toMatch(/renderCommunityShareSection\(\{\s*app:\s*this\.app,\s*plugin:\s*this\.plugin,\s*containerEl:\s*communityContent/);
     });
 
     it('leaves the README on GitHub and in the Obsidian directory', () => {

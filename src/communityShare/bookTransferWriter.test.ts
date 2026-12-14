@@ -389,7 +389,7 @@ describe('a folder deleted while the run was stopped, and one of the author\'s o
         const outcome = await runBookTransfer(w.deps, start());
         expect(outcome).toEqual({
             kind: 'stopped', folderGone: true,
-            message: `${FOLDER} is no longer the folder this book was being written into, so it stays as it is. Choose a folder for the book, then Create book.`,
+            message: `${FOLDER} is no longer the folder this book was being written into, so it stays as it is. Choose a folder for the book, then Add to vault.`,
         });
         expect(w.log.filter(step => step.startsWith('create ')).length).toBe(creates);
         expect([...w.files.keys()].filter(insideFolder)).toEqual([`${FOLDER}/My own chapter.md`]);

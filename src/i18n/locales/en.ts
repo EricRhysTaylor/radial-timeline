@@ -3848,7 +3848,7 @@ export const en = {
             connectedHeading: 'Connection',
             connectDesc: 'Paste the one-time code from the website to connect this vault. Your books then appear on My Books, where only you see them.',
             connectionCodeName: 'Connection code',
-            getConnectionCode: 'Get connection code',
+            getCodeButton: 'Get Code',
             connectionCodePlaceholder: 'Paste code',
             connectButton: 'Connect',
             connectingButton: 'Connecting...',

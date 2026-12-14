@@ -173,7 +173,7 @@ describe('AI credential panel', () => {
         await pending; expect(q.changed).toHaveBeenCalledTimes(before);
     });
 
-    it('orders status and masked API key above secret name, hides secret name when a name is already set, and refuses raw API keys pasted into secret name', async () => {
+    it('orders status and masked API key above secret name, shows the name only while nothing is stored under it, and refuses raw API keys pasted into secret name', async () => {
         const section = new ElementStub();
         const ai = buildDefaultAiSettings();
         setCredentialSecretId(ai, 'openai', 'rt.openai.api-key');
@@ -207,7 +207,8 @@ describe('AI credential panel', () => {
         expect(section.children.slice(0, 3)).toEqual([status.settingEl, key.settingEl, name.settingEl]);
         expect(key.descEl.allText()).toContain('ui.aiCredentialPanel.getKeyLink');
         expect(key.settingEl.attributes.has('hidden')).toBe(false);
-        expect(name.settingEl.attributes.has('hidden')).toBe(true);
+        // Nothing is stored under the name, so the name may be the problem: it shows.
+        expect(name.settingEl.attributes.has('hidden')).toBe(false);
 
         name.text!.setValue(['sk', 'proj', 'fixture1234567890abcdef'].join('-'));
         name.text!.inputEl.blur();
@@ -223,6 +224,7 @@ describe('AI credential panel', () => {
         vi.spyOn(Date, 'now').mockReturnValue(nextTick);
         await panel.refresh();
         expect(key.settingEl.attributes.has('hidden')).toBe(true);
+        expect(name.settingEl.attributes.has('hidden')).toBe(true);
         vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn(async () => {}) } });
         status.controlEl.find('Copy key name')!.dispatchEvent(new Event('click'));
         expect(name.settingEl.attributes.has('hidden')).toBe(false);

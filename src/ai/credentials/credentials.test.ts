@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
-import { getCredential, looksLikeRawApiKey, migrateLegacyKeysToSecretStorage, setCredentialSecretId } from './credentials';
+import { getCredential, migrateLegacyKeysToSecretStorage, setCredentialSecretId } from './credentials';
+import { looksLikeRawApiKey } from './rawKeyShape';
 
 type MockPlugin = {
     app: {
@@ -118,6 +119,11 @@ describe('AI credentials', () => {
         expect(looksLikeRawApiKey(fakeBearer)).toBe(true);
         expect(looksLikeRawApiKey('rt.openai.api-key')).toBe(false);
         expect(looksLikeRawApiKey('openai-main')).toBe(false);
+        // An author's own names that start like a key prefix stay names.
+        expect(looksLikeRawApiKey('sk-anthropic-personal')).toBe(false);
+        expect(looksLikeRawApiKey('sk-openai-work-account-2024')).toBe(false);
+        expect(looksLikeRawApiKey('hf_token_for_reading')).toBe(false);
+        expect(looksLikeRawApiKey('pk-main')).toBe(false);
 
         const ai = buildDefaultAiSettings();
         setCredentialSecretId(ai, 'openai', fakeOpenAiProj);
@@ -128,5 +134,10 @@ describe('AI credentials', () => {
         const validated = validateAiSettings(dirty);
         expect(validated.value.credentials?.openaiSecretId).toBe('rt.openai.api-key');
         expect(validated.warnings.some(w => w.includes('Ignored raw API key'))).toBe(true);
+
+        // Loading settings keeps an author's own name, even one that starts like a key.
+        const named = buildDefaultAiSettings();
+        named.credentials = { ...named.credentials, anthropicSecretId: 'sk-anthropic-personal' };
+        expect(validateAiSettings(named).value.credentials?.anthropicSecretId).toBe('sk-anthropic-personal');
     });
 });

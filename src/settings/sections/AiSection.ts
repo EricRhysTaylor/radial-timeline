@@ -260,9 +260,10 @@ export function renderAiSection(params: {
     const costEstimateSection = aiSettingsGroup.createEl('details', { cls: 'ert-ai-disclosure ert-ai-cost-fold' });
     costEstimateSection.open = aiPanelFolds.cost;
     const costEstimateSummaryEl = costEstimateSection.createEl('summary', { cls: 'ert-ai-disclosure__summary' });
-    const costEstimateChevron = costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__chevron', attr: { 'aria-hidden': 'true' } });
+    // Title on the left; the price summary and the chevron on the right.
     costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__title', text: t('settings.ai.costEstimate.title') });
     const costEstimateSummaryMeta = costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__meta' });
+    const costEstimateChevron = costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__chevron', attr: { 'aria-hidden': 'true' } });
     const syncCostFold = (): void => {
         setIcon(costEstimateChevron, costEstimateSection.open ? 'chevron-down' : 'chevron-right');
         costEstimateSummaryMeta.toggleClass('ert-settings-hidden', costEstimateSection.open);
@@ -463,16 +464,11 @@ export function renderAiSection(params: {
     openInquiryButton.onClick(async () => {
         openInquiryButton.setDisabled(true);
         try {
-            const inquiryService = plugin.getInquiryService();
-            if (typeof inquiryService.activateView === 'function') {
-                await inquiryService.activateView();
-                const view = inquiryService.getInquiryViews?.()[0];
-                if (view && typeof view.whenOpened === 'function') {
-                    await view.whenOpened();
-                }
-            } else {
-                executeCommandById(app, 'radial-timeline:open-inquiry-view');
-            }
+            // Inquiry measures the book once its view has opened.
+            await plugin.getInquiryService().openView();
+        } catch {
+            new Notice(t('inquiry.notice.inquiryViewFailed'));
+            return;
         } finally {
             if (!aiSectionDisposed) openInquiryButton.setDisabled(false);
         }
@@ -2032,6 +2028,18 @@ export function renderAiSection(params: {
         renderPanelViewModelSections(capacityGossamerSections, gossamerViewModel);
     };
 
+    /** Both cards say the estimate failed, and why, in place of their figures. */
+    const showPayloadForecastFailed = (message: string): void => {
+        capacityInquiryToken.setText(t('ui.aiSection.forecastFailedShort'));
+        capacityInquiryToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
+        capacityInquiry.chipEl.addClass('ert-settings-hidden');
+        renderCapacityNotes(capacityInquirySections, [t('ui.aiSection.inquiryForecastFailed', { message })]);
+        capacityGossamerToken.setText(t('ui.aiSection.forecastFailedShort'));
+        capacityGossamerToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
+        capacityGossamer.chipEl.addClass('ert-settings-hidden');
+        renderCapacityNotes(capacityGossamerSections, [t('ui.aiSection.gossamerForecastFailed', { message })]);
+    };
+
     const refreshOfflineLocalPayloadForecastCards = async (superseded: () => boolean): Promise<void> => {
         if (!getCurrentCorpusContext()) return;
         const localInfo = resolveLocalLlmModelInfoFor(getLocalLlmSettings(ensureCanonicalAiSettings()));
@@ -2044,8 +2052,10 @@ export function renderAiSection(params: {
                 superseded,
                 skipProviderCount: true
             });
-        } catch {
-            // Keep the pending cards if the book snapshot is unavailable while offline.
+        } catch (error) {
+            // Say so, rather than leave the cards on Estimating….
+            if (superseded()) return;
+            showPayloadForecastFailed(error instanceof Error ? error.message : String(error));
         }
     };
 
@@ -2345,14 +2355,7 @@ export function renderAiSection(params: {
                 isPreview: false
             });
             setActiveCostComparisonRow(null, null);
-            capacityInquiryToken.setText(t('ui.aiSection.forecastFailedShort'));
-            capacityInquiryToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
-            capacityInquiry.chipEl.addClass('ert-settings-hidden');
-            renderCapacityNotes(capacityInquirySections, [t('ui.aiSection.inquiryForecastFailed', { message })]);
-            capacityGossamerToken.setText(t('ui.aiSection.forecastFailedShort'));
-            capacityGossamerToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
-            capacityGossamer.chipEl.addClass('ert-settings-hidden');
-            renderCapacityNotes(capacityGossamerSections, [t('ui.aiSection.gossamerForecastFailed', { message })]);
+            showPayloadForecastFailed(message);
         }
 
     };

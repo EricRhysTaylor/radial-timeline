@@ -72,8 +72,16 @@
   color: var(--text-normal);
 }
 
-/* Controls stay neutral when healthy; status lives in option text, the
-   title-bar tag, the Engine readout, and the Status row. */
+/* The Provider menu reads green while its key works, amber when it can't run. */
+.ert-ui.ert-scope--settings .ert-settings-panel select.dropdown.is-ready {
+  color: var(--text-success);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel select.dropdown.is-warning {
+  color: var(--text-warning);
+}
+
+/* The key fields share the panel's control height. */
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-setting-full-width-input .setting-item-control input[type="text"],
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-setting-full-width-input .setting-item-control input[type="password"] {
   height: var(--ert-control-height);
@@ -112,8 +120,8 @@
   box-shadow: none;
 }
 
-/* A Local section's header is a fold's head: leading chevron, title, and
-   monospace summary pushed right (matching Inquiry disclosures). */
+/* A Local section's header is a fold's head: title, its summary pushed
+   right, the chevron last. */
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section .ert-ai-local-llm-status-header {
   display: flex;
   align-items: center;
@@ -129,14 +137,14 @@
 
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section .ert-ai-local-llm-status-header-summary {
   margin-inline-start: auto;
-  font-family: var(--font-monospace);
-  font-size: var(--font-ui-smaller);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   text-align: end;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section button.clickable-icon.ert-ai-local-llm-status-chevron {
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section button.clickable-icon.ert-ai-local-llm-status-chevron:not(.ert-settings-hidden) {
+  order: 3;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -209,11 +217,15 @@
 
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__meta {
   margin-inline-start: auto;
-  font-family: var(--font-monospace);
-  font-size: var(--font-ui-smaller);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   text-align: end;
+}
+
+/* Open, the summary hides; the chevron still sits on the right. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__meta.ert-settings-hidden + .ert-ai-disclosure__chevron {
+  margin-inline-start: auto;
 }
 
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__body {

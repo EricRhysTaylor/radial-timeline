@@ -2622,7 +2622,7 @@ export const en = {
             saveKeyFailedNotice: 'Unable to save {{provider}} key privately.',
             refreshStatusFailedNotice: 'Unable to refresh {{provider}} credential status.',
             requiresSecretStorage: '{{provider}} requires Obsidian secret storage. Older plaintext key fields are no longer supported.',
-            secretNameLooksLikeApiKeyNotice: 'That looks like your {{provider}} API key. Paste it into {{provider}} API key above, not Obsidian secret name.',
+            secretNameLooksLikeApiKeyNotice: 'That looks like your {{provider}} API key. Paste it into the API key field above, not the Obsidian secret name.',
         },
         aiLocalLlmValidation: {
             completeNotice: 'Local LLM validation complete.',

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetFakeDom, type FakeElement } from '../../../tests/mocks/fakeDom';
+import { notices, resetFakeDom, type FakeElement } from '../../../tests/mocks/fakeDom';
 import { buildDefaultAiSettings } from '../../ai/settings/aiSettings';
 import { TFile, type App } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
@@ -382,6 +382,7 @@ async function mountAiSection(provider: 'anthropic' | 'openai' | 'google' | 'oll
             notifyAiSettingsChanged: vi.fn(),
             getCurrentCorpusSnapshotForSettings: () => null,
             getCurrentCorpusContext: () => null,
+            openView: vi.fn(async () => { throw new Error('The Inquiry view could not be opened.'); }),
         }),
         getOutputProfileStore: () => ({
             listProfiles: () => [],
@@ -531,6 +532,19 @@ describe('AI settings Instrument Panel', () => {
         view.lifecycle.dispose();
     });
 
+    it('says Inquiry could not open, and lets the author try again, when Open Inquiry fails', async () => {
+        const view = await mountAiSection('ollama', { enabled: true });
+        await view.settle();
+
+        const button = view.container.buttonNamed('Open Inquiry');
+        await button.click();
+        await view.settle();
+
+        expect(notices).toContain('The Inquiry view could not open.');
+        expect(button.disabled).toBe(false);
+        view.lifecycle.dispose();
+    });
+
     it('hides What gets sent to the AI while the cloud provider has no key', async () => {
         const view = await mountAiSection('anthropic', { enabled: true });
         await view.settle();
@@ -548,8 +562,9 @@ describe('AI settings Instrument Panel', () => {
             viewReady = true;
             return true;
         });
-        const activateView = vi.fn(async () => {
+        const openView = vi.fn(async () => {
             corpusOpen = true;
+            await whenOpened();
         });
         const sceneFile = new TFile('Book 1/01 Scene.md');
         const { DomElement } = await harnessPromise;
@@ -578,8 +593,7 @@ describe('AI settings Instrument Panel', () => {
             registerDomEvent: vi.fn(),
             refreshCredentialPresence: vi.fn(async () => {}),
             getInquiryService: () => ({
-                activateView,
-                getInquiryViews: () => (corpusOpen ? [{ whenOpened }] : []),
+                openView,
                 notifyAiSettingsChanged: vi.fn(),
                 getCurrentCorpusContext: () => (corpusOpen && viewReady ? {
                     scope: 'book',
@@ -625,7 +639,7 @@ describe('AI settings Instrument Panel', () => {
         await container.buttonNamed('Open Inquiry').click();
         for (let i = 0; i < 6; i += 1) await new Promise(resolve => setTimeout(resolve, 0));
 
-        expect(activateView).toHaveBeenCalledOnce();
+        expect(openView).toHaveBeenCalledOnce();
         expect(whenOpened).toHaveBeenCalledOnce();
         expect(notice.classList.contains('ert-settings-hidden')).toBe(true);
         expect(zone.querySelector('.ert-ai-capacity-grid')!.classList.contains('ert-settings-hidden')).toBe(false);

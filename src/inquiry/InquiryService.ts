@@ -66,6 +66,15 @@ export class InquiryService {
     }
 
     /**
+     * Opens Inquiry (or brings it forward) and resolves once the view has
+     * finished opening. Rejects if it could not open.
+     */
+    async openView(): Promise<InquiryView> {
+        await this.activateView();
+        return this.loadOpenView();
+    }
+
+    /**
      * The open Inquiry view, once it has finished opening. A tab Obsidian has
      * not loaded yet (after a restart) is loaded first.
      */

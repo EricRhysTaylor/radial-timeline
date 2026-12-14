@@ -23,7 +23,7 @@ import { resolveSelectedBeatModelFromSettings } from '../../utils/beatSystemStat
 import { extractBeatOrder } from '../../utils/gossamer';
 import { getSortedSceneFiles } from '../../utils/manuscript';
 import { getActiveFrontmatterMappings } from '../../utils/frontmatter';
-import { estimateGossamerTokens } from './estimateTokensFromVault';
+import { estimateGossamerTokens, type GossamerTokenEstimate } from './estimateTokensFromVault';
 import { estimateCorpusFromManifestEntries } from './manifestCorpusEstimate';
 import { buildExactCorpusEstimateFromManifestEntries } from '../../inquiry/services/buildExactCorpusEstimate';
 import { buildNeutralRoleTemplate } from '../roleTemplate';
@@ -74,6 +74,22 @@ export function splitLeadSentence(text: string): { lead: string; remainder: stri
         lead: trimmed.slice(0, punctuationIndex + 1).trim(),
         remainder: trimmed.slice(punctuationIndex + 1).trim()
     };
+}
+
+/**
+ * The Gossamer card's total: the count of the real request, the one the run
+ * itself checks. The stand-in used before the book has beats and scene text is
+ * not a total, so the card falls back to the sum of its lines.
+ */
+export function resolveGossamerProviderCount(
+    hasEngine: boolean,
+    estimate: Pick<GossamerTokenEstimate, 'providerExecutionEstimate' | 'providerExecutionIsCanonical'>
+): TokenEstimate {
+    if (!hasEngine || !estimate.providerExecutionIsCanonical) return { source: 'unavailable' };
+    return tokenEstimateFromMethod(
+        estimate.providerExecutionEstimate.method,
+        estimate.providerExecutionEstimate.estimatedTokens
+    );
 }
 
 export async function forecastVaultFeatures(params: {
@@ -158,13 +174,7 @@ export async function forecastVaultFeatures(params: {
     const inquiryProviderCount: TokenEstimate = engine && inquiryExecutionEstimate
         ? tokenEstimateFromMethod(inquiryExecutionEstimate.method, inquiryExecutionEstimate.estimatedTokens)
         : { source: 'unavailable' };
-    const gossamerProviderCount: TokenEstimate = engine
-        && gossamerEstimate.providerExecutionEstimate.method !== 'heuristic_chars'
-        ? tokenEstimateFromMethod(
-              gossamerEstimate.providerExecutionEstimate.method,
-              gossamerEstimate.providerExecutionEstimate.estimatedTokens
-          )
-        : { source: 'unavailable' };
+    const gossamerProviderCount = resolveGossamerProviderCount(Boolean(engine), gossamerEstimate);
 
     return {
         inquiry: {

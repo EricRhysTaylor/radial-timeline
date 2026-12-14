@@ -3,7 +3,8 @@ import type { App } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { AiSettingsV1 } from '../../ai/types';
 import { validateProviderKeyQuick, type CloudProviderId } from '../../ai/credentials/keyValidation';
-import { getCredentialSecretId, looksLikeRawApiKey, setCredentialSecretId } from '../../ai/credentials/credentials';
+import { getCredentialSecretId, setCredentialSecretId } from '../../ai/credentials/credentials';
+import { looksLikeRawApiKey } from '../../ai/credentials/rawKeyShape';
 import { getSecret, setSecret } from '../../ai/credentials/secretStorage';
 import { t } from '../../i18n';
 
@@ -137,8 +138,6 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
                     text: t('settings.ai.credential.replaceKeyButton'),
                     attr: { type: 'button' }
                 });
-                replaceBtn.className = 'ert-ai-provider-key-action';
-                replaceBtn.type = 'button';
                 statusScope.registerDomEvent(replaceBtn, 'click', () => {
                     replaceRequested = true;
                     setProviderState(providerState);
@@ -152,8 +151,6 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
                     text: t('settings.ai.credential.copyKeyNameButton'),
                     attr: { type: 'button' }
                 });
-                copyBtn.className = 'ert-ai-provider-key-action';
-                copyBtn.type = 'button';
                 statusScope.registerDomEvent(copyBtn, 'click', () => {
                     revealSecretName = true;
                     setProviderState(providerState);
@@ -165,8 +162,10 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
             }
         }
 
+        // The name shows when it may be the problem: nothing is stored under it.
         const showSecretIdRow = !secretStorageAvailable
             || !secretId
+            || next === 'not_configured'
             || revealSecretName;
         setSettingRowVisible(secretIdSetting, showSecretIdRow);
 

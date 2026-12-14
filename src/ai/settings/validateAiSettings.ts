@@ -8,7 +8,7 @@ import {
     GEMINI_CACHE_TTL_DEFAULT_SECONDS,
     normalizeGeminiCacheTtlSeconds
 } from './cacheWindows';
-import { looksLikeRawApiKey } from '../credentials/credentials';
+import { looksLikeRawApiKey } from '../credentials/rawKeyShape';
 
 export interface AiSettingsValidationResult {
     value: AiSettingsV1;

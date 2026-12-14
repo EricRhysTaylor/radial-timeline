@@ -6,8 +6,8 @@ import { localCheckSettingsKey, renderAiLocalLlmValidation, type LocalCheckMemor
 import { createLocalModelRecommendations, outsideCountryFilterNote } from './AiLocalModelRecommendations';
 import { renderAiCredentialPanel, type ProviderKeyUiState } from './AiCredentialPanel';
 import { renderAiConfiguration } from './AiConfiguration';
-import { Component, Setting as Settings, Notice, DropdownComponent,setIcon} from 'obsidian';
-import type { App, ButtonComponent, TextComponent } from 'obsidian';
+import { ButtonComponent, Component, Setting as Settings, Notice, DropdownComponent,setIcon} from 'obsidian';
+import type { App, TextComponent } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { buildCostComparisonRows, costComparisonRowKey, listCostComparisonModels, type CostComparisonRow } from '../../ai/cost/costComparison';
 import { chooseAutoLocalModel, chooseAutoLocalServer, type DetectedLocalServer } from '../../ai/localLlm/detection';
@@ -459,14 +459,12 @@ export function renderAiSection(params: {
     // the way to fix it, in place of "not loaded" in every cell.
     const corpusNotice = largeHandlingSection.createDiv({ cls: 'ert-ai-corpus-notice ert-settings-hidden' });
     const corpusNoticeText = corpusNotice.createDiv({ cls: 'ert-ai-corpus-notice__text' });
-    const corpusNoticeButton = corpusNotice.createEl('button', {
-        cls: 'mod-cta',
-        text: t('settings.ai.panel.openInquiry'),
-        attr: { type: 'button' }
-    });
-    corpusNoticeButton.addEventListener('click', () => {
-        executeCommandById(app, 'radial-timeline:open-inquiry-view');
-    });
+    new ButtonComponent(corpusNotice)
+        .setButtonText(t('settings.ai.panel.openInquiry'))
+        .setCta()
+        .onClick(() => {
+            executeCommandById(app, 'radial-timeline:open-inquiry-view');
+        });
     const capacityGrid = largeHandlingSection.createDiv({ cls: 'ert-ai-capacity-grid' });
     const createCapacityCell = (label: string): { cellEl: HTMLElement; valueEl: HTMLElement; labelEl: HTMLElement } => {
         const cell = capacityGrid.createDiv({ cls: 'ert-ai-capacity-cell' });
@@ -783,6 +781,7 @@ export function renderAiSection(params: {
         }
         if (state === 'not_configured') return { text: t('settings.ai.panel.tagNoKey'), tone: 'warn', icon: 'alert-triangle' };
         if (state === 'rejected') return { text: t('settings.ai.panel.tagKeyRejected'), tone: 'warn', icon: 'alert-triangle' };
+        if (state === 'network_blocked') return { text: t('settings.ai.panel.tagNoConnection'), tone: 'warn', icon: 'alert-triangle' };
         return undefined;
     };
     updateEnableRow(plugin.settings.enableAiSceneAnalysis === true);
@@ -1654,7 +1653,9 @@ export function renderAiSection(params: {
         capacityGrid.toggleClass('ert-settings-hidden', !corpus || payloadVisibility.isOllama);
         costEstimateSection.toggleClass('ert-settings-hidden', !corpus);
         payloadMeta.setText(corpus
-            ? [bookTitle, formatCorpusStructureSummary(corpus.corpus.sceneCount, corpus.corpus.outlineCount)].filter(Boolean).join(' · ')
+            // Inquiry's own label: the counts are for what Inquiry measured,
+            // which may be the saga rather than the active book.
+            ? [corpus.scopeLabel, formatCorpusStructureSummary(corpus.corpus.sceneCount, corpus.corpus.outlineCount)].filter(Boolean).join(' · ')
             : '');
     };
 

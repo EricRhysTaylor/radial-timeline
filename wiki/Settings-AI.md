@@ -3,7 +3,7 @@ The AI tab controls provider setup, model selection, prompt framing, cost awaren
 <p align="center"><img src="images/settings-ai.png" alt="Settings → AI tab" width="600"></p>
 <p align="center"><sub>Settings → AI</sub></p>
 
-The tab opens with the **AI** title bar. On the right it names the active book. On the left a tag shows when something needs you: **Off**, **No key**, **Key rejected** or **No server**.
+The tab opens with the **AI** title bar. On the right it names the active book. On the left a tag shows when something needs you: **Off**, **No key**, **Key rejected**, **No connection** or **No server**.
 
 ## Enable AI features
 
@@ -28,7 +28,7 @@ The **Engine** section sets the provider and model for all books.
 This section shows, for the active book, how much Inquiry and Gossamer send to the AI. Its title line names the book and its scene count.
 
 *   **How passes work…** opens a short explanation of single-pass and multi-pass runs.
-*   If the book hasn't been measured yet, click **Open Inquiry**. Inquiry measures the book once, and this section then fills in.
+*   The cards fill in while Inquiry is open, because Inquiry measures the book. If Inquiry is closed, click **Open Inquiry**.
 *   **Cost estimate**: Click it to open the price table for your current book. Closed, its line shows your model's price for a fresh run and, when a cache is active, for a cached one. Settings remembers whether you left it open.
 
 The section is hidden while the cloud provider has no key.

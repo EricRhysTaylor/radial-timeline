@@ -488,7 +488,7 @@ describe('AI settings Instrument Panel', () => {
         const notice = zone!.querySelector('.ert-ai-corpus-notice');
         expect(zone!.classList.contains('ert-settings-hidden')).toBe(false);
         expect(notice!.classList.contains('ert-settings-hidden')).toBe(false);
-        expect(notice!.content).toContain('Open Inquiry once to measure The Odyssey.');
+        expect(notice!.content).toContain('Open Inquiry to measure The Odyssey. While Inquiry is open');
         view.lifecycle.dispose();
     });
 

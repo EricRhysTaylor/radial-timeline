@@ -16,7 +16,7 @@ This is the main routing section for cloud and local AI.
 *   **Provider**: Choose **Anthropic**, **OpenAI**, **Google**, or **Local LLM**.
 *   **Model**: Choose **Auto** for the latest stable model, or select a specific model to pin it.
 *   **Access**: Set the tier that your provider account has granted you. This setting controls context limits and capability headroom; your provider manages account billing and data-use terms.
-*   **Cost Estimate**: Shows estimated Inquiry pricing for your current manuscript scope.
+*   **Cost estimate**: Shows estimated Inquiry pricing for your current manuscript scope.
 *   **What gets sent to the AI**: Breakdown cards for Inquiry and Gossamer so you can see the rough corpus, prompt, output, and processing footprint.
 
 ## Role Context
@@ -59,7 +59,7 @@ Set defaults for analysis and scene hover display.
 *   **Pulse context**: Include previous and next scene analysis in the scene hover reveal.
 *   **Synopsis max words**: Base target for stored Synopsis generation.
 
-### Summary Scene Refresh Defaults
+### Summary scene refresh defaults
 
 *   **Target summary length**: Default word target when opening Summary scene refresh.
 *   **Treat summary as weak if under**: Default threshold for selecting scenes as weak/stale in the Inquiry View Corpus model.

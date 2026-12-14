@@ -113,6 +113,22 @@ describe('deliverable readiness', () => {
         expect(resolve).not.toHaveBeenCalled();
     });
 
+    it('names missing recommended fields as Book Details shows them, never by their keys', () => {
+        const plugin = createValidationPlugin(makeNovelLayout('$body$'));
+        const context = { exportType: 'manuscript', outputFormat: 'pdf', selectedLayoutId: 'test-layout' } as const;
+        const warnings = new PublishingValidationService(plugin).collect('book-1', context).activeBookMetaIssues
+            .filter(issue => issue.code === 'book_meta_recommended_missing');
+        expect(warnings.map(issue => issue.field)).toEqual([
+            'Rights.year', 'Rights.copyright_holder', 'Publisher.name', 'Identifiers.isbn_paperback',
+        ]);
+        const messages = warnings.map(issue => issue.message).join('\n');
+        expect(messages).toContain('Rights year');
+        expect(messages).toContain('Copyright holder');
+        expect(messages).toContain('Publisher');
+        expect(messages).toContain('ISBN');
+        expect(messages).not.toMatch(/\b(Rights|Publisher|Identifiers|Book)\.[a-z_]+/);
+    });
+
     it('blocks a PDF with no rendering engine even when metadata is complete', () => {
         const plugin = createValidationPlugin(makeNovelLayout('$body$'));
         vi.mocked(exportFormats.getAutoPdfEngineSelection).mockReturnValue({ engine: 'xelatex', path: null, available: [], templateNeedsUnicode: false });

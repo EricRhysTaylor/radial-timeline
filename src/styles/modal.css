@@ -1572,12 +1572,6 @@
   color: var(--ert-accent);
 }
 
-/* Social variant */
-.ert-ui.ert-scope--modal .ert-pillBtn--social {
-  --ert-accent: var(--ert-social-accent-color-base);
-  --ert-accent-rgb: var(--ert-social-accent-rgb-base);
-}
-
 /* ── Core export toggles — native theme buttons with stronger active state ── */
 .ert-ui.ert-scope--modal [data-ert-toggle].is-active {
   color: var(--interactive-accent);
@@ -1608,16 +1602,12 @@
   height: 14px;
 }
 
-/* APR Status Grid */
+/* APR Status Grid (shared by Inquiry omnibus grids) */
 .ert-ui.ert-scope--modal .ert-apr-status-grid {
   display: grid;
   grid-template-columns: fit-content(32ch) fit-content(20ch) max-content max-content max-content;
   gap: var(--ert-gap-xs) var(--ert-gap-cozy);
   width: 100%;
-}
-
-.ert-ui.ert-scope--modal .ert-apr-status-grid--with-format {
-  grid-template-columns: fit-content(32ch) fit-content(20ch) max-content max-content max-content max-content;
 }
 
 /* Each row spans the grid and shares its columns, so the cells line up. */
@@ -1634,10 +1624,6 @@
   color: var(--text-normal);
 }
 
-.ert-ui.ert-scope--modal .ert-apr-status-cell--export {
-  gap: var(--ert-gap-xs);
-}
-
 .ert-ui.ert-scope--modal .ert-apr-status-cell--header {
   font-size: 0.7rem;
   font-weight: 600;
@@ -1646,52 +1632,8 @@
   color: var(--text-muted);
 }
 
-.ert-ui.ert-scope--modal .ert-apr-status-cell--apr,
-.ert-ui.ert-scope--modal .ert-apr-status-cell--book {
-  font-weight: 600;
-  color: var(--text-muted);
-  min-width: 0;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ert-ui.ert-scope--modal .ert-apr-status-title {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  max-width: 32ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: inline-block;
-}
-
-.ert-ui.ert-scope--modal .ert-apr-status-book {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-normal);
-  white-space: nowrap;
-  max-width: 20ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: inline-block;
-}
-
-.ert-ui.ert-scope--modal .ert-apr-status-cell--reminder .ert-field-note {
-  color: var(--text-muted);
-}
-
 .ert-ui.ert-scope--modal .ert-badgePill--sm {
   min-height: 24px;
-}
-
-.ert-ui.ert-scope--modal .ert-apr-format-pill {
-  min-width: 56px;
-  justify-content: center;
-  padding-inline: 12px;
 }
 
 /* Omnibus grids (APR-aligned layout) */

@@ -485,7 +485,7 @@ export class PublishingValidationService {
             }
             const missingRequired = this.collectMissingBookMetaFields(bookMetaResolution.bookMeta, requiredFields);
             missingRequired.forEach(field => {
-                const fieldName = field === 'Book.title' ? t('ui.publishingValidationService.requiredFieldTitle') : field === 'Book.author' ? t('ui.publishingValidationService.requiredFieldAuthor') : field === 'Rights.year' ? t('ui.publishingValidationService.requiredFieldRightsYear') : field.toLowerCase();
+                const fieldName = field === 'Book.title' ? t('ui.publishingValidationService.requiredFieldTitle') : field === 'Book.author' ? t('ui.publishingValidationService.requiredFieldAuthor') : field === 'Rights.year' ? t('ui.publishingValidationService.requiredFieldRightsYear') : this.bookMetaFieldLabel(field);
                 const message = context.manuscriptMetadata
                     ? t('ui.publishingValidationService.addFieldInWhatToExport', { field: fieldName })
                     : t('ui.publishingValidationService.addFieldInBookDetails', { field: fieldName });
@@ -497,7 +497,7 @@ export class PublishingValidationService {
 
             const missingRecommended = this.collectMissingBookMetaFields(bookMetaResolution.bookMeta, selectedProfile?.recommendedBookMetaFields || []);
             missingRecommended.forEach(field => {
-                pushIssue(snapshot.activeBookMetaIssues, 'book-meta', 'warning', 'book_meta_recommended_missing', t('ui.publishingValidationService.recommendedMetadataMissing', { field }), {
+                pushIssue(snapshot.activeBookMetaIssues, 'book-meta', 'warning', 'book_meta_recommended_missing', t('ui.publishingValidationService.recommendedMetadataMissing', { field: this.bookMetaFieldLabel(field) }), {
                     actionable: true,
                     field,
                 });
@@ -708,6 +708,19 @@ export class PublishingValidationService {
         if (usageContext === 'screenplay') return outputIntent === 'screenplay-pdf';
         if (usageContext === 'podcast') return outputIntent === 'podcast-script';
         return outputIntent === 'print-book' || outputIntent === 'submission-manuscript';
+    }
+
+    /** The field's name as Book Details shows it, never its internal key. */
+    private bookMetaFieldLabel(field: BookMetaFieldKey): string {
+        switch (field) {
+            case 'Book.title': return t('ui.bookMetaEditing.titleLabel');
+            case 'Book.author': return t('ui.bookMetaEditing.authorLabel');
+            case 'Rights.year': return t('ui.bookMetaEditing.rightsYearLabel');
+            case 'Rights.copyright_holder': return t('ui.bookMetaEditing.copyrightHolderLabel');
+            case 'Publisher.name': return t('ui.bookMetaEditing.publisherLabel');
+            case 'Identifiers.isbn_paperback': return t('ui.bookMetaEditing.isbnLabel');
+            default: return assertNever(field, 'bookMetaFieldLabel');
+        }
     }
 
     private collectMissingBookMetaFields(bookMeta: BookMeta | null, fields: BookMetaFieldKey[]): BookMetaFieldKey[] {

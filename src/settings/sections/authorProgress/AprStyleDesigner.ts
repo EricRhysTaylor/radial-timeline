@@ -50,7 +50,7 @@ export function renderAprStyleDesigner(parent: HTMLElement, { app, plugin, profi
     let percentNumberTextRef: TextComponent | undefined;
 
     const paletteRow = themeBody.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-apr-designer__palette` });
-    const themeButton = paletteRow.createEl('button', { cls: 'ert-pillBtn ert-pillBtn--social' });
+    const themeButton = paletteRow.createEl('button', { cls: ERT_CLASSES.PILL_BTN });
     themeButton.type = 'button';
     const themeIcon = themeButton.createSpan({ cls: 'ert-pillBtn__icon' });
     setIcon(themeIcon, 'swatch-book');

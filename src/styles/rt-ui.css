@@ -6359,37 +6359,34 @@
 .ert-publish-panel .ert-matter-preview-badges button.ert-pub-move:hover {
   background: var(--background-modifier-hover);
 }
-.ert-ui.ert-scope--settings .ert-publish-panel .ert-bookmeta-module--details {
-  display: flex;
-  flex-direction: column;
+/* Keep space above the Word title page rule, including after an open section. */
+.ert-publish-panel .ert-bookmeta-preview-body {
+  padding-bottom: var(--ert-gap-xs);
 }
-.ert-ui.ert-scope--settings .ert-publish-panel .ert-bookmeta-module--details .ert-bookmeta-primary {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--ert-gap-sm);
+
+.ert-publish-panel[data-workspace="export-check"] .ert-pub-setup-link {
+  display: none;
 }
-.ert-publish-panel .ert-bookmeta-primary-field--title {
-  grid-column: 1 / -1;
+
+.ert-publish-panel .ert-matter-preview-body {
+  padding-bottom: var(--size-4-3);
 }
-.ert-ui.ert-scope--settings .ert-publish-panel .ert-bookmeta-source-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ert-gap-xs);
-  align-items: center;
-  justify-content: start;
+
+.ert-publish-panel .ert-pub-count {
+  float: inline-end;
+  font-size: var(--font-ui-smaller);
+  font-weight: normal;
+  font-variant-numeric: tabular-nums;
 }
-.ert-publish-panel .ert-bookmeta-source-row button {
-  margin-inline-start: auto;
+
+.ert-publish-panel .ert-pub-fold > summary::marker {
+  color: var(--text-faint);
 }
-@container ert-publish (max-width: 500px) {
-  .ert-ui.ert-scope--settings .ert-publish-panel .ert-bookmeta-module--details .ert-bookmeta-primary {
-    grid-template-columns: 1fr;
-  }
-  .ert-publish-panel .ert-matter-preview-badges {
-    flex-wrap: wrap;
-  }
+
+.ert-publish-panel .ert-pub-fold .setting-item-description {
+  margin-block: 0;
 }
+
 .ert-publish-panel .ert-pub-stage .setting-item.ert-layout-row-setting {
   border-top: none;
 }
@@ -6397,7 +6394,7 @@
   border-radius: 0;
 }
 .ert-publish-panel .ert-pub-fold summary .ert-pub-warn {
-  float: right;
+  float: inline-end;
 }
 /* Publish workspaces share one active book and one export entry point. */
 .ert-publish-panel {
@@ -6543,7 +6540,7 @@
   color: var(--text-normal);
 }
 .ert-pub-fold {
-  padding-block: var(--ert-pad-sm);
+  padding-block: var(--size-4-3);
   border-top: 1px solid var(--background-modifier-border);
 }
 .ert-pub-fold > summary, .ert-style-wizard summary {
@@ -6563,7 +6560,8 @@
 .ert-pub-side {
   font-weight: 600;
   color: var(--text-muted);
-  padding: var(--ert-pad-sm);
+  font-size: var(--font-ui-small);
+  padding-block: var(--ert-gap-sm);
 }
 .ert-ui.ert-scope--settings .ert-publish-panel .ert-layout-special-mode {
   display: flex;
@@ -7567,13 +7565,6 @@
   margin-top: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-preview-body {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-md);
-}
-
 .ert-ui.ert-scope--settings .ert-bookmeta-preview-empty,
 .ert-ui.ert-scope--settings .ert-matter-preview-empty {
   display: flex;
@@ -7609,28 +7600,15 @@
   margin-top: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--settings .ert-matter-preview-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-  width: 100%;
-}
-
 .ert-ui.ert-scope--settings .ert-matter-preview-row {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
   gap: var(--ert-gap-xs);
   min-width: 0;
-  padding: calc(var(--ert-gap-xs) + var(--ert-gap-3xs)) var(--ert-gap-sm);
-  border-bottom: none;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--background-secondary) 30%, transparent);
+  padding-block: var(--ert-gap-xs);
+  border-top: 1px solid var(--background-modifier-border);
   cursor: grab;
-}
-
-.ert-ui.ert-scope--settings .ert-matter-preview-row.is-alt {
-  background: color-mix(in srgb, var(--background-secondary) 44%, transparent);
 }
 
 .ert-ui.ert-scope--settings .ert-matter-preview-row.is-dragging {
@@ -7675,68 +7653,30 @@
   border: none;
   color: var(--text-normal);
   cursor: pointer;
-  text-align: left;
-  padding: 0;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: start;
+  font-size: var(--font-ui-small);
   text-decoration: none;
-}
-
-.ert-ui.ert-scope--settings .ert-matter-preview-label {
-  background-image: linear-gradient(to right, color-mix(in srgb, var(--text-muted) 65%, transparent) 50%, transparent 50%);
-  background-position: left bottom;
-  background-repeat: repeat-x;
-  background-size: 6px 1px;
-}
-
-.ert-ui.ert-scope--settings .ert-matter-preview-link:hover {
-  color: var(--interactive-accent);
+  overflow-wrap: anywhere;
 }
 
 .ert-ui.ert-scope--settings .ert-matter-preview-link:hover .ert-matter-preview-label {
-  background-image: linear-gradient(to right, currentColor 50%, transparent 50%);
+  color: var(--text-accent);
+  text-decoration: underline;
 }
 
 .ert-ui.ert-scope--settings .ert-matter-preview-badges {
   display: inline-flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: var(--ert-gap-tight);
+  gap: var(--ert-gap-xs);
   justify-content: flex-end;
   min-width: 0;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
 }
 
 .ert-ui.ert-scope--settings .ert-matter-preview-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--ert-gap-3xs) calc(var(--ert-gap-tight) + var(--ert-gap-3xs));
-  border-radius: 999px;
-  border: 1px solid var(--background-modifier-border);
-  font-size: 0.68rem;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  line-height: 1.2;
-}
-
-.ert-ui.ert-scope--settings .ert-matter-preview-badge--plain {
-  color: var(--text-normal);
-}
-
-.ert-ui.ert-scope--settings .ert-matter-preview-badge--latex {
-  color: var(--text-success);
-  border-color: color-mix(in srgb, var(--text-success) 35%, var(--background-modifier-border));
-}
-
-.ert-ui.ert-scope--settings .ert-matter-preview-badge--auto {
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-matter-preview-badge--role {
-  color: var(--text-muted);
+  margin-inline-end: var(--ert-gap-sm);
 }
 
 .ert-ui.ert-scope--settings .ert-matter-preview-divider {
@@ -7851,308 +7791,41 @@
   font-size: 0.9rem;
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-status + .ert-bookmeta-status {
-  margin-top: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-status-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-status.is-found .ert-bookmeta-status-icon {
-  color: var(--text-success);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-status.is-missing .ert-bookmeta-status-icon,
-.ert-ui.ert-scope--settings .ert-bookmeta-status.is-warning .ert-bookmeta-status-icon {
-  color: var(--ert-alert-warning-color);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module {
-  width: 100%;
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 92%, transparent);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--background-secondary) 36%, transparent);
-  padding: var(--ert-pad-sm);
-}
-
-/* Book Details reads like a title page: title, subtitle and author centred,
-   the other details in a left and a right column beside them. The panel is
-   its own query container, so the narrow layouts below follow the panel's
-   width, not the settings pane's. */
-.ert-ui.ert-scope--settings .ert-bookmeta-module--details {
+.ert-ui.ert-scope--settings .ert-bookmeta-primary-field,
+.ert-ui.ert-scope--settings .ert-bookmeta-matter-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--ert-gap-sm);
-  background: color-mix(in srgb, var(--background-secondary) 48%, transparent);
-  container: ert-bookmeta-details / inline-size;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module--matter {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(6rem, 34%) minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--ert-gap-sm);
-  min-width: 0;
-  cursor: pointer;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module-header--static {
-  cursor: default;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module-header:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--interactive-accent) 42%, transparent);
-  outline-offset: 4px;
-  border-radius: 8px;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module-header-left {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-  min-width: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  flex: 0 0 auto;
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module-chevron {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  flex: 0 0 auto;
-  color: var(--text-muted);
-  transition: transform var(--duration-fast, 120ms) ease;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module.is-expanded .ert-bookmeta-module-chevron {
-  transform: rotate(90deg);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module-icon svg,
-.ert-ui.ert-scope--settings .ert-bookmeta-module-chevron svg {
-  width: 18px;
-  height: 18px;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module-copy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-3xs);
-  min-width: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module-title {
-  color: var(--text-normal);
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module-description {
-  color: var(--text-muted);
-  font-size: 0.82rem;
-  line-height: 1.35;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module-summary {
-  color: var(--text-muted);
-  font-size: 0.82rem;
-  line-height: 1.35;
-  padding-left: calc(18px + var(--ert-gap-xs));
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module-note {
-  color: var(--text-muted);
-  font-size: 0.78rem;
-  line-height: 1.35;
-  padding: var(--ert-gap-xs) var(--ert-gap-sm);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--background-primary) 36%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-  color: var(--text-muted);
-  font-size: 0.76rem;
-  font-weight: 600;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 999px;
-  padding: var(--ert-gap-3xs) var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module-divider {
-  width: 100%;
-  height: 1px;
-  background: color-mix(in srgb, var(--background-modifier-border) 84%, transparent);
+  padding-block: var(--size-4-3);
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-primary {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module--details .ert-bookmeta-primary {
-  grid-column: 1;
-  grid-row: 2;
-  justify-self: center;
-  width: min(100%, 34rem);
-  z-index: 1;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-primary-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-2xs);
-  min-width: 0;
-  text-align: center;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-primary-value {
-  font-size: 1.35rem;
-  font-weight: 700;
-  line-height: 1.15;
-  color: var(--text-normal);
-  overflow-wrap: anywhere;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-primary-field--title .ert-bookmeta-primary-value {
-  font-size: 1.55rem;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-primary-field--subtitle .ert-bookmeta-primary-value {
-  color: var(--text-muted);
-  font-size: 1.12rem;
-  font-weight: 600;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-primary-field--author .ert-bookmeta-primary-value {
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-primary-label {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
+  margin-top: var(--ert-gap-sm);
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-detail-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--ert-gap-sm) var(--ert-gap-md);
-  width: 100%;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-module--details .ert-bookmeta-detail-grid {
-  grid-column: 1;
-  grid-row: 2;
-  align-self: start;
-  padding-top: 4.6rem;
-  z-index: 0;
+  gap: var(--ert-gap-md);
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-detail-col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
+  display: grid;
+  gap: var(--ert-gap-sm);
   min-width: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-detail-col--right {
-  text-align: right;
-  align-items: flex-end;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-detail-col--left {
-  text-align: left;
-  align-items: flex-start;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-detail-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-3xs);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-detail-value {
-  font-size: 1.06rem;
-  font-weight: 600;
-  color: var(--text-normal);
-  overflow-wrap: anywhere;
+.ert-ui.ert-scope--settings .ert-bookmeta-detail-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-inline-input {
   width: 100%;
   min-width: 0;
-  appearance: none;
-  border: 1px solid color-mix(in srgb, var(--interactive-accent) 22%, var(--background-modifier-border));
-  background: color-mix(in srgb, var(--background-primary) 74%, transparent);
-  color: var(--text-normal);
-  border-radius: 10px;
-  padding: var(--ert-gap-xs) var(--ert-gap-sm);
-  box-shadow: none;
-  transition:
-    border-color var(--duration-fast, 120ms) ease,
-    background-color var(--duration-fast, 120ms) ease,
-    box-shadow var(--duration-fast, 120ms) ease;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-inline-input:hover {
-  border-color: color-mix(in srgb, var(--interactive-accent) 34%, var(--background-modifier-border));
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-inline-input:focus {
-  outline: none;
-  border-color: color-mix(in srgb, var(--interactive-accent) 58%, transparent);
-  background: color-mix(in srgb, var(--background-primary) 86%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 22%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-inline-input--primary {
-  font-size: 1.45rem;
-  font-weight: 700;
-  line-height: 1.15;
-  text-align: center;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-inline-input--detail {
-  font-size: 1.06rem;
-  font-weight: 600;
-  line-height: 1.2;
-  text-align: inherit;
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-inline-input--textarea {
@@ -8163,278 +7836,56 @@
   text-align: left;
 }
 
-.ert-ui.ert-scope--settings :is(.ert-bookmeta-primary-value, .ert-bookmeta-detail-value, .ert-bookmeta-matter-value).ert-bookmeta-preview-value--empty {
-  color: var(--text-faint);
-}
-
-.ert-ui.ert-scope--settings :is(.ert-bookmeta-primary-value, .ert-bookmeta-detail-value, .ert-bookmeta-matter-value).ert-bookmeta-preview-value--empty.ert-bookmeta-preview-value--required {
-  color: var(--ert-alert-warning-color);
-}
-
-.ert-ui.ert-scope--settings :is(.ert-bookmeta-primary-value, .ert-bookmeta-detail-value, .ert-bookmeta-matter-value).ert-bookmeta-preview-value--empty.ert-bookmeta-preview-value--optional {
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings :is(.ert-bookmeta-primary-value, .ert-bookmeta-detail-value, .ert-bookmeta-matter-value).ert-bookmeta-preview-value--missing {
-  text-align: inherit;
-}
-
-.ert-ui.ert-scope--settings :is(.ert-bookmeta-primary-value, .ert-bookmeta-detail-value, .ert-bookmeta-matter-value).ert-bookmeta-preview-value--clickable {
+.ert-ui.ert-scope--settings .ert-bookmeta-preview-value--clickable {
   cursor: pointer;
-  display: inline-block;
-  transition: color var(--duration-fast, 120ms) ease;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-preview-text {
-  text-decoration: none;
-  background-image: linear-gradient(to right, color-mix(in srgb, currentColor 40%, transparent) 50%, transparent 50%);
-  background-position: left bottom;
-  background-repeat: repeat-x;
-  background-size: 6px 1px;
-}
-
-.ert-ui.ert-scope--settings :is(.ert-bookmeta-primary-value, .ert-bookmeta-detail-value, .ert-bookmeta-matter-value).ert-bookmeta-preview-value--clickable:hover .ert-bookmeta-preview-text,
-.ert-ui.ert-scope--settings :is(.ert-bookmeta-primary-value, .ert-bookmeta-detail-value, .ert-bookmeta-matter-value).ert-bookmeta-preview-value--clickable:focus-visible .ert-bookmeta-preview-text {
-  background-image: linear-gradient(currentColor, currentColor);
-}
-
-.ert-ui.ert-scope--settings :is(.ert-bookmeta-primary-value, .ert-bookmeta-detail-value, .ert-bookmeta-matter-value).ert-bookmeta-preview-value--clickable:hover,
-.ert-ui.ert-scope--settings :is(.ert-bookmeta-primary-value, .ert-bookmeta-detail-value, .ert-bookmeta-matter-value).ert-bookmeta-preview-value--clickable:focus-visible {
-  color: color-mix(in srgb, var(--interactive-accent) 72%, var(--text-normal));
-  outline: none;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-detail-label {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-matter-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
-}
-
-/* Overridden fields read as calm awareness, not alarm — no red, no strikethrough */
-.ert-ui.ert-scope--settings .ert-bookmeta-matter-row.is-overridden {
-  opacity: 0.6;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-matter-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 142px;
-  gap: var(--ert-gap-md);
-  align-items: center;
-  padding: var(--ert-pad-sm);
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--background-primary) 50%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-matter-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-2xs);
-  min-width: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-matter-value {
   color: var(--text-normal);
-  font-size: 0.92rem;
-  font-weight: 650;
-  line-height: 1.25;
+  font-size: var(--font-ui-small);
   overflow-wrap: anywhere;
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-matter-field--quote .ert-bookmeta-matter-value {
-  font-style: italic;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-matter-field--attribution .ert-bookmeta-matter-value {
-  font-size: 0.86rem;
-  letter-spacing: 0.02em;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-matter-guidance {
-  max-width: 46rem;
+.ert-ui.ert-scope--settings .ert-bookmeta-preview-value--optional {
   color: var(--text-muted);
-  font-size: 0.78rem;
-  line-height: 1.35;
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-matter-state {
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  line-height: 1.25;
+.ert-ui.ert-scope--settings .ert-bookmeta-preview-value--required {
+  color: var(--ert-alert-warning-color);
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-matter-meta-row {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ert-gap-xs);
+.ert-ui.ert-scope--settings .ert-bookmeta-preview-value--clickable:is(:hover, :focus-visible) {
+  color: var(--text-accent);
+  text-decoration: underline;
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-matter-preview-cell {
-  display: inline-flex;
-  align-items: center;
-  justify-self: end;
-  gap: var(--ert-gap-xs);
-  min-width: 0;
+.ert-ui.ert-scope--settings .ert-bookmeta-matter-list {
+  margin-top: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-matter-role {
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  line-height: 1.25;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-matter-clear {
-  flex: 0 0 auto;
-  align-self: center;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-intent {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-self: end;
-  gap: var(--ert-gap-3xs);
-  width: 104px;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-intent-page {
-  position: relative;
-  width: 58px;
-  aspect-ratio: 0.68;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--background-primary) 82%, transparent);
+/* Limit the preview only. The inline editor always holds the full text. */
+.ert-ui.ert-scope--settings .ert-bookmeta-matter-value .ert-bookmeta-preview-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
 }
 
-.ert-ui.ert-scope--settings .ert-bookmeta-intent-block {
-  position: absolute;
-  left: 18%;
-  right: 18%;
-  height: 3px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--interactive-accent) 42%, var(--text-muted));
-  opacity: 0.68;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-intent-block--primary {
-  top: 40%;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-intent-block--secondary {
-  top: 49%;
-  left: 25%;
-  right: 25%;
-  opacity: 0.46;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-intent-page--dedication .ert-bookmeta-intent-block--primary {
-  top: 33%;
-  left: 25%;
-  right: 25%;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-intent-page--epigraph .ert-bookmeta-intent-block--primary {
-  top: 34%;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-intent-page--epigraph .ert-bookmeta-intent-block--secondary {
-  top: 44%;
-  left: 45%;
-  right: 18%;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-intent-lines {
-  position: absolute;
-  inset: 30% 16% auto;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-intent-line {
-  position: relative;
-  inset: auto;
-  width: 100%;
-  height: 3px;
-  margin-bottom: 5px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text-muted) 46%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-intent-line.is-short {
-  width: 64%;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-intent-caption {
-  max-width: 96px;
-  color: var(--text-muted);
-  font-size: 0.64rem;
-  line-height: 1.2;
-  text-align: center;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-preview-actions {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ert-gap-tight);
-  width: 100%;
-  margin-top: var(--ert-gap-2xs);
-  color: var(--text-muted);
-  font-size: 0.78rem;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-preview-actions-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  color: color-mix(in srgb, var(--interactive-accent) 50%, var(--text-muted));
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-preview-actions-icon svg {
-  width: 14px;
-  height: 14px;
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-preview-actions-text {
-  white-space: nowrap;
-}
-
 .ert-ui.ert-scope--settings .ert-bookmeta-source-row {
-  display: inline-flex;
-  align-items: baseline;
-  justify-content: center;
+  display: flex;
+  align-items: center;
   gap: var(--ert-gap-sm);
-  width: 100%;
   color: var(--text-muted);
-  font-size: 0.78rem;
-  border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 84%, transparent);
-  padding-top: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-bookmeta-source-label {
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: var(--font-ui-small);
+  border-top: 1px solid var(--background-modifier-border);
+  padding-block: var(--size-4-3);
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-source-link {
   color: var(--text-muted);
   text-decoration: none;
-  background-image: linear-gradient(to right, color-mix(in srgb, var(--text-muted) 70%, transparent) 50%, transparent 50%);
-  background-position: left bottom;
-  background-repeat: repeat-x;
-  background-size: 6px 1px;
   overflow-wrap: anywhere;
+}
+
+.ert-publish-panel .ert-bookmeta-source-row button {
+  margin-inline-start: auto;
 }
 
 .ert-ui.ert-scope--settings .ert-layout-install-all-button--muted {
@@ -8460,71 +7911,37 @@
 }
 
 .ert-ui.ert-scope--settings .ert-bookmeta-source-link:hover {
-  color: var(--interactive-accent);
-  background-image: linear-gradient(to right, currentColor 50%, transparent 50%);
+  color: var(--text-accent);
+  text-decoration: underline;
 }
 
-/* Too narrow for the side columns to sit beside the author: the details move
-   below the centred title block, still in two columns. */
-@container ert-bookmeta-details (max-width: 600px) {
-  .ert-ui.ert-scope--settings .ert-bookmeta-module--details .ert-bookmeta-primary,
-  .ert-ui.ert-scope--settings .ert-bookmeta-module--details .ert-bookmeta-detail-grid {
-    grid-row: auto;
-  }
-
-  .ert-ui.ert-scope--settings .ert-bookmeta-module--details .ert-bookmeta-detail-grid {
-    padding-top: 0;
-  }
-}
-
-/* Phone width: one left-aligned column. */
-@container ert-bookmeta-details (max-width: 420px) {
-  .ert-ui.ert-scope--settings .ert-bookmeta-module--details .ert-bookmeta-detail-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ert-ui.ert-scope--settings .ert-bookmeta-module--details .ert-bookmeta-detail-col--right {
-    text-align: left;
-    align-items: flex-start;
-  }
-
-  .ert-ui.ert-scope--settings .ert-bookmeta-module--details .ert-bookmeta-primary-field {
-    text-align: left;
-  }
-}
-
-/* Phone-width settings pane. The usual desktop pane is about 700 px wide and
-   keeps the full Book Pages and matter layouts. */
-@container ert-settings (max-width: 520px) {
+/* Keep the controls beside the title until the Publish pane runs out of room. */
+@container ert-publish (max-width: 380px) {
   .ert-ui.ert-scope--settings .ert-matter-preview-row {
     grid-template-columns: auto auto minmax(0, 1fr);
   }
 
   .ert-ui.ert-scope--settings .ert-matter-preview-main {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
   }
 
   .ert-ui.ert-scope--settings .ert-matter-preview-badges {
     justify-content: flex-start;
   }
+}
 
-  .ert-ui.ert-scope--settings .ert-bookmeta-module-header,
+@container ert-publish (max-width: 480px) {
+  .ert-ui.ert-scope--settings .ert-bookmeta-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .ert-ui.ert-scope--settings .ert-bookmeta-matter-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .ert-ui.ert-scope--settings .ert-bookmeta-module-summary {
-    padding-left: 0;
-  }
-
-  .ert-ui.ert-scope--settings .ert-bookmeta-intent {
-    align-items: flex-start;
-    justify-self: start;
-  }
-
-  .ert-ui.ert-scope--settings .ert-bookmeta-matter-preview-cell {
-    justify-self: start;
+  .ert-ui.ert-scope--settings .ert-bookmeta-matter-field {
+    grid-column: 1 / -1;
   }
 }
 

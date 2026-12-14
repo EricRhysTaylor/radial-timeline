@@ -45,6 +45,8 @@ export interface CampaignManagerProps {
     app: App;
     plugin: RadialTimelinePlugin;
     containerEl: HTMLElement;
+    /** Called after each redraw of the list, for what outside it shows report state. */
+    onRedraw?: () => void;
 }
 
 /** What a report row needs from the list it sits in. */
@@ -99,7 +101,7 @@ function getNextUpdateLabel(campaign: AuthorProgressCampaign): string {
  * Render the reports list. Returns a function that redraws it, for settings
  * outside the list that change what every report shows.
  */
-export function renderCampaignManagerSection({ app, plugin, containerEl }: CampaignManagerProps): () => void {
+export function renderCampaignManagerSection({ app, plugin, containerEl, onRedraw }: CampaignManagerProps): () => void {
     const styleService = new AprStyleService(plugin);
     const authorProgress = styleService.ensureAuthorProgressSettings();
     const service = new AuthorProgressService(plugin, app);
@@ -151,6 +153,7 @@ export function renderCampaignManagerSection({ app, plugin, containerEl }: Campa
             }
             btn.onclick = () => { void addCampaign(template.name, template.days); };
         });
+        onRedraw?.();
     };
 
     new Setting(addSection.createDiv({ cls: 'ert-campaign-add-row' }))

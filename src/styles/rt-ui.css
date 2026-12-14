@@ -5252,9 +5252,11 @@
   padding-inline: 0;
 }
 
-/* A panel is a group of rows, not a box. (Rules below that give a
-   particular panel its own spacing come later and win.) */
-.ert-ui.ert-scope--settings .ert-settings-panel .ert-panel {
+/* Social: its two panels (Reports, Progress tracking) are groups of rows,
+   not boxes. Only Social's own top-level panels: Core's panels keep their
+   own looks. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-apr-section > .ert-panel {
+  margin-top: var(--ert-pad-md);
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -5273,6 +5275,13 @@
   background: transparent;
 }
 
+/* A report due a refresh keeps its red bar on the left, with room before
+   its text. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-objectRow.is-needs-refresh {
+  padding-left: var(--ert-pad-sm);
+  border-left: 3px solid var(--ert-color-error);
+}
+
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-campaign-details {
   padding: 0 0 var(--ert-pad-md) var(--ert-pad-md);
   border: 0;
@@ -5282,10 +5291,6 @@
 
 /* Social: the reports and progress tracking are zones, like Core's
    sections: space and a hairline between them. */
-.ert-ui.ert-scope--settings .ert-settings-panel .ert-apr-section > .ert-panel {
-  margin-top: var(--ert-pad-md);
-}
-
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-apr-section > .ert-panel + .ert-panel {
   padding-top: var(--ert-pad-lg);
   border-top: 1px solid var(--background-modifier-border);

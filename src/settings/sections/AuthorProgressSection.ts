@@ -22,30 +22,36 @@ export interface AuthorProgressSectionProps {
  * Social / authorProgress settings: the hero, the reports (Default and
  * campaigns), and how progress is measured for all of them.
  */
-export function renderAuthorProgressSection({ app, plugin, containerEl }: AuthorProgressSectionProps): void {
+export function renderAuthorProgressSection({ app, plugin, containerEl }: AuthorProgressSectionProps): () => void {
     // Social is ERT-only; avoid legacy classes.
     const section = containerEl.createDiv({
         cls: `ert-apr-section ${ERT_CLASSES.ROOT} ${ERT_CLASSES.SKIN_SOCIAL} ${ERT_CLASSES.STACK}`
     });
 
     const aprService = new AuthorProgressService(plugin, app);
-    const needsRefresh = aprService.needsAnyRefresh();
 
     // ─────────────────────────────────────────────────────────────────────────
-    // APR HERO SECTION
-    // ─────────────────────────────────────────────────────────────────────────
+    // TITLE BAR
     // The dialogs' title bar: the tab's name, a warning tag while a report
-    // needs a refresh, and the active book and docs link on the right.
-    renderInstrumentHeader(section, {
-        title: t('ui.settingsTab.socialHeaderTitle'),
-        subtitle: t('settings.authorProgress.hero.title'),
-        context: plugin.getActiveBookTitle(),
-        tag: needsRefresh
-            ? { text: t('settings.authorProgress.hero.badgeRefresh'), tone: 'warn', icon: 'alert-triangle' }
-            : undefined,
-        wikiUrl: docsUrl('Author-Progress-Report'),
-        wikiLabel: t('settings.authorProgress.hero.wikiAriaLabel'),
-    });
+    // needs a refresh, and the active book and docs link on the right. It is
+    // redrawn when the report list changes (a report published, paused or
+    // deleted) and when the active book changes (the returned function).
+    // ─────────────────────────────────────────────────────────────────────────
+    const headerHost = section.createDiv({ cls: ERT_CLASSES.STACK });
+    const drawHeader = (): void => {
+        headerHost.empty();
+        renderInstrumentHeader(headerHost, {
+            title: t('ui.settingsTab.socialHeaderTitle'),
+            subtitle: t('settings.authorProgress.hero.title'),
+            context: plugin.getActiveBookTitle(),
+            tag: aprService.needsAnyRefresh()
+                ? { text: t('settings.authorProgress.hero.badgeRefresh'), tone: 'warn', icon: 'alert-triangle' }
+                : undefined,
+            wikiUrl: docsUrl('Author-Progress-Report'),
+            wikiLabel: t('settings.authorProgress.hero.wikiAriaLabel'),
+        });
+    };
+    drawHeader();
 
     // ─────────────────────────────────────────────────────────────────────────
     // REPORTS
@@ -53,7 +59,7 @@ export function renderAuthorProgressSection({ app, plugin, containerEl }: Author
     // open report carries its own preview, share file, style and settings.
     // ─────────────────────────────────────────────────────────────────────────
     // Progress settings below change every report's percent, so they redraw the list.
-    const refreshPreview = renderCampaignManagerSection({ app, plugin, containerEl: section });
+    const refreshPreview = renderCampaignManagerSection({ app, plugin, containerEl: section, onRedraw: drawHeader });
 
     // ─────────────────────────────────────────────────────────────────────────
     // CONFIGURATION SECTION
@@ -363,4 +369,7 @@ export function renderAuthorProgressSection({ app, plugin, containerEl }: Author
     modeDropdown.addOption('full', t('ui.authorProgressSection.modeFull'));
     modeDropdown.addOption('date', t('ui.authorProgressSection.modeDate'));
     void refreshTrackingState();
+
+    // The settings tab calls this when the active book changes.
+    return drawHeader;
 }

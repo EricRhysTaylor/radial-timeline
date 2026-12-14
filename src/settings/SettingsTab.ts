@@ -191,6 +191,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     /** Narration names the active book's narration, so it redraws with the active book. */
     private _narrationSection?: HTMLElement;
     private _coreHeaderContext?: HTMLElement | null;
+    private _redrawSocialHeader?: () => void;
 
     /** Settings changed while this window is open (another computer's, through Sync): draw it again on the same tab. */
     public redrawIfOpen(): void {
@@ -219,6 +220,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         if (this._coreHeaderContext?.isConnected) {
             this._coreHeaderContext.setText(this.plugin.getActiveBookTitle());
         }
+        // Social's title bar shows the active book too.
+        this._redrawSocialHeader?.();
         const narrationSection = this._narrationSection;
         if (narrationSection?.isConnected) {
             narrationSection.empty();
@@ -1209,7 +1212,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         ]);
 
         this.renderGuarded(t('ui.settingsTab.guardSocial'), socialContent, () => {
-            renderAuthorProgressSection({ app: this.app, plugin: this.plugin, containerEl: socialContent });
+            this._redrawSocialHeader = renderAuthorProgressSection({ app: this.app, plugin: this.plugin, containerEl: socialContent });
         });
 
         this.renderGuarded(t('ui.settingsTab.guardCommunity'), communityContent, () => {

@@ -1,3 +1,4 @@
+import { checkAiAction } from '../ui/aiSetup';
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
@@ -246,7 +247,7 @@ export class TimelineAuditModal extends Modal {
             return;
         }
 
-        header.createDiv({ cls: 'ert-modal-subtitle', text: this.describeResult(displayed) });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: this.describeResult(displayed) });
 
         this.renderAiScan(contentEl);
 
@@ -334,12 +335,15 @@ export class TimelineAuditModal extends Modal {
                     this.render();
                 });
             }
-            new ButtonComponent(controls)
+            const scan = new ButtonComponent(controls)
                 .setButtonText(status === 'completed'
                     ? t('timelineAuditModal.aiCard.actionReRun')
                     : t('timelineAuditModal.aiCard.actionStart'))
                 .setCta()
                 .onClick(() => this.startAiScan());
+            checkAiAction(this.plugin, 'TimelineAuditAI', text.createDiv(), scan, () => {
+                text.querySelector<HTMLElement>('.ert-timeline-audit-ai-status')?.setText(this.describeAiScan());
+            });
         }
 
         if (running) {

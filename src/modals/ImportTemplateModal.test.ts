@@ -59,6 +59,22 @@ afterEach(() => {
 });
 
 describe('template import dialog', () => {
+    it('rechecks a missing tool on the same step with the original file and draft name', async () => {
+        runCheck.mockResolvedValueOnce({ ...fail, reason: 'tools' });
+        modal['step'] = 2;
+        modal['templateName'] = 'My layout';
+        modal['templateNameTouched'] = true;
+        await modal['refreshCandidate']();
+        expect(modal['canAdvanceToNextStep']()).toBe(false);
+        expect(modal['check']).toMatchObject({ state: 'failed', reason: 'tools' });
+        await modal['refreshCandidate']();
+        expect(modal['canAdvanceToNextStep']()).toBe(true);
+        expect(modal['step']).toBe(2);
+        expect(modal['sourcePath']).toBe(SOURCE);
+        expect(modal['templateName']).toBe('My layout');
+        expect(onCommit).not.toHaveBeenCalled();
+    });
+
     it('resolves dropped files with the public Electron API without File.path', async () => {
         const getPathForFile = vi.fn(() => SOURCE);
         vi.stubGlobal('require', vi.fn(() => ({ webUtils: { getPathForFile } })));

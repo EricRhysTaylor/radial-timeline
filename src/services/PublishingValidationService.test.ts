@@ -113,6 +113,22 @@ describe('deliverable readiness', () => {
         expect(resolve).not.toHaveBeenCalled();
     });
 
+    it('names missing recommended fields as Book Details shows them, never by their keys', () => {
+        const plugin = createValidationPlugin(makeNovelLayout('$body$'));
+        const context = { exportType: 'manuscript', outputFormat: 'pdf', selectedLayoutId: 'test-layout' } as const;
+        const warnings = new PublishingValidationService(plugin).collect('book-1', context).activeBookMetaIssues
+            .filter(issue => issue.code === 'book_meta_recommended_missing');
+        expect(warnings.map(issue => issue.field)).toEqual([
+            'Rights.year', 'Rights.copyright_holder', 'Publisher.name', 'Identifiers.isbn_paperback',
+        ]);
+        const messages = warnings.map(issue => issue.message).join('\n');
+        expect(messages).toContain('Rights year');
+        expect(messages).toContain('Copyright holder');
+        expect(messages).toContain('Publisher');
+        expect(messages).toContain('ISBN');
+        expect(messages).not.toMatch(/\b(Rights|Publisher|Identifiers|Book)\.[a-z_]+/);
+    });
+
     it('blocks a PDF with no rendering engine even when metadata is complete', () => {
         const plugin = createValidationPlugin(makeNovelLayout('$body$'));
         vi.mocked(exportFormats.getAutoPdfEngineSelection).mockReturnValue({ engine: 'xelatex', path: null, available: [], templateNeedsUnicode: false });
@@ -455,5 +471,30 @@ describe('PublishingValidationService imported templates', () => {
         const layout = makeNovelLayout(TEXT);
         fs.writeFileSync(layout.path, `${TEXT}\n% edited`);
         expect(collect(layout).some(issue => issue.code.startsWith('export_template_import_'))).toBe(false);
+    });
+});
+
+describe('generated copyright page selection', () => {
+    it('only requires a rights year when a selected page uses BookMeta', () => {
+        const plugin = createValidationPlugin([]);
+        const book = plugin.settings.books[0];
+        const meta = makeFile('Book/000 BookMeta.md');
+        const note = makeFile('Book/0.2 Copyright.md');
+        let enabled = false;
+        let useBookMeta = true;
+        plugin.app.vault.getMarkdownFiles = () => [meta, note];
+        plugin.app.metadataCache.getFileCache = file => ({ frontmatter: file === meta
+            ? { Class: 'BookMeta', Book: { title: 'Ithaca', author: 'Homer' }, Rights: { copyright_holder: 'The editor' } }
+            : { Class: 'Frontmatter', Role: 'copyright', UseBookMeta: useBookMeta, Enabled: enabled } });
+        const service = new PublishingValidationService(plugin);
+        const needsYear = () => service.collect(book.id, { exportType: 'manuscript', outputFormat: 'docx', includeMatter: true })
+            .activeBookMetaIssues.some(issue => issue.level === 'error' && issue.field === 'Rights.year');
+        expect(needsYear()).toBe(true);
+        book.omittedGeneratedPages = ['bookmeta:copyright'];
+        expect(needsYear()).toBe(false);
+        enabled = true;
+        expect(needsYear()).toBe(true);
+        useBookMeta = false;
+        expect(needsYear()).toBe(false);
     });
 });

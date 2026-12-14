@@ -35,7 +35,7 @@ class FirstBookSetupModal extends ErtModal {
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.ensureFirstBookModal.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.ensureFirstBookModal.title') });
-        header.createDiv({
+        contentEl.createDiv({
             cls: 'ert-modal-subtitle',
             text: t('ui.ensureFirstBookModal.subtitle')
         });

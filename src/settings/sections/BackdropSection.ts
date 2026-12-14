@@ -52,7 +52,7 @@ export function renderBackdropSection(params: { app: App; plugin: RadialTimeline
     keycaps.createEl('kbd', { cls: 'ert-welcome-keycap', text: 'P' });
     descEl.appendText(t('ui.backdropSection.commandPaletteHintTail'));
 
-    const listContainer = stackEl.createDiv({ cls: `${ERT_CLASSES.PANEL} ert-micro-backdrop-body ert-micro-backdrop-list` });
+    const listContainer = stackEl.createDiv({ cls: `${ERT_CLASSES.STACK} ert-micro-backdrop-body ert-micro-backdrop-list` });
     const list = listContainer;
     let expandedIndex: number | null = null;
 

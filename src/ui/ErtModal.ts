@@ -30,12 +30,69 @@ export interface ErtModalHeaderOptions {
     /** Optional wiki/docs link icon placed beside the context readout. */
     wikiUrl?: string;
     wikiLabel?: string;
-    /** Legacy eyebrow badge above title (styled as a quiet Instrument Panel chip). */
+    /** Compact context shown opposite the title. */
     badge?: {
         text: string;
         /** Override default badge class. Defaults to `ert-modal-badge`. */
         cls?: string;
     };
+}
+
+/**
+ * The Instrument Panel title bar: title and tag on the left, the quiet context
+ * readout and docs link on the right, and an optional subtitle under it.
+ * Dialogs mount it through `ErtModal.mountHeader`; settings tabs call it
+ * directly, so both draw the same header from one place.
+ */
+export function renderInstrumentHeader(parent: HTMLElement, options: ErtModalHeaderOptions): HTMLElement {
+    const header = parent.createDiv({ cls: 'ert-modal-header' });
+    const hasBarExtras = Boolean(options.context || options.tag || options.wikiUrl);
+
+    if (options.badge) {
+        header.createSpan({
+            cls: options.badge.cls ?? 'ert-modal-badge',
+            text: options.badge.text,
+        });
+    }
+    if (hasBarExtras) {
+        const topRow = header.createDiv({ cls: 'ert-modal-header__bar' });
+        const left = topRow.createDiv({ cls: 'ert-modal-header__left' });
+        left.createDiv({ cls: 'ert-modal-title', text: options.title });
+        if (options.tag) {
+            const toneCls = options.tag.tone ? ` ert-modal-tag--${options.tag.tone}` : '';
+            const tagEl = left.createSpan({ cls: `ert-modal-tag${toneCls}` });
+            if (options.tag.icon) {
+                const iconEl = tagEl.createSpan({ cls: 'ert-modal-tag__icon' });
+                setIcon(iconEl, options.tag.icon);
+            }
+            tagEl.createSpan({ text: options.tag.text });
+        }
+        if (options.context || options.wikiUrl) {
+            const right = topRow.createDiv({ cls: 'ert-modal-header__right' });
+            if (options.context) {
+                right.createSpan({ cls: 'ert-modal-context', text: options.context });
+            }
+            if (options.wikiUrl) {
+                const link = right.createEl('a', {
+                    cls: 'ert-modal-badge__wikiLink',
+                    href: options.wikiUrl,
+                    attr: {
+                        target: '_blank',
+                        rel: 'noopener',
+                    },
+                });
+                setAccessibleLabel(link, options.wikiLabel ?? 'Open documentation');
+                setIcon(link, 'external-link');
+            }
+        }
+    } else {
+        header.createDiv({ cls: 'ert-modal-title', text: options.title });
+    }
+
+    if (options.subtitle) {
+        parent.createDiv({ cls: 'ert-modal-subtitle', text: options.subtitle });
+    }
+    return header;
 }
 
 export interface ErtModalFooterSlots {
@@ -76,54 +133,7 @@ export abstract class ErtModal extends Modal {
     }
 
     protected mountHeader(options: ErtModalHeaderOptions): HTMLElement {
-        const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
-        const hasBarExtras = Boolean(options.context || options.tag || options.wikiUrl);
-
-        if (options.badge) {
-            header.createSpan({
-                cls: options.badge.cls ?? 'ert-modal-badge',
-                text: options.badge.text,
-            });
-        }
-        if (hasBarExtras) {
-            const topRow = header.createDiv({ cls: 'ert-modal-header__bar' });
-            const left = topRow.createDiv({ cls: 'ert-modal-header__left' });
-            left.createDiv({ cls: 'ert-modal-title', text: options.title });
-            if (options.tag) {
-                const toneCls = options.tag.tone ? ` ert-modal-tag--${options.tag.tone}` : '';
-                const tagEl = left.createSpan({ cls: `ert-modal-tag${toneCls}` });
-                if (options.tag.icon) {
-                    const iconEl = tagEl.createSpan({ cls: 'ert-modal-tag__icon' });
-                    setIcon(iconEl, options.tag.icon);
-                }
-                tagEl.createSpan({ text: options.tag.text });
-            }
-            if (options.context || options.wikiUrl) {
-                const right = topRow.createDiv({ cls: 'ert-modal-header__right' });
-                if (options.context) {
-                    right.createSpan({ cls: 'ert-modal-context', text: options.context });
-                }
-                if (options.wikiUrl) {
-                    const link = right.createEl('a', {
-                        cls: 'ert-modal-badge__wikiLink',
-                        href: options.wikiUrl,
-                        attr: {
-                            target: '_blank',
-                            rel: 'noopener',
-                        },
-                    });
-                    setAccessibleLabel(link, options.wikiLabel ?? 'Open documentation');
-                    setIcon(link, 'external-link');
-                }
-            }
-        } else {
-            header.createDiv({ cls: 'ert-modal-title', text: options.title });
-        }
-
-        if (options.subtitle) {
-            header.createDiv({ cls: 'ert-modal-subtitle', text: options.subtitle });
-        }
-        return header;
+        return renderInstrumentHeader(this.contentEl, options);
     }
 
     protected createBody(cls?: string): HTMLElement {

@@ -315,6 +315,7 @@ function migrateReport(
         updateFrequency: normalizeFrequency(record.updateFrequency),
         refreshThresholdDays: asNumber(record.refreshThresholdDays, inherited.staleDays),
         lastPublishedDate: asString(record.lastPublishedDate),
+        lastPublishedFingerprint: asString(record.lastPublishedFingerprint),
         sendToCommunity: asBoolean(record.sendToCommunity, false),
         lastCommunityUploadAttemptAt: asString(record.lastCommunityUploadAttemptAt),
         lastCommunityUploadedAt: asString(record.lastCommunityUploadedAt),

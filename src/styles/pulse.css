@@ -293,7 +293,14 @@
 }
 
 .ert-manuscript-scope-input {
+  position: relative;
   min-width: 220px;
+}
+
+/* Obsidian measures the longest option in a hidden select. Keep the
+   measurement inside this column without constraining its natural width. */
+.ert-manuscript-scope-input .dropdown.is-measuring {
+  inset-inline-start: 0;
 }
 
 .ert-manuscript-preset-grid {
@@ -1050,69 +1057,30 @@
 
 /* Manage Subplots Modal */
 
-.ert-manage-subplots-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.ert-manage-subplots-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  margin-top: 0;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
-.ert-manage-subplots-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-monospace);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.ert-manage-subplots-scroll {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding-bottom: 4px;
+.ert-ui .ert-manage-subplots-modal > .ert-modal-body.ert-manage-subplots-list {
+  padding: 0;
+  gap: 0;
 }
 
 .ert-manage-subplots-row {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px 14px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-control-radius);
-  background: var(--background-secondary);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  overflow-wrap: anywhere;
+}
+
+.ert-manage-subplots-row + .ert-manage-subplots-row {
+  border-top: 1px solid var(--background-modifier-border);
 }
 
 .ert-manage-subplots-row.is-editing {
-  border-color: var(--interactive-accent);
-  background: var(--background-primary);
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
 }
 
 .ert-manage-subplots-row.is-confirming-delete {
-  border-color: color-mix(in srgb, var(--text-error) 55%, var(--background-modifier-border));
-  background: var(--background-primary);
-}
-
-.ert-manage-subplots-row-main {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 12px;
+  background: color-mix(in srgb, var(--text-error) 8%, transparent);
 }
 
 .ert-manage-subplots-dot {
@@ -1121,7 +1089,6 @@
   height: 10px;
   border-radius: 999px;
   flex-shrink: 0;
-  margin-inline-end: 8px;
   background: var(--ert-subplot-dot-color, var(--interactive-accent));
   border: 1px solid color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
 }
@@ -1130,8 +1097,8 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--background-modifier-border);
+  grid-column: 2 / -1;
+  min-width: 0;
 }
 
 .ert-manage-subplots-inline-controls {
@@ -1204,10 +1171,28 @@
 }
 
 .ert-manage-subplots-count {
-  font-size: 0.85em;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font: var(--font-ui-smaller)/1.4 var(--font-monospace);
   color: var(--text-muted);
-  margin-top: 2px;
-  font-weight: 600;
+  margin-top: 4px;
+}
+
+.ert-manage-subplots-track {
+  width: min(108px, 100%);
+  height: 4px;
+  background: var(--background-modifier-border);
+  border-radius: 2px;
+}
+
+.ert-manage-subplots-track > span {
+  display: block;
+  height: 100%;
+  width: var(--ert-scene-share);
+  border-radius: inherit;
+  background: var(--ert-subplot-dot-color, var(--interactive-accent));
 }
 
 .ert-manage-subplots-actions {
@@ -1215,20 +1200,23 @@
   gap: 8px;
 }
 
-.ert-manage-subplots-btn {
-  padding: 4px;
-  height: 32px;
-  width: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.ert-ui.ert-scope--modal .ert-manage-subplots-delete-btn {
+  color: var(--text-error);
   background: transparent;
-  box-shadow: none;
+  border: 1px solid color-mix(in srgb, var(--text-error) 24%, transparent);
 }
 
-.ert-manage-subplots-btn svg {
-  width: 18px;
-  height: 18px;
+@media (max-width: 560px) {
+  .ert-manage-subplots-actions {
+    grid-column: 2 / -1;
+    flex-wrap: wrap;
+  }
+  .ert-manage-subplots-inline-controls {
+    flex-wrap: wrap;
+  }
+  .ert-manage-subplots-inline-input {
+    flex-basis: 100%;
+  }
 }
 
 .ert-ui.ert-scope--modal .ert-pulse-progress-bar,
@@ -1467,26 +1455,7 @@
 }
 
 .ert-ui.ert-scope--modal .ert-scene-analysis-modal.ert-modal-container {
-  padding: var(--ert-pad-lg) clamp(14px, 3vw, 26px);
-  gap: var(--ert-gap-md);
   overflow-wrap: anywhere;
-}
-
-.ert-ui.ert-scope--modal .ert-scene-analysis-modal .ert-modal-header {
-  margin: 0;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-scene-analysis-modal .ert-scene-analysis-badge {
-  padding: 0;
-  margin: 0;
-  border: none;
-  background: none;
-  letter-spacing: 0.06em;
-}
-
-.ert-ui .ert-scene-analysis-modal .ert-modal-title {
-  font-size: 1.38rem;
 }
 
 .ert-scene-analysis-modal .ert-modal-subtitle:empty,
@@ -2175,9 +2144,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   align-items: flex-start;
   gap: 16px;
   flex-wrap: wrap;
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
+  max-height: 40vh;
+  overflow-y: auto;
 }
 
 .ert-gossamer-footer__group {
@@ -2480,15 +2448,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 .ert-ui .ert-style-wizard-modal.modal {
   width: min(1050px, 96vw);
   max-width: 96vw;
-  /* Pin BOTH height and max-height to the same value so the modal stays a
-     constant size regardless of which category panel is active. Obsidian
-     centers the modal via flex on the parent — fighting that with top/
-     transform overrides shifted it off-center. The right fix is to make
-     the modal a stable size; then its computed center never moves.
-     Trimmed 200px off the previous full-height value so the modal feels
-     less imposing on tall screens. */
-  height: calc(100vh - 200px - var(--ert-pad-xs));
-  max-height: calc(100vh - 200px - var(--ert-pad-xs));
+  height: min(700px, 92vh);
+  max-height: 94vh;
 }
 
 .ert-style-wizard {
@@ -2524,28 +2485,13 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   cursor: not-allowed;
 }
 
-/* Per-category "Publishing note" callout — short editorial framing shown
-   between the reset bar and the category-specific controls. Intentionally
-   muted: it's context, not chrome that competes with the form below.
-
-   Visual treatment: subtle accent rule on the left (var(--interactive-accent))
-   to mark it as informational, slightly muted body text, small uppercase
-   label header. Matches the rhythm of other in-modal callouts elsewhere in
-   the wizard without inventing a new alert flavor. */
 .ert-style-wizard__publishing-note {
-  border-left: 2px solid var(--interactive-accent);
-  padding: var(--ert-gap-tight) var(--ert-pad-cozy);
-  margin-bottom: var(--ert-gap-sm);
-  background: color-mix(in srgb, var(--interactive-accent) 6%, transparent);
-  border-radius: 0 var(--ert-iconBtn-radius) var(--ert-iconBtn-radius) 0;
+  margin-top: var(--ert-gap-sm);
+  font-size: var(--font-ui-small);
 }
 .ert-style-wizard__publishing-note-label {
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--text-muted);
-  font-weight: 600;
-  margin-bottom: var(--ert-gap-2xs);
+  margin-bottom: var(--ert-gap-xs);
 }
 .ert-style-wizard__publishing-note-body {
   font-size: 0.85rem;
@@ -2638,9 +2584,9 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 
 .ert-style-wizard__main {
   display: grid;
-  /* Asymmetric split: left column gets +100px (identity + large preview);
-   * right column shrinks by 100px (just the dropdown + active panel). */
-  grid-template-columns: minmax(0, calc(50% + 50px)) minmax(0, calc(50% - 50px));
+  grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
+  min-height: 0;
+  flex: 1;
   gap: var(--ert-gap-md);
   align-items: stretch;
 }
@@ -2659,37 +2605,85 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   min-width: 0;
 }
 
-.ert-style-wizard__col-left .ert-style-wizard__preview {
-  flex: 1 1 auto;
+.ert-style-wizard__col-left {
+  overflow-y: auto;
 }
-
+.ert-style-wizard__main > .ert-style-wizard__col-right {
+  overflow: hidden;
+}
 .ert-style-wizard__category-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ert-gap-sm);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ert-gap-xs);
 }
-
-.ert-style-wizard__category-control {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-tight);
+.ert-style-wizard__category-row button {
+  box-shadow: none;
+  background: transparent;
+  border-radius: 0;
+  height: auto;
+  padding: var(--ert-gap-sm) var(--ert-gap-2xs);
+  border-bottom: 2px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  white-space: normal;
 }
-
-.ert-style-wizard__category-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.ert-style-wizard__category-row button[aria-pressed="true"] {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+.ert-style-wizard__category-row button:hover {
+  background: var(--background-modifier-hover);
+}
+.ert-style-wizard.is-choosing .ert-style-wizard__main {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ert-style-wizard.is-choosing :is(.ert-style-wizard__col-left, .ert-style-wizard__category-row,
+  .ert-style-wizard__actions-left, .mod-cta, .ert-style-wizard__archetype-subtitle) {
+    display: none;
+  }
+.ert-style-page {
+  display: block;
+  margin-inline: auto;
+  max-height: min(38vh, 370px);
+  max-width: 100%;
+  width: auto;
+  align-self: center;
+  background: #fff;
+  box-shadow: 0 3px 10px #0002;
+}
+.ert-style-hint {
+  font-size: var(--font-ui-smaller);
   color: var(--text-muted);
 }
-
-.ert-style-wizard__category-icon .svg-icon {
-  width: 16px;
-  height: 16px;
+.ert-style-wizard__archetype-card img {
+  width: 100%;
+  max-height: 37vh;
+  object-fit: contain;
 }
-
-/* Category dropdown width comes from the canonical ert-input--md utility
- * (~18ch). No override needed here. */
+.ert-style-wizard .ert-style-wizard__archetype-card {
+  height: auto;
+  padding: var(--ert-pad-sm);
+  white-space: normal;
+  justify-content: flex-start;
+  text-align: left;
+}
+.ert-style-wizard .ert-style-wizard__archetype-grid {
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+}
+.ert-style-wizard details.ert-style-wizard__meta-row, .ert-style-wizard details.ert-style-wizard__glossary {
+  display: block;
+}
+@media (max-width: 900px) {
+  .ert-style-wizard__main {
+    overflow-y: auto;
+    display: block;
+  }
+  .ert-style-wizard__col-right {
+    margin-top: var(--ert-gap-md);
+  }
+  .ert-style-page {
+    max-height: 28vh;
+  }
+}
 
 .ert-style-wizard__active-panel {
   padding: var(--ert-pad-sm);
@@ -2710,41 +2704,8 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   gap: var(--ert-gap-sm);
 }
 
-/* Side-by-side feature column + pictogram column inside the preview. The
- * preview never scrolls — if it needs more room it pushes the config
- * sections below it further down the modal. Both columns use min-width: 0
- * so long feature values wrap inside their cell instead of bleeding under
- * the pictogram column. */
-.ert-style-wizard__preview-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  gap: var(--ert-gap-md);
-  align-items: start;
-}
-
-.ert-style-wizard__preview-features {
-  min-width: 0;
-}
-
-.ert-style-wizard__preview-features .ert-layout-feature-value {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.ert-style-wizard__preview-visual {
-  min-width: 0;
-  justify-self: end;
-}
-
-@media (max-width: 1040px) {
-  .ert-style-wizard__preview-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .ert-style-wizard__preview-visual {
-    justify-self: start;
-  }
+.ert-style-wizard__preview-features, .ert-style-wizard__preview-visual {
+  margin-top: var(--ert-gap-md);
 }
 
 .ert-style-wizard__archetype {
@@ -3033,34 +2994,6 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   font-size: 0.85rem;
   flex: 1;
   min-width: 120px;
-}
-
-.ert-style-wizard__preview-header {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-  padding-bottom: var(--ert-gap-xs);
-  border-bottom: 1px solid var(--ert-panel-border);
-}
-
-.ert-style-wizard__preview-title {
-  font-weight: 600;
-  font-size: 1rem;
-  flex: 1;
-}
-
-.ert-style-wizard__preview-meta {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-}
-
-.ert-style-wizard__preview-empty {
-  padding: var(--ert-pad-md);
-  font-size: 0.9rem;
-  color: var(--text-muted);
-  text-align: center;
 }
 
 .ert-style-wizard__preview-error {

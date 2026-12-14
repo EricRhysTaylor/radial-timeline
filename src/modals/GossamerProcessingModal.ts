@@ -11,7 +11,7 @@ import { ErtModal } from '../ui/ErtModal';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { DEFAULT_GOSSAMER_SIGNAL, GOSSAMER_SIGNAL_METADATA } from '../types/gossamerSignals';
-import { getCredential } from '../ai/credentials/credentials';
+import { checkAiAction } from '../ui/aiSetup';
 import { getModelDisplayName } from '../utils/modelResolver';
 import { SimulatedProgress } from '../utils/simulatedProgress';
 import type { AIRunAdvancedContext } from '../ai/types';
@@ -23,7 +23,7 @@ import {
 } from '../gossamer/cacheWindow';
 import { describeTokenEstimateMethod } from '../ai/tokens/inputTokenEstimate';
 import { redactSensitiveValue } from '../ai/credentials/redactSensitive';
-import { CANONICAL_PROVIDER_LABELS, getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
+import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { getActiveBookTitle } from '../utils/books';
 import { formatTokenShorthand, type TokenEstimate } from '../ai/estimates';
 
@@ -99,20 +99,23 @@ export class GossamerProcessingModal extends ErtModal {
         this.showConfirmationView();
     }
 
-    private renderProcessingHero(parent: HTMLElement, subtitle: string, modelName?: string): void {
-        const hero = parent.createDiv({ cls: 'ert-modal-header' });
-
-        // Build badge text with active book title and active signal
+    private signalLabel(): string {
         const signal = this.plugin.gossamerSelectedSignal ?? DEFAULT_GOSSAMER_SIGNAL;
-        const signalMeta = GOSSAMER_SIGNAL_METADATA[signal];
-        const signalLabelLower = signalMeta.label.toLowerCase();
+        return GOSSAMER_SIGNAL_METADATA[signal].label.toLowerCase();
+    }
+
+    private badgeText(modelName?: string): string {
+        const signalLabelLower = this.signalLabel();
         const bookTitle = getActiveBookTitle(this.plugin.settings);
         const parts = [t('gossamer.processingModal.badge', { signal: signalLabelLower }), bookTitle, modelName].filter(Boolean);
-        const badgeText = parts.join(' · ');
+        return parts.join(' · ');
+    }
 
-        hero.createSpan({ text: badgeText, cls: 'ert-modal-badge' });
-        hero.createDiv({ text: t('gossamer.processingModal.title', { signal: signalLabelLower }), cls: 'ert-modal-title' });
-        hero.createDiv({ text: subtitle, cls: 'ert-modal-subtitle' });
+    private renderProcessingHero(parent: HTMLElement, subtitle: string, modelName?: string): void {
+        const hero = parent.createDiv({ cls: 'ert-modal-header' });
+        hero.createSpan({ text: this.badgeText(modelName), cls: 'ert-modal-badge' });
+        hero.createDiv({ text: t('gossamer.processingModal.title', { signal: this.signalLabel() }), cls: 'ert-modal-title' });
+        parent.createDiv({ text: subtitle, cls: 'ert-modal-subtitle' });
     }
 
     onClose(): void {
@@ -178,19 +181,7 @@ export class GossamerProcessingModal extends ErtModal {
         // switches as long as the prior run's window is still open.
         this.mountCacheTimer(card);
 
-        // Check if API key is configured for the active provider
-        const aiSettings = getCanonicalAiSettings(this.plugin);
-        const selection = resolveConfiguredSelection(aiSettings, { feature: 'Gossamer' });
-        const activeProvider = selection?.provider ?? aiSettings.provider;
-        if (activeProvider !== 'none' && activeProvider !== 'ollama') {
-            void getCredential(this.plugin, activeProvider).then(key => {
-                if (!key) {
-                    const name = CANONICAL_PROVIDER_LABELS[activeProvider];
-                    const warningEl = card.createDiv({ cls: 'ert-pulse-warning' });
-                    warningEl.setText(t('gossamer.processingModal.keyMissing', { provider: name }));
-                }
-            });
-        }
+        const setup = card.createDiv();
 
         // Action buttons
         const buttonRow = contentEl.createDiv({ cls: 'ert-modal-actions' });
@@ -199,12 +190,16 @@ export class GossamerProcessingModal extends ErtModal {
             .setButtonText(t('gossamer.processingModal.cancelButton'))
             .onClick(() => this.close());
 
-        new ButtonComponent(buttonRow)
+        const begin = new ButtonComponent(buttonRow)
             .setButtonText(t('gossamer.processingModal.beginButton'))
             .setCta()
             .onClick(async () => {
                 await this.startProcessing();
             });
+        checkAiAction(this.plugin, 'Gossamer', setup, begin, () => {
+            const badge = contentEl.querySelector<HTMLElement>('.ert-modal-badge');
+            badge?.setText(this.badgeText(this.getActiveModelDisplayName()));
+        });
     }
 
     private async startProcessing(): Promise<void> {

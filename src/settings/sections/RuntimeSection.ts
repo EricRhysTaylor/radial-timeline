@@ -95,7 +95,7 @@ export function renderRuntimeSection({ plugin, containerEl }: SectionParams): vo
     // Runtime estimation. Writing/session goals are rendered separately in
     // Core -> Sessions and may still be read by exports.
     // ─────────────────────────────────────────────────────────────────────────
-    const runtimeContainer = containerEl.createDiv({ cls: `${ERT_CLASSES.PANEL} ${ERT_CLASSES.STACK}` });
+    const runtimeContainer = containerEl.createDiv({ cls: ERT_CLASSES.STACK });
 
     const runtimeHeader = new Setting(runtimeContainer)
         .setName(t('settings.runtime.header.name'))

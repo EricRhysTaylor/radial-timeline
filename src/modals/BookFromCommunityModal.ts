@@ -1,3 +1,4 @@
+import { openSetup, setupPrompt } from '../ui/modalSetup';
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
@@ -77,6 +78,7 @@ function progressText(progress: BookTransferProgress): string {
 }
 
 export class BookFromCommunityModal extends ErtModal {
+    private readonly previewConnection: { profileId?: string; connectionId?: string };
     private read: BookTransferRead | null = null;
     private plan: BookTransferPlan | null = null;
     private loading = true;
@@ -94,12 +96,32 @@ export class BookFromCommunityModal extends ErtModal {
         private readonly options: BookFromCommunityOptions = {}
     ) {
         super(app);
+        const { profileId, connectionId } = normalizeCommunityShareSettings(plugin.settings.communityShare).connection;
+        this.previewConnection = { profileId, connectionId };
+    }
+
+    // Acts setup can take the author through Settings while this preview is closed.
+    // Never resume a transfer or start writing it on a replacement connection.
+    private currentConnection() {
+        const current = normalizeCommunityShareSettings(this.plugin.settings.communityShare).connection;
+        if (current.status !== 'connected') {
+            new Notice(t('ui.communityShareClient.connectBeforeSync'));
+            this.close();
+            return null;
+        }
+        if (current.profileId === this.previewConnection.profileId
+            && current.connectionId === this.previewConnection.connectionId) return current;
+        new Notice(t('ui.communityShareClient.connectionChangedBeforeSend'));
+        this.close();
+        return null;
     }
 
     onOpen(): void {
+        if (!this.currentConnection()) return;
         this.applyShell({ width: 'min(620px, 92vw)', containerClasses: ['ert-bookFromCommunity'] });
+        this.closed = false;
         this.render();
-        void this.load();
+        if (this.loading) void this.load();
     }
 
     onClose(): void {
@@ -280,7 +302,10 @@ export class BookFromCommunityModal extends ErtModal {
         });
 
         contentEl.createDiv({ cls: 'ert-bookFromCommunity__summary', text: t('ui.bookFromCommunity.summary') });
-        if (acts.blocked) this.mountAttention(t('ui.bookFromCommunity.actsBlocked', { book: acts.book, vault: acts.vault }));
+        if (acts.blocked) {
+            setupPrompt(contentEl, t('modalSetup.actMismatch', { book: acts.book, vault: acts.vault }),
+                t('modalSetup.acts'), () => openSetup(this.plugin, 'acts', this), () => this.render());
+        }
         if (plan.textDiffersCount > 0) this.mountAttention(t('ui.bookFromCommunity.textDiffers', { notes: tCount('sceneNote', plan.textDiffersCount) }));
         if (plan.detailsKeptCount > 0) this.mountAttention(t('ui.bookFromCommunity.detailsKept', { notes: tCount('sceneNote', plan.detailsKeptCount) }));
 
@@ -308,8 +333,9 @@ export class BookFromCommunityModal extends ErtModal {
     /** Create book and Continue: the one place notes are written from. */
     private async run(): Promise<void> {
         if (this.running) return;
+        const connection = this.currentConnection();
+        if (!connection) return;
         const record = this.record();
-        const connection = normalizeCommunityShareSettings(this.plugin.settings.communityShare).connection;
         if (!connection.profileId || !connection.connectionId) {
             this.stopped = t('ui.communityShareClient.connectBeforeSync');
             this.render();

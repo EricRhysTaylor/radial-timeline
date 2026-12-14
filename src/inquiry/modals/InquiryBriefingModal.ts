@@ -17,7 +17,7 @@ export class InquiryBriefingModal extends Modal {
     onOpen(): void {
         const { titleEl, modalEl } = this;
         titleEl.setText('');
-        modalEl.addClass('ert-briefing-modal', 'ert-briefing-theme-root');
+        modalEl.addClass('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-briefing-modal', 'ert-briefing-theme-root');
         this.showArticle();
     }
 

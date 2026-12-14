@@ -29,7 +29,7 @@ export class SystemEditModal extends Modal {
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('settings.beats.systemEditModal.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('settings.beats.systemEditModal.title') });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: t('settings.beats.systemEditModal.subtitle') });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('settings.beats.systemEditModal.subtitle') });
 
         const formStack = contentEl.createDiv({ cls: ERT_CLASSES.STACK });
 

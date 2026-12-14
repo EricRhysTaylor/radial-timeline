@@ -106,8 +106,7 @@ export function titleFromFileName(fileName: string): string {
 /** Remove a leading YAML frontmatter block, returning the body. */
 export function stripFrontmatter(content: string): string {
   const info = getFrontMatterInfo(content);
-  if (!info.exists || typeof info.to !== 'number') return content;
-  return content.slice(info.to).replace(/^\r?\n/, '');
+  return info.exists ? content.slice(info.contentStart) : content;
 }
 
 /** Canonical Scene keys the LLM will (re)compute — excluded from carried metadata. */

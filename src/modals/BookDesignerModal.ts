@@ -1,3 +1,4 @@
+import { openSetup, setupPrompt } from '../ui/modalSetup';
 import { setTooltip, withAccessibleLabel } from '../utils/domTooltip';
 import { App, Modal, Setting, Notice, normalizePath, ButtonComponent, DropdownComponent, TextAreaComponent, TextComponent, setIcon } from 'obsidian';
 import { t } from '../i18n';
@@ -11,8 +12,7 @@ import { getPlotSystem } from '../utils/beatsSystems';
 import { getCustomSystemFromSettings } from '../storyBeats/workspaceState';
 import type { BookDesignerTemplate, BookDesignerSceneAssignment } from '../types/settings';
 import { ensureSceneTemplateFrontmatter } from '../utils/sceneIds';
-import { getActiveLoadedBeatTab } from '../storyBeats/workspaceState';
-import { resolveSelectedBeatModelFromSettings } from '../utils/beatSystemState';
+import { resolveBeatModelForBook } from '../utils/beatSystemState';
 import { replayTransientClass } from '../utils/domClassEffects';
 import { getActiveBook, getActiveBookSourceFolder } from '../utils/books';
 import { ensureActiveBookFolder } from './EnsureFirstBookModal';
@@ -63,7 +63,7 @@ class SaveTemplateModal extends Modal {
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('bookDesigner.saveTemplate.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('bookDesigner.saveTemplate.title') });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: t('bookDesigner.saveTemplate.subtitle') });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('bookDesigner.saveTemplate.subtitle') });
 
         const form = contentEl.createDiv({ cls: 'ert-template-dialog-panel' });
         const nameSetting = new Setting(form)
@@ -135,7 +135,7 @@ class DeleteTemplateModal extends Modal {
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('bookDesigner.saveTemplate.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('bookDesigner.deleteTemplate.title') });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: t('bookDesigner.deleteTemplate.subtitle', { name: this.templateName }) });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('bookDesigner.deleteTemplate.subtitle', { name: this.templateName }) });
 
         const footer = contentEl.createDiv({ cls: 'ert-modal-actions' });
         new ButtonComponent(footer)
@@ -179,7 +179,7 @@ class GenerateDemoProjectModal extends Modal {
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('bookDesigner.demoProject.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('bookDesigner.demoProject.title') });
-        header.createDiv({
+        contentEl.createDiv({
             cls: 'ert-modal-subtitle',
             text: t('bookDesigner.demoProject.subtitle')
         });
@@ -275,6 +275,8 @@ export class BookDesignerModal extends Modal {
     private actCheckboxes: HTMLInputElement[] = [];
     private templateTypePills: HTMLElement[] = [];
     private beatPills: HTMLElement[] = [];
+    private beatSetup?: HTMLElement;
+    private beatLabel?: HTMLElement;
     private beatsExistInFolder: boolean = false;
     private deleteTemplateBtn: ButtonComponent | null = null;
 
@@ -355,7 +357,26 @@ export class BookDesignerModal extends Modal {
             return String(cls).toLowerCase() === 'beat';
         });
         this.beatsExistInFolder = exists;
-        const noBeatSystem = !this.getActiveBeatSetTitle();
+        const system = this.getActiveBeatSetTitle();
+        const noBeatSystem = !system;
+        if (this.beatLabel) {
+            this.beatLabel.setText(system
+                ? t('bookDesigner.fields.generateBeats.withSystem', { name: this.truncateLabel(system) })
+                : t('bookDesigner.fields.generateBeats.noSystem'));
+            setTooltip(this.beatLabel, system || t('modalSetup.noBeats'));
+        }
+        if (this.beatSetup) {
+            this.beatSetup.empty();
+            this.beatSetup.toggle(noBeatSystem);
+            if (noBeatSystem) {
+                const active = this.targetBookId === getActiveBook(this.plugin.settings)?.id;
+                const message = active
+                    ? t(exists ? 'modalSetup.selectBeats' : 'modalSetup.noBeats')
+                    : t('modalSetup.targetBeats', { book: this.getSelectedBookTitle() });
+                setupPrompt(this.beatSetup, message, active ? t('modalSetup.manageBeats') : t('ui.manuscriptOptionsModal.manageBooks'),
+                    () => openSetup(this.plugin, active ? 'beats' : 'books'), () => this.refreshBeatExistsWarning());
+            }
+        }
 
         // Update the "Yes" pill visual state
         const yesPill = this.beatPills.find(p => p.dataset.generateBeats === 'true');
@@ -365,7 +386,7 @@ export class BookDesignerModal extends Modal {
         if (exists) {
             setTooltip(yesPill, t('bookDesigner.fields.generateBeats.existsAria'));
         } else if (noBeatSystem) {
-            setTooltip(yesPill, t('bookDesigner.fields.generateBeats.noSystemAria'));
+            setTooltip(yesPill, t('modalSetup.noBeats'));
         } else {
             setTooltip(yesPill, '');
         }
@@ -706,6 +727,7 @@ export class BookDesignerModal extends Modal {
         if (this.scenesInput) this.scenesInput.setValue(this.scenesToGenerate.toString());
         if (this.targetRangeInput) this.targetRangeInput.setValue(this.targetRangeMax.toString());
         if (this.targetBookDropdown) this.targetBookDropdown.setValue(this.targetBookId);
+        this.refreshBeatExistsWarning();
         if (this.subplotsInput) this.subplotsInput.setValue(this.subplots);
         if (this.characterInput) this.characterInput.setValue(this.character);
 
@@ -796,10 +818,10 @@ export class BookDesignerModal extends Modal {
         }), t('bookDesigner.modal.wikiAriaLabel'));
         setIcon(wikiLink, 'external-link');
         hero.createDiv({ cls: 'ert-modal-title', text: t('bookDesigner.modal.title') });
-        hero.createDiv({ cls: 'ert-modal-subtitle', text: t('bookDesigner.modal.subtitle') });
         this.updateHeroMeta();
 
         const scrollContainer = contentEl.createDiv({ cls: 'ert-card-stack' });
+        scrollContainer.createDiv({ cls: 'ert-modal-subtitle', text: t('bookDesigner.modal.subtitle') });
 
         // SECTION 1: LOCATION & STRUCTURE
         const structCard = scrollContainer.createDiv({ cls: 'ert-glass-card ert-sub-card' });
@@ -1118,24 +1140,9 @@ export class BookDesignerModal extends Modal {
 
         // Generate Beats Toggle (Pills)
         const beatSetting = extraRow.createDiv({ cls: 'ert-manuscript-setting-row ert-manuscript-card-block' });
-        const activeBeatSetTitle = this.getActiveBeatSetTitle();
-        const beatLabelText = activeBeatSetTitle
-            ? t('bookDesigner.fields.generateBeats.withSystem', { name: this.truncateLabel(activeBeatSetTitle) })
-            : t('bookDesigner.fields.generateBeats.noSystem');
-        const beatLabelTooltip = activeBeatSetTitle
-            ? t('bookDesigner.fields.generateBeats.withSystem', { name: activeBeatSetTitle })
-            : t('bookDesigner.fields.generateBeats.tooltipNoSystem');
-        const beatLabelEl = beatSetting.createDiv({
-            cls: 'ert-manuscript-setting-label',
-            text: beatLabelText
-        });
-        setTooltip(beatLabelEl, beatLabelTooltip);
+        this.beatLabel = beatSetting.createDiv({ cls: 'ert-manuscript-setting-label' });
+        this.beatSetup = extraCard.createDiv();
         const beatPills = beatSetting.createDiv({ cls: 'ert-manuscript-pill-row ert-book-designer-yesno-row' });
-
-        // If no beat system is active, force generateBeats off so the toggle reflects reality.
-        if (!activeBeatSetTitle && this.generateBeats) {
-            this.generateBeats = false;
-        }
 
         const beatOptions = [{ val: false, label: t('bookDesigner.fields.generateBeats.no') }, { val: true, label: t('bookDesigner.fields.generateBeats.yes') }];
         beatOptions.forEach(opt => {
@@ -1329,11 +1336,9 @@ export class BookDesignerModal extends Modal {
         return Array.from(new Set(acts));
     }
 
-    /** Returns the active beat system's title, or null if none is configured. */
+    /** The target book can differ from the one currently shown on the timeline. */
     private getActiveBeatSetTitle(): string | null {
-        const activeTab = getActiveLoadedBeatTab(this.plugin.settings);
-        const beatSystem = (activeTab?.name || resolveSelectedBeatModelFromSettings(this.plugin.settings) || '').trim();
-        return beatSystem.length > 0 ? beatSystem : null;
+        return resolveBeatModelForBook(this.getSelectedBook()) ?? null;
     }
 
     private truncateLabel(text: string, maxLength = 22): string {
@@ -1934,15 +1939,14 @@ export class BookDesignerModal extends Modal {
                 new Notice(t('bookDesigner.notices.beatsExist', { count: existingBeatFiles.length }));
                 beatsSkippedDuplicate = true;
             } else {
-                const activeTab = getActiveLoadedBeatTab(this.plugin.settings);
-                const beatSystem = (activeTab?.name || resolveSelectedBeatModelFromSettings(this.plugin.settings) || '').trim();
+                const beatSystem = this.getActiveBeatSetTitle();
                 if (!beatSystem) {
                     new Notice(t('bookDesigner.notices.noBeatSystemActive'));
                     beatsSkippedDuplicate = true;
                 } else {
                     const beatTemplate = getTemplateParts('Beat', this.plugin.settings).merged;
 
-                    const activeWorkspaceSystem = getCustomSystemFromSettings(this.plugin.settings);
+                    const activeWorkspaceSystem = getCustomSystemFromSettings({ ...this.plugin.settings, activeBookId: this.targetBookId });
                     if (activeWorkspaceSystem.beats.length > 0 && !getPlotSystem(beatSystem)) {
                         try {
                             const result = await createBeatNotesFromSet(vault, beatSystem, targetFolder, activeWorkspaceSystem, { beatTemplate, actSceneNumbers });

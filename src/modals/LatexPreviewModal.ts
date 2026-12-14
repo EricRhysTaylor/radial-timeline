@@ -40,7 +40,7 @@ export class LatexPreviewModal extends Modal {
             cls: 'ert-modal-title',
             text: t('ui.latexPreviewModal.title'),
         });
-        header.createDiv({
+        contentEl.createDiv({
             cls: 'ert-modal-subtitle',
             text: this.options.title,
         });

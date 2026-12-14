@@ -1045,7 +1045,7 @@ export function renderYamlAuditPanel(parentEl: HTMLElement, options: {
             const header = modal.contentEl.createDiv({ cls: 'ert-modal-header' });
             header.createSpan({ cls: 'ert-modal-badge', text: t('ui.yamlAuditPanel.yamlManagerBadge') });
             header.createDiv({ cls: 'ert-modal-title', text: t('settings.beats.audit.deleteCustomText') });
-            header.createDiv({
+            modal.contentEl.createDiv({
                 cls: 'ert-modal-subtitle',
                 text: t('ui.yamlAuditPanel.deleteSubtitle', { fields: tCount('customField', totalFieldCount), notes: countTypeNotes(targetNotes.length) })
             });
@@ -1219,7 +1219,7 @@ export function renderYamlAuditPanel(parentEl: HTMLElement, options: {
             const header = modal.contentEl.createDiv({ cls: 'ert-modal-header' });
             header.createSpan({ cls: 'ert-modal-badge', text: t('ui.yamlAuditPanel.yamlManagerBadge') });
             header.createDiv({ cls: 'ert-modal-title', text: t('settings.beats.audit.reorderText') });
-            header.createDiv({
+            modal.contentEl.createDiv({
                 cls: 'ert-modal-subtitle',
                 text: t('ui.yamlAuditPanel.reorderSubtitle', { notes: countTypeNotes(notesWithDrift.length) })
             });

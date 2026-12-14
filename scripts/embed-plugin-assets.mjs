@@ -119,6 +119,15 @@ export const EMBEDDED_ASSET_MANIFEST = [
         src: 'assets/fonts/source-serif-4/LICENSE.md',
         note: 'SIL Open Font Licence for Source Serif 4 (redistribution requirement)',
     },
+    ...[
+        'basic-1', 'basic-2', 'basic-3', 'standard-1', 'standard-2', 'standard-3',
+        'professional-1', 'professional-2', 'professional-3', 'signature-1', 'signature-2', 'signature-3',
+        'number-1', 'title-1', 'part-1', 'part-2', 'chapter-1',
+    ].map(name => ({
+        key: `samples/${name}.webp`,
+        src: `publishing/samples/${name}.webp`,
+        note: 'Publish and wizard samples, typeset from the public domain Butler translation of The Odyssey',
+    })),
     {
         key: 'images/rt-logo.png',
         src: 'assets/rt-logo.png',

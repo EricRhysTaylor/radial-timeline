@@ -6,9 +6,8 @@
 import { App, Modal, Notice, ButtonComponent, DropdownComponent } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { normalizeBooleanValue } from '../utils/sceneHelpers';
-import { getCredential } from '../ai/credentials/credentials';
-import { CANONICAL_PROVIDER_LABELS, getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
-import { getLocalLlmSettings } from '../ai/localLlm/settings';
+import { aiSetupProblem, AiSetupModal } from '../ui/aiSetup';
+import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { t } from '../i18n';
 
 export class SceneAnalysisService {
@@ -28,7 +27,7 @@ export class SceneAnalysisService {
                 if (!this.plugin.settings.enableAiSceneAnalysis) return false;
                 if (checking) return true;
                 void (async () => {
-                    if (!(await this.ensureApiKey())) return;
+                    if (!(await this.ensureApiKey('SummaryRefresh'))) return;
                     await this.processSynopsisAnalysis();
                 })();
                 return true;
@@ -44,7 +43,7 @@ export class SceneAnalysisService {
                 if (!this.plugin.settings.enableAiSceneAnalysis) return false;
                 if (checking) return true;
                 void (async () => {
-                    if (!(await this.ensureApiKey())) return;
+                    if (!(await this.ensureApiKey('PulseAnalysis'))) return;
                     await this.processByManuscriptOrder();
                 })();
                 return true;
@@ -60,7 +59,7 @@ export class SceneAnalysisService {
                 if (!this.plugin.settings.enableAiSceneAnalysis) return false;
                 if (checking) return true;
                 void (async () => {
-                    if (!(await this.ensureApiKey())) return;
+                    if (!(await this.ensureApiKey('PulseAnalysis'))) return;
                     const options = await this.getSubplotOptions();
                     new SubplotPickerModal(this.plugin.app, this, options).open();
                 })();
@@ -79,35 +78,11 @@ export class SceneAnalysisService {
         return names.map((name, index) => ({ name, stats: stats[index] }));
     }
 
-    private async ensureApiKey(): Promise<boolean> {
-        const aiSettings = getCanonicalAiSettings(this.plugin);
-        const selection = resolveConfiguredSelection(aiSettings);
-        const provider = selection?.provider ?? aiSettings.provider;
-        if (provider === 'none') {
-            new Notice(t('sceneAnalysis.service.notices.aiDisabled'));
-            return false;
-        }
-        if (provider === 'ollama') {
-            const localLlm = getLocalLlmSettings(aiSettings);
-            const hasUrl = !!localLlm.baseUrl?.trim();
-            const hasModel = !!localLlm.defaultModelId?.trim();
-            if (!localLlm.enabled) {
-                new Notice(t('sceneAnalysis.service.notices.localLlmDisabled'));
-                return false;
-            }
-            if (!hasUrl || !hasModel) {
-                new Notice(t('sceneAnalysis.service.notices.localLlmRequiresUrl'));
-                return false;
-            }
-            return true;
-        }
-        const key = await getCredential(this.plugin, provider);
-        if (!key) {
-            const name = CANONICAL_PROVIDER_LABELS[provider];
-            new Notice(t('sceneAnalysis.service.notices.providerKeyMissing', { provider: name }));
-            return false;
-        }
-        return true;
+    private async ensureApiKey(feature: 'SummaryRefresh' | 'PulseAnalysis'): Promise<boolean> {
+        const problem = await aiSetupProblem(this.plugin, feature);
+        if (!problem) return true;
+        new AiSetupModal(this.plugin, feature, problem).open();
+        return false;
     }
 
     async countProcessableScenes(subplotName?: string): Promise<{ flagged: number; processable: number; total: number }> {
@@ -228,7 +203,7 @@ class SubplotPickerModal extends Modal {
             : t('sceneAnalysis.service.subplotPicker.badge');
         hero.createSpan({ text: badgeText, cls: 'ert-subplot-picker-badge' });
         hero.createDiv({ text: t('sceneAnalysis.service.subplotPicker.title'), cls: 'ert-modal-title' });
-        hero.createDiv({ cls: 'ert-modal-subtitle', text: t('sceneAnalysis.service.subplotPicker.subtitle') });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('sceneAnalysis.service.subplotPicker.subtitle') });
 
         const heroStats = hero.createDiv({ cls: 'ert-subplot-picker-hero-stats' });
         this.heroStats = {

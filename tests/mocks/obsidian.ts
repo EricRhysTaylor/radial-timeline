@@ -72,26 +72,31 @@ export function getFrontMatterInfo(content: string): {
   frontmatter?: string;
   from?: number;
   to?: number;
+  contentStart?: number;
 } {
-  // Real Obsidian's FrontMatterInfo has no `position`: callers that cut the body
-  // must find the fence in the text, as they do in the app.
+  // Same offsets as real Obsidian (obsidian.d.ts, FrontMatterInfo): `from` and
+  // `to` bound the contents without either `---`; `contentStart` is just past
+  // the closing `---` line. The closing fence is a line that is exactly `---`,
+  // and the contents may be empty. There is no `position`: callers that cut
+  // the body find the fence as they do in the app.
   if (!content.startsWith('---\n') && !content.startsWith('---\r\n')) {
     return { exists: false };
   }
 
-  const newline = content.includes('\r\n') ? '\r\n' : '\n';
-  const marker = `${newline}---`;
-  const endIdx = content.indexOf(marker, 3);
-  if (endIdx === -1) return { exists: false };
+  const from = content.startsWith('---\r\n') ? 5 : 4;
+  const close = /\n---(\r?\n|$)/g;
+  close.lastIndex = from - 1;
+  const match = close.exec(content);
+  if (!match) return { exists: false };
 
-  const frontmatterStart = content.startsWith('---\r\n') ? 5 : 4;
-  const frontmatter = content.slice(frontmatterStart, endIdx);
-  const endOffset = endIdx + marker.length;
+  const to = match.index + 1;
+  const frontmatter = content.slice(from, Math.max(from, match.index)).replace(/\r$/, '');
   return {
     exists: true,
     frontmatter,
-    from: 0,
-    to: endOffset
+    from,
+    to,
+    contentStart: to + 3 + match[1].length
   };
 }
 

@@ -98,7 +98,7 @@ export class CreateRtNoteModal extends Modal {
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.createRtNoteModal.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.createRtNoteModal.title') });
-        header.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.createRtNoteModal.subtitleSheet') });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.createRtNoteModal.subtitleSheet') });
 
         const searchWrap = contentEl.createDiv({ cls: 'ert-search-input-container' });
         this.searchInputEl = searchWrap.createEl('input', {

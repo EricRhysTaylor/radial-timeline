@@ -51,7 +51,7 @@ export class AiContextModal extends Modal {
 
         const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
         hero.createDiv({ cls: 'ert-modal-title', text: t('ui.aiContextModal.title') });
-        hero.createDiv({
+        contentEl.createDiv({
             cls: 'ert-modal-subtitle',
             text: t('ui.aiContextModal.subtitle')
         });

@@ -179,7 +179,7 @@ class SaveExportTemplateModal extends Modal {
 
         const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
         hero.createDiv({ cls: 'ert-modal-title', text: t('ui.manuscriptOptionsModal.savePresetTitle') });
-        hero.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.manuscriptOptionsModal.savePresetSubtitle') });
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.manuscriptOptionsModal.savePresetSubtitle') });
 
         const body = contentEl.createDiv({ cls: 'ert-template-dialog-panel' });
         let currentName = this.defaultName;
@@ -233,7 +233,7 @@ class DeletePublishingItemModal extends Modal {
         const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
         const isSavedManuscript = this.itemLabel === 'saved manuscript';
         hero.createDiv({ cls: 'ert-modal-title', text: isSavedManuscript ? t('ui.manuscriptOptionsModal.deleteSavedManuscriptTitle') : t('ui.manuscriptOptionsModal.deleteExportPresetTitle') });
-        hero.createDiv({ cls: 'ert-modal-subtitle', text: isSavedManuscript
+        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: isSavedManuscript
             ? t('ui.manuscriptOptionsModal.deleteSavedManuscriptSubtitle', { name: this.templateName })
             : t('ui.manuscriptOptionsModal.deleteExportPresetSubtitle', { name: this.templateName }) });
 
@@ -538,7 +538,8 @@ export class ManuscriptOptionsModal extends Modal {
         plugin: RadialTimelinePlugin,
         onSubmit: (result: ManuscriptModalResult) => Promise<ManuscriptExportOutcome>,
         /** A Markdown note to export, chosen from a note's menu; it opens as the source. */
-        private readonly initialFilePath?: string
+        private readonly initialFilePath?: string,
+        private readonly publishStart?: import('../utils/publishingProgress').PublishStart
     ) {
         super(app);
         this.plugin = plugin;
@@ -560,7 +561,7 @@ export class ManuscriptOptionsModal extends Modal {
         clearFontAvailabilityCache();
         const { contentEl, modalEl } = this;
         contentEl.empty();
-        const lastSource = this.initialFilePath ? undefined
+        const lastSource = this.initialFilePath || this.publishStart ? undefined
             : this.savedManuscripts.find(record => record.id === this.plugin.settings.lastUsedManuscriptSourceId);
         if (lastSource) this.restoreSavedSourceState(lastSource);
         const sourceFolder = this.getSourceBook()?.sourceFolder || "";
@@ -569,6 +570,10 @@ export class ManuscriptOptionsModal extends Modal {
                 p.endsWith('.md') && sourceFolder.length > 0 && p.startsWith(sourceFolder + '/')
             )
         );
+        if (this.publishStart) {
+            this.manuscriptPreset = this.publishStart.preset;
+            this.outputFormat = this.publishStart.format;
+        }
         this.refreshExportProfileState();
 
         // Apply generic modal shell + modal-specific class
@@ -615,8 +620,11 @@ export class ManuscriptOptionsModal extends Modal {
         const metadataRef = this.app.metadataCache.on('changed', onSourceChange);
         this.detachProofEvents = () => { refs.forEach(ref => this.app.vault.offref(ref)); this.app.metadataCache.offref(metadataRef); };
         await this.loadSubplots();
+        if (this.proofClosed) return;
         await this.loadScenesForOrder();
-        await this.restoreLastUsedTemplate();
+        if (this.proofClosed) return;
+        if (this.publishStart) this.syncExportUi();
+        else await this.restoreLastUsedTemplate();
         if (this.initialFilePath) await this.chooseSource('file', this.initialFilePath);
     }
 
@@ -678,7 +686,7 @@ export class ManuscriptOptionsModal extends Modal {
         const enabled = this.exportType === 'manuscript' && this.outputFormat === 'pdf';
         this.proofPane.toggleClass('ert-hidden', !enabled);
         this.controlsEl?.parentElement?.toggleClass('is-proof-enabled', enabled);
-        this.modalEl.setCssStyles({ width: enabled ? '1440px' : '800px' }); // SAFE: Obsidian modal sizing; shared ERT shell remains unchanged.
+        this.modalEl.toggleClass('is-proof-enabled', enabled);
         if (this.proofReceipt && this.destinationError) this.proofStaleReason = t('ui.manuscriptOptionsModal.staleDestination');
         if (this.proofReceipt && !this.destinationError && getManuscriptProofConfigurationKey(this.plugin, this.buildSubmissionResult()) !== this.proofReceipt.configurationKey) {
             this.proofStaleReason = t('ui.manuscriptOptionsModal.staleSettingsChanged');
@@ -1148,9 +1156,9 @@ export class ManuscriptOptionsModal extends Modal {
             cls: 'ert-modal-title',
             text: t('ui.manuscriptOptionsModal.modalTitle')
         });
-        const description = hero.createDiv({ cls: 'ert-modal-subtitle ert-manuscript-modal-description' });
+        const description = container.createDiv({ cls: 'ert-modal-subtitle ert-manuscript-modal-description' });
         description.createEl('p', { text: t('ui.manuscriptOptionsModal.subtitle') });
-        const bookContextRow = hero.createDiv({ cls: 'ert-modal-meta' });
+        const bookContextRow = container.createDiv({ cls: 'ert-modal-meta' });
         const manageBooksLink = bookContextRow.createEl('a', {
             cls: 'ert-modal-meta-item',
             text: t('ui.manuscriptOptionsModal.manageBooks'),
@@ -1662,17 +1670,6 @@ export class ManuscriptOptionsModal extends Modal {
         this.exportReadinessEl = container.createDiv({ cls: 'ert-panel ert-stack ert-hidden', attr: { role: 'status', 'aria-live': 'polite' } });
         this.readbackEl = container.createDiv({ cls: 'ert-sub-card-note ert-hidden' });
         const actions = container.createDiv({ cls: 'ert-modal-actions' });
-        this.actionButton = new ButtonComponent(actions)
-            .setButtonText(this.getPrimaryActionLabel())
-            .setCta()
-            .onClick(() => {
-                if (this.exportCompleted) {
-                    this.close();
-                    return;
-                }
-                void this.submit();
-            });
-
         this.openFolderButton = new ButtonComponent(actions)
             .setButtonText(this.getOpenFolderButtonLabel())
             .onClick(() => this.openOutcomeFolder());
@@ -1687,6 +1684,17 @@ export class ManuscriptOptionsModal extends Modal {
             .setButtonText(t('manuscriptModal.actionCancel'))
             .onClick(() => {
                 void this.persistCurrentSnapshot().finally(() => this.close());
+            });
+
+        this.actionButton = new ButtonComponent(actions)
+            .setButtonText(this.getPrimaryActionLabel())
+            .setCta()
+            .onClick(() => {
+                if (this.exportCompleted) {
+                    this.close();
+                    return;
+                }
+                void this.submit();
             });
 
         this.outputStatusEl = container.createDiv({ cls: 'ert-manuscript-output-status ert-sub-card-note ert-hidden' });
@@ -1716,6 +1724,9 @@ export class ManuscriptOptionsModal extends Modal {
         this.templateProfiles = adaptPandocLayoutsToPublishingModel(this.plugin.settings.pandocLayouts).profiles;
         this.exportProfiles = this.getStoredExportProfiles().map(profile => buildModalExportProfile(profile, this.templateProfiles));
 
+        // The preset dropdown restores defaultExportProfile as it mounts.
+        // Seed that draft itself, so it and the visible selection always agree.
+        if (this.publishStart) this.selectedLayoutId = this.publishStart.layoutId;
         const transientDefault = this.buildLiveProfile(undefined, 'Current settings', false);
         this.defaultExportProfile = transientDefault;
 
@@ -2410,6 +2421,7 @@ export class ManuscriptOptionsModal extends Modal {
     }
 
     private async persistCurrentSnapshot(): Promise<void> {
+        if (this.publishStart && !this.exportCompleted) return;
         const activeBook = this.getSourceBook();
         if (!activeBook) return;
         const snapshot = this.buildCurrentSnapshot();
@@ -2872,6 +2884,7 @@ export class ManuscriptOptionsModal extends Modal {
     }
 
     private async rememberSelectedLayoutForTimeline(layoutId?: string): Promise<void> {
+        if (this.publishStart && !this.exportCompleted) return;
         if (!layoutId || this.manuscriptPreset !== 'novel') return;
         const activeBook = this.getActiveBookReference();
         if (!activeBook) return;
@@ -4257,6 +4270,9 @@ export class ManuscriptOptionsModal extends Modal {
                 return;
             }
             this.exportCompleted = !outcome.delivery?.problems.length;
+            if (this.publishStart && this.exportCompleted && this.outputFormat === 'pdf') {
+                void this.rememberSelectedLayoutForTimeline(this.selectedLayoutId);
+            }
             this.lastOutcome = outcome;
             this.showOutputStatus(outcome);
             this.actionButton?.setDisabled(false);

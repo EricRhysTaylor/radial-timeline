@@ -2,10 +2,22 @@ import { Notice } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { AuthorProgressCampaign } from '../../types/settings';
 import { uploadAprToCommunity } from '../../communityShare/communityShareClient';
-import { findCommunityBookConflict, resolveCampaignBookId } from '../../authorProgress/campaignCommunityBinding';
-import { AuthorProgressRenderService, type AuthorProgressReportBuildResult } from './AuthorProgressRenderService';
+import { aprDelivery } from '../../authorProgress/aprDelivery';
+import { aprOutputFingerprint, AuthorProgressRenderService, type AuthorProgressReportBuildResult } from './AuthorProgressRenderService';
 import { TEASER_LEVEL_INFO } from '../../renderer/apr/AprConstants';
 import { t, tCount } from '../../i18n';
+
+export type AprPublishResult = { path: string } & (
+    | { community: 'local' | 'private' | 'active' }
+    | { community: 'blocked' | 'failed'; error: string }
+);
+
+export interface AprPublishOptions {
+    silent?: boolean;
+    /** A manual publish can send only to the book shown in the preview. */
+    previewBookKey?: string | null;
+    previewFingerprint?: string;
+}
 
 /**
  * Publishes Author Progress reports: on request, on each report's schedule,
@@ -49,14 +61,25 @@ export class AuthorProgressCampaignService {
         return Math.max(published, uploaded);
     }
 
-    /** Publish a report: write its image and, when it shares to Community, send it there. */
-    public async generateCampaignReport(campaignId: string, options?: { silent?: boolean }): Promise<string | null> {
+    private async buildForDelivery(campaignId: string, options?: AprPublishOptions) {
         const result = await this.renderService.buildReport(campaignId);
         if (!result) return null;
+        const path = this.renderService.getReportPath(result.report);
+        const fingerprint = aprOutputFingerprint(path, result.svgString);
+        if (!result.sceneCount || (options?.previewFingerprint && options.previewFingerprint !== fingerprint)) {
+            throw new Error(t('ui.authorProgressModal.previewChanged'));
+        }
+        return { result, path, fingerprint };
+    }
 
+    /** Publish a report: write its image and, when it shares to Community, send it there. */
+    public async generateCampaignReport(campaignId: string, options?: AprPublishOptions): Promise<AprPublishResult | null> {
+        const built = await this.buildForDelivery(campaignId, options);
+        if (!built) return null;
+        const { result, path, fingerprint } = built;
         const { svgString, report, width, height } = result;
-        const path = this.renderService.getReportPath(report);
         await this.renderService.saveAprOutput(path, report.exportFormat, svgString, width, height);
+        report.lastPublishedFingerprint = fingerprint;
         report.lastPublishedDate = new Date().toISOString();
         await this.plugin.saveSettings();
 
@@ -69,26 +92,26 @@ export class AuthorProgressCampaignService {
             }));
         }
 
-        // Community share surface: send the portable APR to the website.
-        // It arrives private on My Books; activation is website-only.
-        if (report.sendToCommunity) {
-            try {
-                await this.uploadCampaignReport(result, options);
-            } catch (error) {
-                const message = error instanceof Error ? error.message : t('ui.authorProgressCampaignService.unknownError');
-                console.error(`Community APR upload failed for campaign ${report.name}:`, message);
-                if (!options?.silent) {
-                    new Notice(t('ui.authorProgressCampaignService.communitySendFailed', { message }));
-                }
-            }
+        const destination = aprDelivery(this.plugin.settings, report);
+        if (destination.kind === 'local') return { path, community: 'local' };
+        if (destination.kind === 'blocked') return { path, community: 'blocked', error: destination.reason };
+        if (options?.previewBookKey !== undefined && options.previewBookKey !== destination.bookKey) {
+            return { path, community: 'blocked', error: t('ui.authorProgressModal.destinationChanged') };
         }
-        return path;
+        try {
+            const community = await this.uploadCampaignReport(result, options);
+            return { path, community };
+        } catch (error) {
+            const message = error instanceof Error ? error.message : t('ui.authorProgressCampaignService.unknownError');
+            if (!options?.silent) new Notice(t('ui.authorProgressCampaignService.communitySendFailed', { message }));
+            return { path, community: 'failed', error: message };
+        }
     }
 
-    public async sendCampaignToCommunity(campaignId: string, options?: { silent?: boolean }): Promise<'private' | 'active' | null> {
-        const result = await this.renderService.buildReport(campaignId);
-        if (!result) return null;
-        return this.uploadCampaignReport(result, options);
+    public async sendCampaignToCommunity(campaignId: string, options?: AprPublishOptions): Promise<'private' | 'active' | null> {
+        const built = await this.buildForDelivery(campaignId, options);
+        if (!built) return null;
+        return this.uploadCampaignReport(built.result, options);
     }
 
     /** Publish every report whose schedule is due, and retry Community sends that failed. */
@@ -116,15 +139,13 @@ export class AuthorProgressCampaignService {
 
             if (localUpdateDue) {
                 try {
-                    await this.generateCampaignReport(campaign.id, { silent: true });
-                    updatedCount++;
+                    if (await this.generateCampaignReport(campaign.id, { silent: true })) updatedCount++;
                 } catch {
                     // Silent failure; user can publish manually.
                 }
-            } else if (communityRetryDue) {
+            } else if (communityRetryDue && aprDelivery(this.plugin.settings, campaign).kind === 'community') {
                 try {
-                    await this.sendCampaignToCommunity(campaign.id, { silent: true });
-                    updatedCount++;
+                    if (await this.sendCampaignToCommunity(campaign.id, { silent: true })) updatedCount++;
                 } catch {
                     // Error state is persisted by uploadCampaignReport.
                 }
@@ -138,23 +159,19 @@ export class AuthorProgressCampaignService {
 
     private async uploadCampaignReport(
         result: AuthorProgressReportBuildResult,
-        options?: { silent?: boolean }
+        options?: AprPublishOptions
     ): Promise<'private' | 'active'> {
         const campaign = this.renderService.getReport(result.report.id);
         if (!campaign) {
             throw new Error(t('ui.authorProgressCampaignService.campaignNotFound'));
         }
-        const bookKey = resolveCampaignBookId(this.plugin.settings, campaign);
-        if (!bookKey) {
-            throw new Error(t('ui.authorProgressCampaignService.chooseCampaignBook'));
-        }
-        // My Books keeps one APR per book, so a second campaign on the same
-        // book would overwrite the first instead of publishing alongside it.
-        // Settings written before the Send-to-Community guard can still hold
-        // that pair, so refuse here rather than let the newer upload win.
-        const conflict = findCommunityBookConflict(this.plugin.settings, campaign);
-        if (conflict) {
-            throw new Error(t('ui.authorProgressCampaignService.communityBookConflict', { name: conflict.name }));
+        const destination = aprDelivery(this.plugin.settings, campaign);
+        if (destination.kind === 'blocked') throw new Error(destination.reason);
+        if (destination.kind !== 'community') throw new Error(t('ui.authorProgressModal.destinationChanged'));
+        const { bookKey } = destination;
+
+        if (options?.previewBookKey !== undefined && options.previewBookKey !== bookKey) {
+            throw new Error(t('ui.authorProgressModal.destinationChanged'));
         }
 
         const attemptedAt = new Date().toISOString();
@@ -162,32 +179,43 @@ export class AuthorProgressCampaignService {
         campaign.lastCommunityUploadError = undefined;
         await this.plugin.saveSettings();
 
+        const current = this.renderService.getReport(campaign.id);
+        const live = current && aprDelivery(this.plugin.settings, current);
+        if (live?.kind !== 'community' || live.bookKey !== bookKey) {
+            throw new Error(t('ui.authorProgressModal.destinationChanged'));
+        }
+        let uploaded: Awaited<ReturnType<typeof uploadAprToCommunity>>;
         try {
-            const uploaded = await uploadAprToCommunity(this.plugin, {
+            uploaded = await uploadAprToCommunity(this.plugin, {
                 svg: result.svgString,
                 width: result.width,
                 height: result.height,
-                // Community reads a level below full as a teaser in progress.
                 teaserLevel: campaign.teaserReveal.enabled ? result.revealLevel : 'full',
                 updateFrequency: campaign.updateFrequency,
                 bookKey,
                 campaignLabel: campaign.name
             });
-            campaign.lastCommunityUploadedAt = uploaded.updated_at;
-            campaign.lastCommunityUploadStatus = uploaded.status;
-            campaign.lastCommunityUploadError = undefined;
-            await this.plugin.saveSettings();
-            if (!options?.silent) {
-                new Notice(uploaded.status === 'active'
-                    ? t('ui.authorProgressCampaignService.reportRefreshedOnCard')
-                    : t('ui.authorProgressCampaignService.reportSentToCommunity'));
-            }
-            return uploaded.status;
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Could not send the progress report to Community.';
             campaign.lastCommunityUploadError = message;
             await this.plugin.saveSettings();
             throw error;
         }
+
+        // A failed local refresh must never turn a server receipt into another send.
+        campaign.lastCommunityUploadedAt = uploaded.updated_at;
+        campaign.lastCommunityUploadStatus = uploaded.status;
+        campaign.lastCommunityUploadError = undefined;
+        try {
+            await this.plugin.saveSettings();
+        } catch {
+            new Notice(t('ui.authorProgressModal.refreshFailed'));
+        }
+        if (!options?.silent) {
+            new Notice(uploaded.status === 'active'
+                ? t('ui.authorProgressCampaignService.reportRefreshedOnCard')
+                : t('ui.authorProgressCampaignService.reportSentToCommunity'));
+        }
+        return uploaded.status;
     }
 }

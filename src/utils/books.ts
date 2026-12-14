@@ -94,6 +94,9 @@ export function normalizeBookProfile(profile: BookProfile): BookProfile {
     };
   }
 
+  const omitted = Array.isArray(profile.omittedGeneratedPages)
+    ? profile.omittedGeneratedPages.filter(id => typeof id === 'string' && id.startsWith('bookmeta:'))
+    : [];
   const normalizedBookPageOrder = Array.isArray(profile.bookPageOrder)
     ? profile.bookPageOrder
         .map(entry => (typeof entry === 'string' ? entry.trim() : ''))
@@ -147,6 +150,7 @@ export function normalizeBookProfile(profile: BookProfile): BookProfile {
     ...(Object.keys(normalizedLayoutOptions).length > 0 ? { layoutOptions: normalizedLayoutOptions } : {}),
     ...(normalizeBeatWorkspace(profile.beatWorkspace) ? { beatWorkspace: normalizeBeatWorkspace(profile.beatWorkspace) } : {}),
     ...(normalizeRecentStructuralMoves(profile.recentStructuralMoves) ? { recentStructuralMoves: normalizeRecentStructuralMoves(profile.recentStructuralMoves) } : {}),
+    ...(omitted.length ? { omittedGeneratedPages: [...new Set(omitted)] } : {}),
     ...(normalizedBookPageOrder && normalizedBookPageOrder.length > 0 ? { bookPageOrder: normalizedBookPageOrder } : {}),
     ...(chapterSource ? { chapterSource } : {}),
     ...(wordSceneDivider ? { wordSceneDivider } : {}),

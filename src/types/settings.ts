@@ -670,6 +670,8 @@ export interface BookProfile {
      * pipeline consumes this field when assembling front/back matter.
      */
     bookPageOrder?: string[];
+    /** Generated page IDs omitted from this book. Custom notes use Enabled. */
+    omittedGeneratedPages?: string[];
     /**
      * Where this book's chapters come from (utils/timelineChapters). Absent
      * means the `Chapter` scene property, the long-standing behavior.
@@ -841,6 +843,7 @@ export interface AuthorProgressCampaign {
     updateFrequency: AuthorProgressFrequency;
     refreshThresholdDays: number;    // Days before reminder appears (for manual mode)
     lastPublishedDate?: string;      // ISO string - when last updated
+    lastPublishedFingerprint?: string; // Local output and destination at the last successful write
 
     // Community share surface: also send this report to the author's
     // My Books page on the community website. It arrives private there; the

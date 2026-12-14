@@ -198,6 +198,24 @@ describe('assembleManuscript: resolver-driven matter assembly', () => {
         expect(title2Index).toBeLessThan(sceneIndex);
     });
 
+    it('leaves out a generated page without altering the source or hiding a custom override', async () => {
+        const scene = makeFile('Scenes/1 Opening.md', '1 Opening');
+        const note = makeFile('Book/0.4 Dedication.md', '0.4 Dedication');
+        const vault = makeVault({
+            [scene.path]: `---\nClass: Scene\n---\n\n${SCENE_BODY}`,
+            [note.path]: `---\nClass: Frontmatter\nRole: dedication\nBodyMode: plain\n---\n\n${NOTE_DEDICATION_BODY}`,
+        });
+        const meta: BookMeta = { title: 'Ithaca', frontmatter: { dedication: 'FOR-PENELOPE' } };
+        const assemble = (files: typeof scene[], omittedGeneratedPages: string[]) =>
+            assembleManuscript(files, vault, undefined, false, undefined, false, meta, undefined, {
+                sceneHeadingRenderMode: 'markdown-h2', omittedGeneratedPages,
+            });
+        const excluded = ['bookmeta:dedication'];
+        expect((await assemble([scene], excluded)).text).not.toContain('FOR-PENELOPE');
+        expect((await assemble([scene], [])).text).toContain('FOR-PENELOPE');
+        expect((await assemble([note, scene], excluded)).text).toContain(NOTE_DEDICATION_BODY);
+    });
+
     it('honors bookPageOrder when populated (drag-reorder UI persists this)', async () => {
         const dedication = makeFile('Book/0.4 Dedication.md', '0.4 Dedication');
         const titlePage = makeFile('Book/0.2 Title Page.md', '0.2 Title Page');

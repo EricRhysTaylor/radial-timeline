@@ -59,7 +59,7 @@ export function renderGeneralSection(params: {
     // Existing books and manuscripts: a folder of scene notes is added as it
     // is; a Scrivener or Word export goes through the import. Keeping the two
     // apart is the point: importing a book folder would only copy it.
-    const discoveryPanel = containerEl.createDiv({ cls: 'ert-panel ert-stack' });
+    const discoveryPanel = containerEl.createDiv({ cls: ERT_CLASSES.STACK });
     const scanSetting = new ObsidianSetting(discoveryPanel)
         .setName(t('ui.generalSection.importName'))
         .setDesc(t('ui.generalSection.importDesc'))

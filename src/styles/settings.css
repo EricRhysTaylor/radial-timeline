@@ -1,15 +1,5 @@
-/* Source path autocomplete suggestions */
-
 .ert-settings-search-index {
   display: none;
-}
-
-.source-path-suggestions.hidden {
-  display: none;
-}
-
-.source-path-suggestions.visible {
-  display: block;
 }
 
 /* Wiki Link Styles */

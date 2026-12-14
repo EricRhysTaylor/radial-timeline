@@ -941,7 +941,9 @@ export default class RadialTimelinePlugin extends Plugin {
     public getOutputProfileStore(): OutputProfileStore { return this.outputProfileStore; }
     public getPublishingValidationService(): PublishingValidationService { return this.publishingValidationService; }
     public getWritingSessionService(): WritingSessionService { return this.writingSessionService; }
-    public openManuscriptExportModal(): void { this.commandRegistrar.openManuscriptExportModal(); }
+    public openManuscriptExportModal(start?: import('./utils/publishingProgress').PublishStart): void {
+        this.commandRegistrar.openManuscriptExportModal(undefined, start);
+    }
 
     public consumeInquiryFreshLaunchPending(): boolean {
         const pending = this.inquiryFreshLaunchPending;

@@ -1,15 +1,17 @@
 import { setAccessibleLabel, setTooltip, withAccessibleLabel } from '../../utils/domTooltip';
 /**
- * Reports list for the Social tab.
+ * Reports workbench for the Social settings tab.
  *
- * The Default report and the author's campaigns are the same kind of thing and
- * share one layout. One report is open at a time; the open report shows its
- * preview, its share file, its style (with the designer) and its settings, so
- * every control on screen belongs to the report being looked at.
+ * Reports (Default and campaigns) sit along a Core-style horizontal underline
+ * tab strip with one inline "+ Add campaign" preset bar. The active report
+ * displays a compact sticky live SVG preview paired with segmented sub-tabs
+ * (1. Delivery & schedule, 2. Style, 3. Teaser reveal). Publishing and file
+ * handoff live in AuthorProgressModal ("Open publisher…").
  */
 
 import { App, Setting, setIcon, ButtonComponent, Notice, DropdownComponent } from 'obsidian';
 import { NamePromptModal } from '../../ui/NamePromptModal';
+import { AuthorProgressModal } from '../../modals/AuthorProgressModal';
 import type RadialTimelinePlugin from '../../main';
 import type {
     AprExportFormat,
@@ -34,10 +36,11 @@ import { fitSelectToSelectedLabel } from '../selectSizing';
 import { mountSvgPreview } from '../../utils/svgDom';
 import { getActiveBook } from '../../utils/books';
 import { AuthorProgressService } from '../../services/AuthorProgressService';
+import { aprOutputFingerprint } from '../../services/authorProgress/AuthorProgressRenderService';
+import { aprDelivery } from '../../authorProgress/aprDelivery';
 import { canShareAprToCommunity, normalizeCommunityShareSettings } from '../../communityShare/communityShareSettings';
 import { findCommunityBookConflict, moveCommunitySending, resolveCampaignBookId } from '../../authorProgress/campaignCommunityBinding';
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
-import { renderAprShareFile } from '../../ui/aprShareFile';
 import { renderAprStyleDesigner } from './authorProgress/AprStyleDesigner';
 import { t } from '../../i18n';
 
@@ -45,23 +48,38 @@ export interface CampaignManagerProps {
     app: App;
     plugin: RadialTimelinePlugin;
     containerEl: HTMLElement;
+    /** Called after each redraw of the workbench, so the header and flow meter stay in sync. */
+    onRedraw?: () => void;
 }
 
-/** What a report row needs from the list it sits in. */
-interface ReportListContext {
+type ReportSubtab = 'delivery' | 'style' | 'teaser';
+
+interface ReportWorkbenchContext {
     app: App;
     plugin: RadialTimelinePlugin;
     service: AuthorProgressService;
     styleService: AprStyleService;
-    /** Redraw the whole list after a change to a report's settings. */
-    rerender: () => void;
+    rerender: (opts?: { focusActiveTab?: boolean }) => void;
+    onRedraw?: () => void;
+    updateActiveTabIcon: () => void;
 }
 
-/**
- * The report whose settings are open. Kept for the session so the tab reopens
- * where the author left it; a new session starts on Default.
- */
-let openReportId: string | null = DEFAULT_REPORT_ID;
+/** Selected report tab, preserved across settings redraws within the session. */
+let selectedReportId: string = DEFAULT_REPORT_ID;
+let activeSubtab: ReportSubtab = 'delivery';
+let presetBarOpen = false;
+
+export function setSelectedSocialReportId(reportId: string): void {
+    selectedReportId = reportId;
+    presetBarOpen = false;
+}
+
+export function getSelectedSocialReport(plugin: RadialTimelinePlugin): AuthorProgressCampaign | undefined {
+    const campaigns = plugin.settings.authorProgress?.campaigns ?? []; // SAFE: before Social settings initialize, there are no reports yet
+    return campaigns.find(c => c.id === selectedReportId)
+        ?? campaigns.find(c => c.id === DEFAULT_REPORT_ID)
+        ?? campaigns[0];
+}
 
 const CAMPAIGN_TEMPLATES = [
     { name: 'Kickstarter', icon: 'rocket', days: 7 },
@@ -95,308 +113,650 @@ function getNextUpdateLabel(campaign: AuthorProgressCampaign): string {
     return remaining === 0 ? t('ui.campaignManagerSection.autoUpdateDue') : t('ui.campaignManagerSection.autoUpdateIn', { days: remaining });
 }
 
-/**
- * Render the reports list. Returns a function that redraws it, for settings
- * outside the list that change what every report shows.
- */
-export function renderCampaignManagerSection({ app, plugin, containerEl }: CampaignManagerProps): () => void {
+function parseValidTimestamp(raw?: string): number | null {
+    const trimmed = raw?.trim();
+    if (!trimmed) return null;
+    const ms = new Date(trimmed).getTime();
+    return Number.isFinite(ms) ? ms : null;
+}
+
+function formatShortSpec(plugin: RadialTimelinePlugin, campaign: AuthorProgressCampaign): string {
+    const format = campaign.exportFormat.toUpperCase();
+    const res = campaign.aprExportQuality === 'print'
+        ? '4800px'
+        : campaign.aprExportQuality === 'ultra'
+            ? '2400px'
+            : '1200px';
+    const formatSpec = `${format} ${res}`;
+    const freqLabel = campaign.updateFrequency === 'daily'
+        ? t('settings.authorProgress.publishing.frequencyDaily')
+        : campaign.updateFrequency === 'weekly'
+            ? t('settings.authorProgress.publishing.frequencyWeekly')
+            : campaign.updateFrequency === 'monthly'
+                ? t('settings.authorProgress.publishing.frequencyMonthly')
+                : t('ui.campaignManagerSection.frequencyManual');
+    const pubMs = parseValidTimestamp(campaign.lastPublishedDate);
+    const lastPub = pubMs !== null
+        ? t('ui.campaignManagerSection.updatedOn', { date: new Date(pubMs).toLocaleDateString() })
+        : t('ui.campaignManagerSection.neverPublished');
+    const parts = [lastPub, formatSpec, freqLabel];
+    if (campaign.sendToCommunity) {
+        parts.push(aprDelivery(plugin.settings, campaign).kind === 'community'
+            ? t('ui.campaignManagerSection.heroSpecCommunity') : t('ui.authorProgressModal.communityUnavailable'));
+    }
+    return parts.join(' · ');
+}
+
+export function renderCampaignManagerSection({ app, plugin, containerEl, onRedraw }: CampaignManagerProps): () => void {
     const styleService = new AprStyleService(plugin);
     const authorProgress = styleService.ensureAuthorProgressSettings();
     const service = new AuthorProgressService(plugin, app);
 
-    const card = containerEl.createDiv({ cls: `${ERT_CLASSES.PANEL} ${ERT_CLASSES.STACK} ert-campaign-card` });
-    const headerRow = card.createDiv({ cls: ERT_CLASSES.PANEL_HEADER });
-    const titleArea = headerRow.createDiv({ cls: ERT_CLASSES.CONTROL });
-    const titleRow = titleArea.createEl('h4', { cls: `${ERT_CLASSES.SECTION_TITLE} ${ERT_CLASSES.INLINE} ert-campaign-title` });
-    titleRow.createSpan({ text: t('ui.aprReports.title') });
-    card.createEl('p', {
-        text: t('ui.aprReports.desc'),
-        cls: `${ERT_CLASSES.SECTION_DESC} ert-campaign-desc`
-    });
+    const zone = containerEl.createDiv({ cls: `ert-apr-zone ert-campaign-card ${ERT_CLASSES.STACK}` });
+    const headerRow = zone.createDiv({ cls: ERT_CLASSES.PANEL_HEADER });
+    new Setting(headerRow)
+        .setName(t('ui.aprReports.title'))
+        .setDesc(t('ui.aprReports.desc'))
+        .setHeading();
 
-    const listContainer = card.createDiv({ cls: `${ERT_CLASSES.STACK} ert-campaign-list` });
-    const addSection = card.createDiv({ cls: 'ert-campaign-add-section' });
-    const templatesSection = card.createDiv({ cls: 'ert-campaign-templates' });
+    const stripHost = zone.createDiv({ cls: 'ert-apr-stripHost' });
+    const presetBarHost = zone.createDiv({ cls: 'ert-apr-presetHost' });
+    const workbenchHost = zone.createDiv({ cls: `ert-apr-workbench ${ERT_CLASSES.STACK}` });
+
+    const nameTaken = (name: string): boolean =>
+        authorProgress.campaigns.some(c => c.name.toLowerCase() === name.toLowerCase());
 
     const addCampaign = async (name: string, reminderDays: number): Promise<void> => {
         const campaign = buildNewCampaign(name, reminderDays);
         authorProgress.campaigns.push(campaign);
-        openReportId = campaign.id;
+        selectedReportId = campaign.id;
+        presetBarOpen = false;
+        activeSubtab = 'delivery';
         await plugin.saveSettings();
         new Notice(t('ui.campaignManagerSection.createdNotice', { name }));
         rerender();
     };
-    const nameTaken = (name: string): boolean =>
-        authorProgress.campaigns.some(c => c.name.toLowerCase() === name.toLowerCase());
 
-    const rerender = (): void => {
-        listContainer.empty();
-        const context: ReportListContext = { app, plugin, service, styleService, rerender };
-        authorProgress.campaigns.forEach(report => renderReportRow(listContainer, report, context));
-
-        templatesSection.empty();
-        templatesSection.createEl('h5', { text: t('ui.campaignManagerSection.presetsKicker'), cls: 'ert-kicker' });
-        const templateRow = templatesSection.createDiv({ cls: ERT_CLASSES.INLINE });
-        CAMPAIGN_TEMPLATES.forEach(template => {
-            const btn = templateRow.createEl('button', {
-                cls: `${ERT_CLASSES.PILL_BTN} ${ERT_CLASSES.PILL_BTN_SOCIAL}`,
-                attr: { type: 'button' }
-            });
-            setIcon(btn.createSpan({ cls: ERT_CLASSES.PILL_BTN_ICON }), template.icon);
-            btn.createSpan({ cls: ERT_CLASSES.PILL_BTN_LABEL, text: template.name });
-            if (nameTaken(template.name)) {
-                btn.addClass(ERT_CLASSES.PILL_BTN_USED);
-                btn.disabled = true;
-                return;
+    const openCustomCampaignPrompt = (): void => {
+        new NamePromptModal(app, {
+            badge: t('ui.campaignManagerSection.newBadge'),
+            placeholder: t('ui.campaignManagerSection.campaignNamePlaceholder'),
+            emptyNotice: t('ui.campaignManagerSection.emptyNameNotice'),
+            title: t('ui.campaignManagerSection.newCampaignTitle'),
+            subtitle: t('ui.campaignManagerSection.newCampaignSubtitle'),
+            initialValue: '',
+            actionLabel: t('ui.campaignManagerSection.createAction'),
+            onSubmit: async (name) => {
+                if (nameTaken(name)) {
+                    new Notice(t('ui.campaignManagerSection.duplicateNameNotice'));
+                    return false;
+                }
+                await addCampaign(name, 7);
+                return true;
             }
-            btn.onclick = () => { void addCampaign(template.name, template.days); };
-        });
+        }).open();
     };
 
-    new Setting(addSection.createDiv({ cls: 'ert-campaign-add-row' }))
-        .setName(t('ui.campaignManagerSection.newCampaignTitle'))
-        .setDesc(t('ui.campaignManagerSection.newCampaignDesc'))
-        .addButton(button => {
-            button.setButtonText(t('ui.campaignManagerSection.addCampaignButton'));
-            button.onClick(() => {
-                new NamePromptModal(app, {
-                    badge: t('ui.campaignManagerSection.newBadge'),
-                    placeholder: t('ui.campaignManagerSection.campaignNamePlaceholder'),
-                    emptyNotice: t('ui.campaignManagerSection.emptyNameNotice'),
-                    title: t('ui.campaignManagerSection.newCampaignTitle'),
-                    subtitle: t('ui.campaignManagerSection.newCampaignSubtitle'),
-                    initialValue: '',
-                    actionLabel: t('ui.campaignManagerSection.createAction'),
-                    onSubmit: async (name) => {
-                        if (nameTaken(name)) {
-                            new Notice(t('ui.campaignManagerSection.duplicateNameNotice'));
-                            return false;
-                        }
-                        await addCampaign(name, 7);
-                        return true;
-                    }
-                }).open();
-            });
+    const populateTabIcon = (
+        tabBtn: HTMLButtonElement,
+        iconSpan: HTMLElement,
+        report: AuthorProgressCampaign
+    ): void => {
+        iconSpan.empty();
+        iconSpan.removeClass('ert-apr-tabIcon--due', 'ert-apr-tabIcon--paused', 'ert-apr-tabIcon--ok');
+        const needsRefresh = service.campaignNeedsRefresh(report);
+        if (needsRefresh) {
+            iconSpan.addClass('ert-apr-tabIcon--due');
+            setIcon(iconSpan, 'alert-triangle');
+            setTooltip(tabBtn, t('ui.campaignManagerSection.refreshNeededTooltip'));
+        } else if (!report.isActive) {
+            iconSpan.addClass('ert-apr-tabIcon--paused');
+            setIcon(iconSpan, 'pause-circle');
+        } else if (parseValidTimestamp(report.lastPublishedDate) !== null) {
+            iconSpan.addClass('ert-apr-tabIcon--ok');
+            setIcon(iconSpan, 'check');
+        }
+    };
+
+    const rerender = (opts?: { focusActiveTab?: boolean }): void => {
+        const activeReport = getSelectedSocialReport(plugin);
+        if (activeReport) {
+            selectedReportId = activeReport.id;
+        }
+
+        // 1. Horizontal underline report strip (reusing Core's .ert-mini-tabs).
+        // Keep "+ Add campaign" adjacent to, not inside, role="tablist" for valid ARIA.
+        stripHost.empty();
+        const stripRow = stripHost.createDiv({ cls: 'ert-apr-reportTabs' });
+        const tabStrip = stripRow.createDiv({
+            cls: 'ert-mini-tabs',
+            attr: { role: 'tablist' }
         });
+
+        let activeTabBtn: HTMLButtonElement | null = null;
+        let activeTabIconSpan: HTMLElement | null = null;
+
+        authorProgress.campaigns.forEach(report => {
+            const isSelected = activeReport?.id === report.id;
+            const label = aprReportLabel(report);
+
+            const tabBtn = tabStrip.createEl('button', {
+                cls: `ert-mini-tab${isSelected ? ' is-active' : ''}`,
+                attr: {
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': String(isSelected)
+                }
+            });
+
+            const iconSpan = tabBtn.createSpan({ cls: 'ert-mini-tab-icon' });
+            populateTabIcon(tabBtn, iconSpan, report);
+            if (isSelected) {
+                activeTabBtn = tabBtn;
+                activeTabIconSpan = iconSpan;
+            }
+
+            tabBtn.createSpan({ cls: 'ert-mini-tab-label', text: label });
+            tabBtn.onclick = (evt: MouseEvent) => {
+                selectedReportId = report.id;
+                presetBarOpen = false;
+                // Preserve keyboard focus when activated via Enter/Space (detail === 0).
+                rerender({ focusActiveTab: evt.detail === 0 });
+            };
+        });
+
+        const addTabBtn = stripRow.createEl('button', {
+            cls: `ert-mini-tab ert-mini-tab--overflow${presetBarOpen ? ' is-active' : ''}`,
+            text: t('ui.campaignManagerSection.addCampaignTab'),
+            attr: {
+                type: 'button',
+                'aria-expanded': String(presetBarOpen)
+            }
+        });
+        addTabBtn.onclick = () => {
+            presetBarOpen = !presetBarOpen;
+            renderPresetBar();
+            addTabBtn.toggleClass('is-active', presetBarOpen);
+            addTabBtn.setAttribute('aria-expanded', String(presetBarOpen));
+        };
+
+        // 2. Inline preset creation bar (collapsed unless "+ Add campaign" is toggled)
+        const renderPresetBar = (): void => {
+            presetBarHost.empty();
+            if (!presetBarOpen) return;
+            const bar = presetBarHost.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-apr-presetBar` });
+            bar.createSpan({
+                cls: 'ert-apr-presetBar__label',
+                text: t('ui.campaignManagerSection.presetBarLabel')
+            });
+            const btnRow = bar.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-apr-presetBar__buttons` });
+            CAMPAIGN_TEMPLATES.forEach(template => {
+                const btn = btnRow.createEl('button', {
+                    cls: ERT_CLASSES.PILL_BTN,
+                    attr: { type: 'button' }
+                });
+                setIcon(btn.createSpan({ cls: ERT_CLASSES.PILL_BTN_ICON }), template.icon);
+                btn.createSpan({ cls: ERT_CLASSES.PILL_BTN_LABEL, text: template.name });
+                if (nameTaken(template.name)) {
+                    btn.addClass(ERT_CLASSES.PILL_BTN_USED);
+                    btn.disabled = true;
+                    return;
+                }
+                btn.onclick = () => { void addCampaign(template.name, template.days); };
+            });
+
+            const customBtn = btnRow.createEl('button', {
+                cls: ERT_CLASSES.PILL_BTN,
+                attr: { type: 'button' }
+            });
+            setIcon(customBtn.createSpan({ cls: ERT_CLASSES.PILL_BTN_ICON }), 'plus');
+            customBtn.createSpan({
+                cls: ERT_CLASSES.PILL_BTN_LABEL,
+                text: t('ui.campaignManagerSection.customCampaignPreset')
+            });
+            customBtn.onclick = openCustomCampaignPrompt;
+        };
+        renderPresetBar();
+
+        // 3. Active report workbench
+        workbenchHost.empty();
+        if (activeReport) {
+            const context: ReportWorkbenchContext = {
+                app,
+                plugin,
+                service,
+                styleService,
+                rerender,
+                onRedraw,
+                updateActiveTabIcon: () => {
+                    if (activeTabBtn && activeTabIconSpan && activeReport) {
+                        populateTabIcon(activeTabBtn, activeTabIconSpan, activeReport);
+                    }
+                }
+            };
+            renderActiveReportWorkbench(workbenchHost, activeReport, context);
+        }
+
+        if (opts?.focusActiveTab) {
+            (activeTabBtn as HTMLButtonElement | null)?.focus();
+        }
+
+        onRedraw?.();
+    };
 
     rerender();
     return rerender;
 }
 
-/**
- * Render one report: its row, and its settings when it is the open one.
- */
-function renderReportRow(container: HTMLElement, campaign: AuthorProgressCampaign, context: ReportListContext): void {
-    const { plugin, service, rerender } = context;
-    const isDefault = campaign.id === DEFAULT_REPORT_ID;
-    const isOpen = openReportId === campaign.id;
-    const needsRefresh = service.campaignNeedsRefresh(campaign);
-    const label = aprReportLabel(campaign);
-
-    // Create a wrapper to contain both the row and expandable details
-    const wrapper = container.createDiv({ cls: 'ert-campaign-wrapper' });
-
-    const rowClasses: string[] = [ERT_CLASSES.OBJECT_ROW];
-    if (needsRefresh) rowClasses.push('is-needs-refresh');
-    if (!campaign.isActive) rowClasses.push('is-inactive');
-    if (isOpen) rowClasses.push('is-expanded');
-
-    const row = wrapper.createDiv({ cls: rowClasses.join(' ') });
-    const rowLeft = row.createDiv({ cls: ERT_CLASSES.OBJECT_ROW_LEFT });
-
-    // Status indicator
-    const titleRow = rowLeft.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-campaign-title-row` });
-    const statusIndicator = titleRow.createDiv({ cls: 'ert-campaign-status' });
-    if (needsRefresh) {
-        setIcon(statusIndicator, 'alert-triangle');
-        setTooltip(statusIndicator, t('ui.campaignManagerSection.refreshNeededTooltip'));
-    } else if (campaign.isActive) {
-        setIcon(statusIndicator, 'check-circle');
-        setTooltip(statusIndicator, t('ui.campaignManagerSection.upToDateTooltip'));
-    } else {
-        setIcon(statusIndicator, 'pause-circle');
-        setAccessibleLabel(statusIndicator, t('ui.campaignManagerSection.statusPaused'));
-    }
-
-    const nameEl = titleRow.createSpan({
-        text: label,
-        cls: `ert-campaign-name ${campaign.isActive ? 'is-active' : 'is-paused'}`
-    });
-    // The Default report keeps its name; campaigns rename on click.
-    if (!isDefault) {
-        nameEl.addClass('ert-campaign-name--clickable');
-        setTooltip(nameEl, t('ui.campaignManagerSection.renameTooltip'));
-        nameEl.setAttr('role', 'button');
-        nameEl.setAttr('tabindex', '0');
-        setAccessibleLabel(nameEl, t('ui.campaignManagerSection.renameAriaLabel', { name: campaign.name }));
-        const openRenameModal = () => {
-            new NamePromptModal(plugin.app, {
-                badge: t('ui.campaignManagerSection.editBadge'),
-                placeholder: t('ui.campaignManagerSection.campaignNamePlaceholder'),
-                emptyNotice: t('ui.campaignManagerSection.emptyNameNotice'),
-                title: t('ui.campaignManagerSection.renameTitle'),
-                subtitle: t('ui.campaignManagerSection.renameSubtitle', { name: campaign.name }),
-                initialValue: campaign.name,
-                actionLabel: t('ui.campaignManagerSection.renameAction'),
-                onSubmit: async (nextName) => {
-                    const newName = nextName.trim();
-                    if (newName.toLowerCase() === campaign.name.toLowerCase()) return true;
-                    const taken = plugin.settings.authorProgress?.campaigns.some(c => c.name.toLowerCase() === newName.toLowerCase());
-                    if (taken) {
-                        new Notice(t('ui.campaignManagerSection.duplicateNameNotice'));
-                        return false;
-                    }
-                    campaign.name = newName;
-                    await plugin.saveSettings();
-                    rerender();
-                    return true;
-                }
-            }).open();
-        };
-        // SAFE: Settings sections are standalone functions without Component lifecycle; Obsidian manages settings tab cleanup
-        nameEl.addEventListener('click', openRenameModal);
-        // SAFE: Settings sections are standalone functions without Component lifecycle
-        nameEl.addEventListener('keydown', (evt: KeyboardEvent) => {
-            if (evt.key === 'Enter' || evt.key === ' ') {
-                evt.preventDefault();
-                openRenameModal();
-            }
-        });
-    }
-
-    titleRow.createSpan({
-        text: resolveBookTitle(campaign, plugin.settings.books, plugin.getActiveBookTitle()),
-        cls: 'ert-campaign-refresh-badge is-book'
-    });
-
-    // Last published info
-    const lastPublished = campaign.lastPublishedDate
-        ? t('ui.campaignManagerSection.updatedOn', { date: new Date(campaign.lastPublishedDate).toLocaleDateString() })
-        : t('ui.campaignManagerSection.neverPublished');
-    rowLeft.createSpan({ text: lastPublished, cls: `${ERT_CLASSES.OBJECT_ROW_META} ert-campaign-last-published` });
-    const nextUpdateEl = rowLeft.createSpan({
-        text: getNextUpdateLabel(campaign),
-        cls: `${ERT_CLASSES.OBJECT_ROW_META} ert-campaign-next-update`
-    });
-
-    // Actions
-    const actions = row.createDiv({ cls: ERT_CLASSES.OBJECT_ROW_ACTIONS });
-    const actionGroup = actions.createDiv({ cls: ERT_CLASSES.ICON_BTN_GROUP });
-
-    if (!isDefault) {
-        const toggleBtn = actionGroup.createEl('button', { cls: ERT_CLASSES.ICON_BTN, attr: { type: 'button' } });
-        setIcon(toggleBtn, campaign.isActive ? 'pause' : 'play');
-        toggleBtn.addClass(campaign.isActive ? 'ert-iconBtn--active' : 'ert-iconBtn--paused');
-        setAccessibleLabel(toggleBtn, campaign.isActive ? t('ui.campaignManagerSection.pauseTooltip') : t('ui.campaignManagerSection.resumeTooltip'));
-        toggleBtn.onclick = async () => {
-            campaign.isActive = !campaign.isActive;
-            await plugin.saveSettings();
-            rerender();
-        };
-    }
-
-    // Open or close this report's settings. Opening one closes the other.
-    const openBtn = actionGroup.createEl('button', { cls: ERT_CLASSES.ICON_BTN, attr: { type: 'button' } });
-    setIcon(openBtn, isOpen ? 'chevron-down' : 'chevron-right');
-    setAccessibleLabel(openBtn, isOpen ? t('ui.aprReports.closeLabel', { name: label }) : t('ui.aprReports.openLabel', { name: label }));
-    openBtn.onclick = () => {
-        openReportId = isOpen ? null : campaign.id;
-        rerender();
-    };
-
-    if (!isDefault) {
-        const deleteBtn = actionGroup.createEl('button', { cls: `${ERT_CLASSES.ICON_BTN} ert-iconBtn--danger`, attr: { type: 'button' } });
-        setIcon(deleteBtn, 'trash-2');
-        setAccessibleLabel(deleteBtn, t('ui.campaignManagerSection.deleteTooltip'));
-        deleteBtn.onclick = async () => {
-            const campaigns = plugin.settings.authorProgress?.campaigns;
-            if (!campaigns) return;
-            campaigns.splice(campaigns.indexOf(campaign), 1);
-            if (isOpen) openReportId = null;
-            await plugin.saveSettings();
-            new Notice(t('ui.campaignManagerSection.deletedNotice', { name: campaign.name }));
-            rerender();
-        };
-    }
-
-    if (isOpen) {
-        renderReportDetails(wrapper, campaign, context, nextUpdateEl);
-    }
-}
-
-/**
- * The open report: preview and share file, style, then its settings.
- */
-function renderReportDetails(
-    parentRow: HTMLElement,
+function renderActiveReportWorkbench(
+    container: HTMLElement,
     campaign: AuthorProgressCampaign,
-    context: ReportListContext,
-    nextUpdateEl: HTMLElement
+    context: ReportWorkbenchContext
 ): void {
-    const { app, plugin, service, styleService, rerender } = context;
-    const details = parentRow.createDiv({ cls: `ert-campaign-details ${ERT_CLASSES.STACK}` });
+    const { app, plugin, service, styleService, rerender, onRedraw, updateActiveTabIcon } = context;
+    const isDefault = campaign.id === DEFAULT_REPORT_ID;
     const label = aprReportLabel(campaign);
+    const needsRefresh = service.campaignNeedsRefresh(campaign);
+
     const save = async (): Promise<void> => {
         await plugin.saveSettings();
         rerender();
     };
 
     // ─────────────────────────────────────────────────────────────────────────
-    // PREVIEW + SHARE FILE
-    // The preview is the published drawing, scaled down to fit.
+    // STICKY HERO: Real live APR wheel preview on the left; report identity,
+    // actions, Open publisher, and the 3-way sub-tab switcher on the right.
+    // Stays visible while scrolling Style or Teaser reveal at desktop width.
     // ─────────────────────────────────────────────────────────────────────────
-    const previewCard = details.createDiv({ cls: 'ert-apr-previewCard' });
-    const previewContainer = previewCard.createDiv({ cls: `ert-apr-preview-frame ert-apr-preview--actual ${ERT_CLASSES.PREVIEW_FRAME} ert-previewFrame--flush` });
-    const previewSide = previewCard.createDiv({ cls: `${ERT_CLASSES.STACK} ert-apr-previewSide` });
-    const statusLine = previewSide.createDiv({ cls: 'ert-apr-previewStatus' });
-    statusLine.setText(t('settings.authorProgress.preview.lastUpdate', {
-        date: campaign.lastPublishedDate
-            ? new Date(campaign.lastPublishedDate).toLocaleDateString()
-            : t('settings.authorProgress.preview.lastUpdateNever')
-    }));
-    statusLine.toggleClass('is-alert', service.campaignNeedsRefresh(campaign));
-    renderAprShareFile(previewSide.createDiv({ cls: 'ert-apr-shareSlot' }), { app, vaultPath: service.getReportPath(campaign) });
+    const hero = container.createDiv({ cls: 'ert-apr-reportHero' });
+    const previewContainer = hero.createDiv({
+        cls: `ert-apr-preview-frame ert-apr-preview--actual ert-apr-reportHero__preview ${ERT_CLASSES.PREVIEW_FRAME} ert-previewFrame--flush`
+    });
 
-    // The book is read once while this report is open; each redraw reuses it.
+    const metaCol = hero.createDiv({ cls: `${ERT_CLASSES.STACK} ert-apr-reportHero__meta` });
+    const topRow = metaCol.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-apr-reportHero__top` });
+
+    const titleGroup = topRow.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-apr-reportHero__titleGroup` });
+    titleGroup.createSpan({ cls: 'ert-apr-reportHero__title', text: label });
+    titleGroup.createSpan({
+        cls: 'ert-apr-reportHero__pill',
+        text: resolveBookTitle(campaign, plugin.settings.books, plugin.getActiveBookTitle())
+    });
+
+    const statusPill = titleGroup.createSpan({
+        cls: `ert-apr-reportHero__pill${needsRefresh ? ' is-due' : (!campaign.isActive ? ' is-paused' : '')}`,
+        text: getNextUpdateLabel(campaign)
+    });
+
+    const actionsRow = topRow.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-apr-reportHero__actions` });
+
+    if (!isDefault) {
+        new ButtonComponent(actionsRow)
+            .setButtonText(t('ui.campaignManagerSection.renameButton'))
+            .onClick(() => {
+                new NamePromptModal(plugin.app, {
+                    badge: t('ui.campaignManagerSection.editBadge'),
+                    placeholder: t('ui.campaignManagerSection.campaignNamePlaceholder'),
+                    emptyNotice: t('ui.campaignManagerSection.emptyNameNotice'),
+                    title: t('ui.campaignManagerSection.renameTitle'),
+                    subtitle: t('ui.campaignManagerSection.renameSubtitle', { name: campaign.name }),
+                    initialValue: campaign.name,
+                    actionLabel: t('ui.campaignManagerSection.renameAction'),
+                    onSubmit: async (nextName) => {
+                        const newName = nextName.trim();
+                        if (newName.toLowerCase() === campaign.name.toLowerCase()) return true;
+                        const taken = plugin.settings.authorProgress?.campaigns.some(c => c.name.toLowerCase() === newName.toLowerCase());
+                        if (taken) {
+                            new Notice(t('ui.campaignManagerSection.duplicateNameNotice'));
+                            return false;
+                        }
+                        campaign.name = newName;
+                        await plugin.saveSettings();
+                        rerender();
+                        return true;
+                    }
+                }).open();
+            });
+
+        new ButtonComponent(actionsRow)
+            .setButtonText(campaign.isActive
+                ? t('ui.campaignManagerSection.pauseButton')
+                : t('ui.campaignManagerSection.resumeButton'))
+            .onClick(async () => {
+                campaign.isActive = !campaign.isActive;
+                await plugin.saveSettings();
+                plugin.refreshTimelineIfNeeded(null, 50);
+                rerender();
+            });
+
+        const deleteBtn = withAccessibleLabel(actionsRow.createEl('button', {
+            cls: `${ERT_CLASSES.ICON_BTN} ert-iconBtn--danger`,
+            attr: { type: 'button' }
+        }), t('ui.campaignManagerSection.deleteTooltip'));
+        setIcon(deleteBtn, 'trash-2');
+        setTooltip(deleteBtn, t('ui.campaignManagerSection.deleteTooltip'));
+        deleteBtn.onclick = async () => {
+            const campaigns = plugin.settings.authorProgress?.campaigns;
+            if (!campaigns) return;
+            const idx = campaigns.indexOf(campaign);
+            if (idx >= 0) campaigns.splice(idx, 1);
+            selectedReportId = DEFAULT_REPORT_ID;
+            await plugin.saveSettings();
+            plugin.refreshTimelineIfNeeded(null, 50);
+            new Notice(t('ui.campaignManagerSection.deletedNotice', { name: campaign.name }));
+            rerender();
+        };
+    }
+
+    const openPublisherBtn = new ButtonComponent(actionsRow)
+        .setButtonText(t('ui.campaignManagerSection.openPublisherButton'))
+        .onClick(() => {
+            new AuthorProgressModal(app, plugin, {
+                initialReportId: campaign.id,
+                onPublished: () => rerender()
+            }).open();
+        });
+    setTooltip(openPublisherBtn.buttonEl, t('ui.campaignManagerSection.openPublisherTooltip', { name: label }));
+
+    const summaryLine = metaCol.createDiv({
+        cls: 'ert-apr-reportHero__summary',
+        text: formatShortSpec(plugin, campaign)
+    });
+
+    // Sub-tab stage switcher (reusing Core's .ert-stage-switcher)
+    const switcherRow = metaCol.createDiv({ cls: 'ert-apr-reportHero__switcherRow' });
+    const stageSwitcher = switcherRow.createDiv({
+        cls: 'ert-stage-switcher',
+        attr: { role: 'tablist' }
+    });
+
+    const subtabDefs: Array<{ id: ReportSubtab; label: string }> = [
+        { id: 'delivery', label: t('ui.campaignManagerSection.subtabDelivery') },
+        { id: 'style', label: t('ui.campaignManagerSection.subtabStyle') },
+        { id: 'teaser', label: t('ui.campaignManagerSection.subtabTeaser') },
+    ];
+
+    const panelsHost = container.createDiv({ cls: 'ert-apr-subtabPanels' });
+    const deliveryPanel = panelsHost.createDiv({ cls: 'ert-apr-subtabPanel' });
+    const stylePanel = panelsHost.createDiv({ cls: 'ert-apr-subtabPanel' });
+    const teaserPanel = panelsHost.createDiv({ cls: 'ert-apr-subtabPanel' });
+
+    const subtabBtns: Record<ReportSubtab, HTMLButtonElement> = {} as Record<ReportSubtab, HTMLButtonElement>;
+    let ensureTeaserStagesRendered: (() => void) | null = null;
+
+    const applySubtabVisibility = (): void => {
+        (['delivery', 'style', 'teaser'] as const).forEach(id => {
+            const isAct = activeSubtab === id;
+            subtabBtns[id].toggleClass('is-active', isAct);
+            subtabBtns[id].setAttribute('aria-selected', String(isAct));
+        });
+        deliveryPanel.toggleClass('ert-settings-hidden', activeSubtab !== 'delivery');
+        stylePanel.toggleClass('ert-settings-hidden', activeSubtab !== 'style');
+        teaserPanel.toggleClass('ert-settings-hidden', activeSubtab !== 'teaser');
+        if (activeSubtab === 'teaser') {
+            ensureTeaserStagesRendered?.();
+        }
+    };
+
+    subtabDefs.forEach(def => {
+        const btn = stageSwitcher.createEl('button', {
+            cls: `ert-stage-btn${activeSubtab === def.id ? ' is-active' : ''}`,
+            text: def.label,
+            attr: {
+                type: 'button',
+                role: 'tab',
+                'aria-selected': String(activeSubtab === def.id)
+            }
+        });
+        btn.onclick = () => {
+            activeSubtab = def.id;
+            applySubtabVisibility();
+        };
+        subtabBtns[def.id] = btn;
+    });
+
+    // Load scenes once for this report; reused across live style/teaser redraws.
     const scenesReady = service.loadReportScenes(campaign);
-    // A redraw that finishes after a newer one has started is dropped.
+    const destination = aprDelivery(plugin.settings, campaign);
+    let sendButton: ButtonComponent | undefined;
+    let previewFingerprint: string | undefined;
     let previewRun = 0;
     const refreshPreview = (): void => {
         const run = ++previewRun;
-        void renderReportPreview(previewContainer, service, campaign, scenesReady, () => run === previewRun);
+        previewFingerprint = undefined;
+        sendButton?.setDisabled(true);
+        void renderReportPreview(previewContainer, service, campaign, scenesReady, () => run === previewRun, (pct, fingerprint) => {
+            previewFingerprint = fingerprint;
+            sendButton?.setDisabled(destination.kind !== 'community' || !fingerprint);
+            summaryLine.setText(`${Math.round(pct)}% · ${formatShortSpec(plugin, campaign)}`);
+        });
     };
     refreshPreview();
 
-    const previewControls = previewSide.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-apr-previewControls` });
-    const publishBtn = new ButtonComponent(previewControls)
-        .setButtonText(t('ui.authorProgressModal.publishButton'))
-        .setCta()
-        .onClick(async () => {
-            publishBtn.setDisabled(true);
-            try {
-                const path = await service.generateCampaignReport(campaign.id);
-                if (!path) throw new Error(t('ui.campaignManagerSection.renderFailed'));
-            } catch (error) {
-                new Notice(t('ui.aprReports.publishFailedNotice', {
-                    message: error instanceof Error ? error.message : String(error)
-                }));
-            }
-            rerender();
-        });
-    publishBtn.buttonEl.addClass('ert-apr-publish-btn');
-    setTooltip(publishBtn.buttonEl, t('ui.aprReports.publishTooltip', { name: label }));
-
-    // Redrawn in place when the style changes, so the designer keeps its focus.
     const styleRefreshers: Array<() => void> = [refreshPreview];
 
     // ─────────────────────────────────────────────────────────────────────────
-    // STYLE
-    // Every report names a saved style. The designer edits that style directly.
+    // SUB-TAB 1: DELIVERY & SCHEDULE
+    // ─────────────────────────────────────────────────────────────────────────
+    const books = plugin.settings.books;
+    const activeLabel = getActiveBook(plugin.settings)?.title?.trim() || t('ui.campaignManagerSection.untitled');
+
+    if (books.length > 1) {
+        const bookSetting = new Setting(deliveryPanel)
+            .setName(t('ui.campaignManagerSection.bookName'))
+            .setDesc(t('ui.campaignManagerSection.bookDesc'));
+
+        const bookDropdown = new DropdownComponent(bookSetting.controlEl);
+        bookDropdown.selectEl.addClass('ert-input', 'ert-input--lg');
+        bookDropdown.addOption('', t('ui.campaignManagerSection.activeBookOption', { title: activeLabel }));
+        for (const book of books) {
+            bookDropdown.addOption(book.id, book.title?.trim() || t('ui.campaignManagerSection.untitled'));
+        }
+        bookDropdown.setValue(campaign.targetBookId ?? ''); // SAFE: the empty option is 'follow the active book'
+        bookDropdown.onChange(async (val) => {
+            if (campaign.sendToCommunity) {
+                if (!val) {
+                    new Notice(t('ui.campaignManagerSection.explicitBookNotice'));
+                    bookDropdown.setValue(campaign.targetBookId ?? ''); // SAFE: the empty option is 'follow the active book'
+                    return;
+                }
+                const conflict = findCommunityBookConflict(plugin.settings, { id: campaign.id, targetBookId: val });
+                if (conflict) {
+                    new Notice(t('ui.campaignManagerSection.bookConflictNotice', { name: conflict.name }));
+                    bookDropdown.setValue(campaign.targetBookId ?? ''); // SAFE: the empty option is 'follow the active book'
+                    return;
+                }
+            }
+            campaign.targetBookId = val || undefined;
+            await save();
+        });
+    }
+
+    new Setting(deliveryPanel)
+        .setName(t('ui.aprReports.formatName'))
+        .setDesc(t('ui.aprReports.formatDesc'))
+        .addDropdown(drop => {
+            drop.selectEl.addClass('ert-input', 'ert-input--md');
+            drop.addOption('png', 'PNG');
+            drop.addOption('svg', 'SVG');
+            drop.setValue(campaign.exportFormat);
+            drop.onChange(async (val) => {
+                campaign.exportFormat = val as AprExportFormat; // SAFE: the dropdown offers only the two export formats
+                await save();
+            });
+        });
+
+    const qualityDescFor = (q: AprExportQuality): string => {
+        if (q === 'print') return t('ui.campaignManagerSection.qualityPrintDesc');
+        if (q === 'ultra') return t('ui.campaignManagerSection.qualityUltraDesc');
+        return t('ui.campaignManagerSection.qualityStandardDesc');
+    };
+    new Setting(deliveryPanel)
+        .setName(t('ui.campaignManagerSection.exportQualityName'))
+        .setDesc(qualityDescFor(campaign.aprExportQuality))
+        .addDropdown(drop => {
+            drop.selectEl.addClass('ert-input', 'ert-input--md');
+            drop.addOption('standard', t('ui.campaignManagerSection.qualityStandard'));
+            drop.addOption('ultra', t('ui.campaignManagerSection.qualityUltra'));
+            drop.addOption('print', t('ui.campaignManagerSection.qualityPrint'));
+            drop.setValue(campaign.aprExportQuality);
+            drop.onChange(async (val) => {
+                campaign.aprExportQuality = val as AprExportQuality; // SAFE: the dropdown offers only the three export qualities
+                await save();
+            });
+        });
+
+    new Setting(deliveryPanel)
+        .setName(t('ui.campaignManagerSection.postingModeName'))
+        .setDesc(t('ui.campaignManagerSection.postingModeDesc'))
+        .addDropdown(drop => {
+            drop.selectEl.addClass('ert-input', 'ert-input--md');
+            drop
+                .addOption('manual', t('ui.campaignManagerSection.frequencyManual'))
+                .addOption('daily', t('settings.authorProgress.publishing.frequencyDaily'))
+                .addOption('weekly', t('settings.authorProgress.publishing.frequencyWeekly'))
+                .addOption('monthly', t('settings.authorProgress.publishing.frequencyMonthly'))
+                .setValue(campaign.updateFrequency)
+                .onChange(async (val) => {
+                    campaign.updateFrequency = val as AuthorProgressFrequency; // SAFE: the dropdown offers only the four posting modes
+                    await save();
+                });
+        });
+
+    if (campaign.updateFrequency === 'manual') {
+        const refreshMin = 1;
+        const refreshMax = 90;
+        const clampRefreshValue = (value: number) => Math.min(refreshMax, Math.max(refreshMin, Math.round(value)));
+        const reminderSetting = new Setting(deliveryPanel)
+            .setName(t('ui.campaignManagerSection.reminderName'))
+            .setDesc(t('ui.campaignManagerSection.reminderDesc'));
+        const sliderEl = reminderSetting.controlEl.createEl('input', {
+            type: 'range',
+            attr: { min: String(refreshMin), max: String(refreshMax), step: '1', value: String(campaign.refreshThresholdDays) }
+        });
+        const refreshValueInput = withAccessibleLabel(reminderSetting.controlEl.createEl('input', {
+            type: 'number',
+            cls: 'ert-input ert-input--2digit',
+            value: String(campaign.refreshThresholdDays),
+            attr: { min: String(refreshMin), max: String(refreshMax), step: '1' }
+        }), t('ui.campaignManagerSection.refreshThresholdAriaLabel'));
+
+        // Save without rebuilding DOM so the slider keeps its grip, while keeping
+        // status pills, header tag, and timeline indicator synchronized.
+        const commitRefreshValue = async (val: number) => {
+            const nextValue = clampRefreshValue(val);
+            campaign.refreshThresholdDays = nextValue;
+            await plugin.saveSettings();
+            refreshValueInput.value = String(nextValue);
+            sliderEl.value = String(nextValue);
+            const nowDue = service.campaignNeedsRefresh(campaign);
+            statusPill.setText(getNextUpdateLabel(campaign));
+            statusPill.toggleClass('is-due', nowDue);
+            updateActiveTabIcon();
+            plugin.refreshTimelineIfNeeded(null, 100);
+            onRedraw?.();
+        };
+
+        // SAFE: Settings sections are standalone functions without Component lifecycle; Obsidian manages settings tab cleanup
+        sliderEl.addEventListener('input', () => {
+            refreshValueInput.value = String(clampRefreshValue(Number(sliderEl.value)));
+        });
+        // SAFE: Settings sections are standalone functions without Component lifecycle; Obsidian manages settings tab cleanup
+        sliderEl.addEventListener('change', () => {
+            void commitRefreshValue(Number(sliderEl.value));
+        });
+        // SAFE: Settings sections are standalone functions without Component lifecycle; Obsidian manages settings tab cleanup
+        refreshValueInput.addEventListener('blur', () => {
+            const parsed = Number(refreshValueInput.value);
+            void commitRefreshValue(Number.isFinite(parsed) ? parsed : campaign.refreshThresholdDays);
+        });
+        // SAFE: Settings sections are standalone functions without Component lifecycle; Obsidian manages settings tab cleanup
+        refreshValueInput.addEventListener('keydown', (evt: KeyboardEvent) => {
+            if (evt.key === 'Enter') { evt.preventDefault(); refreshValueInput.blur(); }
+        });
+    }
+
+    // Community consent, upload status, and immediate Send now stay together on
+    // one setting row (enforced by CampaignManagerSection.test.ts).
+    const communitySettings = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    const canSendToCommunity = canShareAprToCommunity(communitySettings);
+    const communityStatus = campaign.lastCommunityUploadError
+        ? t('ui.campaignManagerSection.lastSendFailed', { error: campaign.lastCommunityUploadError })
+        : campaign.lastCommunityUploadedAt
+            ? (campaign.lastCommunityUploadStatus === 'active'
+                ? t('ui.campaignManagerSection.publicAprRefreshed', { date: new Date(campaign.lastCommunityUploadedAt).toLocaleString() })
+                : t('ui.campaignManagerSection.privateAprSent', { date: new Date(campaign.lastCommunityUploadedAt).toLocaleString() }))
+            : t('ui.campaignManagerSection.noAprSent');
+    const holder = !campaign.sendToCommunity && canSendToCommunity
+        ? findCommunityBookConflict(plugin.settings, campaign)
+        : undefined;
+    const sendDesc = destination.kind === 'blocked' ? destination.reason : canSendToCommunity
+        ? t('ui.campaignManagerSection.sendToCommunityDesc', { status: communityStatus })
+        : t('ui.campaignManagerSection.sendToCommunityLocked');
+    new Setting(deliveryPanel)
+        .setName(t('ui.campaignManagerSection.sendToCommunityName'))
+        .setDesc(holder
+            ? `${sendDesc} ${t('ui.campaignManagerSection.sendToCommunityHeldBy', { name: aprReportLabel(holder) })}`
+            : sendDesc)
+        .addToggle((toggle) => toggle
+            .setValue(campaign.sendToCommunity ?? false) // SAFE: fail-closed privacy default — the toggle renders off until the author opts in
+            .setDisabled(!canSendToCommunity && !(campaign.sendToCommunity ?? false)) // SAFE: fail-closed privacy default — a campaign that never opted in counts as not sharing
+            .onChange(async (value) => {
+                if (value && !canSendToCommunity) return;
+                if (value) {
+                    const bookId = resolveCampaignBookId(plugin.settings, campaign);
+                    if (!bookId) {
+                        new Notice(t('ui.campaignManagerSection.chooseBookNotice'));
+                        toggle.setValue(false);
+                        return;
+                    }
+                    const conflict = findCommunityBookConflict(plugin.settings, campaign);
+                    if (conflict) {
+                        const confirmed = await confirmWithErtModal(plugin.app, {
+                            title: t('ui.campaignManagerSection.moveSendingTitle'),
+                            message: t('ui.campaignManagerSection.moveSendingMessage', { to: label, from: aprReportLabel(conflict) }),
+                            confirmText: t('ui.campaignManagerSection.moveSendingConfirm'),
+                        });
+                        if (!confirmed || !moveCommunitySending(plugin.settings, campaign.id, conflict.id)) {
+                            toggle.setValue(false);
+                            return;
+                        }
+                        await save();
+                        return;
+                    }
+                    campaign.targetBookId = bookId;
+                }
+                campaign.sendToCommunity = value;
+                await save();
+            }))
+        .addButton(button => {
+            sendButton = button;
+            button.setButtonText(t('ui.campaignManagerSection.sendNowButton'))
+                .setDisabled(true)
+                .onClick(async () => {
+                    if (!previewFingerprint || destination.kind !== 'community') return;
+                    button.setDisabled(true);
+                    button.setButtonText(t('ui.campaignManagerSection.sendingButton'));
+                    try {
+                        const status = await service.sendCampaignToCommunity(campaign.id, {
+                            previewBookKey: destination.bookKey,
+                            previewFingerprint
+                        });
+                        if (!status) throw new Error(t('ui.campaignManagerSection.renderFailed'));
+                    } catch (error) {
+                        new Notice(error instanceof Error ? error.message : t('ui.campaignManagerSection.sendFailed'));
+                    }
+                    rerender();
+                });
+        });
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // SUB-TAB 2: STYLE
+    // Mounted directly in the Style sub-tab without an extra nested chevron.
     // ─────────────────────────────────────────────────────────────────────────
     const profile = styleService.getReportStyle(campaign);
     const otherUsers = styleService.getStyleUsers(profile.id).filter(report => report.id !== campaign.id);
-    const styleBlock = details.createDiv({ cls: `${ERT_CLASSES.STACK} ert-campaign-style-block` });
-    const styleSetting = new Setting(styleBlock)
+    const styleSetting = new Setting(stylePanel)
         .setName(t('ui.aprReports.styleName'))
         .setDesc(otherUsers.length > 0
             ? t('ui.aprReports.styleSharedDesc', { names: otherUsers.map(aprReportLabel).join(', ') })
@@ -459,263 +819,20 @@ function renderReportDetails(
         };
     }
 
-    const designerToggle = styleSetting.controlEl.createEl('button', { cls: ERT_CLASSES.ICON_BTN, attr: { type: 'button' } });
-    const designerEl = styleBlock.createDiv({ cls: 'ert-apr-designer' });
+    const designerEl = stylePanel.createDiv({ cls: 'ert-apr-designer' });
     renderAprStyleDesigner(designerEl, {
         app,
         plugin,
         profileId: profile.id,
         onStyleChange: () => styleRefreshers.forEach(fn => fn())
     });
-    const refreshDesignerToggle = (): void => {
-        const expanded = plugin.settings.authorProgress?.defaults.aprStylingExpanded ?? false; // SAFE: the designer starts closed until the author opens it
-        setIcon(designerToggle, expanded ? 'chevron-down' : 'chevron-right');
-        setAccessibleLabel(designerToggle, expanded ? t('ui.authorProgressSection.hideStyling') : t('ui.authorProgressSection.showStyling'));
-        designerEl.toggleClass('ert-settings-hidden', !expanded);
-    };
-    refreshDesignerToggle();
-    designerToggle.onclick = async () => {
-        const defaults = plugin.settings.authorProgress?.defaults;
-        if (!defaults) return;
-        defaults.aprStylingExpanded = !(defaults.aprStylingExpanded ?? false); // SAFE: the designer starts closed until the author opens it
-        refreshDesignerToggle();
-        await plugin.saveSettings();
-    };
 
     // ─────────────────────────────────────────────────────────────────────────
-    // BOOK (a chosen book, or follow the active book)
+    // SUB-TAB 3: TEASER REVEAL
     // ─────────────────────────────────────────────────────────────────────────
-    const books = plugin.settings.books;
-    const activeLabel = getActiveBook(plugin.settings)?.title?.trim() || t('ui.campaignManagerSection.untitled');
-
-    if (books.length > 1) {
-        const bookSetting = new Setting(details)
-            .setName(t('ui.campaignManagerSection.bookName'))
-            .setDesc(t('ui.campaignManagerSection.bookDesc'));
-
-        const bookDropdown = new DropdownComponent(bookSetting.controlEl);
-        bookDropdown.selectEl.addClass('ert-input', 'ert-input--lg');
-        bookDropdown.addOption('', t('ui.campaignManagerSection.activeBookOption', { title: activeLabel }));
-        for (const book of books) {
-            bookDropdown.addOption(book.id, book.title?.trim() || t('ui.campaignManagerSection.untitled'));
-        }
-        bookDropdown.setValue(campaign.targetBookId ?? ''); // SAFE: the empty option is 'follow the active book'
-        bookDropdown.onChange(async (val) => {
-            if (campaign.sendToCommunity) {
-                // "Active book" would let a book switch silently change what
-                // publishes, and a book already claimed by another sharing
-                // campaign would overwrite its APR on My Books.
-                if (!val) {
-                    new Notice(t('ui.campaignManagerSection.explicitBookNotice'));
-                    bookDropdown.setValue(campaign.targetBookId ?? ''); // SAFE: the empty option is 'follow the active book'
-                    return;
-                }
-                const conflict = findCommunityBookConflict(plugin.settings, { id: campaign.id, targetBookId: val });
-                if (conflict) {
-                    new Notice(t('ui.campaignManagerSection.bookConflictNotice', { name: conflict.name }));
-                    bookDropdown.setValue(campaign.targetBookId ?? ''); // SAFE: the empty option is 'follow the active book'
-                    return;
-                }
-            }
-            campaign.targetBookId = val || undefined;
-            await save();
-        });
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // FILE: format and export quality
-    // ─────────────────────────────────────────────────────────────────────────
-    new Setting(details)
-        .setName(t('ui.aprReports.formatName'))
-        .setDesc(t('ui.aprReports.formatDesc'))
-        .addDropdown(drop => {
-            drop.selectEl.addClass('ert-input', 'ert-input--md');
-            drop.addOption('png', 'PNG');
-            drop.addOption('svg', 'SVG');
-            drop.setValue(campaign.exportFormat);
-            drop.onChange(async (val) => {
-                campaign.exportFormat = val as AprExportFormat; // SAFE: the dropdown offers only the two export formats
-                await save();
-            });
-        });
-
-    const exportQualitySetting = new Setting(details)
-        .setName(t('ui.campaignManagerSection.exportQualityName'))
-        .addDropdown(drop => {
-            drop.selectEl.addClass('ert-input', 'ert-input--md');
-            drop.addOption('standard', t('ui.campaignManagerSection.qualityStandard'));
-            drop.addOption('ultra', t('ui.campaignManagerSection.qualityUltra'));
-            drop.addOption('print', t('ui.campaignManagerSection.qualityPrint'));
-            drop.setValue(campaign.aprExportQuality);
-            drop.onChange(async (val) => {
-                campaign.aprExportQuality = val as AprExportQuality; // SAFE: the dropdown offers only the three export qualities
-                await save();
-            });
-        });
-    exportQualitySetting.descEl.empty();
-    [
-        t('ui.campaignManagerSection.qualityStandardDesc'),
-        t('ui.campaignManagerSection.qualityUltraDesc'),
-        t('ui.campaignManagerSection.qualityPrintDesc')
-    ].forEach(line => {
-        exportQualitySetting.descEl.createDiv({ text: line });
-    });
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // SCHEDULE: posting mode, with the reminder for manual posting
-    // ─────────────────────────────────────────────────────────────────────────
-    new Setting(details)
-        .setName(t('ui.campaignManagerSection.postingModeName'))
-        .setDesc(t('ui.campaignManagerSection.postingModeDesc'))
-        .addDropdown(drop => {
-            drop.selectEl.addClass('ert-input', 'ert-input--md');
-            drop
-                .addOption('manual', t('ui.campaignManagerSection.frequencyManual'))
-                .addOption('daily', t('settings.authorProgress.publishing.frequencyDaily'))
-                .addOption('weekly', t('settings.authorProgress.publishing.frequencyWeekly'))
-                .addOption('monthly', t('settings.authorProgress.publishing.frequencyMonthly'))
-                .setValue(campaign.updateFrequency)
-                .onChange(async (val) => {
-                    campaign.updateFrequency = val as AuthorProgressFrequency; // SAFE: the dropdown offers only the four posting modes
-                    await save();
-                });
-        });
-
-    // The reminder only means something when the author posts by hand.
-    if (campaign.updateFrequency === 'manual') {
-        const refreshMin = 1;
-        const refreshMax = 90;
-        const clampRefreshValue = (value: number) => Math.min(refreshMax, Math.max(refreshMin, Math.round(value)));
-        const reminderSetting = new Setting(details)
-            .setName(t('ui.campaignManagerSection.reminderName'))
-            .setDesc(t('ui.campaignManagerSection.reminderDesc'));
-        const sliderEl = reminderSetting.controlEl.createEl('input', {
-            type: 'range',
-            attr: { min: String(refreshMin), max: String(refreshMax), step: '1', value: String(campaign.refreshThresholdDays) }
-        });
-        const refreshValueInput = withAccessibleLabel(reminderSetting.controlEl.createEl('input', {
-            type: 'number',
-            cls: 'ert-input ert-input--2digit',
-            value: String(campaign.refreshThresholdDays),
-            attr: { min: String(refreshMin), max: String(refreshMax), step: '1' }
-        }), t('ui.campaignManagerSection.refreshThresholdAriaLabel'));
-
-        // Saved without redrawing the list, so the slider keeps its grip.
-        const commitRefreshValue = async (val: number) => {
-            const nextValue = clampRefreshValue(val);
-            campaign.refreshThresholdDays = nextValue;
-            await plugin.saveSettings();
-            refreshValueInput.value = String(nextValue);
-            sliderEl.value = String(nextValue);
-            nextUpdateEl.setText(getNextUpdateLabel(campaign));
-        };
-
-        // SAFE: Settings sections are standalone functions without Component lifecycle; Obsidian manages settings tab cleanup
-        sliderEl.addEventListener('input', () => {
-            refreshValueInput.value = String(clampRefreshValue(Number(sliderEl.value)));
-        });
-        // SAFE: Settings sections are standalone functions without Component lifecycle; Obsidian manages settings tab cleanup
-        sliderEl.addEventListener('change', () => {
-            void commitRefreshValue(Number(sliderEl.value));
-        });
-        // SAFE: Settings sections are standalone functions without Component lifecycle; Obsidian manages settings tab cleanup
-        refreshValueInput.addEventListener('blur', () => {
-            const parsed = Number(refreshValueInput.value);
-            void commitRefreshValue(Number.isFinite(parsed) ? parsed : campaign.refreshThresholdDays);
-        });
-        // SAFE: Settings sections are standalone functions without Component lifecycle; Obsidian manages settings tab cleanup
-        refreshValueInput.addEventListener('keydown', (evt: KeyboardEvent) => {
-            if (evt.key === 'Enter') { evt.preventDefault(); refreshValueInput.blur(); }
-        });
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // COMMUNITY: Level 2+ authors can send this report to My Books without
-    // enabling writing-activity summaries.
-    // ─────────────────────────────────────────────────────────────────────────
-    const communitySettings = normalizeCommunityShareSettings(plugin.settings.communityShare);
-    const canSendToCommunity = canShareAprToCommunity(communitySettings);
-    const communityStatus = campaign.lastCommunityUploadError
-        ? t('ui.campaignManagerSection.lastSendFailed', { error: campaign.lastCommunityUploadError })
-        : campaign.lastCommunityUploadedAt
-            ? (campaign.lastCommunityUploadStatus === 'active'
-                ? t('ui.campaignManagerSection.publicAprRefreshed', { date: new Date(campaign.lastCommunityUploadedAt).toLocaleString() })
-                : t('ui.campaignManagerSection.privateAprSent', { date: new Date(campaign.lastCommunityUploadedAt).toLocaleString() }))
-            : t('ui.campaignManagerSection.noAprSent');
-    // Another campaign sending this book now: named up front, so the toggle's
-    // offer to move sending here is no surprise.
-    const holder = !campaign.sendToCommunity && canSendToCommunity
-        ? findCommunityBookConflict(plugin.settings, campaign)
-        : undefined;
-    const sendDesc = canSendToCommunity
-        ? t('ui.campaignManagerSection.sendToCommunityDesc', { status: communityStatus })
-        : t('ui.campaignManagerSection.sendToCommunityLocked');
-    new Setting(details)
-        .setName(t('ui.campaignManagerSection.sendToCommunityName'))
-        .setDesc(holder
-            ? `${sendDesc} ${t('ui.campaignManagerSection.sendToCommunityHeldBy', { name: aprReportLabel(holder) })}`
-            : sendDesc)
-        .addToggle((toggle) => toggle
-            .setValue(campaign.sendToCommunity ?? false) // SAFE: fail-closed privacy default — the toggle renders off until the author opts in
-            // A lower sharing level blocks enabling this destination, but an
-            // already-enabled campaign must remain switchable off.
-            .setDisabled(!canSendToCommunity && !(campaign.sendToCommunity ?? false)) // SAFE: fail-closed privacy default — a campaign that never opted in counts as not sharing
-            .onChange(async (value) => {
-                if (value && !canSendToCommunity) return;
-                if (value) {
-                    const bookId = resolveCampaignBookId(plugin.settings, campaign);
-                    if (!bookId) {
-                        new Notice(t('ui.campaignManagerSection.chooseBookNotice'));
-                        toggle.setValue(false);
-                        return;
-                    }
-                    const conflict = findCommunityBookConflict(plugin.settings, campaign);
-                    if (conflict) {
-                        // My Books keeps one APR per book: offer to move sending
-                        // here rather than refuse. Both flags flip in one save.
-                        // Cancelling leaves both campaigns as they were.
-                        const confirmed = await confirmWithErtModal(plugin.app, {
-                            title: t('ui.campaignManagerSection.moveSendingTitle'),
-                            message: t('ui.campaignManagerSection.moveSendingMessage', { to: label, from: aprReportLabel(conflict) }),
-                            confirmText: t('ui.campaignManagerSection.moveSendingConfirm'),
-                        });
-                        if (!confirmed || !moveCommunitySending(plugin.settings, campaign.id, conflict.id)) {
-                            toggle.setValue(false);
-                            return;
-                        }
-                        await save();
-                        return;
-                    }
-                    // Pin the resolved book. A campaign that publishes publicly
-                    // must not silently retarget when the active book changes.
-                    campaign.targetBookId = bookId;
-                }
-                campaign.sendToCommunity = value;
-                await save();
-            }))
-        .addButton(button => button
-            .setButtonText(t('ui.campaignManagerSection.sendNowButton'))
-            .setDisabled(!canSendToCommunity || !(campaign.sendToCommunity ?? false)) // SAFE: fail-closed privacy default — a campaign that never opted in counts as not sharing
-            .onClick(async () => {
-                button.setDisabled(true);
-                button.setButtonText(t('ui.campaignManagerSection.sendingButton'));
-                try {
-                    const status = await service.sendCampaignToCommunity(campaign.id);
-                    if (!status) throw new Error(t('ui.campaignManagerSection.renderFailed'));
-                } catch (error) {
-                    new Notice(error instanceof Error ? error.message : t('ui.campaignManagerSection.sendFailed'));
-                }
-                rerender();
-            }));
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // TEASER REVEAL (Progressive Reveal), or one fixed view when it is off
-    // ─────────────────────────────────────────────────────────────────────────
-    const teaserSection = details.createDiv({ cls: 'ert-campaign-teaser-section' });
-    const teaserContentContainer = teaserSection.createDiv({ cls: `${ERT_CLASSES.STACK} ert-teaser` });
     const teaser = campaign.teaserReveal;
 
-    const teaserToggleSetting = new Setting(teaserContentContainer)
+    new Setting(teaserPanel)
         .setName(t('ui.campaignManagerSection.teaserRevealName'))
         .setDesc(t('ui.campaignManagerSection.teaserRevealDesc'))
         .addToggle(toggle => {
@@ -725,12 +842,9 @@ function renderReportDetails(
                     await save();
                 });
         });
-    const teaserIcon = teaserToggleSetting.nameEl.createSpan({ cls: 'ert-teaser__icon' });
-    setIcon(teaserIcon, 'calendar-clock');
-    teaserToggleSetting.nameEl.prepend(teaserIcon);
 
     if (!teaser.enabled) {
-        new Setting(teaserContentContainer)
+        new Setting(teaserPanel)
             .setName(t('ui.aprReports.viewName'))
             .setDesc(t('ui.aprReports.viewDesc'))
             .addDropdown(drop => {
@@ -742,105 +856,106 @@ function renderReportDetails(
                     await save();
                 });
             });
-        return;
-    }
-
-    const scheduleContainer = teaserContentContainer.createDiv({
-        cls: `${ERT_CLASSES.PANEL} ${ERT_CLASSES.STACK} ert-teaser__schedule`
-    });
-
-    // Row 1: Label + Dropdown (always shown)
-    const scheduleRow = scheduleContainer.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-teaser__scheduleRow` });
-    scheduleRow.createSpan({ text: t('ui.campaignManagerSection.revealScheduleLabel'), cls: 'ert-teaser__scheduleLabel' });
-
-    const presetSelect = scheduleRow.createEl('select', { cls: 'ert-teaser__preset ert-input ert-input--lg' });
-    const presetOptions: Array<{ value: TeaserPreset; label: string }> = [
-        { value: 'slow', label: t('ui.campaignManagerSection.presetSlow') },
-        { value: 'standard', label: t('ui.campaignManagerSection.presetStandard') },
-        { value: 'fast', label: t('ui.campaignManagerSection.presetFast') },
-        { value: 'custom', label: t('ui.campaignManagerSection.presetCustom') },
-    ];
-    presetOptions.forEach(opt => {
-        const optEl = presetSelect.createEl('option', { value: opt.value, text: opt.label });
-        if (opt.value === teaser.preset) optEl.selected = true;
-    });
-    presetSelect.onchange = async () => {
-        const next = presetSelect.value as TeaserPreset; // SAFE: the select offers only the four presets
-        // Custom starts from the thresholds of the preset it replaces.
-        if (next === 'custom' && !teaser.customThresholds) {
-            teaser.customThresholds = { ...getTeaserThresholds(teaser.preset, undefined) };
-        }
-        teaser.preset = next;
-        await save();
-    };
-
-    // Row 2: Custom inputs (4-column grid to align with 4 previews below)
-    if (teaser.preset === 'custom') {
-        const customThresholds = teaser.customThresholds ?? { scenes: 10, colors: 30, full: 60 }; // SAFE: the standard thresholds, shown until the author saves their own
-        const customRow = scheduleContainer.createDiv({ cls: 'ert-teaser__customRow' });
-
-        // Column 1: Save button (aligns with TEASER preview)
-        const saveBtn = customRow.createDiv({ cls: 'ert-teaser__saveCell' }).createEl('button', {
-            text: t('common.save'),
-            attr: { type: 'button' }
-        });
-
-        // Columns 2-4: Input fields (align with SCENES, COLORS, FULL)
-        const fields: { key: 'scenes' | 'colors' | 'full'; label: string }[] = [
-            { key: 'scenes', label: t('settings.authorProgress.preview.teaserScenes') },
-            { key: 'colors', label: t('ui.campaignManagerSection.fieldColors') },
-            { key: 'full', label: t('ui.campaignManagerSection.fieldFull') },
+    } else {
+        const presetOptions: Array<{ value: TeaserPreset; label: string }> = [
+            { value: 'slow', label: t('ui.campaignManagerSection.presetSlow') },
+            { value: 'standard', label: t('ui.campaignManagerSection.presetStandard') },
+            { value: 'fast', label: t('ui.campaignManagerSection.presetFast') },
+            { value: 'custom', label: t('ui.campaignManagerSection.presetCustom') },
         ];
 
-        const inputs: Record<string, HTMLInputElement> = {};
-        fields.forEach(({ key, label: fieldLabel }) => {
-            const field = customRow.createDiv({ cls: 'ert-teaser__field' });
-            field.createSpan({ text: fieldLabel, cls: 'ert-teaser__fieldLabel' });
-            const input = field.createEl('input', {
-                type: 'text',
-                cls: 'ert-teaser__fieldInput',
-                value: String(customThresholds[key])
+        new Setting(teaserPanel)
+            .setName(t('ui.campaignManagerSection.revealScheduleLabel'))
+            .setDesc(t('ui.campaignManagerSection.revealScheduleDesc'))
+            .addDropdown(drop => {
+                drop.selectEl.addClass('ert-input', 'ert-input--lg');
+                presetOptions.forEach(opt => drop.addOption(opt.value, opt.label));
+                drop.setValue(teaser.preset);
+                drop.onChange(async (val) => {
+                    const next = val as TeaserPreset; // SAFE: the select offers only the four presets
+                    if (next === 'custom' && !teaser.customThresholds) {
+                        teaser.customThresholds = { ...getTeaserThresholds(teaser.preset, undefined) };
+                    }
+                    teaser.preset = next;
+                    await save();
+                });
             });
-            input.maxLength = 2;
-            input.onblur = () => {
-                const val = parseInt(input.value) || 0; // SAFE: a blank or non-numeric threshold reads as 0 and is clamped to 1
-                if (val < 1) input.value = '1';
-                else if (val > 99) input.value = '99';
-            };
-            inputs[key] = input;
-        });
 
-        saveBtn.onclick = async () => {
-            const vals = {
-                scenes: parseInt(inputs.scenes.value) || 0, // SAFE: a blank threshold reads as 0, which the range check rejects
-                colors: parseInt(inputs.colors.value) || 0, // SAFE: a blank threshold reads as 0, which the range check rejects
-                full: parseInt(inputs.full.value) || 0, // SAFE: a blank threshold reads as 0, which the range check rejects
-            };
-            for (const [k, v] of Object.entries(vals)) {
-                if (v < 1 || v > 99) {
-                    new Notice(t('ui.campaignManagerSection.thresholdRangeNotice', { field: k }));
+        if (teaser.preset === 'custom') {
+            const customThresholds = teaser.customThresholds ?? { scenes: 10, colors: 30, full: 60 }; // SAFE: the standard thresholds, shown until the author saves their own
+            const customRow = teaserPanel.createDiv({ cls: 'ert-teaser__customRow' });
+
+            const saveBtn = customRow.createDiv({ cls: 'ert-teaser__saveCell' }).createEl('button', {
+                cls: ERT_CLASSES.PILL_BTN,
+                text: t('common.save'),
+                attr: { type: 'button' }
+            });
+
+            const fields: { key: 'scenes' | 'colors' | 'full'; label: string }[] = [
+                { key: 'scenes', label: t('settings.authorProgress.preview.teaserScenes') },
+                { key: 'colors', label: t('ui.campaignManagerSection.fieldColors') },
+                { key: 'full', label: t('ui.campaignManagerSection.fieldFull') },
+            ];
+
+            const inputs: Record<string, HTMLInputElement> = {};
+            fields.forEach(({ key, label: fieldLabel }) => {
+                const field = customRow.createDiv({ cls: 'ert-teaser__field' });
+                field.createSpan({ text: fieldLabel, cls: 'ert-teaser__fieldLabel' });
+                const input = field.createEl('input', {
+                    type: 'text',
+                    cls: 'ert-teaser__fieldInput ert-input',
+                    value: String(customThresholds[key])
+                });
+                input.maxLength = 2;
+                input.onblur = () => {
+                    const val = parseInt(input.value) || 0; // SAFE: a blank or non-numeric threshold reads as 0 and is clamped to 1
+                    if (val < 1) input.value = '1';
+                    else if (val > 99) input.value = '99';
+                };
+                inputs[key] = input;
+            });
+
+            saveBtn.onclick = async () => {
+                const vals = {
+                    scenes: parseInt(inputs.scenes.value) || 0, // SAFE: a blank threshold reads as 0, which the range check rejects
+                    colors: parseInt(inputs.colors.value) || 0, // SAFE: a blank threshold reads as 0, which the range check rejects
+                    full: parseInt(inputs.full.value) || 0, // SAFE: a blank threshold reads as 0, which the range check rejects
+                };
+                for (const [k, v] of Object.entries(vals)) {
+                    if (v < 1 || v > 99) {
+                        new Notice(t('ui.campaignManagerSection.thresholdRangeNotice', { field: k }));
+                        return;
+                    }
+                }
+                if (vals.scenes >= vals.colors || vals.colors >= vals.full) {
+                    new Notice(t('ui.campaignManagerSection.thresholdOrderNotice'));
                     return;
                 }
-            }
-            if (vals.scenes >= vals.colors || vals.colors >= vals.full) {
-                new Notice(t('ui.campaignManagerSection.thresholdOrderNotice'));
+                teaser.customThresholds = vals;
+                new Notice(t('ui.campaignManagerSection.thresholdsSavedNotice'));
+                await save();
+            };
+        }
+
+        const svgPreviewRow = teaserPanel.createDiv({ cls: 'ert-teaser__previewRow' });
+        let stagesRun = 0;
+        let hasRenderedStages = false;
+        const refreshStages = (): void => {
+            if (activeSubtab !== 'teaser') {
+                hasRenderedStages = false;
                 return;
             }
-            teaser.customThresholds = vals;
-            new Notice(t('ui.campaignManagerSection.thresholdsSavedNotice'));
-            await save();
+            hasRenderedStages = true;
+            const run = ++stagesRun;
+            void renderTeaserStagesPreviews(svgPreviewRow, plugin, campaign, scenesReady, save, () => run === stagesRun);
         };
+        ensureTeaserStagesRendered = () => {
+            if (!hasRenderedStages) refreshStages();
+        };
+        styleRefreshers.push(refreshStages);
     }
 
-    // Show SVG previews of each reveal stage
-    const svgPreviewRow = teaserContentContainer.createDiv({ cls: 'ert-teaser__previewRow' });
-    let stagesRun = 0;
-    const refreshStages = (): void => {
-        const run = ++stagesRun;
-        void renderTeaserStagesPreviews(svgPreviewRow, plugin, campaign, scenesReady, save, () => run === stagesRun);
-    };
-    refreshStages();
-    styleRefreshers.push(refreshStages);
+    applySubtabVisibility();
 }
 
 /**
@@ -851,9 +966,10 @@ async function renderReportPreview(
     service: AuthorProgressService,
     report: AuthorProgressCampaign,
     scenesReady: Promise<TimelineItem[]>,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
+    onPercentResolved: (percent: number, fingerprint?: string) => void
 ): Promise<void> {
-    if (!container.hasChildNodes()) {
+    if (container.children.length === 0) {
         container.createDiv({ cls: `ert-apr-preview-loading ${ERT_CLASSES.PREVIEW_INNER}`, text: t('settings.authorProgress.preview.loading') });
     }
     try {
@@ -862,11 +978,16 @@ async function renderReportPreview(
         const result = service.drawReport(report, scenes);
         container.empty();
         if (result.sceneCount === 0) {
+            onPercentResolved(result.percent);
             container.createDiv({ cls: 'ert-apr-preview-empty', text: t('settings.authorProgress.preview.emptyState') });
             return;
         }
-        mountSvgPreview(container.createDiv({ cls: 'ert-apr-svg-wrapper' }), result.svgString);
+        if (!mountSvgPreview(container.createDiv({ cls: 'ert-apr-svg-wrapper' }), result.svgString)) {
+            throw new Error(t('settings.authorProgress.preview.renderError'));
+        }
+        onPercentResolved(result.percent, aprOutputFingerprint(service.getReportPath(report), result.svgString));
     } catch (e) {
+        if (!isCurrent()) return;
         container.empty();
         container.createDiv({ cls: 'ert-apr-preview-error', text: t('settings.authorProgress.preview.renderError') });
         console.error('Social settings preview error:', e);
@@ -874,8 +995,8 @@ async function renderReportPreview(
 }
 
 /**
- * Render mini SVG previews for each teaser reveal stage (4 stages)
- * Clickable cards allow disabling middle stages
+ * Render mini SVG previews for each teaser reveal stage (4 stages).
+ * Clickable middle cards toggle skipping that stage.
  */
 async function renderTeaserStagesPreviews(
     container: HTMLElement,
@@ -890,7 +1011,6 @@ async function renderTeaserStagesPreviews(
     const progressService = new AprProgressService(plugin);
     const styleService = new AprStyleService(plugin);
 
-    // The scenes of the book this report tracks
     let scenes: TimelineItem[];
     try {
         scenes = await scenesReady;
@@ -916,23 +1036,20 @@ async function renderTeaserStagesPreviews(
     const thresholds = getTeaserThresholds(teaser.preset, teaser.customThresholds);
     const disabledStages = teaser.disabledStages ?? {}; // SAFE: a teaser that never skipped a stage has none disabled
 
-    // Current progress drives which stage is "live" — highlight it in the publish-stage color.
     const currentProgress = progressService.resolveProgress(scenes, settings);
     const currentTeaserLevel = getTeaserRevealLevel(currentProgress.percent, thresholds, disabledStages);
     const currentStageColor = plugin.settings.publishStageColors[currentProgress.displayStage];
 
-    // 4 stages with their properties (labels/icons from TEASER_LEVEL_INFO)
-    // Note: Ring stage uses 5% for preview (shows ring) even though threshold is 0%
     const stages: {
         level: TeaserRevealLevel;
         progress: number;
         disableKey?: 'scenes' | 'colors';
     }[] = [
-            { level: 'ring', progress: 5 },
-            { level: 'scenes', progress: thresholds.scenes, disableKey: 'scenes' },
-            { level: 'colors', progress: thresholds.colors, disableKey: 'colors' },
-            { level: 'full', progress: thresholds.full },
-        ];
+        { level: 'ring', progress: 5 },
+        { level: 'scenes', progress: thresholds.scenes, disableKey: 'scenes' },
+        { level: 'colors', progress: thresholds.colors, disableKey: 'colors' },
+        { level: 'full', progress: thresholds.full },
+    ];
 
     const bookTitle = resolveBookTitle(campaign, plugin.settings.books, plugin.getActiveBookTitle());
 
@@ -951,16 +1068,28 @@ async function renderTeaserStagesPreviews(
         const card = container.createDiv({ cls: cardClasses.join(' ') });
         if (isCurrent) card.style.setProperty('--ert-current-stage-color', currentStageColor);
 
-        // Click to toggle for middle stages
         if (disableKey) {
-            setTooltip(card, isDisabled ? t('ui.campaignManagerSection.enableStageTooltip') : t('ui.campaignManagerSection.skipStageTooltip'));
-            card.onclick = async () => {
+            const tooltipText = isDisabled
+                ? t('ui.campaignManagerSection.enableStageTooltip')
+                : t('ui.campaignManagerSection.skipStageTooltip');
+            setTooltip(card, tooltipText);
+            setAccessibleLabel(card, `${info.label}: ${tooltipText}`);
+            card.setAttribute('role', 'button');
+            card.setAttribute('tabindex', '0');
+            card.setAttribute('aria-pressed', String(!isDisabled));
+            const toggleStage = async (): Promise<void> => {
                 teaser.disabledStages = { ...disabledStages, [disableKey]: !isDisabled };
                 await save();
             };
+            card.onclick = () => { void toggleStage(); };
+            card.onkeydown = (evt: KeyboardEvent) => {
+                if (evt.key === 'Enter' || evt.key === ' ') {
+                    evt.preventDefault();
+                    void toggleStage();
+                }
+            };
         }
 
-        // SVG preview container
         const svgContainer = card.createDiv({ cls: 'ert-stageCard__svg' });
 
         try {
@@ -997,13 +1126,11 @@ async function renderTeaserStagesPreviews(
             svgContainer.createSpan({ text: '⚠', cls: 'ert-stageCard__error' });
         }
 
-        // Disabled overlay
         if (isDisabled) {
             const overlay = card.createDiv({ cls: 'ert-stageCard__overlay' });
             overlay.setText(t('ui.campaignManagerSection.skippedOverlay'));
         }
 
-        // Label row
         const labelRow = card.createDiv({ cls: 'ert-stageCard__labelRow' });
         const iconSpan = labelRow.createSpan({ cls: 'ert-stageCard__icon' });
         setIcon(iconSpan, info.icon);

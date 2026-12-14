@@ -8,16 +8,16 @@ import { getImportedTemplatePreview, renderPdfPagePng, writeImportedTemplatePrev
  * Copyright (c) 2025 Eric Rhys Taylor
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  * 
- * Pro Feature Panels
+ * Publish settings
  */
 
-import { App, Setting, setIcon, normalizePath, Notice, TFile, TFolder, Modal, ButtonComponent, TextComponent } from 'obsidian';
+import { App, Component, Setting, setIcon, normalizePath, Notice, TFile, TFolder, Modal, ButtonComponent, TextComponent } from 'obsidian';
 import { existsSync } from 'fs';
 import type RadialTimelinePlugin from '../../main';
 import { ERT_CLASSES, ERT_DATA } from '../../ui/classes';
 import { addHeadingIcon, addVideoLink, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
 import { DEFAULT_SETTINGS } from '../defaults';
-import { isPandocAvailable, getStructuredFontDiagnostic, parseCustomPandocMetadata, validatePandocLayout, getPandocFolder, resolveTemplatePath } from '../../utils/exportFormats';
+import { getStructuredFontDiagnostic, parseCustomPandocMetadata, validatePandocLayout, getPandocFolder, resolveTemplatePath } from '../../utils/exportFormats';
 import type { BookLayoutOptions, BookMeta, BookProfile, ManuscriptSceneHeadingMode, PandocLayoutTemplate, TemplateProfile } from '../../types';
 import { ImportTemplateModal, type ImportedTemplateCommit } from '../../modals/ImportTemplateModal';
 import { DesignedStyleWizardModal } from '../../modals/DesignedStyleWizardModal';
@@ -25,7 +25,7 @@ import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
 import { getActiveBookExportContext } from '../../utils/exportContext';
 import { getActiveBook } from '../../utils/books';
 import { slugifyToFileStem } from '../../utils/slug';
-import { resolveBookPages, applyBookPageOrder, inferRoleFromFilename, ROLE_SIDE, type BookPageRole, type ResolvedPage } from '../../utils/bookPagesResolver';
+import { resolveBookPages, applyBookPageOrder, inferRoleFromFilename, type BookPageRole, type ResolvedPage } from '../../utils/bookPagesResolver';
 import { resolveManuscriptOutputFolder } from '../../utils/aiOutput';
 import { systemFolderPath } from '../../utils/systemFolder';
 import { updateBookMetaField, type EditableBookMetaFieldKey } from '../../utils/bookMetaEditing';
@@ -40,7 +40,11 @@ import {
     describeMatterReadiness
 } from '../../services/PublishingValidationService';
 import { adaptPandocLayoutsToPublishingModel } from '../../utils/publishingModel';
-import { buildPublishingProgressStages, type PublishingStageId } from '../../utils/publishingProgress';
+import { renderInstrumentHeader } from '../../ui/ErtModal';
+import { docsUrl } from '../../utils/docsUrl';
+import { publishWorkspace, setupProblem, type PublishWorkspace, type PublishStart } from '../../utils/publishingProgress';
+import { renderSample } from '../../publishing/styleSamples';
+import { getExportValidationIssues } from '../../services/PublishingValidationService';
 import {
     acknowledgeHotfixHistory,
     ensureBundledLayoutInstalledForExport,
@@ -68,7 +72,7 @@ import { replayTransientClass } from '../../utils/domClassEffects';
 import { listAvailableLatexEngines, scanSystemPaths } from '../../publishing/toolchainScan';
 import { applyMatterRepairPlan, buildMatterRepairPlan } from '../../publishing/matterRepair';
 import { getActiveBookMatterNoteSummaries, getActiveBookMetaStatus } from '../../publishing/activeBookNotes';
-import { getMatterPreviewSummary, getPublishingProgressContext, getPublishingValidationSnapshot, type MatterPreviewItem } from '../../publishing/readinessSummary';
+import { getMatterPreviewSummary, type MatterPreviewItem } from '../../publishing/readinessSummary';
 import { createBookMetaOnly, ensurePublishingEnvironment, generateSampleTemplates, maybeRenameTemplateFileForPathChange } from '../../publishing/starterSetup';
 import { compactTemplatePathForStorage, registerImportedTemplate } from '../../utils/templateImport';
 import { fontNameWithSpelling } from '../../publishing/fontResolver';
@@ -161,7 +165,7 @@ class StarterPublishingSetupModal extends Modal {
         setIcon(badgeIcon, 'book-open-text');
         badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_TEXT, text: t('ui.publishSection.starterModalBadge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.publishSection.autoConfigureButton') });
-        header.createDiv({
+        contentEl.createDiv({
             cls: 'ert-modal-subtitle',
             text: t('ui.publishSection.starterModalSubtitle')
         });
@@ -227,15 +231,17 @@ export interface PublishSectionParams {
     app: App;
     plugin: RadialTimelinePlugin;
     containerEl: HTMLElement;
+    scope: Component;
+    rerender: () => void;
 }
 
-export function renderPublishSection({ app, plugin, containerEl }: PublishSectionParams): HTMLElement {
+export function renderPublishSection({ app, plugin, containerEl, scope, rerender }: PublishSectionParams): HTMLElement {
     const section = containerEl;
-
-    const rerender = () => {
-        containerEl.empty();
-        renderPublishSection({ app, plugin, containerEl });
-    };
+    const layoutsScope = scope.addChild(new Component());
+    const detailsScope = scope.addChild(new Component());
+    const pagesScope = scope.addChild(new Component());
+    let disposed = false;
+    scope.register(() => { disposed = true; });
 
     if (ensureBundledPandocLayoutsRegistered(plugin)) {
         void plugin.saveSettings();
@@ -249,32 +255,47 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
     // ─────────────────────────────────────────────────────────────────────────
     // PANDOC & EXPORT SETTINGS
     // ─────────────────────────────────────────────────────────────────────────
-    const publishingStagesPanel = section.createDiv({ cls: `${ERT_CLASSES.STACK}` });
-    publishingStagesPanel.addClass('ert-publish-order--stages');
-    const statusGrid = publishingStagesPanel.createDiv({ cls: 'ert-publishing-status-grid' });
-    const setupActionRow = publishingStagesPanel.createDiv({ cls: 'ert-publishing-status-action' });
-
-    const pandocIntroPanel = section.createDiv({ cls: ERT_CLASSES.STACK });
-    pandocIntroPanel.addClass('ert-publish-order--pandoc-intro');
-    const pandocHeading = new Setting(pandocIntroPanel)
-        .setName(t('ui.publishSection.exportPublishingHeading'))
-        .setDesc(t('ui.publishSection.exportPublishingDesc'))
-        .setHeading();
-    addHeadingIcon(pandocHeading, 'book-open-text');
-    addWikiLink(pandocHeading, 'Publishing');
-    addVideoLink(pandocHeading, 'pdf-export');
-    applyErtHeaderLayout(pandocHeading);
-
-    const systemConfigPanel = section.createDiv({
-        cls: `${ERT_CLASSES.PANEL} ${ERT_CLASSES.STACK}`,
-        attr: { [ERT_DATA.SECTION]: 'export-check' }
+    renderInstrumentHeader(section.createDiv(), {
+        title: t('ui.publishPanel.heading'),
+        context: plugin.getActiveBookTitle(),
+        wikiUrl: docsUrl('Publishing'),
+        wikiLabel: t('ui.publishSection.exportPublishingHeading'),
     });
-    systemConfigPanel.addClass('ert-publish-order--export-check');
-    // Hidden by default — revealed when validation fails or user expands Advanced
-    systemConfigPanel.addClass('is-hidden');
-    const revealSystemConfig = () => {
-        systemConfigPanel.removeClass('is-hidden');
-        systemConfigPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const toolbar = section.createDiv({ cls: 'ert-pub-toolbar' });
+    const formats = toolbar.createDiv({ cls: 'ert-pub-formats' });
+    const notices = section.createDiv({ cls: 'ert-pub-notices', attr: { role: 'status' } });
+    const tabs = section.createDiv({ cls: 'ert-pub-tabs', attr: { role: 'group' } });
+    setAccessibleLabel(tabs, t('ui.publishPanel.heading'));
+    const nav = new Map<PublishWorkspace, HTMLButtonElement>();
+    const panels = new Map<PublishWorkspace, HTMLElement>();
+    let selectedLayout: PandocLayoutTemplate | undefined;
+    const activate = (key: PublishWorkspace) => {
+        section.dataset.workspace = key;
+        for (const [id, panel] of panels) {
+            panel.toggleClass('ert-hidden', id !== key);
+            nav.get(id)?.setAttr('aria-pressed', String(id === key));
+        }
+    };
+    const workspace = (key: PublishWorkspace, title: string) => {
+        const button = tabs.createEl('button', { text: title });
+        button.onclick = () => activate(key);
+        nav.set(key, button);
+        const panel = section.createDiv({ cls: 'ert-pub-workspace', attr: { [ERT_DATA.SECTION]: key } });
+        panels.set(key, panel);
+        panel.addEventListener('ert-publish-reveal', () => activate(key));
+        return panel;
+    };
+    const layoutPanel = workspace('pdf-style', t('ui.publishPanel.styles'));
+    const bookMetaPreviewPanel = workspace('book-details', t('ui.publishPanel.details'));
+    const publishingSetupPanel = workspace('book-pages', t('ui.publishPanel.pages'));
+    const systemConfigPanel = workspace('export-check', t('ui.publishSection.exportToolsHeading'));
+    // Preserve workspace across a refresh, including active-book changes.
+    activate(publishWorkspace(section.dataset.workspace ?? '') ?? 'pdf-style'); // SAFE: first visit starts on Styles
+    const revealSystemConfig = () => activate('export-check');
+    const fold = (host: HTMLElement, title: string) => {
+        const item = host.createEl('details', { cls: 'ert-pub-fold' });
+        item.createEl('summary', { text: title });
+        return item;
     };
     const systemConfigHeading = new Setting(systemConfigPanel)
         .setName(t('ui.publishSection.exportToolsHeading'))
@@ -288,7 +309,8 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
     // Settings
     let pandocPathInputEl: HTMLInputElement | null = null;
     const defaultDesc = t('ui.publishSection.pandocPathDesc');
-    const pandocSetting = new Setting(systemConfigPanel)
+    const paths = fold(systemConfigPanel, t('ui.publishPanel.paths'));
+    const pandocSetting = new Setting(paths)
         .setName(t('ui.publishSection.pandocPathName'))
         .setDesc(defaultDesc)
         .addText(text => {
@@ -296,7 +318,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
             text.setPlaceholder('/usr/local/bin/pandoc');
             text.setValue(plugin.settings.pandocPath || '');
             pandocPathInputEl = text.inputEl;
-            plugin.registerDomEvent(text.inputEl, 'blur', async () => {
+            scope.registerDomEvent(text.inputEl, 'blur', async () => {
                 const value = text.getValue().trim();
                 plugin.settings.pandocPath = value;
                 await plugin.saveSettings();
@@ -351,6 +373,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                         msgs.push(t('ui.publishSection.latexNotFound'));
                     }
 
+                    refreshPublishingStatusCard();
                     pandocSetting.setDesc(msgs.join(' · '));
                     new Notice(msgs.join('\n'));
 
@@ -359,6 +382,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                         pandocSetting.setDesc(defaultDesc);
                     }, 8000);
                 } catch (e) {
+                    paths.open = true;
                     const msg = (e as Error).message || String(e);
                     pandocSetting.setDesc(t('ui.publishSection.autoLocateError', { error: msg }));
                     window.setTimeout(() => {
@@ -393,7 +417,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
         });
     };
 
-    const pandocFolderSetting = new Setting(systemConfigPanel)
+    const pandocFolderSetting = new Setting(paths)
         .setName(t('ui.publishSection.pandocFolderName'))
         .setDesc(t('ui.publishSection.pandocFolderDesc'))
         .addText(text => {
@@ -402,8 +426,8 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
             text.inputEl.addClass('ert-input--lg');
             text.setPlaceholder(defaultPandocFolder);
             text.setValue(normalizePath(plugin.settings.pandocFolder || defaultPandocFolder));
-            plugin.registerDomEvent(text.inputEl, 'blur', () => { void saveAndValidatePandocFolder(); });
-            plugin.registerDomEvent(text.inputEl, 'keydown', (e: KeyboardEvent) => {
+            scope.registerDomEvent(text.inputEl, 'blur', () => { void saveAndValidatePandocFolder(); });
+            scope.registerDomEvent(text.inputEl, 'keydown', (e: KeyboardEvent) => {
                 if (e.key === 'Enter') {
                     e.preventDefault();
                     void saveAndValidatePandocFolder();
@@ -429,24 +453,18 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
         });
     });
 
-    // ── Advanced Pandoc (Pro) ────────────────────────────────────────────────
+    // Advanced Pandoc
     // Migration escape hatches for authors arriving with an existing Pandoc
     // setup: extra --metadata pairs (custom templates read variables beyond
     // title/author) and raw LaTeX preamble injected via --include-in-header.
     // Deliberately parented to systemConfigPanel so it lives inside the
     // collapsed "Advanced configuration" disclosure — this is power-user
     // territory that must not clutter the default publishing flow.
-    const advancedPanel = systemConfigPanel.createDiv({
+    const advancedPanel = fold(systemConfigPanel, t('ui.publishSection.advancedPandocHeading')).createDiv({
         cls: ERT_CLASSES.STACK,
         attr: { [ERT_DATA.SECTION]: 'pandoc-advanced' }
     });
-    const advancedHeading = new Setting(advancedPanel)
-        .setName(t('ui.publishSection.advancedPandocHeading'))
-        .setDesc(t('ui.publishSection.advancedPandocDesc'))
-        .setHeading();
-    addHeadingIcon(advancedHeading, 'wrench');
-    applyErtHeaderLayout(advancedHeading);
-
+    advancedPanel.createEl('p', { cls: 'setting-item-description', text: t('ui.publishSection.advancedPandocDesc') });
     new Setting(advancedPanel)
         .setName(t('ui.publishSection.customMetadataName'))
         .setDesc(t('ui.publishSection.customMetadataDesc'))
@@ -457,7 +475,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
             // stay lowercase, so this example is not sentence-cased UI copy.
             text.setPlaceholder(PANDOC_METADATA_PLACEHOLDER);
             text.setValue(plugin.settings.customPandocMetadata || ''); // SAFE: no custom metadata saved yet, so the textarea opens empty
-            plugin.registerDomEvent(text.inputEl, 'blur', async () => {
+            scope.registerDomEvent(text.inputEl, 'blur', async () => {
                 const raw = text.getValue();
                 plugin.settings.customPandocMetadata = raw;
                 await plugin.saveSettings();
@@ -483,25 +501,15 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
             text.inputEl.addClass('ert-input--lg');
             text.setPlaceholder('% e.g.\n% \\usepackage{lettrine}\n% \\newcommand{\\mymacro}{...}');
             text.setValue(plugin.settings.customLatexPreamble || ''); // SAFE: no custom preamble saved yet, so the textarea opens empty
-            plugin.registerDomEvent(text.inputEl, 'blur', async () => {
+            scope.registerDomEvent(text.inputEl, 'blur', async () => {
                 plugin.settings.customLatexPreamble = text.getValue();
                 await plugin.saveSettings();
             });
         });
 
     // ── Layout Registry Subsection ──────────────────────────────────────────
-    const layoutPanel = section.createDiv({
-        cls: ERT_CLASSES.STACK,
-        attr: { [ERT_DATA.SECTION]: 'pdf-style' }
-    });
-    layoutPanel.addClass('ert-publish-order--pdf-style');
-    const layoutHeading = new Setting(layoutPanel)
-        .setName(t('ui.publishSection.pdfStyleHeading'))
-        .setDesc(t('ui.publishSection.pdfStyleDesc'))
-        .setHeading();
-    addHeadingIcon(layoutHeading, 'book-open');
-    applyErtHeaderLayout(layoutHeading);
-
+    const layoutHeading = new Setting(layoutPanel);
+    layoutHeading.settingEl.addClass('ert-pub-actions');
     const normalizeVersionLabels = (label: string): string =>
         label.replace(/\bv(?:ersion)?\s*\d+(?:\.\d+)?\b/gi, '').replace(/\s{2,}/g, ' ').trim();
 
@@ -582,8 +590,8 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                 }
             };
 
-            plugin.registerDomEvent(input, 'blur', () => { void commit(); });
-            plugin.registerDomEvent(input, 'keydown', (e: KeyboardEvent) => {
+            layoutsScope.registerDomEvent(input, 'blur', () => { void commit(); });
+            layoutsScope.registerDomEvent(input, 'keydown', (e: KeyboardEvent) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     input.blur();
@@ -601,8 +609,8 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
             }
         };
 
-        plugin.registerDomEvent(display, 'click', swapToEditor);
-        plugin.registerDomEvent(display, 'keydown', (e: KeyboardEvent) => {
+        layoutsScope.registerDomEvent(display, 'click', swapToEditor);
+        layoutsScope.registerDomEvent(display, 'keydown', (e: KeyboardEvent) => {
             if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 swapToEditor();
@@ -624,7 +632,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
         const cols = visual.createDiv({ cls: 'ert-layout-visual-cols' });
 
         // Prefer spec-driven feature rows when a spec is reachable. Order:
-        //   1. Layout carries a designedSpec directly (Designed Pro styles).
+        //   1. Layout carries a designedSpec directly (designed styles).
         //   2. Layout is a bundled fiction template — look up the canonical spec
         //      by ID so saved layouts that lost the inline designedSpec still
         //      get the same rich Paper / Margins / Line-spacing rows the wizard
@@ -683,21 +691,9 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
             bookChapterTitlePopulatedCount: cachedBookChapterTitlePopulatedCount,
         });
         const rows = applySpreadValidation(baseRows, ctx);
-        const canSelectSceneMode = !!options.layoutId && (options.layout?.hasSceneOpenerHeadingOptions === true || variant === 'signature');
-        renderLayoutPictograms(cols, rows, activeSceneMode, {
-            onSceneModeSelect: canSelectSceneMode
-                ? (sceneHeadingMode) => {
-                    if (!options.layoutId) return;
-                    const scoped = getLayoutOptionsForActiveBook(options.layoutId);
-                    void saveLayoutOptionsForActiveBook(options.layoutId, {
-                        partEpigraphs: scoped.partEpigraphs,
-                        partEpigraphAttributions: scoped.partEpigraphAttributions,
-                        sceneHeadingMode
-                    });
-                    renderLayoutRows();
-                }
-                : undefined,
-        });
+
+        // Book-specific heading choices live in the visible style controls.
+        renderLayoutPictograms(cols, rows, activeSceneMode);
 
         // Status lines (Acts/Chapters counts, scene-title coverage) render
         // INSIDE the description column with the same prose styling as the
@@ -788,10 +784,6 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
         const hasSceneOpenerHeadingOptions = layout.hasSceneOpenerHeadingOptions === true || variant === 'signature';
         return { usesModernClassicStructure, hasEpigraphs, hasSceneOpenerHeadingOptions };
     };
-    const hasLayoutSpecialOptions = (layout: PandocLayoutTemplate): boolean => {
-        const caps = getLayoutSpecialCapabilities(layout);
-        return caps.usesModernClassicStructure || caps.hasEpigraphs;
-    };
     const getActiveBookReference = (): BookProfile | null => {
         const active = getActiveBook(plugin.settings);
         if (!active) return null;
@@ -820,6 +812,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
         let markers: TimelinePartMarker[];
         try {
             const scenes = await plugin.getSceneData({ sourcePath: book.sourceFolder });
+            if (disposed || !section.contains(rows)) return;
             markers = resolveTimelinePartMarkers(buildTimelineChapterResolverItems(scenes));
         } catch (error) {
             console.error('[Publish] Failed to load Part markers for epigraphs:', error);
@@ -855,7 +848,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                 attr: { rows: '2' }
             });
             quoteInput.value = partEpigraphs[partIndex] || '';
-            plugin.registerDomEvent(quoteInput, 'change', () => {
+            layoutsScope.registerDomEvent(quoteInput, 'change', () => {
                 const nextQuotes = [...(getLayoutOptionsForActiveBook(layoutId).partEpigraphs || [])];
                 const nextAttributions = [...(getLayoutOptionsForActiveBook(layoutId).partEpigraphAttributions || [])];
                 nextQuotes[partIndex] = quoteInput.value;
@@ -872,7 +865,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                 cls: 'ert-input ert-layout-epigraph-attribution'
             });
             attributionInput.value = partEpigraphAttributions[partIndex] || '';
-            plugin.registerDomEvent(attributionInput, 'change', () => {
+            layoutsScope.registerDomEvent(attributionInput, 'change', () => {
                 const nextQuotes = [...(getLayoutOptionsForActiveBook(layoutId).partEpigraphs || [])];
                 const nextAttributions = [...(getLayoutOptionsForActiveBook(layoutId).partEpigraphAttributions || [])];
                 nextAttributions[partIndex] = attributionInput.value;
@@ -885,7 +878,9 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
     };
 
     const layoutRowsContainer = layoutPanel.createDiv({ cls: 'ert-layout-rows' });
-    let expandedSpecialLayoutId: string | null = null;
+    layoutPanel.appendChild(layoutHeading.settingEl);
+    let selectedId = section.dataset.layout;
+    let libraryOpen = false;
 
     // (Removed `duplicateBundledLayout`: bundled templates now expose a
     // Customize pencil that opens the Designed Style wizard pre-filled with
@@ -961,16 +956,16 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
     const importedCheckFailures = new Map<string, { message: string; latexLines: string[] }>();
 
     const renderLayoutRows = () => {
+        if (disposed) return;
+        layoutsScope.unload();
+        layoutsScope.load();
         layoutRowsContainer.empty();
 
         const layouts = getVisibleLayouts();
         const publishingModel = adaptPandocLayoutsToPublishingModel(layouts);
         layoutProfilesById = new Map(publishingModel.profiles.map(profile => [profile.legacyLayoutId, profile]));
-        if (expandedSpecialLayoutId && !layouts.some(layout => layout.id === expandedSpecialLayoutId)) {
-            expandedSpecialLayoutId = null;
-        }
-
         if (layouts.length === 0) {
+            selectedLayout = undefined;
             const emptyEl = layoutRowsContainer.createDiv({ cls: 'ert-layout-row setting-item' });
             emptyEl.createSpan({ text: t('ui.publishSection.noLayouts'), cls: 'setting-item-description' });
             return;
@@ -990,6 +985,42 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                 if (variantDiff !== 0) return variantDiff;
                 return getLayoutDisplayName(a).localeCompare(getLayoutDisplayName(b));
             });
+        const bundled = fictionLayouts.filter(item => item.bundled);
+        const ordered = [...bundled, ...layouts.filter(item => !bundled.includes(item))];
+        selectedLayout = ordered.find(item => item.id === selectedId) ?? ordered[0]; // SAFE: deleted or first selection
+        selectedId = selectedLayout.id;
+        section.dataset.layout = selectedId;
+        const picker = layoutRowsContainer.createDiv({ cls: 'ert-pub-picker' });
+        const select = (item: PandocLayoutTemplate) => {
+            selectedId = item.id;
+            libraryOpen = false;
+            renderLayoutRows();
+            refreshPublishingStatusCard();
+            void renderMatterPreview();
+            layoutRowsContainer.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus({ preventScroll: true });
+        };
+        const choice = (parent: HTMLElement, item: PandocLayoutTemplate) => {
+            const button = parent.createEl('button', { text: getLayoutDisplayName(item) });
+            button.setAttr('aria-pressed', String(selectedLayout === item));
+            button.onclick = () => select(item);
+        };
+        const segment = picker.createDiv({ cls: 'ert-pub-segment', attr: { role: 'group' } });
+        setAccessibleLabel(segment, t('ui.publishPanel.choose'));
+        bundled.forEach(item => choice(segment, item));
+        if (!bundled.includes(selectedLayout)) choice(segment, selectedLayout);
+        const additional = ordered.filter(item => !bundled.includes(item) && item !== selectedLayout);
+        if (additional.length) {
+            const libraryButton = picker.createEl('button', { text: t('ui.publishPanel.library') });
+            const library = layoutRowsContainer.createDiv({ cls: 'ert-pub-library' });
+            const showLibrary = () => {
+                library.toggleClass('ert-hidden', !libraryOpen);
+                libraryButton.setAttr('aria-expanded', String(libraryOpen));
+            };
+            libraryButton.onclick = () => { libraryOpen = !libraryOpen; showLibrary(); };
+            additional.forEach(item => choice(library, item));
+            showLibrary();
+        }
+
         const renderLayoutRow = (parent: HTMLElement, layout: PandocLayoutTemplate) => {
             const row = parent.createDiv({ cls: 'ert-layout-row' });
             const isBundled = layout.bundled === true;
@@ -1000,16 +1031,20 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
             const importedTemplate = isImported ? inspectImportedTemplate(plugin, layout) : null;
             const importedState = importedTemplate ? importedTemplate.state : null;
             const specialCapabilities = getLayoutSpecialCapabilities(layout);
-            const showsSpecialOptions = hasLayoutSpecialOptions(layout);
-            const expanded = expandedSpecialLayoutId === layout.id;
-            if (expanded) row.addClass('is-special-expanded');
+            const showsSpecialOptions = specialCapabilities.hasEpigraphs || specialCapabilities.hasSceneOpenerHeadingOptions;
+            const sample = isBundled && isBundledFictionId(layout.id) ? BUNDLED_FICTION_SPECS[layout.id] : undefined;
+            const stage = row.createDiv({ cls: 'ert-pub-stage' });
+            if (sample) {
+                stage.addClass('has-sample');
+                renderSample(app, stage, sample.archetype, getLayoutOptionsForActiveBook(layout.id).sceneHeadingMode);
+            }
 
             const variant = getFictionVariantForLayout(layout);
             const useVisual = layout.preset === 'novel' && variant !== 'generic';
 
             const isEditableLayout = !isBundled && !isImported;
 
-            const s = new Setting(row)
+            const s = new Setting(stage)
                 .setName('')
                 .setDesc('');
             s.settingEl.addClass('ert-layout-row-setting');
@@ -1063,7 +1098,24 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                 }
             }
 
-            if (importedTemplate && s.descEl) {
+            if (sample && s.descEl) {
+                const summaries = {
+                    submission: t('ui.publishPanel.draft'),
+                    'reading-draft': t('ui.publishPanel.reader'),
+                    literary: t('ui.publishPanel.literary'),
+                    structured: t('ui.publishPanel.structure'),
+                };
+                s.descEl.createDiv({ text: summaries[sample.archetype] });
+                const facts = getLayoutFeaturesFromSpec(sample);
+                const glance = s.descEl.createEl('dl', { cls: 'ert-pub-facts' });
+                for (const { label, value } of facts) {
+                    if (![t('ui.layoutVisuals.labelPaper'), t('ui.layoutVisuals.labelFont'), t('ui.layoutVisuals.labelLineSpace')].includes(label)) continue;
+                    glance.createEl('dt', { text: label });
+                    glance.createEl('dd', { text: value });
+                }
+                const details = fold(row, t('ui.publishPanel.styleDetails'));
+                buildLayoutVisual(details, variant, { layoutId: layout.id, layout, description: buildLayoutDescription(layout) });
+            } else if (importedTemplate && s.descEl) {
                 // Facts read from the template file and measured from its test
                 // PDF, beside the real first page of that PDF. The page and
                 // the measurements are shown only while the file is the one
@@ -1144,7 +1196,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                         text: t('ui.publishSection.howToInstall'),
                     });
                     installBtn.type = 'button';
-                    installBtn.addEventListener('click', (ev) => {
+                    layoutsScope.registerDomEvent(installBtn, 'click', (ev) => {
                         ev.preventDefault();
                         const hint = fontDiag.installHint;
                         const fragment = installBtn.ownerDocument.win.createFragment();
@@ -1275,18 +1327,6 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                 });
             }
 
-            if (showsSpecialOptions) {
-                s.addExtraButton(btn => {
-                    btn.extraSettingsEl.addClass('ert-iconBtn', 'ert-layout-special-toggle');
-                    btn.setIcon(expanded ? 'minus' : 'plus');
-                    withAccessibleLabel(btn, expanded ? t('ui.publishSection.hideSpecialFeatures') : t('ui.publishSection.showSpecialFeatures'));
-                    btn.onClick(() => {
-                        expandedSpecialLayoutId = expandedSpecialLayoutId === layout.id ? null : layout.id;
-                        renderLayoutRows();
-                    });
-                });
-            }
-
             // Pencil button:
             //   • Bundled layouts (with a designedSpec — all four bundled
             //     fiction templates carry one) → "Customize" — opens the
@@ -1297,20 +1337,16 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
             //
             // The wizard distinguishes the two by `initialLayoutId` —
             // omitting it routes through createNewLayout (fork mode).
-            if (layout.designedSpec) {
+            if (!isImported && (layout.designedSpec || sample)) {
                 const isCustomizingBundled = isBundled;
-                s.addExtraButton(btn => {
-                    btn.extraSettingsEl.addClass(
-                        'ert-iconBtn',
-                        isCustomizingBundled ? 'ert-layout-bundled-customize' : 'ert-layout-designed-edit',
-                    );
-                    btn.setIcon('pencil');
+                s.addButton(btn => {
+                    btn.setButtonText(isCustomizingBundled ? t('ui.publishPanel.copy') : t('ui.publishPanel.edit'));
                     withTooltip(btn, isCustomizingBundled
                         ? t('ui.publishSection.customizeBundledTooltip', { name: layout.name })
                         : t('ui.publishSection.editDesignedTooltip'));
                     btn.onClick(() => {
                         new DesignedStyleWizardModal(app, plugin, {
-                            initialSpec: layout.designedSpec!,
+                            initialSpec: layout.designedSpec ?? sample, // SAFE: canonical bundled spec for older registrations
                             // Bundled fork: seed the name with "<Bundled> Copy"
                             // so the user gets a clear default they can rename.
                             initialName: isCustomizingBundled
@@ -1321,7 +1357,8 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                             // persistLayout takes the createNewLayout path
                             // and leaves the canonical bundled spec alone.
                             ...(isCustomizingBundled ? {} : { initialLayoutId: layout.id }),
-                            onSave: async () => {
+                            onSave: async result => {
+                                selectedId = result.layoutId;
                                 renderLayoutRows();
                                 refreshPublishingStatusCard();
                             },
@@ -1346,15 +1383,16 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                 });
             }
 
-            if (showsSpecialOptions && expanded) {
-                const panel = row.createDiv({ cls: 'ert-layout-special-panel' });
+            if (showsSpecialOptions) {
+                const optionsHost = specialCapabilities.hasEpigraphs
+                    ? fold(row, t('ui.publishSection.partEpigraphsTitle')) : row;
+                const panel = optionsHost.createDiv({ cls: 'ert-layout-special-panel' });
+                if (optionsHost === row) stage.after(panel);
 
                 // Epigraphs are optional quotes printed after each PART page.
                 // One row per Part marker in the active book, paired by position
                 // exactly as export prints them.
                 if (specialCapabilities.hasEpigraphs) {
-                    const epigraphTitle = panel.createDiv({ cls: 'ert-layout-special-title', text: t('ui.publishSection.partEpigraphsTitle') });
-                    epigraphTitle.setAttr('role', 'heading');
                     panel.createDiv({ cls: 'ert-layout-special-helper', text: t('ui.publishSection.partEpigraphsHelper') });
 
                     const activeBook = getActiveBookReference();
@@ -1372,43 +1410,31 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                     const headingPanel = panel.createDiv({ cls: 'ert-layout-special-mode' });
                     const headingTitle = headingPanel.createDiv({ cls: 'ert-layout-special-title', text: t('ui.publishSection.openerHeadingTitle') });
                     headingTitle.setAttr('role', 'heading');
-                    const modeRow = headingPanel.createDiv({ cls: 'ert-layout-special-mode-row' });
-                    modeRow.createDiv({ cls: 'ert-layout-epigraph-label', text: t('ui.publishSection.openerHeadingStyleLabel') });
-                    const modeSelect = modeRow.createEl('select', { cls: 'ert-input ert-input--xl ert-layout-special-mode-select' });
-
-                    const options: Array<{ value: ManuscriptSceneHeadingMode; label: string }> = [
-                        { value: 'scene-number', label: t('ui.publishSection.openerModeNumber') },
-                        { value: 'scene-number-title', label: t('ui.publishSection.openerModeNumberTitle') },
-                        { value: 'title-only', label: t('ui.publishSection.openerModeTitle') }
+                    const modeRow = headingPanel.createDiv({ cls: 'ert-pub-segment', attr: { role: 'group' } });
+                    setAccessibleLabel(modeRow, t('ui.publishSection.openerHeadingTitle'));
+                    const scoped = getLayoutOptionsForActiveBook(layout.id);
+                    const activeMode = scoped.sceneHeadingMode ?? 'scene-number-title'; // SAFE: default used by manuscript assembly
+                    const options: [ManuscriptSceneHeadingMode, string, string][] = [
+                        ['scene-number', t('ui.publishPanel.number'), t('ui.publishSection.openerModeNumber')],
+                        ['scene-number-title', t('ui.publishPanel.both'), t('ui.publishSection.openerModeNumberTitle')],
+                        ['title-only', t('ui.publishSection.fieldTitle'), t('ui.publishSection.openerModeTitle')],
                     ];
-                    options.forEach(option => {
-                        modeSelect.createEl('option', { value: option.value, text: option.label });
-                    });
-
-                    const activeMode = getLayoutOptionsForActiveBook(layout.id).sceneHeadingMode || 'scene-number-title';
-                    modeSelect.value = activeMode;
-                    plugin.registerDomEvent(modeSelect, 'change', () => {
-                        const scoped = getLayoutOptionsForActiveBook(layout.id);
-                        const nextMode = modeSelect.value as ManuscriptSceneHeadingMode;
-                        void saveLayoutOptionsForActiveBook(layout.id, {
-                            partEpigraphs: scoped.partEpigraphs,
-                            partEpigraphAttributions: scoped.partEpigraphAttributions,
-                            sceneHeadingMode: nextMode
-                        });
-                        // Re-render so pictogram highlight updates to match
-                        renderLayoutRows();
-                    });
+                    for (const [mode, label, tip] of options) {
+                        const choice = modeRow.createEl('button', { text: label });
+                        setTooltip(choice, tip);
+                        choice.setAttr('aria-pressed', String(mode === activeMode));
+                        choice.disabled = !getActiveBookReference();
+                        choice.onclick = () => {
+                            void saveLayoutOptionsForActiveBook(layout.id, { ...getLayoutOptionsForActiveBook(layout.id), sceneHeadingMode: mode });
+                            renderLayoutRows();
+                            layoutRowsContainer.querySelector<HTMLButtonElement>('.ert-layout-special-mode [aria-pressed="true"]')?.focus({ preventScroll: true });
+                        };
+                    }
                 }
             }
         };
 
-        const rows = layoutRowsContainer.createDiv({ cls: 'ert-layout-category-rows' });
-        fictionLayouts.forEach(layout => renderLayoutRow(rows, layout));
-        // Imported templates saved for screenplay or podcast use: the only
-        // non-novel layouts listed (see getVisibleLayouts).
-        layouts.filter(layout => layout.preset !== 'novel')
-            .sort((a, b) => getLayoutDisplayName(a).localeCompare(getLayoutDisplayName(b)))
-            .forEach(layout => renderLayoutRow(rows, layout));
+        renderLayoutRow(layoutRowsContainer, selectedLayout);
     };
 
     renderLayoutRows();
@@ -1417,21 +1443,19 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
     // once the data is in so the CHAPTER status line ("5 Chapters configured.")
     // appears without making the initial mount block on metadata scanning.
     void refreshBookChapterCounts().then(() => {
-        renderLayoutRows();
+        if (section.contains(layoutRowsContainer) && !layoutRowsContainer.contains(section.ownerDocument.activeElement)) renderLayoutRows();
     });
 
     // Save in the import dialog: Radial Timeline's copy of the template is
     // written, then the layout is registered. Either both happen or neither.
     const commitImportedTemplate = async (commit: ImportedTemplateCommit): Promise<void> => {
         const registered = await registerImportedTemplate(plugin, commit.layout, commit.templateText, commit.record, commit.firstPagePng);
+        selectedId = registered.id;
         new Notice(t('ui.publishSection.templateImported', { name: registered.name }));
         renderLayoutRows();
         refreshPublishingStatusCard();
     };
 
-    // The Design + Install buttons attach to the section heading (layoutHeading)
-    // so they sit on the right margin of the same row as the "PDF Style" title
-    // and description, instead of in a separate row at the bottom.
     let installAllButton: ButtonComponent | null = null;
     let installAllButtonEl: HTMLButtonElement | null = null;
     const refreshInstallAllButtonState = (): void => {
@@ -1462,17 +1486,6 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                             : t('ui.publishSection.installAllDoneTooltip'));
         }
     };
-    // Two complementary entry points sit on the same row, opposite the
-    // Install all button:
-    //
-    //   1. Design your own…  — opens the Designed Style wizard. Spec-driven,
-    //      live preview, edits flow through the wizard forever after.
-    //   2. Import template…  — brings in the author's own .tex file as a
-    //      fixed layout (no spec, not wizard-editable). The one route to a
-    //      design the wizard's ranges cannot reach.
-    //
-    // The wizard is the default path; Import is the long tail.
-
     // Designed Style Wizard entry point — opens a two-column modal where the
     // author starts from one of the four built-in layouts and adjusts it
     // within tested ranges. There is no blank canvas: every style begins as a
@@ -1488,7 +1501,8 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
         button.buttonEl.addClass(ERT_CLASSES.PILL_BTN, ERT_CLASSES.PILL_BTN_PRO);
         button.onClick(() => {
             new DesignedStyleWizardModal(app, plugin, {
-                onSave: async () => {
+                onSave: async result => {
+                    selectedId = result.layoutId;
                     renderLayoutRows();
                     refreshPublishingStatusCard();
                 },
@@ -1577,6 +1591,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
     let setupButtonComponent: ButtonComponent | null = null;
     let exportOptionsButtonComponent: ButtonComponent | null = null;
     const setSetupButtonState = (busy: boolean) => {
+        formats.querySelectorAll('button').forEach(button => { button.disabled = busy; });
         if (!setupButtonComponent) return;
         setupButtonComponent.setDisabled(busy);
         setupButtonComponent.setButtonText(busy ? t('ui.publishSection.autoConfigureBusy') : t('ui.publishSection.autoConfigureButton'));
@@ -1648,37 +1663,30 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
         }
     };
 
-    let matterPreviewFrame: HTMLElement | null = null;
+
     let activeBookMetaEditField: EditableBookMetaFieldKey | null = null;
     let activeBookMetaDraft = '';
     let activeBookMetaEditSourcePath: string | null = null;
     let activeBookMetaPreviewOverride: BookMeta | null = null;
     let activeBookMetaEditBusy = false;
     const expandedBookMetaSections = new Set<string>();
-    const bookMetaPreviewPanel = section.createDiv({
-        cls: ERT_CLASSES.STACK,
-        attr: { [ERT_DATA.SECTION]: 'book-details' }
-    });
-    bookMetaPreviewPanel.addClass('ert-publish-order--book-details');
     const previewBody = bookMetaPreviewPanel.createDiv({ cls: 'ert-bookmeta-preview-body' });
+    const committedNotes = new Map<string, boolean>();
+    const currentNotes = () => getActiveBookMatterNoteSummaries(plugin).map(note =>
+        committedNotes.has(note.path) ? { ...note, enabled: committedNotes.get(note.path) } : note
+    );
     const renderBookMetaPreview = () => {
+        if (disposed) return;
+        detailsScope.unload();
+        detailsScope.load();
         previewBody.empty();
         const activeBookMetaStatus = getActiveBookMetaStatus(plugin);
         const meta = activeBookMetaPreviewOverride ?? activeBookMetaStatus.bookMeta ?? null;
         const sourcePath = (activeBookMetaEditSourcePath || meta?.sourcePath || activeBookMetaStatus.path || '').trim(); // SAFE: open edit wins over the parsed note, then the resolved status path; '' renders the no-source branch
         const hasSourcePath = sourcePath.length > 0;
+        section.dataset.metaPath = sourcePath;
         // Roles overridden by physical notes — used to dim BookMeta rows + show "Overridden by custom page".
-        const matterNotes = getActiveBookMatterNoteSummaries(plugin);
-        const overriddenRoles = new Set<BookPageRole>(
-            matterNotes
-                .map(note => {
-                    const explicit = note.role.trim().toLowerCase();
-                    if (Object.prototype.hasOwnProperty.call(ROLE_SIDE, explicit)) return explicit as BookPageRole;
-                    if (explicit) return null;
-                    return inferRoleFromFilename(note.path || note.title);
-                })
-                .filter((role): role is BookPageRole => !!role)
-        );
+        const overriddenRoles = new Set(resolveBookPages(undefined, currentNotes()).map(page => page.role));
         const openOrCreateBookMetaNote = async () => {
             if (hasSourcePath) {
                 void plugin.app.workspace.openLinkText(sourcePath, '', false);
@@ -1864,6 +1872,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
             activeBookMetaEditSourcePath = file.path;
             activeBookMetaPreviewOverride = applyBookMetaEditToPreview(meta, field, result.normalizedValue, file.path);
             renderBookMetaPreview();
+            refreshPublishingStatusCard();
             void renderMatterPreview();
         };
 
@@ -1899,6 +1908,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
             activeBookMetaEditSourcePath = file.path;
             activeBookMetaPreviewOverride = applyBookMetaEditToPreview(meta, field, result.normalizedValue, file.path);
             renderBookMetaPreview();
+            refreshPublishingStatusCard();
             void renderMatterPreview();
         };
 
@@ -1942,10 +1952,10 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                     input.select();
                 }, 0);
                 let handled = false;
-                input.addEventListener('input', () => {
+                detailsScope.registerDomEvent(input, 'input', () => {
                     activeBookMetaDraft = input.value;
                 });
-                input.addEventListener('keydown', (evt: KeyboardEvent) => {
+                detailsScope.registerDomEvent(input, 'keydown', (evt: KeyboardEvent) => {
                     if (evt.key === 'Enter') {
                         evt.preventDefault();
                         handled = true;
@@ -1957,7 +1967,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                         cancelBookMetaFieldEdit();
                     }
                 });
-                input.addEventListener('blur', () => {
+                detailsScope.registerDomEvent(input, 'blur', () => {
                     if (handled) return;
                     handled = true;
                     activeBookMetaDraft = input.value;
@@ -1977,11 +1987,11 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
 
             valueEl.classList.toggle('ert-bookmeta-preview-value--required', missing && required);
             valueEl.classList.toggle('ert-bookmeta-preview-value--optional', missing && !required);
-            valueEl.addEventListener('click', (evt) => {
+            detailsScope.registerDomEvent(valueEl, 'click', (evt) => {
                 evt.preventDefault();
                 void beginBookMetaFieldEdit(field, normalized || value);
             });
-            valueEl.addEventListener('keydown', (evt: KeyboardEvent) => {
+            detailsScope.registerDomEvent(valueEl, 'keydown', (evt: KeyboardEvent) => {
                 if (evt.key !== 'Enter' && evt.key !== ' ') return;
                 evt.preventDefault();
                 void beginBookMetaFieldEdit(field, normalized || value);
@@ -2008,6 +2018,10 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
             target.createDiv({ cls: 'ert-bookmeta-intent-caption', text: caption });
         };
 
+        const identity = new Setting(previewBody).setName(t('ui.publishPanel.details')).setHeading();
+        identity.addButton(btn => btn.setButtonText(t('ui.publishPanel.editFields')).onClick(() => {
+            void beginBookMetaFieldEdit('title', meta?.title);
+        }));
         const bookDetailsPanel = previewBody.createDiv({ cls: 'ert-bookmeta-module ert-bookmeta-module--details' });
         const bookDetailsHeader = bookDetailsPanel.createDiv({
             cls: 'ert-bookmeta-module-header ert-bookmeta-module-header--static'
@@ -2015,11 +2029,12 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
         const bookDetailsHeaderLeft = bookDetailsHeader.createDiv({ cls: 'ert-bookmeta-module-header-left' });
         const bookDetailsIcon = bookDetailsHeaderLeft.createSpan({ cls: 'ert-bookmeta-module-icon' });
         bookDetailsIcon.setAttr('aria-hidden', 'true');
-        setIcon(bookDetailsIcon, 'file-text');
-        bookDetailsHeaderLeft.createSpan({ cls: 'ert-bookmeta-module-title', text: t('ui.publishSection.bookDetailsTitle') });
+        setIcon(bookDetailsIcon, 'book-open');
+
         bookDetailsHeader.createDiv({
             cls: 'ert-bookmeta-module-count',
-            text: hasSourcePath ? t('ui.publishSection.bookDetailsConnected') : t('ui.publishSection.bookDetailsNotSetUp')
+            text: !hasSourcePath ? t('ui.publishSection.bookDetailsNotSetUp')
+                : meta?.title && meta.author ? t('ui.publishSection.bookDetailsConnected') : t('ui.publishPanel.missing')
         });
 
         const primary = bookDetailsPanel.createDiv({ cls: 'ert-bookmeta-primary' });
@@ -2047,7 +2062,19 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
         addPrimaryField(t('ui.publishSection.fieldSubtitle'), 'subtitle', meta?.subtitle, t('ui.publishSection.fieldSubtitlePlaceholder'), false, 'subtitle');
         addPrimaryField(t('ui.publishSection.fieldAuthor'), 'author', meta?.author, t('ui.publishSection.fieldAuthorPlaceholder'), true, 'author');
 
-        const details = bookDetailsPanel.createDiv({ cls: 'ert-bookmeta-detail-grid' });
+        if (!meta?.title || !meta.author) previewBody.createDiv({ cls: 'ert-pub-warn', text: t('ui.publishPanel.titleAndAuthor') });
+        const extra = fold(previewBody, t('ui.publishPanel.more'));
+        if (meta && !meta.rights?.year) {
+            const hint = extra.querySelector('summary')?.createSpan({ cls: 'ert-pub-warn', text: t('ui.publishPanel.rights') });
+            if (hint) setTooltip(hint, t('ui.publishPanel.yearHelp'));
+        }
+        extra.open = expandedBookMetaSections.has('identity');
+        extra.ontoggle = () => {
+            if (!previewBody.contains(extra)) return;
+            if (extra.open) expandedBookMetaSections.add('identity');
+            else expandedBookMetaSections.delete('identity');
+        };
+        const details = extra.createDiv({ cls: 'ert-bookmeta-detail-grid' });
         const leftCol = details.createDiv({ cls: 'ert-bookmeta-detail-col ert-bookmeta-detail-col--left' });
         const rightCol = details.createDiv({ cls: 'ert-bookmeta-detail-col ert-bookmeta-detail-col--right' });
         const addDetailField = (
@@ -2076,7 +2103,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
         addDetailField(leftCol, 'Copyright holder', meta?.rights?.copyright_holder, t('ui.publishSection.fieldCopyrightPlaceholder'), true);
         addDetailField(leftCol, 'ISBN', meta?.identifiers?.isbn_paperback, t('ui.publishSection.fieldIsbnPlaceholder'), false);
         addDetailField(leftCol, 'Imprint', meta?.publisher?.imprint, t('ui.publishSection.fieldImprintPlaceholder'), false);
-        addDetailField(rightCol, 'Rights year', meta?.rights?.year, t('ui.publishSection.fieldYearPlaceholder'), true);
+        addDetailField(rightCol, 'Rights year', meta?.rights?.year, t('ui.publishSection.fieldYearPlaceholder'), false);
         addDetailField(rightCol, 'Publisher', meta?.publisher?.name, t('ui.publishSection.fieldPublisherPlaceholder'), false);
         addDetailField(rightCol, 'Edition', meta?.publisher?.edition, t('ui.publishSection.fieldEditionPlaceholder'), false);
 
@@ -2160,8 +2187,8 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                 renderBookMetaPreview();
                 restoreSectionAnchor(key, scrollParent, previousHeaderTop);
             };
-            header.addEventListener('click', toggleSection);
-            header.addEventListener('keydown', (evt: KeyboardEvent) => {
+            detailsScope.registerDomEvent(header, 'click', toggleSection);
+            detailsScope.registerDomEvent(header, 'keydown', (evt: KeyboardEvent) => {
                 if (evt.key !== 'Enter' && evt.key !== ' ') return;
                 evt.preventDefault();
                 toggleSection();
@@ -2181,6 +2208,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                 const isOverridden = !!fieldDef.role && overriddenRoles.has(fieldDef.role);
                 const overrideClass = isOverridden ? ' is-overridden' : '';
                 const row = list.createDiv({ cls: `ert-bookmeta-matter-row${fieldDef.tone ? ` ert-bookmeta-matter-row--${fieldDef.tone}` : ''}${overrideClass}` });
+                if (fieldDef.role) row.dataset.role = fieldDef.role;
                 const textCol = row.createDiv({ cls: `ert-bookmeta-matter-field${fieldDef.tone ? ` ert-bookmeta-matter-field--${fieldDef.tone}` : ''}` });
                 renderBookMetaValue(
                     textCol,
@@ -2211,7 +2239,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                         attr: { type: 'button' }
                     }), t('ui.publishSection.resetFieldAria', { field: fieldDef.label.toLowerCase() })), t('ui.publishSection.resetFieldAria', { field: fieldDef.label.toLowerCase() }));
                     setIcon(clearButton, 'rotate-ccw');
-                    clearButton.addEventListener('click', (evt) => {
+                    detailsScope.registerDomEvent(clearButton, 'click', (evt) => {
                         evt.preventDefault();
                         evt.stopPropagation();
                         void clearBookMetaField(fieldDef.field);
@@ -2324,14 +2352,18 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
             infoIcon.setAttr('aria-hidden', 'true');
             setIcon(infoIcon, 'info');
             previewActions.createSpan({ cls: 'ert-bookmeta-preview-actions-text', text: t('ui.publishSection.clickAnyFieldToEdit') });
-            const sourceRow = bookDetailsPanel.createDiv({ cls: 'ert-bookmeta-source-row' });
+            const sourceRow = previewBody.createDiv({ cls: 'ert-bookmeta-source-row' });
+            extra.before(sourceRow);
             sourceRow.createSpan({ cls: 'ert-bookmeta-source-label', text: t('ui.publishSection.sourceLabel') });
             const sourceLink = withTooltip(sourceRow.createEl('a', {
                 cls: 'ert-bookmeta-source-link',
                 text: sourcePath,
                 attr: { href: '#' }
             }), sourcePath);
-            sourceLink.addEventListener('click', (evt) => {
+            new ButtonComponent(sourceRow).setButtonText(t('ui.publishPanel.openNote')).onClick(() => {
+                void openOrCreateBookMetaNote();
+            });
+            detailsScope.registerDomEvent(sourceLink, 'click', (evt) => {
                 evt.preventDefault();
                 void plugin.app.workspace.openLinkText(sourcePath, '', false);
             });
@@ -2345,27 +2377,16 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                 .onClick(async () => {
                     await openOrCreateBookMetaNote();
                 });
-            new ButtonComponent(actions)
-                .setButtonText(t('ui.publishSection.jumpToBookPages'))
-                .onClick(() => {
-                    matterPreviewFrame?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                });
         }
     };
     renderBookMetaPreview();
 
     // ── Word title page ─────────────────────────────────────────────────────
-    const wordTitlePagePanel = section.createDiv({
+    const wordTitlePagePanel = fold(bookMetaPreviewPanel, t('ui.publishSection.wordTitlePageHeading')).createDiv({
         cls: ERT_CLASSES.STACK,
         attr: { [ERT_DATA.SECTION]: 'word-title-page' }
     });
-    wordTitlePagePanel.addClass('ert-publish-order--word-title-page');
-    const wordTitlePageHeading = new Setting(wordTitlePagePanel)
-        .setName(t('ui.publishSection.wordTitlePageHeading'))
-        .setDesc(t('ui.publishSection.wordTitlePageDesc'))
-        .setHeading();
-    addHeadingIcon(wordTitlePageHeading, 'file-text');
-    applyErtHeaderLayout(wordTitlePageHeading);
+    wordTitlePagePanel.createEl('p', { cls: 'setting-item-description', text: t('ui.publishSection.wordTitlePageDesc') });
     new Setting(wordTitlePagePanel)
         .setName(t('ui.publishSection.wordTitlePageContactName'))
         .setDesc(t('ui.publishSection.wordTitlePageContactDesc'))
@@ -2374,193 +2395,208 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
             text.inputEl.addClass('ert-input--lg');
             text.setPlaceholder(t('ui.publishSection.wordTitlePageContactPlaceholder'));
             text.setValue(plugin.settings.wordTitlePageContact || ''); // SAFE: no contact details saved yet, so the textarea opens empty
-            plugin.registerDomEvent(text.inputEl, 'blur', async () => {
+            scope.registerDomEvent(text.inputEl, 'blur', async () => {
                 plugin.settings.wordTitlePageContact = text.getValue();
                 await plugin.saveSettings();
             });
         });
 
     // ── Publishing Setup ────────────────────────────────────────────────────
-    const publishingSetupPanel = section.createDiv({
-        cls: ERT_CLASSES.STACK,
-        attr: { [ERT_DATA.SECTION]: 'book-pages' }
-    });
-    publishingSetupPanel.addClass('ert-publish-order--book-pages');
+    new Setting(bookMetaPreviewPanel).setName(t('ui.publishPanel.pages'))
+        .addButton(btn => btn.setButtonText(t('ui.publishPanel.reviewPages')).onClick(() => activate('book-pages')));
     const publishingHeading = new Setting(publishingSetupPanel)
         .setName(t('ui.publishSection.bookPagesHeading'))
-        .setDesc(t('ui.publishSection.bookPagesDesc'))
+        .setDesc(t('ui.publishPanel.pageHint'))
         .setHeading();
     addHeadingIcon(publishingHeading, 'book-open-text');
     applyErtHeaderLayout(publishingHeading);
 
-    const buildStatusColumn = (
-        iconName: string,
-        title: string,
-        value: string,
-        desc: string,
-        statusKey: 'optional' | 'setup' | 'attention' | 'blocked' | 'ready',
-        stageNumber: number,
-        pressLabel: string,
-        actionLabel: string,
-        quickStart: boolean,
-        onClick?: () => void
-    ): void => {
-        const col = statusGrid.createDiv({ cls: `ert-publishing-status-col ert-publishing-status-col--${statusKey}${quickStart ? ' is-quick-start' : ''}` });
-        if (quickStart) {
-            col.createSpan({ cls: 'ert-publishing-status-col-quickstart', text: t('ui.publishSection.startHere') });
-        }
-        if (onClick) {
-            col.setAttr('role', 'button');
-            col.setAttr('tabindex', '0');
-            col.addEventListener('click', onClick);
-            col.addEventListener('keydown', (evt: KeyboardEvent) => {
-                if (evt.key !== 'Enter' && evt.key !== ' ') return;
-                evt.preventDefault();
-                onClick();
-            });
-        }
-        const glyph = col.createDiv({ cls: 'ert-publishing-status-col-glyph' });
-        glyph.setAttr('aria-hidden', 'true');
-        setIcon(glyph, iconName);
-
-        const header = col.createDiv({ cls: 'ert-publishing-status-col-header' });
-        const icon = header.createSpan({ cls: 'ert-publishing-status-col-icon' });
-        icon.setAttr('aria-hidden', 'true');
-        setIcon(icon, iconName);
-        const heading = header.createDiv({ cls: 'ert-publishing-status-col-heading' });
-        heading.createSpan({ cls: 'ert-publishing-status-col-kicker', text: t('ui.publishSection.stageKicker', { number: String(stageNumber).padStart(2, '0') }) });
-        heading.createSpan({ cls: 'ert-publishing-status-col-title', text: title });
-        col.createDiv({ cls: 'ert-publishing-status-col-value', text: value });
-        col.createDiv({ cls: 'ert-publishing-status-col-desc', text: desc });
-        const footer = col.createDiv({ cls: 'ert-publishing-status-col-footer' });
-        footer.createSpan({ cls: 'ert-publishing-status-col-folio', text: String(stageNumber).padStart(2, '0') });
-        footer.createSpan({ cls: 'ert-publishing-status-col-proof', text: pressLabel });
-        footer.createSpan({ cls: 'ert-publishing-status-col-actionLabel', text: actionLabel });
-    };
-
-    const renderPublishingStripActions = (stages: ReturnType<typeof buildPublishingProgressStages>) => {
-        setupActionRow.empty();
-        setupButtonComponent = null;
-        exportOptionsButtonComponent = null;
-
-        const exportStage = stages.find(stage => stage.id === 'export-check');
-        // Entry remains available: Markdown does not require PDF setup.
-        const exportPrimary = exportStage?.statusKey === 'ready';
-        // Nothing left that needs the author: every stage is either done or an
-        // untaken optional. (Optional stages never block "all set".)
-        const allReady = stages.every(stage => stage.statusKey === 'ready' || stage.statusKey === 'optional');
-
-        // Auto configure — rendered first (left position)
-        setupButtonComponent = withTooltip(new ButtonComponent(setupActionRow)
-            .setButtonText(t('ui.publishSection.autoConfigureButton')), t('ui.publishSection.autoConfigureTooltip'))
-            .onClick(() => {
-                void runAutoConfigurePublishing();
-            });
-        if (allReady) {
-            // Nothing left to configure — mute the button
-            setupButtonComponent.buttonEl.addClass('ert-pillBtn', 'ert-pillBtn--muted');
-        } else if (!exportPrimary) {
-            setupButtonComponent.setCta();
-            setupButtonComponent.buttonEl.addClass('ert-pillBtn');
-        } else {
-            setupButtonComponent.buttonEl.addClass('ert-pillBtn');
-        }
-
-        if (setupInFlight) {
-            setSetupButtonState(true);
-        }
-
-        // Export manuscript — rendered second (right position)
-        exportOptionsButtonComponent = new ButtonComponent(setupActionRow)
-            .setButtonText(t('ui.publishSection.exportManuscriptButton'))
-            .onClick(() => {
-                plugin.openManuscriptExportModal();
-            });
-        if (exportPrimary) {
-            exportOptionsButtonComponent.setCta();
-        }
-        exportOptionsButtonComponent.buttonEl.addClass('ert-pillBtn');
-        exportOptionsButtonComponent.buttonEl.empty();
-        exportOptionsButtonComponent.buttonEl.createSpan({
-            cls: ERT_CLASSES.PILL_BTN_LABEL,
-            text: t('ui.publishSection.exportManuscriptButton')
+    const toolStatus = systemConfigPanel.createDiv({ cls: 'ert-pub-tool-status' });
+    systemConfigHeading.settingEl.after(toolStatus);
+    const setupAction = new Setting(systemConfigPanel)
+        .setName(t('ui.publishPanel.starter'))
+        .setDesc(t('ui.publishPanel.setupHint'));
+    paths.before(setupAction.settingEl);
+    const locate = pandocSetting.controlEl.querySelector('button');
+    if (locate) systemConfigHeading.controlEl.prepend(locate);
+    const setupButton = new ButtonComponent(setupAction.controlEl)
+        .setButtonText(t('ui.publishSection.autoConfigureButton'))
+        .onClick(() => { void runAutoConfigurePublishing(); });
+    setupButtonComponent = setupButton;
+    const openExport = (format: PublishStart['format']) => {
+        const style = format === 'pdf' ? selectedLayout : undefined;
+        plugin.openManuscriptExportModal({
+            format,
+            preset: style ? style.preset : 'novel',
+            layoutId: style?.id,
         });
-        const exportIcon = exportOptionsButtonComponent.buttonEl.createSpan({ cls: ERT_CLASSES.PILL_BTN_ICON });
-        setIcon(exportIcon, 'arrow-right');
     };
-
+    exportOptionsButtonComponent = new ButtonComponent(toolbar)
+        .setButtonText(t('ui.publishSection.exportManuscriptButton'))
+        .setCta()
+        .onClick(() => plugin.openManuscriptExportModal());
+    setIcon(exportOptionsButtonComponent.buttonEl.createSpan(), 'arrow-right');
+    const layoutContext = () => ({
+        exportType: 'manuscript' as const, outputFormat: 'pdf' as const,
+        selectedLayoutId: selectedLayout?.id, manuscriptPreset: selectedLayout?.preset,
+    });
+    const selectedSnapshot = () => plugin.getPublishingValidationService().collect(getActiveBook(plugin.settings)?.id, layoutContext());
     const renderPublishingStatusCard = () => {
-        statusGrid.empty();
-        const progress = getPublishingProgressContext(plugin);
-        const stages = buildPublishingProgressStages({
-            hasBookMeta: !!progress.activeBookMetaStatus.bookMeta,
-            bookMetaSummary: progress.bookMetaSummary,
-            matterSummary: progress.matterSummary,
-            matterCount: progress.matterCount,
-            layoutSummary: progress.layoutSummary,
-            pandocPathValid: progress.pandocPathValid,
-            exportSummary: progress.exportSummary,
-        });
-
-        const targetByStage: Record<PublishingStageId, HTMLElement | null> = {
-            'book-details': bookMetaPreviewPanel,
-            'book-pages': publishingSetupPanel,
-            'pdf-style': layoutPanel,
-            'export-check': systemConfigPanel
+        const snapshot = selectedSnapshot();
+        const engines = listAvailableLatexEngines();
+        toolStatus.setText(engines.length
+            ? t('ui.publishSection.availableEngines', { engines: engines.map(item => item.engine).join(', ') })
+            : t('ui.publishPanel.noEngine'));
+        formats.empty();
+        notices.empty();
+        const labels = {
+            markdown: t('manuscriptModal.formatMarkdown'),
+            docx: t('manuscriptModal.formatDocx'),
+            pdf: t('manuscriptModal.formatPdf'),
         };
-        const iconByStage: Record<PublishingStageId, string> = {
-            'book-details': 'file-text',
-            'book-pages': 'book-open-text',
-            'pdf-style': 'book-open',
-            'export-check': 'check-circle-2'
-        };
-        const pressLabelByStage: Record<PublishingStageId, string> = {
-            'book-details': t('ui.publishSection.pressLabelBookDetails'),
-            'book-pages': t('ui.publishSection.pressLabelBookPages'),
-            'pdf-style': t('ui.publishSection.pressLabelPdfStyle'),
-            'export-check': t('ui.publishSection.pressLabelExportCheck')
-        };
+        const problems = new Map<string, PublishWorkspace>();
+        for (const format of ['markdown', 'docx', 'pdf'] as const) {
+            const context = { exportType: 'manuscript' as const, outputFormat: format };
+            const check = format === 'docx'
+                ? plugin.getPublishingValidationService().collect(getActiveBook(plugin.settings)?.id, context)
+                : snapshot;
+            const problem = setupProblem(format, getExportValidationIssues(check, context));
+            if (problem) problems.set(problem.message, problem.workspace);
+            const button = formats.createEl('button', { cls: problem ? 'is-warning' : 'is-ready' });
+            setIcon(button.createSpan(), problem ? 'alert-triangle' : 'check-circle-2');
+            button.createSpan({ text: labels[format] });
+            const tip = problem ? problem.message : t('ui.publishPanel.ready', { format: labels[format] });
+            setTooltip(button, tip);
+            setAccessibleLabel(button, `${labels[format]} · ${tip}`);
+            button.disabled = setupInFlight;
+            button.onclick = () => {
+                // Files and fonts can change while settings are open.
+                const current = format === 'pdf' ? selectedSnapshot() : format === 'docx'
+                    ? plugin.getPublishingValidationService().collect(getActiveBook(plugin.settings)?.id, context) : undefined;
+                const issue = current && setupProblem(format, getExportValidationIssues(current, context));
+                if (issue) {
+                    renderPublishingStatusCard();
+                    activate(issue.workspace);
+                } else openExport(format);
+            };
+        }
+        for (const [message, key] of problems) notices.createEl('button', { text: message }).onclick = () => activate(key);
+        const metaStatus = getActiveBookMetaStatus(plugin);
 
-        stages.forEach((stage, index) => {
-            buildStatusColumn(
-                iconByStage[stage.id],
-                stage.title,
-                stage.statusLabel,
-                stage.detail,
-                stage.statusKey,
-                index + 1,
-                pressLabelByStage[stage.id],
-                stage.actionLabel,
-                stage.quickStart === true,
-                () => {
-                    if (stage.id === 'export-check' && systemConfigPanel.hasClass('is-hidden')) {
-                        revealSystemConfig();
-                    } else {
-                        targetByStage[stage.id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }
-                }
-            );
-        });
-
-        renderPublishingStripActions(stages);
+        if (!metaStatus.found) {
+            notices.createEl('button', { text: t('ui.publishPanel.starter') }).onclick = () => {
+                activate('export-check');
+                setupButton.buttonEl.focus();
+            };
+        }
+        const details = nav.get('book-details');
+        if (details) {
+            const issue = snapshot.activeBookMetaIssues[0];
+            setTooltip(details, '');
+            details.setText(t('ui.publishPanel.details'));
+            if (issue) {
+                setIcon(details.createSpan({ cls: 'ert-pub-warn' }), 'alert-triangle');
+                setTooltip(details, issue.message);
+            }
+        }
     };
+    scope.registerEvent(app.metadataCache.on('changed', file => {
+        if (section.dataset.metaPath === file.path) renderPublishingStatusCard();
+        committedNotes.delete(file.path);
+    }));
     refreshPublishingStatusCard = renderPublishingStatusCard;
 
-    matterPreviewFrame = publishingSetupPanel.createDiv({ cls: `${ERT_CLASSES.PREVIEW_FRAME} ert-previewFrame--flush` });
-    const matterPreviewHeader = matterPreviewFrame.createDiv({ cls: 'ert-previewFrame__header' });
-    matterPreviewHeader.createDiv({ cls: 'ert-planetary-preview-heading ert-previewFrame__title', text: t('ui.publishSection.bookPagesPreviewTitle') });
+    const matterPreviewFrame = publishingSetupPanel.createDiv({ cls: `${ERT_CLASSES.PREVIEW_FRAME} ert-previewFrame--flush` });
     const matterPreviewBody = matterPreviewFrame.createDiv({ cls: 'ert-matter-preview-body' });
+    const sources = fold(publishingSetupPanel, t('ui.publishPanel.sources'));
+    sources.createEl('p', { cls: 'setting-item-description', text: t('ui.publishPanel.sourceHint') });
+    sources.createEl('button', { text: t('ui.publishPanel.details') }).onclick = () => activate('book-details');
+
+    // Use a local draft until Save. No YAML edits are needed to hide generated pages.
+    publishingHeading.addButton(btn => btn.setButtonText(t('ui.publishPanel.choosePages')).onClick(() => {
+        const active = getActiveBookReference();
+        if (!active) {
+            new Notice(t('ui.publishSection.selectActiveBook'));
+            return;
+        }
+        const draft = new Set(active.omittedGeneratedPages);
+        const meta = activeBookMetaPreviewOverride ?? getActiveBookMetaStatus(plugin).bookMeta;
+        const choices = resolveBookPages(meta, currentNotes()).filter(page => page.source === 'bookmeta');
+        const modal = new Modal(app);
+        modal.modalEl.addClass('ert-ui', 'ert-pub-choices');
+        modal.setTitle(t('ui.publishPanel.generated'));
+        const body = modal.contentEl;
+        body.createEl('p', { text: t('ui.publishPanel.inclusion') });
+        for (const side of ['frontmatter', 'backmatter'] as const) {
+            const group = choices.filter(page => page.side === side);
+            if (!group.length) continue;
+            body.createEl('h4', { text: side === 'frontmatter' ? t('ui.publishPanel.before') : t('ui.publishPanel.after') });
+            for (const page of group) {
+                const label = body.createEl('label', { cls: 'ert-pub-page-choice' });
+                const check = label.createEl('input', { type: 'checkbox' });
+                label.createSpan({ text: page.title });
+                check.checked = !draft.has(page.id);
+                check.onchange = () => {
+                    if (check.checked) draft.delete(page.id);
+                    else draft.add(page.id);
+                };
+            }
+        }
+        body.createEl('p', { cls: 'setting-item-description', text: t('ui.publishPanel.sourceHint') });
+        const actions = body.createDiv({ cls: 'ert-modal-actions' });
+        new ButtonComponent(actions).setButtonText(t('ui.publishPanel.details')).onClick(() => {
+            modal.close();
+            activate('book-details');
+        });
+        const save = new ButtonComponent(actions).setButtonText(t('ui.publishPanel.savePages')).setCta()
+            .setDisabled(!choices.length).onClick(async () => {
+                const book = getActiveBookReference();
+                if (disposed || !book || book.id !== active.id) {
+                    modal.close();
+                    return;
+                }
+                if (plugin.isSettingsPersistenceBlocked()) {
+                    new Notice(t('ui.main.settingsSaveBlocked'));
+                    return;
+                }
+                save.setDisabled(true);
+                const previous = book.omittedGeneratedPages;
+                if (draft.size) book.omittedGeneratedPages = Array.from(draft);
+                else delete book.omittedGeneratedPages;
+                try {
+                    await plugin.saveSettings();
+                } catch (error) {
+                    book.omittedGeneratedPages = previous;
+                    new Notice(t('ui.publishSection.updateFailed', { error: String(error) }));
+                    save.setDisabled(false);
+                    return;
+                }
+                modal.close();
+                await renderMatterPreview();
+            });
+        modal.open();
+    }));
     const formatRoleLabel = (role: string): string => role.replace(/[_-]+/g, ' ').trim();
 
     /**
      * Persist a new Book Pages preview order on the active book.
-     * Saves an array of `ResolvedPage.id` values; UI reorder only at this stage.
+     * Saves an array of `ResolvedPage.id` values; shared with the manuscript assembly path.
      */
     const persistBookPageOrder = async (orderedIds: string[]): Promise<void> => {
         const activeBook = getActiveBook(plugin.settings);
         if (!activeBook) return;
-        activeBook.bookPageOrder = orderedIds.slice();
-        await plugin.saveSettings();
+        if (plugin.isSettingsPersistenceBlocked()) {
+            new Notice(t('ui.main.settingsSaveBlocked'));
+            return;
+        }
+        const previous = activeBook.bookPageOrder;
+        activeBook.bookPageOrder = orderedIds;
+        try {
+            await plugin.saveSettings();
+        } catch (error) {
+            if (activeBook.bookPageOrder === orderedIds) activeBook.bookPageOrder = previous;
+            new Notice(t('ui.publishSection.updateFailed', { error: String(error) }));
+        }
     };
 
     /**
@@ -2578,7 +2614,9 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                 const fm = frontmatter as Record<string, unknown>;
                 fm.Enabled = nextEnabled;
             });
-            await renderMatterPreview({ path: notePath, enabled: nextEnabled });
+            committedNotes.set(notePath, nextEnabled);
+            renderBookMetaPreview();
+            await renderMatterPreview();
         } catch (error) {
             new Notice(t('ui.publishSection.updateFailed', { error: error instanceof Error ? error.message : String(error) }));
             await renderMatterPreview();
@@ -2586,48 +2624,50 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
     };
 
     let matterPreviewGeneration = 0;
-    const renderMatterPreview = async (committedNote?: { path: string; enabled: boolean }) => {
+    const renderMatterPreview = async () => {
+        if (disposed) return;
+        pagesScope.unload();
+        pagesScope.load();
         const generation = ++matterPreviewGeneration;
         matterPreviewBody.empty();
         try {
             const activeBookMetaStatus = getActiveBookMetaStatus(plugin);
-            const validationSnapshot = getPublishingValidationSnapshot(plugin);
+            const validationSnapshot = selectedSnapshot();
             const currentBookMeta = activeBookMetaPreviewOverride ?? activeBookMetaStatus.bookMeta;
             const bookMetaAvailable = !!currentBookMeta;
             const preview = await getMatterPreviewSummary(plugin);
-            if (generation !== matterPreviewGeneration) return;
+            if (disposed || generation !== matterPreviewGeneration || !section.contains(matterPreviewBody)) return;
             // processFrontMatter can resolve before metadataCache catches up.
             // Reflect this confirmed write without changing the shared cache.
-            const matterNotes = getActiveBookMatterNoteSummaries(plugin).map(note =>
-                committedNote?.path === note.path ? { ...note, enabled: committedNote.enabled } : note
-            );
-            const resolvedCanonical = resolveBookPages(
-                currentBookMeta || undefined,
-                matterNotes
-            );
+            const matterNotes = currentNotes();
             const activeBook = getActiveBook(plugin.settings);
+            const resolvedCanonical = resolveBookPages(
+                currentBookMeta || undefined, matterNotes, activeBook?.omittedGeneratedPages
+            );
             const resolvedPages = applyBookPageOrder(resolvedCanonical, activeBook?.bookPageOrder);
 
+            nav.get('book-pages')?.setText(`${t('ui.publishPanel.pages')} · ${resolvedPages.length}`);
             // Visibility is governed solely by the resolver's output: it IS the
             // final list. Zero pages = nothing to show, regardless of what the
             // matter-note walk or BookMeta hero would surface in their own panels.
-            if (resolvedPages.length === 0) {
+            if (resolvedPages.length === 0 && !matterNotes.some(note => note.enabled === false)) {
                 const empty = matterPreviewBody.createDiv({ cls: 'ert-matter-preview-empty' });
                 empty.createDiv({ cls: 'ert-matter-preview-empty-title', text: t('ui.publishSection.bookPagesEmptyTitle') });
                 empty.createDiv({
                     cls: 'ert-matter-preview-empty-desc',
-                    text: t('ui.publishSection.bookPagesEmptyDesc')
+                    text: activeBook?.omittedGeneratedPages?.length ? t('ui.publishPanel.omitted') : t('ui.publishSection.bookPagesEmptyDesc')
                 });
                 const actions = empty.createDiv({ cls: 'ert-matter-preview-empty-actions' });
                 new ButtonComponent(actions)
                     .setButtonText(t('ui.publishSection.jumpToPublishingSetup'))
                     .onClick(() => {
-                        publishingStagesPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        revealSystemConfig();
+                        setupButton.buttonEl.focus();
                     });
                 new ButtonComponent(actions)
                     .setButtonText(t('ui.publishSection.jumpToBookDetails'))
                     .onClick(() => {
-                        bookMetaPreviewPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        activate('book-details');
                     });
                 return;
             }
@@ -2713,9 +2753,9 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
             let lastSide: 'frontmatter' | 'backmatter' | null = null;
 
             const renderRow = (page: ResolvedPage) => {
-                // Visual separator between frontmatter and backmatter.
-                if (lastSide && lastSide !== page.side) {
-                    list.createDiv({ cls: 'ert-matter-preview-divider', text: t('ui.publishSection.manuscriptDivider') });
+                if (lastSide !== page.side) {
+                    if (page.side === 'backmatter') list.createDiv({ cls: 'ert-matter-preview-divider', text: t('ui.publishSection.manuscriptDivider') });
+                    list.createDiv({ cls: 'ert-pub-side', text: page.side === 'frontmatter' ? t('ui.publishPanel.before') : t('ui.publishPanel.after') });
                 }
                 lastSide = page.side;
 
@@ -2723,6 +2763,16 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                 row.toggleClass('is-alt', rowIndex % 2 === 1);
                 rowIndex += 1;
                 row.draggable = true;
+                row.tabIndex = 0;
+                row.setAttr('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
+                pagesScope.registerDomEvent(row, 'keydown', async (event: KeyboardEvent) => {
+                    if (event.target !== row || !event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+                    event.preventDefault();
+                    const neighbor = resolvedPages[resolvedPages.indexOf(page) + (event.key === 'ArrowUp' ? -1 : 1)];
+                    if (!neighbor || neighbor.side !== page.side) return;
+                    await reorderTo(page.id, neighbor.id);
+                    matterPreviewBody.querySelector<HTMLElement>(`[data-page-id="${CSS.escape(page.id)}"]`)?.focus();
+                });
                 row.dataset.pageId = page.id;
 
                 // Drag handle (visual affordance — entire row is draggable).
@@ -2743,10 +2793,10 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                         attr: { type: 'checkbox' },
                     }), t('ui.publishSection.pageEnabledTooltip'));
                     toggle.checked = true;
-                    plugin.registerDomEvent(toggle, 'click', (e: MouseEvent) => {
+                    pagesScope.registerDomEvent(toggle, 'click', (e: MouseEvent) => {
                         e.stopPropagation();
                     });
-                    plugin.registerDomEvent(toggle, 'change', () => {
+                    pagesScope.registerDomEvent(toggle, 'change', () => {
                         void setNoteEnabled(notePath, false);
                     });
 
@@ -2757,7 +2807,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                         attr: { href: '#' }
                     }), page.path);
                     titleLink.createSpan({ cls: 'ert-matter-preview-label', text: page.title });
-                    titleLink.addEventListener('click', (evt: MouseEvent) => {
+                    pagesScope.registerDomEvent(titleLink, 'click', (evt: MouseEvent) => {
                         evt.preventDefault();
                         if (page.path) void plugin.app.workspace.openLinkText(page.path, '', false);
                     });
@@ -2803,20 +2853,39 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                     // BookMeta-generated row.
                     row.createSpan({ cls: 'ert-matter-preview-enable-spacer', attr: { 'aria-hidden': 'true' } });
                     const main = row.createDiv({ cls: 'ert-matter-preview-main' });
-                    main.createSpan({ cls: 'ert-matter-preview-link' })
-                        .createSpan({ cls: 'ert-matter-preview-label', text: page.title });
+                    const source = main.createSpan({ cls: 'ert-matter-preview-link' });
+                    const link = source.createEl('button', { cls: 'ert-matter-preview-label', text: page.title });
+                    link.onclick = () => {
+                        activate('book-details');
+                        if (page.role === 'copyright') expandedBookMetaSections.add('identity');
+                        else expandedBookMetaSections.add(page.side);
+                        renderBookMetaPreview();
+                        const target = page.role === 'copyright' ? previewBody.querySelector('.ert-bookmeta-detail-value')
+                            : previewBody.querySelector(`[data-role="${page.role}"] .ert-bookmeta-matter-value`);
+                        if (target?.instanceOf(HTMLElement)) target.focus();
+                        else bookMetaPreviewPanel.scrollIntoView({ block: 'nearest' });
+                    };
                     const badges = main.createDiv({ cls: 'ert-matter-preview-badges' });
-                    badges.createSpan({ cls: 'ert-matter-preview-badge ert-matter-preview-badge--source', text: 'BOOKMETA' });
                     badges.createSpan({ cls: 'ert-matter-preview-badge ert-matter-preview-badge--state', text: t('ui.publishSection.badgeGenerated') });
-                    if (page.role) {
-                        badges.createSpan({
-                            cls: 'ert-matter-preview-badge ert-matter-preview-badge--role',
-                            text: formatRoleLabel(page.role)
-                        });
+                }
+
+                const controls = row.querySelector<HTMLElement>('.ert-matter-preview-badges');
+                if (controls) {
+                    for (const offset of [-1, 1]) {
+                        const neighbor = resolvedPages[resolvedPages.indexOf(page) + offset];
+                        const move = controls.createEl('button', { cls: 'ert-pub-move' });
+                        setIcon(move, offset < 0 ? 'arrow-up' : 'arrow-down');
+                        setAccessibleLabel(move, offset < 0 ? t('ui.publishPanel.moveUp', { page: page.title }) : t('ui.publishPanel.moveDown', { page: page.title }));
+                        move.disabled = !neighbor || neighbor.side !== page.side;
+                        move.onclick = () => {
+                            void reorderTo(page.id, neighbor.id).then(() => {
+                                matterPreviewBody.querySelector<HTMLElement>(`[data-page-id="${CSS.escape(page.id)}"]`)?.focus();
+                            });
+                        };
                     }
                 }
 
-                plugin.registerDomEvent(row, 'dragstart', (e: DragEvent) => {
+                pagesScope.registerDomEvent(row, 'dragstart', (e: DragEvent) => {
                     dragState.fromId = page.id;
                     dragState.sourceRow = row;
                     row.addClass('is-dragging');
@@ -2825,7 +2894,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                         e.dataTransfer.setData('text/plain', page.id);
                     }
                 });
-                plugin.registerDomEvent(row, 'dragend', () => {
+                pagesScope.registerDomEvent(row, 'dragend', () => {
                     clearDragState();
                 });
                 // Cross-side drops are rejected (frontmatter ↔ backmatter never
@@ -2837,13 +2906,13 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                     const fromPage = resolvedPages.find(p => p.id === dragState.fromId);
                     return !!fromPage && fromPage.side !== page.side;
                 };
-                plugin.registerDomEvent(row, 'dragenter', (e: DragEvent) => {
+                pagesScope.registerDomEvent(row, 'dragenter', (e: DragEvent) => {
                     if (!dragState.fromId || dragState.fromId === page.id) return;
                     if (isCrossSideDrag()) return;
                     e.preventDefault();
                     row.addClass('is-dragover');
                 });
-                plugin.registerDomEvent(row, 'dragover', (e: DragEvent) => {
+                pagesScope.registerDomEvent(row, 'dragover', (e: DragEvent) => {
                     if (!dragState.fromId || dragState.fromId === page.id) return;
                     if (isCrossSideDrag()) {
                         if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
@@ -2853,10 +2922,10 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
                     row.addClass('is-dragover');
                 });
-                plugin.registerDomEvent(row, 'dragleave', () => {
+                pagesScope.registerDomEvent(row, 'dragleave', () => {
                     row.removeClass('is-dragover');
                 });
-                plugin.registerDomEvent(row, 'drop', (e: DragEvent) => {
+                pagesScope.registerDomEvent(row, 'drop', (e: DragEvent) => {
                     e.preventDefault();
                     const fromId = dragState.fromId || e.dataTransfer?.getData('text/plain') || '';
                     clearDragState();
@@ -2866,6 +2935,9 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
             };
 
             for (const page of resolvedPages) renderRow(page);
+            if (resolvedPages.length && !resolvedPages.some(item => item.side === 'backmatter')) {
+                list.createDiv({ cls: 'ert-matter-preview-divider', text: t('ui.publishSection.manuscriptDivider') });
+            }
 
             // Disabled notes don't reach `resolvedPages` (the resolver drops
             // them), so render them in a muted group below the live list.
@@ -2890,7 +2962,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                     }), t('ui.publishSection.pageDisabledTooltip'));
                     dToggle.checked = false;
                     const dNotePath = note.path;
-                    plugin.registerDomEvent(dToggle, 'change', () => {
+                    pagesScope.registerDomEvent(dToggle, 'change', () => {
                         void setNoteEnabled(dNotePath, true);
                     });
                     const dMain = drow.createDiv({ cls: 'ert-matter-preview-main' });
@@ -2899,7 +2971,7 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
                         attr: { href: '#' },
                     }), note.path);
                     dLink.createSpan({ cls: 'ert-matter-preview-label', text: note.title || note.path });
-                    plugin.registerDomEvent(dLink, 'click', (evt: MouseEvent) => {
+                    pagesScope.registerDomEvent(dLink, 'click', (evt: MouseEvent) => {
                         evt.preventDefault();
                         void plugin.app.workspace.openLinkText(note.path, '', false);
                     });
@@ -2929,28 +3001,6 @@ export function renderPublishSection({ app, plugin, containerEl }: PublishSectio
     void renderMatterPreview();
 
     renderPublishingStatusCard();
-
-    // ── System Configuration visibility: show when pandoc path is invalid ──
-    if (!isPandocAvailable(plugin.settings.pandocPath)) {
-        systemConfigPanel.removeClass('is-hidden');
-    }
-
-    // ── "Advanced configuration" disclosure toggle ─────────────────────────
-    const advancedToggle = section.createDiv({ cls: 'ert-advanced-config-toggle' });
-    advancedToggle.addClass('ert-publish-order--advanced-toggle');
-    const advancedLink = advancedToggle.createEl('a', {
-        cls: 'ert-advanced-config-link',
-        text: t('ui.publishSection.advancedConfigurationLink'),
-        attr: { href: '#' }
-    });
-    const advancedIcon = advancedToggle.createSpan({ cls: 'ert-advanced-config-icon' });
-    setIcon(advancedIcon, 'chevron-right');
-    advancedToggle.prepend(advancedIcon);
-    // CSS hides this link while the panel is open (rt-ui.css, export-check sibling rule).
-    advancedLink.addEventListener('click', (evt: MouseEvent) => {
-        evt.preventDefault();
-        revealSystemConfig();
-    });
 
     // ── System Configuration: Repair tools (only when mismatches exist) ────
     const repairPlan = buildMatterRepairPlan(plugin);

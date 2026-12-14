@@ -1,22 +1,18 @@
-<p align="center"><img src="images/settings-social.png" alt="Settings → Social tab: the Reports list with the Default report and a Kickstarter campaign, and Progress tracking" width="600"></p>
+<p align="center"><img src="images/settings-social.png" alt="The Kickstarter campaign selected in Social with a live preview and Open publisher button" width="600"></p>
 <p align="center"><sub>Settings → Social</sub></p>
 
 The Author Progress Report (APR) creates a spoiler-safe progress graphic for newsletters, social posts, Patreon, and Kickstarter updates.
 
-<p align="center"><img src="images/panel-apr.png" alt="The Default report open: preview, share file, Publish, Style and export settings" width="500"></p>
-<p align="center"><sub>An open report — preview, share file, Publish, style and settings</sub></p>
+<p align="center"><img src="images/panel-apr.png" alt="The publisher compares a live preview and the last published file" width="500"></p>
+<p align="center"><sub>Author progress report publisher</sub></p>
 
 ## Reports
 
 Settings → Social lists your reports. Every vault has the **Default** report, and you can add a **campaign** for any audience that needs its own look, book or schedule. They work the same way and have the same settings.
 
-Open a report with the arrow at the right of its row. One report is open at a time, and it shows:
+Choose **Default** or a campaign tab to see its live preview. Use **Delivery & schedule** to choose the book, file format, export quality, posting mode and Community sharing. Use **Style** for colors and text, and **Teaser reveal** to control how much of the timeline readers see.
 
-- **Preview**: the report exactly as it will be published.
-- **Share file**: the image the report last published, ready to drag into a post.
-- **Publish**: writes the image file now.
-- **Style**: the saved style the report is drawn with, and the designer that edits it.
-- **Book**, **File format**, **Export quality**, **Posting mode**, **Send to Community** and **Teaser reveal**.
+Choose **Open publisher…** to compare the live preview with the last published file. Only the saved file can be dragged into a post. **Social settings…** takes you back to that report.
 
 ## Progress Tracking
 
@@ -78,7 +74,7 @@ Each report is published at one of three pixel sizes, chosen with its **Export q
 
 ## Styles
 
-Every report is drawn with a saved **style**: its colors, fonts, background and borders. A new vault has one style, **Default**. Choose a report's style from the **Style** list, and open the designer with the arrow beside it.
+Every report is drawn with a saved **style**: its colors, fonts, background and borders. A new vault has one style, **Default**. Choose a report's style from the **Style** list, then edit it under **Style**.
 
 - Changes in the designer are saved to the style as you make them, and show in every report that uses that style. The Style row names the other reports that share it.
 - **Save as new** copies the style under a new name and switches the open report to the copy. Use it to change one report without changing the others.
@@ -95,7 +91,7 @@ You can [type a color name or hex code](Settings-Core#color-names-and-hex-codes)
 
 Each report publishes a **PNG or SVG** file, chosen with **File format**. The file's name and folder follow the report's settings and its book, under `Radial Timeline/Social/`.
 
-- **Publish** in the open report writes the file. The **Author progress report** command opens a dialog that does the same for any report.
+- **Publish** writes the file. The **Author progress report** command opens the publisher. **APR REFRESH** on the timeline selects the most overdue report.
 - The **share file** card shows the published image. Drag it into a post or onto your desktop, choose **Copy image** to paste a PNG, or choose **Show in file manager** to find the file.
 - **Posting mode**: Manual, Daily, Weekly, or Monthly. A Daily, Weekly or Monthly report republishes itself when it is due.
 - **Reminder** (Manual only): days before the report shows a refresh reminder in the Radial Timeline View.
@@ -113,7 +109,7 @@ Each campaign has its own style, book, file format, export quality, posting mode
 
 ### Send A Report To Community
 
-Community sharing is available when this vault is connected and **Level 2 — Profile, books + APR** or **Level 3 — Profile, books + writing activity** is selected in Community settings.
+Community sharing is available when this vault is connected and sharing is active at Level 2 or higher in Community settings.
 
 For each report:
 
@@ -122,7 +118,7 @@ For each report:
 3. Click **Send now** to upload the current APR directly privately to My Books, or use the report's Daily, Weekly, or Monthly posting mode.
 4. Review the exact image on **My Books**, then activate it when you are ready. Its book must be public first.
 
-**Publish** writes the report's PNG or SVG file and, with Send to Community on, uploads it too. **Send now** renders and uploads without writing the local file. A scheduled report does both when it becomes due.
+**Publish & send to Community** saves the image and sends it to My Books. If sharing is paused or unavailable, **Publish** saves the file locally. If an upload fails, **Retry send** retries the upload without rewriting the file. **Send now** renders and uploads without writing the local file. A scheduled report does both when it becomes due.
 
 Community uploads always land privately first. Level 2 permits the visual APR but does not share writing-day, streak, minutes, inactivity, or session statistics. Level 3 is the separate opt-in for broader writing activity.
 

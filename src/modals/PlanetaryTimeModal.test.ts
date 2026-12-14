@@ -55,6 +55,27 @@ function converter() {
     };
 }
 
+it('refreshes on calendar saves without focus changes and stops listening on close', () => {
+    const listeners = new Set<() => void>();
+    const plugin = {
+        settings: {},
+        settingsTab: {
+            onCalendarChange(fn: () => void) {
+                listeners.add(fn);
+                return () => listeners.delete(fn);
+            },
+        },
+    } as unknown as RadialTimelinePlugin;
+    const modal = new PlanetaryTimeModal({} as App, plugin);
+    const render = vi.spyOn(modal as unknown as { renderConverter(): void }, 'renderConverter').mockImplementation(() => {});
+    modal.onOpen();
+    expect(render).toHaveBeenCalledOnce();
+    listeners.forEach(fn => fn());
+    expect(render).toHaveBeenCalledTimes(2);
+    modal.onClose();
+    expect(listeners.size).toBe(0);
+});
+
 describe('planetary converter consecutive time edits', () => {
     it('preserves the selected hour when minutes change, including hours above 23', () => {
         const { modal, hour, minute } = converter();

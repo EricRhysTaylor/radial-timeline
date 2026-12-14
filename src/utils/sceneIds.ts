@@ -48,17 +48,21 @@ export function generateSceneId(hexLength: number = DEFAULT_HEX_LENGTH): string 
  */
 const SCENE_ID_LOOKUP_KEYS = [SCENE_ID_KEY, 'sceneid', 'scene id', 'scene_id', 'scene-id'];
 
-export function readSceneId(frontmatter: Record<string, unknown> | null | undefined): string | undefined {
+/** The property, as the note spells it, that `readSceneId` reads the ID from. */
+export function sceneIdKey(frontmatter: Record<string, unknown> | null | undefined): string | undefined {
     if (!frontmatter || typeof frontmatter !== 'object') return undefined;
     for (const candidate of SCENE_ID_LOOKUP_KEYS) {
         const key = findFrontmatterKey(frontmatter, candidate);
         if (!key) continue;
         const value = frontmatter[key];
-        if (typeof value !== 'string') continue;
-        const trimmed = value.trim();
-        if (trimmed.length > 0) return trimmed;
+        if (typeof value === 'string' && value.trim().length > 0) return key;
     }
     return undefined;
+}
+
+export function readSceneId(frontmatter: Record<string, unknown> | null | undefined): string | undefined {
+    const key = sceneIdKey(frontmatter);
+    return key ? (frontmatter![key] as string).trim() : undefined; // SAFE: sceneIdKey only returns a key of a non-blank string value
 }
 
 export const readReferenceId = readSceneId;

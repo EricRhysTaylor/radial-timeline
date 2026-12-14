@@ -8589,7 +8589,6 @@ export const zh: DeepPartial<TranslationKeys> = {
         noBook: "此场景不在你为 Radial Timeline 图书指定的文件夹中。",
         ambiguousBook: '此場景屬於多個配置的書。檢查書的文件夹。',
         noId: '在添加標記之前，此場景需要有獨特ID屬性。',
-        duplicateId: '另一個筆記在這本書中具有ID {{id}}。請為每個筆記分配獨特的ID',
         invalidFile: '標記無法讀取{{file}}。文件保持原樣',
         filesSkipped: '無法讀取的標記文件 · {{count}}',
         saveFailed: "无法保存标记。请打开“标记”重试，或编辑、复制或舍弃笔记。",

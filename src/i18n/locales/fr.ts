@@ -8593,7 +8593,6 @@ export const fr: DeepPartial<TranslationKeys> = {
         noBook: "Cette scène se trouve en dehors des dossiers attribués à vos livres dans Radial Timeline.",
         ambiguousBook: 'Cette scène appartient à plus d\'un livre configuré. Vérifiez les dossiers des livres.',
         noId: 'Cette scène a besoin d\'une propriété d\'ID unique avant d\'être able d\'ajouter un marqueur.',
-        duplicateId: 'Un autre note dans ce livre a l\'ID {{id}}. Donnez à chaque note son propre ID.',
         invalidFile: 'Les marqueurs ne peuvent pas lire {{file}}. Le fichier a été conservé tel quel.',
         filesSkipped: 'Fichiers de marqueurs non lisible · {{count}}',
         saveFailed: "Impossible d’enregistrer le marqueur. Ouvrez Marqueurs pour réessayer ou pour modifier, copier ou écarter votre note.",

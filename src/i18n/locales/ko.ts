@@ -8587,7 +8587,6 @@ export const ko: DeepPartial<TranslationKeys> = {
         noBook: "이 장면은 Radial Timeline에서 책에 지정한 폴더 밖에 있습니다.",
         ambiguousBook: '이 장은 여러 개의 구성된 책에 속합니다. 책 폴더를 확인하세요.',
         noId: '이 장을 마커로 추가하기 전에 고유 ID 속성을 설정해야 합니다.',
-        duplicateId: '이 책에 다른 노트가 ID {{id}}를 사용하고 있습니다. 각 노트에 고유한 ID를 부여하세요.',
         invalidFile: '마커가 {{file}}를 읽지 못했습니다. 파일은 그대로 유지되었습니다.',
         filesSkipped: '읽기 불가능한 마커 파일 · {{count}}',
         saveFailed: '마커를 저장할 수 없습니다. 마커를 열어 다시 시도하거나, 편집하거나, 복사하거나, 노트를 버리세요.',

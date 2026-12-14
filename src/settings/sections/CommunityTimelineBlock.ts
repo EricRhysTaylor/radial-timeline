@@ -238,7 +238,7 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks, rel
             attr: { type: 'button' },
             text: t('ui.communityShareSection.editPluginTitle', { title }),
         });
-        edit.addEventListener('click', () => {
+        edit.onclick = () => {
             new NamePromptModal(plugin.app, {
                 title: t('ui.communityShareSection.pluginTitle'),
                 subtitle: t('ui.communityShareSection.pluginTitleHelp', { book: bookTitle }),
@@ -257,7 +257,7 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks, rel
                     return true;
                 },
             }).open();
-        });
+        };
     }
 
     // The section renders this block only while connected at a level that

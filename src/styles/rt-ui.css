@@ -1035,10 +1035,6 @@
   margin: var(--ert-gap-sm) 0 var(--ert-gap-lg);
 }
 
-.ert-ui.ert-scope--settings .ert-controlGroup--corpus {
-  --ert-controlGroup-columns: minmax(140px, max-content) 56px minmax(var(--ert-input-width-sm), max-content) minmax(28px, 1fr);
-}
-
 .ert-ui.ert-scope--settings .ert-controlGroup--class-scope {
   --ert-controlGroup-columns: minmax(70px, max-content) minmax(140px, 1.2fr) repeat(3, minmax(var(--ert-input-width-sm), max-content)) minmax(90px, max-content);
 }

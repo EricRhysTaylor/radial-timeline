@@ -13,6 +13,7 @@ import type {
 } from '../types/settings';
 
 export type InquiryCanonicalLoadout = 'core' | 'full-signature';
+export type InquiryPromptLoadoutId = 'starter' | InquiryCanonicalLoadout;
 export type InquiryPromptSlotState = 'empty' | 'canonical-loaded' | 'customized';
 
 const ZONE_DESCRIPTIONS: Record<InquiryZone, string> = {
@@ -230,8 +231,31 @@ export const getPromptSlotQuestion = (slot: InquiryPromptSlot): string => {
 
 export const replaceCanonicalPromptSlots = (
     _raw: InquiryPromptConfig | undefined,
-    loadout: InquiryCanonicalLoadout
-): InquiryPromptConfig => buildInquiryPromptConfigFromLoadout(loadout);
+    loadout: InquiryPromptLoadoutId
+): InquiryPromptConfig => (loadout === 'starter'
+    ? buildDefaultInquiryPromptConfig()
+    : buildInquiryPromptConfigFromLoadout(loadout));
+
+export const detectInquiryPromptLoadout = (
+    raw?: InquiryPromptConfig
+): InquiryPromptLoadoutId | null => {
+    if (!raw) return null;
+    const zones: InquiryZone[] = ['setup', 'pressure', 'payoff'];
+    const matches = (target: InquiryPromptConfig): boolean =>
+        zones.every(zone => {
+            const actual = raw[zone] ?? [];
+            const expected = target[zone];
+            if (actual.length !== expected.length) return false;
+            return actual.every((slot, idx) =>
+                getInquiryPromptSlotState(slot) === 'canonical-loaded'
+                && getCanonicalQuestionForSlot(slot)?.id === expected[idx]?.id
+            );
+        });
+    if (matches(buildDefaultInquiryPromptConfig())) return 'starter';
+    if (matches(buildInquiryPromptConfigFromLoadout('core'))) return 'core';
+    if (matches(buildInquiryPromptConfigFromLoadout('full-signature'))) return 'full-signature';
+    return null;
+};
 
 export const normalizeInquiryPromptConfig = (raw?: InquiryPromptConfig): InquiryPromptConfig => {
     const defaults = buildDefaultInquiryPromptConfig();

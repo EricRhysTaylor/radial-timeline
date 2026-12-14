@@ -426,6 +426,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
                 el.classList.add('ert-settings-hidden');
             }
         });
+        if (this._aiSectionLifecycle) {
+            this.inquiryPanel?.refresh();
+        }
     }
 
     private updateRenderedTabState(): void {
@@ -1044,7 +1047,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             cls: 'ert-settings-tab-content ert-settings-community-content ert-ui ert-scope--settings',
             attr: { [ERT_DATA.SECTION]: 'community' }
         });
-        const inquiryContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-inquiry-content ert-settings-panel ert-scope--settings' });
+        const inquiryContent = containerEl.createDiv({
+            cls: 'ert-settings-tab-content ert-settings-inquiry-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact'
+        });
         const publishingContent = containerEl.createDiv({
             cls: 'ert-settings-tab-content ert-settings-publishing-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact'
         });

@@ -872,6 +872,12 @@ export function renderAiSection(params: {
         .setDesc(t('settings.ai.provider.desc'));
     providerSetting.settingEl.setAttr('data-ert-role', 'ai-setting:provider');
 
+    // Its own line, not the row's native description: the strategy-row layout
+    // removes that description from the page, and with it this sentence.
+    const providerDisclosureEl = quickSetupSection.createDiv({
+        cls: 'ert-ai-provider-disclosure',
+        attr: { 'data-ert-role': 'ai-setting:provider-disclosure' }
+    });
     /**
      * Say where the author's manuscript actually goes, on the control that
      * decides it.
@@ -887,7 +893,7 @@ export function renderAiSection(params: {
      */
     const refreshProviderDisclosure = (provider: string): void => {
         const label = providerOptionBaseLabels[provider] ?? provider;
-        providerSetting.setDesc(
+        providerDisclosureEl.setText(
             provider === 'ollama'
                 ? t('settings.ai.provider.disclosureLocal')
                 : t('settings.ai.provider.disclosureCloud', { provider: label }) + (provider === 'google' ? t('ui.aiSection.disclosureGoogleNote') : t('ui.aiSection.disclosureEstimatesLocal'))

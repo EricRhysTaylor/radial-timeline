@@ -1653,9 +1653,10 @@ export function renderAiSection(params: {
         capacityGrid.toggleClass('ert-settings-hidden', !corpus || payloadVisibility.isOllama);
         costEstimateSection.toggleClass('ert-settings-hidden', !corpus);
         payloadMeta.setText(corpus
-            // Inquiry's own label: the counts are for what Inquiry measured,
-            // which may be the saga rather than the active book.
-            ? [corpus.scopeLabel, formatCorpusStructureSummary(corpus.corpus.sceneCount, corpus.corpus.outlineCount)].filter(Boolean).join(' · ')
+            // The counts are for what Inquiry measured, which may be the
+            // whole saga rather than the active book: name it that way.
+            ? [corpus.scope === 'saga' ? t('ui.aiSection.scopeSaga') : bookTitle,
+                formatCorpusStructureSummary(corpus.corpus.sceneCount, corpus.corpus.outlineCount)].filter(Boolean).join(' · ')
             : '');
     };
 

@@ -1572,12 +1572,6 @@
   color: var(--ert-accent);
 }
 
-/* Social variant */
-.ert-ui.ert-scope--modal .ert-pillBtn--social {
-  --ert-accent: var(--ert-social-accent-color-base);
-  --ert-accent-rgb: var(--ert-social-accent-rgb-base);
-}
-
 /* ── Core export toggles — native theme buttons with stronger active state ── */
 .ert-ui.ert-scope--modal [data-ert-toggle].is-active {
   color: var(--interactive-accent);

@@ -1,44 +1,195 @@
 /* -------------------------------------------------------------------------- */
-/* Author Progress Report: the open report (preview, share file, style) and   */
-/* the publish dialog's report list                                           */
+/* Author Progress Report: Social Instrument Panel workbench, style rows,     */
+/* and the publish dialog's file handoff card                                 */
 /* -------------------------------------------------------------------------- */
 
-/* Preview card — fixed preview on the left; status, the share file and
-   Publish on the right. Wraps to one column in a narrow settings pane. */
-.ert-ui.ert-scope--settings .ert-apr-previewCard {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--ert-gap-md);
+/* Social zones: hairline divider between Progress tracking and Reports,
+   matching Core's section rhythm. */
+.ert-ui.ert-scope--settings .ert-apr-zone + .ert-apr-zone {
+  padding-top: var(--ert-pad-lg);
+  border-top: 1px solid var(--background-modifier-border);
 }
 
-.ert-ui.ert-scope--settings .ert-apr-previewSide {
-  flex: 1 1 200px;
-  min-width: 0;
-  gap: var(--ert-gap-md);
+/* Framed Manuscript Flow meter — previews and live meters retain clean neutral
+   frames while configuration controls below render as flat hairline rows. */
+.ert-ui.ert-scope--settings .ert-apr-flowCard {
+  padding: var(--ert-pad-md);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-panel-radius);
+  background: var(--background-secondary);
+  gap: var(--ert-gap-xs);
+  overflow: visible;
 }
 
-.ert-ui.ert-scope--settings .ert-apr-previewStatus {
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
-}
-
-.ert-ui.ert-scope--settings .ert-apr-previewStatus.is-alert {
-  color: var(--text-warning);
-}
-
-.ert-ui.ert-scope--settings .ert-apr-previewControls {
+.ert-ui.ert-scope--settings .ert-apr-flowCard__top {
+  justify-content: space-between;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--settings .ert-apr-publish-btn {
-  min-height: 32px;
-  font-weight: 600;
+.ert-ui.ert-scope--settings .ert-apr-flowCard__left {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm);
 }
 
-/* Share file — the published image, draggable into a post composer. Shared by
-   the Social settings tab and the publish modal. */
+.ert-ui.ert-scope--settings .ert-apr-flowCard__book {
+  font-size: var(--font-ui-small);
+  font-weight: 500;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-apr-flowCard__count {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Horizontal underline report tabs (reusing Core's .ert-mini-tabs) */
+.ert-ui.ert-scope--settings .ert-apr-reportTabs {
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--background-modifier-border);
+  margin-bottom: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-apr-tabIcon--due {
+  color: var(--text-warning);
+}
+
+.ert-ui.ert-scope--settings .ert-apr-tabIcon--paused {
+  color: var(--text-faint);
+}
+
+.ert-ui.ert-scope--settings .ert-apr-tabIcon--ok {
+  color: var(--text-success);
+}
+
+/* Inline "+ Add campaign" preset strip */
+.ert-ui.ert-scope--settings .ert-apr-presetBar {
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm);
+  padding: var(--ert-pad-sm) var(--ert-pad-md);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-control-radius);
+  background: var(--background-secondary);
+}
+
+.ert-ui.ert-scope--settings .ert-apr-presetBar__label {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-apr-presetBar__buttons {
+  flex-wrap: wrap;
+  gap: var(--ert-gap-xs);
+}
+
+/* Compact sticky report hero — keeps the real live wheel preview and sub-tab
+   switcher pinned at the top of the settings scroll pane while editing Style
+   or Teaser reveal at desktop widths. */
+.ert-ui.ert-scope--settings .ert-apr-reportHero {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  gap: var(--ert-gap-md);
+  align-items: stretch;
+  padding: var(--ert-pad-sm) 0 var(--ert-pad-md);
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+}
+
+@media (max-width: 640px), (max-height: 560px) {
+  .ert-ui.ert-scope--settings .ert-apr-reportHero {
+    position: static;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ert-ui.ert-scope--settings .ert-apr-reportHero__preview.ert-apr-preview-frame.ert-apr-preview--actual {
+  width: 184px;
+  height: 184px;
+  padding: var(--ert-gap-xs);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-panel-radius);
+  background: var(--background-secondary);
+}
+
+.ert-ui.ert-scope--settings .ert-apr-reportHero__preview.ert-apr-preview-frame.ert-apr-preview--actual svg {
+  width: 168px;
+  height: 168px;
+}
+
+.ert-ui.ert-scope--settings .ert-apr-reportHero__meta {
+  min-width: 0;
+  justify-content: space-between;
+  gap: var(--ert-gap-sm);
+}
+
+.ert-ui.ert-scope--settings .ert-apr-reportHero__top {
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm);
+}
+
+.ert-ui.ert-scope--settings .ert-apr-reportHero__titleGroup {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-xs);
+}
+
+.ert-ui.ert-scope--settings .ert-apr-reportHero__title {
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-apr-reportHero__pill {
+  font-size: var(--font-ui-smaller);
+  padding: 2px 8px;
+  border-radius: var(--ert-control-radius);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-apr-reportHero__pill.is-due {
+  color: var(--text-warning);
+  border-color: color-mix(in srgb, var(--text-warning) 40%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--text-warning) 12%, var(--background-secondary));
+}
+
+.ert-ui.ert-scope--settings .ert-apr-reportHero__pill.is-paused {
+  color: var(--text-faint);
+}
+
+.ert-ui.ert-scope--settings .ert-apr-reportHero__actions {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-xs);
+}
+
+.ert-ui.ert-scope--settings .ert-apr-reportHero__summary {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-apr-reportHero__switcherRow {
+  margin-top: auto;
+  padding-top: var(--ert-gap-xs);
+}
+
+/* Avoid a double hairline under the sticky hero's bottom border. */
+.ert-ui.ert-scope--settings .ert-apr-subtabPanel > .setting-item:first-child {
+  border-top: 0;
+}
+
+/* Share file — the published image, draggable into a post composer. */
 .ert-ui .ert-apr-share {
   display: flex;
   align-items: center;
@@ -103,7 +254,7 @@
   gap: var(--ert-gap-xs);
 }
 
-/* Style row — the saved style this report uses, with the designer under it. */
+/* Style sub-tab — flat hairline rows matching Core Instrument Panel. */
 .ert-ui.ert-scope--settings .ert-apr-styleRow .setting-item-control {
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -112,16 +263,22 @@
 
 .ert-ui.ert-scope--settings .ert-apr-designer__palette {
   justify-content: flex-end;
+  padding: var(--size-4-2) 0;
 }
 
-/* Designer rows sit inside the open report, which is narrower than a settings
-   panel: the label keeps a readable width and the controls take the rest,
-   wrapping under each other when they do not fit on one line. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-apr-designer .ert-elementBlock.setting-item {
+  padding: var(--size-4-3) 0;
+  border-radius: 0;
+  border-width: 1px 0 0;
+  border-style: solid;
+  border-color: var(--background-modifier-border);
+  background: transparent;
+}
+
 .ert-ui.ert-scope--settings .ert-apr-designer .ert-elementBlock.ert-settingRow.setting-item[data-ert-typo] {
   grid-template-columns: minmax(110px, 1fr) minmax(0, 2.6fr);
 }
 
-/* Hold the controls to their column so the rows inside can wrap. */
 .ert-ui.ert-scope--settings .ert-apr-designer .ert-elementBlock.ert-settingRow.setting-item[data-ert-typo] > .setting-item-control {
   width: 100%;
   min-width: 0;
@@ -141,27 +298,11 @@
   width: auto;
 }
 
-/* Background is transparent or a color: while Transparent is chosen, the
-   color reads as not in use but stays clickable, since picking it switches. */
 .ert-ui.ert-scope--settings .ert-apr-designer .ert-settingRow.is-transparent :is(.ert-swatch, .ert-input--hex, .ert-bg-source-label) {
   opacity: 0.45;
 }
 
-/* The share file beside the preview has little room: the buttons drop under
-   the text instead of squeezing it. */
-.ert-ui.ert-scope--settings .ert-apr-share {
-  flex-wrap: wrap;
-}
-
-.ert-ui.ert-scope--settings .ert-apr-share__body {
-  flex: 1 1 140px;
-}
-
-.ert-ui.ert-scope--settings .ert-apr-share__actions {
-  margin-left: auto;
-}
-
-/* Publish dialog — the file leads; each report line below is a choice. */
+/* Publish dialog — file handoff and report choice rows. */
 .ert-ui.ert-scope--modal .ert-apr-shareSlot--lead .ert-apr-share__thumb {
   width: 96px;
   height: 96px;
@@ -177,5 +318,5 @@
 }
 
 .ert-ui.ert-scope--modal .ert-apr-status-row--choice.is-selected {
-  background: color-mix(in srgb, var(--ert-accent) 14%, transparent);
+  background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
 }

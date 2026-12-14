@@ -1948,11 +1948,15 @@
   --ert-panel-shadow-elev: var(--ert-social-glow);
 }
 
+.ert-ui.ert-scope--settings.ert-skin--social .ert-card--hero,
 .ert-ui.ert-scope--settings.ert-skin--social .ert-section--hero,
+.ert-ui.ert-scope--settings .ert-skin--social .ert-card--hero,
 .ert-ui.ert-scope--settings .ert-skin--social .ert-section--hero,
 .ert-ui.ert-scope--settings.ert-skin--social .ert-card--apr,
 .ert-ui.ert-scope--settings .ert-skin--social .ert-card--apr,
+.ert-ui.ert-skin--apr .ert-card--hero,
 .ert-ui.ert-skin--apr .ert-section--hero,
+.ert-ui .ert-skin--apr .ert-card--hero,
 .ert-ui .ert-skin--apr .ert-section--hero,
 .ert-ui.ert-skin--apr .ert-card--apr,
 .ert-ui .ert-skin--apr .ert-card--apr {
@@ -2126,102 +2130,15 @@
   color: var(--text-error);
 }
 
-/* Settings tab cards (Core, Social, Community, Inquiry, Publishing, AI,
-   Advanced) follow the Instrument Panel dialogs: one flat frame, a quiet
-   context line where the pill was, a solid title, and a plain list under a
-   divider. No tint, gradient or glow. Colour stays only where it says
-   something: Pro, Social and a needed refresh tint the context line. */
-.ert-ui.ert-scope--settings .ert-card--hero {
-  background: var(--background-primary);
-  background-image: none;
-  border: 1px solid var(--background-modifier-border);
-  box-shadow: none;
-}
-
-.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill {
-  gap: var(--ert-gap-xs);
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--text-muted);
-  font: 500 var(--font-ui-smaller)/1.35 var(--font-monospace);
-  letter-spacing: 0.05em;
-}
-
-.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill__text {
-  letter-spacing: inherit;
-}
-
-.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill__icon {
-  width: 14px;
-  height: 14px;
-}
-
-.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill--pro {
-  color: var(--ert-pro-accent-color);
-}
-
-.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill--apr {
-  color: var(--ert-social-accent-color-base);
-}
-
-/* On a white card the bright accents are too faint for small text: darken them. */
-.theme-light .ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill--pro:not(.ert-badgePill--alert) {
-  color: color-mix(in srgb, var(--ert-pro-accent-color) 70%, var(--text-normal));
-}
-
-.theme-light .ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill--apr:not(.ert-badgePill--alert) {
-  color: color-mix(in srgb, var(--ert-social-accent-color-base) 45%, var(--text-normal));
-}
-
-.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill--alert {
-  color: var(--text-error);
-}
-
-/* The YouTube play button keeps its own red (settings.css). */
-.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill__wikiLink:not(.ert-video-link) {
-  color: var(--text-muted);
-  border-color: transparent;
-}
-
-.ert-ui.ert-scope--settings .ert-card--hero .ert-badgePill__wikiLink:not(.ert-video-link):hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-  border-color: transparent;
-}
-
-.ert-ui.ert-scope--settings .ert-card--hero .ert-hero-title {
-  font-weight: 650;
-  letter-spacing: -0.015em;
-  line-height: 1.25;
-}
-
 .ert-ui.ert-scope--settings .ert-hero-features {
-  margin: 0;
-  padding: var(--ert-pad-sm) 0 0;
-  border-top: 1px solid var(--background-modifier-border);
-  border-radius: 0;
-  background: none;
+  margin: 0 0 0 0;
+  padding: calc(var(--ert-gap-sm) + var(--ert-gap-xs) / 2) var(--ert-pad-sm);
+  background: rgba(var(--ert-accent-rgb), 0.06);
+  border-radius: var(--ert-control-radius);
 }
 
 .ert-ui.ert-scope--settings .ert-hero-features .ert-kicker {
-  margin: 0 0 var(--ert-gap-xs);
-  font-size: var(--font-ui-small);
-  font-weight: 600;
-  color: var(--text-normal);
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-hero-features .ert-feature-icon {
-  color: var(--text-muted);
-}
-
-/* A row that jumps to its section keeps the accent, so it reads as a link. */
-.ert-ui.ert-scope--settings .ert-hero-features .ert-feature-item--link .ert-feature-icon {
-  color: var(--ert-accent);
+  margin-bottom: var(--ert-gap-sm);
 }
 
 .ert-ui.ert-scope--settings .ert-hero-features .ert-feature-icon svg {
@@ -5265,6 +5182,139 @@
 
 .ert-ui.ert-modal-shell .ert-modal-container > :last-child:not(.ert-modal-actions, .ert-timeline-audit-footer, .ert-gossamer-footer, .ert-scene-when__footer, .ert-modal-footer, .ert-marker-note-form, .ert-manuscript-workspace) {
   margin-bottom: var(--ert-pad-lg);
+}
+
+/* ── Settings Instrument Panel ─────────────────────────────────────────
+   A settings tab drawn like a dialog (Core first): the dialogs' own title
+   bar (renderInstrumentHeader), then sections as zones divided by
+   hairlines, and setting rows as plain rows, the way Obsidian draws them
+   inside a dialog. No card per setting, no tint. */
+.ert-ui .ert-settings-panel .ert-modal-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-xs) var(--ert-gap-md);
+  min-height: 48px;
+  padding: 0 0 var(--ert-gap-sm);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui .ert-settings-panel .ert-modal-header__bar {
+  flex-wrap: nowrap;
+}
+
+.ert-ui .ert-settings-panel .ert-modal-title {
+  font-size: 1.2rem;
+}
+
+.ert-ui .ert-settings-panel .ert-modal-header__right {
+  min-width: 0;
+}
+
+.ert-ui .ert-settings-panel .ert-modal-context {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ert-ui .ert-settings-panel .setting-item:not(.setting-item-heading):where(:not(.setting-group *)) {
+  margin-bottom: 0;
+  padding: var(--size-4-3) 0;
+  border-top: 1px solid var(--background-modifier-border);
+  border-radius: 0;
+  background-color: transparent;
+}
+
+.ert-ui .ert-settings-panel .setting-item-heading {
+  margin-top: var(--ert-pad-md);
+  padding: 0;
+  background-color: transparent;
+}
+
+.ert-ui .ert-settings-panel .setting-item-heading:first-child {
+  margin-top: 0;
+}
+
+/* Zones: each section starts below a hairline, as a dialog's zones do. */
+.ert-ui .ert-settings-panel .ert-settings-searchable-content > * + :not(:empty) {
+  padding-top: var(--ert-pad-lg);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+/* Story beats: the system tabs are a strip with an underline under the
+   active one, and the system's settings sit unframed below it. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-beat-system-card,
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-beat-system-card.ert-beat-system-card--custom {
+  --ert-panel-bg: transparent;
+  --ert-panel-border: var(--background-modifier-border);
+  padding: var(--ert-pad-md) 0 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch),
+.ert-ui.ert-scope--settings .ert-settings-panel button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch):hover {
+  margin-left: 0;
+  border-color: transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch).is-active,
+.ert-ui.ert-scope--settings .ert-settings-panel button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch).ert-mini-tab--custom.is-active {
+  margin-left: 0;
+  border-color: transparent;
+  border-bottom: 2px solid var(--interactive-accent);
+  border-radius: 0;
+  background: transparent;
+}
+
+.ert-ui .ert-settings-panel .ert-settings-searchable-content > [data-ert-section="release-notes"] > .ert-settings-separator {
+  display: none;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-settings-release-notes > h2 {
+  padding-inline: 0;
+}
+
+/* Rows built on the shared row grid keep the grid but lose its inset. */
+.ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .setting-item.ert-settingRow {
+  padding: var(--size-4-3) 0;
+}
+
+/* Scene properties: plain rows; the check mark shows a group that is on. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-scene-properties-row,
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-scene-properties-row.is-active {
+  padding: var(--size-4-3) 0;
+  border-width: 1px 0 0;
+  border-style: solid;
+  border-color: var(--background-modifier-border);
+  border-radius: 0;
+  background: transparent;
+}
+
+/* Colours: plain cells in the grid, a hairline above each like a row. */
+.ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-color-grid-item {
+  padding: var(--size-4-3) 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* A book is a row like any other; its check mark says which one is active.
+   A missing folder (red) and a just-loaded book (green) keep their marks. */
+.ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-book-card.setting-item,
+.ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-book-card.setting-item.is-active:not(.ert-book-card--link-broken):not(.ert-book-card--autoloaded) {
+  padding-inline: 0;
+  border-width: 1px 0 0;
+  border-style: solid;
+  border-color: var(--background-modifier-border);
+  border-radius: 0;
+  background-color: transparent;
+}
+
+.ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-book-card.ert-book-card--clickable.setting-item:hover {
+  background-color: var(--background-modifier-hover);
 }
 
 .ert-ui.ert-modal-shell .ert-modal-footer__lead {

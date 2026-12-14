@@ -1007,7 +1007,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
         const coreContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-core-content ert-scope--settings' });
         const socialContent = containerEl.createDiv({
-            cls: 'ert-settings-tab-content ert-settings-social-content ert-ui ert-scope--settings ert-skin--social ert-density--compact',
+            cls: 'ert-settings-tab-content ert-settings-social-content ert-settings-panel ert-ui ert-scope--settings ert-skin--social ert-density--compact',
             attr: { [ERT_DATA.SECTION]: 'social' }
         });
         const communityContent = containerEl.createDiv({

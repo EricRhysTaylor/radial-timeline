@@ -769,14 +769,8 @@ export const ko: DeepPartial<TranslationKeys> = {
         authorProgress: {
             hero: {
                 badgeRefresh: '새로 고침 알림',
-                badgeDefault: '공유 · 소셜',
                 wikiAriaLabel: '문서에서 자세히 읽기',
                 title: '최신 작품을 소셜 미디어에서 홍보하세요.',
-                desc: '소셜 미디어와 크라우드펀딩을 위한 생동감 있고 스포일러 걱정 없는 진행 그래픽을 생성합니다. Kickstarter 업데이트, Patreon 게시물, 팬들과 집필 여정을 공유하기에 안성맞춤입니다.',
-                keyBenefitsHeading: '주요 이점',
-                featureSpoilerSafe: '스포일러 안전 — 장면 제목과 내용은 그래픽 생성 과정에 포함되지 않습니다.',
-                featureShareable: '공유 가능 — 고해상도 스냅샷으로 내보냅니다.',
-                featureStageWeighted: '단계별 진행 — 세 가지 방식으로 진행 상황을 추적합니다',
             },
             preview: {
                 teaserRing: '링',

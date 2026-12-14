@@ -755,14 +755,8 @@ export const fr: DeepPartial<TranslationKeys> = {
         "authorProgress": {
             "hero": {
                 "badgeRefresh": "Rappel pour actualiser",
-                "badgeDefault": "Partager · Réseaux sociaux",
                 "wikiAriaLabel": "En savoir plus dans la documentation",
                 "title": "Promouvez votre dernier travail sur les réseaux sociaux.",
-                "desc": "Générez des graphiques de progrès dynamiques et sans danger pour les médias sociaux et le financement participatif. Parfait pour les mises à jour de Kickstarter, les publications de Patreon ou Partager votre parcours d'écriture avec les fans.",
-                "keyBenefitsHeading": "Avantages clés",
-                "featureSpoilerSafe": "Sans spoilers — Les titres et le contenu des scènes ne font pas partie du processus de génération du graphique.",
-                "featureShareable": "Partageable — Exportez comme une capture haute résolution.",
-                "featureStageWeighted": "Progression par étape — Suivez l'avancement via trois modalités différentes"
             },
             "preview": {
                 "teaserRing": "Anneau",

@@ -735,15 +735,9 @@ export const en = {
         },
         authorProgress: {
             hero: {
-                badgeRefresh: 'Reminder to Refresh',
-                badgeDefault: 'Share \u00b7 Social',
+                badgeRefresh: 'Reminder to refresh',
                 wikiAriaLabel: 'Read more in the docs',
                 title: 'Promote your latest work across social media.',
-                desc: 'Generate vibrant, spoiler-safe progress graphics for social media and crowdfunding. Perfect for Kickstarter updates, Patreon posts, or sharing your writing journey with fans.',
-                keyBenefitsHeading: 'Key benefits',
-                featureSpoilerSafe: 'Spoiler-safe \u2014 Scene titles and content are not part of the graphic build process.',
-                featureShareable: 'Shareable \u2014 Export as a snapshot in high resolution.',
-                featureStageWeighted: 'Stage progress \u2014 Track advancement via three different modalities',
             },
             preview: {
                 teaserRing: 'Ring',
@@ -7613,6 +7607,7 @@ export const en = {
             inquiryFeaturePrompts: 'Prompt slots — Draft reusable inquiry questions',
             inquiryFeatureCorpus: 'Corpus tiers — Calibrate source quality thresholds from sketchy → substantive depth',
             coreHeaderTitle: 'Core',
+            socialHeaderTitle: 'Social',
             coreTitle: 'Build the core of your writing workflow.',
             quickLinksLabel: 'Quick links',
             sectionUnavailableDesc: 'This settings section could not be rendered. The rest of Settings is still available.',

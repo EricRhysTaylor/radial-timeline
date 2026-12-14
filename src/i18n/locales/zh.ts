@@ -771,14 +771,8 @@ export const zh: DeepPartial<TranslationKeys> = {
         authorProgress: {
             hero: {
                 badgeRefresh: '刷新提醒',
-                badgeDefault: '分享 · 社交',
                 wikiAriaLabel: '在文档中阅读更多',
                 title: '在社交媒体上推广您的最新作品。',
-                desc: '为社交媒体和众筹生成生动、无剧透的进度图。非常适合 Kickstarter 更新、Patreon 帖子，或与读者分享您的写作历程。',
-                keyBenefitsHeading: '主要优势',
-                featureSpoilerSafe: '无剧透 — 场景标题和内容不参与图片生成过程。',
-                featureShareable: '便于分享 — 以高分辨率快照导出。',
-                featureStageWeighted: '阶段进度 — 通过三种不同方式追踪进展',
             },
             preview: {
                 teaserRing: '环',

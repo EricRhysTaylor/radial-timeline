@@ -11,6 +11,7 @@ import { addHeadingIcon, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
 import { t } from '../../i18n';
 import { fitSelectToSelectedLabel } from '../selectSizing';
 import { docsUrl } from '../../utils/docsUrl';
+import { renderInstrumentHeader } from '../../ui/ErtModal';
 export interface AuthorProgressSectionProps {
     app: App;
     plugin: RadialTimelinePlugin;
@@ -33,57 +34,17 @@ export function renderAuthorProgressSection({ app, plugin, containerEl }: Author
     // ─────────────────────────────────────────────────────────────────────────
     // APR HERO SECTION
     // ─────────────────────────────────────────────────────────────────────────
-    const hero = section.createDiv({ cls: `${ERT_CLASSES.CARD} ${ERT_CLASSES.CARD_HERO} ${ERT_CLASSES.STACK}` });
-
-    // Badge row with pill - turns red when refresh needed
-    const badgeRow = hero.createDiv({ cls: ERT_CLASSES.INLINE });
-    const badgeClasses = needsRefresh ?
-        `ert-badgePill--alert ${ERT_CLASSES.BADGE_PILL} ${ERT_CLASSES.BADGE_PILL_APR}` :
-        `${ERT_CLASSES.BADGE_PILL} ${ERT_CLASSES.BADGE_PILL_APR}`;
-    const badge = badgeRow.createSpan({ cls: badgeClasses });
-    // Left Icon and Text — append active book name
-    setIcon(badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_ICON }), needsRefresh ? 'alert-triangle' : 'radio');
-    const activeBookTitle = plugin.getActiveBookTitle();
-    const badgeText = needsRefresh
-        ? t('settings.authorProgress.hero.badgeRefresh')
-        : `${t('settings.authorProgress.hero.badgeDefault')} · ${activeBookTitle}`;
-    badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_TEXT, text: badgeText });
-
-    // Right Icon (Wiki Link) - Manually constructed for ERT styling
-    const wikiLink = withAccessibleLabel(badge.createEl('a', {
-        href: docsUrl('Author-Progress-Report'),
-        cls: ERT_CLASSES.BADGE_PILL_WIKI,
-        attr: { 'target': '_blank', 'rel': 'noopener' }
-    }), t('settings.authorProgress.hero.wikiAriaLabel'));
-    setIcon(wikiLink, 'external-link');
-
-    // Big headline
-    hero.createEl('h3', {
-        cls: `${ERT_CLASSES.SECTION_TITLE} ert-hero-title`,
-        text: t('settings.authorProgress.hero.title')
-    });
-
-    // Description paragraph
-    hero.createEl('p', {
-        cls: `${ERT_CLASSES.SECTION_DESC} ert-hero-subtitle ert-apr-hero-subtitle`,
-        text: t('settings.authorProgress.hero.desc')
-    });
-
-    // Features section
-    const featuresSection = hero.createDiv({
-        cls: `${ERT_CLASSES.HERO_FEATURES} ${ERT_CLASSES.STACK} ${ERT_CLASSES.STACK_TIGHT}`
-    });
-    featuresSection.createEl('h5', { text: t('settings.authorProgress.hero.keyBenefitsHeading'), cls: 'ert-kicker' });
-    const featuresList = featuresSection.createEl('ul', { cls: ERT_CLASSES.STACK });
-    [
-        { icon: 'eye-off', text: t('settings.authorProgress.hero.featureSpoilerSafe') },
-        { icon: 'share-2', text: t('settings.authorProgress.hero.featureShareable') },
-        { icon: 'trending-up', text: t('settings.authorProgress.hero.featureStageWeighted') },
-    ].forEach(feature => {
-        const li = featuresList.createEl('li', { cls: `${ERT_CLASSES.INLINE} ert-feature-item` });
-        const iconSpan = li.createSpan({ cls: 'ert-feature-icon' });
-        setIcon(iconSpan, feature.icon);
-        li.createSpan({ text: feature.text });
+    // The dialogs' title bar: the tab's name, a warning tag while a report
+    // needs a refresh, and the active book and docs link on the right.
+    renderInstrumentHeader(section, {
+        title: t('ui.settingsTab.socialHeaderTitle'),
+        subtitle: t('settings.authorProgress.hero.title'),
+        context: plugin.getActiveBookTitle(),
+        tag: needsRefresh
+            ? { text: t('settings.authorProgress.hero.badgeRefresh'), tone: 'warn', icon: 'alert-triangle' }
+            : undefined,
+        wikiUrl: docsUrl('Author-Progress-Report'),
+        wikiLabel: t('settings.authorProgress.hero.wikiAriaLabel'),
     });
 
     // ─────────────────────────────────────────────────────────────────────────

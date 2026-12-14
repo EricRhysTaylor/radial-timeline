@@ -770,14 +770,8 @@ export const ja: DeepPartial<TranslationKeys> = {
         authorProgress: {
             hero: {
                 badgeRefresh: '更新のリマインダー',
-                badgeDefault: '共有 · ソーシャル',
                 wikiAriaLabel: 'ドキュメントで詳細を読む',
                 title: '最新作をソーシャルメディアで宣伝しましょう。',
-                desc: 'ソーシャルメディアやクラウドファンディング向けに、ネタバレのない鮮やかな進捗グラフィックを生成します。Kickstarter の近況報告、Patreon の投稿、ファンとの執筆の歩みの共有に最適です。',
-                keyBenefitsHeading: '主なメリット',
-                featureSpoilerSafe: 'ネタバレ防止 — シーンのタイトルや内容は、グラフィックの生成過程に含まれません。',
-                featureShareable: '共有可能 — 高解像度のスナップショットとしてエクスポートできます。',
-                featureStageWeighted: 'ステージ進捗 — 3種類の方式で進み具合を追跡します',
             },
             preview: {
                 teaserRing: 'リング',

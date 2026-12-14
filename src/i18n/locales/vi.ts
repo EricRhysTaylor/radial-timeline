@@ -755,14 +755,8 @@ export const vi: DeepPartial<TranslationKeys> = {
         "authorProgress": {
             "hero": {
                 "badgeRefresh": "Nhắc nhở làm mới",
-                "badgeDefault": "Chia sẻ · Mạng xã hội",
                 "wikiAriaLabel": "Đọc thêm trong tài liệu",
                 "title": "Quảng bá tác phẩm mới nhất của bạn trên mạng xã hội.",
-                "desc": "Tạo đồ họa tiến độ sống động, an toàn cho phương tiện truyền thông xã hội và huy động vốn từ cộng đồng. Hoàn hảo để cập nhật Kickstarter, bài đăng Patreon, hoặc Chia sẻ hành trình viết của bạn với người hâm mộ.",
-                "keyBenefitsHeading": "Lợi ích chính",
-                "featureSpoilerSafe": "An toàn với tiết lộ — Tên cảnh và nội dung không được bao gồm trong quá trình tạo hình ảnh.",
-                "featureShareable": "Dễ chia sẻ — Xuất dưới dạng ảnh chụp màn hình độ phân giải cao.",
-                "featureStageWeighted": "Tiến độ giai đoạn — Theo dõi sự tiến bộ qua ba phương thức khác nhau"
             },
             "preview": {
                 "teaserRing": "Vòng tròn",

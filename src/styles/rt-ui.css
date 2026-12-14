@@ -38,7 +38,6 @@
   --ert-pro-accent-border: color-mix(in srgb, var(--ert-pro-accent-color) 35%, transparent);
   --ert-pro-accent-border-strong: color-mix(in srgb, var(--ert-pro-accent-color) 60%, transparent);
   --ert-pro-gradient-primary: linear-gradient(135deg, #9333ea, #6366f1);
-  --ert-social-gradient-primary: linear-gradient(135deg, #fbbf24, #d97706);
   --ert-alert-info-color: #3b82f6;
   --ert-alert-success-color: var(--text-success, #22c55e);
   --ert-alert-warning-color: var(--text-warning, #f59e0b);
@@ -91,7 +90,6 @@
   --ert-shadow-ring-accent: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 15%, transparent);
   --ert-shadow-ring-accent-strong: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 20%, transparent);
   --ert-shadow-pro-glow-strong: 0 2px 6px color-mix(in srgb, var(--ert-pro-accent-color) 28%, transparent);
-  --ert-shadow-apr-glow: none;
   --ert-flow-fallback: var(--text-muted);
   --ert-ai-cache-active-color: color-mix(in srgb, var(--text-success) 90%, #eaffef 10%);
   --ert-surface-hero: color-mix(in srgb, var(--background-primary) 92%, var(--interactive-accent) 4%);
@@ -1551,16 +1549,6 @@
   box-shadow: none;
 }
 
-.ert-ui.ert-scope--settings.ert-skin--social .ert-badgePill--apr,
-.ert-ui.ert-scope--settings .ert-skin--social .ert-badgePill--apr,
-.ert-ui.ert-scope--settings.ert-skin--apr .ert-badgePill--apr,
-.ert-ui.ert-scope--settings .ert-skin--apr .ert-badgePill--apr {
-  background: var(--ert-social-gradient-primary);
-  border: none;
-  color: var(--ert-color-white);
-  box-shadow: var(--ert-shadow-apr-glow);
-}
-
 .ert-ui.ert-scope--settings .ert-badgePill__wikiLink {
   flex-shrink: 0;
   display: inline-flex;
@@ -1589,14 +1577,12 @@
   height: 12px;
 }
 
-.ert-ui.ert-scope--settings .ert-badgePill--pro .ert-badgePill__wikiLink,
-.ert-ui.ert-scope--settings .ert-badgePill--apr .ert-badgePill__wikiLink {
+.ert-ui.ert-scope--settings .ert-badgePill--pro .ert-badgePill__wikiLink {
   color: rgba(255, 255, 255, 0.7);
   border-color: rgba(255, 255, 255, 0.2);
 }
 
-.ert-ui.ert-scope--settings .ert-badgePill--pro .ert-badgePill__wikiLink:hover,
-.ert-ui.ert-scope--settings .ert-badgePill--apr .ert-badgePill__wikiLink:hover {
+.ert-ui.ert-scope--settings .ert-badgePill--pro .ert-badgePill__wikiLink:hover {
   background: rgba(255, 255, 255, 0.15);
   color: var(--ert-color-white);
   border-color: rgba(255, 255, 255, 0.4);
@@ -2117,17 +2103,6 @@
 
 .ert-ui .ert-apr-flow__legend-sep {
   color: var(--text-faint);
-}
-
-.ert-ui.ert-scope--settings .ert-badgePill--alert {
-  background: color-mix(in srgb, var(--text-error) 20%, transparent);
-  color: var(--text-error);
-  border-color: transparent;
-  box-shadow: none;
-}
-
-.ert-ui.ert-scope--settings .ert-badgePill--alert .ert-badgePill__icon svg {
-  color: var(--text-error);
 }
 
 .ert-ui.ert-scope--settings .ert-hero-features {
@@ -5275,6 +5250,61 @@
 
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-settings-release-notes > h2 {
   padding-inline: 0;
+}
+
+/* A panel is a group of rows, not a box. (Rules below that give a
+   particular panel its own spacing come later and win.) */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-panel {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+/* Social reports: each report is a row; its state keeps its line colour.
+   An open report's settings sit indented under it, unframed. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-objectRow,
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-objectRow.is-expanded {
+  padding-inline: 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-campaign-details {
+  padding: 0 0 var(--ert-pad-md) var(--ert-pad-md);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* Social: the reports and progress tracking are zones, like Core's
+   sections: space and a hairline between them. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-apr-section > .ert-panel {
+  margin-top: var(--ert-pad-md);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-apr-section > .ert-panel + .ert-panel {
+  padding-top: var(--ert-pad-lg);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+/* Social "New campaign": a plain row like the rest. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-campaign-add-row .setting-item {
+  padding: var(--size-4-3) 0;
+  border-radius: 0;
+}
+
+/* Social progress tracking: the mode controls are rows, not a framed box.
+   Not clipped, so the 0% label over the bar's left end stays whole. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-typography-stack > .ert-previewFrame {
+  padding: var(--size-4-3) 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
 }
 
 /* Rows built on the shared row grid keep the grid but lose its inset. */

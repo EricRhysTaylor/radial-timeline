@@ -755,14 +755,8 @@ export const es: DeepPartial<TranslationKeys> = {
         "authorProgress": {
             "hero": {
                 "badgeRefresh": "Recordatorio para actualizar",
-                "badgeDefault": "Compartir · Redes sociales",
                 "wikiAriaLabel": "Leer más en la documentación",
                 "title": "Promociona tu último trabajo en redes sociales.",
-                "desc": "Genere gráficos de progreso vibrantes y seguros para los spoilers para las redes sociales y el crowdfunding. Perfecto para actualizaciones de Kickstarter, publicaciones de Patreon o Compartiendo tu viaje de escritura con los fans.",
-                "keyBenefitsHeading": "Beneficios clave",
-                "featureSpoilerSafe": "Seguro para spoilers: los títulos y contenido de las escenas no forman parte del proceso de generación del gráfico.",
-                "featureShareable": "Compartible: exporta como instantánea en alta resolución.",
-                "featureStageWeighted": "Progreso por etapa: sigue el avance mediante tres modalidades distintas."
             },
             "preview": {
                 "teaserRing": "Anillo",

@@ -49,7 +49,6 @@ export const ERT_CLASSES = {
   BADGE_PILL_TEXT: 'ert-badgePill__text',
   BADGE_PILL_WIKI: 'ert-badgePill__wikiLink',
   BADGE_PILL_PRO: 'ert-badgePill--pro',
-  BADGE_PILL_APR: 'ert-badgePill--apr',
   BADGE_PILL_NEUTRAL: 'ert-badgePill--neutral',
   BADGE_PILL_SM: 'ert-badgePill--sm',
   PREVIEW_FRAME: 'ert-previewFrame',

@@ -769,14 +769,8 @@ export const de: DeepPartial<TranslationKeys> = {
         authorProgress: {
             hero: {
                 badgeRefresh: 'Erinnerung zum Aktualisieren',
-                badgeDefault: 'Teilen · Social',
                 wikiAriaLabel: 'Mehr in der Dokumentation lesen',
                 title: 'Bewerben Sie Ihr aktuelles Werk in sozialen Medien.',
-                desc: 'Erzeugen Sie lebendige, spoilerfreie Fortschrittsgrafiken für soziale Medien und Crowdfunding. Ideal für Kickstarter-Updates, Patreon-Beiträge oder um Ihre Schreibreise mit Fans zu teilen.',
-                keyBenefitsHeading: 'Wichtigste Vorteile',
-                featureSpoilerSafe: 'Spoilerfrei — Szenentitel und Inhalte fließen nicht in die Grafikerstellung ein.',
-                featureShareable: 'Teilbar — Export als Snapshot in hoher Auflösung.',
-                featureStageWeighted: 'Phasenfortschritt — Verfolgen Sie den Fortschritt auf drei verschiedene Arten',
             },
             preview: {
                 teaserRing: 'Ring',

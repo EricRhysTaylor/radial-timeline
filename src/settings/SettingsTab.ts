@@ -970,6 +970,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             const text = labels.get(key);
             if (!text) return;
             const button = nav.createEl('button', { text, attr: { type: 'button' } });
+            const icon = button.createSpan({ cls: 'ert-coreQuickLinks__icon', attr: { 'aria-hidden': 'true' } });
+            setIcon(icon, 'corner-right-down');
             button.onclick = () => { this.scrollToSettingsSection(key, 'jump'); };
         });
     }

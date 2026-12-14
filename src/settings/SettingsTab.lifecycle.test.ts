@@ -174,11 +174,13 @@ describe('settings panels that read the active book', () => {
 describe('Core quick links', () => {
     it('follows the visible section order, skips unlisted anchors and resolves rebuilt sections on click', () => {
         const { tab } = mountPanels();
+        const createSpan = vi.fn(() => ({}));
         const buttons: { text: string; onclick?: () => void }[] = [];
         const nav = { createEl: (tagName: string, options: { text: string }) => {
             expect(tagName).toBe('button');
-            buttons.push(options);
-            return options;
+            const button = { ...options, createSpan };
+            buttons.push(button);
+            return button;
         } };
         const keys = ['general', 'progress-status', 'goals-sessions', 'runtime', 'scene-properties',
             'beats-story', 'beats-acts', 'chronologue', 'pov', 'planetary', 'backdrop', 'colors-working-pattern', 'release-notes'];
@@ -203,6 +205,8 @@ describe('Core quick links', () => {
             'Books', 'Progress', 'Sessions', 'Runtime', 'Properties', 'Beats',
             'Chronology', 'Narration', 'Planet Calendar', 'Backdrop', 'Colors', 'Release Notes',
         ]);
+        expect(createSpan).toHaveBeenCalledTimes(buttons.length);
+        expect(createSpan).toHaveBeenCalledWith(expect.objectContaining({ attr: { 'aria-hidden': 'true' } }));
         const old = targets[4];
         targets[4] = makeTarget('scene-properties');
         for (const button of buttons) button.onclick?.();

@@ -5108,6 +5108,7 @@
 
 .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-coreQuickLinks > button {
   justify-content: start;
+  gap: var(--ert-gap-xs);
   min-width: 0;
   height: auto;
   min-height: var(--ert-iconBtn-size);
@@ -5121,6 +5122,17 @@
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.ert-ui .ert-coreQuickLinks__icon {
+  display: flex;
+  flex: none;
+  opacity: 0.62;
+}
+
+.ert-ui .ert-coreQuickLinks__icon svg {
+  width: 12px;
+  height: 12px;
 }
 
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-coreQuickLinks > button:is(:hover, :focus-visible) {

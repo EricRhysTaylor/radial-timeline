@@ -593,9 +593,8 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     const renderConnectionCodeSetting = (targetEl: HTMLElement): Setting => {
         let tokenValue = '';
         let connectButton: ButtonComponent | null = null;
-        return new Setting(targetEl)
+        const row = new Setting(targetEl)
             .setName(t('ui.communityShareSection.connectionCodeName'))
-            .setDesc(t('ui.communityShareSection.connectionCodeDesc'))
             .addText(text => {
                 text.setPlaceholder(t('ui.communityShareSection.connectionCodePlaceholder'));
                 text.onChange(value => {
@@ -650,6 +649,14 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
                         }
                     });
             });
+        const link = row.descEl.createEl('a', {
+            cls: 'ert-community-code-link',
+            text: t('ui.communityShareSection.getConnectionCode'),
+            href: COMMUNITY_PLUGIN_CONNECTION_URL,
+            attr: { target: '_blank', rel: 'noopener' },
+        });
+        setIcon(link.createSpan({ attr: { 'aria-hidden': 'true' } }), 'external-link');
+        return row;
     };
 
     if (isConnected) {
@@ -667,7 +674,10 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
         statusRow.addButton(button => {
             let connectionHealthy = false;
             let checked = false;
+            let reconnectLink: HTMLAnchorElement | undefined;
             const renderState = (replacing: boolean) => {
+                // The open code row has its own link to the same destination.
+                reconnectLink?.classList.toggle('ert-hidden', replacing);
                 button.buttonEl.empty();
                 if (replacing) {
                     const iconEl = button.buttonEl.createSpan();
@@ -729,7 +739,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
                         text: t(refused ? 'ui.communityShareSection.keyRefusedHelp' : 'ui.communityShareSection.reconnectHelp')
                     });
                     help.appendText(' ');
-                    help.createEl('a', { text: t('ui.communityShareSection.reconnectWebsite'), href: COMMUNITY_PLUGIN_CONNECTION_URL, attr: { target: '_blank', rel: 'noopener' } });
+                    reconnectLink = help.createEl('a', { text: t('ui.communityShareSection.reconnectWebsite'), href: COMMUNITY_PLUGIN_CONNECTION_URL, attr: { target: '_blank', rel: 'noopener' } });
                 }
             });
             button.onClick(() => {

@@ -3728,8 +3728,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "wikiAriaLabel": "อ่านเพิ่มเติมในเอกสาร",
             "connectHeading": "เชื่อมต่อ Radial Timeline",
             "connectionCodeName": "รหัสการเชื่อมต่อ",
-            "connectionCodeDesc": "เชื่อมโยงห้องนิรภัยนี้กับโปรไฟล์ชุมชนที่คุณบันทึกไว้ เพื่อให้การเผยแพร่พร้อมเมื่อคุณพร้อม",
-            "connectionCodePlaceholder": "รหัสการเชื่อมต่อจาก radialtimeline.com",
             "connectButton": "ต่อ",
             "connectingButton": "การเชื่อมต่อ...",
             "connectedProfileNotice": "ชุมชนแชร์ที่เชื่อมต่อกับโปรไฟล์ของคุณ หนังสือที่ซิงค์เล่มแรกของคุณจะเชื่อมโยงโดยอัตโนมัติ",

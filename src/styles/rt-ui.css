@@ -10815,6 +10815,7 @@
   border-top: none;
 }
 
+.ert-ui.ert-scope--settings .ert-community-code-link,
 .ert-ui.ert-scope--settings .ert-community-released__link {
   display: inline-flex;
   align-items: center;
@@ -10825,6 +10826,7 @@
   white-space: nowrap;
 }
 
+.ert-ui.ert-scope--settings .ert-community-code-link .svg-icon,
 .ert-ui.ert-scope--settings .ert-community-released__link .svg-icon {
   width: var(--icon-xs);
   height: var(--icon-xs);

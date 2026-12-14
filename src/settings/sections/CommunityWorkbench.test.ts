@@ -806,6 +806,47 @@ describe('Settings → Community Instrument Panel workbench', () => {
         expect(connected.container.find('ert-field-note').map(el => el.content)).toContain(VERBATIM_PRICING_ANCHOR);
     });
 
+    it('keeps the code link beside the field before connecting and after a saved Sync warning', () => {
+        const h = createWorkbenchHarness({ connected: false });
+        for (const lastError of [undefined, 'Let Obsidian Sync finish, then paste the code again.']) {
+            Object.assign(h.plugin.settings.communityShare, { lastError });
+            h.mount();
+            const row = h.container.find('setting-item').find(el => el.setting?.name === 'Connection code')!;
+            const links = row.all().filter(el => el.tag === 'a');
+            expect(links).toHaveLength(1);
+            expect(links[0].text).toBe('Get connection code');
+            expect(links[0].href).toBe('https://community.radialtimeline.com/me#plugin-connection');
+            expect(links[0].getAttribute('target')).toBe('_blank');
+            expect(links[0].getAttribute('rel')).toBe('noopener');
+            if (lastError) expect(row.content).toContain(lastError);
+        }
+    });
+
+    it('shows the code link when replacing a connection', async () => {
+        const h = createWorkbenchHarness();
+        h.mount();
+        await vi.waitFor(() => expect(h.container.find('ert-modal-tag--ok')[0]?.content).toBe('Connected'));
+        h.container.all().find(el => el.getAttribute('data-rt-tip') === 'Manage connection')!.click();
+        expect(h.container.content).not.toContain('Get connection code');
+        await h.container.buttons.find(button => button.buttonEl.content === 'Replace connection')!.click();
+        expect(h.container.content).toContain('Get connection code');
+    });
+
+    it('shows one way to get a code when reconnecting a computer without a key', async () => {
+        const h = createWorkbenchHarness();
+        h.app.secretStorage.getSecret = () => null;
+        h.mount();
+        await vi.waitFor(() => expect(h.container.content).toContain('Open Plugin connection'));
+        const helpLink = h.container.all().find(el => el.text === 'Open Plugin connection')!;
+        const reconnect = h.container.buttons.find(button => button.buttonEl.content === 'Reconnect')!;
+        await reconnect.click();
+        expect(helpLink.classList.contains('ert-hidden')).toBe(true);
+        expect(h.container.content).toContain('Get connection code');
+        await reconnect.click();
+        expect(helpLink.classList.contains('ert-hidden')).toBe(false);
+        expect(h.container.content).not.toContain('Get connection code');
+    });
+
     it('keeps both underline workspaces (.ert-mini-tabs) visible with waiting badges and forces send on scene-release deep link', async () => {
         const h = createWorkbenchHarness({ connected: true, pendingRequests: true });
         const redraw = h.mount();

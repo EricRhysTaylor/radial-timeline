@@ -3722,8 +3722,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             wikiAriaLabel: 'ドキュメントで詳細を読む',
             connectHeading: 'Radial Timeline を接続',
             connectionCodeName: '接続コード',
-            connectionCodeDesc: 'この保管庫を保存済みのコミュニティプロフィールにリンクし、いつでも公開できるようにします。',
-            connectionCodePlaceholder: 'radialtimeline.com の接続コード',
             connectButton: '接続',
             connectingButton: '接続中...',
             connectedProfileNotice: 'コミュニティ共有をプロフィールに接続しました。最初に同期した本が自動的にリンクされます。',

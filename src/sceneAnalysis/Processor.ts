@@ -338,12 +338,12 @@ export async function processWithModal(
                     if (safeWrite.route === 'warning') {
                         modal.addError(getLocalReviewErrorMessage(triplet.current));
                     } else {
-                        modal.addError(t('sceneAnalysis.pipeline.errors.failedUpdate', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+                        modal.addError(t('sceneAnalysis.pipeline.errors.failedUpdate', { num: sceneNumText(triplet.current), path: triplet.current.file.path }));
                     }
                 }
             } else {
                 markQueueStatus('error');
-                modal.addError(t('sceneAnalysis.pipeline.errors.aiProcessingFailed', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+                modal.addError(t('sceneAnalysis.pipeline.errors.aiProcessingFailed', { num: sceneNumText(triplet.current), path: triplet.current.file.path }));
             }
         } catch (sceneError) {
             if (sceneError instanceof PulseRunStoppedError) {
@@ -354,7 +354,7 @@ export async function processWithModal(
                 await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
                 markQueueStatus('error');
                 const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);
-                modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path, detail })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+                modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: sceneNumText(triplet.current), path: triplet.current.file.path, detail }));
             }
         } finally {
             if (!stopped) modal.noteLogAttempt();
@@ -477,12 +477,12 @@ export async function processSubplotWithModal(
                     if (safeWrite.route === 'warning') {
                         modal.addError(getLocalReviewErrorMessage(triplet.current));
                     } else {
-                        modal.addError(t('sceneAnalysis.pipeline.errors.failedUpdate', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+                        modal.addError(t('sceneAnalysis.pipeline.errors.failedUpdate', { num: sceneNumText(triplet.current), path: triplet.current.file.path }));
                     }
                 }
             } else {
                 markQueueStatus('error');
-                modal.addError(t('sceneAnalysis.pipeline.errors.aiProcessingFailed', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+                modal.addError(t('sceneAnalysis.pipeline.errors.aiProcessingFailed', { num: sceneNumText(triplet.current), path: triplet.current.file.path }));
             }
         } catch (sceneError) {
             if (sceneError instanceof PulseRunStoppedError) {
@@ -493,7 +493,7 @@ export async function processSubplotWithModal(
                 await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
                 markQueueStatus('error');
                 const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);
-                modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path, detail })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+                modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: sceneNumText(triplet.current), path: triplet.current.file.path, detail }));
             }
         } finally {
             if (!stopped) modal.noteLogAttempt();
@@ -619,12 +619,12 @@ export async function processEntireSubplotWithModalInternal(
                     if (safeWrite.route === 'warning') {
                         modal.addError(getLocalReviewErrorMessage(triplet.current));
                     } else {
-                        modal.addError(t('sceneAnalysis.pipeline.errors.failedUpdate', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+                        modal.addError(t('sceneAnalysis.pipeline.errors.failedUpdate', { num: sceneNumText(triplet.current), path: triplet.current.file.path }));
                     }
                 }
             } else {
                 markQueueStatus('error');
-                modal.addError(t('sceneAnalysis.pipeline.errors.aiProcessingFailed', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+                modal.addError(t('sceneAnalysis.pipeline.errors.aiProcessingFailed', { num: sceneNumText(triplet.current), path: triplet.current.file.path }));
             }
         } catch (sceneError) {
             if (sceneError instanceof PulseRunStoppedError) {
@@ -635,7 +635,7 @@ export async function processEntireSubplotWithModalInternal(
                 await setLocalReviewWarningIfNeeded(plugin, vault, triplet.current, sceneError);
                 markQueueStatus('error');
                 const detail = sceneError instanceof Error ? sceneError.message : String(sceneError);
-                modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: triplet.current.sceneNumber ?? 'N/A', path: triplet.current.file.path, detail })); // SAFE: sceneNumber is null for unnumbered scene files — 'N/A' is a display placeholder
+                modal.addError(t('sceneAnalysis.pipeline.errors.fatalScene', { num: sceneNumText(triplet.current), path: triplet.current.file.path, detail }));
             }
         } finally {
             if (!stopped) modal.noteLogAttempt();

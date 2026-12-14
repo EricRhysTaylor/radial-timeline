@@ -34,3 +34,4 @@ Thanks to Devin Newby for asking how to keep scenes in different time zones in o
 - **Tooltips** fit their text and move to the other side of a control when they would run past the edge of the window.
 - **Author Progress Report** publishes only from a working preview. It now tells you whether the file saved and whether Community received it. Click **Retry send** to try the upload again.
 - **Export** includes the whole scene when its properties block is empty. Before, such a scene lost its text above any later `---` line. Scenes imported from Markdown no longer start with a stray `---`.
+- **A copied scene gets its own ID.** When you copy a scene with Obsidian's **Make a copy**, the copy now gets a new ID, and a message names it. Before, the copy kept the original's ID, and adding a marker to either one failed. For a scene copied earlier, the marker message now has a **Give the copy a new ID** button.

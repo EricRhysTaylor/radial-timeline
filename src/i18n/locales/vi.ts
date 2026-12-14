@@ -8581,7 +8581,6 @@ export const vi: DeepPartial<TranslationKeys> = {
         noBook: 'Cảnh này nằm ngoài các thư mục đã được gán cho các cuốn sách Radial Timeline.',
         ambiguousBook: 'Cảnh này thuộc hơn một cuốn sách được cấu hình. Kiểm tra các thư mục sách.',
         noId: 'Cảnh này cần có tính chất ID duy nhất trước khi bạn có thể thêm một dấu hiệu.',
-        duplicateId: 'Một chú thích khác trong cuốn sách này có ID {{id}}. Cho mỗi chú thích một ID riêng.',
         invalidFile: 'Các nhãn không thể đọc {{file}}. Tệp được giữ nguyên.',
         filesSkipped: 'Tệp nhãn không thể đọc · {{count}}',
         saveFailed: "Không lưu được dấu đánh dấu. Hãy mở mục Dấu đánh dấu để thử lại hoặc chỉnh sửa, sao chép hay bỏ ghi chú.",

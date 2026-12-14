@@ -1,4 +1,4 @@
-import { setAccessibleLabel, setTooltip, withAccessibleLabel } from '../../utils/domTooltip';
+import { setAccessibleLabel, setTooltip } from '../../utils/domTooltip';
 import { buildPresetClassConfig } from './inquiry/sourcePresets';
 import { renderInstrumentHeader } from '../../ui/ErtModal';
 import { docsUrl } from '../../utils/docsUrl';
@@ -99,32 +99,81 @@ const mergeClassConfigs = (existing: InquiryClassConfig[], discovered: string[])
     return sorted.map(name => byName.get(name) ?? defaultClassConfig(name));
 };
 
-const normalizeCorpusThresholds = (raw?: InquiryCorpusThresholds): InquiryCorpusThresholds => {
+export const normalizeCorpusThresholds = (raw?: InquiryCorpusThresholds): InquiryCorpusThresholds => {
     const fallback = DEFAULT_SETTINGS.inquiryCorpusThresholds || {
         emptyMax: 10,
-        sketchyMin: 100,
+        sketchyMin: 11,
         mediumMin: 300,
         substantiveMin: 1000
     };
-    return {
-        emptyMax: Number.isFinite(raw?.emptyMax ?? fallback.emptyMax) ? Number(raw?.emptyMax ?? fallback.emptyMax) : fallback.emptyMax,
-        sketchyMin: Number.isFinite(raw?.sketchyMin ?? fallback.sketchyMin) ? Number(raw?.sketchyMin ?? fallback.sketchyMin) : fallback.sketchyMin,
-        mediumMin: Number.isFinite(raw?.mediumMin ?? fallback.mediumMin) ? Number(raw?.mediumMin ?? fallback.mediumMin) : fallback.mediumMin,
-        substantiveMin: Number.isFinite(raw?.substantiveMin ?? fallback.substantiveMin)
-            ? Number(raw?.substantiveMin ?? fallback.substantiveMin)
-            : fallback.substantiveMin
-    };
+    const emptyMax = Number.isFinite(raw?.emptyMax ?? fallback.emptyMax)
+        ? Number(raw?.emptyMax ?? fallback.emptyMax)
+        : fallback.emptyMax;
+    const mediumMin = Number.isFinite(raw?.mediumMin ?? fallback.mediumMin)
+        ? Number(raw?.mediumMin ?? fallback.mediumMin)
+        : fallback.mediumMin;
+    const substantiveMin = Number.isFinite(raw?.substantiveMin ?? fallback.substantiveMin)
+        ? Number(raw?.substantiveMin ?? fallback.substantiveMin)
+        : fallback.substantiveMin;
+    // Four contiguous tiers share three boundaries; Sketchy spans (emptyMax + 1) through (mediumMin - 1).
+    const sketchyMin = Math.max(0, emptyMax) + 1;
+    return { emptyMax, sketchyMin, mediumMin, substantiveMin };
 };
 
-const validateCorpusThresholds = (next: InquiryCorpusThresholds): string | null => {
-    if (!Number.isFinite(next.emptyMax) || next.emptyMax < 0) return t('settings.inquiry.corpus.errorEmptyMax');
-    if (!Number.isFinite(next.sketchyMin) || next.sketchyMin <= next.emptyMax) return t('settings.inquiry.corpus.errorSketchyMin');
-    if (!Number.isFinite(next.mediumMin) || next.mediumMin <= next.sketchyMin) return t('settings.inquiry.corpus.errorMediumMin');
-    if (!Number.isFinite(next.substantiveMin) || next.substantiveMin <= next.mediumMin) {
+export const validateCorpusThresholds = (next: InquiryCorpusThresholds): string | null => {
+    if (!Number.isInteger(next.emptyMax) || next.emptyMax < 0) return t('settings.inquiry.corpus.errorEmptyMax');
+    if (!Number.isInteger(next.mediumMin) || next.mediumMin <= next.emptyMax + 1) {
+        return t('ui.inquirySection.errorMediumAboveEmpty');
+    }
+    if (!Number.isInteger(next.substantiveMin) || next.substantiveMin <= next.mediumMin) {
         return t('settings.inquiry.corpus.errorSubstantiveMin');
     }
     return null;
 };
+
+/** Live readable summary of active Book, Saga, and support-class rules shown on the Material preset row. */
+export const describeMaterialRulesSummary = (classes: InquiryClassConfig[] | undefined): string => {
+    const list = classes ?? [];
+    const byName = new Map(list.map(entry => [entry.className.toLowerCase(), entry]));
+    const scene = byName.get('scene');
+    const outline = byName.get('outline');
+    const scenePart = scene && scene.enabled && (scene.bookScope !== 'excluded' || scene.sagaScope !== 'excluded')
+        ? t('ui.inquirySection.presetSummaryScene', {
+            book: getContributionLabel(normalizeContributionMode(scene.bookScope, 'scene')),
+            saga: getContributionLabel(normalizeContributionMode(scene.sagaScope, 'scene'))
+        })
+        : t('ui.inquirySection.presetSummarySceneOff');
+    const outlinePart = outline && outline.enabled && (outline.bookScope !== 'excluded' || outline.sagaScope !== 'excluded')
+        ? t('ui.inquirySection.presetSummaryOutline', {
+            book: getContributionLabel(normalizeContributionMode(outline.bookScope, 'outline')),
+            saga: getContributionLabel(normalizeContributionMode(outline.sagaScope, 'outline'))
+        })
+        : t('ui.inquirySection.presetSummaryOutlineOff');
+    const supportCount = list.filter(
+        entry => !isSynopsisCapableClass(entry.className) && entry.enabled && entry.referenceScope !== 'excluded'
+    ).length;
+    const supportPart = supportCount === 0
+        ? t('ui.inquirySection.noFolders')
+        : supportCount === 1
+            ? t('ui.inquirySection.presetSummarySupportOne')
+            : t('ui.inquirySection.presetSummarySupportMany', { count: supportCount });
+    return [scenePart, outlinePart, supportPart].join(' · ');
+};
+
+/** Quiet header when healthy (matching Core and Social); tag appears only when setup or AI needs attention. */
+export function inquiryHeaderTag(
+    ready: boolean,
+    statusLabel: string,
+    aiEnabled: boolean
+): { text: string; tone: 'warn' | 'neutral'; icon?: string } | undefined {
+    if (!ready) {
+        return { text: statusLabel, tone: 'warn', icon: 'alert-triangle' };
+    }
+    if (!aiEnabled) {
+        return { text: t('ui.inquirySection.aiOff'), tone: 'neutral' };
+    }
+    return undefined;
+}
 
 /** The Inquiry sources as one string, without the scan time and in any key order: equal when a scan found nothing new. */
 export const inquirySourcesContent = (sources: InquirySourcesSettings | undefined): string =>
@@ -153,29 +202,55 @@ export function renderInquirySection(params: SectionParams) {
     containerEl.addClass('ert-settings-inquiry-root');
     let inquirySources = normalizeInquirySources(plugin.settings.inquirySources);
     plugin.settings.inquirySources = inquirySources;
+
     const header = containerEl.createDiv();
-    const drawHeader = (text: string, tone: 'ok' | 'warn' | 'neutral') => {
+    const drawHeader = (tag?: { text: string; tone: 'ok' | 'warn' | 'neutral'; icon?: string }) => {
         header.empty();
         const bar = renderInstrumentHeader(header, {
-            title: t('ui.inquirySection.title'), context: plugin.getActiveBookTitle(),
-            tag: { text, tone }, wikiUrl: docsUrl('Settings-Inquiry'),
+            title: t('ui.inquirySection.title'),
+            context: plugin.getActiveBookTitle(),
+            tag,
+            wikiUrl: docsUrl('Settings-Inquiry'),
             subtitle: t('ui.settingsTab.inquiryHelper')
         });
         const right = bar.querySelector<HTMLElement>('.ert-modal-header__right');
         if (right) {
-            const ai = right.createEl('button', { cls: 'ert-settings-inquiry-link', text: t('ui.inquirySection.ai') });
+            const sep = right.createSpan({ cls: 'ert-settings-inquiry-headerDot', text: '·', attr: { 'aria-hidden': 'true' } });
+            const ai = right.createEl('button', {
+                cls: 'ert-settings-inquiry-link',
+                attr: { type: 'button' }
+            });
+            ai.createSpan({ text: t('ui.inquirySection.ai') });
+            setIcon(ai.createSpan({ cls: 'ert-settings-inquiry-linkIcon' }), 'arrow-right');
             ai.onclick = () => plugin.settingsTab?.setActiveTab('ai');
+            right.prepend(sep);
             right.prepend(ai);
         }
     };
-    drawHeader(t('ui.inquirySection.scanning'), 'neutral');
-    const tabs = containerEl.createDiv({ cls: 'ert-mini-tabs' });
-    const questions = tabs.createEl('button', { cls: 'ert-mini-tab', text: t('ui.inquirySection.questions') });
-    const count = questions.createSpan({ cls: 'ert-settings-inquiry-count' });
-    const sources = tabs.createEl('button', { cls: 'ert-mini-tab', text: t('ui.inquirySection.sources') });
+    drawHeader();
+
+    // Full-width underline workspace rail: Questions FIRST, Sources & corpus SECOND
+    const tabsRail = containerEl.createDiv({ cls: 'ert-settings-inquiry-tabs' });
+    const tabs = tabsRail.createDiv({ cls: 'ert-mini-tabs' });
+    const questions = tabs.createEl('button', {
+        cls: 'ert-mini-tab',
+        text: t('ui.inquirySection.questions'),
+        attr: { type: 'button' }
+    });
+    const count = questions.createSpan({ cls: 'ert-settings-inquiry-tabCount' });
+    const sources = tabs.createEl('button', {
+        cls: 'ert-mini-tab',
+        text: t('ui.inquirySection.sources'),
+        attr: { type: 'button' }
+    });
     const warning = sources.createSpan({ cls: 'ert-settings-inquiry-warning' });
-    const promptsBody = containerEl.createDiv();
-    const sourcesBody = containerEl.createDiv({ attr: { 'data-ert-role': 'inquiry-setting:sources-heading' } });
+
+    const promptsBody = containerEl.createDiv({ cls: 'ert-settings-inquiry-pane' });
+    const sourcesBody = containerEl.createDiv({
+        cls: 'ert-settings-inquiry-pane',
+        attr: { 'data-ert-role': 'inquiry-setting:sources-heading' }
+    });
+
     const { session } = params;
     const show = (workspace: Workspace) => {
         const isQuestions = workspace === 'questions';
@@ -196,18 +271,26 @@ export function renderInquirySection(params: SectionParams) {
     show(session.workspace ?? 'questions');
     renderQuestionLibrary(plugin, promptsBody, count, session);
 
-    const disclosure = (name: string) => {
+    const disclosure = (name: string, subtitle: string) => {
         const panel = sourcesBody.createEl('details', { cls: 'ert-settings-inquiry-disclosure' });
         const summary = panel.createEl('summary');
-        summary.createSpan({ text: name });
-        const detail = summary.createSpan({ cls: 'setting-item-description' });
-        return { panel, detail };
+        const left = summary.createDiv({ cls: 'ert-settings-inquiry-disclosureLead' });
+        const titleRow = left.createDiv({ cls: 'ert-settings-inquiry-disclosureTitle' });
+        const chevron = titleRow.createSpan({ cls: 'ert-settings-inquiry-chevron', attr: { 'aria-hidden': 'true' } });
+        setIcon(chevron, 'chevron-right');
+        titleRow.createSpan({ text: name });
+        left.createDiv({ cls: 'setting-item-description', text: subtitle });
+        const detail = summary.createSpan({ cls: 'ert-settings-inquiry-disclosureMeta' });
+        const body = panel.createDiv({ cls: 'ert-settings-inquiry-disclosureBody' });
+        const syncChevron = () => setIcon(chevron, panel.open ? 'chevron-down' : 'chevron-right');
+        panel.addEventListener('toggle', syncChevron);
+        return { panel, body, detail, syncChevron };
     };
 
     let scanRootsInput: TextAreaComponent | null = null;
     const scanRootActionSyncers: Array<() => void> = [];
     const autoResizeTextAreaRows = (inputEl: HTMLTextAreaElement, minRows: number) => {
-        const style = window.getComputedStyle(inputEl);
+        const style = inputEl.ownerDocument.win.getComputedStyle(inputEl);
         const lineHeight = Number.parseFloat(style.lineHeight) || 20;
         const padTop = Number.parseFloat(style.paddingTop) || 0;
         const padBottom = Number.parseFloat(style.paddingBottom) || 0;
@@ -220,6 +303,8 @@ export function renderInquirySection(params: SectionParams) {
         const extraRows = Math.ceil(extraHeight / lineHeight);
         inputEl.rows = minRows + extraRows;
     };
+
+    // 1. Focal Frame: Books for Inquiry
     const booksForInquiryPreview = sourcesBody.createDiv({
         cls: [ERT_CLASSES.PREVIEW_FRAME, ERT_CLASSES.STACK, 'ert-previewFrame--flush'],
         attr: { 'data-preview': 'inquiry-books-for-inquiry' }
@@ -236,10 +321,13 @@ export function renderInquirySection(params: SectionParams) {
         cls: 'setting-item-description',
         text: t('ui.inquirySection.sequence')
     });
-    const manageBooksBtn = withAccessibleLabel(booksForInquiryHeader.createEl('button', {
-        text: t('ui.inquirySection.books'),
+    const manageBooksBtn = booksForInquiryHeader.createEl('button', {
+        cls: 'ert-settings-inquiry-manageBtn',
         attr: { type: 'button' }
-    }), t('settings.inquiry.booksForInquiry.ariaLabel'));
+    });
+    manageBooksBtn.createSpan({ text: t('ui.inquirySection.books') });
+    setIcon(manageBooksBtn.createSpan({ cls: 'ert-settings-inquiry-linkIcon' }), 'arrow-right');
+    setTooltip(manageBooksBtn, t('settings.inquiry.booksForInquiry.ariaLabel'));
     plugin.registerDomEvent(manageBooksBtn, 'click', (evt) => {
         evt.preventDefault();
         plugin.settingsTab?.revealSettingsSection('core', 'general', { force: true });
@@ -248,38 +336,51 @@ export function renderInquirySection(params: SectionParams) {
         cls: ['ert-controlGroup', 'ert-controlGroup--inquiry-books']
     });
 
-    const rules = disclosure(t('ui.inquirySection.rules'));
-    rules.panel.setAttribute('data-ert-role', 'inquiry-setting:material-rules');
-    rules.panel.createDiv({ cls: 'setting-item-description', text: t('settings.inquiry.materialRules.desc') });
-    const folders = disclosure(t('settings.inquiry.scanRoots.name'));
-    const corpus = disclosure(t('ui.inquirySection.thresholds'));
-    const scanRootsSetting = new Settings(folders.panel).setDesc(t('settings.inquiry.scanRoots.desc'));
-    scanRootsSetting.settingEl.setAttribute('data-ert-role', 'inquiry-setting:scan-roots');
-    scanRootsSetting.settingEl.classList.add(ERT_CLASSES.ROW, 'ert-row--stack');
+    // 2. Material preset row (segmented Default | Light | Deep + Custom badge + live summary)
+    const presetRow = sourcesBody.createDiv({
+        cls: 'ert-settings-inquiry-setRow ert-settings-inquiry-presetRow',
+        attr: { 'data-ert-role': 'inquiry-setting:class-presets' }
+    });
+    const presetInfo = presetRow.createDiv({ cls: 'ert-settings-inquiry-setInfo' });
+    const presetTitleRow = presetInfo.createDiv({ cls: 'ert-settings-inquiry-titleRow' });
+    presetTitleRow.createSpan({ cls: 'ert-settings-inquiry-rowTitle', text: t('ui.inquirySection.preset') });
+    const presetCustomBadge = presetTitleRow.createSpan({
+        cls: 'ert-settings-inquiry-badge ert-settings-inquiry-badge--custom',
+        text: t('ui.inquirySection.custom')
+    });
+    const presetSummaryEl = presetInfo.createDiv({ cls: 'setting-item-description' });
+    const presetControls = presetRow.createDiv({ cls: 'ert-settings-inquiry-segmented' });
+    const presetButtons = new Map<InquirySourcesPreset, HTMLButtonElement>();
 
-    const scanRootsText = new TextAreaComponent(scanRootsSetting.controlEl);
+    // 3. Supporting material folders disclosure (placed before Class rules so added folders feed class discovery below)
+    const folders = disclosure(t('settings.inquiry.scanRoots.name'), t('ui.inquirySection.foldersSubtitle'));
+    folders.body.setAttribute('data-ert-role', 'inquiry-setting:scan-roots');
+    folders.body.createDiv({ cls: 'setting-item-description', text: t('settings.inquiry.scanRoots.desc') });
+
+    const scanRootActions = folders.body.createDiv({
+        cls: 'ert-settings-inquiry-chipBar'
+    });
+
+    const scanRootsWrap = folders.body.createDiv({ cls: 'ert-settings-inquiry-textareaWrap' });
+    const scanRootsText = new TextAreaComponent(scanRootsWrap);
     scanRootsText.setValue(listToText(inquirySources.scanRoots));
     scanRootsText.setPlaceholder(t('settings.inquiry.scanRoots.placeholder'));
     scanRootsText.inputEl.rows = 3;
-    scanRootsText.inputEl.addClass('ert-textarea--wide');
-    scanRootsText.inputEl.addClass('mod-styled-scrollbar');
+    scanRootsText.inputEl.addClass('ert-textarea--wide', 'mod-styled-scrollbar');
+    setAccessibleLabel(scanRootsText.inputEl, t('settings.inquiry.scanRoots.name'));
     scanRootsInput = scanRootsText;
     const autoResizeScanRootsInput = () => autoResizeTextAreaRows(scanRootsText.inputEl, 3);
-    folders.panel.ontoggle = autoResizeScanRootsInput;
+    folders.panel.addEventListener('toggle', autoResizeScanRootsInput);
     autoResizeScanRootsInput();
 
     plugin.registerDomEvent(scanRootsText.inputEl, 'input', () => {
         autoResizeScanRootsInput();
     });
-
     plugin.registerDomEvent(scanRootsText.inputEl, 'blur', () => {
         const nextRoots = parseScanRootInput(scanRootsText.getValue());
         applyScanRoots(nextRoots);
     });
 
-    const scanRootActions = scanRootsSetting.controlEl.createDiv({
-        cls: [ERT_CLASSES.INLINE, 'ert-actions', 'ert-preset-controls']
-    });
     const MAX_SCAN_PRESET_CHECK_ROOTS = 5000;
     const isScanPresetCovered = (presetRoots: string[], selectedRoots: string[]): boolean => {
         const normalizedPreset = normalizeScanRootPatterns(presetRoots);
@@ -302,9 +403,11 @@ export function renderInquirySection(params: SectionParams) {
         emptyNotice?: string
     ) => {
         const btn = scanRootActions.createEl('button', {
-            text: label,
+            cls: 'ert-settings-inquiry-chip',
             attr: { type: 'button' }
         });
+        const iconEl = btn.createSpan({ cls: 'ert-settings-inquiry-chipIcon', attr: { 'aria-hidden': 'true' } });
+        btn.createSpan({ text: label });
         const syncButtonState = () => {
             const roots = normalizeScanRootPatterns(resolveRoots());
             const hasRoots = roots.length > 0;
@@ -314,6 +417,7 @@ export function renderInquirySection(params: SectionParams) {
             const isActive = explicitlyActive || (hasRoots && isScanPresetCovered(roots, selectedRoots));
             btn.classList.toggle('is-active', isActive);
             btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            setIcon(iconEl, isActive ? 'check' : 'plus');
             btn.disabled = !hasRoots;
         };
         plugin.registerDomEvent(btn, 'click', (evt) => {
@@ -340,18 +444,20 @@ export function renderInquirySection(params: SectionParams) {
     addScanRootToggle(t('settings.inquiry.scanRoots.placeFolder'), () => ['/Place/']);
     addScanRootToggle(t('settings.inquiry.scanRoots.commonSupportFolders'), () => ['/Character/', '/Place/', '/Lore/', '/Research/']);
 
+    // 4. Class rules disclosure
+    const rules = disclosure(t('ui.inquirySection.rules'), t('ui.inquirySection.rulesSubtitle'));
+    rules.panel.setAttribute('data-ert-role', 'inquiry-setting:material-rules');
+    const tableCard = rules.body.createDiv({ attr: { 'data-ert-role': 'inquiry-setting:class-scope' } });
+    const classTableWrap = tableCard.createDiv({
+        cls: ['ert-controlGroup', 'ert-controlGroup--class-scope', 'ert-controlGroup--inquiry-material-rules']
+    });
+
+    // 5. Corpus thresholds (CC) disclosure
+    const corpus = disclosure(t('ui.inquirySection.thresholds'), t('ui.inquirySection.thresholdsSubtitle'));
+
     let resolvedRootCache: { signature: string; resolvedRoots: string[] } | null = null;
     let scanId = 0;
     let disposed = false;
-
-    const presetSetting = new Settings(sourcesBody)
-        .setName(t('ui.inquirySection.preset'))
-        .setDesc(t('settings.inquiry.presets.desc'));
-    sourcesBody.insertBefore(presetSetting.settingEl, rules.panel);
-    presetSetting.settingEl.setAttribute('data-ert-role', 'inquiry-setting:class-presets');
-    presetSetting.settingEl.addClass('ert-settings-inquiry-preset');
-    const presetControls = presetSetting.controlEl.createDiv({ cls: [ERT_CLASSES.INLINE, 'ert-preset-controls'] });
-    const presetButtons = new Map<InquirySourcesPreset, HTMLButtonElement>();
 
     const inferPresetFromClasses = (classes: InquiryClassConfig[] | undefined): InquirySourcesPreset | null => {
         if (!classes || !classes.length) return null;
@@ -391,6 +497,8 @@ export function renderInquirySection(params: SectionParams) {
             button.classList.toggle('is-active', isActive);
             button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
         });
+        presetCustomBadge.hidden = activePreset !== null;
+        presetSummaryEl.setText(describeMaterialRulesSummary(inquirySources.classes));
     };
 
     const addPresetButton = (preset: InquirySourcesPreset, label: string) => {
@@ -408,11 +516,6 @@ export function renderInquirySection(params: SectionParams) {
     addPresetButton('default', t('settings.inquiry.presets.default'));
     addPresetButton('light', t('settings.inquiry.presets.light'));
     addPresetButton('deep', t('settings.inquiry.presets.deep'));
-
-    const tableCard = rules.panel.createDiv({ attr: { 'data-ert-role': 'inquiry-setting:class-scope' } });
-    const classTableWrap = tableCard.createDiv({
-        cls: ['ert-controlGroup', 'ert-controlGroup--class-scope', 'ert-controlGroup--inquiry-material-rules']
-    });
 
     const scanInquiryClasses = async (
         roots: string[],
@@ -485,19 +588,18 @@ export function renderInquirySection(params: SectionParams) {
     };
 
     const renderClassTable = (configs: InquiryClassConfig[], counts: Record<string, number>, classSources?: Record<string, Set<string>>) => {
-        // Build into a temporary container then replace in one go to avoid empty-then-rebuild flicker.
         const container = classTableWrap.ownerDocument.win.createDiv();
         container.className = classTableWrap.className;
         const buildRow = (extraClasses: string[] = []) =>
             container.createDiv({ cls: ['ert-controlGroup__row', ...extraClasses] });
 
-        const header = buildRow(['ert-controlGroup__row--header']);
-        header.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.enabled') });
-        header.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.class') });
-        header.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.book') });
-        header.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.saga') });
-        header.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.reference') });
-        header.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.matches') });
+        const headerRow = buildRow(['ert-controlGroup__row--header']);
+        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.enabled') });
+        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.class') });
+        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.book') });
+        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.saga') });
+        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.reference') });
+        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.matches') });
 
         configs.forEach(config => {
             const row = buildRow(['ert-controlGroup__row--card']);
@@ -520,9 +622,9 @@ export function renderInquirySection(params: SectionParams) {
 
             const nameCell = row.createDiv({ cls: 'ert-controlGroup__cell' });
             nameCell.createEl('strong', { text: config.className });
-            const sources = classSources?.[config.className];
-            if (sources?.size) {
-                const sourceLabel = Array.from(sources).sort().join(', ');
+            const discoveredIn = classSources?.[config.className];
+            if (discoveredIn?.size) {
+                const sourceLabel = Array.from(discoveredIn).sort().join(', ');
                 nameCell.createSpan({
                     cls: 'ert-controlGroup__cell--meta ert-controlGroup__cell--faint',
                     text: t('ui.inquirySection.classSourceMeta', { sources: sourceLabel })
@@ -532,24 +634,33 @@ export function renderInquirySection(params: SectionParams) {
             const isSynopsisCapable = isSynopsisCapableClass(config.className);
             const isReference = !isSynopsisCapable;
 
-            // Size must match --class-scope grid columns: repeat(3, minmax(var(--ert-input-width-sm), max-content))
-            const buildScopeSelect = (
-                cell: HTMLElement,
+            const buildScopeCell = (
+                applicable: boolean,
                 value: SceneInclusion,
-                disabled: boolean,
                 modes: SceneInclusion[],
                 onChange: (next: SceneInclusion) => void
             ) => {
-                const select = cell.createEl('select', { cls: 'ert-input ert-input--sm' });
+                const cell = row.createDiv({ cls: 'ert-controlGroup__cell' });
+                if (!applicable) {
+                    cell.createSpan({ cls: 'ert-controlGroup__cell--meta', text: '—' });
+                    return;
+                }
+                if (rowDisabled) {
+                    cell.createSpan({
+                        cls: 'ert-controlGroup__cell--meta ert-controlGroup__cell--mono ert-controlGroup__cell--faint',
+                        text: getContributionLabel('excluded')
+                    });
+                    return;
+                }
+                const selectEl = cell.createEl('select', { cls: 'ert-input ert-input--sm' });
                 modes.forEach(mode => {
-                    select.createEl('option', { value: mode, text: getContributionLabel(mode) });
+                    selectEl.createEl('option', { value: mode, text: getContributionLabel(mode) });
                 });
-                const heading = header.children[row.children.length - 1]?.textContent;
-                setAccessibleLabel(select, [config.className, heading].join(' · '));
-                select.value = value;
-                select.disabled = disabled;
-                plugin.registerDomEvent(select, 'change', () => {
-                    onChange(select.value as SceneInclusion);
+                const heading = headerRow.children[row.children.length - 1]?.textContent;
+                setAccessibleLabel(selectEl, [config.className, heading].join(' · '));
+                selectEl.value = value;
+                plugin.registerDomEvent(selectEl, 'change', () => {
+                    onChange(selectEl.value as SceneInclusion);
                 });
             };
 
@@ -564,63 +675,38 @@ export function renderInquirySection(params: SectionParams) {
                 void refreshClassScan();
             };
 
-            const bookCell = row.createDiv({ cls: 'ert-controlGroup__cell' });
-            if (!isSynopsisCapable) {
-                bookCell.createSpan({ cls: 'ert-controlGroup__cell--meta', text: '—' });
-            } else {
-                buildScopeSelect(
-                    bookCell,
-                    normalizeContributionMode(config.bookScope, config.className),
-                    rowDisabled,
-                    getContributionModesForClass(config.className),
-                    (next) => {
-                        updateClassConfig({ bookScope: normalizeContributionMode(next, config.className) });
-                    }
-                );
-            }
-
-            const sagaCell = row.createDiv({ cls: 'ert-controlGroup__cell' });
-            if (!isSynopsisCapable) {
-                sagaCell.createSpan({ cls: 'ert-controlGroup__cell--meta', text: '—' });
-            } else {
-                buildScopeSelect(
-                    sagaCell,
-                    normalizeContributionMode(config.sagaScope, config.className),
-                    rowDisabled,
-                    getContributionModesForClass(config.className),
-                    (next) => {
-                        updateClassConfig({ sagaScope: normalizeContributionMode(next, config.className) });
-                    }
-                );
-            }
-
-            const referenceCell = row.createDiv({ cls: 'ert-controlGroup__cell' });
-            if (isReference) {
-                buildScopeSelect(
-                    referenceCell,
-                    normalizeContributionMode(config.referenceScope, config.className),
-                    rowDisabled,
-                    getContributionModesForClass(config.className),
-                    (next) => {
-                        updateClassConfig({ referenceScope: normalizeContributionMode(next, config.className) });
-                    }
-                );
-            } else {
-                referenceCell.createSpan({ cls: 'ert-controlGroup__cell--meta', text: '—' });
-            }
+            const modes = getContributionModesForClass(config.className);
+            buildScopeCell(
+                isSynopsisCapable,
+                normalizeContributionMode(config.bookScope, config.className),
+                modes,
+                next => updateClassConfig({ bookScope: normalizeContributionMode(next, config.className) })
+            );
+            buildScopeCell(
+                isSynopsisCapable,
+                normalizeContributionMode(config.sagaScope, config.className),
+                modes,
+                next => updateClassConfig({ sagaScope: normalizeContributionMode(next, config.className) })
+            );
+            buildScopeCell(
+                isReference,
+                normalizeContributionMode(config.referenceScope, config.className),
+                modes,
+                next => updateClassConfig({ referenceScope: normalizeContributionMode(next, config.className) })
+            );
 
             const countCell = row.createDiv({
                 cls: ['ert-controlGroup__cell', 'ert-controlGroup__cell--meta', 'ert-controlGroup__cell--mono']
             });
-            const count = counts[config.className] ?? 0;
-            countCell.setText(t('settings.inquiry.classTable.matchCount', { count }));
-            if (!count) {
+            const matchCount = counts[config.className] ?? 0;
+            countCell.setText(t('settings.inquiry.classTable.matchCount', { count: matchCount }));
+            if (!matchCount) {
                 countCell.addClass('ert-controlGroup__cell--faint');
             }
 
             setTooltip(nameCell, config.className);
             Array.from(row.children).forEach((cell, index) => {
-                cell.setAttribute('data-label', header.children[index]?.textContent ?? '');
+                cell.setAttribute('data-label', headerRow.children[index]?.textContent ?? '');
             });
         });
 
@@ -643,18 +729,18 @@ export function renderInquirySection(params: SectionParams) {
         const sceneCount = classCounts.scene || 0;
         const outlineCount = classCounts.outline || 0;
         if (inquirySourcesReady(classCounts, inquirySources.classes ?? [])) {
-            return { label: t('settings.inquiry.bookStatus.ready'), cls: 'ert-controlGroup__status--ready' };
+            return { label: t('settings.inquiry.bookStatus.ready'), cls: 'ert-controlGroup__status--ready', ready: true };
         }
         if (sceneCount <= 0 && outlineCount <= 0) {
-            return { label: t('settings.inquiry.bookStatus.missingScenesAndOutline'), cls: 'ert-controlGroup__status--warning' };
+            return { label: t('settings.inquiry.bookStatus.missingScenesAndOutline'), cls: 'ert-controlGroup__status--warning', ready: false };
         }
         if (sceneCount <= 0) {
-            return { label: t('settings.inquiry.bookStatus.missingScenes'), cls: 'ert-controlGroup__status--warning' };
+            return { label: t('settings.inquiry.bookStatus.missingScenes'), cls: 'ert-controlGroup__status--warning', ready: false };
         }
         if (!inquirySources.classes?.some(rule => rule.className === 'scene' && rule.enabled && rule.bookScope !== 'excluded')) {
-            return { label: t('ui.inquirySection.sceneRule'), cls: 'ert-controlGroup__status--warning' };
+            return { label: t('ui.inquirySection.sceneRule'), cls: 'ert-controlGroup__status--warning', ready: false };
         }
-        return { label: t('settings.inquiry.bookStatus.missingOutline'), cls: 'ert-controlGroup__status--warning' };
+        return { label: t('settings.inquiry.bookStatus.missingOutline'), cls: 'ert-controlGroup__status--warning', ready: false };
     };
 
     const renderBooksForInquiry = (
@@ -663,11 +749,11 @@ export function renderInquirySection(params: SectionParams) {
     ) => {
         const container = booksForInquiryList.ownerDocument.win.createDiv();
         container.className = booksForInquiryList.className;
-        const header = container.createDiv({ cls: ['ert-controlGroup__row', 'ert-controlGroup__row--header'] });
-        header.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.booksTable.sequence') });
-        header.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.booksTable.book') });
-        header.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.booksTable.detectedMaterial') });
-        header.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.booksTable.status') });
+        const headerRow = container.createDiv({ cls: ['ert-controlGroup__row', 'ert-controlGroup__row--header'] });
+        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.booksTable.sequence') });
+        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.booksTable.book') });
+        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.booksTable.detectedMaterial') });
+        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.booksTable.status') });
 
         if (!resolution.candidates.length) {
             const emptyRow = container.createDiv({ cls: ['ert-controlGroup__row', 'ert-controlGroup__row--card'] });
@@ -705,8 +791,10 @@ export function renderInquirySection(params: SectionParams) {
 
                 const status = getInquiryBookStatus(counts);
                 const statusCell = row.createDiv({ cls: 'ert-controlGroup__cell' });
-                const statusText = statusCell.createSpan({ text: status.label });
-                statusText.addClass('ert-controlGroup__status', status.cls);
+                const statusText = statusCell.createSpan({ cls: `ert-controlGroup__status ${status.cls}` });
+                const statusIcon = statusText.createSpan({ cls: 'ert-settings-inquiry-statusIcon', attr: { 'aria-hidden': 'true' } });
+                setIcon(statusIcon, status.ready ? 'check-circle-2' : 'alert-triangle');
+                statusText.createSpan({ text: status.label });
             });
         }
 
@@ -757,18 +845,15 @@ export function renderInquirySection(params: SectionParams) {
             bookResolution.candidates
         );
         // Support-only scan — classes discovered only in configured support folders.
-        // Subtract book roots so book-internal classes (beat, backdrop, etc.) never enter the rules table.
         const bookRootSet = new Set(bookVaultRoots);
         const exclusiveSupportRoots = supportVaultRoots.filter(root => !bookRootSet.has(root));
         const supportScan = await scanInquiryClasses(exclusiveSupportRoots);
 
         if (disposed || id !== scanId) return;
-        // Rules table: core classes (scene/outline) + genuinely discovered support classes.
         const rulesClasses = Array.from(new Set([
             ...CORE_CLASSES,
             ...supportScan.discoveredClasses
         ]));
-        // Counts: support classes use support counts; core classes backfill from full scan.
         const rulesCounts: Record<string, number> = { ...supportScan.discoveredCounts };
         for (const core of CORE_CLASSES) {
             if (fullScan.discoveredCounts[core] && !rulesCounts[core]) {
@@ -788,28 +873,36 @@ export function renderInquirySection(params: SectionParams) {
             resolvedScanRoots: rootResolution.supportResolvedRoots,
             lastScanAt: new Date().toISOString()
         };
-        // Every draw of Settings scans. Save only what is new: a save on every
-        // draw rewrites data.json, which can make Obsidian draw Settings again.
         const changed = inquirySourcesContent(scanned) !== inquirySourcesContent(plugin.settings.inquirySources);
         inquirySources = changed ? scanned : { ...scanned, lastScanAt: plugin.settings.inquirySources?.lastScanAt };
         plugin.settings.inquirySources = inquirySources;
         renderClassTable(merged, rulesCounts, supportScan.classSources);
         syncPresetButtons();
         renderBooksForInquiry(bookResolution, fullScan.containerClassCounts);
-        rules.detail.setText(t('ui.inquirySection.enabled', { count: merged.filter(item => item.enabled).length, total: merged.length }));
-        folders.detail.setText(rawRoots.length > 1 ? t('ui.inquirySection.folders', { count: rawRoots.length })
-            : rawRoots[0] || t('ui.inquirySection.noFolders'));
+        rules.detail.setText(t('ui.inquirySection.enabled', {
+            count: merged.filter(item => item.enabled).length,
+            total: merged.length
+        }));
+        folders.detail.setText(rawRoots.length > 0
+            ? (rawRoots.length <= 2 ? rawRoots.join(', ') : t('ui.inquirySection.folders', { count: rawRoots.length }))
+            : t('ui.inquirySection.noFolders'));
+
         const active = getActiveBook(plugin.settings);
         const path = active?.sourceFolder?.trim();
         const inventory = path && fullScan.containerClassCounts[normalizePath(path)];
         const status = inventory ? getInquiryBookStatus(inventory) : undefined;
         const ready = inquirySourcesReady(inventory || {}, merged);
         const label = status?.label ?? t('ui.inquirySection.setup');
-        drawHeader(ready ? t('ui.inquirySection.ready') : label, ready ? 'ok' : 'warn');
+        const aiEnabled = plugin.settings.enableAiSceneAnalysis === true;
+        drawHeader(inquiryHeaderTag(ready, label, aiEnabled));
+
         warning.empty();
-        if (!ready) setIcon(warning, 'alert-triangle');
+        warning.hidden = ready;
+        if (!ready) {
+            setIcon(warning.createSpan({ cls: 'ert-settings-inquiry-warningIcon' }), 'alert-triangle');
+            warning.createSpan({ text: t('ui.inquirySection.setupNeeded') });
+        }
         show(inquiryWorkspace(session.workspace, ready));
-        // Lay out the book list above the deep-link targets before waiting on disk.
         if (changed) {
             await plugin.saveSettings();
             plugin.getInquiryService().notifySourcesSettingsChanged();
@@ -820,8 +913,13 @@ export function renderInquirySection(params: SectionParams) {
         select('sources');
         const element = sourcesBody.querySelector<HTMLElement>(`[data-ert-role="inquiry-setting:${target}"]`) ?? sourcesBody;
         const panel = element.closest('details');
-        if (panel) panel.open = true;
-        window.requestAnimationFrame(() => {
+        if (panel) {
+            panel.open = true;
+            for (const d of [folders, rules, corpus]) {
+                if (d.panel === panel) d.syncChevron();
+            }
+        }
+        sourcesBody.ownerDocument.win.requestAnimationFrame(() => {
             if (disposed || sourcesBody.hidden) return;
             element.scrollIntoView({ block: 'start' });
             element.tabIndex = -1;
@@ -833,67 +931,126 @@ export function renderInquirySection(params: SectionParams) {
         const thresholdDefaults = normalizeCorpusThresholds(plugin.settings.inquiryCorpusThresholds);
         plugin.settings.inquiryCorpusThresholds = thresholdDefaults;
 
-        const corpusPanel = targetEl.createDiv();
-        const updateSummary = () => corpus.detail.setText(t('ui.inquirySection.words', {
-            empty: thresholdDefaults.emptyMax, sketchy: thresholdDefaults.sketchyMin,
-            medium: thresholdDefaults.mediumMin, substantive: thresholdDefaults.substantiveMin
-        }));
-        updateSummary();
-        corpusPanel.createDiv({ cls: 'setting-item-description', text: t('settings.inquiry.corpus.desc') });
+        const grid = targetEl.createDiv({ cls: 'ert-settings-inquiry-tierGrid' });
 
-        const table = corpusPanel.createDiv({ cls: ['ert-controlGroup', 'ert-controlGroup--corpus'] });
-
-        const header = table.createDiv({ cls: ['ert-controlGroup__row', 'ert-controlGroup__row--header'] });
-        header.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.corpusTable.tier') });
-        header.createDiv({ cls: 'ert-controlGroup__cell' });
-        header.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.corpusTable.threshold') });
-        header.createDiv({ cls: 'ert-controlGroup__cell' });
-
-        const doc = table.ownerDocument;
-        const inputs: Record<keyof InquiryCorpusThresholds, HTMLInputElement> = {
+        const rangeSpans = {
+            empty: null as HTMLElement | null,
+            sketchy: null as HTMLElement | null,
+            medium: null as HTMLElement | null,
+            substantive: null as HTMLElement | null
+        };
+        const doc = targetEl.ownerDocument;
+        const inputs = {
             emptyMax: doc.win.createEl('input'),
-            sketchyMin: doc.win.createEl('input'),
             mediumMin: doc.win.createEl('input'),
             substantiveMin: doc.win.createEl('input')
         };
 
-        const renderRow = (label: string, key: keyof InquiryCorpusThresholds, operator = '>=') => {
-            const row = table.createDiv({ cls: ['ert-controlGroup__row', 'ert-controlGroup__row--card'] });
-            row.createDiv({ cls: 'ert-controlGroup__cell', text: label });
-            row.createDiv({
-                cls: ['ert-controlGroup__cell', 'ert-controlGroup__cell--meta', 'ert-controlGroup__cell--mono'],
-                text: operator
+        const createTierCard = (options: {
+            tone: 'empty' | 'sketchy' | 'medium' | 'substantive';
+            icon: string;
+            label: string;
+            cutoffLabel?: string;
+            inputKey?: keyof typeof inputs;
+        }) => {
+            const card = grid.createDiv({
+                cls: `ert-settings-inquiry-tierCard ert-settings-inquiry-tierCard--${options.tone}`
             });
-            const cell = row.createDiv({ cls: 'ert-controlGroup__cell' });
-            const input = inputs[key];
-            input.type = 'number';
-            input.min = '0';
-            input.step = '1';
-            input.value = String(thresholdDefaults[key]);
-            input.classList.add('ert-input--sm');
-            cell.appendChild(input);
-            setAccessibleLabel(input, label);
+            const head = card.createDiv({ cls: 'ert-settings-inquiry-tierHead' });
+            const iconWrap = head.createSpan({ cls: 'ert-settings-inquiry-tierIcon', attr: { 'aria-hidden': 'true' } });
+            setIcon(iconWrap, options.icon);
+            const meta = head.createDiv({ cls: 'ert-settings-inquiry-tierMeta' });
+            meta.createDiv({ cls: 'ert-settings-inquiry-tierName', text: options.label });
+            rangeSpans[options.tone] = meta.createDiv({ cls: 'ert-settings-inquiry-tierRange' });
+
+            if (options.inputKey && options.cutoffLabel) {
+                const field = card.createEl('label', { cls: 'ert-settings-inquiry-tierField' });
+                field.createSpan({ cls: 'ert-settings-inquiry-tierCutoff', text: options.cutoffLabel });
+                const input = inputs[options.inputKey];
+                input.type = 'number';
+                input.min = '0';
+                input.step = '1';
+                input.classList.add('ert-input', 'ert-input--sm', 'ert-settings-inquiry-tierInput');
+                field.appendChild(input);
+                setAccessibleLabel(input, `${options.label} · ${options.cutoffLabel}`);
+            } else {
+                card.createDiv({
+                    cls: 'ert-settings-inquiry-tierDerived',
+                    text: t('ui.inquirySection.tierBetween')
+                });
+            }
         };
 
-        new ButtonComponent(corpusPanel).setButtonText(t('ui.inquirySection.reset'))
-            .onClick(() => commitThresholds(normalizeCorpusThresholds(DEFAULT_SETTINGS.inquiryCorpusThresholds)));
+        createTierCard({
+            tone: 'empty',
+            icon: 'circle-dashed',
+            label: t('settings.inquiry.corpusTier.empty'),
+            cutoffLabel: t('ui.inquirySection.tierCutoffMax'),
+            inputKey: 'emptyMax'
+        });
+        createTierCard({
+            tone: 'sketchy',
+            icon: 'file-pen-line',
+            label: t('settings.inquiry.corpusTier.sketchy')
+        });
+        createTierCard({
+            tone: 'medium',
+            icon: 'file-text',
+            label: t('settings.inquiry.corpusTier.medium'),
+            cutoffLabel: t('ui.inquirySection.tierCutoffMin'),
+            inputKey: 'mediumMin'
+        });
+        createTierCard({
+            tone: 'substantive',
+            icon: 'check-circle-2',
+            label: t('settings.inquiry.corpusTier.substantive'),
+            cutoffLabel: t('ui.inquirySection.tierCutoffMin'),
+            inputKey: 'substantiveMin'
+        });
 
-        renderRow(t('settings.inquiry.corpusTier.empty'), 'emptyMax', '<=');
-        renderRow(t('settings.inquiry.corpusTier.sketchy'), 'sketchyMin');
-        renderRow(t('settings.inquiry.corpusTier.medium'), 'mediumMin');
-        renderRow(t('settings.inquiry.corpusTier.substantive'), 'substantiveMin');
+        const footer = targetEl.createDiv({ cls: 'ert-settings-inquiry-tierFooter' });
+        footer.createSpan({ cls: 'setting-item-description', text: t('ui.inquirySection.tierFrontmatterNote') });
+        new ButtonComponent(footer)
+            .setButtonText(t('ui.inquirySection.reset'))
+            .onClick(() => void commitThresholds(normalizeCorpusThresholds(DEFAULT_SETTINGS.inquiryCorpusThresholds)));
 
-        const syncInputs = (values: InquiryCorpusThresholds) => {
-            (Object.keys(inputs) as Array<keyof InquiryCorpusThresholds>).forEach(key => {
-                inputs[key].value = String(values[key]);
-            });
+        const syncUi = (values: InquiryCorpusThresholds) => {
+            inputs.emptyMax.value = String(values.emptyMax);
+            inputs.mediumMin.value = String(values.mediumMin);
+            inputs.substantiveMin.value = String(values.substantiveMin);
+
+            const sketchyStart = values.emptyMax + 1;
+            const sketchyEnd = Math.max(sketchyStart, values.mediumMin - 1);
+            const mediumEnd = Math.max(values.mediumMin, values.substantiveMin - 1);
+
+            rangeSpans.empty?.setText(t('ui.inquirySection.tierRangeEmpty', { max: values.emptyMax }));
+            rangeSpans.sketchy?.setText(t('ui.inquirySection.tierRangeSpan', { min: sketchyStart, max: sketchyEnd }));
+            rangeSpans.medium?.setText(t('ui.inquirySection.tierRangeSpan', { min: values.mediumMin, max: mediumEnd }));
+            rangeSpans.substantive?.setText(t('ui.inquirySection.tierRangePlus', { min: values.substantiveMin.toLocaleString() }));
+
+            corpus.detail.setText(t('ui.inquirySection.words', {
+                empty: values.emptyMax,
+                sketchyStart,
+                sketchyEnd,
+                medium: values.mediumMin,
+                substantive: values.substantiveMin.toLocaleString()
+            }));
         };
+        syncUi(thresholdDefaults);
 
-        const commitThresholds = async (next: InquiryCorpusThresholds) => {
-            const error = validateCorpusThresholds(next);
+        const commitThresholds = async (candidate: InquiryCorpusThresholds) => {
+            const error = validateCorpusThresholds(candidate);
             if (error) {
                 new Notice(error);
-                syncInputs(thresholdDefaults);
+                syncUi(thresholdDefaults);
+                return;
+            }
+            const next = normalizeCorpusThresholds(candidate);
+            if (next.emptyMax === thresholdDefaults.emptyMax
+                && next.sketchyMin === thresholdDefaults.sketchyMin
+                && next.mediumMin === thresholdDefaults.mediumMin
+                && next.substantiveMin === thresholdDefaults.substantiveMin) {
+                syncUi(thresholdDefaults);
                 return;
             }
             (Object.keys(next) as Array<keyof InquiryCorpusThresholds>).forEach(key => {
@@ -901,24 +1058,27 @@ export function renderInquirySection(params: SectionParams) {
             });
             plugin.settings.inquiryCorpusThresholds = { ...next };
             await plugin.saveSettings();
-            syncInputs(next);
-            updateSummary();
+            syncUi(next);
         };
 
-        (Object.keys(inputs) as Array<keyof InquiryCorpusThresholds>).forEach(key => {
+        (Object.keys(inputs) as Array<keyof typeof inputs>).forEach(key => {
             const input = inputs[key];
             plugin.registerDomEvent(input, 'blur', () => {
-                const next = {
+                const raw = input.value.trim();
+                const parsed = raw === '' || input.validity?.badInput ? Number.NaN : Number(raw);
+                const nextEmpty = key === 'emptyMax' ? parsed : thresholdDefaults.emptyMax;
+                void commitThresholds({
                     ...thresholdDefaults,
-                    [key]: Number(input.value)
-                };
-                void commitThresholds(next);
+                    [key]: parsed,
+                    sketchyMin: Number.isInteger(nextEmpty) && nextEmpty >= 0 ? nextEmpty + 1 : Number.NaN
+                });
             });
         });
-
     };
 
-    renderCorpusCcSettings(corpus.panel);
+    renderCorpusCcSettings(corpus.body);
+
+    // 6. Ongoing behavior switch: Auto-populate Pending Edits
     new Settings(sourcesBody)
         .setName(t('inquiry.settingsExtra.autopopulateName'))
         .setDesc(t('ui.inquirySection.pending'))

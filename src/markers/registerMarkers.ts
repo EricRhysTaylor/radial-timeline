@@ -6,7 +6,8 @@ import { MarkerStore } from './MarkerStore';
 import { MarkerPopoverHandle, mayReplacePopover, openMarkerPopover } from './MarkerPopover';
 import { MARKERS_VIEW_TYPE, MarkerNoteModal, MarkersView } from './MarkersView';
 import { createMarkerId, PassageAnchor } from './model';
-import { describeError, findEditorView, markerScene, resolveCapture, selectedPassage } from './sceneContext';
+import { bookNotes, describeError, DuplicateSceneIdError, findEditorView, markerScene, resolveCapture, selectedPassage } from './sceneContext';
+import { copiesOf, renumberCopies } from '../services/SceneIdCopies';
 
 export function registerMarkers(plugin: RadialTimelinePlugin): void {
     const { workspace } = plugin.app;
@@ -57,7 +58,8 @@ export function registerMarkers(plugin: RadialTimelinePlugin): void {
             if (cm) popover = openMarkerPopover(cm, anchor, save);
             else new MarkerNoteModal(plugin.app, '', save, t('markers.add')).open();
         } catch (error) {
-            new Notice(describeError(error));
+            if (error instanceof DuplicateSceneIdError) duplicateIdNotice(plugin, error);
+            else new Notice(describeError(error));
         }
     };
 
@@ -87,5 +89,25 @@ export function registerMarkers(plugin: RadialTimelinePlugin): void {
     plugin.addCommand({
         id: 'open-markers', name: t('commands.markersOpen'),
         callback: openMarkers,
+    });
+}
+
+/** The duplicate-ID error, with a button that gives the copy its own ID. The original keeps its ID. */
+function duplicateIdNotice(plugin: RadialTimelinePlugin, error: DuplicateSceneIdError): void {
+    const copies = copiesOf(bookNotes(plugin, error.bookFolder), error.id, error.file);
+    const notice = new Notice(error.message, 0);
+    if (!copies.length) return;
+    const label = copies.length > 1 ? t('markers.newIdCopies')
+        : copies[0] === error.file ? t('markers.newIdThis')
+        : t('markers.newIdCopy');
+    const button = notice.messageEl.createEl('button', { text: label });
+    button.onClickEvent(event => {
+        event.stopPropagation();
+        notice.hide();
+        void renumberCopies(plugin, error.bookFolder, error.id, error.file).then(changed => {
+            new Notice(changed.length
+                ? t('markers.newIdDone', { notes: changed.map(file => `“${file.basename}”`).join(', ') })
+                : t('markers.newIdFailed'));
+        }).catch(failure => new Notice(describeError(failure)));
     });
 }

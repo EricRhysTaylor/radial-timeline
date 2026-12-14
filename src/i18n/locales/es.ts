@@ -8580,7 +8580,6 @@ export const es: DeepPartial<TranslationKeys> = {
         noBook: "Esta escena está fuera de las carpetas asignadas a tus libros de Radial Timeline.",
         ambiguousBook: 'Esta escena pertenece a más de un libro configurado. Verifica las carpetas del libro.',
         noId: 'Esta escena necesita una propiedad de ID único antes de poder agregar un marcador.',
-        duplicateId: 'Otra nota en este libro tiene el ID {{id}}. Da a cada nota un ID único.',
         invalidFile: 'Los marcadores no pudieron leer {{file}}. El archivo se mantuvo intacto.',
         filesSkipped: 'Archivos de marcador no legibles · {{count}}',
         saveFailed: 'El marcador no pudo guardarse. Abre Marcadores para intentarlo de nuevo, editar, copiar o descartar tu nota.',

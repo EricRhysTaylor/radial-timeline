@@ -68,7 +68,7 @@ describe('manuscript marker identity', () => {
 
     it('rejects a missing ID, an ID shared by a sketch, and overlapping books', () => {
         expect(() => resolveCapture(setup(), file)).toThrow('unique ID');
-        expect(() => resolveCapture(setup('scn_test', true), file)).toThrow('Another note');
+        expect(() => resolveCapture(setup('scn_test', true), file)).toThrow('“02 A clue” has the same ID as this scene');
         expect(() => resolveCapture(setup('scn_test', false, true), file)).toThrow('more than one');
     });
 });

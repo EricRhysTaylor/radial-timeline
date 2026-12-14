@@ -108,7 +108,6 @@ export function getInquiryCorpusTier(
     thresholds: InquiryCorpusThresholds
 ): CorpusSubstanceTier {
     if (wordCount <= thresholds.emptyMax) return 'empty';
-    if (wordCount < thresholds.sketchyMin) return 'sketchy';
     if (wordCount < thresholds.mediumMin) return 'sketchy';
     if (wordCount < thresholds.substantiveMin) return 'medium';
     return 'substantive';

@@ -10,6 +10,13 @@
   opacity: 0.55;
 }
 
+/* Where the manuscript goes, under the provider choice. */
+.ert-ui.ert-scope--settings .ert-ai-provider-disclosure {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
 .ert-ui.ert-scope--settings .ert-ai-key-status {
   display: inline-flex;
   align-items: center;

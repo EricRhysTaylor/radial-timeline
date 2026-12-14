@@ -1,4 +1,4 @@
-import { ButtonComponent, DropdownComponent, Setting as Settings, TextComponent, TextAreaComponent, Notice, setIcon } from 'obsidian';
+import { ButtonComponent, DropdownComponent, Notice, TextAreaComponent, TextComponent, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../../../main';
 import type { InquiryPromptConfig, InquiryPromptSlot } from '../../../types/settings';
 import { setAccessibleLabel, setTooltip } from '../../../utils/domTooltip';
@@ -8,17 +8,20 @@ import { t } from '../../../i18n';
 import { ERT_CLASSES } from '../../../ui/classes';
 import {
     createCanonicalPromptSlotById,
+    detectInquiryPromptLoadout,
     getCanonicalQuestionForSlot,
     getInquiryPromptSlotState,
     getPromptSlotQuestion,
     isCanonicalPromptSlot,
     normalizeInquiryPromptConfig,
     replaceCanonicalPromptSlots,
-    syncCanonicalPromptSlot
+    syncCanonicalPromptSlot,
+    type InquiryPromptLoadoutId
 } from '../../../inquiry/prompts';
 import type { InquiryZone } from '../../../inquiry/state';
 import {
     ALL_CANONICAL_QUESTIONS,
+    CORE_CANONICAL_QUESTIONS,
     groupCanonicalQuestionsByZone,
     type InquiryCanonicalQuestionDefinition
 } from '../../../inquiry/questions/canonicalQuestions';
@@ -31,12 +34,20 @@ export interface QuestionSession {
     drafts: Map<string, Draft>;
 }
 
-/** One zone is visible. Unsaved edits stay with the question across navigation and reordering. */
-export function renderQuestionLibrary(plugin: RadialTimelinePlugin, targetEl: HTMLElement, count: HTMLElement, session: QuestionSession): void {
+const INNER_RING_SLOTS = 4;
+
+/** One zone is visible at a time. Unsaved drafts persist across zone and workspace navigation. */
+export function renderQuestionLibrary(
+    plugin: RadialTimelinePlugin,
+    targetEl: HTMLElement,
+    count: HTMLElement,
+    session: QuestionSession
+): void {
     const promptContainer = targetEl.createDiv({ cls: 'ert-settings-inquiry-library' });
     const allCanonicalByZone = groupCanonicalQuestionsByZone(ALL_CANONICAL_QUESTIONS);
     const zones: InquiryZone[] = ['setup', 'pressure', 'payoff'];
     const canonicalRowRefs = new Map<string, HTMLElement>();
+    let latestAddComposer: HTMLElement | null = null;
     const { drafts } = session;
     session.zone ??= 'setup';
 
@@ -51,6 +62,32 @@ export function renderQuestionLibrary(plugin: RadialTimelinePlugin, targetEl: HT
         pressure: 'gauge',
         payoff: 'target'
     };
+
+    const loadoutSpecs: ReadonlyArray<{
+        id: InquiryPromptLoadoutId;
+        shortLabel: () => string;
+        confirmLabel: () => string;
+        total: number;
+    }> = [
+        {
+            id: 'starter',
+            shortLabel: () => t('ui.inquirySection.loadoutStarter'),
+            confirmLabel: () => t('ui.inquirySection.starterSetLabel'),
+            total: 3
+        },
+        {
+            id: 'core',
+            shortLabel: () => t('ui.inquirySection.loadoutCore'),
+            confirmLabel: () => t('ui.inquirySection.coreSetLabel'),
+            total: CORE_CANONICAL_QUESTIONS.length
+        },
+        {
+            id: 'full-signature',
+            shortLabel: () => t('ui.inquirySection.loadoutExtended'),
+            confirmLabel: () => t('ui.inquirySection.extendedSetLabel'),
+            total: ALL_CANONICAL_QUESTIONS.length
+        }
+    ];
 
     const createCustomSlot = (zone: InquiryZone): InquiryPromptSlot => ({
         id: `custom-${zone}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -71,11 +108,15 @@ export function renderQuestionLibrary(plugin: RadialTimelinePlugin, targetEl: HT
         plugin.getInquiryService().notifyPromptSettingsChanged();
     };
 
+    const canRemoveSlot = (slots: InquiryPromptSlot[], slot: InquiryPromptSlot): boolean => {
+        if (!isCanonicalPromptSlot(slot)) return true;
+        return slots.filter(isCanonicalPromptSlot).length > 1;
+    };
+
     const removeSlot = async (zone: InquiryZone, slotIndex: number) => {
-        if (slotIndex === 0) return;
         const slots = getSlotList(zone);
         const target = slots[slotIndex];
-        if (!target) return;
+        if (!target || !canRemoveSlot(slots, target)) return;
         drafts.delete(target.id);
         const nextSlots = slots.filter((_, idx) => idx !== slotIndex);
         await savePromptConfig({ ...promptConfig, [zone]: nextSlots });
@@ -143,7 +184,7 @@ export function renderQuestionLibrary(plugin: RadialTimelinePlugin, targetEl: HT
         const overwrittenSlots = zones
             .flatMap(zone => getSlotList(zone))
             .filter(slot => getInquiryPromptSlotState(slot) !== 'empty');
-        if (!overwrittenSlots.length) return Promise.resolve(true);
+        if (!overwrittenSlots.length && !drafts.size) return Promise.resolve(true);
 
         const customizedCount = overwrittenSlots
             .filter(slot => getInquiryPromptSlotState(slot) === 'customized')
@@ -185,13 +226,13 @@ export function renderQuestionLibrary(plugin: RadialTimelinePlugin, targetEl: HT
         });
     };
 
-    const loadCanonicalSet = async () => {
-        const nextLabel = t('inquiry.settingsExtra.fullProSetLabel');
-        const confirmed = await confirmCanonicalReplacement(nextLabel);
+    const applyLoadout = async (loadout: InquiryPromptLoadoutId, confirmLabel: string) => {
+        if (detectInquiryPromptLoadout(promptConfig) === loadout && drafts.size === 0) return;
+        const confirmed = await confirmCanonicalReplacement(confirmLabel);
         if (!confirmed) return;
         drafts.clear();
-        await savePromptConfig(replaceCanonicalPromptSlots(promptConfig, 'full-signature'));
-        new Notice(t('inquiry.notice.coreSetLoaded', { label: nextLabel }));
+        await savePromptConfig(replaceCanonicalPromptSlots(promptConfig, loadout));
+        new Notice(t('inquiry.notice.coreSetLoaded', { label: confirmLabel }));
         render();
     };
 
@@ -225,7 +266,7 @@ export function renderQuestionLibrary(plugin: RadialTimelinePlugin, targetEl: HT
         event.dataTransfer.setDragImage(preview, offsetX, offsetY);
 
         return () => {
-            window.setTimeout(() => preview.remove(), 0);
+            row.ownerDocument.win.setTimeout(() => preview.remove(), 0);
         };
     };
 
@@ -233,7 +274,7 @@ export function renderQuestionLibrary(plugin: RadialTimelinePlugin, targetEl: HT
         dragState: {
             index: number | null;
             sourceRow: HTMLElement | null;
-                clearDragPreview?: () => void;
+            clearDragPreview?: () => void;
         },
         listEl: HTMLElement
     ) => {
@@ -247,35 +288,85 @@ export function renderQuestionLibrary(plugin: RadialTimelinePlugin, targetEl: HT
         dragState.clearDragPreview = undefined;
     };
 
-    const iconButton = (host: HTMLElement, icon: string, label: string, click: () => void) => {
-        const button = host.createEl('button', { cls: ERT_CLASSES.ICON_BTN, attr: { type: 'button' } });
+    const iconButton = (
+        host: HTMLElement,
+        icon: string,
+        label: string,
+        click: () => unknown,
+        options?: { disabled?: boolean; tooltip?: string; extraCls?: string }
+    ): HTMLButtonElement => {
+        const cls = [ERT_CLASSES.ICON_BTN, options?.extraCls].filter(Boolean).join(' ');
+        const button = host.createEl('button', { cls, attr: { type: 'button' } });
         setIcon(button, icon);
+        const effectiveTooltip = options?.tooltip ?? label;
         setAccessibleLabel(button, label);
-        setTooltip(button, label);
-        button.onclick = click;
+        setTooltip(button, effectiveTooltip);
+        if (options?.disabled) {
+            button.setAttribute('aria-disabled', 'true');
+        } else {
+            button.onclick = click;
+        }
+        return button;
     };
 
-    const renderEditor = (host: HTMLElement, zone: InquiryZone, key: string, draft: Draft, slot?: InquiryPromptSlot) => {
-        const form = host.createDiv({ cls: 'ert-settings-inquiry-editor' });
-        const fields = form.createDiv({ cls: 'ert-settings-inquiry-toolbar' });
-        const label = new TextComponent(fields).setPlaceholder(t('settings.inquiry.prompts.labelPlaceholder')).setValue(draft.label);
-        const picker = new DropdownComponent(fields);
-        picker.addOption('', slot ? t('settings.inquiry.prompts.replaceWithTemplate') : t('ui.inquirySection.choose'));
+    const renderRingDivider = (host: HTMLElement, zone: InquiryZone, outerCount: number) => {
+        const outerCapacity = Math.max(0, getZoneSlotCapacity(zone) - INNER_RING_SLOTS);
+        const divider = host.createDiv({ cls: 'ert-settings-inquiry-ringDivider' });
+        divider.createSpan({ text: t('ui.inquirySection.outerRingTitle') });
+        divider.createSpan({
+            cls: 'ert-settings-inquiry-count',
+            text: t('ui.inquirySection.outerRingUsed', { used: outerCount, capacity: outerCapacity })
+        });
+    };
+
+    const renderEditor = (
+        host: HTMLElement,
+        zone: InquiryZone,
+        key: string,
+        draft: Draft,
+        slot: InquiryPromptSlot | undefined,
+        slotNumber: number
+    ): HTMLElement => {
+        const form = host.createDiv({
+            cls: slot ? 'ert-settings-inquiry-editor' : 'ert-settings-inquiry-editor ert-settings-inquiry-editor--add'
+        });
+        const ringName = slotNumber <= INNER_RING_SLOTS
+            ? t('ui.inquirySection.innerRingShort')
+            : t('ui.inquirySection.outerRingShort');
+        const header = form.createDiv({ cls: 'ert-settings-inquiry-editorHeader' });
+        header.createSpan({
+            cls: 'ert-settings-inquiry-editorKicker',
+            text: slot
+                ? t('ui.inquirySection.editingSlotHeader', { slot: slotNumber, ring: ringName })
+                : t('ui.inquirySection.addingSlotHeader', { slot: slotNumber, ring: ringName })
+        });
+
+        const fields = form.createDiv({ cls: 'ert-settings-inquiry-editorFields' });
+        const label = new TextComponent(fields)
+            .setPlaceholder(t('settings.inquiry.prompts.labelPlaceholder'))
+            .setValue(draft.label);
+        const pickerHost = fields.createDiv({ cls: 'ert-settings-inquiry-templateSelect' });
+        const picker = new DropdownComponent(pickerHost);
+        picker.addOption('', slot ? t('ui.inquirySection.choose') : t('ui.inquirySection.choose'));
+        const existingIndex = slot ? getSlotList(zone).indexOf(slot) : undefined;
         for (const item of getSelectableCanonicalQuestions(zone)) {
-            const index = slot && getSlotList(zone).indexOf(slot);
             if (!slot && findCanonicalSlotIndex(zone, item.id) !== -1) continue;
-            picker.addOption(item.id, getCanonicalOptionLabel(item, zone, index));
+            picker.addOption(item.id, getCanonicalOptionLabel(item, zone, existingIndex));
         }
         picker.setValue(draft.template);
-        const question = new TextAreaComponent(form).setPlaceholder(t('settings.inquiry.prompts.questionPlaceholder')).setValue(draft.question);
+
+        const question = new TextAreaComponent(form)
+            .setPlaceholder(t('settings.inquiry.prompts.questionPlaceholder'))
+            .setValue(draft.question);
         question.inputEl.rows = 3;
         setAccessibleLabel(label.inputEl, t('settings.inquiry.prompts.labelPlaceholder'));
         setAccessibleLabel(question.inputEl, t('settings.inquiry.prompts.questionPlaceholder'));
         setAccessibleLabel(picker.selectEl, t('ui.inquirySection.choose'));
+
         const hint = form.createDiv({ cls: 'setting-item-description' });
         const footer = form.createDiv({ cls: 'ert-settings-inquiry-footer' });
         const original = allCanonicalByZone[zone].find(item => slot?.id === `custom-${zone}-${item.id}-converted`);
-        if (original) {
+        if (original && findCanonicalSlotIndex(zone, original.id, existingIndex) === -1) {
             iconButton(footer, 'rotate-ccw', t('settings.inquiry.prompts.resetToCanonical'), () => {
                 picker.setValue(original.id);
                 selectTemplate(original.id);
@@ -286,31 +377,71 @@ export function renderQuestionLibrary(plugin: RadialTimelinePlugin, targetEl: HT
             render();
         });
         const commit = new ButtonComponent(footer).setCta();
+
         const sync = () => {
-            const template = allCanonicalByZone[zone].find(item => item.id === draft.template);
-            label.setDisabled(!!template);
-            question.setDisabled(!!template);
-            const copy = slot && isCanonicalPromptSlot(slot) && !template
+            const matchedTemplate = draft.template
+                ? allCanonicalByZone[zone].find(item => item.id === draft.template)
+                : undefined;
+            label.setDisabled(false);
+            question.setDisabled(false);
+            const copy = slot && isCanonicalPromptSlot(slot) && !matchedTemplate
                 && getSlotList(zone).filter(isCanonicalPromptSlot).length === 1
                 && (draft.label.trim() !== (slot.label ?? '').trim() || draft.question.trim() !== slot.question.trim());
-            hint.setText(template?.standardPrompt ?? (copy ? t('ui.inquirySection.copyHint') : ''));
-            commit.setButtonText(copy ? t('ui.inquirySection.copy') : slot ? t('ui.inquirySection.done') : t('settings.inquiry.prompts.addQuestion'));
-            commit.setDisabled(!template && (!draft.question.trim() || (!!copy && getSlotList(zone).length >= getZoneSlotCapacity(zone))));
+            const copyBlockedByCapacity = !!copy && getSlotList(zone).length >= getZoneSlotCapacity(zone);
+            hint.setText(
+                copyBlockedByCapacity
+                    ? t('settings.inquiry.prompts.zoneFullNote')
+                    : (copy ? t('ui.inquirySection.copyHint') : '')
+            );
+            commit.setButtonText(
+                copy
+                    ? t('ui.inquirySection.copy')
+                    : slot
+                        ? t('ui.inquirySection.done')
+                        : t('settings.inquiry.prompts.addQuestion')
+            );
+            commit.setDisabled(!matchedTemplate && (!draft.question.trim() || copyBlockedByCapacity));
         };
+
+        const detachTemplateIfEdited = () => {
+            if (!draft.template) return;
+            const chosen = allCanonicalByZone[zone].find(item => item.id === draft.template);
+            if (!chosen || draft.label.trim() !== chosen.label.trim() || draft.question.trim() !== chosen.standardPrompt.trim()) {
+                draft.template = '';
+                picker.setValue('');
+            }
+        };
+
         const selectTemplate = (id: string) => {
-            const index = slot && getSlotList(zone).indexOf(slot);
-            if (id && findCanonicalSlotIndex(zone, id, index) !== -1) {
+            if (id && findCanonicalSlotIndex(zone, id, existingIndex) !== -1) {
                 focusCanonicalQuestionRow(zone, id);
                 picker.setValue(draft.template);
                 return;
             }
             draft.template = id;
+            const chosen = id ? allCanonicalByZone[zone].find(item => item.id === id) : undefined;
+            if (chosen) {
+                draft.label = chosen.label;
+                draft.question = chosen.standardPrompt;
+                label.setValue(draft.label);
+                question.setValue(draft.question);
+            }
             sync();
         };
-        label.onChange(value => { draft.label = value; sync(); });
-        question.onChange(value => { draft.question = value; sync(); });
+
+        label.onChange(value => {
+            draft.label = value;
+            detachTemplateIfEdited();
+            sync();
+        });
+        question.onChange(value => {
+            draft.question = value;
+            detachTemplateIfEdited();
+            sync();
+        });
         picker.onChange(selectTemplate);
         sync();
+
         commit.onClick(async () => {
             const slots = [...getSlotList(zone)];
             const index = slot ? slots.indexOf(slot) : slots.length;
@@ -322,19 +453,28 @@ export function renderQuestionLibrary(plugin: RadialTimelinePlugin, targetEl: HT
                 }
                 const next = createCanonicalPromptSlotById(draft.template);
                 const template = next && getCanonicalQuestionForSlot(next);
-                if (!next || !template || !(await confirmSlotCanonicalReplacement(slot, template))) return;
+                if (!next || !template) return;
+                const sameSlot = slot && getCanonicalQuestionForSlot(slot)?.id === template.id && getInquiryPromptSlotState(slot) === 'canonical-loaded';
+                if (!sameSlot && slot && !(await confirmSlotCanonicalReplacement(slot, template))) return;
                 slots[index] = next;
             } else {
                 if (!draft.question.trim()) return;
                 const next = syncCanonicalPromptSlot({
-                    ...(slot ?? createCustomSlot(zone)), label: draft.label.trim(), question: draft.question.trim()
+                    ...(slot ?? createCustomSlot(zone)),
+                    label: draft.label.trim(),
+                    question: draft.question.trim()
                 });
-                if (slots.some((item, i) => i !== index && item.id === next.id)) next.id = createCustomSlot(zone).id;
+                if (slots.some((item, i) => i !== index && item.id === next.id)) {
+                    next.id = createCustomSlot(zone).id;
+                }
                 // Preserve the final template explicitly. Normalization restores a starter
                 // when a zone contains only custom questions.
                 if (slot && isCanonicalPromptSlot(slot) && !isCanonicalPromptSlot(next)
-                    && slots.filter(isCanonicalPromptSlot).length === 1) slots.push(next);
-                else slots[index] = next;
+                    && slots.filter(isCanonicalPromptSlot).length === 1) {
+                    slots.push({ ...next, id: createCustomSlot(zone).id });
+                } else {
+                    slots[index] = next;
+                }
             }
             const normalized = normalizeInquiryPromptConfig({ ...promptConfig, [zone]: slots });
             if (normalized[zone].length > Math.max(getZoneSlotCapacity(zone), getSlotList(zone).length)) {
@@ -346,36 +486,101 @@ export function renderQuestionLibrary(plugin: RadialTimelinePlugin, targetEl: HT
             drafts.delete(key);
             render();
         });
+
+        return form;
     };
 
-    const renderRows = (list: HTMLElement, zone: InquiryZone, slots: InquiryPromptSlot[]) => {
-        const dragState = { index: null as number | null, sourceRow: null as HTMLElement | null,
-            clearDragPreview: undefined as (() => void) | undefined };
+    const renderRows = (
+        list: HTMLElement,
+        zone: InquiryZone,
+        slots: InquiryPromptSlot[],
+        addDraft?: Draft
+    ): HTMLElement | null => {
+        let addComposerEl: HTMLElement | null = null;
+        const dragState = {
+            index: null as number | null,
+            sourceRow: null as HTMLElement | null,
+            clearDragPreview: undefined as (() => void) | undefined
+        };
+
         slots.forEach((slot, slotIndex) => {
-            const row = list.createDiv({ cls: 'ert-settings-inquiry-prompt-row' });
+            if (slotIndex === INNER_RING_SLOTS) {
+                renderRingDivider(list, zone, slots.length - INNER_RING_SLOTS);
+            }
+            const draft = drafts.get(slot.id);
+            const row = list.createDiv({
+                cls: draft
+                    ? 'ert-settings-inquiry-prompt-row is-editing'
+                    : 'ert-settings-inquiry-prompt-row'
+            });
             const canonical = getCanonicalQuestionForSlot(slot);
             if (canonical) canonicalRowRefs.set(canonical.id, row);
-            const dragHandle = row.createDiv({ cls: 'ert-drag-handle' });
+
+            if (draft) {
+                renderEditor(row, zone, slot.id, draft, slot, slotIndex + 1);
+                return;
+            }
+
+            const dragHandle = row.createDiv({
+                cls: 'ert-drag-handle',
+                attr: { role: 'button', tabindex: '0' }
+            });
             dragHandle.draggable = true;
             setIcon(dragHandle, 'grip-vertical');
             setTooltip(dragHandle, t('settings.inquiry.prompts.dragToReorder'));
+            dragHandle.onkeydown = event => {
+                if (event.key === 'ArrowUp' && slotIndex > 0) {
+                    event.preventDefault();
+                    void reorderSlots(zone, slotIndex, slotIndex - 1);
+                } else if (event.key === 'ArrowDown' && slotIndex < slots.length - 1) {
+                    event.preventDefault();
+                    void reorderSlots(zone, slotIndex, slotIndex + 1);
+                }
+            };
+
             row.createSpan({ cls: 'ert-settings-inquiry-index', text: String(slotIndex + 1) });
             const content = row.createDiv({ cls: 'ert-settings-inquiry-question' });
-            const draft = drafts.get(slot.id);
-            if (draft) {
-                renderEditor(content, zone, slot.id, draft, slot);
+            const body = getPromptSlotQuestion(slot);
+            const titleRow = content.createDiv({ cls: 'ert-settings-inquiry-titleRow' });
+            titleRow.createEl('strong', { text: slot.label || body });
+            const isTemplate = !!canonical && getInquiryPromptSlotState(slot) === 'canonical-loaded';
+            if (isTemplate) {
+                titleRow.createSpan({ cls: 'ert-settings-inquiry-kind', text: t('ui.inquirySection.template') });
             } else {
-                const body = getPromptSlotQuestion(slot);
-                content.createEl('strong', { text: slot.label || body });
-                if (slot.label) content.createDiv({ cls: 'setting-item-description', text: body });
-                row.createSpan({ cls: 'ert-settings-inquiry-kind', text: canonical ? t('ui.inquirySection.template') : t('ui.inquirySection.custom') });
-                const actions = row.createDiv({ cls: ERT_CLASSES.ICON_BTN_GROUP });
-                iconButton(actions, 'pencil', t('ui.inquirySection.edit'), () => {
-                    drafts.set(slot.id, { label: slot.label ?? '', question: body, template: '' });
-                    render();
+                titleRow.createSpan({
+                    cls: 'ert-settings-inquiry-badge ert-settings-inquiry-badge--custom',
+                    text: t('ui.inquirySection.custom')
                 });
-                if (slotIndex > 0) iconButton(actions, 'trash', t('settings.inquiry.prompts.deleteQuestion'), () => void removeSlot(zone, slotIndex));
             }
+            if (slot.label) {
+                content.createDiv({ cls: 'setting-item-description', text: body });
+            }
+
+            const actions = row.createDiv({ cls: ERT_CLASSES.ICON_BTN_GROUP });
+            iconButton(actions, 'pencil', t('ui.inquirySection.edit'), () => {
+                drafts.set(slot.id, {
+                    label: slot.label ?? '',
+                    question: body,
+                    template: isTemplate && canonical ? canonical.id : ''
+                });
+                render();
+            });
+
+            const removable = canRemoveSlot(slots, slot);
+            iconButton(
+                actions,
+                'trash',
+                t('settings.inquiry.prompts.deleteQuestion'),
+                () => removeSlot(zone, slotIndex),
+                {
+                    disabled: !removable,
+                    tooltip: removable
+                        ? t('settings.inquiry.prompts.deleteQuestion')
+                        : t('ui.inquirySection.keepOneTemplate'),
+                    extraCls: 'ert-settings-inquiry-deleteBtn'
+                }
+            );
+
             dragHandle.ondragstart = event => {
                 dragState.index = slotIndex;
                 dragState.sourceRow = row;
@@ -402,6 +607,14 @@ export function renderQuestionLibrary(plugin: RadialTimelinePlugin, targetEl: HT
                 void reorderSlots(zone, from, slotIndex);
             };
         });
+
+        if (addDraft) {
+            if (slots.length === INNER_RING_SLOTS) {
+                renderRingDivider(list, zone, 0);
+            }
+            addComposerEl = renderEditor(list, zone, `add-${zone}`, addDraft, undefined, slots.length + 1);
+        }
+        return addComposerEl;
     };
 
     const render = () => {
@@ -410,46 +623,101 @@ export function renderQuestionLibrary(plugin: RadialTimelinePlugin, targetEl: HT
         const all = zones.flatMap(getSlotList);
         const custom = all.filter(slot => getInquiryPromptSlotState(slot) === 'customized').length;
         count.setText(String(all.length));
-        const description = [t('ui.inquirySection.count', { total: all.length })];
-        if (custom) description.push(t('ui.inquirySection.customCount', { count: custom }));
-        new Settings(promptContainer)
-            .setName(t('ui.inquirySection.library'))
-            .setDesc(description.join(' · '))
-            .addButton(button => button.setButtonText(t('settings.inquiry.canonicalLibrary.loadFullProSet'))
-                .onClick(loadCanonicalSet));
-        const toolbar = promptContainer.createDiv({ cls: 'ert-settings-inquiry-toolbar' });
+
+        const zone = session.zone ?? 'setup';
+        const capacity = getZoneSlotCapacity(zone);
+
+        // 1. Question set row: two-way Starter (3) / Core (12) / Extended (27) switcher
+        const setRow = promptContainer.createDiv({ cls: 'ert-settings-inquiry-setRow' });
+        const setInfo = setRow.createDiv({ cls: 'ert-settings-inquiry-setInfo' });
+        const setTitleRow = setInfo.createDiv({ cls: 'ert-settings-inquiry-titleRow' });
+        setTitleRow.createSpan({ cls: 'ert-settings-inquiry-rowTitle', text: t('ui.inquirySection.library') });
+        if (custom > 0) {
+            setTitleRow.createSpan({
+                cls: 'ert-settings-inquiry-badge ert-settings-inquiry-badge--custom',
+                text: t('ui.inquirySection.customCount', { count: custom })
+            });
+        }
+        setInfo.createDiv({
+            cls: 'setting-item-description',
+            text: t('ui.inquirySection.count', { total: all.length, max: capacity })
+        });
+
+        const activeLoadout = detectInquiryPromptLoadout(promptConfig);
+        const loadoutGroup = setRow.createDiv({ cls: 'ert-settings-inquiry-segmented' });
+        for (const spec of loadoutSpecs) {
+            const isSelected = activeLoadout === spec.id;
+            const btn = loadoutGroup.createEl('button', {
+                cls: isSelected
+                    ? 'ert-settings-inquiry-loadoutBtn is-active'
+                    : 'ert-settings-inquiry-loadoutBtn',
+                attr: {
+                    type: 'button',
+                    'aria-pressed': String(isSelected)
+                }
+            });
+            btn.createSpan({ text: spec.shortLabel() });
+            btn.createSpan({ cls: 'ert-settings-inquiry-count', text: String(spec.total) });
+            btn.onclick = () => applyLoadout(spec.id, spec.confirmLabel());
+        }
+
+        // 2. Zone switcher bar + unboxed 1-line zone meta & ring legend
+        const zoneHeader = promptContainer.createDiv({ cls: 'ert-settings-inquiry-zoneHeader' });
+        const toolbar = zoneHeader.createDiv({ cls: 'ert-settings-inquiry-toolbar' });
         const group = toolbar.createDiv({ cls: 'ert-settings-inquiry-zones' });
-        for (const zone of zones) {
-            const button = group.createEl('button', { cls: `ert-settings-inquiry-${zone}`, attr: { 'aria-pressed': String(session.zone === zone) } });
-            setIcon(button.createSpan(), zoneIcons[zone]);
-            button.createSpan({ text: zoneLabels[zone] });
-            button.createSpan({ cls: 'ert-settings-inquiry-count', text: String(getSlotList(zone).length) });
+        for (const z of zones) {
+            const isCurrent = zone === z;
+            const button = group.createEl('button', {
+                cls: isCurrent ? `ert-settings-inquiry-${z} is-active` : `ert-settings-inquiry-${z}`,
+                attr: {
+                    type: 'button',
+                    'aria-pressed': String(isCurrent)
+                }
+            });
+            setIcon(button.createSpan({ cls: 'ert-settings-inquiry-zoneIcon' }), zoneIcons[z]);
+            button.createSpan({ text: zoneLabels[z] });
+            button.createSpan({
+                cls: 'ert-settings-inquiry-count',
+                text: `${getSlotList(z).length}/${getZoneSlotCapacity(z)}`
+            });
             button.onclick = () => {
-                session.zone = zone;
+                session.zone = z;
                 render();
             };
         }
-        const zone = session.zone ?? 'setup';
+
         const slots = getSlotList(zone);
-        const key = `add-${zone}`;
-        const draft = drafts.get(key);
-        const full = slots.length >= getZoneSlotCapacity(zone);
-        const add = new ButtonComponent(toolbar).setButtonText('+ ' + t('settings.inquiry.prompts.addQuestion'))
-            .setDisabled(full || !!draft).onClick(() => {
-                drafts.set(key, { label: '', question: '', template: '' });
+        const addKey = `add-${zone}`;
+        const addDraft = drafts.get(addKey);
+        const full = slots.length >= capacity;
+        const addHost = toolbar.createSpan({ cls: 'ert-settings-inquiry-addHost' });
+        const add = new ButtonComponent(addHost)
+            .setButtonText('+ ' + t('settings.inquiry.prompts.addQuestion'))
+            .setDisabled(full || !!addDraft)
+            .onClick(() => {
+                drafts.set(addKey, { label: '', question: '', template: '' });
                 render();
+                latestAddComposer?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             });
-        if (full) setTooltip(add.buttonEl, t('settings.inquiry.prompts.zoneFullNote'));
-        const banner = promptContainer.createDiv({ cls: 'ert-settings-inquiry-banner' });
-        banner.createEl('strong', { text: zoneLabels[zone] });
-        const descriptions = {
+        if (full) {
+            addHost.addClass('is-full');
+            setTooltip(addHost, t('settings.inquiry.prompts.zoneFullNote'));
+            setTooltip(add.buttonEl, t('settings.inquiry.prompts.zoneFullNote'));
+        }
+
+        const descriptions: Record<InquiryZone, string> = {
             setup: t('ui.inquirySection.setupHint'),
             pressure: t('ui.inquirySection.pressureHint'),
             payoff: t('ui.inquirySection.payoffHint')
         };
-        banner.createSpan({ text: descriptions[zone] });
-        if (draft) renderEditor(promptContainer, zone, key, draft);
-        renderRows(promptContainer.createDiv(), zone, slots);
+        const zoneMeta = zoneHeader.createDiv({ cls: 'ert-settings-inquiry-zoneMeta' });
+        zoneMeta.createSpan({ cls: 'setting-item-description', text: descriptions[zone] });
+        zoneMeta.createSpan({ cls: 'ert-settings-inquiry-ringLegend', text: t('ui.inquirySection.ringLegend') });
+
+        // 3. Flush hairline question rows (with outer ring divider & bottom add composer)
+        const listEl = promptContainer.createDiv({ cls: 'ert-settings-inquiry-promptList' });
+        latestAddComposer = renderRows(listEl, zone, slots, addDraft);
     };
+
     render();
 }

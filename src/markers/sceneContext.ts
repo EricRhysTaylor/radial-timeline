@@ -32,6 +32,15 @@ export function bookNotes(plugin: RadialTimelinePlugin, folder: string): MarkerS
         .sort((a, b) => compareManuscriptTitles(a.file.basename, b.file.basename) || a.file.path.localeCompare(b.file.path));
 }
 
+/** Another note in the book has this scene's ID, so a marker can't tell them apart. */
+export class DuplicateSceneIdError extends Error {
+    constructor(readonly file: TFile, readonly bookFolder: string, readonly id: string, readonly others: readonly TFile[]) {
+        super(others.length === 1
+            ? t('markers.duplicateIdOne', { note: others[0].basename })
+            : t('markers.duplicateIdMany', { count: others.length }));
+    }
+}
+
 export function resolveCapture(plugin: RadialTimelinePlugin, file: TFile): { bookId: string; bookFolder: string; sourceSceneId: string } {
     const books = booksForFile(file.path, plugin.settings.books);
     if (books.length !== 1) throw new Error(t(books.length ? 'markers.ambiguousBook' : 'markers.noBook'));
@@ -39,7 +48,12 @@ export function resolveCapture(plugin: RadialTimelinePlugin, file: TFile): { boo
     if (scene.kind !== 'Scene') throw new Error(t('markers.openScene'));
     if (!scene.id) throw new Error(t('markers.noId'));
     const bookFolder = normalizePath(books[0].sourceFolder);
-    if (uniqueScene(bookNotes(plugin, bookFolder), scene.id)?.file !== file) throw new Error(t('markers.duplicateId', { id: scene.id }));
+    const notes = bookNotes(plugin, bookFolder);
+    if (uniqueScene(notes, scene.id)?.file !== file) {
+        const others = notes.filter(note => note.id === scene.id && note.file !== file).map(note => note.file);
+        if (!others.length) throw new Error(t('markers.noId'));
+        throw new DuplicateSceneIdError(file, bookFolder, scene.id, others);
+    }
     return { bookId: books[0].id, bookFolder, sourceSceneId: scene.id };
 }
 

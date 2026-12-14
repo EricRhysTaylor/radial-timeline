@@ -33,6 +33,7 @@ import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { CommunityShareError, assertStillSendable, postCommunityFunction, requireActiveConnection, syncCommunityProjects, timelineScanHold } from './communityShareClient';
 import { COMMUNITY_UUID_RE } from './communityShareSettings';
+import { clearTitleChange, pluginBookTitle, requestTitleChange } from './bookTitle';
 import { bestMatchPerCard, bookCheckRequests, vaultBookSceneIds } from './pickVault';
 
 export interface BookMatch {
@@ -179,6 +180,11 @@ export async function recognitionHoldFor(
 /** "Yes, same book": Community joins this vault's new card to the original. */
 export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMatch): Promise<string> {
     const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin, true);
+    const original = plugin.settings.books?.find(book => book.id === match.key);
+    const before = original && pluginBookTitle(original);
+    if (!before || !match.title.trim() || match.title.length > 140) {
+        throw new CommunityShareError('book_not_in_vault', t('ui.communityShareSection.bookMatchGone'));
+    }
     // The request the match came from: the batch holding this book, so a book past the vault's first 10,000
     // scene IDs is sent with its own IDs (code review 2026-12-11).
     const books = bookCheckRequests((await vaultBookSceneIds(plugin, Infinity)).filter(book => book.scene_ids.length > 0))
@@ -193,16 +199,46 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
         'community-book-recognize',
         {
             connection_id: connectionId, current_secret: currentSecret, action: 'same_book',
-            key: match.key, project_id: match.project_id, books
+            key: match.key, project_id: match.project_id, expected_title: match.title, books
         },
         isSameBookAnswer,
         { code: 'book_join_failed', message: t('ui.communityShareSection.bookJoinFailed') },
         t('ui.communityShareSection.bookJoinFailed')
     );
+    assertStillSendable(plugin, connection, true, true);
+    const book = plugin.settings.books?.find(candidate => candidate.id === match.key);
+    if (answer.project.id !== match.project_id || !book || pluginBookTitle(book) !== before) {
+        throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
+    }
+    // The title confirmed in the question belongs to the keeper. Older
+    // servers echo the discarded card's title. Never adopt that echo.
+    clearTitleChange(plugin, book.id);
+    if (before !== match.title) {
+        book.publicLabel = match.title === book.title ? undefined : match.title;
+        await plugin.saveSettings();
+    }
     saveOpenMatches(plugin, openBookMatches(plugin).filter(open => open.key !== match.key));
-    // The book list again, so this vault's record of its books follows the join.
     await syncCommunityProjects(plugin);
-    return answer.project.title;
+    return match.title;
+}
+
+/** Change the existing plugin title by book key, never by position or the APR binding. */
+export async function editPluginTitle(plugin: RadialTimelinePlugin, key: string, before: string, value: string): Promise<void> {
+    const book = plugin.settings.books?.find(candidate => candidate.id === key);
+    const title = value.trim();
+    if (!book || pluginBookTitle(book) !== before || openBookMatchFor(plugin, key)) {
+        throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
+    }
+    if (!title || title.length > 140) {
+        throw new CommunityShareError('invalid_title', t('ui.communityShareSection.bookTitleLength'));
+    }
+    book.publicLabel = title === book.title ? undefined : title;
+    await plugin.saveSettings();
+    requestTitleChange(plugin, book);
+    const answer = await syncCommunityProjects(plugin);
+    if (!answer.projects.some(project => project.book_key === key && project.title === title)) {
+        throw new CommunityShareError('title_not_synced', t('ui.communityShareSection.titleNotSynced'));
+    }
 }
 
 /** "No, a new book": not asked again on this computer. */

@@ -1,6 +1,7 @@
 import { isTimelinePreviewDocument, type TimelinePreviewDocument } from './timelinePreview';
 import { SCENE_AUTHOR_AGREEMENT_VERSION } from './sceneAgreement';
 import { apiVersion, normalizePath, Notice, Platform, requestUrl } from 'obsidian';
+import { clearTitleChange, hasTitleChange, pluginBookTitle } from './bookTitle';
 import { checkBookRecognitionQuietly, recognitionHoldFor } from './bookRecognition';
 import { clearKeyRefusedHere, recordKeyRefusedHere, warnIfCommunityNotConnectedHere } from './connectionHere';
 import type RadialTimelinePlugin from '../main';
@@ -1158,6 +1159,14 @@ export async function syncCommunityProjects(
         throw error;
     }
     if (!parsed) return { ok: true, created: 0, updated: 0, projects: [] };
+    if (plugin.settings.communityShare?.connection.connectionId === attemptConnectionId) {
+        for (const project of parsed.projects) {
+            const book = plugin.settings.books?.find(candidate => candidate.id === project.book_key);
+            if (book && hasTitleChange(plugin, book) && pluginBookTitle(book) === project.title) {
+                clearTitleChange(plugin, book.id);
+            }
+        }
+    }
     await recordBookListSync(plugin, attemptConnectionId, { synced: parsed, requestedAt });
     // A refused Description is the author's to edit: say so, naming the book,
     // once per book while Obsidian stays open (the list syncs many times a day).
@@ -1265,7 +1274,8 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, shareAsNewBoo
             current_secret: currentSecret,
             projects: books.map((book, index) => ({
                 book_key: book.id,
-                title: (book.publicLabel || book.title || 'Untitled book').slice(0, 140), // SAFE: the author's public label wins over the private title; the literal is the last-resort label for an unnamed book
+                title: pluginBookTitle(book),
+                rename_title: hasTitleChange(plugin, book),
                 // The Description from Book details shows with the book on
                 // Community (Eric, 2026-12-11). null clears the server copy.
                 description: cleanPublicString(book.publicDescription, 500) ?? null, // SAFE: an unset or blank Description is sent as null, which clears it on Community

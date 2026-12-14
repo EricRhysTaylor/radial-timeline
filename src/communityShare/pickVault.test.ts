@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import * as obsidian from 'obsidian';
 import { buildDefaultCommunityShareSettings } from './communityShareSettings';
 import { connectWithCode, decideVault, orderedVaults, vaultBookSceneIds, vaultChoiceLabel, type VaultLook } from './pickVault';
-import { answerSameBook, checkBookRecognition, declineBookMatch, openBookMatchFor, openBookMatches } from './bookRecognition';
+import { syncCommunityProjects } from './communityShareClient';
+import { answerSameBook, editPluginTitle, checkBookRecognition, declineBookMatch, openBookMatchFor, openBookMatches } from './bookRecognition';
 
 const VAULT_A = '77777777-7777-4777-8777-777777777777';
 const VAULT_B = '88888888-8888-4888-8888-888888888888';
@@ -279,6 +280,57 @@ describe('Is this book on Community?', () => {
         expect((bodyOf(request, 1).books as unknown[]).length).toBe(2);
         expect((request.mock.calls[2]?.[0] as { url: string }).url).toContain('community-project-sync');
         expect(openBookMatches(plugin as never)).toEqual([]);
+    });
+
+    it('keeps the confirmed title through the next sync even when an older server echoes the stale card', async () => {
+        const { plugin } = harness({ connected: VAULT_A });
+        const book = Object.assign(plugin.settings.books[0], { publicLabel: 'Book 2' });
+        const original = { ...match, title: 'Shail + Trisan' };
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl')
+            .mockResolvedValueOnce(answer(200, { ok: true, project: { id: ORIGINAL, title: 'Book 2' } }))
+            .mockResolvedValueOnce(answer(200, { ok: true, created: 0, updated: 2, projects: [] }));
+        expect(await answerSameBook(plugin as never, original)).toBe(original.title);
+        expect(bodyOf(request, 0)).toMatchObject({ expected_title: original.title });
+        expect(book.title).toBe('Book 1 Shail + Trisan');
+        expect(book.publicLabel).toBe(original.title);
+        expect(bodyOf(request, 1).projects).toMatchObject([
+            { book_key: match.key, title: original.title, rename_title: false },
+            { book_key: 'key-2', title: 'Book 2 Saturn & Jupiter', rename_title: false },
+            { book_key: 'key-3' },
+        ]);
+    });
+
+    it('refuses an unexpected project without touching either title or syncing', async () => {
+        const { plugin } = harness({ connected: VAULT_A });
+        const book = Object.assign(plugin.settings.books[0], { publicLabel: 'Book 2' });
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl')
+            .mockResolvedValueOnce(answer(200, { ok: true, project: { id: VAULT_B, title: 'Wrong book' } }));
+        await expect(answerSameBook(plugin as never, match)).rejects.toMatchObject({ code: 'book_changed' });
+        expect(request).toHaveBeenCalledTimes(1);
+        expect(plugin.saveSettings).not.toHaveBeenCalled();
+        expect(book.publicLabel).toBe('Book 2');
+    });
+
+    it('fixes the existing source by key once, leaves the actual second book alone and does not repeat the edit', async () => {
+        const { plugin } = harness({ connected: VAULT_A });
+        const book = Object.assign(plugin.settings.books[0], { publicLabel: 'Book 2' });
+        plugin.settings.books.reverse();
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(answer(200, {
+            ok: true, created: 0, updated: 1,
+            projects: [{ book_key: match.key, title: 'Shail + Trisan', id: ORIGINAL, visibility: 'public' }],
+        }));
+        await editPluginTitle(plugin as never, match.key, 'Book 2', 'Shail + Trisan');
+        expect(book).toMatchObject({ title: 'Book 1 Shail + Trisan', publicLabel: 'Shail + Trisan' });
+        expect(bodyOf(request, 0).projects).toMatchObject([
+            { book_key: 'key-3', rename_title: false },
+            { book_key: 'key-2', title: 'Book 2 Saturn & Jupiter', rename_title: false },
+            { book_key: match.key, title: 'Shail + Trisan', rename_title: true },
+        ]);
+        await syncCommunityProjects(plugin as never);
+        expect((bodyOf(request, 1).projects as { rename_title: boolean }[]).every(project => !project.rename_title)).toBe(true);
     });
 
     it('sends nothing when the vault is disconnected while its books are read', async () => {

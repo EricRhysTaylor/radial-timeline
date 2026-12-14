@@ -912,6 +912,7 @@ describe('Community Share activation client', () => {
         expect(request.url).toContain('/community-project-sync');
         expect(body.projects[0]).toEqual({
             book_key: 'book-1',
+            rename_title: false,
             title: 'Public Title',
             // The Description from Book details shows with the book on
             // Community (Eric, 2026-12-11), cleaned to one line.

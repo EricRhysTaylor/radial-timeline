@@ -121,13 +121,17 @@ describe('scenes asked for, and released, at Level 4', () => {
         expect(request).not.toHaveBeenCalled();
     });
 
-    it('with the timeline not kept updated, says so once and reads nothing', async () => {
+    it('after reconnect reads existing releases without enabling updates or reading vault text', async () => {
         const h = harness();
         const request = await website();
         h.settings.timelineShares = undefined;
         h.render();
+        await vi.waitFor(() => expect(h.row(RELEASED)).toBeDefined());
         expect(h.row(ASKED)!.desc).toBe(t('ui.communityShareSection.sceneTextTimelineFirst'));
-        expect(request).not.toHaveBeenCalled();
+        expect(actions(request)).toEqual(['status']);
+        expect(h.plugin.app.vault.read).not.toHaveBeenCalled();
+        expect(knownSceneTextCounts(h.settings, h.book as never)).toEqual({ released: 1 });
+        expect(h.row('2 Storm')!.desc).toContain(tCount('privateReader', 2));
     });
 
     it('lists each request with Review, and each released scene with its readers and a changed note', async () => {
@@ -142,7 +146,7 @@ describe('scenes asked for, and released, at Level 4', () => {
         expect(asked.buttons.map(button => button.text)).toEqual([t('ui.communityShareSection.requestReview')]);
         expect(h.row(RELEASED)!.desc).toBe(t('ui.communityShareSection.releasedCount', { count: 1, limit: 3 }));
         const storm = h.row('2 Storm')!;
-        expect(storm.desc).toContain(tCount('reader', 2));
+        expect(storm.desc).toContain(tCount('privateReader', 2));
         expect(storm.desc).toContain(t('ui.communityShareSection.releasedChanged'));
         const link = h.screen.all().find(el => el.tag === 'a')!;
         expect(link.href).toBe(`https://community.radialtimeline.com/me/scenes/${PROJECT_ID}`);

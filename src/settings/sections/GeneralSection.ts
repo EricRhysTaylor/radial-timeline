@@ -1,3 +1,4 @@
+import { requestTitleChange } from '../../communityShare/bookTitle';
 import { setAccessibleLabel, setTooltip, withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
 import type { App } from 'obsidian';
 import { Setting as ObsidianSetting, normalizePath, Notice, ButtonComponent, ExtraButtonComponent, TextComponent, setIcon, TFile, TFolder } from 'obsidian';
@@ -347,6 +348,7 @@ export function renderGeneralSection(params: {
                         const trimmed = newTitle.trim();
                         if (!trimmed) return false;
                         book.title = trimmed;
+                        if (!book.publicLabel) requestTitleChange(plugin, book);
                         await plugin.persistBookSettings();
                         renderBooksManager();
                         return true;

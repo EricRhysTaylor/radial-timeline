@@ -932,8 +932,9 @@ describe('Settings → Community Instrument Panel workbench', () => {
         });
 
         const shortcut = h.container.all().find(
-            el => el.tag === 'button' && el.content.includes('The Paper Orchard')
+            el => el.tag === 'button' && el.content.includes('Draft A')
         );
+        expect(h.container.content).toContain('Edit plugin title “The Paper Orchard”');
         expect(shortcut).toBeDefined();
         expect(shortcut!.getAttribute('data-rt-tip')).toBe('Switch active book in Core → Books');
         expect(shortcut!.getAttribute('aria-labelledby')).toBeTruthy();

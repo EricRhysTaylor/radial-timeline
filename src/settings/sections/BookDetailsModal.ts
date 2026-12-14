@@ -9,6 +9,7 @@
  * from a book's card in Settings → Core → Books and from the Narration section.
  */
 
+import { requestTitleChange } from '../../communityShare/bookTitle';
 import { ButtonComponent, Modal, Notice, Setting as ObsidianSetting } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { BookProfile, NarrationMode } from '../../types/settings';
@@ -182,6 +183,7 @@ export async function saveBookDetails(plugin: RadialTimelinePlugin, book: BookPr
     book.publicLabel = details.publicLabel?.trim() || undefined;
     book.publicDescription = details.publicDescription?.trim() || undefined;
     book.homeTimeZone = details.homeTimeZone?.trim() || undefined;
+    if (book.publicLabel !== before.publicLabel) requestTitleChange(plugin, book);
     await plugin.persistBookSettings();
     if (book.publicLabel !== before.publicLabel || book.publicDescription !== before.publicDescription) {
         void scheduleCommunityProjectSync(plugin);

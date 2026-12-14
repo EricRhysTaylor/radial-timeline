@@ -302,21 +302,294 @@
   opacity: 0.45;
 }
 
-/* Publish dialog — file handoff and report choice rows. */
-.ert-ui.ert-scope--modal .ert-apr-shareSlot--lead .ert-apr-share__thumb {
-  width: 96px;
-  height: 96px;
+/* -------------------------------------------------------------------------- */
+/* Author Progress publisher modal (Live preview vs Last published file)      */
+/* -------------------------------------------------------------------------- */
+
+.ert-ui.ert-scope--modal .ert-apr-publisherBody {
+  gap: var(--ert-gap-lg);
 }
 
-.ert-ui.ert-scope--modal .ert-apr-status-row--choice {
+.ert-ui.ert-scope--modal .ert-apr-publisherHero {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: var(--ert-gap-lg);
+  align-items: start;
+}
+
+@media (max-width: 640px) {
+  .ert-ui.ert-scope--modal .ert-apr-publisherHero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publisherCol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-sm);
+  min-width: 0;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publisherCol__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-xs);
+  min-height: 24px;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publisherCol__title {
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publisherPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--ert-control-radius);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publisherPill.is-warn {
+  color: var(--text-warning);
+  border-color: color-mix(in srgb, var(--text-warning) 42%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--text-warning) 12%, var(--background-secondary));
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publisherPill.is-ok {
+  color: var(--text-success);
+  border-color: color-mix(in srgb, var(--text-success) 35%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--text-success) 10%, var(--background-secondary));
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publisherPill.is-community {
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publisherPreview {
+  width: 240px;
+  height: 240px;
+  padding: var(--ert-pad-sm);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-panel-radius);
+  background: var(--background-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publisherPreview svg {
+  display: block;
+  width: 220px;
+  height: 220px;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publisherDateNote {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publisherShareSlot .ert-apr-share__thumb {
+  width: 84px;
+  height: 84px;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publisherCol--file.is-outdated .ert-apr-share.is-ready {
+  border-color: color-mix(in srgb, var(--text-warning) 50%, var(--background-modifier-border));
+}
+
+.ert-ui.ert-scope--modal .ert-apr-destinationNote {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-xs);
+  padding: var(--ert-gap-xs) var(--ert-pad-sm);
+  border-radius: var(--ert-control-radius);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.ert-ui.ert-scope--modal .ert-apr-destinationNote.is-community {
+  color: var(--text-normal);
+  border-color: color-mix(in srgb, var(--interactive-accent) 40%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
+}
+
+.ert-ui.ert-scope--modal .ert-apr-destinationNote__icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-destinationNote__icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publishOutcome {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm);
+  padding: var(--ert-pad-sm);
+  border-radius: var(--ert-control-radius);
+  border: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-smaller);
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publishOutcome.is-warn {
+  color: var(--text-warning);
+  border-color: color-mix(in srgb, var(--text-warning) 45%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--text-warning) 10%, var(--background-secondary));
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publishOutcome.is-ok {
+  color: var(--text-success);
+  border-color: color-mix(in srgb, var(--text-success) 35%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--text-success) 10%, var(--background-secondary));
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publishOutcome__icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publishOutcome__icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publishOutcome__text {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-publishOutcome__retry {
+  margin-left: auto;
+}
+
+/* Multi-report picker section (hidden when only Default exists) */
+.ert-ui.ert-scope--modal .ert-apr-modalReports {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-xs);
+  padding-top: var(--ert-pad-md);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalReports__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ert-gap-sm);
+  margin-bottom: var(--ert-gap-2xs);
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalReports__title {
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalReportList {
+  display: flex;
+  flex-direction: column;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ert-gap-md);
+  padding: var(--ert-pad-sm) var(--ert-pad-sm);
+  border-top: 1px solid var(--background-modifier-border);
   border-radius: var(--ert-control-radius);
   cursor: pointer;
 }
 
-.ert-ui.ert-scope--modal .ert-apr-status-row--choice:hover {
+.ert-ui.ert-scope--modal .ert-apr-modalRow:first-child {
+  border-top: 0;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalRow:hover {
   background: var(--background-modifier-hover);
 }
 
-.ert-ui.ert-scope--modal .ert-apr-status-row--choice.is-selected {
+.ert-ui.ert-scope--modal .ert-apr-modalRow.is-selected {
   background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalRow.is-paused {
+  opacity: 0.72;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalRow__left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm);
+  min-width: 0;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalRow__icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-faint);
+  flex-shrink: 0;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalRow__icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalRow__icon.is-warn {
+  color: var(--text-warning);
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalRow__icon.is-ok {
+  color: var(--text-success);
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalRow__name {
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalRow__book {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalRow__right {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-md);
+  flex-shrink: 0;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalRow__stage {
+  color: var(--text-normal);
+  font-weight: 500;
+}
+
+.ert-ui.ert-scope--modal .ert-apr-modalRow__cadence.is-warn {
+  color: var(--text-warning);
+  font-weight: 500;
 }

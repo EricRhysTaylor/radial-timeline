@@ -408,7 +408,10 @@ function renderActiveReportWorkbench(
     const openPublisherBtn = new ButtonComponent(actionsRow)
         .setButtonText(t('ui.campaignManagerSection.openPublisherButton'))
         .onClick(() => {
-            new AuthorProgressModal(app, plugin).open();
+            new AuthorProgressModal(app, plugin, {
+                initialReportId: campaign.id,
+                onPublished: () => rerender()
+            }).open();
         });
     setTooltip(openPublisherBtn.buttonEl, t('ui.campaignManagerSection.openPublisherTooltip', { name: label }));
 

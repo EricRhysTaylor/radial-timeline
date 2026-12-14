@@ -13,7 +13,8 @@ import { buildCostComparisonRows, costComparisonRowKey, listCostComparisonModels
 import { chooseAutoLocalModel, chooseAutoLocalServer, type DetectedLocalServer } from '../../ai/localLlm/detection';
 import { forecastVaultFeatures, type PromptRequestBreakdown, type VaultForecasts } from '../../ai/forecast/vaultForecast';
 import { AiContextModal } from '../AiContextModal';
-import { addHeadingIcon, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
+import { executeCommandById } from '../../utils/obsidianInternals';
+import { renderInstrumentHeader } from '../../ui/ErtModal';
 import { ERT_CLASSES } from '../../ui/classes';
 import { IMPACT_FULL } from '../SettingImpact';
 import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, isValidLocalAnswerLimit, isValidLocalContextWindow, LOCAL_ANSWER_LIMIT_MAX, LOCAL_ANSWER_LIMIT_MIN, LOCAL_CONTEXT_WINDOW_MAX, LOCAL_CONTEXT_WINDOW_MIN, LOCAL_WAIT_DEFAULT_MS, LOCAL_WAIT_MINUTES_MAX, LOCAL_WAIT_MINUTES_MIN } from '../../ai/settings/aiSettings';
@@ -96,9 +97,18 @@ import { resolveAccessTier } from '../../ai/runtime/runtimeSelection';
 import { docsUrl } from '../../utils/docsUrl';
 
 type Provider = 'anthropic' | 'google' | 'openai' | 'ollama';
+
+/**
+ * Which folds the author opened on the AI tab. Settings is drawn again on
+ * every change to data.json, so the folds are remembered here, for the rest
+ * of the Obsidian session, rather than closing under the author's hand.
+ */
+const aiPanelFolds = { cost: false };
 type CapacityItem = string | { text: string; dividerBefore?: boolean; extraCls?: string };
 export type AiSectionLifecycle = {
     dispose: () => void;
+    /** Redraw what names the active book: the title bar and the payload zone. */
+    refreshActiveBook: () => void;
 };
 
 export function renderAiSection(params: {
@@ -124,85 +134,27 @@ export function renderAiSection(params: {
         plugin,
         validateAiSettings(plugin.settings.aiSettings ?? buildDefaultAiSettings()).value
     );
-    const getActiveTemplateName = (): string => getResolvedRoleTemplate().name;
     const getActiveTemplatePrompt = (): string => getResolvedRoleTemplate().prompt.trim();
-    const aiHero = containerEl.createDiv({
-        cls: `${ERT_CLASSES.CARD} ${ERT_CLASSES.CARD_HERO} ${ERT_CLASSES.STACK} ert-ai-hero-card`
-    });
-    const heroBadgeRow = aiHero.createDiv({ cls: 'ert-ai-hero-badge-row' });
-    const badge = heroBadgeRow.createSpan({ cls: ERT_CLASSES.BADGE_PILL });
-    const badgeIcon = badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_ICON });
-    setIcon(badgeIcon, 'cpu');
-    badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_TEXT, text: t('settings.ai.hero.badgeText') });
-    const badgeWikiLink = withAccessibleLabel(badge.createEl('a', {
-        href: docsUrl('Settings-AI'),
-        cls: ERT_CLASSES.BADGE_PILL_WIKI,
-        attr: { 'target': '_blank', 'rel': 'noopener' }
-    }), t('settings.ai.hero.wikiAriaLabel'));
-    setIcon(badgeWikiLink, 'external-link');
+    // Instrument Panel title bar: quiet while AI is ready; a tag only when
+    // something needs the author (AI off, no usable key, no local server).
+    const headerHost = containerEl.createDiv();
+    const drawHeader = (): void => {
+        headerHost.empty();
+        renderInstrumentHeader(headerHost, {
+            title: t('settings.ai.panel.title'),
+            subtitle: t('settings.ai.panel.subtitle'),
+            context: plugin.getActiveBookTitle(),
+            tag: aiHeaderTag(),
+            wikiUrl: docsUrl('Settings-AI'),
+            wikiLabel: t('settings.ai.panel.wikiAriaLabel')
+        });
+    };
 
-    const heroToggleWrap = heroBadgeRow.createDiv({ cls: 'ert-toggle-item ert-ai-hero-toggle' });
-    const heroToggleLabel = heroToggleWrap.createSpan({ cls: 'ert-toggle-label', text: t('settings.ai.hero.toggleInactive') });
-    const heroToggleInput = withAccessibleLabel(heroToggleWrap.createEl('input', {
-        cls: 'ert-toggle-input',
-        attr: { type: 'checkbox' }
-    }), t('settings.ai.hero.toggleAriaLabel'));
-
-    const heroTitle = aiHero.createEl('h3', {
-        cls: `${ERT_CLASSES.SECTION_TITLE} ert-hero-title`,
-        text: t('settings.ai.hero.titleActive')
-    });
-    const heroOnState = aiHero.createDiv({ cls: `${ERT_CLASSES.STACK} ert-ai-hero-state-on` });
-    heroOnState.createEl('p', {
-        cls: `${ERT_CLASSES.SECTION_DESC} ert-hero-subtitle`,
-        text: t('settings.ai.hero.descriptionActive')
-    });
-    const heroOnFeatures = heroOnState.createDiv({
-        cls: `${ERT_CLASSES.HERO_FEATURES} ${ERT_CLASSES.STACK} ${ERT_CLASSES.STACK_TIGHT}`
-    });
-    heroOnFeatures.createEl('h5', { text: t('settings.ai.hero.highlightsKicker'), cls: 'ert-kicker' });
-    const heroOnList = heroOnFeatures.createEl('ul', { cls: ERT_CLASSES.STACK });
-    [
-        { icon: 'ri-logo', text: t('settings.ai.hero.featureInquiry') },
-        { icon: 'activity', text: t('settings.ai.hero.featurePulse') },
-        { icon: 'waypoints', text: t('settings.ai.hero.featureGossamer') },
-        { icon: 'sparkles', text: t('settings.ai.hero.featureForceMultiplier') }
-    ].forEach(item => {
-        const li = heroOnList.createEl('li', { cls: `${ERT_CLASSES.INLINE} ert-feature-item` });
-        const icon = li.createSpan({ cls: 'ert-feature-icon' });
-        setIcon(icon, item.icon);
-        li.createSpan({ text: item.text });
-    });
-
-    const heroOffState = aiHero.createDiv({ cls: `${ERT_CLASSES.STACK} ert-ai-hero-state-off` });
-    heroOffState.createEl('p', {
-        cls: `${ERT_CLASSES.SECTION_DESC} ert-hero-subtitle`,
-        text: t('settings.ai.heroOff.descriptionPrimary')
-    });
-    heroOffState.createEl('p', {
-        cls: `${ERT_CLASSES.SECTION_DESC} ert-hero-subtitle`,
-        text: t('settings.ai.heroOff.descriptionSecondary')
-    });
-    const heroOffFeatures = heroOffState.createDiv({
-        cls: `${ERT_CLASSES.HERO_FEATURES} ${ERT_CLASSES.STACK} ${ERT_CLASSES.STACK_TIGHT}`
-    });
-    heroOffFeatures.createEl('h5', { text: t('settings.ai.heroOff.toolsKicker'), cls: 'ert-kicker' });
-    const heroOffList = heroOffFeatures.createEl('ul', { cls: ERT_CLASSES.STACK });
-    [
-        t('settings.ai.heroOff.featureInquiry'),
-        t('settings.ai.heroOff.featurePulse'),
-        t('settings.ai.heroOff.featureGossamer'),
-        t('settings.ai.heroOff.featureEnhanced')
-    ].forEach(text => {
-        const li = heroOffList.createEl('li', { cls: `${ERT_CLASSES.INLINE} ert-feature-item` });
-        const icon = li.createSpan({ cls: 'ert-feature-icon' });
-        setIcon(icon, 'x-circle');
-        li.createSpan({ text });
-    });
-    heroOffState.createDiv({
-        cls: 'ert-ai-hero-muted',
-        text: t('settings.ai.heroOff.muted')
-    });
+    // The master switch stays visible while AI is off: it is how AI comes back.
+    const enableSetting = new Settings(containerEl)
+        .setName(t('settings.ai.panel.enableName'));
+    enableSetting.settingEl.setAttr('data-ert-role', 'ai-setting:enable-features');
+    enableSetting.settingEl.addClass('ert-ai-enable-row');
 
     const promoBannerContainer = containerEl.createDiv({ cls: 'ert-ai-promo-banners' });
     params.addAiRelatedElement(promoBannerContainer);
@@ -244,17 +196,9 @@ export function renderAiSection(params: {
     const aiStateContent = containerEl.createDiv({ cls: ERT_CLASSES.STACK });
     params.addAiRelatedElement(aiStateContent);
 
-    const updateAiHeroState = (enabled: boolean): void => {
-        heroToggleInput.checked = enabled;
-        heroToggleLabel.setText(enabled ? t('settings.ai.hero.toggleActive') : t('settings.ai.hero.toggleInactive'));
-        heroToggleLabel.toggleClass('is-active', enabled);
-        heroTitle.setText(enabled
-            ? t('settings.ai.hero.titleActive')
-            : t('settings.ai.hero.titleInactive'));
-        heroOnState.toggleClass('ert-settings-hidden', !enabled);
-        heroOnState.toggleClass('ert-settings-visible', enabled);
-        heroOffState.toggleClass('ert-settings-hidden', enabled);
-        heroOffState.toggleClass('ert-settings-visible', !enabled);
+    const updateEnableRow = (enabled: boolean): void => {
+        enableSetting.setDesc(enabled ? t('settings.ai.panel.enableOnDesc') : t('settings.ai.panel.enableOffDesc'));
+        drawHeader();
     };
 
     const onAiToggleChanged = async (value: boolean): Promise<void> => {
@@ -263,7 +207,7 @@ export function renderAiSection(params: {
         params.toggleAiSettingsVisibility(value);
         plugin.getInquiryService().notifyAiSettingsChanged();
         plugin.onSettingChanged(IMPACT_FULL); // Tier 3: redraw the timeline for the new AI state (saved pulse and grades show either way)
-        updateAiHeroState(value);
+        updateEnableRow(value);
         // Nothing was checked or fetched while AI was off, so the panel checks
         // now and model data refreshes as it would have on load. Turning AI
         // off drops any check still in flight.
@@ -275,39 +219,63 @@ export function renderAiSection(params: {
         }
     };
 
-    heroToggleInput.setAttribute('data-ert-role', 'ai-setting:enable-features');
-    heroToggleInput.checked = plugin.settings.enableAiSceneAnalysis;
-    plugin.registerDomEvent(heroToggleInput, 'change', () => {
-        void onAiToggleChanged(heroToggleInput.checked);
+    enableSetting.addToggle(toggle => {
+        toggle.setValue(plugin.settings.enableAiSceneAnalysis === true);
+        toggle.onChange(value => { void onAiToggleChanged(value); });
     });
-    updateAiHeroState(plugin.settings.enableAiSceneAnalysis);
 
     const aiSettingsGroup = aiStateContent.createDiv({ cls: ERT_CLASSES.STACK });
     params.addAiRelatedElement(aiSettingsGroup);
 
-    const quickSetupSection = aiSettingsGroup.createDiv({
-        cls: `${ERT_CLASSES.CARD} ${ERT_CLASSES.PANEL} ${ERT_CLASSES.STACK} ert-ai-section-card`
-    });
-    quickSetupSection.createDiv({ cls: 'ert-section-title', text: t('settings.ai.strategy.title') });
-    quickSetupSection.createDiv({
-        cls: 'ert-section-desc',
-        text: t('settings.ai.strategy.desc')
-    });
-    const quickSetupGrid = quickSetupSection.createDiv({
-        cls: `${ERT_CLASSES.GRID_FORM} ${ERT_CLASSES.GRID_FORM_3} ert-ai-quick-grid`
-    });
-    const quickSetupPreviewSection = aiSettingsGroup.createDiv({
+    /**
+     * A zone of the Instrument Panel: a hairline, a title, and room on the
+     * right for the zone's one action. No card around it.
+     */
+    const createZone = (title: string, role?: string): { zone: HTMLElement; actions: HTMLElement } => {
+        const zone = aiSettingsGroup.createDiv({ cls: 'ert-ai-zone' });
+        if (role) zone.setAttr('data-ert-role', role);
+        const head = zone.createDiv({ cls: 'ert-ai-zone__head' });
+        head.createDiv({ cls: 'ert-ai-zone__title', text: title });
+        const actions = head.createDiv({ cls: 'ert-ai-zone__actions' });
+        return { zone, actions };
+    };
+
+    // Zone 1, Engine: the readout of what will run, the three choices that
+    // decide it, then the active provider's key or the Local server's setup.
+    const engineZone = createZone(t('settings.ai.panel.engineTitle'));
+    engineZone.actions.createSpan({ cls: 'ert-ai-zone__meta', text: t('settings.ai.panel.engineMeta') });
+    const quickSetupSection = engineZone.zone;
+    const engineReadoutHost = quickSetupSection.createDiv({ cls: 'ert-ai-engine-readout' });
+    const quickSetupGrid = quickSetupSection.createDiv({ cls: 'ert-ai-engine-rows' });
+    const apiKeysFold = quickSetupSection.createDiv({ cls: `${ERT_CLASSES.STACK} ert-ai-engine-key` });
+    const configurationBody = apiKeysFold.createDiv({ cls: ERT_CLASSES.STACK });
+    const quickSetupPreviewSection = quickSetupSection.createDiv({
         cls: `${ERT_CLASSES.STACK} ert-ai-preview-section`
     });
-    const costEstimateSection = aiSettingsGroup.createDiv({
-        cls: `${ERT_CLASSES.CARD} ${ERT_CLASSES.PANEL} ${ERT_CLASSES.STACK} ert-ai-section-card`
+
+    // The cost table folds inside "What gets sent to the AI"; its summary
+    // line names the active model's price, so the fold rarely needs opening.
+    const costEstimateSection = aiSettingsGroup.createEl('details', { cls: 'ert-ai-disclosure ert-ai-cost-fold' });
+    costEstimateSection.open = aiPanelFolds.cost;
+    const costEstimateSummaryEl = costEstimateSection.createEl('summary', { cls: 'ert-ai-disclosure__summary' });
+    const costEstimateChevron = costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__chevron', attr: { 'aria-hidden': 'true' } });
+    costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__title', text: t('settings.ai.costEstimate.title') });
+    const costEstimateSummaryMeta = costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__meta' });
+    const syncCostFold = (): void => {
+        setIcon(costEstimateChevron, costEstimateSection.open ? 'chevron-down' : 'chevron-right');
+        costEstimateSummaryMeta.toggleClass('ert-settings-hidden', costEstimateSection.open);
+    };
+    costEstimateSection.addEventListener('toggle', () => {
+        aiPanelFolds.cost = costEstimateSection.open;
+        syncCostFold();
     });
-    costEstimateSection.createDiv({ cls: 'ert-section-title', text: t('settings.ai.costEstimate.title') });
-    costEstimateSection.createDiv({
-        cls: 'ert-section-desc',
+    syncCostFold();
+    const costEstimateBody = costEstimateSection.createDiv({ cls: `${ERT_CLASSES.STACK} ert-ai-disclosure__body` });
+    costEstimateBody.createDiv({
+        cls: 'setting-item-description',
         text: t('settings.ai.costEstimate.desc')
     });
-    const costEstimateCorpusSummary = costEstimateSection.createDiv({ cls: `${ERT_CLASSES.STACK_TIGHT}` });
+    const costEstimateCorpusSummary = costEstimateBody.createDiv({ cls: `${ERT_CLASSES.STACK_TIGHT}` });
     const costEstimateCorpusSize = costEstimateCorpusSummary.createDiv({
         cls: 'ert-section-desc',
         text: t('settings.ai.costEstimate.corpusCalculating')
@@ -316,9 +284,9 @@ export function renderAiSection(params: {
         cls: 'ert-field-note',
         text: t('settings.ai.costEstimate.corpusScanning')
     });
-    const costEstimateTable = costEstimateSection.createDiv({ cls: 'ert-ai-models-table' });
-    const costEstimateFreshness = costEstimateSection.createDiv({ cls: 'ert-ai-cost-freshness' });
-    const costEstimateFootnote = costEstimateSection.createDiv({ cls: 'ert-ai-cost-footnote' });
+    const costEstimateTable = costEstimateBody.createDiv({ cls: 'ert-ai-models-table' });
+    const costEstimateFreshness = costEstimateBody.createDiv({ cls: 'ert-ai-cost-freshness' });
+    const costEstimateFootnote = costEstimateBody.createDiv({ cls: 'ert-ai-cost-footnote' });
     costEstimateFootnote.appendText(t('ui.aiSection.costFootnotePricing'));
     costEstimateFootnote.createSpan({ text: t('ui.aiSection.costFootnoteSeePricing') });
     [
@@ -471,14 +439,34 @@ export function renderAiSection(params: {
 
     let isSyncingRoutingUi = false;
 
-    const largeHandlingSection = aiSettingsGroup.createDiv({
-        cls: `${ERT_CLASSES.STACK} ert-ai-large-handling`
+    // Zone 2, What gets sent to the AI: how much of the book each feature
+    // sends, and what that costs. Cloud only; hidden while the key is blocked.
+    const payloadZone = createZone(t('settings.ai.largeHandling.name'), 'ai-setting:large-manuscript-handling');
+    const largeHandlingSection = payloadZone.zone;
+    largeHandlingSection.addClass('ert-ai-large-handling');
+    const payloadMeta = payloadZone.actions.createSpan({ cls: 'ert-ai-zone__meta' });
+    const detailsBtn = payloadZone.actions.createEl('button', {
+        cls: 'ert-ai-zone__action',
+        text: t('settings.ai.panel.passesButton'),
+        attr: { type: 'button' }
     });
-    largeHandlingSection.setAttr('data-ert-role', 'ai-setting:large-manuscript-handling');
-    const largeHandlingHeader = new Settings(largeHandlingSection)
-        .setName(t('settings.ai.largeHandling.name'))
-        .setHeading();
-    applyErtHeaderLayout(largeHandlingHeader);
+    detailsBtn.addEventListener('click', () => {
+        void import('../../modals/AiPassStrategyDetailsModal').then(({ AiPassStrategyDetailsModal }) => {
+            new AiPassStrategyDetailsModal(plugin.app).open();
+        });
+    });
+    // Inquiry measures the book; until it has, one line says so and offers
+    // the way to fix it, in place of "not loaded" in every cell.
+    const corpusNotice = largeHandlingSection.createDiv({ cls: 'ert-ai-corpus-notice ert-settings-hidden' });
+    const corpusNoticeText = corpusNotice.createDiv({ cls: 'ert-ai-corpus-notice__text' });
+    const corpusNoticeButton = corpusNotice.createEl('button', {
+        cls: 'mod-cta',
+        text: t('settings.ai.panel.openInquiry'),
+        attr: { type: 'button' }
+    });
+    corpusNoticeButton.addEventListener('click', () => {
+        executeCommandById(app, 'radial-timeline:open-inquiry-view');
+    });
     const capacityGrid = largeHandlingSection.createDiv({ cls: 'ert-ai-capacity-grid' });
     const createCapacityCell = (label: string): { cellEl: HTMLElement; valueEl: HTMLElement; labelEl: HTMLElement } => {
         const cell = capacityGrid.createDiv({ cls: 'ert-ai-capacity-cell' });
@@ -608,60 +596,50 @@ export function renderAiSection(params: {
         feature: 'gossamer',
         forecast: { kind: 'pending', reason: t('ui.aiSection.calculatingReason') }
     }));
-    // ── Details link → modal ──
-    const detailsBtn = aiSettingsGroup.createDiv({ cls: 'ert-ai-details-link' });
-    detailsBtn.createSpan({ text: t('ui.aiSection.passesDetailsLink') });
-    detailsBtn.addEventListener('click', () => {
-        void import('../../modals/AiPassStrategyDetailsModal').then(({ AiPassStrategyDetailsModal }) => {
-            new AiPassStrategyDetailsModal(plugin.app).open();
-        });
+    largeHandlingSection.appendChild(costEstimateSection);
+    // Zone 3, Editorial role & feature defaults: who the AI reads as, and
+    // the defaults each feature starts from.
+    const defaultsZone = createZone(t('settings.ai.panel.defaultsTitle'), 'ai-setting:configuration');
+    const roleContextSection = defaultsZone.zone;
+    const aiConfigFold = roleContextSection;
+    const refreshSummariesBtn = defaultsZone.actions.createEl('button', {
+        cls: 'ert-ai-zone__action',
+        text: t('settings.ai.panel.refreshSummaries'),
+        attr: { type: 'button' }
     });
-
-    params.addAiRelatedElement(largeHandlingSection);
-    params.addAiRelatedElement(detailsBtn);
-
-    const roleContextSection = aiSettingsGroup.createDiv({
-        cls: `${ERT_CLASSES.CARD} ${ERT_CLASSES.PANEL} ${ERT_CLASSES.STACK} ert-ai-section-card`
+    refreshSummariesBtn.addEventListener('click', () => {
+        if (!executeCommandById(app, 'radial-timeline:refresh-scene-synopses-ai')) {
+            new Notice(t('ui.aiConfiguration.summaryRefreshUnavailableNotice'));
+        }
     });
-    roleContextSection.createDiv({ cls: 'ert-section-title', text: t('settings.ai.roleContext.title') });
-    roleContextSection.createDiv({
-        cls: 'ert-section-desc',
-        text: t('settings.ai.roleContext.desc')
-    });
-
-    const apiKeysFold = aiSettingsGroup.createDiv({
-        cls: `${ERT_CLASSES.STACK} ert-ai-configuration`
-    });
-    const apiKeysHeader = new Settings(apiKeysFold)
-        .setName(t('settings.ai.apiKeys.name'))
-        .setHeading();
-    addHeadingIcon(apiKeysHeader, 'key');
-    addWikiLink(apiKeysHeader, 'Settings-AI#api-keys');
-    applyErtHeaderLayout(apiKeysHeader);
-    const configurationBody = apiKeysFold.createDiv({ cls: [ERT_CLASSES.SECTION_BODY, ERT_CLASSES.STACK] });
-
-    const aiConfigFold = aiSettingsGroup.createDiv({
-        cls: ERT_CLASSES.STACK
-    });
-    aiConfigFold.setAttr('data-ert-role', 'ai-setting:configuration');
-    const aiConfigHeader = new Settings(aiConfigFold)
-        .setName(t('settings.ai.configuration.name'))
-        .setHeading();
-    applyErtHeaderLayout(aiConfigHeader);
-    const aiConfigBody = aiConfigFold.createDiv({ cls: [ERT_CLASSES.SECTION_BODY, ERT_CLASSES.STACK] });
 
     const contextTemplateSetting = new Settings(roleContextSection)
-        .setName(t('settings.ai.contextTemplate.name'))
-        .setDesc(t('ui.aiSection.activeTemplate', { name: getActiveTemplateName() }))
-        .addExtraButton(button => withTooltip(button
-            .setIcon('gear'), t('settings.ai.contextTemplate.tooltip'))
-            .onClick(() => {
-                const modal = new AiContextModal(app, plugin, () => {
-                    contextTemplateSetting.setDesc(t('ui.aiSection.activeTemplate', { name: getActiveTemplateName() }));
-                });
-                modal.open();
-            }));
-    params.addAiRelatedElement(contextTemplateSetting.settingEl);
+        .setName(t('settings.ai.panel.roleName'))
+        .setDesc(t('settings.ai.panel.roleDesc'));
+    let roleTemplateDropdown: DropdownComponent | null = null;
+    const fillRoleTemplates = (): void => {
+        if (!roleTemplateDropdown) return;
+        const aiSettings = ensureCanonicalAiSettings();
+        roleTemplateDropdown.selectEl.empty();
+        (aiSettings.roleTemplates ?? []).forEach(template => {
+            roleTemplateDropdown?.addOption(template.id, template.name || template.id);
+        });
+        roleTemplateDropdown.setValue(getResolvedRoleTemplate().id);
+    };
+    contextTemplateSetting.addDropdown(dropdown => {
+        roleTemplateDropdown = dropdown;
+        fillRoleTemplates();
+        dropdown.onChange(async value => {
+            ensureCanonicalAiSettings().roleTemplateId = value;
+            await persistCanonical();
+        });
+    });
+    contextTemplateSetting.addButton(button => button
+        .setButtonText(t('settings.ai.panel.editTemplates'))
+        .onClick(() => {
+            new AiContextModal(app, plugin, () => fillRoleTemplates()).open();
+        }));
+    const aiConfigBody = roleContextSection.createDiv({ cls: ERT_CLASSES.STACK });
 
     const capabilityFloor: Capability[] = ['longContext', 'jsonStrict', 'reasoningStrong', 'highOutputCap'];
     const providerLabel: Record<AIProviderId, string> = {
@@ -791,6 +769,23 @@ export function renderAiSection(params: {
     };
 
     const providerKeyStates: Record<string, string> = {};
+    /** The title bar's tag: shown only when AI is off or the active provider cannot run. */
+    const aiHeaderTag = (): { text: string; tone: 'warn' | 'neutral'; icon?: string } | undefined => {
+        if (plugin.settings.enableAiSceneAnalysis !== true) {
+            return { text: t('settings.ai.panel.tagOff'), tone: 'neutral' };
+        }
+        const provider = ensureCanonicalAiSettings().provider;
+        const state = providerKeyStates[provider];
+        if (provider === 'ollama') {
+            return state === 'not_configured' || state === 'rejected' || state === 'network_blocked'
+                ? { text: t('settings.ai.panel.tagNoServer'), tone: 'warn', icon: 'alert-triangle' }
+                : undefined;
+        }
+        if (state === 'not_configured') return { text: t('settings.ai.panel.tagNoKey'), tone: 'warn', icon: 'alert-triangle' };
+        if (state === 'rejected') return { text: t('settings.ai.panel.tagKeyRejected'), tone: 'warn', icon: 'alert-triangle' };
+        return undefined;
+    };
+    updateEnableRow(plugin.settings.enableAiSceneAnalysis === true);
     /**
      * Re-check the selected provider's key when the author is actually looking.
      *
@@ -842,8 +837,6 @@ export function renderAiSection(params: {
     const refreshDropdownKeyIndicators = (): void => {
         if (!providerDropdown) return;
         const selectEl = providerDropdown.selectEl;
-        const selectedState = providerKeyStates[selectEl.value];
-
         // Every option carries its own state, so the closed dropdown names the
         // active provider's state and the open list shows which alternatives
         // are actually usable — without opening Settings further.
@@ -853,31 +846,16 @@ export function renderAiSection(params: {
             if (!base) continue;
             option.text = `${base}${describeProviderKeyState(option.value, providerKeyStates[option.value])}`;
         }
-
-        selectEl.removeClass('is-ready', 'is-warning', 'is-muted');
-        // The grid card flashes green on readiness; mirror the state onto it so
-        // rt-ui.css needs no :has() lookup into the select.
-        selectEl.closest('.ert-ai-grid-item')?.classList.toggle('is-strategy-ready', selectedState === 'ready');
-        if (selectedState === 'ready') {
-            selectEl.addClass('is-ready');
-        } else if (selectedState === 'not_configured' || selectedState === 'rejected' || selectedState === 'network_blocked') {
-            selectEl.addClass('is-warning');
-        } else if (selectedState === 'checking') {
-            selectEl.addClass('is-muted');
-        }
+        // The title bar's tag follows the active provider's state.
+        drawHeader();
     };
 
+    // The Provider row's description is the disclosure: where the
+    // manuscript goes is said on the control that decides it.
     const providerSetting = new Settings(quickSetupGrid)
-        .setName(t('settings.ai.provider.name'))
-        .setDesc(t('settings.ai.provider.desc'));
+        .setName(t('settings.ai.provider.name'));
     providerSetting.settingEl.setAttr('data-ert-role', 'ai-setting:provider');
-
-    // Its own line, not the row's native description: the strategy-row layout
-    // removes that description from the page, and with it this sentence.
-    const providerDisclosureEl = quickSetupSection.createDiv({
-        cls: 'ert-ai-provider-disclosure',
-        attr: { 'data-ert-role': 'ai-setting:provider-disclosure' }
-    });
+    providerSetting.descEl.setAttr('data-ert-role', 'ai-setting:provider-disclosure');
     /**
      * Say where the author's manuscript actually goes, on the control that
      * decides it.
@@ -893,7 +871,7 @@ export function renderAiSection(params: {
      */
     const refreshProviderDisclosure = (provider: string): void => {
         const label = providerOptionBaseLabels[provider] ?? provider;
-        providerDisclosureEl.setText(
+        providerSetting.setDesc(
             provider === 'ollama'
                 ? t('settings.ai.provider.disclosureLocal')
                 : t('settings.ai.provider.disclosureCloud', { provider: label }) + (provider === 'google' ? t('ui.aiSection.disclosureGoogleNote') : t('ui.aiSection.disclosureEstimatesLocal'))
@@ -902,7 +880,7 @@ export function renderAiSection(params: {
     let providerDropdown: DropdownComponent | null = null;
     providerSetting.addDropdown(dropdown => {
         providerDropdown = dropdown;
-        dropdown.selectEl.addClass('ert-input', 'ert-input--md', 'ert-ai-strategy-select');
+        dropdown.selectEl.addClass('ert-input', 'ert-input--md');
         dropdown.addOption('anthropic', providerOptionBaseLabels.anthropic);
         dropdown.addOption('openai', providerOptionBaseLabels.openai);
         dropdown.addOption('google', providerOptionBaseLabels.google);
@@ -942,12 +920,12 @@ export function renderAiSection(params: {
 
     const modelOverrideSetting = new Settings(quickSetupGrid)
         .setName(t('settings.ai.modelOverride.name'))
-        .setDesc(t('settings.ai.modelOverride.desc'));
+        .setDesc(t('ui.aiSection.modelStrategyCopy'));
     modelOverrideSetting.settingEl.setAttr('data-ert-role', 'ai-setting:model-override');
     let modelOverrideDropdown: DropdownComponent | null = null;
     modelOverrideSetting.addDropdown(dropdown => {
         modelOverrideDropdown = dropdown;
-        dropdown.selectEl.addClass('ert-input', 'ert-input--md', 'ert-ai-strategy-select');
+        dropdown.selectEl.addClass('ert-input', 'ert-input--md');
         dropdown.onChange(async value => {
             if (isSyncingRoutingUi) return;
             const aiSettings = ensureCanonicalAiSettings();
@@ -978,7 +956,7 @@ export function renderAiSection(params: {
     let accessTierDropdown: DropdownComponent | null = null;
     accessTierSetting.addDropdown(dropdown => {
         accessTierDropdown = dropdown;
-        dropdown.selectEl.addClass('ert-input', 'ert-input--md', 'ert-ai-strategy-select');
+        dropdown.selectEl.addClass('ert-input', 'ert-input--md');
         dropdown.addOption('1', t('settings.ai.accessTier.tier1'));
         dropdown.addOption('2', t('settings.ai.accessTier.tier2'));
         dropdown.addOption('3', t('settings.ai.accessTier.tier3'));
@@ -1005,28 +983,8 @@ export function renderAiSection(params: {
     });
     params.addAiRelatedElement(accessTierSetting.settingEl);
 
-    const applyQuickSetupLayoutOrder = (): void => {
-        [providerSetting, modelOverrideSetting, accessTierSetting].forEach(setting => {
-            quickSetupGrid.appendChild(setting.settingEl);
-            setting.settingEl.addClass('ert-ai-grid-item');
-        });
-    };
-
-    const applyStrategyRowCopyLayout = (setting: Settings, description: string): void => {
-        setting.setDesc('');
-        setting.settingEl.addClass('ert-ai-strategy-row', 'ert-setting-two-row');
-        const nativeDesc = setting.settingEl.querySelector('.setting-item-description');
-        if (nativeDesc) nativeDesc.remove();
-        const existing = setting.settingEl.querySelector('.ert-ai-strategy-row__desc');
-        if (!existing) {
-            setting.settingEl.createDiv({ cls: 'ert-ai-strategy-row__desc', text: description });
-        } else {
-            existing.setText(description);
-        }
-    };
-
-    const resolvedPreviewFrame = quickSetupPreviewSection.createDiv({
-        cls: [ERT_CLASSES.PREVIEW_FRAME, ERT_CLASSES.STACK, 'ert-previewFrame--center', 'ert-previewFrame--flush', 'ert-ai-resolved-preview'],
+    const resolvedPreviewFrame = engineReadoutHost.createDiv({
+        cls: [ERT_CLASSES.PREVIEW_FRAME, ERT_CLASSES.STACK, 'ert-previewFrame--flush', 'ert-ai-resolved-preview'],
         attr: { 'data-ert-role': 'ai-setting:resolved-model-preview' }
     });
     const resolvedPreviewKicker = resolvedPreviewFrame.createDiv({
@@ -1108,12 +1066,6 @@ export function renderAiSection(params: {
     let localLlmStatusSectionEl: HTMLElement | null = null;
     let localLlmAdvancedSectionEl: HTMLElement | null = null;
     let localModelRecommendations: ReturnType<typeof createLocalModelRecommendations> | null = null;
-
-    applyStrategyRowCopyLayout(providerSetting, t('ui.aiSection.providerStrategyCopy'));
-    applyStrategyRowCopyLayout(modelOverrideSetting, t('ui.aiSection.modelStrategyCopy'));
-    applyStrategyRowCopyLayout(accessTierSetting, ACCESS_TIER_COPY);
-
-    applyQuickSetupLayoutOrder();
 
     const dropdownHasValue = (dropdown: DropdownComponent | null, value: string): boolean => {
         if (!dropdown) return false;
@@ -1687,6 +1639,25 @@ export function renderAiSection(params: {
 
     const getCurrentCorpusContext = () => plugin.getInquiryService().getCurrentCorpusContext();
 
+    /**
+     * One place decides what "What gets sent to the AI" shows: nothing while
+     * the cloud key is blocked; the Open Inquiry line until Inquiry has
+     * measured the book; the per-feature payload for cloud providers only.
+     */
+    const payloadVisibility = { isOllama: false, cloudKeyBlocked: false };
+    const applyPayloadVisibility = (): void => {
+        const corpus = getCurrentCorpusContext();
+        const bookTitle = plugin.getActiveBookTitle();
+        largeHandlingSection.toggleClass('ert-settings-hidden', payloadVisibility.cloudKeyBlocked);
+        corpusNotice.toggleClass('ert-settings-hidden', Boolean(corpus));
+        corpusNoticeText.setText(t('settings.ai.panel.corpusNotLoaded', { book: bookTitle }));
+        capacityGrid.toggleClass('ert-settings-hidden', !corpus || payloadVisibility.isOllama);
+        costEstimateSection.toggleClass('ert-settings-hidden', !corpus);
+        payloadMeta.setText(corpus
+            ? [bookTitle, formatCorpusStructureSummary(corpus.corpus.sceneCount, corpus.corpus.outlineCount)].filter(Boolean).join(' · ')
+            : '');
+    };
+
     const getActiveCostComparisonCacheRowKey = (): string | null => {
         const currentFingerprint = getPreviewCurrentCacheReuseFingerprint();
         if (!currentFingerprint) return null;
@@ -1794,6 +1765,16 @@ export function renderAiSection(params: {
             }
             createCostTableCell(rowEl, row.passesText);
         });
+        const activeRow = sorted.find(row => activeCostComparisonRowKey === costComparisonRowKey(row.model.provider, row.model.modelId));
+        // The summary names the price alone; the table's cells carry the notes.
+        const leadingPrice = (text: string): string | null => /^\$[\d.,]+/.exec(text.trim())?.[0] ?? null;
+        const freshPrice = activeRow ? leadingPrice(activeRow.freshText) : null;
+        const cachedPrice = activeRow ? leadingPrice(activeRow.cachedText) : null;
+        costEstimateSummaryMeta.setText(!activeRow || !freshPrice
+            ? ''
+            : cachedPrice
+                ? t('settings.ai.panel.costSummary', { model: activeRow.model.modelLabel, fresh: freshPrice, cached: cachedPrice })
+                : t('settings.ai.panel.costSummaryFresh', { model: activeRow.model.modelLabel, fresh: freshPrice }));
     };
 
     const setActiveCostComparisonRow = (provider: AIProviderId | null, modelId: string | null): void => {
@@ -1892,6 +1873,7 @@ export function renderAiSection(params: {
 
     const refreshCostComparisonTable = async (): Promise<void> => {
         const requestId = ++costComparisonRequestId;
+        applyPayloadVisibility();
         renderCostEstimateCorpusSummary({
             sizeText: t('ui.aiSection.fullRequestCalculating'),
             structureText: t('settings.ai.costEstimate.corpusScanning')
@@ -2058,18 +2040,9 @@ export function renderAiSection(params: {
         accessTierSetting.settingEl.toggleClass('ert-settings-hidden', false);
         accessTierSetting.settingEl.toggleClass('ert-settings-visible', true);
 
-        const modelStrategyDesc = modelOverrideSetting.settingEl.querySelector('.ert-ai-strategy-row__desc');
-        if (modelStrategyDesc?.instanceOf(HTMLElement)) {
-            modelStrategyDesc.textContent = isOllama ? LOCAL_MODEL_STRATEGY_COPY : t('ui.aiSection.modelStrategyCopy');
-        }
-        const accessTierDesc = accessTierSetting.settingEl.querySelector('.ert-ai-strategy-row__desc');
-        if (accessTierDesc?.instanceOf(HTMLElement)) {
-            accessTierDesc.textContent = isOllama ? LOCAL_OVERRIDE_COPY : ACCESS_TIER_COPY;
-        }
-        const accessTierName = accessTierSetting.settingEl.querySelector('.setting-item-name');
-        if (accessTierName?.instanceOf(HTMLElement)) {
-            accessTierName.textContent = isOllama ? t('ui.aiSection.setupName') : t('settings.ai.accessTier.name');
-        }
+        modelOverrideSetting.setDesc(isOllama ? LOCAL_MODEL_STRATEGY_COPY : t('ui.aiSection.modelStrategyCopy'));
+        accessTierSetting.setDesc(isOllama ? LOCAL_OVERRIDE_COPY : ACCESS_TIER_COPY);
+        accessTierSetting.setName(isOllama ? t('ui.aiSection.setupName') : t('settings.ai.accessTier.name'));
 
         if (!isOllama) {
             const supportsAccessTier = provider === 'anthropic' || provider === 'openai' || provider === 'google';
@@ -2108,10 +2081,9 @@ export function renderAiSection(params: {
         // rendering comes back untouched the moment the key validates.
         const cloudKeyState = isOllama ? undefined : providerKeyStates[provider];
         const cloudKeyBlocked = !isOllama && isCloudKeyBlockedState(cloudKeyState);
-        largeHandlingSection.toggleClass('ert-settings-hidden', isOllama || cloudKeyBlocked);
-        largeHandlingSection.toggleClass('ert-settings-visible', !(isOllama || cloudKeyBlocked));
-        costEstimateSection.toggleClass('ert-settings-hidden', cloudKeyBlocked);
-        costEstimateSection.toggleClass('ert-settings-visible', !cloudKeyBlocked);
+        payloadVisibility.isOllama = isOllama;
+        payloadVisibility.cloudKeyBlocked = cloudKeyBlocked;
+        applyPayloadVisibility();
         if (!isOllama && isCloudKeyBlockedState(cloudKeyState)) {
             const copy = buildKeyBlockedPreviewCopy(providerLabel[provider], cloudKeyState);
             renderPreviewUnavailable(copy.title, copy.detail);
@@ -3439,26 +3411,10 @@ export function renderAiSection(params: {
     configurationScope.load();
     renderAiConfiguration(aiConfigBody, plugin, configurationScope);
 
-    // Final section order in AI tab:
-    // 1) AI Strategy
-    // 2) Preview (Active Model)
-    // 3) Local LLM Configuration
-    // 4) Local LLM Status / Validation
-    // 5) AI Cost Estimate
-    // 6) AI transparency (What gets sent to the AI)
-    // 7) Role context
-    // 8) API Keys
-    // 9) Configuration
-    [
-        quickSetupSection,
-        quickSetupPreviewSection,
-        costEstimateSection,
-        largeHandlingSection,
-        detailsBtn,
-        roleContextSection,
-        apiKeysFold,
-        aiConfigFold
-    ].forEach(section => aiSettingsGroup.appendChild(section));
+    // The AI tab, top to bottom: Engine, What gets sent to the AI, then
+    // Editorial role & feature defaults.
+    [quickSetupSection, largeHandlingSection, roleContextSection]
+        .forEach(section => aiSettingsGroup.appendChild(section));
 
     // Apply provider dimming on first render
     params.refreshProviderDimming();
@@ -3488,6 +3444,11 @@ export function renderAiSection(params: {
     params.toggleAiSettingsVisibility(plugin.settings.enableAiSceneAnalysis);
 
     return {
+        refreshActiveBook: () => {
+            if (aiSectionDisposed) return;
+            drawHeader();
+            applyPayloadVisibility();
+        },
         dispose: () => {
             aiSectionDisposed = true;
             configurationScope.unload();

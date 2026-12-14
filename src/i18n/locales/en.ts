@@ -140,34 +140,29 @@ export const en = {
             },
         },
         ai: {
-            hero: {
-                badgeText: 'AI',
+            panel: {
+                title: 'AI',
+                subtitle: 'Provider setup, what gets sent, and the defaults for Inquiry, Pulse, Gossamer and scene summaries.',
                 wikiAriaLabel: 'Read more in the docs',
-                toggleInactive: 'Inactive',
-                toggleActive: 'Active',
-                toggleAriaLabel: 'Enable AI features',
-                titleActive: 'Editorial AI for your manuscript.',
-                titleInactive: 'AI is currently paused.',
-                descriptionActive: 'Evaluate structure, momentum, and continuity across your manuscript. Choose a provider, review pricing, and run Inquiry when you\u2019re ready.',
-                highlightsKicker: 'AI highlights',
-                featureInquiry: 'Inquiry \u2014 Ask cross-scene questions and receive structured editorial feedback.',
-                featurePulse: 'Pulse \u2014 Examine scenes in context using Radial Timeline\u2019s three-scene lens.',
-                featureGossamer: 'Gossamer \u2014 Measure beat-level tension and narrative drive.',
-                featureForceMultiplier: 'Force multiplier \u2014 Expand analytical reach with contextual, actionable insight.',
-            },
-            heroOff: {
-                descriptionPrimary: 'Radial Timeline continues to support structure, sequencing, and story architecture without AI analysis.',
-                descriptionSecondary: 'Enable AI at any time to add a layer of structured editorial insight.',
-                toolsKicker: 'Available when enabled',
-                featureInquiry: 'Inquiry \u2014 Cross-scene structural analysis.',
-                featurePulse: 'Pulse \u2014 Context-aware scene evaluation.',
-                featureGossamer: 'Gossamer \u2014 Beat-level narrative momentum.',
-                featureEnhanced: 'Scene summaries, runtime estimates, and workflow tools.',
-                muted: 'Your voice leads. AI supports.',
-            },
-            strategy: {
-                title: 'AI Strategy',
-                desc: 'Choose which AI provider and model to use for Inquiry runs.',
+                enableName: 'Enable AI features',
+                enableOnDesc: 'On. Inquiry, Pulse, Gossamer and scene summaries can send manuscript text to the provider below.',
+                enableOffDesc: 'Off. Saved Inquiry briefings, Pulse notes and Gossamer scores stay available to read.',
+                tagOff: 'Off',
+                tagNoKey: 'No key',
+                tagKeyRejected: 'Key rejected',
+                tagNoServer: 'No server',
+                engineTitle: 'Engine',
+                engineMeta: 'All books',
+                passesButton: 'How passes work…',
+                openInquiry: 'Open Inquiry',
+                corpusNotLoaded: 'Open Inquiry once to measure {{book}}. Then this shows what each feature sends and what it costs.',
+                defaultsTitle: 'Editorial role & feature defaults',
+                refreshSummaries: 'Refresh summaries…',
+                roleName: 'Editorial role template',
+                roleDesc: 'How the AI reads your book in Inquiry and Pulse. Gossamer scores and scene summaries stay neutral.',
+                editTemplates: 'Edit…',
+                costSummary: '{{model}} · {{fresh}} fresh · {{cached}} cached',
+                costSummaryFresh: '{{model}} · {{fresh}} fresh',
             },
             costEstimate: {
                 title: 'Cost estimate',
@@ -177,7 +172,6 @@ export const en = {
             },
             provider: {
                 name: 'Provider',
-                desc: 'The AI provider used for Inquiry and other AI features.',
                 // The disclosure sits HERE, on the choice that decides whether
                 // manuscript text leaves this computer at all — not buried in a
                 // policy page. It names the provider's terms rather than making
@@ -192,7 +186,6 @@ export const en = {
             },
             modelOverride: {
                 name: 'Model',
-                desc: 'Auto uses the latest stable model. Select a specific model to pin it.',
             },
             accessTier: {
                 name: 'Access',
@@ -204,20 +197,6 @@ export const en = {
             },
             largeHandling: {
                 name: 'What gets sent to the AI',
-            },
-            roleContext: {
-                title: 'Role context',
-                desc: 'Role and context framing applied to all AI features.',
-            },
-            apiKeys: {
-                name: 'API keys',
-            },
-            configuration: {
-                name: 'Configuration',
-            },
-            contextTemplate: {
-                name: 'AI prompt role & context template',
-                tooltip: 'Manage context templates for AI prompt generation and Gossamer score generation',
             },
             preview: {
                 kicker: 'PREVIEW',
@@ -365,15 +344,11 @@ export const en = {
             },
             config: {
                 inquiryTitle: 'Inquiry',
-                citationsName: 'Enable citations (temporarily unavailable)',
-                citationsDesc: 'Provider-level inline citations are temporarily disabled across all providers — they are structurally incompatible with strict-JSON output (Anthropic, OpenAI, Gemini). Findings still surface a verbatim quote per scene via the per-finding evidence_quote field, which appears in the Sources block.',
-                timelineDisplayTitle: 'Timeline display',
                 pulseContextName: 'Pulse context',
                 pulseContextDesc: 'Include the saved previous and next scene notes in pinned Pulse details. Hover shows the current scene’s grade and summary.',
                 synopsisMaxWordsName: 'Synopsis max words',
-                synopsisMaxWordsDesc: 'Base cap for generated Synopsis text. Hover can use a little more when space allows, but this remains the stored Synopsis target.',
+                synopsisMaxWordsDesc: 'The longest Synopsis the AI writes. Hover shows up to 20 more words when there is room. The property check flags only a Synopsis longer than that.',
                 synopsisMaxWordsInvalid: 'Synopsis length must be between 10 and 300 words.',
-                summaryRefreshTitle: 'Summary scene refresh defaults',
                 targetSummaryName: 'Target summary length',
                 targetSummaryDesc: 'Default word count used when opening Summary scene refresh. You can still change it per run.',
                 targetSummaryInvalid: 'Target summary length must be between 75 and 500 words.',
@@ -382,6 +357,7 @@ export const en = {
                 weakThresholdInvalid: 'Weak summary threshold must be between 10 and 300 words.',
                 alsoUpdateSynopsisName: 'Also update Synopsis',
                 alsoUpdateSynopsisDesc: 'When enabled, Summary scene refresh also writes Synopsis using the configured Synopsis max words.',
+                sourcesNote: 'Provider citations are off for every provider. Inquiry’s Sources list shows a quote from the scene for each finding.',
             },
         },
         progress: {
@@ -2266,7 +2242,7 @@ export const en = {
             },
             notices: {
                 noSubplots: 'No subplots found.',
-                aiDisabled: 'AI Strategy is disabled. Choose an AI provider in Settings → AI.',
+                aiDisabled: 'AI is off. Turn on Enable AI features in Settings → AI.',
                 localLlmDisabled: 'Local LLM is disabled. Enable it in Settings → AI.',
                 localLlmRequiresUrl: 'Local LLM requires a base URL and model selection.',
                 providerKeyMissing: '{{provider}} saved key is not set in settings.',
@@ -2596,8 +2572,6 @@ export const en = {
             doneButton: 'Done',
         },
         aiConfiguration: {
-            citationsDisabledTooltip: 'Temporarily disabled — provider citations conflict with strict-JSON output across all providers. Findings still surface verbatim quotes via the per-finding evidence_quote field.',
-            openSummaryRefreshLabel: 'Open summary refresh modal',
             summaryRefreshUnavailableNotice: 'Summary refresh command is not available.',
         },
         aiContextModal: {
@@ -2733,8 +2707,6 @@ export const en = {
             gossamerLabel: 'Gossamer',
             calculating: 'Calculating...',
             calculatingReason: 'Calculating…',
-            passesDetailsLink: 'How analysis passes work →',
-            activeTemplate: 'Active: {{name}}',
             providerDisabled: 'Disabled',
             pinnedInternalModel: 'Pinned internal model',
             snapshotPinnedDated: '{{model}} Snapshot ({{date}}, pinned)',
@@ -2750,7 +2722,6 @@ export const en = {
             disclosureEstimatesLocal: ' All estimates stay local.',
             localModelStrategyCopy: 'Choose a model your local server has loaded.',
             localOverrideCopy: 'Auto finds your server. Choose Custom to set the server and its address yourself.',
-            providerStrategyCopy: 'Select the AI service or Local LLM runtime that powers structural analysis and editorial insight.',
             modelStrategyCopy: 'Use Auto for deterministic latest-stable selection, or pin a specific model.',
             scopeSaga: 'Saga',
             scopeBook: 'Book',

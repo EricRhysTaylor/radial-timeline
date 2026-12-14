@@ -3,27 +3,50 @@ The AI tab controls provider setup, model selection, prompt framing, cost awaren
 <p align="center"><img src="images/settings-ai.png" alt="Settings → AI tab" width="600"></p>
 <p align="center"><sub>Settings → AI</sub></p>
 
-## AI Toggle
+The tab opens with the **AI** title bar. On the right it names the active book. On the left a tag shows when something needs you: **Off**, **No key**, **Key rejected** or **No server**.
 
-*   **Enable AI LLM features**: Enables AI-assisted commands and scene analysis. Turning it off stops queued requests and closes active AI connections. Saved Inquiry results remain available to read.
+## Enable AI features
 
-On a new install, enable this toggle and configure a cloud provider API key or a local AI server to use AI features. Existing vaults retain the setting you chose.
+*   **Enable AI features**: Turn it on to use Inquiry, Pulse, Gossamer and Summary scene refresh. Turning it off stops queued requests and closes active AI connections. Saved Inquiry briefings, Pulse notes and Gossamer scores stay available to read.
 
-## AI Strategy
+On a new install, turn this on, then add a cloud provider's API key or set up a local AI server. Existing vaults keep the setting you chose.
 
-This is the main routing section for cloud and local AI.
+While AI is off, the tab shows only this switch.
 
-*   **Provider**: Choose **Anthropic**, **OpenAI**, **Google**, or **Local LLM**.
-*   **Model**: Choose **Auto** for the latest stable model, or select a specific model to pin it.
-*   **Access**: Set the tier that your provider account has granted you. This setting controls context limits and capability headroom; your provider manages account billing and data-use terms.
-*   **Cost estimate**: Shows estimated Inquiry pricing for your current manuscript scope.
-*   **What gets sent to the AI**: Breakdown cards for Inquiry and Gossamer so you can see the rough corpus, prompt, output, and processing footprint.
+## Engine
 
-## Role Context
+The **Engine** section sets the provider and model for all books.
 
-*   **AI prompt role & context template**: Controls the shared editorial framing used across AI features.
-*   **Manage context templates**: Use the gear button to edit templates and switch the active one.
-*   **Summary scene refresh** ignores the role template, so an editor persona never colors a scene's summary; summaries stay factual.
+*   **Preview**: The card at the top names the model your next run will use and its last run's cost.
+*   **Provider**: Choose **Anthropic**, **OpenAI**, **Google**, or **Local LLM**. The text under it says where your manuscript text goes.
+*   **Model**: Choose **Auto** for the latest stable model, or choose a model to pin it.
+*   **Access**: Set the tier your provider account has. It sets how much of your book fits in one request. Your provider manages billing and data-use terms.
+*   The provider's key status and buttons follow. See [API Keys](#api-keys).
+
+## What gets sent to the AI
+
+This section shows, for the active book, how much Inquiry and Gossamer send to the AI. Its title line names the book and its scene count.
+
+*   **How passes work…** opens a short explanation of single-pass and multi-pass runs.
+*   If the book hasn't been measured yet, click **Open Inquiry**. Inquiry measures the book once, and this section then fills in.
+*   **Cost estimate**: Click it to open the price table for your current book. Closed, its line shows your model's price for a fresh run and, when a cache is active, for a cached one. Settings remembers whether you left it open.
+
+The section is hidden while the cloud provider has no key.
+
+## Editorial role & feature defaults
+
+*   **Refresh summaries…** opens Summary scene refresh.
+*   **Editorial role template**: Choose how the AI reads your book in Inquiry and Pulse. Click **Edit…** to change or add templates. Gossamer scores and Summary scene refresh ignore the role template, so summaries stay factual.
+*   **Pulse context**: Include the saved previous and next scene notes in pinned Pulse details.
+*   **Target summary length**: The word count Summary scene refresh opens with. You can change it per run.
+*   **Treat summary as weak if under**: Scenes with a shorter summary are picked for Summary scene refresh.
+*   **Also update Synopsis**: Summary scene refresh also writes `Synopsis`, up to **Synopsis max words**.
+*   **Synopsis max words**: The longest Synopsis the AI writes. The scene hover shows up to 20 more words when there is room. The property check flags only a Synopsis longer than that.
+
+Provider citations are off for every provider. Each Inquiry finding still lists a quote from its scene in the **Sources** block.
+
+> [!NOTE]
+> AI diagnostics logging lives on the Advanced tab as **Enable AI content logs**. See [Settings → Advanced](Settings-Advanced).
 
 ## Prompt Caching And Re-runs
 
@@ -45,29 +68,6 @@ Running an AI feature sends its selected manuscript material and instructions to
 
 Cloud providers process submitted content under their own retention, caching, and model-training policies. Every Gemini request opts out of Google's request storage (`store: false`), which is on by default for new paid Google projects. See [Anthropic's data retention policy](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), [OpenAI's data controls](https://developers.openai.com/api/docs/guides/your-data), and [Gemini's terms](https://ai.google.dev/gemini-api/terms).
 
-## Configuration
-
-Set defaults for analysis and scene hover display.
-
-### Inquiry
-
-*   **Enable citations (temporarily unavailable)**: Strict provider-level inline citations are still paused.
-*   Findings include evidence quotes and scene references in the result’s **Sources** block.
-
-### Timeline display
-
-*   **Pulse context**: Include previous and next scene analysis in the scene hover reveal.
-*   **Synopsis max words**: Base target for stored Synopsis generation.
-
-### Summary scene refresh defaults
-
-*   **Target summary length**: Default word target when opening Summary scene refresh.
-*   **Treat summary as weak if under**: Default threshold for selecting scenes as weak/stale in the Inquiry View Corpus model.
-*   **Also update Synopsis**: When enabled, Summary scene refresh also rewrites `Synopsis` using the configured cap.
-
-> [!NOTE]
-> AI diagnostics logging lives on the Advanced tab as **Enable AI content logs** — see [Settings → Advanced](Settings-Advanced).
-
 ---
 
 ## Local LLM
@@ -78,7 +78,7 @@ A server on the same machine keeps manuscript text on-device and uses your own h
 
 ### Setup
 
-**Setup** sits under **Provider** and **Model** in AI Strategy.
+**Setup** sits under **Provider** and **Model** in the **Engine** section.
 
 *   **Auto**: Radial Timeline finds a local server running on this computer.
 *   **Custom**: you set the server and its address yourself. Choose it when Auto can't find your server. The **Local LLM Configuration** card then appears.

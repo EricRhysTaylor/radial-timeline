@@ -338,7 +338,7 @@ vi.mock('../../ai/runtime/aiClient', () => ({
 
 import { renderAiSection } from './AiSection';
 
-async function mountAiSection(provider: 'anthropic' | 'openai' | 'google' | 'ollama' = 'anthropic') {
+async function mountAiSection(provider: 'anthropic' | 'openai' | 'google' | 'ollama' = 'anthropic', options: { enabled?: boolean } = {}) {
     const { DomElement } = await harnessPromise;
     vi.stubGlobal('HTMLElement', DomElement);
     type DomElementInstance = InstanceType<typeof DomElement>;
@@ -359,7 +359,7 @@ async function mountAiSection(provider: 'anthropic' | 'openai' | 'google' | 'oll
         app,
         gossamerCacheWindows: new Map(),
         settings: {
-            enableAiSceneAnalysis: false,
+            enableAiSceneAnalysis: options.enabled ?? false,
             aiSettings,
             books: [],
             activeBookId: '',
@@ -449,6 +449,56 @@ describe('AI settings Provider privacy disclosure', () => {
         expect(view.disclosure()).toContain('Selected material goes to the Local LLM server at your configured Base URL.');
         expect(view.disclosure()).not.toContain('Your manuscript text goes to');
 
+        view.lifecycle.dispose();
+    });
+});
+
+describe('AI settings Instrument Panel', () => {
+    beforeEach(() => resetFakeDom());
+    afterEach(() => vi.unstubAllGlobals());
+
+    const tagText = (container: FakeElement): string | null => {
+        const tag = (container as unknown as { querySelector(sel: string): FakeElement | null }).querySelector('.ert-modal-tag');
+        return tag ? tag.content : null;
+    };
+
+    it('keeps the enable-features deep link on the row that holds the AI switch', async () => {
+        const view = await mountAiSection('anthropic');
+        await view.settle();
+
+        const row = view.container.querySelector('[data-ert-role="ai-setting:enable-features"]');
+        expect(row).not.toBeNull();
+        expect(row!.querySelector('.checkbox-container')).not.toBeNull();
+        view.lifecycle.dispose();
+    });
+
+    it('marks the title bar Off while AI features are off', async () => {
+        const view = await mountAiSection('anthropic', { enabled: false });
+        await view.settle();
+
+        expect(tagText(view.container)).toBe('Off');
+        view.lifecycle.dispose();
+    });
+
+    it('asks the author to open Inquiry, naming the book, before the book is measured', async () => {
+        const view = await mountAiSection('ollama', { enabled: true });
+        await view.settle();
+
+        const zone = view.container.querySelector('[data-ert-role="ai-setting:large-manuscript-handling"]');
+        const notice = zone!.querySelector('.ert-ai-corpus-notice');
+        expect(zone!.classList.contains('ert-settings-hidden')).toBe(false);
+        expect(notice!.classList.contains('ert-settings-hidden')).toBe(false);
+        expect(notice!.content).toContain('Open Inquiry once to measure The Odyssey.');
+        view.lifecycle.dispose();
+    });
+
+    it('hides What gets sent to the AI while the cloud provider has no key', async () => {
+        const view = await mountAiSection('anthropic', { enabled: true });
+        await view.settle();
+
+        const zone = view.container.querySelector('[data-ert-role="ai-setting:large-manuscript-handling"]');
+        expect(zone!.classList.contains('ert-settings-hidden')).toBe(true);
+        expect(tagText(view.container)).toBe('No key');
         view.lifecycle.dispose();
     });
 });

@@ -101,34 +101,29 @@ export const fr: DeepPartial<TranslationKeys> = {
             },
         },
         "ai": {
-            "hero": {
-                "badgeText": "IA",
+            "panel": {
+                "title": "IA",
+                "subtitle": "Fournisseur, ce qui est envoyé et les réglages par défaut d’Inquiry, Pulse, Gossamer et des résumés de scène.",
                 "wikiAriaLabel": "En savoir plus dans la documentation",
-                "toggleInactive": "Inactif",
-                "toggleActive": "Actif",
-                "toggleAriaLabel": "Activer les fonctionnalités IA",
-                "titleActive": "IA éditoriale pour votre manuscrit.",
-                "titleInactive": "L'IA est actuellement en pause.",
-                "descriptionActive": "Évaluez la structure, le dynamisme et la continuité de votre manuscrit. Choisissez un fournisseur, consultez les tarifs et lancez Inquiry quand vous êtes prêt.",
-                "highlightsKicker": "Suggestions IA",
-                "featureInquiry": "Inquiry — Posez des questions transversales et recevez des commentaires éditoriaux structurés.",
-                "featurePulse": "Pulse — Analysez les scènes dans leur contexte avec la lentille à trois scènes de Radial Timeline.",
-                "featureGossamer": "Gossamer — Mesurez la tension au niveau des beats et la dynamique narrative.",
-                "featureForceMultiplier": "Multiplicateur de force — Élargissez votre portée analytique avec des insights contextuels et actionnables."
-            },
-            "heroOff": {
-                "descriptionPrimary": "Radial Timeline continue de soutenir la structure, la séquence et l'architecture narrative sans analyse IA.",
-                "descriptionSecondary": "Activez l'IA à tout moment pour ajouter une couche d'analyse éditoriale structurée.",
-                "toolsKicker": "Disponible lorsque activé",
-                "featureInquiry": "Inquiry — Analyse structurelle transversale.",
-                "featurePulse": "Pulse — Évaluation contextuelle des scènes.",
-                "featureGossamer": "Gossamer — Dynamique narrative au niveau des beats.",
-                "featureEnhanced": "Résumés de scènes, estimations de durée et outils de flux de travail.",
-                "muted": "Votre voix guide. L'IA soutient."
-            },
-            "strategy": {
-                "title": "Stratégie IA",
-                "desc": "Choisissez le fournisseur et le modèle IA à utiliser pour Inquiry."
+                "enableName": "Activer les fonctions IA",
+                "enableOnDesc": "Activé. Inquiry, Pulse, Gossamer et les résumés de scène peuvent envoyer le texte du manuscrit au fournisseur ci-dessous.",
+                "enableOffDesc": "Désactivé. Les rapports Inquiry, les notes Pulse et les scores Gossamer enregistrés restent lisibles.",
+                "tagOff": "Désactivé",
+                "tagNoKey": "Aucune clé",
+                "tagKeyRejected": "Clé refusée",
+                "tagNoServer": "Aucun serveur",
+                "engineTitle": "Moteur",
+                "engineMeta": "Tous les livres",
+                "passesButton": "Fonctionnement des passes…",
+                "openInquiry": "Ouvrir Inquiry",
+                "corpusNotLoaded": "Ouvrez Inquiry une fois pour mesurer {{book}}. Vous verrez alors ici ce que chaque fonction envoie et ce que cela coûte.",
+                "defaultsTitle": "Rôle éditorial et réglages des fonctions",
+                "refreshSummaries": "Actualiser les résumés…",
+                "roleName": "Modèle de rôle éditorial",
+                "roleDesc": "La façon dont l’IA lit votre livre dans Inquiry et Pulse. Les scores Gossamer et les résumés de scène restent neutres.",
+                "editTemplates": "Modifier…",
+                "costSummary": "{{model}} · {{fresh}} nouveau · {{cached}} en cache",
+                "costSummaryFresh": "{{model}} · {{fresh}} nouveau",
             },
             "costEstimate": {
                 "title": "Estimation des coûts",
@@ -138,7 +133,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             },
             "provider": {
                 "name": "Fournisseur",
-                "desc": "Le fournisseur IA utilisé pour Inquiry et autres fonctionnalités IA.",
                 "disclosureCloud": "Votre texte manuscrit va à {{provider}}, sous {{provider}}les termes de. Radial Timeline Le transmet - ce qu'ils en font, c'est leur accord avec vous, pas le nôtre.",
                 "disclosureLocal": "Le matériel sélectionné est envoyé au serveur LLM local à l'URL de base configurée. Utilisez un serveur sur cet appareil pour garder le texte du manuscrit sur l'appareil.",
                 "optionAnthropic": "Anthropic",
@@ -148,7 +142,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             },
             "modelOverride": {
                 "name": "Modèle",
-                "desc": "Auto utilise le modèle stable le plus récent. Sélectionnez un modèle spécifique pour le verrouiller."
             },
             "accessTier": {
                 "name": "Accès",
@@ -160,20 +153,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             },
             "largeHandling": {
                 "name": "Ce qui est envoyé à l'IA"
-            },
-            "roleContext": {
-                "title": "Contexte du rôle",
-                "desc": "Cadre de rôle et de contexte appliqué à toutes les fonctionnalités IA."
-            },
-            "apiKeys": {
-                "name": "Clés API"
-            },
-            "configuration": {
-                "name": "Configuration"
-            },
-            "contextTemplate": {
-                "name": "Modèle de rôle et contexte de prompt IA",
-                "tooltip": "Gérez les modèles de contexte pour la génération de prompts IA et la génération du score Gossamer"
             },
             "preview": {
                 "kicker": "APERÇU",
@@ -275,15 +254,11 @@ export const fr: DeepPartial<TranslationKeys> = {
             },
             "config": {
                 "inquiryTitle": "Inquiry",
-                "citationsName": "Activer les citations (temporairement indisponible)",
-                "citationsDesc": "Les citations en ligne au niveau du fournisseur sont temporairement désactivées chez tous les fournisseurs - elles sont structurellement incompatibles avec lesJSON sortie (Anthropic, OpenAI, Gemini). Les résultats font toujours apparaître un devis textuel par scène via le champ Evidence_quote par recherche, qui apparaît dans le bloc Sources.",
-                "timelineDisplayTitle": "Affichage de la timeline",
                 "pulseContextName": "Contexte Pulse",
                 "pulseContextDesc": "Inclure les scènes précédente et suivante dans l'analyse triplet en survol. (N'affecte pas les propriétés sous-jacentes de la scène.)",
                 "synopsisMaxWordsName": "Mot maximum pour le synopsis",
-                "synopsisMaxWordsDesc": "Limite de base pour le texte du synopsis généré. Le survol peut utiliser un peu plus lorsque l'espace le permet, mais cela reste la cible stockée du synopsis.",
+                "synopsisMaxWordsDesc": "La Synopsis la plus longue que l’IA écrit. Au survol, jusqu’à 20 mots de plus s’affichent s’il y a de la place. La vérification des propriétés ne signale qu’une Synopsis plus longue.",
                 "synopsisMaxWordsInvalid": "La longueur du synopsis doit être comprise entre 10 et 300 mots.",
-                "summaryRefreshTitle": "Paramètres par défaut du rafraîchissement de la scène Résumé",
                 "targetSummaryName": "Longueur cible du résumé",
                 "targetSummaryDesc": "Compte de mots par défaut utilisé lors de l'ouverture du rafraîchissement de la scène Résumé. Vous pouvez toujours le modifier pour chaque exécution.",
                 "targetSummaryInvalid": "La longueur cible du résumé doit être comprise entre 75 et 500 mots.",
@@ -291,7 +266,8 @@ export const fr: DeepPartial<TranslationKeys> = {
                 "weakThresholdDesc": "Seuil par défaut utilisé pour déterminer quelles scènes sont sélectionnées pour le rafraîchissement de la scène Résumé.",
                 "weakThresholdInvalid": "Le seuil de résumé faible doit être compris entre 10 et 300 mots.",
                 "alsoUpdateSynopsisName": "Mettre à jour également le Synopsis",
-                "alsoUpdateSynopsisDesc": "Lorsqu'activé, le rafraîchissement de la scène Résumé écrit également le Synopsis en utilisant le nombre maximum de mots configuré pour le Synopsis."
+                "alsoUpdateSynopsisDesc": "Lorsqu'activé, le rafraîchissement de la scène Résumé écrit également le Synopsis en utilisant le nombre maximum de mots configuré pour le Synopsis.",
+                "sourcesNote": "Les citations des fournisseurs sont désactivées pour tous. La liste des sources d’Inquiry montre une citation de la scène pour chaque constat.",
             },
             localModels: {
                 title: 'Modèles recommandés',
@@ -2650,8 +2626,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "doneButton": "Terminé"
         },
         "aiConfiguration": {
-            "citationsDisabledTooltip": "Temporairement désactivé — Les citations du fournisseur sont en conflit avec desJSON Sortie de tous les fournisseurs. Les résultats font toujours surface des citations textuelles via le champ Evidence_quote par recherche.",
-            "openSummaryRefreshLabel": "Ouvrir le module de rafraîchissement du résumé",
             "summaryRefreshUnavailableNotice": "La commande d'actualisation de résumé n'est pas disponible."
         },
         "aiContextModal": {
@@ -2787,8 +2761,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "gossamerLabel": "Gossamer",
             "calculating": "Calculer...",
             "calculatingReason": "calculer…",
-            "passesDetailsLink": "Comment fonctionne l'analyse →",
-            "activeTemplate": "Actif : {{name}}",
             "providerDisabled": "Désactivée",
             "pinnedInternalModel": "Modèle interne épinglé",
             "snapshotPinnedDated": "{{model}} Instantané ({{date}}, épinglé)",
@@ -2802,7 +2774,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "localSuffixNotReachable": " (non accessible)",
             "disclosureGoogleNote": " Gemini Les services non payés peuvent utiliser du contenu pour l'amélioration des produits et l'examen humain ; Le traitement payant dépend de la facturation de votre projet cloud, avec Exceptions régionales. Toutes les estimations restent locales.",
             "disclosureEstimatesLocal": " Toutes les estimations restent locales.",
-            "providerStrategyCopy": "Sélectionnez le service d'IA ou le temps d'exécution local LLM qui alimente l'analyse structurelle et les informations éditoriales.",
             "modelStrategyCopy": "Utilisez AUTO pour une sélection déterministe de la dernière stabilité ou épinglez un modèle spécifique.",
             "scopeSaga": "Saga",
             "scopeBook": "Livre",

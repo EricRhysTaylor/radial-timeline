@@ -261,6 +261,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         // Social's title bar shows the active book too.
         this._redrawSocialHeader?.();
         this.inquiryPanel?.refresh();
+        // AI's title bar and "What gets sent to the AI" name the active book.
+        this._aiSectionLifecycle?.refreshActiveBook();
         const narrationSection = this._narrationSection;
         if (narrationSection?.isConnected) {
             narrationSection.empty();
@@ -1053,7 +1055,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         const publishingContent = containerEl.createDiv({
             cls: 'ert-settings-tab-content ert-settings-publishing-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact'
         });
-        const aiContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-ai-content ert-scope--settings' });
+        const aiContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-ai-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact' });
         const advancedContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-advanced-content ert-scope--settings' });
         const resourcesContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-scope--settings', attr: { [ERT_DATA.SECTION]: 'resources' } });
 

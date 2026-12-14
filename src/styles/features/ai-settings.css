@@ -10,11 +10,135 @@
   opacity: 0.55;
 }
 
-/* Where the manuscript goes, under the provider choice. */
-.ert-ui.ert-scope--settings .ert-ai-provider-disclosure {
+/* ── AI tab as an Instrument Panel ──────────────────────────────────
+   Three zones under the title bar: Engine, What gets sent to the AI,
+   Editorial role & feature defaults. Each zone starts below a hairline
+   with its title and, on the right, its one action. Rows are the panel's
+   plain rows (rt-ui.css, "Settings Instrument Panel"). */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-zone:not(.ert-settings-hidden) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-sm);
+  padding-top: var(--ert-pad-lg);
+  margin-top: var(--ert-pad-md);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-zone__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-xs) var(--ert-gap-md);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-zone__title {
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-zone__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ert-gap-md);
+  min-width: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-zone__meta {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-zone__note {
+  padding-top: var(--size-4-3);
+  border-top: 1px solid var(--background-modifier-border);
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
   line-height: 1.45;
+}
+
+/* The master switch sits right under the title bar, its own row. */
+.ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-ai-enable-row {
+  border-top: none;
+}
+
+/* The engine readout leads its zone; the rows and the key follow it. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-engine-rows,
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-engine-key:not(.ert-settings-hidden) {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Local LLM cards become plain stretches of the Engine zone. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section > .ert-card {
+  --ert-panel-bg: transparent;
+  padding: var(--size-4-3) 0 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Inquiry has not measured the book yet: one line and the way to do it. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-corpus-notice:not(.ert-settings-hidden) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm) var(--ert-gap-md);
+  padding: var(--ert-pad-md);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-corpus-notice__text {
+  flex: 1 1 18rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/* A fold with a one-line summary: the cost table, Local's server limits. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  padding: var(--size-4-3) 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__summary::-webkit-details-marker {
+  display: none;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__chevron {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__chevron svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__title {
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__meta {
+  margin-inline-start: auto;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  text-align: end;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__body {
+  padding-bottom: var(--size-4-3);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-key-status {

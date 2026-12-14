@@ -54,15 +54,15 @@ function render() {
 }
 beforeEach(() => { ui.rows = []; ui.notices = []; });
 describe('AI configuration behavior', () => {
-    it('renders display and summary controls with citations locked off', () => {
+    it('renders the feature defaults as flat rows, Synopsis max words beside Also update Synopsis, and no locked citations switch', () => {
         const { scope } = render();
         expect(ui.rows.map(row => row.name)).toEqual([
-            'settings.ai.config.citationsName', 'settings.ai.config.pulseContextName',
-            'settings.ai.config.synopsisMaxWordsName', 'settings.ai.config.targetSummaryName',
-            'settings.ai.config.weakThresholdName', 'settings.ai.config.alsoUpdateSynopsisName'
+            'settings.ai.config.pulseContextName', 'settings.ai.config.targetSummaryName',
+            'settings.ai.config.weakThresholdName', 'settings.ai.config.alsoUpdateSynopsisName',
+            'settings.ai.config.synopsisMaxWordsName'
         ]);
-        expect(ui.rows[0].toggle).toMatchObject({ value: false, disabled: true });
-        expect(ui.rows[1].desc).toBe('settings.ai.config.pulseContextDesc');
+        expect(ui.rows[0].desc).toBe('settings.ai.config.pulseContextDesc');
+        expect(ui.rows[4].desc).toBe('settings.ai.config.synopsisMaxWordsDesc');
         scope.unload();
     });
     it('saves a numeric edit, restores the last saved value on invalid input, and disposes listeners', async () => {
@@ -81,7 +81,7 @@ describe('AI configuration behavior', () => {
     });
     it('persists the display toggle', async () => {
         const { plugin, scope } = render();
-        await ui.rows[1].toggle!.change(false);
+        await ui.rows[0].toggle!.change(false);
         expect(plugin.settings).toHaveProperty('showFullTripletAnalysis', false);
         expect(plugin.saveSettings).toHaveBeenCalledOnce();
         scope.unload();

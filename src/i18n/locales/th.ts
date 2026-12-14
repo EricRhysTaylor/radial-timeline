@@ -101,34 +101,29 @@ export const th: DeepPartial<TranslationKeys> = {
             },
         },
         "ai": {
-            "hero": {
-                "badgeText": "AI",
+            "panel": {
+                "title": "AI",
+                "subtitle": "ผู้ให้บริการ สิ่งที่ส่งออกไป และค่าเริ่มต้นของ Inquiry, Pulse, Gossamer และสรุปฉาก",
                 "wikiAriaLabel": "อ่านเพิ่มเติมในเอกสาร",
-                "toggleInactive": "ไม่ใช้งาน",
-                "toggleActive": "ใช้งาน",
-                "toggleAriaLabel": "เปิดใช้งานคุณลักษณะ AI",
-                "titleActive": "AI สำหรับการแก้ไขสำหรับต้นฉบับของคุณ",
-                "titleInactive": "ขณะนี้ AI ถูกหยุดชั่วคราว",
-                "descriptionActive": "ประเมินโครงสร้าง จังหวะ และความต่อเนื่องของต้นฉบับของคุณ เลือกผู้ให้บริการ ตรวจสอบราคา และรัน Inquiry เมื่อคุณพร้อม",
-                "highlightsKicker": "ไฮไลต์ของ AI",
-                "featureInquiry": "Inquiry — ถามคำถามข้ามฉากและรับข้อเสนอแนะการแก้ไขแบบมีโครงสร้าง",
-                "featurePulse": "Pulse — วิเคราะห์ฉากในบริบทโดยใช้เลนส์สามฉากของ Radial Timeline",
-                "featureGossamer": "Gossamer — วัดระดับความตึงเครียดและพลังเชิงเรื่องราวในแต่ละบีท",
-                "featureForceMultiplier": "ตัวคูณแรง — ขยายขอบเขตการวิเคราะห์ด้วยข้อมูลเชิงบริบทและข้อเสนอแนะที่ใช้การได้จริง"
-            },
-            "heroOff": {
-                "descriptionPrimary": "Radial Timeline ยังคงสนับสนุนโครงสร้าง ลำดับ และสถาปัตยกรรมเรื่องราวโดยไม่ต้องใช้การวิเคราะห์ด้วย AI",
-                "descriptionSecondary": "เปิดใช้งาน AI ได้ทุกเมื่อเพื่อเพิ่มชั้นข้อมูลการแก้ไขแบบมีโครงสร้าง",
-                "toolsKicker": "พร้อมใช้งานเมื่อเปิดใช้งาน",
-                "featureInquiry": "Inquiry — การวิเคราะห์โครงสร้างข้ามฉาก",
-                "featurePulse": "Pulse — การประเมินฉากแบบรับรู้บริบท",
-                "featureGossamer": "Gossamer — บีทพลังเชิงเรื่องราวระดับบีท",
-                "featureEnhanced": "สรุปฉาก ประมาณเวลาการเล่น และเครื่องมือกระบวนการทำงาน",
-                "muted": "เสียงของคุณเป็นผู้นำ AI ช่วยสนับสนุน"
-            },
-            "strategy": {
-                "title": "กลยุทธ์ AI",
-                "desc": "เลือกผู้ให้บริการและรุ่น AI สำหรับการรัน Inquiry"
+                "enableName": "เปิดใช้ฟีเจอร์ AI",
+                "enableOnDesc": "เปิด Inquiry, Pulse, Gossamer และสรุปฉากสามารถส่งข้อความต้นฉบับไปยังผู้ให้บริการด้านล่างได้",
+                "enableOffDesc": "ปิด รายงาน Inquiry บันทึก Pulse และคะแนน Gossamer ที่บันทึกไว้ยังอ่านได้",
+                "tagOff": "ปิด",
+                "tagNoKey": "ไม่มีคีย์",
+                "tagKeyRejected": "คีย์ถูกปฏิเสธ",
+                "tagNoServer": "ไม่มีเซิร์ฟเวอร์",
+                "engineTitle": "เอนจิน",
+                "engineMeta": "ทุกเล่ม",
+                "passesButton": "การทำงานของรอบการส่ง…",
+                "openInquiry": "เปิด Inquiry",
+                "corpusNotLoaded": "เปิด Inquiry หนึ่งครั้งเพื่อวัด {{book}} จากนั้นตรงนี้จะแสดงสิ่งที่แต่ละฟีเจอร์ส่งและค่าใช้จ่าย",
+                "defaultsTitle": "บทบาทบรรณาธิการและค่าเริ่มต้นของฟีเจอร์",
+                "refreshSummaries": "รีเฟรชสรุป…",
+                "roleName": "แม่แบบบทบาทบรรณาธิการ",
+                "roleDesc": "วิธีที่ AI อ่านหนังสือของคุณใน Inquiry และ Pulse คะแนน Gossamer และสรุปฉากยังคงเป็นกลาง",
+                "editTemplates": "แก้ไข…",
+                "costSummary": "{{model}} · ใหม่ {{fresh}} · แคช {{cached}}",
+                "costSummaryFresh": "{{model}} · ใหม่ {{fresh}}",
             },
             "costEstimate": {
                 "title": "การประมาณต้นทุน",
@@ -138,7 +133,6 @@ export const th: DeepPartial<TranslationKeys> = {
             },
             "provider": {
                 "name": "ผู้ให้บริการ",
-                "desc": "ผู้ให้บริการ AI ที่ใช้สำหรับ Inquiry และคุณลักษณะอื่นๆ ของ AI",
                 "disclosureCloud": "ข้อความต้นฉบับของคุณไปที่ {{provider}}ภายใต้ {{provider}}เงื่อนไขของ Radial Timeline ส่งต่อ — สิ่งที่พวกเขาทำกับมันคือข้อตกลงกับคุณ ไม่ใช่ของเรา",
                 "disclosureLocal": "วัตถุที่เลือกจะถูกส่งไปยังเซิร์ฟเวอร์ Local LLM ที่ตั้งค่า URL พื้นฐานของคุณ ใช้เซิร์ฟเวอร์บนเครื่องนี้เพื่อเก็บข้อความต้นฉบับไว้บนอุปกรณ์",
                 "optionAnthropic": "Anthropic",
@@ -148,7 +142,6 @@ export const th: DeepPartial<TranslationKeys> = {
             },
             "modelOverride": {
                 "name": "รุ่น",
-                "desc": "Auto ใช้รุ่นที่เสถียรที่สุด ให้เลือกรุ่นเฉพาะเพื่อตรึงรุ่นนั้น"
             },
             "accessTier": {
                 "name": "การเข้าถึง",
@@ -160,20 +153,6 @@ export const th: DeepPartial<TranslationKeys> = {
             },
             "largeHandling": {
                 "name": "สิ่งที่ส่งไปยัง AI"
-            },
-            "roleContext": {
-                "title": "บริบทบทบาท",
-                "desc": "การกำหนดบทบาทและบริบทที่ใช้กับคุณลักษณะ AI ทั้งหมด"
-            },
-            "apiKeys": {
-                "name": "คีย์ API"
-            },
-            "configuration": {
-                "name": "การตั้งค่า"
-            },
-            "contextTemplate": {
-                "name": "เทมเพลตบทบาทและบริบทของ AI",
-                "tooltip": "จัดการเทมเพลตบริบทสำหรับการสร้างคำสั่ง AI และการสร้างคะแนน Gossamer"
             },
             "preview": {
                 "kicker": "ตัวอย่าง",
@@ -275,15 +254,11 @@ export const th: DeepPartial<TranslationKeys> = {
             },
             "config": {
                 "inquiryTitle": "Inquiry",
-                "citationsName": "เปิดใช้งานการอ้างอิง (ไม่สามารถใช้งานชั่วคราว)",
-                "citationsDesc": "การอ้างอิงแบบอินไลน์ระดับผู้ให้บริการถูกปิดใช้งานชั่วคราวสำหรับผู้ให้บริการทั้งหมด — ไม่สอดคล้องกับโครงสร้างที่เข้มงวด-JSON ผลลัพธ์ (Anthropic, OpenAI, Gemini) ผลการวิจัยยังคงแสดงคำพูดต่อคำต่อฉากผ่านฟิลด์ Evidence_Quote ต่อการค้นหา ซึ่งปรากฏในบล็อกแหล่งที่มา",
-                "timelineDisplayTitle": "การแสดงไทม์ไลน์",
                 "pulseContextName": "บริบทพัลส์",
                 "pulseContextDesc": "รวมฉากก่อนหน้าและถัดไปในการวิเคราะห์แบบสามเท่าเมื่อชี้เมาส์ ไม่ส่งผลต่อคุณสมบัติของฉากพื้นฐาน",
                 "synopsisMaxWordsName": "คำสูงสุดสำหรับสรุป",
-                "synopsisMaxWordsDesc": "ขีดจำกัดพื้นฐานสำหรับข้อความสรุปที่สร้างขึ้น การชี้เมาส์อาจใช้มากกว่านี้เล็กน้อยเมื่อพื้นที่อนุญาต แต่ค่านี้ยังคงเป็นเป้าหมายของสรุปที่จัดเก็บ",
+                "synopsisMaxWordsDesc": "Synopsis ที่ยาวที่สุดที่ AI เขียน เมื่อวางเมาส์จะแสดงได้อีกสูงสุด 20 คำหากมีที่ การตรวจคุณสมบัติจะแจ้งเฉพาะ Synopsis ที่ยาวกว่านั้น",
                 "synopsisMaxWordsInvalid": "ความยาวสรุปต้องอยู่ระหว่าง 10 ถึง 300 คำ",
-                "summaryRefreshTitle": "ค่าเริ่มต้นสำหรับการอัปเดตฉากสรุป",
                 "targetSummaryName": "ความยาวสรุปเป้าหมาย",
                 "targetSummaryDesc": "จำนวนคำเริ่มต้นที่ใช้เมื่อเปิดการอัปเดตฉากสรุป คุณยังสามารถเปลี่ยนได้ตามแต่ละครั้ง",
                 "targetSummaryInvalid": "ความยาวสรุปเป้าหมายต้องอยู่ระหว่าง 75 ถึง 500 คำ",
@@ -291,7 +266,8 @@ export const th: DeepPartial<TranslationKeys> = {
                 "weakThresholdDesc": "เกณฑ์เริ่มต้นที่ใช้ตัดสินว่าฉากใดควรเลือกสำหรับการอัปเดตฉากสรุป",
                 "weakThresholdInvalid": "เกณฑ์สรุปอ่อนแอต้องอยู่ระหว่าง 10 ถึง 300 คำ",
                 "alsoUpdateSynopsisName": "อัปเดตสรุปด้วย",
-                "alsoUpdateSynopsisDesc": "เมื่อเปิดใช้งาน การอัปเดตฉากสรุปจะเขียนสรุปโดยใช้จำนวนคำสูงสุดที่กำหนดไว้สำหรับสรุป"
+                "alsoUpdateSynopsisDesc": "เมื่อเปิดใช้งาน การอัปเดตฉากสรุปจะเขียนสรุปโดยใช้จำนวนคำสูงสุดที่กำหนดไว้สำหรับสรุป",
+                "sourcesNote": "การอ้างอิงของผู้ให้บริการปิดอยู่ทุกราย รายการแหล่งที่มาของ Inquiry แสดงข้อความจากฉากสำหรับทุกข้อค้นพบ",
             },
             localModels: {
                 title: 'โมเดลที่แนะนำ',
@@ -2650,8 +2626,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "doneButton": "เสร็จสิ้น"
         },
         "aiConfiguration": {
-            "citationsDisabledTooltip": "ปิดการใช้งานชั่วคราว — การอ้างอิงของผู้ให้บริการขัดแย้งกับความเข้มงวด-JSON ผลผลิตจากผู้ให้บริการทั้งหมด ผลการวิจัยยังคงแสดงคำพูดต่อคำต่อคำผ่านฟิลด์ Evidence_Quote ต่อการค้นหา",
-            "openSummaryRefreshLabel": "เปิดการรีเฟรชสรุป",
             "summaryRefreshUnavailableNotice": "คำสั่งรีเฟรชสรุปไม่พร้อมใช้งาน"
         },
         "aiContextModal": {
@@ -2787,8 +2761,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "gossamerLabel": "Gossamer",
             "calculating": "กำลังคำนวณ...",
             "calculatingReason": "กำลังคำนวณ…",
-            "passesDetailsLink": "การวิเคราะห์ผ่านงานอย่างไร →",
-            "activeTemplate": "ใช้งานอยู่: {{name}}",
             "providerDisabled": "พิการ",
             "pinnedInternalModel": "ตรึงโมเดลภายใน",
             "snapshotPinnedDated": "{{model}} snapshot ({{date}}, ปักหมุด)",
@@ -2802,7 +2774,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "localSuffixNotReachable": " (เข้าถึงไม่ได้)",
             "disclosureGoogleNote": " Gemini บริการที่ค้างชำระอาจใช้เนื้อหาสำหรับการปรับปรุงผลิตภัณฑ์และการตรวจสอบโดยมนุษย์ การรักษาแบบชำระเงินขึ้นอยู่กับการเรียกเก็บเงินโครงการคลาวด์ของคุณด้วย ข้อยกเว้นระดับภูมิภาค ประมาณการทั้งหมดอยู่ในท้องถิ่น",
             "disclosureEstimatesLocal": " ประมาณการทั้งหมดอยู่ในท้องถิ่น",
-            "providerStrategyCopy": "เลือกบริการ AI หรือรันไทม์ LLM ในพื้นที่ที่ขับเคลื่อนการวิเคราะห์โครงสร้างและข้อมูลเชิงลึกด้านบรรณาธิการ",
             "modelStrategyCopy": "ใช้อัตโนมัติสำหรับการเลือกที่เสถียรล่าสุดที่กำหนด หรือปักหมุดรุ่นเฉพาะ",
             "scopeSaga": "นิยายเกี่ยวกับความกล้าหาญ",
             "scopeBook": "หนังสือ",

@@ -8,7 +8,8 @@ import { renderBeatPropertiesSection } from './sections/BeatPropertiesSection';
 import { renderAuthorProgressSection } from './sections/AuthorProgressSection';
 import { setSelectedSocialReportId } from './sections/CampaignManagerSection';
 import { renderCommunityShareSection } from './sections/CommunityShareSection';
-import { renderInquirySection } from './sections/InquirySection';
+import type { QuestionSession } from './sections/inquiry/questionLibrary';
+import { renderInquirySection, type InquirySettingsTarget } from './sections/InquirySection';
 import { validateProviderKeyQuick } from '../ai/credentials/keyValidation';
 import RadialTimelinePlugin from '../main';
 import { renderColorsSection } from './sections/ColorsSection';
@@ -113,7 +114,11 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             this.renderDashboard();
             this.revealSettingsSection(tab, section, { force: true });
         };
-        const dispose = (): void => { this.disposeAsyncWork(); this.dashboardEl = null; };
+        const dispose = (): void => {
+            this.disposeAsyncWork();
+            this.inquirySession = { drafts: new Map() };
+            this.dashboardEl = null;
+        };
         return new class extends SettingPage {
             display(): void { render(this.containerEl); }
             hide(): void { dispose(); }
@@ -148,12 +153,15 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this.disposeActiveBookSections();
         this.disposeAiSection();
         this._aiTabActivationHandler = null;
+        this.inquiryPanel?.dispose();
+        this.inquiryPanel = undefined;
         this._redrawSocialHeader = undefined;
         this.expandCalendar = undefined;
     }
 
     hide(): void {
         this.disposeAsyncWork();
+        this.inquirySession = { drafts: new Map() };
         // Opening Settings again checks the Local server again.
         Object.assign(this._localCheckMemory, createLocalCheckMemory());
         this.releaseNotesComponent?.unload();
@@ -193,6 +201,19 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     /** Narration names the active book's narration, so it redraws with the active book. */
     private _narrationSection?: HTMLElement;
     private _coreHeaderContext?: HTMLElement | null;
+    private inquirySession: QuestionSession = { drafts: new Map() };
+    private inquiryPanel?: ReturnType<typeof renderInquirySection>;
+    private inquiryTarget?: InquirySettingsTarget;
+
+    public revealInquirySource(target: InquirySettingsTarget): void {
+        this.setActiveTab('inquiry');
+        if (this.inquiryPanel && this.dashboardEl?.isConnected) {
+            this.inquiryPanel.reveal(target);
+        } else {
+            this.inquiryTarget = target;
+        }
+    }
+
     private _redrawSocialHeader?: () => void;
 
     /** Settings changed while this window is open (another computer's, through Sync): draw it again on the same tab. */
@@ -235,6 +256,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         }
         // Social's title bar shows the active book too.
         this._redrawSocialHeader?.();
+        this.inquiryPanel?.refresh();
         const narrationSection = this._narrationSection;
         if (narrationSection?.isConnected) {
             narrationSection.empty();
@@ -910,24 +932,6 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         });
     }
 
-    private renderInquiryHero(containerEl: HTMLElement): void {
-        this.renderSettingsHero(containerEl, {
-            badgeLabel: t('ui.settingsTab.inquiryBadge'),
-            badgeIcon: 'ri-logo',
-            badgeVariant: ERT_CLASSES.BADGE_PILL_NEUTRAL,
-            wikiHref: docsUrl('Settings-Inquiry'),
-            title: t('ui.settingsTab.inquiryTitle'),
-            subtitle: t('ui.settingsTab.inquirySubtitle'),
-            helperLine: t('ui.settingsTab.inquiryHelper'),
-            kicker: t('ui.settingsTab.inquiryKicker'),
-            features: [
-                { icon: 'search', text: t('ui.settingsTab.inquiryFeatureScans') },
-                { icon: 'list', text: t('ui.settingsTab.inquiryFeaturePrompts') },
-                { icon: 'layout-grid', text: t('ui.settingsTab.inquiryFeatureCorpus') },
-            ]
-        });
-    }
-
     private renderCoreQuickLinks(containerEl: HTMLElement, links: Array<{ label: string; section: string }>): void {
         // Links name sections by key, not element: the active-book panels re-render in place.
         const findSection = (key: string) => (this.dashboardEl ?? this.containerEl).querySelector<HTMLElement>(`[${ERT_DATA.SECTION}="${key}"]`);
@@ -1030,7 +1034,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             cls: 'ert-settings-tab-content ert-settings-community-content ert-ui ert-scope--settings',
             attr: { [ERT_DATA.SECTION]: 'community' }
         });
-        const inquiryContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-inquiry-content ert-scope--settings' });
+        const inquiryContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-inquiry-content ert-settings-panel ert-scope--settings' });
         const publishingContent = containerEl.createDiv({
             cls: 'ert-settings-tab-content ert-settings-publishing-content ert-scope--settings'
         });
@@ -1233,20 +1237,24 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         });
 
         const inquiryStack = inquiryContent.createDiv({ cls: ERT_CLASSES.STACK });
-        this.renderInquiryHero(inquiryStack);
         const inquiryBody = inquiryStack.createDiv({ cls: `ert-settings-searchable-content ${ERT_CLASSES.STACK}` });
         const inquirySection = inquiryBody.createDiv({
             cls: ERT_CLASSES.STACK,
             attr: { [ERT_DATA.SECTION]: 'inquiry' }
         });
         this.renderGuarded(t('ui.settingsTab.guardInquiry'), inquirySection, () => {
-            renderInquirySection({
+            this.inquiryPanel = renderInquirySection({
                 app: this.app,
                 plugin: this.plugin,
                 containerEl: inquirySection,
-                attachFolderSuggest: (text) => this.attachFolderSuggest(text)
+                session: this.inquirySession
             });
         });
+
+        if (this.inquiryTarget && this.inquiryPanel) {
+            this.inquiryPanel.reveal(this.inquiryTarget);
+            this.inquiryTarget = undefined;
+        }
 
         const publishingStack = publishingContent.createDiv({ cls: ERT_CLASSES.STACK });
         this.renderPublishingHero(publishingStack);

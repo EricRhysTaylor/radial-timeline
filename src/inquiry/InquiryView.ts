@@ -5474,6 +5474,7 @@ export class InquiryView extends ItemView {
         }
         this.plugin.settingsTab?.setActiveTab('core');
         openSettingsTab(this.app);
+        this.plugin.settingsTab?.revealSettingsSection('core', 'general', { force: true });
     }
 
     private openInquirySetupAi(): void {
@@ -5525,30 +5526,10 @@ export class InquiryView extends ItemView {
         window.open(INQUIRY_GUIDANCE_DOC_URL, '_blank');
     }
 
-    private openInquirySettings(
-        focus: 'overview' | 'sources' | 'class-scope' | 'scan-roots' | 'class-presets' | 'material-rules'
-    ): void {
-        if (this.plugin.settingsTab) {
-            this.plugin.settingsTab.setActiveTab('inquiry');
-        }
+    private openInquirySettings(focus: 'sources' | 'material-rules'): void {
+        this.plugin.settingsTab?.setActiveTab('inquiry');
         openSettingsTab(this.app);
-        window.setTimeout(() => {
-            this.plugin.settingsTab?.setActiveTab('inquiry');
-            if (focus === 'overview') {
-                return;
-            }
-            if (focus === 'sources') {
-                this.scrollInquirySetting('sources-heading');
-                return;
-            }
-            this.scrollInquirySetting(focus);
-        }, 160);
-    }
-
-    private scrollInquirySetting(target: 'sources-heading' | 'class-scope' | 'scan-roots' | 'class-presets' | 'material-rules'): void {
-        const el = activeDocument.querySelector(`[data-ert-role="inquiry-setting:${target}"]`);
-        if (!el?.instanceOf(HTMLElement)) return;
-        el.scrollIntoView({ block: 'start' });
+        this.plugin.settingsTab?.revealInquirySource(focus === 'sources' ? 'sources-heading' : focus);
     }
 
     private startRunningAnimations(): void {

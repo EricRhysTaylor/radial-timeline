@@ -3083,159 +3083,141 @@ body.rt-modal-open .ert-inquiry-svg {
   }
 }
 
-@keyframes ert-inquiry-prompt-focusflash {
-  0% {
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--ert-pro-accent-color) 16%, transparent),
-      0 0 0 0 color-mix(in srgb, var(--ert-pro-accent-color) 0%, transparent);
-  }
-
-  35% {
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--ert-pro-accent-color) 62%, transparent),
-      0 0 0 3px color-mix(in srgb, var(--ert-pro-accent-color) 20%, transparent);
-  }
-
-  100% {
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--ert-pro-accent-color) 14%, transparent),
-      0 0 0 0 color-mix(in srgb, var(--ert-pro-accent-color) 0%, transparent);
-  }
+/* Inquiry in Settings uses the same underline strip and title bar as Social. */
+.ert-ui .ert-settings-inquiry-root .ert-modal-subtitle {
+  margin: var(--size-4-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-header .setting-item-info {
+.ert-ui .ert-settings-inquiry-root .ert-modal-header__bar {
+  flex-wrap: wrap;
+}
+
+.ert-ui .ert-settings-inquiry-root .ert-settings-inquiry-link {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ert-ui .ert-settings-inquiry-library,
+.ert-ui .ert-settings-inquiry-editor {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0 var(--ert-gap-md, 14px);
+  gap: var(--size-4-3);
+  grid-template-columns: minmax(0, 1fr);
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-header__icon {
-  width: 112px;
-  min-width: 112px;
-  height: 112px;
-  border-radius: 28px;
-  display: grid;
-  place-items: center;
-  align-self: center;
-  color: var(--ert-inquiry-zone-stroke);
-  background:
-    radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--ert-inquiry-zone-color) 18%, transparent), transparent 65%),
-    color-mix(in srgb, var(--ert-inquiry-zone-color) 10%, var(--background-secondary));
-  border: 1px solid color-mix(in srgb, var(--ert-inquiry-zone-stroke) 50%, transparent);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent),
-    0 10px 22px color-mix(in srgb, var(--ert-inquiry-zone-color) 10%, transparent);
+.ert-ui .ert-settings-inquiry-root .setting-item:first-child {
+  border-top: 0;
+  padding-top: 0;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-header__icon svg {
-  width: 56px;
-  height: 56px;
-  stroke-width: 1.85;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-header__content {
+.ert-ui :is(.ert-settings-inquiry-toolbar, .ert-settings-inquiry-zones, .ert-settings-inquiry-footer) {
   display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs, 8px);
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.ert-ui .ert-settings-inquiry-toolbar {
+  justify-content: space-between;
+}
+
+.ert-ui .ert-settings-inquiry-zones {
+  gap: 2px;
+  padding: 3px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-inquiry-root .ert-settings-inquiry-zones button {
+  display: inline-flex;
+  gap: var(--size-4-1);
+  padding: 0 var(--size-4-2);
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+  border-color: transparent;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-inquiry-root .ert-settings-inquiry-zones button[aria-pressed="true"],
+.ert-ui.ert-scope--settings .ert-settings-inquiry-root .ert-preset-controls button.is-active {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+  background: var(--background-primary);
+  box-shadow: var(--input-shadow);
+  border-color: var(--background-modifier-border-hover);
+}
+
+.ert-ui .ert-settings-inquiry-zones button span:first-child {
+  display: flex;
+  --icon-size: 15px;
+}
+
+.ert-ui .ert-settings-inquiry-setup svg { color: var(--ert-inquiry-zone-setup); }
+.ert-ui .ert-settings-inquiry-pressure svg { color: var(--ert-inquiry-zone-pressure); }
+.ert-ui .ert-settings-inquiry-payoff svg { color: var(--ert-inquiry-zone-payoff); }
+
+.ert-ui .ert-settings-inquiry-warning { color: var(--text-warning); }
+
+.ert-ui .ert-settings-inquiry-count,
+.ert-ui .ert-settings-inquiry-index,
+.ert-ui .ert-settings-inquiry-kind {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+}
+
+.ert-ui .ert-settings-inquiry-banner {
+  padding: var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.ert-ui .ert-settings-inquiry-banner strong {
+  color: var(--text-normal);
+  margin-inline-end: var(--size-4-2);
+}
+
+.ert-settings-inquiry-prompt-row {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: center;
+  padding: var(--size-4-3) 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
+}
+
+.ert-settings-inquiry-question {
   min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-header__content .setting-item-name {
-  margin: 0;
+.ert-settings-inquiry-question strong { font-weight: var(--font-semibold); }
+
+.ert-ui .ert-settings-inquiry-editor :is(input, select, textarea) {
+  min-width: 0;
+  flex: 1 1 10em;
+  max-width: 100%;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-header .setting-item-description {
-  margin: 0;
-  font-size: var(--font-ui-small, 13px);
-  color: var(--ert-inquiry-zone-stroke);
+.ert-ui .ert-settings-inquiry-editor textarea {
+  width: 100%;
+  resize: vertical;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-col--question {
-  flex-direction: column;
-  align-items: stretch;
-}
+.ert-ui .ert-settings-inquiry-footer { justify-content: flex-end; }
+.ert-ui .ert-settings-inquiry-editor .setting-item-description:empty { display: none; }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-preset-pill {
-  background: color-mix(in srgb, var(--background-secondary) 62%, var(--background-primary) 38%);
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 90%, transparent);
-  box-shadow: none;
-}
+.ert-ui .ert-settings-inquiry-prompt-row.is-dragging { opacity: 0.35; }
+.ert-ui .ert-settings-inquiry-prompt-row.is-dragover { border-bottom-color: var(--interactive-accent); }
+.ert-ui .ert-settings-inquiry-prompt-row--focusflash { background: var(--background-modifier-hover); }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-preset-pill:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--interactive-accent) 26%, var(--background-modifier-border));
-  box-shadow: none;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-preset-pill.is-active {
-  border: 1px solid color-mix(in srgb, var(--interactive-accent) 34%, var(--background-modifier-border));
-  color: var(--text-normal);
-  background: color-mix(in srgb, var(--background-primary) 92%, var(--interactive-accent) 8%);
-  box-shadow: none;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-preset-pill.ert-pillBtn--pro {
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-normal);
-  border: 1px solid var(--ert-pro-accent-border);
-  box-shadow: none;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-preset-pill.ert-pillBtn--pro .ert-pillBtn__icon svg {
-  color: currentColor;
-  opacity: 0.9;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-preset-pill.ert-pillBtn--pro:hover:not(:disabled),
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-preset-pill.ert-pillBtn--pro.is-active {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--ert-pro-accent-border-strong);
-  box-shadow: none;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-inquiry-prompt-row {
-  --ert-inquiry-row-bg: color-mix(in srgb, var(--background-secondary) 26%, transparent);
-  --ert-inquiry-row-border: color-mix(in srgb, var(--background-modifier-border) 84%, transparent);
-  --ert-inquiry-row-text: var(--text-normal);
-  --ert-inquiry-row-muted: color-mix(in srgb, var(--text-muted) 86%, var(--text-normal));
-  --ert-inquiry-row-icon: var(--ert-inquiry-row-muted);
-  --ert-inquiry-row-control-bg: color-mix(in srgb, var(--background-primary) 78%, var(--background-secondary) 22%);
-  --ert-inquiry-row-control-border: color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
-  --ert-inquiry-row-control-text: var(--ert-inquiry-row-text);
-  --ert-inquiry-row-chip-bg: color-mix(in srgb, var(--background-primary) 82%, var(--background-secondary) 18%);
-  --ert-inquiry-row-chip-border: color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
-  --ert-inquiry-row-chip-text: var(--ert-inquiry-row-muted);
-  --ert-control-bg: var(--ert-inquiry-row-control-bg);
-  --ert-control-border: var(--ert-inquiry-row-control-border);
-  --ert-control-color: var(--ert-inquiry-row-control-text);
-  --ert-iconBtn-bg: var(--ert-inquiry-row-chip-bg);
-  --ert-iconBtn-border: var(--ert-inquiry-row-chip-border);
-  --ert-iconBtn-color: var(--ert-inquiry-row-chip-text);
-  --ert-iconBtn-hover-bg: color-mix(in srgb, var(--ert-inquiry-row-chip-bg) 76%, var(--interactive-hover) 24%);
-  --ert-iconBtn-hover-border: var(--ert-inquiry-row-border);
-  --ert-iconBtn-hover-color: var(--ert-inquiry-row-text);
-  background: var(--ert-inquiry-row-bg);
-  border: 1px solid var(--ert-inquiry-row-border);
-  border-radius: calc(var(--ert-control-radius) + 4px);
-  padding: var(--ert-gap-sm);
-  gap: var(--ert-gap-md);
-  color: var(--ert-inquiry-row-text);
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease,
-    opacity 140ms ease;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-row--template {
-  --ert-inquiry-row-bg: color-mix(in srgb, var(--background-secondary) 34%, transparent);
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-inquiry-prompt-row.is-dragging {
-  opacity: 0.34;
-  box-shadow: none;
-}
-
-.ert-inquiry-prompt-row--dragPreview {
+.ert-settings-inquiry-prompt-row--dragPreview {
   width: var(--ert-inquiry-drag-preview-width, auto);
   min-height: var(--ert-inquiry-drag-preview-height, auto);
   box-shadow:
@@ -3243,215 +3225,70 @@ body.rt-modal-open .ert-inquiry-svg {
     0 0 0 1px color-mix(in srgb, var(--background-modifier-border) 90%, transparent);
 }
 
-.ert-inquiry-prompt-row--dragPreview .ert-input,
-.ert-inquiry-prompt-row--dragPreview button,
-.ert-inquiry-prompt-row--dragPreview select {
-  pointer-events: none;
+
+.ert-ui .ert-settings-inquiry-disclosure {
+  border-top: 1px solid var(--background-modifier-border);
+  padding: var(--size-4-3) 0;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-inquiry-prompt-row.is-dragover {
-  border-color: color-mix(in srgb, var(--interactive-accent) 72%, var(--background-modifier-border));
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--interactive-accent) 30%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 18%, transparent);
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-inquiry-prompt-config--dragging .ert-inquiry-prompt-row .ert-input,
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-inquiry-prompt-config--dragging .ert-inquiry-prompt-row button,
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-inquiry-prompt-config--dragging .ert-inquiry-prompt-row select {
-  pointer-events: none;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-col--handle {
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 4px;
-  padding-top: 0;
-  min-width: 28px;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-index {
-  min-width: 20px;
-  text-align: center;
-  font-size: var(--font-ui-smaller, 12px);
-  line-height: 1;
-  font-weight: 700;
-  color: var(--ert-inquiry-row-muted);
-  letter-spacing: 0.01em;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-topRow {
+.ert-ui .ert-settings-inquiry-disclosure > summary {
   display: flex;
   align-items: center;
-  gap: var(--ert-gap-sm, 10px);
-  width: 100%;
-  min-width: 0;
   flex-wrap: wrap;
+  gap: var(--size-4-2);
+  font-weight: var(--font-medium);
+  cursor: pointer;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-topRow .ert-iconBtnGroup {
-  margin-left: auto;
-  flex: 0 0 auto;
+.ert-ui .ert-settings-inquiry-disclosure > summary::before {
+  content: '';
+  inline-size: 6px;
+  block-size: 6px;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: rotate(-45deg);
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-labelField {
-  flex: 0 1 240px;
-  min-width: 180px;
+.ert-ui .ert-settings-inquiry-disclosure[open] > summary::before { transform: rotate(45deg); }
+.ert-ui .ert-settings-inquiry-disclosure[open] > summary { margin-bottom: var(--size-4-3); }
+
+.ert-ui .ert-settings-inquiry-disclosure > summary .setting-item-description {
+  margin: 0 0 0 auto;
+  font-weight: var(--font-normal);
+  overflow-wrap: anywhere;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-labelField .ert-input {
-  width: 100%;
+.ert-ui.ert-scope--settings .ert-settings-inquiry-root .ert-controlGroup__row--card {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--background-modifier-border);
+  border-radius: 0;
+  padding-inline: 0;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-inquiry-prompt-row .ert-input {
-  color: var(--ert-control-color);
+.ert-ui .ert-settings-inquiry-root .ert-controlGroup--corpus {
+  margin: var(--size-4-3) 0;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-inquiry-prompt-row .ert-input[readonly],
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-inquiry-prompt-row .ert-input.is-readonly {
-  color: var(--ert-inquiry-row-muted);
+.ert-ui .ert-settings-inquiry-root .ert-mini-tab > span:not(:empty) {
+  margin-inline-start: var(--size-4-2);
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-templateMeta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--ert-control-height);
-  color: var(--ert-inquiry-row-muted);
-  font-size: var(--font-ui-small, 13px);
-  letter-spacing: 0.01em;
-}
+.ert-ui .ert-settings-inquiry-warning svg { --icon-size: 14px; }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-templateMeta__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-templateMeta__icon svg {
-  width: 14px;
-  height: 14px;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-questionRow {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm, 10px);
-  width: 100%;
-  min-width: 0;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-questionRow .ert-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  width: 100%;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-customizedIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  color: var(--ert-inquiry-row-icon);
-  flex: 0 0 auto;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-customizedIcon svg {
-  width: 15px;
-  height: 15px;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-customizedIcon.is-signature {
-  color: var(--ert-inquiry-row-icon);
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-inquiry-prompt-row .ert-iconBtn {
-  color: var(--ert-iconBtn-color);
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-inquiry-prompt-row .ert-iconBtn:hover {
-  background: var(--ert-iconBtn-hover-bg);
-  border-color: var(--ert-iconBtn-hover-border);
-  color: var(--ert-iconBtn-hover-color);
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-settings-inquiry-root .ert-inquiry-prompt-row .ert-drag-handle {
-  color: var(--ert-inquiry-row-icon);
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-row--focusflash {
-  animation: ert-inquiry-prompt-focusflash 1.8s ease;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-canonical-picker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-xs, 6px);
-  min-width: 0;
-  flex: 1 1 320px;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-canonical-picker select {
-  min-width: 210px;
-  flex: 1 1 auto;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-addRow {
-  background: color-mix(in srgb, var(--background-secondary) 20%, transparent);
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 72%, transparent);
-  border-radius: calc(var(--ert-control-radius) + 4px);
-  padding: var(--ert-gap-sm);
-  gap: var(--ert-gap-md);
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-insertIcon {
-  color: var(--ert-pro-accent-color);
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-insertLabel {
-  font-size: var(--font-ui-small, 13px);
-  color: var(--text-muted);
-  flex: 0 0 auto;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-insertControls {
-  justify-content: flex-start;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-insertControls select {
-  min-width: 240px;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-zoneFullNote {
-  color: var(--text-muted);
-  font-size: var(--font-ui-small, 13px);
-  padding: 2px 2px 0 0;
-}
-
-.ert-ui.ert-scope--modal .ert-inquiry-prompt-warning {
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--background-modifier-border);
-  background: var(--background-secondary);
+.ert-ui .ert-settings-inquiry-bookTitle {
   color: var(--text-normal);
-  font-size: var(--font-ui-small, 13px);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
 }
-@media (max-width: 980px) {
-  :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-header__icon {
-    width: 84px;
-    min-width: 84px;
-    height: 84px;
-    border-radius: 24px;
-  }
 
-  :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-inquiry-prompt-header__icon svg {
-    width: 42px;
-    height: 42px;
-  }
+.ert-ui .ert-settings-inquiry-root .ert-settings-inquiry-preset.setting-item {
+  margin-top: var(--size-4-2);
+  border-top: 0;
+}
+
+.ert-ui .ert-settings-inquiry-root .ert-preset-controls button.is-active {
+  outline: 1px solid var(--interactive-accent);
 }
 
 /* Desktop Inquiry uses the native view header, independently of the scaled canvas. */

@@ -3700,8 +3700,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "wikiAriaLabel": "Leer más en la documentación",
             "connectHeading": "Conectar Radial Timeline",
             "connectionCodeName": "Código de conexión",
-            "connectionCodeDesc": "Enlaza esta bóveda a tu perfil de comunidad guardado para que la publicación esté lista cuando estés.",
-            "connectionCodePlaceholder": "Código de conexión de radialtimeline.com",
             "connectButton": "Conectar",
             "connectingButton": "Conectando...",
             "connectedProfileNotice": "Compartir comunitario conectado a su perfil. Su primer libro sincronizado se vinculará automáticamente.",

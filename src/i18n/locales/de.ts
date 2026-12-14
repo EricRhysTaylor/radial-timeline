@@ -3693,8 +3693,6 @@ export const de: DeepPartial<TranslationKeys> = {
             wikiAriaLabel: 'Mehr in der Dokumentation lesen',
             connectHeading: 'Radial Timeline verbinden',
             connectionCodeName: 'Verbindungscode',
-            connectionCodeDesc: 'Verknüpft diesen Vault mit Ihrem gespeicherten Community-Profil, damit das Veröffentlichen bereit ist, wenn Sie es sind.',
-            connectionCodePlaceholder: 'Verbindungscode von radialtimeline.com',
             connectButton: 'Verbinden',
             connectingButton: 'Wird verbunden...',
             connectedProfileNotice: 'Community Share ist mit Ihrem Profil verbunden. Ihr erstes synchronisiertes Buch wird automatisch verknüpft.',

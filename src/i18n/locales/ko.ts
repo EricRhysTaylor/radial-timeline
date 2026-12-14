@@ -3693,8 +3693,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             wikiAriaLabel: '문서에서 자세히 읽기',
             connectHeading: 'Radial Timeline 연결',
             connectionCodeName: '연결 코드',
-            connectionCodeDesc: '이 보관함을 저장된 커뮤니티 프로필에 연결하여 원할 때 바로 게시할 수 있게 합니다.',
-            connectionCodePlaceholder: 'radialtimeline.com에서 받은 연결 코드',
             connectButton: '연결',
             connectingButton: '연결 중...',
             connectedProfileNotice: 'Community Share가 프로필에 연결되었습니다. 처음 동기화하는 책이 자동으로 연결됩니다.',

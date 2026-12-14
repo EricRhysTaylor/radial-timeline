@@ -5127,6 +5127,7 @@
 .ert-ui .ert-coreQuickLinks__icon {
   display: flex;
   flex: none;
+  transform: translateY(var(--ert-gap-2xs));
   opacity: 0.62;
 }
 

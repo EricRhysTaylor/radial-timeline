@@ -3,15 +3,17 @@ import { formatDateRange, parseDateRange } from './authorProgress/dateRange';
 import { App, Setting, setIcon, DropdownComponent, TextComponent } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { AuthorProgressService } from '../../services/AuthorProgressService';
+import { resolveBookTitle } from '../../renderer/apr/aprHelpers';
 import { getAllScenes } from '../../utils/manuscript';
-import { renderCampaignManagerSection } from './CampaignManagerSection';
+import { getSelectedSocialReport, renderCampaignManagerSection } from './CampaignManagerSection';
 import { ERT_CLASSES } from '../../ui/classes';
 import { STAGE_ORDER } from '../../utils/constants';
-import { addHeadingIcon, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
-import { t } from '../../i18n';
+import { addWikiLink } from '../wikiLink';
+import { t, tCount } from '../../i18n';
 import { fitSelectToSelectedLabel } from '../selectSizing';
 import { docsUrl } from '../../utils/docsUrl';
 import { renderInstrumentHeader } from '../../ui/ErtModal';
+
 export interface AuthorProgressSectionProps {
     app: App;
     plugin: RadialTimelinePlugin;
@@ -19,23 +21,19 @@ export interface AuthorProgressSectionProps {
 }
 
 /**
- * Social / authorProgress settings: the hero, the reports (Default and
- * campaigns), and how progress is measured for all of them.
+ * Social / authorProgress settings: how progress is measured for the active or
+ * report-targeted book, followed by the reports workbench (Default and
+ * campaigns).
  */
 export function renderAuthorProgressSection({ app, plugin, containerEl }: AuthorProgressSectionProps): () => void {
-    // Social is ERT-only; avoid legacy classes.
     const section = containerEl.createDiv({
-        cls: `ert-apr-section ${ERT_CLASSES.ROOT} ${ERT_CLASSES.SKIN_SOCIAL} ${ERT_CLASSES.STACK}`
+        cls: `ert-apr-section ${ERT_CLASSES.ROOT} ${ERT_CLASSES.STACK}`
     });
 
     const aprService = new AuthorProgressService(plugin, app);
 
     // ─────────────────────────────────────────────────────────────────────────
     // TITLE BAR
-    // The dialogs' title bar: the tab's name, a warning tag while a report
-    // needs a refresh, and the active book and docs link on the right. It is
-    // redrawn when the report list changes (a report published, paused or
-    // deleted) and when the active book changes (the returned function).
     // ─────────────────────────────────────────────────────────────────────────
     const headerHost = section.createDiv({ cls: ERT_CLASSES.STACK });
     const drawHeader = (): void => {
@@ -54,55 +52,72 @@ export function renderAuthorProgressSection({ app, plugin, containerEl }: Author
     drawHeader();
 
     // ─────────────────────────────────────────────────────────────────────────
-    // REPORTS
-    // The Default report and the author's campaigns, one open at a time. The
-    // open report carries its own preview, share file, style and settings.
+    // ZONE 1: PROGRESS TRACKING
+    // Placed above Reports so the rule computing completion percentage sits
+    // directly ahead of the wheels that display it.
     // ─────────────────────────────────────────────────────────────────────────
-    // Progress settings below change every report's percent, so they redraw the list.
-    const refreshPreview = renderCampaignManagerSection({ app, plugin, containerEl: section, onRedraw: drawHeader });
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // CONFIGURATION SECTION
-    // ─────────────────────────────────────────────────────────────────────────
-    // Configuration (project setup) - placed first, close to preview
-    const stylingCard = section.createDiv({ cls: ERT_CLASSES.PANEL });
-    const stylingBlock = stylingCard.createDiv({ cls: ERT_CLASSES.STACK });
-    const stylingHeader = stylingBlock.createDiv({ cls: ERT_CLASSES.PANEL_HEADER });
-    const stylingHeading = new Setting(stylingHeader)
+    const progressZone = section.createDiv({ cls: `ert-apr-zone ${ERT_CLASSES.STACK}` });
+    const progressHeader = progressZone.createDiv({ cls: ERT_CLASSES.PANEL_HEADER });
+    const progressHeading = new Setting(progressHeader)
         .setName(t('settings.authorProgress.configuration.name'))
         .setDesc(t('settings.authorProgress.configuration.desc'))
         .setHeading();
-    addHeadingIcon(stylingHeading, 'settings');
-    addWikiLink(stylingHeading, 'Author-Progress-Report#progress-tracking');
-    applyErtHeaderLayout(stylingHeading, { variant: 'inline' });
-    const stylingBody = stylingBlock.createDiv({ cls: 'ert-typography-stack' });
+    addWikiLink(progressHeading, 'Author-Progress-Report#progress-tracking');
 
-    // Progress tracking
+    // Framed Manuscript Flow meter — shows the book currently represented by
+    // the active report tab (or the active vault book), stage breakdown, and
+    // live calculated percentage.
+    const flowCard = progressZone.createDiv({ cls: `ert-apr-flowCard ${ERT_CLASSES.STACK}` });
+    const flowCardTop = flowCard.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-apr-flowCard__top` });
+    const flowCardLeft = flowCardTop.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-apr-flowCard__left` });
+    const stageBadge = flowCardLeft.createSpan({
+        cls: ERT_CLASSES.CHIP,
+        text: t('ui.authorProgressSection.trackingStageBadge')
+    });
+    const flowBookBadge = flowCardLeft.createSpan({ cls: 'ert-apr-flowCard__book' });
+    const flowSceneCountEl = flowCardTop.createSpan({ cls: 'ert-apr-flowCard__count' });
+
+    const flowBar = flowCard.createDiv({ cls: 'ert-apr-flow' });
+    const flowTick = flowBar.createDiv({ cls: 'ert-apr-flow__tick' });
+    const flowTickLabel = flowTick.createSpan({ cls: 'ert-apr-flow__tick-label' });
+    const flowTickLine = flowTick.createSpan({ cls: 'ert-apr-flow__tick-line' });
+    const flowBarTrack = flowBar.createDiv({ cls: 'ert-apr-flow__track' });
+    const flowSegments: Record<(typeof STAGE_ORDER)[number], HTMLDivElement> = {} as Record<(typeof STAGE_ORDER)[number], HTMLDivElement>;
+    STAGE_ORDER.forEach(stage => {
+        const seg = flowBarTrack.createDiv({ cls: `ert-apr-flow__segment ert-apr-flow__segment--${stage.toLowerCase()}` });
+        const color = plugin.settings.publishStageColors[stage];
+        seg.style.setProperty('--ert-flow-color', color);
+        setTooltip(seg, `${stage}: 0`);
+        flowSegments[stage] = seg;
+    });
+    const flowLegend = flowBar.createDiv({ cls: 'ert-apr-flow__legend' });
+
+    // Clean Instrument Panel rows for progress mode, tracked stage, scene goal,
+    // and date range. Preserves 100% of existing AprProgressService semantics.
     type AprProgressMode = 'stage' | 'date' | 'full';
-    const progressTrackingCard = stylingBody.createDiv({ cls: `${ERT_CLASSES.PREVIEW_FRAME} ert-previewFrame--flush ${ERT_CLASSES.STACK}` });
+    const progressRows = progressZone.createDiv({ cls: 'ert-apr-progressRows' });
 
-    const progressModeGrid = progressTrackingCard.createDiv({ cls: `${ERT_CLASSES.GRID_FORM} ert-apr-progressModeGrid` });
-
-    const stageCell = progressModeGrid.createDiv({ cls: ERT_CLASSES.GRID_FORM_CELL });
-    const stageBadgeRow = stageCell.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-apr-stageBadgeRow` });
-    const stageBadge = stageBadgeRow.createSpan({ cls: ERT_CLASSES.CHIP, text: t('ui.authorProgressSection.trackingStageBadge') });
-    const stageNote = stageCell.createDiv({ cls: ERT_CLASSES.FIELD_NOTE });
-    const stageSubNote = stageCell.createDiv({ cls: `${ERT_CLASSES.FIELD_NOTE} ert-apr-stageSubNote` });
-
-    progressModeGrid.createDiv({ cls: 'ert-divider--vertical' });
-
-    const modeCell = progressModeGrid.createDiv({ cls: `${ERT_CLASSES.GRID_FORM_CELL} ert-apr-modeCell` });
-    const modeControlRow = modeCell.createDiv({ cls: 'ert-typography-controls' });
-    const modeDropdown = new DropdownComponent(modeControlRow);
+    const modeSetting = new Setting(progressRows)
+        .setName(t('ui.authorProgressSection.progressModeName'))
+        .setDesc(t('ui.authorProgressSection.noteStageMode'));
+    const modeDropdown = new DropdownComponent(modeSetting.controlEl);
     modeDropdown.selectEl.addClass('ert-input', 'ert-input--fit-selected', 'ert-typography-select');
+    modeDropdown.addOption('stage', t('ui.authorProgressSection.modeStage'));
+    modeDropdown.addOption('full', t('ui.authorProgressSection.modeFull'));
+    modeDropdown.addOption('date', t('ui.authorProgressSection.modeDate'));
 
-    // Tracked-stage dropdown sits inline to the right of the mode dropdown (stage mode only).
-    const trackedStageDropdown = new DropdownComponent(modeControlRow);
+    const trackedStageSetting = new Setting(progressRows)
+        .setName(t('ui.authorProgressSection.trackedStageName'))
+        .setDesc(t('ui.authorProgressSection.trackedStageDesc'));
+    const trackedStageDropdown = new DropdownComponent(trackedStageSetting.controlEl);
     trackedStageDropdown.selectEl.addClass('ert-input', 'ert-input--fit-selected', 'ert-typography-select');
     STAGE_ORDER.forEach(stage => { trackedStageDropdown.addOption(stage, stage); });
 
-    // Scene goal — inline with the mode + tracked-stage dropdowns.
-    const targetCountGroup = modeControlRow.createDiv({ cls: 'ert-apr-targetGroup' });
+    // Scene goal applies in both Stage tracking and Full manuscript modes.
+    const sceneGoalSetting = new Setting(progressRows)
+        .setName(t('ui.authorProgressSection.sceneGoalName'))
+        .setDesc(t('ui.authorProgressSection.sceneGoalDesc'));
+    const targetCountGroup = sceneGoalSetting.controlEl.createDiv({ cls: 'ert-apr-targetGroup' });
     const targetCountInput = new TextComponent(targetCountGroup);
     targetCountInput.inputEl.type = 'number';
     targetCountInput.inputEl.min = '1';
@@ -117,28 +132,17 @@ export function renderAuthorProgressSection({ app, plugin, containerEl }: Author
     setIcon(targetCountResetBtn, 'refresh-cw');
     setTooltip(targetCountResetBtn, t('ui.authorProgressSection.matchTargetLabel'));
 
-    // Date range input sits inline with the mode dropdown (shown only in Date Goal mode).
-    const dateRangeInput = new TextComponent(modeControlRow);
+    const dateRangeSetting = new Setting(progressRows)
+        .setName(t('ui.authorProgressSection.dateRangeName'))
+        .setDesc(t('ui.authorProgressSection.dateRangeDesc'));
+    const dateRangeInput = new TextComponent(dateRangeSetting.controlEl);
     dateRangeInput.setPlaceholder(t('settings.authorProgress.progressMode.dateRangePlaceholder'));
-    dateRangeInput.inputEl.addClass('ert-input', 'ert-input--lg', 'ert-hidden');
+    dateRangeInput.inputEl.addClass('ert-input', 'ert-input--lg');
 
-    // Manuscript Flow bar — full-width, rendered at the bottom of the card.
-    // Divider sits just above the bar to separate it from the controls.
-    progressTrackingCard.createDiv({ cls: 'ert-divider ert-divider--previewFrame' });
-    const flowBar = progressTrackingCard.createDiv({ cls: 'ert-apr-flow' });
-    const flowTick = flowBar.createDiv({ cls: 'ert-apr-flow__tick' });
-    const flowTickLabel = flowTick.createSpan({ cls: 'ert-apr-flow__tick-label' });
-    const flowTickLine = flowTick.createSpan({ cls: 'ert-apr-flow__tick-line' });
-    const flowBarTrack = flowBar.createDiv({ cls: 'ert-apr-flow__track' });
-    const flowSegments: Record<(typeof STAGE_ORDER)[number], HTMLDivElement> = {} as Record<(typeof STAGE_ORDER)[number], HTMLDivElement>;
-    STAGE_ORDER.forEach(stage => {
-        const seg = flowBarTrack.createDiv({ cls: `ert-apr-flow__segment ert-apr-flow__segment--${stage.toLowerCase()}` });
-        const color = plugin.settings.publishStageColors[stage];
-        seg.style.setProperty('--ert-flow-color', color);
-        setTooltip(seg, `${stage}: 0`);
-        flowSegments[stage] = seg;
-    });
-    const flowLegend = flowBar.createDiv({ cls: 'ert-apr-flow__legend' });
+    // ─────────────────────────────────────────────────────────────────────────
+    // ZONE 2: REPORTS
+    // ─────────────────────────────────────────────────────────────────────────
+    let refreshReports: () => void = () => {};
 
     const applyStageBadgeTone = (stage: (typeof STAGE_ORDER)[number]) => {
         const color = plugin.settings.publishStageColors[stage];
@@ -167,12 +171,18 @@ export function renderAuthorProgressSection({ app, plugin, containerEl }: Author
         isUpdatingMode = true;
         const nextMode = modeOverride ?? (plugin.settings.authorProgress?.defaults.aprProgressMode ?? 'stage'); // SAFE: stage tracking is the shipped progress mode
         modeDropdown.setValue(nextMode);
-        trackedStageDropdown.selectEl.toggleClass('ert-hidden', nextMode !== 'stage');
-        dateRangeInput.inputEl.toggleClass('ert-hidden', nextMode !== 'date');
-        targetCountGroup.toggleClass('ert-hidden', nextMode === 'date');
+        trackedStageSetting.settingEl.toggleClass('ert-settings-hidden', nextMode !== 'stage');
+        sceneGoalSetting.settingEl.toggleClass('ert-settings-hidden', nextMode === 'date');
+        dateRangeSetting.settingEl.toggleClass('ert-settings-hidden', nextMode !== 'date');
         fitSelectToSelectedLabel(modeDropdown.selectEl, { minPx: 132, extraPx: 18 });
         fitSelectToSelectedLabel(trackedStageDropdown.selectEl, { minPx: 92, extraPx: 18 });
         isUpdatingMode = false;
+    };
+
+    const composeStageNote = (mode: AprProgressMode): string => {
+        if (mode === 'date') return t('ui.authorProgressSection.noteDateMode');
+        if (mode === 'full') return t('ui.authorProgressSection.noteFullMode');
+        return t('ui.authorProgressSection.noteStageMode');
     };
 
     const updateStageUI = (
@@ -188,106 +198,10 @@ export function renderAuthorProgressSection({ app, plugin, containerEl }: Author
                 : t('ui.authorProgressSection.fullManuscriptBadge');
         stageBadge.setText(badgeText);
         applyStageBadgeTone(displayStage);
-        stageNote.setText(note);
+        modeSetting.setDesc(note);
         trackedStageDropdown.setValue(trackedStage);
         updateModeUI(mode);
     };
-
-    modeDropdown.onChange(async (val) => {
-        if (isUpdatingMode) return;
-        if (!plugin.settings.authorProgress) return;
-        const nextMode = (val === 'date' || val === 'full' ? val : 'stage');
-        plugin.settings.authorProgress.defaults.aprProgressMode = nextMode;
-        await plugin.saveSettings();
-        await refreshTrackingState();
-        refreshPreview();
-    });
-
-    trackedStageDropdown.onChange(async (val) => {
-        if (isUpdatingMode || !plugin.settings.authorProgress) return;
-        const nextStage = STAGE_ORDER.find(stage => stage === val) ?? 'Zero'; // SAFE: the dropdown offers only stages; Zero is the shipped tracked stage
-        plugin.settings.authorProgress.defaults.aprTrackedStage = nextStage;
-        await plugin.saveSettings();
-        await refreshTrackingState();
-        refreshPreview();
-    });
-
-    let isUpdatingTarget = false;
-    const commitTargetSceneCount = async (rawValue: string, fallbackSceneCount: number): Promise<void> => {
-        if (!plugin.settings.authorProgress) return;
-        const trimmed = rawValue.trim();
-        if (!trimmed) {
-            plugin.settings.authorProgress.defaults.aprTargetSceneCount = undefined;
-        } else {
-            const parsed = Number.parseInt(trimmed, 10);
-            if (!Number.isFinite(parsed) || parsed <= 0) {
-                plugin.settings.authorProgress.defaults.aprTargetSceneCount = undefined;
-            } else {
-                plugin.settings.authorProgress.defaults.aprTargetSceneCount = Math.max(parsed, fallbackSceneCount);
-            }
-        }
-        await plugin.saveSettings();
-        await refreshTrackingState();
-        refreshPreview();
-    };
-
-    plugin.registerDomEvent(targetCountInput.inputEl, 'blur', () => {
-        if (isUpdatingTarget) return;
-        const sceneCount = lastKnownSceneCount;
-        void commitTargetSceneCount(targetCountInput.getValue(), sceneCount);
-    });
-    plugin.registerDomEvent(targetCountInput.inputEl, 'keydown', (evt: KeyboardEvent) => {
-        if (evt.key === 'Enter') {
-            evt.preventDefault();
-            targetCountInput.inputEl.blur();
-        }
-    });
-    // SAFE: settings sections manage their own listener cleanup via the Obsidian settings tab lifecycle.
-    targetCountResetBtn.addEventListener('click', () => { void (async () => {
-        if (!plugin.settings.authorProgress) return;
-        plugin.settings.authorProgress.defaults.aprTargetSceneCount = undefined;
-        await plugin.saveSettings();
-        await refreshTrackingState();
-        refreshPreview();
-    })(); });
-
-    dateRangeInput.onChange(() => {
-        clearDateInputState();
-    });
-
-    const handleDateRangeBlur = async (): Promise<void> => {
-        if (!plugin.settings.authorProgress) return;
-        clearDateInputState();
-        const raw = dateRangeInput.getValue().trim();
-        if (!raw) {
-            plugin.settings.authorProgress.defaults.aprProgressDateStart = undefined;
-            plugin.settings.authorProgress.defaults.aprProgressDateTarget = undefined;
-            await plugin.saveSettings();
-            await refreshTrackingState();
-            refreshPreview();
-            return;
-        }
-        const parsed = parseDateRange(raw);
-        if (!parsed.start || !parsed.target) {
-            flashDateInput(dateInputErrorClass, 2000);
-            return;
-        }
-        plugin.settings.authorProgress.defaults.aprProgressDateStart = parsed.start;
-        plugin.settings.authorProgress.defaults.aprProgressDateTarget = parsed.target;
-        await plugin.saveSettings();
-        dateRangeInput.setValue(formatDateRange(parsed.start, parsed.target));
-        flashDateInput(dateInputSuccessClass, 1000);
-        await refreshTrackingState();
-        refreshPreview();
-    };
-
-    plugin.registerDomEvent(dateRangeInput.inputEl, 'blur', () => { void handleDateRangeBlur(); });
-    plugin.registerDomEvent(dateRangeInput.inputEl, 'keydown', (evt: KeyboardEvent) => {
-        if (evt.key === 'Enter') {
-            evt.preventDefault();
-            dateRangeInput.inputEl.blur();
-        }
-    });
 
     const seedDateRange = () => {
         const start = plugin.settings.authorProgress?.defaults.aprProgressDateStart;
@@ -295,22 +209,13 @@ export function renderAuthorProgressSection({ app, plugin, containerEl }: Author
         dateRangeInput.setValue(formatDateRange(start, target));
     };
 
+    let isUpdatingTarget = false;
     const seedTargetCount = (sceneCount: number, storedTarget: number | undefined): void => {
         isUpdatingTarget = true;
         const display = storedTarget && storedTarget > 0 ? String(storedTarget) : '';
         targetCountInput.setValue(display);
         targetCountInput.setPlaceholder(sceneCount > 0 ? String(sceneCount) : '—');
         isUpdatingTarget = false;
-    };
-
-    const composeStageNote = (mode: AprProgressMode): string => {
-        if (mode === 'date') {
-            return t('ui.authorProgressSection.noteDateMode');
-        }
-        if (mode === 'full') {
-            return t('ui.authorProgressSection.noteFullMode');
-        }
-        return t('ui.authorProgressSection.noteStageMode');
     };
 
     const renderFlowBar = (
@@ -338,38 +243,156 @@ export function renderAuthorProgressSection({ app, plugin, containerEl }: Author
         });
     };
 
+    let trackingRun = 0;
     const refreshTrackingState = async (): Promise<void> => {
+        const run = ++trackingRun;
+        const selectedReport = getSelectedSocialReport(plugin);
+        const bookTitle = selectedReport
+            ? resolveBookTitle(selectedReport, plugin.settings.books, plugin.getActiveBookTitle())
+            : plugin.getActiveBookTitle();
+        flowBookBadge.setText(t('ui.authorProgressSection.flowBookLabel', { book: bookTitle }));
+
         try {
-            const scenes = await getAllScenes(app, plugin);
+            const scenes = selectedReport
+                ? await aprService.loadReportScenes(selectedReport)
+                : await getAllScenes(app, plugin);
+            if (run !== trackingRun) return;
             const progressState = aprService.resolveProgressState(scenes);
             lastKnownSceneCount = progressState.sceneCount;
+            flowSceneCountEl.setText(tCount('scene', progressState.sceneCount));
             const storedTarget = plugin.settings.authorProgress?.defaults.aprTargetSceneCount;
-            const note = composeStageNote(progressState.mode);
-            updateStageUI(progressState.mode, progressState.displayStage, progressState.trackedStage, note);
-            stageSubNote.setText(progressState.mode === 'stage' ? t('ui.authorProgressSection.currentlyTracking', { stage: progressState.trackedStage }) : '');
-            stageSubNote.toggleClass('ert-hidden', progressState.mode !== 'stage');
+            updateStageUI(progressState.mode, progressState.displayStage, progressState.trackedStage, composeStageNote(progressState.mode));
             seedTargetCount(progressState.sceneCount, storedTarget);
             renderFlowBar(progressState.stageBreakdown, progressState.percent);
             seedDateRange();
         } catch {
+            if (run !== trackingRun) return;
             const trackedStage = plugin.settings.authorProgress?.defaults.aprTrackedStage ?? 'Zero'; // SAFE: Zero is the shipped tracked stage
             const mode = (plugin.settings.authorProgress?.defaults.aprProgressMode ?? 'stage'); // SAFE: stage tracking is the shipped progress mode
             lastKnownSceneCount = 0;
+            flowSceneCountEl.setText(tCount('scene', 0));
             const storedTarget = plugin.settings.authorProgress?.defaults.aprTargetSceneCount;
             updateStageUI(mode, trackedStage, trackedStage, composeStageNote(mode));
-            stageSubNote.setText(mode === 'stage' ? t('ui.authorProgressSection.currentlyTracking', { stage: trackedStage }) : '');
-            stageSubNote.toggleClass('ert-hidden', mode !== 'stage');
             seedTargetCount(0, storedTarget);
             renderFlowBar({ Zero: 0, Author: 0, House: 0, Press: 0 }, 0);
             seedDateRange();
         }
     };
 
-    modeDropdown.addOption('stage', t('ui.authorProgressSection.modeStage'));
-    modeDropdown.addOption('full', t('ui.authorProgressSection.modeFull'));
-    modeDropdown.addOption('date', t('ui.authorProgressSection.modeDate'));
+    modeDropdown.onChange(async (val) => {
+        if (isUpdatingMode) return;
+        if (!plugin.settings.authorProgress) return;
+        const nextMode = (val === 'date' || val === 'full' ? val : 'stage');
+        plugin.settings.authorProgress.defaults.aprProgressMode = nextMode;
+        await plugin.saveSettings();
+        await refreshTrackingState();
+        refreshReports();
+    });
+
+    trackedStageDropdown.onChange(async (val) => {
+        if (isUpdatingMode || !plugin.settings.authorProgress) return;
+        const nextStage = STAGE_ORDER.find(stage => stage === val) ?? 'Zero'; // SAFE: the dropdown offers only stages; Zero is the shipped tracked stage
+        plugin.settings.authorProgress.defaults.aprTrackedStage = nextStage;
+        await plugin.saveSettings();
+        await refreshTrackingState();
+        refreshReports();
+    });
+
+    const commitTargetSceneCount = async (rawValue: string, fallbackSceneCount: number): Promise<void> => {
+        if (!plugin.settings.authorProgress) return;
+        const trimmed = rawValue.trim();
+        if (!trimmed) {
+            plugin.settings.authorProgress.defaults.aprTargetSceneCount = undefined;
+        } else {
+            const parsed = Number.parseInt(trimmed, 10);
+            if (!Number.isFinite(parsed) || parsed <= 0) {
+                plugin.settings.authorProgress.defaults.aprTargetSceneCount = undefined;
+            } else {
+                plugin.settings.authorProgress.defaults.aprTargetSceneCount = Math.max(parsed, fallbackSceneCount);
+            }
+        }
+        await plugin.saveSettings();
+        await refreshTrackingState();
+        refreshReports();
+    };
+
+    // SAFE: settings sections manage their own listener cleanup via the Obsidian settings tab lifecycle.
+    targetCountInput.inputEl.addEventListener('blur', () => {
+        if (isUpdatingTarget) return;
+        void commitTargetSceneCount(targetCountInput.getValue(), lastKnownSceneCount);
+    });
+    // SAFE: settings sections manage their own listener cleanup via the Obsidian settings tab lifecycle.
+    targetCountInput.inputEl.addEventListener('keydown', (evt: KeyboardEvent) => {
+        if (evt.key === 'Enter') {
+            evt.preventDefault();
+            targetCountInput.inputEl.blur();
+        }
+    });
+    // SAFE: settings sections manage their own listener cleanup via the Obsidian settings tab lifecycle.
+    targetCountResetBtn.addEventListener('click', () => { void (async () => {
+        if (!plugin.settings.authorProgress) return;
+        plugin.settings.authorProgress.defaults.aprTargetSceneCount = undefined;
+        await plugin.saveSettings();
+        await refreshTrackingState();
+        refreshReports();
+    })(); });
+
+    dateRangeInput.onChange(() => {
+        clearDateInputState();
+    });
+
+    const handleDateRangeBlur = async (): Promise<void> => {
+        if (!plugin.settings.authorProgress) return;
+        clearDateInputState();
+        const raw = dateRangeInput.getValue().trim();
+        if (!raw) {
+            plugin.settings.authorProgress.defaults.aprProgressDateStart = undefined;
+            plugin.settings.authorProgress.defaults.aprProgressDateTarget = undefined;
+            await plugin.saveSettings();
+            await refreshTrackingState();
+            refreshReports();
+            return;
+        }
+        const parsed = parseDateRange(raw);
+        if (!parsed.start || !parsed.target) {
+            flashDateInput(dateInputErrorClass, 2000);
+            return;
+        }
+        plugin.settings.authorProgress.defaults.aprProgressDateStart = parsed.start;
+        plugin.settings.authorProgress.defaults.aprProgressDateTarget = parsed.target;
+        await plugin.saveSettings();
+        dateRangeInput.setValue(formatDateRange(parsed.start, parsed.target));
+        flashDateInput(dateInputSuccessClass, 1000);
+        await refreshTrackingState();
+        refreshReports();
+    };
+
+    // SAFE: settings sections manage their own listener cleanup via the Obsidian settings tab lifecycle.
+    dateRangeInput.inputEl.addEventListener('blur', () => { void handleDateRangeBlur(); });
+    // SAFE: settings sections manage their own listener cleanup via the Obsidian settings tab lifecycle.
+    dateRangeInput.inputEl.addEventListener('keydown', (evt: KeyboardEvent) => {
+        if (evt.key === 'Enter') {
+            evt.preventDefault();
+            dateRangeInput.inputEl.blur();
+        }
+    });
+
+    refreshReports = renderCampaignManagerSection({
+        app,
+        plugin,
+        containerEl: section,
+        onRedraw: () => {
+            drawHeader();
+            void refreshTrackingState();
+        }
+    });
+
     void refreshTrackingState();
 
-    // The settings tab calls this when the active book changes.
-    return drawHeader;
+    // Refresh header, flow meter, and active report preview when the active book
+    // changes or openSocialReport(reportId) navigates directly to a report.
+    return () => {
+        drawHeader();
+        refreshReports();
+    };
 }

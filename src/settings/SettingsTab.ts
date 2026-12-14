@@ -6,6 +6,7 @@ import { renderChronologueSection } from './sections/ChronologueSection';
 import { renderBackdropSection } from './sections/BackdropSection';
 import { renderBeatPropertiesSection } from './sections/BeatPropertiesSection';
 import { renderAuthorProgressSection } from './sections/AuthorProgressSection';
+import { setSelectedSocialReportId } from './sections/CampaignManagerSection';
 import { renderCommunityShareSection } from './sections/CommunityShareSection';
 import { renderInquirySection } from './sections/InquirySection';
 import { validateProviderKeyQuick } from '../ai/credentials/keyValidation';
@@ -147,6 +148,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this.disposeActiveBookSections();
         this.disposeAiSection();
         this._aiTabActivationHandler = null;
+        this._redrawSocialHeader = undefined;
         this.expandCalendar = undefined;
     }
 
@@ -206,6 +208,17 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this._hasExplicitTabRequest = true;
         this.updateRenderedTabState();
         if (tab === 'ai') this._aiTabActivationHandler?.();
+    }
+
+    /** Switch to Social settings with a specific report selected. */
+    public openSocialReport(reportId?: string): void {
+        if (reportId) {
+            setSelectedSocialReportId(reportId);
+        }
+        this.setActiveTab('social');
+        if (this.dashboardEl?.isConnected) {
+            this._redrawSocialHeader?.();
+        }
     }
 
     /**
@@ -979,7 +992,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         setIcon(coreIcon, 'settings');
         coreTab.createSpan({ text: t('ui.settingsTab.tabCore'), cls: 'ert-settings-tab-label' });
 
-        const socialTab = tabBar.createDiv({ cls: 'ert-settings-tab ert-settings-tab-social' });
+        const socialTab = tabBar.createDiv({ cls: 'ert-settings-tab' });
         const socialIcon = socialTab.createSpan({ cls: 'ert-settings-tab-icon' });
         setIcon(socialIcon, 'radio');
         socialTab.createSpan({ text: t('ui.settingsTab.tabSocial'), cls: 'ert-settings-tab-label' });
@@ -1010,7 +1023,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
         const coreContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-core-content ert-scope--settings' });
         const socialContent = containerEl.createDiv({
-            cls: 'ert-settings-tab-content ert-settings-social-content ert-settings-panel ert-ui ert-scope--settings ert-skin--social ert-density--compact',
+            cls: 'ert-settings-tab-content ert-settings-social-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact',
             attr: { [ERT_DATA.SECTION]: 'social' }
         });
         const communityContent = containerEl.createDiv({

@@ -1681,15 +1681,13 @@
   font-size: var(--font-ui-small);
 }
 
-/* Review sharing details: a quiet link under Sharing level, in small text, lined up with the
-   row text below it (Eric, 2026-11-22). */
+/* Review sharing details: a quiet link under Vault sharing, aligned flush inside Instrument Panels. */
 .ert-ui.ert-scope--settings .ert-communityPreviewDetails > summary {
   color: var(--text-accent);
   cursor: pointer;
   font-size: var(--font-ui-small);
   font-weight: var(--font-medium);
-  /* The settings rows here are inset 16px; the disclosure starts where their text does. */
-  padding: var(--ert-gap-xs) 0 var(--ert-gap-xs) var(--size-4-4);
+  padding: var(--ert-gap-xs) 0;
 }
 
 .ert-ui.ert-scope--settings .ert-communityPreviewDetails > summary:focus-visible {
@@ -1697,12 +1695,11 @@
   outline-offset: 3px;
 }
 
-/* Sharing history under a book: who paused what, and when, newest first (2026-11-22).
-   Lined up with the disclosure above it. */
+/* Sharing history under a book: who paused what, and when, newest first. */
 .ert-ui.ert-scope--settings .ert-community-history {
   list-style: none;
   margin: 0;
-  padding: 0 0 var(--ert-gap-xs) var(--size-4-4);
+  padding: 0 0 var(--ert-gap-xs);
   color: var(--text-muted);
   font-size: var(--font-ui-small);
 }
@@ -1712,31 +1709,31 @@
 }
 
 .ert-ui.ert-scope--settings .ert-communityPreview {
-  align-items: center;
-  text-align: center;
+  align-items: flex-start;
+  text-align: left;
   gap: var(--ert-gap-sm);
-  padding: var(--ert-pad-lg) var(--ert-pad-md);
+  padding: var(--ert-pad-md);
 }
 
 .ert-ui.ert-scope--settings .ert-communityPreview__title {
-  font-size: 1.55rem;
+  font-size: 1.05rem;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.25;
   color: var(--text-normal);
   overflow-wrap: anywhere;
 }
 
 .ert-ui.ert-scope--settings .ert-communityPreview__divider {
-  width: min(100%, 22rem);
-  margin: var(--ert-gap-sm) 0;
+  width: 100%;
+  margin: var(--ert-gap-xs) 0;
 }
 
 .ert-ui.ert-scope--settings .ert-communityPreview__pills {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   gap: var(--ert-gap-xs);
-  max-width: 40rem;
+  max-width: 100%;
 }
 
 .ert-ui.ert-scope--settings .ert-communityPreview .ert-chip {
@@ -1759,8 +1756,8 @@
 
 .ert-ui.ert-scope--settings .ert-communityPreview__note {
   color: var(--text-muted);
-  font-size: 12px;
-  max-width: 34rem;
+  font-size: var(--font-ui-small);
+  max-width: 100%;
 }
 
 .ert-ui.ert-scope--settings .ert-communityPreview__status {
@@ -5833,16 +5830,6 @@
   width: 16px;
   height: 16px;
   flex-shrink: 0;
-}
-
-.ert-ui.ert-scope--settings button.ert-btn--connected {
-  color: color-mix(in srgb, var(--color-green) 76%, var(--text-normal));
-  background: color-mix(in srgb, var(--color-green) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-green) 34%, var(--background-modifier-border));
-}
-
-.ert-ui.ert-scope--settings button.ert-btn--connected:hover {
-  background: color-mix(in srgb, var(--color-green) 20%, transparent);
 }
 
 .ert-ui.ert-scope--modal button.ert-modal-choice,
@@ -10364,88 +10351,561 @@
 .ert-story-act-heading--bold .markdown-rendered p:first-child::before { content: ''; display: inline-block; width: 29px; height: 29px; margin-right: 12px; vertical-align: -2px; background: var(--text-accent); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7v14M3 18V4.5A1.5 1.5 0 0 1 4.5 3H6a8 8 0 0 1 6 2.5A8 8 0 0 1 18 3h1.5A1.5 1.5 0 0 1 21 4.5V18a1 1 0 0 1-1 1h-2a8 8 0 0 0-6 2 8 8 0 0 0-6-2H4a1 1 0 0 1-1-1z'/%3E%3C/svg%3E") center / contain no-repeat; }
 .ert-story-act-heading:not(.ert-story-act-heading--bold) .markdown-rendered p { margin: 2px 0 0; font-size: 12px; line-height: 1.1; }
 
-/* Community tab: the two directions, Vault → Community and Community → Vault.
-   Each is a collapsible card in the Writing stats pattern (Sessions): a summary
-   row with a chevron, the state in one line while closed, and a large arrow the
-   way the book travels (right: vault to website; left: back). */
-.ert-ui.ert-scope--settings .ert-community-direction {
-    border: 1px solid var(--background-modifier-border);
-    border-radius: var(--ert-panel-radius);
-    background: var(--background-secondary);
-    overflow: hidden;
-}
-.ert-ui.ert-scope--settings .ert-community-direction__summary {
-    display: flex;
-    align-items: center;
-    gap: var(--ert-gap-md);
-    padding: var(--ert-pad-cozy) var(--ert-pad-comfy);
-    cursor: pointer;
-    list-style: none;
-}
-.ert-ui.ert-scope--settings .ert-community-direction__summary::marker,
-.ert-ui.ert-scope--settings .ert-community-direction__summary::-webkit-details-marker {
-    display: none;
-    content: '';
-}
-.ert-ui.ert-scope--settings .ert-community-direction__summary:focus-visible {
-    outline: 2px solid var(--interactive-accent);
-    outline-offset: -2px;
-}
-.ert-ui.ert-scope--settings .ert-community-direction__chevron {
-    display: inline-flex;
-    color: var(--text-muted);
-}
-.ert-ui.ert-scope--settings .ert-community-direction__chevron .svg-icon {
-    width: 16px;
-    height: 16px;
-    stroke-width: 2;
-}
-.ert-ui.ert-scope--settings .ert-community-direction__copy {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ert-gap-2xs);
-    flex: 1;
-    min-width: 0;
-}
-.ert-ui.ert-scope--settings .ert-community-direction__name {
-    color: var(--text-normal);
-    font-size: var(--font-ui-medium);
-    font-weight: 700;
-}
-.ert-ui.ert-scope--settings .ert-community-direction__line {
-    color: var(--text-muted);
-    font-size: var(--font-ui-small);
-}
-/* Open, the controls below say the state: the summary line would repeat it. */
-.ert-ui.ert-scope--settings .ert-community-direction[open] .ert-community-direction__line { display: none; }
-.ert-ui.ert-scope--settings .ert-community-direction__arrow {
-    display: inline-flex;
-    color: var(--text-muted);
-}
-.ert-ui.ert-scope--settings .ert-community-direction__arrow .svg-icon {
-    width: 28px;
-    height: 28px;
-    stroke-width: 1.75;
-}
-.ert-ui.ert-scope--settings .ert-community-direction.is-muted > .ert-community-direction__summary { opacity: 0.6; }
-.ert-ui.ert-scope--settings .ert-community-direction__body {
-    padding: 0 var(--ert-pad-comfy) var(--ert-pad-comfy);
+/* -------------------------------------------------------------------------- */
+/* Community Instrument Panel: two distinct workspaces, one book/one wheel    */
+/* focal card, compact metadata checkboxes, and explicit action cards         */
+/* -------------------------------------------------------------------------- */
+
+.ert-ui.ert-scope--settings .ert-community-section {
+  gap: var(--ert-gap-md);
 }
 
-/* Community: the same geometry-only wheel used on the website's book card. */
-.ert-community-wheel-card { display: flex; align-items: center; gap: var(--size-4-4); padding: var(--size-4-4); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-secondary); }
-.ert-community-wheel-card__image { flex: 0 1 170px; min-width: 110px; }
-.ert-community-wheel-card__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--size-4-1); overflow-wrap: anywhere; }
-.ert-community-wheel-card__title { font-weight: 700; }
-.ert-community-wheel { display: block; width: 100%; height: auto; }
-/* An empty ring cell: a slightly raised dark cell with a hairline edge, so the ring reads whole. */
-.ert-community-wheel__void {
-    fill: color-mix(in srgb, var(--text-normal) 10%, var(--background-secondary));
-    stroke: color-mix(in srgb, var(--text-normal) 24%, var(--background-secondary));
-    stroke-width: 1px;
-    vector-effect: non-scaling-stroke;
+.ert-ui.ert-scope--settings .ert-community-header-host .ert-modal-header__bar {
+  flex-wrap: wrap;
 }
-@media (max-width: 600px) { .ert-community-wheel-card { flex-wrap: wrap; } }
+
+.ert-ui.ert-scope--settings .ert-community-header-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ert-gap-2xs);
+  font-size: var(--font-ui-small);
+  font-weight: 500;
+  color: var(--text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ert-ui.ert-scope--settings .ert-community-header-link:hover {
+  color: var(--text-accent);
+}
+
+.ert-ui.ert-scope--settings .ert-community-header-link .svg-icon {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+.ert-ui.ert-scope--settings .ert-community-header-manage.is-active {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* Connection surface: visible when disconnected or needing action, toggled from header when healthy. */
+.ert-ui.ert-scope--settings .ert-community-connection {
+  padding: var(--ert-pad-md);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-panel-radius);
+  background: var(--background-secondary);
+  gap: var(--ert-gap-sm);
+}
+
+.ert-ui.ert-scope--settings .ert-community-connection .setting-item:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-community-connection__intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-2xs);
+}
+
+.ert-ui.ert-scope--settings .ert-community-connection__title {
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-community-connection .ert-book-match {
+  padding: var(--ert-pad-sm) var(--ert-pad-sm) var(--ert-pad-sm) var(--ert-pad-md);
+  border-inline-start: 3px solid var(--text-warning);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--text-warning) 8%, var(--background-primary));
+}
+
+.ert-ui.ert-scope--settings .ert-community-pricing-anchor {
+  margin: 0;
+  padding-top: var(--ert-gap-sm);
+  border-top: 1px solid var(--background-modifier-border);
+  line-height: var(--line-height-normal);
+}
+
+/* Underline workspace tabs (Vault → Community | Community → Vault) */
+.ert-ui.ert-scope--settings .ert-community-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm);
+  border-bottom: 1px solid var(--background-modifier-border);
+  margin-bottom: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-community-tabs .ert-mini-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ert-gap-xs);
+}
+
+.ert-ui.ert-scope--settings .ert-community-tab-count,
+.ert-ui.ert-scope--settings .ert-community-badge--warn {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--text-warning) 86%, var(--text-normal));
+  background: color-mix(in srgb, var(--text-warning) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-warning) 30%, transparent);
+}
+
+.theme-light .ert-ui.ert-scope--settings .ert-community-tab-count,
+.theme-light .ert-ui.ert-scope--settings .ert-community-badge--warn {
+  color: color-mix(in srgb, var(--text-warning) 50%, var(--text-normal));
+}
+
+.ert-ui.ert-scope--settings .ert-community-workspace {
+  gap: var(--ert-gap-md);
+}
+
+/* Vault sharing policy zone */
+.ert-ui.ert-scope--settings .ert-community-policy {
+  gap: var(--ert-gap-xs);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-community-policy__row {
+  border-top: none;
+  padding-top: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-community-policy__row .setting-item-control {
+  flex-wrap: wrap;
+  gap: var(--ert-gap-xs);
+}
+
+.ert-ui.ert-scope--settings .ert-community-disconnected-note {
+  padding: var(--ert-pad-md);
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--ert-panel-radius);
+  text-align: center;
+}
+
+/* Active book header shortcut to Core → Books */
+.ert-ui.ert-scope--settings .ert-community-timeline-block {
+  gap: var(--ert-gap-md);
+  padding-top: var(--ert-pad-md);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui.ert-scope--settings .ert-community-book-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ert-gap-2xs);
+}
+
+.ert-ui.ert-scope--settings .ert-community-book-header__kicker {
+  font-family: var(--font-monospace);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.ert-ui.ert-scope--settings button.ert-community-book-header__shortcut {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ert-gap-xs);
+  padding: var(--ert-gap-2xs) var(--ert-gap-xs);
+  margin-inline-start: calc(var(--ert-gap-xs) * -1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.ert-ui.ert-scope--settings button.ert-community-book-header__shortcut:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-accent);
+}
+
+.ert-ui.ert-scope--settings button.ert-community-book-header__shortcut:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.ert-ui.ert-scope--settings .ert-community-book-header__icon,
+.ert-ui.ert-scope--settings .ert-community-book-header__jump {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-community-book-header__icon .svg-icon,
+.ert-ui.ert-scope--settings .ert-community-book-header__jump .svg-icon {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+/* One book, one wheel focal card (matching Community's compact CurrentBook proportion) */
+.ert-community-wheel-card {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-5);
+  padding: var(--ert-pad-md);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-panel-radius);
+  background: var(--background-secondary);
+}
+
+.ert-community-wheel-card__image {
+  flex: 0 0 132px;
+  width: 132px;
+}
+
+.ert-community-wheel-card__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ert-gap-xs);
+  overflow-wrap: anywhere;
+}
+
+.ert-community-availability {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ert-gap-xs);
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.ert-community-availability__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--text-faint);
+}
+
+.ert-community-availability.is-available {
+  color: var(--ert-community-gold);
+}
+
+.ert-community-availability.is-available .ert-community-availability__dot {
+  background: var(--ert-community-gold);
+}
+
+.theme-light .ert-community-availability.is-available {
+  color: color-mix(in srgb, var(--ert-community-gold) 44%, var(--text-normal));
+}
+
+.theme-light .ert-community-availability.is-available .ert-community-availability__dot {
+  background: color-mix(in srgb, var(--ert-community-gold) 58%, var(--text-normal));
+}
+
+.ert-community-wheel-card__count {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.ert-community-wheel-card__meta {
+  margin: 0;
+}
+
+.ert-community-wheel-card .ert-community-timeline-preview {
+  margin-top: var(--ert-gap-2xs);
+}
+
+.ert-community-wheel {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* An empty ring cell: a slightly raised cell with a hairline edge, so the ring reads whole. */
+.ert-community-wheel__void {
+  fill: color-mix(in srgb, var(--text-normal) 10%, var(--background-secondary));
+  stroke: color-mix(in srgb, var(--text-normal) 24%, var(--background-secondary));
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.ert-ui.ert-scope--settings .ert-community-history-btn {
+  margin-inline-end: var(--ert-gap-xs);
+}
+
+/* Collapsible revealed-scene metadata checkboxes */
+.ert-ui.ert-scope--settings .ert-community-metadata {
+  border-top: 1px solid var(--background-modifier-border);
+  padding-top: var(--size-4-3);
+}
+
+.ert-ui.ert-scope--settings .ert-community-metadata__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-2xs);
+  cursor: pointer;
+  list-style: none;
+}
+
+.ert-ui.ert-scope--settings .ert-community-metadata__summary::marker,
+.ert-ui.ert-scope--settings .ert-community-metadata__summary::-webkit-details-marker {
+  display: none;
+  content: '';
+}
+
+.ert-ui.ert-scope--settings .ert-community-metadata__summary:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 3px;
+}
+
+.ert-ui.ert-scope--settings .ert-community-metadata__label {
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-community-metadata__label::before {
+  content: '▸ ';
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-community-metadata[open] .ert-community-metadata__label::before {
+  content: '▾ ';
+}
+
+.ert-ui.ert-scope--settings .ert-community-metadata__value {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-community-metadata__body {
+  padding-top: var(--ert-gap-sm);
+  gap: var(--ert-gap-sm);
+}
+
+.ert-ui.ert-scope--settings .ert-community-metadata__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm) var(--ert-pad-md);
+}
+
+.ert-ui.ert-scope--settings .ert-community-metadata__rings {
+  padding-top: var(--ert-gap-sm);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui.ert-scope--settings .ert-community-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ert-gap-xs);
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.ert-ui.ert-scope--settings .ert-community-checkbox input[type="checkbox"] {
+  margin: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-community-checkbox:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ert-ui.ert-scope--settings .ert-community-metadata__note {
+  margin: 0;
+}
+
+/* Level 4 Scene text block */
+.ert-ui.ert-scope--settings .ert-community-scene-text {
+  gap: var(--ert-gap-sm);
+  padding-top: var(--ert-pad-md);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui.ert-scope--settings .ert-community-scene-text__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm);
+}
+
+.ert-ui.ert-scope--settings .ert-community-scene-text__title {
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-community-scene-text__summary {
+  border-top: none;
+  padding-top: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-community-request {
+  padding: var(--ert-pad-sm) var(--ert-pad-sm) var(--ert-pad-sm) var(--ert-pad-md);
+  border: 1px solid var(--background-modifier-border);
+  border-inline-start: 3px solid var(--text-warning);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--text-warning) 6%, var(--background-secondary));
+}
+
+.ert-ui.ert-scope--settings .ert-community-released {
+  border-top: 1px solid var(--background-modifier-border);
+  padding-top: var(--ert-gap-sm);
+}
+
+.ert-ui.ert-scope--settings .ert-community-released__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ert-gap-sm);
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-community-released__summary::marker,
+.ert-ui.ert-scope--settings .ert-community-released__summary::-webkit-details-marker {
+  display: none;
+  content: '';
+}
+
+.ert-ui.ert-scope--settings .ert-community-released__summary:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 3px;
+}
+
+.ert-ui.ert-scope--settings .ert-community-released__title::before {
+  content: '▸ ';
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-community-released[open] .ert-community-released__title::before {
+  content: '▾ ';
+}
+
+.ert-ui.ert-scope--settings .ert-community-released__count {
+  font-family: var(--font-monospace);
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ert-ui.ert-scope--settings .ert-community-released__body {
+  padding-top: var(--ert-gap-xs);
+  gap: var(--ert-gap-xs);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-community-released__header {
+  border-top: none;
+}
+
+.ert-ui.ert-scope--settings .ert-community-released__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ert-gap-2xs);
+  font-size: var(--font-ui-small);
+  color: var(--text-accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ert-ui.ert-scope--settings .ert-community-released__link .svg-icon {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+/* Workspace 2: Community → Vault */
+.ert-ui.ert-scope--settings .ert-community-import {
+  gap: var(--ert-gap-md);
+}
+
+.ert-ui.ert-scope--settings .ert-community-import__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm);
+}
+
+.ert-ui.ert-scope--settings .ert-community-import__headingGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-2xs);
+}
+
+.ert-ui.ert-scope--settings .ert-community-import__title {
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-community-import__status.is-muted {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-community-import__empty {
+  padding: var(--ert-pad-lg) var(--ert-pad-md);
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--ert-panel-radius);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  text-align: center;
+}
+
+.ert-ui.ert-scope--settings .ert-community-import__caption {
+  margin: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-community-import__list {
+  gap: var(--ert-gap-sm);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-community-transfer-card {
+  padding: var(--ert-pad-sm) var(--ert-pad-md);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-panel-radius);
+  background: var(--background-secondary);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-community-transfer-card--waiting {
+  border-inline-start: 3px solid var(--text-warning);
+}
+
+@media (max-width: 560px) {
+  .ert-community-wheel-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ert-community-wheel-card__image {
+    flex-basis: auto;
+    width: 112px;
+  }
+}
+
+@media (max-width: 410px) {
+  .ert-ui.ert-scope--settings .ert-community-connection .setting-item-control,
+  .ert-ui.ert-scope--settings .ert-community-policy__row .setting-item-control {
+    justify-content: flex-start;
+  }
+}
 
 /* Configuration prompts inside Instrument Panel dialogs. */
 .ert-ui.ert-scope--modal .ert-setup-prompt {

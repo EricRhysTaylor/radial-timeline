@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../tests/mocks/obsidian', async (original) => {
     const dom = await import('../../tests/mocks/fakeDom');
@@ -62,9 +62,16 @@ vi.mock('../utils/svgDom', () => ({
     }
 }));
 
+vi.mock('../communityShare/communityShareClient', () => ({
+    uploadAprToCommunity: vi.fn(),
+}));
+
+import { uploadAprToCommunity } from '../communityShare/communityShareClient';
+import { AuthorProgressRenderService, aprOutputFingerprint } from '../services/authorProgress/AuthorProgressRenderService';
+import { migrateAuthorProgressSettings } from '../authorProgress/authorProgressConfig';
 import type { App } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
-import { FakeElement, resetFakeDom } from '../../tests/mocks/fakeDom';
+import { FakeElement, notices, resetFakeDom } from '../../tests/mocks/fakeDom';
 import { buildDefaultAuthorProgressSettings, buildNewCampaign } from '../authorProgress/authorProgressConfig';
 import { DEFAULT_REPORT_ID } from '../utils/aprPaths';
 import {
@@ -79,6 +86,7 @@ function makeFixture(options?: {
     withCampaigns?: boolean;
     communityOnKickstarter?: boolean;
     sceneMtimeMs?: number;
+    outputMtimeMs?: number;
 }) {
     const now = Date.now();
     const authorProgress = buildDefaultAuthorProgressSettings();
@@ -113,6 +121,7 @@ function makeFixture(options?: {
             }),
             adapter: {
                 exists: adapterExists,
+                stat: options?.outputMtimeMs ? async () => ({ mtime: options.outputMtimeMs }) : undefined,
                 writeBinary: vi.fn(async () => {}),
             }
         }
@@ -133,12 +142,14 @@ function makeFixture(options?: {
             workingPatternId: 'default',
             customWorkingPatterns: [],
             actCount: 3,
-            communityShare: {},
+            communityShare: {
+                enabled: true, audience: 'public', tier: 4, sharingPaused: false, connection: { status: 'connected', connectionId: 'id', secretId: 'secret-ref', projectId: 'project' }
+            },
             authorProgress,
         },
         settingsTab: { openSocialReport },
         getActiveBookTitle: () => 'The Odyssey',
-        getSceneData: vi.fn(async () => [
+        getSceneData: vi.fn(async (_options?: { sourcePath?: string }) => [
             { itemType: 'Scene', path: 'Books/Odyssey/01.md', title: '01', status: 'Complete', 'Publish Stage': 'Press' },
         ]),
         saveSettings: vi.fn(async () => {}),
@@ -148,7 +159,17 @@ function makeFixture(options?: {
     return { app, plugin, kickstarter, patreon, openSocialReport, refreshTimelineIfNeeded, adapterExists, now };
 }
 
-beforeEach(() => resetFakeDom());
+beforeEach(() => {
+    resetFakeDom();
+    vi.mocked(uploadAprToCommunity).mockReset();
+    vi.spyOn(AuthorProgressRenderService.prototype, 'saveAprOutput').mockResolvedValue();
+});
+afterEach(() => { vi.restoreAllMocks(); });
+
+function publisher(fixture: ReturnType<typeof makeFixture>, id = DEFAULT_REPORT_ID) {
+    const modal = new AuthorProgressModal(fixture.app, fixture.plugin as unknown as RadialTimelinePlugin, { initialReportId: id });
+    return { modal, content: modal.contentEl as unknown as FakeElement };
+}
 
 describe('AuthorProgressModal publisher workflow', () => {
     it('orders multiple overdue reports first (most overdue first) and selects the most overdue by default', () => {
@@ -196,13 +217,7 @@ describe('AuthorProgressModal publisher workflow', () => {
         expect(content.buttonNamed('Publish & send to Community')).toBeDefined();
         expect(content.content).toContain('Publishes local PNG file and sends to Community (My Books).');
 
-        // Simulate local publish succeeding while Community upload fails.
-        vi.spyOn((modal as unknown as { service: { generateCampaignReport: (id: string) => Promise<string | null> } }).service, 'generateCampaignReport')
-            .mockImplementation(async () => {
-                kickstarter.lastPublishedDate = new Date().toISOString();
-                kickstarter.lastCommunityUploadError = 'Network offline';
-                return 'APR/kickstarter.png';
-            });
+        vi.mocked(uploadAprToCommunity).mockRejectedValueOnce(new Error('Network offline'));
 
         await content.buttonNamed('Publish & send to Community').click();
 
@@ -232,5 +247,174 @@ describe('AuthorProgressModal publisher workflow', () => {
         expect(content.content).toContain('Not published yet');
         expect(content.content).toContain('Overdue by 1 day');
         expect(content.content).not.toContain('Manual · 0 days');
+    });
+
+    it.each(['paused', 'private', 'disconnected', 'deleted', 'conflict', 'unbound', 'no secret', 'no source'])('saves locally without sending or advertising success when %s', async state => {
+        const fixture = makeFixture({ withCampaigns: true, communityOnKickstarter: true });
+        const { plugin, kickstarter, patreon } = fixture;
+        const share = plugin.settings.communityShare;
+        if (state === 'paused') share.sharingPaused = true;
+        if (state === 'private') share.tier = 1;
+        if (state === 'disconnected') share.connection.status = 'disconnected';
+        if (state === 'unbound') share.connection.projectId = '';
+        if (state === 'no secret') share.connection.secretId = '';
+        if (state === 'no source') plugin.settings.books[0].sourceFolder = '';
+        if (state === 'deleted') kickstarter.targetBookId = 'missing';
+        if (state === 'conflict') patreon.sendToCommunity = true;
+        const { modal, content } = publisher(fixture, kickstarter.id);
+        await modal.onOpen();
+        expect(content.content).not.toContain('Publish & send to Community');
+        await content.buttonNamed('Publish').click();
+        expect(AuthorProgressRenderService.prototype.saveAprOutput).toHaveBeenCalledOnce();
+        expect(uploadAprToCommunity).not.toHaveBeenCalled();
+        expect(content.content).toContain('Local PNG saved.');
+        expect(content.content).not.toContain('saved and sent');
+        expect(content.content).not.toContain('Retry send');
+        expect(kickstarter.sendToCommunity).toBe(true);
+    });
+
+    it('checks the binding again if the book changes while the file is being saved', async () => {
+        const fixture = makeFixture({ withCampaigns: true, communityOnKickstarter: true });
+        const { modal, content } = publisher(fixture, fixture.kickstarter.id);
+        await modal.onOpen();
+        vi.mocked(AuthorProgressRenderService.prototype.saveAprOutput).mockImplementationOnce(async () => {
+            fixture.patreon.sendToCommunity = true;
+        });
+        await content.buttonNamed('Publish & send to Community').click();
+        expect(content.content).toContain('Local PNG saved.');
+        expect(content.content).toContain('Patreon');
+        expect(content.content).not.toContain('saved and sent');
+        expect(uploadAprToCommunity).not.toHaveBeenCalled();
+    });
+
+    it('requires the current upload receipt and retries without rewriting the image', async () => {
+        const fixture = makeFixture({ withCampaigns: true, communityOnKickstarter: true });
+        const { modal, content } = publisher(fixture, fixture.kickstarter.id);
+        await modal.onOpen();
+        vi.mocked(uploadAprToCommunity).mockRejectedValueOnce(new Error('Offline'))
+            .mockResolvedValueOnce({ status: 'private', updated_at: new Date().toISOString() } as Awaited<ReturnType<typeof uploadAprToCommunity>>);
+        await content.buttonNamed('Publish & send to Community').click();
+        expect(content.content).not.toContain('saved and sent');
+        await content.buttonNamed('Retry send').click();
+        expect(uploadAprToCommunity).toHaveBeenCalledTimes(2);
+        expect(content.content).toContain('Local PNG saved and sent to Community');
+        expect(AuthorProgressRenderService.prototype.saveAprOutput).toHaveBeenCalledOnce();
+    });
+
+    it('keeps Publish disabled while loading, on an empty book, and on a failed preview', async () => {
+        const fixture = makeFixture();
+        const { modal, content } = publisher(fixture);
+        fixture.plugin.getSceneData.mockResolvedValueOnce([]);
+        const opening = modal.onOpen();
+        expect(content.buttonNamed('Publish').disabled).toBe(true);
+        await opening;
+        expect(content.buttonNamed('Publish').disabled).toBe(true);
+        vi.spyOn(AuthorProgressRenderService.prototype, 'drawReport').mockImplementationOnce(() => { throw new Error('Bad style'); });
+        await modal.onOpen();
+        expect(content.buttonNamed('Publish').disabled).toBe(true);
+        await content.buttonNamed('Reload preview').click();
+        expect(content.buttonNamed('Publish').disabled).toBe(false);
+    });
+
+    it('isolates another book read failure and keeps the successful save if the selected book refresh fails', async () => {
+        const fixture = makeFixture({ withCampaigns: true });
+        const { plugin, kickstarter, refreshTimelineIfNeeded } = fixture;
+        plugin.settings.books.push({ id: 'book-2', title: 'Other', sourceFolder: 'Other' });
+        kickstarter.targetBookId = 'book-2';
+        const getScenes = plugin.getSceneData.getMockImplementation()!;
+        let reads = 0;
+        plugin.getSceneData.mockImplementation(async opts => {
+            if (opts?.sourcePath === 'Other' || ++reads > 2) throw new Error('Unavailable');
+            return getScenes(opts);
+        });
+        const { modal, content } = publisher(fixture);
+        await modal.onOpen();
+        await content.buttonNamed('Publish').click();
+        expect(refreshTimelineIfNeeded).toHaveBeenCalledOnce();
+        expect(content.content).toContain('Local PNG saved.');
+        expect(content.buttonNamed('Publish').disabled).toBe(true);
+        expect(notices.join(' ')).not.toContain('Unavailable');
+    });
+
+    it('compares the saved rendering across reloads and flags style-only edits at the same path', async () => {
+        const fixture = makeFixture();
+        const { modal, content } = publisher(fixture);
+        await modal.onOpen();
+        expect(content.content).toContain('Check against preview');
+        await content.buttonNamed('Publish').click();
+        const settings = fixture.plugin.settings;
+        const fingerprint = settings.authorProgress.campaigns[0].lastPublishedFingerprint;
+        expect(fingerprint).toBeTruthy();
+        settings.authorProgress = migrateAuthorProgressSettings(settings.authorProgress);
+        expect(settings.authorProgress.campaigns[0].lastPublishedFingerprint).toBe(fingerprint);
+        const again = publisher(fixture);
+        await again.modal.onOpen();
+        expect(again.content.content).toContain('Published ');
+        const style = settings.authorProgress.styleProfiles[0].style;
+        style.aprCenterTransparent = false;
+        style.aprBackgroundColor = '#ffeedd';
+        await again.modal.onOpen();
+        expect(again.content.content).toContain('Outdated · Report changed');
+    });
+
+    it.each(['empty', 'changed'])('requires a new preview before writing a report that is %s', async state => {
+        const fixture = makeFixture();
+        const { modal, content } = publisher(fixture);
+        await modal.onOpen();
+        if (state === 'empty') fixture.plugin.getSceneData.mockResolvedValueOnce([]);
+        else fixture.plugin.settings.authorProgress.campaigns[0].exportFormat = 'svg';
+        await content.buttonNamed('Publish').click();
+        expect(AuthorProgressRenderService.prototype.saveAprOutput).not.toHaveBeenCalled();
+        expect(notices.join(' ')).toContain('report changed');
+    });
+
+    it('refuses a retry to a different book even when its title and artwork match', async () => {
+        const fixture = makeFixture({ withCampaigns: true, communityOnKickstarter: true });
+        fixture.kickstarter.lastCommunityUploadError = 'Offline';
+        const { modal, content } = publisher(fixture, fixture.kickstarter.id);
+        await modal.onOpen();
+        const { books } = fixture.plugin.settings;
+        books.push({ ...books[0], id: 'book-2' });
+        fixture.kickstarter.targetBookId = 'book-2';
+        await content.buttonNamed('Retry send').click();
+        expect(uploadAprToCommunity).not.toHaveBeenCalled();
+        expect(notices.join(' ')).toContain('destination changed');
+    });
+
+    it('keeps a confirmed receipt when persisting it and refreshing the UI both fail', async () => {
+        const fixture = makeFixture({ withCampaigns: true, communityOnKickstarter: true });
+        const { plugin, kickstarter } = fixture;
+        const modal = new AuthorProgressModal(fixture.app, plugin as unknown as RadialTimelinePlugin, {
+            initialReportId: kickstarter.id,
+            onPublished: () => { throw new Error('Render failed'); },
+        });
+        kickstarter.lastCommunityUploadError = 'Offline';
+        await modal.onOpen();
+        const content = modal.contentEl as unknown as FakeElement;
+        plugin.saveSettings.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Disk full'));
+        vi.mocked(uploadAprToCommunity).mockResolvedValueOnce({
+            status: 'active', updated_at: new Date().toISOString()
+        } as Awaited<ReturnType<typeof uploadAprToCommunity>>);
+        await content.buttonNamed('Retry send').click();
+        expect(kickstarter.lastCommunityUploadError).toBeUndefined();
+        expect(kickstarter.lastCommunityUploadStatus).toBe('active');
+        expect(content.content).not.toContain('Retry send');
+    });
+
+    it('marks a newer, externally replaced file as unverified', async () => {
+        const fixture = makeFixture({ outputMtimeMs: Date.now() + 60_000 });
+        const { modal, content } = publisher(fixture);
+        await modal.onOpen();
+        await content.buttonNamed('Publish').click();
+        await modal.onOpen();
+        expect(content.content).toContain('Check against preview');
+    });
+
+    it('ignores random pattern namespaces but detects changed progress and output paths', () => {
+        const svg = '<pattern id="apr-abcdefg-plaidWorkingPress"/><path fill="url(#apr-abcdefg-plaidWorkingPress)"/>74%';
+        const base = aprOutputFingerprint('book.png', svg);
+        expect(aprOutputFingerprint('book.png', svg.replaceAll('abcdefg', 'xyz1234'))).toBe(base);
+        expect(aprOutputFingerprint('book.png', svg.replace('74%', '75%'))).not.toBe(base);
+        expect(aprOutputFingerprint('book.svg', svg)).not.toBe(base);
     });
 });

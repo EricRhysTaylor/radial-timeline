@@ -1962,17 +1962,17 @@
 
 .ert-ui .ert-apr-flow__segment {
   flex-basis: 0;
-  min-width: 10px;
+  min-width: 0;
   background: var(--ert-flow-color, var(--ert-flow-fallback));
   transition: flex-grow 200ms ease;
 }
 
-.ert-ui .ert-apr-flow__segment.is-empty {
-  background: var(--ert-flow-color, var(--ert-flow-fallback));
+.ert-ui .ert-apr-flow__segment[hidden] {
+  display: none;
 }
 
-.ert-ui .ert-apr-flow__segment + .ert-apr-flow__segment {
-  border-left: 1px solid color-mix(in srgb, var(--background-primary) 40%, transparent);
+.ert-ui .ert-apr-flow__segment:not([hidden]) ~ .ert-apr-flow__segment:not([hidden]) {
+  box-shadow: inset 1px 0 color-mix(in srgb, var(--background-primary) 40%, transparent);
 }
 
 .ert-ui .ert-apr-flow__legend {

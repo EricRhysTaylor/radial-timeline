@@ -36,6 +36,8 @@ import { fitSelectToSelectedLabel } from '../selectSizing';
 import { mountSvgPreview } from '../../utils/svgDom';
 import { getActiveBook } from '../../utils/books';
 import { AuthorProgressService } from '../../services/AuthorProgressService';
+import { aprOutputFingerprint } from '../../services/authorProgress/AuthorProgressRenderService';
+import { aprDelivery } from '../../authorProgress/aprDelivery';
 import { canShareAprToCommunity, normalizeCommunityShareSettings } from '../../communityShare/communityShareSettings';
 import { findCommunityBookConflict, moveCommunitySending, resolveCampaignBookId } from '../../authorProgress/campaignCommunityBinding';
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
@@ -118,7 +120,7 @@ function parseValidTimestamp(raw?: string): number | null {
     return Number.isFinite(ms) ? ms : null;
 }
 
-function formatShortSpec(campaign: AuthorProgressCampaign): string {
+function formatShortSpec(plugin: RadialTimelinePlugin, campaign: AuthorProgressCampaign): string {
     const format = campaign.exportFormat.toUpperCase();
     const res = campaign.aprExportQuality === 'print'
         ? '4800px'
@@ -139,7 +141,8 @@ function formatShortSpec(campaign: AuthorProgressCampaign): string {
         : t('ui.campaignManagerSection.neverPublished');
     const parts = [lastPub, formatSpec, freqLabel];
     if (campaign.sendToCommunity) {
-        parts.push(t('ui.campaignManagerSection.heroSpecCommunity'));
+        parts.push(aprDelivery(plugin.settings, campaign).kind === 'community'
+            ? t('ui.campaignManagerSection.heroSpecCommunity') : t('ui.authorProgressModal.communityUnavailable'));
     }
     return parts.join(' · ');
 }
@@ -457,7 +460,7 @@ function renderActiveReportWorkbench(
 
     const summaryLine = metaCol.createDiv({
         cls: 'ert-apr-reportHero__summary',
-        text: formatShortSpec(campaign)
+        text: formatShortSpec(plugin, campaign)
     });
 
     // Sub-tab stage switcher (reusing Core's .ert-stage-switcher)
@@ -514,11 +517,18 @@ function renderActiveReportWorkbench(
 
     // Load scenes once for this report; reused across live style/teaser redraws.
     const scenesReady = service.loadReportScenes(campaign);
+    const destination = aprDelivery(plugin.settings, campaign);
+    let sendButton: ButtonComponent | undefined;
+    let previewFingerprint: string | undefined;
     let previewRun = 0;
     const refreshPreview = (): void => {
         const run = ++previewRun;
-        void renderReportPreview(previewContainer, service, campaign, scenesReady, () => run === previewRun, (pct) => {
-            summaryLine.setText(`${Math.round(pct)}% · ${formatShortSpec(campaign)}`);
+        previewFingerprint = undefined;
+        sendButton?.setDisabled(true);
+        void renderReportPreview(previewContainer, service, campaign, scenesReady, () => run === previewRun, (pct, fingerprint) => {
+            previewFingerprint = fingerprint;
+            sendButton?.setDisabled(destination.kind !== 'community' || !fingerprint);
+            summaryLine.setText(`${Math.round(pct)}% · ${formatShortSpec(plugin, campaign)}`);
         });
     };
     refreshPreview();
@@ -680,7 +690,7 @@ function renderActiveReportWorkbench(
     const holder = !campaign.sendToCommunity && canSendToCommunity
         ? findCommunityBookConflict(plugin.settings, campaign)
         : undefined;
-    const sendDesc = canSendToCommunity
+    const sendDesc = destination.kind === 'blocked' ? destination.reason : canSendToCommunity
         ? t('ui.campaignManagerSection.sendToCommunityDesc', { status: communityStatus })
         : t('ui.campaignManagerSection.sendToCommunityLocked');
     new Setting(deliveryPanel)
@@ -719,20 +729,26 @@ function renderActiveReportWorkbench(
                 campaign.sendToCommunity = value;
                 await save();
             }))
-        .addButton(button => button
-            .setButtonText(t('ui.campaignManagerSection.sendNowButton'))
-            .setDisabled(!canSendToCommunity || !(campaign.sendToCommunity ?? false)) // SAFE: fail-closed privacy default — a campaign that never opted in counts as not sharing
-            .onClick(async () => {
-                button.setDisabled(true);
-                button.setButtonText(t('ui.campaignManagerSection.sendingButton'));
-                try {
-                    const status = await service.sendCampaignToCommunity(campaign.id);
-                    if (!status) throw new Error(t('ui.campaignManagerSection.renderFailed'));
-                } catch (error) {
-                    new Notice(error instanceof Error ? error.message : t('ui.campaignManagerSection.sendFailed'));
-                }
-                rerender();
-            }));
+        .addButton(button => {
+            sendButton = button;
+            button.setButtonText(t('ui.campaignManagerSection.sendNowButton'))
+                .setDisabled(true)
+                .onClick(async () => {
+                    if (!previewFingerprint || destination.kind !== 'community') return;
+                    button.setDisabled(true);
+                    button.setButtonText(t('ui.campaignManagerSection.sendingButton'));
+                    try {
+                        const status = await service.sendCampaignToCommunity(campaign.id, {
+                            previewBookKey: destination.bookKey,
+                            previewFingerprint
+                        });
+                        if (!status) throw new Error(t('ui.campaignManagerSection.renderFailed'));
+                    } catch (error) {
+                        new Notice(error instanceof Error ? error.message : t('ui.campaignManagerSection.sendFailed'));
+                    }
+                    rerender();
+                });
+        });
 
     // ─────────────────────────────────────────────────────────────────────────
     // SUB-TAB 2: STYLE
@@ -951,7 +967,7 @@ async function renderReportPreview(
     report: AuthorProgressCampaign,
     scenesReady: Promise<TimelineItem[]>,
     isCurrent: () => boolean,
-    onPercentResolved?: (percent: number) => void
+    onPercentResolved: (percent: number, fingerprint?: string) => void
 ): Promise<void> {
     if (container.children.length === 0) {
         container.createDiv({ cls: `ert-apr-preview-loading ${ERT_CLASSES.PREVIEW_INNER}`, text: t('settings.authorProgress.preview.loading') });
@@ -960,14 +976,18 @@ async function renderReportPreview(
         const scenes = await scenesReady;
         if (!isCurrent()) return;
         const result = service.drawReport(report, scenes);
-        onPercentResolved?.(result.percent);
         container.empty();
         if (result.sceneCount === 0) {
+            onPercentResolved(result.percent);
             container.createDiv({ cls: 'ert-apr-preview-empty', text: t('settings.authorProgress.preview.emptyState') });
             return;
         }
-        mountSvgPreview(container.createDiv({ cls: 'ert-apr-svg-wrapper' }), result.svgString);
+        if (!mountSvgPreview(container.createDiv({ cls: 'ert-apr-svg-wrapper' }), result.svgString)) {
+            throw new Error(t('settings.authorProgress.preview.renderError'));
+        }
+        onPercentResolved(result.percent, aprOutputFingerprint(service.getReportPath(report), result.svgString));
     } catch (e) {
+        if (!isCurrent()) return;
         container.empty();
         container.createDiv({ cls: 'ert-apr-preview-error', text: t('settings.authorProgress.preview.renderError') });
         console.error('Social settings preview error:', e);

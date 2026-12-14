@@ -8,7 +8,8 @@ describe('campaign Community publishing controls', () => {
 
         expect(source.match(/\.setName\(t\('ui\.campaignManagerSection\.sendToCommunityName'\)\)/g)).toHaveLength(1);
         expect(source.includes(".setName('Community APR')")).toBe(false);
-        expect(source.indexOf('.addToggle((toggle)')).toBeLessThan(source.indexOf('.addButton(button => button'));
+        const row = source.split("setName(t('ui.campaignManagerSection.sendToCommunityName'))")[1].split('new Setting(')[0];
+        expect(row).toMatch(/\.addToggle\([\s\S]*\.addButton\([\s\S]*sendNowButton/);
         expect(source.includes('{ status: communityStatus }')).toBe(true);
     });
 });

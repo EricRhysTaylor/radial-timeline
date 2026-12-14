@@ -4,7 +4,7 @@ import type { AuthorProgressCampaign, TeaserRevealLevel } from '../types/setting
 import type { TimelineItem } from '../types/timeline';
 import { AprProgressService, type AprResolvedProgressState } from './apr/AprProgressService';
 import { AuthorProgressRenderService, type AuthorProgressReportBuildResult } from './authorProgress/AuthorProgressRenderService';
-import { AuthorProgressCampaignService } from './authorProgress/AuthorProgressCampaignService';
+import { AuthorProgressCampaignService, type AprPublishOptions, type AprPublishResult } from './authorProgress/AuthorProgressCampaignService';
 
 export class AuthorProgressService {
     private readonly aprProgressService: AprProgressService;
@@ -53,11 +53,11 @@ export class AuthorProgressService {
         return this.campaignService.checkAutoUpdate();
     }
 
-    public generateCampaignReport(campaignId: string, options?: { silent?: boolean }): Promise<string | null> {
+    public generateCampaignReport(campaignId: string, options?: AprPublishOptions): Promise<AprPublishResult | null> {
         return this.campaignService.generateCampaignReport(campaignId, options);
     }
 
-    public sendCampaignToCommunity(campaignId: string, options?: { silent?: boolean }): Promise<'private' | 'active' | null> {
+    public sendCampaignToCommunity(campaignId: string, options?: AprPublishOptions): Promise<'private' | 'active' | null> {
         return this.campaignService.sendCampaignToCommunity(campaignId, options);
     }
 }

@@ -19,6 +19,7 @@ import { executeCommandById, openSettingsTab } from '../utils/obsidianInternals'
 import { ItemView, WorkspaceLeaf, MarkdownView, TFile, Notice, setIcon, Menu, Component, getFrontMatterInfo } from 'obsidian';
 import { TimelineScaffoldModal } from '../modals/TimelineScaffoldModal';
 import { TimelineAuditModal } from '../modals/TimelineAuditModal';
+import { AuthorProgressModal } from '../modals/AuthorProgressModal';
 import { SubplotCanvasModal } from '../timetable/SubplotCanvasModal';
 import { CanvasWorkspacePicker } from '../timetable/CanvasWorkspacePicker';
 import { bookStoryMaps, preferredStoryMap } from '../timetable/storyMapPaths';
@@ -3686,15 +3687,12 @@ export class RadialTimelineView extends ItemView {
                     });
                 }
 
-                // Attach Author Progress Indicator click behavior - opens Settings Social tab
+                // Attach Author Progress Indicator click behavior - opens the publisher modal
+                // directly with the most overdue report selected.
                 const aprIndicator = svgElement.querySelector('.rt-apr-indicator');
                 if (aprIndicator) {
                     this.renderScope.registerDomEvent(aprIndicator as unknown as HTMLElement, 'click', () => {
-                        // Open settings and switch to Social tab
-                        if (this.plugin.settingsTab) {
-                            this.plugin.settingsTab.setActiveTab('social');
-                        }
-                        openSettingsTab(this.app);
+                        new AuthorProgressModal(this.app, this.plugin).open();
                     });
                 }
 

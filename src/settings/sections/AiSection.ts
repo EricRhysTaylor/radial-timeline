@@ -250,6 +250,10 @@ export function renderAiSection(params: {
         cls: `${ERT_CLASSES.STACK} ert-ai-preview-section`
     });
 
+    // Listeners on the panel's own controls; unloaded when the section is disposed.
+    const panelScope = new Component();
+    panelScope.load();
+
     // The cost table folds inside "What gets sent to the AI"; its summary
     // line names the active model's price, so the fold rarely needs opening.
     const costEstimateSection = aiSettingsGroup.createEl('details', { cls: 'ert-ai-disclosure ert-ai-cost-fold' });
@@ -262,7 +266,7 @@ export function renderAiSection(params: {
         setIcon(costEstimateChevron, costEstimateSection.open ? 'chevron-down' : 'chevron-right');
         costEstimateSummaryMeta.toggleClass('ert-settings-hidden', costEstimateSection.open);
     };
-    costEstimateSection.addEventListener('toggle', () => {
+    panelScope.registerDomEvent(costEstimateSection, 'toggle', () => {
         aiPanelFolds.cost = costEstimateSection.open;
         syncCostFold();
     });
@@ -443,7 +447,7 @@ export function renderAiSection(params: {
         text: t('settings.ai.panel.passesButton'),
         attr: { type: 'button' }
     });
-    detailsBtn.addEventListener('click', () => {
+    panelScope.registerDomEvent(detailsBtn, 'click', () => {
         void import('../../modals/AiPassStrategyDetailsModal').then(({ AiPassStrategyDetailsModal }) => {
             new AiPassStrategyDetailsModal(plugin.app).open();
         });
@@ -570,7 +574,7 @@ export function renderAiSection(params: {
         text: t('settings.ai.panel.refreshSummaries'),
         attr: { type: 'button' }
     });
-    refreshSummariesBtn.addEventListener('click', () => {
+    panelScope.registerDomEvent(refreshSummariesBtn, 'click', () => {
         if (!executeCommandById(app, 'radial-timeline:refresh-scene-synopses-ai')) {
             new Notice(t('ui.aiConfiguration.summaryRefreshUnavailableNotice'));
         }
@@ -3438,6 +3442,7 @@ export function renderAiSection(params: {
         },
         dispose: () => {
             aiSectionDisposed = true;
+            panelScope.unload();
             configurationScope.unload();
             credentialScope.unload();
             localLlmScope.unload();

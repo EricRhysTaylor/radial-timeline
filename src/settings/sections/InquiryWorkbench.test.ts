@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeElement, resetFakeDom } from '../../../tests/mocks/fakeDom';
+import { FakeElement, fakeWindow, resetFakeDom } from '../../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../../main';
 import type { InquiryClassConfig } from '../../types/settings';
 import { buildDefaultInquiryPromptConfig, buildInquiryPromptConfigFromLoadout, type InquiryPromptLoadoutId } from '../../inquiry/prompts';
@@ -312,5 +312,171 @@ describe('Inquiry Questions workspace', () => {
         expect(count.text).toBe('27');
         expect(settings.inquiryPromptConfig.setup[0].question).toBe('Which promise matters?');
         expect(text()).toBeNull();
+    });
+});
+
+describe('Books for Inquiry and Class rules Instrument Panel behavior', () => {
+    it('routes scene/outline rule warnings to Class rules and missing-scene warnings to Book Manager', () => {
+        const { inquiryBookStatus } = InquirySectionModule;
+
+        // Healthy book: ready with no warning action.
+        expect(inquiryBookStatus({ scene: 67, outline: 0 }, [rule('scene'), rule('outline', false)])).toEqual({
+            label: 'Ready',
+            ready: true,
+            action: 'none'
+        });
+
+        // Scene disabled OR bookScope excluded: routes to Class rules.
+        expect(inquiryBookStatus({ scene: 67, outline: 0 }, [{ ...rule('scene'), enabled: false }, rule('outline', false)])).toEqual({
+            label: 'Check scene rules',
+            ready: false,
+            action: 'class-rules'
+        });
+        expect(inquiryBookStatus({ scene: 67, outline: 0 }, [{ ...rule('scene'), bookScope: 'excluded' }, rule('outline', false)])).toEqual({
+            label: 'Check scene rules',
+            ready: false,
+            action: 'class-rules'
+        });
+
+        // Outline enabled in Class rules with 0 outlines detected: routes to Class rules.
+        expect(inquiryBookStatus({ scene: 67, outline: 0 }, [rule('scene'), rule('outline', true)])).toEqual({
+            label: 'Missing outline',
+            ready: false,
+            action: 'class-rules'
+        });
+
+        // Zero scenes detected: only mentions outline when outlines are enabled in Class rules.
+        expect(inquiryBookStatus({ scene: 0, outline: 0 }, [rule('scene'), rule('outline', false)])).toEqual({
+            label: 'Missing scenes',
+            ready: false,
+            action: 'manage-books'
+        });
+        expect(inquiryBookStatus({ scene: 0, outline: 2 }, [rule('scene'), rule('outline', false)])).toEqual({
+            label: 'Missing scenes',
+            ready: false,
+            action: 'manage-books'
+        });
+        expect(inquiryBookStatus({ scene: 0, outline: 0 }, [rule('scene'), rule('outline', true)])).toEqual({
+            label: 'Missing scenes + outline',
+            ready: false,
+            action: 'manage-books'
+        });
+    });
+
+    it('renders flush Books for Inquiry rows and slim Class rules rows and routes warning clicks', async () => {
+        const win = fakeWindow as unknown as Record<string, unknown>;
+        const originalWindow = { ...win };
+        win.createDiv = () => new FakeElement('div');
+        win.createEl = (tag: string) => new FakeElement(tag);
+        win.getComputedStyle = () => ({ lineHeight: '20', paddingTop: '0', paddingBottom: '0', borderTopWidth: '0', borderBottomWidth: '0' });
+        win.requestAnimationFrame = (fn: () => void) => { fn(); return 0; };
+
+        const revealSettingsSection = vi.fn();
+        const files = [
+            { path: 'The Paper Orchard/Scene 1.md' },
+            { path: 'Salt and Smoke/Scene 1.md' }
+        ];
+        const plugin = {
+            app: {
+                vault: { getMarkdownFiles: () => files },
+                metadataCache: { getFileCache: () => ({ frontmatter: { Class: 'Scene' } }) }
+            },
+            settings: {
+                activeBookId: 'b1',
+                books: [
+                    { id: 'b1', title: 'The Paper Orchard', sourceFolder: 'The Paper Orchard/' },
+                    { id: 'b2', title: 'Salt and Smoke', sourceFolder: 'Salt and Smoke' }
+                ],
+                inquiryPromptConfig: buildDefaultInquiryPromptConfig(),
+                inquirySources: {
+                    scanRoots: [],
+                    classes: [
+                        { className: 'scene', enabled: false, bookScope: 'full', sagaScope: 'summary', referenceScope: 'excluded' },
+                        { className: 'outline', enabled: false, bookScope: 'excluded', sagaScope: 'excluded', referenceScope: 'excluded' }
+                    ]
+                },
+                inquiryCorpusThresholds: { emptyMax: 50, sketchyMin: 51, mediumMin: 300, substantiveMin: 1000 },
+                enableAiSceneAnalysis: true
+            },
+            getActiveBookTitle: () => 'The Paper Orchard',
+            registerDomEvent: (el: FakeElement, event: string, cb: (evt: unknown) => void) => {
+                el.addEventListener(event, () => cb({ preventDefault: () => undefined }));
+            },
+            saveSettings: vi.fn(),
+            getInquiryService: () => ({ notifySourcesSettingsChanged: vi.fn(), notifyPromptSettingsChanged: vi.fn() }),
+            settingsTab: { setActiveTab: vi.fn(), revealSettingsSection }
+        };
+        const root = new FakeElement();
+        // Provide the missing DOM methods only for this mount.
+        const proto = FakeElement.prototype as unknown as Record<string, unknown>;
+        const origReplace = proto.replaceChildren;
+        const origAppend = proto.appendChild;
+        const origClosest = proto.closest;
+        const origQuerySelector = FakeElement.prototype.querySelector;
+        proto.replaceChildren = function (this: FakeElement, ...nodes: FakeElement[]) { this.children = nodes; };
+        proto.appendChild = function (this: FakeElement, node: FakeElement) { this.children.push(node); return node; };
+        proto.closest = function (this: FakeElement, sel: string) {
+            return sel === 'details' ? root.all().find(el => el.tag === 'details' && el.all().includes(this)) ?? null : null;
+        };
+        proto.querySelector = function (this: FakeElement, sel: string) {
+            if (sel.startsWith('.')) return this.find(sel.slice(1))[0] ?? null;
+            return origQuerySelector.call(this, sel);
+        };
+
+        try {
+            InquirySectionModule.renderInquirySection({
+                app: plugin.app as unknown as RadialTimelinePlugin['app'],
+                plugin: plugin as unknown as RadialTimelinePlugin,
+                containerEl: root as unknown as HTMLElement,
+                session: { drafts: new Map() }
+            });
+            await vi.waitFor(() => expect(root.find('ert-settings-inquiry-bookRow')).toHaveLength(2));
+
+            // Flush Instrument Panel Books list (no legacy previewFrame / controlGroup classes)
+            expect(root.find('ert-previewFrame--flush')).toHaveLength(0);
+            expect(root.find('ert-controlGroup--inquiry-books')).toHaveLength(0);
+            expect(root.find('ert-controlGroup--class-scope')).toHaveLength(0);
+
+            const bookRows = root.find('ert-settings-inquiry-bookRow');
+            expect(bookRows[0].find('ert-settings-inquiry-bookSeq')[0].classList.contains('is-active')).toBe(true);
+            expect(bookRows[0].content).toContain('Active');
+            expect(bookRows[1].find('ert-settings-inquiry-bookSeq')[0].classList.contains('is-active')).toBe(false);
+            expect(bookRows[1].content).not.toContain('Active');
+
+            // Warning status button includes visible label + action in aria-label and opens Class rules on click.
+            const warnBtns = root.find('ert-settings-inquiry-bookStatus').filter(el => el.classList.contains('is-warn'));
+            expect(warnBtns).toHaveLength(2);
+            expect(warnBtns[0].attributes['aria-label']).toContain('Check scene rules');
+            expect(warnBtns[0].attributes['aria-label']).toContain('Open Class rules');
+
+            const rulesDisclosure = root.querySelector('[data-ert-role="inquiry-setting:material-rules"]') as (FakeElement & { open?: boolean }) | null;
+            expect(rulesDisclosure?.open).toBeFalsy();
+            (warnBtns[0] as FakeElement & { onclick?: () => void }).onclick?.();
+            expect(rulesDisclosure?.open).toBe(true);
+
+            // Slim Class rules rows render numeric match counts and Excluded text when disabled.
+            const classRows = root.find('ert-settings-inquiry-classRow');
+            expect(classRows.length).toBeGreaterThanOrEqual(3); // header + scene + outline
+            expect(classRows[1].find('ert-settings-inquiry-classCell--matches')[0].text).toBe('2');
+            expect(classRows[1].content).toContain('Excluded');
+
+            classRows[1].find('ert-settings-inquiry-classCell--toggle')[0].children[0].toggle();
+            await vi.waitFor(() => {
+                expect(root.find('ert-settings-inquiry-bookStatus').map(el => el.content)).toEqual(['Ready', 'Ready']);
+            });
+            expect(root.find('ert-settings-inquiry-classSelect').map(el => el.attributes['aria-label']))
+                .toEqual(['scene · Book', 'scene · Saga']);
+            root.find('ert-settings-inquiry-booksHeader')[0].find('ert-settings-inquiry-link')[0].click();
+            expect(revealSettingsSection).toHaveBeenCalledWith('core', 'general', { force: true });
+        } finally {
+            if (origReplace === undefined) delete proto.replaceChildren; else proto.replaceChildren = origReplace;
+            if (origAppend === undefined) delete proto.appendChild; else proto.appendChild = origAppend;
+            if (origClosest === undefined) delete proto.closest; else proto.closest = origClosest;
+            for (const key of ['createDiv', 'createEl', 'getComputedStyle', 'requestAnimationFrame']) {
+                if (key in originalWindow) win[key] = originalWindow[key];
+                else delete win[key];
+            }
+            proto.querySelector = origQuerySelector;
+        }
     });
 });

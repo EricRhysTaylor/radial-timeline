@@ -16,7 +16,6 @@ import type {
 } from '../../types/settings';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../../utils/frontmatter';
 import { t } from '../../i18n';
-import { ERT_CLASSES } from '../../ui/classes';
 import {
     MAX_RESOLVED_SCAN_ROOTS,
     normalizeScanRootPatterns,
@@ -193,6 +192,36 @@ export function inquirySourcesReady(counts: Record<string, number>, rules: Inqui
     return counts.scene > 0 && included('scene') && (!included('outline') || counts.outline > 0);
 }
 
+export type InquiryBookStatusAction = 'none' | 'class-rules' | 'manage-books';
+
+export interface InquiryBookStatusInfo {
+    label: string;
+    ready: boolean;
+    action: InquiryBookStatusAction;
+}
+
+export function inquiryBookStatus(
+    classCounts: Record<string, number>,
+    rules: InquiryClassConfig[]
+): InquiryBookStatusInfo {
+    const sceneCount = classCounts.scene || 0;
+    const outlineCount = classCounts.outline || 0;
+    const outlineIncluded = rules.some(rule => rule.className === 'outline' && rule.enabled && rule.bookScope !== 'excluded');
+    if (inquirySourcesReady(classCounts, rules)) {
+        return { label: t('settings.inquiry.bookStatus.ready'), ready: true, action: 'none' };
+    }
+    if (sceneCount <= 0 && outlineIncluded && outlineCount <= 0) {
+        return { label: t('settings.inquiry.bookStatus.missingScenesAndOutline'), ready: false, action: 'manage-books' };
+    }
+    if (sceneCount <= 0) {
+        return { label: t('settings.inquiry.bookStatus.missingScenes'), ready: false, action: 'manage-books' };
+    }
+    if (!rules.some(rule => rule.className === 'scene' && rule.enabled && rule.bookScope !== 'excluded')) {
+        return { label: t('ui.inquirySection.sceneRule'), ready: false, action: 'class-rules' };
+    }
+    return { label: t('settings.inquiry.bookStatus.missingOutline'), ready: false, action: 'class-rules' };
+}
+
 export function inquiryWorkspace(choice: Workspace | undefined, ready: boolean): Workspace {
     return choice ?? (ready ? 'questions' : 'sources');
 }
@@ -304,36 +333,41 @@ export function renderInquirySection(params: SectionParams) {
         inputEl.rows = minRows + extraRows;
     };
 
-    // 1. Focal Frame: Books for Inquiry
-    const booksForInquiryPreview = sourcesBody.createDiv({
-        cls: [ERT_CLASSES.PREVIEW_FRAME, ERT_CLASSES.STACK, 'ert-previewFrame--flush'],
+    // 1. Flush Instrument Panel section: Books for Inquiry
+    const booksForInquirySection = sourcesBody.createDiv({
+        cls: 'ert-settings-inquiry-books',
         attr: { 'data-preview': 'inquiry-books-for-inquiry' }
     });
-    const booksForInquiryHeader = booksForInquiryPreview.createDiv({
-        cls: ['ert-previewFrame__header', ERT_CLASSES.INLINE]
+    const booksForInquiryHeader = booksForInquirySection.createDiv({
+        cls: 'ert-settings-inquiry-booksHeader'
     });
-    const booksForInquiryTitleWrap = booksForInquiryHeader.createDiv({ cls: ERT_CLASSES.STACK });
-    booksForInquiryTitleWrap.createDiv({
-        cls: 'ert-settings-inquiry-bookTitle',
+    const booksForInquiryInfo = booksForInquiryHeader.createDiv({ cls: 'ert-settings-inquiry-setInfo' });
+    const booksForInquiryTitleRow = booksForInquiryInfo.createDiv({ cls: 'ert-settings-inquiry-titleRow' });
+    booksForInquiryTitleRow.createSpan({
+        cls: 'ert-settings-inquiry-rowTitle',
         text: t('settings.inquiry.booksForInquiry.name')
     });
-    booksForInquiryTitleWrap.createDiv({
+    const booksForInquiryCount = booksForInquiryTitleRow.createSpan({
+        cls: 'ert-settings-inquiry-tabCount'
+    });
+    booksForInquiryInfo.createDiv({
         cls: 'setting-item-description',
         text: t('ui.inquirySection.sequence')
     });
     const manageBooksBtn = booksForInquiryHeader.createEl('button', {
-        cls: 'ert-settings-inquiry-manageBtn',
+        cls: 'ert-settings-inquiry-link',
         attr: { type: 'button' }
     });
     manageBooksBtn.createSpan({ text: t('ui.inquirySection.books') });
-    setIcon(manageBooksBtn.createSpan({ cls: 'ert-settings-inquiry-linkIcon' }), 'arrow-right');
+    setIcon(manageBooksBtn.createSpan({ cls: 'ert-settings-inquiry-linkIcon', attr: { 'aria-hidden': 'true' } }), 'arrow-right');
     setTooltip(manageBooksBtn, t('settings.inquiry.booksForInquiry.ariaLabel'));
+    setAccessibleLabel(manageBooksBtn, t('ui.inquirySection.books'));
     plugin.registerDomEvent(manageBooksBtn, 'click', (evt) => {
         evt.preventDefault();
         plugin.settingsTab?.revealSettingsSection('core', 'general', { force: true });
     });
-    const booksForInquiryList = booksForInquiryPreview.createDiv({
-        cls: ['ert-controlGroup', 'ert-controlGroup--inquiry-books']
+    const booksForInquiryList = booksForInquirySection.createDiv({
+        cls: 'ert-settings-inquiry-bookList'
     });
 
     // 2. Material preset row (segmented Default | Light | Deep + Custom badge + live summary)
@@ -355,7 +389,6 @@ export function renderInquirySection(params: SectionParams) {
     // 3. Supporting material folders disclosure (placed before Class rules so added folders feed class discovery below)
     const folders = disclosure(t('settings.inquiry.scanRoots.name'), t('ui.inquirySection.foldersSubtitle'));
     folders.body.setAttribute('data-ert-role', 'inquiry-setting:scan-roots');
-    folders.body.createDiv({ cls: 'setting-item-description', text: t('settings.inquiry.scanRoots.desc') });
 
     const scanRootActions = folders.body.createDiv({
         cls: 'ert-settings-inquiry-chipBar'
@@ -364,12 +397,12 @@ export function renderInquirySection(params: SectionParams) {
     const scanRootsWrap = folders.body.createDiv({ cls: 'ert-settings-inquiry-textareaWrap' });
     const scanRootsText = new TextAreaComponent(scanRootsWrap);
     scanRootsText.setValue(listToText(inquirySources.scanRoots));
-    scanRootsText.setPlaceholder(t('settings.inquiry.scanRoots.placeholder'));
-    scanRootsText.inputEl.rows = 3;
+    scanRootsText.setPlaceholder(t('ui.inquirySection.foldersPlaceholder'));
+    scanRootsText.inputEl.rows = 2;
     scanRootsText.inputEl.addClass('ert-textarea--wide', 'mod-styled-scrollbar');
     setAccessibleLabel(scanRootsText.inputEl, t('settings.inquiry.scanRoots.name'));
     scanRootsInput = scanRootsText;
-    const autoResizeScanRootsInput = () => autoResizeTextAreaRows(scanRootsText.inputEl, 3);
+    const autoResizeScanRootsInput = () => autoResizeTextAreaRows(scanRootsText.inputEl, 2);
     folders.panel.addEventListener('toggle', autoResizeScanRootsInput);
     autoResizeScanRootsInput();
 
@@ -449,7 +482,7 @@ export function renderInquirySection(params: SectionParams) {
     rules.panel.setAttribute('data-ert-role', 'inquiry-setting:material-rules');
     const tableCard = rules.body.createDiv({ attr: { 'data-ert-role': 'inquiry-setting:class-scope' } });
     const classTableWrap = tableCard.createDiv({
-        cls: ['ert-controlGroup', 'ert-controlGroup--class-scope', 'ert-controlGroup--inquiry-material-rules']
+        cls: 'ert-settings-inquiry-classTable'
     });
 
     // 5. Corpus thresholds (CC) disclosure
@@ -589,23 +622,20 @@ export function renderInquirySection(params: SectionParams) {
 
     const renderClassTable = (configs: InquiryClassConfig[], counts: Record<string, number>, classSources?: Record<string, Set<string>>) => {
         const container = classTableWrap.ownerDocument.win.createDiv();
-        container.className = classTableWrap.className;
-        const buildRow = (extraClasses: string[] = []) =>
-            container.createDiv({ cls: ['ert-controlGroup__row', ...extraClasses] });
-
-        const headerRow = buildRow(['ert-controlGroup__row--header']);
-        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.enabled') });
-        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.class') });
-        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.book') });
-        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.saga') });
-        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.reference') });
-        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.classTable.matches') });
+        const headerRow = container.createDiv({ cls: 'ert-settings-inquiry-classRow ert-settings-inquiry-classRow--header' });
+        headerRow.createDiv({ cls: 'ert-settings-inquiry-classCell ert-settings-inquiry-classCell--toggle', attr: { 'aria-hidden': 'true' } });
+        headerRow.createDiv({ cls: 'ert-settings-inquiry-classCell', text: t('settings.inquiry.classTable.class') });
+        headerRow.createDiv({ cls: 'ert-settings-inquiry-classCell', text: t('settings.inquiry.classTable.book') });
+        headerRow.createDiv({ cls: 'ert-settings-inquiry-classCell', text: t('settings.inquiry.classTable.saga') });
+        headerRow.createDiv({ cls: 'ert-settings-inquiry-classCell', text: t('settings.inquiry.classTable.reference') });
+        headerRow.createDiv({ cls: 'ert-settings-inquiry-classCell ert-settings-inquiry-classCell--matches', text: t('settings.inquiry.classTable.matches') });
 
         configs.forEach(config => {
-            const row = buildRow(['ert-controlGroup__row--card']);
             const rowDisabled = !config.enabled;
-            row.toggleClass('is-disabled', rowDisabled);
-            const enabledCell = row.createDiv({ cls: 'ert-controlGroup__cell' });
+            const row = container.createDiv({
+                cls: rowDisabled ? 'ert-settings-inquiry-classRow is-disabled' : 'ert-settings-inquiry-classRow'
+            });
+            const enabledCell = row.createDiv({ cls: 'ert-settings-inquiry-classCell ert-settings-inquiry-classCell--toggle' });
             const enabledToggle = enabledCell.createEl('input', { type: 'checkbox' });
             setAccessibleLabel(enabledToggle, config.className);
             enabledToggle.checked = config.enabled;
@@ -620,13 +650,13 @@ export function renderInquirySection(params: SectionParams) {
                 void refreshClassScan();
             });
 
-            const nameCell = row.createDiv({ cls: 'ert-controlGroup__cell' });
-            nameCell.createEl('strong', { text: config.className });
+            const nameCell = row.createDiv({ cls: 'ert-settings-inquiry-classCell ert-settings-inquiry-classCell--name' });
+            nameCell.createEl('strong', { cls: 'ert-settings-inquiry-className', text: config.className });
             const discoveredIn = classSources?.[config.className];
             if (discoveredIn?.size) {
                 const sourceLabel = Array.from(discoveredIn).sort().join(', ');
                 nameCell.createSpan({
-                    cls: 'ert-controlGroup__cell--meta ert-controlGroup__cell--faint',
+                    cls: 'ert-settings-inquiry-classSource',
                     text: t('ui.inquirySection.classSourceMeta', { sources: sourceLabel })
                 });
             }
@@ -635,29 +665,32 @@ export function renderInquirySection(params: SectionParams) {
             const isReference = !isSynopsisCapable;
 
             const buildScopeCell = (
+                columnLabel: string,
                 applicable: boolean,
                 value: SceneInclusion,
                 modes: SceneInclusion[],
                 onChange: (next: SceneInclusion) => void
             ) => {
-                const cell = row.createDiv({ cls: 'ert-controlGroup__cell' });
+                const cell = row.createDiv({
+                    cls: 'ert-settings-inquiry-classCell ert-settings-inquiry-classCell--scope',
+                    attr: { 'data-label': columnLabel }
+                });
                 if (!applicable) {
-                    cell.createSpan({ cls: 'ert-controlGroup__cell--meta', text: '—' });
+                    cell.createSpan({ cls: 'ert-settings-inquiry-classDash', text: '—' });
                     return;
                 }
                 if (rowDisabled) {
                     cell.createSpan({
-                        cls: 'ert-controlGroup__cell--meta ert-controlGroup__cell--mono ert-controlGroup__cell--faint',
+                        cls: 'ert-settings-inquiry-classExcluded',
                         text: getContributionLabel('excluded')
                     });
                     return;
                 }
-                const selectEl = cell.createEl('select', { cls: 'ert-input ert-input--sm' });
+                const selectEl = cell.createEl('select', { cls: 'dropdown ert-settings-inquiry-classSelect' });
                 modes.forEach(mode => {
                     selectEl.createEl('option', { value: mode, text: getContributionLabel(mode) });
                 });
-                const heading = headerRow.children[row.children.length - 1]?.textContent;
-                setAccessibleLabel(selectEl, [config.className, heading].join(' · '));
+                setAccessibleLabel(selectEl, [config.className, columnLabel].join(' · '));
                 selectEl.value = value;
                 plugin.registerDomEvent(selectEl, 'change', () => {
                     onChange(selectEl.value as SceneInclusion);
@@ -677,37 +710,34 @@ export function renderInquirySection(params: SectionParams) {
 
             const modes = getContributionModesForClass(config.className);
             buildScopeCell(
+                t('settings.inquiry.classTable.book'),
                 isSynopsisCapable,
                 normalizeContributionMode(config.bookScope, config.className),
                 modes,
                 next => updateClassConfig({ bookScope: normalizeContributionMode(next, config.className) })
             );
             buildScopeCell(
+                t('settings.inquiry.classTable.saga'),
                 isSynopsisCapable,
                 normalizeContributionMode(config.sagaScope, config.className),
                 modes,
                 next => updateClassConfig({ sagaScope: normalizeContributionMode(next, config.className) })
             );
             buildScopeCell(
+                t('settings.inquiry.classTable.reference'),
                 isReference,
                 normalizeContributionMode(config.referenceScope, config.className),
                 modes,
                 next => updateClassConfig({ referenceScope: normalizeContributionMode(next, config.className) })
             );
 
-            const countCell = row.createDiv({
-                cls: ['ert-controlGroup__cell', 'ert-controlGroup__cell--meta', 'ert-controlGroup__cell--mono']
-            });
             const matchCount = counts[config.className] ?? 0;
-            countCell.setText(t('settings.inquiry.classTable.matchCount', { count: matchCount }));
-            if (!matchCount) {
-                countCell.addClass('ert-controlGroup__cell--faint');
-            }
-
-            setTooltip(nameCell, config.className);
-            Array.from(row.children).forEach((cell, index) => {
-                cell.setAttribute('data-label', headerRow.children[index]?.textContent ?? '');
+            const countCell = row.createDiv({
+                cls: 'ert-settings-inquiry-classCell ert-settings-inquiry-classCell--matches',
+                text: String(matchCount)
             });
+            setTooltip(countCell, t('settings.inquiry.classTable.matchCount', { count: matchCount }));
+            setTooltip(nameCell, config.className);
         });
 
         classTableWrap.replaceChildren(...Array.from(container.children));
@@ -725,76 +755,91 @@ export function renderInquirySection(params: SectionParams) {
     };
     syncPresetButtons();
 
-    const getInquiryBookStatus = (classCounts: Record<string, number>) => {
-        const sceneCount = classCounts.scene || 0;
-        const outlineCount = classCounts.outline || 0;
-        if (inquirySourcesReady(classCounts, inquirySources.classes ?? [])) {
-            return { label: t('settings.inquiry.bookStatus.ready'), cls: 'ert-controlGroup__status--ready', ready: true };
-        }
-        if (sceneCount <= 0 && outlineCount <= 0) {
-            return { label: t('settings.inquiry.bookStatus.missingScenesAndOutline'), cls: 'ert-controlGroup__status--warning', ready: false };
-        }
-        if (sceneCount <= 0) {
-            return { label: t('settings.inquiry.bookStatus.missingScenes'), cls: 'ert-controlGroup__status--warning', ready: false };
-        }
-        if (!inquirySources.classes?.some(rule => rule.className === 'scene' && rule.enabled && rule.bookScope !== 'excluded')) {
-            return { label: t('ui.inquirySection.sceneRule'), cls: 'ert-controlGroup__status--warning', ready: false };
-        }
-        return { label: t('settings.inquiry.bookStatus.missingOutline'), cls: 'ert-controlGroup__status--warning', ready: false };
-    };
+    const getInquiryBookStatus = (classCounts: Record<string, number>) =>
+        inquiryBookStatus(classCounts, inquirySources.classes ?? []);
 
     const renderBooksForInquiry = (
         resolution: InquiryBookResolution,
         containerClassCounts: Record<string, Record<string, number>>
     ) => {
         const container = booksForInquiryList.ownerDocument.win.createDiv();
-        container.className = booksForInquiryList.className;
-        const headerRow = container.createDiv({ cls: ['ert-controlGroup__row', 'ert-controlGroup__row--header'] });
-        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.booksTable.sequence') });
-        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.booksTable.book') });
-        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.booksTable.detectedMaterial') });
-        headerRow.createDiv({ cls: 'ert-controlGroup__cell', text: t('settings.inquiry.booksTable.status') });
+        const activeFolder = getActiveBook(plugin.settings)?.sourceFolder?.trim();
+        const activeBookPath = activeFolder ? normalizePath(activeFolder) : '';
+        booksForInquiryCount.setText(resolution.candidates.length > 0 ? String(resolution.candidates.length) : '');
 
         if (!resolution.candidates.length) {
-            const emptyRow = container.createDiv({ cls: ['ert-controlGroup__row', 'ert-controlGroup__row--card'] });
-            emptyRow.createDiv({
-                cls: ['ert-controlGroup__cell', 'ert-controlGroup__cell--faint', 'ert-controlGroup__cell--span'],
+            container.createDiv({
+                cls: 'ert-settings-inquiry-bookEmpty',
                 text: t('settings.inquiry.booksTable.empty')
             });
         } else {
+            const showActiveTag = resolution.candidates.length > 1;
             resolution.candidates.forEach(book => {
-                const row = container.createDiv({ cls: ['ert-controlGroup__row', 'ert-controlGroup__row--card'] });
-                const sequenceCell = row.createDiv({ cls: 'ert-controlGroup__cell' });
-                sequenceCell.createSpan({
-                    cls: 'ert-controlGroup__sequenceBadge',
+                const normalizedBookPath = normalizePath(book.rootPath);
+                const managerMatch = (plugin.settings.books || []).find(entry => {
+                    const folder = (entry.sourceFolder || '').trim();
+                    return Boolean(folder) && normalizePath(folder) === normalizedBookPath;
+                });
+                const isActive = normalizedBookPath === activeBookPath;
+
+                const row = container.createDiv({ cls: 'ert-settings-inquiry-bookRow' });
+
+                row.createSpan({
+                    cls: isActive ? 'ert-settings-inquiry-bookSeq is-active' : 'ert-settings-inquiry-bookSeq',
                     text: t('ui.inquirySection.bookSequenceBadge', { number: book.bookNumber ?? '?' })
                 });
 
-                const managerMatch = (plugin.settings.books || []).find(entry =>
-                    normalizePath((entry.sourceFolder || '').trim()) === normalizePath(book.rootPath)
-                );
-                const bookCell = row.createDiv({ cls: ['ert-controlGroup__cell', 'ert-controlGroup__cell--stack'] });
-                bookCell.createEl('strong', {
-                    cls: 'ert-controlGroup__containerTitle',
-                    text: managerMatch?.title?.trim() || (toDisplayRoot(book.rootPath).split('/').filter(Boolean).pop() || toDisplayRoot(book.rootPath))
+                const bookPath = toDisplayRoot(book.rootPath);
+                const bookTitle = managerMatch?.title?.trim() || bookPath.split('/').filter(Boolean).pop() || bookPath;
+                const bookMeta = row.createDiv({ cls: 'ert-settings-inquiry-bookMeta' });
+                const nameRow = bookMeta.createDiv({ cls: 'ert-settings-inquiry-bookNameRow' });
+                nameRow.createEl('strong', {
+                    cls: 'ert-settings-inquiry-bookName',
+                    text: bookTitle
                 });
-                bookCell.createDiv({
-                    cls: ['ert-controlGroup__cell--meta', 'ert-controlGroup__cell--mono'],
-                    text: toDisplayRoot(book.rootPath)
+                if (isActive && showActiveTag) {
+                    nameRow.createSpan({
+                        cls: 'ert-settings-inquiry-tabCount',
+                        text: t('ui.inquirySection.activeBook')
+                    });
+                }
+                bookMeta.createDiv({
+                    cls: 'ert-settings-inquiry-bookPath',
+                    text: bookPath
                 });
 
                 const counts = containerClassCounts[book.rootPath] || {};
                 const sceneCount = counts.scene || 0;
                 const outlineCount = counts.outline || 0;
-                const countsCell = row.createDiv({ cls: ['ert-controlGroup__cell', 'ert-controlGroup__cell--meta'] });
-                countsCell.setText(t('settings.inquiry.booksTable.materialCounts', { sceneCount, outlineCount }));
+                row.createSpan({
+                    cls: 'ert-settings-inquiry-bookCounts',
+                    text: t('settings.inquiry.booksTable.materialCounts', { sceneCount, outlineCount })
+                });
 
                 const status = getInquiryBookStatus(counts);
-                const statusCell = row.createDiv({ cls: 'ert-controlGroup__cell' });
-                const statusText = statusCell.createSpan({ cls: `ert-controlGroup__status ${status.cls}` });
-                const statusIcon = statusText.createSpan({ cls: 'ert-settings-inquiry-statusIcon', attr: { 'aria-hidden': 'true' } });
-                setIcon(statusIcon, status.ready ? 'check-circle-2' : 'alert-triangle');
-                statusText.createSpan({ text: status.label });
+                const statusCell = row.createDiv({ cls: 'ert-settings-inquiry-bookStatusCell' });
+                if (status.ready) {
+                    const statusEl = statusCell.createSpan({ cls: 'ert-settings-inquiry-bookStatus is-ready' });
+                    const statusIcon = statusEl.createSpan({ cls: 'ert-settings-inquiry-statusIcon', attr: { 'aria-hidden': 'true' } });
+                    setIcon(statusIcon, 'check-circle-2');
+                    statusEl.createSpan({ text: status.label });
+                } else {
+                    const statusBtn = statusCell.createEl('button', {
+                        cls: 'ert-settings-inquiry-bookStatus is-warn',
+                        attr: { type: 'button' }
+                    });
+                    const statusIcon = statusBtn.createSpan({ cls: 'ert-settings-inquiry-statusIcon', attr: { 'aria-hidden': 'true' } });
+                    setIcon(statusIcon, 'alert-triangle');
+                    statusBtn.createSpan({ text: status.label });
+                    const actionTip = status.action === 'class-rules'
+                        ? t('ui.inquirySection.fixClassRules')
+                        : t('settings.inquiry.booksForInquiry.ariaLabel');
+                    setTooltip(statusBtn, actionTip);
+                    setAccessibleLabel(statusBtn, `${bookTitle}: ${status.label} — ${actionTip}`);
+                    statusBtn.onclick = status.action === 'class-rules'
+                        ? () => reveal('class-scope')
+                        : () => plugin.settingsTab?.revealSettingsSection('core', 'general', { force: true });
+                }
             });
         }
 
@@ -891,7 +936,7 @@ export function renderInquirySection(params: SectionParams) {
         const path = active?.sourceFolder?.trim();
         const inventory = path && fullScan.containerClassCounts[normalizePath(path)];
         const status = inventory ? getInquiryBookStatus(inventory) : undefined;
-        const ready = inquirySourcesReady(inventory || {}, merged);
+        const ready = status?.ready ?? false;
         const label = status?.label ?? t('ui.inquirySection.setup');
         const aiEnabled = plugin.settings.enableAiSceneAnalysis === true;
         drawHeader(inquiryHeaderTag(ready, label, aiEnabled));

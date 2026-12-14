@@ -142,7 +142,6 @@ export const de: DeepPartial<TranslationKeys> = {
             },
             costEstimate: {
                 title: 'Kostenschätzung',
-                desc: 'Geschätzte Kosten für den aktuellen Manuskriptbereich.',
                 corpusCalculating: 'Inquiry-Korpus: Wird berechnet...',
                 corpusScanning: 'Korpus wird gescannt...',
             },
@@ -170,7 +169,6 @@ export const de: DeepPartial<TranslationKeys> = {
                 name: 'Was an die KI gesendet wird',
             },
             preview: {
-                kicker: 'VORSCHAU',
                 resolving: 'Wird aufgelöst...',
                 providerPlaceholder: 'Anbieter: —',
             },
@@ -295,7 +293,7 @@ export const de: DeepPartial<TranslationKeys> = {
                 countryName: 'Entwicklungsland',
                 countryDesc: 'Zeige Modelle nach dem Land ihres Entwicklers sowie dem Land, auf dem sie basieren.',
                 countryAll: 'Alle Länder',
-                countrySome: '{{shown}} von {{total}} angezeigt',
+                countrySome: '{{shown}} von {{total}} Ländern',
                 countrySelectAll: 'Alle auswählen',
                 countrySelectNone: 'Keine auswählen',
                 countryModels: '{{count}} Modelle',

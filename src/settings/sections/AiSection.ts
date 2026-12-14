@@ -87,12 +87,10 @@ import {
     buildPanelViewModel,
     formatExpectedPassesLabel,
     formatProviderInputSummary,
-    formatTokenRowText,
-    formatTotalRowText,
     type FeatureForecastInput,
     type PanelViewModel
 } from './aiPanelEstimate';
-import {formatTokenHeadline } from '../../ai/estimates';
+import { formatTokenHeadline, formatTokenShorthand } from '../../ai/estimates';
 import { resolveAccessTier } from '../../ai/runtime/runtimeSelection';
 import { docsUrl } from '../../utils/docsUrl';
 
@@ -104,7 +102,6 @@ type Provider = 'anthropic' | 'google' | 'openai' | 'ollama';
  * of the Obsidian session, rather than closing under the author's hand.
  */
 const aiPanelFolds = { cost: false };
-type CapacityItem = string | { text: string; dividerBefore?: boolean; extraCls?: string };
 export type AiSectionLifecycle = {
     dispose: () => void;
     /** Redraw what names the active book: the title bar and the payload zone. */
@@ -258,9 +255,9 @@ export function renderAiSection(params: {
     const costEstimateSection = aiSettingsGroup.createEl('details', { cls: 'ert-ai-disclosure ert-ai-cost-fold' });
     costEstimateSection.open = aiPanelFolds.cost;
     const costEstimateSummaryEl = costEstimateSection.createEl('summary', { cls: 'ert-ai-disclosure__summary' });
-    const costEstimateChevron = costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__chevron', attr: { 'aria-hidden': 'true' } });
     costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__title', text: t('settings.ai.costEstimate.title') });
     const costEstimateSummaryMeta = costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__meta' });
+    const costEstimateChevron = costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__chevron', attr: { 'aria-hidden': 'true' } });
     const syncCostFold = (): void => {
         setIcon(costEstimateChevron, costEstimateSection.open ? 'chevron-down' : 'chevron-right');
         costEstimateSummaryMeta.toggleClass('ert-settings-hidden', costEstimateSection.open);
@@ -271,10 +268,6 @@ export function renderAiSection(params: {
     });
     syncCostFold();
     const costEstimateBody = costEstimateSection.createDiv({ cls: `${ERT_CLASSES.STACK} ert-ai-disclosure__body` });
-    costEstimateBody.createDiv({
-        cls: 'setting-item-description',
-        text: t('settings.ai.costEstimate.desc')
-    });
     const costEstimateCorpusSummary = costEstimateBody.createDiv({ cls: `${ERT_CLASSES.STACK_TIGHT}` });
     const costEstimateCorpusSize = costEstimateCorpusSummary.createDiv({
         cls: 'ert-section-desc',
@@ -466,61 +459,48 @@ export function renderAiSection(params: {
             executeCommandById(app, 'radial-timeline:open-inquiry-view');
         });
     const capacityGrid = largeHandlingSection.createDiv({ cls: 'ert-ai-capacity-grid' });
-    const createCapacityCell = (label: string): { cellEl: HTMLElement; valueEl: HTMLElement; labelEl: HTMLElement } => {
+    // A local model needs no ledger: one line in the cards' place says why.
+    const localPayloadNote = largeHandlingSection.createDiv({
+        cls: 'ert-ai-capacity-note ert-settings-hidden',
+        text: t('ui.inquiryViewModals.costLocal')
+    });
+    capacityGrid.after(localPayloadNote);
+    const createCapacityCell = (label: string): { cellEl: HTMLElement; valueEl: HTMLElement; labelEl: HTMLElement; chipEl: HTMLElement } => {
         const cell = capacityGrid.createDiv({ cls: 'ert-ai-capacity-cell' });
-        const labelEl = cell.createDiv({ cls: 'ert-ai-capacity-label', text: label });
+        const head = cell.createDiv({ cls: 'ert-ai-capacity-head' });
+        const labelEl = head.createDiv({ cls: 'ert-ai-capacity-label', text: label });
+        const chipEl = head.createSpan({ cls: 'ert-ai-chip ert-settings-hidden' });
         const valueEl = cell.createDiv({ cls: 'ert-ai-capacity-value' });
-        return { cellEl: cell, valueEl, labelEl };
+        return { cellEl: cell, valueEl, labelEl, chipEl };
     };
-    const renderCapacitySections = (
-        container: HTMLElement,
-        sections: Array<{ title: string; items: CapacityItem[] }>
-    ): void => {
+    /** A card with no figures to show says why, in one quiet line per reason. */
+    const renderCapacityNotes = (container: HTMLElement, notes: string[]): void => {
         container.empty();
-        sections.forEach(section => {
-            const sectionEl = container.createDiv({ cls: 'ert-ai-capacity-block' });
-            sectionEl.createDiv({ cls: 'ert-ai-capacity-block-title', text: section.title });
-            const listEl = sectionEl.createEl('ul', { cls: 'ert-ai-capacity-list' });
-            section.items.forEach(item => {
-                const normalized = typeof item === 'string' ? { text: item } : item;
-                if (normalized.dividerBefore) {
-                    listEl.createEl('li', { cls: 'ert-ai-capacity-divider' });
-                }
-                const itemCls = ['ert-ai-capacity-item', normalized.extraCls].filter(Boolean).join(' ');
-                listEl.createEl('li', { cls: itemCls, text: normalized.text });
-            });
-        });
+        notes.forEach(text => container.createDiv({ cls: 'ert-ai-capacity-note', text }));
     };
     /**
-     * Render the panel's sections list from a typed view-model. The
-     * view-model owns all label/visibility decisions (overhead row
-     * presence, "Outline — none" wording, total-vs-headline alignment) so
-     * this function is a thin DOM serializer.
+     * Render a card's lines from the typed view-model: each part that costs
+     * tokens as its label and its count, as a ledger. The headline above is
+     * the total, so the total row is not repeated. Until the figures exist,
+     * the view-model's own wording says why, as a quiet note.
      */
     const renderPanelViewModelSections = (
         container: HTMLElement,
         viewModel: PanelViewModel
     ): void => {
+        const tokenRows = viewModel.sections.flatMap(section => section.items.flatMap(item => item.kind === 'token_row' ? [item.row] : []));
+        if (!tokenRows.length) {
+            renderCapacityNotes(container, viewModel.sections.flatMap(section =>
+                section.items.flatMap(item => item.kind === 'plain_text' ? [item.text] : [])));
+            return;
+        }
         container.empty();
-        viewModel.sections.forEach(section => {
-            const sectionEl = container.createDiv({ cls: 'ert-ai-capacity-block' });
-            sectionEl.createDiv({ cls: 'ert-ai-capacity-block-title', text: section.title });
-            const listEl = sectionEl.createEl('ul', { cls: 'ert-ai-capacity-list' });
-            section.items.forEach(item => {
-                if (item.kind === 'total_row') {
-                    listEl.createEl('li', { cls: 'ert-ai-capacity-divider' });
-                    listEl.createEl('li', {
-                        cls: 'ert-ai-capacity-item',
-                        text: formatTotalRowText(item.estimate)
-                    });
-                    return;
-                }
-                if (item.kind === 'plain_text') {
-                    listEl.createEl('li', { cls: 'ert-ai-capacity-item', text: item.text });
-                    return;
-                }
-                // token_row
-                listEl.createEl('li', { cls: 'ert-ai-capacity-item', text: formatTokenRowText(item.row) });
+        tokenRows.forEach(row => {
+            const line = container.createDiv({ cls: 'ert-ai-capacity-line' });
+            line.createSpan({ cls: 'ert-ai-capacity-line__label', text: row.label });
+            line.createSpan({
+                cls: 'ert-ai-capacity-line__value',
+                text: row.estimate.source === 'unavailable' ? '' : formatTokenShorthand(row.estimate)
             });
         });
     };
@@ -532,35 +512,29 @@ export function renderAiSection(params: {
      */
     const renderPanelViewModelHeader = (params: {
         tokenEl: HTMLElement;
-        expectedEl: HTMLElement;
-        providerInputEl: HTMLElement;
+        chipEl: HTMLElement;
         viewModel: PanelViewModel;
     }): void => {
-        const { tokenEl, expectedEl, providerInputEl, viewModel } = params;
+        const { tokenEl, chipEl, viewModel } = params;
         const headlineFmt = formatTokenHeadline(viewModel.header.headline);
         tokenEl.empty();
         tokenEl.createSpan({ cls: 'ert-ai-token-value', text: headlineFmt.numericText });
         if (headlineFmt.unitText) {
             tokenEl.createSpan({ cls: 'ert-ai-token-unit', text: headlineFmt.unitText });
         }
-        expectedEl.setText(formatExpectedPassesLabel(viewModel.header.expectedPasses));
-        providerInputEl.setText(formatProviderInputSummary(viewModel.header.providerInputSummary));
-        if (viewModel.header.headlineDisclosure) {
-            setTooltip(tokenEl, viewModel.header.headlineDisclosure);
-            setTooltip(providerInputEl, viewModel.header.headlineDisclosure);
-        }
+        const passes = viewModel.header.expectedPasses;
+        // The chip says how many passes; "no room" and "unknown" say so in full.
+        chipEl.setText(passes.kind === 'known' ? tCount('pass', passes.passes) : formatExpectedPassesLabel(passes));
+        chipEl.toggleClass('ert-settings-hidden', false);
+        chipEl.toggleClass('is-warning', passes.kind !== 'known');
+        // How the figure was counted stays one hover away, on the figure.
+        setTooltip(tokenEl, [
+            formatProviderInputSummary(viewModel.header.providerInputSummary),
+            viewModel.header.headlineDisclosure
+        ].filter(Boolean).join('\n'));
     };
     const capacityInquiry = createCapacityCell(t('settings.ai.config.inquiryTitle'));
-    capacityInquiry.labelEl.addClass('ert-ai-capacity-label--forecast');
     const capacityInquiryToken = capacityInquiry.valueEl.createDiv({
-        cls: 'ert-ai-capacity-meta',
-        text: t('ui.aiSection.calculating')
-    });
-    const capacityInquiryExpected = capacityInquiry.valueEl.createDiv({
-        cls: 'ert-ai-capacity-meta',
-        text: t('ui.aiSection.calculating')
-    });
-    const capacityInquiryProvider = capacityInquiry.valueEl.createDiv({
         cls: 'ert-ai-capacity-meta',
         text: t('ui.aiSection.calculating')
     });
@@ -571,16 +545,7 @@ export function renderAiSection(params: {
     }));
 
     const capacityGossamer = createCapacityCell(t('ui.aiSection.gossamerLabel'));
-    capacityGossamer.labelEl.addClass('ert-ai-capacity-label--forecast');
     const capacityGossamerToken = capacityGossamer.valueEl.createDiv({
-        cls: 'ert-ai-capacity-meta',
-        text: t('ui.aiSection.calculating')
-    });
-    const capacityGossamerExpected = capacityGossamer.valueEl.createDiv({
-        cls: 'ert-ai-capacity-meta',
-        text: t('ui.aiSection.calculating')
-    });
-    const capacityGossamerProvider = capacityGossamer.valueEl.createDiv({
         cls: 'ert-ai-capacity-meta',
         text: t('ui.aiSection.calculating')
     });
@@ -634,6 +599,7 @@ export function renderAiSection(params: {
     });
     contextTemplateSetting.addButton(button => button
         .setButtonText(t('settings.ai.panel.editTemplates'))
+        .setClass('ert-ai-zone__action')
         .onClick(() => {
             new AiContextModal(app, plugin, () => fillRoleTemplates()).open();
         }));
@@ -845,6 +811,9 @@ export function renderAiSection(params: {
             if (!base) continue;
             option.text = `${base}${describeProviderKeyState(option.value, providerKeyStates[option.value])}`;
         }
+        const selectedState = providerKeyStates[selectEl.value];
+        selectEl.toggleClass('is-ready', selectedState === 'ready');
+        selectEl.toggleClass('is-warning', isCloudKeyBlockedState(selectedState));
         // The title bar's tag follows the active provider's state.
         drawHeader();
     };
@@ -986,16 +955,16 @@ export function renderAiSection(params: {
         cls: [ERT_CLASSES.PREVIEW_FRAME, ERT_CLASSES.STACK, 'ert-previewFrame--flush', 'ert-ai-resolved-preview'],
         attr: { 'data-ert-role': 'ai-setting:resolved-model-preview' }
     });
-    const resolvedPreviewKicker = resolvedPreviewFrame.createDiv({
-        cls: 'ert-ai-resolved-preview-kicker',
-        text: t('settings.ai.preview.kicker')
-    });
-    const resolvedPreviewModel = resolvedPreviewFrame.createDiv({
+    // Top line of the readout: what will run on the left, its chips on the right.
+    const resolvedPreviewTop = resolvedPreviewFrame.createDiv({ cls: 'ert-ai-engine-top' });
+    const resolvedPreviewHead = resolvedPreviewTop.createDiv({ cls: 'ert-ai-engine-top__name' });
+    const resolvedPreviewPills = resolvedPreviewTop.createDiv({ cls: 'ert-ai-resolved-preview-pills' });
+    const resolvedPreviewModel = resolvedPreviewHead.createDiv({
         cls: 'ert-ai-resolved-preview-model',
         text: t('settings.ai.preview.resolving')
     });
-    const resolvedPreviewProvider = resolvedPreviewFrame.createDiv({
-        cls: 'ert-ai-resolved-preview-provider',
+    const resolvedPreviewProvider = resolvedPreviewHead.createDiv({
+        cls: 'ert-ai-resolved-preview-provider is-sentence',
         text: t('settings.ai.preview.providerPlaceholder')
     });
     /**
@@ -1044,7 +1013,6 @@ export function renderAiSection(params: {
     const resolvedPreviewStatusText = resolvedPreviewStatus.createSpan({
         cls: 'ert-ai-resolved-preview-status-text'
     });
-    const resolvedPreviewPills = resolvedPreviewFrame.createDiv({ cls: 'ert-ai-resolved-preview-pills' });
     const resolvedPreviewCacheMeter = resolvedPreviewFrame.createEl('progress', {
         cls: 'ert-ai-resolved-preview-cache-meter ert-settings-hidden'
     });
@@ -1503,9 +1471,9 @@ export function renderAiSection(params: {
         lastResolvedPreviewState = null;
         lastPreviewCertificateContext = null;
         lastLocalPreviewCertificate = null;
-        resolvedPreviewKicker.setText(t('settings.ai.preview.kicker'));
         resolvedPreviewModel.setText(title);
         resolvedPreviewProvider.setText(detail);
+        resolvedPreviewProvider.addClass('is-sentence');
         renderResolvedPreviewPills([]);
         resetResolvedPreviewCertificateUi();
     };
@@ -1524,9 +1492,9 @@ export function renderAiSection(params: {
         const liveEntry = localLlmLoadedModels.find(model => model.id === selectedModelId) ?? null;
         const capability = getLocalCapabilityAssessment(selectedModelId, liveEntry);
 
-        resolvedPreviewKicker.setText(t('settings.ai.preview.kicker'));
         resolvedPreviewModel.setText(abbreviateLocalModelId(selectedModelId) || t('ui.aiSection.localModelFallback')); // SAFE: preview caption only — a model id that abbreviates to nothing still needs a readable label
         resolvedPreviewProvider.setText(`${LOCAL_LLM_BACKEND_LABELS[localLlm.backend]} · ${getOllamaBaseUrl()}`);
+        resolvedPreviewProvider.removeClass('is-sentence');
 
         const localStatus = getLocalStatus();
         const statusValue = localStatus.label;
@@ -1583,7 +1551,6 @@ export function renderAiSection(params: {
             provider: state.provider,
             modelId: state.modelId
         };
-        resolvedPreviewKicker.setText(t('settings.ai.preview.kicker'));
         const previewModelLabel = state.provider === 'ollama'
             ? state.modelLabel.replace(/^Local LLM:\s*/i, '').trim() || state.modelLabel
             : state.modelLabel;
@@ -1598,6 +1565,8 @@ export function renderAiSection(params: {
                 ? t('ui.aiSection.providerIdPending', { provider: providerLabel[state.provider], alias: state.modelAlias })
                 : `${providerLabel[state.provider]} · ${(state.modelId || state.modelLabel)}${previewSuffix}`);
         resolvedPreviewProvider.setText(providerDetail);
+        // Monospace only when the line ends in a real model ID.
+        resolvedPreviewProvider.toggleClass('is-sentence', !state.modelId || state.idPending === true);
         applyResolvedPreviewCertificate();
     };
 
@@ -1609,6 +1578,18 @@ export function renderAiSection(params: {
             cls: ['ert-ai-models-cell', extraCls].filter(Boolean).join(' '),
             text
         });
+    };
+    /** "$0.99 (1h cache window)": the price on its own line, its note quieter below. */
+    const leadingPrice = (text: string): string | null => /^\$[\d.,]+/.exec(text.trim())?.[0] ?? null;
+    const createCostPriceCell = (rowEl: HTMLElement, text: string): HTMLDivElement => {
+        // Keep a footnote mark (Google's "**") with the price it belongs to.
+        const price = /^\$[\d.,]+\**/.exec(text.trim())?.[0] ?? null;
+        const note = price ? text.trim().slice(price.length).trim() : '';
+        if (!price || !note) return createCostTableCell(rowEl, text);
+        const cell = createCostTableCell(rowEl, '', 'ert-ai-models-cell--price');
+        cell.createSpan({ text: price });
+        cell.createSpan({ cls: 'ert-ai-models-cell__note', text: note });
+        return cell;
     };
 
     // formatCorpusStructureSummary + formatCorpusTokenSummary live in ./aiSettingsPreview.
@@ -1651,6 +1632,7 @@ export function renderAiSection(params: {
         corpusNotice.toggleClass('ert-settings-hidden', Boolean(corpus));
         corpusNoticeText.setText(t('settings.ai.panel.corpusNotLoaded', { book: bookTitle }));
         capacityGrid.toggleClass('ert-settings-hidden', !corpus || payloadVisibility.isOllama);
+        localPayloadNote.toggleClass('ert-settings-hidden', !corpus || !payloadVisibility.isOllama);
         costEstimateSection.toggleClass('ert-settings-hidden', !corpus);
         payloadMeta.setText(corpus
             // The counts are for what Inquiry measured, which may be the
@@ -1760,8 +1742,8 @@ export function renderAiSection(params: {
                     text: row.promoLabel
                 });
             }
-            createCostTableCell(rowEl, row.freshText);
-            const cachedCell = createCostTableCell(rowEl, row.cachedText);
+            createCostPriceCell(rowEl, row.freshText);
+            const cachedCell = createCostPriceCell(rowEl, row.cachedText);
             if (activeCacheRowKey === costComparisonRowKey(row.model.provider, row.model.modelId)) {
                 cachedCell.addClass('ert-ai-models-cell--cache-active');
             }
@@ -1769,7 +1751,6 @@ export function renderAiSection(params: {
         });
         const activeRow = sorted.find(row => activeCostComparisonRowKey === costComparisonRowKey(row.model.provider, row.model.modelId));
         // The summary names the price alone; the table's cells carry the notes.
-        const leadingPrice = (text: string): string | null => /^\$[\d.,]+/.exec(text.trim())?.[0] ?? null;
         const freshPrice = activeRow ? leadingPrice(activeRow.freshText) : null;
         const cachedPrice = activeRow ? leadingPrice(activeRow.cachedText) : null;
         costEstimateSummaryMeta.setText(!activeRow || !freshPrice
@@ -1956,6 +1937,9 @@ export function renderAiSection(params: {
         const setNoRoomIfCurrent = (value: boolean): void => {
             if (refreshId === routingRefreshId) setLocalInquiryNoRoom(value);
         };
+        // A newer refresh has started (the key check settled, the provider
+        // changed): this one's results are stale and must not draw over it.
+        const superseded = (): boolean => refreshId !== routingRefreshId;
         const aiSettings = ensureCanonicalAiSettings();
         const provider = aiSettings.provider === 'none' ? 'openai' : aiSettings.provider;
         const providerAllowedAliases = getProviderAllowedAliases(provider);
@@ -1975,6 +1959,8 @@ export function renderAiSection(params: {
         isSyncingRoutingUi = true;
         try {
             setDropdownValueSafe(providerDropdown, provider, 'openai');
+            // The menu's colour follows the provider it now shows.
+            refreshDropdownKeyIndicators();
             refreshProviderDisclosure(provider);
 
             if (modelOverrideDropdown) {
@@ -2103,13 +2089,15 @@ export function renderAiSection(params: {
         }
 
         capacityInquiryToken.setText(t('ui.aiSection.calculating'));
-        capacityInquiryExpected.setText(t('ui.aiSection.calculating'));
+        capacityInquiryToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
+        capacityInquiry.chipEl.addClass('ert-settings-hidden');
         renderPanelViewModelSections(capacityInquirySections, buildPanelViewModel({
             feature: 'inquiry',
             forecast: { kind: 'pending', reason: t('ui.aiSection.calculatingReason') }
         }));
         capacityGossamerToken.setText(t('ui.aiSection.calculating'));
-        capacityGossamerExpected.setText(t('ui.aiSection.calculating'));
+        capacityGossamerToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
+        capacityGossamer.chipEl.addClass('ert-settings-hidden');
         renderPanelViewModelSections(capacityGossamerSections, buildPanelViewModel({
             feature: 'gossamer',
             forecast: { kind: 'pending', reason: t('ui.aiSection.calculatingReason') }
@@ -2144,11 +2132,13 @@ export function renderAiSection(params: {
                 policyOverride: policy,
                 overrides: aiSettings.overrides
             });
+            if (superseded()) return;
             if (!prepared.ok) {
                 throw new Error(prepared.result.error || prepared.result.reason || t('ui.aiSection.capacityUnresolved'));
             }
             const estimate = prepared.estimate;
             const registryModels = await getAIClient(plugin).getRegistryModels();
+            if (superseded()) return;
             const latestResolution = resolveDisplayModelForLatestAlias(registryModels, estimate.model);
             const displayModel = latestResolution.displayModel;
             const safeBudgetTokens = Math.max(0, Math.floor(estimate.effectiveInputCeiling));
@@ -2174,6 +2164,7 @@ export function renderAiSection(params: {
                     modelId: estimate.model.id,
                     questionText: INQUIRY_CANONICAL_ESTIMATE_QUESTION
                 });
+                if (superseded()) return;
                 setNoRoomIfCurrent(isOllama && executionEstimate?.noRoomForBookText === true);
                 if (executionEstimate?.noRoomForBookText) {
                     previewState.passBehaviorLabel = { text: 'Context · No room for book text beside the instructions' };
@@ -2197,6 +2188,7 @@ export function renderAiSection(params: {
                 provider,
                 modelId: estimate.model.id
             });
+            if (superseded()) return;
             const inquiryForecastInput: FeatureForecastInput = forecasts.inquiry.available
                 ? {
                       kind: 'available',
@@ -2221,8 +2213,7 @@ export function renderAiSection(params: {
             });
             renderPanelViewModelHeader({
                 tokenEl: capacityInquiryToken,
-                expectedEl: capacityInquiryExpected,
-                providerInputEl: capacityInquiryProvider,
+                chipEl: capacityInquiry.chipEl,
                 viewModel: inquiryViewModel
             });
             renderPanelViewModelSections(capacityInquirySections, inquiryViewModel);
@@ -2246,13 +2237,13 @@ export function renderAiSection(params: {
             });
             renderPanelViewModelHeader({
                 tokenEl: capacityGossamerToken,
-                expectedEl: capacityGossamerExpected,
-                providerInputEl: capacityGossamerProvider,
+                chipEl: capacityGossamer.chipEl,
                 viewModel: gossamerViewModel
             });
             renderPanelViewModelSections(capacityGossamerSections, gossamerViewModel);
         } catch (error) {
             setNoRoomIfCurrent(false);
+            if (superseded()) return;
             const message = error instanceof Error ? error.message : String(error);
             if (isOllama) {
                 // The cost/capacity forecast is cloud-oriented and can't resolve a
@@ -2279,19 +2270,13 @@ export function renderAiSection(params: {
             });
             setActiveCostComparisonRow(null, null);
             capacityInquiryToken.setText(t('ui.aiSection.forecastFailedShort'));
-            capacityInquiryExpected.setText(t('ui.aiSection.forecastFailed'));
-            capacityInquiryProvider.setText(message);
-            renderCapacitySections(capacityInquirySections, [{
-                title: t('ui.aiSection.failureTitle'),
-                items: [t('ui.aiSection.inquiryForecastFailed', { message })]
-            }]);
+            capacityInquiryToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
+            capacityInquiry.chipEl.addClass('ert-settings-hidden');
+            renderCapacityNotes(capacityInquirySections, [t('ui.aiSection.inquiryForecastFailed', { message })]);
             capacityGossamerToken.setText(t('ui.aiSection.forecastFailedShort'));
-            capacityGossamerExpected.setText(t('ui.aiSection.forecastFailed'));
-            capacityGossamerProvider.setText(message);
-            renderCapacitySections(capacityGossamerSections, [{
-                title: t('ui.aiSection.failureTitle'),
-                items: [t('ui.aiSection.gossamerForecastFailed', { message })]
-            }]);
+            capacityGossamerToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
+            capacityGossamer.chipEl.addClass('ert-settings-hidden');
+            renderCapacityNotes(capacityGossamerSections, [t('ui.aiSection.gossamerForecastFailed', { message })]);
         }
 
     };

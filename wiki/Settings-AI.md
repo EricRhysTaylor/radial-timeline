@@ -17,7 +17,7 @@ While AI is off, the tab shows only this switch.
 
 The **Engine** section sets the provider and model for all books.
 
-*   **Preview**: The card at the top names the model your next run will use and its last run's cost.
+*   The card at the top names the model your next run will use, with its provider and model ID. Its tags show the last run's cost and whether the provider can reuse your book between runs.
 *   **Provider**: Choose **Anthropic**, **OpenAI**, **Google**, or **Local LLM**. The text under it says where your manuscript text goes.
 *   **Model**: Choose **Auto** for the latest stable model, or choose a model to pin it.
 *   **Access**: Set the tier your provider account has. It sets how much of your book fits in one request. Your provider manages billing and data-use terms.
@@ -28,7 +28,9 @@ The **Engine** section sets the provider and model for all books.
 This section shows, for the active book, how much Inquiry and Gossamer send to the AI. Its title line names the book and its scene count.
 
 *   **How passes work…** opens a short explanation of single-pass and multi-pass runs.
+*   Each card gives the total sent and how many passes the run takes. Below the total, each line names one part of the request, such as your scenes or the instructions, with its size.
 *   The cards fill in while Inquiry is open, because Inquiry measures the book. If Inquiry is closed, click **Open Inquiry**.
+*   With **Local LLM**, one line replaces the cards: the run is free and stays on your computer.
 *   **Cost estimate**: Click it to open the price table for your current book. Closed, its line shows your model's price for a fresh run and, when a cache is active, for a cached one. Settings remembers whether you left it open.
 
 The section is hidden while the cloud provider has no key.

@@ -128,7 +128,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             },
             "costEstimate": {
                 "title": "Estimation des coûts",
-                "desc": "Prix estimé pour la portée actuelle de votre manuscrit.",
                 "corpusCalculating": "Corpus Inquiry : Calcul en cours...",
                 "corpusScanning": "Analyse du corpus..."
             },
@@ -156,7 +155,6 @@ export const fr: DeepPartial<TranslationKeys> = {
                 "name": "Ce qui est envoyé à l'IA"
             },
             "preview": {
-                "kicker": "APERÇU",
                 "resolving": "Résolution en cours...",
                 "providerPlaceholder": "Fournisseur : —"
             },
@@ -281,7 +279,7 @@ export const fr: DeepPartial<TranslationKeys> = {
                 countryName: 'Pays du développeur',
                 countryDesc: 'Afficher les modèles par pays de leur développeur, et de tout modèle sur lequel ils sont basés.',
                 countryAll: 'Tous les pays',
-                countrySome: '{{shown}} de {{total}} affichés',
+                countrySome: '{{shown}} pays sur {{total}}',
                 countrySelectAll: 'Tout sélectionner',
                 countrySelectNone: 'Sélectionner aucun',
                 countryModels: '{{count}} modèles',

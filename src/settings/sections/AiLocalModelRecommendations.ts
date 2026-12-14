@@ -83,6 +83,8 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
     });
     const header = section.createDiv({ cls: 'ert-ai-local-llm-status-header' });
     header.createDiv({ cls: 'ert-section-title', text: t('settings.ai.localModels.title') });
+    // Folded, the header says what the list is set to: memory and countries.
+    const headerSummary = header.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
     const chevron = withAccessibleLabel(header.createEl('button', {
         cls: 'clickable-icon ert-ai-local-llm-status-chevron'
     }), t('settings.ai.localModels.expandTooltip'));
@@ -179,6 +181,16 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         });
     }
 
+    /** "All countries", or "3 of 9 countries": the filter's line, and the folded header's. */
+    function countryFilterStatus(settings: LocalLlmSettings): string {
+        const countries = [...listDeveloperCountries(), { code: UNKNOWN_COUNTRY, count: 0 }];
+        const hidden = new Set(settings.hiddenDeveloperCountries);
+        const shown = countries.filter(country => !hidden.has(country.code)).length;
+        return hidden.size === 0
+            ? t('settings.ai.localModels.countryAll')
+            : t('settings.ai.localModels.countrySome', { shown, total: countries.length });
+    }
+
     /**
      * Developer country: one tile per country, each with the same size of map and the same strength
      * of flag colour, in the list's own order (by country code). Origin is a fact, never a rating.
@@ -194,9 +206,7 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         countrySetting.settingEl.addClass(ERT_CLASSES.ROW);
         countrySetting.descEl.createDiv({
             cls: 'ert-field-note ert-ai-local-models-country-status',
-            text: hidden.size === 0
-                ? t('settings.ai.localModels.countryAll')
-                : t('settings.ai.localModels.countrySome', { shown, total: countries.length })
+            text: countryFilterStatus(settings)
         });
         const tools = countrySetting.controlEl.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-ai-local-models-country-tools` });
         const selectAll = tools.createEl('button', {
@@ -261,10 +271,12 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         section.toggleClass('is-collapsed', !open);
         setIcon(chevron, open ? 'chevron-down' : 'chevron-right');
         body.toggleClass('ert-settings-hidden', !open);
-        if (!open) return;
-
         const settings = options.getSettings();
         const tier = currentTier(settings);
+        const countryStatus = countryFilterStatus(settings);
+        headerSummary.setText(open ? '' : [t('settings.ai.localModels.memoryOption', { gb: tier }), countryStatus].join(' · '));
+        if (!open) return;
+
         body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.desc') });
 
         new Setting(body)

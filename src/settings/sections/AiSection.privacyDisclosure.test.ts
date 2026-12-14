@@ -329,10 +329,18 @@ vi.mock('../../utils/domTooltip', () => ({
     withTooltip: <T>(el: T): T => el,
 }));
 
+// A test can hold the engine estimate open to finish it later, out of turn.
+const aiClientControl = vi.hoisted(() => ({
+    prepareRunEstimate: null as null | (() => Promise<unknown>),
+}));
+
 vi.mock('../../ai/runtime/aiClient', () => ({
     getAIClient: () => ({
         getRegistryModels: vi.fn(async () => []),
         refreshModelDataForAiOn: vi.fn(async () => {}),
+        prepareRunEstimate: () => aiClientControl.prepareRunEstimate
+            ? aiClientControl.prepareRunEstimate()
+            : Promise.reject(new Error('No estimate in this test')),
     }),
 }));
 
@@ -455,7 +463,38 @@ describe('AI settings Provider privacy disclosure', () => {
 
 describe('AI settings Instrument Panel', () => {
     beforeEach(() => resetFakeDom());
-    afterEach(() => vi.unstubAllGlobals());
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        aiClientControl.prepareRunEstimate = null;
+    });
+
+    it('keeps the engine readout on No API key when an older estimate finishes late', async () => {
+        // The estimate started while the key was being checked finishes only
+        // after the check found no key. Its model must not draw over the
+        // readout that says the key is missing.
+        const held: Array<(value: unknown) => void> = [];
+        aiClientControl.prepareRunEstimate = () => new Promise(resolve => { held.push(resolve); });
+        const view = await mountAiSection('anthropic', { enabled: true });
+        await view.settle();
+
+        const model = () => view.container.querySelector('.ert-ai-resolved-preview-model')!.content;
+        expect(model()).toBe('No API key');
+        expect(held.length).toBeGreaterThan(0);
+
+        held.forEach(resolve => resolve({
+            ok: true,
+            estimate: {
+                model: { id: 'claude-opus-5-5', alias: 'claude-opus-5-5', label: 'Claude Opus 5.5', contextWindow: 200000, status: 'stable' },
+                effectiveInputCeiling: 150000,
+                maxInputTokens: 150000,
+                maxOutputTokens: 8000
+            }
+        }));
+        await view.settle();
+
+        expect(model()).toBe('No API key');
+        view.lifecycle.dispose();
+    });
 
     const tagText = (container: FakeElement): string | null => {
         const tag = (container as unknown as { querySelector(sel: string): FakeElement | null }).querySelector('.ert-modal-tag');

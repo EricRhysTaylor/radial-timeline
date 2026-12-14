@@ -128,7 +128,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             },
             "costEstimate": {
                 "title": "Ước tính chi phí",
-                "desc": "Giá ước tính cho phạm vi bản thảo hiện tại của bạn.",
                 "corpusCalculating": "Corpus Inquiry: Đang tính toán...",
                 "corpusScanning": "Đang quét corpus..."
             },
@@ -156,7 +155,6 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "name": "Gửi gì đến AI"
             },
             "preview": {
-                "kicker": "XEM TRƯỚC",
                 "resolving": "Đang xử lý...",
                 "providerPlaceholder": "Nhà cung cấp: —"
             },
@@ -281,7 +279,7 @@ export const vi: DeepPartial<TranslationKeys> = {
                 countryName: 'Quốc gia phát triển',
                 countryDesc: 'Hiển thị các mô hình theo quốc gia của nhà phát triển và của các mô hình mà chúng được xây dựng trên',
                 countryAll: 'Tất cả các quốc gia',
-                countrySome: '{{shown}} của {{total}} được hiển thị',
+                countrySome: '{{shown}} trên {{total}} quốc gia',
                 countrySelectAll: 'Chọn tất cả',
                 countrySelectNone: 'Chọn không',
                 countryModels: '{{count}} mô hình',

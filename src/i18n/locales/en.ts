@@ -167,7 +167,6 @@ export const en = {
             },
             costEstimate: {
                 title: 'Cost estimate',
-                desc: 'Estimated pricing for your current manuscript scope.',
                 corpusCalculating: 'Inquiry Corpus: Calculating...',
                 corpusScanning: 'Scanning corpus...',
             },
@@ -200,7 +199,6 @@ export const en = {
                 name: 'What gets sent to the AI',
             },
             preview: {
-                kicker: 'PREVIEW',
                 resolving: 'Resolving...',
                 providerPlaceholder: 'Provider: \u2014',
             },
@@ -264,7 +262,7 @@ export const en = {
                 countryName: 'Developer country',
                 countryDesc: 'Show models by the country of their developer, and of any model they are built on.',
                 countryAll: 'All countries',
-                countrySome: '{{shown}} of {{total}} shown',
+                countrySome: '{{shown}} of {{total}} countries',
                 countrySelectAll: 'Select all',
                 countrySelectNone: 'Select none',
                 countryModels: '{{count}} models',

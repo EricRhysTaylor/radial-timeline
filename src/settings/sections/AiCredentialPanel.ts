@@ -1,4 +1,4 @@
-import { Component, Notice, Setting as Settings, setIcon } from 'obsidian';
+import { Component, Notice, Setting as Settings } from 'obsidian';
 import type { App } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { AiSettingsV1 } from '../../ai/types';
@@ -83,10 +83,9 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
 
         const descEl = keyStatusSetting.descEl;
         descEl.empty();
-        const stateBlock = descEl.createDiv({ cls: `ert-ai-provider-key-state is-${next}` });
-        const icon = stateBlock.createSpan({ cls: 'ert-ai-provider-key-state__icon' });
-        setIcon(icon, next === 'ready' ? 'shield-check' : 'shield-alert');
-        const body = stateBlock.createSpan({ cls: 'ert-ai-provider-key-state__body' });
+        keyStatusSetting.controlEl.empty();
+        // One plain row: the state in the description, its buttons on the right.
+        const body = descEl.createDiv({ cls: `ert-ai-provider-key-state is-${next}` });
         // The headline answers the two questions an author actually has:
         // is a key stored in Obsidian secret storage, and does the
         // provider accept it. Every state names the storage and the name.
@@ -103,7 +102,16 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
                             : next === 'checking'
                                 ? t('settings.ai.credential.statusChecking', vars)
                                 : t('settings.ai.credential.statusNotConfigured', vars);
-        body.createSpan({ cls: 'ert-ai-provider-key-state__text', text: headline });
+        // "Ready ✓ — a key is stored…": the word before the dash takes the
+        // state's colour, the rest reads as the row's description.
+        const textEl = body.createSpan({ cls: 'ert-ai-provider-key-state__text' });
+        const dash = headline.indexOf(' \u2014 ');
+        if (dash > 0) {
+            textEl.createSpan({ cls: 'ert-ai-provider-key-state__word', text: headline.slice(0, dash) });
+            textEl.appendText(headline.slice(dash));
+        } else {
+            textEl.appendText(headline);
+        }
 
         let helperText = '';
         if (secretStorageAvailable && secretId) {
@@ -122,7 +130,7 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
         }
 
         if ((next === 'ready' || next === 'network_blocked') && secretStorageAvailable) {
-            const actions = body.createSpan({ cls: 'ert-ai-provider-key-actions' });
+            const actions = keyStatusSetting.controlEl;
 
             const replaceBtn = doc.win.createEl('button');
             replaceBtn.className = 'ert-ai-provider-key-action';

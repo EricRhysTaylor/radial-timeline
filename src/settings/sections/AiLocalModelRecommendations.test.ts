@@ -85,7 +85,7 @@ describe('Developer country tiles', () => {
         expect(h.tile('FR').attributes['aria-pressed']).toBe('false');
         expect(h.tile('FR').classList.contains('is-shown')).toBe(false);
         expect(h.tile('CN').attributes['aria-pressed']).toBe('true');
-        expect(h.status()).toBe('3 of 4 shown');
+        expect(h.status()).toBe('3 of 4 countries');
         expect(FakeElement.focused).toBe(h.tile('FR'));
         h.tile('FR').click();
         await h.settle();
@@ -109,7 +109,7 @@ describe('Developer country tiles', () => {
         await h.settle();
         expect(h.saves.at(-1)).toEqual(['CN', 'FR', 'US', UNKNOWN_COUNTRY].sort());
         expect(h.tiles().every(el => el.attributes['aria-pressed'] === 'false')).toBe(true);
-        expect(h.status()).toBe('0 of 4 shown');
+        expect(h.status()).toBe('0 of 4 countries');
         expect(h.tool('none').disabled).toBe(true);
         expect(FakeElement.focused).toBe(h.tool('all'));
         expect(h.container.content).toContain('No recommended models match your country filter for 64 GB of memory.');

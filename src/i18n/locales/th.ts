@@ -128,7 +128,6 @@ export const th: DeepPartial<TranslationKeys> = {
             },
             "costEstimate": {
                 "title": "การประมาณต้นทุน",
-                "desc": "ราคาที่ประมาณการสำหรับขอบเขตต้นฉบับปัจจุบันของคุณ",
                 "corpusCalculating": "Corpus Inquiry: กำลังคำนวณ...",
                 "corpusScanning": "กำลังสแกน corpus..."
             },
@@ -156,7 +155,6 @@ export const th: DeepPartial<TranslationKeys> = {
                 "name": "สิ่งที่ส่งไปยัง AI"
             },
             "preview": {
-                "kicker": "ตัวอย่าง",
                 "resolving": "กำลังแก้ไข...",
                 "providerPlaceholder": "ผู้ให้บริการ: —"
             },
@@ -281,7 +279,7 @@ export const th: DeepPartial<TranslationKeys> = {
                 countryName: 'ประเทศผู้พัฒนา',
                 countryDesc: 'แสดงโมเดลโดยแบ่งตามประเทศของผู้พัฒนา รวมถึงประเทศของโมเดลที่ใช้ในการพัฒนา',
                 countryAll: 'ประเทศทั้งหมด',
-                countrySome: '{{shown}} ของ {{total}} ถูกแสดง',
+                countrySome: '{{shown}} จาก {{total}} ประเทศ',
                 countrySelectAll: 'เลือกทั้งหมด',
                 countrySelectNone: 'เลือกไม่มี',
                 countryModels: '{{count}} โมเดล',

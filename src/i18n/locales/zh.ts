@@ -144,7 +144,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             },
             costEstimate: {
                 title: '费用估算',
-                desc: '基于当前手稿范围的预计费用。',
                 corpusCalculating: 'Inquiry 语料库：正在计算...',
                 corpusScanning: '正在扫描语料库...',
             },
@@ -172,7 +171,6 @@ export const zh: DeepPartial<TranslationKeys> = {
                 name: '发送给 AI 的内容',
             },
             preview: {
-                kicker: '预览',
                 resolving: '正在解析...',
                 providerPlaceholder: '提供商：—',
             },
@@ -297,7 +295,7 @@ export const zh: DeepPartial<TranslationKeys> = {
                 countryName: '开发者国家',
                 countryDesc: '按开发者所在国家显示模型，以及基于其构建的模型',
                 countryAll: '所有国家',
-                countrySome: '{{shown}} of {{total}} 显示',
+                countrySome: '{{total}} 个国家中的 {{shown}} 个',
                 countrySelectAll: '全选',
                 countrySelectNone: '选择 none',
                 countryModels: '{{count}} 个模型',

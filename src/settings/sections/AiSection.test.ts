@@ -61,7 +61,7 @@ describe('AI settings models table', () => {
 
     it('renders active model preview with author-facing pill signals only', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
-        expect(source.includes("t('settings.ai.preview.kicker')")).toBe(true);
+        expect(source.includes("t('settings.ai.preview.kicker')")).toBe(false); // no PREVIEW label over the readout
         expect(source.includes('resolvePreviewSignals')).toBe(true);
         expect(source.includes('resolveDisplayModelForLatestAlias')).toBe(true);
         expect(source.includes('displayModel: selected')).toBe(true);

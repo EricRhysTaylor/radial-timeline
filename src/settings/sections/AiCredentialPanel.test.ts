@@ -9,7 +9,7 @@ import type { ProviderKeyValidationResult } from '../../ai/credentials/keyValida
 import { renderAiCredentialPanel } from './AiCredentialPanel';
 
 interface TextStub { inputEl: ElementStub; setValue(value: string): TextStub; getValue(): string; setPlaceholder(value: string): TextStub; }
-interface RowStub { name: string; descEl: ElementStub; settingEl: ElementStub; text?: TextStub; }
+interface RowStub { name: string; descEl: ElementStub; controlEl: ElementStub; settingEl: ElementStub; text?: TextStub; }
 const ui = vi.hoisted(() => ({ rows: [] as RowStub[], notices: [] as string[] }));
 class ElementStub extends EventTarget {
     children: ElementStub[] = [];
@@ -43,7 +43,7 @@ vi.mock('../../../tests/mocks/obsidian.ts', async importOriginal => ({
     ...await importOriginal<typeof import('obsidian')>(), setIcon: vi.fn(),
     Notice: class { constructor(message: string) { ui.notices.push(message); } },
     Setting: class {
-        name = ''; descEl = new ElementStub(); settingEl = new ElementStub(); text?: TextStub;
+        name = ''; descEl = new ElementStub(); controlEl = new ElementStub(); settingEl = new ElementStub(); text?: TextStub;
         constructor() { ui.rows.push(this); }
         setName(name: string) { this.name = name; return this; }
         setDesc(text: string) { this.descEl.textContent = text; return this; }
@@ -106,7 +106,7 @@ describe('AI credential panel', () => {
         await vi.waitFor(() => expect(p.changed).toHaveBeenLastCalledWith('ready'));
         const writeText = vi.fn(async () => {});
         vi.stubGlobal('navigator', { clipboard: { writeText } });
-        p.status.descEl.find('Copy key name')!.dispatchEvent(new Event('click'));
+        p.status.controlEl.find('Copy key name')!.dispatchEvent(new Event('click'));
         expect(writeText).toHaveBeenCalledWith('openai-main');
         expect(p.name.settingEl.attributes.has('hidden')).toBe(false);
         p.scope.unload(); vi.unstubAllGlobals();
@@ -160,7 +160,7 @@ describe('AI credential panel', () => {
     });
     it('removes status action listeners and ignores validation after disposal', async () => {
         const p = render(); await p.panel.refresh();
-        const replace = p.status.descEl.find('Replace key...'); expect(replace).toBeDefined();
+        const replace = p.status.controlEl.find('Replace key...'); expect(replace).toBeDefined();
         replace!.dispatchEvent(new Event('click')); expect(p.key.settingEl.attributes.has('hidden')).toBe(false);
         const count = p.changed.mock.calls.length; replace!.dispatchEvent(new Event('click'));
         expect(p.changed).toHaveBeenCalledTimes(count);

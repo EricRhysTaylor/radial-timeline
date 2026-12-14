@@ -142,7 +142,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             },
             costEstimate: {
                 title: '비용 추정',
-                desc: '현재 원고 범위에 대한 예상 가격입니다.',
                 corpusCalculating: 'Inquiry 코퍼스: 계산 중...',
                 corpusScanning: '코퍼스 스캔 중...',
             },
@@ -170,7 +169,6 @@ export const ko: DeepPartial<TranslationKeys> = {
                 name: 'AI로 전송되는 내용',
             },
             preview: {
-                kicker: '미리보기',
                 resolving: '확인 중...',
                 providerPlaceholder: '제공자: —',
             },
@@ -295,7 +293,7 @@ export const ko: DeepPartial<TranslationKeys> = {
                 countryName: '개발국가',
                 countryDesc: '개발자의 국가에 따라 모델을 표시하고, 그 모델이 기반이 되는 국가도 표시합니다.',
                 countryAll: '모든 국가',
-                countrySome: '{{shown}} of {{total}} 표시',
+                countrySome: '{{total}}개국 중 {{shown}}개국',
                 countrySelectAll: '모두 선택',
                 countrySelectNone: '모두 선택',
                 countryModels: '모델 {{count}}개',

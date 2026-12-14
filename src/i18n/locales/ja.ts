@@ -143,7 +143,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             },
             costEstimate: {
                 title: 'コスト見積もり',
-                desc: '現在の原稿スコープに対する推定料金。',
                 corpusCalculating: 'Inquiry コーパス：計算中...',
                 corpusScanning: 'コーパスをスキャン中...',
             },
@@ -171,7 +170,6 @@ export const ja: DeepPartial<TranslationKeys> = {
                 name: 'AI に送信される内容',
             },
             preview: {
-                kicker: 'プレビュー',
                 resolving: '解決中...',
                 providerPlaceholder: 'プロバイダー：—',
             },
@@ -296,7 +294,7 @@ export const ja: DeepPartial<TranslationKeys> = {
                 countryName: '開発国',
                 countryDesc: '開発者国のモデルを表示し、それらが構築されているモデルも含めます。',
                 countryAll: 'すべての国',
-                countrySome: '{{shown}} の {{total}} が表示されます',
+                countrySome: '{{total}} か国中 {{shown}} か国',
                 countrySelectAll: 'すべて選択',
                 countrySelectNone: '選ばない',
                 countryModels: '{{count}} 個のモデル',

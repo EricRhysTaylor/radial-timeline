@@ -5,13 +5,14 @@
  */
 
 /**
- * Settings → Community → Vault → Community, the active book: share its timeline without exporting a
- * file. The website holds the truth about the share: whether it is live and
- * which details show. This block reads that and writes the author's choices
- * back. Going live stays a click on the website.
+ * Settings → Community → Vault → Community, the active book: one compact wheel
+ * focal card, one ongoing switch (Keep timeline updated), and collapsible
+ * revealed-scene metadata checkboxes. The website holds the truth about the
+ * share: whether it is live, whether readers can see it, and which details show.
+ * Going live stays a click on the website.
  */
 
-import { Notice, Setting, setIcon, type ToggleComponent } from 'obsidian';
+import { Notice, Setting, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import {
     communityShareErrorText,
@@ -32,17 +33,18 @@ import {
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
 import { ERT_CLASSES } from '../../ui/classes';
 import type { BookProfile, CommunityTimelineShareRecord } from '../../types/settings';
-import { addHeadingIcon, applyErtHeaderLayout } from '../wikiLink';
 import { t } from '../../i18n';
 import { renderTimelinePreview } from '../../communityShare/timelinePreview';
 import type { BookSharingState } from '../../communityShare/sharingState';
 import { formatCommunityDate, sharingHistoryRows, updateHeldNote, vaultUpdatesPausedNote } from '../../communityShare/sharingWords';
+import { setAccessibleLabel, setTooltip } from '../../utils/domTooltip';
 
 export interface CommunityTimelineBlockProps {
     plugin: RadialTimelinePlugin;
     containerEl: HTMLElement;
     book: BookProfile | undefined;
     rerender: () => void;
+    openCoreBooks?: () => void;
 }
 
 // The section rerenders on every save, so the website's answer lives here and
@@ -54,14 +56,17 @@ interface TimelineStatusCache {
     error?: string;
 }
 let statusCache: TimelineStatusCache | null = null;
-let statusInflight = false;
+let activeStatusRequest: { key: string; epoch: number } | null = null;
+let activeMountedKey: string | null = null;
+let refreshTimer: number | null = null;
 // Bumped whenever a write clears the cache, so a status read that started
 // before the write cannot cache its older answer as fresh.
 let statusEpoch = 0;
 const detailSaves = new Set<string>();
 const STATUS_TTL_MS = 60 * 1000;
-// Sharing history starts folded; an opened list stays open across rerenders.
+// Sharing history and scene metadata start folded; an opened panel stays open across rerenders.
 let historyOpen = false;
+let metadataOpen = false;
 
 const getDetailLabels = (): Array<{ field: TimelineSceneDetail; label: string }> => [
     { field: 'title', label: t('ui.communityShareSection.timelineDetailTitle') },
@@ -90,15 +95,16 @@ export function standingBookNotes(sharing: BookSharingState | null | undefined):
 }
 
 /** Sharing history, folded under one line: the newest change and when. */
-function renderSharingHistory(block: HTMLElement, sharing: BookSharingState | null | undefined): void {
+function renderSharingHistory(block: HTMLElement, sharing: BookSharingState | null | undefined): HTMLDetailsElement | null {
     const rows = sharingHistoryRows(sharing?.history ?? []); // SAFE: an answer from before 2026-11-22 carries no history
-    if (!rows.length) return;
-    const details = block.createEl('details', { cls: 'ert-communityPreviewDetails' });
+    if (!rows.length) return null;
+    const details = block.createEl('details', { cls: 'ert-communityPreviewDetails ert-community-history-details' });
     details.open = historyOpen;
     details.addEventListener('toggle', () => { historyOpen = details.open; });
     details.createEl('summary', { text: t('ui.communitySharing.historySummary', { what: rows[0].text, date: formatCommunityDate(rows[0].at) }) });
     const list = details.createEl('ul', { cls: 'ert-community-history' });
     for (const row of rows) list.createEl('li', { text: t('ui.communitySharing.historyRow', { date: formatCommunityDate(row.at), what: row.text }) });
+    return details;
 }
 
 export function shareDescription(
@@ -122,29 +128,38 @@ function addNote(setting: Setting, text: string, kind: 'note' | 'sent' | 'warnin
 }
 
 // The block on screen now. A status read redraws only this block when its
-// answer arrives, never the whole section, and a block that has left the
-// screen is not drawn.
-let redrawMountedBlock: (() => void) | null = null;
+// answer arrives for the mounted book key, never the whole section, and never
+// overwrites a newly selected book with a slow response from a previous book.
+let mountedRender: { key: string; redraw: () => void } | null = null;
+
+function clearRefreshTimer(): void {
+    if (refreshTimer !== null) {
+        window.clearTimeout?.(refreshTimer);
+        refreshTimer = null;
+    }
+}
 
 /**
  * Ask the website for this book's status. The block keeps showing the last
- * answer while the read is out, so the timeline and its detail switches stay
- * on screen; the answer redraws the block alone.
+ * answer while the read is out, so the timeline and its metadata controls stay
+ * on screen; the answer redraws the block alone if the book is still mounted.
  */
 function refreshTimelineStatus(plugin: RadialTimelinePlugin, bookId: string, key: string): void {
-    if (statusInflight) return;
-    statusInflight = true;
+    if (activeStatusRequest?.key === key && activeStatusRequest.epoch === statusEpoch) return;
+    const request = { key, epoch: statusEpoch };
+    activeStatusRequest = request;
     const requestedAt = Date.now();
-    const epochAtStart = statusEpoch;
-    // A send or detail save while this was out makes its answer out of date.
-    const newerCached = () => statusEpoch !== epochAtStart
+    // A send, detail save, or book switch while this was out makes its answer out of date.
+    const staleAnswer = () => activeStatusRequest !== request
+        || statusEpoch !== request.epoch
+        || (activeMountedKey !== null && activeMountedKey !== key)
         || (statusCache?.key === key && statusCache.fetchedAt >= requestedAt);
     void fetchTimelineShareStatus(plugin, bookId)
         .then(next => {
-            if (!newerCached()) statusCache = { key, fetchedAt: Date.now(), answer: next };
+            if (!staleAnswer()) statusCache = { key, fetchedAt: Date.now(), answer: next };
         })
         .catch((error: unknown) => {
-            if (newerCached()) return;
+            if (staleAnswer()) return;
             statusCache = {
                 key,
                 fetchedAt: Date.now(),
@@ -152,38 +167,60 @@ function refreshTimelineStatus(plugin: RadialTimelinePlugin, bookId: string, key
             };
         })
         .finally(() => {
-            statusInflight = false;
-            redrawMountedBlock?.();
+            if (activeStatusRequest !== request) return;
+            activeStatusRequest = null;
+            if (mountedRender?.key === key) mountedRender.redraw();
         });
 }
 
 export function renderCommunityTimelineBlock(props: CommunityTimelineBlockProps): void {
-    const block = props.containerEl.createDiv({ cls: ERT_CLASSES.STACK });
+    const settings = normalizeCommunityShareSettings(props.plugin.settings.communityShare);
+    const mountedKey = props.book ? `${settings.connection.connectionId ?? ''}:${props.book.id}` : ''; // SAFE: before Community connects there is no connection id to key on
+    clearRefreshTimer();
+    activeMountedKey = mountedKey;
+    const block = props.containerEl.createDiv({ cls: `${ERT_CLASSES.STACK} ert-community-timeline-block` });
     const draw = () => {
+        clearRefreshTimer();
         block.empty();
         drawCommunityTimelineBlock(props, block);
     };
-    redrawMountedBlock = () => { if (block.isConnected) draw(); };
+    mountedRender = {
+        key: mountedKey,
+        redraw: () => {
+            if (block.isConnected && activeMountedKey === mountedKey) draw();
+        },
+    };
     draw();
 }
 
-function drawCommunityTimelineBlock({ plugin, book, rerender }: CommunityTimelineBlockProps, block: HTMLElement): void {
+function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks }: CommunityTimelineBlockProps, block: HTMLElement): void {
     const settings = normalizeCommunityShareSettings(plugin.settings.communityShare);
     // No book yet: the next step, with no heading over it.
     if (!book) {
         new Setting(block).setDesc(t('ui.communityShareSection.timelineAddBook'));
         return;
     }
-    // One block per active book: its timeline here, its scene text under it at Level 4.
-    const heading = new Setting(block)
-        .setName(book.publicLabel || book.title) // SAFE: the public label is optional; the book's own title is always set
-        .setHeading()
-        .setDesc(t('ui.communityShareSection.timelineDesc'));
-    addHeadingIcon(heading, 'book-open-text');
-    applyErtHeaderLayout(heading);
+
+    // Active book heading acts as a shortcut to Core → Books (the sole book picker).
+    const bookHeader = block.createDiv({ cls: 'ert-community-book-header' });
+    bookHeader.createSpan({ cls: 'ert-community-book-header__kicker', text: t('ui.communityShareSection.activeBookKicker') });
+    const bookTitle = book.publicLabel || book.title; // SAFE: the public label is optional; the book's own title is always set
+    const bookShortcut = bookHeader.createEl('button', {
+        cls: 'ert-community-book-header__shortcut',
+        attr: { type: 'button' },
+    });
+    const bookIcon = bookShortcut.createSpan({ cls: 'ert-community-book-header__icon', attr: { 'aria-hidden': 'true' } });
+    setIcon(bookIcon, 'book-open-text');
+    bookShortcut.createSpan({ cls: 'ert-community-book-header__title', text: bookTitle });
+    const jumpIcon = bookShortcut.createSpan({ cls: 'ert-community-book-header__jump', attr: { 'aria-hidden': 'true' } });
+    setIcon(jumpIcon, 'arrow-up-right');
+    const switchTip = t('ui.communityShareSection.switchActiveBookTooltip');
+    setTooltip(bookShortcut, switchTip);
+    setAccessibleLabel(bookShortcut, `${bookTitle} — ${switchTip}`);
+    bookShortcut.addEventListener('click', () => { openCoreBooks?.(); });
 
     // The section renders this block only while connected at a level that
-    // shares timelines, or paused; the Vault → Community row says which.
+    // shares timelines, or paused; the policy row says which.
     const canShare = canShareTimelineToCommunity(settings);
     if (!book.sourceFolder?.trim()) {
         new Setting(block).setDesc(t('ui.communityShareSection.timelineNoBook'));
@@ -197,16 +234,72 @@ function drawCommunityTimelineBlock({ plugin, book, rerender }: CommunityTimelin
     const cached = statusCache?.key === key ? statusCache : null;
     const stale = !cached || Date.now() - cached.fetchedAt >= STATUS_TTL_MS;
     // A write clears the cache, so an answer kept here is never older than the
-    // author's last change; "Checked at" under the timeline says when it was read.
+    // author's last change; "Website checked" in the focal card says when it was read.
     const answer = cached?.answer;
     const share = answer?.share;
     if (stale) refreshTimelineStatus(plugin, bookId, key);
 
+    // One book, one wheel focal card (rendered above controls when a timeline share exists).
+    if (answer?.shared && share) {
+        if (!stale && cached) {
+            const checkedAt = cached.fetchedAt;
+            refreshTimer = window.setTimeout(() => {
+                refreshTimer = null;
+                if (block.isConnected && activeMountedKey === key && statusCache?.key === key && statusCache.fetchedAt === checkedAt) {
+                    refreshTimelineStatus(plugin, bookId, key);
+                }
+            }, Math.max(1, STATUS_TTL_MS - (Date.now() - checkedAt) + 10));
+        }
+
+        const card = block.createDiv({ cls: 'ert-community-wheel-card' });
+        const visual = card.createDiv({ cls: 'ert-community-wheel-card__image' });
+        if (!answer.preview_document || !renderTimelinePreview(visual, answer.preview_document)) {
+            visual.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: t('ui.communityShareSection.timelinePreviewUnavailable') });
+        }
+
+        const info = card.createDiv({ cls: 'ert-community-wheel-card__text' });
+        const available = answer.reader_access === 'available';
+        const availability = info.createDiv({
+            cls: available ? 'ert-community-availability is-available' : 'ert-community-availability',
+        });
+        availability.createSpan({ cls: 'ert-community-availability__dot', attr: { 'aria-hidden': 'true' } });
+        const accessText = available
+            ? t('ui.communityShareSection.timelineReaderAvailable')
+            : answer.reader_access === 'unavailable'
+                ? t('ui.communityShareSection.timelineReaderUnavailable')
+                : t('ui.communityShareSection.timelineReaderUnknown');
+        availability.createSpan({ text: accessText });
+
+        info.createDiv({
+            cls: 'ert-community-wheel-card__count',
+            text: t('ui.communityShareSection.timelineRevealCount', { revealed: share.revealed_count, total: share.scene_count }),
+        });
+
+        const pubText = share.status === 'active'
+            ? t('ui.communityShareSection.timelinePublished')
+            : t('ui.communityShareSection.timelineSavedPrivately');
+        const metaParts = [pubText];
+        if (cached) metaParts.push(t('ui.communityShareSection.timelineCheckedAt', { date: formatCommunityDate(cached.fetchedAt) }));
+        info.createDiv({ cls: `${ERT_CLASSES.FIELD_NOTE} ert-community-wheel-card__meta`, text: metaParts.join(' · ') });
+
+        const preview = info.createEl('a', {
+            cls: 'ert-community-timeline-preview',
+            href: `${COMMUNITY_SITE_URL}/me/timeline/${encodeURIComponent(answer.project_id)}`,
+            attr: { target: '_blank', rel: 'noopener' },
+        });
+        preview.createSpan({ text: t('ui.communityShareSection.timelineViewOnCommunity') });
+        const previewIcon = preview.createSpan({ attr: { 'aria-hidden': 'true' } });
+        setIcon(previewIcon, 'external-link');
+    }
+
+    // Ongoing behavior: the sole toggle switch in the Community workspace.
     const shareRow = new Setting(block)
         .setName(t('ui.communityShareSection.timelineShareName'))
         .setDesc(cached?.error && !answer
             ? t('ui.communityShareSection.timelineStatusUnknown')
-            : shareDescription(book, record, answer))
+            : paused
+                ? t('ui.communityShareSection.timelineUpdatesPausedVault')
+                : shareDescription(book, record, answer))
         .addToggle(toggle => {
             toggle.setValue(record?.enabled === true).setDisabled(paused || (!canShare && !record?.enabled));
             toggle.onChange(async next => {
@@ -263,53 +356,37 @@ function drawCommunityTimelineBlock({ plugin, book, rerender }: CommunityTimelin
     if (record?.scenesWithoutStableId) {
         addNote(shareRow, t('ui.communityShareSection.timelineNoStableIds', { count: record.scenesWithoutStableId }), 'warning');
     }
-    renderSharingHistory(block, answer?.sharing);
+
+    const historyDetails = renderSharingHistory(block, answer?.sharing);
+    if (historyDetails) {
+        const historyBtn = shareRow.controlEl.createEl('button', {
+            cls: `${ERT_CLASSES.ICON_BTN} ert-community-history-btn`,
+            attr: { type: 'button' },
+        });
+        setIcon(historyBtn, 'history');
+        const historyLabel = t('ui.communityShareSection.sharingHistoryButton');
+        setTooltip(historyBtn, historyLabel);
+        setAccessibleLabel(historyBtn, historyLabel);
+        historyBtn.addEventListener('click', () => {
+            historyDetails.open = !historyDetails.open;
+            historyOpen = historyDetails.open;
+        });
+        if (shareRow.controlEl.firstChild && shareRow.controlEl.firstChild !== historyBtn) {
+            shareRow.controlEl.insertBefore(historyBtn, shareRow.controlEl.firstChild);
+        }
+    }
 
     if (!answer?.shared || !share) return;
 
-    // An open settings pane reads the website again once the answer is a
-    // minute old, and keeps the last one on screen until the new one arrives.
-    const checkedAt = cached!.fetchedAt;
-    window.setTimeout(() => {
-        if (block.isConnected && statusCache?.key === key && statusCache.fetchedAt === checkedAt) {
-            refreshTimelineStatus(plugin, bookId, key);
-        }
-    }, Math.max(1, STATUS_TTL_MS - (Date.now() - checkedAt) + 10));
-    const summary = block.createDiv({ cls: 'ert-community-wheel-card' });
-    const visual = summary.createDiv({ cls: 'ert-community-wheel-card__image' });
-    const text = summary.createDiv({ cls: 'ert-community-wheel-card__text' });
-    text.createDiv({ cls: 'ert-community-wheel-card__title', text: book.publicLabel || book.title });
-    const access = answer.reader_access === 'available' ? t('ui.communityShareSection.timelineReaderAvailable')
-        : answer.reader_access === 'unavailable' ? t('ui.communityShareSection.timelineReaderUnavailable')
-        : t('ui.communityShareSection.timelineReaderUnknown');
-    text.createDiv({ text: access });
-    text.createDiv({ text: t('ui.communityShareSection.timelineRevealCount', { revealed: share.revealed_count, total: share.scene_count }) });
-    if (cached) text.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: t('ui.communityShareSection.timelineCheckedAt', { date: formatCommunityDate(cached.fetchedAt) }) });
-    if (!answer.preview_document || !renderTimelinePreview(visual, answer.preview_document)) {
-        visual.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: t('ui.communityShareSection.timelinePreviewUnavailable') });
-    }
-
-
-    const reviewRow = new Setting(block)
-        .setName(t('ui.communityShareSection.timelineReviewName'))
-        .setDesc(t('ui.communityShareSection.timelineReviewDesc'));
-    const preview = reviewRow.controlEl.createEl('a', {
-        cls: 'ert-community-timeline-preview',
-        href: `${COMMUNITY_SITE_URL}/me/timeline/${encodeURIComponent(answer.project_id)}`,
-        attr: { target: '_blank', rel: 'noopener' },
-    });
-    preview.createSpan({ text: t('ui.communityShareSection.timelineReviewButton') });
-    const previewIcon = preview.createSpan({ attr: { 'aria-hidden': 'true' } });
-    setIcon(previewIcon, 'external-link');
-
-    const detailToggles: ToggleComponent[] = [];
+    // Collapsible scene metadata: readable summary over 5 small checkboxes + separate generic rings checkbox.
+    const detailCheckboxes: HTMLInputElement[] = [];
     const saveDetails = async (details: Parameters<typeof setTimelineShareDetails>[2]): Promise<void> => {
         if (detailSaves.has(key)) return;
         detailSaves.add(key);
-        detailToggles.forEach(toggle => { toggle.setDisabled(true); });
+        detailCheckboxes.forEach(checkbox => { checkbox.disabled = true; });
         try {
             await setTimelineShareDetails(plugin, bookId, details);
-            statusCache = null; // A detail change needs a new reader-facing preview.
+            if (statusCache?.key === key) statusCache = null; // A detail change needs a new reader-facing preview.
             statusEpoch++;
         } catch (error) {
             // A lost response does not prove the website rejected the change.
@@ -323,34 +400,56 @@ function drawCommunityTimelineBlock({ plugin, book, rerender }: CommunityTimelin
         }
     };
 
-    const detailsHeading = new Setting(block)
-        .setName(t('ui.communityShareSection.timelineDetailsName'))
-        .setDesc(t('ui.communityShareSection.timelineDetailsDesc'));
-    applyErtHeaderLayout(detailsHeading);
     const hidden = new Set(share.hidden_scene_fields);
-    for (const { field, label } of getDetailLabels()) {
-        new Setting(block)
-            .setName(label)
-            .addToggle(toggle => {
-                detailToggles.push(toggle);
-                toggle.setValue(!hidden.has(field)).setDisabled(paused || !canShare || detailSaves.has(key)).onChange(async shown => {
-                    const next = new Set(hidden);
-                    if (shown) next.delete(field);
-                    else next.add(field);
-                    await saveDetails({ hiddenSceneFields: [...next] });
-                });
-            });
+    const labels = getDetailLabels();
+    const visibleLabels = labels.filter(({ field }) => !hidden.has(field)).map(({ label }) => label);
+    const fieldsSummary = visibleLabels.length > 0
+        ? visibleLabels.join(', ')
+        : t('ui.communityShareSection.timelineAllDetailsHidden');
+    const ringsSummary = share.generic_subplot_names
+        ? t('ui.communityShareSection.timelineGenericRingsSummary')
+        : t('ui.communityShareSection.timelineOriginalRingsSummary');
+
+    const metadata = block.createEl('details', { cls: 'ert-community-metadata' });
+    metadata.open = metadataOpen;
+    metadata.addEventListener('toggle', () => { metadataOpen = metadata.open; });
+
+    const summaryEl = metadata.createEl('summary', { cls: 'ert-community-metadata__summary' });
+    summaryEl.createSpan({ cls: 'ert-community-metadata__label', text: t('ui.communityShareSection.timelineWhatReadersSee') });
+    summaryEl.createSpan({ cls: 'ert-community-metadata__value', text: `${fieldsSummary} · ${ringsSummary}` });
+
+    const body = metadata.createDiv({ cls: `${ERT_CLASSES.STACK} ert-community-metadata__body` });
+    const grid = body.createDiv({ cls: 'ert-community-metadata__grid' });
+    const controlsDisabled = paused || !canShare || detailSaves.has(key);
+
+    for (const { field, label } of labels) {
+        const item = grid.createEl('label', { cls: 'ert-community-checkbox' });
+        const input = item.createEl('input', { type: 'checkbox' });
+        input.checked = !hidden.has(field);
+        input.disabled = controlsDisabled;
+        item.createSpan({ text: label });
+        detailCheckboxes.push(input);
+        input.addEventListener('change', () => {
+            const next = new Set(hidden);
+            if (input.checked) next.delete(field);
+            else next.add(field);
+            void saveDetails({ hiddenSceneFields: [...next] });
+        });
     }
 
-    new Setting(block)
-        .setName(t('ui.communityShareSection.timelineGenericName'))
-        .setDesc(t('ui.communityShareSection.timelineGenericDesc'))
-        .addToggle(toggle => {
-            detailToggles.push(toggle);
-            toggle.setValue(share.generic_subplot_names)
-            .setDisabled(paused || !canShare || detailSaves.has(key))
-            .onChange(async generic => {
-                await saveDetails({ genericSubplotNames: generic });
-            });
-        });
+    const ringsRow = body.createDiv({ cls: 'ert-community-metadata__rings' });
+    const ringsLabel = ringsRow.createEl('label', { cls: 'ert-community-checkbox' });
+    const ringsInput = ringsLabel.createEl('input', { type: 'checkbox' });
+    ringsInput.checked = share.generic_subplot_names;
+    ringsInput.disabled = controlsDisabled;
+    ringsLabel.createSpan({ text: t('ui.communityShareSection.timelineUseGenericRings') });
+    detailCheckboxes.push(ringsInput);
+    ringsInput.addEventListener('change', () => {
+        void saveDetails({ genericSubplotNames: ringsInput.checked });
+    });
+
+    body.createDiv({
+        cls: `${ERT_CLASSES.FIELD_NOTE} ert-community-metadata__note`,
+        text: t('ui.communityShareSection.timelineMetadataNote'),
+    });
 }

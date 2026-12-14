@@ -125,7 +125,6 @@ describe('the sharing level row', () => {
             t('ui.communityShareSection.releasedChanged'),
             t('ui.communityShareSection.timelineShareOff'),
             t('ui.communityShareSection.timelineStopNote'),
-            t('ui.communityShareSection.highlightPrivate'),
             t('ui.sceneReleaseModal.sendSubtitleUpdate'),
             t('ui.sceneReleaseModal.sendSceneMissing'),
             t('ui.sceneReleaseModal.previewChanged'),

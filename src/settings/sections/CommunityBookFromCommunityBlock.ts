@@ -5,15 +5,13 @@
  */
 
 /**
- * Settings → Community → Community → Vault: the website-to-vault direction.
- * Its row counts the books waiting and opens by itself when one is; inside, a
- * row for each book the author chose Add to my vault for on the website, and
- * for each one already on its way. Review opens the preview
+ * Settings → Community → Community → Vault: the independent website-to-vault
+ * workspace. Lists each book the author chose "Add to my vault" for on
+ * Community and each one already on its way. Review book opens the preview
  * (BookFromCommunityModal); nothing is written from here.
  *
  * With nothing waiting, or a website that does not answer this call yet, the
- * row stays closed and dimmed, "No books waiting", with how a book gets here
- * inside. Nothing is logged.
+ * workspace shows No books waiting and how a book gets here. Nothing is logged.
  */
 
 import { Setting } from 'obsidian';
@@ -29,7 +27,6 @@ import {
 import { BookFromCommunityModal } from '../../modals/BookFromCommunityModal';
 import { ERT_CLASSES } from '../../ui/classes';
 import { t, tCount } from '../../i18n';
-import { renderCommunityDirection } from './communityDirectionRow';
 
 export interface CommunityBookFromCommunityBlockProps {
     plugin: RadialTimelinePlugin;
@@ -37,6 +34,16 @@ export interface CommunityBookFromCommunityBlockProps {
     viewEl: HTMLElement;
     containerEl: HTMLElement;
     rerender: () => void;
+}
+
+export interface BookTransferViewState {
+    key: string | undefined;
+    canList: boolean;
+    sharingPaused: boolean;
+    offers: BookTransferOffer[];
+    records: ReturnType<typeof bookTransferRecords>;
+    newOffers: BookTransferOffer[];
+    waiting: number;
 }
 
 // The website's list of waiting books. Each time Settings opens (a new view)
@@ -53,7 +60,15 @@ export function forgetBookTransferList(): void {
     listRequest = null;
 }
 
-export function renderCommunityBookFromCommunityBlock({ plugin, viewEl, containerEl, rerender }: CommunityBookFromCommunityBlockProps): void {
+/**
+ * Ensure the incoming transfer list is fetched once per open view and return
+ * the live waiting counts for both the underline tab badge and Workspace 2.
+ */
+export function refreshAndCountBookTransfers(
+    plugin: RadialTimelinePlugin,
+    viewEl: HTMLElement,
+    rerender: () => void,
+): BookTransferViewState {
     const settings = normalizeCommunityShareSettings(plugin.settings.communityShare);
     const key = settings.connection.status === 'connected' ? settings.connection.connectionId : undefined;
     const canList = key !== undefined && canShareTimelineToCommunity(settings) && !settings.sharingPaused;
@@ -83,23 +98,48 @@ export function renderCommunityBookFromCommunityBlock({ plugin, viewEl, containe
     const newOffers = offers.filter(offer => !recordIds.has(offer.transferId));
     const waiting = newOffers.length + records.filter(([, record]) => record.phase !== 'cancelled').length;
 
+    return {
+        key,
+        canList,
+        sharingPaused: settings.sharingPaused,
+        offers,
+        records,
+        newOffers,
+        waiting,
+    };
+}
+
+export function renderCommunityBookFromCommunityBlock({ plugin, viewEl, containerEl, rerender }: CommunityBookFromCommunityBlockProps): void {
+    const state = refreshAndCountBookTransfers(plugin, viewEl, rerender);
+    const { key, canList, sharingPaused, records, newOffers, waiting } = state;
+
+    const workspace = containerEl.createDiv({ cls: `${ERT_CLASSES.STACK} ert-community-import` });
+    const header = workspace.createDiv({ cls: 'ert-community-import__header' });
+    const headingGroup = header.createDiv({ cls: 'ert-community-import__headingGroup' });
+    headingGroup.createDiv({ cls: 'ert-community-import__title', text: t('ui.bookFromCommunity.workspaceHeading') });
+    headingGroup.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: t('ui.bookFromCommunity.workspaceSubtitle') });
+
     // The count is known once the website can be asked: connected, at a level that shares, not paused.
     const summary = waiting > 0
         ? tCount('bookWaiting', waiting)
         : t(!key
             ? 'ui.bookFromCommunity.importConnect'
-            : settings.sharingPaused
+            : sharingPaused
                 ? 'ui.bookFromCommunity.importPaused'
                 : !canList ? 'ui.bookFromCommunity.importLevel' : 'ui.bookFromCommunity.importNone');
-    const groupEl = renderCommunityDirection(containerEl, {
-        view: viewEl,
-        direction: 'import',
-        name: t('ui.bookFromCommunity.importName'),
-        summary,
-        muted: waiting === 0,
-        needsAuthor: waiting > 0,
+
+    header.createSpan({
+        cls: waiting > 0 ? 'ert-community-badge--warn ert-community-import__status' : 'ert-community-import__status is-muted',
+        text: summary,
     });
-    if (waiting === 0) groupEl.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: t('ui.bookFromCommunity.importEmpty') });
+
+    if (waiting === 0 && records.length === 0) {
+        workspace.createDiv({ cls: 'ert-community-import__empty', text: t('ui.bookFromCommunity.importEmpty') });
+        return;
+    }
+
+    workspace.createDiv({ cls: `${ERT_CLASSES.FIELD_NOTE} ert-community-import__caption`, text: t('ui.bookFromCommunity.reviewCaption') });
+    const list = workspace.createDiv({ cls: `${ERT_CLASSES.STACK} ert-community-import__list` });
 
     const changed = (): void => {
         forgetBookTransferList();
@@ -110,7 +150,8 @@ export function renderCommunityBookFromCommunityBlock({ plugin, viewEl, containe
     };
 
     for (const [transferId, record] of records) {
-        const bookRow = new Setting(groupEl).setName(record.title);
+        const bookRow = new Setting(list).setName(record.title);
+        bookRow.settingEl.addClass('ert-community-transfer-card');
         if (record.phase === 'cancelled') {
             bookRow.setDesc(t('ui.bookFromCommunity.cancelled', { folder: record.folder }))
                 .addButton(button => button
@@ -127,6 +168,7 @@ export function renderCommunityBookFromCommunityBlock({ plugin, viewEl, containe
                     }));
             continue;
         }
+        bookRow.settingEl.addClass('ert-community-transfer-card--waiting');
         bookRow.setDesc(t('ui.bookFromCommunity.cardStarted', { folder: record.folder }))
             .addButton(button => button
                 .setButtonText(t('ui.bookFromCommunity.cardContinue'))
@@ -134,12 +176,13 @@ export function renderCommunityBookFromCommunityBlock({ plugin, viewEl, containe
                 .onClick(() => open(transferId)));
     }
     for (const offer of newOffers) {
-        new Setting(groupEl)
+        const offerRow = new Setting(list)
             .setName(offer.title)
             .setDesc(tCount('scene', offer.sceneCount))
             .addButton(button => button
                 .setButtonText(t('ui.bookFromCommunity.cardReview'))
                 .setCta()
                 .onClick(() => open(offer.transferId)));
+        offerRow.settingEl.addClass('ert-community-transfer-card', 'ert-community-transfer-card--waiting');
     }
 }

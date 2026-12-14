@@ -1,4 +1,9 @@
-import { withAccessibleLabel } from '../../utils/domTooltip';
+/*
+ * Radial Timeline (tm) Plugin for Obsidian
+ * Copyright (c) 2025 Eric Rhys Taylor
+ * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
+ */
+
 import { App, ButtonComponent, Notice, Setting, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import {
@@ -9,7 +14,6 @@ import {
     modeIncludesActivity,
     normalizeCommunityShareSettings,
     sendsDailyActivity,
-    timelineShareFor,
     type CommunityShareMode
 } from '../../communityShare/communityShareSettings';
 import {
@@ -31,15 +35,18 @@ import { buildCommunitySharePreview } from '../../communityShare/communityShareP
 import { COMMUNITY_MY_BOOKS_URL, COMMUNITY_PLUGIN_CONNECTION_URL } from '../../communityShare/communityMailbox';
 import type { CommunityShareFieldKey, CommunityShareSettings } from '../../types/settings';
 import { ERT_CLASSES } from '../../ui/classes';
+import { renderInstrumentHeader, type ErtModalHeaderOptions } from '../../ui/ErtModal';
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
-import { addHeadingIcon, addVideoLinkToElement, applyErtHeaderLayout } from '../wikiLink';
+import { addVideoLinkToElement } from '../wikiLink';
 import { renderCommunityTimelineBlock } from './CommunityTimelineBlock';
 import { accountPausedNote, formatCommunityDate, serverDisconnectNote } from '../../communityShare/sharingWords';
 import type { VaultSharingState } from '../../communityShare/sharingState';
-import { knownSceneTextCounts, renderCommunitySceneTextBlock } from './CommunitySceneTextBlock';
+import { clearMountedSceneTextBlock, knownSceneTextCounts, renderCommunitySceneTextBlock } from './CommunitySceneTextBlock';
 import { agreeToSceneTextTerms } from '../../modals/SceneReleaseConsentModal';
-import { renderCommunityBookFromCommunityBlock } from './CommunityBookFromCommunityBlock';
-import { renderCommunityDirection } from './communityDirectionRow';
+import {
+    refreshAndCountBookTransfers,
+    renderCommunityBookFromCommunityBlock
+} from './CommunityBookFromCommunityBlock';
 import { fitSelectToSelectedLabel } from '../selectSizing';
 import { t, tCount } from '../../i18n';
 import { docsUrl } from '../../utils/docsUrl';
@@ -48,11 +55,50 @@ import { isKeyRefusedHere } from '../../communityShare/connectionHere';
 import { connectWithCode } from '../../communityShare/pickVault';
 import { pickVaultWithModal } from '../../modals/VaultPickerModal';
 import { answerSameBook, declineBookMatch, openBookMatches } from '../../communityShare/bookRecognition';
+import { setAccessibleLabel, setTooltip } from '../../utils/domTooltip';
+
+export type CommunityWorkspace = 'send' | 'import';
 
 export interface CommunityShareSectionProps {
     app: App;
     plugin: RadialTimelinePlugin;
     containerEl: HTMLElement;
+    /** Jump to Core → Books when the author clicks the active book heading shortcut. */
+    openCoreBooks?: () => void;
+}
+
+interface CommunityViewState {
+    workspace: CommunityWorkspace;
+    connectionDrawerOpen: boolean;
+    focusActiveTab?: boolean;
+}
+
+const viewStates = new WeakMap<HTMLElement, CommunityViewState>();
+let pendingWorkspaceOverride: CommunityWorkspace | null = null;
+
+/** Select a Community workspace tab ('send' = Vault → Community, 'import' = Community → Vault). */
+export function setSelectedCommunityWorkspace(workspace: CommunityWorkspace, view?: HTMLElement): void {
+    if (view && viewStates.has(view)) {
+        viewStates.get(view)!.workspace = workspace;
+        return;
+    }
+    if (view) {
+        viewStates.set(view, { workspace, connectionDrawerOpen: false });
+    }
+    pendingWorkspaceOverride = workspace;
+}
+
+function getViewState(containerEl: HTMLElement): CommunityViewState {
+    let state = viewStates.get(containerEl);
+    if (!state) {
+        state = { workspace: pendingWorkspaceOverride ?? 'send', connectionDrawerOpen: false };
+        viewStates.set(containerEl, state);
+        pendingWorkspaceOverride = null;
+    } else if (pendingWorkspaceOverride !== null) {
+        state.workspace = pendingWorkspaceOverride;
+        pendingWorkspaceOverride = null;
+    }
+    return state;
 }
 
 // Labels for the Complete Preview field listing. The field manifest itself is
@@ -92,7 +138,6 @@ const getModeNotes = (): Record<CommunityShareMode, string> => ({
     scene_text: t(modeIncludesActivity('scene_text') ? 'ui.communityShareSection.modeNoteSceneText' : 'ui.communityShareSection.modeNoteSceneTextBooks')
 });
 
-
 // Canonical website context for the Complete Preview. Profile and project
 // shell fields (title, status, genre, description) are managed on the
 // website; the preview must show those server-side values, never
@@ -106,6 +151,7 @@ interface WebsiteContextCache {
     context?: CommunityShareContext;
     error?: string;
 }
+
 /**
  * One read at a time, shared by every draw of this section that waits for it.
  * Each draw that waits leaves its own redraw, and the last one runs when the
@@ -199,15 +245,6 @@ function getCommunitySettings(plugin: RadialTimelinePlugin): CommunityShareSetti
 
 function getActiveBook(plugin: RadialTimelinePlugin) {
     return plugin.settings.books.find(book => book.id === plugin.settings.activeBookId) ?? plugin.settings.books[0];
-}
-
-function formatStatus(settings: CommunityShareSettings): string {
-    if (settings.connection.status === 'connected') return t('ui.communityShareSection.statusConnected');
-    if (settings.connection.serverDisconnect) return t('ui.communitySharing.statusDisconnected');
-    if (settings.connection.status === 'paused') return t('ui.communityShareSection.statusPaused');
-    if (settings.connection.status === 'revoked') return t('ui.communityShareSection.statusRevoked');
-    if (settings.connection.status === 'pending') return t('ui.communityShareSection.statusPending');
-    return t('ui.communityShareSection.statusNotConnected');
 }
 
 function hasReadyPreview(settings: CommunityShareSettings): boolean {
@@ -312,9 +349,9 @@ export interface CommunitySharedCounts {
 }
 
 /**
- * The Vault → Community row's line while it is closed: the sharing level,
- * what is on Community now (only counts that are known and above zero), and
- * whether updates are going out.
+ * The Vault → Community summary line: the sharing level, what is on Community
+ * now (only counts that are known and above zero), and whether updates are
+ * going out.
  */
 export function describeVaultToCommunity(settings: CommunityShareSettings, counts: CommunitySharedCounts): string {
     const shared = [
@@ -334,14 +371,6 @@ export function describeVaultToCommunity(settings: CommunityShareSettings, count
         ...(shared.length ? shared : [t('ui.communityShareSection.summaryNothingShared')]),
         sync,
     ].join(' · ');
-}
-
-/** What the website shows now, with Begin, Pause or Resume sharing. */
-function renderSharingStateRow(plugin: RadialTimelinePlugin, containerEl: HTMLElement, parentEl: HTMLElement, settings: CommunityShareSettings): void {
-    const state = describeCommunitySharingState(settings);
-    const row = new Setting(parentEl).setDesc(state.desc);
-    if (state.name) row.setName(state.name);
-    renderSharingAction(plugin, containerEl, row, state, state.canBegin);
 }
 
 /** What a sharing button needs: Obsidian's ButtonComponent, or a stand-in in tests. */
@@ -371,12 +400,14 @@ export async function runSharingButton(plugin: RadialTimelinePlugin, button: Sha
     options.done();
 }
 
-/** Begin, pause or resume sharing: the state row's one button. */
-function renderSharingAction(plugin: RadialTimelinePlugin, containerEl: HTMLElement, row: Setting, state: CommunitySharingState, canBegin: boolean): void {
-    const redraw = () => {
-        containerEl.empty();
-        renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
-    };
+/** Begin, pause or resume sharing: the vault policy row's action button. */
+function renderSharingAction(
+    plugin: RadialTimelinePlugin,
+    row: Setting,
+    state: CommunitySharingState,
+    canBegin: boolean,
+    redraw: () => void
+): void {
     row.addButton(button => {
         if (state.action === 'resume') {
             const idleText = t('ui.communityShareSection.resumeButton');
@@ -405,7 +436,27 @@ function renderSharingAction(plugin: RadialTimelinePlugin, containerEl: HTMLElem
     });
 }
 
-export function renderCommunityShareSection({ plugin, containerEl }: CommunityShareSectionProps): void {
+function initialHeaderTag(settings: CommunityShareSettings): ErtModalHeaderOptions['tag'] {
+    if (settings.connection.status === 'connected') {
+        return { text: t('ui.communityShareSection.badgeChecking'), tone: 'neutral' };
+    }
+    if (settings.connection.serverDisconnect) {
+        return { text: t('ui.communitySharing.statusDisconnected'), tone: 'warn' };
+    }
+    if (settings.connection.status === 'paused') {
+        return { text: t('ui.communityShareSection.statusPaused'), tone: 'warn' };
+    }
+    if (settings.connection.status === 'revoked') {
+        return { text: t('ui.communityShareSection.statusRevoked'), tone: 'warn' };
+    }
+    if (settings.connection.status === 'pending') {
+        return { text: t('ui.communityShareSection.statusPending'), tone: 'neutral' };
+    }
+    // Fresh "Not connected" state omits the status tag to keep the title bar quiet.
+    return undefined;
+}
+
+export function renderCommunityShareSection({ app, plugin, containerEl, openCoreBooks }: CommunityShareSectionProps): () => void {
     const settings = getCommunitySettings(plugin);
     const activeBook = getActiveBook(plugin);
     const isConnected = settings.connection.status === 'connected';
@@ -415,9 +466,16 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
         .filter(campaign => campaign.sendToCommunity);
     const reportState = latestReportState(settings);
     const hasLiveReport = reportState === 'live';
+    const viewState = getViewState(containerEl);
+
+    const redraw = () => {
+        if (!containerEl.isConnected) return;
+        containerEl.empty();
+        renderCommunityShareSection({ app, plugin, containerEl, openCoreBooks });
+    };
 
     const section = containerEl.createDiv({
-        cls: `${ERT_CLASSES.ROOT} ${ERT_CLASSES.STACK}`
+        cls: `${ERT_CLASSES.ROOT} ${ERT_CLASSES.STACK} ert-community-section`
     });
 
     const save = async (next: Partial<CommunityShareSettings>) => {
@@ -440,62 +498,97 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                 : currentSettings.preview)
         });
         await plugin.saveSettings();
-        containerEl.empty();
-        renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
+        redraw();
     };
 
-    const hero = section.createDiv({ cls: `${ERT_CLASSES.CARD} ${ERT_CLASSES.CARD_HERO} ${ERT_CLASSES.STACK}` });
-    const badgeRow = hero.createDiv({ cls: ERT_CLASSES.INLINE });
-    const badge = badgeRow.createSpan({ cls: ERT_CLASSES.BADGE_PILL });
-    setIcon(badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_ICON }), isConnected ? 'satellite-dish' : settings.connection.serverDisconnect ? 'unplug' : settings.enabled ? 'shield-check' : 'shield');
-    const badgeText = badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_TEXT, text: t('ui.communityShareSection.badgeLabel', { status: isConnected ? t('ui.communityShareSection.badgeChecking') : formatStatus(settings) }) });
-    const wikiLink = withAccessibleLabel(badge.createEl('a', {
-        href: docsUrl('Settings-Community'),
-        cls: ERT_CLASSES.BADGE_PILL_WIKI,
-        attr: { 'target': '_blank', 'rel': 'noopener' }
-    }), t('ui.communityShareSection.wikiAriaLabel'));
-    setIcon(wikiLink, 'external-link');
-    addVideoLinkToElement(badge, 'community-share', ERT_CLASSES.BADGE_PILL_WIKI);
+    // ─────────────────────────────────────────────────────────────────────────
+    // INSTRUMENT HEADER + CONNECTION DRAWER
+    // ─────────────────────────────────────────────────────────────────────────
+    const headerHost = section.createDiv({ cls: 'ert-community-header-host' });
+    const pendingMatches = isConnected ? openBookMatches(plugin) : [];
+    const hasVisibleLastError = Boolean(
+        settings.lastError && (!isConnected || settings.lastError !== t('ui.communityShareClient.secretMissing'))
+    );
+    let connectionUnhealthy = false;
+    let accountPausedActive = false;
+    let manageBtnEl: HTMLButtonElement | null = null;
 
-    const titleRow = hero.createDiv({ cls: 'ert-hero-titleRow' });
-    titleRow.createDiv({
-        cls: `${ERT_CLASSES.SECTION_TITLE} ert-hero-title`,
-        // Not "Community share" — the status pill directly above already says
-        // that, and the tab is named Community. The hero title carries the
-        // invitation instead of echoing the surface name a third time.
-        text: t('ui.communityShareSection.heroTitle')
-    });
-    hero.createEl('p', {
-        cls: `${ERT_CLASSES.SECTION_DESC} ert-hero-subtitle`,
-        text: t('ui.communityShareSection.heroSubtitle')
-    });
+    const activationSection = section.createDiv({ cls: `${ERT_CLASSES.STACK} ert-community-connection` });
 
-    const heroFeatures = hero.createDiv({
-        cls: `${ERT_CLASSES.HERO_FEATURES} ${ERT_CLASSES.STACK} ${ERT_CLASSES.STACK_TIGHT}`
-    });
-    heroFeatures.createDiv({ text: t('ui.communityShareSection.highlightsKicker'), cls: 'ert-kicker' });
-    const featuresList = heroFeatures.createEl('ul', { cls: ERT_CLASSES.STACK });
-    [
-        { icon: 'lock', text: t('ui.communityShareSection.highlightPrivate') },
-        { icon: 'eye', text: t('ui.communityShareSection.highlightPreview') },
-        { icon: 'download', text: t('ui.communityShareSection.highlightReturn') }
-    ].forEach(item => {
-        const li = featuresList.createEl('li', { cls: `${ERT_CLASSES.INLINE} ert-feature-item` });
-        setIcon(li.createSpan({ cls: 'ert-feature-icon' }), item.icon);
-        li.createSpan({ text: item.text });
-    });
+    const isConnectionDrawerForced = (): boolean => (
+        !isConnected
+        || pendingMatches.length > 0
+        || Boolean(settings.connection.serverDisconnect)
+        || hasVisibleLastError
+        || connectionUnhealthy
+        || accountPausedActive
+    );
 
-    hero.createEl('p', { cls: ERT_CLASSES.FIELD_NOTE, text: t('ui.communityShareSection.pricingPromise') });
+    const isConnectionDrawerVisible = (): boolean => (
+        isConnectionDrawerForced() || viewState.connectionDrawerOpen
+    );
 
-    const activationSection = section.createDiv({ cls: ERT_CLASSES.STACK });
-    if (!isConnected) {
-        const connectionHeading = new Setting(activationSection)
-            .setName(t('ui.communityShareSection.connectHeading'))
-            .setHeading()
-            .setDesc(t('ui.communityShareSection.connectDesc'));
-        addHeadingIcon(connectionHeading, 'satellite-dish');
-        applyErtHeaderLayout(connectionHeading);
-    }
+    const syncConnectionSurface = (): void => {
+        const visible = isConnectionDrawerVisible();
+        activationSection.toggleClass('ert-hidden', !visible);
+        if (visible) activationSection.removeAttribute('hidden');
+        else activationSection.setAttribute('hidden', '');
+        if (manageBtnEl) {
+            manageBtnEl.toggleClass('is-active', visible);
+            manageBtnEl.setAttribute('aria-expanded', String(visible));
+        }
+    };
+
+    const drawHeader = (tag: ErtModalHeaderOptions['tag']): void => {
+        headerHost.empty();
+        const bar = renderInstrumentHeader(headerHost, {
+            title: t('ui.settingsTab.communityHeaderTitle'),
+            tag,
+            context: plugin.getActiveBookTitle(),
+            wikiUrl: docsUrl('Settings-Community'),
+            wikiLabel: t('ui.communityShareSection.wikiAriaLabel'),
+        });
+        const right = bar.querySelector<HTMLElement>('.ert-modal-header__right');
+        manageBtnEl = null;
+        if (right) {
+            addVideoLinkToElement(right, 'community-share', 'ert-modal-badge__wikiLink');
+            if (isConnected) {
+                const manageBtn = right.createEl('button', {
+                    cls: `${ERT_CLASSES.ICON_BTN} ert-community-header-manage`,
+                    attr: { type: 'button' },
+                });
+                setIcon(manageBtn, 'sliders-horizontal');
+                const manageLabel = t('ui.communityShareSection.manageConnection');
+                setTooltip(manageBtn, manageLabel);
+                setAccessibleLabel(manageBtn, manageLabel);
+                manageBtn.addEventListener('click', () => {
+                    if (isConnectionDrawerForced()) return;
+                    viewState.connectionDrawerOpen = !viewState.connectionDrawerOpen;
+                    syncConnectionSurface();
+                });
+                manageBtnEl = manageBtn;
+
+                const myBooksLink = right.createEl('a', {
+                    cls: 'ert-community-header-link',
+                    href: COMMUNITY_MY_BOOKS_URL,
+                    attr: { target: '_blank', rel: 'noopener' },
+                });
+                myBooksLink.createSpan({ text: t('ui.communityShareSection.myShareLink') });
+                const extIcon = myBooksLink.createSpan({ attr: { 'aria-hidden': 'true' } });
+                setIcon(extIcon, 'external-link');
+
+                // Place My Books link + Manage connection button ahead of the book context & docs icons.
+                const first = right.firstChild;
+                if (first && first !== myBooksLink) {
+                    right.insertBefore(myBooksLink, first);
+                    right.insertBefore(manageBtn, first);
+                }
+            }
+        }
+        syncConnectionSurface();
+    };
+
+    drawHeader(initialHeaderTag(settings));
 
     const renderConnectionCodeSetting = (targetEl: HTMLElement): Setting => {
         let tokenValue = '';
@@ -530,20 +623,17 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                             new Notice(result.added_computer === true
                                 ? t('ui.communityShareSection.joinedVaultNotice')
                                 : result.project_id === null
-                                ? t('ui.communityShareSection.connectedProfileNotice')
-                                : t('ui.communityShareSection.connectedProjectNotice', { project: result.project_title || t('ui.communityShareSection.yourWebsiteProject') })); // SAFE: UX label for a bound project whose title the server left blank
+                                    ? t('ui.communityShareSection.connectedProfileNotice')
+                                    : t('ui.communityShareSection.connectedProjectNotice', { project: result.project_title || t('ui.communityShareSection.yourWebsiteProject') })); // SAFE: UX label for a bound project whose title the server left blank
                             // Sync the vault's books right away so a connection
                             // activated without a book binds now, not on the next
                             // plugin load. Fire-and-forget: failures only log.
                             // The section is drawn again once the books have
                             // synced, so a "Same book?" question shows at once.
                             void syncCommunityProjectsIfConnected(plugin).finally(() => {
-                                if (!containerEl.isConnected) return;
-                                containerEl.empty();
-                                renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
+                                redraw();
                             });
-                            containerEl.empty();
-                            renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
+                            redraw();
                         } catch (error) {
                             const message = error instanceof CommunityShareError
                                 ? error.message
@@ -563,12 +653,9 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
     };
 
     if (isConnected) {
-        renderBookMatchQuestions(activationSection, plugin, () => {
-            containerEl.empty();
-            renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
-        });
+        renderBookMatchQuestions(activationSection, plugin, redraw);
         const connectedAt = settings.connection.connectedAt ? formatCommunityDate(settings.connection.connectedAt) : '';
-        // Connection: the link, Replace connection and Disconnect together.
+        // Connection drawer: linked status, neutral Replace connection, and Disconnect.
         const statusRow = new Setting(activationSection)
             .setName(t('ui.communityShareSection.connectedHeading'))
             .setDesc(connectedAt
@@ -576,19 +663,29 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                 : t('ui.communityShareSection.linked'));
         statusRow.descEl.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: t('ui.communityShareSection.websiteContentNote') });
         const replacementContainer = activationSection.createDiv({ cls: 'ert-hidden' });
+        replacementContainer.setAttribute('hidden', '');
         statusRow.addButton(button => {
             let connectionHealthy = false;
             let checked = false;
-            const renderState = (connected: boolean) => {
+            const renderState = (replacing: boolean) => {
                 button.buttonEl.empty();
-                const iconEl = button.buttonEl.createSpan();
-                setIcon(iconEl, connected && connectionHealthy ? 'satellite-dish' : 'x');
-                button.buttonEl.createSpan({ text: !connected ? t('ui.communityShareSection.cancelReplace') : !checked ? t('ui.communityShareSection.connectionChecking') : connectionHealthy ? t('ui.communityShareSection.activeConnection') : t('ui.communityShareSection.reconnectButton') });
-                button.buttonEl.toggleClass('ert-btn--connected', connected && connectionHealthy);
+                if (replacing) {
+                    const iconEl = button.buttonEl.createSpan();
+                    setIcon(iconEl, 'x');
+                }
+                button.buttonEl.createSpan({
+                    text: replacing
+                        ? t('ui.communityShareSection.cancelReplace')
+                        : !checked
+                            ? t('ui.communityShareSection.connectionChecking')
+                            : connectionHealthy
+                                ? t('ui.communityShareSection.activeConnection')
+                                : t('ui.communityShareSection.reconnectButton'),
+                });
                 button.setDisabled(!checked);
             };
             button.buttonEl.addClass('ert-btn--icon-left');
-            renderState(true);
+            renderState(false);
             const secretId = settings.connection.secretId;
             const connectionId = settings.connection.connectionId;
             void (secretId && connectionId ? getSecret(plugin.app, secretId) : Promise.resolve(null)).then(async secret => {
@@ -608,23 +705,29 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                             .catch((error: unknown) => {
                                 vaultStateCache = { connectionId, fetchedAt: Date.now(), error: error instanceof Error ? error.message : String(error) };
                             }),
-                        () => {
-                            if (!containerEl.isConnected) return;
-                            containerEl.empty();
-                            renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
-                        });
+                        redraw);
                     return;
                 }
                 const accountPaused = known?.state?.accountPaused;
                 if (accountPaused) {
+                    accountPausedActive = true;
                     statusRow.descEl.createDiv({ cls: [ERT_CLASSES.FIELD_NOTE, 'ert-field-note--paragraph'], text: accountPausedNote(accountPaused) });
                 }
                 checked = true;
                 connectionHealthy = Boolean(secret) && !refused;
-                badgeText.setText(t('ui.communityShareSection.badgeLabel', { status: t(connectionHealthy ? 'ui.communityShareSection.statusConnected' : 'ui.communityShareSection.badgeReconnect') }));
-                renderState(replacementContainer.classList.contains('ert-hidden'));
+                connectionUnhealthy = !connectionHealthy;
+                const nextTag: ErtModalHeaderOptions['tag'] = !connectionHealthy
+                    ? { text: t('ui.communityShareSection.badgeReconnect'), tone: 'warn' }
+                    : settings.sharingPaused || accountPaused
+                        ? { text: t('ui.communityShareSection.statusPaused'), tone: 'warn' }
+                        : { text: t('ui.communityShareSection.statusConnected'), tone: 'ok' };
+                drawHeader(nextTag);
+                renderState(!replacementContainer.classList.contains('ert-hidden'));
                 if (!connectionHealthy) {
-                    const help = statusRow.descEl.createDiv({ cls: [ERT_CLASSES.FIELD_NOTE, 'ert-field-note--paragraph'], text: t(refused ? 'ui.communityShareSection.keyRefusedHelp' : 'ui.communityShareSection.reconnectHelp') });
+                    const help = statusRow.descEl.createDiv({
+                        cls: [ERT_CLASSES.FIELD_NOTE, 'ert-field-note--paragraph'],
+                        text: t(refused ? 'ui.communityShareSection.keyRefusedHelp' : 'ui.communityShareSection.reconnectHelp')
+                    });
                     help.appendText(' ');
                     help.createEl('a', { text: t('ui.communityShareSection.reconnectWebsite'), href: COMMUNITY_PLUGIN_CONNECTION_URL, attr: { target: '_blank', rel: 'noopener' } });
                 }
@@ -632,7 +735,9 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
             button.onClick(() => {
                 const willShow = replacementContainer.classList.contains('ert-hidden');
                 replacementContainer.classList.toggle('ert-hidden', !willShow);
-                renderState(!willShow);
+                if (willShow) replacementContainer.removeAttribute('hidden');
+                else replacementContainer.setAttribute('hidden', '');
+                renderState(willShow);
             });
         });
         statusRow.addButton(button => button
@@ -649,8 +754,7 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                 try {
                     await disconnectCommunityShare(plugin);
                     new Notice(t('ui.communityShareSection.disconnectedNotice'));
-                    containerEl.empty();
-                    renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
+                    redraw();
                 } catch (error) {
                     const message = error instanceof CommunityShareError ? error.message : t('ui.communityShareSection.disconnectFailed');
                     const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
@@ -662,10 +766,13 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                 }
             }));
         renderConnectionCodeSetting(replacementContainer);
-        if (settings.lastError && settings.lastError !== t('ui.communityShareClient.secretMissing')) {
+        if (hasVisibleLastError && settings.lastError) {
             statusRow.descEl.createDiv({ cls: [ERT_CLASSES.FIELD_NOTE, 'ert-field-note--paragraph'], text: settings.lastError });
         }
     } else {
+        const connectIntro = activationSection.createDiv({ cls: 'ert-community-connection__intro' });
+        connectIntro.createDiv({ cls: 'ert-community-connection__title', text: t('ui.communityShareSection.connectHeading') });
+        connectIntro.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: t('ui.communityShareSection.connectDesc') });
         const codeRow = renderConnectionCodeSetting(activationSection);
         // Community said who disconnected this vault and when; the code row is the next step.
         if (settings.connection.serverDisconnect) {
@@ -676,35 +783,139 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
         }
     }
 
+    // Verbatim approved Pricing Anchor from Brand/messaging-canon.md §5.
+    activationSection.createEl('p', {
+        cls: `${ERT_CLASSES.FIELD_NOTE} ert-community-pricing-anchor`,
+        text: t('ui.communityShareSection.pricingPromise'),
+    });
+    syncConnectionSurface();
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // TWO DISTINCT WORKSPACES: Vault → Community | Community → Vault
+    // ─────────────────────────────────────────────────────────────────────────
+    const transferState = refreshAndCountBookTransfers(plugin, containerEl, redraw);
+    const sceneTextCounts = isConnected && mode !== 'private' ? knownSceneTextCounts(settings, activeBook) : {};
+    const askedCount = sceneTextCounts.asked ?? 0;
+    const incomingCount = transferState.waiting;
+
+    const sendTabId = 'ert-community-tab-send';
+    const importTabId = 'ert-community-tab-import';
+    const panelId = 'ert-community-workspace-panel';
+    const tabs = section.createDiv({
+        cls: 'ert-mini-tabs ert-community-tabs',
+        attr: { role: 'tablist', 'aria-label': t('ui.settingsTab.communityHeaderTitle') },
+    });
+    const switchWorkspace = (next: CommunityWorkspace, restoreFocus: boolean): void => {
+        if (viewState.workspace === next) return;
+        viewState.workspace = next;
+        viewState.focusActiveTab = restoreFocus;
+        redraw();
+    };
+    const handleTabKey = (evt: KeyboardEvent, current: CommunityWorkspace): void => {
+        if (evt.key === 'ArrowRight' || evt.key === 'ArrowLeft') {
+            evt.preventDefault();
+            switchWorkspace(current === 'send' ? 'import' : 'send', true);
+        }
+    };
+
+    const sendTab = tabs.createEl('button', {
+        cls: viewState.workspace === 'send' ? 'ert-mini-tab is-active' : 'ert-mini-tab',
+        attr: {
+            id: sendTabId,
+            type: 'button',
+            role: 'tab',
+            'aria-selected': String(viewState.workspace === 'send'),
+            'aria-controls': panelId,
+        },
+    });
+    sendTab.createSpan({ text: t('ui.communityShareSection.sendTitle') });
+    if (askedCount > 0) {
+        sendTab.createSpan({ cls: 'ert-community-tab-count', text: tCount('sceneRequest', askedCount) });
+    }
+    sendTab.addEventListener('click', () => switchWorkspace('send', true));
+    sendTab.addEventListener('keydown', evt => handleTabKey(evt, 'send'));
+
+    const importTab = tabs.createEl('button', {
+        cls: viewState.workspace === 'import' ? 'ert-mini-tab is-active' : 'ert-mini-tab',
+        attr: {
+            id: importTabId,
+            type: 'button',
+            role: 'tab',
+            'aria-selected': String(viewState.workspace === 'import'),
+            'aria-controls': panelId,
+        },
+    });
+    importTab.createSpan({ text: t('ui.bookFromCommunity.importName') });
+    if (incomingCount > 0) {
+        importTab.createSpan({ cls: 'ert-community-tab-count', text: tCount('book', incomingCount) });
+    }
+    importTab.addEventListener('click', () => switchWorkspace('import', true));
+    importTab.addEventListener('keydown', evt => handleTabKey(evt, 'import'));
+
+    if (viewState.focusActiveTab) {
+        viewState.focusActiveTab = false;
+        (viewState.workspace === 'send' ? sendTab : importTab).focus();
+    }
+
+    const workspaceBody = section.createDiv({
+        cls: `${ERT_CLASSES.STACK} ert-community-workspace`,
+        attr: {
+            id: panelId,
+            role: 'tabpanel',
+            'aria-labelledby': viewState.workspace === 'send' ? sendTabId : importTabId,
+        },
+    });
+
+    // Background refreshes for website context and signed preview stay active on
+    // Vault → Community, so the Complete Preview and Begin sharing stay current.
     const cachedWebsiteContext = getCachedWebsiteContext(settings);
     const websiteContext = cachedWebsiteContext?.context;
     const websiteProject = getConnectedWebsiteProject(settings, websiteContext);
 
-    // What is on Community now. Each count appears only once it is known: the
-    // books from the website's answer, the timelines from this vault's
-    // records, the released scenes from the Private scenes block's last answer.
-    const counts: CommunitySharedCounts = {};
-    if (isConnected && mode !== 'private') {
-        if (websiteContext) counts.books = websiteContext.projects.filter(project => project.visibility === 'public').length;
-        counts.timelines = plugin.settings.books.filter(book => timelineShareFor(settings, book.id)?.enabled).length;
-        const sceneText = knownSceneTextCounts(settings, activeBook);
-        counts.releasedScenes = sceneText.released;
-        counts.askedScenes = sceneText.asked;
+    const contextConnectionId = settings.connection.connectionId;
+    const contextProjectId = settings.connection.projectId ?? null; // SAFE: an absent cached id and null both mean unbound
+    const contextFresh = websiteContextCache
+        && websiteContextCache.connectionId === contextConnectionId
+        && websiteContextCache.projectId === contextProjectId
+        && Date.now() - websiteContextCache.fetchedAt < WEBSITE_CONTEXT_TTL_MS;
+    if (mode !== 'private' && isConnected && contextConnectionId && !contextFresh) {
+        // Whichever window is open when the read finishes is drawn again.
+        readWebsiteContext(
+            () => fetchCommunityShareContext(plugin)
+                .then(context => {
+                    websiteContextCache = { connectionId: contextConnectionId, projectId: contextProjectId, fetchedAt: Date.now(), context };
+                })
+                .catch(error => {
+                    websiteContextCache = {
+                        connectionId: contextConnectionId,
+                        projectId: contextProjectId,
+                        fetchedAt: Date.now(),
+                        error: error instanceof Error ? error.message : t('ui.communityShareSection.profileLoadFailed')
+                    };
+                }),
+            redraw);
     }
-    // Vault → Community opens by itself while sharing is not started or paused.
-    const sharingSection = renderCommunityDirection(section, {
-        view: containerEl,
-        direction: 'send',
-        name: t('ui.communityShareSection.sendTitle'),
-        summary: describeVaultToCommunity(settings, counts),
-        muted: false,
-        // and when a scene asked for on Community waits for Send or Decline.
-        needsAuthor: describeCommunitySharingState(settings).action !== 'pause' || Boolean(counts.askedScenes),
-    });
 
-    new Setting(sharingSection)
-        .setName(t('ui.communityShareSection.sharingLevelName'))
-        .setDesc(getModeNotes()[mode])
+    if (viewState.workspace === 'import') {
+        clearMountedSceneTextBlock();
+        renderCommunityBookFromCommunityBlock({
+            plugin,
+            viewEl: containerEl,
+            containerEl: workspaceBody,
+            rerender: redraw,
+        });
+        return redraw;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // WORKSPACE 1: VAULT → COMMUNITY
+    // ─────────────────────────────────────────────────────────────────────────
+    const policyZone = workspaceBody.createDiv({ cls: `${ERT_CLASSES.STACK} ert-community-policy` });
+    const sharingState = describeCommunitySharingState(settings);
+    const policyDescParts = [sharingState.name, sharingState.desc].filter((part): part is string => Boolean(part));
+    const policyRow = new Setting(policyZone)
+        .setName(t('ui.communityShareSection.vaultSharingName'))
+        .setDesc(policyDescParts.join(' — '))
         .addDropdown(dropdown => {
             dropdown.selectEl.addClass('ert-input', 'ert-input--fit-selected');
             const modeLabels = getModeLabels();
@@ -760,8 +971,10 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
             });
             fitSelectToSelectedLabel(dropdown.selectEl, { minPx: 112, maxPx: 460, extraPx: 18 });
         });
+    policyRow.settingEl.addClass('ert-community-policy__row');
+    renderSharingAction(plugin, policyRow, sharingState, sharingState.canBegin, redraw);
 
-    const details = sharingSection.createEl('details', { cls: 'ert-communityPreviewDetails' });
+    const details = policyZone.createEl('details', { cls: 'ert-communityPreviewDetails' });
     details.open = sharingDetailsOpen;
     details.addEventListener('toggle', () => { sharingDetailsOpen = details.open; });
     details.createEl('summary', { text: t('ui.communityShareSection.reviewSharingDetails') });
@@ -864,9 +1077,6 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                 text: t('ui.communityShareSection.noAprNote')
             });
         }
-        // The preview card speaks in general terms — the author wants the gist
-        // of what leaves the vault, not the telemetry schema. The field-policy
-        // controls elsewhere keep the precise getFieldLabels() names.
         const PREVIEW_FIELD_LABELS: Partial<Record<CommunityShareFieldKey, string>> = {
             'activity.minutes_total': t('ui.communityShareSection.previewSessionLength'),
             'activity.words_added': t('ui.communityShareSection.previewWordsWritten'),
@@ -882,20 +1092,8 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
         if (activityFieldLabels.length) {
             const fieldPills = previewFrame.createDiv({ cls: 'ert-communityPreview__pills' });
             activityFieldLabels.forEach(label => addChip(fieldPills, label));
-            // At a level that shares writing activity (Level 3, and Level 4 when it
-            // includes Level 3; public, tier 4) the daily sync also sends
-            // the per-start-hour/mode rollup (hour_mode_mix) for the community
-            // activity dial. It travels on the daily-sync endpoint, not in the
-            // signed preview payload/hash — so it must be disclosed here in
-            // words, or it would leave the vault without appearing on this card.
-            // note: folding it into the preview payload+hash was considered and
-            // rejected — it would break the payload/preview-hash separation from
-            // the report publish and the daily-sync tests; disclosure only.
             if (sendsDailyActivity(settings)) {
                 addChip(fieldPills, t('ui.communityShareSection.chipPerDayTotals'));
-                // Per-day words ride the same words field policy as "Words
-                // written": both go, or neither. The daily rows carry words
-                // from every mode, so say so before they leave the vault.
                 if (settings.fieldPolicy['activity.words_added']) {
                     addChip(fieldPills, t('ui.communityShareSection.chipWordsPerDay'));
                     previewFrame.createDiv({
@@ -941,41 +1139,7 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
         }
     }
 
-    // The signed preview regenerates whenever the section renders, so the card
-    // and its hash always reflect the current selection. Publish still rebuilds
-    // and compares the hash, so what is shown here is exactly what publishes.
-    const rerender = () => {
-        containerEl.empty();
-        renderCommunityShareSection({ app: plugin.app, plugin, containerEl });
-    };
-
-    // Refresh the canonical website context when it is missing or past its
-    // TTL. Failures render as an explicit "could not load" note — the
-    // preview never substitutes plugin-local values for website fields.
-    const contextConnectionId = settings.connection.connectionId;
-    const contextProjectId = settings.connection.projectId ?? null; // SAFE: an absent cached id and null both mean unbound
-    const contextFresh = websiteContextCache
-        && websiteContextCache.connectionId === contextConnectionId
-        && websiteContextCache.projectId === contextProjectId
-        && Date.now() - websiteContextCache.fetchedAt < WEBSITE_CONTEXT_TTL_MS;
-    if (mode !== 'private' && isConnected && contextConnectionId && !contextFresh) {
-        // Whichever window is open when the read finishes is drawn again.
-        readWebsiteContext(
-            () => fetchCommunityShareContext(plugin)
-                .then(context => {
-                    websiteContextCache = { connectionId: contextConnectionId, projectId: contextProjectId, fetchedAt: Date.now(), context };
-                })
-                .catch(error => {
-                    websiteContextCache = {
-                        connectionId: contextConnectionId,
-                        projectId: contextProjectId,
-                        fetchedAt: Date.now(),
-                        error: error instanceof Error ? error.message : t('ui.communityShareSection.profileLoadFailed')
-                    };
-                }),
-            rerender);
-    }
-
+    // Regenerate the signed preview so the drawer and hash always match the chosen policy.
     void (async () => {
         const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
         if (mode === 'private' || selectedFields.length === 0) {
@@ -992,13 +1156,11 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                 }
             });
             await plugin.saveSettings();
-            rerender();
+            redraw();
             return;
         }
         try {
             const preview = await buildCommunitySharePreview(plugin);
-            // Building the preview awaited; anything the author clicked
-            // meanwhile (Pause, Disconnect) is in the live state, not `current`.
             const live = normalizeCommunityShareSettings(plugin.settings.communityShare);
             const upToDate = live.preview.status === 'ready'
                 && live.preview.previewHash === preview.previewHash
@@ -1017,13 +1179,10 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                 lastError: state.preview.status === 'blocked' ? undefined : state.lastError
             }));
             await plugin.saveSettings();
-            // Standing share: if sharing is on and the content changed, push
-            // the refreshed payload before repainting so the card and the
-            // website stay in step.
             if (committed.scheduledPublishEnabled) {
                 await syncCommunityShareIfDue(plugin);
             }
-            rerender();
+            redraw();
         } catch (error) {
             const message = error instanceof Error ? error.message : t('ui.communityShareSection.previewBuildFailed');
             const live = normalizeCommunityShareSettings(plugin.settings.communityShare);
@@ -1039,24 +1198,41 @@ export function renderCommunityShareSection({ plugin, containerEl }: CommunitySh
                 lastError: message
             }));
             await plugin.saveSettings();
-            rerender();
+            redraw();
         }
     })();
 
-    // Begin, Pause or Resume sharing sits under the level and its details.
-    renderSharingStateRow(plugin, containerEl, sharingSection, settings);
-
-    // The active book's block belongs to Vault → Community: its timeline, and at
-    // Level 4 its scenes asked for and released. Before the vault connects, or
-    // at Private, the state row says the next step and the block waits.
-    if (isConnected && (settings.sharingPaused || canShareTimelineToCommunity(settings))) {
-        renderCommunityTimelineBlock({ plugin, containerEl: sharingSection, book: activeBook, rerender });
+    // The active book's focal wheel and Level 4 scene text live directly below the policy row.
+    if (!isConnected) {
+        clearMountedSceneTextBlock();
+        workspaceBody.createDiv({
+            cls: `${ERT_CLASSES.FIELD_NOTE} ert-community-disconnected-note`,
+            text: t('ui.communityShareSection.workspaceDisconnectedNote'),
+        });
+    } else if (settings.sharingPaused || canShareTimelineToCommunity(settings)) {
+        renderCommunityTimelineBlock({
+            plugin,
+            containerEl: workspaceBody,
+            book: activeBook,
+            rerender: redraw,
+            openCoreBooks,
+        });
         // A scene is released onto the book's shared timeline; without a source folder the Timeline block says what to do.
         if (activeBook?.sourceFolder?.trim()) {
-            renderCommunitySceneTextBlock({ plugin, containerEl: sharingSection, book: activeBook, rerender });
+            renderCommunitySceneTextBlock({
+                plugin,
+                containerEl: workspaceBody,
+                book: activeBook,
+                rerender: redraw,
+            });
+        } else {
+            clearMountedSceneTextBlock();
         }
+    } else {
+        clearMountedSceneTextBlock();
     }
-    renderCommunityBookFromCommunityBlock({ plugin, viewEl: containerEl, containerEl: section, rerender });
+
+    return redraw;
 }
 
 /**

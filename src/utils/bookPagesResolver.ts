@@ -281,6 +281,7 @@ function resolveNoteRole(note: MatterNoteSummary): BookPageRole | null {
 export function resolveBookPages(
     bookMeta: BookMeta | undefined,
     matterNotes: MatterNoteSummary[],
+    omittedGeneratedPages: readonly string[] = [],
 ): ResolvedPage[] {
     const noteByRole = new Map<BookPageRole, MatterNoteSummary>();
     const customNotes: MatterNoteSummary[] = [];
@@ -320,7 +321,7 @@ export function resolveBookPages(
             });
             continue;
         }
-        if (bookMetaHasRoleContent(bookMeta, role)) {
+        if (!omittedGeneratedPages.includes(`bookmeta:${role}`) && bookMetaHasRoleContent(bookMeta, role)) {
             resolved.push({
                 role,
                 side: ROLE_SIDE[role],

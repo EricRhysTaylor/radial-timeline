@@ -15,7 +15,8 @@ import type {
 import { assertNever } from '../utils/assertNever';
 import { getAutoPdfEngineSelection, getStructuredFontDiagnostic, isPandocAvailable, readResolvedTemplateText, resolveTemplatePath, validatePandocLayout } from '../utils/exportFormats';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
-import { parseMatterMetaFromFrontmatter } from '../utils/matterMeta';
+import { resolveBookPages, type MatterNoteSummary } from '../utils/bookPagesResolver';
+import { normalizeMatterBodyMode, parseMatterMetaFromFrontmatter } from '../utils/matterMeta';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { adaptPandocLayoutsToPublishingModel } from '../utils/publishingModel';
 import { BOOK_META_BACKED_ROLES } from '../utils/manuscript';
@@ -480,8 +481,22 @@ export class PublishingValidationService {
             const requiredFields: BookMetaFieldKey[] = formattedExport
                 ? [...new Set<BookMetaFieldKey>(['Book.title', 'Book.author', ...(context.outputFormat === 'pdf' ? selectedProfile?.requiredBookMetaFields || [] : [])])]
                 : selectedProfile?.requiredBookMetaFields || [];
-            if (context.includeMatter && bookMetaResolution.bookMeta?.rights && !bookMetaResolution.bookMeta.rights.year) {
-                requiredFields.push('Rights.year');
+            if (context.includeMatter && bookMetaResolution.bookMeta && !bookMetaResolution.bookMeta.rights?.year) {
+                // A note can override even an omitted generated copyright page.
+                // Only pages that actually print BookMeta need its rights year.
+                const backed = new Set<string>();
+                const notes: MatterNoteSummary[] = [];
+                for (const file of matterFiles) {
+                    const meta = parseMatterMetaFromFrontmatter(file.frontmatter);
+                    if (!meta || meta.enabled === false) continue;
+                    if (meta.usesBookMeta && meta.role?.toLowerCase() === 'copyright') backed.add(file.path);
+                    notes.push({ path: file.path, role: meta.role ?? '', title: file.path, bodyMode: normalizeMatterBodyMode(meta.bodyMode) }); // SAFE: empty role permits filename inference
+                }
+                const copyright = resolveBookPages(bookMetaResolution.bookMeta, notes, book?.omittedGeneratedPages)
+                    .find(page => page.role === 'copyright');
+                if (copyright?.source === 'bookmeta' || (copyright?.path && backed.has(copyright.path))) {
+                    requiredFields.push('Rights.year');
+                }
             }
             const missingRequired = this.collectMissingBookMetaFields(bookMetaResolution.bookMeta, requiredFields);
             missingRequired.forEach(field => {
@@ -507,7 +522,7 @@ export class PublishingValidationService {
         const seenRoles = new Map<string, string[]>();
         matterFiles.forEach(file => {
             const parsedMeta = parseMatterMetaFromFrontmatter(file.frontmatter);
-            if (!parsedMeta) return;
+            if (!parsedMeta || parsedMeta.enabled === false) return;
 
             const role = (parsedMeta.role || '').trim().toLowerCase();
             if (role) {

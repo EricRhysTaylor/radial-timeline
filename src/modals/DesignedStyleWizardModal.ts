@@ -1,17 +1,8 @@
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 /*
- * Designed Style Wizard — single-page, two-column modal that lets a Pro user
- * author or edit a DesignedStyleSpec. The spec is the source of truth; the
- * generated `.tex` file is a derived artifact, regenerated on save.
- *
- * Architecture:
- *  - Left column: style identity (name + description) on top, large
- *    live preview filling the rest of the column.
- *  - Right column: a Category dropdown (Page, Body, Headers, Folio, Parts,
- *    Chapters, Scenes, Epigraph) drives a single active-panel container —
- *    only the selected category's controls render at any moment. Before an
- *    archetype has been picked the right column hosts the archetype picker
- *    instead of the dropdown.
+ * The wizard edits a DesignedStyleSpec and generates its .tex file on save.
+ * New styles start with a layout chooser. Copies and edits open directly on
+ * the current layout. Each category edits one section beside a page sketch.
  *  - Footer: "View LaTeX" on the left opens LatexPreviewModal with the full
  *    generated LaTeX; "Save / Cancel" on the right.
  *  - Pure helpers (validateDesignedStyleSpec, generateUniqueDesignedSlug,
@@ -40,6 +31,8 @@ import {
     type DesignedHeaderField,
     type DesignedStyleSpec,
 } from '../publishing/designedStyle';
+import { renderStylePage } from '../publishing/stylePage';
+import { starterSample } from '../publishing/styleSamples';
 import { cloneArchetypeSpec } from '../publishing/bundledStyleSpecs';
 import {
     clampToWizardRange,
@@ -504,8 +497,7 @@ export class DesignedStyleWizardModal extends Modal {
     private rightColumn: HTMLElement | null = null;
     private categoryRow: HTMLElement | null = null;
     private activePanel: HTMLElement | null = null;
-    private categorySelect: HTMLSelectElement | null = null;
-    private categoryIconEl: HTMLElement | null = null;
+    private latexButton: ButtonComponent | null = null;
     private saveButton: ButtonComponent | null = null;
     private saving = false;
     /**
@@ -587,6 +579,8 @@ export class DesignedStyleWizardModal extends Modal {
         this.renderMetaBlock(metaBlock);
         this.previewColumn = colLeft.createDiv({ cls: 'ert-style-wizard__preview' });
 
+        colLeft.appendChild(metaBlock);
+
         // Right column: category selector + active-panel.
         this.rightColumn = main.createDiv({ cls: 'ert-style-wizard__col-right' });
         this.categoryRow = this.rightColumn.createDiv({ cls: 'ert-style-wizard__category-row' });
@@ -599,7 +593,7 @@ export class DesignedStyleWizardModal extends Modal {
         const footerLeft = footer.createDiv({ cls: 'ert-style-wizard__actions-left' });
         const footerRight = footer.createDiv({ cls: 'ert-style-wizard__actions-right' });
 
-        new ButtonComponent(footerLeft)
+        this.latexButton = new ButtonComponent(footerLeft)
             .setButtonText(t('ui.designedStyleWizardModal.viewLatex'))
             .onClick(() => { this.openLatexPreview(); });
 
@@ -626,11 +620,12 @@ export class DesignedStyleWizardModal extends Modal {
         this.rightColumn = null;
         this.categoryRow = null;
         this.activePanel = null;
-        this.categorySelect = null;
+        this.latexButton = null;
         this.saveButton = null;
     }
 
     private openLatexPreview(): void {
+        if (!this.archetypePicked) return;
         let latex: string;
         try {
             latex = generateDesignedStyleTex(this.spec);
@@ -647,8 +642,8 @@ export class DesignedStyleWizardModal extends Modal {
     private renderMetaBlock(parent: HTMLElement): void {
         parent.empty();
 
-        const nameRow = parent.createDiv({ cls: 'ert-style-wizard__meta-row' });
-        nameRow.createEl('label', { cls: 'ert-style-wizard__meta-label', text: t('ui.designedStyleWizardModal.styleNameLabel') });
+        const nameRow = parent.createEl('label', { cls: 'ert-style-wizard__meta-row' });
+        nameRow.createSpan({ cls: 'ert-style-wizard__meta-label', text: t('ui.designedStyleWizardModal.styleNameLabel') });
         const nameInput = new TextComponent(nameRow);
         nameInput.inputEl.addClass('ert-input', 'ert-input--full', 'ert-style-wizard__meta-input');
         nameInput.setPlaceholder(t('ui.designedStyleWizardModal.styleNamePlaceholder'));
@@ -658,12 +653,13 @@ export class DesignedStyleWizardModal extends Modal {
             this.renderPreview();
         });
 
-        const descRow = parent.createDiv({ cls: 'ert-style-wizard__meta-row' });
-        descRow.createEl('label', { cls: 'ert-style-wizard__meta-label', text: t('ui.designedStyleWizardModal.descriptionLabel') });
+        const descRow = parent.createEl('details', { cls: 'ert-style-wizard__meta-row' });
+        descRow.createEl('summary', { cls: 'ert-style-wizard__meta-label', text: t('ui.designedStyleWizardModal.descriptionLabel') });
         const descInput = descRow.createEl('textarea', {
             cls: 'ert-input ert-style-wizard__meta-textarea',
             attr: { rows: '2', placeholder: t('ui.designedStyleWizardModal.descriptionPlaceholder') },
         });
+        setAccessibleLabel(descInput, t('ui.designedStyleWizardModal.descriptionLabel'));
         descInput.value = this.description;
         descInput.addEventListener('input', () => {
             this.description = descInput.value;
@@ -685,11 +681,10 @@ export class DesignedStyleWizardModal extends Modal {
         const archetypeInfo = getArchetypeInfo();
         (Object.keys(archetypeInfo) as DesignArchetype[]).forEach((archetype) => {
             const info = archetypeInfo[archetype];
-            const card = grid.createDiv({ cls: 'ert-style-wizard__archetype-card' });
+            const card = grid.createEl('button', { cls: 'ert-style-wizard__archetype-card' });
+            card.createEl('img', { attr: { src: starterSample(archetype), alt: '' } });
             card.createDiv({ cls: 'ert-style-wizard__archetype-card-name', text: info.name });
             card.createDiv({ cls: 'ert-style-wizard__archetype-card-tagline', text: info.tagline });
-            card.tabIndex = 0;
-            card.setAttribute('role', 'button');
             const onSelect = () => {
                 this.spec = cloneArchetypeSpec(archetype);
                 this.spec.specVersion = DESIGNED_STYLE_SPEC_VERSION;
@@ -703,18 +698,12 @@ export class DesignedStyleWizardModal extends Modal {
                 this.refreshFromArchetype();
             };
             card.addEventListener('click', onSelect);
-            card.addEventListener('keydown', (event: KeyboardEvent) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    onSelect();
-                }
-            });
         });
     }
 
     private refreshFromArchetype(): void {
         // Re-render: meta block (name field reflects new default), right
-        // column (now shows category dropdown + active panel), and preview.
+        // column (category controls and active panel), and preview.
         // Also refresh the header copy — title and subtitle pivot from
         // generic ("Design your own style") to template-specific
         // ("Customize Standard" + the per-template blurb) once we have an
@@ -724,6 +713,7 @@ export class DesignedStyleWizardModal extends Modal {
         this.renderRightColumn();
         this.renderPreview();
         this.refreshHeaderCopy();
+        meta?.querySelector('input')?.focus();
     }
 
     /**
@@ -771,7 +761,9 @@ export class DesignedStyleWizardModal extends Modal {
 
         this.wizardModeBadgeLabelEl.setText(badge);
         this.wizardTitleEl.setText(title);
-        this.wizardSubtitleEl.setText(subtitle);
+        this.wizardSubtitleEl.setText(this.archetypePicked ? subtitle : t('ui.publishPanel.wizardHint'));
+        this.wizardSubtitleEl.toggleClass('ert-hidden', this.archetypePicked);
+        this.contentEl.toggleClass('is-choosing', !this.archetypePicked);
     }
 
     private mutateSpec(mutator: (spec: DesignedStyleSpec) => void): void {
@@ -779,11 +771,6 @@ export class DesignedStyleWizardModal extends Modal {
         this.renderPreview();
     }
 
-    /**
-     * Render the right column. Before an archetype is picked the active panel
-     * hosts the archetype picker and the dropdown is hidden. After a pick,
-     * the dropdown drives a single category panel.
-     */
     private renderRightColumn(): void {
         const categoryRow = this.categoryRow;
         const activePanel = this.activePanel;
@@ -793,7 +780,6 @@ export class DesignedStyleWizardModal extends Modal {
 
         if (!this.archetypePicked) {
             categoryRow.addClass('ert-hidden');
-            this.categorySelect = null;
             this.renderArchetypeOverlay(activePanel);
             return;
         }
@@ -804,52 +790,26 @@ export class DesignedStyleWizardModal extends Modal {
     }
 
     private renderCategorySelector(parent: HTMLElement): void {
-        // Label hugs the left edge; the icon + dropdown pair hugs the right.
-        // The space-between layout is enforced by .category-row CSS.
-        parent.createEl('label', {
-            cls: 'ert-style-wizard__field-label',
-            text: t('ui.designedStyleWizardModal.categoryLabel'),
-        });
-        const right = parent.createDiv({ cls: 'ert-style-wizard__category-control' });
-
-        // Icon reflects the active category — sits OUTSIDE the dropdown so it
-        // doesn't affect the dropdown's internal width.
-        const iconWrap = right.createSpan({ cls: 'ert-style-wizard__category-icon' });
-        this.categoryIconEl = iconWrap;
-        const categories = getWizardCategories();
-        const activeMeta = categories.find(c => c.value === this.activeCategory);
-        try { setIcon(iconWrap, activeMeta?.icon ?? 'square'); } catch { /* test env */ }
-
-        // --md, not --sm: the 80px small width cut "Chapters" to "Chapte".
-        const select = right.createEl('select', {
-            cls: 'ert-input ert-input--md',
-        });
-        categories.forEach(({ value, label }) => {
-            const opt = select.createEl('option', { value, text: label });
-            if (value === this.activeCategory) opt.selected = true;
-        });
-        select.addEventListener('change', () => {
-            // select.value is constrained to one of the rendered option
-            // values, which exactly enumerate WizardCategory; the cast is
-            // safe and exhaustive without any literal fallback.
-            const next = select.value as WizardCategory;
-            this.activateCategory(next);
-        });
-        this.categorySelect = select;
+        parent.setAttr('role', 'group');
+        setAccessibleLabel(parent, t('ui.designedStyleWizardModal.categoryLabel'));
+        for (const { value, label } of getWizardCategories()) {
+            const button = parent.createEl('button', { text: label });
+            button.dataset.category = value;
+            button.setAttr('aria-pressed', String(value === this.activeCategory));
+            button.onclick = () => this.navigateToCategory(value);
+        }
     }
 
-    private activateCategory(category: WizardCategory): void {
+    private navigateToCategory(category: WizardCategory): void {
         this.activeCategory = category;
-        // Update the category icon next to the dropdown — the icon is stored
-        // by ref so we don't have to rebuild the whole categoryRow.
-        const iconEl = this.categoryIconEl;
-        if (iconEl) {
-            iconEl.empty();
-            const meta = getWizardCategories().find(c => c.value === category);
-            if (!meta) throw new Error(`Unknown wizard category: ${category}`);
-            setIcon(iconEl, meta.icon);
-        }
+        this.categoryRow?.querySelectorAll('button').forEach(button => {
+            const selected = button.dataset.category === category;
+            button.setAttr('aria-pressed', String(selected));
+            if (selected) button.focus({ preventScroll: true });
+        });
         this.renderActiveCategoryPanel();
+        if (this.activePanel) this.activePanel.scrollTop = 0;
+        this.renderPreview();
     }
 
     /** Render the form controls for the currently-selected category. */
@@ -861,10 +821,17 @@ export class DesignedStyleWizardModal extends Modal {
         // restores this category's slice of the spec from the open-time
         // snapshot; prev/next walk through the category list.
         this.renderResetBar(panel);
-        // Editorial framing for the controls below — explains the
-        // typographic intent so authors understand the publishing trade-offs
-        // they're tuning, not just the mechanics.
+        this.renderFields(panel);
         this.renderPublishingNote(panel, this.activeCategory);
+        panel.querySelectorAll<HTMLElement>('input, select, textarea').forEach(input => {
+            const cell = input.closest('.ert-style-wizard__field-value');
+            const row = input.closest('.ert-style-wizard__field-row');
+            const label = (cell?.querySelector('.ert-style-wizard__field-label') ?? row?.querySelector('.ert-style-wizard__field-label'))?.textContent; // SAFE: compact cells own their label, full rows share one
+            if (label && !input.hasAttribute('aria-label')) setAccessibleLabel(input, label);
+        });
+    }
+
+    private renderFields(panel: HTMLElement): void {
         const cat = this.activeCategory;
         switch (cat) {
             case 'page':     this.renderPageSection(panel);     return;
@@ -888,8 +855,8 @@ export class DesignedStyleWizardModal extends Modal {
     private renderPublishingNote(parent: HTMLElement, category: WizardCategory): void {
         const note = getCategoryPublishingNotes()[category];
         if (!note) return;
-        const wrap = parent.createDiv({ cls: 'ert-style-wizard__publishing-note' });
-        wrap.createDiv({
+        const wrap = parent.createEl('details', { cls: 'ert-style-wizard__publishing-note' });
+        wrap.createEl('summary', {
             cls: 'ert-style-wizard__publishing-note-label',
             text: t('ui.designedStyleWizardModal.publishingNoteLabel'),
         });
@@ -899,21 +866,6 @@ export class DesignedStyleWizardModal extends Modal {
         });
     }
 
-    /**
-     * Render the per-category control bar at the top of the active panel.
-     *
-     * Layout (flex space-between):
-     *   left  → optional panel title (Page injects this)
-     *   right → reset + prev / next chevrons (walk through WIZARD_CATEGORIES
-     *           sequentially, disabled at the first/last entry)
-     *
-     * The chevrons mirror the dropdown's selection — clicking them invokes
-     * the same `activateCategory` path the dropdown uses, so the dropdown,
-     * icon, and panel all stay in sync.
-     *
-     * Returns the bar element so callers can mutate it (e.g. inject a
-     * left-side title — Page does this).
-     */
     private renderResetBar(parent: HTMLElement): HTMLElement {
         const bar = parent.createDiv({ cls: 'ert-style-wizard__reset-bar' });
 
@@ -962,18 +914,6 @@ export class DesignedStyleWizardModal extends Modal {
         }
 
         return bar;
-    }
-
-    /**
-     * Sync the dropdown to the new value, then activate the category. The
-     * dropdown's own `change` listener is bypassed (we set `.value` rather
-     * than dispatching an event), so we call `activateCategory` directly.
-     */
-    private navigateToCategory(category: WizardCategory): void {
-        if (this.categorySelect) {
-            this.categorySelect.value = category;
-        }
-        this.activateCategory(category);
     }
 
     /** Restore only the active category's slice from `originalSpec`. */
@@ -1783,7 +1723,8 @@ export class DesignedStyleWizardModal extends Modal {
      * cluttering the controls themselves.
      */
     private renderPanelGlossary(parent: HTMLElement, entries: Array<{ term: string; definition: string }>): void {
-        const block = parent.createDiv({ cls: 'ert-style-wizard__glossary' });
+        const block = parent.createEl('details', { cls: 'ert-style-wizard__glossary' });
+        block.createEl('summary', { text: t('ui.publishPanel.glossary') });
         for (const entry of entries) {
             const row = block.createDiv({ cls: 'ert-style-wizard__glossary-row' });
             row.createSpan({ cls: 'ert-style-wizard__glossary-term', text: entry.term });
@@ -2186,12 +2127,6 @@ export class DesignedStyleWizardModal extends Modal {
     // Field primitives
     // ──────────────────────────────────────────────────────────────────────
 
-    /**
-     * Returns a vertically-stacked container for one category's controls.
-     * The category dropdown serves as the navigation, so no header/title is
-     * rendered here — section names would just duplicate the dropdown's
-     * current value.
-     */
     private createPanelBody(parent: HTMLElement): HTMLElement {
         return parent.createDiv({ cls: 'ert-style-wizard__section-body' });
     }
@@ -2234,11 +2169,15 @@ export class DesignedStyleWizardModal extends Modal {
                 text: option.label,
             });
             btn.type = 'button';
+            btn.setAttr('aria-pressed', String(option.value === activeValue));
             if (option.value === activeValue) btn.addClass('is-active');
             buttons.push({ value: option.value, el: btn });
             btn.addEventListener('click', () => {
                 if (option.value === activeValue) return;
-                buttons.forEach(b => b.el.removeClass('is-active'));
+                buttons.forEach(b => {
+                    b.el.removeClass('is-active');
+                    b.el.setAttr('aria-pressed', String(b.el === btn));
+                });
                 btn.addClass('is-active');
                 activeValue = option.value;
                 onChange(option.value);
@@ -2336,24 +2275,17 @@ export class DesignedStyleWizardModal extends Modal {
 
     private renderPreview(): void {
         if (!this.previewColumn) return;
+        const expanded = this.previewColumn.querySelector('details')?.open;
         this.previewColumn.empty();
+        this.saveButton?.setDisabled(true);
+        this.latexButton?.setDisabled(true);
+        if (!this.archetypePicked) return;
 
-        if (!this.archetypePicked) {
-            const empty = this.previewColumn.createDiv({ cls: 'ert-style-wizard__preview-empty' });
-            empty.setText(t('ui.designedStyleWizardModal.previewEmpty'));
-            return;
-        }
-
-        const headerEl = this.previewColumn.createDiv({ cls: 'ert-style-wizard__preview-header' });
-        headerEl.createSpan({
-            cls: 'ert-style-wizard__preview-title',
-            text: this.styleName.trim() || t('ui.designedStyleWizardModal.untitledStyle'),
-        });
-        headerEl.createSpan({ cls: 'ert-style-wizard__preview-meta', text: t('ui.designedStyleWizardModal.previewLabel') });
-
-        // Side-by-side: features on the left (specs), pictograms on the right.
-        // Mirrors the settings PDF Style card pattern; preview never scrolls.
-        const previewGrid = this.previewColumn.createDiv({ cls: 'ert-style-wizard__preview-grid' });
+        renderStylePage(this.previewColumn, this.spec, this.activeCategory);
+        this.previewColumn.createDiv({ cls: 'ert-style-hint', text: t('ui.publishPanel.previewHint') });
+        const previewGrid = this.previewColumn.createEl('details', { cls: 'ert-style-wizard__preview-grid' });
+        previewGrid.open = expanded === true;
+        previewGrid.createEl('summary', { text: t('ui.publishPanel.styleDetails') });
         const featureCell = previewGrid.createDiv({ cls: 'ert-style-wizard__preview-features' });
         const visualCell = previewGrid.createDiv({ cls: 'ert-style-wizard__preview-visual' });
 
@@ -2406,9 +2338,11 @@ export class DesignedStyleWizardModal extends Modal {
         // footer "View LaTeX" button (LatexPreviewModal).
         try {
             generateDesignedStyleTex(this.spec);
+            this.latexButton?.setDisabled(false);
         } catch (err) {
             const errBox = this.previewColumn.createDiv({ cls: 'ert-style-wizard__validation ert-warning-warning' });
             errBox.setText(t('ui.designedStyleWizardModal.generatorError', { message: (err as Error).message ?? String(err) }));
+            return;
         }
 
         // Disable save when there are errors.
@@ -2418,7 +2352,7 @@ export class DesignedStyleWizardModal extends Modal {
     }
 
     private async handleSave(): Promise<void> {
-        if (this.saving) return;
+        if (this.saving || !this.archetypePicked) return;
         const validation = validateDesignedStyleSpec(this.spec, this.styleName);
         if (validation.errors.length > 0) {
             new Notice(t('ui.designedStyleWizardModal.cannotSave', { error: validation.errors[0] }));

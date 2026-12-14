@@ -83,8 +83,8 @@ export class CommandRegistrar {
     }
 
     /** Opens the exporter; a note path opens it with that note as the source. */
-    public openManuscriptExportModal(filePath?: string): void {
-        new ManuscriptOptionsModal(this.app, this.plugin, (result) => this.handleManuscriptExport(result), filePath).open();
+    public openManuscriptExportModal(filePath?: string, start?: import('../utils/publishingProgress').PublishStart): void {
+        new ManuscriptOptionsModal(this.app, this.plugin, (result) => this.handleManuscriptExport(result), filePath, start).open();
     }
 
     private registerRibbon(): void {
@@ -621,7 +621,8 @@ export class CommandRegistrar {
                     side,
                 }];
             });
-            const selectedBookPageCount = resolveBookPages(bookMetaResolution.bookMeta || undefined, selectedMatterSummaries).length;
+            const omittedGeneratedPages = bookSnapshot?.omittedGeneratedPages;
+            const selectedBookPageCount = resolveBookPages(bookMetaResolution.bookMeta || undefined, selectedMatterSummaries, omittedGeneratedPages).length;
             if (includeMatter && selectedMatterCount === 0 && selectedBookPageCount === 0) {
                 statusMessages.push(t('ui.commandRegistrar.noBookPagesFound'));
             }
@@ -663,6 +664,7 @@ export class CommandRegistrar {
                             includeSceneIdInToc: result.includeSceneIdInToc === true,
                             includeSceneIdInHeading: result.includeSceneIdInHeading === true,
                             bookPageOrder,
+                            omittedGeneratedPages,
                             includeMatterPages: includeMatter,
                         }
                     );
@@ -765,6 +767,7 @@ export class CommandRegistrar {
                             includeSceneIdInToc: result.includeSceneIdInToc === true,
                             includeSceneIdInHeading: result.includeSceneIdInHeading === true,
                             bookPageOrder,
+                            omittedGeneratedPages,
                             includeMatterPages: includeMatter,
                             wordTitlePage: isSplitRun ? undefined : wordTitlePage,
                         }
@@ -952,6 +955,7 @@ export class CommandRegistrar {
                         includeSceneIdInHeading: result.includeSceneIdInHeading === true,
                         sceneIdFormat: 'plain',
                         bookPageOrder,
+                        omittedGeneratedPages,
                         includeMatterPages: includeMatter,
                     }
                 );

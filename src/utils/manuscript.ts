@@ -128,6 +128,7 @@ export interface AssembleManuscriptOptions {
    * appended canonically). Empty/undefined → resolver canonical order.
    */
   bookPageOrder?: string[];
+  omittedGeneratedPages?: string[];
   /**
    * When false, suppress both physical matter notes and BookMeta-only Book
    * Pages. Used by the Manuscript Export "Include front & back matter" toggle.
@@ -1178,7 +1179,7 @@ export async function assembleManuscript<F extends ManuscriptSourceFile = TFile>
 
   const includeMatterPages = options?.includeMatterPages !== false;
   const resolved = includeMatterPages
-    ? resolveBookPages(bookMeta || undefined, matterSummaries)
+    ? resolveBookPages(bookMeta || undefined, matterSummaries, options?.omittedGeneratedPages)
     : [];
   const ordered = applyBookPageOrder(resolved, options?.bookPageOrder);
   const frontPages = ordered.filter(p => p.side === 'frontmatter' && !(options?.wordTitlePage && p.role === 'title-page'));

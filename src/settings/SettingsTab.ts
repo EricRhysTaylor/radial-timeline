@@ -146,6 +146,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     /** Stop settings-owned async work when the plugin itself is reloaded. */
     public disposeAsyncWork(): void {
         this.disposeActiveBookSections();
+        this.publishScope?.unload();
+        this.publishScope = undefined;
+        this.publishHost = undefined;
         this.disposeAiSection();
         this._aiTabActivationHandler = null;
         this._redrawSocialHeader = undefined;
@@ -235,6 +238,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         }
         // Social's title bar shows the active book too.
         this._redrawSocialHeader?.();
+        if (this.publishHost?.isConnected) this.renderPublishPanel();
         const narrationSection = this._narrationSection;
         if (narrationSection?.isConnected) {
             narrationSection.empty();
@@ -860,8 +864,12 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     private scrollToSettingsSection(sectionKey: string, options: { force?: boolean } = {}): 'missing' | 'visible' | 'scrolled' {
         const target = (this.dashboardEl ?? this.containerEl).querySelector<HTMLElement>(`[${ERT_DATA.SECTION}="${sectionKey}"]`);
         if (!target) return 'missing';
-        // A section kept closed until asked for (Publishing's Advanced configuration) opens when revealed.
-        target.closest<HTMLElement>(`[${ERT_DATA.SECTION}].is-hidden`)?.removeClass('is-hidden');
+        if (this.publishHost?.contains(target)) {
+            target.dispatchEvent(new CustomEvent('ert-publish-reveal', { bubbles: true }));
+            target.closest('details')?.setAttribute('open', '');
+            target.tabIndex = -1;
+            target.focus({ preventScroll: true });
+        }
         // Not yet drawn in an open Settings window: nothing to scroll to.
         if (!target.isShown()) return 'missing';
         if (sectionKey === 'planetary') this.expandCalendar?.();
@@ -874,22 +882,22 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         return 'scrolled';
     }
 
-    private renderPublishingHero(containerEl: HTMLElement): void {
-        this.renderSettingsHero(containerEl, {
-            badgeLabel: t('ui.settingsTab.publishBadge'),
-            badgeIcon: 'book-open-text',
-            badgeVariant: ERT_CLASSES.BADGE_PILL_PRO,
-            wikiHref: docsUrl('Publishing'),
-            title: t('ui.settingsTab.publishTitle'),
-            subtitle: t('ui.settingsTab.publishSubtitle'),
-            helperLine: t('ui.settingsTab.publishHelper'),
-            kicker: t('ui.settingsTab.publishKicker'),
-            features: [
-                { icon: 'layout-template', text: t('ui.settingsTab.publishFeatureStyle') },
-                { icon: 'file-output', text: t('ui.settingsTab.publishFeatureExport') },
-                { icon: 'file-text', text: t('ui.settingsTab.publishFeatureDetails') },
-                { icon: 'book-open-text', text: t('ui.settingsTab.publishFeaturePages') }
-            ]
+    private publishHost?: HTMLElement;
+    private publishScope?: Component;
+
+    private renderPublishPanel(): void {
+        const host = this.publishHost;
+        if (!host) return;
+        this.publishScope?.unload();
+        const scope = new Component();
+        scope.load();
+        this.publishScope = scope;
+        host.empty();
+        this.renderGuarded(t('ui.settingsTab.guardPublish'), host, () => {
+            renderPublishSection({
+                app: this.app, plugin: this.plugin, containerEl: host, scope,
+                rerender: () => { if (this.publishScope === scope) this.renderPublishPanel(); },
+            });
         });
     }
 
@@ -1032,7 +1040,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         });
         const inquiryContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-inquiry-content ert-scope--settings' });
         const publishingContent = containerEl.createDiv({
-            cls: 'ert-settings-tab-content ert-settings-publishing-content ert-scope--settings'
+            cls: 'ert-settings-tab-content ert-settings-publishing-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact'
         });
         const aiContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-ai-content ert-scope--settings' });
         const advancedContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-advanced-content ert-scope--settings' });
@@ -1248,16 +1256,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             });
         });
 
-        const publishingStack = publishingContent.createDiv({ cls: ERT_CLASSES.STACK });
-        this.renderPublishingHero(publishingStack);
-        const publishingPanels = publishingStack.createDiv({ cls: ERT_CLASSES.STACK });
-        this.renderGuarded(t('ui.settingsTab.guardPublish'), publishingPanels, () => {
-            renderPublishSection({
-                app: this.app,
-                plugin: this.plugin,
-                containerEl: publishingPanels
-            });
-        });
+        this.publishHost = publishingContent.createDiv({ cls: 'ert-publish-panel' });
+        this.renderPublishPanel();
 
         const aiSection = aiContent.createDiv({ attr: { [ERT_DATA.SECTION]: 'ai' } });
         try {

@@ -7113,12 +7113,10 @@ export const zh: DeepPartial<TranslationKeys> = {
             clearButton: '清除部',
         },
         settingsTab: {
-            alertReassurance: '这些更新有助于让您的 YAML 与最新功能保持一致。您可以审阅或忽略任何更改。',
             dismissAlert: '关闭提醒',
             applyUpdate: '自动应用更新',
             templateUpdatedNotice: '模板已成功更新',
             viewInYamlEditor: '在 YAML 编辑器中查看',
-            toggleHistory: '切换通知历史',
             wikiAria: '在文档中阅读更多',
             advancedBadge: '高级 · 配置',
             advancedTitle: '配置与系统控制。',

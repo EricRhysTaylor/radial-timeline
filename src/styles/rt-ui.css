@@ -50,8 +50,6 @@
   --ert-alert-success-border: color-mix(in srgb, var(--ert-alert-success-color) 30%, transparent);
   --ert-alert-warning-border: color-mix(in srgb, var(--ert-alert-warning-color) 35%, transparent);
   --ert-alert-critical-border: color-mix(in srgb, var(--ert-alert-critical-color) 35%, transparent);
-  --ert-alert-warning-pulse-strong: color-mix(in srgb, var(--ert-alert-warning-color) 60%, transparent);
-  --ert-alert-critical-pulse-strong: color-mix(in srgb, var(--ert-alert-critical-color) 70%, transparent);
   /*
    * Inquiry execution semantics (separate from corpus/narrative colors):
    * AI_EXECUTION_WARNING = multi-pass / heavy request
@@ -3626,20 +3624,11 @@
   }
 }
 
-/* =============================================================================
-   REFACTOR ALERT CALLOUT
-   Shows migration notices with dismiss/update/view buttons
-   ============================================================================= */
-
-/* Reassurance text inside alert */
-.ert-ui.ert-scope--settings .ert-refactor-alert__reassurance {
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.4;
+/* Scenes the writer can open from Core or the update confirmation. */
+.ert-ui.ert-scope--settings .ert-refactor-alert__review-label {
   margin-top: var(--ert-gap-xs);
 }
 
-/* Notes an alert leaves for the writer to review, each a link to the note */
 .ert-ui.ert-scope--settings .ert-refactor-alert__review,
 .ert-ui.ert-scope--modal .ert-refactor-alert__review {
   margin: 0;
@@ -3651,13 +3640,16 @@
   line-height: 1.5;
 }
 
-.ert-ui.ert-scope--settings .ert-refactor-alert {
+/* AI pricing promotions keep their own card outside the Core panel. */
+.ert-ui.ert-scope--settings .ert-refactor-alert--promo {
+  --alert-color: var(--ert-alert-success-color);
+  --alert-bg: var(--ert-alert-success-bg);
   display: flex;
   gap: var(--ert-gap-md);
   padding: var(--ert-panel-pad);
   border-radius: var(--ert-panel-radius);
-  border: 1px solid var(--alert-color, var(--ert-panel-border));
-  background: var(--alert-bg, var(--ert-panel-bg));
+  border: 1px solid var(--alert-color);
+  background: var(--alert-bg);
   margin-bottom: var(--ert-gap-sm);
 }
 
@@ -3704,199 +3696,6 @@
   font-size: 14px;
   line-height: 1.5;
 }
-
-.ert-ui.ert-scope--settings .ert-refactor-alert__actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-tight);
-  flex-shrink: 0;
-}
-
-/* Alert action buttons use ert-iconBtn base class */
-.ert-ui.ert-scope--settings .ert-refactor-alert__actions .ert-iconBtn:hover {
-  border-color: var(--alert-color);
-}
-
-.ert-ui.ert-scope--settings .ert-refactor-alert__actions .ert-iconBtn:hover svg {
-  color: var(--alert-color);
-}
-
-/* Severity: Info (blue) - static */
-.ert-ui.ert-scope--settings .ert-refactor-alert--info {
-  --alert-color: var(--ert-alert-info-color);
-  --alert-bg: var(--ert-alert-info-bg);
-}
-
-/* Severity: Warning (orange) - pulsing */
-.ert-ui.ert-scope--settings .ert-refactor-alert--warning {
-  --alert-color: var(--ert-alert-warning-color);
-  --alert-bg: var(--ert-alert-warning-bg);
-}
-
-/* Severity: Critical (red) - faster pulsing */
-.ert-ui.ert-scope--settings .ert-refactor-alert--critical {
-  --alert-color: var(--ert-alert-critical-color);
-  --alert-bg: var(--ert-alert-critical-bg);
-}
-
-/* Severity: Promo (green) - static */
-.ert-ui.ert-scope--settings .ert-refactor-alert--promo {
-  --alert-color: var(--ert-alert-success-color);
-  --alert-bg: var(--ert-alert-success-bg);
-}
-
-/* Update button keeps static severity styling and only reacts on hover */
-.ert-ui.ert-scope--settings .ert-refactor-alert--warning .ert-refactor-alert__btn--update.ert-iconBtn {
-  box-shadow: none;
-}
-
-.ert-ui.ert-scope--settings .ert-refactor-alert--critical .ert-refactor-alert__btn--update.ert-iconBtn {
-  box-shadow: none;
-}
-
-.ert-ui.ert-scope--settings .ert-refactor-alert--warning .ert-refactor-alert__btn--update.ert-iconBtn:hover {
-  transform: scale(1.03);
-  box-shadow: 0 0 8px var(--ert-alert-warning-pulse-strong);
-}
-
-.ert-ui.ert-scope--settings .ert-refactor-alert--critical .ert-refactor-alert__btn--update.ert-iconBtn:hover {
-  transform: scale(1.03);
-  box-shadow: 0 0 10px var(--ert-alert-critical-pulse-strong);
-}
-
-/* =============================================================================
-   NOTIFICATION PANEL (Container for alerts + history)
-   ============================================================================= */
-
-.ert-ui.ert-scope--settings .ert-notification-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
-}
-
-/* Muted state - when all alerts are dismissed */
-.ert-ui.ert-scope--settings .ert-notification-panel--muted {
-  opacity: 0.85;
-}
-
-/* =============================================================================
-   NOTIFICATION HISTORY (Collapsible section for dismissed alerts)
-   ============================================================================= */
-
-.ert-ui.ert-scope--settings .ert-notification-history {
-  border-radius: var(--ert-panel-radius);
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  overflow: hidden;
-}
-
-.ert-ui.ert-scope--settings .ert-notification-history__header {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  padding: var(--ert-gap-sm) var(--ert-gap-md);
-  cursor: pointer;
-  user-select: none;
-  transition: background 0.15s ease;
-}
-
-.ert-ui.ert-scope--settings .ert-notification-history__header:hover {
-  background: var(--background-modifier-hover);
-}
-
-.ert-ui.ert-scope--settings .ert-notification-history__toggle.ert-iconBtn {
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  background: none;
-}
-
-.ert-ui.ert-scope--settings .ert-notification-history__toggle svg {
-  width: 16px;
-  height: 16px;
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-notification-history__label {
-  font-size: 13px;
-  color: var(--text-muted);
-  font-weight: 500;
-}
-
-.ert-ui.ert-scope--settings .ert-notification-history__content {
-  border-top: 1px solid var(--background-modifier-border);
-  padding: var(--ert-gap-sm);
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-notification-history--collapsed .ert-notification-history__content {
-  display: none;
-}
-
-/* History item - individual dismissed notification */
-.ert-ui.ert-scope--settings .ert-notification-history__item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--ert-gap-sm);
-  padding: var(--ert-gap-sm);
-  border-radius: 6px;
-  background: var(--background-primary);
-}
-
-.ert-ui.ert-scope--settings .ert-notification-history__check {
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-notification-history__check svg {
-  width: 18px;
-  height: 18px;
-}
-
-.ert-ui.ert-scope--settings .ert-notification-history__info {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-2xs);
-  min-width: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-notification-history__title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-notification-history__description {
-  font-size: 12px;
-  color: var(--text-muted);
-  line-height: 1.4;
-}
-
-/* Severity-based left border accent for history items */
-.ert-ui.ert-scope--settings .ert-notification-history__item--info {
-  border-left: 3px solid var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-notification-history__item--warning {
-  border-left: 3px solid var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-notification-history__item--critical {
-  border-left: 3px solid var(--text-muted);
-}
-
-/* =============================================================================
-   END NOTIFICATION PANEL
-   ============================================================================= */
 
 .ert-ui.ert-scope--settings .ert-settings-separator {
   margin: 1em 0 2em;
@@ -4697,6 +4496,61 @@
 .ert-ui .ert-settings-panel .ert-settings-searchable-content > * + :not(:empty) {
   padding-top: var(--ert-pad-lg);
   border-top: 1px solid var(--background-modifier-border);
+}
+
+/* Core updates use the panel's plain setting rows and wrapping controls.
+   Only the glyph carries the severity colour. */
+.ert-ui .ert-settings-panel [data-ert-section="core-alerts"]:empty {
+  display: none;
+}
+
+.ert-ui .ert-settings-panel .ert-notification .setting-item-info {
+  overflow-wrap: anywhere;
+}
+
+.ert-ui .ert-settings-panel .ert-notification .setting-item-name {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ert-gap-sm);
+  font-weight: var(--font-medium);
+}
+
+.ert-ui .ert-settings-panel .ert-notification__icon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.ert-ui .ert-settings-panel .ert-notification__icon svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.ert-ui .ert-settings-panel .ert-notification__icon--info {
+  color: var(--ert-alert-info-color);
+}
+
+.ert-ui .ert-settings-panel .ert-notification__icon--warning {
+  color: var(--ert-alert-warning-color);
+}
+
+.ert-ui .ert-settings-panel .ert-notification__icon--critical {
+  color: var(--ert-alert-critical-color);
+}
+
+.ert-ui .ert-settings-panel .ert-notification .setting-item-description {
+  padding-inline-start: calc(var(--icon-s) + var(--ert-gap-sm));
+}
+
+.ert-ui .ert-settings-panel .ert-notification-history > summary {
+  padding: var(--ert-pad-sm) 0;
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.ert-ui .ert-settings-panel .ert-notification-history > summary:is(:hover, :focus-visible) {
+  color: var(--text-normal);
 }
 
 /* Story beats: the system tabs are a strip with an underline under the

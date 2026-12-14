@@ -7118,12 +7118,10 @@ export const fr: DeepPartial<TranslationKeys> = {
             "clearButton": "partie claire"
         },
         "settingsTab": {
-            "alertReassurance": "Ces mises à jour aident à garder votre YAML cohérent avec les dernières fonctionnalités. Vous pouvez consulter ou rejeter tout changement.",
             "dismissAlert": "annuler l'alerte",
             "applyUpdate": "appliquer la mise à jour automatiquement",
             "templateUpdatedNotice": "Modèle mis à jour avec succès",
             "viewInYamlEditor": "Voir dans l'éditeur YAML",
-            "toggleHistory": "Toggle Historique des notifications",
             "wikiAria": "En savoir plus dans la documentation",
             "advancedBadge": "Avancé · Configuration",
             "advancedTitle": "Configuration et contrôles du système.",

@@ -35,7 +35,8 @@ export function renderScenePropertiesSection(params: {
     app: App;
     plugin: RadialTimelinePlugin;
     parentEl: HTMLElement;
-}): void {
+    onMigrationComplete: () => void;
+}): { refresh: () => void; revealMigration: () => void } {
     const { app, plugin, parentEl } = params;
     parentEl.setAttr(ERT_DATA.SECTION, 'scene-properties');
 
@@ -440,12 +441,10 @@ export function renderScenePropertiesSection(params: {
                         nextList[idx] = withEntryKey(nextList[idx], migration.newKey);
                         saveEntries(nextList);
                         const template = plugin.settings.sceneYamlTemplates?.advanced ?? '';
-                        const alertObj = REFACTOR_ALERTS.find((item) => item.id === migration.alertId);
-                        if (alertObj && areAlertMigrationsComplete(alertObj, template)) {
+                        if (areAlertMigrationsComplete(alert, template)) {
                             dismissAlert(migration.alertId, plugin.settings);
                             await plugin.saveSettings();
-                            const alertEl = migrateBtn.ownerDocument.querySelector(`[data-alert-id="${migration.alertId}"]`);
-                            if (alertEl) alertEl.remove();
+                            params.onMigrationComplete();
                             new Notice(t('ui.scenePropertiesSection.migrationCompleteNotice'));
                         }
                         rerender(nextList);
@@ -613,4 +612,15 @@ export function renderScenePropertiesSection(params: {
 
     renderAdvancedEditor();
     renderHoverPreview();
+    return {
+        refresh() {
+            renderAdvancedEditor();
+            renderHoverPreview();
+        },
+        revealMigration() {
+            // The editor opens itself for pending migrations.
+            const row = advancedPanel.querySelector('.ert-yaml-row--needs-migration');
+            row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        },
+    };
 }

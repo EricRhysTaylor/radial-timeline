@@ -7112,12 +7112,10 @@ export const ja: DeepPartial<TranslationKeys> = {
             clearButton: '部を解除',
         },
         settingsTab: {
-            alertReassurance: 'これらの更新は、YAML を最新の機能と整合させるためのものです。変更はいつでも確認したり閉じたりできます。',
             dismissAlert: 'アラートを閉じる',
             applyUpdate: '更新を自動的に適用',
             templateUpdatedNotice: 'テンプレートを更新しました',
             viewInYamlEditor: 'YAML エディターで表示',
-            toggleHistory: '通知履歴の表示を切り替え',
             wikiAria: 'ドキュメントで詳細を読む',
             advancedBadge: '詳細 · 設定',
             advancedTitle: '設定とシステムの管理。',

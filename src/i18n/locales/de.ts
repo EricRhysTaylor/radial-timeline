@@ -7111,12 +7111,10 @@ export const de: DeepPartial<TranslationKeys> = {
             clearButton: 'Teil entfernen',
         },
         settingsTab: {
-            alertReassurance: 'Diese Updates halten Ihr YAML mit den neuesten Funktionen konsistent. Sie können jede Änderung prüfen oder verwerfen.',
             dismissAlert: 'Hinweis schließen',
             applyUpdate: 'Update automatisch anwenden',
             templateUpdatedNotice: 'Vorlage erfolgreich aktualisiert',
             viewInYamlEditor: 'Im YAML-Editor anzeigen',
-            toggleHistory: 'Benachrichtigungsverlauf umschalten',
             wikiAria: 'Mehr in der Dokumentation lesen',
             advancedBadge: 'Erweitert · Konfiguration',
             advancedTitle: 'Konfiguration und Systemsteuerung.',

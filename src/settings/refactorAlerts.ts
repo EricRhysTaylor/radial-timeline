@@ -116,7 +116,7 @@ export const REFACTOR_ALERTS: RefactorAlert[] = [
     },
     {
         // Applying it migrates scene notes too (src/utils/narrationMigration.ts);
-        // see SettingsTab.applyPovToNarration.
+        // see applyPovToNarration in povToNarrationAlert.ts.
         id: POV_TO_NARRATION_ALERT_ID,
         severity: 'warning',
         icon: 'alert-triangle',
@@ -260,7 +260,8 @@ export function getActiveRefactorAlerts(settings: RadialTimelineSettings, pendin
     });
 
     const hotfixAlert = getTemplateHotfixAlert(settings);
-    return hotfixAlert ? [...staticActive, hotfixAlert] : staticActive;
+    if (hotfixAlert) staticActive.push(hotfixAlert);
+    return staticActive.sort(bySeverity);
 }
 
 /**
@@ -308,10 +309,12 @@ export function getAllNotificationsForHistory(settings: RadialTimelineSettings, 
         }
         // For info notices without migrations, show in history if dismissed
         return dismissed.includes(alert.id);
-    }).sort((a, b) => {
-        const severityOrder = { critical: 0, warning: 1, info: 2 };
-        return severityOrder[a.severity] - severityOrder[b.severity];
-    });
+    }).sort(bySeverity);
+}
+
+const severityOrder = { critical: 0, warning: 1, info: 2 };
+function bySeverity(a: RefactorAlert, b: RefactorAlert): number {
+    return severityOrder[a.severity] - severityOrder[b.severity];
 }
 
 /**

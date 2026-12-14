@@ -21,10 +21,10 @@ import { openOrRevealFile } from '../utils/fileUtils';
 import { planPovToNarration, POV_TO_NARRATION_ALERT_ID, runPovToNarration, withNarrationTemplateField, type PovMigrationPlan } from '../utils/narrationMigration';
 
 /** Scenes that keep a POV beside a Narration that says something else, each a link to the note. Nothing when there are none. */
-export function renderPovReviewList(app: App, plugin: RadialTimelinePlugin, containerEl: HTMLElement, plan: PovMigrationPlan = planPovToNarration(app, plugin.settings)): void {
+export function renderPovReviewList(app: App, containerEl: HTMLElement, plan: PovMigrationPlan): void {
     if (plan.kept.length === 0) return;
     containerEl.createDiv({
-        cls: 'ert-refactor-alert__reassurance',
+        cls: 'ert-refactor-alert__review-label',
         text: t('ui.refactorAlerts.povToNarrationReview', { scenes: tCount('scene', plan.kept.length) })
     });
     const list = containerEl.createEl('ul', { cls: 'ert-refactor-alert__review' });
@@ -58,7 +58,7 @@ export async function applyPovToNarration(app: App, plugin: RadialTimelinePlugin
             if (plan.removals > 0) body.createDiv({ text: t('ui.refactorAlerts.povToNarrationDropLine', { scenes: tCount('scene', plan.removals) }) });
             if (plan.renames === 0 && plan.removals === 0) body.createDiv({ text: t('ui.refactorAlerts.povToNarrationNothingLine') });
             body.createDiv({ text: t('ui.refactorAlerts.povToNarrationTemplateLine') });
-            renderPovReviewList(app, plugin, body, plan);
+            renderPovReviewList(app, body, plan);
         }
     });
     if (!confirmed) return false;

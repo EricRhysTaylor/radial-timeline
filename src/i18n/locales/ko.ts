@@ -7111,12 +7111,10 @@ export const ko: DeepPartial<TranslationKeys> = {
             clearButton: '부 지우기',
         },
         settingsTab: {
-            alertReassurance: '이 업데이트는 YAML을 최신 기능에 맞게 일관되게 유지하는 데 도움이 됩니다. 어떤 변경이든 검토하거나 닫을 수 있습니다.',
             dismissAlert: '알림 닫기',
             applyUpdate: '자동으로 업데이트 적용',
             templateUpdatedNotice: '템플릿이 업데이트되었습니다',
             viewInYamlEditor: 'YAML 편집기에서 보기',
-            toggleHistory: '알림 기록 전환',
             wikiAria: '문서에서 자세히 읽기',
             advancedBadge: '고급 · 구성',
             advancedTitle: '구성 및 시스템 제어.',

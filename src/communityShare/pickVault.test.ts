@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import * as obsidian from 'obsidian';
 import { buildDefaultCommunityShareSettings } from './communityShareSettings';
 import { connectWithCode, decideVault, orderedVaults, vaultBookSceneIds, vaultChoiceLabel, type VaultLook } from './pickVault';
-import { syncCommunityProjects } from './communityShareClient';
+import { communityBookKeys } from './bookKeys';
+import { fetchCommunityShareContext, fetchTimelineShareStatus, syncCommunityProjects } from './communityShareClient';
 import { answerSameBook, editPluginTitle, checkBookRecognition, declineBookMatch, openBookMatchFor, openBookMatches } from './bookRecognition';
 
 const VAULT_A = '77777777-7777-4777-8777-777777777777';
@@ -299,6 +300,47 @@ describe('Is this book on Community?', () => {
             { book_key: 'key-2', title: 'Book 2 Saturn & Jupiter', rename_title: false },
             { book_key: 'key-3' },
         ]);
+    });
+
+    it('keeps both computers on one project after a join and a plugin restart', async () => {
+        const { plugin } = harness({ connected: VAULT_A });
+        const key = 'original-computer-key';
+        const reply = { ok: true, updated: 1, created: 0, projects: [{ id: ORIGINAL, title: match.title, book_key: key }] };
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl')
+            .mockResolvedValueOnce(answer(200, { ok: true, project: { id: ORIGINAL, title: match.title, plugin_book_key: key } }))
+            .mockResolvedValueOnce(answer(200, reply))
+            .mockResolvedValueOnce(answer(200, reply))
+            .mockResolvedValueOnce(answer(200, { matches: [] }))
+            .mockResolvedValueOnce(answer(200, { ok: true, shared: false, project_id: ORIGINAL }))
+            .mockResolvedValueOnce(answer(200, { ok: true, projects: [{ id: ORIGINAL, plugin_book_key: key }] }));
+        await answerSameBook(plugin as never, match);
+        expect(bodyOf(request, 0)).toMatchObject({ key: match.key, retain_book_key: true });
+        expect((bodyOf(request, 1).projects as unknown[])[0]).toMatchObject({ book_key: key });
+        const next = harness({ connected: VAULT_A }).plugin;
+        next.settings = JSON.parse(JSON.stringify(plugin.settings));
+        expect(next.settings.books[0].id).toBe(match.key);
+        const response = await syncCommunityProjects(next as never);
+        expect((bodyOf(request, 2).projects as unknown[])[0]).toMatchObject({ book_key: key });
+        expect(response.projects[0].book_key).toBe(match.key);
+        expect(await checkBookRecognition(next as never)).toEqual([]);
+        expect((bodyOf(request, 3).books as unknown[])[0]).toMatchObject({ key });
+        await fetchTimelineShareStatus(next as never, match.key);
+        expect(bodyOf(request, 4).plugin_book_key).toBe(key);
+        const context = await fetchCommunityShareContext(next as never);
+        expect(context.projects[0].plugin_book_key).toBe(match.key);
+        next.settings.communityShare.connection.connectionId = VAULT_B;
+        expect(communityBookKeys(next as never).send(match.key)).toBe(match.key);
+    });
+
+    it('stops if a match would send two local books under one key', async () => {
+        const { plugin } = harness({ connected: VAULT_A });
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl')
+            .mockResolvedValueOnce(answer(200, { ok: true, project: { id: ORIGINAL, title: match.title, plugin_book_key: 'key-2' } }));
+        await expect(answerSameBook(plugin as never, match)).rejects.toThrow();
+        expect(request).toHaveBeenCalledTimes(1);
+        expect(plugin.saveSettings).not.toHaveBeenCalled();
     });
 
     it('refuses an unexpected project without touching either title or syncing', async () => {

@@ -1138,6 +1138,8 @@ export interface CommunitySharePublishHistoryEntry {
 }
 
 export interface CommunityShareSettings {
+    /** Original Community keys returned by an author-confirmed book match. */
+    recognizedBookKeys?: Array<{ profileId: string; connectionId: string; bookId: string; key: string }>;
     schemaVersion: 1;
     enabled: boolean;
     tier: CommunityShareTier;

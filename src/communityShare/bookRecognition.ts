@@ -17,7 +17,7 @@
  * doesn't know matches one it does (community-book-recognize, "match"). The
  * author answers once in Settings → Community:
  *   - Yes, same book: Community joins the new card to the original, which
- *     takes this vault's key ("same_book").
+ *     keeps its key for every computer ("same_book").
  *   - No, a new book: the question is not asked again on this computer.
  *
  * While a question is open, the book's timeline is not sent: a timeline on the
@@ -33,6 +33,7 @@ import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { CommunityShareError, assertStillSendable, postCommunityFunction, requireActiveConnection, syncCommunityProjects, timelineScanHold } from './communityShareClient';
 import { COMMUNITY_UUID_RE } from './communityShareSettings';
+import { communityBookKeys, rememberCommunityBookKey, validBookKey } from './bookKeys';
 import { clearTitleChange, pluginBookTitle, requestTitleChange } from './bookTitle';
 import { bestMatchPerCard, bookCheckRequests, vaultBookSceneIds } from './pickVault';
 
@@ -69,9 +70,10 @@ function isMatchAnswer(value: unknown): value is { matches: BookMatch[] } {
     return Array.isArray(matches) && matches.every(isBookMatch);
 }
 
-function isSameBookAnswer(value: unknown): value is { ok: true; project: { id: string; title: string } } {
-    const v = value as { ok?: unknown; project?: { id?: unknown; title?: unknown } } | null;
-    return v?.ok === true && typeof v.project?.id === 'string' && typeof v.project?.title === 'string';
+function isSameBookAnswer(value: unknown): value is { ok: true; project: { id: string; title: string; plugin_book_key?: string } } {
+    const v = value as { ok?: unknown; project?: { id?: unknown; title?: unknown; plugin_book_key?: unknown } } | null;
+    return v?.ok === true && typeof v.project?.id === 'string' && typeof v.project?.title === 'string'
+        && (v.project.plugin_book_key === undefined || validBookKey(v.project.plugin_book_key));
 }
 
 const pairKey = (match: Pick<BookMatch, 'key' | 'project_id'>) => `${match.key}\u0000${match.project_id}`;
@@ -115,6 +117,7 @@ export async function checkBookRecognition(plugin: RadialTimelinePlugin): Promis
     // Every book's scene IDs, in as many requests as Community's limits need: a book past the first 10,000 IDs
     // in the vault is still checked (code fixes 2026-12-02).
     const books = (await vaultBookSceneIds(plugin, Infinity)).filter(book => book.scene_ids.length > 0);
+    const keys = communityBookKeys(plugin);
     const found: BookMatch[] = [];
     for (const batch of bookCheckRequests(books)) {
         // Disconnect can land while the books are read, or between requests.
@@ -122,11 +125,11 @@ export async function checkBookRecognition(plugin: RadialTimelinePlugin): Promis
         found.push(...(await postCommunityFunction(
             plugin,
             'community-book-recognize',
-            { connection_id: connectionId, current_secret: currentSecret, action: 'match', books: batch },
+            { connection_id: connectionId, current_secret: currentSecret, action: 'match', books: batch.map(book => ({ ...book, key: keys.send(book.key) })) },
             isMatchAnswer,
             { code: 'book_recognize_failed', message: t('ui.communityShareSection.bookMatchFailed') },
             t('ui.communityShareSection.bookMatchFailed')
-        )).matches);
+        )).matches.map(match => ({ ...match, key: keys.local(match.key) })));
     }
     const matches = bestMatchPerCard(found);
     const declined = declinedPairs(plugin);
@@ -192,6 +195,7 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
     if (!books) {
         throw new CommunityShareError('book_not_in_vault', t('ui.communityShareSection.bookMatchGone'));
     }
+    const keys = communityBookKeys(plugin);
     // Disconnect can land while the books are read.
     assertStillSendable(plugin, connection, true, true);
     const answer = await postCommunityFunction(
@@ -199,7 +203,8 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
         'community-book-recognize',
         {
             connection_id: connectionId, current_secret: currentSecret, action: 'same_book',
-            key: match.key, project_id: match.project_id, expected_title: match.title, books
+            key: keys.send(match.key), project_id: match.project_id, expected_title: match.title, retain_book_key: true,
+            books: books.map(book => ({ ...book, key: keys.send(book.key) }))
         },
         isSameBookAnswer,
         { code: 'book_join_failed', message: t('ui.communityShareSection.bookJoinFailed') },
@@ -212,11 +217,12 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
     }
     // The title confirmed in the question belongs to the keeper. Older
     // servers echo the discarded card's title. Never adopt that echo.
+    if (answer.project.plugin_book_key) rememberCommunityBookKey(plugin, book.id, answer.project.plugin_book_key);
     clearTitleChange(plugin, book.id);
     if (before !== match.title) {
         book.publicLabel = match.title === book.title ? undefined : match.title;
-        await plugin.saveSettings();
     }
+    if (before !== match.title || answer.project.plugin_book_key) await plugin.saveSettings();
     saveOpenMatches(plugin, openBookMatches(plugin).filter(open => open.key !== match.key));
     await syncCommunityProjects(plugin);
     return match.title;

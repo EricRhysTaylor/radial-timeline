@@ -8587,7 +8587,6 @@ export const de: DeepPartial<TranslationKeys> = {
         noBook: "Diese Szene liegt außerhalb der Ordner, die deinen Büchern in Radial Timeline zugewiesen sind.",
         ambiguousBook: 'Diese Szene gehört zu mehr als einem konfigurierten Buch. Prüfen Sie die Buchordner.',
         noId: 'Diese Szene benötigt eine eindeutige ID-Eigenschaft, bevor Sie einen Marker hinzufügen können.',
-        duplicateId: 'Ein anderer Notiz in diesem Buch hat die ID {{id}}. Geben Sie jeder Notiz eine eigene ID.',
         invalidFile: 'Markers konnten {{file}} nicht lesen. Die Datei wurde beibehalten.',
         filesSkipped: 'Unlesbare Markerdateien · {{count}}',
         saveFailed: "Die Markierung konnte nicht gespeichert werden. Öffne „Markierungen“, um deine Notiz zu bearbeiten, zu kopieren oder zu verwerfen oder das Speichern erneut zu versuchen.",

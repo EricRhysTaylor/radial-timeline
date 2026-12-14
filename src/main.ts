@@ -56,6 +56,7 @@ import { subplotPaletteColors, ThemeService } from './services/ThemeService';
 import type { SceneAnalysisProcessingModal } from './modals/SceneAnalysisProcessingModal';
 import { TimelineMetricsService } from './services/TimelineMetricsService';
 import { migrateSceneFrontmatterIds } from './migrations/sceneIds';
+import { registerSceneIdCopies } from './services/SceneIdCopies';
 import { normalizeTimelineMode } from './migrations/timelineMode';
 import { resetContentLoggingOnce } from './migrations/contentLogging';
 import { addTimeZoneToSceneTemplateOnce } from './migrations/sceneTimeZoneTemplate';
@@ -715,6 +716,8 @@ export default class RadialTimelinePlugin extends Plugin {
 
         // Scene ID migration deferred until vault is fully indexed
         this.app.workspace.onLayoutReady(() => {
+            // After layout ready, so the notes Obsidian indexes at startup never count as copies.
+            registerSceneIdCopies(this);
             void (async () => {
                 const sceneIdsMigrated = await migrateSceneFrontmatterIds(this);
                 if (sceneIdsMigrated > 0) {

@@ -885,9 +885,15 @@ export function renderAiSection(params: {
      * and a plugin that implied otherwise would be asserting a fact about
      * someone else's conduct.
      */
+    // Its own line, not the row's native description: the strategy-row layout
+    // removes that description from the page, and with it this sentence.
+    const providerDisclosureEl = quickSetupSection.createDiv({
+        cls: 'ert-ai-provider-disclosure',
+        attr: { 'data-ert-role': 'ai-setting:provider-disclosure' }
+    });
     const refreshProviderDisclosure = (provider: string): void => {
         const label = providerOptionBaseLabels[provider] ?? provider;
-        providerSetting.setDesc(
+        providerDisclosureEl.setText(
             provider === 'ollama'
                 ? t('settings.ai.provider.disclosureLocal')
                 : t('settings.ai.provider.disclosureCloud', { provider: label }) + (provider === 'google' ? t('ui.aiSection.disclosureGoogleNote') : t('ui.aiSection.disclosureEstimatesLocal'))

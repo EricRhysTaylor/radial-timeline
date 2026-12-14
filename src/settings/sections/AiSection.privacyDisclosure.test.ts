@@ -1,0 +1,453 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetFakeDom, type FakeElement } from '../../../tests/mocks/fakeDom';
+import { buildDefaultAiSettings } from '../../ai/settings/aiSettings';
+import type { App } from 'obsidian';
+import type RadialTimelinePlugin from '../../main';
+
+const harnessPromise = vi.hoisted(async () => {
+    const { FakeButton, FakeDropdown, FakeElement, FakeNotice, FakeToggle } = await import('../../../tests/mocks/fakeDom');
+
+    class DomElement extends FakeElement {
+        override ownerDocument = {
+            ...super.ownerDocument,
+            createTextNode: (text: string): DomElement => {
+                const node = new DomElement('#text');
+                node.text = text;
+                return node;
+            },
+            createElement: (tag: string): DomElement => new DomElement(tag),
+            createElementNS: (_ns: string, tag: string): DomElement => new DomElement(tag),
+        };
+        parent: DomElement | null = null;
+        dataset: Record<string, string> = {};
+        open = false;
+        value = '';
+        placeholder = '';
+        autocomplete = '';
+        spellcheck = true;
+        options: Array<{ value: string; label: string; text: string }> = [];
+
+        closest(selector: string): DomElement | null {
+            const parts = selector.split(',');
+            let cur: DomElement | null = this;
+            while (cur) {
+                if (parts.some(part => this.matchesSimpleSelector(cur!, part))) return cur;
+                cur = cur.parent;
+            }
+            return null;
+        }
+
+        get firstChild(): DomElement | null {
+            return (this.children[0] as DomElement | undefined) ?? null;
+        }
+
+        insertBefore(node: DomElement, ref: DomElement | null): DomElement {
+            if (node.parent) {
+                node.parent.children = node.parent.children.filter(other => other !== node);
+            }
+            node.parent = this;
+            if (!ref) {
+                this.children.push(node);
+                return node;
+            }
+            const idx = this.children.indexOf(ref);
+            if (idx === -1) {
+                this.children.push(node);
+            } else {
+                this.children.splice(idx, 0, node);
+            }
+            return node;
+        }
+
+        after(sibling: DomElement): void {
+            if (!this.parent) return;
+            const idx = this.parent.children.indexOf(this);
+            if (sibling.parent) {
+                sibling.parent.children = sibling.parent.children.filter(other => other !== sibling);
+            }
+            sibling.parent = this.parent;
+            this.parent.children.splice(idx + 1, 0, sibling);
+        }
+
+        private attachChild(child: DomElement): DomElement {
+            if (child.parent) {
+                child.parent.children = child.parent.children.filter(other => other !== child);
+            }
+            child.parent = this;
+            this.children.push(child);
+            return child;
+        }
+
+        override createDiv(options?: Parameters<FakeElement['createDiv']>[0]): DomElement {
+            return this.spawn('div', options);
+        }
+
+        override createSpan(options?: Parameters<FakeElement['createSpan']>[0]): DomElement {
+            return this.spawn('span', options);
+        }
+
+        override createEl(tag: string, options?: Parameters<FakeElement['createEl']>[1]): DomElement {
+            return this.spawn(tag, options);
+        }
+
+        override createSvg(tag: string, options?: Parameters<FakeElement['createSvg']>[1]): DomElement {
+            return this.spawn(tag, options);
+        }
+
+        private spawn(tag: string, options?: Parameters<FakeElement['createDiv']>[0]): DomElement {
+            const el = new DomElement(tag);
+            const o = typeof options === 'string' ? { cls: options } : (options ?? {});
+            if (o.cls) el.cls = Array.isArray(o.cls) ? o.cls.join(' ') : o.cls;
+            if (o.text) el.text = o.text;
+            if (o.href) el.href = o.href;
+            if (o.type) el.type = o.type;
+            if (o.attr) el.attributes = { ...o.attr };
+            return this.attachChild(el);
+        }
+
+        override empty(): void {
+            for (const child of this.children) {
+                if (child instanceof DomElement) child.parent = null;
+            }
+            super.empty();
+            this.options = [];
+        }
+
+        appendChild(child: DomElement): DomElement {
+            return this.attachChild(child);
+        }
+
+        remove(): void {
+            if (!this.parent) return;
+            this.parent.children = this.parent.children.filter(other => other !== this);
+            this.parent = null;
+        }
+
+        setAttr(name: string, value: string | number | boolean | null): void {
+            if (value === null) {
+                delete this.attributes[name];
+                return;
+            }
+            this.attributes[name] = String(value);
+        }
+
+        removeAttribute(name: string): void {
+            delete this.attributes[name];
+        }
+
+        hasAttribute(name: string): boolean {
+            return Object.prototype.hasOwnProperty.call(this.attributes, name);
+        }
+
+        instanceOf(_ctor: unknown): boolean {
+            return true;
+        }
+
+        blur(): void {}
+
+        override get textContent(): string {
+            return super.textContent;
+        }
+
+        override set textContent(value: string) {
+            this.setText(value);
+        }
+
+        get innerHTML(): string {
+            return this.textContent;
+        }
+
+        private matchesSimpleSelector(el: FakeElement, part: string): boolean {
+            const trimmed = part.trim();
+            if (!trimmed) return false;
+            if (trimmed.startsWith('.')) {
+                return el.classList.contains(trimmed.slice(1));
+            }
+            const match = /^([a-z]*)\[([\w-]+)="([^"]*)"\]$/.exec(trimmed);
+            if (match) {
+                const [, tag, name, value] = match;
+                return (!tag || el.tag === tag) && el.attributes[name] === value;
+            }
+            return el.tag === trimmed;
+        }
+
+        override querySelector(selector: string): DomElement | null {
+            const parts = selector.split(',');
+            return (this.all().find(el => parts.some(part => this.matchesSimpleSelector(el, part))) as DomElement | undefined) ?? null;
+        }
+
+        querySelectorAll(selector: string): DomElement[] {
+            const parts = selector.split(',');
+            return this.all().filter(el => parts.some(part => this.matchesSimpleSelector(el, part))) as DomElement[];
+        }
+    }
+
+    class DomDropdown extends FakeDropdown {
+        override selectEl = new DomElement('select');
+
+        override addOption(value: string, label: string): this {
+            super.addOption(value, label);
+            this.selectEl.options = this.options.map(opt => ({ ...opt, text: opt.label }));
+            return this;
+        }
+
+        override setValue(value: string): this {
+            super.setValue(value);
+            this.selectEl.value = value;
+            return this;
+        }
+
+        setDisabled(disabled: boolean): this {
+            this.selectEl.disabled = disabled;
+            return this;
+        }
+    }
+
+    class DomText {
+        inputEl: DomElement;
+        constructor(parent: DomElement) {
+            this.inputEl = parent.createEl('input');
+        }
+        setPlaceholder(text: string): this {
+            this.inputEl.placeholder = text;
+            this.inputEl.setAttribute('placeholder', text);
+            return this;
+        }
+        setValue(value: string): this {
+            this.inputEl.value = value;
+            this.inputEl.text = value;
+            return this;
+        }
+        getValue(): string {
+            return this.inputEl.value;
+        }
+        setDisabled(disabled: boolean): this {
+            this.inputEl.disabled = disabled;
+            return this;
+        }
+        onChange(_fn: (value: string) => unknown): this {
+            return this;
+        }
+    }
+
+    class DomExtraButton {
+        extraSettingsEl: DomElement;
+        constructor(parent: DomElement) {
+            this.extraSettingsEl = parent.createEl('button');
+        }
+        setIcon(_icon: string): this { return this; }
+        setTooltip(tip: string): this { this.extraSettingsEl.setAttribute('aria-label', tip); return this; }
+        setDisabled(disabled: boolean): this { this.extraSettingsEl.disabled = disabled; return this; }
+        onClick(fn: () => unknown): this {
+            this.extraSettingsEl.addEventListener('click', () => { void fn(); });
+            return this;
+        }
+    }
+
+    class DomSetting {
+        settingEl: DomElement;
+        infoEl: DomElement;
+        nameEl: DomElement;
+        descEl: DomElement;
+        controlEl: DomElement;
+        dropdown: DomDropdown | null = null;
+        toggle: FakeToggle | null = null;
+        text: DomText | null = null;
+
+        constructor(parent: DomElement) {
+            this.settingEl = parent.createDiv('setting-item');
+            this.infoEl = this.settingEl.createDiv('setting-item-info');
+            this.nameEl = this.infoEl.createDiv('setting-item-name');
+            this.descEl = this.infoEl.createDiv('setting-item-description');
+            this.controlEl = this.settingEl.createDiv('setting-item-control');
+        }
+
+        setName(name: string): this { this.nameEl.setText(name); return this; }
+        setDesc(desc: string): this { this.descEl.setText(desc); return this; }
+        setHeading(): this { return this; }
+        setClass(cls: string): this { this.settingEl.addClass(cls); return this; }
+        setDisabled(disabled: boolean): this { this.settingEl.disabled = disabled; return this; }
+
+        addDropdown(build: (dropdown: DomDropdown) => unknown): this {
+            const dd = new DomDropdown();
+            this.controlEl.appendChild(dd.selectEl);
+            this.dropdown = dd;
+            Object.assign(this.settingEl, { dropdown: dd });
+            build(dd);
+            return this;
+        }
+
+        addToggle(build: (toggle: FakeToggle & { toggleEl: DomElement }) => unknown): this {
+            const toggle = Object.assign(new FakeToggle(), { toggleEl: this.controlEl.createDiv('checkbox-container') });
+            this.toggle = toggle;
+            build(toggle);
+            return this;
+        }
+
+        addText(build: (text: DomText) => unknown): this {
+            const text = new DomText(this.controlEl);
+            this.text = text;
+            build(text);
+            return this;
+        }
+
+        addButton(build: (button: FakeButton) => unknown): this {
+            build(new FakeButton(this.controlEl));
+            return this;
+        }
+
+        addExtraButton(build: (button: DomExtraButton) => unknown): this {
+            build(new DomExtraButton(this.controlEl));
+            return this;
+        }
+    }
+
+    return { DomElement, DomDropdown, DomText, DomSetting, FakeButton, FakeNotice };
+});
+
+vi.mock('../../../tests/mocks/obsidian', async original => {
+    const actual = await original<typeof import('../../../tests/mocks/obsidian')>();
+    const h = await harnessPromise;
+    return {
+        ...actual,
+        Setting: h.DomSetting,
+        ButtonComponent: h.FakeButton,
+        DropdownComponent: h.DomDropdown,
+        TextComponent: h.DomText,
+        Notice: h.FakeNotice,
+        setIcon: vi.fn(),
+    };
+});
+
+vi.mock('../../utils/domTooltip', () => ({
+    setAccessibleLabel: (el: FakeElement, label: string) => el.setAttribute('aria-label', label),
+    withAccessibleLabel: <T extends FakeElement>(el: T, label: string): T => {
+        el.setAttribute('aria-label', label);
+        return el;
+    },
+    setTooltip: vi.fn(),
+    withTooltip: <T>(el: T): T => el,
+}));
+
+vi.mock('../../ai/runtime/aiClient', () => ({
+    getAIClient: () => ({
+        getRegistryModels: vi.fn(async () => []),
+        refreshModelDataForAiOn: vi.fn(async () => {}),
+    }),
+}));
+
+import { renderAiSection } from './AiSection';
+
+async function mountAiSection(provider: 'anthropic' | 'openai' | 'google' | 'ollama' = 'anthropic') {
+    const { DomElement } = await harnessPromise;
+    vi.stubGlobal('HTMLElement', DomElement);
+    type DomElementInstance = InstanceType<typeof DomElement>;
+    type DomDropdownInstance = InstanceType<(Awaited<typeof harnessPromise>)['DomDropdown']>;
+
+    const aiSettings = buildDefaultAiSettings();
+    aiSettings.provider = provider;
+    const container = new DomElement('div');
+    const app = {
+        vault: { getMarkdownFiles: () => [] },
+        metadataCache: { getFileCache: () => null },
+        secretStorage: {
+            getSecret: vi.fn(async () => undefined),
+            setSecret: vi.fn(async () => {}),
+        },
+    } as unknown as App;
+    const plugin = {
+        app,
+        gossamerCacheWindows: new Map(),
+        settings: {
+            enableAiSceneAnalysis: false,
+            aiSettings,
+            books: [],
+            activeBookId: '',
+        },
+        getActiveBookTitle: () => 'The Odyssey',
+        saveSettings: vi.fn(async () => {}),
+        onSettingChanged: vi.fn(),
+        register: vi.fn(),
+        registerDomEvent: vi.fn(),
+        refreshCredentialPresence: vi.fn(async () => {}),
+        getInquiryService: () => ({
+            notifyAiSettingsChanged: vi.fn(),
+            getCurrentCorpusSnapshotForSettings: () => null,
+            getCurrentCorpusContext: () => null,
+        }),
+        getOutputProfileStore: () => ({
+            listProfiles: () => [],
+        }),
+    } as unknown as RadialTimelinePlugin;
+
+    const lifecycle = renderAiSection({
+        app,
+        plugin,
+        containerEl: container as unknown as HTMLElement,
+        addAiRelatedElement: () => {},
+        toggleAiSettingsVisibility: () => {},
+        refreshProviderDimming: () => {},
+        scheduleKeyValidation: () => {},
+        setProviderSections: () => {},
+        setKeyInputRef: () => {},
+        setOllamaConnectionInputs: () => {},
+        isAiTabActive: () => false,
+        setAiTabActivationHandler: () => {},
+        localCheckMemory: { current: null },
+    });
+
+    const settle = async () => {
+        for (let i = 0; i < 4; i += 1) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+    };
+
+    const providerRow = () => {
+        const el = container.querySelector('[data-ert-role="ai-setting:provider"]');
+        if (!el) throw new Error('Missing [data-ert-role="ai-setting:provider"]');
+        return el as DomElementInstance & { dropdown?: DomDropdownInstance };
+    };
+    // Everything still attached to the AI tab: a sentence written into a
+    // detached element does not show up here, just as the author never sees it.
+    const disclosure = (): string => container.content;
+
+    return { container, aiSettings, lifecycle, settle, providerRow, disclosure };
+}
+
+describe('AI settings Provider privacy disclosure', () => {
+    beforeEach(() => resetFakeDom());
+
+    it('renders the active cloud provider privacy disclosure in the live Provider row on mount', async () => {
+        const view = await mountAiSection('anthropic');
+        await view.settle();
+
+        const text = view.disclosure();
+        expect(text).toContain('Your manuscript text goes to Anthropic, under Anthropic’s terms.');
+        expect(text).toContain('All estimates stay local.');
+        view.lifecycle.dispose();
+    });
+
+    it('updates the visible Provider row disclosure across OpenAI, Google, and Local LLM', async () => {
+        const view = await mountAiSection('anthropic');
+        await view.settle();
+
+        const dropdown = view.providerRow().dropdown!;
+
+        await dropdown.choose('openai');
+        await view.settle();
+        expect(view.disclosure()).toContain('Your manuscript text goes to OpenAI, under OpenAI’s terms.');
+        expect(view.disclosure()).toContain('All estimates stay local.');
+
+        await dropdown.choose('google');
+        await view.settle();
+        expect(view.disclosure()).toContain('Your manuscript text goes to Google, under Google’s terms.');
+        expect(view.disclosure()).toContain('Gemini unpaid services may use content for product improvement and human review');
+
+        await dropdown.choose('ollama');
+        await view.settle();
+        expect(view.disclosure()).toContain('Selected material goes to the Local LLM server at your configured Base URL.');
+        expect(view.disclosure()).not.toContain('Your manuscript text goes to');
+
+        view.lifecycle.dispose();
+    });
+});

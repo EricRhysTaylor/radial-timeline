@@ -1,3 +1,4 @@
+import { fnv1a32Hex } from '../../utils/hash';
 import { App } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { createAprSVG } from '../../renderer/apr/AprRenderer';
@@ -18,6 +19,13 @@ import {
     parseFontFamilyList,
     selectFontFacesForFamilies,
 } from '../export/exportFonts';
+
+// AprRenderer assigns fresh document-scoped plaid IDs on every draw. Ignore only
+// that namespace, keeping the actual fills, styles, text and geometry in the hash.
+export function aprOutputFingerprint(path: string, svg: string): string {
+    const stableSvg = svg.replace(/(id="|url\(#)apr-[a-z0-9]*-plaid/g, '$1plaid');
+    return fnv1a32Hex(path + '\n' + stableSvg);
+}
 
 export interface AuthorProgressReportBuildResult {
     report: AuthorProgressCampaign;

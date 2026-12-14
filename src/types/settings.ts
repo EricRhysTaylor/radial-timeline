@@ -841,6 +841,7 @@ export interface AuthorProgressCampaign {
     updateFrequency: AuthorProgressFrequency;
     refreshThresholdDays: number;    // Days before reminder appears (for manual mode)
     lastPublishedDate?: string;      // ISO string - when last updated
+    lastPublishedFingerprint?: string; // Local output and destination at the last successful write
 
     // Community share surface: also send this report to the author's
     // My Books page on the community website. It arrives private there; the

@@ -4,6 +4,9 @@ import { App, ButtonComponent, Notice, normalizePath, setIcon } from 'obsidian';
 import { ErtModal } from '../ui/ErtModal';
 import { renderAprShareFile } from '../ui/aprShareFile';
 import type RadialTimelinePlugin from '../main';
+import { aprDelivery } from '../authorProgress/aprDelivery';
+import type { AprPublishResult } from '../services/authorProgress/AuthorProgressCampaignService';
+import { aprOutputFingerprint } from '../services/authorProgress/AuthorProgressRenderService';
 import { AuthorProgressService } from '../services/AuthorProgressService';
 import { AprStyleService } from '../services/apr/AprStyleService';
 import type { AuthorProgressCampaign } from '../types/settings';
@@ -33,11 +36,6 @@ interface ProjectSnapshot {
 interface ReportFileSnapshot {
     exists: boolean;
     mtime: number;
-}
-
-interface PublishOutcome {
-    localSaved: boolean;
-    communityAttempted: boolean;
 }
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
@@ -135,7 +133,9 @@ export class AuthorProgressModal extends ErtModal {
 
     private readonly projectSnapshots = new Map<string, ProjectSnapshot>();
     private readonly reportFileSnapshots = new Map<string, ReportFileSnapshot>();
-    private readonly publishOutcomes = new Map<string, PublishOutcome>();
+    private readonly publishOutcomes = new Map<string, AprPublishResult>();
+    private preview?: { reportId: string; bookKey: string | null; fingerprint: string };
+    private loading = false;
 
     constructor(app: App, plugin: RadialTimelinePlugin, options?: AuthorProgressModalOptions) {
         super(app);
@@ -154,7 +154,7 @@ export class AuthorProgressModal extends ErtModal {
 
     private getSelectedReport(): AuthorProgressCampaign | undefined {
         const reports = this.getReports();
-        return reports.find(report => report.id === this.selectedReportId) ?? reports[0];
+        return reports.find(report => report.id === this.selectedReportId);
     }
 
     private getProjectPath(report: AuthorProgressCampaign): string {
@@ -209,7 +209,9 @@ export class AuthorProgressModal extends ErtModal {
         this.publishButton = new ButtonComponent(actions)
             .setButtonText(this.getPublishButtonLabel(selected))
             .setCta()
+            .setDisabled(true)
             .onClick(() => this.publish());
+        this.bodyEl.createDiv({ cls: 'ert-apr-preview-empty', text: t('ui.authorProgressModal.loading') });
 
         await this.loadProgress();
         if (!this.bodyEl) return;
@@ -217,13 +219,16 @@ export class AuthorProgressModal extends ErtModal {
     }
 
     private getPublishButtonLabel(report: AuthorProgressCampaign | undefined): string {
-        return report?.sendToCommunity
+        return report && aprDelivery(this.plugin.settings, report).kind === 'community'
             ? t('ui.authorProgressModal.publishAndSendButton')
             : t('ui.authorProgressModal.publishButton');
     }
 
     /** Load each tracked book's scenes, live progress percent, latest scene edit time, and target file stat. */
     private async loadProgress(): Promise<void> {
+        this.preview = undefined;
+        this.loading = true;
+        this.publishButton?.setDisabled(true);
         this.projectSnapshots.clear();
         this.reportFileSnapshots.clear();
 
@@ -233,9 +238,10 @@ export class AuthorProgressModal extends ErtModal {
             exists?: (p: string) => Promise<boolean>;
         } | undefined;
 
-        for (const report of this.getReports()) {
-            const projectPath = this.getProjectPath(report);
-            if (!this.projectSnapshots.has(projectPath)) {
+        const reports = this.getReports();
+        const paths = new Set(reports.map(report => this.getProjectPath(report)));
+        const books = Array.from(paths, async projectPath => {
+            try {
                 const scenes = (await this.plugin.getSceneData({ sourcePath: projectPath })).filter(isSceneItem);
                 const percent = this.service.resolveProgressState(scenes).percent;
                 let latestSceneMtime = 0;
@@ -246,13 +252,17 @@ export class AuthorProgressModal extends ErtModal {
                     if (mtime > latestSceneMtime) latestSceneMtime = mtime;
                 }
                 this.projectSnapshots.set(projectPath, { scenes, percent, latestSceneMtime });
+            } catch {
+                // Leave this book unavailable. Its failure must not hide the other reports.
             }
+        });
 
+        const files = reports.map(async report => {
             // Inspect the actual output file on disk for the report's current settings path.
-            const reportPath = normalizePath(this.service.getReportPath(report));
-            let fileSnap: ReportFileSnapshot = { exists: true, mtime: 0 };
+            let fileSnap: ReportFileSnapshot = { exists: false, mtime: 0 };
             if (adapter) {
                 try {
+                    const reportPath = normalizePath(this.service.getReportPath(report));
                     if (typeof adapter.stat === 'function') {
                         const st = await adapter.stat(reportPath);
                         fileSnap = st ? { exists: true, mtime: st.mtime ?? 0 } : { exists: false, mtime: 0 };
@@ -265,7 +275,9 @@ export class AuthorProgressModal extends ErtModal {
                 }
             }
             this.reportFileSnapshots.set(report.id, fileSnap);
-        }
+        });
+        await Promise.all([...books, ...files]);
+        this.loading = false;
     }
 
     private render(options?: { focusSelectedRow?: boolean }): void {
@@ -280,12 +292,14 @@ export class AuthorProgressModal extends ErtModal {
         }
         if (this.publishButton) {
             this.publishButton.setButtonText(this.getPublishButtonLabel(selected));
-            this.publishButton.setDisabled(this.isBusy || !selected);
+            this.publishButton.setDisabled(true);
         }
 
+        this.preview = undefined;
         if (!selected) return;
 
         this.renderComparisonHero(body, selected);
+        this.publishButton?.setDisabled(this.isBusy || this.loading || !this.preview);
 
         // Omit the report picker completely when only Default exists.
         if (reports.length > 1) {
@@ -310,14 +324,17 @@ export class AuthorProgressModal extends ErtModal {
         });
         liveHead.createSpan({
             cls: 'ert-apr-publisherPill',
-            text: t('ui.authorProgressModal.livePreviewMeta', { percent, stage: stageInfo.shortStage })
+            text: snapshot ? t('ui.authorProgressModal.livePreviewMeta', { percent, stage: stageInfo.shortStage }) : '—'
         });
 
         const previewFrame = liveCol.createDiv({
             cls: 'ert-apr-publisherPreview ert-apr-preview-frame ert-apr-preview--actual',
             attr: { draggable: 'false' }
         });
+        const destination = aprDelivery(this.plugin.settings, selected);
+        let fingerprint: string | undefined;
         try {
+            if (!snapshot) throw new Error(t('settings.authorProgress.preview.renderError'));
             if (scenes.length === 0) {
                 previewFrame.createDiv({
                     cls: 'ert-apr-preview-empty',
@@ -329,17 +346,26 @@ export class AuthorProgressModal extends ErtModal {
                     cls: 'ert-apr-svg-wrapper',
                     attr: { draggable: 'false' }
                 });
-                mountSvgPreview(wrapper, drawn.svgString);
+                if (!mountSvgPreview(wrapper, drawn.svgString)) throw new Error(t('settings.authorProgress.preview.renderError'));
+                fingerprint = aprOutputFingerprint(this.service.getReportPath(selected), drawn.svgString);
+                this.preview = { reportId: selected.id, fingerprint, bookKey: destination.kind === 'community' ? destination.bookKey : null };
             }
         } catch {
             previewFrame.createDiv({
                 cls: 'ert-apr-preview-error',
                 text: t('settings.authorProgress.preview.renderError')
             });
+            new ButtonComponent(previewFrame).setButtonText(t('ui.authorProgressModal.reloadPreview'))
+                .setDisabled(this.isBusy || this.loading)
+                .onClick(async () => {
+                    if (this.loading || this.isBusy) return;
+                    await this.loadProgress();
+                    this.render();
+                });
         }
 
         // ── Right Column: Last published file (draggable handoff) + status ───
-        const freshness = this.evaluateFileFreshness(selected, snapshot?.latestSceneMtime ?? 0);
+        const freshness = this.evaluateFileFreshness(selected, snapshot?.latestSceneMtime ?? 0, fingerprint);
         const fileCol = hero.createDiv({
             cls: `ert-apr-publisherCol ert-apr-publisherCol--file${freshness.isOutdated ? ' is-outdated' : ''}`
         });
@@ -369,15 +395,19 @@ export class AuthorProgressModal extends ErtModal {
         // Explicit Community / local destination consequence BEFORE clicking Publish
         const formatLabel = selected.exportFormat.toUpperCase();
         const destRow = fileCol.createDiv({
-            cls: `ert-apr-destinationNote${selected.sendToCommunity ? ' is-community' : ''}`
+            cls: `ert-apr-destinationNote${destination.kind === 'community' ? ' is-community' : ''}`
         });
         const destIcon = destRow.createSpan({ cls: 'ert-apr-destinationNote__icon' });
-        setIcon(destIcon, selected.sendToCommunity ? 'globe' : 'hard-drive');
+        setIcon(destIcon, destination.kind === 'community' ? 'globe' : 'hard-drive');
         destRow.createSpan({
-            text: selected.sendToCommunity
+            text: destination.kind === 'community'
                 ? t('ui.authorProgressModal.destinationWithCommunity', { format: formatLabel })
                 : t('ui.authorProgressModal.destinationLocalOnly', { format: formatLabel })
         });
+
+        if (destination.kind === 'blocked') {
+            fileCol.createDiv({ cls: 'ert-apr-publishOutcome is-warn', text: destination.reason });
+        }
 
         // Explicit outcome distinguishing local file write vs Community upload failure
         this.renderPublishOutcome(fileCol, selected, formatLabel);
@@ -385,7 +415,8 @@ export class AuthorProgressModal extends ErtModal {
 
     private evaluateFileFreshness(
         report: AuthorProgressCampaign,
-        latestSceneMtime: number
+        latestSceneMtime: number,
+        fingerprint?: string
     ): { badgeText: string; tone: 'neutral' | 'warn' | 'ok'; isOutdated: boolean; publishedDateNote?: string } {
         const publishedTime = parseValidTimestamp(report.lastPublishedDate);
         const fileSnap = this.reportFileSnapshots.get(report.id);
@@ -430,6 +461,18 @@ export class AuthorProgressModal extends ErtModal {
             };
         }
 
+        if (!fingerprint || !report.lastPublishedFingerprint || !fileSnap || fileSnap.mtime > publishedTime + 2000) {
+            return {
+                badgeText: t('ui.authorProgressModal.unverified'), tone: 'neutral', isOutdated: false,
+                publishedDateNote: t('ui.authorProgressModal.lastPublishedOnNote', { date: formattedDate })
+            };
+        }
+        if (fingerprint !== report.lastPublishedFingerprint) {
+            return {
+                badgeText: t('ui.authorProgressModal.renderChanged'), tone: 'warn', isOutdated: true,
+                publishedDateNote: t('ui.authorProgressModal.lastPublishedOnNote', { date: formattedDate })
+            };
+        }
         return {
             badgeText: t('ui.authorProgressModal.fileStatusPublishedOn', { date: formattedDate }),
             tone: 'ok',
@@ -439,38 +482,55 @@ export class AuthorProgressModal extends ErtModal {
 
     private renderPublishOutcome(parent: HTMLElement, report: AuthorProgressCampaign, formatLabel: string): void {
         const outcome = this.publishOutcomes.get(report.id);
-        const hasCommunityError = Boolean(report.sendToCommunity && report.lastCommunityUploadError);
-
-        if (hasCommunityError) {
+        const destination = aprDelivery(this.plugin.settings, report);
+        if (outcome?.community === 'blocked' || outcome?.community === 'local') {
+            parent.createDiv({
+                cls: 'ert-apr-publishOutcome',
+                text: t('ui.authorProgressModal.localSaved', { format: formatLabel })
+            });
+            if (outcome.community === 'blocked' && destination.kind !== 'blocked') {
+                parent.createDiv({ cls: 'ert-apr-publishOutcome is-warn', text: outcome.error });
+            }
+            return;
+        }
+        const error = outcome?.community === 'failed' ? outcome.error
+            : !outcome && destination.kind === 'community' ? report.lastCommunityUploadError : undefined;
+        if (error) {
             const box = parent.createDiv({ cls: 'ert-apr-publishOutcome is-warn' });
-            const iconEl = box.createSpan({ cls: 'ert-apr-publishOutcome__icon' });
-            setIcon(iconEl, 'alert-triangle');
+            setIcon(box.createSpan({ cls: 'ert-apr-publishOutcome__icon' }), 'alert-triangle');
             box.createSpan({
                 cls: 'ert-apr-publishOutcome__text',
-                text: outcome?.localSaved
-                    ? t('ui.authorProgressModal.localSavedCommunityFailed', {
-                        format: formatLabel,
-                        error: report.lastCommunityUploadError ?? ''
-                    })
-                    : t('ui.campaignManagerSection.lastSendFailed', {
-                        error: report.lastCommunityUploadError ?? ''
-                    })
+                text: outcome
+                    ? t('ui.authorProgressModal.localSavedCommunityFailed', { format: formatLabel, error })
+                    : t('ui.campaignManagerSection.lastSendFailed', { error })
             });
+            if (destination.kind !== 'community' || !this.preview) return;
             const retryBtn = new ButtonComponent(box)
                 .setButtonText(t('ui.authorProgressModal.retryCommunitySendButton'))
                 .setDisabled(this.isBusy)
                 .onClick(async () => {
+                    if (this.isBusy || this.loading || this.preview?.reportId !== report.id) return;
                     this.isBusy = true;
                     this.publishButton?.setDisabled(true);
                     retryBtn.setDisabled(true);
                     retryBtn.setButtonText(t('ui.authorProgressModal.retryingCommunitySendButton'));
                     try {
-                        const status = await this.service.sendCampaignToCommunity(report.id);
+                        const status = await this.service.sendCampaignToCommunity(report.id, {
+                            previewBookKey: this.preview.bookKey,
+                            previewFingerprint: this.preview.fingerprint
+                        });
                         if (!status) throw new Error(t('ui.campaignManagerSection.renderFailed'));
-                        this.publishOutcomes.set(report.id, { localSaved: Boolean(outcome?.localSaved), communityAttempted: true });
-                        this.options?.onPublished?.();
+                        if (outcome) this.publishOutcomes.set(report.id, { path: outcome.path, community: status });
+                        try {
+                            this.options?.onPublished?.();
+                        } catch {
+                            new Notice(t('ui.authorProgressModal.refreshFailed'));
+                        }
                     } catch (err) {
-                        new Notice(err instanceof Error ? err.message : t('ui.campaignManagerSection.sendFailed'));
+                        const message = err instanceof Error ? err.message : t('ui.campaignManagerSection.sendFailed');
+                        if (outcome) this.publishOutcomes.set(report.id, { path: outcome.path, community: 'failed', error: message });
+                        new Notice(message);
+                        if (this.bodyEl) await this.loadProgress();
                     }
                     this.isBusy = false;
                     if (!this.bodyEl) return;
@@ -480,7 +540,7 @@ export class AuthorProgressModal extends ErtModal {
             return;
         }
 
-        if (outcome?.localSaved && outcome.communityAttempted && report.sendToCommunity) {
+        if (outcome?.community === 'private' || outcome?.community === 'active') {
             const box = parent.createDiv({ cls: 'ert-apr-publishOutcome is-ok' });
             const iconEl = box.createSpan({ cls: 'ert-apr-publishOutcome__icon' });
             setIcon(iconEl, 'check');
@@ -519,10 +579,11 @@ export class AuthorProgressModal extends ErtModal {
         ordered.forEach(report => {
             const isSelected = report.id === selected.id;
             const isOverdue = this.service.campaignNeedsRefresh(report);
-            const hasValidPublish = parseValidTimestamp(report.lastPublishedDate) !== null
-                && (this.reportFileSnapshots.get(report.id)?.exists ?? true);
             const label = aprReportLabel(report);
             const snapshot = this.projectSnapshots.get(this.getProjectPath(report));
+            const hasValidPublish = isSelected
+                ? this.evaluateFileFreshness(report, snapshot?.latestSceneMtime ?? 0, this.preview?.fingerprint).tone === 'ok'
+                : parseValidTimestamp(report.lastPublishedDate) !== null && this.reportFileSnapshots.get(report.id)?.exists;
             const rawPercent = snapshot?.percent ?? 0;
             const stage = this.getStageDisplay(report, rawPercent);
 
@@ -572,19 +633,20 @@ export class AuthorProgressModal extends ErtModal {
                 setTooltip(bookSpan, t('ui.authorProgressModal.projectTooltip', { path: this.getProjectPath(report) }));
             }
 
-            if (report.sendToCommunity) {
+            const destination = aprDelivery(this.plugin.settings, report);
+            if (destination.kind !== 'local') {
                 left.createSpan({
                     cls: 'ert-apr-publisherPill is-community',
-                    text: t('ui.authorProgressModal.sharesToMyBooksBadge')
+                    text: destination.kind === 'community' ? t('ui.authorProgressModal.sharesToMyBooksBadge') : t('ui.authorProgressModal.communityUnavailable')
                 });
             }
 
             const right = row.createDiv({ cls: 'ert-apr-modalRow__right' });
             const stageSpan = right.createSpan({
                 cls: 'ert-apr-modalRow__stage',
-                text: `${Math.max(0, Math.round(rawPercent))}% · ${stage.label}`
+                text: snapshot ? `${Math.max(0, Math.round(rawPercent))}% · ${stage.label}` : '—'
             });
-            setTooltip(stageSpan, stage.tooltip);
+            if (snapshot) setTooltip(stageSpan, stage.tooltip);
 
             right.createSpan({
                 cls: `ert-apr-modalRow__cadence${isOverdue ? ' is-warn' : ''}`,
@@ -636,11 +698,12 @@ export class AuthorProgressModal extends ErtModal {
         const progress = Math.max(0, Math.round(percent));
         const level = this.service.resolveRevealLevel(report, percent);
         const info = TEASER_LEVEL_INFO[level];
+        const label = level === 'full' ? t('ui.authorProgressModal.fullReveal') : info.label;
         const teaser = report.teaserReveal;
         if (!teaser.enabled) {
             return {
-                label: info.label,
-                shortStage: info.label,
+                label,
+                shortStage: label,
                 icon: info.icon,
                 tooltip: t('ui.authorProgressModal.stageTooltipProgress', { progress })
             };
@@ -655,14 +718,14 @@ export class AuthorProgressModal extends ErtModal {
         const next = steps[steps.findIndex(step => step.level === level) + 1];
         return next
             ? {
-                label: `${info.label} (${progress}/${Math.round(next.threshold)}%)`,
-                shortStage: info.label,
+                label: `${label} (${progress}/${Math.round(next.threshold)}%)`,
+                shortStage: label,
                 icon: info.icon,
                 tooltip: t('ui.authorProgressModal.stageTooltipNext', { progress, next: Math.round(next.threshold) })
             }
             : {
-                label: info.label,
-                shortStage: info.label,
+                label,
+                shortStage: label,
                 icon: info.icon,
                 tooltip: t('ui.authorProgressModal.stageTooltipProgress', { progress })
             };
@@ -670,31 +733,36 @@ export class AuthorProgressModal extends ErtModal {
 
     private async publish(): Promise<void> {
         const report = this.getSelectedReport();
-        if (!report || this.isBusy) return;
+        const preview = this.preview;
+        if (!report || this.isBusy || this.loading || preview?.reportId !== report.id) return;
         this.isBusy = true;
         this.publishButton?.setDisabled(true);
         this.publishOutcomes.delete(report.id);
-        const expectsCommunity = Boolean(report.sendToCommunity);
         try {
-            const path = await this.service.generateCampaignReport(report.id);
-            if (!path) throw new Error(t('ui.campaignManagerSection.renderFailed'));
-            this.publishOutcomes.set(report.id, {
-                localSaved: true,
-                communityAttempted: expectsCommunity,
-            });
-            await this.loadProgress();
-            this.plugin.refreshTimelineIfNeeded(null);
-            this.options?.onPublished?.();
+            const result = await this.service.generateCampaignReport(report.id, { previewBookKey: preview.bookKey, previewFingerprint: preview.fingerprint });
+            if (!result) throw new Error(t('ui.campaignManagerSection.renderFailed'));
+            this.publishOutcomes.set(report.id, result);
         } catch (error) {
-            this.publishOutcomes.delete(report.id);
             new Notice(t('ui.aprReports.publishFailedNotice', {
                 message: error instanceof Error ? error.message : String(error)
             }));
+            if (this.bodyEl) await this.loadProgress();
+            this.isBusy = false;
+            this.render();
+            return;
         }
-        this.isBusy = false;
-        if (!this.bodyEl) return;
-        this.publishButton?.setDisabled(false);
-        this.render();
+
+        // The file is already saved. Refresh failures must never invite a duplicate upload.
+        try {
+            this.plugin.refreshTimelineIfNeeded(null);
+            this.options?.onPublished?.();
+        } catch {
+            new Notice(t('ui.authorProgressModal.refreshFailed'));
+        } finally {
+            if (this.bodyEl) await this.loadProgress();
+            this.isBusy = false;
+            this.render();
+        }
     }
 
     onClose(): void {

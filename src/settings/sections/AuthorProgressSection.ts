@@ -90,6 +90,7 @@ export function renderAuthorProgressSection({ app, plugin, containerEl }: Author
         setTooltip(seg, `${stage}: 0`);
         flowSegments[stage] = seg;
     });
+    const remaining = flowBarTrack.createDiv({ cls: 'ert-apr-flow__remaining' });
     const flowLegend = flowBar.createDiv({ cls: 'ert-apr-flow__legend' });
 
     // Clean Instrument Panel rows for progress mode, tracked stage, scene goal,
@@ -220,13 +221,15 @@ export function renderAuthorProgressSection({ app, plugin, containerEl }: Author
 
     const renderFlowBar = (
         breakdown: Record<(typeof STAGE_ORDER)[number], number>,
-        percent: number
+        percent: number,
+        unfilled = 0
     ): void => {
+        remaining.style.setProperty('flex-grow', String(Math.max(0, unfilled))); // SAFE: unfilled scene slots use the same scale as the stages
         STAGE_ORDER.forEach(stage => {
             const seg = flowSegments[stage];
             const count = breakdown[stage] ?? 0; // SAFE: a stage with no scenes has no count
             seg.style.setProperty('flex-grow', String(count)); // SAFE: segment width is the live scene count
-            seg.toggleClass('is-empty', count === 0);
+            seg.hidden = count === 0;
             setTooltip(seg, `${stage}: ${count}`);
         });
         const clamped = Math.max(0, Math.min(100, percent));
@@ -259,11 +262,14 @@ export function renderAuthorProgressSection({ app, plugin, containerEl }: Author
             if (run !== trackingRun) return;
             const progressState = aprService.resolveProgressState(scenes);
             lastKnownSceneCount = progressState.sceneCount;
-            flowSceneCountEl.setText(tCount('scene', progressState.sceneCount));
+            flowSceneCountEl.setText(progressState.mode !== 'date' && progressState.effectiveDenominator > progressState.sceneCount
+                ? t('ui.authorProgressSection.sceneGoalCount', { count: progressState.sceneCount, goal: progressState.effectiveDenominator })
+                : tCount('scene', progressState.sceneCount));
             const storedTarget = plugin.settings.authorProgress?.defaults.aprTargetSceneCount;
             updateStageUI(progressState.mode, progressState.displayStage, progressState.trackedStage, composeStageNote(progressState.mode));
             seedTargetCount(progressState.sceneCount, storedTarget);
-            renderFlowBar(progressState.stageBreakdown, progressState.percent);
+            renderFlowBar(progressState.stageBreakdown, progressState.percent,
+                progressState.mode === 'date' ? 0 : progressState.effectiveDenominator - progressState.sceneCount);
             seedDateRange();
         } catch {
             if (run !== trackingRun) return;

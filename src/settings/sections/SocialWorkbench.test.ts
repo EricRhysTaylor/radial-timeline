@@ -211,4 +211,47 @@ describe('Settings → Social Instrument Panel workbench', () => {
 
         expect(containerEl.find('ert-apr-flowCard__book')[0].text).toBe('Book: The Iliad');
     });
+
+    it('hides zero-count meter segments and keeps the remaining stage proportional', async () => {
+        const { plugin } = makePlugin();
+        plugin.settings.authorProgress.defaults.aprTargetSceneCount = 5;
+        const containerEl = makeFakeContainer();
+        renderAuthorProgressSection({ app: {} as App, plugin: plugin as unknown as RadialTimelinePlugin, containerEl: containerEl as unknown as HTMLElement });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const visible = containerEl.find('ert-apr-flow__segment').filter(segment => !segment.hidden);
+        expect(visible).toHaveLength(1);
+        expect(visible[0].style['flex-grow']).toBe('2');
+        expect(containerEl.find('ert-apr-flow__remaining')[0].style['flex-grow']).toBe('3');
+        expect(containerEl.content).toContain('2 of 5 scenes');
+    });
+
+    it.each([true, false])('requires a rendered preview for Send now with scenes present = %s', async hasScenes => {
+        const { plugin, campaign } = makePlugin();
+        campaign.sendToCommunity = true;
+        plugin.settings.communityShare = {
+            enabled: true, tier: 4, audience: 'public', sharingPaused: false,
+            connection: { status: 'connected', projectId: 'project', connectionId: 'id', secretId: 'ref' }
+        };
+        if (!hasScenes) plugin.getSceneData.mockResolvedValue([]);
+        setSelectedSocialReportId(campaign.id);
+        const containerEl = makeFakeContainer();
+        renderAuthorProgressSection({ app: {} as App, plugin: plugin as unknown as RadialTimelinePlugin, containerEl: containerEl as unknown as HTMLElement });
+        expect(containerEl.buttonNamed('Send now').disabled).toBe(true);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(containerEl.buttonNamed('Send now').disabled).toBe(!hasScenes);
+    });
+
+    it('keeps the saved opt-in but labels the campaign local only during a pause', async () => {
+        const { plugin, campaign } = makePlugin();
+        campaign.sendToCommunity = true;
+        plugin.settings.communityShare = { enabled: true, tier: 3, audience: 'public', sharingPaused: true, connection: { status: 'connected' } };
+        setSelectedSocialReportId(campaign.id);
+        const containerEl = makeFakeContainer();
+        renderAuthorProgressSection({ app: {} as App, plugin: plugin as unknown as RadialTimelinePlugin, containerEl: containerEl as unknown as HTMLElement });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(containerEl.content).toContain('Local only');
+        expect(containerEl.content).not.toContain('Sends to My Books');
+        expect(containerEl.buttonNamed('Send now').disabled).toBe(true);
+        expect(campaign.sendToCommunity).toBe(true);
+    });
 });

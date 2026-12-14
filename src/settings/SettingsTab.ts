@@ -236,9 +236,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         if (this._coreHeaderContext?.isConnected) {
             this._coreHeaderContext.setText(this.plugin.getActiveBookTitle());
         }
+        if (this.publishHost?.isConnected) this.renderPublishPanel();
         // Social's title bar shows the active book too.
         this._redrawSocialHeader?.();
-        if (this.publishHost?.isConnected) this.renderPublishPanel();
         const narrationSection = this._narrationSection;
         if (narrationSection?.isConnected) {
             narrationSection.empty();
@@ -1256,7 +1256,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             });
         });
 
-        this.publishHost = publishingContent.createDiv({ cls: 'ert-publish-panel' });
+        const publishingStack = publishingContent.createDiv({ cls: ERT_CLASSES.STACK });
+        this.publishHost = publishingStack.createDiv({ cls: 'ert-publish-panel' });
         this.renderPublishPanel();
 
         const aiSection = aiContent.createDiv({ attr: { [ERT_DATA.SECTION]: 'ai' } });

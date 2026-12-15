@@ -1,0 +1,91 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TFile } from 'obsidian';
+import { DEFAULT_SETTINGS } from '../../settings/defaults';
+import type { PlanetaryProfile } from '../../types';
+import { createMarsPlanetaryProfile } from '../../utils/planetaryMars';
+import { TIME_ZONE_KEY } from '../../utils/sceneClock';
+import { showSceneContextMenu, type SceneMenuHost } from './SceneContextMenu';
+
+// The menu as the author sees it: each item's title, and a click on it.
+const shown = vi.hoisted(() => ({ items: [] as Array<{ title: string; click: () => void }> }));
+vi.mock('../../../tests/mocks/obsidian', async importOriginal => {
+    const actual = await importOriginal<typeof import('obsidian')>();
+    class RecordedItem {
+        title = '';
+        click: () => void = () => undefined;
+        setTitle(title: string) { this.title = title; return this; }
+        setIcon() { return this; }
+        setDisabled() { return this; }
+        onClick(callback: () => void) { this.click = callback; return this; }
+    }
+    return {
+        ...actual,
+        Menu: class {
+            addItem(build: (item: RecordedItem) => void) {
+                const item = new RecordedItem();
+                build(item);
+                shown.items.push(item);
+                return this;
+            }
+            addSeparator() { return this; }
+            showAtMouseEvent() { return this; }
+        },
+    };
+});
+const opened = vi.hoisted(() => vi.fn());
+vi.mock('../../utils/openPlanetaryTime', () => ({ openPlanetaryTime: opened }));
+
+const mars = (): PlanetaryProfile => ({
+    ...createMarsPlanetaryProfile(),
+    zones: [{ name: 'Jezero Base', offsetMinutes: 0 }, { name: 'Tharsis Gate', offsetMinutes: -30 }],
+});
+
+/** Winter Letters: an Earth scene, and a scene at Tharsis Gate with a When on Mars's calendar. */
+const LETTER = { path: 'Book/12 The Letter.md', frontmatter: { Class: 'Scene', When: '2025-12-09 06:00', [TIME_ZONE_KEY]: 'America/Chicago' } };
+const EDITION = { path: 'Book/18 Morning Edition.md', frontmatter: { Class: 'Scene', When: 'Sol Year 30, Aries 26, 16:00', [TIME_ZONE_KEY]: 'Mars / Tharsis Gate' } };
+const HOUSTON = { path: 'Book/5 Houston.md', frontmatter: { Class: 'Scene', When: '2025-12-10 09:00', [TIME_ZONE_KEY]: 'America/Chicago' } };
+
+function host(notes: Array<{ path: string; frontmatter: Record<string, unknown> }>, profiles: PlanetaryProfile[]): SceneMenuHost {
+    const files = notes.map(note => new TFile(note.path));
+    const byPath = new Map(notes.map(note => [note.path, note.frontmatter]));
+    return {
+        plugin: {
+            settings: {
+                ...DEFAULT_SETTINGS, sourcePath: 'Book', planetaryProfiles: profiles,
+                books: [{ id: 'winter', title: 'Winter Letters', sourceFolder: 'Book' }], activeBookId: 'winter',
+            },
+            app: {
+                vault: { getMarkdownFiles: () => files, getAbstractFileByPath: (path: string) => files.find(file => file.path === path) ?? null },
+                metadataCache: { getFileCache: (file: TFile) => ({ frontmatter: byPath.get(file.path) }) },
+            },
+        },
+    } as unknown as SceneMenuHost;
+}
+
+function rightClick(view: SceneMenuHost, path: string): string[] {
+    shown.items = [];
+    showSceneContextMenu(view, { file: new TFile(path), itemType: 'Scene', ringSubplot: null, knownSubplots: [] }, {} as MouseEvent);
+    return shown.items.map(item => item.title);
+}
+
+describe('Link Mars through this scene… on the timeline’s right-click menu', () => {
+    beforeEach(() => opened.mockReset());
+
+    it('shows on a scene on Mars, and on an Earth scene in a book that uses Mars', () => {
+        const view = host([LETTER, EDITION], [mars()]);
+        expect(rightClick(view, EDITION.path)).toContain('Link Mars through this scene…');
+        expect(rightClick(view, LETTER.path)).toContain('Link Mars through this scene…');
+    });
+
+    it('doesn’t show in a book set only on Earth, or with no world set up', () => {
+        expect(rightClick(host([LETTER, HOUSTON], [mars()]), LETTER.path).some(title => title.startsWith('Link '))).toBe(false);
+        expect(rightClick(host([LETTER, EDITION], []), EDITION.path).some(title => title.startsWith('Link '))).toBe(false);
+    });
+
+    it('opens Planet time’s Link panel with the clicked scene picked', () => {
+        const view = host([LETTER, EDITION], [mars()]);
+        rightClick(view, EDITION.path);
+        shown.items.find(item => item.title === 'Link Mars through this scene…')!.click();
+        return vi.waitFor(() => expect(opened).toHaveBeenCalledWith(view.plugin, { profileId: 'mars-template', scenePath: EDITION.path }));
+    });
+});

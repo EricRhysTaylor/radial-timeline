@@ -5,16 +5,17 @@
  */
 
 /*
- * "Link through two scenes" (board 6): the sentence that links a world to Earth,
- * "[18 Landing at Jezero] happens [30] [Earth days] [after] [4 Launch]", with the
- * moment it sets on both clocks; and the line that asks when a link scene moves or
- * is gone. Used by Planetary time and by Scene time's Link through this scene.
+ * Linking a world to Earth through two scenes (board 6). The Link panel at the top
+ * of the Planet time window: "[18 Landing at Jezero] happens [30] [Earth days]
+ * [after] [4 Launch]", with the moment it sets on both clocks, and Link and
+ * Cancel (Eric, 2026-12-15: "Move to right-click"). The link as one sentence, for
+ * Settings. And the line that asks when a link scene moves or is gone.
  */
 
 import { ButtonComponent, DropdownComponent, TextComponent } from 'obsidian';
 import { t } from '../../i18n';
 import type RadialTimelinePlugin from '../../main';
-import type { PlanetaryProfile, WorldLinkRelation, WorldLinkSetting, WorldLinkUnit } from '../../types';
+import type { PlanetaryProfile, WorldLinkRelation, WorldLinkScene, WorldLinkSetting, WorldLinkUnit } from '../../types';
 import { linkScenesNow } from '../../services/worldLinkScenes';
 import { setAccessibleLabel } from '../../utils/domTooltip';
 import { WORLD_SCHEMA_VERSION } from '../../utils/planetaryMars';
@@ -25,7 +26,7 @@ import { formatSceneWhen } from '../../utils/whenFormat';
 import { formatWorldWhen, worldWhenAt } from '../../utils/worldClock';
 import {
     checkWorldLink, keptWorldLink, makeWorldLink, updatedWorldLink, worldEndZone, worldLinkChoices, worldLinkSpanMs,
-    WORLD_LINK_RELATIONS, WORLD_LINK_UNITS, type LinkSceneNote,
+    WORLD_LINK_RELATIONS, WORLD_LINK_UNITS, type LinkSceneNote, type WorldLinkChoices,
 } from '../../utils/worldLink';
 import { IMPACT_FULL } from '../SettingImpact';
 
@@ -54,7 +55,8 @@ export function movedText(ms: number): string {
     return count === 1 ? t('ui.worldLink.minute') : t('ui.worldLink.minutes', { count });
 }
 
-function unitLabel(unit: WorldLinkUnit): string {
+/** A link's unit, as the sentence names it: `Earth days`. */
+export function linkUnitWord(unit: WorldLinkUnit): string {
     switch (unit) {
         case 'minutes': return t('ui.worldLink.unitMinutes');
         case 'hours': return t('ui.worldLink.unitHours');
@@ -63,7 +65,8 @@ function unitLabel(unit: WorldLinkUnit): string {
     }
 }
 
-function relationLabel(relation: WorldLinkRelation): string {
+/** A link's direction, as the sentence names it: `after`. */
+export function linkRelationWord(relation: WorldLinkRelation): string {
     switch (relation) {
         case 'after': return t('ui.worldLink.after');
         case 'same': return t('ui.worldLink.same');
@@ -71,46 +74,89 @@ function relationLabel(relation: WorldLinkRelation): string {
     }
 }
 
+/** The saved link as one sentence: `18 Landing at Jezero happens 30 Earth days after 4 Launch.` */
+export function worldLinkSentence(link: WorldLinkSetting): string {
+    return link.relation === 'same'
+        ? t('ui.worldLink.sentenceSame', { world: link.world.title, other: link.other.title })
+        : t('ui.worldLink.sentence', {
+            world: link.world.title, amount: String(link.amount), unit: linkUnitWord(link.unit),
+            relation: linkRelationWord(link.relation), other: link.other.title,
+        });
+}
+
 /** A link through two scenes, as the sentence makes it, and the offset it sets. */
 export type MadeWorldLink = { link: WorldLinkSetting; epochOffsetDays: number };
 
-export interface WorldLinkEditorOptions {
+/**
+ * The link the panel would save, for the bars below to draw before it is saved:
+ * each scene on the world with a When on its calendar moves to its moment at the
+ * new offset (`moment − epochOffsetDays` Earth days).
+ */
+export interface WorldLinkPreview extends MadeWorldLink {
+    worldId: string;
+    /** The world's scenes with a When on its own calendar, at an offset of 0. */
+    worldScenes: readonly WorldLinkScene[];
+}
+
+/** What the sentence starts with. */
+export interface WorldLinkDraft {
+    worldPath: string;
+    otherPath: string;
+    amount: string;
+    unit: WorldLinkUnit;
+    relation: WorldLinkRelation;
+}
+
+/**
+ * The sentence as it opens: the saved link, with the scene it was opened from
+ * already picked. A scene on the world goes in the first menu, any other scene in
+ * the last. A scene that can't be an end picks nothing.
+ */
+export function linkDraftStart(choices: WorldLinkChoices, saved: WorldLinkSetting | undefined, scenePath?: string): WorldLinkDraft {
+    const onWorld = !!scenePath && choices.world.some(scene => scene.path === scenePath);
+    const other = !onWorld && !!scenePath && choices.other.some(scene => scene.path === scenePath);
+    return {
+        worldPath: onWorld ? scenePath : saved?.world.path ?? '', // SAFE: a world not linked through scenes starts with none picked
+        otherPath: other ? scenePath : saved?.other.path ?? '', // SAFE: as above
+        amount: saved && saved.relation !== 'same' ? String(saved.amount) : '',
+        unit: saved?.unit ?? 'days', // SAFE: Earth days is the sentence's first unit, as on board 6
+        relation: saved?.relation ?? 'after', // SAFE: as above
+    };
+}
+
+export interface WorldLinkPanelOptions {
+    plugin: RadialTimelinePlugin;
     profile: PlanetaryProfile;
-    profiles: readonly PlanetaryProfile[];
     /** The book's scenes. */
     notes: readonly LinkSceneNote[];
-    /** The scene on the world to start with: Scene time's own scene. */
-    worldPath?: string;
-    /** Each change: the link the sentence makes, or null while it is incomplete. */
-    onChange: (made: MadeWorldLink | null) => void;
+    /** The scene the panel was opened from: picked in the first or the last menu. */
+    scenePath?: string;
+    /** After Pick another scene: the menu whose scene is missing gets the focus. */
+    focusEnd?: 'world' | 'other';
+    /** Each change: the link the sentence would make, or null while it is incomplete. */
+    onPreview: (preview: WorldLinkPreview | null) => void;
+    /** After Link saved the link. */
+    onLinked: () => void;
+    /** Cancel: nothing was saved. */
+    onCancel: () => void;
 }
 
-/** The same link: the same two scenes, the same distance. A change to any of them makes a new link. */
-export function sameWorldLink(a: WorldLinkSetting | undefined, b: WorldLinkSetting): boolean {
-    return !!a && a.world.path === b.world.path && a.other.path === b.other.path
-        && a.amount === b.amount && a.unit === b.unit && a.relation === b.relation;
-}
-
-/** Draw the sentence in `container`. */
-export function renderWorldLinkEditor(container: HTMLElement, options: WorldLinkEditorOptions): void {
-    const { profile, profiles, notes } = options;
+/**
+ * The Link panel. Nothing is saved until **Link Mars**: each change only redraws
+ * the preview. **Cancel** leaves the saved link as it was.
+ */
+export function renderWorldLinkPanel(container: HTMLElement, options: WorldLinkPanelOptions): void {
+    const { plugin, profile, notes } = options;
+    const profiles = plugin.settings.planetaryProfiles ?? []; // SAFE: a vault with no profiles offers no other worlds
     const world = worldName(profile);
-    const box = container.createDiv({ cls: 'ert-world-link' });
-    box.createDiv({ cls: 'ert-world-link__title', text: t('ui.worldLink.title') });
+    const box = container.createDiv({ cls: 'ert-world-link ert-world-link--panel' });
+    box.createDiv({ cls: 'ert-world-link__title', text: t('ui.worldLink.modalTitle', { world }) });
     box.createDiv({ cls: 'ert-world-link__desc', text: t('ui.worldLink.desc', { world }) });
 
     const choices = worldLinkChoices(notes, profiles, profile.id);
     const notesByPath = new Map(notes.map(note => [note.path, note]));
     const saved = profile.link;
-    // Scene time's own scene starts the sentence only when it can be the world's end.
-    const startWorld = options.worldPath && choices.world.some(scene => scene.path === options.worldPath) ? options.worldPath : undefined;
-    const draft = {
-        worldPath: startWorld ?? saved?.world.path ?? '', // SAFE: a world not linked through scenes starts with none picked
-        otherPath: saved?.other.path ?? '', // SAFE: as above
-        amount: saved && saved.relation !== 'same' ? String(saved.amount) : '',
-        unit: saved?.unit ?? 'days', // SAFE: Earth days is the sentence's first unit, as on board 6
-        relation: saved?.relation ?? 'after', // SAFE: as above
-    };
+    const draft = linkDraftStart(choices, saved, options.scenePath);
 
     if (!choices.world.length) {
         const example = worldWhenAt(Date.now(), { offsetMinutes: 0 }, profile);
@@ -123,7 +169,7 @@ export function renderWorldLinkEditor(container: HTMLElement, options: WorldLink
     }
     if (!choices.other.length) box.createDiv({ cls: 'ert-world-link__note', text: t('ui.worldLink.noOtherScenes') });
 
-    // A saved scene that can no longer be picked still shows, by its name then: the line below says why.
+    // A saved scene that can no longer be picked still shows, by its name then: the line in Settings says why.
     const sceneDropdown = (parent: HTMLElement, placeholder: string, scenes: typeof choices.world, value: string, storedTitle?: string) => {
         const dropdown = new DropdownComponent(parent);
         dropdown.selectEl.addClass('ert-world-link__scene');
@@ -134,33 +180,35 @@ export function renderWorldLinkEditor(container: HTMLElement, options: WorldLink
         return dropdown;
     };
 
-    const first = box.createDiv({ cls: 'ert-world-link__row' });
-    const worldDropdown = sceneDropdown(first, t('ui.worldLink.pickWorldScene', { world }), choices.world, draft.worldPath,
+    const row = box.createDiv({ cls: 'ert-world-link__row' });
+    const worldDropdown = sceneDropdown(row, t('ui.worldLink.pickWorldScene', { world }), choices.world, draft.worldPath,
         saved?.world.path === draft.worldPath ? saved.world.title : undefined);
-    first.createSpan({ cls: 'ert-world-link__word', text: t('ui.worldLink.happens') });
-
-    const second = box.createDiv({ cls: 'ert-world-link__row' });
-    const amount = new TextComponent(second);
+    row.createSpan({ cls: 'ert-world-link__word', text: t('ui.worldLink.happens') });
+    const amount = new TextComponent(row);
     amount.inputEl.type = 'number';
     amount.inputEl.min = '0';
     amount.inputEl.step = 'any';
     amount.inputEl.addClass('ert-input--xs', 'ert-world-link__amount');
     setAccessibleLabel(amount.inputEl, t('ui.worldLink.amountLabel'));
     amount.setValue(draft.amount);
-    const unit = new DropdownComponent(second);
-    for (const value of WORLD_LINK_UNITS) unit.addOption(value, unitLabel(value));
+    const unit = new DropdownComponent(row);
+    for (const value of WORLD_LINK_UNITS) unit.addOption(value, linkUnitWord(value));
     unit.setValue(draft.unit);
-    const relation = new DropdownComponent(second);
-    for (const value of WORLD_LINK_RELATIONS) relation.addOption(value, relationLabel(value));
+    const relation = new DropdownComponent(row);
+    for (const value of WORLD_LINK_RELATIONS) relation.addOption(value, linkRelationWord(value));
     relation.setValue(draft.relation);
-
-    const third = box.createDiv({ cls: 'ert-world-link__row' });
-    const otherDropdown = sceneDropdown(third, t('ui.worldLink.pickOtherScene'), choices.other, draft.otherPath,
+    const otherDropdown = sceneDropdown(row, t('ui.worldLink.pickOtherScene'), choices.other, draft.otherPath,
         saved?.other.path === draft.otherPath ? saved.other.title : undefined);
-    const otherWhen = third.createSpan({ cls: 'ert-world-link__when' });
+    const otherWhen = box.createDiv({ cls: 'ert-world-link__when' });
 
     const result = box.createDiv({ cls: 'ert-world-link__result' });
-    box.createDiv({ cls: 'ert-world-link__note', text: t('ui.worldLink.replaces', { world }) });
+    box.createDiv({ cls: 'ert-world-link__note', text: t('ui.worldLink.panelNote') });
+    const actions = box.createDiv({ cls: 'ert-world-link__actions' });
+    new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => {
+        options.onPreview(null);
+        options.onCancel();
+    });
+    const linkButton = new ButtonComponent(actions).setButtonText(t('ui.worldLink.link', { world })).setCta().setDisabled(true);
 
     /** A scene's When on its own clock, in words: `Tue Dec 9, 2025 @ 4PM in Chicago`. */
     const whenOnItsClock = (path: string, moment?: number): string => {
@@ -172,6 +220,7 @@ export function renderWorldLinkEditor(container: HTMLElement, options: WorldLink
         return onZone(formatSceneWhen(at, true), clock.zone, clock.placeName);
     };
 
+    let made: MadeWorldLink | null = null;
     const update = () => {
         draft.worldPath = worldDropdown.getValue();
         draft.otherPath = otherDropdown.getValue();
@@ -189,11 +238,12 @@ export function renderWorldLinkEditor(container: HTMLElement, options: WorldLink
         const complete = !!worldScene && !!otherScene && (same || (draft.amount.trim() !== '' && Number.isFinite(distance) && distance >= 0));
         result.empty();
         result.toggleClass('ert-world-link__hidden', !complete);
-        if (!complete || !worldScene || !otherScene) {
-            options.onChange(null);
+        made = complete && worldScene && otherScene ? makeWorldLink(worldScene, otherScene, same ? 0 : distance, draft.unit, draft.relation) : null;
+        linkButton.setDisabled(!made);
+        if (!made || !worldScene || !otherScene) {
+            options.onPreview(null);
             return;
         }
-        const made = makeWorldLink(worldScene, otherScene, same ? 0 : distance, draft.unit, draft.relation);
         const moment = otherScene.moment + worldLinkSpanMs(made.link.amount, draft.unit, draft.relation);
         const worldNote = notesByPath.get(worldScene.path);
         result.setText(t('ui.worldLink.result', {
@@ -201,7 +251,7 @@ export function renderWorldLinkEditor(container: HTMLElement, options: WorldLink
             zone: (worldNote ? worldEndZone(worldNote, profiles, profile.id) : undefined) ?? world, // SAFE: a world end always reads on one of the world's zones
             earth: whenOnItsClock(otherScene.path, moment),
         }));
-        options.onChange(made);
+        options.onPreview({ ...made, worldId: profile.id, worldScenes: choices.world });
     };
     worldDropdown.onChange(update);
     otherDropdown.onChange(update);
@@ -209,7 +259,15 @@ export function renderWorldLinkEditor(container: HTMLElement, options: WorldLink
     relation.onChange(update);
     // The number counts once it is written: on Enter or on leaving the box.
     amount.inputEl.addEventListener('change', update);
+    linkButton.onClick(async () => {
+        const current = profiles.find(item => item.id === profile.id);
+        if (!made || !current) return;
+        linkButton.setDisabled(true);
+        await saveWorldLink(plugin, current, made);
+        options.onLinked();
+    });
     update();
+    if (options.focusEnd) (options.focusEnd === 'world' ? worldDropdown : otherDropdown).selectEl.focus();
 }
 
 /** Save a world's link, as Planetary time saves any change to a world. */
@@ -219,7 +277,7 @@ async function saveWorlds(plugin: RadialTimelinePlugin): Promise<void> {
 }
 
 /** Put a link the sentence made on its world. */
-export function applyWorldLink(profile: PlanetaryProfile, made: MadeWorldLink): void {
+function applyWorldLink(profile: PlanetaryProfile, made: MadeWorldLink): void {
     profile.link = made.link;
     profile.epochOffsetDays = made.epochOffsetDays;
     profile.linkedToEarth = true;

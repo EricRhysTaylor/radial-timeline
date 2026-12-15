@@ -17,11 +17,14 @@ import { getBookIdForPath } from '../utils/books';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { isPathInExplicitFolderScope } from '../utils/pathScope';
 import { homeClockForFolder, placeZoneNotes } from '../utils/sceneTiming';
-import { readOtherEnd, readWorldEnd, renameWorldLinkScenes, type LinkSceneNote } from '../utils/worldLink';
+import { readOtherEnd, readWorldEnd, renameWorldLinkScenes, worldsToLinkThrough, type LinkSceneNote } from '../utils/worldLink';
 import { compareNaturalCased } from '../utils/prefixOrder';
 
+/** What reading scenes for a link needs: the vault and the settings. */
+type LinkReader = Pick<RadialTimelinePlugin, 'app' | 'settings'>;
+
 /** A scene note as a link reads it, in its own book. Null for a note that isn't a scene. */
-export function linkSceneNote(plugin: RadialTimelinePlugin, file: TFile): LinkSceneNote | null {
+export function linkSceneNote(plugin: LinkReader, file: TFile): LinkSceneNote | null {
     const settings = plugin.settings;
     const raw = plugin.app.metadataCache.getFileCache(file)?.frontmatter;
     if (!raw || raw.Class !== 'Scene') return null;
@@ -35,7 +38,7 @@ export function linkSceneNote(plugin: RadialTimelinePlugin, file: TFile): LinkSc
 }
 
 /** The scenes of the book in `folder`, in name order (scene numbers first: 4 Launch before 18 Landing). */
-export function bookLinkNotes(plugin: RadialTimelinePlugin, folder: string): LinkSceneNote[] {
+export function bookLinkNotes(plugin: LinkReader, folder: string): LinkSceneNote[] {
     return plugin.app.vault.getMarkdownFiles()
         .filter(file => isPathInExplicitFolderScope(file.path, folder))
         .sort((a, b) => compareNaturalCased(a.basename, b.basename))
@@ -43,6 +46,26 @@ export function bookLinkNotes(plugin: RadialTimelinePlugin, folder: string): Lin
             const note = linkSceneNote(plugin, file);
             return note ? [note] : [];
         });
+}
+
+/** The folder of the book `path` is in, else the active book's. */
+export function bookFolderOf(plugin: LinkReader, path: string): string {
+    const settings = plugin.settings;
+    const book = settings.books.find(item => item.id === getBookIdForPath(settings.books, path));
+    return book?.sourceFolder ?? settings.sourcePath; // SAFE: a scene in no book offers the active book's scenes
+}
+
+/**
+ * The worlds the timeline's right-click menu offers to link through `file`: its own
+ * world, or for a scene on Earth each world its book uses. None for a book set only
+ * on Earth, or a note that isn't a scene.
+ */
+export function worldsToLinkThroughFile(plugin: LinkReader, file: TFile): PlanetaryProfile[] {
+    const profiles = plugin.settings.planetaryProfiles ?? []; // SAFE: a vault with no profiles has no worlds
+    if (!profiles.length) return [];
+    const note = linkSceneNote(plugin, file);
+    if (!note) return [];
+    return worldsToLinkThrough(note, bookLinkNotes(plugin, bookFolderOf(plugin, file.path)), profiles);
 }
 
 /**

@@ -19,11 +19,15 @@ A scene happens on another world when its **Time zone** names that world and one
 - List its places in **Time zones**, one per line. Give each one how far it is ahead or behind the world's main clock, such as `Tharsis Gate -0:30`. A line with no time is on the main clock.
 - Leave **Linked to Earth** on, and link the world through two scenes you know (below).
 
-**Link a world through two scenes.** Under **Linked to Earth**, **Link through two scenes** reads as a sentence: *18 Landing at Jezero* happens *30* *Earth days* *after* *4 Launch*. Pick a scene with a When on the world's own calendar, how far apart the two are, and a scene already placed in real time, on Earth or on a world already linked. The line under it gives that one moment on both clocks: *So Sol Year 30, Aries 26, 16:00 at Jezero Base is Thu Jan 8, 2026 @ 4PM in Chicago.* Every scene on that world moves with it, each in its own time zone. A world with no such scenes can still be placed by number under **Set by number instead**.
+**Link a world through two scenes.** Right-click a scene on the timeline and choose **Link Mars through this scene…**. The item shows only in a book that uses another world. Planet time opens with a **Link Mars to Earth** panel at the top, and the scene you clicked is already picked. A scene on Mars goes in the first menu, an Earth scene in the last. Pick the other scene and how far apart the two are. The panel reads as a sentence: *18 Landing at Jezero* happens *30* *Earth days* *after* *4 Launch*. The line under it gives that one moment on both clocks: *So Sol Year 30, Aries 26, 16:00 at Jezero Base is Thu Jan 8, 2026 @ 4PM in Chicago.* The bars below move to show the new link. Click **Link Mars** to save it. Then every scene on that world moves with it in Chronologue, each in its own time zone. **Cancel** keeps the link you had.
+
+The world's scene needs a When on the world's own calendar. The other scene must already be placed in real time, on Earth or on a world already linked. A world with no scenes yet can be placed by number: in Settings, **Planetary time**, click **Set by number**.
 
 **The link stays put.** It lives in the plugin's settings and never changes a scene. If one of its two scenes gets a new When, a line asks: *Mars was linked through 4 Launch, and 4 Launch has moved 2 days. Update the link?* **Update link** keeps the sentence and moves the world's scenes with the scene. **Keep it** keeps the world's scenes where they are and rewrites the sentence to match. Scene time asks right after you save, once for each world linked through that scene. A link scene that is renamed stays linked. One that is deleted keeps the link, and the line offers **Pick another scene**.
 
-**From Scene time.** On a world that isn't linked yet, Scene time says so at the top. **Link through this scene** opens the same sentence with this scene filled in. The scene needs a When on the world's calendar in its **When** property first; until then the button reads **Link Mars**.
+**From Scene time.** On a world that isn't linked yet, Scene time says so at the top. **Link through this scene** opens the same panel in Planet time, with this scene picked. The scene needs a When on the world's calendar in its **When** property first; until then the button reads **Link Mars**.
+
+**In Settings.** **Planetary time** shows the link as one line: *18 Landing at Jezero happens 30 Earth days after 4 Launch.* **Change in Planet time** opens the panel. **Remove link** keeps the world where it is, as a number in **Epoch offset (Earth days)**.
 
 **See it in Planet time.** The **Planetary time calculator** command opens Planet time. It shows the book's scenes on Earth's bar and the world's bar, with the two link scenes joined by a dashed line. Drag the time bar to read every clock the book uses at any moment. See [Planetary time calculator](Commands#planetary-time-calculator).
 
@@ -45,7 +49,7 @@ A scene happens on another world when its **Time zone** names that world and one
 - isn't in **Planetary time**, or
 - has no time zone by that name.
 
-Drag it and a notice says which one in a line, with a link to **Planetary time**.
+Drag it and a notice says which one in a line, with a link to fix it. A world with **Linked to Earth** off gets **Link Mars in Planet time**, which opens the Link panel with that scene picked. A world or time zone that isn't set up gets **Open Planetary time**, which opens that part of Settings.
 
 ## Core Workflow
 

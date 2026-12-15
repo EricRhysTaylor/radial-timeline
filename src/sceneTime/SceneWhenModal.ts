@@ -34,7 +34,7 @@ import {
 import {
     findWorld, formatWorldWhen, parseWorldWhen, resolveWorldZone, worldClockLine, worldClockMoment, worldProfile, worldWhenAt, type WorldClock, type WorldWhen,
 } from '../utils/worldClock';
-import { askAboutLinksAfterSave, worldsLinkedThrough, WorldLinkModal } from '../modals/WorldLinkModal';
+import { askAboutLinksAfterSave, worldsLinkedThrough } from '../modals/WorldLinkModal';
 import { renderWorldLinkCheck, saveWorldChange } from '../settings/sections/WorldLinkEditor';
 import { linkSceneNote } from '../services/worldLinkScenes';
 import { readWorldEnd } from '../utils/worldLink';
@@ -411,6 +411,17 @@ export class SceneWhenModal extends Modal {
         });
     }
 
+    /**
+     * Link through this scene: Planet time's Link panel, the one place a world is
+     * linked, with this scene picked. Scene time opens again once the link is saved.
+     */
+    private openLinkPanel(profileId: string, focusEnd?: 'world' | 'other'): void {
+        // Loaded on demand: Planet time reads this module's place list.
+        void import('../utils/openPlanetaryTime').then(({ openPlanetaryTime }) => openPlanetaryTime(this.plugin, {
+            profileId, scenePath: this.file.path, focusEnd, onLinked: () => this.reopen(),
+        }));
+    }
+
     private render(): void {
         if (this.closed) return;
         const { contentEl } = this;
@@ -421,7 +432,7 @@ export class SceneWhenModal extends Modal {
             renderWorldLinkCheck(form, this.plugin, profile, {
                 save: saveWorldChange(this.plugin, profile.id),
                 onSaved: () => this.reopen(),
-                onPick: end => new WorldLinkModal(this.plugin, profile.id, { mode: 'link', file: this.file, focusEnd: end, onLinked: () => this.reopen() }).open(),
+                onPick: end => this.openLinkPanel(profile.id, end),
             });
         }
         // A scene on a world with no link to Earth yet: link it through this scene (board 6).
@@ -438,9 +449,8 @@ export class SceneWhenModal extends Modal {
                 const example = worldWhenAt(Date.now(), { offsetMinutes: 0 }, unlinked);
                 this.unlinkedLineEl.createDiv({ text: t('ui.worldLink.unlinkedNoWhen', { world, example: example ? formatWorldWhen(example, unlinked) : '' }) });
             }
-            new ButtonComponent(this.unlinkedLineEl).setButtonText(canLink ? t('ui.worldLink.linkThrough') : t('ui.worldLink.link', { world })).setCta().onClick(() => {
-                new WorldLinkModal(this.plugin, unlinked.id, { mode: 'link', file: this.file, onLinked: () => this.reopen() }).open();
-            });
+            new ButtonComponent(this.unlinkedLineEl).setButtonText(canLink ? t('ui.worldLink.linkThrough') : t('ui.worldLink.link', { world })).setCta()
+                .onClick(() => this.openLinkPanel(unlinked.id));
         }
 
         const wall = this.originalWhen ? parseWhenClock(this.originalWhen) : null;

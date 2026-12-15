@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanetaryProfile, TimelineItem } from '../types';
 import { FLOATING_ZONE, type StoryZone } from '../utils/timeZones';
-import { planetLanes, scenesInTime, timeBarClocks } from './PlanetTimeView';
+import { planetLanes, previewScenes, scenesInTime, timeBarClocks } from './PlanetTimeView';
 import { laneClock } from '../utils/planetTime';
 
 const chicago: StoryZone = { kind: 'earth', id: 'America/Chicago' };
@@ -85,5 +85,24 @@ describe('the clocks at the time bar', () => {
     it('draws a world with no look picked plain', () => {
         const clocks = timeBarClocks(planetLanes([scene('C', chicago, 'Tharsis Gate')], chicago, mars), 0);
         expect(clocks.dates.find(entry => entry.world === 'Mars')?.look).toBeNull();
+    });
+});
+
+describe('the bars while the Link panel proposes a link', () => {
+    const DAY = 86_400_000;
+    it('moves each Mars-calendar scene to its moment under the new link, and leaves the rest', () => {
+        const items = [
+            { title: 'Earth', path: 'e.md', itemType: 'Scene', moment: 5 * DAY },
+            { title: 'Mars calendar', path: 'm.md', itemType: 'Scene', moment: 1 * DAY },
+            { title: 'Mars, not placed yet', path: 'u.md', itemType: 'Scene' },
+            { title: 'Mars, Earth date', path: 'd.md', itemType: 'Scene', moment: 7 * DAY },
+        ] as unknown as TimelineItem[];
+        const preview = {
+            worldId: 'mars', epochOffsetDays: 100, link: {} as never,
+            worldScenes: [{ path: 'm.md', title: 'Mars calendar', when: '', moment: 110 * DAY }, { path: 'u.md', title: 'Mars, not placed yet', when: '', moment: 103 * DAY }],
+        };
+        expect(previewScenes(items, preview).map(item => [item.title, (item.moment as number) / DAY])).toEqual([
+            ['Earth', 5], ['Mars calendar', 10], ['Mars, not placed yet', 3], ['Mars, Earth date', 7],
+        ]);
     });
 });

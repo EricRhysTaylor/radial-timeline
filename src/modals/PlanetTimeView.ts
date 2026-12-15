@@ -13,7 +13,7 @@
 
 import type RadialTimelinePlugin from '../main';
 import { Notice } from 'obsidian';
-import type { PlanetaryProfile, TimelineItem, WorldLinkRelation, WorldLinkUnit } from '../types';
+import type { PlanetaryProfile, TimelineItem, WorldLinkSetting } from '../types';
 import { t } from '../i18n';
 import { getActiveBook } from '../utils/books';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
@@ -26,8 +26,10 @@ import {
 import { bookPlaces } from '../sceneTime/SceneWhenModal';
 import { planetLookOf, type PlanetLook } from '../utils/planetLook';
 import { drawPlanetIcon } from '../ui/planetIcon';
+import { linkRelationWord, linkUnitWord, type WorldLinkPreview } from '../settings/sections/WorldLinkEditor';
 
 const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
 /** The span stage's rows, top to bottom, in pixels: the CSS grid of `.ert-planet-time__stage` uses the same. */
 const STAGE = { earthMarks: 18, earthBar: 32, middle: 40, worldBar: 32 } as const;
 const EARTH_BAR_MIDDLE = STAGE.earthMarks + STAGE.earthBar / 2;
@@ -37,11 +39,11 @@ function worldName(profile: PlanetaryProfile): string {
     return profile.label?.trim() || t('ui.sceneDetails.planet'); // SAFE: a world with no name is called what Scene details calls it
 }
 
-/** The book's scenes that have a moment, once each: the reader returns a scene once for each of its subplots. */
-export function scenesInTime(items: TimelineItem[]): TimelineItem[] {
+/** The book's scenes once each: the reader returns a scene once for each of its subplots. */
+function uniqueScenes(items: TimelineItem[]): TimelineItem[] {
     const seen = new Set<string>();
     return items.filter(item => {
-        if (item.itemType !== 'Scene' || typeof item.moment !== 'number') return false;
+        if (item.itemType !== 'Scene') return false;
         if (!item.path) return true;
         if (seen.has(item.path)) return false;
         seen.add(item.path);
@@ -49,27 +51,28 @@ export function scenesInTime(items: TimelineItem[]): TimelineItem[] {
     });
 }
 
+/** The book's scenes that have a moment, once each. */
+export function scenesInTime(items: TimelineItem[]): TimelineItem[] {
+    return uniqueScenes(items).filter(item => typeof item.moment === 'number');
+}
+
+/**
+ * The scenes the bars draw while the Link panel proposes a link: each scene on the
+ * world with a When on its calendar at its moment under the new link, every other
+ * scene where it is. A scene the saved link can't place yet (a world not linked to
+ * Earth) is placed by the proposal too.
+ */
+export function previewScenes(items: TimelineItem[], preview: WorldLinkPreview): TimelineItem[] {
+    const moved = new Map(preview.worldScenes.map(scene => [scene.path, scene.moment - preview.epochOffsetDays * DAY_MS]));
+    return uniqueScenes(items).flatMap(item => {
+        const at = item.path ? moved.get(item.path) : undefined;
+        if (at !== undefined) return [{ ...item, moment: at }];
+        return typeof item.moment === 'number' ? [item] : [];
+    });
+}
+
 /** The farthest moment from 1970 a JavaScript date can hold, either way. */
 const LATEST_DATE_MS = 8.64e15;
-
-/** A link's unit, as the link sentence names it. */
-function unitWord(unit: WorldLinkUnit): string {
-    switch (unit) {
-        case 'minutes': return t('ui.worldLink.unitMinutes');
-        case 'hours': return t('ui.worldLink.unitHours');
-        case 'days': return t('ui.worldLink.unitDays');
-        case 'weeks': return t('ui.worldLink.unitWeeks');
-    }
-}
-
-/** A link's direction, as the link sentence names it. */
-function relationWord(relation: WorldLinkRelation): string {
-    switch (relation) {
-        case 'after': return t('ui.worldLink.after');
-        case 'before': return t('ui.worldLink.before');
-        case 'same': return t('ui.worldLink.same');
-    }
-}
 
 /** A day length difference in words: `40 minutes`, or `6 hours` from two hours on. */
 function differenceText(minutes: number): string {
@@ -175,10 +178,14 @@ export function planetLanes(scenes: readonly TimelineItem[], home: StoryZone, pr
     return [...earth, ...world];
 }
 
-/** A scene's lane in the day, or null when it is in none (a scene on another world, or with no moment). */
-function laneOf(scene: TimelineItem, lanes: readonly PlanetLane[], profile: PlanetaryProfile): PlanetLane | null {
+/**
+ * A scene's lane in the day, or null when it is in none (a scene on another world, or with no moment).
+ * `onWorld`: scenes the Link panel puts on the world that the saved link can't place: on its first lane.
+ */
+function laneOf(scene: TimelineItem, lanes: readonly PlanetLane[], profile: PlanetaryProfile, onWorld: ReadonlySet<string>): PlanetLane | null {
     const clock = scene.clock;
     if (typeof scene.moment !== 'number') return null;
+    if (!clock?.world && scene.path && onWorld.has(scene.path)) return lanes.find(lane => lane.kind === 'world') ?? null; // SAFE: every world has a lane
     if (clock?.world) {
         if (clock.world.worldId !== profile.id) return null;
         const name = clock.world.zone.toLowerCase();
@@ -219,7 +226,15 @@ export function timeBarClocks(lanes: readonly PlanetLane[], moment: number): {
 }
 
 export class PlanetTimeView {
+    /** Every scene of the book once, placed or not, as read. */
+    private items: TimelineItem[] = [];
+    /** The scenes the bars draw: placed by the saved link, or by the Link panel's proposal. */
     private scenes: TimelineItem[] = [];
+    /** The link the Link panel proposes, drawn until it is saved or cancelled. */
+    private preview: WorldLinkPreview | null = null;
+    /** The scenes the proposal puts on the world. */
+    private previewPaths: ReadonlySet<string> = new Set();
+    private loaded = false;
     private home: StoryZone = FLOATING_ZONE;
     private profile: PlanetaryProfile | null = null;
     private lanes: PlanetLane[] = [];
@@ -272,9 +287,16 @@ export class PlanetTimeView {
             new Notice(t('ui.planetTime.loadFailed'));
             return;
         }
-        this.scenes = scenesInTime(items);
+        this.items = items;
+        this.loaded = true;
         // The world picked while the scenes were read, not the one asked for at the start.
         this.show(this.profile, true);
+    }
+
+    /** Draw the link the Link panel proposes, or the saved one again for null. Nothing is saved. */
+    setPreview(preview: WorldLinkPreview | null): void {
+        this.preview = preview;
+        if (this.loaded) this.show(this.profile, true);
     }
 
     /** Draw for another world, keeping the scenes already read. `fromLink` puts the cursor on the world's link scene. */
@@ -287,18 +309,23 @@ export class PlanetTimeView {
             return;
         }
         if (fromLink) this.held = null;
-        const onWorld = this.scenes.filter(scene => scene.clock?.world?.worldId === profile.id);
-        const onEarth = this.scenes.filter(scene => !scene.clock?.world);
+        const preview = this.preview?.worldId === profile.id ? this.preview : null;
+        this.scenes = preview ? previewScenes(this.items, preview) : scenesInTime(this.items);
+        this.previewPaths = new Set(preview?.worldScenes.map(scene => scene.path));
+        const isOnWorld = (scene: TimelineItem) => scene.clock?.world?.worldId === profile.id || (!!scene.path && this.previewPaths.has(scene.path));
+        const onWorld = this.scenes.filter(isOnWorld);
+        const onEarth = this.scenes.filter(scene => !scene.clock?.world && !isOnWorld(scene));
+        const link = preview?.link ?? profile.link;
         this.span = bookSpan([...onEarth, ...onWorld].map(scene => scene.moment as number).concat(this.held ?? []), nowOn(this.home)); // SAFE: no moment held adds none
         this.lanes = planetLanes(this.scenes, this.home, profile);
         if (fromLink) {
-            const linked = profile.link ? onWorld.find(scene => scene.path === profile.link?.world.path) : undefined;
+            const linked = link ? onWorld.find(scene => scene.path === link.world.path) : undefined;
             const first = [...onEarth, ...onWorld].sort((a, b) => (a.moment as number) - (b.moment as number))[0];
             this.cursor = (linked ?? first)?.moment ?? (this.span.start + this.span.end) / 2; // SAFE: a book with no scene in time puts the cursor mid-span
         }
         this.cursor = clamp(this.cursor, this.span.start, this.span.end);
         this.day = dayAt(this.cursor);
-        this.drawSpan(profile, onEarth, onWorld);
+        this.drawSpan(profile, onEarth, onWorld, link, !!preview);
         this.dayEl = this.containerEl.createDiv({ cls: 'ert-planet-time__panel' });
         this.drawDay();
     }
@@ -313,7 +340,7 @@ export class PlanetTimeView {
         if (moment < this.span.start || moment > this.span.end) {
             // The widened span's edges must stay dates the window can name: about 270,000 years from 1970.
             const profile = this.profile;
-            const moments = this.scenes.filter(scene => !scene.clock?.world || scene.clock.world.worldId === profile.id).map(scene => scene.moment as number);
+            const moments = this.scenes.filter(scene => !scene.clock?.world || scene.clock.world.worldId === profile.id || (!!scene.path && this.previewPaths.has(scene.path))).map(scene => scene.moment as number);
             const wider = bookSpan([...moments, moment], nowOn(this.home));
             if (!(Math.abs(wider.start) <= LATEST_DATE_MS && Math.abs(wider.end) <= LATEST_DATE_MS)) {
                 new Notice(t('ui.planetTime.tooFar'));
@@ -360,7 +387,8 @@ export class PlanetTimeView {
         return this.lanes[0];
     }
 
-    private drawSpan(profile: PlanetaryProfile, onEarth: TimelineItem[], onWorld: TimelineItem[]): void {
+    /** `link`: the saved link, or the one the Link panel proposes (`proposed`). */
+    private drawSpan(profile: PlanetaryProfile, onEarth: TimelineItem[], onWorld: TimelineItem[], link: WorldLinkSetting | undefined, proposed: boolean): void {
         const panel = this.containerEl.createDiv({ cls: 'ert-planet-time__panel' });
         const head = panel.createDiv({ cls: 'ert-planet-time__head' });
         head.createDiv({ cls: 'ert-planet-time__title', text: t('ui.planetTime.spanTitle') });
@@ -374,7 +402,8 @@ export class PlanetTimeView {
         const labels = grid.createDiv({ cls: 'ert-planet-time__span-labels' });
         const home = this.homeLane();
         this.label(labels, t('ui.planetTime.earth'), home.kind === 'earth' && home.zone.kind !== 'floating' ? t('ui.planetTime.homeIn', { place: home.name }) : t('ui.planetTime.bookClock'), 'is-earth');
-        this.label(labels, worldName(profile), profile.linkedToEarth === false ? t('ui.planetTime.notLinked') : '', 'is-world');
+        const unlinked = profile.linkedToEarth === false && !proposed;
+        this.label(labels, worldName(profile), unlinked ? t('ui.planetTime.notLinked') : '', 'is-world');
 
         const stage = grid.createDiv({ cls: 'ert-planet-time__stage' });
         const firstWorldZone = this.lanes.find((lane): lane is Extract<PlanetLane, { kind: 'world' }> => lane.kind === 'world');
@@ -385,7 +414,6 @@ export class PlanetTimeView {
         if (firstWorldZone) this.marks(stage.createDiv({ cls: 'ert-planet-time__marks is-world' }), worldMarks(this.span, profile, firstWorldZone.clock), this.span);
         const below = stage.createDiv({ cls: 'ert-planet-time__below' });
 
-        const link = profile.link;
         const linkEarth = link ? onEarth.find(scene => scene.path === link.other.path) : undefined;
         const linkWorld = link ? onWorld.find(scene => scene.path === link.world.path) : undefined;
         for (const scene of onEarth) this.dot(earthBar, scene, scene === linkEarth);
@@ -399,13 +427,13 @@ export class PlanetTimeView {
             svg.createSvg('line', { attr: { x1, y1: EARTH_BAR_MIDDLE, x2, y2: WORLD_BAR_MIDDLE, 'vector-effect': 'non-scaling-stroke' } });
             const distance = link.relation === 'same'
                 ? t('ui.planetTime.linkSame')
-                : t('ui.planetTime.linkDistance', { amount: String(link.amount), unit: unitWord(link.unit), relation: relationWord(link.relation) });
+                : t('ui.planetTime.linkDistance', { amount: String(link.amount), unit: linkUnitWord(link.unit), relation: linkRelationWord(link.relation) });
             const pill = middle.createDiv({ cls: 'ert-planet-time__pill', text: distance });
             placeLabel(pill, (x1 + x2) / 200);
         }
         if (!onEarth.length && !onWorld.length && this.held === null) {
             panel.createDiv({ cls: 'ert-planet-time__note', text: t('ui.planetTime.noScenes') });
-        } else if (profile.linkedToEarth === false) {
+        } else if (unlinked) {
             panel.createDiv({ cls: 'ert-planet-time__note', text: t('ui.planetTime.unlinkedNote', { world: worldName(profile) }) });
         } else if (!onWorld.length) {
             panel.createDiv({ cls: 'ert-planet-time__note', text: t('ui.planetTime.noWorldScenes', { world: worldName(profile) }) });
@@ -489,7 +517,7 @@ export class PlanetTimeView {
             this.tagEls.push(track.createDiv({ cls: 'ert-planet-time__tag', attr: { 'aria-hidden': 'true' } }));
             for (const scene of this.scenes) {
                 const moment = scene.moment as number;
-                if (moment < this.day.start || moment >= this.day.end || laneOf(scene, this.lanes, profile) !== lane) continue;
+                if (moment < this.day.start || moment >= this.day.end || laneOf(scene, this.lanes, profile, this.previewPaths) !== lane) continue;
                 const el = track.createDiv({ cls: 'ert-planet-time__scene', text: scene.title ?? '' }); // SAFE: a scene with no title shows an empty label
                 placeLabel(el, spanFraction(this.day, moment));
                 el.addEventListener('pointerdown', event => { // SAFE: on an element this window makes and empties on each redraw; the listener goes with it (a modal has no registerDomEvent)

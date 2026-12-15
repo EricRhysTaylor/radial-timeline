@@ -12,8 +12,60 @@ import { t } from '../../i18n';
 import { addHeadingIcon, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
 import { ERT_CLASSES } from '../../ui/classes';
 import { IMPACT_FULL } from '../SettingImpact';
-import { bookLinkNotes, linkBookFolder } from '../../services/worldLinkScenes';
-import { applyWorldLink, renderWorldLinkCheck, renderWorldLinkEditor, sameWorldLink, worldName } from './WorldLinkEditor';
+import { openPlanetaryTime } from '../../utils/openPlanetaryTime';
+import { renderWorldLinkCheck, worldLinkSentence, worldName } from './WorldLinkEditor';
+
+export interface WorldLinkLineOptions {
+    plugin: RadialTimelinePlugin;
+    profile: PlanetaryProfile;
+    /** Change the world and save it as Planetary time saves it. False when it didn't save. */
+    save: (change: (profile: PlanetaryProfile) => void) => Promise<boolean>;
+    /** After the link changed: draw the world's settings again. */
+    onChanged: () => void;
+    /** Epoch offset (Earth days), for Set by number. */
+    addEpochOffset: (parent: HTMLElement) => void;
+}
+
+/**
+ * The world's link to Earth in Settings, read-only: the link as a sentence, with
+ * **Change in Planet time** and **Remove link**. Not linked: how to link it from a
+ * scene's right-click menu, and **Set by number** for a world with no scenes yet.
+ * The link itself is made in Planet time's Link panel (Eric, 2026-12-15).
+ */
+export function renderWorldLinkLine(container: HTMLElement, options: WorldLinkLineOptions): void {
+    const { plugin, profile } = options;
+    const openLink = (focusEnd?: 'world' | 'other') => openPlanetaryTime(plugin, { profileId: profile.id, focusEnd, onLinked: options.onChanged });
+    // A link scene that moved or is gone: Update link, Keep it, or pick another in Planet time.
+    renderWorldLinkCheck(container, plugin, profile, {
+        save: async change => { await options.save(change); },
+        onSaved: options.onChanged,
+        onPick: end => openLink(end),
+    });
+    const line = new Settings(container).setName(t('ui.worldLink.linkName'));
+    line.settingEl.addClass('ert-world-link__line');
+    if (profile.link) {
+        line.setDesc(worldLinkSentence(profile.link));
+        // Said on the line, not in a tooltip, so it shows on a phone too.
+        line.descEl.createDiv({ text: t('ui.worldLink.removeLinkDesc', { world: worldName(profile) }) });
+        line.addButton(button => button.setButtonText(t('ui.worldLink.changeInPlanetTime')).onClick(() => openLink()));
+        line.addButton(button => button.setButtonText(t('ui.worldLink.removeLink')).onClick(async () => {
+            // The offset the link set stays, as a number.
+            const saved = await options.save(world => {
+                world.link = undefined;
+                world.worldSchemaVersion = WORLD_SCHEMA_VERSION;
+            });
+            if (saved) options.onChanged();
+        }));
+        return;
+    }
+    line.setDesc(t('ui.worldLink.notLinked', { world: worldName(profile) }));
+    // A world with no scenes yet keeps its place by number, shown on Set by number.
+    const byNumber = container.createDiv({ cls: 'ert-world-link__by-number ert-settings-hidden' });
+    options.addEpochOffset(byNumber);
+    line.addButton(button => button.setButtonText(t('ui.worldLink.setByNumber')).onClick(() => {
+        byNumber.toggleClass('ert-settings-hidden', !byNumber.hasClass('ert-settings-hidden'));
+    }));
+}
 
 interface SectionParams {
     app: App;
@@ -421,50 +473,16 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange 
                 });
         };
 
-        // Linked to Earth: through two scenes the author knows (board 6), or by number for a world with none.
+        // Linked to Earth: one read-only line (Eric, 2026-12-15: "Move to right-click").
         if (profile.linkedToEarth !== false) {
-            const linkEl = fieldsContainer.createDiv({ cls: ['ert-world-link-section', ERT_CLASSES.STACK] });
-            const sentenceEl = linkEl.createDiv();
-            const drawSentence = () => {
-                sentenceEl.empty();
-                const current = getActiveProfile();
-                if (!current) return;
-                renderWorldLinkCheck(sentenceEl, plugin, current, {
-                    // Saved the way every field here saves, so a field saved before can't be lost.
-                    save: async change => {
-                        change(profile);
-                        await saveProfile(profile);
-                    },
-                    onSaved: () => renderFields(),
-                    onPick: end => sentenceEl.querySelectorAll<HTMLSelectElement>('select.ert-world-link__scene')[end === 'world' ? 0 : 1]?.focus(),
-                });
-                renderWorldLinkEditor(sentenceEl, {
-                    profile: current, profiles, notes: bookLinkNotes(plugin, linkBookFolder(plugin, current)),
-                    onChange: made => {
-                        if (!made || sameWorldLink(current.link, made.link)) return;
-                        void (async () => {
-                            applyWorldLink(current, made);
-                            if (await saveProfile(current)) renderFields();
-                        })();
-                    },
-                });
-            };
-            drawSentence();
-            if (profile.link) {
-                new Settings(linkEl)
-                    .setName(t('ui.worldLink.removeLinkName'))
-                    .setDesc(t('ui.worldLink.removeLinkDesc', { world: worldName(profile) }))
-                    .addButton(button => button.setButtonText(t('ui.worldLink.removeLink')).onClick(async () => {
-                        profile.link = undefined;
-                        profile.worldSchemaVersion = WORLD_SCHEMA_VERSION;
-                        if (await saveProfile(profile)) renderFields();
-                    }));
-            } else {
-                // A world with no link scenes keeps its place by number, folded under the sentence.
-                const byNumber = linkEl.createEl('details', { cls: 'ert-world-link__by-number' });
-                byNumber.createEl('summary', { text: t('ui.worldLink.byNumber') });
-                addEpochOffset(byNumber);
-            }
+            renderWorldLinkLine(fieldsContainer.createDiv({ cls: ['ert-world-link-section', ERT_CLASSES.STACK] }), {
+                plugin, profile, addEpochOffset, onChanged: () => renderFields(),
+                // Saved the way every field here saves, so a field saved before can't be lost.
+                save: async change => {
+                    change(profile);
+                    return saveProfile(profile);
+                },
+            });
         } else {
             addEpochOffset(fieldsContainer);
         }

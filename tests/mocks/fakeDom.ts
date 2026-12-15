@@ -98,6 +98,7 @@ export class FakeElement {
     addClass(...names: string[]): void { this.classList.add(...names); }
     removeClass(...names: string[]): void { this.classList.remove(...names); }
     toggleClass(name: string, on: boolean): void { this.classList.toggle(name, on); }
+    hasClass(name: string): boolean { return this.classList.contains(name); }
     setAttribute(name: string, value: string): void { this.attributes[name] = value; }
     setAttr(name: string, value: string): void { this.setAttribute(name, value); }
     getAttribute(name: string): string | null { return this.attributes[name] ?? null; }

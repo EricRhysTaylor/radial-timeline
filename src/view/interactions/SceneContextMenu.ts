@@ -28,6 +28,9 @@ import { SubplotPickerModal } from '../../modals/SubplotPickerModal';
 import { formatLocalDateKey } from '../../utils/date';
 import { t } from '../../i18n';
 import { getMainPlotName } from '../../utils/mainPlot';
+import { worldsToLinkThroughFile } from '../../services/worldLinkScenes';
+import { worldName } from '../../settings/sections/WorldLinkEditor';
+import type RadialTimelinePlugin from '../../main';
 
 /** What the menu needs from whoever opens it: the wheel's view, or the Timetable. */
 export type SceneMenuHost = {
@@ -672,6 +675,27 @@ export function addPublishStageMenuItems(menu: Menu, view: SceneMenuHost, file: 
     });
 }
 
+/**
+ * Link Mars through this scene…: only on a scene in a book that uses another world
+ * (Eric, 2026-12-15: "Move to right-click"). It opens Planet time's Link panel with
+ * this scene picked. Nothing is saved until the panel's Link button.
+ */
+export function addPlanetLinkMenuItems(menu: Menu, view: SceneMenuHost, file: TFile): void {
+    for (const profile of worldsToLinkThroughFile(view.plugin, file)) {
+        menu.addItem(item => {
+            item.setIcon('orbit');
+            item.setTitle(t('ui.sceneContextMenu.linkWorld', { world: worldName(profile) }));
+            item.onClick(() => {
+                // Loaded on demand: the Planet time window is large, and most menus never open it.
+                void import('../../utils/openPlanetaryTime').then(({ openPlanetaryTime }) => {
+                    // SAFE: the wheel and the Timetable open this menu with the plugin itself as `plugin`
+                    openPlanetaryTime(view.plugin as unknown as RadialTimelinePlugin, { profileId: profile.id, scenePath: file.path });
+                });
+            });
+        });
+    }
+}
+
 /** Read the menu target from a clicked scene group on the wheel. */
 function targetFromGroup(view: SceneMenuHost, group: Element): SceneMenuTarget | null {
     const file = getSceneFile(view, group);
@@ -717,6 +741,7 @@ export function showSceneContextMenu(view: SceneMenuHost, target: SceneMenuTarge
             item.setTitle(t('ui.sceneContextMenu.readInStudio'));
             item.onClick(() => { void openWritingStudio(view.plugin.app, file.path); });
         });
+        addPlanetLinkMenuItems(menu, view, file);
         menu.addSeparator();
         menu.addItem(item => {
             item.setIcon('file-plus-2');

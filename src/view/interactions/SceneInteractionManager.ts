@@ -26,7 +26,7 @@ import { applySceneTitleGeometry } from '../../renderer/dom/SceneTitleOrientatio
 import { SCENE_TITLE_INSET } from '../../renderer/layout/LayoutConstants';
 import { beatStagePaths, type RingItem } from './beatStage';
 import { getOuterRingIndex } from './dragGeometry';
-import { tracesHoveredScene } from '../../synopsis/previewSides';
+import { sharesNarrativeHover } from '../../synopsis/previewSides';
 
 export class SceneInteractionManager {
     private svg: SVGSVGElement;
@@ -78,7 +78,7 @@ export class SceneInteractionManager {
                 }
                 return;
             }
-            if (hovered && this.view.currentMode === 'narrative') {
+            if (hovered && sharesNarrativeHover(this.view.currentMode)) {
                 if (this.originalAngles.size > 0 || this.hoverOutline) {
                     this.resetAngularRedistribution();
                 }
@@ -572,7 +572,7 @@ export class SceneInteractionManager {
     }
 
     private showHoverOutline(group: Element): void {
-        if (!tracesHoveredScene(this.view.currentMode) || group.getAttribute('data-item-type') !== 'Scene') return;
+        if (!sharesNarrativeHover(this.view.currentMode) || group.getAttribute('data-item-type') !== 'Scene') return;
         this.hoverOutline?.remove();
         const layer = this.svg.querySelector('#timeline-scene-layer');
         if (!layer) return;

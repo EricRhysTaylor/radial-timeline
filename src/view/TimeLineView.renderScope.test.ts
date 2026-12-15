@@ -174,6 +174,7 @@ it('remounts one scene panel and one scoped keyboard handler across redraws', ()
     });
     const svg = {
         querySelectorAll: () => [],
+        setAttribute: vi.fn(),
         classList: { toggle: vi.fn() },
         getBoundingClientRect: () => ({ left: 0, width: 100 })
     };
@@ -244,6 +245,7 @@ it('keeps P (including CapsLock) and Escape working when a timeline header contr
     };
     const svg = {
         querySelectorAll: () => [],
+        setAttribute: vi.fn(),
         classList: { toggle: vi.fn(), remove: vi.fn() },
         getBoundingClientRect: () => ({ left: 0, width: 100 })
     };
@@ -359,4 +361,97 @@ it('keeps Timeline Key swatches, pin and missing When warning aligned with the a
         }
     }
     view.unload();
+});
+
+// Progress shares the Narrative hover. Each test goes through the real call site.
+function setMode(view: RadialTimelineView, mode: string) {
+    (view as unknown as { _currentMode: string })._currentMode = mode; // SAFE: the setter redraws the key and mode buttons, which this fixture has none of
+}
+
+/** One scene wedge on the wheel, drawn once. */
+function sceneWedge(path: string) {
+    const wedge = { id: 'scene-1', classList: { add: vi.fn(), remove: vi.fn() }, getAttribute: (name: string) => name === 'd' ? 'M 0 0 L 1 1' : null };
+    const attrs: Record<string, string> = { 'data-item-type': 'Scene', 'data-path': path };
+    return {
+        getAttribute: (name: string) => attrs[name] ?? null, // SAFE: the DOM answers null for a missing attribute
+        querySelector: (selector: string) => selector === '.rt-scene-path' ? wedge : null
+    } as unknown as Element;
+}
+
+it('marks the Progress wheel to dim by side, as Narrative and Chronologue do, and leaves Gossamer to its half-disc', () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    try {
+        for (const [mode, marked] of [['progress', true], ['narrative', true], ['chronologue', true], ['gossamer', false]] as const) {
+            const view = makeView();
+            setMode(view, mode);
+            Object.assign(view.app, { vault: { on: vi.fn() }, workspace: { on: vi.fn(), getLeavesOfType: () => [] } });
+            Object.assign(view.plugin, { searchState: { active: false } });
+            const attrs = new Map<string, string>();
+            const svg = {
+                querySelectorAll: () => [],
+                setAttribute: (key: string, value: string) => attrs.set(key, value),
+                classList: { toggle: vi.fn() },
+                getBoundingClientRect: () => ({ left: 0, width: 100 })
+            };
+            const host = { ownerDocument: { addEventListener: vi.fn(), removeEventListener: vi.fn() }, createDiv: () => ({ remove: vi.fn() }) };
+            view.sceneDetails.mount(host as unknown as HTMLElement, svg as unknown as SVGSVGElement);
+            expect(attrs.has('data-ert-preview-sides')).toBe(marked);
+            view.unload();
+        }
+    } finally {
+        vi.unstubAllGlobals();
+    }
+});
+
+it('traces the hovered Progress scene, on hover and when the details unpin under the pointer', () => {
+    for (const [mode, traced] of [['progress', true], ['narrative', true], ['chronologue', false]] as const) {
+        const view = makeView();
+        setMode(view, mode);
+        const group = sceneWedge('first.md');
+        const outlines: unknown[] = [];
+        const layer = { insertBefore: (outline: unknown) => outlines.push(outline), querySelector: () => null };
+        const win = {
+            requestAnimationFrame: vi.fn(() => 1),
+            cancelAnimationFrame: vi.fn(),
+            createSvg: () => ({ classList: { add: vi.fn() }, setAttribute: vi.fn(), appendChild: vi.fn(), remove: vi.fn() })
+        };
+        const svg = {
+            getAttribute: () => null,
+            appendChild: vi.fn(),
+            classList: { add: vi.fn(), remove: vi.fn() },
+            querySelector: (selector: string) => selector === '#timeline-scene-layer' ? layer : null,
+            querySelectorAll: (selector: string) => selector.startsWith('.rt-scene-group[data-path=') ? [group] : [],
+            ownerDocument: { defaultView: win, win }
+        } as unknown as SVGSVGElement;
+        Object.assign(view.plugin.settings, { enableSceneTitleAutoExpand: false });
+        const manager = new SceneInteractionManager(view, svg, 3);
+        manager.onSceneHover(group, 'scene-1');
+        expect(outlines).toHaveLength(traced ? 1 : 0);
+        manager.onSceneLeave();
+        view.sceneDetails.onPinStateChange?.('unpinned', group);
+        expect(outlines).toHaveLength(traced ? 2 : 0);
+        view.unload();
+    }
+});
+
+it('relights the Progress scene under the pointer when Escape unpins the details', () => {
+    for (const mode of ['progress', 'narrative']) {
+        const view = makeView();
+        setMode(view, mode);
+        const pinned = { path: 'first.md' } as TFile;
+        const hoveredFile = { path: 'second.md' } as TFile;
+        Object.assign(view.app, { vault: { getFileByPath: (path: string) => path === hoveredFile.path ? hoveredFile : pinned } });
+        view.sceneData = [{ path: pinned.path, title: 'First scene' }, { path: hoveredFile.path, title: 'Second scene' }];
+        const details = view.sceneDetails;
+        const relit = vi.fn();
+        details.onPinStateChange = relit;
+        const group = sceneWedge(hoveredFile.path);
+        details.hover(group);
+        details.toggle(pinned);
+        details.toggle(pinned);
+        expect(details.pinned).toBeUndefined();
+        expect(relit).toHaveBeenLastCalledWith('unpinned', group);
+        expect(details.target).toBe(hoveredFile);
+        view.unload();
+    }
 });

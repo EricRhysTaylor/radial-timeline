@@ -614,8 +614,9 @@
 }
 /* Dim whole Narrative, Progress and Chronologue wedges, including beat captions outside the rim.
    A Chronologue mark with no scene borders that crosses the centre line is split there.
-   The progress ring and hub never participate. Keep the mask for Gossamer and Chronologue's
-   Shift view. The modes match dimsAlongSceneBorders in previewSides.ts. */
+   The progress ring and hub never participate. The wheel carries data-ert-preview-sides
+   in the modes that dim this way (dimsAlongSceneBorders in previewSides.ts). Keep the
+   half-disc for every other wheel and for Chronologue's Shift view. */
 .radial-timeline-container:has(> .ert-scene-details.is-right:not(.is-pinned, [hidden])) > .radial-timeline-svg [data-ert-preview-side="right"],
 .radial-timeline-container:has(> .ert-scene-details:not(.is-right, .is-pinned, [hidden])) > .radial-timeline-svg [data-ert-preview-side="left"] {
   opacity: 0.13;
@@ -636,7 +637,7 @@
 .radial-timeline-svg .ert-preview-face-masks .ert-preview-face-dim {
   fill-opacity: 0.13;
 }
-.radial-timeline-container:not(:has(> .radial-timeline-svg:is([data-mode="narrative"], [data-mode="progress"], [data-mode="chronologue"]:not([data-shift-mode])))) > .ert-scene-details:not(.is-pinned)::before {
+.radial-timeline-container:not(:has(> .radial-timeline-svg[data-ert-preview-sides]:not([data-shift-mode]))) > .ert-scene-details:not(.is-pinned)::before {
   content: "";
   z-index: -1;
   position: absolute;

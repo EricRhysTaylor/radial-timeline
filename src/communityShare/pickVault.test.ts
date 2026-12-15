@@ -412,10 +412,14 @@ describe('Is this book on Community?', () => {
         expect(openBookMatches(plugin as never)).toHaveLength(1);
         vi.clearAllMocks();
         vi.spyOn(obsidian, 'requestUrl')
-            .mockResolvedValueOnce(answer(200, { ok: true, project: { id: ORIGINAL, title: match.title, plugin_book_key: ' padded ' } }));
+            .mockResolvedValueOnce(answer(200, { ok: true, project: { id: ORIGINAL, title: match.title, plugin_book_key: ' padded ' } }))
+            .mockResolvedValue(answer(200, { matches: [match] }));
         await expect(answerSameBook(plugin as never, match)).rejects.toMatchObject({ code: 'book_key_refused' });
         expect(plugin.settings.communityShare.recognizedBookKeys).toBeUndefined();
-        // Community already retired the fresh key, so the question closes rather than loop.
+        // Community already retired the fresh key, so the question closes rather than loop,
+        // and stays closed when Community offers the same pair again (third review 2026-12-15).
+        expect(openBookMatches(plugin as never)).toEqual([]);
+        expect(await checkBookRecognition(plugin as never)).toEqual([]);
         expect(openBookMatches(plugin as never)).toEqual([]);
     });
 

@@ -1277,7 +1277,8 @@ function renderBookMatchQuestions(targetEl: HTMLElement, plugin: RadialTimelineP
                 try {
                     const { title, syncError } = await answerSameBook(plugin, match);
                     new Notice(t('ui.communityShareSection.bookMatchJoined', { title }));
-                    // The books are joined; only the closing book-list sync failed, and the next one sends it.
+                    // The books are joined. What stopped the closing book-list sync (the book was
+                    // deleted, Community was disconnected, or the sync failed) is said after it.
                     if (syncError) {
                         new Notice(syncError instanceof CommunityShareError ? syncError.message : t('ui.communityShareClient.projectSyncFailed'));
                     }

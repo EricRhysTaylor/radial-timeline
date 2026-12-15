@@ -233,18 +233,18 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
     // original card, so save it before any later check can stop here, under
     // the profile that asked. (Older servers move the fresh key onto the
     // original instead and return none.)
-    const closeQuestion = () => saveOpenMatches(plugin, openBookMatches(plugin).filter(open => open.key !== match.key));
     if (answer.project.plugin_book_key !== undefined) {
         try {
             rememberCommunityBookKey(plugin, connection.profileId ?? '', match.key, answer.project.plugin_book_key); // SAFE: an active connection always carries its profile; '' is refused inside
         } catch (error) {
             // The fresh key is already retired, so answering again can't help:
-            // the question closes, and the notice says the link wasn't made.
-            closeQuestion();
+            // the pair is recorded like "No, a new book", so the next check
+            // doesn't ask it again, and the notice says the link wasn't made.
+            declineBookMatch(plugin, match);
             throw error;
         }
     }
-    closeQuestion();
+    saveOpenMatches(plugin, openBookMatches(plugin).filter(open => open.key !== match.key));
     const book = plugin.settings.books?.find(candidate => candidate.id === match.key);
     // The title confirmed in the question belongs to the keeper. Older servers
     // echo the discarded card's title: never adopt that echo. A title the

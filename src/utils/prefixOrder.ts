@@ -10,6 +10,21 @@
 
 const PREFIX_TOKEN_REGEX = /^\s*(\d+(?:\.\d+)?)\s+/;
 
+/*
+ * `a.localeCompare(b, locale, options)` builds a new ICU collator on every
+ * call. Manuscript order is the comparator behind every timeline sort and
+ * Chronologue placement, so that cost dominated them. A collator made once
+ * compares exactly as those calls did. The default locale is fixed for the
+ * life of the app, so capturing it at load changes nothing.
+ */
+const naturalCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const exactCollator = new Intl.Collator();
+
+/** Natural order, case and accents ignored: "2 Scene" before "10 scene". */
+export function compareNatural(a: string, b: string): number {
+    return naturalCollator.compare(a, b);
+}
+
 export function extractPrefixToken(value: string | undefined | null): string | null {
     if (!value) return null;
     const match = value.match(PREFIX_TOKEN_REGEX);
@@ -18,10 +33,10 @@ export function extractPrefixToken(value: string | undefined | null): string | n
 
 export function comparePrefixTokens(a: string | null, b: string | null): number {
     if (a && b) {
-        const cmp = a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+        const cmp = compareNatural(a, b);
         if (cmp !== 0) return cmp;
         // Deterministic fallback for rare ties.
-        return a.localeCompare(b);
+        return exactCollator.compare(a, b);
     }
     if (a && !b) return -1;
     if (!a && b) return 1;

@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS } from '../../settings/defaults';
 import { requestProvider } from '../../api/providerTransport';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import type { AIRunRequest } from '../types';
-import { AIClient } from './aiClient';
+import { AIClient, AiRunStoppedAfterPaidCallError } from './aiClient';
 
 vi.mock('../../api/providerTransport', async importOriginal => ({
     ...await importOriginal<typeof import('../../api/providerTransport')>(),
@@ -73,6 +73,27 @@ describe('Gossamer output recovery through the cloud adapters', () => {
         if (sample.provider === 'anthropic') {
             expect(result.advancedContext?.truncatedAttempt?.usage?.outputTokens).toBe(sample.first);
         }
+    });
+
+    it('keeps the paid first call’s usage and time when the repeat stops', async () => {
+        // The author stops the run while the answer is being asked for again.
+        let stopRequested = false;
+        send.mockResolvedValueOnce(reply(cases[0].truncated))
+            .mockImplementationOnce(async () => {
+                stopRequested = true;
+                return reply(cases[0].success);
+            });
+        const failure = await makeClient('anthropic')
+            .run({ ...request, shouldAbort: () => stopRequested })
+            .catch((error: unknown) => error);
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(failure).toBeInstanceOf(AiRunStoppedAfterPaidCallError);
+        const stopped = failure as AiRunStoppedAfterPaidCallError;
+        expect(stopped.message).toContain('the run was stopped');
+        expect(stopped.paidCall.provider).toBe('anthropic');
+        const truncatedAttempt = stopped.paidCall.advancedContext.truncatedAttempt;
+        expect(truncatedAttempt?.usage?.outputTokens).toBe(cases[0].first);
+        expect(typeof truncatedAttempt?.durationMs).toBe('number');
     });
 
     it('stops after a second cutoff and preserves the failure', async () => {

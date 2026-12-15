@@ -29,7 +29,7 @@ import { buildGossamerCacheWindow, getGossamerCacheContext, recordGossamerCacheW
 import { validateAiSettings } from './ai/settings/validateAiSettings';
 import { buildDefaultAiSettings } from './ai/settings/aiSettings';
 import { unwrapStructuredEnvelope } from './ai/structuredResponseUnwrap';
-import { getAIClient } from './ai/runtime/aiClient';
+import { AiRunStoppedAfterPaidCallError, getAIClient } from './ai/runtime/aiClient';
 import {
   extractTokenUsage,
   runUsageCost,
@@ -921,10 +921,43 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
     modal.apiCallStarted(progressEstimate.durationMs);
 
     const submittedAt = new Date();
-    const result = await aiClient.run({
-      ...runRequest,
-      ...(prepared.ok ? { preparedEstimate: prepared.estimate } : {})
-    });
+    let result: AIRunResult;
+    try {
+      result = await aiClient.run({
+        ...runRequest,
+        ...(prepared.ok ? { preparedEstimate: prepared.estimate } : {})
+      });
+    } catch (runError) {
+      // The run stopped while a cut-off answer was being asked for again.
+      // The first call was paid for: log its usage before reporting the stop.
+      const stopped = runError instanceof AiRunStoppedAfterPaidCallError ? runError : null;
+      const paid = stopped?.paidCall;
+      const paidProvider = paid?.provider;
+      if (stopped && paid && paidProvider && paidProvider !== 'none') {
+        modal.setAiAdvancedContext(paid.advancedContext);
+        const stoppedLog = await writeGossamerLog(plugin, {
+          status: 'error',
+          provider: paidProvider,
+          beatSystemLabel: beatSystemDisplayName,
+          signal: selectedSignal,
+          modelRequested: paid.modelRequested,
+          modelResolved: paid.modelResolved,
+          prompt,
+          manuscriptText: evidenceDocument.text,
+          requestPayload: paid.requestPayload ?? null,
+          retryCount: 1,
+          advancedContext: paid.advancedContext,
+          assistantContent: stopped.message,
+          parsedOutput: null,
+          submittedAt,
+          returnedAt: new Date(),
+          progressEstimate,
+          schemaWarnings: [`Error: ${stopped.message}`]
+        });
+        if (stoppedLog) modal.addErrorLogLink(stoppedLog);
+      }
+      throw runError;
+    }
     const returnedAt = new Date();
     const runDetails = {
       responseData: result.responseData,
@@ -983,22 +1016,27 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       returnedAt.getTime(),
       validateAiSettings(plugin.settings.aiSettings ?? buildDefaultAiSettings()).value
     );
-    // Record the FACTUAL billed cost of this run on the window from the
-    // provider's usage payload (no projection of future runs). Best-effort:
-    // the countdown still shows if pricing is unavailable for the model.
-    if (cacheWindow && result.provider !== 'none') {
+    // The FACTUAL billed cost of this run, from the provider's usage payload
+    // (no projection of future runs). Best-effort: the countdown still shows
+    // if pricing is unavailable for the model.
+    let runCostUSD: number | undefined;
+    if (result.provider !== 'none') {
       try {
         const usage = extractTokenUsage(result.provider, result.responseData);
         const modelId = result.modelResolved || result.modelRequested;
         if (usage && modelId) {
           const cost = runUsageCost(result.provider, modelId, usage, result.advancedContext?.cacheStatus, result.advancedContext?.truncatedAttempt);
-          if (typeof cost === 'number' && Number.isFinite(cost)) {
-            cacheWindow.lastRunCostUSD = cost;
-          }
+          if (typeof cost === 'number' && Number.isFinite(cost)) runCostUSD = cost;
         }
       } catch (e) {
-        console.warn('[Gossamer] Cache-cost capture unavailable:', sanitizeLogPayload(e).sanitized);
+        console.warn('[Gossamer] Run cost unavailable:', sanitizeLogPayload(e).sanitized);
       }
+    }
+    const cutOffAskedAgain = Boolean(result.advancedContext?.truncatedAttempt);
+    if (cutOffAskedAgain) modal.noteCutOffAskedAgain(runCostUSD);
+    if (cacheWindow) {
+      if (runCostUSD !== undefined) cacheWindow.lastRunCostUSD = runCostUSD;
+      if (cutOffAskedAgain) cacheWindow.cutOffAskedAgain = true;
     }
     if (cacheContext && result.provider !== 'none') {
       recordGossamerCacheWindow(plugin.gossamerCacheWindows, {

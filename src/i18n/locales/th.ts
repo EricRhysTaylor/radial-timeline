@@ -98,8 +98,6 @@ export const th: DeepPartial<TranslationKeys> = {
                 "subtitle": "ผู้ให้บริการ สิ่งที่ส่งออกไป และค่าเริ่มต้นของ Inquiry, Pulse, Gossamer และสรุปฉาก",
                 "wikiAriaLabel": "อ่านเพิ่มเติมในเอกสาร",
                 "enableName": "เปิดใช้ฟีเจอร์ AI",
-                "enableOnDesc": "เปิด Inquiry, Pulse, Gossamer และสรุปฉากสามารถส่งข้อความต้นฉบับไปยังผู้ให้บริการด้านล่างได้",
-                "enableOffDesc": "ปิด รายงาน Inquiry บันทึก Pulse และคะแนน Gossamer ที่บันทึกไว้ยังอ่านได้",
                 "tagOff": "ปิด",
                 "tagNoKey": "ไม่มีคีย์",
                 "tagKeyRejected": "คีย์ถูกปฏิเสธ",

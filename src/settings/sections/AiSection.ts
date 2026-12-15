@@ -11,7 +11,8 @@ import type { App, TextComponent } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { buildCostComparisonRows, costComparisonRowKey, listCostComparisonModels, type CostComparisonRow } from '../../ai/cost/costComparison';
 import { chooseAutoLocalModel, chooseAutoLocalServer, type DetectedLocalServer } from '../../ai/localLlm/detection';
-import { forecastVaultFeatures, isInquiryCorpusSetupError, isMissingSummaryError, type PromptRequestBreakdown, type VaultForecasts } from '../../ai/forecast/vaultForecast';
+import { forecastVaultFeatures, type PromptRequestBreakdown, type VaultForecasts } from '../../ai/forecast/vaultForecast';
+import { isInquiryCorpusSetupError, type InquiryCorpusSetupError } from '../../inquiry/corpusSetupError';
 import { AiContextModal } from '../AiContextModal';
 import { executeCommandById } from '../../utils/obsidianInternals';
 import { renderInstrumentHeader } from '../../ui/ErtModal';
@@ -103,6 +104,8 @@ type Provider = 'anthropic' | 'google' | 'openai' | 'ollama';
  * of the Obsidian session, rather than closing under the author's hand.
  */
 const aiPanelFolds = { cost: false, role: false, summaries: false };
+/** How long the AI tab waits after the last note change before it checks the panel again. */
+export const NOTE_CHANGE_RECHECK_DELAY_MS = 1500;
 export type AiSectionLifecycle = {
     dispose: () => void;
     /** Redraw what names the active book: the title bar and the payload zone. */
@@ -133,8 +136,8 @@ export function renderAiSection(params: {
         validateAiSettings(plugin.settings.aiSettings ?? buildDefaultAiSettings()).value
     );
     const getActiveTemplatePrompt = (): string => getResolvedRoleTemplate().prompt.trim();
-    // Instrument Panel title bar: quiet while AI is ready; a tag only when
-    // something needs the author (AI off, no usable key, no local server).
+    // Instrument Panel title bar: its pill says ON or OFF, or names what
+    // needs the author (no usable key, no local server).
     const headerHost = containerEl.createDiv();
     const drawHeader = (): void => {
         headerHost.empty();
@@ -814,8 +817,12 @@ export function renderAiSection(params: {
     };
 
     const providerKeyStates: Record<string, string> = {};
-    /** The title bar's tag: shown only when AI is off or the active provider cannot run. */
-    const aiHeaderTag = (): { text: string; tone: 'warn' | 'neutral'; icon?: string } | undefined => {
+    /**
+     * The title bar's pill says whether AI is on: OFF (muted) or ON (green).
+     * When AI is on but the active provider cannot run, the pill names the
+     * problem instead.
+     */
+    const aiHeaderTag = (): { text: string; tone: 'warn' | 'neutral' | 'ok'; icon?: string } => {
         if (plugin.settings.enableAiSceneAnalysis !== true) {
             return { text: t('settings.ai.panel.tagOff'), tone: 'neutral' };
         }
@@ -824,12 +831,12 @@ export function renderAiSection(params: {
         if (provider === 'ollama') {
             return state === 'not_configured' || state === 'rejected' || state === 'network_blocked'
                 ? { text: t('settings.ai.panel.tagNoServer'), tone: 'warn', icon: 'alert-triangle' }
-                : undefined;
+                : { text: t('settings.ai.panel.tagOn'), tone: 'ok' };
         }
         if (state === 'not_configured') return { text: t('settings.ai.panel.tagNoKey'), tone: 'warn', icon: 'alert-triangle' };
         if (state === 'rejected') return { text: t('settings.ai.panel.tagKeyRejected'), tone: 'warn', icon: 'alert-triangle' };
         if (state === 'network_blocked') return { text: t('settings.ai.panel.tagNoConnection'), tone: 'warn', icon: 'alert-triangle' };
-        return undefined;
+        return { text: t('settings.ai.panel.tagOn'), tone: 'ok' };
     };
     updateEnableRow(plugin.settings.enableAiSceneAnalysis === true);
     /**
@@ -1693,11 +1700,15 @@ export function renderAiSection(params: {
     };
 
     const openInquirySources = (): void => {
-        const tab = (plugin as unknown as { settingsTab?: { revealInquirySource?: (target: string) => void } }).settingsTab;
-        tab?.revealInquirySource?.('material-rules');
+        const tab = plugin.settingsTab;
+        if (!tab) {
+            new Notice(t('settings.ai.panel.openInquirySourcesFailed'));
+            return;
+        }
+        tab.revealInquirySource('material-rules');
     };
 
-    const appendInquiryRecoveryActions = (host: HTMLElement, message: string, actionScope: Component): void => {
+    const appendInquiryRecoveryActions = (host: HTMLElement, error: InquiryCorpusSetupError, actionScope: Component): void => {
         const actions = host.createDiv({ cls: 'ert-ai-capacity-actions' });
         const sourcesBtn = actions.createEl('button', {
             cls: 'ert-ai-zone__action',
@@ -1705,7 +1716,7 @@ export function renderAiSection(params: {
             attr: { type: 'button' }
         });
         actionScope.registerDomEvent(sourcesBtn, 'click', openInquirySources);
-        if (isMissingSummaryError(message)) {
+        if (error.reason === 'summary-missing') {
             const refreshBtn = actions.createEl('button', {
                 cls: 'ert-ai-zone__action',
                 text: t('settings.ai.panel.refreshSummaries'),
@@ -1719,12 +1730,14 @@ export function renderAiSection(params: {
         }
     };
 
-    const renderCostComparisonFailure = (message: string): void => {
+    const renderCostComparisonFailure = (error: unknown): void => {
         lastCostComparisonRows = [];
         costEstimateTable.empty();
         const scope = resetCostActionsScope();
+        const message = error instanceof Error ? error.message : String(error);
         const isCorpusUnavailable = message === COST_ESTIMATE_CORPUS_UNAVAILABLE;
-        const isSetupIssue = !isCorpusUnavailable && isInquiryCorpusSetupError(message);
+        const setupError = isInquiryCorpusSetupError(error) ? error : null;
+        const isSetupIssue = setupError !== null;
         costEstimateSummaryMeta.setText(isSetupIssue ? t('settings.ai.panel.needsSetupChip') : '');
         const errHost = costEstimateTable.createDiv({
             cls: isCorpusUnavailable ? 'ert-completion-no-data' : 'ert-completion-error'
@@ -1736,8 +1749,8 @@ export function renderAiSection(params: {
                     ? message
                     : t('ui.aiSection.costEstimateUnavailableReason', { message })
         });
-        if (isSetupIssue) {
-            appendInquiryRecoveryActions(errHost, message, scope);
+        if (setupError) {
+            appendInquiryRecoveryActions(errHost, setupError, scope);
         }
     };
 
@@ -2013,7 +2026,7 @@ export function renderAiSection(params: {
                 structureText: isCorpusUnavailable ? COST_ESTIMATE_CORPUS_UNAVAILABLE : message
             });
             setActiveCostComparisonRow(null, null);
-            renderCostComparisonFailure(message);
+            renderCostComparisonFailure(error);
             costEstimateFreshness.setText(isCorpusUnavailable ? '' : t('ui.aiSection.pricingLoadUnavailable'));
             promoBannerContainer.empty();
         }
@@ -2061,15 +2074,15 @@ export function renderAiSection(params: {
     // the author changed them cannot put a stale label back.
     let routingRefreshId = 0;
 
-    const renderInquiryForecastError = (message: string): void => {
+    const renderInquiryForecastError = (error: InquiryCorpusSetupError): void => {
         const scope = resetInquiryActionsScope();
         capacityInquiryToken.setText(t('settings.ai.panel.needsSetupTitle'));
         setTooltip(capacityInquiryToken, '');
         capacityInquiry.chipEl.setText(t('settings.ai.panel.needsSetupChip'));
         capacityInquiry.chipEl.toggleClass('ert-settings-hidden', false);
         capacityInquiry.chipEl.toggleClass('is-warning', true);
-        renderCapacityNotes(capacityInquirySections, [message]);
-        appendInquiryRecoveryActions(capacityInquirySections, message, scope);
+        renderCapacityNotes(capacityInquirySections, [error.message]);
+        appendInquiryRecoveryActions(capacityInquirySections, error, scope);
     };
 
     const refreshPayloadForecastCards = async (options: {
@@ -2415,10 +2428,12 @@ export function renderAiSection(params: {
                             ? { text: 'Context · Single-pass at this corpus' }
                             : { text: `Context · ${passes}-pass likely at this corpus` };
                     }
-                } catch {
+                } catch (passLabelError) {
                     // An Inquiry corpus problem (e.g. a missing scene summary)
                     // belongs on the Inquiry forecast card below — never let it
                     // replace the resolved Engine model with "No eligible model".
+                    // Any other error is shown like every estimate failure.
+                    if (!isInquiryCorpusSetupError(passLabelError)) throw passLabelError;
                     if (superseded()) return;
                     setNoRoomIfCurrent(false);
                 }
@@ -3610,6 +3625,9 @@ export function renderAiSection(params: {
     params.refreshProviderDimming();
     // Refresh Inquiry/Gossamer forecasts automatically when Summary scene
     // refresh (or frontmatter edits) updates note metadata while AI is open.
+    // A summary refresh saves one scene after another: the check (token
+    // counts included) runs once, after the saves pause. A hidden tab waits
+    // until it is shown; opening it checks the panel again.
     if (typeof app.metadataCache?.on === 'function') {
         let metadataRefreshTimer: number | null = null;
         panelScope.register(() => {
@@ -3623,7 +3641,7 @@ export function renderAiSection(params: {
                 if (!aiSectionDisposed && params.isAiTabActive() && plugin.settings.enableAiSceneAnalysis === true) {
                     void refreshRoutingUi();
                 }
-            }, 250);
+            }, NOTE_CHANGE_RECHECK_DELAY_MS);
         }));
     }
     let inInitialMountCheck = false;
@@ -3666,7 +3684,10 @@ export function renderAiSection(params: {
             if (aiSectionDisposed) return;
             drawHeader();
             applyPayloadVisibility();
-            if (plugin.settings.enableAiSceneAnalysis === true) {
+            // The full check estimates every model and asks the provider to
+            // count tokens. While the AI tab is hidden it waits: opening the
+            // tab checks the panel again.
+            if (plugin.settings.enableAiSceneAnalysis === true && params.isAiTabActive()) {
                 void refreshRoutingUi();
             }
         },

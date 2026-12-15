@@ -9,6 +9,7 @@ import type { CorpusManifestEntry } from '../../inquiry/runner/types';
 import type { RTCorpusTokenEstimate } from '../types';
 import { buildRTCorpusEstimateFromChars } from '../../inquiry/services/buildRTCorpusEstimate';
 import { cleanEvidenceBody } from '../../inquiry/utils/evidenceCleaning';
+import { InquiryCorpusSetupError } from '../../inquiry/corpusSetupError';
 import { extractSummary, normalizeFrontmatterKeys, type getActiveFrontmatterMappings } from '../../utils/frontmatter';
 
 /**
@@ -28,7 +29,7 @@ export async function estimateCorpusFromManifestEntries(params: {
         counts[`${cls}Count`] += 1;
 
         const file = params.vault.getAbstractFileByPath(entry.path);
-        if (!(file instanceof TFile)) throw new Error(`Selected corpus file is missing: "${entry.path}".`);
+        if (!(file instanceof TFile)) throw new InquiryCorpusSetupError('corpus-file-missing', `Selected corpus file is missing: "${entry.path}".`);
 
         let chars = 0;
         if (entry.mode === 'summary') {

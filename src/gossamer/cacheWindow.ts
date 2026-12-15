@@ -123,6 +123,11 @@ export interface GossamerCacheWindow {
    * projection.
    */
   lastRunCostUSD?: number;
+  /**
+   * The run's first answer was cut off and asked for again: two paid calls,
+   * and `lastRunCostUSD` is their total.
+   */
+  cutOffAskedAgain?: boolean;
 }
 
 const CACHE_PROVIDERS: readonly AIProviderId[] = ['anthropic', 'openai', 'google'];
@@ -220,6 +225,11 @@ export function formatGossamerCacheCostHint(
     return null;
   }
   const cost = formatExactUsdCost(window.lastRunCostUSD);
+  // The cache status belongs to the second call only, so it is not shown
+  // beside the two calls' total.
+  if (window.cutOffAskedAgain) {
+    return `last run ${cost} for 2 calls: the first answer was cut off, so it was asked again`;
+  }
   const status = window.cacheStatus ? ` · cache ${window.cacheStatus}` : '';
   return `last run ${cost}${status}`;
 }

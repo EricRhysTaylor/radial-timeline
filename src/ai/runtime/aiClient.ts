@@ -138,6 +138,30 @@ function asRecord(value: unknown): Record<string, unknown> | null {
         : null;
 }
 
+/**
+ * The repeat of a cut-off Gossamer answer stopped (the author stopped the
+ * run, AI was turned off, the request failed). The first call was already
+ * paid for: this carries its usage so the run's log can record it. The
+ * message is the original error's.
+ */
+export class AiRunStoppedAfterPaidCallError extends Error {
+    readonly original: unknown;
+    readonly paidCall: {
+        provider: AIProviderId;
+        modelRequested: string;
+        modelResolved?: string;
+        requestPayload?: unknown;
+        advancedContext: AIRunAdvancedContext;
+    };
+
+    constructor(original: unknown, paidCall: AiRunStoppedAfterPaidCallError['paidCall']) {
+        super(original instanceof Error ? original.message : String(original));
+        this.name = 'AiRunStoppedAfterPaidCallError';
+        this.original = original;
+        this.paidCall = paidCall;
+    }
+}
+
 // The generic 'truncated' error also covers oversized inputs. Only a
 // provider's output stop signal warrants another paid Gossamer request.
 function hitOutputLimit(provider: AIProviderId, execution: ProviderExecutionResult): boolean {
@@ -1098,16 +1122,29 @@ export class AIClient {
                 provider, model, feature: request.feature, overrides: { forceMaxOutputCeiling: true }
             }).maxOutputTokens;
             if (ceiling > caps.maxOutputTokens && tokenEstimateInput + ceiling <= model.contextWindow) {
+                const cutOff = execution;
                 advancedContext.truncatedAttempt = {
-                    usage: extractTokenUsage(provider, execution.responseData),
-                    cacheStatus: execution.cacheStatus
+                    usage: extractTokenUsage(provider, cutOff.responseData),
+                    cacheStatus: cutOff.cacheStatus,
+                    durationMs: Date.now() - providerCallStartedAt.getTime()
                 };
                 advancedContext.maxOutputTokens = ceiling;
-                const previousRetries = execution.retryCount ?? 0;
-                // Same request control, model, schema, cache prefix and permission checks.
-                execution = await dispatch(ceiling);
-                execution.retryCount = previousRetries + 1 + (execution.retryCount ?? 0);
                 setLastRunAdvanced(this.plugin, request.feature, advancedContext);
+                const previousRetries = cutOff.retryCount ?? 0;
+                // Same request control, model, schema, cache prefix and permission checks.
+                try {
+                    execution = await dispatch(ceiling);
+                } catch (error) {
+                    // The first call was paid for; its usage goes to the log.
+                    throw new AiRunStoppedAfterPaidCallError(error, {
+                        provider,
+                        modelRequested: cutOff.aiModelRequested,
+                        modelResolved: cutOff.aiModelResolved,
+                        requestPayload: cutOff.requestPayload,
+                        advancedContext
+                    });
+                }
+                execution.retryCount = previousRetries + 1 + (execution.retryCount ?? 0);
             }
             if (hitOutputLimit(provider, execution)) execution.aiReason = 'truncated';
         }

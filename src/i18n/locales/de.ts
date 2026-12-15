@@ -112,8 +112,6 @@ export const de: DeepPartial<TranslationKeys> = {
                 subtitle: 'Anbieter, was gesendet wird, und die Vorgaben für Inquiry, Pulse, Gossamer und Szenenzusammenfassungen.',
                 wikiAriaLabel: 'Mehr in der Dokumentation lesen',
                 enableName: 'KI-Funktionen aktivieren',
-                enableOnDesc: 'An. Inquiry, Pulse, Gossamer und Szenenzusammenfassungen können Manuskripttext an den Anbieter unten senden.',
-                enableOffDesc: 'Aus. Gespeicherte Inquiry-Berichte, Pulse-Notizen und Gossamer-Werte bleiben lesbar.',
                 tagOff: 'Aus',
                 tagNoKey: 'Kein Schlüssel',
                 tagKeyRejected: 'Schlüssel abgelehnt',

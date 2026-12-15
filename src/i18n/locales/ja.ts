@@ -113,8 +113,6 @@ export const ja: DeepPartial<TranslationKeys> = {
                 subtitle: 'プロバイダー、送信される内容、Inquiry・Pulse・Gossamer・シーン要約の既定値。',
                 wikiAriaLabel: 'ドキュメントで詳細を読む',
                 enableName: 'AI 機能を有効にする',
-                enableOnDesc: 'オン。Inquiry、Pulse、Gossamer、シーン要約は原稿のテキストを下のプロバイダーに送信できます。',
-                enableOffDesc: 'オフ。保存済みの Inquiry レポート、Pulse ノート、Gossamer スコアは引き続き読めます。',
                 tagOff: 'オフ',
                 tagNoKey: 'キーなし',
                 tagKeyRejected: 'キー拒否',

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TFile, type App } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { forecastVaultFeatures, resolveGossamerProviderCount } from './vaultForecast';
+import { InquiryCorpusSetupError } from '../../inquiry/corpusSetupError';
 
 describe('Gossamer card total', () => {
     it('uses the real request count, the one the run checks, even though it is counted locally', () => {
@@ -71,11 +72,12 @@ describe('Gossamer card total', () => {
             roleTemplatePrompt: 'Commercial editor.',
             engine: { provider: 'anthropic', modelId: 'claude-opus-5-5' },
             estimateInquiryExecution: async () => {
-                throw new Error(summaryError);
+                throw new InquiryCorpusSetupError('summary-missing', summaryError);
             },
         });
 
-        expect(forecasts.inquiry.error).toBe(summaryError);
+        expect(forecasts.inquiry.error?.message).toBe(summaryError);
+        expect(forecasts.inquiry.error?.reason).toBe('summary-missing');
         expect(forecasts.gossamer.available).toBe(true);
         expect(forecasts.gossamer.sceneCount).toBe(1);
         expect(forecasts.gossamer.corpusTokens).toBeGreaterThan(3_000);
@@ -108,5 +110,51 @@ describe('Gossamer card total', () => {
         });
         expect(nonSetupForecasts.inquiry.error).toBeUndefined();
         expect(nonSetupForecasts.inquiry.providerCount).toEqual({ source: 'unavailable' });
+    });
+
+    it('knows a setup problem by its type, not by words that look like one', async () => {
+        const sceneFile = new TFile('Book 1/01 Scene.md');
+        const app = {
+            vault: {
+                getMarkdownFiles: () => [sceneFile],
+                getAbstractFileByPath: (p: string) => (p === sceneFile.path ? sceneFile : null),
+                cachedRead: async () => 'x'.repeat(4_000),
+                read: async () => 'x'.repeat(4_000),
+            },
+            metadataCache: { getFileCache: () => ({ frontmatter: { SceneNumber: 1 } }) },
+        } as unknown as App;
+        const plugin = {
+            app,
+            settings: { sourcePath: 'Book 1', books: [], activeBookId: '' },
+            getSceneData: async () => [],
+        } as unknown as RadialTimelinePlugin;
+        // An error from somewhere else whose text reads like a setup problem.
+        const lookalike = 'Selected Inquiry Summary is missing: "Book 1/01 Scene.md". Choose Full explicitly or exclude this note.';
+        const forecasts = await forecastVaultFeatures({
+            plugin,
+            app,
+            corpus: {
+                scope: 'book',
+                activeBookId: 'b1',
+                scopeLabel: 'Book 1',
+                manifestEntries: [{ path: sceneFile.path, mtime: 1, class: 'scene', mode: 'full', isTarget: false }],
+                requestTokens: 1_000,
+                corpus: {
+                    sceneCount: 1,
+                    outlineCount: 0,
+                    referenceCount: 0,
+                    evidenceChars: 4_000,
+                    estimatedTokens: 1_000,
+                    method: 'rt_cleaned_corpus_exact',
+                    breakdown: { scenesTokens: 1_000, outlineTokens: 0, referenceTokens: 0 },
+                },
+            } as Parameters<typeof forecastVaultFeatures>[0]['corpus'],
+            roleTemplatePrompt: 'Commercial editor.',
+            engine: { provider: 'anthropic', modelId: 'claude-opus-5-5' },
+            estimateInquiryExecution: async () => {
+                throw new Error(lookalike);
+            },
+        });
+        expect(forecasts.inquiry.error).toBeUndefined();
     });
 });

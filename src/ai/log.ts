@@ -324,9 +324,11 @@ export function runUsageCost(
     truncatedAttempt?: AIRunAdvancedContext['truncatedAttempt']
 ): number | undefined {
     const last = buildUsageCostBreakdown(provider, modelId, usage, cacheStatus)?.totalCostUSD;
-    if (!truncatedAttempt || last === undefined) return last;
+    if (!truncatedAttempt) return last;
     const first = buildUsageCostBreakdown(provider, modelId, truncatedAttempt.usage, truncatedAttempt.cacheStatus)?.totalCostUSD;
-    return first === undefined ? undefined : first + last;
+    // The repeat stopped before it returned usage: only the first call was billed as far as we know.
+    if (!usage) return first;
+    return first === undefined || last === undefined ? undefined : first + last;
 }
 
 export function formatActualUsageCost(

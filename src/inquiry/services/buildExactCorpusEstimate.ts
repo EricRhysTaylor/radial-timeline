@@ -5,6 +5,7 @@ import type { CorpusManifestEntry } from '../runner/types';
 import { extractSummary, normalizeFrontmatterKeys } from '../../utils/frontmatter';
 import { cleanEvidenceBody } from '../utils/evidenceCleaning';
 import { estimateTokensFromChars } from '../../ai/estimates';
+import { InquiryCorpusSetupError } from '../corpusSetupError';
 
 type BuildExactCorpusEstimateParams = {
     entries: CorpusManifestEntry[];
@@ -86,7 +87,7 @@ export async function buildExactCorpusEstimateFromManifestEntries(
         if (mode === 'excluded') continue;
 
         const file = params.vault.getAbstractFileByPath(entry.path);
-        if (!isTFile(file)) throw new Error(`Selected corpus file is missing: "${entry.path}".`);
+        if (!isTFile(file)) throw new InquiryCorpusSetupError('corpus-file-missing', `Selected corpus file is missing: "${entry.path}".`);
 
         let chars = 0;
         if (mode === 'summary') {

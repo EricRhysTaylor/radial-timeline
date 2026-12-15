@@ -98,8 +98,6 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "subtitle": "Nhà cung cấp, nội dung được gửi đi và mặc định cho Inquiry, Pulse, Gossamer và tóm tắt cảnh.",
                 "wikiAriaLabel": "Đọc thêm trong tài liệu",
                 "enableName": "Bật tính năng AI",
-                "enableOnDesc": "Bật. Inquiry, Pulse, Gossamer và tóm tắt cảnh có thể gửi văn bản bản thảo đến nhà cung cấp bên dưới.",
-                "enableOffDesc": "Tắt. Báo cáo Inquiry, ghi chú Pulse và điểm Gossamer đã lưu vẫn đọc được.",
                 "tagOff": "Tắt",
                 "tagNoKey": "Chưa có khóa",
                 "tagKeyRejected": "Khóa bị từ chối",

@@ -112,8 +112,6 @@ export const ko: DeepPartial<TranslationKeys> = {
                 subtitle: '제공업체, 전송되는 내용, Inquiry·Pulse·Gossamer·장면 요약의 기본값.',
                 wikiAriaLabel: '문서에서 더 읽기',
                 enableName: 'AI 기능 사용',
-                enableOnDesc: '켜짐. Inquiry, Pulse, Gossamer, 장면 요약이 원고 텍스트를 아래 제공업체로 보낼 수 있습니다.',
-                enableOffDesc: '꺼짐. 저장된 Inquiry 보고서, Pulse 메모, Gossamer 점수는 계속 읽을 수 있습니다.',
                 tagOff: '꺼짐',
                 tagNoKey: '키 없음',
                 tagKeyRejected: '키 거부됨',

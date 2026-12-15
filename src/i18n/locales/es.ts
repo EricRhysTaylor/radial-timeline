@@ -98,8 +98,6 @@ export const es: DeepPartial<TranslationKeys> = {
                 "subtitle": "Proveedor, qué se envía y los valores predeterminados de Inquiry, Pulse, Gossamer y los resúmenes de escena.",
                 "wikiAriaLabel": "Leer más en la documentación",
                 "enableName": "Activar funciones de IA",
-                "enableOnDesc": "Activado. Inquiry, Pulse, Gossamer y los resúmenes de escena pueden enviar texto del manuscrito al proveedor de abajo.",
-                "enableOffDesc": "Desactivado. Los informes de Inquiry, las notas de Pulse y las puntuaciones de Gossamer guardados siguen disponibles para leer.",
                 "tagOff": "Desactivado",
                 "tagNoKey": "Sin clave",
                 "tagKeyRejected": "Clave rechazada",

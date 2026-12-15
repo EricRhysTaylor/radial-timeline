@@ -114,8 +114,6 @@ export const zh: DeepPartial<TranslationKeys> = {
                 subtitle: '服务商设置、发送的内容，以及 Inquiry、Pulse、Gossamer 和场景摘要的默认设置。',
                 wikiAriaLabel: '在文档中了解更多',
                 enableName: '启用 AI 功能',
-                enableOnDesc: '开启。Inquiry、Pulse、Gossamer 和场景摘要可以将稿件文本发送给下方的服务商。',
-                enableOffDesc: '关闭。已保存的 Inquiry 报告、Pulse 笔记和 Gossamer 评分仍可阅读。',
                 tagOff: '关闭',
                 tagNoKey: '无密钥',
                 tagKeyRejected: '密钥被拒绝',

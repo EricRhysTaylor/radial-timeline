@@ -332,6 +332,20 @@ describe('buildUsageCostBreakdown', () => {
             .toContain('Actual usage cost: unavailable');
     });
 
+    it('logs the first call’s cost when the repeat of a cut-off answer stopped before it returned', () => {
+        const firstCall = { inputTokens: 100_000, outputTokens: 50_000 };
+        const firstCost = formatActualUsageCost('anthropic', 'claude-opus-5-5', firstCall);
+        expect(firstCost).not.toBe('unavailable');
+        const content = formatSummaryLogContent({
+            title: 'Gossamer Log', feature: 'Gossamer', status: 'error', contentLogWritten: false,
+            provider: 'anthropic', modelResolved: 'claude-opus-5-5', retryAttempts: 1,
+            tokenUsage: null,
+            truncatedAttempt: { usage: firstCall }
+        });
+        expect(content).toContain('- Truncated attempt: ');
+        expect(content).toContain(`Actual usage cost: ${firstCost}`);
+    });
+
     it('records what the progress bar was timed for beside the actual duration', () => {
         const content = formatSummaryLogContent({
             title: 'Gossamer Log',

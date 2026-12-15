@@ -578,7 +578,12 @@ export type AIRunEstimateResult =
 
 export interface AIRunAdvancedContext {
     /** Billing data only. Never keep the discarded partial manuscript response. */
-    truncatedAttempt?: { usage: TokenUsage | null; cacheStatus?: 'hit' | 'created' };
+    truncatedAttempt?: {
+        usage: TokenUsage | null;
+        cacheStatus?: 'hit' | 'created';
+        /** How long the cut-off call took: one call's time, for the next run's progress bar. */
+        durationMs?: number;
+    };
     roleTemplateName: string;
     provider: AIProviderId;
     modelAlias: string;

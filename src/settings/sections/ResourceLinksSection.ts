@@ -3,7 +3,7 @@ import { t } from '../../i18n';
 import { docsUrl } from '../../utils/docsUrl';
 
 /** The help links at the top of Settings → Resources, each with its own icon and the outbound arrow. */
-export const RESOURCE_LINKS = [
+const RESOURCE_LINKS = [
     { key: 'resourcesGettingStarted', icon: 'rocket', href: docsUrl('Getting-Started') },
     { key: 'resourcesWiki', icon: 'book-open', href: docsUrl() },
     { key: 'resourcesVideos', icon: 'circle-play', href: 'https://www.youtube.com/@RadialTimeline' },

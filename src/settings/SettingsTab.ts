@@ -1066,6 +1066,13 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             });
         });
 
+        this.renderResourcesPage(resourcesContent);
+
+        this.applyElementBlockLayout(containerEl);
+    }
+
+    /** Settings → Resources: the header, the Learn more links, then the story vault rows. */
+    private renderResourcesPage(resourcesContent: HTMLElement): void {
         const resourcesStack = resourcesContent.createDiv({ cls: ERT_CLASSES.STACK });
         renderInstrumentHeader(resourcesStack, {
             title: t('ui.settingsTab.resourcesTitle'),
@@ -1077,8 +1084,6 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this.renderGuarded(t('ui.settingsTab.guardBonusVaults'), resourcesStack, () => {
             renderBonusVaultsSection(resourcesStack, this.plugin);
         });
-
-        this.applyElementBlockLayout(containerEl);
     }
 
 }

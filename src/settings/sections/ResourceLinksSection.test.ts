@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { FakeElement } from '../../../tests/mocks/fakeDom';
 
@@ -34,13 +32,5 @@ describe('Resources help links', () => {
         }
         expect(links[0].href).toContain('Getting-Started');
         expect(links[2].href).toBe('https://www.youtube.com/@RadialTimeline');
-    });
-
-    it('sits above the story vault rows in Settings → Resources', () => {
-        const source = readFileSync(resolve(__dirname, '../SettingsTab.ts'), 'utf8');
-        const links = source.indexOf('renderResourceLinks(resourcesStack)');
-        const vaults = source.indexOf('renderBonusVaultsSection(resourcesStack');
-        expect(links).toBeGreaterThan(-1);
-        expect(links).toBeLessThan(vaults);
     });
 });

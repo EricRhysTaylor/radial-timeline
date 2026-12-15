@@ -23,6 +23,7 @@ import { renderPlanetaryTimeSection } from './sections/PlanetaryTimeSection';
 import { renderRuntimeSection } from './sections/RuntimeSection';
 import { renderGoalsSessionsSection } from './sections/GoalsSessionsSection';
 import { renderBonusVaultsSection } from './sections/BonusVaultsSection';
+import { renderResourceLinks } from './sections/ResourceLinksSection';
 import { renderPublishSection } from './sections/PublishSection';
 import { TOOL_PATHS_SECTION } from '../utils/publishingProgress';
 import { FolderSuggest } from './FolderSuggest';
@@ -1072,22 +1073,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             wikiUrl: docsUrl('Resources'),
             wikiLabel: t('ui.settingsTab.wikiAria'),
         });
+        renderResourceLinks(resourcesStack);
         this.renderGuarded(t('ui.settingsTab.guardBonusVaults'), resourcesStack, () => {
             renderBonusVaultsSection(resourcesStack, this.plugin);
-        });
-
-        // The heading names the nav, so "Learn more" is announced once.
-        const links = resourcesStack.createEl('nav', { cls: 'ert-resource-links' });
-        const helpHeading = links.createEl('h2', { text: t('ui.settingsTab.resourcesHelp') });
-        helpHeading.id = `ert-resources-help-${crypto.randomUUID()}`;
-        links.setAttribute('aria-labelledby', helpHeading.id);
-        [
-            { label: t('ui.settingsTab.resourcesGettingStarted'), href: docsUrl('Getting-Started') },
-            { label: t('ui.settingsTab.resourcesWiki'), href: docsUrl() },
-            { label: t('ui.settingsTab.resourcesVideos'), href: 'https://www.youtube.com/@RadialTimeline' }
-        ].forEach(({ label, href }) => {
-            const link = links.createEl('a', { text: label, href, attr: { target: '_blank', rel: 'noopener noreferrer' } });
-            setIcon(link.createSpan({ attr: { 'aria-hidden': 'true' } }), 'arrow-up-right');
         });
 
         this.applyElementBlockLayout(containerEl);

@@ -545,9 +545,10 @@
   column-gap: var(--ert-gap-md);
 }
 
+/* The help links sit at the top of Resources, ruled off from the story rows below. */
 .ert-ui.ert-scope--settings .ert-resource-links {
-  border-top: 1px solid var(--background-modifier-border);
-  padding-top: var(--size-4-3);
+  border-bottom: 1px solid var(--background-modifier-border);
+  padding-bottom: var(--size-4-3);
   justify-content: space-between;
   font-size: var(--font-ui-small);
 }
@@ -589,6 +590,11 @@
   display: block;
   width: 14px;
   height: 14px;
+}
+
+.ert-ui.ert-scope--settings .ert-resource-link-icon svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* A story without a cover keeps its square, so the row's columns stay put. */

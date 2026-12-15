@@ -4,7 +4,7 @@ import { NamePromptModal } from '../../ui/NamePromptModal';
 import type RadialTimelinePlugin from '../../main';
 import type { PlanetaryProfile } from '../../types';
 import { convertFromEarth, parseCommaNames, validatePlanetaryProfile } from '../../utils/planetaryTime';
-import { createMarsPlanetaryProfile, MARS_TEMPLATE_ID } from '../../utils/planetaryMars';
+import { createMarsPlanetaryProfile, MARS_TEMPLATE_ID, WORLD_SCHEMA_VERSION } from '../../utils/planetaryMars';
 import { formatWorldZones, parseWorldZones } from '../../utils/worldClock';
 import { isPlanetLook, planetLookOf, PLANET_LOOKS, type PlanetLook } from '../../utils/planetLook';
 import { drawPlanetIcon } from '../../ui/planetIcon';
@@ -357,7 +357,7 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange 
                 const before = profile.looksLike;
                 if (isPlanetLook(value)) profile.looksLike = value;
                 else delete profile.looksLike;
-                profile.worldSchemaVersion = 1;
+                profile.worldSchemaVersion = WORLD_SCHEMA_VERSION;
                 if (!(await saveProfile(profile))) {
                     // The world didn't save (another setting on it is wrong): the menu shows what is saved.
                     if (before === undefined) delete profile.looksLike;
@@ -381,7 +381,7 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange 
                 toggle.setValue(profile.linkedToEarth !== false);
                 toggle.onChange(async value => {
                     profile.linkedToEarth = value;
-                    profile.worldSchemaVersion = 1;
+                    profile.worldSchemaVersion = WORLD_SCHEMA_VERSION;
                     await saveProfile(profile);
                     renderFields();
                 });
@@ -415,7 +415,7 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange 
                         profile.epochOffsetDays = num;
                         const hadLink = !!profile.link;
                         profile.link = undefined;
-                        profile.worldSchemaVersion = 1;
+                        profile.worldSchemaVersion = WORLD_SCHEMA_VERSION;
                         if (await saveProfile(profile, text.inputEl) && hadLink) renderFields();
                     })(); });
                 });
@@ -456,7 +456,7 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange 
                     .setDesc(t('ui.worldLink.removeLinkDesc', { world: worldName(profile) }))
                     .addButton(button => button.setButtonText(t('ui.worldLink.removeLink')).onClick(async () => {
                         profile.link = undefined;
-                        profile.worldSchemaVersion = 1;
+                        profile.worldSchemaVersion = WORLD_SCHEMA_VERSION;
                         if (await saveProfile(profile)) renderFields();
                     }));
             } else {
@@ -493,7 +493,7 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange 
                 }
                 zonesError.setText('');
                 profile.zones = read.zones.length ? read.zones : undefined;
-                profile.worldSchemaVersion = 1;
+                profile.worldSchemaVersion = WORLD_SCHEMA_VERSION;
                 // A world that fails its other checks isn't saved, so the next blur tries again.
                 if (await saveProfile(profile, text.inputEl)) originalValue = value;
             })(); });

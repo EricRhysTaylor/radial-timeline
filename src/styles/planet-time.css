@@ -7,7 +7,7 @@
   flex-direction: column;
   gap: var(--ert-gap-md);
   --ert-planet-time-label: 132px;
-  --ert-planet-time-lane: 36px;
+  --ert-planet-time-lane: 42px;
   --ert-planet-time-earth: var(--interactive-accent);
   --ert-planet-time-world: var(--color-orange);
 }
@@ -396,30 +396,75 @@
   background: var(--ert-planet-time-world);
 }
 
-/* The clocks at the cursor: one row per lane, the place first, its time after it. */
-.ert-planet-time__readout {
-  display: grid;
-  grid-template-columns: auto auto 1fr;
-  align-items: center;
-  gap: var(--ert-gap-xs) var(--ert-gap-sm);
-  padding: var(--ert-gap-sm) var(--ert-gap-md);
-  border: 1px solid var(--background-modifier-border);
+/* Each lane's time, on a tag beside the time bar where it crosses the lane, in the lane's colour. */
+.ert-planet-time__tag {
+  position: absolute;
+  top: 2px;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: var(--ert-gap-xs);
+  margin-left: 5px;
+  padding: 0 var(--ert-gap-xs);
   border-radius: var(--radius-s);
-  background: var(--background-primary);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: var(--background-primary);
+  pointer-events: none;
 }
 
-.ert-planet-time__readout-head {
-  grid-column: 1 / -1;
+.ert-planet-time__tag.is-left {
+  margin-left: -5px;
+  transform: translateX(-100%);
+}
+
+.ert-planet-time__lane.is-earth .ert-planet-time__tag {
+  background: var(--ert-planet-time-earth);
+}
+
+.ert-planet-time__lane.is-world .ert-planet-time__tag {
+  background: var(--ert-planet-time-world);
+}
+
+.ert-planet-time__tag-day {
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+}
+
+/* The full date on each calendar at the time bar, in one line under the lanes. */
+.ert-planet-time__dates {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ert-gap-xs) var(--ert-gap-sm);
+  font-size: var(--font-ui-small);
+}
+
+.ert-planet-time__dates-entry {
+  display: inline-flex;
   align-items: center;
   gap: var(--ert-gap-sm);
-  font-size: var(--font-ui-smaller);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.ert-planet-time__dates .ert-planet-icon {
+  font-size: 1.15em;
+}
+
+.ert-planet-time__dates-date {
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.ert-planet-time__dates-world,
+.ert-planet-time__dates-gap {
   color: var(--text-muted);
 }
 
-/* The cursor's own shape, small: the readout reads where it stands. */
+/* The time bar's own shape, small: the date line reads where it stands. */
 .ert-planet-time__cursor-mark {
   position: relative;
   width: 12px;
@@ -447,31 +492,6 @@
   background: var(--text-normal);
 }
 
-.ert-planet-time__reading {
-  display: contents;
-}
-
-.ert-planet-time__reading .ert-planet-icon {
-  font-size: 1.15em;
-}
-
-.ert-planet-time__reading-place {
-  font-weight: var(--font-semibold);
-}
-
-.ert-planet-time__reading.is-earth .ert-planet-time__reading-place {
-  color: var(--ert-planet-time-earth);
-}
-
-.ert-planet-time__reading.is-world .ert-planet-time__reading-place {
-  color: var(--ert-planet-time-world);
-}
-
-.ert-planet-time__reading-time {
-  font-variant-numeric: tabular-nums;
-  color: var(--text-normal);
-}
-
 .ert-planet-time__converter-title {
   margin-top: var(--ert-gap-md);
   font-weight: var(--font-semibold);
@@ -495,7 +515,7 @@
   }
 
   .ert-planet-time__lanes {
-    --ert-planet-time-lane: 46px;
+    --ert-planet-time-lane: 52px;
   }
 
   .ert-planet-time__label-name {

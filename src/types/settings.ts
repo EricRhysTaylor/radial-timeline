@@ -1735,7 +1735,7 @@ export interface PlanetaryProfile {
      * Missing means no look picked: the world is drawn plain.
      */
     looksLike?: PlanetLook;
-    /** Stamped when zones, the Earth link or the look are saved. */
+    /** `WORLD_SCHEMA_VERSION`: stamped when zones, the Earth link or the look are saved, and once on load. */
     worldSchemaVersion?: number;
 }
 

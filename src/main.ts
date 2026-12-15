@@ -94,7 +94,7 @@ import { PublishingValidationService } from './services/PublishingValidationServ
 import { TimelineAuditAiService } from './services/TimelineAuditAiService';
 import { WritingSessionService } from './services/WritingSessionService';
 import { ensureBundledPandocLayoutsRegistered, ensureSpecDrivenBundledFictionTemplatesCurrent, setPandocFontPathsForVault } from './utils/pandocBundledLayouts';
-import { DARIAN_MARS_MONTH_NAMES, MARS_TEMPLATE_ID, matchesLegacyMarsMonthNames } from './utils/planetaryMars';
+import { DARIAN_MARS_MONTH_NAMES, MARS_TEMPLATE_ID, matchesLegacyMarsMonthNames, upgradeWorldSchema } from './utils/planetaryMars';
 import { cleanWorldZones } from './utils/worldClock';
 import { isPlanetLook } from './utils/planetLook';
 import { cleanWorldLink } from './utils/worldLink';
@@ -1199,11 +1199,9 @@ export default class RadialTimelinePlugin extends Plugin {
                     profile.linkedToEarth = false;
                     planetarySelectionMigrated = true;
                 }
-                if (profile.worldSchemaVersion !== 1) {
-                    profile.worldSchemaVersion = 1;
-                    planetarySelectionMigrated = true;
-                }
             }
+            // Schema 2, once per world: an old Mars template world with no look is drawn as Desert.
+            if (profile && typeof profile === 'object' && upgradeWorldSchema(profile)) planetarySelectionMigrated = true;
         }
 
         if (typeof this.settings.activePlanetaryProfileId !== 'string') {

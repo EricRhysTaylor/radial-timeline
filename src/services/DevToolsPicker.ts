@@ -22,18 +22,29 @@ export class DevToolsPicker extends FuzzySuggestModal<DevTool> {
     }
 
     async onChooseItem(tool: DevTool): Promise<void> {
-        if (tool === 'inquiryOmnibusPass') {
-            await this.plugin.getInquiryService().runOmnibusPass();
-            return;
-        }
-        if (tool === 'exportTimelineImage') {
-            new TimelineImageExportModal(this.app, async choice => {
+        try {
+            if (tool === 'inquiryOmnibusPass') {
+                await this.plugin.getInquiryService().runOmnibusPass();
+            } else if (tool === 'exportTimelineImage') {
                 const service = new TimelineExportService(this.plugin, this.app);
-                await service.exportImage(choice.format, choice.scale);
-            }).open();
-            return;
+                // The format is chosen after the picker closes.
+                new TimelineImageExportModal(this.app, choice =>
+                    service.exportImage(choice.format, choice.scale).catch(error => this.reportFailure(tool, error))
+                ).open();
+            } else {
+                await this.copyPerformanceReport();
+            }
+        } catch (error) {
+            this.reportFailure(tool, error);
         }
+    }
 
+    private reportFailure(tool: DevTool, error: unknown): void {
+        const message = error instanceof Error ? error.message : String(error);
+        new Notice(t('ui.commandRegistrar.devToolFailed', { tool: this.getItemText(tool), message }));
+    }
+
+    private async copyPerformanceReport(): Promise<void> {
         const rows = summarizePerfMeasurements(this.plugin);
         const view = this.plugin.getTimelineViews()[0];
         const svg = view?.contentEl.querySelector<SVGSVGElement>('.radial-timeline-svg') ?? null;

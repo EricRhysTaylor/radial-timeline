@@ -3566,6 +3566,7 @@ export const en = {
             outlineExportCancelled: 'Outline export cancelled before any existing outputs were overwritten.',
             overwriteOutputPrompt: 'Overwrite existing output "{{path}}"? RT will archive the current contents to a log snapshot first. Manual edits may be replaced.',
             pandocExportUnsupported: 'Pandoc export not supported in this environment.',
+            devToolFailed: 'Could not run “{{tool}}”. {{message}}',
             perfReportCopied: 'Performance report copied. Sample buffer reset for the next window.',
             placeNoteFailed: 'Failed to create place note: {{error}}',
             proofInputUnreadable: 'Proof input could not be read: {{path}}',

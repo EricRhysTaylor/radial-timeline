@@ -17,7 +17,7 @@
 
 import { Setting, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
-import { CommunityShareError, hiddenSceneNote } from '../../communityShare/communityShareClient';
+import { CommunityShareError, fetchSceneReleaseStatus, hiddenSceneNote } from '../../communityShare/communityShareClient';
 import { COMMUNITY_SITE_URL } from '../../communityShare/communityMailbox';
 import { canShareSceneText, normalizeCommunityShareSettings, timelineShareFor } from '../../communityShare/communityShareSettings';
 import { loadSceneTextState, requestedSceneNote, type SceneTextState } from '../../communityShare/sceneReleaseVault';
@@ -55,7 +55,8 @@ let releasedOpen = false;
 const STATE_TTL_MS = 60 * 1000;
 
 function cacheKey(settings: CommunityShareSettings, book: Pick<BookProfile, 'id'>): string {
-    return `${settings.connection.connectionId ?? ''}:${book.id}`; // SAFE: before Community connects there is no connection id, and nothing is fetched
+    const mode = timelineShareFor(settings, book.id)?.enabled ? 'requests' : 'status';
+    return `${settings.connection.connectionId ?? ''}:${book.id}:${mode}`; // SAFE: before Community connects there is no connection id, and nothing is fetched
 }
 
 /** Forget the website's answer, so the next render reads it again (after a Send, a Decline, or a link). */
@@ -72,9 +73,13 @@ export function clearMountedSceneTextBlock(): void {
 
 /** What Vault → Community's badge and summary count for the active book: known only after the website answered. */
 export function knownSceneTextCounts(settings: CommunityShareSettings, book: BookProfile | undefined): { asked?: number; released?: number } {
-    if (!book || !canShareSceneText(settings) || !timelineShareFor(settings, book.id)?.enabled) return {};
+    if (!book || !canShareSceneText(settings)) return {};
     const state = stateCache?.key === cacheKey(settings, book) ? stateCache.state : undefined;
-    return state ? { asked: state.requests.length, released: state.status.releases.length } : {};
+    if (!state) return {};
+    return {
+        ...(timelineShareFor(settings, book.id)?.enabled ? { asked: state.requests.length } : {}),
+        released: state.status.releases.length,
+    };
 }
 
 /** Open the Send dialog for one request. Shared with the obsidian://radial-timeline-release link. */
@@ -89,6 +94,19 @@ export function openSceneTextRequest(plugin: RadialTimelinePlugin, book: BookPro
     }).open();
 }
 
+async function loadReleasedScenes(plugin: RadialTimelinePlugin, book: BookProfile): Promise<SceneTextState> {
+    const status = await fetchSceneReleaseStatus(plugin, book);
+    return {
+        status,
+        requests: [],
+        rows: status.releases.map(release => ({
+            state: release.hidden ? 'hidden' : 'released',
+            title: release.scene_title,
+            release,
+        })),
+    };
+}
+
 export function renderCommunitySceneTextBlock({ plugin, containerEl, book, rerender }: CommunitySceneTextBlockProps): void {
     const settings = normalizeCommunityShareSettings(plugin.settings.communityShare);
     // The section renders this block only at Level 4; while paused nothing is read, and the policy row says so.
@@ -101,13 +119,7 @@ export function renderCommunitySceneTextBlock({ plugin, containerEl, book, reren
         cls: `${ERT_CLASSES.STACK} ert-community-scene-text`,
         attr: { [ERT_DATA.SECTION]: COMMUNITY_PRIVATE_SCENES_SECTION_KEY },
     });
-    if (!timelineShareFor(settings, book.id)?.enabled) {
-        mountedBlock = null;
-        new Setting(block)
-            .setName(t('ui.communityShareSection.requestsName'))
-            .setDesc(t('ui.communityShareSection.sceneTextTimelineFirst'));
-        return;
-    }
+    const updatesEnabled = Boolean(timelineShareFor(settings, book.id)?.enabled);
 
     const key = cacheKey(settings, book);
     mountedBlock = { key, el: block, rerender };
@@ -121,7 +133,10 @@ export function renderCommunitySceneTextBlock({ plugin, containerEl, book, reren
             && request.epoch === stateEpoch
             && mountedBlock?.key === key
             && mountedBlock.el.isConnected !== false;
-        void loadSceneTextState(plugin, book)
+        // A reconnected vault can have releases on Community with no local update switch.
+        // Read only their status until the author enables updates. No vault scan or requests.
+        const read = updatesEnabled ? loadSceneTextState(plugin, book) : loadReleasedScenes(plugin, book);
+        void read
             .then(next => {
                 if (isCurrentMount()) {
                     stateCache = { key, fetchedAt: Date.now(), state: next };
@@ -129,10 +144,15 @@ export function renderCommunitySceneTextBlock({ plugin, containerEl, book, reren
             })
             .catch((error: unknown) => {
                 if (!isCurrentMount()) return;
+                // With updates off, a book with no card on Community has no releases
+                // to show: the advice to turn updates on is the whole answer.
+                const noCard = !updatesEnabled && error instanceof CommunityShareError && error.code === 'project_mapping_required';
                 stateCache = {
                     key,
                     fetchedAt: Date.now(),
-                    error: error instanceof CommunityShareError ? error.message : t('ui.communityShareSection.sceneBodyStatusFailed'),
+                    error: noCard
+                        ? undefined
+                        : error instanceof CommunityShareError ? error.message : t('ui.communityShareSection.sceneBodyStatusFailed'),
                 };
             })
             .finally(() => {
@@ -159,10 +179,16 @@ export function renderCommunitySceneTextBlock({ plugin, containerEl, book, reren
     // Scenes asked for on Community: each opens the Send scene dialog.
     const asked = new Setting(block)
         .setName(t('ui.communityShareSection.requestsName'))
-        .setDesc(state
-            ? requests.length ? tCount('sceneAsked', requests.length) : t('ui.communityShareSection.requestsNone')
-            : cached?.error ?? t('ui.communityShareSection.timelineShareChecking'));
+        .setDesc(!updatesEnabled
+            ? t('ui.communityShareSection.sceneTextTimelineFirst')
+            : state
+                ? requests.length ? tCount('sceneAsked', requests.length) : t('ui.communityShareSection.requestsNone')
+                : cached?.error ?? t('ui.communityShareSection.timelineShareChecking'));
     asked.settingEl.addClass('ert-community-scene-text__summary');
+    // With updates off the advice stays; a failed read of the releases shows under it.
+    if (!updatesEnabled && cached?.error) {
+        asked.descEl.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: cached.error });
+    }
     if (state?.status.standing) {
         asked.descEl.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: t('ui.communityShareSection.sceneBodyStandingNote') });
     }
@@ -184,7 +210,7 @@ export function renderCommunitySceneTextBlock({ plugin, containerEl, book, reren
         requestRow.settingEl.addClass('ert-community-request');
     }
 
-    if (!state) return;
+    if (!state || (!updatesEnabled && !state.status.releases.length)) return;
     // Released scenes: folded disclosure showing count, readers, and whether vault text changed since.
     const released = state.rows.filter(row => row.release);
     const releasedDetails = block.createEl('details', { cls: 'ert-community-released' });
@@ -198,11 +224,21 @@ export function renderCommunitySceneTextBlock({ plugin, containerEl, book, reren
         text: t('ui.communityShareSection.releasedCountShort', { count: state.status.releases.length, limit: state.status.limit }),
     });
 
+    // A reader can be on more than one scene. Only show a book-wide number when it is exact.
+    const withReaders = state.status.releases.filter(release => release.readers > 0);
+    if (withReaders.length === 1) {
+        releasedSummary.createSpan({ cls: ERT_CLASSES.FIELD_NOTE, text: tCount('privateReader', withReaders[0].readers) });
+    }
+
     const releasedBody = releasedDetails.createDiv({ cls: `${ERT_CLASSES.STACK} ert-community-released__body` });
     const releasedRow = new Setting(releasedBody)
         .setName(t('ui.communityShareSection.releasedName'))
         .setDesc(t('ui.communityShareSection.releasedCount', { count: state.status.releases.length, limit: state.status.limit }));
     releasedRow.settingEl.addClass('ert-community-released__header');
+    // Without updates nothing in the vault is read, so no release is marked changed or missing.
+    if (!updatesEnabled) {
+        releasedRow.descEl.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: t('ui.communityShareSection.releasedNotCompared') });
+    }
     const readersLink = releasedRow.controlEl.createEl('a', {
         cls: 'ert-community-released__link',
         href: `${COMMUNITY_SITE_URL}/me/scenes/${encodeURIComponent(state.status.project_id)}`,
@@ -216,10 +252,10 @@ export function renderCommunitySceneTextBlock({ plugin, containerEl, book, reren
         const release = row.release!; // SAFE: filtered to rows with a release above
         const item = new Setting(releasedBody)
             .setName(row.title)
-            .setDesc(t('ui.communityShareSection.releasedRow', {
-                readers: tCount('reader', release.readers),
-                date: formatCommunityDate(release.updated_at),
-            }));
+            .setDesc([
+                ...(release.readers ? [tCount('privateReader', release.readers)] : []),
+                t('ui.communityShareSection.releasedDate', { date: formatCommunityDate(release.updated_at) }),
+            ].join(' · '));
         item.settingEl.addClass('ert-community-released__item');
         const note = row.state === 'changed' ? t('ui.communityShareSection.releasedChanged')
             : row.state === 'hidden' ? hiddenSceneNote(release)

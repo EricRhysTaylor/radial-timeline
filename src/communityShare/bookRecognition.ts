@@ -17,7 +17,7 @@
  * doesn't know matches one it does (community-book-recognize, "match"). The
  * author answers once in Settings → Community:
  *   - Yes, same book: Community joins the new card to the original, which
- *     takes this vault's key ("same_book").
+ *     keeps its key for every computer ("same_book").
  *   - No, a new book: the question is not asked again on this computer.
  *
  * While a question is open, the book's timeline is not sent: a timeline on the
@@ -33,6 +33,9 @@ import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { CommunityShareError, assertStillSendable, postCommunityFunction, requireActiveConnection, syncCommunityProjects, timelineScanHold } from './communityShareClient';
 import { COMMUNITY_UUID_RE } from './communityShareSettings';
+import { communityBookKeys, rememberCommunityBookKey } from './bookKeys';
+import { clearTitleChange, pluginBookTitle, requestTitleChange } from './bookTitle';
+import { bookDisconnectedNote } from './sharingWords';
 import { bestMatchPerCard, bookCheckRequests, vaultBookSceneIds } from './pickVault';
 
 export interface BookMatch {
@@ -68,9 +71,12 @@ function isMatchAnswer(value: unknown): value is { matches: BookMatch[] } {
     return Array.isArray(matches) && matches.every(isBookMatch);
 }
 
-function isSameBookAnswer(value: unknown): value is { ok: true; project: { id: string; title: string } } {
-    const v = value as { ok?: unknown; project?: { id?: unknown; title?: unknown } } | null;
-    return v?.ok === true && typeof v.project?.id === 'string' && typeof v.project?.title === 'string';
+// The key is checked when it is saved (rememberCommunityBookKey), so a key this
+// computer can't use is reported as that, not as a failed join.
+function isSameBookAnswer(value: unknown): value is { ok: true; project: { id: string; title: string; plugin_book_key?: string } } {
+    const v = value as { ok?: unknown; project?: { id?: unknown; title?: unknown; plugin_book_key?: unknown } } | null;
+    return v?.ok === true && typeof v.project?.id === 'string' && typeof v.project?.title === 'string'
+        && (v.project.plugin_book_key === undefined || typeof v.project.plugin_book_key === 'string');
 }
 
 const pairKey = (match: Pick<BookMatch, 'key' | 'project_id'>) => `${match.key}\u0000${match.project_id}`;
@@ -114,6 +120,7 @@ export async function checkBookRecognition(plugin: RadialTimelinePlugin): Promis
     // Every book's scene IDs, in as many requests as Community's limits need: a book past the first 10,000 IDs
     // in the vault is still checked (code fixes 2026-12-02).
     const books = (await vaultBookSceneIds(plugin, Infinity)).filter(book => book.scene_ids.length > 0);
+    const keys = communityBookKeys(plugin);
     const found: BookMatch[] = [];
     for (const batch of bookCheckRequests(books)) {
         // Disconnect can land while the books are read, or between requests.
@@ -121,11 +128,11 @@ export async function checkBookRecognition(plugin: RadialTimelinePlugin): Promis
         found.push(...(await postCommunityFunction(
             plugin,
             'community-book-recognize',
-            { connection_id: connectionId, current_secret: currentSecret, action: 'match', books: batch },
+            { connection_id: connectionId, current_secret: currentSecret, action: 'match', books: batch.map(book => ({ ...book, key: keys.send(book.key) })) },
             isMatchAnswer,
             { code: 'book_recognize_failed', message: t('ui.communityShareSection.bookMatchFailed') },
             t('ui.communityShareSection.bookMatchFailed')
-        )).matches);
+        )).matches.map(match => ({ ...match, key: keys.local(match.key) })));
     }
     const matches = bestMatchPerCard(found);
     const declined = declinedPairs(plugin);
@@ -176,9 +183,26 @@ export async function recognitionHoldFor(
     return settledBooks.get(plugin)?.has(bookKey) ? null : { kind: 'unchecked' };
 }
 
+/**
+ * After "Yes, same book": the title Community kept, and the error that stopped
+ * the closing book-list sync (the book was deleted, Community was
+ * disconnected, or the sync failed). The join itself succeeded.
+ */
+export interface SameBookResult {
+    title: string;
+    syncError?: unknown;
+}
+
 /** "Yes, same book": Community joins this vault's new card to the original. */
-export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMatch): Promise<string> {
+export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMatch): Promise<SameBookResult> {
     const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin, true);
+    const original = plugin.settings.books?.find(book => book.id === match.key);
+    const before = original && pluginBookTitle(original);
+    // A website title can be longer than the 140 characters the plugin sends;
+    // the question still confirms it whole.
+    if (!before || !match.title.trim()) {
+        throw new CommunityShareError('book_not_in_vault', t('ui.communityShareSection.bookMatchGone'));
+    }
     // The request the match came from: the batch holding this book, so a book past the vault's first 10,000
     // scene IDs is sent with its own IDs (code review 2026-12-11).
     const books = bookCheckRequests((await vaultBookSceneIds(plugin, Infinity)).filter(book => book.scene_ids.length > 0))
@@ -186,6 +210,7 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
     if (!books) {
         throw new CommunityShareError('book_not_in_vault', t('ui.communityShareSection.bookMatchGone'));
     }
+    const keys = communityBookKeys(plugin);
     // Disconnect can land while the books are read.
     assertStillSendable(plugin, connection, true, true);
     const answer = await postCommunityFunction(
@@ -193,16 +218,75 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
         'community-book-recognize',
         {
             connection_id: connectionId, current_secret: currentSecret, action: 'same_book',
-            key: match.key, project_id: match.project_id, books
+            key: keys.send(match.key), project_id: match.project_id, expected_title: match.title, retain_book_key: true,
+            books: books.map(book => ({ ...book, key: keys.send(book.key) }))
         },
         isSameBookAnswer,
         { code: 'book_join_failed', message: t('ui.communityShareSection.bookJoinFailed') },
         t('ui.communityShareSection.bookJoinFailed')
     );
+    if (answer.project.id !== match.project_id) {
+        throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
+    }
+    // Community has joined the books and retired this computer's fresh key.
+    // The original key it returned is now this book's only link to the
+    // original card, so save it before any later check can stop here, under
+    // the profile that asked. (Older servers move the fresh key onto the
+    // original instead and return none.)
+    if (answer.project.plugin_book_key !== undefined) {
+        try {
+            rememberCommunityBookKey(plugin, connection.profileId ?? '', match.key, answer.project.plugin_book_key); // SAFE: an active connection always carries its profile; '' is refused inside
+        } catch (error) {
+            // The fresh key is already retired, so answering again can't help:
+            // the pair is recorded like "No, a new book", so the next check
+            // doesn't ask it again, and the notice says the link wasn't made.
+            declineBookMatch(plugin, match);
+            throw error;
+        }
+    }
     saveOpenMatches(plugin, openBookMatches(plugin).filter(open => open.key !== match.key));
-    // The book list again, so this vault's record of its books follows the join.
-    await syncCommunityProjects(plugin);
-    return answer.project.title;
+    const book = plugin.settings.books?.find(candidate => candidate.id === match.key);
+    // The title confirmed in the question belongs to the keeper. Older servers
+    // echo the discarded card's title: never adopt that echo. A title the
+    // author edited while the request was out is newer than both, and stays
+    // with its rename request.
+    if (book && pluginBookTitle(book) === before) {
+        clearTitleChange(plugin, book.id);
+        if (before !== match.title) book.publicLabel = match.title === book.title ? undefined : match.title;
+    }
+    await plugin.saveSettings();
+    // The books are joined from here on: whatever stops the closing sync is
+    // reported after the join, never instead of it.
+    try {
+        if (!book) throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
+        // Disconnect can land while the answer is out: the link is saved, nothing more is sent.
+        assertStillSendable(plugin, connection, true, true);
+        await syncCommunityProjects(plugin);
+        return { title: match.title };
+    } catch (syncError) {
+        return { title: match.title, syncError };
+    }
+}
+
+/** Change the existing plugin title by book key, never by position or the APR binding. */
+export async function editPluginTitle(plugin: RadialTimelinePlugin, key: string, before: string, value: string): Promise<void> {
+    const book = plugin.settings.books?.find(candidate => candidate.id === key);
+    const title = value.trim();
+    if (!book || pluginBookTitle(book) !== before || openBookMatchFor(plugin, key)) {
+        throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
+    }
+    if (!title || title.length > 140) {
+        throw new CommunityShareError('invalid_title', t('ui.communityShareSection.bookTitleLength'));
+    }
+    book.publicLabel = title === book.title ? undefined : title;
+    await plugin.saveSettings();
+    requestTitleChange(plugin, book);
+    const answer = await syncCommunityProjects(plugin);
+    const disconnected = answer.disconnected?.find(row => row.book_key === key);
+    if (disconnected) throw new CommunityShareError('book_disconnected', bookDisconnectedNote(disconnected.at));
+    if (!answer.projects.some(project => project.book_key === key && project.title === title)) {
+        throw new CommunityShareError('title_not_synced', t('ui.communityShareSection.titleNotSynced'));
+    }
 }
 
 /** "No, a new book": not asked again on this computer. */

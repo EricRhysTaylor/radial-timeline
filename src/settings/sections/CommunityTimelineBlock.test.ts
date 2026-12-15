@@ -146,7 +146,7 @@ describe('timeline privacy details', () => {
         vi.stubGlobal('window', { setTimeout: vi.fn() });
         const root = makeNode('div');
         const container = root as unknown as HTMLElement;
-        const plugin = { settings: { communityShare: { connection: { status: 'connected', connectionId: `privacy-test-${applied}` }, sharingPaused: false } } };
+        const plugin = { app: {}, settings: { communityShare: { connection: { status: 'connected', connectionId: `privacy-test-${applied}` }, sharingPaused: false } } };
         const book = { id: `privacy-test-book-${applied}`, title: 'Book', sourceFolder: 'Book' };
         const render = () => {
             root.empty();
@@ -182,7 +182,7 @@ describe('Keep timeline updated, held in the vault', () => {
         vi.stubGlobal('window', { setTimeout: vi.fn() });
         state.fetch.mockReset().mockResolvedValue({ ok: true, shared: false, project_id: 'project' });
         const root = makeNode('div');
-        const plugin = { settings: { communityShare: { connection: { status: 'connected', connectionId: 'held-note' }, sharingPaused: false } } };
+        const plugin = { app: {}, settings: { communityShare: { connection: { status: 'connected', connectionId: 'held-note' }, sharingPaused: false } } };
         const book = { id: 'held-note-book', title: 'Book', sourceFolder: 'Book' };
         const render = () => {
             state.notes = [];
@@ -210,7 +210,7 @@ describe('the minute refresh', () => {
             .mockResolvedValueOnce(answer)
             .mockImplementationOnce(() => new Promise(resolve => { resolveSecond = resolve; }));
         const root = makeNode('div');
-        const plugin = { settings: { communityShare: { connection: { status: 'connected', connectionId: 'minute-refresh' }, sharingPaused: false } } };
+        const plugin = { app: {}, settings: { communityShare: { connection: { status: 'connected', connectionId: 'minute-refresh' }, sharingPaused: false } } };
         const book = { id: 'minute-refresh-book', title: 'Book', sourceFolder: 'Book' };
         const rerender = vi.fn();
         const hasCast = () => checkboxByLabel(root, t('ui.communityShareSection.timelineDetailCast')) !== undefined;
@@ -273,7 +273,7 @@ describe('who paused this book, and when', () => {
         const { formatCommunityDate } = await import('../../communityShare/sharingWords');
         const paused = t('ui.communitySharing.vaultUpdatesPaused', { date: formatCommunityDate(AT) });
         const root = makeNode('div');
-        const plugin = { settings: { communityShare: { connection: { status: 'connected', connectionId: 'standing-notes' }, sharingPaused: false } } };
+        const plugin = { app: {}, settings: { communityShare: { connection: { status: 'connected', connectionId: 'standing-notes' }, sharingPaused: false } } };
         const book = { id: 'standing-notes-book', title: 'Book', sourceFolder: 'Book' };
         state.record.lastError = paused;
         state.fetch.mockReset().mockResolvedValue({ ok: true, shared: false, project_id: 'project', sharing: { ...base, vaultUpdatesPaused: { at: AT, side: 'community', cause: 'author' } } });
@@ -291,7 +291,7 @@ describe('who paused this book, and when', () => {
         vi.stubGlobal('window', { setTimeout: vi.fn() });
         const { formatCommunityDate } = await import('../../communityShare/sharingWords');
         const root = makeNode('div');
-        const plugin = { settings: { communityShare: { connection: { status: 'connected', connectionId: 'history-list' }, sharingPaused: false } } };
+        const plugin = { app: {}, settings: { communityShare: { connection: { status: 'connected', connectionId: 'history-list' }, sharingPaused: false } } };
         const book = { id: 'history-list-book', title: 'Book', sourceFolder: 'Book' };
         state.fetch.mockReset().mockResolvedValue({
             ok: true, shared: false, project_id: 'project',
@@ -331,7 +331,7 @@ describe('timeline status wording', () => {
         const { CommunityShareError } = await import('../../communityShare/communityShareClient');
         vi.stubGlobal('window', { setTimeout: vi.fn() });
         const root = makeNode('div');
-        const plugin = { settings: { communityShare: { connection: { status: 'connected', connectionId: 'duplicate-errors' }, sharingPaused: false } } };
+        const plugin = { app: {}, settings: { communityShare: { connection: { status: 'connected', connectionId: 'duplicate-errors' }, sharingPaused: false } } };
         const book = { id: 'duplicate-errors-book', title: 'Book', sourceFolder: 'Book' };
         state.record.lastError = 'Connection key missing';
         state.fetch.mockReset().mockRejectedValue(new CommunityShareError('connection_secret_missing', 'Connection key missing'));

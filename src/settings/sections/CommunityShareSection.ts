@@ -38,10 +38,10 @@ import { ERT_CLASSES } from '../../ui/classes';
 import { renderInstrumentHeader, type ErtModalHeaderOptions } from '../../ui/ErtModal';
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
 import { addVideoLinkToElement } from '../wikiLink';
-import { renderCommunityTimelineBlock } from './CommunityTimelineBlock';
+import { forgetTimelineStatus, renderCommunityTimelineBlock } from './CommunityTimelineBlock';
 import { accountPausedNote, formatCommunityDate, serverDisconnectNote } from '../../communityShare/sharingWords';
 import type { VaultSharingState } from '../../communityShare/sharingState';
-import { clearMountedSceneTextBlock, knownSceneTextCounts, renderCommunitySceneTextBlock } from './CommunitySceneTextBlock';
+import { clearMountedSceneTextBlock, forgetSceneTextState, knownSceneTextCounts, renderCommunitySceneTextBlock } from './CommunitySceneTextBlock';
 import { agreeToSceneTextTerms } from '../../modals/SceneReleaseConsentModal';
 import {
     refreshAndCountBookTransfers,
@@ -1227,6 +1227,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
             containerEl: workspaceBody,
             book: activeBook,
             rerender: redraw,
+            releasedScenes: sceneTextCounts.released,
             openCoreBooks,
         });
         // A scene is released onto the book's shared timeline; without a source folder the Timeline block says what to do.
@@ -1261,7 +1262,7 @@ function renderBookMatchQuestions(targetEl: HTMLElement, plugin: RadialTimelineP
                 total: String(match.total),
                 book: local?.title || match.title
             }));
-        row.settingEl.addClass('ert-book-match');
+        row.settingEl.addClass('ert-book-match', 'ert-setting-two-row');
         row.addButton(button => button
             .setButtonText(t('ui.communityShareSection.bookMatchNo'))
             .onClick(() => {
@@ -1274,10 +1275,20 @@ function renderBookMatchQuestions(targetEl: HTMLElement, plugin: RadialTimelineP
             .onClick(async () => {
                 button.setDisabled(true);
                 try {
-                    const title = await answerSameBook(plugin, match);
+                    const { title, syncError } = await answerSameBook(plugin, match);
                     new Notice(t('ui.communityShareSection.bookMatchJoined', { title }));
+                    // The books are joined. What stopped the closing book-list sync (the book was
+                    // deleted, Community was disconnected, or the sync failed) is said after it.
+                    if (syncError) {
+                        new Notice(syncError instanceof CommunityShareError ? syncError.message : t('ui.communityShareClient.projectSyncFailed'));
+                    }
                 } catch (error) {
                     new Notice(error instanceof CommunityShareError ? error.message : t('ui.communityShareSection.bookJoinFailed'));
+                } finally {
+                    // A join can land even when a later step fails: the discarded card's website answers go either way.
+                    websiteContextCache = null;
+                    forgetTimelineStatus();
+                    forgetSceneTextState();
                 }
                 redraw();
             }));

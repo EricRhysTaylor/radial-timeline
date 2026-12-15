@@ -9834,11 +9834,23 @@
   color: var(--text-normal);
 }
 
-.ert-ui.ert-scope--settings .ert-community-connection .ert-book-match {
-  padding: var(--ert-pad-sm) var(--ert-pad-sm) var(--ert-pad-sm) var(--ert-pad-md);
-  border-inline-start: 3px solid var(--text-warning);
-  border-radius: var(--radius-s);
-  background: color-mix(in srgb, var(--text-warning) 8%, var(--background-primary));
+.ert-ui.ert-scope--settings .ert-community-connection .setting-item.ert-book-match.ert-setting-two-row {
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: var(--ert-pad-sm);
+}
+
+.ert-ui.ert-scope--settings .ert-community-connection .ert-book-match .setting-item-info {
+  margin-inline-end: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-community-connection .ert-book-match .setting-item-name {
+  font-weight: 600;
+}
+
+.ert-ui.ert-scope--settings .ert-community-connection .ert-book-match .setting-item-control {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm);
 }
 
 .ert-ui.ert-scope--settings .ert-community-pricing-anchor {
@@ -9930,6 +9942,24 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-faint);
+}
+
+.ert-ui.ert-scope--settings button.ert-community-book-header__edit {
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+
+.ert-ui.ert-scope--settings button.ert-community-book-header__edit:hover {
+  text-decoration: underline;
 }
 
 .ert-ui.ert-scope--settings button.ert-community-book-header__shortcut {

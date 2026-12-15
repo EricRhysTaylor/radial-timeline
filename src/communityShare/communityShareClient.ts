@@ -1,6 +1,8 @@
 import { isTimelinePreviewDocument, type TimelinePreviewDocument } from './timelinePreview';
 import { SCENE_AUTHOR_AGREEMENT_VERSION } from './sceneAgreement';
 import { apiVersion, normalizePath, Notice, Platform, requestUrl } from 'obsidian';
+import { communityBookKeys } from './bookKeys';
+import { clearTitleChange, hasTitleChange, pluginBookTitle } from './bookTitle';
 import { checkBookRecognitionQuietly, recognitionHoldFor } from './bookRecognition';
 import { clearKeyRefusedHere, recordKeyRefusedHere, warnIfCommunityNotConnectedHere } from './connectionHere';
 import type RadialTimelinePlugin from '../main';
@@ -867,7 +869,7 @@ export async function uploadAprToCommunity(
         {
             connection_id: connectionId,
             current_secret: currentSecret,
-            plugin_book_key: bookKey,
+            plugin_book_key: communityBookKeys(plugin).send(bookKey),
             teaser_level: args.teaserLevel,
             update_frequency: args.updateFrequency,
             svg: args.svg,
@@ -893,6 +895,7 @@ export async function fetchCommunityShareContext(plugin: RadialTimelinePlugin): 
     const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin);
     assertStillSendable(plugin, connection, true);
 
+    const keys = communityBookKeys(plugin);
     const parsed = await postCommunityFunction(
         plugin,
         'community-share-context',
@@ -904,6 +907,9 @@ export async function fetchCommunityShareContext(plugin: RadialTimelinePlugin): 
         { code: 'share_context_failed', message: t('ui.communityShareClient.shareContextFailed') },
         t('ui.communityShareClient.shareContextUnexpected')
     );
+    for (const project of parsed.projects) {
+        if (project.plugin_book_key) project.plugin_book_key = keys.local(project.plugin_book_key);
+    }
     return parsed;
 }
 
@@ -1158,6 +1164,19 @@ export async function syncCommunityProjects(
         throw error;
     }
     if (!parsed) return { ok: true, created: 0, updated: 0, projects: [] };
+    if (plugin.settings.communityShare?.connection.connectionId === attemptConnectionId) {
+        for (const project of parsed.projects) {
+            const book = plugin.settings.books?.find(candidate => candidate.id === project.book_key);
+            if (book && hasTitleChange(plugin, book) && pluginBookTitle(book) === project.title) {
+                clearTitleChange(plugin, book.id);
+            }
+        }
+        // A book disconnected from this vault on Community takes no rename:
+        // drop its request rather than send it on every later sync.
+        for (const disconnected of parsed.disconnected ?? []) { // SAFE: absent on servers before 2026-11-22, which list no disconnected books
+            clearTitleChange(plugin, disconnected.book_key);
+        }
+    }
     await recordBookListSync(plugin, attemptConnectionId, { synced: parsed, requestedAt });
     // A refused Description is the author's to edit: say so, naming the book,
     // once per book while Obsidian stays open (the list syncs many times a day).
@@ -1257,15 +1276,17 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, shareAsNewBoo
     const activeBookId = plugin.settings.activeBookId;
     assertStillSendable(plugin, connection);
 
-    return postCommunityFunction(
+    const keys = communityBookKeys(plugin);
+    const answer = await postCommunityFunction(
         plugin,
         'community-project-sync',
         {
             connection_id: connectionId,
             current_secret: currentSecret,
             projects: books.map((book, index) => ({
-                book_key: book.id,
-                title: (book.publicLabel || book.title || 'Untitled book').slice(0, 140), // SAFE: the author's public label wins over the private title; the literal is the last-resort label for an unnamed book
+                book_key: keys.send(book.id),
+                title: pluginBookTitle(book),
+                rename_title: hasTitleChange(plugin, book),
                 // The Description from Book details shows with the book on
                 // Community (Eric, 2026-12-11). null clears the server copy.
                 description: cleanPublicString(book.publicDescription, 500) ?? null, // SAFE: an unset or blank Description is sent as null, which clears it on Community
@@ -1285,6 +1306,10 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, shareAsNewBoo
         { code: 'project_sync_failed', message: t('ui.communityShareClient.projectSyncFailed') },
         t('ui.communityShareClient.projectSyncUnexpected')
     );
+    for (const rows of [answer.projects, answer.disconnected, answer.descriptions_refused]) {
+        if (rows) for (const row of rows) row.book_key = keys.local(row.book_key);
+    }
+    return answer;
 }
 
 /**
@@ -1842,7 +1867,7 @@ async function tellOwedUpdatesNotice(plugin: RadialTimelinePlugin, bookId: strin
                 action: owed.action === 'stop' ? 'stop_updates' : 'resume_updates',
                 connection_id: connectionId,
                 current_secret: currentSecret,
-                plugin_book_key: bookId,
+                plugin_book_key: communityBookKeys(plugin).send(bookId),
                 ...(owed.action === 'resume' && owed.stoppedAt ? { stopped_at: owed.stoppedAt } : {}),
             },
             isUpdatesNoticeAnswer,
@@ -2119,7 +2144,7 @@ async function pushTimeline(plugin: RadialTimelinePlugin, book: BookProfile, cre
             connection_id: connectionId,
             current_secret: currentSecret,
             action: 'push',
-            plugin_book_key: book.id,
+            plugin_book_key: communityBookKeys(plugin).send(book.id),
             export: payload,
             ...(create ? { create: true } : {}),
             ...(checkIn ? { check_in: true } : {}),
@@ -2218,7 +2243,7 @@ export async function fetchTimelineShareStatus(plugin: RadialTimelinePlugin, boo
             current_secret: currentSecret,
             action: 'status',
             include_preview: true,
-            plugin_book_key: bookId,
+            plugin_book_key: communityBookKeys(plugin).send(bookId),
         });
     } catch (error) {
         // Disconnected from this vault on Community: Keep timeline updated turns off here, with when.
@@ -2259,7 +2284,7 @@ export async function setTimelineShareDetails(
         connection_id: connectionId,
         current_secret: currentSecret,
         action: 'set_details',
-        plugin_book_key: bookId,
+        plugin_book_key: communityBookKeys(plugin).send(bookId),
         ...(details.hiddenSceneFields ? { hidden_scene_fields: details.hiddenSceneFields } : {}),
         ...(details.genericSubplotNames !== undefined ? { generic_subplot_names: details.genericSubplotNames } : {}),
     });
@@ -2646,7 +2671,7 @@ export async function postSceneRelease<T>(
     const body = {
         connection_id: connectionId,
         current_secret: currentSecret,
-        plugin_book_key: book.id,
+        plugin_book_key: communityBookKeys(plugin).send(book.id),
         ...action,
     };
     assertSceneReleaseAllowed(assertStillSendable(plugin, connection));
@@ -2846,7 +2871,7 @@ export async function postSessionToCommunityFeed(
             body: post.body,
             session: post.stats,
             // The book the session was written in; the server matches it only inside this author's books.
-            ...(post.bookKey ? { plugin_book_key: post.bookKey } : {})
+            ...(post.bookKey ? { plugin_book_key: communityBookKeys(plugin).send(post.bookKey) } : {})
         },
         isOkResponse,
         { code: 'post_failed', message: t('ui.communityShareClient.postFailed') },

@@ -24,6 +24,9 @@ import {
     type TimelineSceneDetail,
     type TimelineShareAnswer,
 } from '../../communityShare/communityShareClient';
+import { editPluginTitle, openBookMatchFor } from '../../communityShare/bookRecognition';
+import { pluginBookTitle } from '../../communityShare/bookTitle';
+import { NamePromptModal } from '../../ui/NamePromptModal';
 import { COMMUNITY_SITE_URL } from '../../communityShare/communityMailbox';
 import {
     canShareTimelineToCommunity,
@@ -33,7 +36,7 @@ import {
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
 import { ERT_CLASSES } from '../../ui/classes';
 import type { BookProfile, CommunityTimelineShareRecord } from '../../types/settings';
-import { t } from '../../i18n';
+import { t, tCount } from '../../i18n';
 import { renderTimelinePreview } from '../../communityShare/timelinePreview';
 import type { BookSharingState } from '../../communityShare/sharingState';
 import { formatCommunityDate, sharingHistoryRows, updateHeldNote, vaultUpdatesPausedNote } from '../../communityShare/sharingWords';
@@ -45,6 +48,7 @@ export interface CommunityTimelineBlockProps {
     book: BookProfile | undefined;
     rerender: () => void;
     openCoreBooks?: () => void;
+    releasedScenes?: number;
 }
 
 // The section rerenders on every save, so the website's answer lives here and
@@ -116,7 +120,7 @@ export function shareDescription(
     if (!record?.enabled) {
         return answer.shared
             ? t('ui.communityShareSection.timelineShareOffExisting')
-            : t('ui.communityShareSection.timelineShareOff', { book: book.publicLabel || book.title }); // SAFE: the public label is optional; the book's own title is always set
+            : t('ui.communityShareSection.timelineShareOff', { book: book.title });
     }
     return answer.share?.status === 'active'
         ? t('ui.communityShareSection.timelineShareLive')
@@ -173,6 +177,14 @@ function refreshTimelineStatus(plugin: RadialTimelinePlugin, bookId: string, key
         });
 }
 
+// A confirmed match can change the Community project behind the same local book key.
+export function forgetTimelineStatus(): void {
+    clearRefreshTimer();
+    statusCache = null;
+    activeStatusRequest = null;
+    statusEpoch++;
+}
+
 export function renderCommunityTimelineBlock(props: CommunityTimelineBlockProps): void {
     const settings = normalizeCommunityShareSettings(props.plugin.settings.communityShare);
     const mountedKey = props.book ? `${settings.connection.connectionId ?? ''}:${props.book.id}` : ''; // SAFE: before Community connects there is no connection id to key on
@@ -193,7 +205,7 @@ export function renderCommunityTimelineBlock(props: CommunityTimelineBlockProps)
     draw();
 }
 
-function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks }: CommunityTimelineBlockProps, block: HTMLElement): void {
+function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks, releasedScenes }: CommunityTimelineBlockProps, block: HTMLElement): void {
     const settings = normalizeCommunityShareSettings(plugin.settings.communityShare);
     // No book yet: the next step, with no heading over it.
     if (!book) {
@@ -204,7 +216,7 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks }: C
     // Active book heading acts as a shortcut to Core → Books (the sole book picker).
     const bookHeader = block.createDiv({ cls: 'ert-community-book-header' });
     bookHeader.createSpan({ cls: 'ert-community-book-header__kicker', text: t('ui.communityShareSection.activeBookKicker') });
-    const bookTitle = book.publicLabel || book.title; // SAFE: the public label is optional; the book's own title is always set
+    const bookTitle = book.title;
     const bookShortcut = bookHeader.createEl('button', {
         cls: 'ert-community-book-header__shortcut',
         attr: { type: 'button' },
@@ -218,6 +230,35 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks }: C
     setTooltip(bookShortcut, switchTip);
     setAccessibleLabel(bookShortcut, `${bookTitle} — ${switchTip}`);
     bookShortcut.addEventListener('click', () => { openCoreBooks?.(); });
+
+    if (!settings.sharingPaused && !openBookMatchFor(plugin, book.id)) {
+        const title = pluginBookTitle(book);
+        const edit = bookHeader.createEl('button', {
+            cls: 'ert-community-book-header__edit',
+            attr: { type: 'button' },
+            text: t('ui.communityShareSection.editPluginTitle', { title }),
+        });
+        edit.onclick = () => {
+            new NamePromptModal(plugin.app, {
+                title: t('ui.communityShareSection.pluginTitle'),
+                subtitle: t('ui.communityShareSection.pluginTitleHelp', { book: bookTitle }),
+                initialValue: title,
+                actionLabel: t('ui.communityShareSection.savePluginTitle'),
+                emptyNotice: t('ui.communityShareSection.bookTitleLength'),
+                onSubmit: async value => {
+                    try {
+                        await editPluginTitle(plugin, book.id, title, value);
+                        new Notice(t('ui.communityShareSection.pluginTitleSaved'));
+                    } catch (error) {
+                        new Notice(communityShareErrorText(error, t('ui.communityShareSection.titleNotSynced')));
+                        if (value.length > 140) return false;
+                    }
+                    rerender();
+                    return true;
+                },
+            }).open();
+        };
+    }
 
     // The section renders this block only while connected at a level that
     // shares timelines, or paused; the policy row says which.
@@ -274,6 +315,10 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks }: C
             cls: 'ert-community-wheel-card__count',
             text: t('ui.communityShareSection.timelineRevealCount', { revealed: share.revealed_count, total: share.scene_count }),
         });
+
+        if (releasedScenes) {
+            info.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: tCount('releasedScene', releasedScenes) });
+        }
 
         const pubText = share.status === 'active'
             ? t('ui.communityShareSection.timelinePublished')

@@ -20,7 +20,7 @@ import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { homeZoneOf } from '../utils/sceneClock';
 import { FLOATING_ZONE, sameZone, zoneOffsetMs, type StoryZone } from '../utils/timeZones';
 import {
-    bookSpan, dayAt, dayLengthDifferenceMinutes, earthDateText, earthMarks, laneMarks, laneReading, nightSpans, nowOn, spanFraction,
+    bookSpan, dayAt, dayLengthDifferenceMinutes, earthDateText, earthMarks, laneClock, laneMarks, laneReading, nightSpans, nowOn, spanFraction,
     worldMarks, type Mark, type PlanetLane, type Span,
 } from '../utils/planetTime';
 import { bookPlaces } from '../sceneTime/SceneWhenModal';
@@ -99,14 +99,26 @@ function placeLabel(el: HTMLElement, fraction: number): void {
     el.toggleClass('is-end', fraction > 0.88);
 }
 
-/** Hide each date mark that overlaps the last one shown, or runs past its row's edges. */
+/**
+ * Hide each date mark that overlaps the last one shown, a lane's time tag, or
+ * its row's edges. A time tag that would run past its lane's right edge sits on
+ * the time bar's left side instead.
+ */
 function hideCrowded(row: HTMLElement): void {
     const edge = row.getBoundingClientRect();
+    const tag = row.querySelector<HTMLElement>(':scope > .ert-planet-time__tag');
+    let tagBox: DOMRect | null = null;
+    if (tag && tag.isShown()) {
+        tag.removeClass('is-left');
+        if (tag.getBoundingClientRect().right > edge.right) tag.addClass('is-left');
+        tagBox = tag.getBoundingClientRect();
+    }
     let lastRight = -Infinity;
     row.querySelectorAll<HTMLElement>(':scope > .ert-planet-time__mark').forEach(label => {
         label.removeClass('is-crowded');
         const box = label.getBoundingClientRect();
-        const crowded = box.left < lastRight + 6 || box.left < edge.left - 1 || box.right > edge.right + 1;
+        const underTag = tagBox !== null && box.right > tagBox.left - 8 && box.left < tagBox.right + 8;
+        const crowded = underTag || box.left < lastRight + 6 || box.left < edge.left - 1 || box.right > edge.right + 1;
         label.toggleClass('is-crowded', crowded);
         if (!crowded) lastRight = box.right;
     });
@@ -177,16 +189,33 @@ function laneOf(scene: TimelineItem, lanes: readonly PlanetLane[], profile: Plan
 }
 
 /**
- * The clocks at the cursor, one row per lane: which world it is on and how
- * that world looks (Earth is always Earth-like), the place, then its time.
+ * The clocks at the time bar. Each lane's tag gives its time, and its day only
+ * when that differs from the date line. The date line gives one full date for
+ * Earth and one for the world, read on each one's first lane.
  */
-export function clockRows(lanes: readonly PlanetLane[], moment: number): Array<{ kind: PlanetLane['kind']; look: PlanetLook | null; place: string; time: string }> {
-    return lanes.map(lane => ({
-        kind: lane.kind,
-        look: lane.kind === 'earth' ? 'earth-like' : planetLookOf(lane.profile),
-        place: lane.name,
-        time: laneReading(lane, moment) ?? '', // SAFE: a calendar that can't read the moment shows the place alone
-    }));
+export function timeBarClocks(lanes: readonly PlanetLane[], moment: number): {
+    tags: Array<{ time: string; day: string | null } | null>;
+    dates: Array<{ look: PlanetLook | null; date: string; world: string }>;
+} {
+    const clocks = lanes.map(lane => laneClock(lane, moment));
+    const shown = new Map<string, string>();
+    const dates: Array<{ look: PlanetLook | null; date: string; world: string }> = [];
+    lanes.forEach((lane, index) => {
+        const clock = clocks[index];
+        const key = lane.kind === 'earth' ? 'earth' : `world:${lane.profile.id}`;
+        if (!clock || shown.has(key)) return;
+        shown.set(key, clock.date);
+        dates.push(lane.kind === 'earth'
+            ? { look: 'earth-like', date: clock.date, world: t('ui.planetTime.earth') }
+            : { look: planetLookOf(lane.profile), date: clock.date, world: worldName(lane.profile) });
+    });
+    const tags = lanes.map((lane, index) => {
+        const clock = clocks[index];
+        if (!clock) return null;
+        const key = lane.kind === 'earth' ? 'earth' : `world:${lane.profile.id}`;
+        return { time: clock.time, day: shown.get(key) === clock.date ? null : clock.day };
+    });
+    return { tags, dates };
 }
 
 export class PlanetTimeView {
@@ -201,7 +230,11 @@ export class PlanetTimeView {
     private held: number | null = null;
     private spanCursorEl: HTMLElement | null = null;
     private dayEl: HTMLElement | null = null;
-    private readoutEl: HTMLElement | null = null;
+    private datesEl: HTMLElement | null = null;
+    /** The dates the date line shows now: it is redrawn only when they change. */
+    private datesShown = '';
+    /** Each lane's time tag, in lane order. */
+    private tagEls: HTMLElement[] = [];
     private dayCursorEl: HTMLElement | null = null;
     private frame: number | null = null;
     private recenter = false;
@@ -310,7 +343,7 @@ export class PlanetTimeView {
                 this.drawDay();
             } else {
                 this.dayCursorEl?.style.setProperty('left', percent(spanFraction(this.day, this.cursor)));
-                this.drawReadout();
+                this.drawClocks();
             }
         });
     }
@@ -443,6 +476,7 @@ export class PlanetTimeView {
         const labels = grid.createDiv({ cls: 'ert-planet-time__lane-labels' });
         const stage = grid.createDiv({ cls: 'ert-planet-time__lane-stage' });
         const home = this.homeLane();
+        this.tagEls = [];
         for (const lane of this.lanes) {
             this.label(labels, lane.name, this.laneNote(lane, home), lane.kind === 'earth' ? 'is-earth' : 'is-world');
             const track = stage.createDiv({ cls: `ert-planet-time__lane ${lane.kind === 'earth' ? 'is-earth' : 'is-world'}` });
@@ -452,6 +486,7 @@ export class PlanetTimeView {
                 el.style.setProperty('width', percent(spanFraction(this.day, night.end) - spanFraction(this.day, night.start)));
             }
             this.marks(track, laneMarks(lane, this.day), this.day);
+            this.tagEls.push(track.createDiv({ cls: 'ert-planet-time__tag', attr: { 'aria-hidden': 'true' } }));
             for (const scene of this.scenes) {
                 const moment = scene.moment as number;
                 if (moment < this.day.start || moment >= this.day.end || laneOf(scene, this.lanes, profile) !== lane) continue;
@@ -468,6 +503,10 @@ export class PlanetTimeView {
         cursor.style.setProperty('left', percent(spanFraction(this.day, this.cursor)));
         dragAcross(stage, fraction => this.moveCursor(this.day.start + fraction * (this.day.end - this.day.start), false));
 
+        // Not a live region: the time bar's slider value reads the same clocks as it moves.
+        this.datesEl = panel.createDiv({ cls: 'ert-planet-time__dates', attr: { role: 'group' } });
+        this.datesShown = '';
+        setAccessibleLabel(this.datesEl, t('ui.planetTime.datesLabel'));
         const difference = dayLengthDifferenceMinutes(profile);
         panel.createDiv({
             cls: 'ert-planet-time__note',
@@ -476,9 +515,7 @@ export class PlanetTimeView {
                 t('ui.planetTime.worldNight', { world: worldName(profile) }),
             ].filter(Boolean).join(' '),
         });
-        // Not a live region: the cursor's slider value reads the same clocks as it moves.
-        this.readoutEl = panel.createDiv({ cls: 'ert-planet-time__readout' });
-        this.drawReadout();
+        this.drawClocks();
         fitRows(this.containerEl);
     }
 
@@ -494,22 +531,38 @@ export class PlanetTimeView {
     }
 
     private readoutText(): string {
-        return clockRows(this.lanes, this.cursor).map(row => `${row.place} ${row.time}`).join(' · ');
+        return this.lanes.map(lane => `${lane.name} ${laneReading(lane, this.cursor) ?? ''}`).join(' · '); // SAFE: a calendar that can't read the moment gives the place alone
     }
 
-    private drawReadout(): void {
-        const el = this.readoutEl;
-        if (!el) return;
+    /** Each lane's time on its tag at the time bar, and the date line under the lanes. */
+    private drawClocks(): void {
+        const clocks = timeBarClocks(this.lanes, this.cursor);
+        const left = percent(spanFraction(this.day, this.cursor));
+        this.tagEls.forEach((tag, index) => {
+            const reading = clocks.tags[index];
+            tag.empty();
+            tag.toggle(reading !== null);
+            if (reading) {
+                tag.style.setProperty('left', left);
+                tag.createSpan({ cls: 'ert-planet-time__tag-time', text: reading.time });
+                if (reading.day) tag.createSpan({ cls: 'ert-planet-time__tag-day', text: reading.day });
+            }
+        });
+        // Measured after every tag is written, so no lane is measured before the next tag moves.
+        for (const tag of this.tagEls) if (tag.parentElement) hideCrowded(tag.parentElement);
+        const el = this.datesEl;
+        const shown = clocks.dates.map(entry => `${entry.world} ${entry.date}`).join(' | ');
+        if (!el || shown === this.datesShown) return;
+        this.datesShown = shown;
         el.empty();
-        const head = el.createDiv({ cls: 'ert-planet-time__readout-head' });
-        head.createSpan({ cls: 'ert-planet-time__cursor-mark', attr: { 'aria-hidden': 'true' } });
-        head.createSpan({ text: t('ui.planetTime.readoutTitle') });
-        for (const row of clockRows(this.lanes, this.cursor)) {
-            const item = el.createDiv({ cls: `ert-planet-time__reading ${row.kind === 'earth' ? 'is-earth' : 'is-world'}` });
-            drawPlanetIcon(item, row.look);
-            item.createSpan({ cls: 'ert-planet-time__reading-place', text: row.place });
-            item.createSpan({ cls: 'ert-planet-time__reading-time', text: row.time });
-        }
+        el.createSpan({ cls: 'ert-planet-time__cursor-mark', attr: { 'aria-hidden': 'true' } });
+        clocks.dates.forEach((entry, index) => {
+            if (index > 0) el.createSpan({ cls: 'ert-planet-time__dates-gap', text: '·', attr: { 'aria-hidden': 'true' } });
+            const item = el.createSpan({ cls: 'ert-planet-time__dates-entry' });
+            drawPlanetIcon(item, entry.look);
+            item.createSpan({ cls: 'ert-planet-time__dates-date', text: entry.date });
+            item.createSpan({ cls: 'ert-planet-time__dates-world', text: t('ui.planetTime.onWorld', { world: entry.world }) });
+        });
     }
 
 }

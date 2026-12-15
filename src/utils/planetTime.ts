@@ -302,6 +302,27 @@ export function laneReading(lane: PlanetLane, moment: number): string | null {
 }
 
 /**
+ * A lane's clock at a moment, in parts: its time (`1:00 PM`, `16:00`), its day
+ * (`Tue`, `Aries 27`) and its full date (`Mon, Dec 8, 2025`, `Aries 26, Sol Year 30`).
+ * Null when a world's calendar can't read the moment.
+ */
+export function laneClock(lane: PlanetLane, moment: number): { time: string; day: string; date: string } | null {
+    if (lane.kind === 'earth') {
+        const wall = momentToWallClock(moment, lane.zone);
+        return {
+            time: clockText(wall),
+            day: wallText(wall, { weekday: 'short' }),
+            date: wallText(wall, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
+        };
+    }
+    const reading = worldClockAt(moment, lane.clock, lane.profile);
+    const day = worldDayLabel(moment, lane.profile, lane.clock, false);
+    const date = worldDayLabel(moment, lane.profile, lane.clock, true);
+    if (!reading || !day || !date) return null;
+    return { time: `${String(reading.localHours).padStart(2, '0')}:${String(reading.localMinutes).padStart(2, '0')}`, day, date };
+}
+
+/**
  * How a world's day compares with Earth's, in whole minutes: positive when it is
  * longer. Mars's sol: 40 (24 h 39 min 35 s).
  */

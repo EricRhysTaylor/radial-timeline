@@ -498,6 +498,28 @@ const PREVIEW_DOC_B = {
     })),
 };
 
+/**
+ * Every panel a test mounted. A test can end while its panel still has reads in
+ * flight. If the panel stays connected, those reads redraw it, and the redraw
+ * refetches. The section keeps one cached connection state and one cached book
+ * list, and each harness has its own connection and container. So a leftover
+ * panel and the next test's panel keep replacing each other's cache entry,
+ * refetching and redrawing without end. Under CI load that loop ran a test
+ * worker out of heap, and the Quality Gate died with "Worker exited
+ * unexpectedly" (2026-12-15). Closing Settings detaches the view in Obsidian;
+ * `closeOpenPanels` does the same after each test, so the section's own
+ * `isConnected` checks stop the leftover work.
+ */
+const openPanels: DomElement[] = [];
+
+function closeOpenPanels(): void {
+    for (const container of openPanels.splice(0)) {
+        const elements = [container, ...container.all()];
+        container.empty();
+        for (const el of elements) el.isConnected = false;
+    }
+}
+
 function createWorkbenchHarness(options: {
     connected?: boolean;
     readerAccess?: 'available' | 'unavailable' | 'unknown';
@@ -765,6 +787,7 @@ function createWorkbenchHarness(options: {
 
     const openCoreBooks = vi.fn();
     const container = new DomElement('div');
+    openPanels.push(container);
 
     const mount = () => {
         container.empty();
@@ -796,6 +819,7 @@ describe('Settings → Community Instrument Panel workbench', () => {
     });
 
     afterEach(() => {
+        closeOpenPanels();
         forgetSceneTextState();
         forgetBookTransferList();
         vi.unstubAllGlobals();

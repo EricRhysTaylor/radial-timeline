@@ -4581,10 +4581,10 @@
 }
 
 /* ── Advanced tab on the Instrument Panel ──────────────────────────────
-   Three zones under the title bar: Timeline display, Schema & manuscript,
-   and Files & logs. Each zone opens below a hairline with a plain title and
-   unboxed setting rows; frontmatter remapping expands as a quiet framed
-   sub-panel only when enabled. */
+   Four zones under the title bar: Timeline display, Chapters & scene notes,
+   Schema & manuscript, and Files & logs. Each zone opens below a hairline
+   with a plain title and unboxed setting rows; frontmatter remapping expands
+   as a quiet framed sub-panel only when enabled. */
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-panel {
   gap: 0;
 }
@@ -4779,6 +4779,10 @@
   text-overflow: ellipsis;
 }
 
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-panel .ert-adv-control--muted {
+  opacity: 0.48;
+}
+
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-action-btn__icon {
   display: inline-flex;
   align-items: center;
@@ -4791,13 +4795,15 @@
 
 @container ert-settings (width < 28rem) {
   .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:not(.mod-toggle),
-  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:has(.ert-path-chips) {
+  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:has(.ert-path-chips),
+  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:has(select) {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--ert-gap-sm);
   }
 
   .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:not(.mod-toggle) > .setting-item-control,
-  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:has(.ert-path-chips) > .setting-item-control {
+  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:has(.ert-path-chips) > .setting-item-control,
+  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:has(select) > .setting-item-control {
     justify-self: start;
     justify-content: flex-start;
     width: auto;

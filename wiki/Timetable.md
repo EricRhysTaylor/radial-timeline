@@ -92,7 +92,7 @@ In Narrative, each chapter has a heading above its scenes, with the number of sc
 - A beat sits in the chapter of the scene it follows in the same act. To move a beat, drag it to just after the scene where its moment happens.
 - Headings appear when the table is in manuscript order. Sorting by a column hides them until you choose **Clear sort**.
 
-Chapters come from the **Chapter** property on your scenes, or from folders. Choose in **Settings → Advanced → Chapter source**; see [Settings → Advanced](Settings-Advanced#timeline-display).
+Chapters come from the **Chapter** property on your scenes, or from folders. Choose in **Settings → Advanced → Chapter source**; see [Settings → Advanced](Settings-Advanced#chapters--scene-notes).
 
 ### Move a beat in Narrative
 

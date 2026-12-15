@@ -138,10 +138,9 @@ Radial Timeline leaves comments out of the scene's word count and out of Scene T
 
 ## Time notation bar settings
 
-Go to **Settings → Advanced → Timeline display**.
+Go to **Settings → Advanced → Chapters & scene notes**.
 
-*   **Show time notation bar in scene notes**: turn this off to hide the bar. The title-bar summary stays visible.
-*   **Time notation shows**: choose **Time and clock** for both sides of each mark, **Time only** for the left side, or **Clock only** for the right side.
+*   **Show time margin notation ticks in scene notes**: turn this off to hide the margin ticks, or pick **Time and clock**, **Time only**, or **Clock only** beside the switch. The title-bar summary stays visible.
 
 See [Advanced settings](Settings-Advanced).
 

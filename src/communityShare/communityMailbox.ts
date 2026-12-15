@@ -22,12 +22,11 @@ import { setAccessibleLabel } from '../utils/domTooltip';
  * clears the badge on the next check.
  *
  * Shown on a vault connected to the Community at any sharing level, Private
- * included (it only reads; Eric, 2026-10-03), with the Advanced toggle on
- * (the default). It checks only while a timeline view shows it: when the
- * first view opens, hourly after that, and when a timeline window regains
- * focus (the "I just read it on the website" return). A failed check keeps
- * the pill, drops the badge and says why in the tooltip; it never raises a
- * Notice.
+ * included (it only reads; Eric, 2026-10-03). It checks only while a timeline
+ * view shows it: when the first view opens, hourly after that, and when a
+ * timeline window regains focus (the "I just read it on the website" return).
+ * A failed check keeps the pill, drops the badge and says why in the tooltip;
+ * it never raises a Notice.
  *
  * While the vault keeps a non-empty book list synced (expectsBookListSync), the menu
  * also carries one Community sync row read from the connection's book-list
@@ -491,7 +490,7 @@ export class CommunityMailbox {
         };
     }
 
-    /** Settings were saved (the toggle, or a Community connect / disconnect). Cheap when nothing changed. */
+    /** Settings were saved (e.g. a Community connect / disconnect or sync). Cheap when nothing changed. */
     settingsChanged(): void {
         if (this.destroyed) return;
         const key = this.currentKey();
@@ -528,7 +527,6 @@ export class CommunityMailbox {
     }
 
     private currentKey(): string | null {
-        if (this.plugin.settings.showCommunityMailbox === false) return null;
         const share = normalizeCommunityShareSettings(this.plugin.settings.communityShare);
         if (!hasCommunityConnection(share)) return null;
         return `${share.connection.connectionId}|${share.connection.secretId}`;

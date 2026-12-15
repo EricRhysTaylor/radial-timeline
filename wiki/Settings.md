@@ -12,7 +12,7 @@ Obsidian's settings search finds Radial Timeline settings too. Search for a sect
 *   [Inquiry](Settings-Inquiry) — **Questions** for Setup, Pressure and Payoff, and **Sources & corpus**: the books Inquiry reads, the material preset, class rules, supporting folders and corpus thresholds.
 *   [Publish](Publishing) — The active book's format checks and export buttons, then **PDF styles** (bundled layouts shown as sample spreads, and your own designs), **Book details**, **Book pages** and **Export tools** (Pandoc and LaTeX).
 *   [AI](Settings-AI) — Provider setup, model selection, local/OpenAI-compatible settings, and analysis behavior.
-*   [Advanced](Settings-Advanced) — Timeline display options, remap frontmatter field keys, ripple rename, logs, and export-path readouts.
+*   [Advanced](Settings-Advanced) — Timeline display, chapters and scene notes, frontmatter remapping, ripple rename, logs, and export-path readouts.
 *   [Resources](Resources) — Story Vaults with their editions, then **Learn more**: Getting started, the Radial Timeline Wiki, and YouTube videos.
 
 ## Reference Pages

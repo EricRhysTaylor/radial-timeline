@@ -63,8 +63,6 @@ function makePlugin(overrides: Record<string, unknown> = {}) {
         activeBookId: 'odyssey',
         showSceneTimeCueBar: true,
         sceneTimeShows: 'both',
-        showCommunityMailbox: true,
-        showDeskLamps: true,
         enableSceneTitleAutoExpand: true,
         sceneOpenDestination: 'beside',
         showChapterMarkers: true,
@@ -129,7 +127,7 @@ afterEach(() => {
 });
 
 describe('Settings → Adv Instrument Panel', () => {
-    it('renders the Instrument Panel header and three zones without a legacy hero card or duplicate Configuration heading', async () => {
+    it('renders the Instrument Panel header and four balanced zones without mailbox/desk-lamp toggles or legacy cards', async () => {
         const plugin = makePlugin();
         const root = new FakeElement();
 
@@ -153,18 +151,51 @@ describe('Settings → Adv Instrument Panel', () => {
         expect(root.find('ert-config-group')).toHaveLength(0);
         expect(root.find('ert-frontmatter-remap-panel')).toHaveLength(0);
 
-        // Three Instrument Panel zones
+        // Four balanced Instrument Panel zones
         const zoneTitles = root.find('ert-adv-zone__title').map(el => el.content);
-        expect(zoneTitles).toEqual(['Timeline display', 'Schema & manuscript', 'Files & logs']);
+        expect(zoneTitles).toEqual(['Timeline display', 'Chapters & scene notes', 'Schema & manuscript', 'Files & logs']);
 
         const sections = root.find('ert-adv-zone').map(el => el.getAttribute('data-ert-section'));
-        expect(sections).toEqual(['advanced-display', 'advanced-schema', 'advanced-logs']);
+        expect(sections).toEqual(['advanced-display', 'advanced-chapters-notes', 'advanced-schema', 'advanced-logs']);
+
+        // Mailbox and Desk Lamps turn-off toggles are removed (always on when connected)
+        expect(root.content).not.toContain('Show community mailbox');
+        expect(root.content).not.toContain('Show desk lamps');
+
+        // Combined time margin notation ticks row pairs the dropdown and toggle
+        const timeTicksRow = root.settings.find(s => s.name === 'Show time margin notation ticks in scene notes');
+        expect(timeTicksRow?.dropdown).toBeDefined();
+        expect(timeTicksRow?.toggle).toBeDefined();
+        expect(timeTicksRow!.dropdown!.selectEl.getAttribute('aria-label')).toBe('Time margin notation shows');
+        expect(timeTicksRow!.dropdown!.disabled).toBe(false);
+        expect(timeTicksRow!.dropdown!.selectEl.classList.contains('ert-adv-control--muted')).toBe(false);
+        await timeTicksRow!.dropdown!.choose('clock');
+        expect(plugin.settings.sceneTimeShows).toBe('clock');
+        await timeTicksRow!.toggle!.flip(false);
+        expect(plugin.settings.showSceneTimeCueBar).toBe(false);
+        expect(timeTicksRow!.dropdown!.disabled).toBe(true);
+        expect(timeTicksRow!.dropdown!.selectEl.classList.contains('ert-adv-control--muted')).toBe(true);
+        await timeTicksRow!.toggle!.flip(true);
+        expect(timeTicksRow!.dropdown!.disabled).toBe(false);
+        expect(timeTicksRow!.dropdown!.selectEl.classList.contains('ert-adv-control--muted')).toBe(false);
+
+        // Initial render with showSceneTimeCueBar: false starts disabled and muted
+        const offRoot = new FakeElement();
+        const offLifecycle = renderConfigurationSection({
+            app: {} as App,
+            plugin: makePlugin({ settings: { showSceneTimeCueBar: false } }) as unknown as RadialTimelinePlugin,
+            containerEl: offRoot as unknown as HTMLElement,
+        });
+        const offTimeRow = offRoot.settings.find(s => s.name === 'Show time margin notation ticks in scene notes');
+        expect(offTimeRow!.dropdown!.disabled).toBe(true);
+        expect(offTimeRow!.dropdown!.selectEl.classList.contains('ert-adv-control--muted')).toBe(true);
+        offLifecycle.dispose();
 
         // Content logs chip count populated
         expect(root.find('ert-path-chip__count').some(el => el.content === '4')).toBe(true);
 
-        // All 4 Timeline display dropdowns use fitSelectToSelectedLabel
-        expect(fitSelectMock).toHaveBeenCalledTimes(4);
+        // All 4 dropdowns use fitSelectToSelectedLabel (first render: 4 + 1 on choose; off render: 4)
+        expect(fitSelectMock).toHaveBeenCalledTimes(9);
     });
 
     it('refreshes the title bar context, chapter source, and renumber count on active-book change without cross-cancelling independent tasks', async () => {

@@ -34,7 +34,7 @@ const answer = (patch: Partial<CommunityMailboxAnswer>): CommunityMailboxAnswer 
 
 const fetchMock = vi.mocked(fetchCommunityMailbox);
 
-function connectedPlugin(options: { toggle?: boolean; connected?: boolean; books?: Array<{ id: string }> } = {}) {
+function connectedPlugin(options: { connected?: boolean; books?: Array<{ id: string }> } = {}) {
     const communityShare = buildDefaultCommunityShareSettings();
     if (options.connected !== false) {
         communityShare.enabled = true;
@@ -46,7 +46,7 @@ function connectedPlugin(options: { toggle?: boolean; connected?: boolean; books
             secretId: 'rt.community-share.connection-secret'
         };
     }
-    return { settings: { showCommunityMailbox: options.toggle, communityShare, books: options.books ?? [{ id: 'book-1' }] } };
+    return { settings: { communityShare, books: options.books ?? [{ id: 'book-1' }] } };
 }
 
 function deferred<T>() {
@@ -132,14 +132,22 @@ describe('CommunityMailbox', () => {
         vi.useRealTimers();
     });
 
-    it('is hidden, and never checks, unless the vault is connected and the toggle is on', async () => {
-        for (const plugin of [connectedPlugin({ connected: false }), connectedPlugin({ toggle: false })]) {
-            const mailbox = new CommunityMailbox(plugin as never);
-            mailbox.subscribe(() => {});
-            await vi.runOnlyPendingTimersAsync();
-            expect(mailbox.view().visible).toBe(false);
-        }
+    it('is hidden, and never checks, unless the vault is connected', async () => {
+        const mailbox = new CommunityMailbox(connectedPlugin({ connected: false }) as never);
+        mailbox.subscribe(() => {});
+        await vi.runOnlyPendingTimersAsync();
+        expect(mailbox.view().visible).toBe(false);
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('stays active on a connected vault even if legacy data.json stored showCommunityMailbox: false', async () => {
+        fetchMock.mockResolvedValue(EMPTY);
+        const plugin = connectedPlugin();
+        Object.assign(plugin.settings, { showCommunityMailbox: false });
+        const mailbox = new CommunityMailbox(plugin as never);
+        mailbox.subscribe(() => {});
+        await vi.waitFor(() => expect(mailbox.view().visible).toBe(true));
+        expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it('shows and checks at the Private level too: it only reads', async () => {
@@ -204,7 +212,7 @@ describe('CommunityMailbox', () => {
         expect(mailbox.view()).toMatchObject({ visible: true, answer: null });
     });
 
-    it('hides at once on disconnect or toggle-off, and drops an answer that was still on its way', async () => {
+    it('hides at once on disconnect, and drops an answer that was still on its way', async () => {
         const pending = deferred<CommunityMailboxAnswer>();
         fetchMock.mockReturnValueOnce(pending.promise);
         const plugin = connectedPlugin();
@@ -222,7 +230,6 @@ describe('CommunityMailbox', () => {
         await vi.runOnlyPendingTimersAsync();
         expect(mailbox.view()).toEqual({ visible: false, answer: null, error: null, sync: null, nextAutoSyncAt: null });
 
-        plugin.settings.showCommunityMailbox = false;
         mailbox.settingsChanged(); // nothing changed for the mailbox: still hidden, no repaint
         expect(painted).toHaveBeenCalledTimes(1);
     });

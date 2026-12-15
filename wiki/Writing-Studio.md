@@ -45,4 +45,4 @@ To open a note that stays put, Cmd-click **Open source note** (Ctrl-click on Win
 
 ## Chapters
 
-Writing Studio shows the chapters you set for the book. They come from the **Chapter** property on your scenes, or from folders, as you choose in **Settings → Advanced → Chapter source**. See [Settings → Advanced](Settings-Advanced#timeline-display).
+Writing Studio shows the chapters you set for the book. They come from the **Chapter** property on your scenes, or from folders, as you choose in **Settings → Advanced → Chapter source**. See [Settings → Advanced](Settings-Advanced#chapters--scene-notes).

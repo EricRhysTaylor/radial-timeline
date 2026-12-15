@@ -1,4 +1,5 @@
 import { App, Setting as Settings, setIcon, type ButtonComponent, type DropdownComponent } from 'obsidian';
+import { setAccessibleLabel } from '../../utils/domTooltip';
 import type RadialTimelinePlugin from '../../main';
 import type { ReadabilityScale } from '../../types/settings';
 import { clearFontMetricsCaches } from '../../renderer/utils/FontMetricsCache';
@@ -111,74 +112,6 @@ export function renderConfigurationSection(params: {
     const displayRows = createZone(t('ui.configurationSection.timelineDisplayTitle'), 'advanced-display');
 
     createDenseRow(displayRows, {
-        title: t('ui.configurationSection.sceneTimeCueBarName'),
-        description: t('ui.configurationSection.sceneTimeCueBarDesc'),
-        icon: 'git-commit-vertical',
-        control: (setting) => {
-            setting.addToggle(toggle => toggle
-                .setValue(plugin.settings.showSceneTimeCueBar !== false)
-                .onChange(async (value) => {
-                    plugin.settings.showSceneTimeCueBar = value;
-                    await plugin.saveSettings();
-                }));
-        }
-    });
-
-    createDenseRow(displayRows, {
-        title: t('ui.configurationSection.sceneTimeShowsName'),
-        description: t('ui.configurationSection.sceneTimeShowsDesc'),
-        icon: 'clock',
-        control: (setting) => {
-            setting.addDropdown(dropdown => {
-                dropdown
-                    .addOption('both', t('ui.configurationSection.sceneTimeShowsBoth'))
-                    .addOption('time', t('ui.configurationSection.sceneTimeShowsTime'))
-                    .addOption('clock', t('ui.configurationSection.sceneTimeShowsClock'))
-                    .setValue(plugin.settings.sceneTimeShows ?? 'both')
-                    .onChange(async (value) => {
-                        plugin.settings.sceneTimeShows = value === 'time' || value === 'clock' ? value : 'both';
-                        fitDropdown(dropdown);
-                        await plugin.saveSettings();
-                    });
-                fitDropdown(dropdown);
-            });
-        }
-    });
-
-    createDenseRow(displayRows, {
-        title: t('ui.configurationSection.communityMailboxName'),
-        description: t('ui.configurationSection.communityMailboxDesc'),
-        icon: 'mail',
-        control: (setting) => {
-            setting.addToggle(toggle => toggle
-                .setValue(plugin.settings.showCommunityMailbox !== false)
-                .onChange(async (value) => {
-                    plugin.settings.showCommunityMailbox = value;
-                    await plugin.saveSettings();
-                }));
-        }
-    });
-
-    createDenseRow(displayRows, {
-        title: t('ui.configurationSection.deskLampsName'),
-        description: t('ui.configurationSection.deskLampsDesc'),
-        icon: 'lamp-ceiling',
-        control: (setting) => {
-            setting.addToggle(toggle => toggle
-                .setValue(plugin.settings.showDeskLamps !== false)
-                .onChange(async (value) => {
-                    plugin.settings.showDeskLamps = value;
-                    await plugin.saveSettings();
-                }));
-        }
-    });
-
-    const buildChapterMarkerDescription = (status?: string): string => {
-        const base = t('settings.configuration.chapterMarkers.desc');
-        return status ? t('ui.configurationSection.chapterMarkersDescWithStatus', { desc: base, status }) : base;
-    };
-
-    createDenseRow(displayRows, {
         title: t('settings.configuration.autoExpand.name'),
         description: t('settings.configuration.autoExpand.desc'),
         icon: 'unfold-horizontal',
@@ -212,7 +145,53 @@ export function renderConfigurationSection(params: {
         }
     });
 
-    const chapterMarkerSetting = createDenseRow(displayRows, {
+    createDenseRow(displayRows, {
+        title: t('ui.configurationSection.recentMovesName'),
+        description: t('ui.configurationSection.recentMovesDesc'),
+        icon: 'history',
+        control: (setting) => {
+            setting.addToggle(toggle => toggle
+                .setValue(plugin.settings.showRecentMovesOverlay ?? true)
+                .onChange(async (value) => {
+                    plugin.settings.showRecentMovesOverlay = value;
+                    await plugin.saveSettings();
+                    plugin.onSettingChanged(IMPACT_FULL);
+                }));
+        }
+    });
+
+    createDenseRow(displayRows, {
+        title: t('settings.configuration.readability.name'),
+        description: t('settings.configuration.readability.desc'),
+        icon: 'a-large-small',
+        control: (setting) => {
+            setting.addDropdown(drop => {
+                drop.addOption('normal', t('settings.configuration.readability.normal'));
+                drop.addOption('large', t('settings.configuration.readability.large'));
+                drop.setValue(plugin.settings.readabilityScale ?? 'normal');
+                drop.onChange(async (value) => {
+                    plugin.settings.readabilityScale = value as ReadabilityScale;
+                    fitDropdown(drop, { minPx: 92 });
+                    await plugin.saveSettings();
+                    clearFontMetricsCaches(); // Clear cached measurements for new scale
+                    plugin.onSettingChanged(IMPACT_FULL); // Tier 3: font sizes/spacing change across entire timeline
+                });
+                fitDropdown(drop, { minPx: 92 });
+            });
+        }
+    });
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // ZONE 2: CHAPTERS & SCENE NOTES
+    // ─────────────────────────────────────────────────────────────────────────
+    const chaptersNotesRows = createZone(t('ui.configurationSection.chaptersNotesTitle'), 'advanced-chapters-notes');
+
+    const buildChapterMarkerDescription = (status?: string): string => {
+        const base = t('settings.configuration.chapterMarkers.desc');
+        return status ? t('ui.configurationSection.chapterMarkersDescWithStatus', { desc: base, status }) : base;
+    };
+
+    const chapterMarkerSetting = createDenseRow(chaptersNotesRows, {
         title: t('settings.configuration.chapterMarkers.name'),
         description: buildChapterMarkerDescription(),
         icon: 'bookmark',
@@ -230,7 +209,7 @@ export function renderConfigurationSection(params: {
     // Chapter source (per book): the Chapter property, or a folder level under
     // the book's folder. Every chapter surface resolves chapters from it.
     let chapterSourceDropdown: DropdownComponent | null = null;
-    const chapterSourceSetting = createDenseRow(displayRows, {
+    const chapterSourceSetting = createDenseRow(chaptersNotesRows, {
         title: t('settings.configuration.chapterSource.name'),
         description: t('settings.configuration.chapterSource.desc'),
         icon: 'folder-tree',
@@ -307,39 +286,42 @@ export function renderConfigurationSection(params: {
             : t('settings.configuration.chapterSource.desc'));
     };
 
-    createDenseRow(displayRows, {
-        title: t('ui.configurationSection.recentMovesName'),
-        description: t('ui.configurationSection.recentMovesDesc'),
-        icon: 'history',
+    // Time margin notation ticks: paired inline dropdown (what the ticks show) + toggle.
+    let timeShowsDropdown: DropdownComponent | null = null;
+    const syncTimeShowsState = (enabled: boolean): void => {
+        if (!timeShowsDropdown) return;
+        timeShowsDropdown.setDisabled(!enabled);
+        timeShowsDropdown.selectEl.toggleClass('ert-adv-control--muted', !enabled);
+    };
+    const initialTimeTicksOn = plugin.settings.showSceneTimeCueBar !== false;
+    createDenseRow(chaptersNotesRows, {
+        title: t('ui.configurationSection.sceneTimeCueBarName'),
+        description: t('ui.configurationSection.sceneTimeCueBarDesc'),
+        icon: 'git-commit-vertical',
         control: (setting) => {
-            setting.addToggle(toggle => toggle
-                .setValue(plugin.settings.showRecentMovesOverlay ?? true)
-                .onChange(async (value) => {
-                    plugin.settings.showRecentMovesOverlay = value;
-                    await plugin.saveSettings();
-                    plugin.onSettingChanged(IMPACT_FULL);
-                }));
-        }
-    });
-
-    createDenseRow(displayRows, {
-        title: t('settings.configuration.readability.name'),
-        description: t('settings.configuration.readability.desc'),
-        icon: 'a-large-small',
-        control: (setting) => {
-            setting.addDropdown(drop => {
-                drop.addOption('normal', t('settings.configuration.readability.normal'));
-                drop.addOption('large', t('settings.configuration.readability.large'));
-                drop.setValue(plugin.settings.readabilityScale ?? 'normal');
-                drop.onChange(async (value) => {
-                    plugin.settings.readabilityScale = value as ReadabilityScale;
-                    fitDropdown(drop, { minPx: 92 });
-                    await plugin.saveSettings();
-                    clearFontMetricsCaches(); // Clear cached measurements for new scale
-                    plugin.onSettingChanged(IMPACT_FULL); // Tier 3: font sizes/spacing change across entire timeline
-                });
-                fitDropdown(drop, { minPx: 92 });
+            setting.addDropdown(dropdown => {
+                timeShowsDropdown = dropdown;
+                setAccessibleLabel(dropdown.selectEl, t('ui.configurationSection.sceneTimeShowsName'));
+                dropdown
+                    .addOption('both', t('ui.configurationSection.sceneTimeShowsBoth'))
+                    .addOption('time', t('ui.configurationSection.sceneTimeShowsTime'))
+                    .addOption('clock', t('ui.configurationSection.sceneTimeShowsClock'))
+                    .setValue(plugin.settings.sceneTimeShows ?? 'both')
+                    .onChange(async (value) => {
+                        plugin.settings.sceneTimeShows = value === 'time' || value === 'clock' ? value : 'both';
+                        fitDropdown(dropdown);
+                        await plugin.saveSettings();
+                    });
+                fitDropdown(dropdown);
+                syncTimeShowsState(initialTimeTicksOn);
             });
+            setting.addToggle(toggle => toggle
+                .setValue(initialTimeTicksOn)
+                .onChange(async (value) => {
+                    plugin.settings.showSceneTimeCueBar = value;
+                    syncTimeShowsState(value);
+                    await plugin.saveSettings();
+                }));
         }
     });
 
@@ -364,7 +346,7 @@ export function renderConfigurationSection(params: {
     };
 
     // ─────────────────────────────────────────────────────────────────────────
-    // ZONE 2: SCHEMA & MANUSCRIPT
+    // ZONE 3: SCHEMA & MANUSCRIPT
     // ─────────────────────────────────────────────────────────────────────────
     const schemaRows = createZone(t('ui.configurationSection.schemaManuscriptTitle'), 'advanced-schema');
 
@@ -427,7 +409,7 @@ export function renderConfigurationSection(params: {
     });
 
     // ─────────────────────────────────────────────────────────────────────────
-    // ZONE 3: FILES & LOGS
+    // ZONE 4: FILES & LOGS
     // ─────────────────────────────────────────────────────────────────────────
     const filesLogsRows = createZone(t('ui.configurationSection.filesLogsTitle'), 'advanced-logs');
 

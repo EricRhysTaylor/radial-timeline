@@ -86,13 +86,21 @@ describe('progress in Core settings', () => {
         expect(root.find('ert-completion-bar-late')).toHaveLength(0);
     });
 
-    it.each(['warn', 'late', 'stalled'] as const)('colours the projected months %s, never this month', async state => {
+    it.each(['warn', 'late', 'stalled'] as const)('colours every projected month %s, this month included', async state => {
         const { root } = draw({ ...pace(state), date: new Date(Date.now() + 120 * 86400000) });
         await vi.waitFor(() => expect(root.find('ert-completion-projection-bar').length).toBeGreaterThan(1));
         const bars = root.find('ert-completion-projection-bar');
-        expect(bars[0]?.cls ?? '').not.toContain(`ert-completion-bar-${state}`);
-        expect(root.find(`ert-completion-bar-${state}`)).toHaveLength(bars.length - 1);
-        expect(root.find(`ert-completion-projection-${state}`)).toHaveLength(bars.length - 1);
+        expect(bars[0]?.cls ?? '').toContain(`ert-completion-bar-${state}`);
+        expect(root.find(`ert-completion-bar-${state}`)).toHaveLength(bars.length);
+        expect(root.find(`ert-completion-projection-${state}`)).toHaveLength(bars.length);
+    });
+
+    it("names this month's real completions in its tooltip, not in the projected +N", async () => {
+        const { root } = draw({ ...pace('late'), completedThisMonth: 2, date: new Date(Date.now() + 120 * 86400000) });
+        await vi.waitFor(() => expect(root.find('ert-completion-projection-added').length).toBeGreaterThan(1));
+        const [first, second] = root.find('ert-completion-projection-added');
+        expect(first?.attributes['aria-label']).toMatch(/ · 2 already complete this month$/);
+        expect(second?.attributes['aria-label']).not.toContain('already complete');
     });
 
     it.each([
@@ -108,21 +116,37 @@ describe('progress in Core settings', () => {
     });
 
     it('draws the monthly bars on the last known pace after 30 quiet days', async () => {
-        const { root } = draw({
-            ...pace('stalled'), date: null, rate: 0, labelText: '?',
-            lastKnownPace: { rate: 0.5, date: new Date(Date.now() + 120 * 86400000), windowEnd: new Date(2026, 8, 11) },
-        });
-        await vi.waitFor(() => expect(root.find('ert-completion-projection-bar').length).toBeGreaterThan(1));
-        expect(root.content).toContain('Author stage · 63/67');
-        expect(root.content).toContain('Last completion');
-        expect(root.content).toContain('4 left · 0.5 per week over 30 days · last known pace');
-        expect(root.content).not.toContain('Estimated finish');
-        const bars = root.find('ert-completion-projection-bar');
-        expect(bars[0]?.cls ?? '').not.toContain('ert-completion-bar-stalled');
-        expect(root.find('ert-completion-bar-stalled')).toHaveLength(bars.length - 1);
-        expect(root.find('ert-completion-projection-stalled')).toHaveLength(bars.length - 1);
-        expect(root.find('ert-completion-projection-percent').at(-1)?.content).toBe('100%');
-        for (const row of root.find('ert-completion-projection-row')) expect(row.children).toHaveLength(3);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 11, 15, 12));
+        try {
+            const { root } = draw({
+                ...pace('stalled'), rate: 0.5, labelText: '?', completedThisMonth: 0,
+                date: new Date(2027, 1, 13), lastKnownPaceEnd: new Date(2026, 8, 11),
+            });
+            await vi.waitFor(() => expect(root.find('ert-completion-projection-bar').length).toBeGreaterThan(1));
+            expect(root.content).toContain('Author stage · 63/67');
+            expect(root.content).toContain('Last completion');
+            expect(root.content).toContain('4 left · 0.5 per week in the 30 days before Sep 11 · last known pace');
+            expect(root.content).not.toMatch(/Estimated finish|over 30 days/);
+            const bars = root.find('ert-completion-projection-bar');
+            expect(root.find('ert-completion-projection-month')[0]?.content).toContain('Dec');
+            expect(root.find('ert-completion-bar-stalled')).toHaveLength(bars.length);
+            expect(root.find('ert-completion-projection-stalled')).toHaveLength(bars.length);
+            expect(root.find('ert-completion-projection-added')[0]?.attributes['aria-label']).not.toContain('already complete');
+            expect(root.find('ert-completion-projection-percent').at(-1)?.content).toBe('100%');
+            for (const row of root.find('ert-completion-projection-row')) expect(row.children).toHaveLength(3);
+        } finally { vi.useRealTimers(); }
+    });
+
+    it('names the year of a last completion from an earlier year', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2027, 0, 20, 12));
+        try {
+            const { root } = draw({
+                ...pace('stalled'), rate: 0.5, labelText: '?', date: new Date(2027, 3, 1), lastKnownPaceEnd: new Date(2026, 9, 2),
+            });
+            await vi.waitFor(() => expect(root.content).toContain('in the 30 days before Oct 2, 2026 · last known pace'));
+        } finally { vi.useRealTimers(); }
     });
 
     it('says what is left past the two-year table', async () => {

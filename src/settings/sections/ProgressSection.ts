@@ -239,14 +239,8 @@ export function renderCompletionEstimatePreview(params: {
         details.createDiv({ cls: 'ert-stage-progress__detail', text: message.title + ' ' + message.subtitle });
     }
 
-    function renderEstimate(current: CompletionEstimate): void {
-        // A quiet pace window still forecasts, on the pace that ended at the
-        // last completion, in the stalled colour.
-        const known = current.date ? undefined : current.lastKnownPace;
-        const estimate: CompletionEstimate = known
-            ? { ...current, date: known.date, rate: known.rate, staleness: 'stalled', labelText: '?' }
-            : current;
-        const { stage, total, remaining, date, rate, lastProgressDate, windowDays } = estimate;
+    function renderEstimate(estimate: CompletionEstimate): void {
+        const { stage, total, remaining, date, rate, lastProgressDate, windowDays, lastKnownPaceEnd } = estimate;
         const title = t('ui.progressSection.stageCount', { stage, completed: total - remaining, total });
         const last = lastProgressDate && lastProgressDate.getTime() <= Date.now()
             ? t('ui.progressSection.lastCompletion', { date: formatDate(lastProgressDate) })
@@ -257,12 +251,19 @@ export function renderCompletionEstimatePreview(params: {
             return;
         }
         // Too few or too old completions still project, on the last known
-        // pace, with the months after this one in the stale colour.
+        // pace, with the projected months in the stale colour.
         const lastKnownPace = estimate.labelText === '?';
         summary(title, lastKnownPace ? last : t('ui.progressSection.forecastDate', { date: formatDate(date) }));
-        const pace = t('ui.progressSection.pace', {
-            remaining, rate: rate.toLocaleString(getFormattingLocale(), { maximumFractionDigits: 1 }), days: windowDays,
-        });
+        const paceRate = rate.toLocaleString(getFormattingLocale(), { maximumFractionDigits: 1 });
+        // A quiet window's pace belongs to the 30 days before the last completion.
+        const pace = lastKnownPaceEnd
+            ? t('ui.progressSection.paceBefore', {
+                remaining, rate: paceRate, days: windowDays, date: new Intl.DateTimeFormat(getFormattingLocale(), {
+                    month: 'short', day: 'numeric',
+                    ...(lastKnownPaceEnd.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
+                }).format(lastKnownPaceEnd),
+            })
+            : t('ui.progressSection.pace', { remaining, rate: paceRate, days: windowDays });
         const paceNote = lastKnownPace ? t('ui.progressSection.lastKnownPace') : last;
         panel.createDiv({ cls: 'ert-stage-progress__detail', text: paceNote ? pace + ' · ' + paceNote : pace });
         renderMonthlyProjection(panel.createDiv({ cls: 'ert-completion-projection' }), estimate);
@@ -367,13 +368,13 @@ export function renderCompletionEstimatePreview(params: {
 
         const dateFormatter = new Intl.DateTimeFormat(getFormattingLocale(), { month: 'short', day: 'numeric' });
 
-        // This month starts from recorded progress and keeps the normal colour;
-        // the months after it are pure projection, so they take the pace's
-        // stale colour.
-        const stale = estimate.staleness === 'fresh' ? null : estimate.staleness;
+        // Every +N is projected, this month's too, so every row takes the
+        // pace's stale colour. Scenes already completed this month are in the
+        // bar and named in this month's tooltip.
+        const staleRow = estimate.staleness === 'fresh' ? null : estimate.staleness;
+        const completedThisMonth = estimate.completedThisMonth ?? 0;
         months.forEach((m, index) => {
             const hasTargets = m.stageTargets.length > 0;
-            const staleRow = stale && index > 0 ? stale : null;
             const rowClasses = [
                 'ert-completion-projection-row',
                 m.isLast ? 'ert-completion-projection-final' : '',
@@ -406,7 +407,10 @@ export function renderCompletionEstimatePreview(params: {
 
             const added = row.createSpan({ cls: 'ert-completion-projection-added', text: `+${m.added}` });
             const addedLabel = t('ui.progressSection.projectionAddedTooltip', { added: m.added, done: m.cumulative, total: estimate.total });
-            setTooltip(added, addedLabel, { placement: 'top' });
+            const doneLabel = index === 0 && completedThisMonth > 0
+                ? ' · ' + t('ui.progressSection.projectionCompletedThisMonth', { count: completedThisMonth })
+                : '';
+            setTooltip(added, addedLabel + doneLabel, { placement: 'top' });
 
             const percent = m.cumulative === estimate.total ? 100 : Math.floor(m.cumulative / estimate.total * 100);
             const progressContainer = row.createSpan({ cls: 'ert-completion-projection-progress' });

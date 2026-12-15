@@ -4,6 +4,7 @@
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  */
 import type { TimelineItem } from '../types';
+import type { CompletionEstimate } from '../services/TimelineMetricsService';
 import type { BookProfile, ChronologueBackdropMicroRing, ReadabilityScale } from '../types/settings';
 import type { GossamerHistoricalRunOverlay, GossamerMinMaxBand, GossamerRun } from './gossamer';
 import { parseWhenField } from './date';
@@ -235,18 +236,7 @@ export interface PluginRendererFacade {
     searchState: TimelineSearchState;
     openScenePaths: Set<string>;
     desaturateColor(hex: string, amount: number): string;
-    calculateCompletionEstimate(scenes: TimelineItem[]): {
-        date: Date | null;
-        total: number;
-        remaining: number;
-        rate: number;
-        stage: string;
-        staleness: 'fresh' | 'warn' | 'late' | 'stalled';
-        lastProgressDate: Date | null;
-        windowDays: number;
-        labelText?: string;
-        isFrozen?: boolean;
-    } | null;
+    calculateCompletionEstimate(scenes: TimelineItem[]): CompletionEstimate | null;
     latestStatusCounts?: Record<string, number>;
     /** Beat label angles captured during ring rendering; consumed by the Gossamer overlay. */
     _beatAngles?: Map<string, number>;

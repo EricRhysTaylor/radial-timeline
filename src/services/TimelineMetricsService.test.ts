@@ -25,6 +25,12 @@ describe('TimelineMetricsService', () => {
         };
     };
 
+    const todayStart = () => {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        return today.getTime();
+    };
+
     const scene = (overrides: Partial<TimelineItem>): TimelineItem => ({
         title: overrides.title ?? 'Scene',
         path: overrides.path ?? `${overrides.title ?? 'Scene'}.md`,
@@ -49,6 +55,8 @@ describe('TimelineMetricsService', () => {
         const estimate = service.calculateCompletionEstimate(scenes);
 
         expect(estimate?.rate).toBe(0.5);
+        expect(estimate?.completedThisMonth).toBe(2);
+        expect(estimate?.lastKnownPaceEnd).toBeUndefined();
         expect(estimate?.lastProgressDate?.toISOString().slice(0, 10)).toBe('2026-05-17');
         expect(estimate?.remaining).toBe(3);
         expect(plugin.latestStatusCounts.Due).toBe(2);
@@ -69,10 +77,13 @@ describe('TimelineMetricsService', () => {
 
         const estimate = service.calculateCompletionEstimate(scenes);
 
+        // All 63 fell in the 30 days up to Mar 1: 14.7 a week, 2 days for 4.
         expect(estimate).toMatchObject({
-            total: 67, remaining: 4, rate: 0, stage: 'Author',
-            date: null, labelText: '?', staleness: 'stalled', stragglerCount: 3
+            total: 67, remaining: 4, rate: 14.7, stage: 'Author',
+            labelText: '?', staleness: 'stalled', stragglerCount: 3, completedThisMonth: 0
         });
+        expect(estimate?.date?.getTime()).toBe(todayStart() + 2 * 86400000);
+        expect(estimate?.lastKnownPaceEnd?.getTime()).toBe(new Date('2026-03-01T00:00:00').getTime());
         expect(estimate?.lastProgressDate?.toISOString().slice(0, 10)).toBe('2026-03-01');
         expect(plugin.latestTotalScenes).toBe(67);
         expect(plugin.latestRemainingScenes).toBe(4);
@@ -93,27 +104,28 @@ describe('TimelineMetricsService', () => {
 
         const estimate = service.calculateCompletionEstimate(scenes);
 
-        // The timeline reads `date`, which stays empty.
-        expect(estimate).toMatchObject({ total: 67, remaining: 4, rate: 0, date: null, labelText: '?', staleness: 'stalled' });
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        expect(estimate?.lastKnownPace?.rate).toBe(0.9);
-        expect(estimate?.lastKnownPace?.windowEnd.getTime()).toBe(new Date('2026-02-18T00:00:00').getTime());
-        expect(estimate?.lastKnownPace?.date.getTime()).toBe(today.getTime() + 30 * 86400000);
+        // The timeline tick and the settings bars both read this date and rate.
+        expect(estimate).toMatchObject({ total: 67, remaining: 4, rate: 0.9, labelText: '?', staleness: 'stalled' });
+        expect(estimate?.lastKnownPaceEnd?.getTime()).toBe(new Date('2026-02-18T00:00:00').getTime());
+        expect(estimate?.date?.getTime()).toBe(todayStart() + 30 * 86400000);
     });
 
     it('has no last known pace with fewer than two dated completions, or while the window has one', () => {
         const { service } = makeService();
-        expect(service.calculateCompletionEstimate([
+        const single = service.calculateCompletionEstimate([
             scene({ title: '1', status: 'Complete', due: '2026-01-01' }),
             scene({ title: '2', status: 'Complete' }),
             scene({ title: '3', status: 'Todo' }),
-        ])?.lastKnownPace).toBeUndefined();
-        expect(service.calculateCompletionEstimate([
+        ]);
+        expect(single).toMatchObject({ date: null, rate: 0, labelText: '?' });
+        expect(single?.lastKnownPaceEnd).toBeUndefined();
+        const live = service.calculateCompletionEstimate([
             scene({ title: '1', status: 'Complete', due: '2026-01-01' }),
             scene({ title: '2', status: 'Complete', due: '2026-05-20' }),
             scene({ title: '3', status: 'Todo' }),
-        ])?.lastKnownPace).toBeUndefined();
+        ]);
+        expect(live?.lastKnownPaceEnd).toBeUndefined();
+        expect(live?.rate).toBe(0.2);
     });
 
     it('uses current counts after an idle period instead of replaying an earlier estimate', () => {
@@ -130,7 +142,10 @@ describe('TimelineMetricsService', () => {
         scenes[2].status = 'Complete';
         scenes[2].due = '2026-06-01';
         const current = service.calculateCompletionEstimate(scenes);
-        expect(current).toMatchObject({ total: 4, remaining: 1, rate: 0, date: null, labelText: '?' });
+        // The quiet window keeps the pace of the 30 days up to Jun 1.
+        expect(current).toMatchObject({ total: 4, remaining: 1, rate: 0.7, labelText: '?' });
+        expect(current?.lastKnownPaceEnd?.getTime()).toBe(new Date('2026-06-01T00:00:00').getTime());
+        expect(current?.date?.getTime()).toBe(todayStart() + 10 * 86400000);
 
         const otherBook = [scene({ title: 'Other book', status: 'Working' })];
         expect(service.calculateCompletionEstimate(otherBook)).toMatchObject({ total: 1, remaining: 1, rate: 0, date: null });

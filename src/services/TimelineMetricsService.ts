@@ -20,11 +20,12 @@ export interface CompletionEstimate {
     /** Number of incomplete scenes in stages lower than the active stage */
     stragglerCount?: number;
     /**
-     * Set only when the pace window has no completions: the pace of the
-     * window that ends at the last completion, projected from today. The
-     * timeline keeps `date` (null) and does not read this.
+     * Set only when the pace window has no completions. `rate` and `date`
+     * then come from the window that ends on this day, the last completion.
      */
-    lastKnownPace?: { rate: number; date: Date; windowEnd: Date };
+    lastKnownPaceEnd?: Date;
+    /** Scenes with a completion date in the current calendar month, up to today. */
+    completedThisMonth?: number;
 }
 
 const MS_IN_DAY = 24 * 60 * 60 * 1000;
@@ -261,20 +262,26 @@ export class TimelineMetricsService {
 
         const completedWindow = countCompletionsInWindow(completions, todayTime, windowDays);
         const hasEnoughSamples = completedWindow >= 2; // require at least 2 completions for a confident pace
-        const { scenesPerWeek, date: estimatedDate } = paceFromWindow(completedWindow, windowDays, remainingScenes, today);
+        let { scenesPerWeek, date: estimatedDate } = paceFromWindow(completedWindow, windowDays, remainingScenes, today);
 
         // A quiet window keeps the pace of the window that ended at the last
-        // completion, for the settings forecast. Two dated completions at least.
-        let lastKnownPace: CompletionEstimate['lastKnownPace'];
+        // completion. Two dated completions at least. The settings bars and the
+        // timeline tick both read this date.
+        let lastKnownPaceEnd: Date | undefined;
         if (completedWindow === 0 && new Set(completions.map(c => c.path)).size >= 2) {
             const windowEnd = completions.reduce((latest, c) => Math.max(latest, c.time), 0);
             const known = paceFromWindow(countCompletionsInWindow(completions, windowEnd, windowDays), windowDays, remainingScenes, today);
             if (known.date) {
-                lastKnownPace = { rate: parseFloat(known.scenesPerWeek.toFixed(1)), date: known.date, windowEnd: new Date(windowEnd) };
+                ({ scenesPerWeek, date: estimatedDate } = known);
+                lastKnownPaceEnd = new Date(windowEnd);
             }
         }
 
-        const staleness = this.classifyStaleness(lastProgressDate, today);
+        const monthStart = new Date(today.getFullYear(), today.getMonth(), 1).getTime();
+        const completedThisMonth = new Set(completions.filter(c => c.time >= monthStart).map(c => c.path)).size;
+
+        // A last known pace is old by definition, even beside a future Due.
+        const staleness = lastKnownPaceEnd ? 'stalled' : this.classifyStaleness(lastProgressDate, today);
         const labelText = (staleness === 'stalled' || !estimatedDate || !hasEnoughSamples) ? '?' : undefined;
 
         const result: CompletionEstimate = {
@@ -289,7 +296,8 @@ export class TimelineMetricsService {
             labelText,
             isFrozen: false,
             stragglerCount: stragglerCount > 0 ? stragglerCount : undefined,
-            ...(lastKnownPace ? { lastKnownPace } : {}),
+            completedThisMonth,
+            ...(lastKnownPaceEnd ? { lastKnownPaceEnd } : {}),
         };
 
         // Recorded progress remains valid when the pace window cannot supply a date.

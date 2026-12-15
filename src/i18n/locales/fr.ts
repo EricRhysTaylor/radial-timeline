@@ -3165,10 +3165,11 @@ export const fr: DeepPartial<TranslationKeys> = {
         },
         "bonusVaultsSection": {
             "secretVault": "Coffre secret",
-            "viewDemoPage": "Voir la page de démo",
+            "viewDemoPageAria": "Voir la page de démo de {{title}}",
             "freeDemosBadge": "Démos gratuites",
             "heading": "Coffres de démonstration",
             "exploreDemo": "Explorer la démo",
+            "exploreDemoAria": "Explorer {{title}} Démo",
         },
         "bookDesignerModal": {
             "defaultLayoutNameBasic": "Mise en page de la scène de base {{date}}",
@@ -7135,8 +7136,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "tabPro": "Res",
             "resourcesHelp": "En savoir plus",
             "resourcesGettingStarted": "Premiers pas",
-            "resourcesWiki": "Documentation de Radial Timeline",
-            "resourcesVideos": "YouTube Vidéos",
             "guardGeneral": "Paramètres généraux",
             "guardProgress": "État de progression",
             "guardGoalsSessions": "Objectifs et sessions",

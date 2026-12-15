@@ -3,6 +3,14 @@ import { FakeElement } from '../../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../../main';
 import { BONUS_VAULTS, type BonusVaultDef } from '../bonusVaults';
 import { renderBonusVaultsSection } from './BonusVaultsSection';
+import { de } from '../../i18n/locales/de';
+import { es } from '../../i18n/locales/es';
+import { fr } from '../../i18n/locales/fr';
+import { ja } from '../../i18n/locales/ja';
+import { ko } from '../../i18n/locales/ko';
+import { th } from '../../i18n/locales/th';
+import { vi as viLocale } from '../../i18n/locales/vi';
+import { zh } from '../../i18n/locales/zh';
 
 const opened = vi.hoisted(() => vi.fn());
 vi.mock('../../modals/DemoLibraryModal', () => ({
@@ -50,12 +58,38 @@ describe('Resources story rows', () => {
             expect(page.href).toBe(vault.pageUrl);
             expect(zip.href).toBe(vault.archive?.downloadUrl);
             expect(zip.text).toContain('MB');
-            for (const item of actions) {
-                expect(item.getAttribute('aria-label')).toBe(`${item.text} · ${vault.title}`);
-            }
+            // Each name is one translated sentence that says which story it acts on.
+            expect(page.getAttribute('aria-label')).toBe(`View the ${vault.title} story page`);
+            expect(zip.getAttribute('aria-label')).toBe(`Download ${vault.title} as a separate vault`);
+            expect(explore.getAttribute('aria-label')).toBe(`Explore the ${vault.title} story`);
             explore.click();
             expect(opened).toHaveBeenLastCalledWith(vault);
         });
+    });
+
+    it('keeps the cover column for a story without a cover', () => {
+        const vault = BONUS_VAULTS[0];
+        const original = Object.getOwnPropertyDescriptor(vault, 'thumb')!;
+        Object.defineProperty(vault, 'thumb', { get: () => undefined, configurable: true });
+        try {
+            const [row] = mount();
+            const [first] = row.children;
+            expect(first.classList.contains('ert-bonus-cover--empty')).toBe(true);
+            expect(first.getAttribute('aria-hidden')).toBe('true');
+            expect(row.children[1].classList.contains('ert-bonus-details')).toBe(true);
+        } finally {
+            Object.defineProperty(vault, 'thumb', original);
+        }
+    });
+
+    it('drops the translations of Resources strings whose English changed', () => {
+        for (const locale of [de, es, fr, ja, ko, th, viLocale, zh]) {
+            const tab = locale.ui?.settingsTab as Record<string, unknown> | undefined;
+            const section = locale.ui?.bonusVaultsSection as Record<string, unknown> | undefined;
+            expect(tab?.resourcesWiki).toBeUndefined();
+            expect(tab?.resourcesVideos).toBeUndefined();
+            expect(section?.viewDemoPage).toBeUndefined();
+        }
     });
 
     it('replaces only the matching edition and keeps the other catalog dates', async () => {

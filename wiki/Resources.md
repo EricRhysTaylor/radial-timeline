@@ -4,7 +4,7 @@
 
 ## Story Vaults
 
-[Pride & Prejudice](Sample-Vault), [The Odyssey](Odyssey-Demo-Vault), and *Sherlock Holmes* are free Story Vaults. You can read their saved analysis without an API key.
+The **Story Vaults** list is at the top of **Settings → Res**. [Pride & Prejudice](Sample-Vault), [The Odyssey](Odyssey-Demo-Vault), and *Sherlock Holmes* are free Story Vaults. You can read their saved analysis without an API key.
 
 <p align="center"><img src="images/settings-resources.webp" alt="Resources shows three illustrated story rows with edition dates, Story page and ZIP links, and an Explore story button for each. The Secret vault is in preparation." width="600"></p>
 

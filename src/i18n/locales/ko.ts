@@ -3158,10 +3158,11 @@ export const ko: DeepPartial<TranslationKeys> = {
         },
         bonusVaultsSection: {
             secretVault: '비밀 보관함',
-            viewDemoPage: '데모 페이지 보기',
+            viewDemoPageAria: '{{title}} 데모 페이지 보기',
             freeDemosBadge: '무료 데모',
             heading: '데모 보관함',
             exploreDemo: '데모 살펴보기',
+            exploreDemoAria: '{{title}} 데모 살펴보기',
         },
         bookDesignerModal: {
             defaultLayoutNameBasic: '장면 레이아웃 기본 {{date}}',
@@ -7128,8 +7129,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             tabPro: '자료',
             resourcesHelp: '자세히 알아보기',
             resourcesGettingStarted: '시작하기',
-            resourcesWiki: 'Radial Timeline 문서',
-            resourcesVideos: 'YouTube 동영상',
             guardGeneral: '일반 설정',
             guardProgress: '진행 상태',
             guardGoalsSessions: '목표 및 세션',

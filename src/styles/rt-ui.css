@@ -591,6 +591,19 @@
   height: 14px;
 }
 
+/* A story without a cover keeps its square, so the row's columns stay put. */
+.ert-ui.ert-scope--settings .ert-bonus-cover--empty {
+  display: grid;
+  place-items: center;
+  background: var(--background-secondary);
+  color: var(--text-faint);
+}
+
+.ert-ui.ert-scope--settings .ert-bonus-cover--empty svg {
+  width: 36%;
+  height: 36%;
+}
+
 @container ert-settings (max-width: 510px) {
   .ert-ui.ert-scope--settings .ert-bonus-row {
     grid-template-columns: clamp(64px, 24cqi, 104px) minmax(0, 1fr);

@@ -3159,10 +3159,11 @@ export const ja: DeepPartial<TranslationKeys> = {
         },
         bonusVaultsSection: {
             secretVault: 'シークレット保管庫',
-            viewDemoPage: 'デモページを見る',
+            viewDemoPageAria: '{{title}} のデモページを見る',
             freeDemosBadge: '無料デモ',
             heading: 'デモ保管庫',
             exploreDemo: 'デモを見る',
+            exploreDemoAria: '{{title}} のデモを見る',
         },
         bookDesignerModal: {
             defaultLayoutNameBasic: 'シーンレイアウト 基本 {{date}}',
@@ -7129,8 +7130,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             tabPro: '資料',
             resourcesHelp: '詳しく見る',
             resourcesGettingStarted: 'はじめに',
-            resourcesWiki: 'Radial Timeline ドキュメント',
-            resourcesVideos: 'YouTube 動画',
             guardGeneral: '一般設定',
             guardProgress: '進捗ステータス',
             guardGoalsSessions: '目標とセッション',

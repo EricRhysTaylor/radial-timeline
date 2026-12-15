@@ -3158,10 +3158,11 @@ export const de: DeepPartial<TranslationKeys> = {
         },
         bonusVaultsSection: {
             secretVault: 'Geheimer Vault',
-            viewDemoPage: 'Demo-Seite ansehen',
+            viewDemoPageAria: 'Demo-Seite für {{title}} ansehen',
             freeDemosBadge: 'KOSTENLOSE DEMOS',
             heading: 'Demo-Vaults',
             exploreDemo: 'Demo erkunden',
+            exploreDemoAria: 'Demo {{title}} erkunden',
         },
         bookDesignerModal: {
             defaultLayoutNameBasic: 'Szenenlayout Basis {{date}}',
@@ -7128,8 +7129,6 @@ export const de: DeepPartial<TranslationKeys> = {
             tabPro: 'Res',
             resourcesHelp: 'Mehr erfahren',
             resourcesGettingStarted: 'Erste Schritte',
-            resourcesWiki: 'Radial Timeline Dokumentation',
-            resourcesVideos: 'YouTube Videos',
             guardGeneral: 'Allgemeine Einstellungen',
             guardProgress: 'Fortschrittsstatus',
             guardGoalsSessions: 'Ziele und Sitzungen',

@@ -1097,10 +1097,11 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             renderBonusVaultsSection(resourcesStack, this.plugin);
         });
 
+        // The heading names the nav, so "Learn more" is announced once.
         const links = resourcesStack.createEl('nav', { cls: 'ert-resource-links' });
-        const help = t('ui.settingsTab.resourcesHelp');
-        setAccessibleLabel(links, help);
-        links.createEl('h2', { text: help });
+        const helpHeading = links.createEl('h2', { text: t('ui.settingsTab.resourcesHelp') });
+        helpHeading.id = `ert-resources-help-${crypto.randomUUID()}`;
+        links.setAttribute('aria-labelledby', helpHeading.id);
         [
             { label: t('ui.settingsTab.resourcesGettingStarted'), href: docsUrl('Getting-Started') },
             { label: t('ui.settingsTab.resourcesWiki'), href: docsUrl() },

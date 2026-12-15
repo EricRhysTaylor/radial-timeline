@@ -3165,10 +3165,11 @@ export const es: DeepPartial<TranslationKeys> = {
         },
         "bonusVaultsSection": {
             "secretVault": "Bóveda secreta",
-            "viewDemoPage": "Ver página de la demo",
+            "viewDemoPageAria": "Ver la página de la demo de {{title}}",
             "freeDemosBadge": "demostraciones gratis",
             "heading": "Bóvedas de demostración",
             "exploreDemo": "Explorar demostración",
+            "exploreDemoAria": "Explorar {{title}} Demostración",
         },
         "bookDesignerModal": {
             "defaultLayoutNameBasic": "Diseño de escena Básico {{date}}",
@@ -7135,8 +7136,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "tabPro": "Rec",
             "resourcesHelp": "Más información",
             "resourcesGettingStarted": "Primeros pasos",
-            "resourcesWiki": "Documentación de Radial Timeline",
-            "resourcesVideos": "YouTube Vídeos",
             "guardGeneral": "Configuración general",
             "guardProgress": "Estado del progreso",
             "guardGoalsSessions": "Metas y sesiones",

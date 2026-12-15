@@ -6,7 +6,7 @@ import { getDemoEditionStatus, renderDemoEditionStatus } from '../../demoVaults/
 import { readInquirySidecarVaultIdentity } from '../../inquiry/InquiryArtifactStore';
 import { ERT_CLASSES } from '../../ui/classes';
 import { t } from '../../i18n';
-import { BONUS_VAULTS, type BonusVaultDef } from '../bonusVaults';
+import { BONUS_VAULTS } from '../bonusVaults';
 
 export function renderBonusVaultsSection(containerEl: HTMLElement, plugin: RadialTimelinePlugin): void {
     const section = containerEl.createDiv({ cls: 'ert-bonus-section' });
@@ -19,6 +19,10 @@ export function renderBonusVaultsSection(containerEl: HTMLElement, plugin: Radia
         const thumb = vault.thumb;
         if (thumb) {
             row.createEl('img', { cls: 'ert-bonus-cover', attr: { src: thumb, alt: '', loading: 'lazy' } });
+        } else {
+            // Keep the cover column, so the details and button stay in their columns.
+            const empty = row.createDiv({ cls: 'ert-bonus-cover ert-bonus-cover--empty', attr: { 'aria-hidden': 'true' } });
+            setIcon(empty, 'book-open');
         }
         const details = row.createDiv({ cls: 'ert-bonus-details' });
         const comingSoon = vault.status === 'coming-soon';
@@ -37,26 +41,26 @@ export function renderBonusVaultsSection(containerEl: HTMLElement, plugin: Radia
             }));
         }
         const links = details.createDiv({ cls: 'ert-bonus-links' });
+        const title = vault.title;
         if (vault.pageUrl) {
-            storyLink(links, vault, t('ui.bonusVaultsSection.viewDemoPage'), vault.pageUrl, 'arrow-up-right');
+            storyLink(links, t('ui.bonusVaultsSection.viewDemoPage'), t('ui.bonusVaultsSection.viewDemoPageAria', { title }), vault.pageUrl, 'arrow-up-right');
         }
         if (vault.archive) {
             const size = (vault.archive.bytes / 1048576).toFixed(1);
-            storyLink(links, vault, t('ui.bonusVaultsSection.zip', { size }), vault.archive.downloadUrl, 'arrow-down');
+            storyLink(links, t('ui.bonusVaultsSection.zip', { size }), t('ui.demoLibraryModal.downloadAria', { title }), vault.archive.downloadUrl, 'arrow-down');
         }
-        const label = t('ui.bonusVaultsSection.exploreDemo');
-        const button = row.createEl('button', { cls: 'ert-bonus-explore', text: label, attr: { type: 'button' } });
+        const button = row.createEl('button', { cls: 'ert-bonus-explore', text: t('ui.bonusVaultsSection.exploreDemo'), attr: { type: 'button' } });
         setIcon(button.createSpan({ attr: { 'aria-hidden': 'true' } }), 'chevron-right');
-        setAccessibleLabel(button, `${label} · ${vault.title}`);
+        setAccessibleLabel(button, t('ui.bonusVaultsSection.exploreDemoAria', { title }));
         plugin.registerDomEvent(button, 'click', () => new DemoLibraryModal(plugin.app, plugin, vault).open());
     }
     void showStandaloneEdition(editions, plugin);
 }
 
-function storyLink(parent: HTMLElement, vault: BonusVaultDef, label: string, href: string, icon: string): void {
+function storyLink(parent: HTMLElement, label: string, name: string, href: string, icon: string): void {
     const link = parent.createEl('a', { href, text: label, attr: { target: '_blank', rel: 'noopener noreferrer' } });
     setIcon(link.createSpan({ attr: { 'aria-hidden': 'true' } }), icon);
-    setAccessibleLabel(link, `${label} · ${vault.title}`);
+    setAccessibleLabel(link, name);
 }
 
 async function showStandaloneEdition(editions: Map<string, HTMLElement>, plugin: RadialTimelinePlugin): Promise<void> {

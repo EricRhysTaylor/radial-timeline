@@ -3165,10 +3165,11 @@ export const th: DeepPartial<TranslationKeys> = {
         },
         "bonusVaultsSection": {
             "secretVault": "ห้องนิรภัยลับ",
-            "viewDemoPage": "ดูหน้าเดโม",
+            "viewDemoPageAria": "ดูหน้าเดโม {{title}}",
             "freeDemosBadge": "การสาธิตฟรี",
             "heading": "สาธิตห้องนิรภัย",
             "exploreDemo": "สำรวจการสาธิต",
+            "exploreDemoAria": "สำรวจ {{title}}",
         },
         "bookDesignerModal": {
             "defaultLayoutNameBasic": "เค้าโครงฉากพื้นฐาน {{date}}",
@@ -7135,8 +7136,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "tabPro": "แหล่งข้อมูล",
             "resourcesHelp": "เรียนรู้เพิ่มเติม",
             "resourcesGettingStarted": "เริ่มต้นใช้งาน",
-            "resourcesWiki": "เอกสาร Radial Timeline",
-            "resourcesVideos": "YouTube วิดีโอ",
             "guardGeneral": "การตั้งค่าทั่วไป",
             "guardProgress": "สถานะความคืบหน้า",
             "guardGoalsSessions": "เป้าหมายและเซสชัน",

@@ -612,13 +612,30 @@
     margin: 0;
   }
 }
-/* Dim whole Narrative wedges, including beat captions outside the rim.
+/* Dim whole Narrative and Chronologue wedges, including beat captions outside the rim.
+   A Chronologue mark with no scene borders that crosses the centre line is split there.
    The progress ring and hub never participate. Keep the mask for other modes. */
 .radial-timeline-container:has(> .ert-scene-details.is-right:not(.is-pinned, [hidden])) > .radial-timeline-svg [data-ert-preview-side="right"],
 .radial-timeline-container:has(> .ert-scene-details:not(.is-right, .is-pinned, [hidden])) > .radial-timeline-svg [data-ert-preview-side="left"] {
   opacity: 0.13;
 }
-.radial-timeline-container:not(:has(> .radial-timeline-svg[data-mode="narrative"])) > .ert-scene-details:not(.is-pinned)::before {
+.radial-timeline-container:has(> .ert-scene-details.is-right:not(.is-pinned, [hidden])) > .radial-timeline-svg [data-ert-preview-side="split"] {
+  mask: var(--ert-preview-face-right);
+}
+.radial-timeline-container:has(> .ert-scene-details:not(.is-right, .is-pinned, [hidden])) > .radial-timeline-svg [data-ert-preview-side="split"] {
+  mask: var(--ert-preview-face-left);
+}
+.ert-preview-face-masks mask {
+  mask-type: alpha;
+}
+/* An alpha mask reads only how opaque each half is, never its colour. */
+.radial-timeline-svg .ert-preview-face-masks rect {
+  fill: currentColor;
+}
+.radial-timeline-svg .ert-preview-face-masks .ert-preview-face-dim {
+  fill-opacity: 0.13;
+}
+.radial-timeline-container:not(:has(> .radial-timeline-svg:is([data-mode="narrative"], [data-mode="chronologue"]:not([data-shift-mode])))) > .ert-scene-details:not(.is-pinned)::before {
   content: "";
   z-index: -1;
   position: absolute;

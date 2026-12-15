@@ -23,6 +23,9 @@ import { parseDuration, parseWhenClock, toRawWhenValue } from '../../utils/date'
 import { homeDateToSceneWhen, TIME_ZONE_KEY, type ZoneProblem, type ZoneReading } from '../../utils/sceneClock';
 import { getActiveFrontmatterMappings } from '../../utils/frontmatter';
 import { zoneProblemMessage } from '../../utils/sceneClockLabel';
+import { noticeFragment } from '../../utils/noticeFragment';
+import { docsUrl } from '../../utils/docsUrl';
+import { openSceneWhen } from '../../sceneTime/SceneWhenModal';
 import { formatUpdateWhen, writeFrontmatterUpdates } from '../../timelineRepair/frontmatterWriter';
 import {
     ChronologuePlacementModal,
@@ -338,8 +341,61 @@ export class ChronologueDragController {
         // Found the way the ring orders its scenes, so every item that can be dragged is checked.
         const scene = buildChronologueSceneSequence(this.view.sceneData).find(item => item.path === path);
         if (!scene || !isUnplacedScene(scene)) return false;
-        new Notice(t('ui.chronologueDragController.cannotDragUnplaced', { title: describeScene(scene), reason: unplacedReason(scene.timeZoneProblem) }), 6000);
+        const title = describeScene(scene);
+        this.showUnplacedNotice(t('ui.chronologueDragController.cannotDragUnplaced', { title }), title, scene.path, scene.timeZoneProblem,
+            t('ui.chronologueDragController.otherWorldDragHelp'));
         return true;
+    }
+
+    /** Why a bounding scene stops the drop. False when no scene does. */
+    private showBoundNotice(resolution: NeighborResolution): boolean {
+        if (resolution.kind === 'undated') {
+            new Notice(t('ui.chronologueDragController.undatedNeighborNotice', { title: resolution.sceneTitle }), 6000);
+            return true;
+        }
+        if (resolution.kind !== 'unplaced') return false;
+        const title = resolution.sceneTitle;
+        this.showUnplacedNotice(t('ui.chronologueDragController.unplacedNeighborNotice', { title }), title, resolution.scenePath,
+            resolution.problem, t('ui.chronologueDragController.otherWorldNeighborHelp', { title }));
+        return true;
+    }
+
+    /**
+     * A scene Chronologue can't place in time: what happened, why, what the author
+     * can do, and links to the scene's Scene time and the docs.
+     */
+    private showUnplacedNotice(lead: string, title: string, path: string | undefined, problem: ZoneProblem | undefined, otherWorldHelp: string): void {
+        const { plugin } = this.view;
+        const otherWorld = problem?.problem === 'other-world';
+        const fragment = noticeFragment();
+        fragment.createDiv({ cls: 'ert-notice-line', text: lead });
+        if (problem && otherWorld && problem.source === 'home') {
+            // The whole book is on that world: no scene on Earth may be there to show it beside.
+            fragment.createDiv({ cls: 'ert-notice-line', text: `${otherWorldSource(problem)} ${t('ui.chronologueDragController.otherWorldNotYet')}` });
+            fragment.createDiv({ cls: 'ert-notice-line', text: t('ui.chronologueDragController.otherWorldHomeHelp', { title }) });
+        } else if (problem && otherWorld) {
+            fragment.createDiv({ cls: 'ert-notice-line', text: `${otherWorldSource(problem)} ${t('ui.chronologueDragController.otherWorldNotYet')} ${t('ui.chronologueDragController.otherWorldShownBeside')}` });
+            fragment.createDiv({ cls: 'ert-notice-line', text: otherWorldHelp });
+        } else {
+            fragment.createDiv({ cls: 'ert-notice-line', text: unplacedReason(problem) });
+        }
+        const file = path ? plugin.app.vault.getFileByPath(path) : null;
+        const links = fragment.createDiv({ cls: 'ert-notice-links' });
+        const sceneTime = file ? links.createEl('a', { text: t('ui.chronologueDragController.openSceneTime'), href: '#' }) : null;
+        // Other worlds, a Time zone it can't read, or a When it can't read.
+        const [docsLabel, docsPage] = otherWorld
+            ? [t('ui.chronologueDragController.readOtherWorlds'), 'Chronologue-Mode#scenes-on-other-worlds']
+            : problem
+                ? [t('ui.chronologueDragController.readSceneTimes'), 'Chronologue-Mode#scenes-in-different-time-zones']
+                : [t('ui.chronologueDragController.readWhenDates'), 'Chronologue-Mode#core-workflow'];
+        const docs = links.createEl('a', { text: docsLabel, href: docsUrl(docsPage), attr: { target: '_blank', rel: 'noopener' } });
+        const notice = new Notice(fragment, 12000);
+        docs.onClickEvent(() => notice.hide());
+        if (sceneTime && file) sceneTime.onClickEvent(event => {
+            event.preventDefault();
+            notice.hide();
+            openSceneWhen(plugin, file);
+        });
     }
 
     private async commitDrop(sourcePath: string, targetPath: string): Promise<void> {
@@ -368,7 +424,7 @@ export class ChronologueDragController {
             return;
         }
         if (resolution.kind === 'undated' || resolution.kind === 'unplaced') {
-            new Notice(boundNotice(resolution), 6000);
+            this.showBoundNotice(resolution);
             this.reset();
             return;
         }
@@ -389,8 +445,8 @@ export class ChronologueDragController {
         if (placementOptions.length === 0) {
             // A drop on the first scene can fail at either end of the ring: say which scene stopped it.
             const seams = resolution.kind === 'seam' ? resolveSeamIntervals(sequence, sourcePath) : null;
-            const seamProblem = seams && (neighbourNotice(seams.beforeFirst) ?? neighbourNotice(seams.afterLast)); // SAFE: null when neither end names a scene; noRoom covers that
-            new Notice(seamProblem || t('ui.chronologueDragController.noRoom'), 6000);
+            const named = seams && (this.showBoundNotice(seams.beforeFirst) || this.showBoundNotice(seams.afterLast));
+            if (!named) new Notice(t('ui.chronologueDragController.noRoom'), 6000);
             this.reset();
             return;
         }
@@ -565,16 +621,14 @@ function unplacedReason(problem: ZoneProblem | undefined): string {
     return problem ? zoneProblemMessage(problem) : t('sceneTime.label.invalidWhen');
 }
 
-/** The notice for a drop whose bounding scene stops it. */
-function boundNotice(resolution: Extract<NeighborResolution, { kind: 'undated' | 'unplaced' }>): string {
-    return resolution.kind === 'undated'
-        ? t('ui.chronologueDragController.undatedNeighborNotice', { title: resolution.sceneTitle })
-        : t('ui.chronologueDragController.unplacedNeighborNotice', { title: resolution.sceneTitle, reason: unplacedReason(resolution.problem) });
-}
-
-/** The same notice for a seam reading, or null when no scene stops it. */
-function neighbourNotice(resolution: NeighborResolution): string | null {
-    return resolution.kind === 'undated' || resolution.kind === 'unplaced' ? boundNotice(resolution) : null;
+/** Which world the scene is on, and what put it there. */
+function otherWorldSource(problem: ZoneProblem): string {
+    const world = problem.world ?? ''; // SAFE: an other-world problem always names its world; empty only reads oddly
+    switch (problem.source) {
+        case 'place': return t('ui.chronologueDragController.otherWorldFromPlace', { place: problem.placeName ?? '', world }); // SAFE: a place-sourced problem always names its Place note
+        case 'home': return t('ui.chronologueDragController.otherWorldFromHome', { zone: problem.text, world });
+        case 'scene': return t('ui.chronologueDragController.otherWorldFromZone', { zone: problem.text, world });
+    }
 }
 
 

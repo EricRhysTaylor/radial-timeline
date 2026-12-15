@@ -10,6 +10,20 @@ Set **Where** in **Scene Time** to put a scene on the clock where it happens. Ch
 
 Set **Home time zone** on the book card in Settings to compare scene times with the book’s home clock. In Chronologue, use **TZ** to switch between **Home** and **Local**. A book without a home zone shows each scene on its own clock. [Scene Time](Scene-Time.md)
 
+## Scenes on other worlds
+
+A scene happens on another world when its **Time zone** names that world, such as `Mars / Tharsis Gate`. It can also get that zone from its Place note or the book’s **Home time zone**.
+
+Chronologue can’t place times on other worlds yet. It shows such a scene beside a nearby scene, in book order. Its **When** stays as you wrote it.
+
+- **To move it**, drag the scene it is shown beside. They move together.
+- **To give it a time of its own**, open the **Scene time** window and pick a place on Earth in **Where**.
+- **To place another scene near it**, drop that scene beside a scene on Earth.
+
+If the book's **Home time zone** is on another world, every scene without a place of its own is there too. To place them, set **Home time zone** to a place on Earth in **Book details**.
+
+When you try to drag such a scene, a notice says which world it is on and links to its **Scene time** window.
+
 ## Core Workflow
 
 1.  **Add known timing**: Fill in `When` when the story supports a date (YYYY-MM-DD, optionally HH:MM), and `Duration` when useful (e.g., "2 hours", "3 days", "1 week"). Leave uncertain dates blank.

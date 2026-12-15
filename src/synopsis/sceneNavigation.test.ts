@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sceneNavigation, previewBox, previewHintArc, previewSection, previewWedgeSide } from './sceneNavigation';
+import { sceneNavigation, previewBox, previewHintArc, previewSection, previewWedgeSide, previewBoxSide } from './sceneNavigation';
 
 describe('pinned scene navigation', () => {
     const paths = ['one', 'two', 'three', 'four'];
@@ -13,6 +13,17 @@ describe('pinned scene navigation', () => {
         expect(sceneNavigation([...paths].reverse(), 'four')).toMatchObject({ previous: undefined, next: 'three', index: 0 });
     });
 });
+
+describe('Chronologue marks with no scene borders', () => {
+    it('keeps a mark whole on its side and splits one across the centre line', () => {
+        expect(previewBoxSide({ x: -300, width: 40 })).toBe('left');
+        expect(previewBoxSide({ x: -40, width: 40.3 })).toBe('left');
+        expect(previewBoxSide({ x: 0.2, width: 40 })).toBe('right');
+        expect(previewBoxSide({ x: -20, width: 40 })).toBe('split');
+        expect(previewBoxSide({ x: 0, width: 0 })).toBeUndefined();
+    });
+});
+
 
 describe('Narrative preview boundaries', () => {
     const bottom = Math.PI / 2;

@@ -42,7 +42,7 @@ export type NeighborResolution =
      * A bounding scene has a When or Time zone Chronologue can't place (`isUnplacedScene`).
      * Giving it a When date would not help, so it is told apart from `undated`.
      */
-    | { kind: 'unplaced'; sceneTitle: string; problem?: ZoneProblem }
+    | { kind: 'unplaced'; sceneTitle: string; scenePath?: string; problem?: ZoneProblem }
     | { kind: 'not_found' };
 
 /** Fallback span for an open bound when the sequence is too short to have a median gap. */
@@ -138,7 +138,7 @@ function buildInterval(
 /** A bound with no usable time: one Chronologue can't place, or one with no When yet. */
 function unusableBound(scene: PlacementSceneInput): NeighborResolution {
     if (!isUnplacedScene(scene)) return { kind: 'undated', sceneTitle: describeScene(scene) };
-    return { kind: 'unplaced', sceneTitle: describeScene(scene), ...(scene.timeZoneProblem ? { problem: scene.timeZoneProblem } : {}) };
+    return { kind: 'unplaced', sceneTitle: describeScene(scene), ...(scene.path ? { scenePath: scene.path } : {}), ...(scene.timeZoneProblem ? { problem: scene.timeZoneProblem } : {}) };
 }
 
 function toNeighbor(scene: PlacementSceneInput, usesMoments: boolean): PlacementNeighbor | null {

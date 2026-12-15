@@ -24,7 +24,8 @@ import { sceneTimeNotice, type SceneTimeNotice } from '../SynopsisManager';
 import { latestGossamerScore } from '../utils/gossamer';
 import { pulseRow, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPulseKey } from './SynopsisData';
 import { formatSceneDetailDate, numericDateMatches, planetaryLineFor, planetaryParts, sceneFields, type DetailField } from './sceneDetails';
-import { SCENE_PIN_SHAPE, sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection, previewWedgeSide } from './sceneNavigation';
+import { SCENE_PIN_SHAPE, sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection } from './sceneNavigation';
+import { markChronologueSides, markPreviewSides } from './previewSides';
 
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
     const el = parent.createEl('button', { cls: 'clickable-icon ert-reference-button', type: 'button' });
@@ -118,34 +119,14 @@ function highlight(parent: HTMLElement, text: string, terms: string[]) {
     parent.appendText(text.slice(end));
 }
 
-// Mark the actual painted cells once per render. Numbers live in a separate
-// foreground layer and must dim with their owner, even on a shared boundary.
-function markPreviewSides(svg: SVGSVGElement) {
-    const sides = new Map<string, string>();
-    for (const cell of Array.from(svg.querySelectorAll('.rt-scene-group, .rt-void-cell'))) {
-        const side = previewWedgeSide(Number(cell.getAttribute('data-start-angle-raw')),
-            Number(cell.getAttribute('data-end-angle-raw')), cell.getAttribute('data-item-type') === 'Beat');
-        if (!side) continue;
-        cell.setAttribute('data-ert-preview-side', side);
-        const id = cell.querySelector('.rt-scene-path')?.id;
-        if (id) sides.set(id, side);
-    }
-    svg.querySelectorAll('.rt-number-square[data-scene-id]').forEach(rect => {
-        const side = sides.get(rect.getAttribute('data-scene-id') ?? '');
-        if (side) rect.closest('.number-square-group')?.setAttribute('data-ert-preview-side', side);
-    });
-    svg.querySelectorAll('.act-border').forEach(line => {
-        const x = Number(line.getAttribute('x2'));
-        if (x) line.setAttribute('data-ert-preview-side', x > 0 ? 'right' : 'left');
-    });
-}
-
 /** One controller per view. Only the mounted nodes and listeners belong to a render. */
 export class SceneDetails {
     pinned?: TFile;
     private hoverPath?: string;
     private lastScene?: TFile;
     private hovered?: Element;
+    /** Chronologue's rim is measured once the wheel is on screen: at mount it has no size yet. */
+    private rimMarked = false;
     private right = false;
     private hoverRight = false;
     private onlyHits = false;
@@ -217,7 +198,8 @@ export class SceneDetails {
         root.hidden = true;
         this.root = root;
         this.svg = svg;
-        if (this.view.currentMode === 'narrative') markPreviewSides(svg);
+        if (this.view.currentMode === 'narrative' || this.view.currentMode === 'chronologue') markPreviewSides(svg);
+        this.rimMarked = false;
         const outer = getOuterRingIndex(svg);
         // Read the exact sequence produced by OuterRingSequence, including saga ordering.
         const narrative = new Set<string>();
@@ -681,6 +663,10 @@ export class SceneDetails {
         this.userScrolled = false;
         const focused = root.contains(root.ownerDocument.activeElement);
         root.empty();
+        // A pinned scene shows again while the new wheel is still off screen: measure once it is on.
+        if (!this.rimMarked && this.svg?.isConnected && this.view.currentMode === 'chronologue') {
+            this.rimMarked = markChronologueSides(this.svg);
+        }
         root.hidden = false;
         root.toggleClass('is-right', this.right);
         root.toggleClass('is-pinned', !!file);

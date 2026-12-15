@@ -105,5 +105,18 @@
   font-size: var(--font-ui-smaller);
 }
 
+/* A drag notice in parts: what happened, why, what to do. */
+.ert-notice-line + .ert-notice-line {
+  margin-top: var(--size-4-2);
+}
+
+/* A drag notice's next steps: Scene time and the docs, side by side. */
+.ert-notice-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1) var(--size-4-4);
+  margin-top: var(--size-4-2);
+}
+
 /* A note is inserted after this scene; outline only the target wedge. */
 .ert-note-drop-scene-outline { fill: none; stroke: var(--interactive-accent, #705dcf); stroke-width: 3px; vector-effect: non-scaling-stroke; stroke-linejoin: round; pointer-events: none; }

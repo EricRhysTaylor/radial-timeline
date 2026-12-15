@@ -26,6 +26,16 @@ export function previewWedgeSide(start: number, end: number, beat = false) {
     if (start >= bottom - epsilon || beat) return 'left';
 }
 
+/** A mark with no scene borders, from its box around the wheel's centre: one
+ * side whole, or split at the vertical line through the centre (x = 0). */
+export function previewBoxSide({ x, width }: { x: number; width: number }) {
+    const epsilon = 0.5;
+    if (!(width > 0)) return;
+    if (x + width <= epsilon) return 'left';
+    if (x >= -epsilon) return 'right';
+    return 'split';
+}
+
 // The preview occupies the half-wheel opposite the pointer. Its individual
 // sections follow the rim while the text within each section stays aligned.
 export function previewBox(radius: number, right: boolean) {

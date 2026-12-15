@@ -147,9 +147,9 @@ describe('resolvePlacementNeighbors', () => {
         const blank = { ...scene('Morning Edition', null), timeZoneProblem: mars };
         for (const neighbour of [written, blank]) {
             const lower = resolvePlacementNeighbors([SEQUENCE[0], neighbour, SEQUENCE[2], SEQUENCE[3]], 'Scenes/A.md', 'Scenes/C.md');
-            expect(lower).toEqual({ kind: 'unplaced', sceneTitle: 'Morning Edition', problem: mars });
+            expect(lower).toEqual({ kind: 'unplaced', sceneTitle: 'Morning Edition', scenePath: 'Scenes/Morning Edition.md', problem: mars });
             const target = resolvePlacementNeighbors([SEQUENCE[0], SEQUENCE[1], neighbour, SEQUENCE[3]], 'Scenes/D.md', 'Scenes/Morning Edition.md');
-            expect(target).toEqual({ kind: 'unplaced', sceneTitle: 'Morning Edition', problem: mars });
+            expect(target).toEqual({ kind: 'unplaced', sceneTitle: 'Morning Edition', scenePath: 'Scenes/Morning Edition.md', problem: mars });
         }
     });
 
@@ -164,7 +164,7 @@ describe('resolvePlacementNeighbors', () => {
     it('calls a neighbour whose When can\'t be read unplaced, with no clock problem to name', () => {
         const unreadable = { ...scene('Fog', null), rawFrontmatter: { When: 'the night before' } };
         const result = resolvePlacementNeighbors([SEQUENCE[0], unreadable, SEQUENCE[2], SEQUENCE[3]], 'Scenes/A.md', 'Scenes/C.md');
-        expect(result).toEqual({ kind: 'unplaced', sceneTitle: 'Fog' });
+        expect(result).toEqual({ kind: 'unplaced', sceneTitle: 'Fog', scenePath: 'Scenes/Fog.md' });
     });
 
     it('reports not_found for an unknown path', () => {

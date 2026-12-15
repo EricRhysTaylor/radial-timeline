@@ -50,6 +50,13 @@ describe('Publish settings Book Pages row layout', () => {
         expect(source).not.toContain('text: readiness.label');
     });
 
+    it('keeps the move arrows in one column at the row end, whatever the badges', () => {
+        expect(source).toMatch(/querySelector<HTMLElement>\('\.ert-matter-preview-badges'\)\s*\?\.createSpan\(\{ cls: 'ert-pub-moves' \}\)/);
+        expect(css).toMatch(/\.ert-matter-preview-badges \.ert-pub-moves \{[^}]*margin-inline-start: auto;/);
+        const narrow = css.slice(css.indexOf('@container ert-publish (max-width: 380px)'));
+        expect(narrow).toMatch(/\.ert-matter-preview-badges \{[^}]*justify-self: stretch;/);
+    });
+
     it('hides Page sources when the page list cannot load', () => {
         const catchBlock = source.slice(source.indexOf("t('ui.publishSection.matterPreviewUnavailable'") - 400,
             source.indexOf("t('ui.publishSection.matterPreviewUnavailable'"));

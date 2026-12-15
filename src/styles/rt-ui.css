@@ -6349,6 +6349,13 @@
   padding-block: var(--ert-gap-xs);
   cursor: pointer;
 }
+/* Move arrows sit in one column at the row's right edge, whatever badges come before them. */
+.ert-publish-panel .ert-matter-preview-badges .ert-pub-moves {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ert-gap-xs);
+  margin-inline-start: auto;
+}
 .ert-publish-panel .ert-matter-preview-badges button.ert-pub-move {
   color: var(--text-muted);
   box-shadow: none;
@@ -7928,6 +7935,7 @@
 
   .ert-ui.ert-scope--settings .ert-matter-preview-badges {
     justify-content: flex-start;
+    justify-self: stretch;
   }
 }
 

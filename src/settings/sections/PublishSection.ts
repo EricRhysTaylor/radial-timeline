@@ -2694,7 +2694,10 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
                     badges.createSpan({ cls: 'ert-matter-preview-badge', text: t('ui.publishPanel.details') });
                 }
 
-                const controls = row.querySelector<HTMLElement>('.ert-matter-preview-badges');
+                // The arrows get their own group, pinned to the row's right edge,
+                // so badge widths never move them.
+                const controls = row.querySelector<HTMLElement>('.ert-matter-preview-badges')
+                    ?.createSpan({ cls: 'ert-pub-moves' });
                 if (controls) {
                     for (const offset of [-1, 1]) {
                         const neighbor = resolvedPages[resolvedPages.indexOf(page) + offset];

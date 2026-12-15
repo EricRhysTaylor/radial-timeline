@@ -157,8 +157,7 @@ External requests occur in these areas:
   Obsidian and platform versions every Community call carries) and receives
   counts of unread replies. It sends no vault data and marks nothing as read.
   It runs while sharing is paused, because it reads replies rather than
-  sharing anything, and stops when **Show Community mailbox** (Settings →
-  Advanced) is off or the vault is disconnected.
+  sharing anything, and stops when the vault is disconnected.
 
 Two paths above run without an account or any author choice: the version
 check, and the release-note images whenever the notes are shown. Neither

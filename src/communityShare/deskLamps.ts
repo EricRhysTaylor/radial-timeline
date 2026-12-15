@@ -26,8 +26,8 @@ import { setAccessibleLabel } from '../utils/domTooltip';
  *
  * 3. The one plugin-wide DeskLamps. It re-projects the lamp on every settings
  *    save (like the Mailbox) and sends only when the projected lamp changes:
- *    start, manual pause, resume, save, discard, audience changes, pausing
- *    sharing, the toggle. While the lamp is on it refreshes every minute,
+ *    start, manual pause, resume, save, discard, audience changes, and
+ *    pausing sharing. While the lamp is on it refreshes every minute,
  *    whatever view shows. While it is off it reads every minute with a
  *    timeline view showing and the window focused, or on the Mailbox's
  *    schedule before the first accepted Desk Lamp. A failed check keeps the
@@ -422,7 +422,6 @@ export class DeskLamps {
     private bulletins: DeskLampBulletin[] = [];
     /** The connection Desk Lamps belongs to; null = not connected. */
     private connectionKey: string | null;
-    private enabled: boolean;
     /** Bumped whenever the connection changes, so an older answer is dropped. */
     private generation = 0;
     private busy = false;
@@ -439,7 +438,6 @@ export class DeskLamps {
 
     constructor(private readonly plugin: RadialTimelinePlugin) {
         this.connectionKey = this.currentKey();
-        this.enabled = this.plugin.settings.showDeskLamps !== false;
         // A session shared before a reload is still open: relight it at once
         // (unload turned it off), without waiting for a timeline view.
         if (this.lampState().on) void this.check();
@@ -448,7 +446,7 @@ export class DeskLamps {
     view(): DeskLampsView {
         const answer = this.answer;
         return {
-            visible: this.connectionKey !== null && this.enabled && answer !== null
+            visible: this.connectionKey !== null && answer !== null
                 && (answer.lamps.length > 0 || answer.invites_received > 0),
             answer,
             error: this.error,
@@ -460,7 +458,7 @@ export class DeskLamps {
     /**
      * The accepted Desk Lamps for the session panel: the friends ticked last
      * time first (most recently shared with), then the rest by name. Empty
-     * when not connected or turned off here.
+     * when not connected.
      */
     panelFriends(): DeskLampFriend[] {
         if (!this.canRead()) return [];
@@ -515,9 +513,9 @@ export class DeskLamps {
 
     /**
      * Settings were saved: a session started, paused, resumed, saved or was
-     * discarded, the lamp's audience changed, sharing paused or resumed, the
-     * toggle moved, or the connection changed. Cheap when nothing that
-     * matters changed: the lamp is re-projected and sent only if it differs.
+     * discarded, the lamp's audience changed, sharing paused or resumed, or
+     * the connection changed. Cheap when nothing that matters changed: the
+     * lamp is re-projected and sent only if it differs.
      */
     settingsChanged(): void {
         if (this.destroyed) return;
@@ -535,15 +533,6 @@ export class DeskLamps {
             this.clearTimer();
             this.emit();
             if (this.listeners.size > 0 || this.lampState().on) void this.check();
-            return;
-        }
-        const enabled = this.plugin.settings.showDeskLamps !== false;
-        if (enabled !== this.enabled) {
-            this.enabled = enabled;
-            this.clearTimer();
-            this.emit();
-            // On: read at once. Off: the check turns a lit lamp off, then stops.
-            void this.check();
             return;
         }
         const expected = this.inFlightSignature ?? this.sentSignature;
@@ -575,7 +564,7 @@ export class DeskLamps {
     }
 
     private canRead(): boolean {
-        return this.connectionKey !== null && this.enabled;
+        return this.connectionKey !== null;
     }
 
     /** The accepted Desk Lamps from the last answer; none are known before the first. */
@@ -646,9 +635,8 @@ export class DeskLamps {
         const state = this.lampState();
         const signature = state.on ? state.signature : OFF;
         // Send when the lamp should be on, or to turn off one the server holds;
-        // otherwise only read, and not at all while turned off here.
+        // otherwise only read.
         const send = state.on || this.sentSignature !== OFF;
-        if (!send && !this.enabled) return;
         const generation = this.generation;
         this.busy = true;
         this.inFlightSignature = send ? signature : null;
@@ -691,7 +679,7 @@ export class DeskLamps {
         if (this.destroyed || this.connectionKey === null) return;
         let delay: number;
         if (this.lampOn()) delay = LAMP_REFRESH_MS;
-        else if (!this.enabled || this.listeners.size === 0) return;
+        else if (this.listeners.size === 0) return;
         else if (this.friends().length > 0) delay = LAMP_REFRESH_MS;
         else delay = IDLE_POLL_MS + Math.random() * JITTER_MS;
         this.timer = window.setTimeout(() => {

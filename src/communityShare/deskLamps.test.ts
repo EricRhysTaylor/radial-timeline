@@ -143,7 +143,7 @@ describe('DeskLamps', () => {
         };
     }
 
-    function harness(options: { connected?: boolean; toggle?: boolean; enabled?: boolean; shared?: ActiveWritingSession } = {}) {
+    function harness(options: { connected?: boolean; enabled?: boolean; shared?: ActiveWritingSession; legacyShowDeskLamps?: boolean } = {}) {
         let active: ActiveWritingSession | undefined = options.shared;
         const communityShare = buildDefaultCommunityShareSettings();
         // Private level by default: Desk Lamps needs a connection, not a level.
@@ -160,7 +160,10 @@ describe('DeskLamps', () => {
         // A session shared before this load (a plugin reload mid-session).
         if (options.shared) communityShare.deskLamps = { profileId: 'profile-1', audience: [MAYA], activeSessionId: options.shared.id };
         const plugin = {
-            settings: { showDeskLamps: options.toggle, communityShare },
+            settings: {
+                ...(options.legacyShowDeskLamps !== undefined ? { showDeskLamps: options.legacyShowDeskLamps } : {}),
+                communityShare
+            },
             getWritingSessionService: () => ({ getActiveSession: () => active }),
             saveSettings: vi.fn(async () => { deskLamps.settingsChanged(); })
         };
@@ -177,14 +180,12 @@ describe('DeskLamps', () => {
 
     const sentLights = () => syncMock.mock.calls.map(call => call.length > 1 ? call[1] : 'read');
 
-    it('never calls, and stays hidden, unless connected with the toggle on', async () => {
-        for (const options of [{ connected: false }, { toggle: false }]) {
-            const { deskLamps } = harness(options);
-            deskLamps.subscribe(() => {});
-            await vi.runOnlyPendingTimersAsync();
-            expect(deskLamps.view().visible).toBe(false);
-            expect(deskLamps.panelFriends()).toEqual([]);
-        }
+    it('never calls, and stays hidden, unless connected', async () => {
+        const { deskLamps } = harness({ connected: false });
+        deskLamps.subscribe(() => {});
+        await vi.runOnlyPendingTimersAsync();
+        expect(deskLamps.view().visible).toBe(false);
+        expect(deskLamps.panelFriends()).toEqual([]);
         expect(syncMock).not.toHaveBeenCalled();
     });
 
@@ -286,19 +287,11 @@ describe('DeskLamps', () => {
         expect(deskLamps.view()).toMatchObject({ visible: true, own: { kind: 'sharing_paused' } });
     });
 
-    it('turning Desk Lamps off here turns a lit lamp off, hides it, and stops checking', async () => {
-        const { deskLamps, plugin, setSession } = harness();
+    it('stays active on a connected vault even if legacy data.json stored showDeskLamps: false', async () => {
+        const { deskLamps } = harness({ legacyShowDeskLamps: false });
         deskLamps.subscribe(() => {});
-        setSession(session());
-        await deskLamps.shareSession('session-1', [MAYA]);
-        await vi.waitFor(() => expect(syncMock.mock.calls.length).toBeGreaterThanOrEqual(2));
-        plugin.settings.showDeskLamps = false;
-        deskLamps.settingsChanged();
-        await vi.waitFor(() => expect(sentLights().at(-1)).toBeNull());
-        expect(deskLamps.view().visible).toBe(false);
-        const calls = syncMock.mock.calls.length;
-        await vi.advanceTimersByTimeAsync(2 * 60 * 60e3);
-        expect(syncMock).toHaveBeenCalledTimes(calls);
+        await vi.waitFor(() => expect(deskLamps.view().visible).toBe(true));
+        expect(syncMock).toHaveBeenCalledTimes(1);
     });
 
     it('ignores choices made for another profile', async () => {

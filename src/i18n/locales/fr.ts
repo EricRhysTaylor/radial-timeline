@@ -59,7 +59,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             },
         },
         "configuration": {
-            "heading": "Configuration",
             "aiOutputFolder": {
                 "name": "Dossiers de logs",
                 "desc": "Logs d’exécution, archives, captures et historique des déplacements."
@@ -67,10 +66,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "manuscriptOutputFolder": {
                 "name": "Dossier d’exportation",
                 "desc": "Destination pour les exports de manuscrit, plan et fiches (Markdown, PDF, feuilles de beat, fiches d’index). Doit être un dossier à l’intérieur de votre coffre."
-            },
-            "rippleRename": {
-                "name": "Renommage en cascade du manuscrit : normaliser les préfixes numériques après réorganisation par glisser-déposer.",
-                "desc": "Renomme uniquement les fichiers de scènes et de beats actifs. Les scènes restent entières (1, 2, 3). Les beats deviennent des décimales mineures (1.01, 1.02)."
             },
             "autoExpand": {
                 "name": "Développer automatiquement les titres de scènes coupés",
@@ -3860,19 +3855,11 @@ export const fr: DeepPartial<TranslationKeys> = {
             "contentLogsName": "Activer les journaux de contenu de l'IA",
             "contentLogsDesc": "Lorsqu'il est activé, des invites complètes, des documents et API Les réponses sont écrites dans les dossiers de contenu de fonctionnalités sous Journaux. Les journaux concis, les archives, les instantanés et l'historique des déplacements sont toujours écrits Indépendamment de cette bascule.",
             "contentLogsChip": "Journaux de contenu",
-            "communityMailboxName": "Afficher la boîte aux lettres communautaire",
-            "communityMailboxDesc": "Lorsque ce coffre est connecté à la communauté, un bouton de boîte aux lettres à côté du contrôle de session d'écriture marque de nouvelles réponses à vos demandes et questions. Il vérifie le site Web environ une fois par heure et quand Obsidian retrouve la concentration.",
-            "deskLampsName": "Afficher Desk Lamps",
-            "deskLampsDesc": "Lorsque ce coffre est connecté à la communauté, une lampe à côté de la boîte aux lettres indique laquelle de vos Desk Lamps sont à leur bureau et le panneau de session vous permet de partager une session avec eux. Éteignez pour masquer les deux et gardez votre propre lampe éteinte.",
             "chapterMarkersDescWithStatus": "{{desc}} {{status}}",
             "recentMovesName": "Superposition de mouvements de glissement récent en mode narratif",
             "recentMovesDesc": "Affiche les derniers déplacements de scènes et de beats validés dans la chronologie narrative.",
             "chapterMarkersActive": "{{markers}} dans le livre actif actuel.",
             "chapterMarkersNone": "Aucun marqueur de chapitre actif.",
-            "sceneTimeCueBarName": "Afficher la barre des repères temporels dans les notes de scène",
-            "sceneTimeCueBarDesc": "Dans les notes de scène, une barre verticale à côté du texte marque chaque expression temporelle, comme « an hour later », dans les vues d'édition et de lecture. Les autres notes ne l'affichent jamais. Désactivez pour masquer la barre ; le temps de la scène dans la barre de titre de la note reste visible.",
-            "sceneTimeShowsName": "La barre des repères temporels affiche",
-            "sceneTimeShowsDesc": "À côté du trait de chaque paragraphe : à gauche, le temps que nomme la prose (+2h) ; à droite, l'horloge du récit (11a) ; ou les deux.",
             "sceneTimeShowsBoth": "Temps et horloge",
             "sceneTimeShowsTime": "Temps seul",
             "sceneTimeShowsClock": "Horloge seule"
@@ -7074,13 +7061,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "templateUpdatedNotice": "Modèle mis à jour avec succès",
             "viewInYamlEditor": "Voir dans l'éditeur YAML",
             "wikiAria": "En savoir plus dans la documentation",
-            "advancedBadge": "Avancé · Configuration",
-            "advancedTitle": "Configuration et contrôles du système.",
-            "advancedSubtitle": "La configuration vit maintenant ici. Utilisez cet onglet pour les contrôles d'affichage de la chronologie, le remappage des métadonnées, les journaux, les dossiers de sortie et d'autres comportements au niveau du système.",
-            "advancedKicker": "Actuellement ici",
-            "advancedFeatureDisplay": "Commandes d'affichage de la chronologie et superpositions de marqueurs",
-            "advancedFeatureLogs": "Journaux, dossiers de sortie et emplacements de fichiers générés",
-            "advancedFeatureMetadata": "Remappage des métadonnées et contrôles du comportement des manuscrits",
             "inquiryHelper": "Inquiry S'exécute sur la clé de fournisseur que vous ajoutez dans Paramètres → AI. Votre clé, vos modèles.",
             "coreTitle": "Créez le cœur de votre workflow d'écriture.",
             "quickLinksLabel": "Liens rapides",
@@ -7123,7 +7103,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "guardAdvanced": "Paramètres avancés",
             "guardBonusVaults": "Coffres bonus",
             "notificationsProcessed": "{{notifications}} traité",
-            "jumpToAria": "Passer à {{section}}",
             "sectionUnavailable": "{{label}} Non disponible",
             "guardPov": "Paramètres de narration",
             "quickLinkPov": "Narration",

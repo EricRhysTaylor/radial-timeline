@@ -59,7 +59,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             },
         },
         "configuration": {
-            "heading": "Cấu hình",
             "aiOutputFolder": {
                 "name": "Thư mục log AI",
                 "desc": "Log chạy, bản sao lưu, bản chụp và lịch sử di chuyển."
@@ -67,10 +66,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "manuscriptOutputFolder": {
                 "name": "Thư mục xuất",
                 "desc": "Đích cho các bản xuất tiểu thuyết, dàn ý và thẻ ghi chú (Markdown, PDF, bảng nhịp, thẻ chỉ mục). Phải là thư mục nằm trong kho của bạn."
-            },
-            "rippleRename": {
-                "name": "Đổi tên lan truyền tiểu thuyết: chuẩn hóa tiền tố số sau khi sắp xếp lại bằng kéo.",
-                "desc": "Chỉ đổi tên tệp cảnh và beat đang hoạt động. Cảnh giữ nguyên số nguyên (1, 2, 3). Beat trở thành số thập phân phụ (1.01, 1.02)."
             },
             "autoExpand": {
                 "name": "Mở rộng tự động tiêu đề cảnh bị cắt",
@@ -3860,19 +3855,11 @@ export const vi: DeepPartial<TranslationKeys> = {
             "contentLogsName": "Bật nhật ký nội dung AI",
             "contentLogsDesc": "Khi được bật, lời nhắc đầy đủ, tài liệu và API Phản hồi được ghi vào các thư mục nội dung nổi bật trong nhật ký. Nhật ký ngắn gọn, lưu trữ, ảnh chụp nhanh và lịch sử di chuyển luôn được viết Bất kể chuyển đổi này.",
             "contentLogsChip": "Nhật ký nội dung",
-            "communityMailboxName": "Hiển thị hộp thư cộng đồng",
-            "communityMailboxDesc": "Khi kho này được kết nối với cộng đồng, một nút hộp thư bên cạnh điều khiển phiên viết sẽ đánh dấu các câu trả lời mới cho các yêu cầu của bạn và câu hỏi. nó kiểm tra trang web khoảng một lần một giờ và khi nào Obsidian lấy lại sự tập trung.",
-            "deskLampsName": "Hiển thị Desk Lamps",
-            "deskLampsDesc": "Khi kho này được kết nối với cộng đồng, một chiếc đèn bên cạnh hộp thư hiển thị cái nào của bạn Desk Lamps đang ở bàn làm việc của họ và bảng điều khiển phiên cho phép bạn chia sẻ một phiên với họ. Tắt để ẩn cả hai và tắt đèn của riêng bạn.",
             "chapterMarkersDescWithStatus": "{{desc}} {{status}}",
             "recentMovesName": "Lớp phủ di chuyển kéo gần đây ở chế độ tường thuật",
             "recentMovesDesc": "Hiển thị các thao tác kéo cảnh và nhịp đã xác nhận gần nhất trên dòng thời gian tường thuật.",
             "chapterMarkersActive": "{{markers}} Trong cuốn sách đang hoạt động hiện tại.",
             "chapterMarkersNone": "Không có điểm đánh dấu chương hoạt động.",
-            "sceneTimeCueBarName": "Hiện thanh đánh dấu thời gian trong ghi chú cảnh",
-            "sceneTimeCueBarDesc": "Trong ghi chú cảnh, một thanh dọc bên cạnh văn bản đánh dấu từng cụm từ chỉ thời gian, chẳng hạn \"an hour later\", ở chế độ chỉnh sửa và chế độ Đọc. Các ghi chú khác không bao giờ hiển thị thanh này. Tắt để ẩn thanh; thời gian của cảnh trên thanh tiêu đề ghi chú vẫn hiển thị.",
-            "sceneTimeShowsName": "Thanh đánh dấu thời gian hiển thị",
-            "sceneTimeShowsDesc": "Bên cạnh vạch của mỗi đoạn: bên trái là thời gian văn xuôi nhắc đến (+2h), bên phải là đồng hồ câu chuyện (11a), hoặc cả hai.",
             "sceneTimeShowsBoth": "Thời gian và đồng hồ",
             "sceneTimeShowsTime": "Chỉ thời gian",
             "sceneTimeShowsClock": "Chỉ đồng hồ"
@@ -7074,13 +7061,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "templateUpdatedNotice": "Đã cập nhật mẫu thành công",
             "viewInYamlEditor": "Xem trong YAML Editor",
             "wikiAria": "Đọc thêm trong tài liệu",
-            "advancedBadge": "Nâng cao · Cấu hình",
-            "advancedTitle": "cấu hình và điều khiển hệ thống.",
-            "advancedSubtitle": "Cấu hình hiện đang sống ở đây. Sử dụng tab này để kiểm soát hiển thị dòng thời gian, ánh xạ lại siêu dữ liệu, nhật ký, thư mục đầu ra và hành vi cấp hệ thống khác.",
-            "advancedKicker": "Hiện tại ở đây",
-            "advancedFeatureDisplay": "Điều khiển hiển thị dòng thời gian và lớp phủ đánh dấu",
-            "advancedFeatureLogs": "Nhật ký, thư mục xuất và vị trí tệp được tạo",
-            "advancedFeatureMetadata": "Bản đồ siêu dữ liệu và kiểm soát hành vi bản thảo",
             "inquiryHelper": "Inquiry Chạy trên khóa nhà cung cấp mà bạn thêm vào Cài đặt → AI. Chìa khóa của bạn, mô hình của bạn.",
             "coreTitle": "Xây dựng cốt lõi của quy trình viết của bạn.",
             "quickLinksLabel": "Liên kết nhanh",
@@ -7123,7 +7103,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "guardAdvanced": "Cài đặt nâng cao",
             "guardBonusVaults": "Kho thưởng",
             "notificationsProcessed": "{{notifications}} đã xử lý",
-            "jumpToAria": "Chuyển đến {{section}}",
             "sectionUnavailable": "{{label}} không khả dụng",
             "guardPov": "Cài đặt ngôi kể",
             "quickLinkPov": "Ngôi kể",

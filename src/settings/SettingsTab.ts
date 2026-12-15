@@ -13,7 +13,7 @@ import { renderInquirySection, type InquirySettingsTarget } from './sections/Inq
 import { validateProviderKeyQuick } from '../ai/credentials/keyValidation';
 import RadialTimelinePlugin from '../main';
 import { renderColorsSection } from './sections/ColorsSection';
-import { renderConfigurationSection } from './sections/ConfigurationSection';
+import { renderConfigurationSection, type AdvancedSectionLifecycle } from './sections/ConfigurationSection';
 import { renderAiSection, type AiSectionLifecycle } from './sections/AiSection';
 import { createLocalCheckMemory, type LocalCheckMemory } from './sections/AiLocalLlmValidation';
 import { renderReleaseNotesSection } from './sections/ReleaseNotesSection';
@@ -151,6 +151,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this.inquiryPanel = undefined;
         this._redrawSocialHeader = undefined;
         this._redrawCommunitySection = undefined;
+        this._advancedSectionLifecycle?.dispose();
+        this._advancedSectionLifecycle = undefined;
+        this._advancedBookStale = false;
         this.expandCalendar = undefined;
         this.refreshNotifications = undefined;
         this.sceneEditor = undefined;
@@ -229,6 +232,15 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
     private _redrawSocialHeader?: () => void;
     private _redrawCommunitySection?: () => void;
+    private _advancedSectionLifecycle?: AdvancedSectionLifecycle;
+    /** The active book changed while Advanced was hidden: refresh it when it is shown. */
+    private _advancedBookStale = false;
+
+    private refreshAdvancedIfStale(): void {
+        if (!this._advancedBookStale) return;
+        this._advancedBookStale = false;
+        this._advancedSectionLifecycle?.refreshActiveBook();
+    }
 
     /** Settings changed while this window is open (another computer's, through Sync): draw it again on the same tab. */
     public redrawIfOpen(): void {
@@ -243,6 +255,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this._hasExplicitTabRequest = true;
         this.updateRenderedTabState();
         if (tab === 'ai') this._aiTabActivationHandler?.();
+        if (tab === 'advanced') this.refreshAdvancedIfStale();
     }
 
     /** Switch to Social settings with a specific report selected. */
@@ -269,9 +282,14 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             this._coreHeaderContext.setText(this.plugin.getActiveBookTitle());
         }
         if (this.publishHost?.isConnected) this.renderPublishPanel();
-        // Social's title bar and Community's active book follow the active book too.
+        // Social's title bar, Community's active book, and Advanced's chapter/renumber state follow the active book too.
         this._redrawSocialHeader?.();
         if (this.dashboardEl?.isConnected) this._redrawCommunitySection?.();
+        // Advanced scans the book twice; while its tab is hidden, wait until it is shown.
+        if (this.dashboardEl?.isConnected && this._advancedSectionLifecycle) {
+            if (this._activeTab === 'advanced') this._advancedSectionLifecycle.refreshActiveBook();
+            else this._advancedBookStale = true;
+        }
         this.inquiryPanel?.refresh();
         // AI's title bar and "What gets sent to the AI" name the active book.
         this._aiSectionLifecycle?.refreshActiveBook();
@@ -353,6 +371,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this._hasExplicitTabRequest = true;
         this.updateRenderedTabState();
         if (tab === 'ai') this._aiTabActivationHandler?.();
+        if (tab === 'advanced') this.refreshAdvancedIfStale();
         if (tab === 'community' && sectionKey === COMMUNITY_PRIVATE_SCENES_SECTION_KEY) {
             setSelectedCommunityWorkspace('send', this._tabContentEls.community ?? this.dashboardEl ?? undefined);
             this._redrawCommunitySection?.();
@@ -579,84 +598,6 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         });
     }
 
-    private renderSettingsHero(
-        containerEl: HTMLElement,
-        options: {
-            badgeLabel: string;
-            badgeIcon: string;
-            badgeVariant?: string;
-            wikiHref: string;
-            title: string;
-            subtitle: string;
-            helperLine?: string;
-            kicker?: string;
-            features?: { icon: string; text: string; targetSection?: string }[];
-        }
-    ): void {
-        const hero = containerEl.createDiv({
-            cls: `${ERT_CLASSES.CARD} ${ERT_CLASSES.CARD_HERO} ${ERT_CLASSES.STACK}`
-        });
-        const badgeRow = hero.createDiv({ cls: ERT_CLASSES.INLINE });
-        const badgeClasses = options.badgeVariant ?
-            `${ERT_CLASSES.BADGE_PILL} ${options.badgeVariant}` :
-            ERT_CLASSES.BADGE_PILL;
-        const badge = badgeRow.createSpan({ cls: badgeClasses });
-        const badgeIcon = badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_ICON });
-        setIcon(badgeIcon, options.badgeIcon);
-        badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_TEXT, text: options.badgeLabel });
-        // Place wiki link inline with the badge label, not far right
-        const wikiLink = withAccessibleLabel(badge.createEl('a', {
-            href: options.wikiHref,
-            cls: ERT_CLASSES.BADGE_PILL_WIKI,
-            attr: { 'target': '_blank', 'rel': 'noopener' }
-        }), t('ui.settingsTab.wikiAria'));
-        setIcon(wikiLink, 'external-link');
-
-        // Wrap hero title in a title row for inline/legacy layout
-        const titleRow = hero.createDiv({ cls: 'ert-hero-titleRow' });
-        titleRow.createDiv({
-            cls: `${ERT_CLASSES.SECTION_TITLE} ert-hero-title`,
-            text: options.title
-        });
-        hero.createEl('p', {
-            cls: `${ERT_CLASSES.SECTION_DESC} ert-hero-subtitle`,
-            text: options.subtitle
-        });
-        if (options.helperLine) {
-            hero.createEl('p', {
-                cls: ERT_CLASSES.FIELD_NOTE,
-                text: options.helperLine
-            });
-        }
-        const features = options.features || [];
-        if (features.length > 0 && options.kicker) {
-            const featuresSection = hero.createDiv({
-                cls: `${ERT_CLASSES.HERO_FEATURES} ${ERT_CLASSES.STACK} ${ERT_CLASSES.STACK_TIGHT}`
-            });
-            featuresSection.createDiv({ text: options.kicker, cls: 'ert-kicker' });
-            const featuresList = featuresSection.createEl('ul', { cls: ERT_CLASSES.STACK });
-            features.forEach(feature => {
-                const li = featuresList.createEl('li', {
-                    cls: `${ERT_CLASSES.INLINE} ert-feature-item${feature.targetSection ? ' ert-feature-item--link' : ''}`
-                });
-                const iconSpan = li.createSpan({ cls: 'ert-feature-icon' });
-                setIcon(iconSpan, feature.icon);
-                li.createSpan({ text: feature.text });
-                if (feature.targetSection) {
-                    li.setAttr('role', 'button');
-                    li.setAttr('tabindex', '0');
-                    setAccessibleLabel(li, t('ui.settingsTab.jumpToAria', { section: feature.text }));
-                    this.plugin.registerDomEvent(li, 'click', () => this.revealSettingsSection(this._activeTab, feature.targetSection!));
-                    this.plugin.registerDomEvent(li, 'keydown', (evt: KeyboardEvent) => {
-                        if (evt.key !== 'Enter' && evt.key !== ' ') return;
-                        evt.preventDefault();
-                        this.revealSettingsSection(this._activeTab, feature.targetSection!);
-                    });
-                }
-            });
-        }
-    }
-
     /** The pane that scrolls: the settings page, never the tab's own (unscrolled, full-height) content box. */
     private findSettingsScrollHost(target: HTMLElement): HTMLElement | null {
         const host = target.closest<HTMLElement>('.ert-settings-scroll-host, .vertical-tab-content');
@@ -751,23 +692,6 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
                 app: this.app, plugin: this.plugin, containerEl: host, scope,
                 rerender: () => { if (this.publishScope === scope) this.renderPublishPanel(); },
             });
-        });
-    }
-
-    private renderAdvancedHero(containerEl: HTMLElement): void {
-        this.renderSettingsHero(containerEl, {
-            badgeLabel: t('ui.settingsTab.advancedBadge'),
-            badgeIcon: 'pyramid',
-            badgeVariant: ERT_CLASSES.BADGE_PILL_NEUTRAL,
-            wikiHref: docsUrl('Settings-Advanced#configuration'),
-            title: t('ui.settingsTab.advancedTitle'),
-            subtitle: t('ui.settingsTab.advancedSubtitle'),
-            kicker: t('ui.settingsTab.advancedKicker'),
-            features: [
-                { icon: 'monitor', text: t('ui.settingsTab.advancedFeatureDisplay') },
-                { icon: 'folder-cog', text: t('ui.settingsTab.advancedFeatureLogs') },
-                { icon: 'waypoints', text: t('ui.settingsTab.advancedFeatureMetadata') },
-            ]
         });
     }
 
@@ -886,7 +810,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             cls: 'ert-settings-tab-content ert-settings-publishing-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact'
         });
         const aiContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-ai-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact' });
-        const advancedContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-advanced-content ert-scope--settings' });
+        const advancedContent = containerEl.createDiv({
+            cls: 'ert-settings-tab-content ert-settings-advanced-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact'
+        });
         const resourcesContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-panel ert-scope--settings', attr: { [ERT_DATA.SECTION]: 'resources' } });
 
         this._tabEls = {
@@ -924,6 +850,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             }
             this.updateRenderedTabState();
             if (tab === 'ai' && arriving) this._aiTabActivationHandler?.();
+            if (tab === 'advanced') this.refreshAdvancedIfStale();
         };
         this.plugin.registerDomEvent(coreTab, 'click', () => persistTab('core'));
         this.plugin.registerDomEvent(socialTab, 'click', () => persistTab('social'));
@@ -1129,12 +1056,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             });
         }
 
-        const advancedStack = advancedContent.createDiv({ cls: ERT_CLASSES.STACK });
-        const advancedIntro = advancedStack.createDiv({ cls: ERT_CLASSES.STACK });
-        this.renderAdvancedHero(advancedIntro);
-        const advancedConfigurationSection = advancedStack.createDiv({ attr: { [ERT_DATA.SECTION]: 'configuration' } });
+        const advancedConfigurationSection = advancedContent.createDiv({ attr: { [ERT_DATA.SECTION]: 'configuration' } });
         this.renderGuarded(t('ui.settingsTab.guardAdvanced'), advancedConfigurationSection, () => {
-            renderConfigurationSection({
+            this._advancedSectionLifecycle = renderConfigurationSection({
                 app: this.app,
                 plugin: this.plugin,
                 containerEl: advancedConfigurationSection

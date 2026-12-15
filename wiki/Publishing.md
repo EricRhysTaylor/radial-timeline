@@ -156,7 +156,7 @@ Mark the first scene of each chapter.
 
 You can add or clear chapter markers from the scene right-click menu in Narrative mode, or edit the `Chapter:` field directly in the scene note.
 
-**Chapters from folders.** If your scenes already sit in one folder per chapter, you can use those folders instead. Choose the folder level in **Settings → Advanced → Chapter source**, and each folder becomes a chapter named after it. See [Settings → Advanced](Settings-Advanced#timeline-display).
+**Chapters from folders.** If your scenes already sit in one folder per chapter, you can use those folders instead. Choose the folder level in **Settings → Advanced → Chapter source**, and each folder becomes a chapter named after it. See [Settings → Advanced](Settings-Advanced#chapters--scene-notes).
 
 ---
 
@@ -260,7 +260,7 @@ The exporter:
 4. Emits scene prose separated by ornaments inside each chapter.
 5. Hands the assembled markdown to Pandoc, which produces a PDF.
 
-Output goes to `Radial Timeline/Export/` by default. You can change the destination in **Settings → Advanced → Configuration → Export folder** — type or pick any folder inside your vault, and the chip beside the field reveals it in Obsidian's file explorer. Because exports are written through the vault, the folder must live inside the vault; to keep exports on an external drive (for example a Google Drive folder), point a sync/symlink at your chosen Export folder, or copy the generated files out after exporting.
+Output goes to `Radial Timeline/Export/` by default. You can change the destination in **Settings → Advanced → Files & logs → Export folder** — type or pick any folder inside your vault, and the chip beside the field reveals it in Obsidian's file explorer. Because exports are written through the vault, the folder must live inside the vault; to keep exports on an external drive (for example a Google Drive folder), point a sync/symlink at your chosen Export folder, or copy the generated files out after exporting.
 
 ### Minimum viable Signature manuscript
 
@@ -315,7 +315,7 @@ If you're migrating a manuscript that already carries Pandoc/LaTeX markup, this 
 
 **Parts don't appear in my Signature export.** Parts emit where a scene carries a `Part:` field. Check that at least one exported scene has one, and that the value is not empty — an empty `Part:` is not a marker. If you are exporting a scene range, check a marked scene falls inside it.
 
-**I set a part but no badge appears on the timeline.** Turn on **Settings → Advanced → Configuration → Show part and chapter markers**. The markers are saved either way; that toggle only controls whether the ring displays them.
+**I set a part but no badge appears on the timeline.** Turn on **Settings → Advanced → Chapters & scene notes → Show part and chapter markers**. The markers are saved either way; that toggle only controls whether the ring displays them.
 
 **Chapter numbering is wrong.** The exporter numbers chapters by the order `Chapter:` values appear in the timeline. If a `Chapter:` value appears out of order, renumbering will reflect that. Check narrative order in [Narrative Mode](Narrative-Mode).
 

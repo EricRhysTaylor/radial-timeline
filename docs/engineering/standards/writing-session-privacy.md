@@ -191,8 +191,8 @@ start, manual pause, resume, save, discard, audience change, and once a
 minute while the lamp is on; `null` turns it off. The plugin-wide
 `DeskLamps` re-projects the lamp on every settings save and sends only when
 the projection changes, so an idle auto-pause (which projects as `lit`)
-never causes a send. Settings → "Show Desk Lamps" off turns a lit lamp off
-and stops every Desk Lamps call. The server refuses a lamp
+never causes a send. Pausing sharing turns a lit lamp off, and disconnecting
+the vault turns it off and stops every Desk Lamps call. The server refuses a lamp
 with any other key, keeps one live row per connection, deletes it when the
 lamp goes off or after 5 minutes without a refresh, and keeps no history.
 Friends see the author's display name and the short label of the broad

@@ -18,7 +18,7 @@ Narrative Mode is your primary manuscript-order workspace. It displays all scene
 *   **Beat names in your book's terms**: Hold **Shift** to swap the beat labels to each beat's [In This Book](YAML-Frontmatter#beat-notes-yaml) name — "Debate" becomes "The Flight from Detection". Shift also shows the subplot ring key.
 *   **Interactive Reordering**: You can drag scenes on the outer ring to reorder them. See [Reorder Scenes](How-to#reorder-scenes) for details.
 *   **Scene right-click menu**: Add a scene after the current one, set a chapter marker, change Status, change Publish Stage, or flag it for Pulse — see below.
-*   **Recent moves overlay**: Narrative Mode can show a top-left list of recent committed scene and beat moves. Toggle it in [Settings → Advanced → Configuration](Settings-Advanced#configuration).
+*   **Recent moves overlay**: Narrative Mode can show a top-left list of recent committed scene and beat moves. Toggle it in [Settings → Advanced → Timeline display](Settings-Advanced#timeline-display).
 *   **Runtime view**: Click **RT** to see how long each scene runs and the running time of the book in reading order. See [Runtime view](#runtime-view).
 *   **Heatmap**: Click **Heatmap** to color each scene by its Pulse grade. See [Heatmap](#heatmap).
 
@@ -137,7 +137,7 @@ Placards show the markers you place on scene notes. Set them from the scene righ
 
 Placards appear whether or not the selected PDF layout prints them — the marker is your structure, and the layout only decides what reaches the page. Hovering a **P** tells you what the current layout will do with it, including when that layout prints no Parts at all.
 
-Turn placards on with **Settings → Advanced → Configuration → Show part and chapter markers**.
+Turn placards on with **Settings → Advanced → Chapters & scene notes → Show part and chapter markers**.
 
 <p align="center"><img src="images/feature-parts-chapters.png" alt="Narrative Mode chapter and part markers around the perimeter" width="560"></p>
 <p align="center"><sub>Publishing markers on the perimeter — chapter starts, part boundaries, and combined Part/Chapter breaks</sub></p>

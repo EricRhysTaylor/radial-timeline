@@ -59,7 +59,6 @@ export const es: DeepPartial<TranslationKeys> = {
             },
         },
         "configuration": {
-            "heading": "Configuración",
             "aiOutputFolder": {
                 "name": "Logs",
                 "desc": "Logs de ejecución, archivos de respaldo, instantáneas e historial de movimientos."
@@ -67,10 +66,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "manuscriptOutputFolder": {
                 "name": "Carpeta de exportación",
                 "desc": "Destino para exportaciones de manuscrito, esquema y tarjetas de indicación (Markdown, PDF, hojas de beat, tarjetas de índice). Debe ser una carpeta dentro de su bóveda."
-            },
-            "rippleRename": {
-                "name": "Reordenar manuscrito: normalizar prefijos numéricos tras reordenar por arrastre.",
-                "desc": "Renombra solo archivos de escena y beats activos. Las escenas mantienen enteros (1, 2, 3). Los beats se convierten en decimales menores (1.01, 1.02)."
             },
             "autoExpand": {
                 "name": "Expandir automáticamente títulos de escena recortados",
@@ -3860,19 +3855,11 @@ export const es: DeepPartial<TranslationKeys> = {
             "contentLogsName": "Habilitar registros de contenido de IA",
             "contentLogsDesc": "Cuando está habilitado, indicaciones completas, materiales y API Las respuestas se escriben en las carpetas de contenido de características en Registros. Los registros concisos, los archivos, las instantáneas y el historial de movimientos siempre se escriben Independientemente de esta palanca.",
             "contentLogsChip": "Registros de contenido",
-            "communityMailboxName": "Mostrar buzón de la comunidad",
-            "communityMailboxDesc": "Cuando esta bóveda está conectada a la comunidad, un botón de buzón junto al control de sesión de escritura marca nuevas respuestas a sus solicitudes y Preguntas. Revisa el sitio web aproximadamente una vez por hora y cuando Obsidian Recupera el enfoque.",
-            "deskLampsName": "Mostrar Desk Lamps",
-            "deskLampsDesc": "Cuando esta bóveda está conectada a la comunidad, una lámpara al lado del buzón muestra cuál de su Desk Lamps están en sus escritorios y el panel de sesión le permite compartir una sesión con ellos. Apague para ocultar ambos y mantenga su propia lámpara apagada.",
             "chapterMarkersDescWithStatus": "{{desc}} {{status}}",
             "recentMovesName": "Superposición de movimiento de arrastre reciente en modo narrativo",
             "recentMovesDesc": "Muestra los últimos movimientos de arrastre de escenas y beats confirmados en la línea de tiempo narrativa.",
             "chapterMarkersActive": "{{markers}} en el libro activo actual.",
             "chapterMarkersNone": "Sin marcadores de capítulo activos.",
-            "sceneTimeCueBarName": "Mostrar la barra de notación de tiempo en las notas de escena",
-            "sceneTimeCueBarDesc": "En las notas de escena, una barra vertical junto al texto marca cada frase de tiempo, como “an hour later”, en las vistas de edición y de lectura. Las demás notas nunca la muestran. Desactívela para ocultar la barra; el tiempo de la escena en la barra de título de la nota sigue visible.",
-            "sceneTimeShowsName": "La barra de notación de tiempo muestra",
-            "sceneTimeShowsDesc": "Junto a la marca de cada párrafo: a la izquierda, el tiempo que menciona la prosa (+2h); a la derecha, el reloj de la historia (11a); o ambos.",
             "sceneTimeShowsBoth": "Tiempo y reloj",
             "sceneTimeShowsTime": "Solo tiempo",
             "sceneTimeShowsClock": "Solo reloj"
@@ -7074,13 +7061,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "templateUpdatedNotice": "Plantilla actualizada con éxito",
             "viewInYamlEditor": "Ver en YAML Editor",
             "wikiAria": "Leer más en la documentación",
-            "advancedBadge": "Avanzado · Configuración",
-            "advancedTitle": "Configuración y controles del sistema.",
-            "advancedSubtitle": "La configuración ahora vive aquí. Utilice esta pestaña para los controles de visualización de línea de tiempo, reasignación de metadatos, registros, carpetas de salida y otros comportamientos a nivel del sistema.",
-            "advancedKicker": "Actualmente aquí",
-            "advancedFeatureDisplay": "Controles de pantalla de línea de tiempo y superposiciones de marcadores",
-            "advancedFeatureLogs": "Registros, carpetas de salida y ubicaciones de archivos generados",
-            "advancedFeatureMetadata": "Reasignación de metadatos y controles de comportamiento del manuscrito",
             "inquiryHelper": "Inquiry Se ejecuta en la clave de proveedor que agrega en Configuración → AI. Tu clave, tus modelos.",
             "coreTitle": "Construya el núcleo de su flujo de trabajo de escritura.",
             "quickLinksLabel": "Enlaces rápidos",
@@ -7123,7 +7103,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "guardAdvanced": "Configuración avanzada",
             "guardBonusVaults": "Bóvedas de bonificación",
             "notificationsProcessed": "{{notifications}} procesado",
-            "jumpToAria": "Saltar a {{section}}",
             "sectionUnavailable": "{{label}} No disponible",
             "guardPov": "Configuración de narración",
             "quickLinkPov": "Narración",

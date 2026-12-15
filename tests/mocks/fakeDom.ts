@@ -39,6 +39,7 @@ export const fakeWindow = new FakeWindow();
 export class FakeElement {
     /** Obsidian's `el.ownerDocument.win`. */
     ownerDocument = { win: fakeWindow };
+    parent: FakeElement | null = null;
     children: FakeElement[] = [];
     text = '';
     cls = '';
@@ -78,6 +79,7 @@ export class FakeElement {
         if (o.href) el.href = o.href;
         if (o.type) el.type = o.type;
         if (o.attr) el.attributes = { ...o.attr };
+        el.parent = this;
         this.children.push(el);
         return el;
     }
@@ -100,7 +102,26 @@ export class FakeElement {
     scrollIntoView(): void { this.scrolledIntoView += 1; }
     /** Move a child to the front, as the DOM's prepend does. */
     prepend(child: FakeElement): void {
+        child.parent = this;
         this.children = [child, ...this.children.filter(el => el !== child)];
+    }
+    get firstChild(): FakeElement | null { return this.children[0] ?? null; }
+    insertBefore(child: FakeElement, ref: FakeElement | null): FakeElement {
+        child.parent = this;
+        this.children = this.children.filter(el => el !== child);
+        if (!ref) {
+            this.children.push(child);
+            return child;
+        }
+        const idx = this.children.indexOf(ref);
+        if (idx < 0) this.children.push(child);
+        else this.children.splice(idx, 0, child);
+        return child;
+    }
+    remove(): void {
+        if (!this.parent) return;
+        this.parent.children = this.parent.children.filter(el => el !== this);
+        this.parent = null;
     }
     addEventListener(type: string, listener: () => void): void {
         this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
@@ -119,10 +140,17 @@ export class FakeElement {
         for (const listener of this.listeners.get('click') ?? []) listener();
     }
 
-    /** The first element under this one matching `.class`, or `[name="value"]` optionally after a tag name. */
+    /**
+     * The first element under this one matching `.class`, `:scope > .class`,
+     * or `[name="value"]` optionally after a tag name.
+     */
     querySelector(selector: string): FakeElement | null {
         const byClass = /^\.([\w-]+)$/.exec(selector);
         if (byClass) return this.find(byClass[1])[0] ?? null;
+        const directClass = /^:scope\s*>\s*\.([\w-]+)$/.exec(selector);
+        if (directClass) {
+            return this.children.find(el => el.classList.contains(directClass[1])) ?? null;
+        }
         const match = /^([a-z]*)\[([\w-]+)="([^"]*)"\]$/.exec(selector);
         if (!match) throw new Error(`The fake DOM can't read the selector ${selector}`);
         const [, tag, name, value] = match;
@@ -154,6 +182,9 @@ export class FakeElement {
     /** This element's text exactly as the DOM would join it. For "is this the text". */
     get textContent(): string {
         return this.text + this.children.map(child => child.textContent).join('');
+    }
+    set textContent(value: string) {
+        this.setText(value);
     }
 
     find(cls: string): FakeElement[] {
@@ -204,7 +235,9 @@ export class FakeButton {
 export class FakeDropdown {
     options: Array<{ value: string; label: string }> = [];
     value = '';
+    disabled = false;
     selectEl = new FakeElement('select');
+    setDisabled(disabled: boolean): this { this.disabled = disabled; return this; }
     private handler: (value: string) => unknown = () => undefined;
 
     addOption(value: string, label: string): this { this.options.push({ value, label }); return this; }

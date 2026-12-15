@@ -8,6 +8,10 @@ Thanks to Devin Newby for asking how to keep scenes in different time zones in o
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/a3f6bc52a677fd6f3985b74950a908b681c9c3eb/wiki/images/release-9-0-scene-time-zones.webp" alt="Scene Time for The Villa in Rome, showing the same moment in Minneapolis, London and Rome on a day and night map" width="657"></p>
 
+- **Scenes on other worlds** take their place in Chronologue beside your Earth scenes. Write a scene’s **When** on its world’s calendar, then link that world to Earth through two scenes. **Planet time** shows the book on Earth’s and the world’s clocks, and one day in every time zone the book uses. Set up a world in **Settings → Core → Planetary time**, and open Planet time with the **Planetary time calculator** command.
+
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/51422b7b7a09cc8049b261351df84ae4c6f269d7/wiki/images/release-9-0-planet-time.webp" alt="Planet time for Winter Letters: Earth and Mars bars from Dec 8 to Dec 10, 2025, linked through 12 The Letter and 18 Morning Edition, and one day with lanes for the book’s clock, Rome, Minneapolis and Tharsis Gate on Mars" width="760"></p>
+
 - **Linked sketches in Markers** help you follow through on a thriller clue, a promise in a romance, or a detail that matters later in a historical novel. On a marker, choose **Link scene… → Create linked sketch…**, name it, and return to the same spot in your draft. The card keeps the link. Use **Promote to scene** and choose its position when you’re ready to show the destination on the mini-wheel.
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/a3f6bc52a677fd6f3985b74950a908b681c9c3eb/wiki/images/release-9-0-linked-sketch-before.webp" alt="Before placement in A Study in Scarlet, The blood test pays off is linked as an off-timeline sketch and only the source is marked on the mini-wheel" width="328"></p>

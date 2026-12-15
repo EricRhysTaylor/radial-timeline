@@ -1146,6 +1146,8 @@ const BOOK_LIST_SYNC_NOT_DUE = new Set(['connection_required', 'sharing_paused',
  * Syncs run one at a time, in the order they were asked for. Each reads the
  * books when it starts and writes what Community shows when it ends, so two at
  * once could finish out of order and leave an older name (review 2026-12-15).
+ * A sync Community doesn't answer within PROJECT_SYNC_TIMEOUT_MS fails, and
+ * the next one goes: Obsidian's requestUrl has no time limit of its own.
  */
 export function syncCommunityProjects(
     plugin: RadialTimelinePlugin,
@@ -1158,6 +1160,18 @@ export function syncCommunityProjects(
 
 let projectSyncQueue: Promise<unknown> = Promise.resolve();
 
+export const PROJECT_SYNC_TIMEOUT_MS = 60 * 1000;
+
+/** The book-list request, or a failure once Community has taken too long. A late answer is ignored. */
+function postCommunityProjectsInTime(plugin: RadialTimelinePlugin, shareAsNewBookKey: string | undefined): Promise<ProjectSyncSuccess | null> {
+    let timer: number | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+        timer = window.setTimeout(() => reject(new CommunityShareError('project_sync_timeout', t('ui.communityShareClient.projectSyncTimeout'))), PROJECT_SYNC_TIMEOUT_MS);
+    });
+    return Promise.race([postCommunityProjects(plugin, shareAsNewBookKey), timeout])
+        .finally(() => window.clearTimeout(timer));
+}
+
 async function syncCommunityProjectsNow(
     plugin: RadialTimelinePlugin,
     options: { shareAsNewBookKey?: string }
@@ -1166,7 +1180,7 @@ async function syncCommunityProjectsNow(
     const requestedAt = Date.now();
     let parsed: ProjectSyncSuccess | null;
     try {
-        parsed = await postCommunityProjects(plugin, options.shareAsNewBookKey);
+        parsed = await postCommunityProjectsInTime(plugin, options.shareAsNewBookKey);
     } catch (error) {
         // A problem with this computer's key stops this computer only: the
         // connection record travels to the vault's other computers, so it

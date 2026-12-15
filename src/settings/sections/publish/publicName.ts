@@ -111,14 +111,19 @@ async function sendName(plugin: RadialTimelinePlugin, book: BookProfile, title: 
  * Asked sooner, the name is not yet the book's, and the request is dropped as
  * stale (hasTitleChange). Any other book asks for the name at its next
  * book-list sync.
+ *
+ * `onReread` runs once the note is read again, before anything is sent. Use as
+ * Title forgets the old label there: dropped sooner, a sync in the gap would
+ * name the book by its Books name.
  */
-export async function publishTitleSaved(plugin: RadialTimelinePlugin, book: BookProfile, file: TFile, title: string | null): Promise<void> {
+export async function publishTitleSaved(plugin: RadialTimelinePlugin, book: BookProfile, file: TFile, title: string | null, onReread?: () => Promise<void>): Promise<void> {
     const name = publicBookTitle(book, title ?? undefined);
     const listed = communityBookFor(plugin, book.id) !== undefined;
     // A new save replaces whatever the last send left on the line.
     if (listed) sendStates.set(book.id, { kind: 'sending', title: name });
     else sendStates.delete(book.id);
     await whenNoteReread(plugin, file.path);
+    await onReread?.();
     if (listed && communityBookFor(plugin, book.id)) {
         await sendName(plugin, book, name);
         return;
@@ -188,12 +193,18 @@ const descriptionCursors = new Map<string, { start: number; end: number; at: num
 /** A redraw puts the cursor back only this soon after; a later drawing is a new visit. */
 const CURSOR_KEPT_MS = 2000;
 
+/** Settings closed: the next visit starts with no box focused. */
+export function forgetDescriptionCursors(): void {
+    descriptionCursors.clear();
+}
+
 /**
  * The Description: saved on the book, sent with the book list. It saves when
  * the author leaves the box, and also when the panel around it goes away:
  * Publish drawn again (after a Title save, say) or Settings closed. If the
  * author was typing, the box drawn again takes focus back with the cursor
- * where it was.
+ * where it was. Only the book list reads the Description, so a save redraws
+ * no panel: the box the author moved to keeps its focus.
  */
 export function renderDescriptionField(host: HTMLElement, scope: Component, plugin: RadialTimelinePlugin, book: BookProfile): void {
     new Setting(host)
@@ -208,7 +219,7 @@ export function renderDescriptionField(host: HTMLElement, scope: Component, plug
                 const next = text.getValue().trim() || undefined;
                 if (next === book.publicDescription) return;
                 book.publicDescription = next;
-                void plugin.persistBookSettings().then(() => scheduleCommunityProjectSync(plugin));
+                void plugin.saveSettings().then(() => scheduleCommunityProjectSync(plugin));
             };
             scope.registerDomEvent(input, 'blur', save);
             scope.register(() => {

@@ -3661,6 +3661,7 @@ export const en = {
             previewRequired: 'Review the complete preview in the sharing settings before sharing.',
             projectSyncFailed: 'Could not sync books to the community site.',
             projectSyncUnexpected: 'The project sync returned an unexpected response.',
+            projectSyncTimeout: 'Community didn’t answer within a minute. Check your connection and try again.',
             publishBeforeRevoke: 'Publish a report before revoking it.',
             publishFailed: 'Community sharing failed. Review the preview and try again.',
             publishLocked: 'Sharing requires an enabled public sharing level.',

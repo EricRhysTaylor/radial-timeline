@@ -40,6 +40,7 @@ import {
     syncCommunityDailyIfEligible,
     syncCommunityProjects,
     communityBookFor,
+    PROJECT_SYNC_TIMEOUT_MS,
     syncCommunityProjectsIfConnected,
     syncCommunityShareIfDue,
     syncDeskLamps,
@@ -897,6 +898,43 @@ describe('Community Share activation client', () => {
         expect(mockedRequestUrl).toHaveBeenCalledTimes(2);
         // The last answer is the one Publish shows.
         expect(communityBookFor(plugin as never, 'book-1')?.title).toBe('Night Book');
+    });
+
+    it('fails a book-list sync Community never answers after a minute, and runs the next one', async () => {
+        const { plugin, secrets } = createPluginHarness();
+        vi.clearAllMocks();
+        const settings = plugin.settings.communityShare;
+        settings.enabled = true;
+        settings.connection = {
+            status: 'connected',
+            connectionId: 'conn-1',
+            profileId: 'profile-1',
+            projectId: 'project-1',
+            secretId: 'rt.community-share.connection-secret'
+        };
+        secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
+        (plugin.settings as { books?: unknown }).books = [{ id: 'book-1', title: 'Night Book' }];
+        vi.useFakeTimers();
+        try {
+            const mockedRequestUrl = vi.spyOn(obsidian, 'requestUrl')
+                .mockImplementationOnce(() => new Promise(() => undefined) as never)
+                .mockResolvedValueOnce({
+                    status: 200,
+                    text: JSON.stringify({ ok: true, created: 0, updated: 1, projects: [{ id: 'p-1', book_key: 'book-1', title: 'Night Book', visibility: 'private' }] })
+                } as never);
+            const hung = syncCommunityProjects(plugin as never);
+            const hungResult = hung.then(() => 'answered', (error: unknown) => error);
+            const next = syncCommunityProjects(plugin as never);
+            await vi.advanceTimersByTimeAsync(PROJECT_SYNC_TIMEOUT_MS - 1);
+            expect(mockedRequestUrl).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(await hungResult).toMatchObject({ code: 'project_sync_timeout' });
+            await expect(next).resolves.toMatchObject({ ok: true });
+            expect(mockedRequestUrl).toHaveBeenCalledTimes(2);
+            expect(communityBookFor(plugin as never, 'book-1')?.title).toBe('Night Book');
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('syncs Book Manager books as private community project shells', async () => {

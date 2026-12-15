@@ -117,6 +117,20 @@ describe('saving a Title in Publish', () => {
         expect(scheduleCommunityProjectSync).toHaveBeenCalledTimes(1);
     });
 
+    it('Use as Title keeps the label until the note is read again, so the Books name never goes', async () => {
+        const { plugin, reread } = setup(undefined);
+        const book: { id: string; title: string; publicLabel?: string; sourceFolder: string } = { id: 'b1', title: 'Draft 3', publicLabel: 'The Long Night', sourceFolder: 'Book 1' };
+        const forget = vi.fn(async () => { delete book.publicLabel; });
+        const saved = publishTitleSaved(plugin as never, book as never, { path: NOTE } as never, 'The Long Night', forget);
+        // Before Obsidian reads the note, a sync still names the book by its label.
+        expect(forget).not.toHaveBeenCalled();
+        expect(pluginBookTitle(plugin as never, book)).toBe('The Long Night');
+        reread('The Long Night');
+        await saved;
+        expect(forget).toHaveBeenCalledTimes(1);
+        expect(pluginBookTitle(plugin as never, book)).toBe('The Long Night');
+    });
+
     it('clearing the Title of a book with an old label sends the label, never the Books name', async () => {
         const { plugin, reread } = setup('Old Title');
         vi.mocked(communityBookFor).mockReturnValue({ projectId: 'p-1', title: 'Old Title' });

@@ -1891,10 +1891,10 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
         };
 
         // The Title is the book's public name: a new one goes to Community too.
-        const titleSaved = (field: EditableBookMetaFieldKey, file: TFile, value: string | number | null) => {
+        const titleSaved = (field: EditableBookMetaFieldKey, file: TFile, value: string | number | null, onReread?: () => Promise<void>) => {
             const book = getActiveBook(plugin.settings);
             if (field !== 'title' || !book) return;
-            void publishTitleSaved(plugin, book, file, typeof value === 'string' ? value : null);
+            void publishTitleSaved(plugin, book, file, typeof value === 'string' ? value : null, onReread);
         };
 
         const clearBookMetaField = async (field: EditableBookMetaFieldKey) => {
@@ -1950,10 +1950,10 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
                 renderBookMetaPreview();
                 return;
             }
-            await forgetLegacyLabel(plugin, book);
             activeBookMetaEditSourcePath = file.path;
             activeBookMetaPreviewOverride = applyBookMetaEditToPreview(meta, 'title', result.normalizedValue, file.path);
-            titleSaved('title', file, result.normalizedValue);
+            // The label names the book until Obsidian has read the new Title.
+            titleSaved('title', file, result.normalizedValue, () => forgetLegacyLabel(plugin, book));
             renderBookMetaPreview();
             refreshPublishingStatusCard();
             void renderMatterPreview();

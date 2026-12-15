@@ -9334,8 +9334,22 @@
   white-space: normal;
 }
 
+/* Narrow: the two tabs share one row and own the line, so the underline stays on it;
+   My Books sits below the tab strip. */
 @container ert-settings (width < 26rem) {
+  .ert-ui.ert-scope--settings .ert-community-navigation {
+    border-bottom: 0;
+  }
+
+  .ert-ui.ert-scope--settings .ert-community-navigation .ert-community-tabs {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    border-bottom: 1px solid var(--background-modifier-border);
+  }
+
   .ert-ui.ert-scope--settings .ert-settings-panel .ert-community-tabs button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) {
+    flex: 1 1 0;
+    min-width: 0;
     padding-inline: var(--ert-gap-xs);
     justify-content: start;
     text-align: start;

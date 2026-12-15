@@ -125,8 +125,6 @@ export function openIconPicker(params: {
             tile.toggleClass('is-current', iconId === current);
             setIcon(tile, iconId);
             setAccessibleLabel(tile, spokenIconName(iconId));
-            // Keep focus in the search box, so the picker stays open and the keys keep working.
-            tile.addEventListener('mousedown', (event) => event.preventDefault()); // SAFE: direct addEventListener; the element goes when Settings re-renders
             tile.addEventListener('click', () => pick(iconId)); // SAFE: direct addEventListener; the element goes when Settings re-renders
             return tile;
         });
@@ -156,6 +154,11 @@ export function openIconPicker(params: {
             close();
             anchor.focus();
         }
+    });
+    // A press anywhere in the picker but the search box (a tile, a gap, the padding) keeps focus in the box,
+    // so the picker stays open and the keys keep working.
+    picker.addEventListener('mousedown', (event: MouseEvent) => { // SAFE: direct addEventListener; the element goes when Settings re-renders
+        if (event.target !== input) event.preventDefault();
     });
     picker.addEventListener('focusout', (event: FocusEvent) => { // SAFE: direct addEventListener; the element goes when Settings re-renders
         const next = event.relatedTarget as Node | null;

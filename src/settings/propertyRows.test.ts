@@ -71,6 +71,21 @@ describe('Icon picker', () => {
         expect(onHoverChange).toHaveBeenCalledWith('lucide-map-pin', false);
     });
 
+    it('keeps focus in the search box when a gap or the padding is pressed, so the picker stays open', () => {
+        const { openPicker } = table();
+        const { picker, input, tiles } = openPicker();
+        const grid = picker.find('ert-icon-picker__grid')[0];
+        for (const target of [picker, grid, tiles()[0]]) {
+            const preventDefault = vi.fn();
+            picker.dispatch('mousedown', { target, preventDefault });
+            expect(preventDefault).toHaveBeenCalled();
+        }
+        // The search box itself still takes the press, so the author can place the cursor.
+        const preventDefault = vi.fn();
+        picker.dispatch('mousedown', { target: input, preventDefault });
+        expect(preventDefault).not.toHaveBeenCalled();
+    });
+
     it('closes on Escape without changing the icon', () => {
         const { placeRow, onHoverChange, openPicker } = table();
         const { input } = openPicker();

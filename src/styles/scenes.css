@@ -1246,14 +1246,31 @@
   font-size: var(--font-ui-small);
 }
 
-/* A faded wheel follows the theme, including the arc under the text. */
+/* A faded wheel follows the theme, including the arc under the text.
+   The backdrop ring mutes with the scenes: it is a ring of scenes too
+   (Eric, 2026-12-14: "make it dark gray like the scenes"). */
 .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment),
-.radial-timeline-svg.scene-hover.rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment) {
+.radial-timeline-svg.scene-hover.rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment),
+.radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-segment:not(:hover) {
   fill: var(--background-secondary);
   stroke: var(--background-modifier-border);
 }
-.radial-timeline-svg.scene-hover .rt-scene-title.rt-non-selected {
+.radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-ring-background {
+  stroke: var(--background-secondary);
+}
+.radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-overlap {
+  opacity: 0;
+}
+.radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-border {
+  stroke: var(--background-modifier-border);
+}
+.radial-timeline-svg.scene-hover .rt-scene-title.rt-non-selected,
+.radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:not(:hover) .rt-backdrop-label {
   fill: var(--text-muted);
+}
+/* The hovered backdrop's name stays white on its coloured band. */
+.radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:hover .rt-backdrop-label {
+  fill: var(--rt-color-empty);
 }
 .radial-timeline-svg:not([data-shift-mode="active"]):not([data-shift-mode="alien"]) .rt-number-square.rt-search-result:not(.rt-non-selected) {
   fill: var(--rt-color-search);

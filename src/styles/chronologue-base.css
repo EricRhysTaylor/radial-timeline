@@ -193,13 +193,7 @@
   stroke: var(--rt-max-publish-stage-color);
 }
 
-/* Scene-hover global fade (base chronologue only) - fade backdrop to near-white */
-.radial-timeline-container .radial-timeline-svg[data-mode="chronologue"]:not([data-shift-mode]).scene-hover .rt-backdrop-segment:not(:hover),
-.radial-timeline-container .radial-timeline-svg[data-chronologue-mode="true"]:not([data-shift-mode]).scene-hover .rt-backdrop-segment:not(:hover) {
-  fill: var(--rt-color-empty-selected);
-  fill-opacity: 1;
-  stroke: none;
-}
+/* While a scene is hovered, the backdrop ring mutes with the scenes (scenes.css, "A faded wheel"). */
 
 /* Backdrop micro rings */
 .rt-backdrop-micro-ring {
@@ -245,21 +239,3 @@
   cursor: pointer;
 }
 
-.radial-timeline-svg[data-mode="chronologue"]:not([data-shift-mode]).scene-hover .rt-backdrop-label,
-.radial-timeline-svg[data-chronologue-mode="true"]:not([data-shift-mode]).scene-hover .rt-backdrop-label {
-  fill: var(--rt-color-empty);
-  opacity: 1;
-  stroke: none;
-}
-
-.radial-timeline-svg[data-mode="chronologue"]:not([data-shift-mode]).scene-hover .rt-backdrop-ring-background,
-.radial-timeline-svg[data-chronologue-mode="true"]:not([data-shift-mode]).scene-hover .rt-backdrop-ring-background {
-  stroke: var(--rt-color-empty-selected);
-  stroke-opacity: 1;
-}
-
-.radial-timeline-svg[data-mode="chronologue"]:not([data-shift-mode]).scene-hover .rt-backdrop-micro-ring-background,
-.radial-timeline-svg[data-chronologue-mode="true"]:not([data-shift-mode]).scene-hover .rt-backdrop-micro-ring-background {
-  stroke: var(--rt-color-empty-selected);
-  stroke-opacity: 1;
-}

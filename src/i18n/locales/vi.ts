@@ -677,12 +677,6 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "badge": "INQUIRY",
                 "cancel": "Hủy"
             },
-            "canonicalLibrary": {
-                "name": "Thư viện câu hỏi chuẩn",
-                "descPro": "Khung Inquiry Trên ba khu vực: thiết lập, áp lực và hoàn trả. Thêm các câu hỏi tùy chỉnh của riêng bạn, cài đặt các câu hỏi được sắp xếp theo từng dòng hoặc tải toàn bộ Mở rộng thiết lập trên tất cả các khu vực cùng một lúc.",
-                "loadFullProSet": "Tải Bộ Mở Rộng Toàn Bộ",
-                "loadAllTooltip": "Tải tất cả các câu hỏi chuẩn của Inquiry",
-            },
             "corpusTable": {
                 "tier": "Cấp độ",
                 "threshold": "Ngưỡng"
@@ -1626,19 +1620,12 @@ export const vi: DeepPartial<TranslationKeys> = {
         "settingsExtra": {
             "autopopulateName": "Tự động điền Pending Edits",
             "autopopulateDesc": "Tự động ghi ghi chú hành động vào trường Pending Edits sau mỗi lần chạy Inquiry. Khi tắt, hãy sử dụng các phiên Inquiry gần đây để viết thủ công.",
-            "replaceQuestionsTitle": "Thay thế các câu hỏi hiện tại?",
-            "replaceCustomizedQuestionsTitle": "Thay thế các câu hỏi tùy chỉnh?",
-            "replaceQuestionsConfirm": "thay thế các câu hỏi",
             "replaceCustomTitle": "Thay thế câu hỏi tùy chỉnh?",
             "replaceCustomSubtitle": "Thay thế khe này bằng \"{{label}}\".",
             "replaceCustomWarningOne": "Câu hỏi tùy chỉnh này sẽ được thay thế và không thể khôi phục được.",
-            "replaceCustomWarningMany": "Các câu hỏi tùy chỉnh sẽ được thay thế và không thể khôi phục được.",
             "replaceCustomConfirm": "Thay thế câu hỏi",
             "replaceCanonicalTitle": "Thay thế câu hỏi chính tắc?",
             "replaceCanonicalSubtitle": "Thay thế khe này bằng \"{{label}}\".",
-            "loadCanonicalSubtitleCustomized": "Tải {{label}}. Các câu hỏi hiện có trong mọi khu vực sẽ được thay thế.",
-            "loadCanonicalSubtitleCurrent": "Tải {{label}}. Các câu hỏi hiện tại trong mọi khu vực sẽ được thay thế.",
-            "fullProSetLabel": "Bộ câu hỏi đầy đủ",
             "collapse": "Sự sụp đổ",
             "expand": "mở rộng"
         }

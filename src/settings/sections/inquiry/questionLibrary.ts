@@ -1,6 +1,6 @@
 import { ButtonComponent, DropdownComponent, Notice, TextAreaComponent, TextComponent, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../../../main';
-import type { InquiryPromptConfig, InquiryPromptSlot } from '../../../types/settings';
+import type { InquiryPromptConfig, InquiryPromptSlot, InquiryQuestionSetId, InquiryQuestionSetState } from '../../../types/settings';
 import { setAccessibleLabel, setTooltip } from '../../../utils/domTooltip';
 import { confirmWithErtModal } from '../../../modals/ErtConfirmModal';
 import { replayTransientClass } from '../../../utils/domClassEffects';
@@ -8,20 +8,20 @@ import { t } from '../../../i18n';
 import { ERT_CLASSES } from '../../../ui/classes';
 import {
     createCanonicalPromptSlotById,
-    detectInquiryPromptLoadout,
     getCanonicalQuestionForSlot,
     getInquiryPromptSlotState,
     getPromptSlotQuestion,
     isCanonicalPromptSlot,
     normalizeInquiryPromptConfig,
-    replaceCanonicalPromptSlots,
-    syncCanonicalPromptSlot,
-    type InquiryPromptLoadoutId
+    resolveInquiryQuestionSets,
+    saveInquiryQuestionEdit,
+    switchInquiryQuestionSet,
+    syncCanonicalPromptSlot
 } from '../../../inquiry/prompts';
 import type { InquiryZone } from '../../../inquiry/state';
 import {
     ALL_CANONICAL_QUESTIONS,
-    CORE_CANONICAL_QUESTIONS,
+    STARTER_CANONICAL_QUESTIONS,
     groupCanonicalQuestionsByZone,
     type InquiryCanonicalQuestionDefinition
 } from '../../../inquiry/questions/canonicalQuestions';
@@ -61,31 +61,20 @@ export function renderQuestionLibrary(
         payoff: 'target'
     };
 
-    const loadoutSpecs: ReadonlyArray<{
-        id: InquiryPromptLoadoutId;
-        shortLabel: () => string;
-        confirmLabel: () => string;
-        total: number;
-    }> = [
-        {
-            id: 'starter',
-            shortLabel: () => t('ui.inquirySection.loadoutStarter'),
-            confirmLabel: () => t('ui.inquirySection.starterSetLabel'),
-            total: 3
-        },
-        {
-            id: 'core',
-            shortLabel: () => t('ui.inquirySection.loadoutCore'),
-            confirmLabel: () => t('ui.inquirySection.coreSetLabel'),
-            total: CORE_CANONICAL_QUESTIONS.length
-        },
-        {
-            id: 'extended',
-            shortLabel: () => t('ui.inquirySection.loadoutExtended'),
-            confirmLabel: () => t('ui.inquirySection.extendedSetLabel'),
-            total: ALL_CANONICAL_QUESTIONS.length
-        }
-    ];
+    const setShortLabels: Record<InquiryQuestionSetId, () => string> = {
+        starter: () => t('ui.inquirySection.loadoutStarter'),
+        full: () => t('ui.inquirySection.loadoutFull'),
+        custom: () => t('ui.inquirySection.loadoutCustom')
+    };
+    const setLoadedLabels: Record<InquiryQuestionSetId, () => string> = {
+        starter: () => t('ui.inquirySection.starterSetLabel'),
+        full: () => t('ui.inquirySection.fullSetLabel'),
+        custom: () => t('ui.inquirySection.customSetLabel')
+    };
+    const countQuestions = (config: InquiryPromptConfig): number =>
+        zones.reduce((sum, zone) => sum + config[zone].length, 0);
+    const getQuestionSets = () =>
+        resolveInquiryQuestionSets(plugin.settings.inquiryPromptConfig, plugin.settings.inquiryQuestionSets);
 
     const createCustomSlot = (zone: InquiryZone): InquiryPromptSlot => ({
         id: `custom-${zone}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -98,12 +87,35 @@ export function renderQuestionLibrary(
 
     const getSlotList = (zone: InquiryZone): InquiryPromptSlot[] => promptConfig[zone];
 
-    const savePromptConfig = async (next: InquiryPromptConfig) => {
-        const normalized = normalizeInquiryPromptConfig(next);
-        plugin.settings.inquiryPromptConfig = normalized;
-        promptConfig = normalized;
+    const persist = async (change: { live: InquiryPromptConfig; state: InquiryQuestionSetState }) => {
+        plugin.settings.inquiryPromptConfig = change.live;
+        plugin.settings.inquiryQuestionSets = change.state;
+        promptConfig = change.live;
         await plugin.saveSettings();
         plugin.getInquiryService().notifyPromptSettingsChanged();
+    };
+
+    /**
+     * Every edit saves the whole list as the one Custom set and makes Custom active.
+     * Editing Starter or Full while a Custom set is put aside would replace that set, so ask first.
+     * Returns false when the author keeps the saved Custom set instead.
+     */
+    const saveEdit = async (next: InquiryPromptConfig): Promise<boolean> => {
+        const sets = getQuestionSets();
+        if (sets.active !== 'custom' && sets.custom) {
+            const confirmed = await confirmWithErtModal(plugin.app, {
+                title: t('ui.inquirySection.replaceCustomSetTitle'),
+                message: t('ui.inquirySection.replaceCustomSetMessage', {
+                    count: countQuestions(sets.custom),
+                    set: setShortLabels[sets.active]()
+                }),
+                confirmText: t('ui.inquirySection.replaceCustomSetConfirm'),
+                cancelText: t('settings.inquiry.modal.cancel')
+            });
+            if (!confirmed) return false;
+        }
+        await persist(saveInquiryQuestionEdit(next));
+        return true;
     };
 
     const canRemoveSlot = (slots: InquiryPromptSlot[], slot: InquiryPromptSlot): boolean => {
@@ -115,9 +127,8 @@ export function renderQuestionLibrary(
         const slots = getSlotList(zone);
         const target = slots[slotIndex];
         if (!target || !canRemoveSlot(slots, target)) return;
-        drafts.delete(target.id);
         const nextSlots = slots.filter((_, idx) => idx !== slotIndex);
-        await savePromptConfig({ ...promptConfig, [zone]: nextSlots });
+        if (await saveEdit({ ...promptConfig, [zone]: nextSlots })) drafts.delete(target.id);
         render();
     };
 
@@ -178,31 +189,6 @@ export function renderQuestionLibrary(
         });
     };
 
-    const confirmCanonicalReplacement = (nextLabel: string): Promise<boolean> => {
-        const overwrittenSlots = zones
-            .flatMap(zone => getSlotList(zone))
-            .filter(slot => getInquiryPromptSlotState(slot) !== 'empty');
-        if (!overwrittenSlots.length && !drafts.size) return Promise.resolve(true);
-
-        const customizedCount = overwrittenSlots
-            .filter(slot => getInquiryPromptSlotState(slot) === 'customized')
-            .length;
-        const subtitle = customizedCount > 0
-            ? t('inquiry.settingsExtra.loadCanonicalSubtitleCustomized', { label: nextLabel })
-            : t('inquiry.settingsExtra.loadCanonicalSubtitleCurrent', { label: nextLabel });
-        const warning = customizedCount === 1
-            ? t('inquiry.settingsExtra.replaceCustomWarningOne')
-            : customizedCount > 1
-                ? t('inquiry.settingsExtra.replaceCustomWarningMany')
-                : undefined;
-        return openReplacementConfirm({
-            title: customizedCount > 0 ? t('inquiry.settingsExtra.replaceCustomizedQuestionsTitle') : t('inquiry.settingsExtra.replaceQuestionsTitle'),
-            subtitle,
-            warning: [warning, drafts.size ? t('ui.inquirySection.replaceDrafts') : ''].filter(Boolean).join(' '),
-            confirmText: t('inquiry.settingsExtra.replaceQuestionsConfirm')
-        });
-    };
-
     const confirmSlotCanonicalReplacement = async (
         slot: InquiryPromptSlot | undefined,
         nextQuestion: InquiryCanonicalQuestionDefinition
@@ -224,13 +210,26 @@ export function renderQuestionLibrary(
         });
     };
 
-    const applyLoadout = async (loadout: InquiryPromptLoadoutId, confirmLabel: string) => {
-        if (detectInquiryPromptLoadout(promptConfig) === loadout && drafts.size === 0) return;
-        const confirmed = await confirmCanonicalReplacement(confirmLabel);
-        if (!confirmed) return;
+    /** Switching sets loses nothing saved: Starter and Full put the Custom set aside, Custom brings it back. */
+    const applyQuestionSet = async (target: InquiryQuestionSetId) => {
+        const change = switchInquiryQuestionSet(
+            plugin.settings.inquiryPromptConfig,
+            plugin.settings.inquiryQuestionSets,
+            target
+        );
+        if (!change) return;
+        if (drafts.size > 0) {
+            const confirmed = await openReplacementConfirm({
+                title: t('ui.inquirySection.discardDraftsTitle'),
+                subtitle: t('ui.inquirySection.replaceDrafts'),
+                confirmText: t('ui.inquirySection.discardDraftsConfirm')
+            });
+            if (!confirmed) return;
+        }
         drafts.clear();
-        await savePromptConfig(replaceCanonicalPromptSlots(promptConfig, loadout));
-        new Notice(t('inquiry.notice.coreSetLoaded', { label: confirmLabel }));
+        await persist(change);
+        const keptNote = target !== 'custom' && change.state.savedCustom ? ` ${t('ui.inquirySection.customKept')}` : '';
+        new Notice(t('inquiry.notice.coreSetLoaded', { label: setLoadedLabels[target]() }) + keptNote);
         render();
     };
 
@@ -245,7 +244,7 @@ export function renderQuestionLibrary(
         const nextSlots = [...slots];
         const [moved] = nextSlots.splice(fromIndex, 1);
         nextSlots.splice(toIndex, 0, moved);
-        await savePromptConfig({ ...promptConfig, [zone]: nextSlots });
+        await saveEdit({ ...promptConfig, [zone]: nextSlots });
         render();
     };
 
@@ -466,8 +465,14 @@ export function renderQuestionLibrary(
                 new Notice(t('settings.inquiry.prompts.zoneFullNote'));
                 return;
             }
-            commit.setDisabled(true);
-            await savePromptConfig(normalized);
+            // Done with nothing changed closes the editor; it is not an edit, so the set stays as it is.
+            if (JSON.stringify(normalized) !== JSON.stringify(promptConfig)) {
+                commit.setDisabled(true);
+                if (!(await saveEdit(normalized))) {
+                    commit.setDisabled(false);
+                    return;
+                }
+            }
             drafts.delete(key);
             render();
         });
@@ -606,7 +611,8 @@ export function renderQuestionLibrary(
         const zone = session.zone ?? 'setup';
         const capacity = getZoneSlotCapacity(zone);
 
-        // 1. Question set row: two-way Starter (3) / Core (12) / Extended (27) switcher
+        // 1. Question set row: Starter (12) / Full (27) / Custom (the author's saved list)
+        const sets = getQuestionSets();
         const setRow = promptContainer.createDiv({ cls: 'ert-settings-inquiry-setRow' });
         const setInfo = setRow.createDiv({ cls: 'ert-settings-inquiry-setInfo' });
         const setTitleRow = setInfo.createDiv({ cls: 'ert-settings-inquiry-titleRow' });
@@ -617,15 +623,19 @@ export function renderQuestionLibrary(
                 text: t('ui.inquirySection.customCount', { count: custom })
             });
         }
-        setInfo.createDiv({
-            cls: 'setting-item-description',
-            text: t('ui.inquirySection.count', { total: all.length, max: capacity })
-        });
+        const setDescription = [t('ui.inquirySection.count', { total: all.length, max: capacity })];
+        if (sets.active !== 'custom' && sets.custom) setDescription.push(t('ui.inquirySection.customKept'));
+        setInfo.createDiv({ cls: 'setting-item-description', text: setDescription.join(' ') });
 
-        const activeLoadout = detectInquiryPromptLoadout(promptConfig);
+        const setTotals: Record<InquiryQuestionSetId, number | null> = {
+            starter: STARTER_CANONICAL_QUESTIONS.length,
+            full: ALL_CANONICAL_QUESTIONS.length,
+            custom: sets.custom ? countQuestions(sets.custom) : null
+        };
         const loadoutGroup = setRow.createDiv({ cls: 'ert-settings-inquiry-segmented' });
-        for (const spec of loadoutSpecs) {
-            const isSelected = activeLoadout === spec.id;
+        for (const id of ['starter', 'full', 'custom'] as const) {
+            const isSelected = sets.active === id;
+            const total = setTotals[id];
             const btn = loadoutGroup.createEl('button', {
                 cls: isSelected
                     ? 'ert-settings-inquiry-loadoutBtn is-active'
@@ -635,9 +645,15 @@ export function renderQuestionLibrary(
                     'aria-pressed': String(isSelected)
                 }
             });
-            btn.createSpan({ text: spec.shortLabel() });
-            btn.createSpan({ cls: 'ert-settings-inquiry-count', text: String(spec.total) });
-            btn.onclick = () => applyLoadout(spec.id, spec.confirmLabel());
+            btn.createSpan({ text: setShortLabels[id]() });
+            if (total !== null) btn.createSpan({ cls: 'ert-settings-inquiry-count', text: String(total) });
+            if (total === null) {
+                // No Custom set yet: the button waits for the first edit.
+                btn.setAttribute('aria-disabled', 'true');
+                setTooltip(btn, t('ui.inquirySection.customEmptyTooltip'));
+            } else {
+                btn.onclick = () => applyQuestionSet(id);
+            }
         }
 
         // 2. Zone switcher bar + unboxed 1-line zone description

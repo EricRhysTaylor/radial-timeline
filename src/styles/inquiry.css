@@ -3273,6 +3273,13 @@ body.rt-modal-open .ert-inquiry-svg {
   white-space: nowrap;
 }
 
+/* Custom before the first edit: no Custom set to load yet. */
+.ert-ui.ert-scope--settings .ert-settings-inquiry-root .ert-settings-inquiry-segmented button.ert-settings-inquiry-loadoutBtn[aria-disabled="true"],
+.ert-ui.ert-scope--settings .ert-settings-inquiry-root .ert-settings-inquiry-segmented button.ert-settings-inquiry-loadoutBtn[aria-disabled="true"]:hover {
+  color: var(--text-faint);
+  cursor: default;
+}
+
 .ert-ui .ert-settings-inquiry-zoneHeader {
   display: grid;
   gap: var(--size-4-2);

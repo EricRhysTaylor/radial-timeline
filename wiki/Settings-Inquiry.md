@@ -7,7 +7,15 @@ To run questions and read the results, see [Inquiry](Inquiry). To configure your
 <a name="prompts"></a>
 ## Questions
 
-Use **Question set** to switch between **Starter 3**, **Core 12** and **Extended 27** across all three zones. Review the confirmation before replacing customized questions.
+Use **Question set** to choose the questions Inquiry asks in all three zones:
+
+- **Starter** has 12 questions, 4 per zone. A new vault starts here.
+- **Full** has all 27 built-in questions, 9 per zone.
+- **Custom** is your own list. It turns on after your first edit.
+
+Any change to the list saves the whole list as your **Custom** set and switches to **Custom**. A change is adding a question, editing or rewording one, replacing one with **Load wording from template…**, deleting one, or moving one. You have one **Custom** set.
+
+Click **Starter** or **Full** at any time. Your **Custom** set stays saved, and **Custom** brings it back with your wording and order. If you edit **Starter** or **Full** while a **Custom** set is saved, Radial Timeline asks before your edit replaces it.
 
 Choose **Setup**, **Pressure** or **Payoff**. Each zone holds up to nine questions. Every question gets both a Flow score (outer ring) and a Depth score (inner ring). Drag the handle beside a question to move it within the zone.
 

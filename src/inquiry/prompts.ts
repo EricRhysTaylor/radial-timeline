@@ -1,19 +1,20 @@
 import type { InquiryZone } from './state';
 import {
     ALL_CANONICAL_QUESTIONS,
-    CORE_CANONICAL_QUESTIONS,
+    STARTER_CANONICAL_QUESTIONS,
     getCanonicalQuestionById,
     groupCanonicalQuestionsByZone,
     type InquiryCanonicalQuestionDefinition
 } from './questions/canonicalQuestions';
 import type {
+    InquiryBuiltInQuestionSetId,
     InquiryCanonicalPromptState,
     InquiryPromptConfig,
-    InquiryPromptSlot
+    InquiryPromptSlot,
+    InquiryQuestionSetId,
+    InquiryQuestionSetState
 } from '../types/settings';
 
-export type InquiryCanonicalLoadout = 'core' | 'extended';
-export type InquiryPromptLoadoutId = 'starter' | InquiryCanonicalLoadout;
 export type InquiryPromptSlotState = 'empty' | 'canonical-loaded' | 'customized';
 
 const ZONE_DESCRIPTIONS: Record<InquiryZone, string> = {
@@ -36,14 +37,15 @@ const ZONE_DESCRIPTIONS: Record<InquiryZone, string> = {
     ].join(' ')
 };
 
-const getCanonicalQuestionsForLoadout = (
-    loadout: InquiryCanonicalLoadout
-): readonly InquiryCanonicalQuestionDefinition[] => (loadout === 'core'
-    ? CORE_CANONICAL_QUESTIONS
+const getCanonicalQuestionsForSet = (
+    set: InquiryBuiltInQuestionSetId
+): readonly InquiryCanonicalQuestionDefinition[] => (set === 'starter'
+    ? STARTER_CANONICAL_QUESTIONS
     : ALL_CANONICAL_QUESTIONS);
 
-const getStarterCanonicalQuestions = (): Record<InquiryZone, InquiryCanonicalQuestionDefinition> => {
-    const grouped = groupCanonicalQuestionsByZone(CORE_CANONICAL_QUESTIONS);
+/** Each zone's first question (Setup, Pressure, Payoff): the template a zone keeps when it holds no other. */
+const getZoneNamesakeQuestions = (): Record<InquiryZone, InquiryCanonicalQuestionDefinition> => {
+    const grouped = groupCanonicalQuestionsByZone(STARTER_CANONICAL_QUESTIONS);
     return {
         setup: grouped.setup[0],
         pressure: grouped.pressure[0],
@@ -149,10 +151,9 @@ const buildCustomSlot = (
     };
 };
 
-export const buildInquiryPromptConfigFromLoadout = (
-    loadout: InquiryCanonicalLoadout = 'core'
-): InquiryPromptConfig => {
-    const grouped = groupCanonicalQuestionsByZone(getCanonicalQuestionsForLoadout(loadout));
+/** Starter: 4 questions per zone (12). Full: every built-in question, 9 per zone (27). */
+export const buildInquiryQuestionSet = (set: InquiryBuiltInQuestionSetId): InquiryPromptConfig => {
+    const grouped = groupCanonicalQuestionsByZone(getCanonicalQuestionsForSet(set));
     return {
         setup: grouped.setup.map(question => buildCanonicalSlot(question)),
         pressure: grouped.pressure.map(question => buildCanonicalSlot(question)),
@@ -160,14 +161,8 @@ export const buildInquiryPromptConfigFromLoadout = (
     };
 };
 
-export const buildDefaultInquiryPromptConfig = (): InquiryPromptConfig => {
-    const starter = getStarterCanonicalQuestions();
-    return {
-        setup: [buildCanonicalSlot(starter.setup)],
-        pressure: [buildCanonicalSlot(starter.pressure)],
-        payoff: [buildCanonicalSlot(starter.payoff)]
-    };
-};
+/** A new vault starts on the Starter set. */
+export const buildDefaultInquiryPromptConfig = (): InquiryPromptConfig => buildInquiryQuestionSet('starter');
 
 export const getCanonicalQuestionForSlot = (
     slot?: Pick<InquiryPromptSlot, 'id' | 'builtIn' | 'canonical'>
@@ -228,16 +223,10 @@ export const getPromptSlotQuestion = (slot: InquiryPromptSlot): string => {
     return getCanonicalQuestionForSlot(slot)?.standardPrompt ?? stored;
 };
 
-export const replaceCanonicalPromptSlots = (
-    _raw: InquiryPromptConfig | undefined,
-    loadout: InquiryPromptLoadoutId
-): InquiryPromptConfig => (loadout === 'starter'
-    ? buildDefaultInquiryPromptConfig()
-    : buildInquiryPromptConfigFromLoadout(loadout));
-
-export const detectInquiryPromptLoadout = (
+/** 'starter' or 'full' when the list is exactly that built-in set, in its order and wording; otherwise null. */
+export const matchInquiryBuiltInQuestionSet = (
     raw?: InquiryPromptConfig
-): InquiryPromptLoadoutId | null => {
+): InquiryBuiltInQuestionSetId | null => {
     if (!raw) return null;
     const zones: InquiryZone[] = ['setup', 'pressure', 'payoff'];
     const matches = (target: InquiryPromptConfig): boolean =>
@@ -250,14 +239,76 @@ export const detectInquiryPromptLoadout = (
                 && getCanonicalQuestionForSlot(slot)?.id === expected[idx]?.id
             );
         });
-    if (matches(buildDefaultInquiryPromptConfig())) return 'starter';
-    if (matches(buildInquiryPromptConfigFromLoadout('core'))) return 'core';
-    if (matches(buildInquiryPromptConfigFromLoadout('extended'))) return 'extended';
+    if (matches(buildInquiryQuestionSet('starter'))) return 'starter';
+    if (matches(buildInquiryQuestionSet('full'))) return 'full';
     return null;
 };
 
+export interface InquiryQuestionSets {
+    /** The button that is lit. */
+    active: InquiryQuestionSetId;
+    /** The author's Custom set, or null when none has been made. While Custom is active this is the live list. */
+    custom: InquiryPromptConfig | null;
+}
+
+/**
+ * Which set is active, and the saved Custom set. `live` is `inquiryPromptConfig`, the list Inquiry asks.
+ * A vault from before question sets were saved has no `stored` state: a list that is exactly Starter or Full
+ * opens on that button, and any other list (the old 3-question Starter included) is the Custom set.
+ * A stored Starter or Full whose live list no longer matches (edited by an older plugin on another computer)
+ * is read as Custom, so the live list is never thrown away.
+ */
+export const resolveInquiryQuestionSets = (
+    liveRaw: InquiryPromptConfig | undefined,
+    stored: InquiryQuestionSetState | undefined
+): InquiryQuestionSets => {
+    const live = normalizeInquiryPromptConfig(liveRaw);
+    const matched = matchInquiryBuiltInQuestionSet(live);
+    const storedActive = stored?.schemaVersion === 1 ? stored.active : undefined;
+    if (storedActive === 'custom' || !matched) {
+        return { active: 'custom', custom: live };
+    }
+    if (storedActive !== undefined && storedActive !== matched) {
+        return { active: 'custom', custom: live };
+    }
+    const savedCustom = stored?.schemaVersion === 1 && stored.savedCustom
+        ? normalizeInquiryPromptConfig(stored.savedCustom)
+        : null;
+    return { active: matched, custom: savedCustom };
+};
+
+/**
+ * Press a set button. Starter and Full put the Custom set aside, never deleting it; Custom brings it back.
+ * Returns null when nothing changes (the set is already active, or Custom was pressed with no Custom set).
+ */
+export const switchInquiryQuestionSet = (
+    liveRaw: InquiryPromptConfig | undefined,
+    stored: InquiryQuestionSetState | undefined,
+    target: InquiryQuestionSetId
+): { live: InquiryPromptConfig; state: InquiryQuestionSetState } | null => {
+    const sets = resolveInquiryQuestionSets(liveRaw, stored);
+    if (sets.active === target) return null;
+    if (target === 'custom') {
+        return sets.custom ? { live: sets.custom, state: { schemaVersion: 1, active: 'custom' } } : null;
+    }
+    return {
+        live: buildInquiryQuestionSet(target),
+        state: sets.custom
+            ? { schemaVersion: 1, active: target, savedCustom: sets.custom }
+            : { schemaVersion: 1, active: target }
+    };
+};
+
+/** Any edit (add, replace, reword, delete, reorder) makes the whole edited list the one Custom set, and Custom active. */
+export const saveInquiryQuestionEdit = (
+    next: InquiryPromptConfig
+): { live: InquiryPromptConfig; state: InquiryQuestionSetState } => ({
+    live: normalizeInquiryPromptConfig(next),
+    state: { schemaVersion: 1, active: 'custom' }
+});
+
 export const normalizeInquiryPromptConfig = (raw?: InquiryPromptConfig): InquiryPromptConfig => {
-    const defaults = buildDefaultInquiryPromptConfig();
+    const namesakes = getZoneNamesakeQuestions();
 
     const normalizeZone = (zone: InquiryZone): InquiryPromptSlot[] => {
         const incoming = raw?.[zone] ?? [];
@@ -285,11 +336,11 @@ export const normalizeInquiryPromptConfig = (raw?: InquiryPromptConfig): Inquiry
         });
 
         if (!hasCanonical) {
-            defaults[zone].slice().reverse().forEach(slot => {
-                if (usedIds.has(slot.id)) return;
-                usedIds.add(slot.id);
-                slots.unshift(slot);
-            });
+            const namesake = buildCanonicalSlot(namesakes[zone]);
+            if (!usedIds.has(namesake.id)) {
+                usedIds.add(namesake.id);
+                slots.unshift(namesake);
+            }
         }
 
         return slots;

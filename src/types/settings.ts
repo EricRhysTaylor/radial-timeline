@@ -943,6 +943,21 @@ export interface InquiryPromptSlot {
 
 export type InquiryPromptConfig = Record<InquiryZone, InquiryPromptSlot[]>;
 
+export type InquiryBuiltInQuestionSetId = 'starter' | 'full';
+export type InquiryQuestionSetId = InquiryBuiltInQuestionSetId | 'custom';
+
+/**
+ * Settings → Inquiry → Question set (schema 1). `inquiryPromptConfig` is always the list Inquiry asks.
+ * While Custom is active that list is the Custom set, and `savedCustom` is absent. While Starter or Full
+ * is active, `savedCustom` keeps the author's Custom set until Custom is pressed again.
+ * Absent in vaults from before 2026-12-15: `resolveInquiryQuestionSets` reads the set from the list.
+ */
+export interface InquiryQuestionSetState {
+    schemaVersion: 1;
+    active: InquiryQuestionSetId;
+    savedCustom?: InquiryPromptConfig;
+}
+
 export interface InquiryTargetCache {
     lastBookId?: string;
     lastTargetSceneIdsByBookId?: Record<string, string[]>;
@@ -1361,6 +1376,8 @@ export interface RadialTimelineSettings {
     /** A Book Manager profile ID pins one book. Unset follows the timeline. */
     inquiryProjectTarget?: InquiryProjectTarget;
     inquiryPromptConfig?: InquiryPromptConfig;
+    /** Never in DEFAULT_SETTINGS: a vault without it has its set read from `inquiryPromptConfig`. */
+    inquiryQuestionSets?: InquiryQuestionSetState;
     inquirySessionCache?: InquirySessionCacheRecord;
     inquiryTargetCache?: InquiryTargetCache;
     inquiryLastMode?: 'flow' | 'depth';

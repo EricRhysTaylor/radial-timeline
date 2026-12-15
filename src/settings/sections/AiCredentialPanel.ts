@@ -3,7 +3,11 @@ import type { App } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { AiSettingsV1 } from '../../ai/types';
 import { validateProviderKeyQuick, type CloudProviderId } from '../../ai/credentials/keyValidation';
-import { getCredentialSecretId, setCredentialSecretId } from '../../ai/credentials/credentials';
+import {
+    getCredentialSecretId,
+    getDefaultCredentialSecretId,
+    setCredentialSecretId
+} from '../../ai/credentials/credentials';
 import { looksLikeRawApiKey } from '../../ai/credentials/rawKeyShape';
 import { getSecret, setSecret } from '../../ai/credentials/secretStorage';
 import { t } from '../../i18n';
@@ -40,17 +44,12 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
     // DocumentFragment handed to setDesc() rendered as the literal text
     // "[object DocumentFragment]" in the live plugin, so no fragment is
     // built here at all.
+    const firstSecretSentence = t('ui.aiCredentialPanel.secretNameDesc', { provider: options.providerName }).trim();
+    const secondSecretSentence = t('ui.aiCredentialPanel.secretSharedNote').trim();
+    const secretSentenceSep = /[。！？]$/u.test(firstSecretSentence) ? '' : ' ';
     const secretIdSetting = new Settings(options.section)
-        .setName(t('ui.aiCredentialPanel.secretNameName', { provider: options.providerName }));
-    secretIdSetting.descEl.createSpan({
-        text: t('ui.aiCredentialPanel.secretNameDesc', { provider: options.providerName })
-    });
-    secretIdSetting.descEl.createEl('a', {
-        text: t('ui.aiCredentialPanel.getKeyLink'),
-        href: options.docsUrl,
-        attr: { target: '_blank', rel: 'noopener' }
-    });
-    secretIdSetting.descEl.appendText(t('ui.aiCredentialPanel.secretSharedNote'));
+        .setName(t('ui.aiCredentialPanel.secretNameName', { provider: options.providerName }))
+        .setDesc(`${firstSecretSentence}${secretSentenceSep}${secondSecretSentence}`);
     const keyStatusSetting = new Settings(options.section)
         .setName(t('ui.aiCredentialPanel.keyStatusName', { provider: options.providerName }));
     keyStatusSetting.settingEl.addClass('ert-ai-provider-key-status-row');
@@ -162,11 +161,14 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
             }
         }
 
-        // The name shows when it may be the problem: nothing is stored under it.
-        const showSecretIdRow = !secretStorageAvailable
-            || !secretId
-            || next === 'not_configured'
-            || revealSecretName;
+        // Keep first-time setup to one API key box when the default secret
+        // name is still set. Reveal the secret-name row when the author asked
+        // for it, when storage or the name is missing, or when a custom name
+        // has no key stored under it (so a mistyped name can be fixed).
+        const defaultSecretId = getDefaultCredentialSecretId(options.provider);
+        const hasCustomSecretId = Boolean(secretId) && secretId !== defaultSecretId;
+        const needsSecretNameFix = !secretStorageAvailable || !secretId || (next === 'not_configured' && hasCustomSecretId);
+        const showSecretIdRow = needsSecretNameFix || revealSecretName;
         setSettingRowVisible(secretIdSetting, showSecretIdRow);
 
         if (secureKeySetting) {
@@ -239,9 +241,10 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
         scope.registerDomEvent(text.inputEl, 'blur', () => {
             void (async () => {
                 const ai = ensureCanonicalAiSettings();
+                const prevId = getCredentialSecretId(ai, options.provider);
                 const nextId = text.getValue().trim();
                 if (looksLikeRawApiKey(nextId)) {
-                    text.setValue(getCredentialSecretId(ai, options.provider));
+                    text.setValue(prevId);
                     if (!secretStorageAvailable) {
                         new Notice(t('ui.aiCredentialPanel.requiresSecretStorage', { provider: options.providerName }));
                         return;
@@ -250,6 +253,10 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
                     setProviderState(providerState);
                     new Notice(t('ui.aiCredentialPanel.secretNameLooksLikeApiKeyNotice', { provider: options.providerName }));
                     secureKeyInput?.focus();
+                    return;
+                }
+                if (nextId && nextId === prevId) {
+                    text.setValue(prevId);
                     return;
                 }
                 invalidate();

@@ -522,4 +522,15 @@ describe('AI settings models table', () => {
         expect(source.includes('sendPulseToAiReport')).toBe(false);
         expect(source.includes("'ert-ai-local-llm-warning-label'")).toBe(false);
     });
+
+    it('keeps pointer cursor off the Local status header when it cannot fold', () => {
+        const aiCss = readFileSync(resolve(process.cwd(), 'src/styles/features/ai-settings.css'), 'utf8');
+        const rtCss = readFileSync(resolve(process.cwd(), 'src/styles/rt-ui.css'), 'utf8');
+        const headerRule = aiCss.match(/\.ert-ai-preview-section\s+\.ert-ai-local-llm-status-header\s*\{[^}]*\}/)?.[0] ?? '';
+        expect(headerRule).toContain('display: flex');
+        expect(headerRule).not.toContain('cursor: pointer');
+        expect(rtCss).toContain('.ert-ai-local-llm-status.is-collapsible .ert-ai-local-llm-status-header');
+        expect(rtCss).toContain('.ert-ai-local-models .ert-ai-local-llm-status-header');
+        expect(rtCss).toContain('.ert-ai-local-llm-advanced .ert-ai-local-llm-status-header');
+    });
 });

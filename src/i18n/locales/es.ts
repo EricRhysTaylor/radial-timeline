@@ -2657,7 +2657,7 @@ export const es: DeepPartial<TranslationKeys> = {
             "secretNameName": "Obsidian Nombre secreto ({{provider}})",
             "secretNameDesc": "El nombre con el que el almacenamiento secreto de Obsidian de esta bóveda guarda su clave de API de {{provider}}. ",
             "getKeyLink": "Obtener llave",
-            "secretSharedNote": " Obsidian Las claves secretas se comparten entre los plugins de esta bóveda.",
+            "secretSharedNote": " Las claves secretas de Obsidian se comparten entre los plugins de esta bóveda.",
             "keyStatusName": "Estado de la clave de API de {{provider}}",
             "saveSecretNameFailedNotice": "No se puede guardar {{provider}} Nombre secreto.",
             "apiKeyName": "Clave de API de {{provider}}",

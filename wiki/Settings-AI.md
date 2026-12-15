@@ -60,7 +60,7 @@ Provider citations are off for every provider. Each Inquiry finding still lists 
 Store each cloud provider’s key in **Obsidian secret storage** on this device. Under **Engine**, the selected provider shows its key status first and a masked API key input when no valid key is saved.
 
 *   Radial Timeline validates saved keys with the provider and shows their status.
-*   **Replace key...** updates the saved key. **Copy key name** copies its secret-storage name and opens **Obsidian secret name** if you want to use a different secret name.
+*   **Replace key...** updates the saved key. **Copy key name** copies its secret-storage name and opens **Obsidian secret name** if you want to use a different secret name. When a custom secret name has no key stored under it, **Obsidian secret name** stays open so you can check the name.
 *   Secure key saving requires an Obsidian build with secret storage.
 
 ## AI Processing

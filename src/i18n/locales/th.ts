@@ -2657,7 +2657,7 @@ export const th: DeepPartial<TranslationKeys> = {
             "secretNameName": "Obsidian ชื่อลับ ({{provider}})",
             "secretNameDesc": "ชื่อที่พื้นที่เก็บข้อมูลลับของ Obsidian ในห้องนิรภัยนี้ใช้เก็บคีย์ API {{provider}} ของคุณ ",
             "getKeyLink": "รับคีย์",
-            "secretSharedNote": " Obsidian คีย์ลับจะถูกแชร์ผ่านปลั๊กอินในห้องนิรภัยนี้",
+            "secretSharedNote": " คีย์ลับของ Obsidian จะถูกแชร์ผ่านปลั๊กอินในห้องนิรภัยนี้",
             "keyStatusName": "สถานะคีย์ API {{provider}}",
             "saveSecretNameFailedNotice": "ไม่สามารถบันทึก {{provider}} ชื่อลับ",
             "apiKeyName": "คีย์ API {{provider}}",

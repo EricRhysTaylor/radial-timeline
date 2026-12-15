@@ -317,6 +317,21 @@ describe('buildUsageCostBreakdown', () => {
         expect(content).not.toContain('- Progress bar timed for:');
     });
 
+    it('prices both Gossamer calls separately and withholds the total if a cutoff lacks usage', () => {
+        const summary = {
+            title: 'Gossamer Log', feature: 'Gossamer', status: 'success', contentLogWritten: false,
+            provider: 'anthropic', modelResolved: 'claude-opus-5-5', retryAttempts: 1,
+            tokenUsage: { inputTokens: 100_000, outputTokens: 10_000 }
+        } as const;
+        const content = formatSummaryLogContent({
+            ...summary, truncatedAttempt: { usage: { inputTokens: 100_000, outputTokens: 50_000 } }
+        });
+        expect(content).toContain('Actual usage cost: $2.00');
+        expect(content).toContain('Retry attempts: 1');
+        expect(formatSummaryLogContent({ ...summary, truncatedAttempt: { usage: null } }))
+            .toContain('Actual usage cost: unavailable');
+    });
+
     it('records what the progress bar was timed for beside the actual duration', () => {
         const content = formatSummaryLogContent({
             title: 'Gossamer Log',

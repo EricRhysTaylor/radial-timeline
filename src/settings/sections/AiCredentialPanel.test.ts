@@ -101,6 +101,40 @@ describe('AI credential panel', () => {
         expect(p.status.descEl.allText()).toContain('Obsidian secret storage');
         expect(validateProviderKeyQuick).not.toHaveBeenCalled(); p.scope.unload();
     });
+    it('copies and shows the exact name written to the vault without changing the saved setting', async () => {
+        const p = render(true, 'rt.openai.api-key');
+        const writeText = vi.fn(async (_name: string) => {});
+        vi.stubGlobal('navigator', { clipboard: { writeText } });
+        try {
+            await p.panel.refresh();
+            p.status.controlEl.find('Copy key name')!.dispatchEvent(new Event('click'));
+            p.key.text!.setValue('fixture-key-value');
+            p.key.text!.inputEl.blur();
+            await p.panel.refresh();
+            const storedId = p.storage.setSecret.mock.calls[0][0];
+            expect(storedId).toBe('rt-openai-api-key');
+            expect(writeText).toHaveBeenCalledWith(storedId);
+            expect(p.status.descEl.allText()).toContain(storedId);
+            p.status.controlEl.find('Copy key name')!.dispatchEvent(new Event('click'));
+            expect(p.name.text!.getValue()).toBe(storedId);
+            p.name.text!.inputEl.blur();
+            expect(p.persist).not.toHaveBeenCalled();
+            expect(p.ai.credentials?.openaiSecretId).toBe('rt.openai.api-key');
+        } finally {
+            vi.unstubAllGlobals();
+            p.scope.unload();
+        }
+    });
+
+    it('shows the original name when a legacy dotted entry is the one that actually exists', async () => {
+        const p = render(true, 'legacy.name');
+        p.secrets.set('legacy.name', 'legacy-fixture-key');
+        await p.panel.refresh();
+        expect(p.status.descEl.allText()).toContain('legacy.name');
+        expect(p.name.text!.getValue()).toBe('legacy.name');
+        p.scope.unload();
+    });
+
     it('shows a missing key and copies only the secret name', async () => {
         const p = render(true, 'missing'); await p.panel.refresh();
         expect(p.changed).toHaveBeenLastCalledWith('not_configured');
@@ -231,7 +265,7 @@ describe('AI credential panel', () => {
         name.text!.inputEl.blur();
         await Promise.resolve();
         expect(ai.credentials?.openaiSecretId).toBe('rt.openai.api-key');
-        expect(name.text!.getValue()).toBe('rt.openai.api-key');
+        expect(name.text!.getValue()).toBe('rt-openai-api-key');
         expect(persist).not.toHaveBeenCalled();
         expect(ui.notices).toContain('ui.aiCredentialPanel.secretNameLooksLikeApiKeyNotice {"provider":"OpenAI"}');
 
@@ -283,7 +317,7 @@ describe('AI credential panel', () => {
         name.text!.setValue('');
         name.text!.inputEl.blur();
         await vi.waitFor(() => expect(persist).toHaveBeenCalledOnce());
-        expect(name.text!.getValue()).toBe('rt.openai.api-key');
+        expect(name.text!.getValue()).toBe('rt-openai-api-key');
         vi.restoreAllMocks();
         vi.unstubAllGlobals();
         scope.unload();

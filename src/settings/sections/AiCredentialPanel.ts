@@ -9,7 +9,7 @@ import {
     setCredentialSecretId
 } from '../../ai/credentials/credentials';
 import { looksLikeRawApiKey } from '../../ai/credentials/rawKeyShape';
-import { getSecret, setSecret } from '../../ai/credentials/secretStorage';
+import { preferredSecretName, readSecretEntry, setSecret } from '../../ai/credentials/secretStorage';
 import { t } from '../../i18n';
 
 export type ProviderKeyUiState = 'ready' | 'not_configured' | 'rejected' | 'network_blocked' | 'checking';
@@ -58,6 +58,10 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
     let providerStateDetail = '';
     let replaceRequested = false;
     let revealSecretName = false;
+    let storedName: { configured: string; id: string } | undefined;
+    const displayName = (id: string): string => storedName?.configured === id
+        ? storedName.id : preferredSecretName(app, id);
+    let nameInput: HTMLInputElement;
     let secureKeySetting: Settings | null = null;
     let secureKeyInput: HTMLInputElement | null = null;
     const setSettingRowVisible = (setting: Settings, visible: boolean): void => {
@@ -77,7 +81,8 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
         providerState = next;
         const ai = ensureCanonicalAiSettings();
         const secretId = getCredentialSecretId(ai, options.provider).trim();
-        const vars = { provider: options.providerName, secret: secretId };
+        const shownName = displayName(secretId);
+        const vars = { provider: options.providerName, secret: shownName };
         if (next !== 'network_blocked') providerStateDetail = '';
 
         const descEl = keyStatusSetting.descEl;
@@ -154,7 +159,7 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
                     revealSecretName = true;
                     setProviderState(providerState);
                     secretIdSetting.settingEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                    void navigator.clipboard.writeText(secretId)
+                    void navigator.clipboard.writeText(shownName)
                         .then(() => new Notice(t('settings.ai.credential.keyNameCopiedNotice')))
                         .catch(() => new Notice(t('settings.ai.credential.keyNameCopyFailNotice')));
                 });
@@ -204,8 +209,12 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
             await writes;
             if (!isCurrent()) return;
             setProviderState('checking');
-            const key = secretStorageAvailable && secretId ? await getSecret(app, secretId) : null;
+            const entry = secretStorageAvailable && secretId ? await readSecretEntry(app, secretId) : null;
             if (!isCurrent()) return;
+            const previous = displayName(secretId);
+            storedName = entry ? { configured: secretId, id: entry.id } : undefined;
+            if (nameInput.value === previous) nameInput.value = displayName(secretId);
+            const key = entry?.value;
             if (!key || key.length < 8) {
                 replaceRequested = false;
                 revealSecretName = false;
@@ -228,10 +237,11 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
     };
     secretIdSetting.addText(text => {
         const aiSettings = ensureCanonicalAiSettings();
+        nameInput = text.inputEl;
         text.inputEl.addClass('ert-input--full');
         text
             .setPlaceholder(`${options.provider}-main`)
-            .setValue(getCredentialSecretId(aiSettings, options.provider));
+            .setValue(displayName(getCredentialSecretId(aiSettings, options.provider)));
         scope.registerDomEvent(text.inputEl, 'keydown', (event: KeyboardEvent) => {
             if (event.key === 'Enter') {
                 event.preventDefault();
@@ -243,8 +253,12 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
                 const ai = ensureCanonicalAiSettings();
                 const prevId = getCredentialSecretId(ai, options.provider);
                 const nextId = text.getValue().trim();
+                if (nextId && (nextId === prevId || nextId === displayName(prevId))) {
+                    text.setValue(displayName(prevId));
+                    return;
+                }
                 if (looksLikeRawApiKey(nextId)) {
-                    text.setValue(prevId);
+                    text.setValue(displayName(prevId));
                     if (!secretStorageAvailable) {
                         new Notice(t('ui.aiCredentialPanel.requiresSecretStorage', { provider: options.providerName }));
                         return;
@@ -255,14 +269,10 @@ export function renderAiCredentialPanel(options: CredentialPanelOptions): { refr
                     secureKeyInput?.focus();
                     return;
                 }
-                if (nextId && nextId === prevId) {
-                    text.setValue(prevId);
-                    return;
-                }
                 invalidate();
                 setCredentialSecretId(ai, options.provider, nextId);
                 await persistCanonical();
-                text.setValue(getCredentialSecretId(ensureCanonicalAiSettings(), options.provider));
+                text.setValue(displayName(getCredentialSecretId(ensureCanonicalAiSettings(), options.provider)));
                 await refresh();
             })().catch(() => { if (!disposed) new Notice(t('ui.aiCredentialPanel.saveSecretNameFailedNotice', { provider: options.providerName })); });
         });

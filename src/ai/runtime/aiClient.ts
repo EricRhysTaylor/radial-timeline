@@ -138,6 +138,19 @@ function asRecord(value: unknown): Record<string, unknown> | null {
         : null;
 }
 
+// The generic 'truncated' error also covers oversized inputs. Only a
+// provider's output stop signal warrants another paid Gossamer request.
+function hitOutputLimit(provider: AIProviderId, execution: ProviderExecutionResult): boolean {
+    if (execution.aiStatus !== 'rejected') return false;
+    const data = asRecord(execution.responseData);
+    if (provider === 'anthropic') return data?.stop_reason === 'max_tokens';
+    if (provider === 'openai') return data?.status === 'incomplete'
+        && asRecord(data.incomplete_details)?.reason === 'max_output_tokens';
+    return provider === 'google' && Array.isArray(data?.candidates)
+        && !asRecord(data.promptFeedback)?.blockReason
+        && asRecord(data.candidates[0])?.finishReason === 'MAX_TOKENS';
+}
+
 function extractAdapterNotes(diagnostics: unknown): string[] {
     const record = asRecord(diagnostics);
     const notes = record?.adapterNotes;
@@ -1062,13 +1075,13 @@ export class AIClient {
         }
 
         const providerCallStartedAt = new Date();
-        const execution = await this.execute(providerClient, {
+        const dispatch = (maxOutputTokens: number) => this.execute(providerClient, {
             requestControl,
             modelId: modelSelection.model.id,
             systemPrompt,
             userPrompt,
             promptCacheKey: !bypassProviderReuse ? estimate.providerReuseKey : undefined,
-            maxOutputTokens: caps.maxOutputTokens,
+            maxOutputTokens,
             temperature: caps.temperature,
             topP: estimate.topP,
             jsonSchema: request.responseSchema,
@@ -1078,6 +1091,26 @@ export class AIClient {
             bypassProviderReuse,
             evidenceDocuments: estimate.useDocumentBlocks ? estimate.evidenceDocuments : undefined
         }, request.returnType, caps, modelSelection.model.constraints);
+        let execution = await dispatch(caps.maxOutputTokens);
+        if (request.feature === 'Gossamer' && request.returnType === 'json' && hitOutputLimit(provider, execution)) {
+            const model = modelSelection.model;
+            const ceiling = computeCaps({
+                provider, model, feature: request.feature, overrides: { forceMaxOutputCeiling: true }
+            }).maxOutputTokens;
+            if (ceiling > caps.maxOutputTokens && tokenEstimateInput + ceiling <= model.contextWindow) {
+                advancedContext.truncatedAttempt = {
+                    usage: extractTokenUsage(provider, execution.responseData),
+                    cacheStatus: execution.cacheStatus
+                };
+                advancedContext.maxOutputTokens = ceiling;
+                const previousRetries = execution.retryCount ?? 0;
+                // Same request control, model, schema, cache prefix and permission checks.
+                execution = await dispatch(ceiling);
+                execution.retryCount = previousRetries + 1 + (execution.retryCount ?? 0);
+                setLastRunAdvanced(this.plugin, request.feature, advancedContext);
+            }
+            if (hitOutputLimit(provider, execution)) execution.aiReason = 'truncated';
+        }
         let providerCallReturnedAt = new Date();
         recordResolvedAlias(execution.aiModelRequested, execution.aiModelResolved);
 
@@ -1202,29 +1235,14 @@ export class AIClient {
             const validationNotes = validation.normalizationWarnings ?? [];
             if (!validation.ok) {
                 let jsonRetryAttempts = 0;
-                if (caps.retryPolicy.retryMalformedJson && caps.retryPolicy.maxAttempts > 0) {
+                if (!advancedContext.truncatedAttempt && caps.retryPolicy.retryMalformedJson && caps.retryPolicy.maxAttempts > 0) {
                     jsonRetryAttempts = 1;
                     // Mirror the original dispatch so the retry sees the same corpus
                     // and capability flags. Stripping evidenceDocuments here once
                     // produced silent hallucinations: the retry succeeded against
                     // a 6.5k-token prompt with no manuscript context, while the
                     // first call had been built on the full ~300k-token corpus.
-                    const retry = await this.execute(providerClient, {
-                        requestControl,
-                        modelId: modelSelection.model.id,
-                        systemPrompt,
-                        userPrompt,
-                        promptCacheKey: !bypassProviderReuse ? estimate.providerReuseKey : undefined,
-                        maxOutputTokens: caps.maxOutputTokens,
-                        temperature: caps.temperature,
-                        topP: estimate.topP,
-                        jsonSchema: request.responseSchema,
-                        jsonStrict: estimate.jsonStrict,
-                        thinkingBudgetTokens: caps.thinkingBudgetTokens,
-                        citationsEnabled: caps.citationsEnabled,
-                        bypassProviderReuse,
-                        evidenceDocuments: estimate.useDocumentBlocks ? estimate.evidenceDocuments : undefined
-                    }, request.returnType, caps, modelSelection.model.constraints);
+                    const retry = await dispatch(caps.maxOutputTokens);
                     providerCallReturnedAt = new Date();
 
                     if (retry.aiStatus === 'success' && retry.content) {

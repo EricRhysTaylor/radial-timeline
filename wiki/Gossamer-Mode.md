@@ -43,6 +43,8 @@ Use **Gossamer score manager** to enter your scores and justifications for the a
 
 Use **Gossamer analysis** to run the built-in AI evaluation for the active signal. AI scores the supplied manuscript material independently of your visual Momentum ranges.
 
+If a cloud provider cuts off the answer at its output limit and the model has room for a longer answer, Gossamer automatically retries once at the model’s maximum. Both calls can incur charges. The run summary lists each attempt’s token usage and shows the combined cost when both are available. Local LLM runs keep your configured answer limit.
+
 <a name="story-beats-configuration"></a>
 ## Story Beats Configuration
 

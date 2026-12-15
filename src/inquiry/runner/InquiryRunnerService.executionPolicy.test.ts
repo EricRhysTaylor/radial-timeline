@@ -36,6 +36,27 @@ function createService() {
     ) as unknown as Record<string, unknown>;
 }
 
+describe('Inquiry cost forecast', () => {
+    it('uses the prepared model ceiling for the trace and the total', async () => {
+        const service = createService();
+        service.buildEvidenceBlocks = async () => [];
+        service.buildPrompt = () => ({ systemPrompt: 'System', userPrompt: 'Question', evidenceText: '' });
+        const prepare = vi.fn(async () => ({
+            ok: true, estimate: { maxOutputTokens: 54_000, tokenEstimateInput: 120_000 }
+        }));
+        vi.mocked(getAIClient).mockReturnValueOnce({ prepareRunEstimate: prepare } as never);
+        const runner = service as unknown as InquiryRunnerService;
+        const trace = await runner.buildTrace({
+            ai: ANTHROPIC_AI, corpus: { entries: [] }, questionText: 'Question', targetSceneIds: []
+        } as never);
+        expect(prepare).toHaveBeenCalledWith(expect.objectContaining({
+            overrides: expect.objectContaining({ forceMaxOutputCeiling: true })
+        }));
+        expect(trace.outputTokenCap).toBe(54_000);
+        expect(trace.tokenEstimate.totalTokens).toBe(174_000);
+    });
+});
+
 function buildPrecheck(overrides?: Partial<{
     onePassFit: 'fits' | 'overflows' | 'unknown';
     inputTokens: number;

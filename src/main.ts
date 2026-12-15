@@ -1933,6 +1933,9 @@ export default class RadialTimelinePlugin extends Plugin {
         // Dispose its UI timers before the old instance loses those hooks; the
         // client-owned diagnostic itself is allowed to settle normally.
         this.settingsTab?.disposeAsyncWork();
+        // disposeAsyncWork runs on every Settings draw, so it leaves a running
+        // section reveal alone; an unload ends it (its timer and listeners).
+        this.settingsTab?.endSectionReveal();
         // A throttled project sync queued by a settings edit must not fire
         // against this unloaded instance.
         cancelPendingCommunityProjectSync();

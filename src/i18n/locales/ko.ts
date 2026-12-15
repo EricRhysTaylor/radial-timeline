@@ -323,10 +323,6 @@ export const ko: DeepPartial<TranslationKeys> = {
         },
         progress: {
             heading: '진행 및 상태',
-            completionEstimate: {
-                projectionHeading: '월별 진행 예측',
-                projectionHeadingLastPace: '월별 진행 예측 (마지막으로 확인된 속도 기준)',
-            },
         },
         beats: {
             acts: {
@@ -6541,10 +6537,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             authorCompleteTitle: 'Author 단계 완료',
             houseCompleteTitle: 'House 단계 완료',
             estimateError: '예측 계산 중 오류가 발생했습니다.',
-            projectionMonth: '월',
-            projectionAdded: '+장면',
-            projectionTotal: '합계',
-            projectionProgress: '진행',
             stageDescZero: '모든 장면이 작성되고 연속성이 유지되며, 명확성 이상의 문장 다듬기는 하지 않은 상태. 끝없는 수정 반복을 막으려면 제로 초고 모드 사용을 고려하세요.',
             stageDescAuthor: '2주 이상 묵혀 두세요. 구조, 캐릭터 의도, 페이싱을 스스로 편집했습니다. 알파 리더가 참여했고, 이야기의 질문이 해결되었으며, 전문가 피드백을 받을 준비가 된 상태.',
             stageDescHouse: '전문 편집자 피드백 반영, 구조 및 톤 관련 지적 사항 처리, 출간 준비 완료.',

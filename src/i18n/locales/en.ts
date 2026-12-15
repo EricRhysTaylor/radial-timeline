@@ -353,10 +353,6 @@ export const en = {
         },
         progress: {
             heading: 'Progress and status',
-            completionEstimate: {
-                projectionHeading: 'Monthly progress projection',
-                projectionHeadingLastPace: 'Monthly progress projection (based on last known pace)',
-            },
         },
         beats: {
             acts: { name: 'Acts' },
@@ -6983,11 +6979,9 @@ export const en = {
             authorCompleteTitle: 'Author stage complete',
             houseCompleteTitle: 'House stage complete',
             estimateError: 'Error calculating estimate.',
-            projectionMonth: 'Month',
-            projectionAdded: '+Scenes',
-            projectionTotal: 'Total',
-            projectionProgress: 'Progress',
             projectionBeyond: '{{remaining}} more scenes after {{month}} · estimated finish {{date}}',
+            lastKnownPace: 'last known pace',
+            projectionAddedTooltip: '{{added}} scenes this month · {{done}} of {{total}} by month end',
             stageDescZero: 'All scenes written, continuity intact, no prose polishing beyond clarity. Consider using Zero draft mode to discourage never-ending revision loops.',
             stageDescAuthor: 'Let sit two weeks or more. Self-edited for structure, character intent, and pacing. Alpha readers engaged, story questions resolved, ready for professional feedback.',
             stageDescHouse: 'Professional editor feedback incorporated; structural and tonal notes addressed, ready for press.',

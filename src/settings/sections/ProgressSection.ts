@@ -257,15 +257,9 @@ export function renderCompletionEstimatePreview(params: {
         const pace = t('ui.progressSection.pace', {
             remaining, rate: rate.toLocaleString(getFormattingLocale(), { maximumFractionDigits: 1 }), days: windowDays,
         });
-        panel.createDiv({ cls: 'ert-stage-progress__detail', text: last && !lastKnownPace ? pace + ' · ' + last : pace });
-        const projection = panel.createDiv({ cls: 'ert-completion-projection' });
-        projection.createDiv({
-            cls: 'ert-completion-projection-heading',
-            text: lastKnownPace
-                ? t('settings.progress.completionEstimate.projectionHeadingLastPace')
-                : t('settings.progress.completionEstimate.projectionHeading'),
-        });
-        renderMonthlyProjection(projection.createDiv({ cls: 'ert-completion-projection-grid' }), estimate);
+        const paceNote = lastKnownPace ? t('ui.progressSection.lastKnownPace') : last;
+        panel.createDiv({ cls: 'ert-stage-progress__detail', text: paceNote ? pace + ' · ' + paceNote : pace });
+        renderMonthlyProjection(panel.createDiv({ cls: 'ert-completion-projection' }), estimate);
     }
 
     async function load(): Promise<void> {
@@ -365,12 +359,6 @@ export function renderCompletionEstimatePreview(params: {
         // Render the projection table
         if (months.length === 0) return;
 
-        const headerRow = container.createDiv({ cls: 'ert-completion-projection-header' });
-        headerRow.createSpan({ text: t('ui.progressSection.projectionMonth') });
-        headerRow.createSpan({ text: t('ui.progressSection.projectionAdded') });
-        headerRow.createSpan({ text: t('ui.progressSection.projectionTotal') });
-        headerRow.createSpan({ text: t('ui.progressSection.projectionProgress') });
-
         const dateFormatter = new Intl.DateTimeFormat(getFormattingLocale(), { month: 'short', day: 'numeric' });
 
         // This month starts from recorded progress and keeps the normal colour;
@@ -398,7 +386,7 @@ export function renderCompletionEstimatePreview(params: {
                 const markersContainer = monthCell.createSpan({ cls: 'ert-completion-target-markers' });
                 for (const target of m.stageTargets) {
                     const stageColor = getStageColor(plugin, target.stage);
-                    const displayColor = target.isOverdue ? '#d05e5e' : stageColor;
+                    const displayColor = target.isOverdue ? 'var(--rt-color-due)' : stageColor;
                     const marker = markersContainer.createSpan({ cls: 'ert-completion-target-marker' });
                     marker.setCssStyles({ backgroundColor: displayColor });
 
@@ -410,8 +398,9 @@ export function renderCompletionEstimatePreview(params: {
                 }
             }
 
-            row.createSpan({ cls: 'ert-completion-projection-added', text: `+${m.added}` });
-            row.createSpan({ cls: 'ert-completion-projection-cumulative', text: String(m.cumulative) });
+            const added = row.createSpan({ cls: 'ert-completion-projection-added', text: `+${m.added}` });
+            const addedLabel = t('ui.progressSection.projectionAddedTooltip', { added: m.added, done: m.cumulative, total: estimate.total });
+            setTooltip(added, addedLabel, { placement: 'top' });
 
             const percent = m.cumulative === estimate.total ? 100 : Math.floor(m.cumulative / estimate.total * 100);
             const progressContainer = row.createSpan({ cls: 'ert-completion-projection-progress' });
@@ -426,7 +415,7 @@ export function renderCompletionEstimatePreview(params: {
         // The table stops at two years; say what is left past it.
         if (remaining > 0) {
             container.createDiv({
-                cls: 'ert-stage-progress__detail',
+                cls: 'ert-completion-projection-beyond',
                 text: t('ui.progressSection.projectionBeyond', {
                     remaining, month: months[months.length - 1].month, date: formatDate(targetDate),
                 }),

@@ -7,6 +7,12 @@ import { FakeElement, resetFakeDom } from '../../../tests/mocks/fakeDom';
 import { renderCompletionEstimatePreview } from './ProgressSection';
 import { hasWritingActivity } from './GoalsSessionsSection';
 
+// The fake DOM has no child nodes for the real helper to read; keep the label.
+vi.mock('../../utils/domTooltip', async importOriginal => ({
+    ...await importOriginal<Record<string, unknown>>(),
+    setTooltip: (el: HTMLElement, text: string) => el.setAttribute('aria-label', text),
+}));
+
 beforeEach(() => resetFakeDom());
 
 const scenes = [{ itemType: 'Scene', path: 'book/1.md' }];
@@ -56,6 +62,23 @@ describe('progress in Core settings', () => {
         expect(root.all().some(el => el.tag === 'details')).toBe(false);
     });
 
+    it('keeps each month to one line, with no heading or column titles', async () => {
+        const { root } = draw(pace('fresh'));
+        await vi.waitFor(() => expect(root.find('ert-completion-projection-bar').length).toBeGreaterThan(0));
+        expect(root.find('ert-completion-projection-heading')).toHaveLength(0);
+        expect(root.find('ert-completion-projection-header')).toHaveLength(0);
+        expect(root.find('ert-completion-projection-cumulative')).toHaveLength(0);
+        expect(root.content).not.toMatch(/Monthly progress projection|\+Scenes/);
+        for (const row of root.find('ert-completion-projection-row')) expect(row.children).toHaveLength(3);
+    });
+
+    it('names the scenes and the running total behind each +N', async () => {
+        const { root } = draw(pace('fresh'));
+        await vi.waitFor(() => expect(root.find('ert-completion-projection-added').length).toBeGreaterThan(0));
+        const last = root.find('ert-completion-projection-added').at(-1);
+        expect(last?.attributes['aria-label']).toMatch(/^\d+ scenes this month · 67 of 67 by month end$/);
+    });
+
     it('colours only the projected months at a fresh pace as fresh', async () => {
         const { root } = draw(pace('fresh'));
         await vi.waitFor(() => expect(root.find('ert-completion-projection-bar').length).toBeGreaterThan(0));
@@ -77,7 +100,7 @@ describe('progress in Core settings', () => {
         ['single observation', { ...pace('fresh'), labelText: '?' }],
     ] as const)('still projects %s progress on the last known pace', async (_, estimate) => {
         const { root } = draw({ ...estimate, labelText: '?' });
-        await vi.waitFor(() => expect(root.content).toContain('based on last known pace'));
+        await vi.waitFor(() => expect(root.content).toContain('per week over 30 days · last known pace'));
         expect(root.content).toContain('Author stage · 63/67');
         expect(root.content).not.toContain('Estimated finish');
         expect(root.find('ert-completion-projection')).toHaveLength(1);
@@ -103,7 +126,7 @@ describe('progress in Core settings', () => {
     ] as const)('keeps %s progress compact, with no pace to project', async (_, estimate) => {
         const { root } = draw(estimate);
         await vi.waitFor(() => expect(root.content).toContain('Author stage · 63/67'));
-        expect(root.content).not.toMatch(/Estimated finish|projection|❌/);
+        expect(root.content).not.toMatch(/Estimated finish|last known pace|❌/);
         expect(root.find('ert-completion-projection-bar')).toHaveLength(0);
     });
 

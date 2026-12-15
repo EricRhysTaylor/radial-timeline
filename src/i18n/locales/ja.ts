@@ -324,10 +324,6 @@ export const ja: DeepPartial<TranslationKeys> = {
         },
         progress: {
             heading: '進捗とステータス',
-            completionEstimate: {
-                projectionHeading: '月間進捗予測',
-                projectionHeadingLastPace: '月間進捗予測（最後に記録されたペースに基づく）',
-            },
         },
         beats: {
             acts: {
@@ -6542,10 +6538,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             authorCompleteTitle: 'Author ステージ完了',
             houseCompleteTitle: 'House ステージ完了',
             estimateError: '推定の計算中にエラーが発生しました。',
-            projectionMonth: '月',
-            projectionAdded: '+シーン',
-            projectionTotal: '合計',
-            projectionProgress: '進捗',
             stageDescZero: 'すべてのシーンを書き終え、連続性が保たれている状態。分かりやすさのため以上の文章の磨き込みはしません。終わりのない推敲ループを防ぐには、ゼロ稿モードの使用を検討してください。',
             stageDescAuthor: '2 週間以上寝かせた状態。構成、キャラクターの意図、ペースについてセルフ編集済み。アルファリーダーの協力を得て物語上の疑問を解消し、プロのフィードバックを受ける準備ができています。',
             stageDescHouse: 'プロの編集者のフィードバックを反映済み。構成やトーンに関する指摘に対応し、入稿の準備ができています。',

@@ -309,10 +309,6 @@ export const es: DeepPartial<TranslationKeys> = {
         },
         "progress": {
             "heading": "Progreso y estado",
-            "completionEstimate": {
-                "projectionHeading": "Proyección de progreso mensual",
-                "projectionHeadingLastPace": "Proyección de progreso mensual (basada en el ritmo más reciente)",
-            }
         },
         "beats": {
             "acts": {
@@ -6548,10 +6544,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "authorCompleteTitle": "Autor Etapa completa",
             "houseCompleteTitle": "Etapa de casa completa",
             "estimateError": "Estimación de cálculo de errores.",
-            "projectionMonth": "Mes",
-            "projectionAdded": "+escenas",
-            "projectionTotal": "Total",
-            "projectionProgress": "Progreso",
             "stageDescZero": "Todas las escenas escritas, continuidad intacta, sin pulido en prosa más allá de la claridad. Considere usar el modo Cero Draft para desalentar los bucles de revisión interminables.",
             "stageDescAuthor": "Deje reposar dos semanas o más. Autoeditado para la estructura, la intención del personaje y el ritmo. Lectores alfa comprometidos, preguntas de historia resueltas, listas para comentarios profesionales.",
             "stageDescHouse": "Retroalimentación del editor profesional incorporada; Notas estructurales y tonales dirigidas, listas para la prensa.",

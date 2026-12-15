@@ -309,10 +309,6 @@ export const vi: DeepPartial<TranslationKeys> = {
         },
         "progress": {
             "heading": "Tiến độ và trạng thái",
-            "completionEstimate": {
-                "projectionHeading": "Dự báo tiến độ hàng tháng",
-                "projectionHeadingLastPace": "Dự báo tiến độ hàng tháng (dựa trên nhịp độ gần nhất)",
-            }
         },
         "beats": {
             "acts": {
@@ -6548,10 +6544,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "authorCompleteTitle": "Giai đoạn tác giả Hoàn thành",
             "houseCompleteTitle": "Sân khấu nhà hoàn thành",
             "estimateError": "Lỗi tính toán ước lượng.",
-            "projectionMonth": "Tháng",
-            "projectionAdded": "+ Cảnh",
-            "projectionTotal": "Toàn bộ",
-            "projectionProgress": "Tiến độ",
             "stageDescZero": "Tất cả các cảnh được viết, liên tục còn nguyên vẹn, không có sự đánh bóng văn xuôi ngoài sự rõ ràng. Cân nhắc sử dụng chế độ không nháp để không khuyến khích các vòng lặp sửa đổi không bao giờ kết thúc.",
             "stageDescAuthor": "để ngồi hai tuần hoặc hơn. Tự chỉnh sửa cho cấu trúc, ý định nhân vật và nhịp độ. Độc giả Alpha tham gia, câu chuyện được giải quyết, sẵn sàng Đối với phản hồi chuyên nghiệp.",
             "stageDescHouse": "phản hồi của biên tập viên chuyên nghiệp được kết hợp; Ghi chú cấu trúc và âm sắc được giải quyết, sẵn sàng để báo chí.",

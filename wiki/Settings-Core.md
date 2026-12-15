@@ -20,7 +20,7 @@ To import an existing draft, use **Choose manuscript**. **Scan for exports** sug
 
 ## Progress And Status
 
-Choose **Progress** in Quick links to see how many scenes have cleared the active stage. Below the count are your weekly pace and a monthly projection, one bar per month until the stage is done. When the pace is going stale, the months after this one turn amber, then red, and the heading says the projection is based on your last known pace. With no completions in the last 30 days, the row shows the latest recorded completion or a short setup hint. Completing a stage or finishing the book unlocks a short message in the same row.
+Choose **Progress** in Quick links to see how many scenes have cleared the active stage. Below the count are your weekly pace and a monthly projection, one bar per month until the stage is done. When the pace is going stale, the months after this one turn amber, then red. When the pace is too old or too thin for a finish date, the pace line ends with **last known pace**. With no completions in the last 30 days, the row shows the latest recorded completion or a short setup hint. Completing a stage or finishing the book unlocks a short message in the same row.
 
 **Stage target dates:**
 

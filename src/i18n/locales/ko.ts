@@ -6708,8 +6708,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             sourceLabel: '소스',
             createBookDetailsButton: '책 정보 만들기',
             jumpToBookPages: '책 페이지로 이동',
-            bookPagesDesc: '원고에 포함될 페이지를 검토하고 순서를 변경하세요.',
-            autoConfigureTooltip: '원클릭 설정: Pandoc을 감지하고, 템플릿을 설치하고, 책 정보와 선택적 인라인 LaTeX 앞/뒷부속 예제를 생성합니다.',
             exportManuscriptButton: '원고 내보내기',
             bookPagesEmptyTitle: '아직 책 페이지가 없습니다',
             bookPagesEmptyDesc: '먼저 책 정보를 만든 다음 필요한 페이지를 추가하세요.',

@@ -6709,8 +6709,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             sourceLabel: 'ソース',
             createBookDetailsButton: '書籍情報を作成',
             jumpToBookPages: '書籍ページへ移動',
-            bookPagesDesc: '原稿に含めるページを確認し、並べ替えます。',
-            autoConfigureTooltip: 'ワンショットセットアップ：Pandoc を検出し、テンプレートをインストールして、書籍情報と任意のインライン LaTeX 前付け／後付けサンプルを作成します。',
             exportManuscriptButton: '原稿をエクスポート',
             bookPagesEmptyTitle: '書籍ページはまだありません',
             bookPagesEmptyDesc: 'まず書籍情報を作成し、必要なページを追加してください。',

@@ -6710,8 +6710,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             sourceLabel: '来源',
             createBookDetailsButton: '创建书籍详情',
             jumpToBookPages: '跳转到书籍页面',
-            bookPagesDesc: '审阅并重新排序将纳入手稿的页面。',
-            autoConfigureTooltip: '一键设置：检测 Pandoc、安装模板，并生成书籍详情 + 可选的内联 LaTeX 前置/后置部分示例。',
             exportManuscriptButton: '导出手稿',
             bookPagesEmptyTitle: '尚未找到书籍页面',
             bookPagesEmptyDesc: '请先创建书籍详情，然后添加所需页面。',

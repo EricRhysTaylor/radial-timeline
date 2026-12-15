@@ -43,7 +43,7 @@ import {
 import { adaptPandocLayoutsToPublishingModel } from '../../utils/publishingModel';
 import { renderInstrumentHeader } from '../../ui/ErtModal';
 import { docsUrl } from '../../utils/docsUrl';
-import { publishWorkspace, revealSetupProblem, setupProblem, type PublishWorkspace, type PublishStart, type SetupProblem } from '../../utils/publishingProgress';
+import { openToolPaths, publishWorkspace, revealPublishWorkspace, revealSetupProblem, setupProblem, type PublishRevealUi, type PublishWorkspace, type PublishStart, type SetupProblem } from '../../utils/publishingProgress';
 import { renderSample } from '../../publishing/styleSamples';
 import { getExportValidationIssues } from '../../services/PublishingValidationService';
 import {
@@ -281,7 +281,8 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
         nav.set(key, button);
         const panel = section.createDiv({ cls: 'ert-pub-workspace', attr: { [ERT_DATA.SECTION]: key } });
         panels.set(key, panel);
-        panel.addEventListener('ert-publish-reveal', () => activate(key));
+        // revealUi reads Paths and Auto locate, which are drawn after the tabs.
+        panel.addEventListener('ert-publish-reveal', event => revealPublishWorkspace(key, event.target === panel, revealUi()));
         return panel;
     };
     const layoutPanel = workspace('pdf-style', t('ui.publishPanel.styles'));
@@ -310,6 +311,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
     let autoLocateButtonEl: HTMLButtonElement | null = null;
     const defaultDesc = t('ui.publishSection.pandocPathDesc');
     const paths = fold(systemConfigPanel, t('ui.publishPanel.paths'));
+    const revealUi = (): PublishRevealUi => ({ activate, paths, autoLocate: autoLocateButtonEl });
     const pandocSetting = new Setting(paths)
         .setName(t('ui.publishSection.pandocPathName'))
         .setDesc(defaultDesc)
@@ -1622,7 +1624,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
                 // Pandoc missing — cannot proceed with full setup
                 new Notice(t('ui.publishSection.pandocRequiredNotice', { issue: blockingIssues[0] }));
                 revealSystemConfig();
-                paths.open = true;
+                openToolPaths(revealUi());
                 return;
             }
 
@@ -2321,9 +2323,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
             pdf: t('manuscriptModal.formatPdf'),
         };
         const problems = new Map<string, SetupProblem>();
-        const showProblem = (problem: SetupProblem) => revealSetupProblem(problem, {
-            activate, paths, autoLocate: autoLocateButtonEl,
-        });
+        const showProblem = (problem: SetupProblem) => revealSetupProblem(problem, revealUi());
         for (const format of ['markdown', 'docx', 'pdf'] as const) {
             const context = { exportType: 'manuscript' as const, outputFormat: format };
             const check = format === 'docx'
@@ -2445,7 +2445,22 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
             });
         modal.open();
     }));
-    const formatRoleLabel = (role: string): string => role.replace(/[_-]+/g, ' ').trim();
+    // A built-in role shows its translated name; a role the author typed shows as written.
+    const formatRoleLabel = (role: string): string => {
+        const labels: Record<BookPageRole, string> = {
+            'title-page': t('ui.publishPanel.roleTitlePage'),
+            'copyright': t('ui.publishPanel.roleCopyright'),
+            'dedication': t('ui.publishPanel.roleDedication'),
+            'epigraph': t('ui.publishPanel.roleEpigraph'),
+            'acknowledgments': t('ui.publishPanel.roleAcknowledgments'),
+            'about-author': t('ui.publishPanel.roleAboutAuthor'),
+            'author-note': t('ui.publishPanel.roleAuthorNote'),
+            'other-works': t('ui.publishPanel.roleOtherWorks'),
+        };
+        return Object.prototype.hasOwnProperty.call(labels, role)
+            ? labels[role as BookPageRole]
+            : role.replace(/[_-]+/g, ' ').trim();
+    };
     // The descriptor's label is an English identifier; show its translation.
     const matterReadinessLabel = (label: MatterReadinessDescriptor['label']): string => ({
         'Ready': t('ui.publishPanel.pageReady'),
@@ -2821,6 +2836,8 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
                 }
             }
         } catch (e) {
+            // A newer load owns the list; this failure is out of date.
+            if (disposed || generation !== matterPreviewGeneration) return;
             const message = (e as Error).message || String(e);
             // No page list to act on, so hide its Page sources row too.
             sources.settingEl.addClass('ert-hidden');

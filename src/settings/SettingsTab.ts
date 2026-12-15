@@ -647,7 +647,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             target.setAttr('tabindex', '-1');
         }
         try {
-            target.focus({ preventScroll: true });
+            // Keep a control the section already focused (Publish → Export tools focuses Auto locate).
+            if (!target.contains(target.ownerDocument.activeElement)) target.focus({ preventScroll: true });
         } catch {
             // Focus is a non-critical affordance; scrolling already completed.
         }
@@ -664,7 +665,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             target.dispatchEvent(new CustomEvent('ert-publish-reveal', { bubbles: true }));
             target.closest('details')?.setAttribute('open', '');
             target.tabIndex = -1;
-            target.focus({ preventScroll: true });
+            if (!target.contains(target.ownerDocument.activeElement)) target.focus({ preventScroll: true });
         }
         // Not yet drawn in an open Settings window: nothing to scroll to.
         if (!target.isShown()) return 'missing';

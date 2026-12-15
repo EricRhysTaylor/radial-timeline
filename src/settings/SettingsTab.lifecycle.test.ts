@@ -224,6 +224,38 @@ describe('opening Settings at a section', () => {
         ({ getBoundingClientRect: () => rect(0, clientHeight), scrollTop, clientHeight, scrollHeight }) as unknown as HTMLElement;
     const section = (top: number) => ({ getBoundingClientRect: () => rect(top, 120) }) as unknown as HTMLElement;
 
+    // Publish → Export tools focuses Auto locate while it is revealed; the reveal must not take that focus back.
+    const publishTarget = (focusInside: boolean) => {
+        const autoLocate = {};
+        const ownerDocument = { activeElement: null as unknown };
+        const target = {
+            dispatchEvent: vi.fn(() => { if (focusInside) ownerDocument.activeElement = autoLocate; return true; }),
+            closest: () => null,
+            contains: (el: unknown) => el === autoLocate,
+            ownerDocument,
+            focus: vi.fn(),
+            isShown: () => true,
+            scrollIntoView: vi.fn(),
+            addClass: vi.fn(), removeClass: vi.fn(), hasAttribute: () => true, setAttr: vi.fn(),
+            tabIndex: 0,
+        };
+        return target;
+    };
+    it.each([true, false])('keeps focus a Publish tab placed inside the section (%s) and focuses the section otherwise', (focusInside) => {
+        const { tab } = mountPanels();
+        const target = publishTarget(focusInside);
+        // SAFE: supply only the dashboard and Publish host the reveal reads.
+        Object.assign(tab as unknown as Record<string, unknown>, {
+            dashboardEl: { querySelector: () => target },
+            publishHost: { contains: () => true },
+        });
+        // SAFE: exercise the private reveal step used by every "Open export tools" button.
+        (tab as unknown as { scrollToSettingsSection(key: string, mode: string): string }).scrollToSettingsSection('export-check', 'jump');
+        expect(target.dispatchEvent).toHaveBeenCalled();
+        if (focusInside) expect(target.focus).not.toHaveBeenCalled();
+        else expect(target.focus).toHaveBeenCalledWith({ preventScroll: true });
+    });
+
     it('counts a short last section as shown once the page is scrolled to its end', () => {
         const { tab } = mountPanels();
         // SAFE: exercise the private visibility check the reveal loop uses.

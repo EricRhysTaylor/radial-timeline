@@ -6715,8 +6715,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "sourceLabel": "Nguồn",
             "createBookDetailsButton": "Tạo chi tiết sách",
             "jumpToBookPages": "Chuyển đến các trang sách",
-            "bookPagesDesc": "Xem lại và sắp xếp lại các trang sẽ được đưa vào bản thảo của bạn.",
-            "autoConfigureTooltip": "Thiết lập một lần: Phát hiện Pandoc, cài đặt các mẫu và chi tiết sách hạt + các ví dụ về vật chất mặt trước / mặt sau LaTeX tùy chọn.",
             "exportManuscriptButton": "xuất bản thảo",
             "bookPagesEmptyTitle": "Chưa tìm thấy trang sách nào",
             "bookPagesEmptyDesc": "Tạo chi tiết sách trước, sau đó thêm các trang bạn cần.",

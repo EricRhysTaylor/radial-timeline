@@ -6715,8 +6715,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "sourceLabel": "แหล่ง",
             "createBookDetailsButton": "สร้างรายละเอียดหนังสือ",
             "jumpToBookPages": "ข้ามไปที่หน้าหนังสือ",
-            "bookPagesDesc": "ตรวจทานและจัดลำดับหน้าที่จะรวมอยู่ในต้นฉบับของคุณ",
-            "autoConfigureTooltip": "การตั้งค่าภาพเดียว: ตรวจจับ Pandoc ติดตั้งเทมเพลตและรายละเอียดหนังสือเมล็ดพันธุ์ + ตัวอย่างอินไลน์ LaTeX ที่เป็นทางเลือกด้านหน้า/ด้านหลัง",
             "exportManuscriptButton": "ส่งออกต้นฉบับ",
             "bookPagesEmptyTitle": "ไม่พบหน้าหนังสือ",
             "bookPagesEmptyDesc": "สร้างรายละเอียดหนังสือก่อน จากนั้นเพิ่มหน้าที่คุณต้องการ",

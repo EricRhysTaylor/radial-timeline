@@ -6715,8 +6715,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "sourceLabel": "Source",
             "createBookDetailsButton": "Créer des détails de livre",
             "jumpToBookPages": "Aller aux pages de livres",
-            "bookPagesDesc": "Passez en revue et réorganisez les pages qui seront incluses dans votre manuscrit.",
-            "autoConfigureTooltip": "Configuration unique : détecte Pandoc, les modèles d'installations et les détails du livre des graines + des exemples de matières en ligne LaTeX en option avant/arrière.",
             "exportManuscriptButton": "Exporter le manuscrit",
             "bookPagesEmptyTitle": "Aucune page de livres trouvée pour le moment",
             "bookPagesEmptyDesc": "Créez d'abord les détails du livre, puis ajoutez les pages dont vous avez besoin.",

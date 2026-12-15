@@ -46,13 +46,30 @@ export function setupProblem(format: PublishStart['format'], issues: ValidationI
  * the Paths fold and focuses Auto locate, because every missing-tool message
  * tells the author to use it.
  */
-export function revealSetupProblem(problem: SetupProblem, ui: {
+export type PublishRevealUi = {
     activate: (key: PublishWorkspace) => void;
     paths: { open: boolean };
     autoLocate: { focus: () => void } | null;
-}): void {
-    ui.activate(problem.workspace);
-    if (!problem.missingTool) return;
+};
+
+/** Open the Paths fold and focus Auto locate, which finds Pandoc and LaTeX. */
+export function openToolPaths(ui: Pick<PublishRevealUi, 'paths' | 'autoLocate'>): void {
     ui.paths.open = true;
     ui.autoLocate?.focus();
+}
+
+export function revealSetupProblem(problem: SetupProblem, ui: PublishRevealUi): void {
+    ui.activate(problem.workspace);
+    if (problem.missingTool) openToolPaths(ui);
+}
+
+/**
+ * Open a Publish tab asked for from outside it (the export dialog, template
+ * import, settings search). Each of those asks for Export tools itself only to
+ * find Pandoc or LaTeX, so that request also opens Paths. A request for a
+ * section inside a tab (Advanced Pandoc) only opens the tab.
+ */
+export function revealPublishWorkspace(key: PublishWorkspace, wholeTab: boolean, ui: PublishRevealUi): void {
+    ui.activate(key);
+    if (key === 'export-check' && wholeTab) openToolPaths(ui);
 }

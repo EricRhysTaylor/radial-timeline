@@ -6708,8 +6708,6 @@ export const de: DeepPartial<TranslationKeys> = {
             sourceLabel: 'Quelle',
             createBookDetailsButton: 'Buchdetails erstellen',
             jumpToBookPages: 'Zu den Buchseiten springen',
-            bookPagesDesc: 'Prüfen und ordnen Sie die Seiten, die in Ihr Manuskript aufgenommen werden.',
-            autoConfigureTooltip: 'Einrichtung in einem Schritt: erkennt Pandoc, installiert Vorlagen und legt Buchdetails sowie optionale Inline-LaTeX-Beispiele für Titelei und Anhang an.',
             exportManuscriptButton: 'Manuskript exportieren',
             bookPagesEmptyTitle: 'Noch keine Buchseiten gefunden',
             bookPagesEmptyDesc: 'Erstellen Sie zuerst die Buchdetails und fügen Sie dann die benötigten Seiten hinzu.',

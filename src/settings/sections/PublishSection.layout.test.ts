@@ -38,7 +38,8 @@ describe('Publish settings Book Pages row layout', () => {
         // A missing Pandoc or LaTeX opens Paths with Auto locate focused
         // (behaviour tested in publishingProgress.test.ts).
         expect(source).toContain('autoLocateButtonEl = button.buttonEl;');
-        expect(source).toMatch(/revealSetupProblem\(problem, \{\s*activate, paths, autoLocate: autoLocateButtonEl/);
+        expect(source).toContain('const revealUi = (): PublishRevealUi => ({ activate, paths, autoLocate: autoLocateButtonEl });');
+        expect(source).toContain('revealSetupProblem(problem, revealUi())');
         expect(source).toContain('.onclick = () => showProblem(problem);');
         expect(source).not.toContain('activate(issue.workspace)');
     });
@@ -57,10 +58,29 @@ describe('Publish settings Book Pages row layout', () => {
         expect(narrow).toMatch(/\.ert-matter-preview-badges \{[^}]*justify-self: stretch;/);
     });
 
-    it('hides Page sources when the page list cannot load', () => {
-        const catchBlock = source.slice(source.indexOf("t('ui.publishSection.matterPreviewUnavailable'") - 400,
+    it('hides Page sources when the page list cannot load, unless a newer load owns the list', () => {
+        const catchBlock = source.slice(source.indexOf("t('ui.publishSection.matterPreviewUnavailable'") - 600,
             source.indexOf("t('ui.publishSection.matterPreviewUnavailable'"));
         expect(catchBlock).toContain("sources.settingEl.addClass('ert-hidden');");
+        expect(catchBlock).toMatch(/catch \(e\) \{\s*\/\/[^\n]*\n\s*if \(disposed \|\| generation !== matterPreviewGeneration\) return;/);
+    });
+
+    it('opens Paths with Auto locate from every way into Export tools', () => {
+        // The export dialog, template import and settings search reveal the tab through this event.
+        expect(source).toContain("panel.addEventListener('ert-publish-reveal', event => revealPublishWorkspace(key, event.target === panel, revealUi()));");
+        // Set up this book, when it can't find Pandoc.
+        const setupMissing = source.match(/pandocRequiredNotice[\s\S]*?return;/)?.[0] ?? '';
+        expect(setupMissing).toContain('openToolPaths(revealUi());');
+    });
+
+    it('names built-in page roles from the translation files', () => {
+        const en = readFileSync(resolve(process.cwd(), 'src/i18n/locales/en.ts'), 'utf8');
+        for (const key of ['roleTitlePage', 'roleAboutAuthor', 'roleOtherWorks']) {
+            expect(source).toContain(`t('ui.publishPanel.${key}')`);
+            expect(en).toContain(`${key}: '`);
+        }
+        expect(en).not.toContain('autoConfigureTooltip');
+        expect(en).not.toContain('bookPagesDesc');
     });
 
     it('sends every missing-tool message to Paths → Auto locate', () => {

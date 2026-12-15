@@ -25,7 +25,7 @@ import { latestGossamerScore } from '../utils/gossamer';
 import { pulseRow, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPulseKey } from './SynopsisData';
 import { formatSceneDetailDate, numericDateMatches, planetaryLineFor, planetaryParts, sceneFields, type DetailField } from './sceneDetails';
 import { SCENE_PIN_SHAPE, sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection } from './sceneNavigation';
-import { markChronologueSides, markPreviewSides } from './previewSides';
+import { dimsAlongSceneBorders, markChronologueSides, markPreviewSides } from './previewSides';
 
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
     const el = parent.createEl('button', { cls: 'clickable-icon ert-reference-button', type: 'button' });
@@ -193,7 +193,7 @@ export class SceneDetails {
         root.hidden = true;
         this.root = root;
         this.svg = svg;
-        if (this.view.currentMode === 'narrative' || this.view.currentMode === 'chronologue') markPreviewSides(svg);
+        if (dimsAlongSceneBorders(this.view.currentMode)) markPreviewSides(svg);
         this.rimMarked = false;
         const outer = getOuterRingIndex(svg);
         // Read the exact sequence produced by OuterRingSequence, including saga ordering.

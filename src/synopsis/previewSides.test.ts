@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { markChronologueSides, markPreviewSides } from './previewSides';
+import { dimsAlongSceneBorders, markChronologueSides, markPreviewSides, tracesHoveredScene } from './previewSides';
 
 type Matrix = { a: number; c: number; e: number };
 
@@ -116,10 +116,20 @@ describe('Chronologue hover face', () => {
         markChronologueSides(second.svg);
         expect(second.style.get('--ert-preview-face-right')).not.toBe(first.style.get('--ert-preview-face-right'));
 
-        // The stylesheet uses these masks for split marks, and the half-disc only outside Narrative and normal Chronologue.
+        // The stylesheet uses these masks for split marks, and the half-disc only outside Narrative, Progress and normal Chronologue.
         const css = readFileSync(resolve(process.cwd(), 'src/styles/scenes.css'), 'utf8');
         expect(css).toMatch(/\.is-right:not\(\.is-pinned, \[hidden\]\)\) > \.radial-timeline-svg \[data-ert-preview-side="split"\] \{\s*mask: var\(--ert-preview-face-right\)/);
         expect(css).toMatch(/:not\(\.is-right, \.is-pinned, \[hidden\]\)\) > \.radial-timeline-svg \[data-ert-preview-side="split"\] \{\s*mask: var\(--ert-preview-face-left\)/);
-        expect(css).toContain(':not(:has(> .radial-timeline-svg:is([data-mode="narrative"], [data-mode="chronologue"]:not([data-shift-mode])))) > .ert-scene-details:not(.is-pinned)::before');
+        expect(css).toContain(':not(:has(> .radial-timeline-svg:is([data-mode="narrative"], [data-mode="progress"], [data-mode="chronologue"]:not([data-shift-mode])))) > .ert-scene-details:not(.is-pinned)::before');
+    });
+});
+
+describe('Progress hover', () => {
+    it('dims along scene borders like Narrative and Chronologue; Gossamer keeps the half-disc', () => {
+        expect(['narrative', 'progress', 'chronologue', 'gossamer'].map(dimsAlongSceneBorders)).toEqual([true, true, true, false]);
+    });
+
+    it('traces the hovered scene in Narrative and Progress, which share one wheel layout', () => {
+        expect(['narrative', 'progress', 'chronologue', 'gossamer'].map(tracesHoveredScene)).toEqual([true, true, false, false]);
     });
 });

@@ -3166,13 +3166,9 @@ export const es: DeepPartial<TranslationKeys> = {
         "bonusVaultsSection": {
             "secretVault": "Bóveda secreta",
             "viewDemoPage": "Ver página de la demo",
-            "viewDemoPageAria": "Ver la página de la demo de {{title}}",
             "freeDemosBadge": "demostraciones gratis",
             "heading": "Bóvedas de demostración",
-            "description": "Explore ejemplos trabajados completos con análisis guardado. Comience con el proyecto Free Pride & Prejudice, Odyssey o Sherlock Holmes; no se necesita clave de API para explorar los resultados guardados. Agregue una demostración directamente a esta bóveda o descargue una bóveda separada como zip.",
-            "comingSoon": "Próximamente",
             "exploreDemo": "Explorar demostración",
-            "exploreDemoAria": "Explorar {{title}} Demostración"
         },
         "bookDesignerModal": {
             "defaultLayoutNameBasic": "Diseño de escena Básico {{date}}",

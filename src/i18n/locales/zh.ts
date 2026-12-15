@@ -3161,13 +3161,9 @@ export const zh: DeepPartial<TranslationKeys> = {
         bonusVaultsSection: {
             secretVault: '神秘仓库',
             viewDemoPage: '查看演示页面',
-            viewDemoPageAria: '查看《{{title}}》演示页面',
             freeDemosBadge: '免费演示',
             heading: '演示仓库',
-            description: '探索附带已保存分析的完整示例。从免费的《傲慢与偏见》、《奥德赛》或夏洛克·福尔摩斯项目开始；浏览已保存的结果无需 API 密钥。可以将演示直接添加到此仓库，或将单独的仓库下载为 ZIP。',
-            comingSoon: '即将推出',
             exploreDemo: '探索演示',
-            exploreDemoAria: '探索 {{title}} 演示',
         },
         bookDesignerModal: {
             defaultLayoutNameBasic: '基础场景布局 {{date}}',

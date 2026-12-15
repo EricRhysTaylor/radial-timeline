@@ -3166,13 +3166,9 @@ export const vi: DeepPartial<TranslationKeys> = {
         "bonusVaultsSection": {
             "secretVault": "Kho bí mật",
             "viewDemoPage": "Xem trang demo",
-            "viewDemoPageAria": "Xem trang demo {{title}}",
             "freeDemosBadge": "Bản trình diễn miễn phí",
             "heading": "Kho demo",
-            "description": "Khám phá các ví dụ đã làm việc hoàn chỉnh với phân tích đã lưu. Bắt đầu với Dự án Free Pride & Prejudice, Odyssey, hoặc Sherlock Holmes; không cần khóa API để duyệt kết quả đã lưu. Thêm bản demo trực tiếp vào kho này hoặc tải xuống một kho riêng dưới dạng zip.",
-            "comingSoon": "Sắp ra mắt",
             "exploreDemo": "Khám phá bản demo",
-            "exploreDemoAria": "Khám phá bản demo {{title}}"
         },
         "bookDesignerModal": {
             "defaultLayoutNameBasic": "Bố cục cảnh cơ bản {{date}}",

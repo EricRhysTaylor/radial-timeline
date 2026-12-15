@@ -3166,13 +3166,9 @@ export const fr: DeepPartial<TranslationKeys> = {
         "bonusVaultsSection": {
             "secretVault": "Coffre secret",
             "viewDemoPage": "Voir la page de démo",
-            "viewDemoPageAria": "Voir la page de démo de {{title}}",
             "freeDemosBadge": "Démos gratuites",
             "heading": "Coffres de démonstration",
-            "description": "Explorez des exemples complets de travaux avec une analyse enregistrée. Commencez par le projet gratuit Pride & Prejudice, Odyssey ou Sherlock Holmes ; aucune clé API n'est nécessaire pour parcourir les résultats enregistrés. Ajoutez une démo directement à ce coffre, ou téléchargez un coffre séparé en tant que ZIP.",
-            "comingSoon": "A venir",
             "exploreDemo": "Explorer la démo",
-            "exploreDemoAria": "Explorer {{title}} Démo"
         },
         "bookDesignerModal": {
             "defaultLayoutNameBasic": "Mise en page de la scène de base {{date}}",

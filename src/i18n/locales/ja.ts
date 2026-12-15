@@ -3160,13 +3160,9 @@ export const ja: DeepPartial<TranslationKeys> = {
         bonusVaultsSection: {
             secretVault: 'シークレット保管庫',
             viewDemoPage: 'デモページを見る',
-            viewDemoPageAria: '{{title}} のデモページを見る',
             freeDemosBadge: '無料デモ',
             heading: 'デモ保管庫',
-            description: '保存済みの分析が入った完全な作例を探索できます。無料の『高慢と偏見』、『オデュッセイア』、またはシャーロック・ホームズのプロジェクトから始めましょう。保存済みの結果を閲覧するのに API キーは不要です。デモをこの保管庫に直接追加するか、別の保管庫として ZIP でダウンロードできます。',
-            comingSoon: '近日公開',
             exploreDemo: 'デモを見る',
-            exploreDemoAria: '{{title}} のデモを見る',
         },
         bookDesignerModal: {
             defaultLayoutNameBasic: 'シーンレイアウト 基本 {{date}}',

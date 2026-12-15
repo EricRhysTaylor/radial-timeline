@@ -94,6 +94,7 @@ import { TimelineAuditAiService } from './services/TimelineAuditAiService';
 import { WritingSessionService } from './services/WritingSessionService';
 import { ensureBundledPandocLayoutsRegistered, ensureSpecDrivenBundledFictionTemplatesCurrent, setPandocFontPathsForVault } from './utils/pandocBundledLayouts';
 import { DARIAN_MARS_MONTH_NAMES, MARS_TEMPLATE_ID, matchesLegacyMarsMonthNames } from './utils/planetaryMars';
+import { cleanWorldZones } from './utils/worldClock';
 import type { GossamerHistoricalRunOverlay, GossamerMinMaxBand, GossamerRun, GossamerRunRecord } from './utils/gossamer';
 import { coerceGossamerSignal, DEFAULT_GOSSAMER_SIGNAL, type GossamerSignalType } from './types/gossamerSignals';
 import type { GossamerCacheEntry } from './gossamer/cacheWindow';
@@ -1170,6 +1171,23 @@ export default class RadialTimelinePlugin extends Plugin {
             if (profile?.id === MARS_TEMPLATE_ID && matchesLegacyMarsMonthNames(profile.monthNames)) {
                 profile.monthNames = [...DARIAN_MARS_MONTH_NAMES];
                 planetarySelectionMigrated = true;
+            }
+            // World zones and the Earth link (schema 1): keep only well-formed zones; a missing link means linked.
+            // A link that isn't true or false is read as no link, so no scene is placed by a setting nobody chose.
+            if (profile && (profile.zones !== undefined || profile.linkedToEarth !== undefined)) {
+                const zones = cleanWorldZones(profile.zones);
+                if (JSON.stringify(zones) !== JSON.stringify(profile.zones)) {
+                    profile.zones = zones;
+                    planetarySelectionMigrated = true;
+                }
+                if (profile.linkedToEarth !== undefined && typeof profile.linkedToEarth !== 'boolean') {
+                    profile.linkedToEarth = false;
+                    planetarySelectionMigrated = true;
+                }
+                if (profile.worldSchemaVersion !== 1) {
+                    profile.worldSchemaVersion = 1;
+                    planetarySelectionMigrated = true;
+                }
             }
         }
 

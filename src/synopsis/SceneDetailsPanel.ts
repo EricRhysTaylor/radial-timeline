@@ -679,8 +679,8 @@ export class SceneDetails {
         const body = this.body = root.createDiv({ cls: 'ert-reference-body' });
         body.onscroll = () => { this.userScrolled = true; };
         const profile = getActivePlanetaryProfile(plugin.settings);
-        const planet = planetaryParts(scene, profile);
-        const fields = sceneFields(scene, plugin.settings, planetaryLineFor(scene, profile));
+        const planet = planetaryParts(scene, profile, plugin.settings.planetaryProfiles);
+        const fields = sceneFields(scene, plugin.settings, planetaryLineFor(scene, profile, plugin.settings.planetaryProfiles));
         const subplot = fields.find(row => row.id === 'subplot');
         if (subplot) subplot.text = [...new Set(copies.map(item => item.subplot).filter(Boolean))].join(', ');
         const hit = search.active ? search.hits.get(path) : undefined;

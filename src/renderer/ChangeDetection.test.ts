@@ -150,6 +150,23 @@ describe('detectChanges', () => {
     expect(detectChanges(snapshot('2026-06-04'), snapshot('2026-06-04 14:30')).updateStrategy).toBe('full');
   });
 
+  it('redraws when a scene moves to another zone on its world', () => {
+    // A scene on Mars reads on the home clock, so its world zone is the only thing that changes.
+    const home = { kind: 'floating' };
+    const snapshot = (zone?: string, offsetMinutes = 0) => createSnapshot(
+      [{
+        path: 'scene.md', rawFrontmatter: {},
+        clock: {
+          away: false, home, zone: home, local: new Date(2025, 11, 9, 21, 25),
+          world: zone ? { worldId: 'mars', world: 'Mars', zone, offsetMinutes } : undefined,
+        },
+      } as never],
+      new Set(), createSearchState(), 'chronologue', { books: [] } as never, null
+    );
+    expect(detectChanges(snapshot(), snapshot('Tharsis Gate', -30)).updateStrategy).toBe('full');
+    expect(detectChanges(snapshot('Jezero Base'), snapshot('Tharsis Gate', -30)).updateStrategy).toBe('full');
+  });
+
   it('forces a full render when a scene Chapter marker changes', () => {
     const base = createSnapshot(
       [{ path: 'scene.md', title: 'Scene', rawFrontmatter: {} } as never],

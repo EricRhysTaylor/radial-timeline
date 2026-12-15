@@ -115,7 +115,7 @@ describe('findUndatedFollowers', () => {
     it('never pins a follower that has a When Chronologue cannot place: on another world, on a zone that names no zone, or unreadable', () => {
         // Found by hand on 2026-12-12: "Keep them where they are" wrote 2025-12-09 22:40 over
         // Morning Edition's own When, 2025-12-11 08:00, written for Tharsis Gate on Mars.
-        const mars = written(scene(2, null), '2025-12-11 08:00', { problem: 'other-world', text: 'Mars / Tharsis Gate', source: 'place', placeName: 'Tharsis Gate', world: 'Mars' });
+        const mars = written(scene(2, null), '2025-12-11 08:00', { problem: 'unlinked-world', text: 'Mars / Tharsis Gate', source: 'place', placeName: 'Tharsis Gate', world: 'Mars' });
         const cst = written(scene(3, null), '2025-12-11 09:00', { problem: 'unknown-zone', text: 'CST', source: 'scene' });
         const unreadable = written(scene(4, null), 'the morning after');
         const scenes = [scene(1, '2025-12-09T22:40:00'), mars, cst, unreadable, scene(5, null)];
@@ -131,14 +131,14 @@ describe('findUndatedFollowers', () => {
 
     it('says which unplaced followers still move once the undated ones are kept where they are', () => {
         // Kept, 2 gets a When, and 3 is then shown beside 2: it stays. 4 comes before any pin, so it still moves.
-        const marsAfterPin = written(scene(3, null), '2025-12-11 08:00', { problem: 'other-world', text: 'Mars / Tharsis Gate', source: 'place', world: 'Mars' });
+        const marsAfterPin = written(scene(3, null), '2025-12-11 08:00', { problem: 'unlinked-world', text: 'Mars / Tharsis Gate', source: 'place', world: 'Mars' });
         const scenes = [
             scene(1, '2025-12-09T22:40:00'),
             scene(2, null),
             marsAfterPin,
             scene(5, '2025-12-12T09:00:00')
         ];
-        const leading = written(scene(0, null), '2025-12-11 08:00', { problem: 'other-world', text: 'Mars / Tharsis Gate', source: 'place', world: 'Mars' });
+        const leading = written(scene(0, null), '2025-12-11 08:00', { problem: 'unlinked-world', text: 'Mars / Tharsis Gate', source: 'place', world: 'Mars' });
         const followers = findUndatedFollowers(buildChronologueSceneSequence([leading, ...scenes]), scenes[0].path!);
 
         expect(followers.map(follower => [follower.scene.number, follower.unplaced, follower.movesWhenKept])).toEqual([
@@ -149,7 +149,7 @@ describe('findUndatedFollowers', () => {
     });
 
     it('marks a scene unplaced only when its properties carry a When that Chronologue cannot place', () => {
-        expect(isUnplacedScene(written(scene(1, null), '2025-12-11 08:00', { problem: 'other-world', text: 'Mars / Tharsis Gate', source: 'place', world: 'Mars' }))).toBe(true);
+        expect(isUnplacedScene(written(scene(1, null), '2025-12-11 08:00', { problem: 'unlinked-world', text: 'Mars / Tharsis Gate', source: 'place', world: 'Mars' }))).toBe(true);
         expect(isUnplacedScene(written(scene(1, null), 'the morning after'))).toBe(true);
         expect(isUnplacedScene({ ...scene(1, null), rawFrontmatter: { When: ['2025-12-11', 'morning'] } })).toBe(true);
         expect(isUnplacedScene({ ...scene(1, null), rawFrontmatter: { When: '  ' } })).toBe(false);

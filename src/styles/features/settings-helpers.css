@@ -679,6 +679,14 @@
   text-align: center;
 }
 
+.ert-ui.ert-scope--settings .ert-planetary-zones-error {
+  color: var(--text-error);
+}
+
+.ert-ui.ert-scope--settings .ert-planetary-zones-error:empty {
+  display: none;
+}
+
 .ert-ui.ert-scope--settings .ert-pov-preview-body {
   display: flex;
   flex-direction: column;

@@ -19,6 +19,8 @@ import { runPatternSync } from '../timelineRepair/patternSync';
 import { createSession, setSceneTimeBucket } from '../timelineRepair/sessionDiff';
 import { formatUpdateWhen, prepareUpdates, writeFrontmatterUpdates } from '../timelineRepair/frontmatterWriter';
 import { TIME_BUCKET_HOURS, type PatternPresetId } from '../timelineRepair/types';
+import type { PlanetaryProfile } from '../types';
+import { createMarsPlanetaryProfile } from '../utils/planetaryMars';
 
 // The audit's AI client is never called here (runAiInference: false); mocked as the audit's own tests do.
 vi.mock('../ai/runtime/aiClient', () => ({ getAIClient: vi.fn() }));
@@ -35,7 +37,7 @@ function scene(fields: string): string {
 }
 
 /** Devin's book: home America/Chicago, the scenes as given, and the Minneapolis and Rome Place notes. */
-function book(scenes: Record<string, string>, homeTimeZone: string | undefined) {
+function book(scenes: Record<string, string>, homeTimeZone: string | undefined, planetaryProfiles: PlanetaryProfile[] = []) {
     const app = createInMemoryApp({ ...PLACES, ...scenes });
     const metadataCache = app.metadataCache as typeof app.metadataCache & { getFirstLinkpathDest: (link: string) => TFile | null };
     metadataCache.getFirstLinkpathDest = (link: string) => app.vault.getMarkdownFiles().find(file => file.basename === link) ?? null;
@@ -46,6 +48,7 @@ function book(scenes: Record<string, string>, homeTimeZone: string | undefined) 
             sourcePath: 'Book',
             books: [{ id: 'book', title: 'Book', sourceFolder: 'Book', ...(homeTimeZone ? { homeTimeZone } : {}) }],
             activeBookId: 'book',
+            planetaryProfiles,
         },
     } as unknown as RadialTimelinePlugin; // SAFE: the loaders use only the app's vault, metadata cache and the settings
     return { app, plugin };
@@ -62,8 +65,8 @@ function outOfOrder(result: Awaited<ReturnType<typeof audit>>): string[] {
 }
 
 /** Run the scaffold the way its window does, and return each changed scene's When as Apply writes it. */
-async function scaffold(scenes: Record<string, string>, homeTimeZone?: string, pattern: PatternPresetId = 'daily') {
-    const { plugin, app } = book(scenes, homeTimeZone);
+async function scaffold(scenes: Record<string, string>, homeTimeZone?: string, pattern: PatternPresetId = 'daily', planetaryProfiles: PlanetaryProfile[] = []) {
+    const { plugin, app } = book(scenes, homeTimeZone, planetaryProfiles);
     const notes = await loadScopedSceneNotes(plugin, app.vault as never);
     const files = buildSharedSceneNoteFileMap(notes);
     const inputs = mapSharedSceneNotesToTimelineItems(notes).map((item, manuscriptIndex) => ({ scene: item, file: files.get(item.path!)!, manuscriptIndex }));
@@ -162,7 +165,7 @@ describe('Timeline scaffold: each When written on its scene\'s own clock', () =>
         expect(await app.vault.read(villa)).toContain('When: 2025-12-10 08:00');
     });
 
-    it('never gives a date to a scene whose clock it can\'t read: another world, or a zone name that names no zone', async () => {
+    it('never gives a date to a scene whose clock it can\'t read: a world not in Planetary time, or a zone name that names no zone', async () => {
         const { session } = await scaffold({
             'Book/13 Lake Call.md': scene('When: 2025-12-09 15:00\nPlace: "[[Minneapolis]]"'),
             'Book/18 Morning Edition.md': scene('Place: "[[Tharsis Gate]]"'),
@@ -170,7 +173,16 @@ describe('Timeline scaffold: each When written on its scene\'s own clock', () =>
             'Book/20 Postcard.md': scene('Place: "[[Rome]]"'),
         }, 'America/Chicago');
         expect(writtenWhens(session)).toEqual({ '20 Postcard': '2025-12-10 22:00' });
-        expect(session.entries.find(entry => entry.scene.title === '18 Morning Edition')!.scene.timeZoneProblem).toMatchObject({ problem: 'other-world' });
+        expect(session.entries.find(entry => entry.scene.title === '18 Morning Edition')!.scene.timeZoneProblem).toMatchObject({ problem: 'unknown-world', world: 'Mars' });
+    });
+
+    it('dates a scene on Mars like any other once Mars and its zone are in Planetary time, as an Earth date on the home clock', async () => {
+        const mars: PlanetaryProfile = { ...createMarsPlanetaryProfile(), zones: [{ name: 'Tharsis Gate', offsetMinutes: -30 }] };
+        const { session } = await scaffold({
+            'Book/13 Lake Call.md': scene('When: 2025-12-09 15:00\nPlace: "[[Minneapolis]]"'),
+            'Book/18 Morning Edition.md': scene('Place: "[[Tharsis Gate]]"'),
+        }, 'America/Chicago', 'daily', [mars]);
+        expect(writtenWhens(session)).toEqual({ '18 Morning Edition': '2025-12-10 15:00' });
     });
 
     it('writes a book with no Home time zone and no zones as before: every When as written', async () => {

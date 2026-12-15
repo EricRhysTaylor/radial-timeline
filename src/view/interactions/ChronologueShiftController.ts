@@ -265,25 +265,39 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
     // Update all date labels around the chronologue perimeter for alien mode (planetary time)
     const updateDateLabelsForAlienMode = (enableAlien: boolean) => {
         const dateLabels = svg.querySelectorAll('.rt-month-label-outer[data-earth-date]');
-        const profile = getActivePlanetaryProfile(view.plugin.settings);
+        const active = getActivePlanetaryProfile(view.plugin.settings);
+        // A scene on another world shows its own world's clock, in its own zone.
+        const worldOf = (label: Element) => {
+            const id = label.getAttribute('data-world-id');
+            const own = id ? view.plugin.settings.planetaryProfiles?.find(item => item.id === id) : undefined;
+            return own ? { profile: own, offsetMs: Number(label.getAttribute('data-world-offset')) * 60_000 || 0 } : null; // SAFE: a zone on the world's main clock writes no offset
+        };
+        const profileFor = (label: Element) => worldOf(label)?.profile ?? active; // SAFE: an Earth label shows the active planet's clock
+        const offsetFor = (label: Element) => worldOf(label)?.offsetMs ?? 0; // SAFE: a label on the active planet's main clock has no zone offset
 
         const padTime = (value: number): string => String(Math.max(0, value)).padStart(2, '0');
         // Every label here was selected by [data-earth-date], so the attribute is present.
         const earthTime = (label: Element): number => Date.parse(label.getAttribute('data-earth-date')!);
         const ordered = Array.from(dateLabels).sort((a, b) => earthTime(a) - earthTime(b));
+        // Each calendar counts its own years: a label shows its year when that calendar's year changed.
         const precedingYear = new Map<Element, number>();
-        let previousYear: number | undefined;
-        if (profile) ordered.forEach(label => {
+        const previousYear = new Map<string, number>();
+        ordered.forEach(label => {
+            const profile = profileFor(label);
+            if (!profile) return;
             const value = label.getAttribute('data-earth-date');
-            const converted = value ? convertFromEarth(new Date(value), profile) : null;
+            const converted = value ? convertFromEarth(new Date(Date.parse(value) + offsetFor(label)), profile) : null;
             if (!converted) return;
-            if (previousYear !== undefined) precedingYear.set(label, previousYear);
-            previousYear = converted.localYear;
+            const before = previousYear.get(profile.id);
+            if (before !== undefined) precedingYear.set(label, before);
+            previousYear.set(profile.id, converted.localYear);
         });
 
         dateLabels.forEach(label => {
             const textPath = label.querySelector('textPath');
             if (!textPath) return;
+            const profile = profileFor(label);
+            const offset = offsetFor(label);
 
             if (enableAlien && profile) {
                 const earthDateStr = label.getAttribute('data-earth-date');
@@ -301,7 +315,7 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
                 }
                 saveEarthLabelNodes(textPath);
 
-                const earthDate = new Date(earthDateStr);
+                const earthDate = new Date(Date.parse(earthDateStr) + offset);
                 const conversion = convertFromEarth(earthDate, profile);
                 if (conversion) {
                     const rawKind = label.getAttribute('data-label-kind');
@@ -310,7 +324,7 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
                     const periodStart = Number(label.getAttribute('data-earth-period-start') ?? NaN);
                     const periodEnd = Number(label.getAttribute('data-earth-period-end') ?? NaN);
                     const range = (precision === 'year' || precision === 'month' || precision === 'day') && Number.isFinite(periodStart) && Number.isFinite(periodEnd)
-                        ? formatPlanetaryPrecisionRange({ start: periodStart, end: periodEnd }, profile, precision) : null;
+                        ? formatPlanetaryPrecisionRange({ start: periodStart + offset, end: periodEnd + offset }, profile, precision) : null;
                     const monthName = planetaryMonthName(profile, conversion.localMonthIndex);
                     const isBoundary = label.classList.contains('rt-date-boundary');
 

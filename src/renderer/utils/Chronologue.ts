@@ -48,6 +48,8 @@ export type ChronologueLabel = {
     boundaryAtSeam?: boolean;
     /** The label's scene happens away from its book's home clock. Dates between the start and end wear the away color; the start and end keep their stage colors. */
     away?: boolean;
+    /** The label's scene happens on another world: the planetary view shows that world's clock, in the scene's zone. */
+    world?: { worldId: string; offsetMinutes: number };
 };
 
 /** Reserve room for the range at the seam and prefer changes of year/month. */
@@ -157,7 +159,9 @@ export function buildChronologueOuterLabels(
             precision: tick.precision,
             labelKind: tick.labelKind,
             boundaryAtSeam: (!compressed || compressed.undatedCount === 0) && !!(tick.isFirst || tick.isLast),
-            away: showsHomeClock(clock)
+            // A scene on another world is away from home too.
+            away: showsHomeClock(clock) || !!clock?.world,
+            world: clock?.world ? { worldId: clock.world.worldId, offsetMinutes: clock.world.offsetMinutes } : undefined,
         };
     });
     // Reference dates live on their overlay tooltip and Timetable subrow.
@@ -305,7 +309,7 @@ export function renderOuterLabelTexts({
     let boundaryLabelsHtml = '';
 
     outerLabels.forEach((label, index) => {
-        const { shortName, isFirst, isLast, earthDate, earthPeriod, precision, labelKind, away } = label;
+        const { shortName, isFirst, isLast, earthDate, earthPeriod, precision, labelKind, away, world } = label;
         const pathId = `monthLabelPath-${index}`;
         // A flipped label's path runs back toward its tick, so it ends there
         const anchor = outerLabelArc(label).flipped || (label.boundaryAtSeam && isLast) ? 'startOffset="100%" text-anchor="end"' : 'startOffset="0" text-anchor="start"';
@@ -337,9 +341,10 @@ export function renderOuterLabelTexts({
             ? ` data-earth-date="${escapeXml(earthDate)}"${earthPeriod ? ` data-earth-period-start="${earthPeriod.start}" data-earth-period-end="${earthPeriod.end}"` : ''}`
             : '';
         const precisionAttr = precision ? ` data-date-precision="${precision}" data-label-kind="${labelKind ?? precision}"` : '';
+        const worldAttr = world && earthDate ? ` data-world-id="${escapeXml(world.worldId)}" data-world-offset="${world.offsetMinutes}"` : '';
 
         const labelHtml = `
-            <text class="${labelClass}"${earthDateAttr}${precisionAttr} ${isPastMonth ? 'opacity="0.5"' : ''}>
+            <text class="${labelClass}"${earthDateAttr}${precisionAttr}${worldAttr} ${isPastMonth ? 'opacity="0.5"' : ''}>
                 <textPath href="#${pathId}" ${anchor}>
                     ${labelContent}
                 </textPath>

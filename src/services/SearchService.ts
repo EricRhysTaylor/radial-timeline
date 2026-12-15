@@ -207,7 +207,7 @@ export class SearchService {
                 searchable.forEach(scene => {
                     if (!scene.path) return;
 
-                    const planetaryLine = planetaryLineFor(scene, planetaryProfile);
+                    const planetaryLine = planetaryLineFor(scene, planetaryProfile, settings.planetaryProfiles);
 
                     if (options.timelineFields) {
                         const matched = timelineSceneMatchesSearch(scene, trimmed, {
@@ -300,7 +300,7 @@ export class SearchService {
             }
             if (options.timelineFields) {
                 for (const text of buildTimelineSearchTextFields(scene, {
-                    planetaryLine: planetaryLineFor(scene, input.planetaryProfile), settings, includeDates: true
+                    planetaryLine: planetaryLineFor(scene, input.planetaryProfile, settings.planetaryProfiles), settings, includeDates: true
                 })) entry.fields.add(text);
             }
         }

@@ -1,12 +1,13 @@
 import type { TimelineItem } from '../types';
-import type { RadialTimelineSettings } from '../types/settings';
+import type { PlanetaryProfile, RadialTimelineSettings } from '../types/settings';
+import { worldDateParts, worldProfile } from '../utils/worldClock';
 import { formatHoverMetadataValue, readFrontmatterFieldValue, hoverMetadataRows } from '../utils/hoverMetadata';
 import { sceneClockPlace, zoneCity } from '../utils/sceneClockLabel';
 import { showsHomeClock } from '../utils/sceneClock';
 import { momentToWallClock, type WallClock } from '../utils/timeZones';
 import { parseWhenClock } from '../utils/date';
 import { formatSceneWhen, formatTableWhen, whenTextHasClock, whenTextNamesDay } from '../utils/whenFormat';
-import { convertFromEarth, planetaryWeekdayToken, type getActivePlanetaryProfile } from '../utils/planetaryTime';
+import type { getActivePlanetaryProfile } from '../utils/planetaryTime';
 import { escapeRegExp } from '../utils/regex';
 import { t } from '../i18n';
 
@@ -50,29 +51,23 @@ export function sceneClocks(scene: TimelineItem): DetailField[] {
 }
 
 /**
- * The scene's moment on the active planet: the planet's name, then a date
- * anyone can read. A calendar without month names spells out month and day.
+ * The scene's moment on another world: the world's name, then a date anyone
+ * can read. A scene on another world shows that world's clock in its own zone
+ * ("Mars · Tharsis Gate"); any other scene shows the active planet's main clock.
+ * A calendar without month names spells out month and day.
  */
-export function planetaryParts(scene: TimelineItem, profile: ReturnType<typeof getActivePlanetaryProfile>) {
+export function planetaryParts(scene: TimelineItem, active: ReturnType<typeof getActivePlanetaryProfile>, worlds?: readonly PlanetaryProfile[]) {
+    const world = scene.clock?.world;
+    const own = world ? worldProfile(worlds, world) : undefined;
+    const profile = own ?? active;
     if (!profile || !scene.when) return;
-    const earth = scene.moment !== undefined && Number.isFinite(scene.moment) ? new Date(scene.moment) : scene.when;
-    const c = convertFromEarth(earth, profile);
-    if (!c) return;
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const month = profile.monthNames?.[c.localMonthIndex]?.trim();
-    const weekday = planetaryWeekdayToken(profile, c.localWeekdayIndex);
-    const day = month ? `${month} ${c.localDayOfMonth}`
-        : t('ui.sceneDetails.planetMonthDay', { month: c.localMonthIndex + 1, day: c.localDayOfMonth });
-    const year = [profile.epochLabel?.trim(), t('ui.sceneDetails.planetYear', { year: c.localYear })].filter(Boolean).join(' ');
-    return {
-        label: profile.label?.trim() || t('ui.sceneDetails.planet'),
-        date: t('ui.sceneDetails.planetDate', { year, date: weekday ? `${weekday} ${day}` : day, time: `${pad(c.localHours)}:${pad(c.localMinutes)}` })
-    };
+    const moment = scene.moment !== undefined && Number.isFinite(scene.moment) ? scene.moment : scene.when.getTime();
+    return worldDateParts(moment, profile, own ? world : undefined) ?? undefined; // SAFE: a calendar that can't read the moment shows no planet line
 }
 
 /** The planet line as one searchable string. */
-export function planetaryLineFor(scene: TimelineItem, profile: ReturnType<typeof getActivePlanetaryProfile>) {
-    const parts = planetaryParts(scene, profile);
+export function planetaryLineFor(scene: TimelineItem, profile: ReturnType<typeof getActivePlanetaryProfile>, worlds?: readonly PlanetaryProfile[]) {
+    const parts = planetaryParts(scene, profile, worlds);
     if (parts) return `${parts.label} · ${parts.date}`;
 }
 

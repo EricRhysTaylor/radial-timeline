@@ -45,6 +45,10 @@
   color: var(--text-faint);
 }
 
+.ert-scene-when__world {
+  color: var(--text-normal);
+}
+
 .ert-scene-when__zone-problem {
   margin-bottom: var(--ert-gap-xs);
   color: var(--text-error);

@@ -11,7 +11,7 @@
  */
 
 import type { App, TFile } from 'obsidian';
-import type { RadialTimelineSettings } from '../types';
+import type { PlanetaryProfile, RadialTimelineSettings } from '../types';
 import { toRawWhenValue } from './date';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from './frontmatter';
 import {
@@ -24,6 +24,8 @@ import { sameZone, type StoryZone } from './timeZones';
 export interface BookHomeClock {
     text: string | undefined;
     zone: StoryZone | null;
+    /** The worlds in Planetary time, for scenes on other worlds. */
+    worlds?: readonly PlanetaryProfile[];
 }
 
 /** How a note is placed in time. */
@@ -41,10 +43,10 @@ export interface NoteTiming {
 }
 
 /** The home clock of the book whose folder `sourcePath` is. */
-export function homeClockForFolder(settings: Pick<RadialTimelineSettings, 'books'>, sourcePath: string): BookHomeClock {
+export function homeClockForFolder(settings: Pick<RadialTimelineSettings, 'books' | 'planetaryProfiles'>, sourcePath: string): BookHomeClock {
     const folder = sourcePath.trim().replace(/\/+$/, '');
     const book = (settings.books ?? []).find(profile => profile.sourceFolder.trim().replace(/\/+$/, '') === folder); // SAFE: a vault without book profiles has no home clock
-    return { text: book?.homeTimeZone, zone: homeZoneOf(book?.homeTimeZone) };
+    return { text: book?.homeTimeZone, zone: homeZoneOf(book?.homeTimeZone, settings.planetaryProfiles), worlds: settings.planetaryProfiles };
 }
 
 /** The Place notes a note's Place property names, each with its Time zone as written. */
@@ -72,10 +74,13 @@ export function placeZoneNotes(app: App, settings: RadialTimelineSettings, file:
  */
 export function readNoteTiming(metadata: Record<string, unknown>, places: readonly PlaceZoneNote[], home: BookHomeClock): NoteTiming {
     const whenText = toRawWhenValue(metadata.When);
-    const choice = chooseSceneZone({ sceneZone: metadata[TIME_ZONE_KEY], places, homeTimeZone: home.text });
+    const choice = chooseSceneZone({ sceneZone: metadata[TIME_ZONE_KEY], places, homeTimeZone: home.text, worlds: home.worlds });
     if (isZoneProblem(choice)) return { problem: choice };
     if (!home.zone) return { problem: { problem: 'unknown-zone', text: home.text ?? '', source: 'home' } };
-    const readsOn: ZoneReading = { zone: choice.zone, home: home.zone, away: !sameZone(choice.zone, home.zone) };
+    const readsOn: ZoneReading = {
+        zone: choice.zone, home: home.zone, away: !sameZone(choice.zone, home.zone),
+        ...(choice.world ? { world: choice.world } : {}),
+    };
     if (!whenText) return { readsOn };
     const read = readSceneTime(whenText, choice, home.zone);
     return read ? { when: read.when, clock: read.clock, readsOn } : { readsOn };

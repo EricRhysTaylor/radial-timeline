@@ -142,7 +142,7 @@ describe('resolvePlacementNeighbors', () => {
     });
 
     it('tells a neighbour on Mars apart from one with no When, with or without a When of its own', () => {
-        const mars = { problem: 'other-world' as const, text: 'Mars / Tharsis Gate', source: 'place' as const, placeName: 'Tharsis Gate', world: 'Mars' };
+        const mars = { problem: 'unlinked-world' as const, text: 'Mars / Tharsis Gate', source: 'place' as const, placeName: 'Tharsis Gate', world: 'Mars' };
         const written = { ...scene('Morning Edition', null), timeZoneProblem: mars, rawFrontmatter: { When: '2025-12-11 08:00' } };
         const blank = { ...scene('Morning Edition', null), timeZoneProblem: mars };
         for (const neighbour of [written, blank]) {
@@ -154,7 +154,7 @@ describe('resolvePlacementNeighbors', () => {
     });
 
     it('names the lower neighbour first when both are in the way', () => {
-        const mars = { problem: 'other-world' as const, text: 'Mars / Tharsis Gate', source: 'place' as const, world: 'Mars' };
+        const mars = { problem: 'unlinked-world' as const, text: 'Mars / Tharsis Gate', source: 'place' as const, world: 'Mars' };
         const untimed = scene('Untimed', null);
         const tharsis = { ...scene('Tharsis', null), timeZoneProblem: mars };
         const result = resolvePlacementNeighbors([SEQUENCE[0], untimed, tharsis, SEQUENCE[3]], 'Scenes/A.md', 'Scenes/Tharsis.md');

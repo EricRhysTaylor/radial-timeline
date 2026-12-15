@@ -8,7 +8,8 @@
  * The Scene time popover (time zones, phase 1, mockup 1): a scene's date, time
  * and where it happens, the same moment around the book on a world map, and
  * Save, which writes When and Time zone into the scene's properties (a write
- * Eric approved on 2026-12-11). Earth only; other worlds come in phase 4.
+ * Eric approved on 2026-12-11). A scene on another world keeps an Earth-date When,
+ * and the window shows that world's clock too.
  *
  * Design: Command Center/Agent Runs/2026-12-11 Time zones and worlds - design.md.
  */
@@ -21,13 +22,15 @@ import { getBookIdForPath } from '../utils/books';
 import { clockDate, formatStoryDate, formatWhenClock, parseWhenClock, toRawWhenValue } from '../utils/date';
 import { whenTextHasClock, whenTextNamesDay } from '../utils/whenFormat';
 import {
-    chooseSceneZone, isZoneProblem, placeLinkTargets, TIME_ZONE_KEY, type PlaceZoneNote, type ZoneProblem, type ZoneSource,
+    chooseSceneZone, homeZoneOf, isWorldProblem, isZoneProblem, placeLinkTargets, TIME_ZONE_KEY,
+    type PlaceZoneNote, type ZoneProblem, type ZoneSource,
 } from '../utils/sceneClock';
 import { zoneCity, zoneProblemMessage } from '../utils/sceneClockLabel';
 import {
-    FLOATING_ZONE, momentToWallClock, parseTimeZoneName, sameZone, wallClockAsUtc, wallClockToMoment, zoneName,
+    FLOATING_ZONE, momentToWallClock, parseTimeZoneName, parseWorldZoneName, sameZone, wallClockAsUtc, wallClockToMoment, zoneName,
     type StoryZone, type WallClock,
 } from '../utils/timeZones';
+import { resolveWorldZone, worldClockLine, type WorldClock } from '../utils/worldClock';
 import { placeNotePlaces, searchZonePlaces, zoneSummary, type ZonePlace } from '../utils/zonePlaces';
 import { globeOutlinePath, MAP_HEIGHT, MAP_WIDTH, nightPath, projectPoint, worldLandPath, zoneCoordinates } from '../utils/worldMap';
 import { formatUpdateWhen, writeFrontmatterUpdates } from '../timelineRepair/frontmatterWriter';
@@ -81,7 +84,9 @@ function localeUsesTwelveHours(): boolean {
  * What Save writes in the scene's Time zone: a zone name, '' to empty it, or
  * undefined to leave it alone. An empty Where empties the scene's own Time zone,
  * so it reads its Place note or the book's home again — unless `preserveOwnZone`
- * keeps an other-world zone the author did not replace with an Earth place.
+ * keeps a zone on another world the author did not replace with a place on Earth.
+ * A scene on another world keeps its Time zone unless the author picks another
+ * place; a world zone picked in Where is written as typed (`Mars / Tharsis Gate`).
  * Otherwise Time zone is written when the scene has one, or when the zone picked
  * is not the one the scene reads anyway.
  */
@@ -91,11 +96,16 @@ export function timeZoneToSave(input: {
     zone: StoryZone;
     fallbackZone: StoryZone;
     preserveOwnZone?: boolean;
+    /** The scene's world zone: kept as it is, unless `pickedWorld` names one the author picked. */
+    world?: WorldClock;
+    pickedWorld?: WorldClock;
 }): string | undefined {
     if (input.whereEmpty) {
         if (input.preserveOwnZone) return undefined;
         return input.ownTimeZone !== null ? '' : undefined;
     }
+    if (input.pickedWorld) return `${input.pickedWorld.world} / ${input.pickedWorld.zone}`;
+    if (input.world) return undefined;
     if (input.ownTimeZone === null && sameZone(input.zone, input.fallbackZone)) return undefined;
     return zoneName(input.zone) ?? '';
 }
@@ -169,8 +179,10 @@ export class SceneWhenModal extends Modal {
     private ownPlaces: PlaceZoneNote[] = [];
     private placeNotes: ZonePlace[] = [];
     /** What the scene reads without a Time zone of its own: its Place note's zone, else the home. */
-    private fallback: { zone: StoryZone; source: ZoneSource; placeName?: string } = { zone: FLOATING_ZONE, source: 'none' };
+    private fallback: { zone: StoryZone; source: ZoneSource; placeName?: string; world?: WorldClock } = { zone: FLOATING_ZONE, source: 'none' };
     private zone: StoryZone = FLOATING_ZONE;
+    /** The world zone the scene happens in. Its Date and Time stay Earth time, read on `zone`. */
+    private world: WorldClock | undefined;
     private zoneSource: ZoneSource | 'picked' = 'none';
     private zonePlaceName: string | undefined;
     private originalWhen: string | null = null;
@@ -223,8 +235,7 @@ export class SceneWhenModal extends Modal {
         const book = settings.books.find(profile => profile.id === bookId);
         this.bookId = book?.id;
         this.homeText = book?.homeTimeZone;
-        const home = this.homeText ? parseTimeZoneName(this.homeText) : FLOATING_ZONE;
-        this.home = home ?? FLOATING_ZONE;
+        this.home = homeZoneOf(this.homeText, settings.planetaryProfiles) ?? FLOATING_ZONE;
         const items = await this.plugin.getSceneData(book ? { sourcePath: book.sourceFolder } : undefined);
         this.scenes = items.filter(item => item.itemType === 'Scene');
 
@@ -264,18 +275,26 @@ export class SceneWhenModal extends Modal {
         });
         this.ownPlaces = ownPlaces;
         this.refreshFallback();
-        const current = chooseSceneZone({ sceneZone: this.ownTimeZone, places: ownPlaces, homeTimeZone: this.homeText });
+        const current = chooseSceneZone({ sceneZone: this.ownTimeZone, places: ownPlaces, homeTimeZone: this.homeText, worlds: settings.planetaryProfiles });
         if (isZoneProblem(current)) this.zoneProblem = current;
         const chosen = isZoneProblem(current) ? this.fallback : current;
         this.zone = chosen.zone;
         this.zoneSource = chosen.source;
         this.zonePlaceName = chosen.placeName;
+        this.world = chosen.world;
     }
 
     private refreshFallback(): void {
-        const fallback = chooseSceneZone({ sceneZone: null, places: this.ownPlaces, homeTimeZone: this.homeText });
+        const fallback = chooseSceneZone({ sceneZone: null, places: this.ownPlaces, homeTimeZone: this.homeText, worlds: this.plugin.settings.planetaryProfiles });
         this.fallbackProblem = isZoneProblem(fallback) ? fallback : null;
         this.fallback = isZoneProblem(fallback) ? { zone: this.home, source: this.homeText ? 'home' : 'none' } : fallback;
+    }
+
+    private useFallback(): void {
+        this.zone = this.fallback.zone;
+        this.zoneSource = this.fallback.source;
+        this.zonePlaceName = this.fallback.placeName;
+        this.world = this.fallback.world;
     }
 
     private async editHome(): Promise<void> {
@@ -285,13 +304,15 @@ export class SceneWhenModal extends Modal {
         openBookDetails(this.plugin, book, () => {
             if (this.closed) return;
             this.homeText = book.homeTimeZone;
-            this.home = this.homeText ? parseTimeZoneName(this.homeText) ?? FLOATING_ZONE : FLOATING_ZONE;
+            this.home = homeZoneOf(this.homeText, this.plugin.settings.planetaryProfiles) ?? FLOATING_ZONE;
             this.refreshFallback();
             if (this.zoneProblem?.source === 'home') this.zoneProblem = this.fallbackProblem;
-            if (!this.whereInput.value.trim()) {
-                this.zone = this.fallback.zone;
-                this.zoneSource = this.fallback.source;
-                this.zonePlaceName = this.fallback.placeName;
+            if (!this.whereInput.value.trim() || this.zoneSource === 'home') {
+                // A zone that came from the home follows the new home, world or not.
+                this.useFallback();
+            } else if (this.world) {
+                // A scene on another world reads its Earth date on the new home clock.
+                this.zone = this.home;
             }
             this.update();
         });
@@ -321,23 +342,32 @@ export class SceneWhenModal extends Modal {
             this.zone = place.zone;
             this.zoneSource = 'picked';
             this.zonePlaceName = place.kind === 'place-note' ? place.name : undefined;
+            this.world = undefined;
             this.whereUnresolved = false;
             this.update();
         });
         this.whereInput.addEventListener('input', () => {
-            // A zone name typed in full counts too: `Europe/Rome`. An empty Where goes back
-            // to the zone the scene reads without one. Any other text waits for a pick.
+            // A zone name typed in full counts too: `Europe/Rome`, or a world zone set up in
+            // Planetary time, `Mars / Tharsis Gate`. An empty Where goes back to the zone the
+            // scene reads without one. Any other text waits for a pick.
             const text = this.whereInput.value.trim();
             const typed = parseTimeZoneName(text);
+            const worldName = typed ? null : parseWorldZoneName(text);
+            const typedWorld = worldName ? resolveWorldZone(worldName, this.plugin.settings.planetaryProfiles) : null;
             if (!text) {
-                this.zone = this.fallback.zone;
-                this.zoneSource = this.fallback.source;
-                this.zonePlaceName = this.fallback.placeName;
+                this.useFallback();
                 this.whereUnresolved = false;
             } else if (typed) {
                 this.zone = typed;
                 this.zoneSource = 'picked';
                 this.zonePlaceName = undefined;
+                this.world = undefined;
+                this.whereUnresolved = false;
+            } else if (typedWorld && !('problem' in typedWorld)) {
+                this.zone = this.home;
+                this.zoneSource = 'picked';
+                this.zonePlaceName = undefined;
+                this.world = typedWorld;
                 this.whereUnresolved = false;
             } else {
                 this.whereUnresolved = text !== this.whereLabel();
@@ -367,6 +397,7 @@ export class SceneWhenModal extends Modal {
 
     /** What Where shows for the zone in use: its Place note or city; empty for no zone. */
     private whereLabel(): string {
+        if (this.world) return this.zonePlaceName ?? `${this.world.world} / ${this.world.zone}`; // SAFE: a world zone not from a Place note is named as written
         return this.zone.kind === 'floating' ? '' : this.zonePlaceName ?? zoneCity(this.zone);
     }
 
@@ -418,12 +449,19 @@ export class SceneWhenModal extends Modal {
         if (unresolvedClock) this.saveButton.setDisabled(true);
         const problem = unresolvedClock ?? this.zoneProblem;
         if (problem && !this.whereInput.value.trim()) {
-            const hint = problem.problem === 'other-world'
-                ? t('ui.sceneWhen.otherWorldHint')
+            // A world problem's message already says where to fix it.
+            const hint = isWorldProblem(problem) ? ''
                 : problem.source === 'place' ? t('ui.sceneWhen.zoneProblemPlaceHint') : t('ui.sceneWhen.zoneProblemHint');
-            this.zoneLineEl.createDiv({ cls: 'ert-scene-when__zone-problem', text: `${zoneProblemMessage(problem)} ${hint}` });
+            this.zoneLineEl.createDiv({ cls: 'ert-scene-when__zone-problem', text: hint ? `${zoneProblemMessage(problem)} ${hint}` : zoneProblemMessage(problem) });
         }
-        if (this.zone.kind === 'floating') {
+        if (this.world) {
+            // Both clocks: the world's, in the scene's zone, then the Earth clock the When is written on.
+            const line = worldClockLine(moment, this.world, this.plugin.settings.planetaryProfiles);
+            if (line) this.zoneLineEl.createDiv({ cls: 'ert-scene-when__world', text: line });
+            this.zoneLineEl.createDiv({ cls: 'ert-scene-when__zone-note', text: this.zone.kind === 'floating'
+                ? t('ui.sceneWhen.worldEarthTimeAsWritten')
+                : t('ui.sceneWhen.worldEarthTime', { place: zoneCity(this.zone) }) });
+        } else if (this.zone.kind === 'floating') {
             this.zoneLineEl.appendText(t('ui.sceneWhen.floating'));
         } else {
             const parts = [zoneSummary(this.zone, moment)];
@@ -493,7 +531,9 @@ export class SceneWhenModal extends Modal {
             ownTimeZone: this.ownTimeZone,
             zone: this.zone,
             fallbackZone: this.fallback.zone,
-            preserveOwnZone: this.zoneProblem?.problem === 'other-world',
+            preserveOwnZone: isWorldProblem(this.zoneProblem),
+            world: this.zoneSource === 'picked' ? undefined : this.world,
+            pickedWorld: this.zoneSource === 'picked' ? this.world : undefined,
         });
         const whenRaw = partialWhenToPreserve(this.dateInput.value, fields.hasTime);
         this.saveButton.setDisabled(true);

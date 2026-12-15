@@ -22,10 +22,15 @@ export function zoneCity(zone: StoryZone): string {
     return (name.split('/').pop() ?? name).replace(/_/g, ' '); // SAFE: split always returns at least one part
 }
 
-/** The place a scene's clock belongs to: its Place note's name, else its zone's main city. */
+/**
+ * The place a scene's clock belongs to: its Place note's name, else its zone's
+ * main city. A scene on another world is read on an Earth clock, so that clock
+ * is named by its city, or as Earth when the book has no Home time zone.
+ */
 export function sceneClockPlace(scene: Pick<TimelineItem, 'clock'>): string {
     const clock = scene.clock;
     if (!clock) return '';
+    if (clock.world) return zoneCity(clock.zone) || t('ui.sceneClock.earth');
     return clock.placeName ?? zoneCity(clock.zone); // SAFE: a zone that came from no Place note is named by its city
 }
 
@@ -46,10 +51,13 @@ export function awaySceneWhen(scene: Pick<TimelineItem, 'clock' | 'when' | 'when
 
 /** Why a scene can't be placed in time because of a Time zone. */
 export function zoneProblemMessage(problem: ZoneProblem): string {
-    if (problem.problem === 'other-world') {
-        return problem.source === 'place'
-            ? t('ui.sceneClock.otherWorldPlaceZone', { zone: problem.text, place: problem.placeName ?? '', world: problem.world ?? '' })
-            : t('ui.sceneClock.otherWorldZone', { zone: problem.text, world: problem.world ?? '' });
+    const world = problem.world ?? ''; // SAFE: a world problem always names its world
+    const zone = problem.worldZone ?? ''; // SAFE: a world problem always names its zone
+    switch (problem.problem) {
+        case 'unlinked-world': return t('ui.sceneClock.unlinkedWorld', { world });
+        case 'unknown-world': return t('ui.sceneClock.unknownWorld', { world });
+        case 'unknown-world-zone': return t('ui.sceneClock.unknownWorldZone', { world, zone });
+        case 'unknown-zone': break;
     }
     switch (problem.source) {
         case 'scene': return t('ui.sceneClock.unknownSceneZone', { zone: problem.text });

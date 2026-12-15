@@ -19,11 +19,13 @@
  * order and elapsed time come from it alone.
  */
 
+import type { PlanetaryProfile } from '../types';
 import { clockDate, dateClock, parseWhenClock } from './date';
 import {
     FLOATING_ZONE, momentToWallClock, parseTimeZoneName, parseWorldZoneName, sameZone, wallClockToMoment, zoneName,
     type StoryZone, type WallClock,
 } from './timeZones';
+import { resolveWorldZone, type WorldClock, type WorldProblem } from './worldClock';
 
 export { sceneMoment } from './timeZones';
 
@@ -40,24 +42,34 @@ export interface PlaceZoneNote {
 }
 
 export interface ZoneChoice {
+    /** The clock the When is read on. A scene on another world reads its Earth-date When on the book's home clock. */
     zone: StoryZone;
     source: ZoneSource;
     /** The Place note the zone came from. */
     placeName?: string;
+    /** The world zone the scene happens in: its labels show that world's clock too. */
+    world?: WorldClock;
 }
 
 /**
  * A Time zone the scene can't be read on. The scene isn't placed in time until the author fixes it.
  * - `unknown-zone`: the text names no zone (`CST`, `Europe/Londn`).
- * - `other-world`: a zone on another world (`Mars / Tharsis Gate`). Phase 1 reads Earth only.
+ * - a world problem (`WorldProblem`): a zone on another world that isn't set up
+ *   in Planetary time, or a world with no link to Earth.
  */
 export interface ZoneProblem {
-    problem: 'unknown-zone' | 'other-world';
+    problem: 'unknown-zone' | WorldProblem;
     text: string;
     source: Exclude<ZoneSource, 'none'>;
     placeName?: string;
-    /** The world an `other-world` zone is on. */
+    /** The world and zone a world problem names. */
     world?: string;
+    worldZone?: string;
+}
+
+/** True for a Time zone on another world that can't be read: not set up, or with no link to Earth. */
+export function isWorldProblem(problem: Pick<ZoneProblem, 'problem'> | null | undefined): boolean {
+    return !!problem && problem.problem !== 'unknown-zone';
 }
 
 /** The clock a note is read on, known even before it has a When: what a drag writes in. */
@@ -66,6 +78,8 @@ export interface ZoneReading {
     home: StoryZone;
     /** True when the note's clock is not the book's home clock. */
     away: boolean;
+    /** The world zone the note happens in, when it is on another world. */
+    world?: WorldClock;
 }
 
 /** How a scene is placed in time. */
@@ -83,6 +97,8 @@ export interface SceneClock {
     away: boolean;
     /** The book's home clock, which the scene's `when` reads. */
     home: StoryZone;
+    /** The world zone the scene happens in, when it is on another world. */
+    world?: WorldClock;
 }
 
 function textOf(value: unknown): string | null {
@@ -91,10 +107,19 @@ function textOf(value: unknown): string | null {
     return null;
 }
 
-/** The book's home clock: its Home time zone, else floating. Null when the Home time zone names no zone. */
-export function homeZoneOf(homeTimeZone: string | undefined | null): StoryZone | null {
+/**
+ * The book's home clock: its Home time zone, else floating. A home on a world
+ * that is set up and linked to Earth reads Earth dates as written, on the
+ * floating clock. Null when the Home time zone names no zone, or a world zone
+ * that isn't set up or linked.
+ */
+export function homeZoneOf(homeTimeZone: string | undefined | null, worlds?: readonly PlanetaryProfile[]): StoryZone | null {
     const text = textOf(homeTimeZone);
-    return text ? parseTimeZoneName(text) : FLOATING_ZONE;
+    if (!text) return FLOATING_ZONE;
+    const zone = parseTimeZoneName(text);
+    if (zone) return zone;
+    const name = parseWorldZoneName(text);
+    return name && !('problem' in resolveWorldZone(name, worlds)) ? FLOATING_ZONE : null;
 }
 
 /** Pick a scene's zone: its Time zone, its first Place note with one, the book's home. */
@@ -102,23 +127,37 @@ export function chooseSceneZone(input: {
     sceneZone: unknown;
     places: readonly PlaceZoneNote[];
     homeTimeZone: string | undefined | null;
+    /** The worlds in Planetary time. */
+    worlds: readonly PlanetaryProfile[] | undefined;
 }): ZoneChoice | ZoneProblem {
     const own = textOf(input.sceneZone);
-    if (own) return readZoneText(own, 'scene');
+    if (own) return readZoneText(own, 'scene', input);
     const place = input.places.find(note => note.zoneText);
-    if (place?.zoneText) return readZoneText(place.zoneText, 'place', place.name);
+    if (place?.zoneText) return readZoneText(place.zoneText, 'place', input, place.name);
     const home = textOf(input.homeTimeZone);
-    if (home) return readZoneText(home, 'home');
+    if (home) return readZoneText(home, 'home', input);
     return { zone: FLOATING_ZONE, source: 'none' };
 }
 
-/** One Time zone as written: an Earth zone, a zone on another world (not read yet), or no zone. */
-function readZoneText(text: string, source: Exclude<ZoneSource, 'none'>, placeName?: string): ZoneChoice | ZoneProblem {
+/**
+ * One Time zone as written: an Earth zone, a zone on another world, or no zone.
+ * A scene on another world reads its Earth-date When on the book's home clock,
+ * as every When was read before worlds had zones (TimeZones and Eric, 2026-12-14).
+ * Its world zone says which of that world's clocks its labels show.
+ */
+function readZoneText(
+    text: string, source: Exclude<ZoneSource, 'none'>,
+    input: { homeTimeZone: string | undefined | null; worlds: readonly PlanetaryProfile[] | undefined }, placeName?: string,
+): ZoneChoice | ZoneProblem {
     const zone = parseTimeZoneName(text);
     if (zone) return { zone, source, placeName };
-    const world = parseWorldZoneName(text);
-    if (world) return { problem: 'other-world', text, source, placeName, world: world.world };
-    return { problem: 'unknown-zone', text, source, placeName };
+    const name = parseWorldZoneName(text);
+    if (!name) return { problem: 'unknown-zone', text, source, placeName };
+    const world = resolveWorldZone(name, input.worlds);
+    if ('problem' in world) return { problem: world.problem, text, source, placeName, world: name.world, worldZone: name.zone };
+    const home = homeZoneOf(input.homeTimeZone, input.worlds);
+    if (!home) return { problem: 'unknown-zone', text: textOf(input.homeTimeZone) ?? '', source: 'home' }; // SAFE: a home that names no zone has text
+    return { zone: home, source, placeName, world };
 }
 
 export function isZoneProblem(choice: ZoneChoice | ZoneProblem): choice is ZoneProblem {
@@ -141,7 +180,7 @@ export function readSceneTime(whenText: string, choice: ZoneChoice, home: StoryZ
     if (!when) return null;
     return {
         when,
-        clock: { zone: choice.zone, source: choice.source, placeName: choice.placeName, moment, local, localWall: wall, away, home },
+        clock: { zone: choice.zone, source: choice.source, placeName: choice.placeName, moment, local, localWall: wall, away, home, ...(choice.world ? { world: choice.world } : {}) },
     };
 }
 

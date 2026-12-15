@@ -5,6 +5,7 @@ import type RadialTimelinePlugin from '../../main';
 import type { PlanetaryProfile } from '../../types';
 import { convertFromEarth, parseCommaNames, validatePlanetaryProfile } from '../../utils/planetaryTime';
 import { createMarsPlanetaryProfile, MARS_TEMPLATE_ID } from '../../utils/planetaryMars';
+import { formatWorldZones, parseWorldZones } from '../../utils/worldClock';
 import { t } from '../../i18n';
 import { addHeadingIcon, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
 import { ERT_CLASSES } from '../../ui/classes';
@@ -242,11 +243,11 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange 
         window.setTimeout(() => input.classList.remove(type === 'success' ? successClass : errorClass), type === 'success' ? 900 : 1200);
     };
 
-    const saveProfile = async (updated: PlanetaryProfile, input?: HTMLInputElement | HTMLTextAreaElement) => {
+    const saveProfile = async (updated: PlanetaryProfile, input?: HTMLInputElement | HTMLTextAreaElement): Promise<boolean> => {
         const result = validatePlanetaryProfile(updated);
         if (!result.ok) {
             if (input) flash(input, 'error');
-            return;
+            return false;
         }
         const idx = profiles.findIndex(p => p.id === updated.id);
         if (idx >= 0) profiles[idx] = { ...updated };
@@ -260,6 +261,7 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange 
         if (input) flash(input, 'success');
         renderPreview();
         updateActiveIcon();
+        return true;
     };
 
     const getActiveProfile = (): PlanetaryProfile | null => {
@@ -329,6 +331,48 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange 
             t('ui.planetaryTimeSection.epochOffsetHint')
         );
         addTextField(t('planetary.fields.epochLabel'), 'epochLabel', t('ui.planetaryTimeSection.epochLabelHint'));
+
+        new Settings(fieldsContainer)
+            .setName(t('planetary.fields.linkedToEarth'))
+            .setDesc(t('ui.planetaryTimeSection.linkedToEarthDesc'))
+            .addToggle(toggle => {
+                toggle.setValue(profile.linkedToEarth !== false);
+                toggle.onChange(async value => {
+                    profile.linkedToEarth = value;
+                    profile.worldSchemaVersion = 1;
+                    await saveProfile(profile);
+                });
+            });
+
+        const zonesSetting = new Settings(fieldsContainer)
+            .setName(t('planetary.fields.zones'))
+            .setDesc(t('ui.planetaryTimeSection.zonesDesc', { planet: profile.label?.trim() || t('ui.sceneDetails.planet') }));
+        const zonesError = zonesSetting.descEl.createDiv({ cls: 'ert-planetary-zones-error' });
+        zonesSetting.addTextArea((text: TextAreaComponent) => {
+            text.inputEl.addClass('ert-textarea', 'ert-textarea--wide');
+            text.inputEl.rows = 4;
+            text.inputEl.placeholder = 'Jezero Base\nTharsis Gate -0:30';
+            let originalValue = formatWorldZones(profile.zones);
+            text.setValue(originalValue);
+            // SAFE: addEventListener used in settings section; cleanup occurs when settings container is destroyed
+            text.inputEl.addEventListener('blur', () => { void (async () => {
+                const value = text.getValue();
+                if (value === originalValue) return;
+                const read = parseWorldZones(value, profile.hoursPerDay);
+                if ('error' in read) {
+                    zonesError.setText(read.error === 'duplicate' ? t('ui.planetaryTimeSection.zonesDuplicateError', { line: read.line })
+                        : read.error === 'offset' ? t('ui.planetaryTimeSection.zonesOffsetError', { line: read.line })
+                            : t('ui.planetaryTimeSection.zonesFormatError', { line: read.line }));
+                    flash(text.inputEl, 'error');
+                    return;
+                }
+                zonesError.setText('');
+                profile.zones = read.zones.length ? read.zones : undefined;
+                profile.worldSchemaVersion = 1;
+                // A world that fails its other checks isn't saved, so the next blur tries again.
+                if (await saveProfile(profile, text.inputEl)) originalValue = value;
+            })(); });
+        });
 
         new Settings(fieldsContainer)
             .setName(t('planetary.fields.monthNames'))

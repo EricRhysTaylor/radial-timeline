@@ -30,7 +30,7 @@ describe('what Scene time saves in Time zone', () => {
         expect(timeZoneToSave({ whereEmpty: true, ownTimeZone: null, zone: FLOATING_ZONE, fallbackZone: FLOATING_ZONE })).toBeUndefined();
     });
 
-    it('preserves an other-world Time zone when Where is left empty', () => {
+    it('preserves a Time zone on a world that can’t be placed when Where is left empty', () => {
         expect(timeZoneToSave({
             whereEmpty: true,
             ownTimeZone: 'Mars / Tharsis Gate',
@@ -38,6 +38,16 @@ describe('what Scene time saves in Time zone', () => {
             fallbackZone: chicago,
             preserveOwnZone: true,
         })).toBeUndefined();
+    });
+
+    const tharsis = { worldId: 'mars-template', world: 'Mars', zone: 'Tharsis Gate', offsetMinutes: -30 };
+
+    it('keeps a scene on Mars on Mars: Save never writes the home zone over its world zone', () => {
+        expect(timeZoneToSave({ whereEmpty: false, ownTimeZone: 'Mars / Tharsis Gate', zone: chicago, fallbackZone: chicago, world: tharsis })).toBeUndefined();
+    });
+
+    it('writes a world zone the author typed in Where as World / Zone', () => {
+        expect(timeZoneToSave({ whereEmpty: false, ownTimeZone: null, zone: chicago, fallbackZone: chicago, pickedWorld: tharsis })).toBe('Mars / Tharsis Gate');
     });
 });
 

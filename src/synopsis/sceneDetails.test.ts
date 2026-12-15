@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanetaryProfile, TimelineItem } from '../types';
-import { formatSceneDetailDate, planetaryLineFor, planetaryParts } from './sceneDetails';
+import { formatSceneDetailDate, planetaryLineFor, planetaryParts, sceneClocks } from './sceneDetails';
+import { createMarsPlanetaryProfile } from '../utils/planetaryMars';
 import { gossamerScores } from '../utils/gossamer';
 import { drawnProperties } from './SceneDetailsPanel';
 
@@ -25,6 +26,27 @@ describe('planet line', () => {
 
     it('calls an unnamed planet Planet', () => {
         expect(planetaryParts(scene, { ...kepler, label: ' ' })?.label).toBe('Planet');
+    });
+
+    // Eric, 2026-12-14: both clocks, the scene's world in its own zone and Earth.
+    it('shows a scene on Mars on its own zone’s clock, beside its Earth time', () => {
+        const mars: PlanetaryProfile = { ...createMarsPlanetaryProfile(), zones: [{ name: 'Tharsis Gate', offsetMinutes: -30 }] };
+        const moment = Date.UTC(2025, 11, 11, 14, 0);
+        const world = { worldId: mars.id, world: 'Mars', zone: 'Tharsis Gate', offsetMinutes: -30 };
+        const home = { kind: 'earth', id: 'America/Chicago' } as const;
+        const onMars = {
+            ...scene, when: new Date(moment), moment, whenHasClock: true, rawFrontmatter: { When: '2025-12-11 08:00' },
+            clock: { zone: home, home, source: 'place', placeName: 'Tharsis Gate', moment, local: new Date(moment), away: false, world },
+        } as TimelineItem;
+        // The active planet is another one: the scene still shows Mars, in Tharsis Gate.
+        const parts = planetaryParts(onMars, kepler, [kepler, mars]);
+        expect(parts?.label).toBe('Mars · Tharsis Gate');
+        const mainClock = planetaryParts({ ...onMars, clock: undefined }, mars);
+        expect(parts?.date).not.toBe(mainClock?.date);
+        // The When row is Earth time in the book's home city, never at the Place note on Mars.
+        const rows = sceneClocks(onMars);
+        expect(rows).toHaveLength(1);
+        expect(rows[0].clock?.place).toBe('Chicago');
     });
 });
 

@@ -156,7 +156,9 @@ export function createSnapshot(
                 typeof s.moment === 'number' ? String(s.moment) : '',
                 // Whether the book has a home decides which clock the labels show ("local only" without one).
                 s.clock ? `${s.clock.away ? 'away' : 'home'}:${s.clock.home.kind}:${zoneName(s.clock.zone) ?? ''}:${zoneName(s.clock.home) ?? ''}:${s.clock.placeName ?? ''}:${s.clock.local.getTime()}` : '',
-                s.timeZoneProblem ? s.timeZoneProblem.text : '',
+                // A scene on another world reads on the home clock, so its world zone is its only trace here.
+                s.clock?.world ? `${s.clock.world.worldId}:${s.clock.world.zone}:${s.clock.world.offsetMinutes}` : '',
+                s.timeZoneProblem ? `${s.timeZoneProblem.problem}:${s.timeZoneProblem.text}` : '',
                 s.Duration || '',
                 // Runtime drives the Narrative runtime view
                 s.Runtime || '',

@@ -20,9 +20,10 @@ import type RadialTimelinePlugin from '../../main';
 import type { TimelineItem } from '../../types';
 import { buildChronologueSceneSequence } from '../../utils/sceneHelpers';
 import { parseDuration, parseWhenClock, toRawWhenValue } from '../../utils/date';
-import { homeDateToSceneWhen, TIME_ZONE_KEY, type ZoneProblem, type ZoneReading } from '../../utils/sceneClock';
+import { homeDateToSceneWhen, isWorldProblem, TIME_ZONE_KEY, type ZoneProblem, type ZoneReading } from '../../utils/sceneClock';
 import { getActiveFrontmatterMappings } from '../../utils/frontmatter';
 import { zoneProblemMessage } from '../../utils/sceneClockLabel';
+import { openPlanetaryTime } from '../../utils/openPlanetaryTime';
 import { noticeFragment } from '../../utils/noticeFragment';
 import { docsUrl } from '../../utils/docsUrl';
 import { openSceneWhen } from '../../sceneTime/SceneWhenModal';
@@ -342,8 +343,7 @@ export class ChronologueDragController {
         const scene = buildChronologueSceneSequence(this.view.sceneData).find(item => item.path === path);
         if (!scene || !isUnplacedScene(scene)) return false;
         const title = describeScene(scene);
-        this.showUnplacedNotice(t('ui.chronologueDragController.cannotDragUnplaced', { title }), title, scene.path, scene.timeZoneProblem,
-            t('ui.chronologueDragController.otherWorldDragHelp'));
+        this.showUnplacedNotice(t('ui.chronologueDragController.cannotDragUnplaced', { title }), scene.path, scene.timeZoneProblem);
         return true;
     }
 
@@ -355,33 +355,26 @@ export class ChronologueDragController {
         }
         if (resolution.kind !== 'unplaced') return false;
         const title = resolution.sceneTitle;
-        this.showUnplacedNotice(t('ui.chronologueDragController.unplacedNeighborNotice', { title }), title, resolution.scenePath,
-            resolution.problem, t('ui.chronologueDragController.otherWorldNeighborHelp', { title }));
+        this.showUnplacedNotice(t('ui.chronologueDragController.unplacedNeighborNotice', { title }), resolution.scenePath, resolution.problem);
         return true;
     }
 
     /**
-     * A scene Chronologue can't place in time: what happened, why, what the author
-     * can do, and links to the scene's Scene time and the docs.
+     * A scene Chronologue can't place in time: what happened, why in one short
+     * line, and links to fix it and to the docs. A world that isn't set up is
+     * fixed in Planetary time; anything else in the scene's Scene time.
      */
-    private showUnplacedNotice(lead: string, title: string, path: string | undefined, problem: ZoneProblem | undefined, otherWorldHelp: string): void {
+    private showUnplacedNotice(lead: string, path: string | undefined, problem: ZoneProblem | undefined): void {
         const { plugin } = this.view;
-        const otherWorld = problem?.problem === 'other-world';
+        const otherWorld = isWorldProblem(problem);
         const fragment = noticeFragment();
         fragment.createDiv({ cls: 'ert-notice-line', text: lead });
-        if (problem && otherWorld && problem.source === 'home') {
-            // The whole book is on that world: no scene on Earth may be there to show it beside.
-            fragment.createDiv({ cls: 'ert-notice-line', text: `${otherWorldSource(problem)} ${t('ui.chronologueDragController.otherWorldNotYet')}` });
-            fragment.createDiv({ cls: 'ert-notice-line', text: t('ui.chronologueDragController.otherWorldHomeHelp', { title }) });
-        } else if (problem && otherWorld) {
-            fragment.createDiv({ cls: 'ert-notice-line', text: `${otherWorldSource(problem)} ${t('ui.chronologueDragController.otherWorldNotYet')} ${t('ui.chronologueDragController.otherWorldShownBeside')}` });
-            fragment.createDiv({ cls: 'ert-notice-line', text: otherWorldHelp });
-        } else {
-            fragment.createDiv({ cls: 'ert-notice-line', text: unplacedReason(problem) });
-        }
-        const file = path ? plugin.app.vault.getFileByPath(path) : null;
+        fragment.createDiv({ cls: 'ert-notice-line', text: unplacedReason(problem) });
+        // A world zone typed in the scene's own Time zone may be a typo, so Scene time stays a way to fix it.
+        const file = path && (!otherWorld || problem?.source === 'scene') ? plugin.app.vault.getFileByPath(path) : null;
         const links = fragment.createDiv({ cls: 'ert-notice-links' });
         const sceneTime = file ? links.createEl('a', { text: t('ui.chronologueDragController.openSceneTime'), href: '#' }) : null;
+        const planetary = otherWorld ? links.createEl('a', { text: t('ui.chronologueDragController.openPlanetaryTime'), href: '#' }) : null;
         // Other worlds, a Time zone it can't read, or a When it can't read.
         const [docsLabel, docsPage] = otherWorld
             ? [t('ui.chronologueDragController.readOtherWorlds'), 'Chronologue-Mode#scenes-on-other-worlds']
@@ -395,6 +388,11 @@ export class ChronologueDragController {
             event.preventDefault();
             notice.hide();
             openSceneWhen(plugin, file);
+        });
+        if (planetary) planetary.onClickEvent(event => {
+            event.preventDefault();
+            notice.hide();
+            openPlanetaryTime(plugin);
         });
     }
 
@@ -468,6 +466,7 @@ export class ChronologueDragController {
             })),
             accent: this.modalAccent ?? this.accentColor, // SAFE: publish-stage colour is the documented accent when a scene has no subplot colour
             sceneClock: draggedScene.readsOn,
+            worlds: this.view.plugin.settings.planetaryProfiles,
         });
 
         const placement = await modal.waitForPlacement();
@@ -621,15 +620,6 @@ function unplacedReason(problem: ZoneProblem | undefined): string {
     return problem ? zoneProblemMessage(problem) : t('sceneTime.label.invalidWhen');
 }
 
-/** Which world the scene is on, and what put it there. */
-function otherWorldSource(problem: ZoneProblem): string {
-    const world = problem.world ?? ''; // SAFE: an other-world problem always names its world; empty only reads oddly
-    switch (problem.source) {
-        case 'place': return t('ui.chronologueDragController.otherWorldFromPlace', { place: problem.placeName ?? '', world }); // SAFE: a place-sourced problem always names its Place note
-        case 'home': return t('ui.chronologueDragController.otherWorldFromHome', { zone: problem.text, world });
-        case 'scene': return t('ui.chronologueDragController.otherWorldFromZone', { zone: problem.text, world });
-    }
-}
 
 
 function timingAtReview(scene: TimelineItem): Pick<FrontmatterUpdate, 'expectedWhenRaw' | 'expectedClock'> {

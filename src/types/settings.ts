@@ -1713,6 +1713,24 @@ export interface PlanetaryProfile {
     monthNames?: string[];
     weekdayNames?: string[];
     customFormat?: string;
+    /**
+     * The world's time zones, each ahead of or behind its main clock (Tharsis Gate
+     * 30 minutes behind). A scene names one as `Mars / Tharsis Gate`.
+     */
+    zones?: WorldZoneSetting[];
+    /**
+     * False for a world on its own, with no link to Earth: its scenes can't be
+     * placed among Earth scenes. Missing means linked, through the epoch offset.
+     */
+    linkedToEarth?: boolean;
+    /** Stamped when zones or the Earth link are saved. */
+    worldSchemaVersion?: number;
+}
+
+/** A time zone on another world. `offsetMinutes` is ahead (+) or behind (−) the world's main clock. */
+export interface WorldZoneSetting {
+    name: string;
+    offsetMinutes: number;
 }
 
 export interface EmbeddedReleaseNotesBundle {

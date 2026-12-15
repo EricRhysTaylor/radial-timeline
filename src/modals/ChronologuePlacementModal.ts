@@ -19,6 +19,8 @@ import { formatSceneWhen } from '../utils/whenFormat';
 import { FLOATING_ZONE, momentToWallClock } from '../utils/timeZones';
 import { validatePlacement } from '../chronologue/placement/validatePlacement';
 import { placementDateFromShown, shownPlacementDate, showsHomeClock, type ZoneReading } from '../utils/sceneClock';
+import { worldClockLine } from '../utils/worldClock';
+import type { PlanetaryProfile } from '../types';
 import { t, tCount } from '../i18n';
 import type {
     OverlapWarning,
@@ -44,6 +46,8 @@ export interface PlacementModalContext {
     accent?: string;
     /** The dropped scene's clock: in a book with no home its times show, and are typed, on it. */
     sceneClock?: ZoneReading;
+    /** The worlds in Planetary time: a scene on another world shows that world's clock under each time. */
+    worlds?: readonly PlanetaryProfile[];
 }
 
 export interface UndatedFollowerSummary {
@@ -329,6 +333,8 @@ export class ChronologuePlacementModal extends ErtModal {
         const shownZone = (showsHomeClock(clock) ? clock?.home : clock?.zone) ?? FLOATING_ZONE;
         const shown = candidate.moment === undefined ? shownPlacementDate(candidate.when, clock) : momentToWallClock(candidate.moment, shownZone);
         main.createDiv({ cls: 'ert-place-row-when', text: formatSceneWhen(shown, true) });
+        const world = clock?.world ? worldClockLine(candidate.moment ?? candidate.when.getTime(), clock.world, this.context.worlds) : null;
+        if (world) main.createDiv({ cls: 'ert-place-row-world', text: world });
         main.createDiv({ cls: 'ert-place-row-elapsed', text: this.describeElapsed(candidate.moment ?? candidate.when.getTime()) });
 
         if (candidate.overlapWarning) {

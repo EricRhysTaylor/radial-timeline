@@ -12,17 +12,24 @@ Set **Home time zone** on the book card in Settings to compare scene times with 
 
 ## Scenes on other worlds
 
-A scene happens on another world when its **Time zone** names that world, such as `Mars / Tharsis Gate`. It can also get that zone from its Place note or the book’s **Home time zone**.
+A scene happens on another world when its **Time zone** names that world and one of its time zones, such as `Mars / Tharsis Gate`. It can also get that zone from its Place note or the book’s **Home time zone**.
 
-Chronologue can’t place times on other worlds yet. It shows such a scene beside a nearby scene, in book order. Its **When** stays as you wrote it.
+**Set up the world first.** In Settings, open **Planetary time** and pick the world's calendar. Then:
 
-- **To move it**, drag the scene it is shown beside. They move together.
-- **To give it a time of its own**, open the **Scene time** window and pick a place on Earth in **Where**.
-- **To place another scene near it**, drop that scene beside a scene on Earth.
+- List its places in **Time zones**, one per line. Give each one how far it is ahead or behind the world's main clock, such as `Tharsis Gate -0:30`. A line with no time is on the main clock.
+- Leave **Linked to Earth** on. The world's **Epoch offset** ties its calendar to Earth's, so every moment on Earth has a moment on that world.
 
-If the book's **Home time zone** is on another world, every scene without a place of its own is there too. To place them, set **Home time zone** to a place on Earth in **Book details**.
+**Chronologue places the scene among Earth scenes.** Its **When** is an Earth date and time, read on the book’s **Home time zone**. A book with no **Home time zone** reads it as written. Drag the scene like any other: the drop writes a new Earth date in **When**, and its **Time zone** stays on that world.
 
-When you try to drag such a scene, a notice says which world it is on and links to its **Scene time** window.
+**Both clocks show.** The hover gives the Earth time, then the world's own clock in its zone: *Mars · Tharsis Gate · Sol Year 30, LUN Mesha 1, 24:30*. The **Place scene in time** window shows the world's clock under each time it offers. With **Alt** on, the rim shows a world scene's time on its own zone's clock.
+
+**A world Chronologue can't place.** A scene stays in book order, beside a nearby scene, when its world:
+
+- has **Linked to Earth** turned off,
+- isn't in **Planetary time**, or
+- has no time zone by that name.
+
+Drag it and a notice says which one in a line, with a link to **Planetary time**.
 
 ## Core Workflow
 

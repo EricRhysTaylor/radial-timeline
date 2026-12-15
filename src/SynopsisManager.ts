@@ -7,7 +7,7 @@ import type { TimelineItem } from './types';
 /**
  * Why a scene isn't placed in time: a short label and detail for the scene
  * details panel, and the full sentence that says what to do about it.
- * `fix` is false only when the author can't fix it (a zone on another world).
+ * `fix` is true: each problem is one the author can fix.
  */
 export interface SceneTimeNotice {
     kind: 'undated' | 'invalid' | 'zone' | 'other-world';
@@ -22,9 +22,12 @@ export function sceneTimeNotice(scene: TimelineItem, context: TimelineItem[]): S
     const problem = scene.timeZoneProblem;
     if (problem) {
         const message = zoneProblemMessage(problem);
-        if (problem.problem === 'other-world') {
-            return { kind: 'other-world', label: t('ui.sceneDetails.otherWorld'), message, fix: false,
-                detail: t('ui.sceneDetails.otherWorldZone', { zone: problem.text, world: problem.world ?? '' }) };
+        if (problem.problem !== 'unknown-zone') {
+            const world = problem.world ?? ''; // SAFE: a world problem always names its world
+            const detail = problem.problem === 'unlinked-world' ? t('ui.sceneDetails.unlinkedWorld', { world })
+                : problem.problem === 'unknown-world' ? t('ui.sceneDetails.unknownWorld', { world })
+                    : t('ui.sceneDetails.unknownWorldZone', { world, zone: problem.worldZone ?? '' }); // SAFE: a world problem always names its zone
+            return { kind: 'other-world', label: t('ui.sceneDetails.otherWorld'), message, fix: true, detail };
         }
         return {
             kind: 'zone', message, fix: true,

@@ -2390,6 +2390,11 @@
   color: var(--text-muted);
 }
 
+.ert-place-row-world {
+  font-size: 0.8em;
+  color: var(--text-normal);
+}
+
 .ert-place-row-warning {
   font-size: 0.8em;
   color: var(--text-warning);

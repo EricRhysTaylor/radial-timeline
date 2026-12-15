@@ -45,12 +45,17 @@ describe('scene details time notice', () => {
         expect(sceneTimeNotice(unreadable, [unreadable])).toMatchObject({ kind: 'invalid', label: 'Can’t read When', detail: '“the night before”' });
     });
 
-    it('names an unknown zone, and says a zone on another world is not placed yet', () => {
+    it('names an unknown zone, and says in short why a scene on another world can’t be placed', () => {
         const zone = item('5 People', { timeZoneProblem: { problem: 'unknown-zone', text: 'Poseidonia', source: 'scene' } });
         expect(sceneTimeNotice(zone, [zone])).toMatchObject({ kind: 'zone', label: 'Unknown time zone', detail: '“Poseidonia”', fix: true });
         const place = item('6 Docks', { timeZoneProblem: { problem: 'unknown-zone', text: 'Poseidonia', source: 'place', placeName: 'Atlantis' } });
         expect(sceneTimeNotice(place, [place])?.detail).toBe('“Poseidonia” in Atlantis');
-        const mars = item('7 Olympus', { timeZoneProblem: { problem: 'other-world', text: 'Mars/Olympus', source: 'scene', world: 'Mars' } });
-        expect(sceneTimeNotice(mars, [mars])).toMatchObject({ kind: 'other-world', label: 'Not placed yet', detail: '“Mars/Olympus” is on Mars', fix: false });
+        const olympus = item('7 Olympus', { timeZoneProblem: { problem: 'unknown-world-zone', text: 'Mars/Olympus', source: 'scene', world: 'Mars', worldZone: 'Olympus' } });
+        expect(sceneTimeNotice(olympus, [olympus])).toMatchObject({
+            kind: 'other-world', label: 'Can’t be placed', detail: 'No time zone Olympus on Mars', fix: true,
+            message: 'Can’t be placed: Mars has no time zone named Olympus. Add it in Planetary time.',
+        });
+        const ellar = item('8 Low Town', { timeZoneProblem: { problem: 'unlinked-world', text: 'Ellar / Low Town', source: 'scene', world: 'Ellar', worldZone: 'Low Town' } });
+        expect(sceneTimeNotice(ellar, [ellar])).toMatchObject({ detail: 'Ellar has no link to Earth', message: 'Can’t be placed: Ellar has no link to Earth. Set one in Planetary time.' });
     });
 });

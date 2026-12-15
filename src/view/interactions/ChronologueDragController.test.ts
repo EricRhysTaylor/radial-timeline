@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
 import type { TimelineItem } from '../../types';
+import type { PlanetaryProfile } from '../../types';
 import type { ZoneProblem } from '../../utils/sceneClock';
+import { readNoteTiming } from '../../utils/sceneTiming';
+import { FLOATING_ZONE } from '../../utils/timeZones';
+import { createMarsPlanetaryProfile } from '../../utils/planetaryMars';
 import type { PlacementResult } from '../../modals/ChronologuePlacementModal';
 import { ChronologueDragController, wasRecentlyHandledByChronologueDrag } from './ChronologueDragController';
+import { formatUpdateWhen } from '../../timelineRepair/frontmatterWriter';
 
 const pending = vi.hoisted(() => ({
     resolvers: [] as Array<(result: PlacementResult | null) => void>,
@@ -11,6 +16,7 @@ const pending = vi.hoisted(() => ({
     notices: [] as string[],
     links: [] as NoticeLink[],
     sceneTimeOpened: [] as string[],
+    planetaryOpened: 0,
     hidden: 0,
 }));
 
@@ -42,6 +48,9 @@ vi.mock('../../../tests/mocks/obsidian.ts', async importOriginal => ({
 vi.mock('../../utils/noticeFragment', () => ({ noticeFragment }));
 vi.mock('../../sceneTime/SceneWhenModal', () => ({
     openSceneWhen: (_plugin: unknown, file: TFile) => { pending.sceneTimeOpened.push(file.path); },
+}));
+vi.mock('../../utils/openPlanetaryTime', () => ({
+    openPlanetaryTime: () => { pending.planetaryOpened++; },
 }));
 
 vi.mock('../../modals/ChronologuePlacementModal', () => ({
@@ -99,13 +108,28 @@ function harness(): DragHarness {
     return controller;
 }
 
-/** Tharsis Gate, a Place note on Mars: a scene there has no Earth clock, with or without a When. */
-const MARS: ZoneProblem = { problem: 'other-world', text: 'Mars / Tharsis Gate', source: 'place', placeName: 'Tharsis Gate', world: 'Mars' };
+/** Low Town, a Place note on Ellar, a world with no link to Earth: a scene there has no Earth clock, with or without a When. */
+const ELLAR: ZoneProblem = { problem: 'unlinked-world', text: 'Ellar / Low Town', source: 'place', placeName: 'Low Town', world: 'Ellar', worldZone: 'Low Town' };
+const ELLAR_LINE = 'Can’t be placed: Ellar has no link to Earth. Set one in Planetary time.';
 
 function onMars(scene: TimelineItem, whenText?: string): void {
     scene.when = undefined;
-    scene.timeZoneProblem = MARS;
+    scene.timeZoneProblem = ELLAR;
     scene.rawFrontmatter = whenText ? { When: whenText } : {};
+}
+
+/** Mars set up in Planetary time: Tharsis Gate 30 minutes behind the main clock. */
+const MARS_WORLD: PlanetaryProfile = { ...createMarsPlanetaryProfile(), zones: [{ name: 'Tharsis Gate', offsetMinutes: -30 }] };
+
+/** Read a scene at the Place note Tharsis Gate the way the timeline loads it, in a book with no Home time zone. */
+function atTharsisGate(scene: TimelineItem, whenText: string): void {
+    const timing = readNoteTiming({ When: whenText, Place: '[[Tharsis Gate]]' },
+        [{ name: 'Tharsis Gate', path: 'Places/Tharsis Gate.md', zoneText: 'Mars / Tharsis Gate' }],
+        { text: undefined, zone: FLOATING_ZONE, worlds: [MARS_WORLD] });
+    Object.assign(scene, {
+        when: timing.when, moment: timing.clock?.moment, clock: timing.clock, readsOn: timing.readsOn,
+        timeZoneProblem: timing.problem, rawFrontmatter: { When: whenText, Place: '[[Tharsis Gate]]' },
+    });
 }
 
 beforeEach(() => {
@@ -113,6 +137,7 @@ beforeEach(() => {
     pending.links.length = 0;
     pending.sceneTimeOpened.length = 0;
     pending.hidden = 0;
+    pending.planetaryOpened = 0;
     pending.resolvers.length = 0;
     pending.writes.mockReset().mockResolvedValue({ success: 1, failed: 0, errors: [], conflicts: [] });
 });
@@ -243,13 +268,13 @@ describe('a Chronologue timeline in a popout window follows each press there', (
         expect(pending.writes).not.toHaveBeenCalled();
     });
 
-    it.each([['moving', 'move'], ['holding', 'hold']])('refuses a scene on Mars as the drag starts, by %s', (_label, how) => {
+    it.each([['moving', 'move'], ['holding', 'hold']])('refuses a scene on a world with no link to Earth as the drag starts, by %s', (_label, how) => {
         const drag = press(scenes => onMars(scenes[0], '2025-12-11 08:00'));
         const findTarget = vi.spyOn(drag, 'findDropTarget');
         if (how === 'move') popout.dispatchEvent(pointer('pointermove', 30, 0));
         else vi.advanceTimersByTime(600);
         expect(drag.dragging).toBe(false);
-        expect(pending.notices).toEqual([expect.stringContaining('“A” can’t be dragged. Its Place note Tharsis Gate is on Mars. Chronologue can’t place times on other worlds yet')]);
+        expect(pending.notices).toEqual([`“A” can’t be dragged. ${ELLAR_LINE}`]);
 
         // Moving on neither starts a drag nor says it again.
         popout.dispatchEvent(pointer('pointermove', 60, 0));
@@ -313,19 +338,37 @@ describe('Timetable Chronologue placement', () => {
         return drag as unknown as ChronologueDragController;
     }
 
-    it.each([['with', '2025-12-11 08:00'], ['without', undefined]])('refuses a scene on Mars %s a When, and writes nothing', async (_label, whenText) => {
+    // Eric, 2026-12-14: "if we know the time on mars equivalent on Earth, we can move scenes."
+    it('moves a scene on Mars between two Earth scenes, and writes an Earth date', async () => {
+        const drag = timetable(scenes => atTharsisGate(scenes[2], '2026-01-03 09:00'));
+        const scene = drag.view.sceneData[2];
+        expect(scene.timeZoneProblem).toBeUndefined();
+        expect(scene.clock?.world).toMatchObject({ world: 'Mars', zone: 'Tharsis Gate', offsetMinutes: -30 });
+        const place = drag.placeFromTimetable('C.md', 'B.md');
+        await vi.waitFor(() => expect(pending.resolvers).toHaveLength(1));
+        expect(pending.notices).toHaveLength(0);
+        pending.resolvers[0]({ when: new Date(2026, 0, 1, 21), storedWhen: '2026-01-01 21:00', keepFollowers: false });
+        expect(await place).toBe(true);
+        expect(pending.writes).toHaveBeenCalledTimes(1);
+        const [update] = pending.writes.mock.calls[0][1];
+        // The Earth clock it is read on: a book with no Home time zone writes the time as shown.
+        expect(formatUpdateWhen(update)).toBe('2026-01-01 21:00');
+        expect(update).toMatchObject({ expectedWhenRaw: '2026-01-03 09:00' });
+        expect(update.timeZone).toBeUndefined();
+    });
+
+    it.each([['with', '2025-12-11 08:00'], ['without', undefined]])('refuses a scene on a world with no link to Earth %s a When, and writes nothing', async (_label, whenText) => {
         const drag = timetable(scenes => onMars(scenes[0], whenText));
         expect(await drag.placeFromTimetable('A.md', 'C.md')).toBe(true);
-        expect(pending.notices).toEqual([expect.stringContaining('“A” can’t be dragged. Its Place note Tharsis Gate is on Mars. Chronologue can’t place times on other worlds yet')]);
+        expect(pending.notices).toEqual([`“A” can’t be dragged. ${ELLAR_LINE}`]);
         expect(pending.resolvers).toHaveLength(0);
         expect(pending.writes).not.toHaveBeenCalled();
     });
 
-    it.each([['with', '2025-12-11 08:00'], ['without', undefined]])('says why a scene can’t go next to a scene on Mars %s a When', async (_label, whenText) => {
+    it.each([['with', '2025-12-11 08:00'], ['without', undefined]])('says why a scene can’t go next to a scene on a world with no link to Earth %s a When', async (_label, whenText) => {
         const drag = timetable(scenes => onMars(scenes[1], whenText));
         expect(await drag.placeFromTimetable('C.md', 'B.md')).toBe(true);
-        expect(pending.notices).toEqual([expect.stringContaining('A scene can’t be placed next to “B”. Its Place note Tharsis Gate is on Mars. Chronologue can’t place times on other worlds yet')]);
-        expect(pending.notices[0]).not.toContain('Give');
+        expect(pending.notices).toEqual([`A scene can’t be placed next to “B”. ${ELLAR_LINE}`]);
         expect(pending.resolvers).toHaveLength(0);
     });
 
@@ -335,39 +378,27 @@ describe('Timetable Chronologue placement', () => {
         expect(pending.notices).toEqual(['A scene can’t be placed next to “B”. Invalid When · shown in narrative order; check the date format.']);
     });
 
-    it('tells the author what to do with a scene on Mars, and links to its Scene time and the docs', async () => {
+    it('links a world that isn’t set up to Planetary time and the docs', async () => {
         const drag = timetable(scenes => onMars(scenes[0], '2025-12-11 08:00'));
         await drag.placeFromTimetable('A.md', 'C.md');
-        expect(pending.notices[0]).toContain('To move it, drag the scene it is shown beside: they move together.');
-        expect(pending.notices[0]).toContain('pick a place on Earth in Where.');
         expect(pending.links.map(link => [link.text, link.href])).toEqual([
-            ['Open Scene time', '#'],
+            ['Open Planetary time', '#'],
             ['Read about scenes on other worlds', 'https://docs.radialtimeline.com/Chronologue-Mode/#scenes-on-other-worlds'],
         ]);
         const preventDefault = vi.fn();
         pending.links[0].click?.({ preventDefault });
         expect(preventDefault).toHaveBeenCalled();
-        expect(pending.sceneTimeOpened).toEqual(['A.md']);
+        expect(pending.planetaryOpened).toBe(1);
         expect(pending.hidden).toBe(1);
     });
 
-    it('opens Scene time for the scene on Mars that stops a drop, and says where to drop instead', async () => {
-        const drag = timetable(scenes => onMars(scenes[1]));
-        await drag.placeFromTimetable('C.md', 'B.md');
-        expect(pending.notices[0]).toContain('Drop your scene next to a scene on Earth. Or open Scene time for “B”');
-        pending.links[0].click?.({ preventDefault: () => {} });
-        expect(pending.sceneTimeOpened).toEqual(['B.md']);
-    });
-
-    it('names the book’s Home time zone when that is what puts a scene on Mars', async () => {
+    it('says in one line when a world is not in Planetary time', async () => {
         const drag = timetable(scenes => {
             onMars(scenes[0]);
-            scenes[0].timeZoneProblem = { problem: 'other-world', text: 'Mars / Jezero Base', source: 'home', world: 'Mars' };
+            scenes[0].timeZoneProblem = { problem: 'unknown-world', text: 'Mars / Jezero Base', source: 'home', world: 'Mars', worldZone: 'Jezero Base' };
         });
         await drag.placeFromTimetable('A.md', 'C.md');
-        expect(pending.notices[0]).toContain('The book’s Home time zone “Mars / Jezero Base” is on Mars.');
-        expect(pending.notices[0]).toContain('set its Home time zone to a place on Earth in Book details. To place only “A”');
-        expect(pending.notices[0]).not.toContain('beside');
+        expect(pending.notices).toEqual(['“A” can’t be dragged. Can’t be placed: Mars is not in Planetary time. Add it there.']);
     });
 
     it('links a When it can’t read to Scene time and the docs on When dates', async () => {
@@ -379,11 +410,11 @@ describe('Timetable Chronologue placement', () => {
         ]);
     });
 
-    it('names the scene on Mars when a drop on the first scene fails at both ends of the ring', async () => {
-        // Ring order: A and B on Mars, then C. Dropping C on A means before A or after B.
+    it('names the scene on an unlinked world when a drop on the first scene fails at both ends of the ring', async () => {
+        // Ring order: A and B on Ellar, then C. Dropping C on A means before A or after B.
         const drag = timetable(scenes => { onMars(scenes[0]); onMars(scenes[1]); });
         expect(await drag.placeFromTimetable('C.md', 'A.md')).toBe(true);
-        expect(pending.notices).toEqual([expect.stringContaining('A scene can’t be placed next to “A”. Its Place note Tharsis Gate is on Mars. Chronologue can’t place times on other worlds yet')]);
+        expect(pending.notices).toEqual([`A scene can’t be placed next to “A”. ${ELLAR_LINE}`]);
         expect(pending.resolvers).toHaveLength(0);
     });
 

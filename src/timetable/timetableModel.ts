@@ -27,7 +27,8 @@ import { compareDateCategories, dateColoringRows, fixedColoringGroups, readDateG
 import { getMainPlotName } from '../utils/mainPlot';
 import { assignSubplotColors, subplotColorCss, type OwnSubplotColors, type SubplotColor } from '../renderer/utils/subplotColors';
 import { readSceneId } from '../utils/sceneIds';
-import { shownSceneWhen, type ZoneProblem } from '../utils/sceneClock';
+import { shownSceneWhen, shownSceneZone, type SceneClock, type ZoneProblem } from '../utils/sceneClock';
+import type { StoryZone } from '../utils/timeZones';
 import type { NoteTiming } from '../utils/sceneTiming';
 
 /**
@@ -145,7 +146,8 @@ export type TimetableLine =
     | { type: 'row'; row: TimetableRow; chapter?: number | null }
     | { type: 'act'; act: number | null }
     /** `unplaced`: the rows whose When can't be placed in time (a Time zone the plugin can't read). */
-    | { type: 'day'; day: Date | null; unplaced?: boolean }
+    /** `zone`: the clock the day is counted on, the one its first row is labelled on. */
+    | { type: 'day'; day: Date | null; unplaced?: boolean; zone?: StoryZone }
     | TimetableChapterLine;
 
 /** A chapter heading in the Narrative outline, above its first scene row in each act. */
@@ -325,13 +327,15 @@ export interface StoryTime {
     moment: number | null;
     /** Why a row with a When has no moment: a Time zone that can't be read. */
     problem: ZoneProblem | null;
+    /** The clock its When was read on. */
+    clock: SceneClock | null;
 }
 
 /** A row's place in story order, from the timeline's own reading of its When (utils/sceneTiming). */
 export function storyTime(timing: NoteTiming): StoryTime {
-    if (timing.problem) return { when: null, moment: null, problem: timing.problem };
-    if (!timing.when || !timing.clock) return { when: null, moment: null, problem: null };
-    return { when: shownSceneWhen(timing) ?? timing.when, moment: timing.clock.moment, problem: null }; // SAFE: shownSceneWhen is undefined only without a when, checked above
+    if (timing.problem) return { when: null, moment: null, problem: timing.problem, clock: null };
+    if (!timing.when || !timing.clock) return { when: null, moment: null, problem: null, clock: null };
+    return { when: shownSceneWhen(timing) ?? timing.when, moment: timing.clock.moment, problem: null, clock: timing.clock }; // SAFE: shownSceneWhen is undefined only without a when, checked above
 }
 
 /** Story order: the real moment first, then rows that can't be placed, then rows with no When; ties in manuscript order. */
@@ -352,7 +356,7 @@ export function compareChronologicalRows(
  * Home time zone each row is labelled on its own clock, and 12:30 AM Tuesday in Rome
  * comes before 6 PM Monday in Minneapolis. The row's own When still names its day.
  */
-export function withDayDividers(items: Array<{ row: TimetableRow; when: Date | null; problem?: ZoneProblem | null }>): TimetableLine[] {
+export function withDayDividers(items: Array<{ row: TimetableRow; when: Date | null; problem?: ZoneProblem | null; clock?: SceneClock | null }>): TimetableLine[] {
     const lines: TimetableLine[] = [];
     let group: 'dated' | 'unplaced' | 'none' | undefined;
     let lastDay = -Infinity;
@@ -360,13 +364,25 @@ export function withDayDividers(items: Array<{ row: TimetableRow; when: Date | n
         const kind = item.problem ? 'unplaced' : item.when ? 'dated' : 'none';
         const day = item.when ? item.when.getFullYear() * 10_000 + item.when.getMonth() * 100 + item.when.getDate() : null;
         if (kind !== group || (day !== null && day > lastDay)) {
-            lines.push(kind === 'unplaced' ? { type: 'day', day: null, unplaced: true } : { type: 'day', day: item.when });
+            lines.push(kind === 'unplaced' ? { type: 'day', day: null, unplaced: true }
+                : { type: 'day', day: item.when, ...(item.clock ? { zone: shownSceneZone(item.clock) } : {}) });
             group = kind;
             if (day !== null) lastDay = day;
         }
         lines.push({ type: 'row', row: item.row });
     }
     return lines;
+}
+
+/** The clock each row's day heading is counted on, by path: the heading above it. Rows under no dated heading have none. */
+export function dayZones(lines: readonly TimetableLine[]): Map<string, StoryZone> {
+    const zones = new Map<string, StoryZone>();
+    let zone: StoryZone | undefined;
+    for (const line of lines) {
+        if (line.type === 'day') zone = line.zone;
+        else if (line.type === 'row' && zone) zones.set(line.row.path, zone);
+    }
+    return zones;
 }
 
 /** Shift: milliseconds since the previous dated row's real moment, or null where either is unknown. */

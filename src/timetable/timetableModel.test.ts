@@ -9,6 +9,7 @@ import {
     buildTableRow,
     compareChronologicalRows,
     compareManuscriptRows,
+    dayZones,
     displayName,
     distinctColorSlots,
     dueStatus,
@@ -38,8 +39,9 @@ import {
     wordBar,
 } from './timetableModel';
 import type { PlanetaryProfile } from '../types';
+import { dayClockWhen } from '../utils/sceneClockLabel';
 import { createMarsPlanetaryProfile } from '../utils/planetaryMars';
-import { homeZoneOf, TIME_ZONE_KEY } from '../utils/sceneClock';
+import { homeZoneOf, shownSceneZone, TIME_ZONE_KEY } from '../utils/sceneClock';
 import { readNoteTiming, type BookHomeClock } from '../utils/sceneTiming';
 
 const settings = { ...DEFAULT_SETTINGS, enableCustomMetadataMapping: false } as RadialTimelineSettings;
@@ -234,6 +236,68 @@ describe('Chronologue order by the real moment', () => {
             'day 9', '3 The Villa', '4 Night Train',
             'No When', '9 Undated',
         ]);
+    });
+
+    // Eric, 2026-12-14: an icon whose tooltip converts a row to the clock its day heading counts by.
+    const conversions = (home: BookHomeClock) => {
+        const items = book(home).sort(compareChronologicalRows);
+        const zones = dayZones(withDayDividers(items));
+        return Object.fromEntries(items.flatMap(item => {
+            const zone = zones.get(item.row.path);
+            return zone && item.clock ? [[item.row.basename, dayClockWhen(item.clock, true, zone, [mars])]] : [];
+        }));
+    };
+
+    it('converts a row to the clock of the scene that opened its day, in a book with no Home time zone', () => {
+        const noHome: BookHomeClock = { text: undefined, zone: homeZoneOf(undefined), worlds: [mars] };
+        expect(conversions(noHome)).toEqual({
+            // Each opens its day, so it is on the day's own clock.
+            '1 Snow on the Lake': null,
+            '3 The Villa': null,
+            '2 Morning Edition': 'Sol Year 30, Aries 26, 16:00 at Tharsis Gate on Mars · Mon Dec 8, 2025 @ 9:30PM with no time zone, the clock of this day',
+            '4 Night Train': 'Mon Dec 8, 2025 @ 6PM in Minneapolis · Tue Dec 9, 2025 @ 1AM in Rome, the clock of this day',
+        });
+    });
+
+    it('converts a row away from home to the home clock, in a book with a Home time zone', () => {
+        expect(conversions(chicago)).toEqual({
+            '1 Snow on the Lake': null,
+            '4 Night Train': null,
+            '2 Morning Edition': 'Sol Year 30, Aries 26, 16:00 at Tharsis Gate on Mars · Mon Dec 8, 2025 @ 3:30PM in Chicago, the book’s Home time zone',
+            '3 The Villa': 'Tue Dec 9, 2025 @ 12:30AM in Rome · Mon Dec 8, 2025 @ 5:30PM in Chicago, the book’s Home time zone',
+        });
+    });
+
+    const under = (fm: Record<string, unknown>, day: string, hasClock = true) =>
+        dayClockWhen(entry('X', fm).clock!, hasClock, homeZoneOf(day)!, [mars]);
+
+    it('gives no conversion on the heading\'s own clock', () => {
+        const { clock } = entry('X', { When: '2025-12-09 00:30' });
+        expect(dayClockWhen(clock!, true, shownSceneZone(clock!), [mars])).toBeNull();
+    });
+
+    it('gives no conversion for a date with no time, which has no hour to convert', () => {
+        expect(under({ When: '2025-12-09', [TIME_ZONE_KEY]: 'Europe/Rome' }, 'America/Chicago', false)).toBeNull();
+    });
+
+    it('gives no conversion for a zone that reads the same time, such as Paris under a Rome heading', () => {
+        expect(under({ When: '2025-12-09 01:00', [TIME_ZONE_KEY]: 'Europe/Paris' }, 'Europe/Rome')).toBeNull();
+    });
+
+    it('gives no conversion for a scene at home in a book whose Home time zone is on Mars', () => {
+        const marsHome: BookHomeClock = { text: 'Mars / Tharsis Gate', zone: homeZoneOf('Mars / Tharsis Gate', [mars]), worlds: [mars] };
+        const { clock } = entry('X', { When: 'Sol Year 30, Aries 26, 16:00' }, [], marsHome);
+        expect(clock?.world).toBeDefined();
+        expect(dayClockWhen(clock!, true, clock!.home, [mars])).toBeNull();
+    });
+
+    it('rounds the Earth time of a Mars time to the nearest minute, on a sol that is not a whole number of minutes', () => {
+        const oddSol: PlanetaryProfile = { ...mars, hoursPerDay: 24.6597 };
+        const home: BookHomeClock = { ...chicago, worlds: [oddSol] };
+        // 16:00 at Tharsis Gate is 1:11:45 PM on Wed Mar 5 in Chicago on this calendar.
+        const { clock } = entry('X', { When: 'Sol Year 30, Aries 26, 16:00' }, [tharsis], home);
+        expect(dayClockWhen(clock!, true, clock!.home, [oddSol]))
+            .toBe('Sol Year 30, Aries 26, 16:00 at Tharsis Gate on Mars · Wed Mar 5, 2025 @ 1:12PM in Chicago, the book’s Home time zone');
     });
 });
 

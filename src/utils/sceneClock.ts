@@ -234,6 +234,11 @@ export function shownSceneWhen(scene: { when?: Date; clock?: SceneClock }): Date
     return clock?.away && !showsHomeClock(clock) ? clock.local : scene.when;
 }
 
+/** The clock `shownSceneWhen` reads a scene on: its own zone in a book with no Home time zone, else the home clock. */
+export function shownSceneZone(clock: SceneClock): StoryZone {
+    return clock.away && !showsHomeClock(clock) ? clock.zone : clock.home;
+}
+
 /** A time on the Chronologue's clock, as a scene with this clock shows it: its own clock in a book with no home. */
 export function shownPlacementDate(date: Date, clock: ZoneReading | undefined): Date {
     return clock?.away && !showsHomeClock(clock) ? homeDateToSceneWhen(date, clock) : date;

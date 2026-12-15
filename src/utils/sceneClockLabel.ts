@@ -10,10 +10,11 @@
  */
 
 import { t } from '../i18n';
-import type { TimelineItem } from '../types';
+import type { PlanetaryProfile, TimelineItem } from '../types';
 import { formatSceneWhen } from './whenFormat';
-import { showsHomeClock, type ZoneProblem } from './sceneClock';
-import { momentToWallClock, zoneName, type StoryZone } from './timeZones';
+import { showsHomeClock, type SceneClock, type ZoneProblem } from './sceneClock';
+import { momentToWallClock, sameZone, zoneName, zoneOffsetMs, type StoryZone } from './timeZones';
+import { formatWorldWhen, worldProfile, worldWhenAt } from './worldClock';
 
 /** A zone's main city as people say it: `America/Los_Angeles` → `Los Angeles`, `UTC` → `UTC`. */
 export function zoneCity(zone: StoryZone): string {
@@ -47,6 +48,39 @@ export function awaySceneWhen(scene: Pick<TimelineItem, 'clock' | 'when' | 'when
     const place = sceneClockPlace(scene);
     if (!showsHomeClock(scene.clock)) return t('ui.sceneClock.localWhen', { local, place });
     return t('ui.sceneClock.awayWhen', { local, place, home: formatSceneWhen(momentToWallClock(scene.clock.moment, scene.clock.home), hasClock) });
+}
+
+/** A time on a zone's clock, and where: "… in Rome", or "… with no time zone" on the floating clock. */
+function onZone(local: string, zone: StoryZone, place?: string): string {
+    const name = place ?? zoneCity(zone); // SAFE: a zone that came from no Place note is named by its city
+    return name ? t('ui.sceneClock.localWhen', { local, place: name }) : t('ui.sceneClock.noZoneWhen', { local });
+}
+
+/**
+ * A Timetable row's When beside the same moment on the clock its day heading
+ * counts by: "Mon Dec 8, 2025 @ 6PM in Minneapolis · Tue Dec 9, 2025 @ 1AM in
+ * Rome, the clock of this day". A scene on another world gives its world's time
+ * first. Null for a scene on the heading's own clock: its When needs no conversion.
+ */
+export function dayClockWhen(clock: SceneClock, hasClock: boolean, day: StoryZone, worlds?: readonly PlanetaryProfile[]): string | null {
+    let own: string;
+    if (clock.world) {
+        // A world zone from the book's Home time zone is the book's own clock.
+        if (clock.source === 'home') return null;
+        const profile = worldProfile(worlds, clock.world);
+        const reading = profile ? worldWhenAt(clock.moment, clock.world, profile, hasClock) : null;
+        if (!profile || !reading) return null; // SAFE: a world gone from Planetary time leaves the scene unplaced, never under a day heading
+        own = t('ui.sceneClock.worldWhen', { local: formatWorldWhen(reading, profile), zone: clock.world.zone, world: clock.world.world });
+    } else {
+        // A date with no time has no hour to convert, and a zone that reads the same time needs no conversion.
+        if (!hasClock || sameZone(clock.zone, day) || zoneOffsetMs(clock.zone, clock.moment) === zoneOffsetMs(day, clock.moment)) return null;
+        own = onZone(formatSceneWhen(clock.localWall ?? clock.local, hasClock), clock.zone, clock.placeName);
+    }
+    // A world's minute isn't an Earth minute: its time rounds to the nearest Earth minute, as the world side does.
+    const moment = clock.world ? Math.round(clock.moment / 60_000) * 60_000 : clock.moment;
+    const there = onZone(formatSceneWhen(momentToWallClock(moment, day), hasClock), day);
+    const home = day.kind !== 'floating' && sameZone(day, clock.home);
+    return t(home ? 'ui.sceneClock.homeDayClock' : 'ui.sceneClock.dayClock', { own, day: there });
 }
 
 /** Why a scene can't be placed in time because of a Time zone. */

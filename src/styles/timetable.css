@@ -184,6 +184,16 @@
   white-space: nowrap;
 }
 
+/* A When on another clock than its day heading: a small globe or orbit, its hover gives both times. */
+.ert-timetable__when-clock {
+  display: inline-flex;
+  margin-inline-start: var(--size-2-2);
+  vertical-align: middle;
+  color: var(--text-muted);
+  --icon-size: var(--icon-xs);
+}
+.ert-timetable__when-clock:hover { color: var(--text-normal); }
+
 /* When's Duration, quietly beside it. */
 .ert-timetable__duration {
   margin-inline-start: var(--size-2-3);

@@ -7889,6 +7889,10 @@ export const en = {
         sceneClock: {
             awayWhen: '{{local}} in {{place}} · {{home}} at home',
             localWhen: '{{local}} in {{place}}',
+            noZoneWhen: '{{local}} with no time zone',
+            worldWhen: '{{local}} at {{zone}} on {{world}}',
+            dayClock: '{{own}} · {{day}}, the clock of this day',
+            homeDayClock: '{{own}} · {{day}}, the book’s Home time zone',
             unknownSceneZone: 'Time zone “{{zone}}” is not a zone name · shown in narrative order. Use a name like America/Chicago.',
             unknownPlaceZone: 'The Place note {{place}} has Time zone “{{zone}}”, which is not a zone name · shown in narrative order. Use a name like Europe/London.',
             unknownHomeZone: 'The book’s Home time zone “{{zone}}” is not a zone name. Pick one in the book’s details.',

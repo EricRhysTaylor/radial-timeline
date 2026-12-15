@@ -275,6 +275,7 @@ export const en = {
                 countryModelsOne: '{{count}} model',
                 countryUnknown: 'Not recorded',
                 countryUnknownDesc: 'Other models',
+                countryChipLabel: '{{name}}, {{count}}',
                 countryNotice: 'Notice:',
                 firstPickHidden: 'Your country filter has hidden the top recommendation for {{gb}} GB of memory.',
                 noPicks: 'No recommended models match your country filter for {{gb}} GB of memory.',

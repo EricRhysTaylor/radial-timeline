@@ -14,6 +14,7 @@ import {
 } from './cost/estimateCorpusCost';
 import { getActivePricingTable } from './cost/providerPricing';
 import { type TokenUsage } from './usage/providerUsage';
+import type { AIRunAdvancedContext } from './types';
 import type { RunDurationEstimate } from '../utils/simulatedProgress';
 import { systemFolderPath } from '../utils/systemFolder';
 import { ANTHROPIC_REQUESTED_CACHE_TTL } from './settings/aiSettings';
@@ -127,6 +128,8 @@ export type SummaryLogEnvelope = {
     progressEstimate?: RunDurationEstimate;
     status: AiLogStatus;
     tokenUsage?: TokenUsage | null;
+    truncatedAttempt?: AIRunAdvancedContext['truncatedAttempt'];
+    cacheStatus?: AIRunAdvancedContext['cacheStatus'];
     resultSummary?: string | null;
     errorReason?: string | null;
     suggestedFixes?: string[];
@@ -312,14 +315,28 @@ export function formatUsageCostBreakdownLines(
     return lines;
 }
 
+/** Each call has its own long-context pricing threshold and cache provenance. */
+export function runUsageCost(
+    provider: string | null | undefined,
+    modelId: string | null | undefined,
+    usage?: TokenUsage | null,
+    cacheStatus?: AIRunAdvancedContext['cacheStatus'],
+    truncatedAttempt?: AIRunAdvancedContext['truncatedAttempt']
+): number | undefined {
+    const last = buildUsageCostBreakdown(provider, modelId, usage, cacheStatus)?.totalCostUSD;
+    if (!truncatedAttempt || last === undefined) return last;
+    const first = buildUsageCostBreakdown(provider, modelId, truncatedAttempt.usage, truncatedAttempt.cacheStatus)?.totalCostUSD;
+    return first === undefined ? undefined : first + last;
+}
+
 export function formatActualUsageCost(
     provider: string | null | undefined,
     modelId: string | null | undefined,
     usage?: TokenUsage | null,
-    cacheProvenance?: 'hit' | 'created'
+    cacheProvenance?: 'hit' | 'created',
+    truncatedAttempt?: AIRunAdvancedContext['truncatedAttempt']
 ): string {
-    const breakdown = buildUsageCostBreakdown(provider, modelId, usage, cacheProvenance);
-    const cost = breakdown?.totalCostUSD;
+    const cost = runUsageCost(provider, modelId, usage, cacheProvenance, truncatedAttempt);
     return typeof cost === 'number' && Number.isFinite(cost)
         ? formatExactUsdCost(cost)
         : 'unavailable';
@@ -546,9 +563,14 @@ export function formatSummaryLogContent(envelope: SummaryLogEnvelope): string {
         lines.push(`- Progress bar timed for: ${formatProgressEstimate(envelope.progressEstimate)}`);
     }
     lines.push(`- Status: ${envelope.status}`);
-    lines.push(`- Token usage: ${formatUsage(envelope.tokenUsage)}`);
+    if (envelope.truncatedAttempt) {
+        lines.push(`- Truncated attempt: ${formatUsage(envelope.truncatedAttempt.usage)}`);
+        lines.push(`- Retry token usage: ${formatUsage(envelope.tokenUsage)}`);
+    } else {
+        lines.push(`- Token usage: ${formatUsage(envelope.tokenUsage)}`);
+    }
     lines.push(`- Cache: ${formatCacheStatusLine(envelope.tokenUsage)}`);
-    lines.push(`- Actual usage cost: ${formatActualUsageCost(envelope.provider, envelope.modelResolved ?? envelope.modelRequested, envelope.tokenUsage)}`);
+    lines.push(`- Actual usage cost: ${formatActualUsageCost(envelope.provider, envelope.modelResolved ?? envelope.modelRequested, envelope.tokenUsage, envelope.cacheStatus, envelope.truncatedAttempt)}`);
     lines.push(`- Retry attempts: ${formatRetries(envelope.retryAttempts)}`);
     lines.push('');
 

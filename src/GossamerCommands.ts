@@ -2,7 +2,6 @@
  * Gossamer Commands and State - Manual Score Entry
  */
 import type RadialTimelinePlugin from './main';
-import { ANTHROPIC_REQUESTED_CACHE_TTL } from './ai/settings/aiSettings';
 import type { RadialTimelineView } from './view/TimeLineView';
 import {
   applyGossamerRunMetadata,
@@ -27,13 +26,13 @@ import { DEFAULT_GOSSAMER_SIGNAL, GOSSAMER_SIGNAL_METADATA, type GossamerSignalT
 import { validateGossamerResponse, type SubmittedBeat, type ValidatedBeat, type ValidationResult } from './ai/gossamer/responseValidation';
 import { describeAiRunModel } from './utils/modelResolver';
 import { buildGossamerCacheWindow, getGossamerCacheContext, recordGossamerCacheWindow, resolveGossamerCacheWindow } from './gossamer/cacheWindow';
-import { estimateUsageCost } from './ai/cost/estimateCorpusCost';
 import { validateAiSettings } from './ai/settings/validateAiSettings';
 import { buildDefaultAiSettings } from './ai/settings/aiSettings';
 import { unwrapStructuredEnvelope } from './ai/structuredResponseUnwrap';
 import { getAIClient } from './ai/runtime/aiClient';
 import {
   extractTokenUsage,
+  runUsageCost,
   formatAiLogContent,
   formatSummaryLogContent,
   formatLogTimestamp,
@@ -50,7 +49,7 @@ import {
 } from './gossamer/logs';
 import { resolveSelectedBeatModelFromSettings } from './utils/beatSystemState';
 import { FORECAST_CHARS_PER_TOKEN, FORECAST_PROMPT_OVERHEAD_TOKENS } from './ai/forecast/estimateTokensFromVault';
-import type { AIRunRequest, AIProviderId } from './ai/types';
+import type { AIRunRequest, AIRunResult, AIProviderId } from './ai/types';
 import type { TimelineItem } from './types';
 import { buildGossamerEvidenceDocument } from './gossamer/evidence/buildGossamerEvidence';
 import { assertSceneSourcesUnchanged } from './sceneAnalysis/data';
@@ -94,6 +93,8 @@ type GossamerLogPayload = {
   manuscriptText: string;
   requestPayload: unknown;
   responseData?: unknown;
+  retryCount?: number;
+  advancedContext?: AIRunResult['advancedContext'];
   assistantContent?: string | null;
   parsedOutput?: unknown;
   submittedAt?: Date | null;
@@ -163,7 +164,7 @@ async function writeGossamerLog(
           },
           notes: {
             sanitizationSteps: sanitizationNotes,
-            retryAttempts: 0,
+            retryAttempts: payload.retryCount,
             schemaWarnings
           },
           derivedSummary: payload.derivedSummary
@@ -217,7 +218,9 @@ async function writeGossamerLog(
       errorReason: isError ? (payload.assistantContent || 'Unknown error.') : null,
       suggestedFixes: isError ? [t('gossamer.notices.retryGemini')] : undefined,
       contentLogWritten,
-      retryAttempts: 0
+      retryAttempts: payload.retryCount,
+      cacheStatus: payload.advancedContext?.cacheStatus,
+      truncatedAttempt: payload.advancedContext?.truncatedAttempt
     });
 
     // Append the full prompt envelope (sans manuscript body) so the summary log
@@ -923,6 +926,11 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       ...(prepared.ok ? { preparedEstimate: prepared.estimate } : {})
     });
     const returnedAt = new Date();
+    const runDetails = {
+      responseData: result.responseData,
+      retryCount: result.retryCount,
+      advancedContext: result.advancedContext
+    };
     modal.setAiAdvancedContext(result.advancedContext ?? null);
     const providerNormalizationWarnings = result.sanitizationNotes ?? [];
 
@@ -946,7 +954,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
         prompt,
         manuscriptText: evidenceDocument.text,
         requestPayload: result.requestPayload ?? null,
-        responseData: result.responseData,
+        ...runDetails,
         assistantContent: result.content,
         parsedOutput: null,
         submittedAt,
@@ -983,9 +991,9 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
         const usage = extractTokenUsage(result.provider, result.responseData);
         const modelId = result.modelResolved || result.modelRequested;
         if (usage && modelId) {
-          const cost = estimateUsageCost(result.provider, modelId, usage, result.advancedContext?.cacheStatus, ANTHROPIC_REQUESTED_CACHE_TTL);
-          if (typeof cost?.totalCostUSD === 'number' && Number.isFinite(cost.totalCostUSD)) {
-            cacheWindow.lastRunCostUSD = cost.totalCostUSD;
+          const cost = runUsageCost(result.provider, modelId, usage, result.advancedContext?.cacheStatus, result.advancedContext?.truncatedAttempt);
+          if (typeof cost === 'number' && Number.isFinite(cost)) {
+            cacheWindow.lastRunCostUSD = cost;
           }
         }
       } catch (e) {
@@ -1054,7 +1062,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
         prompt,
         manuscriptText: evidenceDocument.text,
         requestPayload: result.requestPayload ?? null,
-        responseData: result.responseData,
+        ...runDetails,
         assistantContent: result.content,
         parsedOutput: null,
         submittedAt,
@@ -1099,7 +1107,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
         prompt,
         manuscriptText: evidenceDocument.text,
         requestPayload: result.requestPayload ?? null,
-        responseData: result.responseData,
+        ...runDetails,
         assistantContent: result.content,
         parsedOutput: responseForValidation,
         submittedAt,
@@ -1208,7 +1216,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       prompt,
       manuscriptText: evidenceDocument.text,
       requestPayload: result.requestPayload ?? null,
-      responseData: result.responseData,
+      ...runDetails,
       assistantContent: result.content,
       parsedOutput: analysis,
       submittedAt,

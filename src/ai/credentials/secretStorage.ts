@@ -28,7 +28,7 @@ function normalizeSecretId(secretId: string): string {
     return kebabSlug(secretId, '');
 }
 
-function getReadCandidates(storage: AnySecretStorage, secretId: string): string[] {
+function getSecretCandidates(storage: AnySecretStorage, secretId: string): string[] {
     const raw = secretId.trim();
     if (!raw.length) return [];
     const normalized = normalizeSecretId(raw);
@@ -38,14 +38,10 @@ function getReadCandidates(storage: AnySecretStorage, secretId: string): string[
     return [normalized, raw];
 }
 
-function getWriteCandidates(storage: AnySecretStorage, secretId: string): string[] {
-    const raw = secretId.trim();
-    if (!raw.length) return [];
-    const normalized = normalizeSecretId(raw);
-    if (!normalized.length) return [];
-    const usesModernSecretApi = typeof storage.getSecret === 'function' || typeof storage.setSecret === 'function';
-    if (!usesModernSecretApi || raw === normalized) return [raw];
-    return [normalized, raw];
+/** Name a new write will try first. Existing secrets may use a legacy spelling. */
+export function preferredSecretName(app: App, secretId: string): string {
+    const storage = getStorage(app);
+    return storage ? getSecretCandidates(storage, secretId)[0] ?? secretId : secretId;
 }
 
 export function isSecretStorageAvailable(app: App): boolean {
@@ -57,9 +53,13 @@ export function isSecretStorageAvailable(app: App): boolean {
 }
 
 export async function getSecret(app: App, secretId: string): Promise<string | null> {
+    return (await readSecretEntry(app, secretId))?.value ?? null;
+}
+
+export async function readSecretEntry(app: App, secretId: string): Promise<{ id: string; value: string } | null> {
     const storage = getStorage(app);
     if (!storage) return null;
-    const candidates = getReadCandidates(storage, secretId || '');
+    const candidates = getSecretCandidates(storage, secretId || '');
     if (!candidates.length) return null;
     for (const id of candidates) {
         try {
@@ -68,7 +68,7 @@ export async function getSecret(app: App, secretId: string): Promise<string | nu
                 : await storage.get?.(id);
             if (!value || typeof value !== 'string') continue;
             const trimmed = value.trim();
-            if (trimmed.length) return trimmed;
+            if (trimmed.length) return { id, value: trimmed };
         } catch {
             continue;
         }
@@ -79,7 +79,7 @@ export async function getSecret(app: App, secretId: string): Promise<string | nu
 export async function hasSecret(app: App, secretId: string): Promise<boolean> {
     const storage = getStorage(app);
     if (!storage) return false;
-    const candidates = getReadCandidates(storage, secretId || '');
+    const candidates = getSecretCandidates(storage, secretId || '');
     if (!candidates.length) return false;
     try {
         if (typeof storage.listSecrets === 'function') {
@@ -107,7 +107,7 @@ export async function hasSecret(app: App, secretId: string): Promise<boolean> {
 export async function setSecret(app: App, secretId: string, secretValue: string): Promise<boolean> {
     const storage = getStorage(app);
     if (!storage) return false;
-    const ids = getWriteCandidates(storage, secretId || '');
+    const ids = getSecretCandidates(storage, secretId || '');
     if (!ids.length) return false;
     const value = (secretValue || '').trim();
     if (!value.length) return false;
@@ -140,7 +140,7 @@ export async function setSecret(app: App, secretId: string, secretValue: string)
 export async function deleteSecret(app: App, secretId: string): Promise<boolean> {
     const storage = getStorage(app);
     if (!storage) return false;
-    const ids = getWriteCandidates(storage, secretId || '');
+    const ids = getSecretCandidates(storage, secretId || '');
     if (!ids.length) return false;
     for (const id of ids) {
         try {

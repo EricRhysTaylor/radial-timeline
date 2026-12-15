@@ -294,6 +294,7 @@ describe('buildInquiryEstimateSnapshot', () => {
             citationsEnabled: true
         });
 
+        expect(snapshot.estimate.maxOutputTokens).toBe(1200);
         expect(snapshot.corpus.sceneCount).toBe(53);
         expect(snapshot.corpus.scenes).toHaveLength(53);
         expect(snapshot.corpus.estimate.estimatedTokens).toBe(13_250);

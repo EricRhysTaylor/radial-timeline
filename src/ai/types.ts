@@ -1,4 +1,5 @@
 import type { AiStatus } from '../api/providerErrors';
+import type { TokenUsage } from './usage/providerUsage';
 
 export type AIProviderId = 'openai' | 'anthropic' | 'google' | 'ollama' | 'none';
 export type AnthropicCacheTtl = '5m' | '1h';
@@ -576,6 +577,8 @@ export type AIRunEstimateResult =
     | { ok: false; result: AIRunResult };
 
 export interface AIRunAdvancedContext {
+    /** Billing data only. Never keep the discarded partial manuscript response. */
+    truncatedAttempt?: { usage: TokenUsage | null; cacheStatus?: 'hit' | 'created' };
     roleTemplateName: string;
     provider: AIProviderId;
     modelAlias: string;

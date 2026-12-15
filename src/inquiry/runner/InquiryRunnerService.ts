@@ -587,6 +587,7 @@ export class InquiryRunnerService implements InquiryRunner {
             jsonSchema: this.getJsonSchema(),
             temperature: 0.2,
             maxTokens: this.getOutputTokenCap(input.ai.provider),
+            forceMaxOutputCeiling: true,
             evidenceBlocks,
             instructionPrompt,
             cacheableUserInput,
@@ -3238,7 +3239,7 @@ export class InquiryRunnerService implements InquiryRunner {
             userPrompt,
             evidenceText,
             tokenEstimate,
-            outputTokenCap,
+            outputTokenCap: tokenEstimate.outputTokens,
             response: null,
             sanitizationNotes,
             notes
@@ -3296,7 +3297,7 @@ export class InquiryRunnerService implements InquiryRunner {
             userPrompt,
             evidenceText,
             tokenEstimate,
-            outputTokenCap,
+            outputTokenCap: tokenEstimate.outputTokens,
             response: null,
             sanitizationNotes,
             notes
@@ -3343,6 +3344,7 @@ export class InquiryRunnerService implements InquiryRunner {
             jsonSchema,
             temperature: 0.2,
             maxTokens: outputTokens,
+            forceMaxOutputCeiling: true,
             evidenceBlocks,
             instructionPrompt,
             cacheableUserInput,
@@ -3365,8 +3367,8 @@ export class InquiryRunnerService implements InquiryRunner {
         }
         const tokenEstimate: InquiryRunTrace['tokenEstimate'] = {
             inputTokens: prepared.tokenEstimateInput,
-            outputTokens,
-            totalTokens: prepared.tokenEstimateInput + outputTokens,
+            outputTokens: prepared.maxOutputTokens,
+            totalTokens: prepared.tokenEstimateInput + prepared.maxOutputTokens,
             inputChars,
             estimationMethod: prepared.tokenEstimateMethod,
             uncertaintyTokens: prepared.tokenEstimateUncertainty,

@@ -24,9 +24,9 @@ export interface ProviderCapsDefinition {
 export const PROVIDER_CAPS: Record<Exclude<AIProviderId, 'none'>, ProviderCapsDefinition> = {
     anthropic: {
         // Claude 5.x models expose 128k synchronous output and count adaptive
-        // thinking against max_tokens. 64k gives Gossamer (~49k) and Inquiry
-        // (~58k–64k) room for thinking plus structured JSON on attempt 1, while
-        // truncation recovery can still lift to the 128k ceiling.
+        // thinking against max_tokens. Gossamer starts at ~49k before the
+        // adapter adds thinking headroom. Its retry and single-pass Inquiry
+        // can use the full 128k ceiling.
         providerMaxOutputTokens: 128000,
         defaultInputTokens: 200000,
         defaultOutputTokens: 8000,
@@ -41,8 +41,8 @@ export const PROVIDER_CAPS: Record<Exclude<AIProviderId, 'none'>, ProviderCapsDe
     google: {
         // Gemini 4 Carbon and Hydrogen share maxOutputTokens across thinking
         // and the visible JSON reply; Google recommends at least 32,768 for
-        // Carbon. 49,152 keeps Gossamer (~37.6k) and Inquiry (~36.9k–49.2k)
-        // above that floor on attempt 1 while leaving 65,536 for ceiling retry.
+        // Carbon. 49,152 keeps Gossamer (~37.6k) above that floor, leaving
+        // 65,536 for a cutoff retry and single-pass Inquiry.
         providerMaxOutputTokens: 65536,
         defaultInputTokens: 1048576,
         defaultOutputTokens: 12000,

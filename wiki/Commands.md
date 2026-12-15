@@ -7,7 +7,7 @@ Open the Obsidian Command Palette and type `Radial timeline` to filter the list:
 
 ## Command Index
 
-These are the command-palette entries, in alphabetical order. Each name starts with the feature it belongs to, so a feature's commands sit together. The palette lists the commands you used recently first.
+To browse alphabetically, leave the search box empty and scroll to **Radial timeline**. Recently used commands appear at the top. Once you type, Obsidian ranks the results by how closely they match. Type a feature name like `Inquiry` or `Timetable` to narrow the list.
 
 1. **[Author progress report (APR)](Author-Progress-Report)** ← standalone guide
 2. **[Book designer](Book-Designer)** ← standalone guide
@@ -16,30 +16,32 @@ These are the command-palette entries, in alphabetical order. Each name starts w
 5. **[Canvas create subplot branches](#canvas-create-subplot-branches)**
 6. **[Date audit](#date-audit)**
 7. **[Date scaffold](#date-scaffold)**
-8. **[Export to PDF, Word, Markdown](Manuscript-Export)** ← standalone guide
-9. **[Gossamer analysis](#gossamer-analysis)**
-10. **[Gossamer score manager](#gossamer-score-manager)**
-11. **[Inquiry ask all questions](#inquiry-ask-all-questions)**
-12. **Inquiry open**: opens the [Inquiry View](Inquiry).
-13. **[Manuscript import](#onboard-manuscript)**
-14. **[Marker add](Manuscript-Markers)**: adds a marker to the scene you're editing.
-15. **[Markers open](Manuscript-Markers)**: opens the Markers sidebar.
-16. **[Note create](#create-note)**
-17. **[Planetary time calculator](#planetary-time-calculator)**
-18. **[Runtime estimator](#runtime-estimator)**
-19. **[Scene promote note](#scene-promote-note)**
-20. **[Scene pulse analysis (manuscript order)](#scene-pulse-analysis-manuscript-order)**
-21. **[Scene pulse analysis (subplot order)](#scene-pulse-analysis-subplot-order)**
-22. **[Scene time assignment](Scene-Time)** ← standalone guide
-23. **[Subplot manager](#manage-subplots)**
-24. **[Summary scene refresh](#summary-refresh)**
-25. **Timeline open**: opens the [Radial Timeline View](Radial-Timeline-View).
-26. **[Timeline search](#search-timeline)**
-27. **[Timetable open](#timetable-open)**
-28. **[Timetable reset columns to recommended](#timetable-reset-columns-to-recommended)**
-29. **[Timetable restore a Radial Timetable view](#timetable-restore-a-radial-timetable-view)**
-30. **[Welcome screen](#welcome-screen)**
-31. **[Writing Studio open](Writing-Studio)** ← standalone guide
+8. **[Edit scene time](Scene-Time)**
+9. **[Export to PDF, Word, Markdown](Manuscript-Export)** ← standalone guide
+10. **[Gossamer analysis](#gossamer-analysis)**
+11. **[Gossamer score manager](#gossamer-score-manager)**
+12. **[Inquiry ask all questions](#inquiry-ask-all-questions)**
+13. **[Inquiry omnibus](#inquiry-omnibus)**
+14. **Inquiry open**: opens the [Inquiry View](Inquiry).
+15. **[Manuscript import](#onboard-manuscript)**
+16. **[Marker add](Manuscript-Markers)**: adds a marker to the scene you're editing.
+17. **[Markers open](Manuscript-Markers)**: opens the Markers sidebar.
+18. **[Note create](#create-note)**
+19. **[Planetary time calculator](#planetary-time-calculator)**
+20. **[Runtime estimator](#runtime-estimator)**
+21. **[Scene promote note](#scene-promote-note)**
+22. **[Scene pulse analysis (manuscript order)](#scene-pulse-analysis-manuscript-order)**
+23. **[Scene pulse analysis (subplot order)](#scene-pulse-analysis-subplot-order)**
+24. **[Scene time assignment](Scene-Time)** ← standalone guide
+25. **[Subplot manager](#manage-subplots)**
+26. **[Summary scene refresh](#summary-refresh)**
+27. **Timeline open**: opens the [Radial Timeline View](Radial-Timeline-View).
+28. **[Timeline search](#search-timeline)**
+29. **[Timetable open](#timetable-open)**
+30. **[Timetable reset columns to recommended](#timetable-reset-columns-to-recommended)**
+31. **[Timetable restore a Radial Timetable view](#timetable-restore-a-radial-timetable-view)**
+32. **[Welcome screen](#welcome-screen)**
+33. **[Writing Studio open](Writing-Studio)** ← standalone guide
 
 ## Conditional Visibility
 
@@ -51,7 +53,7 @@ Some commands are hidden until their required feature is enabled. Others remain 
 *   **Runtime estimator** configuration lives in [Settings → Core](Settings-Core#runtime-estimation).
 *   With AI off, the **Date audit** AI scan and the runtime estimator's AI mode tell you AI is off instead of running.
 *   **Planetary time calculator** is visible, but it needs at least one configured planetary profile before it can produce a conversion.
-*   **Inquiry ask all questions** stays listed with AI off, and tells you why instead of opening its card.
+*   **Inquiry ask all questions** stays listed with AI off, and tells you why instead of opening its card. **Inquiry omnibus** also stays listed and asks you to turn on AI.
 
 ---
 
@@ -213,7 +215,6 @@ Related: [Settings → Core → Runtime estimation](Settings-Core#runtime-estima
 
 ---
 
-<a name="inquiry-omnibus-pass"></a>
 <a name="ask-every-inquiry-question"></a>
 <a name="inquiry-ask-all-questions"></a>
 ## Inquiry ask all questions
@@ -223,6 +224,13 @@ Opens the Inquiry view with a card below the glyph, ready to ask every enabled q
 The run asks one question at a time, Setup through Payoff, and saves a brief and a log for each. Click **Stop run** at any time, and **Resume** to ask the rest. At the end, an index note links every brief.
 
 Related: [Ask every question](Inquiry#ask-every-question), [Running an Inquiry](Inquiry#running-an-inquiry).
+
+---
+
+<a name="inquiry-omnibus-pass"></a>
+## Inquiry omnibus
+
+Opens **Run Omnibus Pass**. Review the questions for your book or saga before you choose **Run Omnibus**. To continue an interrupted run, open the command again and choose **Resume Omnibus**.
 
 ---
 

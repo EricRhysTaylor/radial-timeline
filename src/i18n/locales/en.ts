@@ -1058,6 +1058,7 @@ export const en = {
         authorProgressReport: 'Author progress report (APR)',
         exportTimelineImage: 'Timeline image export (SVG / PNG)',
         assignSceneTime: 'Scene time assignment',
+        devTools: 'Developer tools',
         copyPerformanceReport: 'Copy performance report',
         onboardManuscript: 'Import manuscript',
         manuscriptImport: 'Manuscript import',
@@ -7325,7 +7326,7 @@ export const en = {
             readFailed: 'Could not read {{name}}.',
         },
         sceneDetails: {
-            pin: 'Pin scene details', unpin: 'Unpin scene details', toggle: 'Toggle pinned scene details',
+            pin: 'Pin scene details', unpin: 'Unpin scene details',
             previous: 'Previous scene', currentScene: 'Current scene', next: 'Next scene', open: 'Open scene',
             toolbar: 'Scene details', close: 'Close scene details', left: 'Move to left', right: 'Move to right',
             swap: 'Swap with editor', same: 'Same scene is open', noScene: 'Open another scene beside the timeline to swap',

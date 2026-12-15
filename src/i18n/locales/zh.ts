@@ -8013,7 +8013,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             cast: '角色',
             pin: '固定场景详情',
             unpin: '取消固定场景详情',
-            toggle: '显示或隐藏固定的场景详情',
             previous: '上一个场景',
             next: '下一个场景',
             toolbar: '场景详情',

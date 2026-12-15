@@ -123,7 +123,6 @@ function highlight(parent: HTMLElement, text: string, terms: string[]) {
 export class SceneDetails {
     pinned?: TFile;
     private hoverPath?: string;
-    private lastScene?: TFile;
     private hovered?: Element;
     /** Chronologue's rim is measured once the wheel is on screen: at mount it has no size yet. */
     private rimMarked = false;
@@ -155,10 +154,6 @@ export class SceneDetails {
     onPinStateChange?: (state: 'pinned' | 'unpinned', hovered?: Element) => void;
 
     constructor(private view: RadialTimelineView) {}
-
-    get commandTarget() {
-        return this.target ?? this.lastScene;
-    }
 
     get target() {
         if (!this.hoverPath) return this.pinned;
@@ -213,7 +208,6 @@ export class SceneDetails {
             if (Number(group.getAttribute('data-ring')) === outer && group.getAttribute('data-item-type') === 'Scene') narrative.add(path);
         }
         this.narrative = [...narrative];
-        if (this.lastScene && !this.groups.has(this.lastScene.path)) this.lastScene = undefined;
         const resize = new ResizeObserver(() => this.layout());
         const onKeyDown = (event: KeyboardEvent) => {
             if (app.workspace.getActiveViewOfType(ItemView) !== this.view || event.defaultPrevented || event.isComposing ||
@@ -301,7 +295,6 @@ export class SceneDetails {
         if (group === this.hovered) return;
         this.hovered = group;
         this.hoverPath = decodeURIComponent(group.getAttribute('data-path') || '');
-        this.lastScene = this.target ?? undefined;
         const bounds = this.svg?.getBoundingClientRect();
         if (bounds && event) this.hoverRight = event.clientX < bounds.left + bounds.width / 2;
         if (this.pinned) return;

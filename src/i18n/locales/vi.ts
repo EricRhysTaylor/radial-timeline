@@ -8016,7 +8016,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             cast: 'Nhân vật',
             pin: 'Ghim chi tiết cảnh',
             unpin: 'Bỏ ghim chi tiết cảnh',
-            toggle: 'Bật/tắt chi tiết cảnh đã ghim',
             previous: 'Cảnh trước',
             next: 'Cảnh tiếp theo',
             toolbar: 'Chi tiết cảnh',

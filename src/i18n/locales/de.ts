@@ -8011,7 +8011,6 @@ export const de: DeepPartial<TranslationKeys> = {
             cast: 'Besetzung',
             pin: 'Szenendetails anheften',
             unpin: 'Szenendetails lösen',
-            toggle: 'Angeheftete Szenendetails ein- oder ausblenden',
             previous: 'Vorherige Szene',
             next: 'Nächste Szene',
             toolbar: 'Szenendetails',

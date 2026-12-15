@@ -3399,7 +3399,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "beforeOpening": "ก่อนฉากเปิด",
             "afterClosing": "หลังฉากปิดฉาก",
             whenChangedDuringReview: 'วันที่หรือเขตเวลาของ “{{title}}” เปลี่ยนไประหว่างที่คุณเลือกวันที่ โปรดตรวจสอบตำแหน่งอีกครั้ง',
-            unplacedScene: 'ค่า When ของ “{{title}}” ไม่สามารถจัดวางตามเวลาใน Chronologue ได้ จึงลากมาที่นี่ไม่ได้',
         },
         "chronologueMode": {
             "sceneFallback": "ฉาก",
@@ -3436,8 +3435,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "keepWriteMany": "เขียนเมื่อ {{when}} ถึงแต่ละ — เวลาที่พวกเขาแสดงในตอนนี้",
             "overlapPreviousRunsPast": "“{{title}}” ยังคงเรียกใช้ {{span}} ในฉากนี้",
             "overlapRunsPastNext": "ฉากนี้เรียกใช้ {{span}} ผ่านจุดเริ่มต้นของ “{{title}}”",
-            unplacedOneMoves: '“{{title}}” มีค่า When ที่ Chronologue ไม่สามารถจัดวางตามเวลาได้ จึงแสดงอยู่ข้างฉากนี้ ฉากนี้จะย้ายตาม โดยค่า When จะยังคงตามที่คุณเขียนไว้',
-            unplacedManyMove: '{{scenes}} มีค่า When ที่ Chronologue ไม่สามารถจัดวางตามเวลาได้ จึงแสดงอยู่ข้างฉากนี้ ฉากเหล่านี้จะย้ายตาม โดยค่า When จะยังคงตามที่คุณเขียนไว้: {{list}}',
         },
         "chronologueSection": {
             "planetaryFallback": "เกี่ยวกับดวงดาว",

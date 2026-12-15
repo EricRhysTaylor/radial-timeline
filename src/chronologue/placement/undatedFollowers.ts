@@ -87,7 +87,7 @@ export function findUndatedFollowers(sequence: TimelineItem[], draggedPath: stri
 /**
  * Chronologue needs both a readable clock and an empty or readable When before placing a scene.
  */
-export function isUnplacedScene(scene: TimelineItem): boolean {
+export function isUnplacedScene(scene: Pick<TimelineItem, 'when' | 'timeZoneProblem' | 'rawFrontmatter'>): boolean {
     return !!scene.timeZoneProblem || (!(scene.when instanceof Date) && hasWrittenWhen(scene.rawFrontmatter?.When));
 }
 

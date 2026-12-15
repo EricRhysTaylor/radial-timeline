@@ -3394,7 +3394,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             beforeOpening: '开场场景之前',
             afterClosing: '结尾场景之后',
             whenChangedDuringReview: '你选择日期时，“{{title}}”的日期或时区已更改。请重新检查场景位置。',
-            unplacedScene: '“{{title}}”的When无法在时间上放置，因此无法拖到此处。',
         },
         chronologueMode: {
             sceneFallback: '场景',
@@ -3431,8 +3430,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             keepWriteMany: '为每个场景写入 When {{when}} — 即它们当前显示的时间。',
             overlapPreviousRunsPast: '“{{title}}”仍会持续到此场景中 {{span}}。',
             overlapRunsPastNext: '此场景超出“{{title}}”的开始时间 {{span}}。',
-            unplacedOneMoves: '“{{title}}”的When无法在时间上放置，因此显示在该场景旁边。它也会移动，其When保持您写的内容。',
-            unplacedManyMove: '{{scenes}}的When无法在时间上放置，因此显示在该场景旁边。它们也会移动，其When保持您写的内容：{{list}}。',
         },
         chronologueSection: {
             planetaryFallback: '行星',

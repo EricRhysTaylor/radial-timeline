@@ -141,6 +141,32 @@ describe('resolvePlacementNeighbors', () => {
         expect(result).toEqual({ kind: 'undated', sceneTitle: 'Undated' });
     });
 
+    it('tells a neighbour on Mars apart from one with no When, with or without a When of its own', () => {
+        const mars = { problem: 'other-world' as const, text: 'Mars / Tharsis Gate', source: 'place' as const, placeName: 'Tharsis Gate', world: 'Mars' };
+        const written = { ...scene('Morning Edition', null), timeZoneProblem: mars, rawFrontmatter: { When: '2025-12-11 08:00' } };
+        const blank = { ...scene('Morning Edition', null), timeZoneProblem: mars };
+        for (const neighbour of [written, blank]) {
+            const lower = resolvePlacementNeighbors([SEQUENCE[0], neighbour, SEQUENCE[2], SEQUENCE[3]], 'Scenes/A.md', 'Scenes/C.md');
+            expect(lower).toEqual({ kind: 'unplaced', sceneTitle: 'Morning Edition', problem: mars });
+            const target = resolvePlacementNeighbors([SEQUENCE[0], SEQUENCE[1], neighbour, SEQUENCE[3]], 'Scenes/D.md', 'Scenes/Morning Edition.md');
+            expect(target).toEqual({ kind: 'unplaced', sceneTitle: 'Morning Edition', problem: mars });
+        }
+    });
+
+    it('names the lower neighbour first when both are in the way', () => {
+        const mars = { problem: 'other-world' as const, text: 'Mars / Tharsis Gate', source: 'place' as const, world: 'Mars' };
+        const untimed = scene('Untimed', null);
+        const tharsis = { ...scene('Tharsis', null), timeZoneProblem: mars };
+        const result = resolvePlacementNeighbors([SEQUENCE[0], untimed, tharsis, SEQUENCE[3]], 'Scenes/A.md', 'Scenes/Tharsis.md');
+        expect(result).toEqual({ kind: 'undated', sceneTitle: 'Untimed' });
+    });
+
+    it('calls a neighbour whose When can\'t be read unplaced, with no clock problem to name', () => {
+        const unreadable = { ...scene('Fog', null), rawFrontmatter: { When: 'the night before' } };
+        const result = resolvePlacementNeighbors([SEQUENCE[0], unreadable, SEQUENCE[2], SEQUENCE[3]], 'Scenes/A.md', 'Scenes/C.md');
+        expect(result).toEqual({ kind: 'unplaced', sceneTitle: 'Fog' });
+    });
+
     it('reports not_found for an unknown path', () => {
         expect(resolvePlacementNeighbors(SEQUENCE, 'Scenes/Ghost.md', 'Scenes/C.md')).toEqual({ kind: 'not_found' });
         expect(resolvePlacementNeighbors(SEQUENCE, 'Scenes/A.md', 'Scenes/Ghost.md')).toEqual({ kind: 'not_found' });

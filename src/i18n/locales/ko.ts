@@ -3392,7 +3392,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             beforeOpening: '첫 장면 앞',
             afterClosing: '마지막 장면 뒤',
             whenChangedDuringReview: '날짜를 선택하는 동안 ‘{{title}}’의 날짜나 시간대가 변경되었습니다. 배치를 다시 확인하세요.',
-            unplacedScene: '“{{title}}”의 When 값을 Chronologue에서 시간순으로 배치할 수 없어 이곳으로 끌 수 없습니다.',
         },
         chronologueMode: {
             sceneFallback: '장면',
@@ -3429,8 +3428,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             keepWriteMany: '각 장면에 현재 표시되는 시간인 When {{when}}을(를) 기록합니다.',
             overlapPreviousRunsPast: '“{{title}}”이(가) 이 장면 안으로 {{span}} 더 이어집니다.',
             overlapRunsPastNext: '이 장면이 “{{title}}”의 시작보다 {{span}} 더 이어집니다.',
-            unplacedOneMoves: '"{{title}}"는 시간에 맞게 체온로그를 배치할 수 없는 경우, 이 장면 옆에 표시됩니다. 이도 움직이면서, 그 When은 원래 쓴대로 유지됩니다.',
-            unplacedManyMove: '{{scenes}}는 시간에 맞게 체온로그를 배치할 수 없는 경우, 이 장면 옆에 표시됩니다. 이도 움직이면서, 그 When은 원래 쓴대로 유지됩니다: {{list}}.',
         },
         chronologueSection: {
             planetaryFallback: '행성',

@@ -3399,7 +3399,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "beforeOpening": "Antes de la escena de apertura",
             "afterClosing": "Después de la escena de cierre",
             whenChangedDuringReview: 'La fecha o la zona horaria de «{{title}}» cambió mientras elegías una fecha. Revisa la ubicación de nuevo.',
-            unplacedScene: '«{{title}}» tiene un Cuando que el Cronologue no puede colocar en el tiempo, por lo que no puede arrastrarse aquí.',
         },
         "chronologueMode": {
             "sceneFallback": "Escena",
@@ -3436,8 +3435,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "keepWriteMany": "Escribe cuando {{when}} a cada uno — el momento en que se muestran ahora.",
             "overlapPreviousRunsPast": "“{{title}}” todavía se está ejecutando {{span}} en esta escena.",
             "overlapRunsPastNext": "Esta escena corre {{span}} más allá del inicio de “{{title}}”.",
-            unplacedOneMoves: '«{{title}}» tiene un Cuando que el Cronologue no puede colocar en el tiempo, por lo que se muestra junto a este escena. También se mueve y su Cuando permanece como lo escribiste.',
-            unplacedManyMove: '{{scenes}} tienen un Cuando que el Cronologue no puede colocar en el tiempo, por lo que se muestran junto a este escena. También se mueven y sus Cuando permanecen como lo escribiste: {{list}}.',
         },
         "chronologueSection": {
             "planetaryFallback": "Planetario",

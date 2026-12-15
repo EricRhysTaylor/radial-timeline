@@ -3399,7 +3399,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "beforeOpening": "Trước cảnh mở đầu",
             "afterClosing": "Sau cảnh kết thúc",
             whenChangedDuringReview: 'Ngày hoặc múi giờ của “{{title}}” đã thay đổi trong lúc bạn chọn ngày. Hãy kiểm tra lại vị trí.',
-            unplacedScene: '“{{title}}” có một When mà Chronologue không thể đặt vào thời gian, vì vậy nó không thể được kéo đến đây.',
         },
         "chronologueMode": {
             "sceneFallback": "Cảnh",
@@ -3436,8 +3435,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "keepWriteMany": "Viết khi {{when}} cho mỗi - thời gian chúng hiển thị lúc này.",
             "overlapPreviousRunsPast": "“{{title}}” vẫn đang chạy {{span}} vào cảnh này.",
             "overlapRunsPastNext": "Cảnh này chạy {{span}} qua phần bắt đầu của “{{title}}”.",
-            unplacedOneMoves: '“{{title}}” có một When mà Chronologue không thể đặt vào thời gian, vì vậy nó được hiển thị bên cạnh cảnh này. Nó di chuyển cùng nhau, và When của nó vẫn giữ nguyên như bạn đã viết.',
-            unplacedManyMove: '{{scenes}} có một When mà Chronologue không thể đặt vào thời gian, vì vậy chúng được hiển thị bên cạnh cảnh này. Chúng di chuyển cùng nhau, và When của chúng vẫn giữ nguyên như bạn đã viết: {{list}}.',
         },
         "chronologueSection": {
             "planetaryFallback": "hành tinh",

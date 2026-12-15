@@ -3393,7 +3393,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             beforeOpening: '最初のシーンより前',
             afterClosing: '最後のシーンより後',
             whenChangedDuringReview: '日付を選んでいる間に「{{title}}」の日付またはタイムゾーンが変更されました。配置をもう一度確認してください。',
-            unplacedScene: '「{{title}}」は時刻に置けないWhenなのでここにドラッグできません。',
         },
         chronologueMode: {
             sceneFallback: 'シーン',
@@ -3430,8 +3429,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             keepWriteMany: 'それぞれに When {{when}} を書き込みます — 現在表示されている時刻です。',
             overlapPreviousRunsPast: '「{{title}}」はこのシーンに {{span}} 食い込んで続いています。',
             overlapRunsPastNext: 'このシーンは「{{title}}」の開始を {{span}} 超えて続きます。',
-            unplacedOneMoves: '「{{title}}」は時刻に置けないWhenなのでこのシーンの横に表示されます。移動もしますし、そのWhenは元のように保たれます。',
-            unplacedManyMove: '{{scenes}}は時刻に置けないWhenなのでこのシーンの横に表示されます。彼らも移動し、そのWhenは元のように保たれます: {{list}}',
         },
         chronologueSection: {
             planetaryFallback: '惑星',

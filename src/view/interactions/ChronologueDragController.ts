@@ -20,7 +20,7 @@ import type RadialTimelinePlugin from '../../main';
 import type { TimelineItem } from '../../types';
 import { buildChronologueSceneSequence } from '../../utils/sceneHelpers';
 import { parseDuration, parseWhenClock, toRawWhenValue } from '../../utils/date';
-import { homeDateToSceneWhen, TIME_ZONE_KEY, type ZoneReading } from '../../utils/sceneClock';
+import { homeDateToSceneWhen, TIME_ZONE_KEY, type ZoneProblem, type ZoneReading } from '../../utils/sceneClock';
 import { getActiveFrontmatterMappings } from '../../utils/frontmatter';
 import { zoneProblemMessage } from '../../utils/sceneClockLabel';
 import { formatUpdateWhen, writeFrontmatterUpdates } from '../../timelineRepair/frontmatterWriter';
@@ -91,6 +91,8 @@ export class ChronologueDragController {
     private modalAccent: string | undefined;
     private currentTarget: DropTarget | null = null;
     private holdTimer: number | null = null;
+    /** This press tried to drag a scene Chronologue can't place; it never becomes a drag. */
+    private refusedPress = false;
     private startX = 0;
     private startY = 0;
     private committing = false;
@@ -141,7 +143,7 @@ export class ChronologueDragController {
         // Shift / Alien hide the indicator in CSS (svg[data-shift-mode]),
         // so it vanishes the moment a sub-mode starts and returns when it ends.
         this.view.renderScope.registerDomEvent(this.svg as unknown as HTMLElement, 'pointerover', (evt: PointerEvent) => {
-            if (this.dragging) return;
+            if (this.dragging || this.refusedPress) return;
             const group = (evt.target as Element).closest<SVGGElement>('.rt-scene-group[data-draggable="true"]');
             if (group) {
                 this.overlays.showIndicator(group, resolveSubplotColorFromGroup(group));
@@ -174,6 +176,8 @@ export class ChronologueDragController {
 
         this.sourceGroup = group;
         this.sourcePath = path;
+        // A refused press whose release never reached this window must not refuse this one.
+        this.refusedPress = false;
         this.startX = evt.clientX;
         this.startY = evt.clientY;
 
@@ -203,7 +207,13 @@ export class ChronologueDragController {
     }
 
     private beginDrag(): void {
-        if (this.dragging || !this.sourceGroup) return;
+        if (this.dragging || this.refusedPress || !this.sourceGroup) return;
+        // Refused as the drag starts, not on release. The press stays followed so its release opens no note.
+        if (this.sourcePath && this.refuseUnplaced(this.sourcePath)) {
+            this.refusedPress = true;
+            this.overlays.hideIndicator();
+            return;
+        }
         this.dragging = true;
         lastInteractionTime = Date.now();
         this.svg.classList.add('rt-dragging-outer');
@@ -215,7 +225,7 @@ export class ChronologueDragController {
     }
 
     private onPointerMove(evt: PointerEvent): void {
-        if (this.committing || !this.sourceGroup) return;
+        if (this.committing || this.refusedPress || !this.sourceGroup) return;
 
         if (!this.dragging) {
             const dx = evt.clientX - this.startX;
@@ -226,6 +236,7 @@ export class ChronologueDragController {
                 this.holdTimer = null;
             }
             this.beginDrag();
+            if (!this.dragging) return;
         }
 
         this.setHighlight(this.findDropTarget(evt));
@@ -243,7 +254,10 @@ export class ChronologueDragController {
         this.stopPressListeners();
 
         if (!this.dragging) {
-            if (this.sourceGroup) {
+            if (this.refusedPress) {
+                // The author meant to drag, so the release opens no note.
+                lastInteractionTime = Date.now();
+            } else if (this.sourceGroup) {
                 const dx = evt.clientX - this.startX;
                 const dy = evt.clientY - this.startY;
                 // Moved but never armed: swallow the click so no file opens.
@@ -315,6 +329,19 @@ export class ChronologueDragController {
 
     // ── commit ─────────────────────────────────────────────────────────────
 
+    /**
+     * A scene on Mars, or with a When Chronologue can't read, would get an Earth
+     * time over the When its author wrote, or one it still can't be placed by.
+     * Says why and returns true when the scene at `path` is one.
+     */
+    private refuseUnplaced(path: string): boolean {
+        // Found the way the ring orders its scenes, so every item that can be dragged is checked.
+        const scene = buildChronologueSceneSequence(this.view.sceneData).find(item => item.path === path);
+        if (!scene || !isUnplacedScene(scene)) return false;
+        new Notice(t('ui.chronologueDragController.cannotDragUnplaced', { title: describeScene(scene), reason: unplacedReason(scene.timeZoneProblem) }), 6000);
+        return true;
+    }
+
     private async commitDrop(sourcePath: string, targetPath: string): Promise<void> {
         let sequence = buildChronologueSceneSequence(this.view.sceneData);
         if (this.view.isCompressedTimeActive?.()) {
@@ -335,8 +362,13 @@ export class ChronologueDragController {
             this.reset();
             return;
         }
-        if (resolution.kind === 'undated') {
-            new Notice(t('ui.chronologueDragController.undatedNeighborNotice', { title: resolution.sceneTitle }), 6000);
+        // A wheel drag is refused as it starts; a Timetable drop is refused here, before its neighbours are judged.
+        if (this.refuseUnplaced(sourcePath)) {
+            this.reset();
+            return;
+        }
+        if (resolution.kind === 'undated' || resolution.kind === 'unplaced') {
+            new Notice(boundNotice(resolution), 6000);
             this.reset();
             return;
         }
@@ -349,21 +381,16 @@ export class ChronologueDragController {
             return;
         }
 
-        // A scene on Mars, or with a When Chronologue can't read, would get an Earth time over the When its author wrote.
-        if (isUnplacedScene(draggedScene)) {
-            new Notice(draggedScene.timeZoneProblem ? zoneProblemMessage(draggedScene.timeZoneProblem)
-                : t('ui.chronologueDragController.unplacedScene', { title: draggedScene.title || file.basename }), 6000); // SAFE: the filename is the author-visible identity when a note has no Title
-            this.reset();
-            return;
-        }
-
         const reviewed = timingAtReview(draggedScene);
         const mappings = getActiveFrontmatterMappings(this.view.plugin.settings);
         const draggedDurationMs = parseDuration(draggedScene.Duration);
         const currentWhen = draggedScene.when instanceof Date ? draggedScene.when : null; // SAFE: an undated scene simply gets no keep-the-time candidate
         const placementOptions = this.buildOptions(resolution, sequence, sourcePath, currentWhen, draggedDurationMs, draggedScene.readsOn, draggedScene.moment);
         if (placementOptions.length === 0) {
-            new Notice(t('ui.chronologueDragController.noRoom'), 6000);
+            // A drop on the first scene can fail at either end of the ring: say which scene stopped it.
+            const seams = resolution.kind === 'seam' ? resolveSeamIntervals(sequence, sourcePath) : null;
+            const seamProblem = seams && (neighbourNotice(seams.beforeFirst) ?? neighbourNotice(seams.afterLast)); // SAFE: null when neither end names a scene; noRoom covers that
+            new Notice(seamProblem || t('ui.chronologueDragController.noRoom'), 6000);
             this.reset();
             return;
         }
@@ -501,6 +528,7 @@ export class ChronologueDragController {
     private reset(): void {
         if (this.dragging) lastInteractionTime = Date.now();
         this.dragging = false;
+        this.refusedPress = false;
 
         if (this.sourceGroup) {
             this.sourceGroup.classList.remove('rt-drag-source');
@@ -530,6 +558,23 @@ export class ChronologueDragController {
 /** The author-visible name of a scene: its Title, else its filename. */
 function describeScene(scene: TimelineItem): string {
     return scene.title || fileStem(scene.path ?? ''); // SAFE: the filename is the author-visible identity when a note has no Title
+}
+
+/** Why a scene can't be placed in time: its Time zone's problem, else a When Chronologue can't read. */
+function unplacedReason(problem: ZoneProblem | undefined): string {
+    return problem ? zoneProblemMessage(problem) : t('sceneTime.label.invalidWhen');
+}
+
+/** The notice for a drop whose bounding scene stops it. */
+function boundNotice(resolution: Extract<NeighborResolution, { kind: 'undated' | 'unplaced' }>): string {
+    return resolution.kind === 'undated'
+        ? t('ui.chronologueDragController.undatedNeighborNotice', { title: resolution.sceneTitle })
+        : t('ui.chronologueDragController.unplacedNeighborNotice', { title: resolution.sceneTitle, reason: unplacedReason(resolution.problem) });
+}
+
+/** The same notice for a seam reading, or null when no scene stops it. */
+function neighbourNotice(resolution: NeighborResolution): string | null {
+    return resolution.kind === 'undated' || resolution.kind === 'unplaced' ? boundNotice(resolution) : null;
 }
 
 

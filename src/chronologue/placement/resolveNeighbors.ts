@@ -12,9 +12,10 @@
  */
 
 import { parseDuration } from '../../utils/date';
-import { shownSceneWhen, showsHomeClock, type SceneClock } from '../../utils/sceneClock';
+import { shownSceneWhen, showsHomeClock, type SceneClock, type ZoneProblem } from '../../utils/sceneClock';
 import { momentToWallClock, sceneMoment } from '../../utils/timeZones';
 import type { PlacementInterval, PlacementNeighbor, SeamChoice } from './types';
+import { isUnplacedScene } from './undatedFollowers';
 
 /** Minimal shape the resolver needs — a TimelineItem satisfies it. */
 export interface PlacementSceneInput {
@@ -25,6 +26,8 @@ export interface PlacementSceneInput {
     whenHasClock?: boolean;
     Duration?: string;
     clock?: SceneClock;
+    timeZoneProblem?: ZoneProblem;
+    rawFrontmatter?: Record<string, unknown>;
 }
 
 export type NeighborResolution =
@@ -35,6 +38,11 @@ export type NeighborResolution =
     | { kind: 'noop' }
     /** A bounding scene has no readable When, so the interval has no numeric edge. */
     | { kind: 'undated'; sceneTitle: string }
+    /**
+     * A bounding scene has a When or Time zone Chronologue can't place (`isUnplacedScene`).
+     * Giving it a When date would not help, so it is told apart from `undated`.
+     */
+    | { kind: 'unplaced'; sceneTitle: string; problem?: ZoneProblem }
     | { kind: 'not_found' };
 
 /** Fallback span for an open bound when the sequence is too short to have a median gap. */
@@ -108,11 +116,12 @@ function buildInterval(
     openSpanMs: number,
     usesMoments: boolean,
 ): NeighborResolution {
+    // Each bound is judged whole, lower first, so the notice names the first scene in the way.
     const lowerNeighbor = lower ? toNeighbor(lower, usesMoments) : null;
-    if (lower && !lowerNeighbor) return { kind: 'undated', sceneTitle: describeScene(lower) };
+    if (lower && !lowerNeighbor) return unusableBound(lower);
 
     const upperNeighbor = upper ? toNeighbor(upper, usesMoments) : null;
-    if (upper && !upperNeighbor) return { kind: 'undated', sceneTitle: describeScene(upper) };
+    if (upper && !upperNeighbor) return unusableBound(upper);
 
     if (!lowerNeighbor && !upperNeighbor) return { kind: 'not_found' };
 
@@ -126,8 +135,14 @@ function buildInterval(
     return { kind: 'ok', interval: { lowerMs, upperMs, lowerNeighbor, upperNeighbor, usesMoments } };
 }
 
+/** A bound with no usable time: one Chronologue can't place, or one with no When yet. */
+function unusableBound(scene: PlacementSceneInput): NeighborResolution {
+    if (!isUnplacedScene(scene)) return { kind: 'undated', sceneTitle: describeScene(scene) };
+    return { kind: 'unplaced', sceneTitle: describeScene(scene), ...(scene.timeZoneProblem ? { problem: scene.timeZoneProblem } : {}) };
+}
+
 function toNeighbor(scene: PlacementSceneInput, usesMoments: boolean): PlacementNeighbor | null {
-    if (!(scene.when instanceof Date) || Number.isNaN(scene.when.getTime())) return null;
+    if (!(scene.when instanceof Date) || Number.isNaN(scene.when.getTime()) || isUnplacedScene(scene)) return null;
     const shown = shownSceneWhen(scene);
     const clock = scene.clock;
     const shownWall = clock && (showsHomeClock(clock) ? momentToWallClock(clock.moment, clock.home) : clock.localWall);

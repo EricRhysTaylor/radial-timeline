@@ -1,12 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
 import type { TimelineItem } from '../../types';
+import type { ZoneProblem } from '../../utils/sceneClock';
 import type { PlacementResult } from '../../modals/ChronologuePlacementModal';
-import { ChronologueDragController } from './ChronologueDragController';
+import { ChronologueDragController, wasRecentlyHandledByChronologueDrag } from './ChronologueDragController';
 
 const pending = vi.hoisted(() => ({
     resolvers: [] as Array<(result: PlacementResult | null) => void>,
     writes: vi.fn(),
+    notices: [] as string[],
+}));
+
+vi.mock('../../../tests/mocks/obsidian.ts', async importOriginal => ({
+    ...await importOriginal<typeof import('obsidian')>(),
+    Notice: class { constructor(message: string) { pending.notices.push(message); } },
 }));
 
 vi.mock('../../modals/ChronologuePlacementModal', () => ({
@@ -64,7 +71,17 @@ function harness(): DragHarness {
     return controller;
 }
 
+/** Tharsis Gate, a Place note on Mars: a scene there has no Earth clock, with or without a When. */
+const MARS: ZoneProblem = { problem: 'other-world', text: 'Mars / Tharsis Gate', source: 'place', placeName: 'Tharsis Gate', world: 'Mars' };
+
+function onMars(scene: TimelineItem, whenText?: string): void {
+    scene.when = undefined;
+    scene.timeZoneProblem = MARS;
+    scene.rawFrontmatter = whenText ? { When: whenText } : {};
+}
+
 beforeEach(() => {
+    pending.notices.length = 0;
     pending.resolvers.length = 0;
     pending.writes.mockReset().mockResolvedValue({ success: 1, failed: 0, errors: [], conflicts: [] });
 });
@@ -141,9 +158,10 @@ describe('a Chronologue timeline in a popout window follows each press there', (
     let popout: EventTarget;
     const pointer = (type: string, x = 0, y = 0): Event => Object.assign(new Event(type), { clientX: x, clientY: y, button: 0 });
 
-    function press() {
+    function press(setup?: (scenes: TimelineItem[], drag: object) => void) {
         popout = new EventTarget();
         const drag = harness() as DragHarness & { dragging: boolean; startDrag(evt: Event, group: SVGGElement): void };
+        setup?.(drag.view.sceneData, drag);
         const view = (drag as unknown as { view: { chronologueState: object; plugin: { settings: {}, app: object } } }).view;
         view.chronologueState = { shift: false, alien: false };
         Object.assign(view.plugin.app, { metadataCache: { getFileCache: () => null } });
@@ -193,6 +211,44 @@ describe('a Chronologue timeline in a popout window follows each press there', (
         expect(drag.sourcePath).toBeNull();
         expect(pending.writes).not.toHaveBeenCalled();
     });
+
+    it.each([['moving', 'move'], ['holding', 'hold']])('refuses a scene on Mars as the drag starts, by %s', (_label, how) => {
+        const drag = press(scenes => onMars(scenes[0], '2025-12-11 08:00'));
+        const findTarget = vi.spyOn(drag, 'findDropTarget');
+        if (how === 'move') popout.dispatchEvent(pointer('pointermove', 30, 0));
+        else vi.advanceTimersByTime(600);
+        expect(drag.dragging).toBe(false);
+        expect(pending.notices).toEqual([expect.stringContaining('“A” can’t be dragged. The Place note Tharsis Gate is on Mars')]);
+
+        // Moving on neither starts a drag nor says it again.
+        popout.dispatchEvent(pointer('pointermove', 60, 0));
+        popout.dispatchEvent(pointer('pointermove', 90, 0));
+        expect(drag.dragging).toBe(false);
+        expect(findTarget).not.toHaveBeenCalled();
+        expect(pending.notices).toHaveLength(1);
+
+        // The release opens no dialog and no note.
+        popout.dispatchEvent(pointer('pointerup', 90, 0));
+        expect(wasRecentlyHandledByChronologueDrag()).toBe(true);
+        expect(pending.resolvers).toHaveLength(0);
+        expect(drag.sourcePath).toBeNull();
+        // The next press starts afresh.
+        expect((drag as unknown as { refusedPress: boolean }).refusedPress).toBe(false);
+    });
+
+    it('a refused press whose release was lost does not refuse the next press', () => {
+        const drag = press((_scenes, controller) => Object.assign(controller, { refusedPress: true }));
+        vi.spyOn(drag, 'findDropTarget').mockReturnValue(null);
+        popout.dispatchEvent(pointer('pointermove', 30, 0));
+        expect(drag.dragging).toBe(true);
+    });
+
+    it('a plain click on a scene on Mars still opens it, with nothing said', () => {
+        const drag = press(scenes => onMars(scenes[0]));
+        popout.dispatchEvent(pointer('pointerup'));
+        expect(pending.notices).toHaveLength(0);
+        expect(drag.dragging).toBe(false);
+    });
 });
 
 describe('Timetable Chronologue placement', () => {
@@ -216,6 +272,54 @@ describe('Timetable Chronologue placement', () => {
         pending.resolvers[0]({ when: new Date(2026, 0, 2, 12), storedWhen: '2026-01-02 12:00', keepFollowers: false });
         expect(await place).toBe(true);
         expect(pending.writes).toHaveBeenCalledTimes(1);
+    });
+
+    function timetable(setup: (scenes: TimelineItem[]) => void): ChronologueDragController {
+        const drag = harness();
+        Object.assign(drag, { dragging: false });
+        Object.assign((drag as unknown as { view: object }).view, { chronologueState: { shift: false, alien: false } });
+        setup(drag.view.sceneData);
+        return drag as unknown as ChronologueDragController;
+    }
+
+    it.each([['with', '2025-12-11 08:00'], ['without', undefined]])('refuses a scene on Mars %s a When, and writes nothing', async (_label, whenText) => {
+        const drag = timetable(scenes => onMars(scenes[0], whenText));
+        expect(await drag.placeFromTimetable('A.md', 'C.md')).toBe(true);
+        expect(pending.notices).toEqual([expect.stringContaining('“A” can’t be dragged. The Place note Tharsis Gate is on Mars')]);
+        expect(pending.resolvers).toHaveLength(0);
+        expect(pending.writes).not.toHaveBeenCalled();
+    });
+
+    it.each([['with', '2025-12-11 08:00'], ['without', undefined]])('says why a scene can’t go next to a scene on Mars %s a When', async (_label, whenText) => {
+        const drag = timetable(scenes => onMars(scenes[1], whenText));
+        expect(await drag.placeFromTimetable('C.md', 'B.md')).toBe(true);
+        expect(pending.notices).toEqual([expect.stringContaining('A scene can’t be placed next to “B”. The Place note Tharsis Gate is on Mars')]);
+        expect(pending.notices[0]).not.toContain('Give');
+        expect(pending.resolvers).toHaveLength(0);
+    });
+
+    it('says a neighbour’s When can’t be read, rather than asking for one', async () => {
+        const drag = timetable(scenes => { scenes[1].when = undefined; scenes[1].rawFrontmatter = { When: 'the night before' }; });
+        await drag.placeFromTimetable('C.md', 'B.md');
+        expect(pending.notices).toEqual(['A scene can’t be placed next to “B”. Invalid When · shown in narrative order; check the date format.']);
+    });
+
+    it('names the scene on Mars when a drop on the first scene fails at both ends of the ring', async () => {
+        // Ring order: A and B on Mars, then C. Dropping C on A means before A or after B.
+        const drag = timetable(scenes => { onMars(scenes[0]); onMars(scenes[1]); });
+        expect(await drag.placeFromTimetable('C.md', 'A.md')).toBe(true);
+        expect(pending.notices).toEqual([expect.stringContaining('A scene can’t be placed next to “A”. The Place note Tharsis Gate is on Mars')]);
+        expect(pending.resolvers).toHaveLength(0);
+    });
+
+    it('stays quiet when a scene on Mars is dropped where it already is', async () => {
+        const drag = timetable(scenes => {
+            scenes.push({ ...scenes[2], path: 'D.md', title: 'D', when: new Date(2026, 0, 4, 9), rawFrontmatter: { When: '2026-01-04 09:00' } });
+            onMars(scenes[2]);
+        });
+        expect(await drag.placeFromTimetable('C.md', 'D.md')).toBe(true);
+        expect(pending.notices).toEqual([]);
+        expect(pending.resolvers).toHaveLength(0);
     });
 
     it('rejects missing scenes and active Chronologue submodes', async () => {

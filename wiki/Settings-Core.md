@@ -42,7 +42,7 @@ Target dates are validated to ensure proper stage ordering. Overdue dates are hi
 *   The active stage is the one with the most dated completions in the past 30 days. Ties favor the later stage. Without recent completions, the highest stage with unfinished work takes priority.
 *   The count uses unique scene paths in the active book. A scene clears this stage when it is complete here or has advanced to a later stage.
 *   Pace uses dated completions across stages. Use the timeline’s **Complete** action to set the status and completion date together.
-*   A finish date needs two or more completions in the 30-day window and at least one in the last 20 days. With no completions in the last 30 days, the timeline's estimated completion tick sits on the same date as the bars, and its tooltip says **last known pace**. The tooltip says **insufficient data** only when there is no pace at all.
+*   A finish date needs two or more completions in the 30-day window and at least one in the last 20 days. When the pace is too old or too thin for a finish date, the timeline's estimated completion tick sits on the same date as the bars, and its tooltip ends with **last known pace**. The tooltip says **insufficient data** only when there is no pace at all.
 *   The projection bars keep the colors of the pace: normal up to 7 days after your last completion, amber from 8 to 10 days, red from 11 to 20 days, and dark red with a question mark after 20 days.
 
 > [!NOTE]

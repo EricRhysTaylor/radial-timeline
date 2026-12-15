@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fitTitleBar, TITLE_BAR_FIT_STEPS } from './TitleBarFit';
 
@@ -95,5 +97,34 @@ describe('fitTitleBar', () => {
         const { header, applied } = makeHeader(1200, rowAt, [popover]);
         fitTitleBar(header);
         expect(applied()).toEqual([]);
+    });
+});
+
+describe('title bar left-cluster toggle spacing', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/timeline.css'), 'utf8');
+    const ruleBlock = (selector: string): string => {
+        const start = css.indexOf(`${selector} {`);
+        expect(start, selector).toBeGreaterThanOrEqual(0);
+        return css.slice(start, css.indexOf('}', start));
+    };
+
+    it('separates the subplot key and scene details toggle with matching size and spacing', () => {
+        const subplotKey = ruleBlock('.ert-timeline-subplot-key__trigger.clickable-icon');
+        const detailsToggle = ruleBlock('.ert-scene-details-toggle.clickable-icon');
+        const detailsIcon = ruleBlock('.ert-scene-details-toggle.clickable-icon svg');
+
+        expect(subplotKey).toContain('margin-inline-end: var(--size-4-2)');
+        expect(subplotKey).toContain('border-radius: var(--radius-m)');
+        expect(detailsToggle).toContain('margin-inline-end: var(--size-4-2)');
+        expect(detailsToggle).toContain('border-radius: var(--radius-m)');
+        expect(detailsIcon).toContain('width: 15px');
+        expect(detailsIcon).toContain('height: 15px');
+    });
+
+    it('preserves spacing after Mailbox when Desk Lamps is hidden', () => {
+        const fallback = ruleBlock(
+            '.ert-timeline-desk-lamps[hidden] + .ert-timeline-subplot-key__trigger,\n.ert-timeline-desk-lamps[hidden] + .ert-timeline-subplot-key__trigger[hidden] + .ert-scene-details-toggle'
+        );
+        expect(fallback).toContain('margin-inline-start: var(--size-4-2)');
     });
 });

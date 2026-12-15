@@ -2189,7 +2189,6 @@
 
 /* Fixed-size icons never shrink; only the search field and book selector
    give up width on a tight bar. */
-.ert-scene-details-toggle.clickable-icon,
 .ert-timeline-title-action.clickable-icon,
 .ert-timeline-title-menu.clickable-icon {
   flex: 0 0 auto;
@@ -2202,22 +2201,15 @@
   color: var(--text-muted);
 }
 
-.ert-scene-details-toggle.clickable-icon svg,
 .ert-timeline-title-action.clickable-icon svg,
 .ert-timeline-title-menu.clickable-icon svg {
   width: 14px;
   height: 14px;
 }
 
-.ert-scene-details-toggle.clickable-icon:hover,
 .ert-timeline-title-action.clickable-icon:hover,
 .ert-timeline-title-menu.clickable-icon:hover {
   color: var(--text-normal);
-}
-
-.ert-scene-details-toggle.clickable-icon[aria-pressed=true] {
-  color: var(--text-accent);
-  background-color: var(--background-modifier-hover);
 }
 
 .ert-timeline-legend__trigger.clickable-icon {
@@ -2624,12 +2616,15 @@
  * ============================================================ */
 
 .ert-timeline-subplot-key__trigger.clickable-icon {
+  flex: 0 0 auto;
   width: 24px;
   height: 24px;
+  margin-inline-end: var(--size-4-2);
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  border-radius: var(--radius-m);
   color: var(--text-muted);
 }
 
@@ -2645,6 +2640,44 @@
 
 .ert-timeline-subplot-key__trigger[hidden] {
   display: none;
+}
+
+/* Scene details toggle — sits right of the Subplot Ring Key in the left
+   title-bar cluster so a split editor never clips it. Matches the adjacent
+   left-cluster icon buttons in size, radius and gap. */
+.ert-scene-details-toggle.clickable-icon {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  margin-inline-end: var(--size-4-2);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-m);
+  color: var(--text-muted);
+}
+
+.ert-scene-details-toggle.clickable-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ert-scene-details-toggle.clickable-icon:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.ert-scene-details-toggle.clickable-icon[aria-pressed="true"] {
+  color: var(--text-accent);
+  background-color: var(--background-modifier-hover);
+}
+
+/* When Desk Lamps is hidden, keep the same breathing room after Mailbox
+   (and its corner badge) before whichever view toggle comes first. */
+.ert-timeline-desk-lamps[hidden] + .ert-timeline-subplot-key__trigger,
+.ert-timeline-desk-lamps[hidden] + .ert-timeline-subplot-key__trigger[hidden] + .ert-scene-details-toggle {
+  margin-inline-start: var(--size-4-2);
 }
 
 /* Community mailbox: a labelled pill (mail icon + "Mailbox" in the

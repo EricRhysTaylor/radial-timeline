@@ -59,7 +59,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             },
         },
         "configuration": {
-            "heading": "Configuration",
             "aiOutputFolder": {
                 "name": "Dossiers de logs",
                 "desc": "Logs d’exécution, archives, captures et historique des déplacements."
@@ -67,10 +66,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "manuscriptOutputFolder": {
                 "name": "Dossier d’exportation",
                 "desc": "Destination pour les exports de manuscrit, plan et fiches (Markdown, PDF, feuilles de beat, fiches d’index). Doit être un dossier à l’intérieur de votre coffre."
-            },
-            "rippleRename": {
-                "name": "Renommage en cascade du manuscrit : normaliser les préfixes numériques après réorganisation par glisser-déposer.",
-                "desc": "Renomme uniquement les fichiers de scènes et de beats actifs. Les scènes restent entières (1, 2, 3). Les beats deviennent des décimales mineures (1.01, 1.02)."
             },
             "autoExpand": {
                 "name": "Développer automatiquement les titres de scènes coupés",
@@ -7074,13 +7069,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "templateUpdatedNotice": "Modèle mis à jour avec succès",
             "viewInYamlEditor": "Voir dans l'éditeur YAML",
             "wikiAria": "En savoir plus dans la documentation",
-            "advancedBadge": "Avancé · Configuration",
-            "advancedTitle": "Configuration et contrôles du système.",
-            "advancedSubtitle": "La configuration vit maintenant ici. Utilisez cet onglet pour les contrôles d'affichage de la chronologie, le remappage des métadonnées, les journaux, les dossiers de sortie et d'autres comportements au niveau du système.",
-            "advancedKicker": "Actuellement ici",
-            "advancedFeatureDisplay": "Commandes d'affichage de la chronologie et superpositions de marqueurs",
-            "advancedFeatureLogs": "Journaux, dossiers de sortie et emplacements de fichiers générés",
-            "advancedFeatureMetadata": "Remappage des métadonnées et contrôles du comportement des manuscrits",
             "inquiryHelper": "Inquiry S'exécute sur la clé de fournisseur que vous ajoutez dans Paramètres → AI. Votre clé, vos modèles.",
             "coreTitle": "Créez le cœur de votre workflow d'écriture.",
             "quickLinksLabel": "Liens rapides",
@@ -7123,7 +7111,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "guardAdvanced": "Paramètres avancés",
             "guardBonusVaults": "Coffres bonus",
             "notificationsProcessed": "{{notifications}} traité",
-            "jumpToAria": "Passer à {{section}}",
             "sectionUnavailable": "{{label}} Non disponible",
             "guardPov": "Paramètres de narration",
             "quickLinkPov": "Narration",

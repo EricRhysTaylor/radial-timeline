@@ -138,6 +138,12 @@ describe('settings panels that read the active book', () => {
     it('re-renders Progress and status in place when the active book changes', () => {
         const settings = { activeBookId: 'broken-draft' };
         const { tab, progressStack } = mountPanels(settings);
+        const refreshAdvanced = vi.fn();
+        const disposeAdvanced = vi.fn();
+        Object.assign(tab as unknown as Record<string, unknown>, {
+            dashboardEl: { isConnected: true },
+            _advancedSectionLifecycle: { refreshActiveBook: refreshAdvanced, dispose: disposeAdvanced },
+        });
         const renderedFor: Array<string | undefined> = [];
         vi.mocked(renderProgressSection).mockImplementation(({ plugin, containerEl }) => {
             expect(containerEl).toBe(progressStack);
@@ -149,6 +155,9 @@ describe('settings panels that read the active book', () => {
         expect(renderedFor).toEqual(['broken-draft', 'harbor-book']);
         expect(progressStack.empty).toHaveBeenCalledTimes(2);
         expect(renderBeatPropertiesSection).toHaveBeenCalledTimes(2);
+        expect(refreshAdvanced).toHaveBeenCalledTimes(2);
+        tab.disposeAsyncWork();
+        expect(disposeAdvanced).toHaveBeenCalledOnce();
     });
 
     it('drops the previous Progress render listeners before mounting a replacement', () => {

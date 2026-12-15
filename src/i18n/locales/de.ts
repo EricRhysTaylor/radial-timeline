@@ -73,7 +73,6 @@ export const de: DeepPartial<TranslationKeys> = {
             },
         },
         configuration: {
-            heading: 'Erweiterte Einstellungen',
             aiOutputFolder: {
                 name: 'Logs',
                 desc: 'Ausführungslogs, Archive, Snapshots und Move History.',
@@ -81,10 +80,6 @@ export const de: DeepPartial<TranslationKeys> = {
             manuscriptOutputFolder: {
                 name: 'Export-Ordner',
                 desc: 'Zielordner für Manuskript-, Outline- und Indexkarten-Exporte (Markdown, PDF, Beat Sheets, Indexkarten). Muss ein Ordner innerhalb Ihres Vaults sein.',
-            },
-            rippleRename: {
-                name: 'Manuskript-Ripple-Rename: numerische Präfixe nach dem Neuordnen per Drag normalisieren.',
-                desc: 'Benennt nur Dateinamen von Szenen und aktiven Beats um. Szenen bleiben ganzzahlig (1, 2, 3). Beats erhalten Dezimal-Unterstellen (1.01, 1.02).',
             },
             autoExpand: {
                 name: 'Abgeschnittene Szenentitel automatisch ausklappen',
@@ -7066,13 +7061,6 @@ export const de: DeepPartial<TranslationKeys> = {
             templateUpdatedNotice: 'Vorlage erfolgreich aktualisiert',
             viewInYamlEditor: 'Im YAML-Editor anzeigen',
             wikiAria: 'Mehr in der Dokumentation lesen',
-            advancedBadge: 'Erweitert · Konfiguration',
-            advancedTitle: 'Konfiguration und Systemsteuerung.',
-            advancedSubtitle: 'Die Konfiguration befindet sich jetzt hier. Nutzen Sie diesen Tab für die Anzeigeoptionen der Timeline, Metadaten-Zuordnung, Logs, Ausgabeordner und weiteres Verhalten auf Systemebene.',
-            advancedKicker: 'Derzeit hier',
-            advancedFeatureDisplay: 'Anzeigeoptionen der Timeline und Markierungs-Overlays',
-            advancedFeatureLogs: 'Logs, Ausgabeordner und Speicherorte generierter Dateien',
-            advancedFeatureMetadata: 'Metadaten-Zuordnung und Einstellungen zum Manuskriptverhalten',
             inquiryHelper: 'Inquiry läuft mit dem Anbieter-Schlüssel, den Sie unter Einstellungen → KI hinzufügen. Ihr Schlüssel, Ihre Modelle.',
             coreTitle: 'Bauen Sie das Fundament Ihres Schreib-Workflows auf.',
             quickLinksLabel: 'Schnellzugriff',
@@ -7115,7 +7103,6 @@ export const de: DeepPartial<TranslationKeys> = {
             guardAdvanced: 'Erweiterte Einstellungen',
             guardBonusVaults: 'Bonus-Vaults',
             notificationsProcessed: '{{notifications}} verarbeitet',
-            jumpToAria: 'Zu {{section}} springen',
             sectionUnavailable: '{{label}} nicht verfügbar',
             guardPov: 'Einstellungen zur Erzählperspektive',
             quickLinkPov: 'Erzählperspektive',

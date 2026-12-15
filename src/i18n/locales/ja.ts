@@ -74,7 +74,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             },
         },
         configuration: {
-            heading: '詳細設定',
             aiOutputFolder: {
                 name: 'ログ',
                 desc: '実行ログ、アーカイブ、スナップショット、Move History。',
@@ -82,10 +81,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             manuscriptOutputFolder: {
                 name: 'エクスポートフォルダ',
                 desc: '原稿、アウトライン、インデックスカードのエクスポート先（Markdown、PDF、ビートシート、インデックスカード）。保管庫内のフォルダを指定してください。',
-            },
-            rippleRename: {
-                name: '原稿の Ripple Rename：ドラッグで並べ替えた後に数字プレフィックスを正規化します。',
-                desc: 'シーンとアクティブなビートのファイル名のみを変更します。シーンは整数（1、2、3）のまま、ビートは小数の副番号（1.01、1.02）になります。',
             },
             autoExpand: {
                 name: 'クリップされたシーンタイトルを自動展開',
@@ -7067,13 +7062,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             templateUpdatedNotice: 'テンプレートを更新しました',
             viewInYamlEditor: 'YAML エディターで表示',
             wikiAria: 'ドキュメントで詳細を読む',
-            advancedBadge: '詳細 · 設定',
-            advancedTitle: '設定とシステムの管理。',
-            advancedSubtitle: '詳細設定はここにまとめました。タイムライン表示の管理、メタデータの再マッピング、ログ、出力フォルダ、その他のシステムレベルの動作にはこのタブを使用します。',
-            advancedKicker: 'ここにあるもの',
-            advancedFeatureDisplay: 'タイムライン表示の管理とマーカーのオーバーレイ',
-            advancedFeatureLogs: 'ログ、出力フォルダ、生成ファイルの保存場所',
-            advancedFeatureMetadata: 'メタデータの再マッピングと原稿の動作の管理',
             inquiryHelper: 'Inquiry は設定 → AI で追加したプロバイダーキーで動作します。あなたのキー、あなたのモデルです。',
             coreTitle: '執筆ワークフローの中核を築きます。',
             quickLinksLabel: 'クイックリンク',
@@ -7116,7 +7104,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             guardAdvanced: '詳細設定',
             guardBonusVaults: 'ボーナス保管庫',
             notificationsProcessed: '{{notifications}} を処理済み',
-            jumpToAria: '{{section}} へ移動',
             sectionUnavailable: '{{label}} は利用できません',
             guardPov: '語りの設定',
             quickLinkPov: '語り',

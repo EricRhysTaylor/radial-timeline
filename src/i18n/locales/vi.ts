@@ -59,7 +59,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             },
         },
         "configuration": {
-            "heading": "Cấu hình",
             "aiOutputFolder": {
                 "name": "Thư mục log AI",
                 "desc": "Log chạy, bản sao lưu, bản chụp và lịch sử di chuyển."
@@ -67,10 +66,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "manuscriptOutputFolder": {
                 "name": "Thư mục xuất",
                 "desc": "Đích cho các bản xuất tiểu thuyết, dàn ý và thẻ ghi chú (Markdown, PDF, bảng nhịp, thẻ chỉ mục). Phải là thư mục nằm trong kho của bạn."
-            },
-            "rippleRename": {
-                "name": "Đổi tên lan truyền tiểu thuyết: chuẩn hóa tiền tố số sau khi sắp xếp lại bằng kéo.",
-                "desc": "Chỉ đổi tên tệp cảnh và beat đang hoạt động. Cảnh giữ nguyên số nguyên (1, 2, 3). Beat trở thành số thập phân phụ (1.01, 1.02)."
             },
             "autoExpand": {
                 "name": "Mở rộng tự động tiêu đề cảnh bị cắt",
@@ -7074,13 +7069,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "templateUpdatedNotice": "Đã cập nhật mẫu thành công",
             "viewInYamlEditor": "Xem trong YAML Editor",
             "wikiAria": "Đọc thêm trong tài liệu",
-            "advancedBadge": "Nâng cao · Cấu hình",
-            "advancedTitle": "cấu hình và điều khiển hệ thống.",
-            "advancedSubtitle": "Cấu hình hiện đang sống ở đây. Sử dụng tab này để kiểm soát hiển thị dòng thời gian, ánh xạ lại siêu dữ liệu, nhật ký, thư mục đầu ra và hành vi cấp hệ thống khác.",
-            "advancedKicker": "Hiện tại ở đây",
-            "advancedFeatureDisplay": "Điều khiển hiển thị dòng thời gian và lớp phủ đánh dấu",
-            "advancedFeatureLogs": "Nhật ký, thư mục xuất và vị trí tệp được tạo",
-            "advancedFeatureMetadata": "Bản đồ siêu dữ liệu và kiểm soát hành vi bản thảo",
             "inquiryHelper": "Inquiry Chạy trên khóa nhà cung cấp mà bạn thêm vào Cài đặt → AI. Chìa khóa của bạn, mô hình của bạn.",
             "coreTitle": "Xây dựng cốt lõi của quy trình viết của bạn.",
             "quickLinksLabel": "Liên kết nhanh",
@@ -7123,7 +7111,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "guardAdvanced": "Cài đặt nâng cao",
             "guardBonusVaults": "Kho thưởng",
             "notificationsProcessed": "{{notifications}} đã xử lý",
-            "jumpToAria": "Chuyển đến {{section}}",
             "sectionUnavailable": "{{label}} không khả dụng",
             "guardPov": "Cài đặt ngôi kể",
             "quickLinkPov": "Ngôi kể",

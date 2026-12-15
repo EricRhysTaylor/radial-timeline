@@ -75,7 +75,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             },
         },
         configuration: {
-            heading: '高级设置',
             aiOutputFolder: {
                 name: '日志',
                 desc: '运行日志、归档、快照和移动历史。',
@@ -83,10 +82,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             manuscriptOutputFolder: {
                 name: '导出文件夹',
                 desc: '手稿、大纲和索引卡导出（Markdown、PDF、节拍表、索引卡）的目标文件夹。必须是仓库内的文件夹。',
-            },
-            rippleRename: {
-                name: '手稿 Ripple Rename：拖动重新排序后规范化数字前缀。',
-                desc: '仅重命名场景和活动节拍的文件名。场景保持整数编号（1、2、3），节拍改为小数子编号（1.01、1.02）。',
             },
             autoExpand: {
                 name: '自动展开被截断的场景标题',
@@ -7068,13 +7063,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             templateUpdatedNotice: '模板已成功更新',
             viewInYamlEditor: '在 YAML 编辑器中查看',
             wikiAria: '在文档中阅读更多',
-            advancedBadge: '高级 · 配置',
-            advancedTitle: '配置与系统控制。',
-            advancedSubtitle: '配置现已移至此处。使用此标签页管理时间轴显示控制、元数据重映射、日志、输出文件夹及其他系统级行为。',
-            advancedKicker: '当前包含',
-            advancedFeatureDisplay: '时间轴显示控制与标记叠加层',
-            advancedFeatureLogs: '日志、输出文件夹与生成文件的位置',
-            advancedFeatureMetadata: '元数据重映射与手稿行为控制',
             inquiryHelper: 'Inquiry 使用您在 设置 → AI 中添加的提供商密钥运行。您的密钥，您的模型。',
             coreTitle: '构建写作工作流的核心。',
             quickLinksLabel: '快速链接',
@@ -7117,7 +7105,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             guardAdvanced: '高级设置',
             guardBonusVaults: '附赠仓库',
             notificationsProcessed: '已处理 {{notifications}}',
-            jumpToAria: '跳转到{{section}}',
             sectionUnavailable: '{{label}}不可用',
             guardPov: '叙述视角设置',
             quickLinkPov: '叙述视角',

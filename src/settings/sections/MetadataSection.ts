@@ -1,7 +1,6 @@
-import { withAccessibleLabel } from '../../utils/domTooltip';
-import { App, Setting as Settings, Notice } from 'obsidian';
+import { setAccessibleLabel, withAccessibleLabel } from '../../utils/domTooltip';
+import { App, Setting as Settings, Notice, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
-import { ERT_CLASSES } from '../../ui/classes';
 import { getSupportedFrontmatterRemapTargets } from '../../utils/frontmatter';
 import { t } from '../../i18n';
 
@@ -10,14 +9,23 @@ const CANONICAL_KEY_LABELS: Record<string, string> = {
     'Publish Stage': 'Progress Stage',
 };
 
-export function renderMetadataSection(params: { app: App; plugin: RadialTimelinePlugin; containerEl: HTMLElement; }): void {
-    const { plugin, containerEl } = params;
-    const pendingMappings: { id: number; systemKey: string }[] = [];
+export function renderMetadataSection(params: {
+    app: App;
+    plugin: RadialTimelinePlugin;
+    containerEl: HTMLElement;
+    isDisposed?: () => boolean;
+}): void {
+    const { plugin, containerEl, isDisposed } = params;
+    const pendingMappings: { id: number; systemKey: string; draftKey: string }[] = [];
     let nextPendingId = 1;
-    const remapPanel = containerEl.createDiv({ cls: [ERT_CLASSES.PANEL, 'ert-frontmatter-remap-panel', ERT_CLASSES.STACK] });
+    let renderGen = 0;
+
+    const isStale = (gen: number): boolean => Boolean(isDisposed?.()) || gen !== renderGen;
+
+    const remapHost = containerEl.createDiv({ cls: 'ert-adv-remap-host' });
 
     // Single toggle that both enables the feature and controls visibility
-    const remapSetting = new Settings(remapPanel)
+    const remapSetting = new Settings(remapHost)
         .setName(t('ui.metadataSection.remapName'))
         .setDesc(t('ui.metadataSection.remapDesc'))
         .addToggle(toggle => {
@@ -25,231 +33,322 @@ export function renderMetadataSection(params: { app: App; plugin: RadialTimeline
                 .setValue(plugin.settings.enableCustomMetadataMapping ?? false)
                 .onChange(async (value) => {
                     plugin.settings.enableCustomMetadataMapping = value;
-                    await plugin.saveSettings();
-                    renderMappings(); // Refresh visibility
+                    try {
+                        await plugin.saveSettings();
+                    } catch (error) {
+                        console.error('Failed to save frontmatter remap toggle:', error);
+                    }
+                    if (!isDisposed?.()) renderMappings();
                 });
         });
-    remapSetting.settingEl.addClass('ert-settingRow');
+    remapSetting.settingEl.addClass('ert-settingRow', 'ert-adv-row');
 
-    const mappingContainer = remapPanel.createDiv({ cls: 'ert-mapping-body ert-frontmatter-remap-body ert-stack' });
+    const mappingBox = remapHost.createDiv({ cls: 'ert-adv-remap-box' });
 
-    const mappingListContainer = mappingContainer.createDiv({ cls: 'ert-mapping-list ert-stack' });
+    const renderMappings = (focusDraftId?: number): void => {
+        if (isDisposed?.()) return;
+        const gen = ++renderGen;
 
-    const renderMappings = () => {
-        // Toggle visibility based on setting
         if (!plugin.settings.enableCustomMetadataMapping) {
-            mappingContainer.addClass('ert-settings-hidden');
-            mappingListContainer.addClass('ert-settings-hidden');
-            mappingListContainer.empty();
+            mappingBox.addClass('ert-settings-hidden');
+            mappingBox.empty();
             return;
         }
 
-        mappingContainer.removeClass('ert-settings-hidden');
-        mappingListContainer.removeClass('ert-settings-hidden');
-        mappingListContainer.empty();
-        
+        mappingBox.removeClass('ert-settings-hidden');
+        mappingBox.empty();
+
         const mappings = plugin.settings.frontmatterMappings || {};
+        const persistedEntries = Object.entries(mappings);
         // Get set of currently used canonical keys to enforce uniqueness (persisted only)
         const usedCanonicalKeys = new Set(Object.values(mappings));
 
-        // Render existing mappings
-        for (const [userKey, systemKey] of Object.entries(mappings)) {
-            const setting = new Settings(mappingListContainer);
-            
-            // Text input for User Key
-            setting.addText(text => {
-                text.inputEl.addClass('ert-input--lg');
-                text.setPlaceholder(t('ui.metadataSection.userKeyPlaceholder'))
-                    .setValue(userKey)
-                    .onChange(async (_newValue) => {
-                        // We defer saving until blur to avoid partial state
-                    });
-                
-                // Handle rename on blur with validation feedback
-                const handleBlur = async () => {
-                    const newValue = text.getValue().trim();
-                    text.inputEl.removeClass('ert-setting-input-success');
-                    text.inputEl.removeClass('ert-setting-input-error');
-                    
-                    if (newValue && newValue !== userKey) {
-                        if (!plugin.settings.frontmatterMappings) plugin.settings.frontmatterMappings = {};
-                        
-                        // Remove old key
-                        delete plugin.settings.frontmatterMappings[userKey];
-                        // Add new key
-                        plugin.settings.frontmatterMappings[newValue] = systemKey;
-                        
-                        await plugin.saveSettings();
-                        text.inputEl.addClass('ert-setting-input-success');
+        if (persistedEntries.length === 0 && pendingMappings.length === 0) {
+            mappingBox.createDiv({
+                cls: 'ert-adv-remap-empty',
+                text: t('ui.metadataSection.emptyHint'),
+            });
+        } else {
+            const colsHeader = mappingBox.createDiv({ cls: 'ert-adv-mapping-cols' });
+            colsHeader.createSpan({ cls: 'ert-adv-mapping-col', text: t('ui.metadataSection.userKeyColumn') });
+            colsHeader.createSpan({ cls: 'ert-adv-mapping-col--spacer', attr: { 'aria-hidden': 'true' } });
+            colsHeader.createSpan({ cls: 'ert-adv-mapping-col', text: t('ui.metadataSection.systemKeyColumn') });
+            colsHeader.createSpan({ cls: 'ert-adv-mapping-col--spacer', attr: { 'aria-hidden': 'true' } });
+
+            const listEl = mappingBox.createDiv({ cls: 'ert-adv-mapping-list' });
+
+            const createRowShell = (): HTMLElement => listEl.createDiv({ cls: 'ert-adv-mapping-row' });
+
+            const appendArrow = (rowEl: HTMLElement): void => {
+                const arrow = rowEl.createSpan({ cls: 'ert-adv-mapping-arrow', attr: { 'aria-hidden': 'true' } });
+                setIcon(arrow, 'arrow-right');
+            };
+
+            const appendDeleteButton = (
+                rowEl: HTMLElement,
+                tooltip: string,
+                onClick: () => void | Promise<void>
+            ): void => {
+                const btn = withAccessibleLabel(rowEl.createEl('button', {
+                    cls: 'ert-iconBtn ert-adv-mapping-delete',
+                    attr: { type: 'button' },
+                }), tooltip);
+                setIcon(btn, 'trash');
+                // SAFE: prevent mousedown from blurring an edited input before delete/discard runs
+                btn.addEventListener('mousedown', (evt) => { evt.preventDefault(); });
+                // SAFE: addEventListener used on transient Settings DOM (cleaned up via DOM removal)
+                btn.addEventListener('click', () => { void onClick(); });
+            };
+
+            // Render existing persisted mappings
+            for (const [userKey, systemKey] of persistedEntries) {
+                let currentUserKey = userKey;
+                const rowEl = createRowShell();
+
+                const inputEl = rowEl.createEl('input', {
+                    type: 'text',
+                    cls: 'ert-input ert-adv-mapping-input',
+                    attr: {
+                        placeholder: t('ui.metadataSection.userKeyPlaceholder'),
+                        spellcheck: 'false',
+                    },
+                });
+                setAccessibleLabel(inputEl, t('ui.metadataSection.userKeyColumn'));
+                inputEl.value = currentUserKey;
+
+                const handleBlur = async (): Promise<void> => {
+                    const newValue = inputEl.value.trim();
+                    inputEl.removeClass('ert-setting-input-success');
+                    inputEl.removeClass('ert-setting-input-error');
+
+                    const existing = plugin.settings.frontmatterMappings ?? {};
+                    const isDuplicate = Boolean(
+                        newValue && newValue !== currentUserKey && Object.prototype.hasOwnProperty.call(existing, newValue)
+                    );
+
+                    if (!newValue || isDuplicate) {
+                        inputEl.addClass('ert-setting-input-error');
                         window.setTimeout(() => {
-                            text.inputEl.removeClass('ert-setting-input-success');
+                            if (isStale(gen)) return;
+                            inputEl.removeClass('ert-setting-input-error');
+                            inputEl.value = currentUserKey;
+                        }, 800);
+                        return;
+                    }
+
+                    if (newValue !== currentUserKey) {
+                        if (!plugin.settings.frontmatterMappings) plugin.settings.frontmatterMappings = {};
+                        const activeSystemKey = plugin.settings.frontmatterMappings[currentUserKey] ?? systemKey;
+                        delete plugin.settings.frontmatterMappings[currentUserKey];
+                        plugin.settings.frontmatterMappings[newValue] = activeSystemKey;
+                        currentUserKey = newValue;
+                        try {
+                            await plugin.saveSettings();
+                        } catch (error) {
+                            console.error('Failed to save frontmatter mapping rename:', error);
+                            return;
+                        }
+                        if (isStale(gen)) return;
+                        inputEl.addClass('ert-setting-input-success');
+                        window.setTimeout(() => {
+                            if (isStale(gen)) return;
+                            inputEl.removeClass('ert-setting-input-success');
                             renderMappings();
                         }, 600);
-                    } else if (!newValue) {
-                        // Revert if empty - show error briefly
-                        text.inputEl.addClass('ert-setting-input-error');
-                        window.setTimeout(() => {
-                            text.inputEl.removeClass('ert-setting-input-error');
-                            text.setValue(userKey);
-                        }, 800);
                     }
                 };
-                
-                // SAFE: addEventListener used for Settings (transient element, cleanup via DOM removal)
-                text.inputEl.addEventListener('blur', () => { void handleBlur(); });
-                
-                // Treat Enter like blur so validation runs when user confirms
-                plugin.registerDomEvent(text.inputEl, 'keydown', (evt: KeyboardEvent) => {
+
+                // SAFE: addEventListener used on transient Settings DOM (cleaned up via DOM removal)
+                inputEl.addEventListener('blur', () => { void handleBlur(); });
+                // SAFE: addEventListener used on transient Settings DOM (cleaned up via DOM removal)
+                inputEl.addEventListener('keydown', (evt: KeyboardEvent) => {
                     if (evt.key === 'Enter') {
                         evt.preventDefault();
-                        text.inputEl.blur();
+                        inputEl.blur();
                     }
                 });
-            });
 
-            // Dropdown for System Key
-            setting.addDropdown(dropdown => {
-                // Populate dropdown
-                // Include:
-                // 1. The current value (so it's selectable)
-                // 2. Any key NOT in usedCanonicalKeys
-                
-                // Always add the current value first or ensure it's there
-                dropdown.addOption(systemKey, CANONICAL_KEY_LABELS[systemKey] ?? systemKey);
-                
+                appendArrow(rowEl);
+
+                const selectEl = rowEl.createEl('select', { cls: 'dropdown ert-input ert-adv-mapping-select' });
+                setAccessibleLabel(selectEl, t('ui.metadataSection.systemKeyColumn'));
+                selectEl.createEl('option', { value: systemKey, text: CANONICAL_KEY_LABELS[systemKey] ?? systemKey });
                 ALL_CANONICAL_KEYS.forEach(key => {
                     if (key !== systemKey && !usedCanonicalKeys.has(key)) {
-                        dropdown.addOption(key, CANONICAL_KEY_LABELS[key] ?? key);
+                        selectEl.createEl('option', { value: key, text: CANONICAL_KEY_LABELS[key] ?? key });
                     }
                 });
-                
-                dropdown.setValue(systemKey);
-                dropdown.onChange(async (newValue) => {
-                    if (plugin.settings.frontmatterMappings) {
-                        plugin.settings.frontmatterMappings[userKey] = newValue;
+                selectEl.value = systemKey;
+                // SAFE: addEventListener used on transient Settings DOM (cleaned up via DOM removal)
+                selectEl.addEventListener('change', () => {
+                    void (async () => {
+                        if (!plugin.settings.frontmatterMappings) return;
+                        plugin.settings.frontmatterMappings[currentUserKey] = selectEl.value;
+                        try {
+                            await plugin.saveSettings();
+                        } catch (error) {
+                            console.error('Failed to save frontmatter target change:', error);
+                            return;
+                        }
+                        if (!isStale(gen)) renderMappings();
+                    })();
+                });
+
+                appendDeleteButton(rowEl, t('ui.metadataSection.deleteMappingTooltip'), async () => {
+                    if (!plugin.settings.frontmatterMappings) return;
+                    delete plugin.settings.frontmatterMappings[currentUserKey];
+                    try {
                         await plugin.saveSettings();
-                        renderMappings(); // Re-render to update used keys list for others
+                    } catch (error) {
+                        console.error('Failed to delete frontmatter mapping:', error);
+                        return;
+                    }
+                    if (!isStale(gen)) renderMappings();
+                });
+            }
+
+            // Render pending draft mappings (not persisted until a user key is provided)
+            for (const pending of pendingMappings) {
+                const rowEl = createRowShell();
+
+                const inputEl = rowEl.createEl('input', {
+                    type: 'text',
+                    cls: 'ert-input ert-adv-mapping-input',
+                    attr: {
+                        placeholder: t('ui.metadataSection.draftKeyPlaceholder'),
+                        spellcheck: 'false',
+                    },
+                });
+                setAccessibleLabel(inputEl, t('ui.metadataSection.userKeyColumn'));
+                inputEl.value = pending.draftKey;
+
+                appendArrow(rowEl);
+
+                const selectEl = rowEl.createEl('select', { cls: 'dropdown ert-input ert-adv-mapping-select' });
+                setAccessibleLabel(selectEl, t('ui.metadataSection.systemKeyColumn'));
+                const usedCanonicalKeysForDraft = new Set([
+                    ...Object.values(mappings),
+                    ...pendingMappings.filter(p => p !== pending).map(p => p.systemKey),
+                ]);
+                selectEl.createEl('option', { value: pending.systemKey, text: CANONICAL_KEY_LABELS[pending.systemKey] ?? pending.systemKey });
+                ALL_CANONICAL_KEYS.forEach(key => {
+                    if (key !== pending.systemKey && !usedCanonicalKeysForDraft.has(key)) {
+                        selectEl.createEl('option', { value: key, text: CANONICAL_KEY_LABELS[key] ?? key });
                     }
                 });
-            });
+                selectEl.value = pending.systemKey;
 
-            // Delete button
-            setting.addButton(button => withAccessibleLabel(button
-                .setIcon('trash'), t('ui.metadataSection.deleteMappingTooltip'))
-                .onClick(async () => {
-                    if (plugin.settings.frontmatterMappings) {
-                        delete plugin.settings.frontmatterMappings[userKey];
-                        await plugin.saveSettings();
-                        renderMappings();
-                    }
-                }));
-        }
+                const commitDraft = async (): Promise<void> => {
+                    const newValue = inputEl.value.trim();
+                    pending.draftKey = inputEl.value;
+                    inputEl.removeClass('ert-setting-input-success');
+                    inputEl.removeClass('ert-setting-input-error');
 
-        // Render pending draft mappings (not persisted until a user key is provided)
-        for (const pending of pendingMappings) {
-            const setting = new Settings(mappingListContainer);
+                    const existing = plugin.settings.frontmatterMappings ?? {};
+                    const isDuplicate = Boolean(newValue && Object.prototype.hasOwnProperty.call(existing, newValue));
 
-            // Text input for User Key (starts empty; required to persist)
-            setting.addText(text => {
-                text.inputEl.addClass('ert-input--lg');
-                text.setPlaceholder(t('ui.metadataSection.draftKeyPlaceholder'));
-                text.setValue('');
-                
-                const handleBlur = async () => {
-                    const newValue = text.getValue().trim();
-                    text.inputEl.removeClass('ert-setting-input-success');
-                    text.inputEl.removeClass('ert-setting-input-error');
-                    
-                    if (!newValue) {
-                        // Show brief error hint - key is required
-                        text.inputEl.addClass('ert-setting-input-error');
+                    if (!newValue || isDuplicate) {
+                        inputEl.addClass('ert-setting-input-error');
                         window.setTimeout(() => {
-                            text.inputEl.removeClass('ert-setting-input-error');
+                            if (isStale(gen)) return;
+                            inputEl.removeClass('ert-setting-input-error');
                         }, 800);
-                        return; // Keep as draft and do not persist
+                        return;
                     }
 
                     if (!plugin.settings.frontmatterMappings) {
                         plugin.settings.frontmatterMappings = {};
                     }
-
                     plugin.settings.frontmatterMappings[newValue] = pending.systemKey;
                     const idx = pendingMappings.indexOf(pending);
                     if (idx >= 0) pendingMappings.splice(idx, 1);
 
-                    await plugin.saveSettings();
-                    text.inputEl.addClass('ert-setting-input-success');
+                    try {
+                        await plugin.saveSettings();
+                    } catch (error) {
+                        console.error('Failed to save frontmatter mapping draft:', error);
+                        return;
+                    }
+                    if (isStale(gen)) return;
+                    inputEl.addClass('ert-setting-input-success');
                     window.setTimeout(() => {
-                        text.inputEl.removeClass('ert-setting-input-success');
+                        if (isStale(gen)) return;
+                        inputEl.removeClass('ert-setting-input-success');
                         renderMappings();
                     }, 600);
                 };
-                
-                plugin.registerDomEvent(text.inputEl, 'blur', handleBlur);
-                
-                // Treat Enter like blur so validation runs when user confirms
-                plugin.registerDomEvent(text.inputEl, 'keydown', (evt: KeyboardEvent) => {
+
+                // SAFE: addEventListener used on transient Settings DOM (cleaned up via DOM removal)
+                inputEl.addEventListener('input', () => {
+                    pending.draftKey = inputEl.value;
+                });
+                // SAFE: addEventListener used on transient Settings DOM (cleaned up via DOM removal)
+                inputEl.addEventListener('blur', (evt: FocusEvent) => {
+                    pending.draftKey = inputEl.value;
+                    // Moving focus straight to this row's property picker should neither flash
+                    // an empty-key error nor save prematurely under the old default target.
+                    if (evt?.relatedTarget === selectEl) return;
+                    void commitDraft();
+                });
+                // SAFE: addEventListener used on transient Settings DOM (cleaned up via DOM removal)
+                inputEl.addEventListener('keydown', (evt: KeyboardEvent) => {
                     if (evt.key === 'Enter') {
                         evt.preventDefault();
-                        text.inputEl.blur();
-                    }
-                });
-            });
-
-            // Dropdown for System Key (suggested, but not saved until user key is set)
-            setting.addDropdown(dropdown => {
-                const usedCanonicalKeysForDraft = new Set([
-                    ...Object.values(mappings),
-                    ...pendingMappings.filter(p => p !== pending).map(p => p.systemKey)
-                ]);
-
-                dropdown.addOption(pending.systemKey, CANONICAL_KEY_LABELS[pending.systemKey] ?? pending.systemKey);
-
-                ALL_CANONICAL_KEYS.forEach(key => {
-                    if (key !== pending.systemKey && !usedCanonicalKeysForDraft.has(key)) {
-                        dropdown.addOption(key, CANONICAL_KEY_LABELS[key] ?? key);
+                        inputEl.blur();
                     }
                 });
 
-                dropdown.setValue(pending.systemKey);
-                dropdown.onChange((newValue) => {
-                    pending.systemKey = newValue;
-                    renderMappings(); // Refresh availability for other rows
-                });
-            });
+                if (focusDraftId !== undefined && pending.id === focusDraftId) {
+                    window.setTimeout(() => {
+                        if (!isStale(gen)) inputEl.focus();
+                    }, 0);
+                }
 
-            // Delete draft button
-            setting.addButton(button => withAccessibleLabel(button
-                .setIcon('trash'), t('ui.metadataSection.discardDraftTooltip'))
-                .onClick(() => {
+                // SAFE: addEventListener used on transient Settings DOM (cleaned up via DOM removal)
+                selectEl.addEventListener('change', () => {
+                    pending.systemKey = selectEl.value;
+                    if (pending.draftKey.trim()) {
+                        void commitDraft();
+                    } else {
+                        renderMappings();
+                    }
+                });
+
+                appendDeleteButton(rowEl, t('ui.metadataSection.discardDraftTooltip'), () => {
                     const idx = pendingMappings.indexOf(pending);
                     if (idx >= 0) pendingMappings.splice(idx, 1);
                     renderMappings();
-                }));
+                });
+            }
         }
 
-        // Add New Mapping Button
-        new Settings(mappingListContainer)
-            .addButton(button => button
-                .setButtonText(t('ui.metadataSection.addMappingButton'))
-                .onClick(async () => {
-                    // Find first available canonical key (includes drafts to avoid duplicate suggestions)
-                    const currentUsed = new Set([
-                        ...Object.values(plugin.settings.frontmatterMappings || {}),
-                        ...pendingMappings.map(pending => pending.systemKey)
-                    ]);
-                    const firstAvailable = ALL_CANONICAL_KEYS.find(k => !currentUsed.has(k));
+        // Add New Mapping footer button
+        const footerEl = mappingBox.createDiv({ cls: 'ert-adv-remap-footer' });
+        const addBtn = footerEl.createEl('button', {
+            cls: 'ert-adv-action-btn',
+            attr: { type: 'button' },
+        });
+        const plusIcon = addBtn.createSpan({ cls: 'ert-adv-action-btn__icon', attr: { 'aria-hidden': 'true' } });
+        setIcon(plusIcon, 'plus');
+        addBtn.createSpan({ text: t('ui.metadataSection.addMappingButton') });
+        // SAFE: addEventListener used on transient Settings DOM (cleaned up via DOM removal)
+        addBtn.addEventListener('click', () => {
+            const currentUsed = new Set([
+                ...Object.values(plugin.settings.frontmatterMappings || {}),
+                ...pendingMappings.map(pending => pending.systemKey),
+            ]);
+            const firstAvailable = ALL_CANONICAL_KEYS.find(k => !currentUsed.has(k));
 
-                    if (!firstAvailable) {
-                        new Notice(t('ui.metadataSection.allKeysMappedNotice'));
-                        return;
-                    }
+            if (!firstAvailable) {
+                new Notice(t('ui.metadataSection.allKeysMappedNotice'));
+                return;
+            }
 
-                    pendingMappings.push({ id: nextPendingId++, systemKey: firstAvailable });
-                    renderMappings();
-                }));
+            const newId = nextPendingId++;
+            pendingMappings.push({ id: newId, systemKey: firstAvailable, draftKey: '' });
+            renderMappings(newId);
+        });
     };
 
-    // Initial render
     renderMappings();
 }

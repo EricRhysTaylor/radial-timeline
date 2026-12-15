@@ -59,7 +59,6 @@ export const th: DeepPartial<TranslationKeys> = {
             },
         },
         "configuration": {
-            "heading": "การตั้งค่า",
             "aiOutputFolder": {
                 "name": "โฟลเดอร์บันทึก AI",
                 "desc": "บันทึกช่วงเวลา, ข้อมูลสำรอง, ภาพถ่าย, และประวัติการย้าย"
@@ -67,10 +66,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "manuscriptOutputFolder": {
                 "name": "โฟลเดอร์ส่งออก",
                 "desc": "จุดหมายสำหรับการส่งออกต้นฉบับ, แผนผัง, และบัตรคำใบ้ (Markdown, PDF, แผนผังบีท, บัตรดัชนี) ต้องเป็นโฟลเดอร์ภายในห้องนิรภัยของคุณ"
-            },
-            "rippleRename": {
-                "name": "การเปลี่ยนชื่อแบบลูกโซ่สำหรับต้นฉบับ: ปรับรูปแบบตัวเลขนำหน้าหลังการจัดเรียงใหม่ด้วยการลาก",
-                "desc": "เปลี่ยนชื่อไฟล์ฉากและบีทที่ใช้งานเท่านั้น ฉากจะคงเป็นจำนวนเต็ม (1, 2, 3) บีทจะกลายเป็นเลขทศนิยมย่อย (1.01, 1.02)"
             },
             "autoExpand": {
                 "name": "ขยายชื่อฉากที่ถูกตัด",
@@ -7074,13 +7069,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "templateUpdatedNotice": "อัปเดตเทมเพลตเรียบร้อยแล้ว",
             "viewInYamlEditor": "ดูใน YAML Editor",
             "wikiAria": "อ่านเพิ่มเติมในเอกสาร",
-            "advancedBadge": "ขั้นสูง · การกำหนดค่า",
-            "advancedTitle": "การกำหนดค่าและการควบคุมระบบ",
-            "advancedSubtitle": "การกำหนดค่าตอนนี้อาศัยอยู่ที่นี่ ใช้แท็บนี้สำหรับการควบคุมการแสดงไทม์ไลน์ การแมปข้อมูลเมตา บันทึก โฟลเดอร์เอาต์พุต และพฤติกรรมระดับระบบอื่นๆ",
-            "advancedKicker": "ขณะนี้อยู่ที่นี่",
-            "advancedFeatureDisplay": "การควบคุมการแสดงผลแบบไทม์ไลน์และการซ้อนทับของเครื่องหมาย",
-            "advancedFeatureLogs": "บันทึก โฟลเดอร์เอาต์พุต และตำแหน่งไฟล์ที่สร้างขึ้น",
-            "advancedFeatureMetadata": "การควบคุมการแมปข้อมูลเมตาและการควบคุมพฤติกรรมต้นฉบับ",
             "inquiryHelper": "Inquiry ทำงานบนคีย์ผู้ให้บริการที่คุณเพิ่มในการตั้งค่า → AI คีย์ของคุณ โมเดลของคุณ",
             "coreTitle": "สร้างแกนหลักของเวิร์กโฟลว์การเขียนของคุณ",
             "quickLinksLabel": "ลิงค์ด่วน",
@@ -7123,7 +7111,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "guardAdvanced": "ตั้งค่าขั้นสูง",
             "guardBonusVaults": "ห้องนิรภัยโบนัส",
             "notificationsProcessed": "{{notifications}} ประมวลผลแล้ว",
-            "jumpToAria": "ข้ามไปที่ {{section}}",
             "sectionUnavailable": "{{label}}ไม่พร้อมใช้งาน",
             "guardPov": "การตั้งค่ามุมมองการเล่า",
             "quickLinkPov": "มุมมองการเล่า",

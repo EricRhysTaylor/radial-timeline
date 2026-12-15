@@ -657,19 +657,6 @@
   padding: var(--ert-gap-2xs) 0;
 }
 
-.ert-ui.ert-scope--settings .ert-feature-item--link {
-  cursor: pointer;
-  border-radius: 8px;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.ert-ui.ert-scope--settings .ert-feature-item--link:hover,
-.ert-ui.ert-scope--settings .ert-feature-item--link:focus-visible {
-  background: color-mix(in srgb, var(--interactive-accent) 8%, transparent);
-  color: var(--text-normal);
-  outline: none;
-}
-
 .ert-ui.ert-scope--settings .ert-feature-icon {
   display: inline-flex;
   align-items: center;
@@ -953,29 +940,6 @@
 
 .ert-ui .ert-stack .setting-item {
   margin-bottom: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-mapping-body,
-.ert-ui.ert-scope--settings .ert-mapping-list {
-  --ert-group-gap: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-frontmatter-remap-panel {
-  --ert-panel-bg: color-mix(in srgb, var(--background-secondary) 88%, var(--background-primary) 12%);
-  --ert-panel-border: none;
-  --ert-panel-shadow: none;
-  border: 2.5px dashed color-mix(in srgb, var(--text-muted) 40%, transparent);
-  gap: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-frontmatter-remap-body {
-  margin-top: 0;
-  padding-top: var(--ert-gap-sm);
-  border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 72%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-frontmatter-remap-panel .ert-mapping-list {
-  gap: var(--ert-gap-sm);
 }
 
 .ert-ui ul.ert-stack {
@@ -1968,19 +1932,19 @@
   align-items: center;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) {
+:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--ert-gap-sm) var(--ert-gap-lg);
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-info {
+:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-info {
   flex: 1 1 240px;
   min-width: 0;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-control {
+:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-control {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
@@ -4614,6 +4578,253 @@
 
 .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-book-card.ert-book-card--clickable.setting-item:hover {
   background-color: var(--background-modifier-hover);
+}
+
+/* ── Advanced tab on the Instrument Panel ──────────────────────────────
+   Three zones under the title bar: Timeline display, Schema & manuscript,
+   and Files & logs. Each zone opens below a hairline with a plain title and
+   unboxed setting rows; frontmatter remapping expands as a quiet framed
+   sub-panel only when enabled. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-panel {
+  gap: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-xs);
+  padding-top: var(--ert-pad-md);
+  margin-top: var(--size-4-3);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-zone__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-xs) var(--ert-gap-md);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-zone__title {
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-zone__rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-zone__rows > .setting-item:first-child,
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-zone__rows > .ert-adv-remap-host:first-child > .setting-item:first-child {
+  border-top: none;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-panel .ert-config-row-icon {
+  vertical-align: -2px;
+  margin-inline-end: var(--ert-gap-sm);
+  color: var(--text-faint);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-panel .ert-config-row-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Keep Advanced setting rows on the 2-column grid instead of Obsidian's narrow
+   column-flex fallback (where flex-basis: 240px inflates row height). */
+.ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: var(--ert-gap-xs) var(--ert-gap-lg);
+}
+
+.ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row > .setting-item-info {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row > .setting-item-control {
+  justify-self: end;
+  width: max-content;
+  max-width: 100%;
+  margin-left: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-remap-host {
+  display: flex;
+  flex-direction: column;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-remap-box:not(.ert-settings-hidden) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-sm);
+  padding: var(--size-4-3) var(--ert-pad-md);
+  margin-bottom: var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-remap-empty {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-mapping-cols,
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-mapping-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) var(--ert-iconBtn-size);
+  align-items: center;
+  gap: var(--ert-gap-xs);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-mapping-col {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-mapping-col--spacer {
+  display: block;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-mapping-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-xs);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-mapping-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-mapping-select {
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  text-align-last: left;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-mapping-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-mapping-arrow svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel button.ert-adv-mapping-delete {
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel button.ert-adv-mapping-delete:is(:hover, :focus-visible) {
+  color: var(--text-error);
+  background: var(--background-modifier-hover);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-remap-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: var(--ert-gap-2xs);
+}
+
+.ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel button.ert-adv-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ert-gap-xs);
+  min-height: 28px;
+  height: auto;
+  padding: 0 var(--ert-gap-cozy);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel button.ert-adv-action-btn:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel button.ert-adv-action-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-panel .ert-path-chip {
+  max-width: min(100%, 260px);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-panel .ert-path-chip__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-action-btn__icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-action-btn__icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+@container ert-settings (width < 28rem) {
+  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:not(.mod-toggle),
+  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:has(.ert-path-chips) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--ert-gap-sm);
+  }
+
+  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:not(.mod-toggle) > .setting-item-control,
+  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:has(.ert-path-chips) > .setting-item-control {
+    justify-self: start;
+    justify-content: flex-start;
+    width: auto;
+  }
+
+  .ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-mapping-cols {
+    display: none;
+  }
+
+  .ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-mapping-row {
+    grid-template-columns: minmax(0, 1fr) var(--ert-iconBtn-size);
+    padding-bottom: var(--ert-gap-sm);
+    border-bottom: 1px solid var(--background-modifier-border);
+  }
+
+  .ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-mapping-row:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+
+  .ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-mapping-arrow {
+    display: none;
+  }
+
+  .ert-ui.ert-scope--settings .ert-settings-panel .ert-adv-mapping-select {
+    grid-column: 1;
+  }
 }
 
 .ert-ui.ert-modal-shell .ert-modal-footer__lead {

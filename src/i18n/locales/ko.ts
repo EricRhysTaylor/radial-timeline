@@ -73,7 +73,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             },
         },
         configuration: {
-            heading: '고급 설정',
             aiOutputFolder: {
                 name: '로그',
                 desc: '실행 로그, 아카이브, 스냅샷, 이동 이력.',
@@ -81,10 +80,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             manuscriptOutputFolder: {
                 name: '내보내기 폴더',
                 desc: '원고, 아웃라인, 인덱스 카드 내보내기 (Markdown, PDF, 비트 시트, 인덱스 카드)의 대상 폴더입니다. 보관함 내부의 폴더여야 합니다.',
-            },
-            rippleRename: {
-                name: '원고 Ripple Rename: 드래그로 순서를 바꾼 뒤 숫자 접두어를 정규화합니다.',
-                desc: '장면과 활성 비트의 파일명만 변경합니다. 장면은 정수(1, 2, 3)를 유지하고, 비트는 소수 하위 번호(1.01, 1.02)가 됩니다.',
             },
             autoExpand: {
                 name: '잘린 장면 제목 자동 확장',
@@ -7066,13 +7061,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             templateUpdatedNotice: '템플릿이 업데이트되었습니다',
             viewInYamlEditor: 'YAML 편집기에서 보기',
             wikiAria: '문서에서 자세히 읽기',
-            advancedBadge: '고급 · 구성',
-            advancedTitle: '구성 및 시스템 제어.',
-            advancedSubtitle: '구성은 이제 여기에 있습니다. 이 탭에서 타임라인 표시 제어, 메타데이터 재매핑, 로그, 출력 폴더 및 기타 시스템 수준 동작을 관리하세요.',
-            advancedKicker: '현재 이곳에 있는 항목',
-            advancedFeatureDisplay: '타임라인 표시 제어 및 마커 오버레이',
-            advancedFeatureLogs: '로그, 출력 폴더 및 생성된 파일 위치',
-            advancedFeatureMetadata: '메타데이터 재매핑 및 원고 동작 제어',
             inquiryHelper: 'Inquiry는 설정 → AI에서 추가한 제공자 키로 실행됩니다. 내 키, 내 모델.',
             coreTitle: '집필 워크플로의 핵심을 구축하세요.',
             quickLinksLabel: '바로 가기',
@@ -7115,7 +7103,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             guardAdvanced: '고급 설정',
             guardBonusVaults: '보너스 보관함',
             notificationsProcessed: '{{notifications}} 처리됨',
-            jumpToAria: '{{section}}(으)로 이동',
             sectionUnavailable: '{{label}}을(를) 사용할 수 없음',
             guardPov: '서술 시점 설정',
             quickLinkPov: '서술 시점',

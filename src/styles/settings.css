@@ -113,6 +113,19 @@
   font-family: var(--font-monospace, monospace);
 }
 
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-path-chip {
+  background: transparent;
+  color: var(--text-muted);
+  border-color: var(--background-modifier-border);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-path-chip:hover,
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-path-chip:focus-visible {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  border-color: var(--interactive-accent);
+}
+
 /* YAML key pill — used inline in setting descriptions to flag frontmatter keys
    like `Narration:` or `Character:` so they read as YAML tokens rather than prose. */
 .ert-yaml-key {

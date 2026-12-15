@@ -59,7 +59,6 @@ export const es: DeepPartial<TranslationKeys> = {
             },
         },
         "configuration": {
-            "heading": "Configuración",
             "aiOutputFolder": {
                 "name": "Logs",
                 "desc": "Logs de ejecución, archivos de respaldo, instantáneas e historial de movimientos."
@@ -67,10 +66,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "manuscriptOutputFolder": {
                 "name": "Carpeta de exportación",
                 "desc": "Destino para exportaciones de manuscrito, esquema y tarjetas de indicación (Markdown, PDF, hojas de beat, tarjetas de índice). Debe ser una carpeta dentro de su bóveda."
-            },
-            "rippleRename": {
-                "name": "Reordenar manuscrito: normalizar prefijos numéricos tras reordenar por arrastre.",
-                "desc": "Renombra solo archivos de escena y beats activos. Las escenas mantienen enteros (1, 2, 3). Los beats se convierten en decimales menores (1.01, 1.02)."
             },
             "autoExpand": {
                 "name": "Expandir automáticamente títulos de escena recortados",
@@ -7074,13 +7069,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "templateUpdatedNotice": "Plantilla actualizada con éxito",
             "viewInYamlEditor": "Ver en YAML Editor",
             "wikiAria": "Leer más en la documentación",
-            "advancedBadge": "Avanzado · Configuración",
-            "advancedTitle": "Configuración y controles del sistema.",
-            "advancedSubtitle": "La configuración ahora vive aquí. Utilice esta pestaña para los controles de visualización de línea de tiempo, reasignación de metadatos, registros, carpetas de salida y otros comportamientos a nivel del sistema.",
-            "advancedKicker": "Actualmente aquí",
-            "advancedFeatureDisplay": "Controles de pantalla de línea de tiempo y superposiciones de marcadores",
-            "advancedFeatureLogs": "Registros, carpetas de salida y ubicaciones de archivos generados",
-            "advancedFeatureMetadata": "Reasignación de metadatos y controles de comportamiento del manuscrito",
             "inquiryHelper": "Inquiry Se ejecuta en la clave de proveedor que agrega en Configuración → AI. Tu clave, tus modelos.",
             "coreTitle": "Construya el núcleo de su flujo de trabajo de escritura.",
             "quickLinksLabel": "Enlaces rápidos",
@@ -7123,7 +7111,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "guardAdvanced": "Configuración avanzada",
             "guardBonusVaults": "Bóvedas de bonificación",
             "notificationsProcessed": "{{notifications}} procesado",
-            "jumpToAria": "Saltar a {{section}}",
             "sectionUnavailable": "{{label}} No disponible",
             "guardPov": "Configuración de narración",
             "quickLinkPov": "Narración",

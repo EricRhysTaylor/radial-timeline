@@ -98,7 +98,6 @@ export const en = {
             },
         },
         configuration: {
-            heading: 'Configuration',
             aiOutputFolder: {
                 name: 'Logs',
                 desc: 'Runtime logs, archives, snapshots, and move history.',
@@ -108,8 +107,8 @@ export const en = {
                 desc: 'Destination for manuscript, outline, and cue card exports (Markdown, PDF, beat sheets, index cards). Must be a folder inside your vault.',
             },
             rippleRename: {
-                name: 'Manuscript ripple rename: normalize numeric prefixes after drag reorder.',
-                desc: 'Renames scene and active-beat filenames only. Scenes stay integer (1, 2, 3). Beats become decimal minors (1.01, 1.02).',
+                name: 'Manuscript ripple rename',
+                desc: 'Normalize numeric prefixes after drag reorder. Renames scene and active-beat filenames only. Scenes stay integer (1, 2, 3). Beats become decimal minors (1.01, 1.02).',
             },
             autoExpand: {
                 name: 'Auto-expand clipped scene titles',
@@ -4013,6 +4012,7 @@ export const en = {
         configurationSection: {
             timelineDisplayTitle: 'Timeline display',
             schemaManuscriptTitle: 'Schema & manuscript',
+            filesLogsTitle: 'Files & logs',
             folderInsideVaultError: 'Folder must stay inside your vault.',
             contentLogsName: 'Enable AI content logs',
             contentLogsDesc: 'When enabled, full prompts, materials, and API responses are written to feature content folders under Logs. Concise logs, archives, snapshots, and move history are always written regardless of this toggle.',
@@ -5852,6 +5852,9 @@ export const en = {
         metadataSection: {
             remapName: 'Remap frontmatter field keys',
             remapDesc: 'Map custom frontmatter keys to Radial Timeline scene core fields.',
+            userKeyColumn: 'Your property',
+            systemKeyColumn: 'Radial Timeline property',
+            emptyHint: 'No custom mappings yet. Add one to map your frontmatter property name to a Radial Timeline property.',
             userKeyPlaceholder: 'Your key (e.g. StoryLine)',
             deleteMappingTooltip: 'Delete mapping',
             draftKeyPlaceholder: 'Your key (required to save)',
@@ -7777,13 +7780,8 @@ export const en = {
             templateUpdatedNotice: 'Template updated successfully',
             viewInYamlEditor: 'View in YAML editor',
             wikiAria: 'Read more in the docs',
-            advancedBadge: 'Advanced · configuration',
-            advancedTitle: 'Configuration and system controls.',
-            advancedSubtitle: 'Configuration now lives here. Use this tab for timeline display controls, metadata remapping, logs, output folders, and other system-level behavior.',
-            advancedKicker: 'Currently here',
-            advancedFeatureDisplay: 'Timeline display controls and marker overlays',
-            advancedFeatureLogs: 'Logs, output folders, and generated file locations',
-            advancedFeatureMetadata: 'Metadata remapping and manuscript behavior controls',
+            advancedHeaderTitle: 'Advanced',
+            advancedSubtitle: 'Timeline display, frontmatter remapping, manuscript numbering, and logs.',
             inquiryHelper: 'Inquiry runs on the provider key you add in Settings → AI. Your key, your models.',
             coreHeaderTitle: 'Core',
             socialHeaderTitle: 'Social',
@@ -7834,7 +7832,6 @@ export const en = {
             guardAdvanced: 'Advanced settings',
             guardBonusVaults: 'Bonus vaults',
             notificationsProcessed: '{{notifications}} processed',
-            jumpToAria: 'Jump to {{section}}',
             sectionUnavailable: '{{label}} unavailable',
             // Names Obsidian's settings search shows for each settings section.
             search: {

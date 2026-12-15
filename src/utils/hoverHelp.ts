@@ -98,6 +98,8 @@ let dismissedTarget: Element | null = null;
 let pressPoint: Point | null = null;
 /** Where the pointer is, as far as the component has heard. */
 let pointerAt: Point | null = null;
+/** Whether a drop has come since the last press. The drop's place is the one to keep. */
+let dropped = false;
 /** When a finger last touched the screen. */
 let touchedAt = 0;
 /** Whether the author's last press was a key. Only then does focus open help. */
@@ -196,7 +198,8 @@ export function listenForHoverHelp(doc: Document): void {
     const stops = [
         listenOn(doc, 'mouseover', onMouseOver),
         listenOn(doc, 'mouseout', onMouseOut),
-        listenOn(doc, 'mousemove', onMouseMove),
+        // Heard on its way down: a view that stops the move must not leave the pointer's place stale.
+        listenOn(doc, 'mousemove', onMouseMove, { capture: true, passive: true }),
         listenOn(doc, 'focusin', onFocusIn),
         listenOn(doc, 'focusout', onFocusOut),
         // A press or a key press means the author has moved on: the help closes and stays closed.
@@ -205,8 +208,16 @@ export function listenForHoverHelp(doc: Document): void {
         listenOn(doc, 'pointerdown', onPointerDown, { capture: true }),
         listenOn(doc, 'pointerup', onPointerUp, { capture: true }),
         listenOn(doc, 'keydown', onKeyDown, { capture: true }),
-        // Scroll events do not bubble; capture them from any scrolling element.
-        listenOn(doc, 'scroll', onScroll, { capture: true, passive: true }),
+        // A drag of a row ends with a drop, and no lift is sent. The row that was
+        // dragged may be off the page by then, so its dragend may never get here.
+        listenOn(doc, 'drop', onDrop, { capture: true }),
+        listenOn(doc, 'dragend', onDragEnd, { capture: true }),
+        // Scroll events do not bubble; capture them from any scrolling element. A
+        // scroll closes the help and leaves the remembered press alone: a click
+        // that redraws a page of Settings scrolls it too.
+        listenOn(doc, 'scroll', hide, { capture: true, passive: true }),
+        // The wheel or the trackpad is the author's own scroll. No click sends one.
+        listenOn(doc, 'wheel', onWheel, { capture: true, passive: true }),
     ];
     listening.set(doc, () => stops.forEach(stop => stop()));
 }
@@ -231,6 +242,7 @@ export function stopHoverHelp(): void {
     active = false;
     pressPoint = null;
     pointerAt = null;
+    dropped = false;
     touchedAt = 0;
     lastPressWasKey = false;
     hide();
@@ -272,6 +284,13 @@ function onFocusOut(event: FocusEvent): void {
 
 function onMouseOver(event: MouseEvent): void {
     pointerAt = { x: event.clientX, y: event.clientY };
+    // No help opens while a mouse button is held. Some controls act on the press and are drawn
+    // again before the button lifts; a drag crosses other controls and marks.
+    if (event.buttons) {
+        // The pointer has left the control whose help the press closed, so that help may open again.
+        if (dismissedTarget && resolveTarget(event.target) !== dismissedTarget) dismissedTarget = null;
+        return;
+    }
     // A tap's own mouse events are not a pointer resting on a control.
     if (Date.now() - touchedAt < TOUCH_QUIET_MS) return;
     // A control drawn under a pointer that has not moved since the author's last press reports
@@ -312,6 +331,8 @@ function onMouseOut(event: MouseEvent): void {
     // The pointer has left, so help that a click closed may open again. Leaving
     // the window fires no mouseover, so this is the only place that hears it.
     dismissedTarget = null;
+    // Out of the window: the component no longer knows where the pointer is.
+    if (!event.relatedTarget) pointerAt = null;
     if (!currentTarget) return;
     cancelHide();
     hideTimer = window.setTimeout(hide, HIDE_DELAY_MS);
@@ -337,7 +358,8 @@ function dismiss(): void {
 function onPointerDown(event: PointerEvent): void {
     if (event.pointerType === 'touch') touchedAt = Date.now();
     lastPressWasKey = false;
-    pressPoint = { x: event.clientX, y: event.clientY };
+    dropped = false;
+    pressPoint = pointerAt = { x: event.clientX, y: event.clientY };
     dismiss();
 }
 
@@ -345,14 +367,30 @@ function onPointerUp(event: PointerEvent): void {
     // A long press: the tap's mouse events come after the finger lifts, however long it rested.
     if (event.pointerType === 'touch') touchedAt = Date.now();
     // A click acts when the button lifts, and the hand may have slipped since the press or
-    // dragged something across the view. What the click redraws appears under this point.
-    pressPoint = { x: event.clientX, y: event.clientY };
+    // dragged something across the view. What the click redraws appears under this point. A
+    // control that takes the press for itself gets no mouse moves until the lift, so this is
+    // also the first news of where the pointer went.
+    pressPoint = pointerAt = { x: event.clientX, y: event.clientY };
 }
 
-function onScroll(): void {
-    // What scrolls under a resting pointer is what the author is reading: it may show its help.
+/** What a drop redraws appears under this point. */
+function onDrop(event: DragEvent): void {
+    dropped = true;
+    pressPoint = pointerAt = { x: event.clientX, y: event.clientY };
+}
+
+/**
+ * The author's own scroll. What it brings under a resting pointer is what they
+ * are reading, so it may show its help: the last press is forgotten.
+ */
+function onWheel(): void {
     pressPoint = null;
-    hide();
+}
+
+/** A drag that ended with no drop (let go over nothing, or Escape). After a drop, the drop's place stands: not every system gives a drag's end a true place. */
+function onDragEnd(event: DragEvent): void {
+    if (dropped) return;
+    pressPoint = pointerAt = { x: event.clientX, y: event.clientY };
 }
 
 /**

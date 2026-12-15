@@ -20,7 +20,7 @@ To import an existing draft, use **Choose manuscript**. **Scan for exports** sug
 
 ## Progress And Status
 
-Choose **Progress** in Quick links to see how many scenes have cleared the active stage. When a forecast is available, expand the row to see the weekly pace and monthly projection. Without a reliable forecast, the row shows the latest recorded completion or a short setup hint. Completing a stage or finishing the book unlocks a short message in the same row.
+Choose **Progress** in Quick links to see how many scenes have cleared the active stage. Below the count are your weekly pace and a monthly projection, one bar per month until the stage is done. When the pace is going stale, the months after this one turn amber, then red. When the pace is too old or too thin for a finish date, the pace line ends with **last known pace**. With no completions in the last 30 days, the row shows the latest recorded completion or a short setup hint. Completing a stage or finishing the book unlocks a short message in the same row.
 
 **Stage target dates:**
 
@@ -43,6 +43,7 @@ Target dates are validated to ensure proper stage ordering. Overdue dates are hi
 *   The count uses unique scene paths in the active book. A scene clears this stage when it is complete here or has advanced to a later stage.
 *   Pace uses dated completions across stages. Use the timeline’s **Complete** action to set the status and completion date together.
 *   A finish date needs two or more completions in the 30-day window and at least one in the last 20 days. The timeline can still show a question mark when there is too little data to predict a date.
+*   The projection bars keep the colors of the pace: normal up to 7 days after your last completion, amber from 8 to 10 days, red from 11 to 20 days, and dark red with a question mark after 20 days.
 
 > [!NOTE]
 > Learn more in [Workflow Overview](Getting-Started#daily-workflow) and [Progress Mode](Progress-Mode).

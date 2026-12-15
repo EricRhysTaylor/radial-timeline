@@ -309,9 +309,6 @@ export const th: DeepPartial<TranslationKeys> = {
         },
         "progress": {
             "heading": "ความคืบหน้าและสถานะ",
-            "completionEstimate": {
-                "projectionHeading": "การพยากรณ์ความคืบหน้ารายเดือน",
-            }
         },
         "beats": {
             "acts": {
@@ -6547,10 +6544,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "authorCompleteTitle": "ขั้นตอนผู้แต่งเสร็จสมบูรณ์",
             "houseCompleteTitle": "บ้านเวทีสมบูรณ์",
             "estimateError": "ข้อผิดพลาดในการคำนวณค่าประมาณ",
-            "projectionMonth": "เดือน",
-            "projectionAdded": "+ฉาก",
-            "projectionTotal": "ทั้งหมด",
-            "projectionProgress": "ความคืบหน้า",
             "stageDescZero": "ทุกฉากที่เขียน ความต่อเนื่องไม่บุบสลาย ไม่มีร้อยแก้วขัดเกลาเกินความชัดเจน พิจารณาใช้โหมดร่างเป็นศูนย์เพื่อกีดกันการวนซ้ำที่ไม่มีวันสิ้นสุด",
             "stageDescAuthor": "ปล่อยให้นั่งสองสัปดาห์หรือมากกว่านั้น แก้ไขด้วยตนเองสำหรับโครงสร้าง เจตนาของตัวละคร และการเว้นจังหวะ ผู้อ่านอัลฟ่ามีส่วนร่วม คำถามเรื่องได้รับการแก้ไขพร้อม เพื่อการตอบรับอย่างมืออาชีพ",
             "stageDescHouse": "คำติชมบรรณาธิการมืออาชีพ Incorporated; บันทึกโครงสร้างและวรรณยุกต์พร้อมสำหรับการกด",

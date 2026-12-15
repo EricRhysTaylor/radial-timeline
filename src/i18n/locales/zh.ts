@@ -325,9 +325,6 @@ export const zh: DeepPartial<TranslationKeys> = {
         },
         progress: {
             heading: '进度与状态',
-            completionEstimate: {
-                projectionHeading: '每月进度预测',
-            },
         },
         beats: {
             acts: {
@@ -6542,10 +6539,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             authorCompleteTitle: 'Author 阶段完成',
             houseCompleteTitle: 'House 阶段完成',
             estimateError: '计算估算时出错。',
-            projectionMonth: '月份',
-            projectionAdded: '+场景',
-            projectionTotal: '总计',
-            projectionProgress: '进度',
             stageDescZero: '所有场景均已写完，连续性完整，除求清晰外不做文字润色。可考虑使用零稿模式，以避免无休止的修订循环。',
             stageDescAuthor: '放置两周或更久。针对结构、人物意图和节奏进行自我编辑。已邀请试读者参与，故事问题已解决，可以接受专业反馈。',
             stageDescHouse: '已吸收专业编辑的反馈；结构和语气方面的意见均已处理，可以付印。',

@@ -1423,7 +1423,6 @@ export interface RadialTimelineSettings {
         totalScenes?: number;
     };
     completionEstimateWindowDays?: number;
-    coreCompletionPreviewExpanded?: boolean;
     povPreviewExpanded?: boolean;
     aiSettings?: AiSettingsV1;
     aiProviderSnapshotCacheJson?: string;

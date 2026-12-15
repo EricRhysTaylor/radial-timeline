@@ -309,9 +309,6 @@ export const fr: DeepPartial<TranslationKeys> = {
         },
         "progress": {
             "heading": "Progression et statut",
-            "completionEstimate": {
-                "projectionHeading": "Projection de progression mensuelle",
-            }
         },
         "beats": {
             "acts": {
@@ -6547,10 +6544,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "authorCompleteTitle": "Étape de l'auteur terminée",
             "houseCompleteTitle": "Scène de maison terminée",
             "estimateError": "Erreur lors du calcul de l'estimation.",
-            "projectionMonth": "Mois",
-            "projectionAdded": "+Scènes",
-            "projectionTotal": "Total",
-            "projectionProgress": "Progression",
             "stageDescZero": "Toutes les scènes écrites, continuité intactes, pas de polissage en prose au-delà de la clarté. Envisagez d'utiliser le mode de brouillon zéro pour décourager les boucles de révision sans fin.",
             "stageDescAuthor": "Laissez reposer deux semaines ou plus. Auto-édité pour la structure, l'intention du personnage et le rythme. Lecteurs Alpha engagés, questions d'histoire résolues, prêtes Pour les commentaires professionnels.",
             "stageDescHouse": "Professional editor feedback incorporated; Notes structurelles et tonales abordées, prêtes pour la presse.",

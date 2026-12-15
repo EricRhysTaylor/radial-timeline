@@ -46,86 +46,52 @@
   transform: rotate(90deg);
 }
 
+/* One compact line per month: month, scenes added, bar and percent.
+   Rows share the panel's columns, so nothing sits in an empty cell. */
 .ert-ui.ert-scope--settings .ert-completion-projection {
-  margin-top: var(--ert-gap-sm);
-  padding-top: var(--ert-pad-sm);
-  border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-completion-projection-heading {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-  font-weight: 600;
-  margin-bottom: var(--ert-pad-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-completion-projection-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.ert-ui.ert-scope--settings .ert-completion-projection-header {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr minmax(3rem, 2fr);
-  overflow-wrap: anywhere;
-  gap: var(--ert-gap-sm);
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-  padding-bottom: 0.375rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  column-gap: var(--ert-gap-sm);
+  row-gap: 0.125rem;
+  margin-top: var(--ert-gap-xs);
 }
 
 .ert-ui.ert-scope--settings .ert-completion-projection-row {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr minmax(3rem, 2fr);
-  overflow-wrap: anywhere;
-  gap: var(--ert-gap-sm);
-  font-size: 0.9rem;
-  padding: 0.375rem 0;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
   align-items: center;
+  padding: 0.0625rem 0;
 }
 
 .ert-ui.ert-scope--settings .ert-completion-projection-row.ert-completion-projection-final {
   background: color-mix(in srgb, var(--text-success) 8%, transparent);
-  border-radius: 0.375rem;
-  padding: var(--ert-gap-sm);
-  margin: 0 calc(-1 * var(--ert-gap-sm));
+  border-radius: 0.25rem;
+  padding: 0.0625rem var(--ert-gap-xs);
+  margin: 0 calc(-1 * var(--ert-gap-xs));
 }
 
 .ert-ui.ert-scope--settings .ert-completion-projection-month {
   display: flex;
   align-items: center;
-  gap: var(--ert-gap-sm);
-  font-weight: 500;
+  gap: var(--ert-gap-xs);
   color: var(--text-normal);
 }
 
 .ert-ui.ert-scope--settings .ert-completion-projection-added {
   color: var(--rt-color-press);
-  font-weight: 500;
-}
-
-.ert-ui.ert-scope--settings .ert-completion-projection-cumulative {
-  color: var(--text-muted);
+  text-align: end;
 }
 
 .ert-ui.ert-scope--settings .ert-completion-projection-progress {
   display: flex;
   align-items: center;
   gap: var(--ert-gap-sm);
-  height: var(--ert-gap-md);
 }
 
 .ert-ui.ert-scope--settings .ert-completion-projection-track {
   flex: 1;
   min-width: 0;
-  border-radius: var(--ert-gap-sm);
-  background: var(--background-modifier-border);
 }
 
 .ert-ui.ert-scope--settings .ert-completion-projection-bar {
@@ -134,6 +100,42 @@
   background: var(--rt-completion-progress-grad);
   border-radius: calc(var(--ert-gap-sm) / 2);
   max-width: 100%;
+}
+
+.ert-ui.ert-scope--settings .ert-completion-projection-beyond {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  margin-top: var(--ert-gap-xs);
+}
+
+/* Projected months on a stale pace: amber, then red, as the timeline's estimate. */
+.ert-ui.ert-scope--settings .ert-completion-bar-warn {
+  background: var(--rt-completion-bar-warn);
+}
+
+.ert-ui.ert-scope--settings .ert-completion-bar-late {
+  background: var(--rt-completion-bar-late);
+}
+
+.ert-ui.ert-scope--settings .ert-completion-bar-stalled {
+  background: var(--rt-completion-bar-stalled);
+}
+
+.ert-ui.ert-scope--settings .ert-completion-projection-warn .ert-completion-projection-added {
+  color: var(--rt-completion-warn);
+}
+
+.ert-ui.ert-scope--settings .ert-completion-projection-late .ert-completion-projection-added {
+  color: var(--rt-completion-late);
+}
+
+.ert-ui.ert-scope--settings .ert-completion-projection-stalled .ert-completion-projection-added {
+  color: var(--rt-completion-stalled);
+}
+
+.ert-ui.ert-scope--settings .ert-completion-projection-stalled .ert-completion-projection-added::after {
+  content: ' ?';
+  opacity: 0.7;
 }
 
 .ert-ui.ert-scope--settings .ert-completion-projection-percent {

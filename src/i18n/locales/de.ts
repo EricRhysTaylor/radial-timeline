@@ -323,9 +323,6 @@ export const de: DeepPartial<TranslationKeys> = {
         },
         progress: {
             heading: 'Fortschritt und Status',
-            completionEstimate: {
-                projectionHeading: 'Monatliche Fortschrittsprognose',
-            },
         },
         beats: {
             acts: {
@@ -6540,10 +6537,6 @@ export const de: DeepPartial<TranslationKeys> = {
             authorCompleteTitle: 'Author-Phase abgeschlossen',
             houseCompleteTitle: 'House-Phase abgeschlossen',
             estimateError: 'Fehler beim Berechnen der Schätzung.',
-            projectionMonth: 'Monat',
-            projectionAdded: '+Szenen',
-            projectionTotal: 'Gesamt',
-            projectionProgress: 'Fortschritt',
             stageDescZero: 'Alle Szenen geschrieben, Kontinuität intakt, kein Feilen an der Prosa über Klarheit hinaus. Erwägen Sie den Zero-Entwurfsmodus, um endlosen Überarbeitungsschleifen vorzubeugen.',
             stageDescAuthor: 'Mindestens zwei Wochen ruhen lassen. Selbst überarbeitet hinsichtlich Struktur, Figurenabsichten und Tempo. Alpha-Leser einbezogen, Fragen zur Geschichte geklärt, bereit für professionelles Feedback.',
             stageDescHouse: 'Feedback des professionellen Lektorats eingearbeitet; strukturelle und tonale Anmerkungen umgesetzt, bereit für den Druck.',

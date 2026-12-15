@@ -105,7 +105,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             this.revealSettingsSection(tab, section, { force: true });
         };
         const dispose = (): void => {
-            this.stopSectionReveal();
+            // Each display of this page asks for its tab and section again.
+            this._hasExplicitTabRequest = false;
+            this.endSectionReveal();
             this.disposeAsyncWork();
             this.inquirySession = { drafts: new Map() };
             this.dashboardEl = null;
@@ -159,17 +161,16 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this.sceneEditor = undefined;
     }
 
-    /**
-     * Settings closed: end a running section reveal. Not part of
-     * disposeAsyncWork, which every redraw runs, a first open included, while
-     * the reveal that opened Settings is still waiting for the page.
-     */
-    private stopSectionReveal(): void {
-        this._stopSectionReveal?.();
-    }
-
     hide(): void {
-        this.stopSectionReveal();
+        // Obsidian also hides the tab to draw it again (openTabById after
+        // open). Only a hide with no draw after it closes Settings: then the
+        // requested tab and section end, and the next open shows the last tab.
+        this._settingsShown = false;
+        window.setTimeout(() => {
+            if (this._settingsShown) return;
+            this._hasExplicitTabRequest = false;
+            this.endSectionReveal();
+        }, 0);
         this.disposeAsyncWork();
         this.inquirySession = { drafts: new Map() };
         // Opening Settings again checks the Local server again.
@@ -202,9 +203,14 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     }
 
     private _pendingSectionRevealTimer: number | null = null;
-    /** Ends the running section reveal: its retry and its interaction listeners. */
-    private _stopSectionReveal: (() => void) | null = null;
+    /**
+     * A section another view asked for (Export tools from the export dialog).
+     * It lasts until the author acts or Settings closes, so a redraw shows it again.
+     */
+    private _revealRequest: { sectionKey: string; force: boolean; listeners: Component; watched: Set<Document> } | null = null;
     private _sectionRevealRun = 0;
+    /** Settings is drawn; false from hide() until the next draw. */
+    private _settingsShown = false;
     /** The scroll pane's height at the reveal's last check; null before the first. */
     private _revealHostHeight: number | null = null;
     private _tabEls: Partial<Record<RadialTimelineSettingsTabId, HTMLElement>> = {};
@@ -376,47 +382,59 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             setSelectedCommunityWorkspace('send', this._tabContentEls.community ?? this.dashboardEl ?? undefined);
             this._redrawCommunitySection?.();
         }
-        this._stopSectionReveal?.();
+        this.endSectionReveal();
+        const listeners = new Component();
+        listeners.load();
+        this._revealRequest = { sectionKey, force: Boolean(options.force), listeners, watched: new Set() };
+        this.runSectionReveal();
+    }
+
+    /**
+     * Scroll to the requested section, then check, until it is in view, for at
+     * most about two seconds. Settings may still be opening (in its own window
+     * since Obsidian 1.15), and Obsidian draws it twice on open: each draw
+     * runs this again, so the request outlives the first draw.
+     */
+    private runSectionReveal(): void {
+        const request = this._revealRequest;
+        if (!request) return;
+        this.stopRevealRetries();
         const run = ++this._sectionRevealRun;
         this._revealHostHeight = null;
-
         window.requestAnimationFrame(() => {
-            if (run !== this._sectionRevealRun) return;
-            // Settings may still be opening (in its own window since Obsidian 1.15)
-            // or laying out around the section: scroll, then check, until the
-            // section is in view, for at most about two seconds. Once the author
-            // clicks, types or scrolls, the page is theirs: stop.
             let attempts = 0;
-            const watched = new Set<Document>();
-            const listeners = new Component();
-            listeners.load();
-            const stop = (): void => {
-                if (this._pendingSectionRevealTimer !== null) window.clearTimeout(this._pendingSectionRevealTimer);
-                this._pendingSectionRevealTimer = null;
-                listeners.unload();
-                watched.clear();
-                if (this._stopSectionReveal === stop) this._stopSectionReveal = null;
-            };
-            this._stopSectionReveal = stop;
             const attempt = (): void => {
                 this._pendingSectionRevealTimer = null;
+                if (run !== this._sectionRevealRun) return;
+                // Once the author clicks, types or scrolls, the page is theirs: the request ends.
                 const doc = (this.dashboardEl ?? this.containerEl).ownerDocument;
-                if (doc && !watched.has(doc)) {
-                    watched.add(doc);
+                if (doc && !request.watched.has(doc)) {
+                    request.watched.add(doc);
                     for (const type of ['pointerdown', 'keydown', 'wheel'] as const) {
-                        listeners.registerDomEvent(doc, type, stop, { capture: true });
+                        request.listeners.registerDomEvent(doc, type, () => this.endSectionReveal(), { capture: true });
                     }
                 }
-                const state = this.scrollToSettingsSection(sectionKey, attempts === 0 && options.force ? 'force' : 'check');
+                const state = this.scrollToSettingsSection(request.sectionKey, attempts === 0 && request.force ? 'force' : 'check');
                 attempts += 1;
                 if (state !== 'visible' && attempts < 12) {
                     this._pendingSectionRevealTimer = window.setTimeout(attempt, 180);
-                } else {
-                    stop();
                 }
             };
             attempt();
         });
+    }
+
+    private stopRevealRetries(): void {
+        this._sectionRevealRun += 1;
+        if (this._pendingSectionRevealTimer !== null) window.clearTimeout(this._pendingSectionRevealTimer);
+        this._pendingSectionRevealTimer = null;
+    }
+
+    /** End the section request: its retries, its redraw re-runs and its listeners. */
+    private endSectionReveal(): void {
+        this.stopRevealRetries();
+        this._revealRequest?.listeners.unload();
+        this._revealRequest = null;
     }
 
     constructor(app: App, plugin: RadialTimelinePlugin) {
@@ -750,12 +768,14 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this._aiTabActivationHandler = null;
 
         // Restore the last tab the user had open only when the caller did not
-        // request a specific destination such as Core alerts.
-        const hasExplicitTabRequest = this._hasExplicitTabRequest;
-        if (!hasExplicitTabRequest && this.plugin.settings.lastSettingsTab) {
+        // request a specific destination such as Core alerts. The request
+        // holds until Settings closes (see hide), because Obsidian draws
+        // Settings twice on open and the second draw must keep it.
+        if (!this._hasExplicitTabRequest && this.plugin.settings.lastSettingsTab) {
             this._activeTab = this.plugin.settings.lastSettingsTab;
         }
-        this._hasExplicitTabRequest = false;
+        this._settingsShown = true;
+        this.runSectionReveal();
 
         // Auto-migrate: Clean up legacy advanced template if needed
 

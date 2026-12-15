@@ -360,7 +360,11 @@ describe('opening Settings at a section', () => {
 
     it.each([
         ['the author clicks', (listeners: Map<string, () => void>) => { listeners.get('pointerdown')?.(); }],
-        ['Settings closes', (_listeners: Map<string, () => void>, tab: RadialTimelineSettingsTab) => { tab.hide(); }],
+        ['Settings closes', (_listeners: Map<string, () => void>, tab: RadialTimelineSettingsTab) => {
+            tab.hide();
+            // A hide with no draw after it is a close.
+            vi.advanceTimersByTime(0);
+        }],
     ])('stops retrying, and stops taking focus, once %s', (_case, end) => {
         vi.useFakeTimers();
         vi.stubGlobal('requestAnimationFrame', (fn: () => void) => { fn(); return 0; });
@@ -386,6 +390,43 @@ describe('opening Settings at a section', () => {
             expect(listeners.size).toBe(0);
             vi.advanceTimersByTime(3000);
             expect(target.dispatchEvent).toHaveBeenCalledTimes(2);
+        } finally {
+            vi.unstubAllGlobals();
+            vi.useRealTimers();
+        }
+    });
+
+    it('keeps a requested tab and section through both of the draws Obsidian makes on open', () => {
+        vi.useFakeTimers();
+        const frames: Array<() => void> = [];
+        vi.stubGlobal('requestAnimationFrame', (fn: () => void) => { frames.push(fn); return 0; });
+        try {
+            const settings = { lastSettingsTab: 'inquiry' };
+            const { tab } = mountPanels(settings as never);
+            const drawn = new Error('tabs chosen');
+            // The draw picks its tab before it builds the tab bar; stop it there.
+            tab.containerEl = { empty() {}, addClass() {}, closest: () => null, createDiv: () => { throw drawn; } } as unknown as HTMLElement;
+            // SAFE: exercise the private dashboard draw and read the tab it chose.
+            const internal = tab as unknown as { renderDashboard(): void; _activeTab: string };
+            const draw = () => expect(() => internal.renderDashboard()).toThrow(drawn);
+
+            // "Open export tools" in the export dialog, then Obsidian's open():
+            // a draw, a hide, and the draw openTabById makes.
+            tab.revealSettingsSection('publishing', 'pandoc-paths', { force: true });
+            draw();
+            tab.hide();
+            draw();
+            vi.advanceTimersByTime(0);
+            expect(internal._activeTab).toBe('publishing');
+            // Each draw looks for Paths again.
+            expect(frames).toHaveLength(3);
+
+            // Closing Settings ends the request: the next open shows the last tab.
+            tab.hide();
+            vi.advanceTimersByTime(0);
+            draw();
+            expect(internal._activeTab).toBe('inquiry');
+            expect(frames).toHaveLength(3);
         } finally {
             vi.unstubAllGlobals();
             vi.useRealTimers();

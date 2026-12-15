@@ -107,6 +107,24 @@ describe('progress in Core settings', () => {
         expect(root.find('ert-completion-projection-bar').length).toBeGreaterThan(0);
     });
 
+    it('draws the monthly bars on the last known pace after 30 quiet days', async () => {
+        const { root } = draw({
+            ...pace('stalled'), date: null, rate: 0, labelText: '?',
+            lastKnownPace: { rate: 0.5, date: new Date(Date.now() + 120 * 86400000), windowEnd: new Date(2026, 8, 11) },
+        });
+        await vi.waitFor(() => expect(root.find('ert-completion-projection-bar').length).toBeGreaterThan(1));
+        expect(root.content).toContain('Author stage · 63/67');
+        expect(root.content).toContain('Last completion');
+        expect(root.content).toContain('4 left · 0.5 per week over 30 days · last known pace');
+        expect(root.content).not.toContain('Estimated finish');
+        const bars = root.find('ert-completion-projection-bar');
+        expect(bars[0]?.cls ?? '').not.toContain('ert-completion-bar-stalled');
+        expect(root.find('ert-completion-bar-stalled')).toHaveLength(bars.length - 1);
+        expect(root.find('ert-completion-projection-stalled')).toHaveLength(bars.length - 1);
+        expect(root.find('ert-completion-projection-percent').at(-1)?.content).toBe('100%');
+        for (const row of root.find('ert-completion-projection-row')) expect(row.children).toHaveLength(3);
+    });
+
     it('says what is left past the two-year table', async () => {
         const { root } = draw({ ...pace('fresh'), remaining: 40, rate: 0.2, labelText: '?', date: new Date(Date.now() + 1200 * 86400000) });
         await vi.waitFor(() => expect(root.find('ert-completion-projection-bar').length).toBeGreaterThan(0));

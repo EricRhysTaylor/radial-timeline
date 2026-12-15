@@ -239,13 +239,19 @@ export function renderCompletionEstimatePreview(params: {
         details.createDiv({ cls: 'ert-stage-progress__detail', text: message.title + ' ' + message.subtitle });
     }
 
-    function renderEstimate(estimate: CompletionEstimate): void {
+    function renderEstimate(current: CompletionEstimate): void {
+        // A quiet pace window still forecasts, on the pace that ended at the
+        // last completion, in the stalled colour.
+        const known = current.date ? undefined : current.lastKnownPace;
+        const estimate: CompletionEstimate = known
+            ? { ...current, date: known.date, rate: known.rate, staleness: 'stalled', labelText: '?' }
+            : current;
         const { stage, total, remaining, date, rate, lastProgressDate, windowDays } = estimate;
         const title = t('ui.progressSection.stageCount', { stage, completed: total - remaining, total });
         const last = lastProgressDate && lastProgressDate.getTime() <= Date.now()
             ? t('ui.progressSection.lastCompletion', { date: formatDate(lastProgressDate) })
             : undefined;
-        // No completion in the pace window means no pace to project.
+        // Fewer than two dated completions ever: no pace to project.
         if (!date || rate <= 0) {
             summary(title, last ?? t('ui.progressSection.paceHint', { days: windowDays }));
             return;

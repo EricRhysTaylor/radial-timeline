@@ -78,6 +78,44 @@ describe('TimelineMetricsService', () => {
         expect(plugin.latestRemainingScenes).toBe(4);
     });
 
+    it('keeps the pace that ended at the last completion once the window is quiet', () => {
+        const { service } = makeService();
+        // 63/67 complete, the last 95 days ago: 4 in the 30 days up to it.
+        const scenes = [
+            ...Array.from({ length: 59 }, (_, index) => scene({
+                title: `${index + 1} Early`, path: `Book/early-${index}.md`, status: 'Complete', due: '2026-01-01'
+            })),
+            ...['2026-01-25', '2026-02-01', '2026-02-10', '2026-02-18'].map((due, index) => scene({
+                title: `${index + 60} Late`, path: `Book/late-${index}.md`, status: 'Complete', due
+            })),
+            ...Array.from({ length: 4 }, (_, index) => scene({ title: `${index + 64} Open`, path: `Book/open-${index}.md` })),
+        ];
+
+        const estimate = service.calculateCompletionEstimate(scenes);
+
+        // The timeline reads `date`, which stays empty.
+        expect(estimate).toMatchObject({ total: 67, remaining: 4, rate: 0, date: null, labelText: '?', staleness: 'stalled' });
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        expect(estimate?.lastKnownPace?.rate).toBe(0.9);
+        expect(estimate?.lastKnownPace?.windowEnd.getTime()).toBe(new Date('2026-02-18T00:00:00').getTime());
+        expect(estimate?.lastKnownPace?.date.getTime()).toBe(today.getTime() + 30 * 86400000);
+    });
+
+    it('has no last known pace with fewer than two dated completions, or while the window has one', () => {
+        const { service } = makeService();
+        expect(service.calculateCompletionEstimate([
+            scene({ title: '1', status: 'Complete', due: '2026-01-01' }),
+            scene({ title: '2', status: 'Complete' }),
+            scene({ title: '3', status: 'Todo' }),
+        ])?.lastKnownPace).toBeUndefined();
+        expect(service.calculateCompletionEstimate([
+            scene({ title: '1', status: 'Complete', due: '2026-01-01' }),
+            scene({ title: '2', status: 'Complete', due: '2026-05-20' }),
+            scene({ title: '3', status: 'Todo' }),
+        ])?.lastKnownPace).toBeUndefined();
+    });
+
     it('uses current counts after an idle period instead of replaying an earlier estimate', () => {
         const { service } = makeService();
         const scenes = [

@@ -71,7 +71,11 @@ interface CommunityViewState {
     workspace: CommunityWorkspace;
     connectionDrawerOpen: boolean;
     focusActiveTab?: boolean;
+    /** The connection status had keyboard focus when the section was drawn again. */
+    focusConnectionStatus?: boolean;
 }
+
+const hasFocus = (el: HTMLElement | undefined): boolean => Boolean(el && el.ownerDocument.activeElement === el);
 
 const viewStates = new WeakMap<HTMLElement, CommunityViewState>();
 let pendingWorkspaceOverride: CommunityWorkspace | null = null;
@@ -470,6 +474,8 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
 
     const redraw = () => {
         if (!containerEl.isConnected) return;
+        // Ask the page, not this render: an older render's read can call redraw too.
+        viewState.focusConnectionStatus = hasFocus(containerEl.querySelector<HTMLElement>('.ert-community-header-manage') ?? undefined);
         containerEl.empty();
         renderCommunityShareSection({ app, plugin, containerEl, openCoreBooks });
     };
@@ -541,6 +547,9 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     };
 
     const drawHeader = (tag: ErtModalHeaderOptions['tag']): void => {
+        // The status is drawn again when the connection check finishes; keep keyboard focus on it.
+        const hadFocus = hasFocus(manageControl?.button) || viewState.focusConnectionStatus === true;
+        viewState.focusConnectionStatus = false;
         headerHost.empty();
         const bar = renderInstrumentHeader(headerHost, {
             title: t('ui.settingsTab.communityHeaderTitle'),
@@ -565,12 +574,13 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
             const chevron = badge.createSpan({ cls: 'ert-modal-tag__icon', attr: { 'aria-hidden': 'true' } });
             const manageLabel = t('ui.communityShareSection.manageConnection');
             setTooltip(button, manageLabel);
-            setAccessibleLabel(button, `${tag.text}, ${manageLabel}`);
+            setAccessibleLabel(button, t('ui.communityShareSection.manageConnectionStatusLabel', { status: tag.text }));
             button.addEventListener('click', () => {
                 viewState.connectionDrawerOpen = !viewState.connectionDrawerOpen;
                 syncConnectionSurface();
             });
             manageControl = { button, chevron };
+            if (hadFocus) button.focus();
         }
         syncConnectionSurface();
     };

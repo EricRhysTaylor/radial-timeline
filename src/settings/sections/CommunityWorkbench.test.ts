@@ -43,23 +43,26 @@ class DomWindow {
 
 const sharedWin = new DomWindow();
 
+const sharedDoc = {
+    win: sharedWin,
+    defaultView: null,
+    activeElement: null as DomElement | null,
+    createElement: (tag: string) => new DomElement(tag),
+    createElementNS: (ns: string, tag: string) => {
+        const el = new DomElement(tag);
+        el.namespaceURI = ns;
+        return el;
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+};
+
 class DomElement {
     nodeType = 1;
     namespaceURI = 'http://www.w3.org/1999/xhtml';
     parentElement: DomElement | null = null;
     isConnected = true;
-    ownerDocument = {
-        win: sharedWin,
-        defaultView: null,
-        createElement: (tag: string) => new DomElement(tag),
-        createElementNS: (ns: string, tag: string) => {
-            const el = new DomElement(tag);
-            el.namespaceURI = ns;
-            return el;
-        },
-        addEventListener: () => {},
-        removeEventListener: () => {},
-    };
+    ownerDocument = sharedDoc;
     children: DomElement[] = [];
     text = '';
     cls = '';
@@ -202,7 +205,7 @@ class DomElement {
     removeAttribute(name: string): void { delete this.attributes[name]; }
     isShown(): boolean { return this.isConnected && !this.classList.contains('ert-hidden') && !this.classList.contains('ert-settings-hidden'); }
     scrollIntoView(): void {}
-    focus(): void {}
+    focus(): void { sharedDoc.activeElement = this; }
     closest(): DomElement | null { return null; }
 
     addEventListener(type: string, listener: (evt?: unknown) => void): void {
@@ -425,11 +428,11 @@ class DomNotice {
     hide(): void {}
 }
 
-return { DomElement, DomButton, DomDropdown, DomToggle, DomText, DomSetting, DomModal, DomNotice, domNotices };
+return { DomElement, DomButton, DomDropdown, DomToggle, DomText, DomSetting, DomModal, DomNotice, domNotices, sharedDoc };
 });
 
 type DomElement = InstanceType<typeof dom.DomElement>;
-const { DomElement, DomModal, domNotices } = dom;
+const { DomElement, DomModal, domNotices, sharedDoc } = dom;
 
 vi.mock('../../../tests/mocks/obsidian', async (original) => ({
     ...await original<typeof import('../../../tests/mocks/obsidian')>(),
@@ -775,6 +778,7 @@ describe('Settings → Community Instrument Panel workbench', () => {
             requestAnimationFrame: (cb: FrameRequestCallback) => { cb(0); return 0; },
         });
         domNotices.length = 0;
+        sharedDoc.activeElement = null;
         DomModal.opened = [];
         forgetSceneTextState();
         forgetBookTransferList();
@@ -837,6 +841,26 @@ describe('Settings → Community Instrument Panel workbench', () => {
         expect(connected.container.find('ert-field-note').map(el => el.content)).toContain(VERBATIM_PRICING_ANCHOR);
         manageBtn!.click();
         expect(drawer.hasAttribute('hidden')).toBe(true);
+    });
+
+    it('names the status button in one translatable sentence and keeps keyboard focus on it when the check finishes', async () => {
+        const h = createWorkbenchHarness({ connected: true });
+        h.mount();
+        const statusButton = () => h.container.all().find(
+            el => el.tag === 'button' && el.hasClass('ert-community-header-manage')
+        );
+        const checking = statusButton();
+        expect(checking?.content).toBe('Checking connection');
+        checking!.focus();
+
+        await vi.waitFor(() => {
+            expect(h.container.find('ert-modal-tag--ok')[0]?.content).toBe('Connected');
+        });
+        const connected = statusButton()!;
+        expect(connected).not.toBe(checking);
+        expect(sharedDoc.activeElement).toBe(connected);
+        const label = h.container.all().find(el => el.id === connected.getAttribute('aria-labelledby'));
+        expect(label?.text).toBe('Connected, manage connection');
     });
 
     it('opens Plugin connection from the empty field, including after a saved Sync warning', async () => {

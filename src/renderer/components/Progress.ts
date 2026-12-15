@@ -1,7 +1,7 @@
 import { formatNumber, escapeXml } from '../../utils/svg';
 import { dateToAngle } from '../../utils/date';
 import type { CompletionEstimate } from '../../services/TimelineMetricsService';
-import { getFormattingLocale } from '../../i18n';
+import { getFormattingLocale, t } from '../../i18n';
 
 // Hotspot radius for the estimate tick (large enough for easy hover/touch)
 const ESTIMATE_HOTSPOT_RADIUS = 20;
@@ -26,7 +26,11 @@ export function renderEstimatedDateElements(params: {
   const dateDisplay = labelText ?? `${formattedDate}${yearSuffix}`;
 
   // Build tooltip text (escaped for use in data attribute)
-  const tooltipText = labelText === '?'
+  // An old or thin pace still has a date, as in the settings bars, which say
+  // "last known pace" for the same '?'. Only no pace at all is "insufficient data".
+  const tooltipText = labelText === '?' && estimateDate !== null
+    ? t('ui.progressSection.estimateLastKnownPaceTooltip', { date: `${formattedDate}${yearSuffix}` })
+    : labelText === '?'
     ? 'Estimated completion: insufficient data'
     : `Estimated completion: ${dateDisplay}`;
   const escapedTooltip = escapeXml(tooltipText);

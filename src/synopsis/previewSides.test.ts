@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { markChronologueSides, markPreviewSides } from './previewSides';
+import { dimsAlongSceneBorders, markChronologueSides, markPreviewSides, markSceneBorderHover, sharesNarrativeHover } from './previewSides';
 
 type Matrix = { a: number; c: number; e: number };
 
@@ -116,10 +116,32 @@ describe('Chronologue hover face', () => {
         markChronologueSides(second.svg);
         expect(second.style.get('--ert-preview-face-right')).not.toBe(first.style.get('--ert-preview-face-right'));
 
-        // The stylesheet uses these masks for split marks, and the half-disc only outside Narrative and normal Chronologue.
-        const css = readFileSync(resolve(process.cwd(), 'src/styles/scenes.css'), 'utf8');
+        // The stylesheet uses these masks for split marks, and the half-disc only on a wheel not marked by side.
+        const css = readFileSync(resolve(__dirname, '../styles/scenes.css'), 'utf8');
         expect(css).toMatch(/\.is-right:not\(\.is-pinned, \[hidden\]\)\) > \.radial-timeline-svg \[data-ert-preview-side="split"\] \{\s*mask: var\(--ert-preview-face-right\)/);
         expect(css).toMatch(/:not\(\.is-right, \.is-pinned, \[hidden\]\)\) > \.radial-timeline-svg \[data-ert-preview-side="split"\] \{\s*mask: var\(--ert-preview-face-left\)/);
-        expect(css).toContain(':not(:has(> .radial-timeline-svg:is([data-mode="narrative"], [data-mode="chronologue"]:not([data-shift-mode])))) > .ert-scene-details:not(.is-pinned)::before');
+        expect(css).toContain(':not(:has(> .radial-timeline-svg[data-ert-preview-sides]:not([data-shift-mode]))) > .ert-scene-details:not(.is-pinned)::before');
+    });
+});
+
+describe('Progress hover', () => {
+    it('dims along scene borders like Narrative and Chronologue; Gossamer keeps the half-disc', () => {
+        expect(['narrative', 'progress', 'chronologue', 'gossamer'].map(dimsAlongSceneBorders)).toEqual([true, true, true, false]);
+    });
+
+    it('shares the Narrative hover, its traced scene and its relight on unpin', () => {
+        expect(['narrative', 'progress', 'chronologue', 'gossamer'].map(sharesNarrativeHover)).toEqual([true, true, false, false]);
+    });
+
+    it('marks the wheel for the stylesheet only in a mode that dims by side, so the CSS names no modes', () => {
+        const css = readFileSync(resolve(__dirname, '../styles/scenes.css'), 'utf8');
+        const halfDisc = css.split('\n').find(line => line.includes('.ert-scene-details:not(.is-pinned)::before {'));
+        expect(halfDisc).not.toMatch(/data-mode/);
+        for (const [mode, marked] of [['progress', true], ['gossamer', false]] as const) {
+            const attrs = new Map<string, string>();
+            const svg = { ...wheel([]).svg, setAttribute: (key: string, value: string) => attrs.set(key, value) } as unknown as SVGSVGElement;
+            markSceneBorderHover(svg, mode);
+            expect(attrs.has('data-ert-preview-sides')).toBe(marked);
+        }
     });
 });

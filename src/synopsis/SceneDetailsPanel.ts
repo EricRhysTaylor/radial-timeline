@@ -25,7 +25,7 @@ import { latestGossamerScore } from '../utils/gossamer';
 import { pulseRow, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPulseKey } from './SynopsisData';
 import { formatSceneDetailDate, numericDateMatches, planetaryLineFor, planetaryParts, sceneFields, type DetailField } from './sceneDetails';
 import { SCENE_PIN_SHAPE, sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection } from './sceneNavigation';
-import { markChronologueSides, markPreviewSides } from './previewSides';
+import { markChronologueSides, markSceneBorderHover, sharesNarrativeHover } from './previewSides';
 
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
     const el = parent.createEl('button', { cls: 'clickable-icon ert-reference-button', type: 'button' });
@@ -193,7 +193,7 @@ export class SceneDetails {
         root.hidden = true;
         this.root = root;
         this.svg = svg;
-        if (this.view.currentMode === 'narrative' || this.view.currentMode === 'chronologue') markPreviewSides(svg);
+        markSceneBorderHover(svg, this.view.currentMode);
         this.rimMarked = false;
         const outer = getOuterRingIndex(svg);
         // Read the exact sequence produced by OuterRingSequence, including saga ordering.
@@ -327,9 +327,11 @@ export class SceneDetails {
     }
 
     private close() {
-        const hoverPath = this.hoverPath;
-        const hovered = this.view.currentMode === 'narrative' && hoverPath &&
-            this.view.sceneData.some(scene => scene.path === hoverPath) ? this.hovered : undefined;
+        // Pinning outside Narrative forgets the hovered path but not the hovered
+        // scene, so read the path back from the scene still under the pointer.
+        const hoverPath = this.hovered && sharesNarrativeHover(this.view.currentMode)
+            ? decodeURIComponent(this.hovered.getAttribute('data-path') || '') : undefined;
+        const hovered = hoverPath && this.view.sceneData.some(scene => scene.path === hoverPath) ? this.hovered : undefined;
         const group = hovered ?? (this.pinned && this.groups.get(this.pinned.path)?.[0]);
         const returnFocus = this.root?.contains(this.root.ownerDocument.activeElement);
         this.pinned = undefined;
@@ -339,6 +341,7 @@ export class SceneDetails {
         this.syncToolbar();
         this.onlyHits = false;
         if (hovered) {
+            this.hoverPath = hoverPath;
             this.right = this.hoverRight;
             this.onPinStateChange?.('unpinned', hovered);
             this.refresh();

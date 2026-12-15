@@ -1,5 +1,31 @@
 import { previewBoxSide, previewWedgeSide } from './sceneNavigation';
 
+/**
+ * Narrative, Progress and Chronologue dim the side under the scene details
+ * along scene borders. Gossamer keeps the half-disc.
+ */
+export function dimsAlongSceneBorders(mode: string): boolean {
+    return mode === 'narrative' || mode === 'progress' || mode === 'chronologue';
+}
+
+/**
+ * Narrative and Progress share one wheel layout and one hover: the hovered
+ * scene is traced on every ring, and it lights again when the details unpin.
+ */
+export function sharesNarrativeHover(mode: string): boolean {
+    return mode === 'narrative' || mode === 'progress';
+}
+
+/**
+ * Once per render. The stylesheet keys on `data-ert-preview-sides` to drop the
+ * half-disc, so the list of modes lives only in dimsAlongSceneBorders.
+ */
+export function markSceneBorderHover(svg: SVGSVGElement, mode: string) {
+    if (!dimsAlongSceneBorders(mode)) return;
+    svg.setAttribute('data-ert-preview-sides', '');
+    markPreviewSides(svg);
+}
+
 // Mark the actual painted cells once per render. Numbers live in a separate
 // foreground layer and must dim with their owner, even on a shared boundary.
 export function markPreviewSides(svg: SVGSVGElement) {

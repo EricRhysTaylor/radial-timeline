@@ -101,8 +101,8 @@ export interface SceneClock {
     home: StoryZone;
     /** The world zone the scene happens in, when it is on another world. */
     world?: WorldClock;
-    /** Set when the When is written on the world's own calendar: writes keep that form. */
-    worldWhen?: { hasTime: boolean };
+    /** Set when the When is written on the world's own calendar: writes keep that form. `solMs` is that world's day, in Earth ms: a date with no time lasts one. */
+    worldWhen?: { hasTime: boolean; solMs: number };
 }
 
 function textOf(value: unknown): string | null {
@@ -198,7 +198,7 @@ function readWorldWhen(
     const profile = worldProfile(worlds, world);
     const reading = profile ? parseWorldWhen(whenText, profile) : null;
     const moment = reading && profile ? worldClockMoment(reading, world, profile) : null;
-    if (moment === null || !reading) return null;
+    if (moment === null || !reading || !profile) return null;
     // The world zone reads on the home clock (readZoneText), so `local` is the home clock too.
     const localWall = momentToWallClock(moment, choice.zone);
     const local = clockDate(localWall);
@@ -210,7 +210,7 @@ function readWorldWhen(
         when,
         clock: {
             zone: choice.zone, source: choice.source, placeName: choice.placeName, moment, local, localWall, away, home,
-            world, worldWhen: { hasTime: reading.hasTime },
+            world, worldWhen: { hasTime: reading.hasTime, solMs: worldDayMs(profile) },
         },
     };
 }

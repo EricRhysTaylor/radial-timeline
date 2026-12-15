@@ -229,7 +229,7 @@ describe('a When written on the world’s calendar', () => {
             { text: 'America/Chicago', zone: homeZoneOf('America/Chicago'), worlds: [profile] });
         const reading = parseWorldWhen('Year 30, Mesha 1, 14:55', profile)!;
         expect(timing.clock?.moment).toBe(worldClockMoment(reading, tharsis, profile));
-        expect(timing.clock?.worldWhen).toEqual({ hasTime: true });
+        expect(timing.clock?.worldWhen).toMatchObject({ hasTime: true });
         // On Earth it reads on the book’s home clock, Chicago.
         expect(timing.clock?.zone).toEqual(homeZoneOf('America/Chicago'));
         // The same text on Earth is no date.

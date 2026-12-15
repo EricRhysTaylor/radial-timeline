@@ -22,6 +22,7 @@ import { TIME_BUCKET_HOURS, type PatternPresetId } from '../timelineRepair/types
 import type { PlanetaryProfile } from '../types';
 import { createMarsPlanetaryProfile } from '../utils/planetaryMars';
 import { parseWorldWhen, worldClockMoment, worldWhenTextAt } from '../utils/worldClock';
+import { momentToWallClock } from '../utils/timeZones';
 
 // The audit's AI client is never called here (runAiInference: false); mocked as the audit's own tests do.
 vi.mock('../ai/runtime/aiClient', () => ({ getAIClient: vi.fn() }));
@@ -55,8 +56,8 @@ function book(scenes: Record<string, string>, homeTimeZone: string | undefined, 
     return { app, plugin };
 }
 
-async function audit(scenes: Record<string, string>, homeTimeZone = 'America/Chicago') {
-    const { plugin, app } = book(scenes, homeTimeZone);
+async function audit(scenes: Record<string, string>, homeTimeZone = 'America/Chicago', planetaryProfiles: PlanetaryProfile[] = []) {
+    const { plugin, app } = book(scenes, homeTimeZone, planetaryProfiles);
     const inputs = await buildTimelineAuditSceneInputs(plugin, app.vault as never);
     return runTimelineAuditFromInputs(inputs, { runAiInference: false });
 }
@@ -330,5 +331,57 @@ describe('a When written on the Mars calendar, in the scaffold and the audit', (
         const prompt = buildTimelineAuditAiPrompt(edition, inputs[0], null, inputs);
         expect(prompt).toContain('2025-12-20 09:00 (Chicago local time)');
         expect(prompt).not.toContain('Tharsis Gate local time');
+    });
+
+    async function promptFor(scenes: Record<string, string>, homeTimeZone: string | undefined): Promise<string> {
+        const { plugin, app } = book(scenes, homeTimeZone, [mars]);
+        const inputs = await buildTimelineAuditSceneInputs(plugin, app.vault as never);
+        const edition = inputs.find(input => input.title === '2 Morning Edition')!;
+        return buildTimelineAuditAiPrompt(edition, inputs[0], null, inputs);
+    }
+
+    it('the audit gives an Earth date in a Mars Time zone no place in a book with no Home time zone, beside a Mars-calendar scene', async () => {
+        const summary = await outOfOrderSummary(undefined, {
+            'Book/1 Sol Scene.md': scene('When: Sol Year 30, Aries 26, 16:00\nPlace: "[[Tharsis Gate]]"'),
+            'Book/2 Morning Edition.md': scene('When: 2025-12-01 09:00\nPlace: "[[Tharsis Gate]]"'),
+        });
+        expect(summary).toContain('Dated 2025-12-01 09:00, before "1 Sol Scene" (Sol Year 30, Aries 26, 16:00 at Tharsis Gate on Mars)');
+        expect(summary).not.toContain('in Earth');
+    });
+
+    it('the audit and the AI prompt never call an Earth date in a Mars Time zone "Earth" in a book with no Home time zone, beside Rome', async () => {
+        const scenes = {
+            'Book/1 The Villa.md': scene('When: 2025-12-21 22:15\nPlace: "[[Rome]]"'),
+            'Book/2 Morning Edition.md': scene(earthDatedOnMars),
+        };
+        const summary = await outOfOrderSummary(undefined, scenes);
+        expect(summary).toContain('Dated 2025-12-20 09:00, before "1 The Villa" (2025-12-21 22:15 in Rome)');
+        expect(summary).not.toContain('in Earth');
+        const prompt = await promptFor(scenes, undefined);
+        expect(prompt).toContain('provisional When: 2025-12-20 09:00\n');
+        expect(prompt).not.toContain('Earth local time');
+    });
+
+    it('the AI prompt labels each clock in a book of Minneapolis and Mars-calendar scenes, with no scene away on Earth', async () => {
+        const prompt = await promptFor(late, 'America/Chicago');
+        expect(prompt).toContain('Sol Year 30, Aries 26, 16:00 (Tharsis Gate local time on Mars)');
+        expect(prompt).toContain('2025-12-20 09:00 (Minneapolis local time)');
+        expect(prompt).toContain('Each When is local time where its scene happens');
+    });
+
+    it('the audit reads a Mars date with no time as the whole sol, not an Earth day on the home clock', async () => {
+        const solDay = { 'Book/2 Morning Edition.md': scene('When: Sol Year 30, Aries 26\nPlace: "[[Tharsis Gate]]"') };
+        const { plugin, app } = book(solDay, 'America/Chicago', [mars]);
+        const [sol] = await buildTimelineAuditSceneInputs(plugin, app.vault as never);
+        const chicago = { kind: 'earth' as const, id: 'America/Chicago' };
+        // Ten minutes before the sol ends: the next day in Chicago, since a sol is longer than an Earth day.
+        const start = sol.clock!.moment;
+        const nearEnd = Math.floor((start + mars.hoursPerDay * 3_600_000 - 10 * 60_000) / 60_000) * 60_000;
+        const wall = momentToWallClock(nearEnd, chicago);
+        expect(wall.day).not.toBe(momentToWallClock(start, chicago).day);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const when = `${wall.year}-${pad(wall.monthIndex + 1)}-${pad(wall.day)} ${pad(wall.hour)}:${pad(wall.minute)}`;
+        const result = await audit({ 'Book/1 Lake Call.md': scene(`When: ${when}\nPlace: "[[Minneapolis]]"`), ...solDay }, 'America/Chicago', [mars]);
+        expect(outOfOrder(result)).toEqual([]);
     });
 });

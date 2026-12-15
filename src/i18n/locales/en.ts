@@ -5106,6 +5106,7 @@ export const en = {
             customEmptyTooltip: 'Add, edit, delete or move a question to make your Custom set.',
             replaceCustomSetTitle: 'Replace your Custom set?',
             replaceCustomSetMessage: 'Your saved Custom set has {{count}} questions. This edit makes the {{set}} questions, with your change, your new Custom set.',
+            replaceCustomSetChangedElsewhere: 'Your saved Custom set has {{count}} questions. This list was changed on another computer, and this change makes it your new Custom set.',
             replaceCustomSetConfirm: 'Replace Custom set',
             discardDraftsTitle: 'Discard unfinished edits?',
             discardDraftsConfirm: 'Discard and switch',

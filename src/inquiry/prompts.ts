@@ -249,6 +249,12 @@ export interface InquiryQuestionSets {
     active: InquiryQuestionSetId;
     /** The author's Custom set, or null when none has been made. While Custom is active this is the live list. */
     custom: InquiryPromptConfig | null;
+    /**
+     * A saved Custom set that differs from the live list while Custom is lit. It happens when Starter or Full
+     * was active and an older plugin on another computer changed the list. It stays saved until the author
+     * confirms that a change here replaces it.
+     */
+    setAside: InquiryPromptConfig | null;
 }
 
 /**
@@ -256,7 +262,7 @@ export interface InquiryQuestionSets {
  * A vault from before question sets were saved has no `stored` state: a list that is exactly Starter or Full
  * opens on that button, and any other list (the old 3-question Starter included) is the Custom set.
  * A stored Starter or Full whose live list no longer matches (edited by an older plugin on another computer)
- * is read as Custom, so the live list is never thrown away.
+ * is read as Custom, so the live list is never thrown away, and its saved Custom set is kept in `setAside`.
  */
 export const resolveInquiryQuestionSets = (
     liveRaw: InquiryPromptConfig | undefined,
@@ -265,16 +271,29 @@ export const resolveInquiryQuestionSets = (
     const live = normalizeInquiryPromptConfig(liveRaw);
     const matched = matchInquiryBuiltInQuestionSet(live);
     const storedActive = stored?.schemaVersion === 1 ? stored.active : undefined;
-    if (storedActive === 'custom' || !matched) {
-        return { active: 'custom', custom: live };
-    }
-    if (storedActive !== undefined && storedActive !== matched) {
-        return { active: 'custom', custom: live };
-    }
     const savedCustom = stored?.schemaVersion === 1 && stored.savedCustom
         ? normalizeInquiryPromptConfig(stored.savedCustom)
         : null;
-    return { active: matched, custom: savedCustom };
+    if (storedActive === 'custom' || !matched || (storedActive !== undefined && storedActive !== matched)) {
+        const setAside = storedActive !== 'custom' && savedCustom && JSON.stringify(savedCustom) !== JSON.stringify(live)
+            ? savedCustom
+            : null;
+        return { active: 'custom', custom: live, setAside };
+    }
+    return { active: matched, custom: savedCustom, setAside: null };
+};
+
+/**
+ * The saved Custom set that a change here would replace, or null when nothing saved would be lost.
+ * Editing Starter or Full replaces the set-aside Custom set. So does any edit, or pressing Starter or Full,
+ * while a Custom set from before another computer's change is still set aside.
+ */
+export const getCustomSetAChangeWouldReplace = (
+    sets: InquiryQuestionSets,
+    change: 'edit' | InquiryQuestionSetId
+): InquiryPromptConfig | null => {
+    if (sets.setAside) return change === 'custom' ? null : sets.setAside;
+    return change === 'edit' && sets.active !== 'custom' ? sets.custom : null;
 };
 
 /**
@@ -307,7 +326,9 @@ export const saveInquiryQuestionEdit = (
     state: { schemaVersion: 1, active: 'custom' }
 });
 
-export const normalizeInquiryPromptConfig = (raw?: InquiryPromptConfig): InquiryPromptConfig => {
+export const normalizeInquiryPromptConfig = (raw?: InquiryPromptConfig | null): InquiryPromptConfig => {
+    // No list at all is a new vault: the Starter set, the same as DEFAULT_SETTINGS.
+    if (!raw) return buildInquiryQuestionSet('starter');
     const namesakes = getZoneNamesakeQuestions();
 
     const normalizeZone = (zone: InquiryZone): InquiryPromptSlot[] => {

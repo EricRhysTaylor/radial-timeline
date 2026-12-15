@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS } from '../settings/defaults';
 import {
     buildDefaultInquiryPromptConfig,
     buildInquiryQuestionSet,
+    getCustomSetAChangeWouldReplace,
     getInquiryPromptSlotState,
     normalizeInquiryPromptConfig,
     resolveInquiryQuestionSets,
@@ -42,7 +43,7 @@ describe('Inquiry prompt helpers', () => {
         expect(ids(DEFAULT_SETTINGS.inquiryPromptConfig!)).toEqual(ids(buildInquiryQuestionSet('starter')));
         expect(DEFAULT_SETTINGS.inquiryQuestionSets).toBeUndefined();
         expect(resolveInquiryQuestionSets(DEFAULT_SETTINGS.inquiryPromptConfig, undefined))
-            .toEqual({ active: 'starter', custom: null });
+            .toEqual({ active: 'starter', custom: null, setAside: null });
     });
 
     it('builds the Full set with all nine built-in questions per zone', () => {
@@ -169,9 +170,9 @@ describe('Inquiry prompt helpers', () => {
 describe('Inquiry question sets: Starter, Full and one Custom set', () => {
     it('opens a vault from before saved sets on the button its list matches', () => {
         expect(resolveInquiryQuestionSets(buildInquiryQuestionSet('starter'), undefined))
-            .toEqual({ active: 'starter', custom: null });
+            .toEqual({ active: 'starter', custom: null, setAside: null });
         expect(resolveInquiryQuestionSets(buildInquiryQuestionSet('full'), undefined))
-            .toEqual({ active: 'full', custom: null });
+            .toEqual({ active: 'full', custom: null, setAside: null });
     });
 
     it('migrates the old 3-question Starter list to the Custom set, exactly as it was', () => {
@@ -233,5 +234,34 @@ describe('Inquiry question sets: Starter, Full and one Custom set', () => {
         const sets = resolveInquiryQuestionSets(changed, { schemaVersion: 1, active: 'starter' });
         expect(sets.active).toBe('custom');
         expect(sets.custom!.setup.map(slot => slot.id)).toContain('custom-setup-1');
+        expect(sets.setAside).toBeNull();
+        expect(getCustomSetAChangeWouldReplace(sets, 'edit')).toBeNull();
+    });
+
+    it('keeps the set-aside Custom set when another computer changed the list, and names it as what a change would replace', () => {
+        const savedCustom = oldStarterThree();
+        const changedElsewhere = withCustomSetupQuestion(buildInquiryQuestionSet('starter'));
+        const sets = resolveInquiryQuestionSets(changedElsewhere, { schemaVersion: 1, active: 'starter', savedCustom });
+
+        expect(sets.active).toBe('custom');
+        expect(ids(sets.custom!)).toEqual(ids(normalizeInquiryPromptConfig(changedElsewhere)));
+        expect(ids(sets.setAside!)).toEqual(ids(savedCustom));
+        for (const change of ['edit', 'starter', 'full'] as const) {
+            expect(ids(getCustomSetAChangeWouldReplace(sets, change)!)).toEqual(ids(savedCustom));
+        }
+        expect(getCustomSetAChangeWouldReplace(sets, 'custom')).toBeNull();
+
+        // On Starter with nothing changed elsewhere, only an edit replaces the set-aside Custom set.
+        const onStarter = resolveInquiryQuestionSets(buildInquiryQuestionSet('starter'), { schemaVersion: 1, active: 'starter', savedCustom });
+        expect(onStarter.setAside).toBeNull();
+        expect(ids(getCustomSetAChangeWouldReplace(onStarter, 'edit')!)).toEqual(ids(savedCustom));
+        expect(getCustomSetAChangeWouldReplace(onStarter, 'full')).toBeNull();
+    });
+
+    it('gives no list at all the Starter set, the same as a new vault', () => {
+        const starter = ids(buildInquiryQuestionSet('starter'));
+        expect(ids(normalizeInquiryPromptConfig(undefined))).toEqual(starter);
+        expect(ids(normalizeInquiryPromptConfig(null))).toEqual(starter);
+        expect(resolveInquiryQuestionSets(undefined, undefined).active).toBe('starter');
     });
 });

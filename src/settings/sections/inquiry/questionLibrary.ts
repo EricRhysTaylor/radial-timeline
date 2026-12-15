@@ -8,6 +8,7 @@ import { t } from '../../../i18n';
 import { ERT_CLASSES } from '../../../ui/classes';
 import {
     createCanonicalPromptSlotById,
+    getCustomSetAChangeWouldReplace,
     getCanonicalQuestionForSlot,
     getInquiryPromptSlotState,
     getPromptSlotQuestion,
@@ -96,24 +97,28 @@ export function renderQuestionLibrary(
     };
 
     /**
-     * Every edit saves the whole list as the one Custom set and makes Custom active.
-     * Editing Starter or Full while a Custom set is put aside would replace that set, so ask first.
-     * Returns false when the author keeps the saved Custom set instead.
+     * A change that would replace a saved Custom set asks first. Returns false when the author keeps it.
+     * Editing Starter or Full replaces the set-aside Custom set. A list changed on another computer
+     * replaces it on any edit, or when Starter or Full sets that list aside instead.
      */
-    const saveEdit = async (next: InquiryPromptConfig): Promise<boolean> => {
+    const confirmCustomSetReplacement = async (change: 'edit' | InquiryQuestionSetId): Promise<boolean> => {
         const sets = getQuestionSets();
-        if (sets.active !== 'custom' && sets.custom) {
-            const confirmed = await confirmWithErtModal(plugin.app, {
-                title: t('ui.inquirySection.replaceCustomSetTitle'),
-                message: t('ui.inquirySection.replaceCustomSetMessage', {
-                    count: countQuestions(sets.custom),
-                    set: setShortLabels[sets.active]()
-                }),
-                confirmText: t('ui.inquirySection.replaceCustomSetConfirm'),
-                cancelText: t('settings.inquiry.modal.cancel')
-            });
-            if (!confirmed) return false;
-        }
+        const replaced = getCustomSetAChangeWouldReplace(sets, change);
+        if (!replaced) return true;
+        const count = countQuestions(replaced);
+        return confirmWithErtModal(plugin.app, {
+            title: t('ui.inquirySection.replaceCustomSetTitle'),
+            message: sets.setAside
+                ? t('ui.inquirySection.replaceCustomSetChangedElsewhere', { count })
+                : t('ui.inquirySection.replaceCustomSetMessage', { count, set: setShortLabels[sets.active]() }),
+            confirmText: t('ui.inquirySection.replaceCustomSetConfirm'),
+            cancelText: t('settings.inquiry.modal.cancel')
+        });
+    };
+
+    /** Every edit saves the whole list as the one Custom set and makes Custom active. */
+    const saveEdit = async (next: InquiryPromptConfig): Promise<boolean> => {
+        if (!(await confirmCustomSetReplacement('edit'))) return false;
         await persist(saveInquiryQuestionEdit(next));
         return true;
     };
@@ -226,6 +231,7 @@ export function renderQuestionLibrary(
             });
             if (!confirmed) return;
         }
+        if (!(await confirmCustomSetReplacement(target))) return;
         drafts.clear();
         await persist(change);
         const keptNote = target !== 'custom' && change.state.savedCustom ? ` ${t('ui.inquirySection.customKept')}` : '';

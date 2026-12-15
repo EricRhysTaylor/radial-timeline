@@ -289,6 +289,32 @@ describe('Inquiry Questions workspace', () => {
             .toEqual(['setup-missing-foundations', 'setup-foreshadowing-gaps', 'setup-character-readiness']);
     });
 
+    it('never drops a set-aside Custom set when another computer changed the list: edits and Full ask first', async () => {
+        // This computer set its Custom set aside on Starter; an older plugin elsewhere then added a question.
+        const { settings, press, del, setButton, redraw } = mount();
+        const savedCustom = oneTemplatePerZone();
+        settings.inquiryQuestionSets = { schemaVersion: 1, active: 'starter', savedCustom };
+        settings.inquiryPromptConfig.setup.push({
+            id: 'custom-setup-elsewhere', label: 'Elsewhere', question: 'Who wrote this on the laptop?', enabled: true, builtIn: false
+        });
+        redraw();
+        expect(setButton('Custom').attributes['aria-pressed']).toBe('true');
+
+        confirmResult = false;
+        await press(del(0));
+        await press(setButton('Full'));
+        expect(confirmWithErtModal).toHaveBeenCalledTimes(2);
+        expect(vi.mocked(confirmWithErtModal).mock.calls[0][1]).toMatchObject({ title: 'Replace your Custom set?' });
+        expect(settings.inquiryQuestionSets).toEqual({ schemaVersion: 1, active: 'starter', savedCustom });
+        expect(settings.inquiryPromptConfig.setup.map(slot => slot.id)).toContain('custom-setup-elsewhere');
+        expect(settings.inquiryPromptConfig.setup).toHaveLength(5);
+
+        confirmResult = true;
+        await press(del(0));
+        expect(settings.inquiryQuestionSets).toEqual({ schemaVersion: 1, active: 'custom' });
+        expect(settings.inquiryPromptConfig.setup.map(slot => slot.id)).toContain('custom-setup-elsewhere');
+    });
+
     it('opens a vault on the old 3-question Starter as its Custom set, every question kept', () => {
         const { count, settings, setButton } = mount('oneTemplatePerZone');
         expect(count.text).toBe('3');

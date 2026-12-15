@@ -97,3 +97,51 @@ describe('planetary converter consecutive time edits', () => {
         expect(modal['lastYaml']).toContain('@ 00:45');
     });
 });
+
+describe('the converter reads Earth dates on the book’s clock', () => {
+    function earthConverter(homeTimeZone?: string) {
+        const profile: PlanetaryProfile = { id: 'mars', label: 'Mars', hoursPerDay: 24.65, daysPerWeek: 7, daysPerYear: 668 };
+        const plugin = {
+            settings: {
+                planetaryProfiles: [profile], activePlanetaryProfileId: profile.id, planetaryTimeLastDirection: 'earth-to-planet',
+                books: [{ id: 'b', title: 'Book', sourceFolder: 'Book', ...(homeTimeZone ? { homeTimeZone } : {}) }], activeBookId: 'b',
+            },
+        } as unknown as RadialTimelinePlugin;
+        const modal = new PlanetaryTimeModal({} as App, plugin);
+        modal['resultEl'] = {} as HTMLElement;
+        modal['resultTextEl'] = { setText() {} } as unknown as HTMLElement;
+        modal['earthDateValue'] = '2025-12-09';
+        modal['earthTimeValue'] = '16:00';
+        modal['renderResult']();
+        return modal;
+    }
+
+    it('reads the time in the book’s Home time zone', () => {
+        expect(earthConverter('Asia/Tokyo')['lastMoment']).toBe(Date.UTC(2025, 11, 9, 7, 0));
+    });
+
+    it('reads a book with no Home time zone on the floating clock, as its Whens are read', () => {
+        // On a computer in Chicago, the old converter read 16:00 as 22:00 UTC.
+        vi.stubEnv('TZ', 'America/Chicago');
+        try {
+            expect(earthConverter()['lastMoment']).toBe(Date.UTC(2025, 11, 9, 16, 0));
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
+
+    it('says which clock the Earth fields read', () => {
+        expect(earthConverter('Asia/Tokyo')['earthClockDesc']()).toContain('Tokyo');
+        expect(earthConverter()['earthClockDesc']()).toContain('no Home time zone');
+    });
+
+    it('converts nothing when the Home time zone names no zone, and says so', () => {
+        const modal = earthConverter('Atlantis/Central');
+        expect(modal['lastMoment']).toBeNull();
+        expect(modal['earthClockDesc']()).toContain('Atlantis/Central');
+    });
+
+    it('writes a year before 1 CE with its sign outside the padding', () => {
+        expect(earthConverter()['formatDateInput'](Date.UTC(-44, 2, 15, 12, 0))).toBe('-0044-03-15');
+    });
+});

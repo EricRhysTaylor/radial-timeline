@@ -1,0 +1,395 @@
+/* Planet time window: the book's span, one day at the cursor, and every clock at the cursor (modals/PlanetTimeView).
+   Earth is the accent colour and a world is orange, as in Scene time's map. */
+
+.ert-planet-time {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-md);
+  --ert-planet-time-label: 132px;
+  --ert-planet-time-lane: 36px;
+  --ert-planet-time-earth: var(--interactive-accent);
+  --ert-planet-time-world: var(--color-orange);
+}
+
+.ert-planet-time__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-sm);
+  padding: var(--ert-gap-md) var(--ert-gap-lg);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.ert-planet-time__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ert-gap-xs) var(--ert-gap-md);
+}
+
+.ert-planet-time__title {
+  font-weight: var(--font-semibold);
+}
+
+.ert-planet-time__aside,
+.ert-planet-time__note {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+/* The book's span: names on the left, the bars on a stage whose rows the code measures (STAGE in PlanetTimeView). */
+.ert-planet-time__span,
+.ert-planet-time__lanes {
+  display: grid;
+  grid-template-columns: var(--ert-planet-time-label) minmax(0, 1fr);
+  column-gap: var(--ert-gap-md);
+}
+
+.ert-planet-time__span-labels {
+  display: grid;
+  grid-template-rows: 18px 32px 40px 32px;
+}
+
+.ert-planet-time__span-labels .ert-planet-time__label.is-earth {
+  grid-row: 2;
+}
+
+.ert-planet-time__span-labels .ert-planet-time__label.is-world {
+  grid-row: 4;
+}
+
+.ert-planet-time__label {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.ert-planet-time__label-name {
+  font-weight: var(--font-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ert-planet-time__label.is-earth .ert-planet-time__label-name {
+  color: var(--ert-planet-time-earth);
+}
+
+.ert-planet-time__label.is-world .ert-planet-time__label-name {
+  color: var(--ert-planet-time-world);
+}
+
+.ert-planet-time__label-note {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ert-planet-time__stage {
+  position: relative;
+  display: grid;
+  grid-template-rows: 18px 32px 40px 32px 18px 18px;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.ert-planet-time__marks,
+.ert-planet-time__middle,
+.ert-planet-time__below {
+  position: relative;
+}
+
+.ert-planet-time__bar {
+  position: relative;
+  border-radius: var(--radius-s);
+}
+
+.ert-planet-time__bar.is-earth {
+  background: color-mix(in srgb, var(--ert-planet-time-earth) 16%, var(--background-primary));
+}
+
+.ert-planet-time__bar.is-world {
+  background: color-mix(in srgb, var(--ert-planet-time-world) 16%, var(--background-primary));
+}
+
+.ert-planet-time__mark {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ert-planet-time__mark.is-major {
+  color: var(--text-normal);
+}
+
+/* A mark that would overlap the one before it or run past its row (hideCrowded). */
+.ert-planet-time__mark.is-crowded {
+  visibility: hidden;
+}
+
+/* Near an edge a label starts or ends at its point instead of centring on it (placeLabel). */
+.ert-planet-time__marks .ert-planet-time__mark.is-start,
+.ert-planet-time__dot-label.is-start {
+  transform: none;
+}
+
+.ert-planet-time__marks .ert-planet-time__mark.is-end,
+.ert-planet-time__dot-label.is-end {
+  transform: translateX(-100%);
+}
+
+.ert-planet-time__pill.is-start {
+  transform: translate(0, -10%);
+}
+
+.ert-planet-time__pill.is-end {
+  transform: translate(-100%, -10%);
+}
+
+.ert-planet-time__dot {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.ert-planet-time__bar.is-earth .ert-planet-time__dot {
+  background: var(--ert-planet-time-earth);
+}
+
+.ert-planet-time__bar.is-world .ert-planet-time__dot {
+  background: var(--ert-planet-time-world);
+}
+
+.ert-planet-time__dot.is-link {
+  width: 15px;
+  height: 15px;
+  box-shadow: 0 0 0 3px var(--background-primary), 0 0 0 4px var(--text-normal);
+}
+
+.ert-planet-time__dot-label {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ert-planet-time__dot-label.is-earth {
+  color: var(--ert-planet-time-earth);
+}
+
+.ert-planet-time__dot-label.is-world {
+  color: var(--ert-planet-time-world);
+}
+
+.ert-planet-time__pill {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -10%);
+  padding: 1px var(--ert-gap-sm);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ert-planet-time__link {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 122px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ert-planet-time__link line {
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+/* The cursor: a line across every bar or lane, with a handle on top. */
+.ert-planet-time__cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--text-normal);
+  pointer-events: none;
+}
+
+.ert-planet-time__cursor::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 8px solid var(--text-normal);
+}
+
+.ert-planet-time__cursor:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+/* One day at the cursor: a lane per time zone, night shaded. */
+.ert-planet-time__lane-labels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-tight);
+}
+
+.ert-planet-time__lane-labels .ert-planet-time__label {
+  height: var(--ert-planet-time-lane);
+  overflow: hidden;
+}
+
+.ert-planet-time__lane-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-tight);
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.ert-planet-time__lane {
+  position: relative;
+  height: var(--ert-planet-time-lane);
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--text-muted) 18%, var(--background-primary));
+}
+
+.ert-planet-time__night {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--background-primary);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.theme-light .ert-planet-time__night {
+  background: var(--text-normal);
+  opacity: 0.22;
+}
+
+.ert-planet-time__lane .ert-planet-time__mark {
+  top: 2px;
+  transform: none;
+  padding-left: var(--ert-gap-xs);
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+.ert-planet-time__lane .ert-planet-time__mark.is-major {
+  border-left-color: var(--text-muted);
+}
+
+.ert-planet-time__scene {
+  position: absolute;
+  bottom: 3px;
+  max-width: 40%;
+  padding: 0 var(--ert-gap-xs);
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-smaller);
+  color: var(--background-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ert-planet-time__scene.is-end {
+  transform: translateX(-100%);
+}
+
+.ert-planet-time__lane.is-earth .ert-planet-time__scene {
+  background: var(--ert-planet-time-earth);
+}
+
+.ert-planet-time__lane.is-world .ert-planet-time__scene {
+  background: var(--ert-planet-time-world);
+}
+
+.ert-planet-time__readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-xs) var(--ert-gap-lg);
+  padding: var(--ert-gap-sm) var(--ert-gap-md);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+}
+
+.ert-planet-time__reading-time {
+  font-weight: var(--font-semibold);
+}
+
+.ert-planet-time__reading.is-earth .ert-planet-time__reading-time {
+  color: var(--ert-planet-time-earth);
+}
+
+.ert-planet-time__reading.is-world .ert-planet-time__reading-time {
+  color: var(--ert-planet-time-world);
+}
+
+.ert-planet-time__converter-title {
+  margin-top: var(--ert-gap-md);
+  font-weight: var(--font-semibold);
+}
+
+.ert-planet-time__converter-desc {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+/* A narrow window: a narrower name column, with names that wrap. */
+@container (max-width: 560px) {
+  .ert-planet-time__panel {
+    padding: var(--ert-gap-sm) var(--ert-gap-md);
+  }
+
+  .ert-planet-time__span,
+  .ert-planet-time__lanes {
+    --ert-planet-time-label: 96px;
+    column-gap: var(--ert-gap-sm);
+  }
+
+  .ert-planet-time__lanes {
+    --ert-planet-time-lane: 46px;
+  }
+
+  .ert-planet-time__label-name {
+    font-size: var(--font-ui-small);
+    line-height: 1.1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+}

@@ -242,11 +242,17 @@ Related: [Gossamer Mode → Manual Entry](Gossamer-Mode#manual-entry).
 <a name="planetary-time-calculator"></a>
 ## Planetary time calculator
 
-Opens the planetary conversion panel.
+Opens **Planet time**: the active book on Earth's clock and a world's clock, side by side.
 
-Uses the active planetary profile from [Settings → Core](Settings-Core) and lets you select a date and time, convert that Earth timestamp to local planetary time, and copy a YAML-friendly result block. The panel is designed for quick planet calendar checks while writing. Select an active planetary profile in Settings → Core before converting dates.
+*   **The book's span** shows two bars, Earth and the world, lined up by the real moment. Each scene is a dot on its bar. The two scenes the world is linked through are joined by a dashed line, with the distance between them.
+*   **Drag the cursor** across either bar to read any moment. Click a dot to put the cursor on that scene. With the cursor focused, the arrow keys move it an hour and Page Up and Page Down move it a day.
+*   **One day at the cursor** shows twelve Earth hours each side of the cursor, with a lane for each time zone the book uses: its home first, then each city its scenes are in, then each of the world's zones its scenes use. Night is shaded. On Earth that is when the sun is down in the lane's city. On a world, it is the first and last quarter of each of its days.
+*   **The readout** under the lanes gives every lane's clock at the cursor.
+*   **Convert a date** converts between Earth and the world. **Convert** moves the cursor to that moment. The Earth date is read on the book's clock: its **Home time zone**, or no time zone when the book has none, as the book's Whens are read. The copy button copies a YAML-friendly result block.
 
-Related: [Planetary Calendar](Chronologue-Mode#alt-sub-mode).
+Pick the world in **Active profile** at the top. It uses the planetary profiles from [Settings → Core](Settings-Core).
+
+Related: [Scenes on other worlds](Chronologue-Mode#scenes-on-other-worlds), [Planetary Calendar](Chronologue-Mode#alt-sub-mode).
 
 ---
 

@@ -25,6 +25,8 @@ A scene happens on another world when its **Time zone** names that world and one
 
 **From Scene time.** On a world that isn't linked yet, Scene time says so at the top. **Link through this scene** opens the same sentence with this scene filled in. The scene needs a When on the world's calendar in its **When** property first; until then the button reads **Link Mars**.
 
+**See it in Planet time.** The **Planetary time calculator** command opens Planet time. It shows the book's scenes on Earth's bar and the world's bar, with the two link scenes joined by a dashed line. Drag the cursor to read every clock the book uses at any moment. See [Planetary time calculator](Commands#planetary-time-calculator).
+
 **Chronologue places the scene among Earth scenes.** Drag it like any other scene. Its **Time zone** stays on that world.
 
 **Write When on either calendar.** An Earth date and time, such as `2025-12-09 21:25`, is read on the book’s **Home time zone**. A book with no **Home time zone** reads it as written. A date on the world's own calendar is read on the scene's zone, such as `Sol Year 30, Aries 27, 16:00` at Tharsis Gate. Write it the way the hover shows it; the epoch word and the weekday are optional. A calendar with no month names takes `Year 30, month 10, day 1, 16:00`.
@@ -141,7 +143,7 @@ For sci-fi and fantasy authors, Chronologue mode includes a **Planetary Time** s
     *   **Epoch Offset**: Shift the start date of your calendar relative to Earth's Unix Epoch (1970-01-01).
     *   **Custom Labels**: Define custom names for months and days of the week.
 *   **Synopsis Hover**: With the Alt overlay off, hover over a scene: its synopsis shows the date converted to your active planetary profile, with the month named in full.
-*   **Calculator**: Use the command palette (`Cmd + P` on Mac, `Ctrl + P` on Windows/Linux) and search for **"Radial timeline: Planetary time calculator"** to open a calculator. Enter any Earth date/time to see the corresponding planetary date/time.
+*   **Planet time**: Use the command palette (`Cmd + P` on Mac, `Ctrl + P` on Windows/Linux) and search for **"Radial timeline: Planetary time calculator"**. It shows the book's scenes on Earth's bar and the world's bar, and one day at a cursor you drag, with every time zone the book uses. Its converter turns an Earth date into the world's date, or back. See [Planetary time calculator](Commands#planetary-time-calculator).
 *   **Alt overlay**: Press `Alt` to enter the planetary wireframe for your active local time profile. The rim reads in planetary dates; hovering a scene lights it without a synopsis, and clicking two scenes measures the time between them in local units.
 *   **Alt + Shift**: This mirrors the standard Shift sub-mode in red, so you can compare elapsed time and discontinuities in local planetary time.
 *   **Active profile**: The selected profile in Settings controls which calendar is used for hover and conversion outputs.

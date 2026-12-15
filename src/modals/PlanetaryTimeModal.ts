@@ -7,6 +7,12 @@ import type { PlanetaryProfile, PlanetaryTimeConversionDirection } from '../type
 import { convertFromEarth, convertToEarth, getPlanetaryMonthCount, getPlanetaryMonthDayCount, getPlanetaryMonthStartDay } from '../utils/planetaryTime';
 import { t } from '../i18n';
 import { IMPACT_FULL } from '../settings/SettingImpact';
+import { getActiveBook } from '../utils/books';
+import { homeZoneOf } from '../utils/sceneClock';
+import { FLOATING_ZONE, momentToWallClock, wallClockToMoment, type StoryZone } from '../utils/timeZones';
+import { nowOn } from '../utils/planetTime';
+import { zoneCity } from '../utils/sceneClockLabel';
+import { PlanetTimeView } from './PlanetTimeView';
 
 export class PlanetaryTimeModal extends Modal {
     private plugin: RadialTimelinePlugin;
@@ -33,6 +39,10 @@ export class PlanetaryTimeModal extends Modal {
     };
     private lastProfile: PlanetaryProfile | null = null;
     private lastYaml: string | null = null;
+    /** The real moment the last conversion read: Convert moves the cursor there. */
+    private lastMoment: number | null = null;
+    private subtitleEl: HTMLElement | null = null;
+    private view: PlanetTimeView | null = null;
 
     constructor(app: App, plugin: RadialTimelinePlugin) {
         super(app);
@@ -43,7 +53,7 @@ export class PlanetaryTimeModal extends Modal {
         ) {
             this.direction = plugin.settings.planetaryTimeLastDirection;
         }
-        const now = new Date();
+        const now = nowOn(this.fieldZone());
         this.earthDateValue = this.formatDateInput(now);
         this.earthTimeValue = this.formatTimeInput(now);
     }
@@ -51,6 +61,8 @@ export class PlanetaryTimeModal extends Modal {
     onClose(): void {
         this.unsubscribeCalendar?.();
         this.unsubscribeCalendar = undefined;
+        this.view?.destroy();
+        this.view = null;
     }
 
     onOpen(): void {
@@ -74,10 +86,13 @@ export class PlanetaryTimeModal extends Modal {
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         this.badgeEl = header.createSpan({ cls: 'ert-modal-badge' });
         this.syncHeaderBadge();
-        header.createDiv({ cls: 'ert-modal-title', text: t('planetary.modal.title') });
-        contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('planetary.modal.converterDesc') });
+        header.createDiv({ cls: 'ert-modal-title', text: t('ui.planetTime.title') });
+        this.subtitleEl = contentEl.createDiv({ cls: 'ert-modal-subtitle' });
+        this.syncSubtitle();
 
         if (!this.profiles.length) {
+            this.view?.destroy();
+            this.view = null;
             const { actions } = setupPanel(contentEl, t('modalSetup.calendarSteps'), t('modalSetup.calendar'));
             const mars = new ButtonComponent(actions).setButtonText(t('modalSetup.mars')).setCta()
                 .onClick(async () => {
@@ -110,10 +125,20 @@ export class PlanetaryTimeModal extends Modal {
                 this.plugin.settings.activePlanetaryProfileId = value;
                 await this.plugin.saveSettings();
                 this.plugin.onSettingChanged(IMPACT_FULL);
+                this.syncSubtitle();
+                this.view?.show(this.getActiveProfile(), true);
                 this.renderInputs();
                 this.renderResult();
             })(); });
         });
+
+        // The book's span and one day at the cursor, above the converter.
+        this.view?.destroy();
+        this.view = new PlanetTimeView(this.plugin, contentEl.createDiv({ cls: 'ert-planet-time' }));
+        void this.view.load(this.getActiveProfile()); // A failed read says so in a Notice (PlanetTimeView.load).
+
+        contentEl.createDiv({ cls: 'ert-planet-time__converter-title', text: t('ui.planetTime.converterTitle') });
+        contentEl.createDiv({ cls: 'ert-planet-time__converter-desc', text: t('planetary.modal.converterDesc') });
 
         const directionSetting = new Settings(contentEl)
             .setName(t('planetary.modal.directionLabel'))
@@ -129,7 +154,10 @@ export class PlanetaryTimeModal extends Modal {
         this.convertButton = new ButtonComponent(actions)
             .setButtonText(t('planetary.modal.convert'))
             .setCta()
-            .onClick(() => this.renderResult());
+            .onClick(() => {
+                this.renderResult();
+                if (this.lastMoment !== null) this.view?.showMoment(this.lastMoment);
+            });
         const resultRow = contentEl.createDiv({ cls: 'ert-planetary-modal-result-row' });
         this.resultEl = resultRow.createDiv({ cls: 'ert-planetary-modal-result' });
         const iconEl = this.resultEl.createDiv({ cls: 'ert-planetary-result-icon' });
@@ -174,6 +202,12 @@ export class PlanetaryTimeModal extends Modal {
         this.renderResult();
     }
 
+    private syncSubtitle(): void {
+        const world = this.getActiveProfile()?.label?.trim() || t('planetary.modal.planetFallback'); // SAFE: a world with no name is called Planet, as the converter calls it
+        const book = getActiveBook(this.plugin.settings)?.title?.trim();
+        this.subtitleEl?.setText(book ? t('ui.planetTime.subtitle', { book, world }) : t('ui.planetTime.subtitleNoBook', { world }));
+    }
+
     private syncHeaderBadge(): void {
         if (!this.badgeEl) return;
         this.badgeEl.setText(`${t('planetary.heading')} · ${this.getDirectionLabel(this.direction)}`);
@@ -201,7 +235,7 @@ export class PlanetaryTimeModal extends Modal {
         if (!this.inputEl) return;
         const inputSetting = new Settings(this.inputEl)
             .setName(t('planetary.modal.earthDatetimeLabel'))
-            .setDesc(t('planetary.modal.earthDatetimeDesc'));
+            .setDesc(this.earthClockDesc());
         inputSetting.settingEl.addClass('ert-planetary-earth-input-setting');
         inputSetting.addText((text: TextComponent) => {
             text.inputEl.type = 'date';
@@ -227,7 +261,7 @@ export class PlanetaryTimeModal extends Modal {
             withAccessibleLabel(button, t('planetary.modal.now'));
             button.extraSettingsEl.addClass('ert-iconBtn', 'ert-planetary-earth-now-button');
             button.onClick(() => {
-                const now = new Date();
+                const now = nowOn(this.fieldZone());
                 this.earthDateValue = this.formatDateInput(now);
                 this.earthTimeValue = this.formatTimeInput(now);
                 this.renderInputs();
@@ -399,11 +433,16 @@ export class PlanetaryTimeModal extends Modal {
         if (!this.resultEl || !this.resultTextEl) return;
         this.lastProfile = null;
         this.lastYaml = null;
+        this.lastMoment = null;
         const profile = this.getActiveProfile();
         this.convertButton?.setDisabled(!profile);
         this.copyButton?.extraSettingsEl.toggle(!!profile);
         if (!profile) {
             this.resultTextEl.setText(t('modalSetup.pickProfile'));
+            return;
+        }
+        if (!this.homeZone()) {
+            this.resultTextEl.setText(this.earthClockDesc());
             return;
         }
         if (this.direction === 'planet-to-earth') {
@@ -416,18 +455,7 @@ export class PlanetaryTimeModal extends Modal {
     private renderEarthToPlanetResult(profile: PlanetaryProfile): void {
         const resultTextEl = this.resultTextEl;
         if (!resultTextEl) return;
-        let parsed: Date | null = null;
-        try {
-            if (!this.earthDateValue) {
-                parsed = null;
-            } else {
-                const time = this.earthTimeValue || '00:00';
-                const maybe = new Date(`${this.earthDateValue}T${time}`);
-                parsed = Number.isNaN(maybe.getTime()) ? null : maybe;
-            }
-        } catch {
-            parsed = null;
-        }
+        const parsed = this.parseEarthInput();
         if (!parsed) {
             resultTextEl.setText(t('planetary.modal.invalid'));
             return;
@@ -438,6 +466,7 @@ export class PlanetaryTimeModal extends Modal {
             return;
         }
         this.lastProfile = profile;
+        this.lastMoment = parsed.getTime();
         this.lastYaml = [
             'Planetary:',
             `  profile: ${profile.label || 'Unknown'}`,
@@ -470,13 +499,17 @@ export class PlanetaryTimeModal extends Modal {
         }
         const earthFormatted = this.formatDateTimeInput(conversion.earthDate);
         this.lastProfile = profile;
+        this.lastMoment = conversion.earthDate.getTime();
         this.lastYaml = [
             'Planetary:',
             `  profile: ${profile.label || 'Unknown'}`,
             `  local: "${conversion.formatted}"`,
             `  earth: "${earthFormatted}"`,
         ].join('\n');
-        resultTextEl.setText(t('ui.planetaryTimeModal.earthResult', { date: earthFormatted }));
+        const home = this.fieldZone();
+        resultTextEl.setText(home.kind === 'floating'
+            ? t('ui.planetaryTimeModal.earthResult', { date: earthFormatted })
+            : t('ui.planetTime.earthResultIn', { date: earthFormatted, zone: zoneCity(home) }));
     }
 
     private getActiveProfile(): PlanetaryProfile | null {
@@ -484,21 +517,55 @@ export class PlanetaryTimeModal extends Modal {
         return this.profiles.find(profile => profile.id === activeId) ?? null;
     }
 
-    private formatDateInput(d: Date): string {
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
+    /**
+     * The clock the Earth fields read: the active book's Home time zone, or the
+     * floating clock for a book with none, as the timeline reads that book's Whens.
+     * So the cursor and a scene's When agree on the same Earth text. Null when the
+     * Home time zone names no zone: then nothing converts, and the result says why.
+     */
+    private homeZone(): StoryZone | null {
+        const settings = this.plugin.settings;
+        return homeZoneOf(getActiveBook(settings)?.homeTimeZone, settings.planetaryProfiles);
     }
 
-    private formatTimeInput(d: Date): string {
-        const hours = String(d.getHours()).padStart(2, '0');
-        const minutes = String(d.getMinutes()).padStart(2, '0');
-        return `${hours}:${minutes}`;
+    /** The clock the Earth fields are filled and read on. */
+    private fieldZone(): StoryZone {
+        return this.homeZone() ?? FLOATING_ZONE; // SAFE: only fills the fields; with a Home time zone that names no zone, renderResult converts nothing and says why
+    }
+
+    /** What the Earth fields say about their clock: the Home time zone's city, or the time as written. */
+    private earthClockDesc(): string {
+        const zone = this.homeZone();
+        if (!zone) return t('ui.sceneClock.unknownHomeZone', { zone: getActiveBook(this.plugin.settings)?.homeTimeZone ?? '' }); // SAFE: only a book with a Home time zone has one that names no zone
+        return zone.kind === 'floating' ? t('ui.planetTime.earthClockNone') : t('ui.planetTime.earthClockZone', { zone: zoneCity(zone) });
+    }
+
+    /** The Earth fields as a real moment on the book's clock. Null for a date the fields don't hold. */
+    private parseEarthInput(): Date | null {
+        const date = this.earthDateValue.match(/^(-?\d{1,6})-(\d{2})-(\d{2})$/);
+        const time = (this.earthTimeValue || '00:00').match(/^(\d{1,2}):(\d{2})/); // SAFE: no time typed is midnight, as the converter always read it
+        if (!date || !time) return null;
+        const moment = wallClockToMoment({
+            year: Number(date[1]), monthIndex: Number(date[2]) - 1, day: Number(date[3]),
+            hour: Number(time[1]), minute: Number(time[2]), second: 0,
+        }, this.fieldZone());
+        return Number.isFinite(moment) ? new Date(moment) : null;
+    }
+
+    private formatDateInput(moment: number): string {
+        const wall = momentToWallClock(moment, this.fieldZone());
+        // Year 0 and before (astronomical) keep their sign outside the padding: -0044.
+        const year = `${wall.year < 0 ? '-' : ''}${String(Math.abs(wall.year)).padStart(4, '0')}`;
+        return `${year}-${String(wall.monthIndex + 1).padStart(2, '0')}-${String(wall.day).padStart(2, '0')}`;
+    }
+
+    private formatTimeInput(moment: number): string {
+        const wall = momentToWallClock(moment, this.fieldZone());
+        return `${String(wall.hour).padStart(2, '0')}:${String(wall.minute).padStart(2, '0')}`;
     }
 
     private formatDateTimeInput(d: Date): string {
-        return `${this.formatDateInput(d)} ${this.formatTimeInput(d)}`;
+        return `${this.formatDateInput(d.getTime())} ${this.formatTimeInput(d.getTime())}`;
     }
 
     private parsePlanetTime(value: string): { hours: number; minutes: number } | null {

@@ -4277,7 +4277,6 @@
 .ert-ui.ert-modal--ai-context.modal,
 .ert-ui.ert-modal--gossamer-purge-confirm.modal,
 .ert-ui.ert-modal--social.modal,
-.ert-ui.ert-modal--planetary-time.modal,
 .ert-ui.ert-modal--scene-analysis-processing.modal,
 .ert-ui.ert-modal--subplot-picker.modal,
 .ert-ui.ert-modal--export-delivery-review.modal,
@@ -4294,6 +4293,7 @@
 }
 
 .ert-ui.ert-modal--manuscript-options.modal,
+.ert-ui.ert-modal--planetary-time.modal,
 .ert-ui.ert-modal--book-designer.modal,
 .ert-ui.ert-modal--gossamer-score.modal {
   width: 960px;

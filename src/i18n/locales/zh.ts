@@ -3160,11 +3160,9 @@ export const zh: DeepPartial<TranslationKeys> = {
         },
         bonusVaultsSection: {
             secretVault: '神秘仓库',
-            viewDemoPageAria: '查看《{{title}}》演示页面',
             freeDemosBadge: '免费演示',
             heading: '演示仓库',
             exploreDemo: '探索演示',
-            exploreDemoAria: '探索 {{title}} 演示',
         },
         bookDesignerModal: {
             defaultLayoutNameBasic: '基础场景布局 {{date}}',

@@ -3165,11 +3165,9 @@ export const th: DeepPartial<TranslationKeys> = {
         },
         "bonusVaultsSection": {
             "secretVault": "ห้องนิรภัยลับ",
-            "viewDemoPageAria": "ดูหน้าเดโม {{title}}",
             "freeDemosBadge": "การสาธิตฟรี",
             "heading": "สาธิตห้องนิรภัย",
             "exploreDemo": "สำรวจการสาธิต",
-            "exploreDemoAria": "สำรวจ {{title}}",
         },
         "bookDesignerModal": {
             "defaultLayoutNameBasic": "เค้าโครงฉากพื้นฐาน {{date}}",

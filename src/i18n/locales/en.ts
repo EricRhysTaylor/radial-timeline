@@ -3198,6 +3198,7 @@ export const en = {
             viewDemoPage: 'Story page',
             viewDemoPageAria: '{{title}} story page',
             zip: 'ZIP ({{size}} MB)',
+            zipAria: 'ZIP ({{size}} MB): download {{title}} as a separate vault',
             freeDemosBadge: 'CLASSICS',
             heading: 'Story Vaults',
             description: 'Explore free classics with saved analysis. No API key needed.',

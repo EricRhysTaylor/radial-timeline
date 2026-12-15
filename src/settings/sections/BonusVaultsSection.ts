@@ -47,7 +47,7 @@ export function renderBonusVaultsSection(containerEl: HTMLElement, plugin: Radia
         }
         if (vault.archive) {
             const size = (vault.archive.bytes / 1048576).toFixed(1);
-            storyLink(links, t('ui.bonusVaultsSection.zip', { size }), t('ui.demoLibraryModal.downloadAria', { title }), vault.archive.downloadUrl, 'arrow-down');
+            storyLink(links, t('ui.bonusVaultsSection.zip', { size }), t('ui.bonusVaultsSection.zipAria', { size, title }), vault.archive.downloadUrl, 'arrow-down');
         }
         const button = row.createEl('button', { cls: 'ert-bonus-explore', text: t('ui.bonusVaultsSection.exploreDemo'), attr: { type: 'button' } });
         setIcon(button.createSpan({ attr: { 'aria-hidden': 'true' } }), 'chevron-right');

@@ -3165,11 +3165,9 @@ export const vi: DeepPartial<TranslationKeys> = {
         },
         "bonusVaultsSection": {
             "secretVault": "Kho bí mật",
-            "viewDemoPageAria": "Xem trang demo {{title}}",
             "freeDemosBadge": "Bản trình diễn miễn phí",
             "heading": "Kho demo",
             "exploreDemo": "Khám phá bản demo",
-            "exploreDemoAria": "Khám phá bản demo {{title}}",
         },
         "bookDesignerModal": {
             "defaultLayoutNameBasic": "Bố cục cảnh cơ bản {{date}}",

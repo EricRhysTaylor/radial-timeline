@@ -58,10 +58,13 @@ describe('Resources story rows', () => {
             expect(page.href).toBe(vault.pageUrl);
             expect(zip.href).toBe(vault.archive?.downloadUrl);
             expect(zip.text).toContain('MB');
-            // Each name is one translated sentence that says which story it acts on.
+            // Each name is one translated sentence that holds the visible label and names the story.
             expect(page.getAttribute('aria-label')).toBe(`${vault.title} story page`);
-            expect(zip.getAttribute('aria-label')).toBe(`Download ${vault.title} as a separate vault`);
+            expect(zip.getAttribute('aria-label')).toBe(`${zip.text}: download ${vault.title} as a separate vault`);
             expect(explore.getAttribute('aria-label')).toBe(`Explore story: ${vault.title}`);
+            for (const item of [page, zip, explore]) {
+                expect(item.getAttribute('aria-label')!.toLowerCase()).toContain(item.text.toLowerCase());
+            }
             explore.click();
             expect(opened).toHaveBeenLastCalledWith(vault);
         });
@@ -89,6 +92,8 @@ describe('Resources story rows', () => {
             expect(tab?.resourcesWiki).toBeUndefined();
             expect(tab?.resourcesVideos).toBeUndefined();
             expect(section?.viewDemoPage).toBeUndefined();
+            expect(section?.viewDemoPageAria).toBeUndefined();
+            expect(section?.exploreDemoAria).toBeUndefined();
         }
     });
 

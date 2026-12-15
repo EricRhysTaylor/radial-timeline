@@ -3159,11 +3159,9 @@ export const ja: DeepPartial<TranslationKeys> = {
         },
         bonusVaultsSection: {
             secretVault: 'シークレット保管庫',
-            viewDemoPageAria: '{{title}} のデモページを見る',
             freeDemosBadge: '無料デモ',
             heading: 'デモ保管庫',
             exploreDemo: 'デモを見る',
-            exploreDemoAria: '{{title}} のデモを見る',
         },
         bookDesignerModal: {
             defaultLayoutNameBasic: 'シーンレイアウト 基本 {{date}}',

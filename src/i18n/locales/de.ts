@@ -3158,11 +3158,9 @@ export const de: DeepPartial<TranslationKeys> = {
         },
         bonusVaultsSection: {
             secretVault: 'Geheimer Vault',
-            viewDemoPageAria: 'Demo-Seite für {{title}} ansehen',
             freeDemosBadge: 'KOSTENLOSE DEMOS',
             heading: 'Demo-Vaults',
             exploreDemo: 'Demo erkunden',
-            exploreDemoAria: 'Demo {{title}} erkunden',
         },
         bookDesignerModal: {
             defaultLayoutNameBasic: 'Szenenlayout Basis {{date}}',

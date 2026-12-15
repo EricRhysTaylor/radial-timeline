@@ -6,9 +6,14 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { bookDetailsVault } from '../../../../tests/helpers/bookDetailsVault';
-import { pluginBookTitle, requestTitleChange, hasTitleChange } from '../../../communityShare/bookTitle';
+import { pluginBookTitle, hasTitleChange } from '../../../communityShare/bookTitle';
 import { publicBookTitle } from '../../../utils/publicBookTitle';
-import { forgetLegacyLabel, legacyLabelToOffer, publicNameLine } from './publicName';
+import { forgetLegacyLabel, legacyLabelToOffer, publicNameLine, publishTitleSaved } from './publicName';
+
+vi.mock('../../../communityShare/communityShareClient', async importOriginal => ({
+    ...(await importOriginal<typeof import('../../../communityShare/communityShareClient')>()),
+    scheduleCommunityProjectSync: vi.fn(async () => undefined),
+}));
 
 describe('a book\'s public name', () => {
     it('is the Title in Publish, over the Books name', () => {
@@ -31,22 +36,32 @@ describe('a book\'s public name', () => {
         expect(pluginBookTitle(plugin as never, { title: 'Book 2 Saturn & Jupiter', sourceFolder: 'Book 2' })).toBe('Saturn & Jupiter');
     });
 
-    it('a rename asked for with the name just saved holds until the note says it too', () => {
+    it('asks for the rename only once the note says the new Title', async () => {
         const local = new Map<string, unknown>();
         const titles: Record<string, string | undefined> = { 'Book 1': 'Old Title' };
+        const vault = bookDetailsVault(titles);
+        let changed: ((file: { path: string }) => void) | undefined;
         const plugin = {
             app: {
-                ...bookDetailsVault(titles),
+                ...vault,
+                metadataCache: {
+                    ...vault.metadataCache,
+                    on: (_name: string, handler: (file: { path: string }) => void) => { changed = handler; return handler; },
+                    offref: () => { changed = undefined; },
+                },
                 loadLocalStorage: (key: string) => local.get(key) ?? null,
                 saveLocalStorage: (key: string, value: unknown) => { local.set(key, value); },
             },
             settings: { communityShare: { connection: { profileId: 'profile-1' } } },
         };
         const book = { id: 'b1', title: 'Book 1', sourceFolder: 'Book 1' };
-        requestTitleChange(plugin as never, book as never, 'New Title');
-        // Obsidian hasn't read the note again yet: no rename goes with the old name.
+        const saved = publishTitleSaved(plugin as never, book as never, { path: 'Book 1/000 Book Details.md' } as never, 'New Title');
+        // Obsidian hasn't read the note again yet: nothing is asked, so a sync now renames nothing.
+        expect(local.size).toBe(0);
         expect(hasTitleChange(plugin as never, book as never)).toBe(false);
         titles['Book 1'] = 'New Title';
+        changed?.({ path: 'Book 1/000 Book Details.md' });
+        await saved;
         expect(hasTitleChange(plugin as never, book as never)).toBe(true);
     });
 });

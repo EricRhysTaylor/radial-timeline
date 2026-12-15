@@ -352,12 +352,12 @@ describe('Is this book on Community?', () => {
     it('saves the original key before anything else can stop the join (review 2026-12-15, finding 1)', async () => {
         const { plugin } = harness({ connected: VAULT_A });
         const key = 'original-computer-key';
-        const book = plugin.settings.books[0] as { publicLabel?: string };
+        const book = plugin.settings.books[0] as { title: string };
         vi.clearAllMocks();
-        // The author edits the plugin title while Community joins the books.
+        // The author renames the book while Community joins the books.
         const request = vi.spyOn(obsidian, 'requestUrl')
             .mockImplementationOnce((async () => {
-                book.publicLabel = 'Edited meanwhile';
+                book.title = 'Edited meanwhile';
                 requestTitleChange(plugin as never, book as never);
                 return answer(200, { ok: true, project: { id: ORIGINAL, title: match.title, plugin_book_key: key } });
             }) as never)
@@ -366,7 +366,7 @@ describe('Is this book on Community?', () => {
         expect(communityBookKeys(plugin as never).send(match.key)).toBe(key);
         expect(openBookMatches(plugin as never)).toEqual([]);
         // The newer edit stays, and goes to the original book as a rename.
-        expect(book.publicLabel).toBe('Edited meanwhile');
+        expect(book.title).toBe('Edited meanwhile');
         expect((bodyOf(request, 1).projects as unknown[])[0]).toMatchObject({ book_key: key, title: 'Edited meanwhile', rename_title: true });
     });
 
@@ -442,7 +442,9 @@ describe('Is this book on Community?', () => {
             .mockResolvedValueOnce(answer(200, { ok: true, created: 0, updated: 1, projects: [] }));
         expect(await answerSameBook(plugin as never, long)).toEqual({ title: long.title });
         expect(bodyOf(request, 0)).toMatchObject({ expected_title: long.title });
-        expect((bodyOf(request, 1).projects as unknown[])[0]).toMatchObject({ title: 'A'.repeat(140), rename_title: false });
+        // The vault keeps its own name: the join renames nothing here.
+        const own = plugin.settings.books.find(book => book.id === match.key)!.title;
+        expect((bodyOf(request, 1).projects as unknown[])[0]).toMatchObject({ title: own, rename_title: false });
     });
 
     it('a bad saved link stops only its own book, never the vault', () => {
@@ -481,14 +483,15 @@ describe('Is this book on Community?', () => {
 
     it('refuses an unexpected project without touching either title or syncing', async () => {
         const { plugin } = harness({ connected: VAULT_A });
-        const book = Object.assign(plugin.settings.books[0], { publicLabel: 'Book 2' });
+        const book = plugin.settings.books[0];
+        const title = book.title;
         vi.clearAllMocks();
         const request = vi.spyOn(obsidian, 'requestUrl')
             .mockResolvedValueOnce(answer(200, { ok: true, project: { id: VAULT_B, title: 'Wrong book' } }));
         await expect(answerSameBook(plugin as never, match)).rejects.toMatchObject({ code: 'book_changed' });
         expect(request).toHaveBeenCalledTimes(1);
         expect(plugin.saveSettings).not.toHaveBeenCalled();
-        expect(book.publicLabel).toBe('Book 2');
+        expect(book.title).toBe(title);
     });
 
     it('sends this vault\'s name for one book by key, leaves the second book alone and does not repeat it', async () => {
@@ -510,14 +513,15 @@ describe('Is this book on Community?', () => {
         expect((bodyOf(request, 1).projects as { rename_title: boolean }[]).every(project => !project.rename_title)).toBe(true);
     });
 
-    it('Edit plugin title on a book disconnected on Community says so, and the rename is not sent again', async () => {
+    it('Send on a book disconnected on Community says so, and the name is not sent again', async () => {
         const { plugin } = harness({ connected: VAULT_A });
+        withBookDetails(plugin, { 'Book 1': 'Shail + Trisan' });
         vi.clearAllMocks();
         const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(answer(200, {
             ok: true, created: 0, updated: 1, projects: [],
             disconnected: [{ book_key: match.key, at: '2026-12-10T10:00:00.000Z' }],
         }));
-        await expect(editPluginTitle(plugin as never, match.key, match.title, 'Shail + Trisan'))
+        await expect(sendPublicTitle(plugin as never, match.key))
             .rejects.toMatchObject({ code: 'book_disconnected' });
         expect((bodyOf(request, 0).projects as unknown[])[0]).toMatchObject({ book_key: match.key, rename_title: true });
         await syncCommunityProjects(plugin as never);
@@ -526,15 +530,15 @@ describe('Is this book on Community?', () => {
 
     it('a rename request left behind by a later title change is not sent when the title comes back', async () => {
         const { plugin } = harness({ connected: VAULT_A });
-        const book = plugin.settings.books[0] as { publicLabel?: string };
+        const book = plugin.settings.books[0] as { title: string };
         vi.clearAllMocks();
         const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(answer(200, { ok: true, created: 0, updated: 1, projects: [] }));
-        book.publicLabel = 'Asked for';
+        book.title = 'Asked for';
         requestTitleChange(plugin as never, book as never);
         // Another title arrives without a request (a settings file from another computer).
-        book.publicLabel = 'Something else';
+        book.title = 'Something else';
         await syncCommunityProjects(plugin as never);
-        book.publicLabel = 'Asked for';
+        book.title = 'Asked for';
         await syncCommunityProjects(plugin as never);
         expect((bodyOf(request, 0).projects as unknown[])[0]).toMatchObject({ title: 'Something else', rename_title: false });
         expect((bodyOf(request, 1).projects as unknown[])[0]).toMatchObject({ title: 'Asked for', rename_title: false });

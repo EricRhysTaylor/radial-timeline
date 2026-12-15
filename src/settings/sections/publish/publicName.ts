@@ -67,12 +67,15 @@ function whenNoteReread(plugin: RadialTimelinePlugin, path: string, ms = 3000): 
 }
 
 /**
- * A new Title was written to the book's Book Details note: ask Community to
- * take the new public name, and send the book list once the note is read again.
+ * A new Title was written to the book's Book Details note. Once Obsidian has
+ * read the note again, ask Community to take the new public name and send the
+ * book list. Asked sooner, the request names a title the book doesn't have
+ * yet, and is dropped as stale (hasTitleChange). If the read takes longer, the
+ * Publish line offers Send.
  */
 export async function publishTitleSaved(plugin: RadialTimelinePlugin, book: BookProfile, file: TFile, title: string | null): Promise<void> {
-    requestTitleChange(plugin, book, publicBookTitle(book, title ?? undefined));
     await whenNoteReread(plugin, file.path);
+    requestTitleChange(plugin, book, publicBookTitle(book, title ?? undefined));
     void scheduleCommunityProjectSync(plugin);
 }
 

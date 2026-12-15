@@ -130,7 +130,11 @@ class FakeDoc {
 }
 
 let doc: FakeDoc;
-const over = (el: FakeEl, x = 0, y = 0) => el.ownerDocument.fire('mouseover', { target: el, clientX: x, clientY: y });
+const over = (el: FakeEl, x = 0, y = 0, buttons = 0) => el.ownerDocument.fire('mouseover', { target: el, clientX: x, clientY: y, buttons });
+/** The pointer leaves the window: no other element hears it go. */
+const leaveWindow = (el: FakeEl) => el.ownerDocument.fire('mouseout', { target: el, relatedTarget: null });
+const drop = (el: FakeEl, x = 0, y = 0) => el.ownerDocument.fire('drop', { target: el, clientX: x, clientY: y });
+const dragEnd = (el: FakeEl, x = 0, y = 0) => el.ownerDocument.fire('dragend', { target: el, clientX: x, clientY: y });
 /** A press on a control. A control may stop the mouse events that follow, so the page hears only this. */
 const press = (el: FakeEl, x = 0, y = 0, pointerType = 'mouse') => el.ownerDocument.fire('pointerdown', { target: el, clientX: x, clientY: y, pointerType });
 const lift = (el: FakeEl, x = 0, y = 0, pointerType = 'mouse') => el.ownerDocument.fire('pointerup', { target: el, clientX: x, clientY: y, pointerType });
@@ -200,7 +204,7 @@ describe('the windows hover help works in', () => {
     it('lets go of a window that has closed', () => {
         const closed = new FakeDoc();
         listenForHoverHelp(closed as unknown as Document);
-        expect(closed.handlers.size).toBe(9);
+        expect(closed.handlers.size).toBe(12);
         closed.defaultView = null;
         listenForHoverHelp(doc as unknown as Document);
         expect(closed.handlers.size).toBe(0);
@@ -435,12 +439,158 @@ describe('hovering', () => {
         expect(doc.shownText).toBeNull();
     });
 
-    it('opens for what scrolls under a resting pointer after a click', () => {
+    it('stays closed when the click itself scrolls the page', () => {
+        // A click that redraws a page of Settings scrolls it too. The scroll is not the author pointing.
+        const first = control('The first book');
+        over(first, 104, 60); press(first, 104, 60); lift(first, 104, 60);
+        first.isConnected = false;
+        doc.fire('scroll');
+        over(control('The first book'), 104, 60); vi.advanceTimersByTime(3000);
+        expect(doc.shownText).toBeNull();
+    });
+
+    it("opens for what the author's own scroll brings under a resting pointer after a click", () => {
+        // The wheel and the trackpad send a wheel event. A scroll that a click causes sends none.
         const first = control('The first book'); const second = control('The second book');
         over(first, 104, 60); press(first, 104, 60); lift(first, 104, 60);
-        doc.fire('scroll');
+        doc.fire('wheel'); doc.fire('scroll');
         over(second, 104, 60); vi.advanceTimersByTime(1000);
         expect(doc.shownText).toBe('The second book');
+        expect(doc.captured.has('wheel')).toBe(true);
+    });
+
+    it('lets help open again on the pressed mark once the pointer has slid off it with the button held', () => {
+        const scene = mark('Scene 4: The Ball'); const next = mark('Scene 5: The Letter');
+        over(scene, 300, 200);
+        press(scene, 300, 200);
+        over(next, 320, 200, 1);
+        lift(next, 320, 200);
+        over(scene, 302, 200);
+        expect(doc.shownText).toBe('Scene 4: The Ball');
+    });
+
+    it('opens no help while a mouse button is held', () => {
+        // A scene dragged across the timeline passes over other scenes and marks.
+        const scene = mark('Scene 4: The Ball');
+        press(scene, 300, 200);
+        over(mark('Scene 5: The Letter'), 340, 200, 1);
+        expect(doc.shownText).toBeNull();
+    });
+
+    it('stays closed when a control is drawn again while the button is still held and the hand slips', () => {
+        // Some controls act on the press. The new control reports the pointer before the button lifts.
+        const scene = mark('Scene 4: The Ball');
+        over(scene, 300, 200);
+        press(scene, 300, 200);
+        scene.isConnected = false;
+        const redrawn = mark('Scene 4: The Ball');
+        over(redrawn, 303, 202, 1);
+        lift(redrawn, 303, 202);
+        over(redrawn.add(), 303, 202);
+        expect(doc.shownText).toBeNull();
+    });
+
+    it('stays closed on a control the pointer was slid onto with the button held, until it leaves and comes back', () => {
+        const first = control('Save the book'); const second = control('Open settings', { left: 200, top: 50, width: 20, height: 20 });
+        press(first, 104, 60);
+        over(second, 204, 60, 1);
+        lift(second, 204, 60);
+        vi.advanceTimersByTime(3000);
+        expect(doc.shownText).toBeNull();
+        leaveWindow(second);
+        over(second, 210, 60); vi.advanceTimersByTime(1000);
+        expect(doc.shownText).toBe('Open settings');
+    });
+
+    it('stays closed on the row drawn under the pointer where a dragged row was dropped', () => {
+        // A dragged row sends no lift. The list is drawn again, with another row's grip under the pointer.
+        const grip = control('Drag to reorder');
+        over(grip, 104, 60); press(grip, 104, 60);
+        drop(doc.body, 104, 140);
+        grip.isConnected = false;
+        over(control('Drag to reorder', { left: 100, top: 130, width: 20, height: 20 }), 104, 140); vi.advanceTimersByTime(3000);
+        expect(doc.shownText).toBeNull();
+        expect(doc.captured.has('drop')).toBe(true);
+    });
+
+    it("keeps the drop's place when the drag's end reports another", () => {
+        // Not every system gives a drag's end a true place.
+        const grip = control('Drag to reorder');
+        over(grip, 104, 60); press(grip, 104, 60);
+        drop(doc.body, 104, 140); dragEnd(grip, 0, 0);
+        over(control('Drag to reorder', { left: 100, top: 130, width: 20, height: 20 }), 104, 140); vi.advanceTimersByTime(3000);
+        expect(doc.shownText).toBeNull();
+    });
+
+    it('stays closed where a drag ended with no drop', () => {
+        // Let go over nothing, or Escape: the row goes back, and the list may be drawn again.
+        const grip = control('Drag to reorder');
+        over(grip, 104, 60); press(grip, 104, 60);
+        dragEnd(grip, 220, 90);
+        over(control('Remove this row', { left: 210, top: 80, width: 20, height: 20 }), 220, 90); vi.advanceTimersByTime(3000);
+        expect(doc.shownText).toBeNull();
+        expect(doc.captured.has('dragend')).toBe(true);
+    });
+
+    it('uses the place of an earlier drop no longer once the author presses again', () => {
+        const grip = control('Drag to reorder');
+        press(grip, 104, 60); drop(doc.body, 104, 140);
+        // A second drag, ended with no drop: its end is the place to keep.
+        press(grip, 104, 60); dragEnd(grip, 220, 90);
+        over(control('Remove this row', { left: 210, top: 80, width: 20, height: 20 }), 220, 90); vi.advanceTimersByTime(3000);
+        expect(doc.shownText).toBeNull();
+    });
+
+    it("uses the lift as the pointer's place when a key comes next", () => {
+        // A control that takes the press for itself gets no mouse moves until the lift.
+        const scene = mark('Scene 4: The Ball');
+        over(scene, 300, 200);
+        press(scene, 300, 200); lift(scene, 320, 210);
+        doc.fire('keydown', { key: '2' });
+        scene.isConnected = false;
+        over(mark('Scene 4: The Ball'), 320, 210);
+        expect(doc.shownText).toBeNull();
+    });
+
+    it("uses the press as the pointer's place when a key comes before the lift", () => {
+        const scene = mark('Scene 4: The Ball');
+        over(scene, 300, 200);
+        press(scene, 306, 204);
+        doc.fire('keydown', { key: '2' });
+        scene.isConnected = false;
+        over(mark('Scene 4: The Ball'), 306, 204);
+        expect(doc.shownText).toBeNull();
+    });
+
+    it("uses a drop as the pointer's place when a key comes next", () => {
+        const grip = control('Drag to reorder');
+        over(grip, 104, 60); press(grip, 104, 60);
+        drop(doc.body, 104, 140);
+        doc.fire('keydown', { key: 'Escape' });
+        over(control('Drag to reorder', { left: 100, top: 130, width: 20, height: 20 }), 104, 140); vi.advanceTimersByTime(3000);
+        expect(doc.shownText).toBeNull();
+    });
+
+    it("uses a drag's end as the pointer's place when a key comes next", () => {
+        const grip = control('Drag to reorder');
+        over(grip, 104, 60); press(grip, 104, 60);
+        dragEnd(grip, 220, 90);
+        doc.fire('keydown', { key: 'Escape' });
+        over(control('Remove this row', { left: 210, top: 80, width: 20, height: 20 }), 220, 90); vi.advanceTimersByTime(3000);
+        expect(doc.shownText).toBeNull();
+    });
+
+    it("forgets the pointer's place once the pointer has left the window", () => {
+        const scene = mark('Scene 4: The Ball');
+        over(scene, 300, 200);
+        leaveWindow(scene); vi.advanceTimersByTime(150);
+        doc.fire('keydown', { key: 'a' });
+        over(scene, 300, 200);
+        expect(doc.shownText).toBe('Scene 4: The Ball');
+    });
+
+    it('hears the pointer move in a view that stops the move', () => {
+        expect(doc.captured.has('mousemove')).toBe(true);
     });
 
     it('forgets the last press when the plugin unloads', () => {
@@ -449,6 +599,15 @@ describe('hovering', () => {
         stopHoverHelp(); startHoverHelp(); listenForHoverHelp(doc as unknown as Document);
         over(mark('Scene 5'), 104, 60);
         expect(doc.shownText).toBe('Scene 5');
+    });
+
+    it('forgets a drop when the plugin unloads', () => {
+        const grip = control('Drag to reorder');
+        press(grip, 104, 60); drop(doc.body, 104, 140);
+        stopHoverHelp(); startHoverHelp(); listenForHoverHelp(doc as unknown as Document);
+        dragEnd(grip, 220, 90);
+        over(control('Remove this row', { left: 210, top: 80, width: 20, height: 20 }), 220, 90); vi.advanceTimersByTime(3000);
+        expect(doc.shownText).toBeNull();
     });
 
     it('opens at once on a control reached with the keyboard', () => {

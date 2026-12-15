@@ -652,8 +652,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             },
             scanRoots: {
                 name: '보조 자료 폴더',
-                desc: 'Inquiry는 항상 Book Manager 책의 장면과 아웃라인을 사용합니다. 캐릭터, 장소, 혈통, 세계관 설정, 자료 조사 같은 추가 보조 자료가 있을 때만 여기에 폴더를 추가하세요.',
-                placeholder: '/Character/\n/Place/\n/Heredity/\n/Lore/\n/Research/',
                 characterFolder: '캐릭터 폴더',
                 placeFolder: '장소 폴더',
                 commonSupportFolders: '일반 보조 폴더',
@@ -671,7 +669,6 @@ export const ko: DeepPartial<TranslationKeys> = {
                 deep: '깊게',
             },
             classTable: {
-                enabled: '활성화',
                 class: '클래스',
                 book: 'Book',
                 saga: 'Saga',
@@ -686,10 +683,6 @@ export const ko: DeepPartial<TranslationKeys> = {
                 missingOutline: '아웃라인 누락',
             },
             booksTable: {
-                sequence: '순서',
-                book: '책',
-                detectedMaterial: '감지된 자료',
-                status: '상태',
                 empty: '아직 구성된 Book Manager 책이 없습니다.',
                 materialCounts: '장면 {{sceneCount}}개 · 아웃라인 {{outlineCount}}개',
             },

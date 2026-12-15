@@ -652,8 +652,6 @@ export const de: DeepPartial<TranslationKeys> = {
             },
             scanRoots: {
                 name: 'Ordner für ergänzendes Material',
-                desc: 'Inquiry verwendet immer Szenen und Outlines aus den Büchern des Book Managers. Fügen Sie hier nur Ordner für zusätzliches ergänzendes Material hinzu, etwa Figuren, Orte, Abstammung, Lore oder Recherche.',
-                placeholder: '/Character/\n/Place/\n/Heredity/\n/Lore/\n/Research/',
                 characterFolder: 'Figurenordner',
                 placeFolder: 'Ortsordner',
                 commonSupportFolders: 'Übliche Ordner für ergänzendes Material',
@@ -671,7 +669,6 @@ export const de: DeepPartial<TranslationKeys> = {
                 deep: 'Tief',
             },
             classTable: {
-                enabled: 'Aktiviert',
                 class: 'Klasse',
                 book: 'Book',
                 saga: 'Saga',
@@ -686,10 +683,6 @@ export const de: DeepPartial<TranslationKeys> = {
                 missingOutline: 'Outline fehlt',
             },
             booksTable: {
-                sequence: 'Reihenfolge',
-                book: 'Buch',
-                detectedMaterial: 'Erkanntes Material',
-                status: 'Status',
                 empty: 'Es sind noch keine Bücher im Book Manager konfiguriert.',
                 materialCounts: '{{sceneCount}} Szenen · {{outlineCount}} Outlines',
             },

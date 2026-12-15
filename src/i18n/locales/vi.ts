@@ -638,8 +638,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             },
             "scanRoots": {
                 "name": "Thư mục tài liệu hỗ trợ",
-                "desc": "Inquiry Luôn sử dụng các cảnh và phác thảo từ sách của người quản lý sách. Chỉ thêm thư mục ở đây chỉ để bổ sung tài liệu hỗ trợ như ký tự, địa điểm, di truyền, truyền thuyết hoặc nghiên cứu.",
-                "placeholder": "/Nhân vật/\n/Địa điểm/\n/Di truyền/\n/Truyền thuyết/\n/Nghiên cứu/",
                 "characterFolder": "Thư mục nhân vật",
                 "placeFolder": "Thư mục địa điểm",
                 "commonSupportFolders": "Các thư mục hỗ trợ phổ biến",
@@ -657,7 +655,6 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "deep": "Sâu"
             },
             "classTable": {
-                "enabled": "Đã bật",
                 "class": "Lớp",
                 "book": "Sách",
                 "saga": "Saga",
@@ -672,10 +669,6 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "missingOutline": "Thiếu bản phác thảo"
             },
             "booksTable": {
-                "sequence": "Dãy",
-                "book": "Sách",
-                "detectedMaterial": "Tài liệu được phát hiện",
-                "status": "Trạng thái",
                 "empty": "Chưa cấu hình sách nào trong Quản lý Sách.",
                 "materialCounts": "{{sceneCount}} cảnh · {{outlineCount}} bản phác thảo"
             },

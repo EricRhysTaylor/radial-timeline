@@ -638,8 +638,6 @@ export const es: DeepPartial<TranslationKeys> = {
             },
             "scanRoots": {
                 "name": "Carpetas de material de apoyo",
-                "desc": "Inquiry Siempre utiliza escenas y esquemas de libros de Book Manager. Agregue carpetas aquí solo para material de apoyo adicional, como caracteres, lugares, herencia, tradición o investigación.",
-                "placeholder": "/Personaje/\n/Lugar/\n/Herencia/\n/Lore/\n/Investigación/",
                 "characterFolder": "Carpeta de personajes",
                 "placeFolder": "Carpeta de lugares",
                 "commonSupportFolders": "Carpetas de apoyo comunes",
@@ -657,7 +655,6 @@ export const es: DeepPartial<TranslationKeys> = {
                 "deep": "Profundo"
             },
             "classTable": {
-                "enabled": "Habilitado",
                 "class": "Clase",
                 "book": "Libro",
                 "saga": "Saga",
@@ -672,10 +669,6 @@ export const es: DeepPartial<TranslationKeys> = {
                 "missingOutline": "Esquema faltante"
             },
             "booksTable": {
-                "sequence": "Secuencia",
-                "book": "Libro",
-                "detectedMaterial": "Material detectado",
-                "status": "Estado",
                 "empty": "Aún no se han configurado libros del Administrador de Libros.",
                 "materialCounts": "{{sceneCount}} escenas · {{outlineCount}} esquemas"
             },

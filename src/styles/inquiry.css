@@ -3125,6 +3125,11 @@ body.rt-modal-open .ert-inquiry-svg {
   text-decoration: underline;
 }
 
+.ert-ui.ert-scope--settings .ert-settings-inquiry-root button.ert-settings-inquiry-link:not(.ert-pillBtn):not(.ert-iconBtn):focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
 .ert-ui .ert-settings-inquiry-linkIcon {
   display: inline-flex;
   align-items: center;
@@ -3220,8 +3225,7 @@ body.rt-modal-open .ert-inquiry-svg {
   gap: var(--size-4-2);
 }
 
-.ert-ui .ert-settings-inquiry-rowTitle,
-.ert-ui .ert-settings-inquiry-bookTitle {
+.ert-ui .ert-settings-inquiry-rowTitle {
   color: var(--text-normal);
   font-size: var(--font-ui-small);
   font-weight: var(--font-semibold);
@@ -3487,19 +3491,188 @@ body.rt-modal-open .ert-inquiry-svg {
   box-shadow: var(--shadow-s);
 }
 
-/* Sources & corpus focal frame & progressive disclosures */
-.ert-ui.ert-scope--settings .ert-settings-inquiry-manageBtn {
+/* Flush Instrument Panel section: Books for Inquiry */
+.ert-ui .ert-settings-inquiry-books {
+  display: grid;
+  gap: var(--size-4-2);
+}
+
+.ert-ui .ert-settings-inquiry-booksHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--size-4-2) var(--size-4-3);
+}
+
+.ert-ui .ert-settings-inquiry-bookList {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui .ert-settings-inquiry-bookRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--size-2-1) var(--size-4-3);
+  padding: var(--size-4-3) 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui .ert-settings-inquiry-bookSeq {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  padding: var(--size-2-1) var(--size-2-3);
+  border-radius: var(--radius-s);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.ert-ui .ert-settings-inquiry-bookSeq.is-active {
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-secondary));
+  border-color: color-mix(in srgb, var(--interactive-accent) 42%, var(--background-modifier-border));
+}
+
+.ert-ui .ert-settings-inquiry-bookMeta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ert-ui .ert-settings-inquiry-bookNameRow {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  min-width: 0;
+}
+
+.ert-ui .ert-settings-inquiry-bookName {
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+
+.ert-ui .ert-settings-inquiry-bookPath {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+
+.ert-ui .ert-settings-inquiry-bookCounts {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ert-ui .ert-settings-inquiry-bookStatusCell {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ert-ui .ert-settings-inquiry-bookStatus.is-ready {
   display: inline-flex;
   align-items: center;
   gap: var(--size-4-1);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-medium);
   white-space: nowrap;
+}
+
+.ert-ui .ert-settings-inquiry-bookStatus.is-ready .ert-settings-inquiry-statusIcon {
+  color: var(--text-success);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-inquiry-root button.ert-settings-inquiry-bookStatus.is-warn:not(.ert-pillBtn):not(.ert-iconBtn) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  padding: var(--size-2-1) var(--size-4-2);
+  min-height: 0;
+  height: auto;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--ert-alert-warning-border);
+  background: var(--ert-alert-warning-bg);
+  color: color-mix(in srgb, var(--ert-alert-warning-color) 70%, var(--text-normal));
+  box-shadow: none;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-medium);
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.theme-light .ert-ui.ert-scope--settings .ert-settings-inquiry-root button.ert-settings-inquiry-bookStatus.is-warn:not(.ert-pillBtn):not(.ert-iconBtn) {
+  color: color-mix(in srgb, var(--ert-alert-warning-color) 48%, var(--text-normal));
+}
+
+.ert-ui.ert-scope--settings .ert-settings-inquiry-root button.ert-settings-inquiry-bookStatus.is-warn:not(.ert-pillBtn):not(.ert-iconBtn):hover {
+  background: color-mix(in srgb, var(--ert-alert-warning-color) 20%, transparent);
+  border-color: color-mix(in srgb, var(--ert-alert-warning-color) 54%, var(--background-modifier-border));
+}
+
+.ert-ui.ert-scope--settings .ert-settings-inquiry-root button.ert-settings-inquiry-bookStatus.is-warn:not(.ert-pillBtn):not(.ert-iconBtn):focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
 }
 
 .ert-ui .ert-settings-inquiry-statusIcon {
   display: inline-flex;
-  margin-inline-end: 4px;
-  vertical-align: text-bottom;
+  align-items: center;
   --icon-size: 13px;
+}
+
+.ert-ui .ert-settings-inquiry-bookEmpty {
+  padding: var(--size-4-3) 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+@container ert-settings (max-width: 480px) {
+  .ert-ui .ert-settings-inquiry-bookRow {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .ert-ui .ert-settings-inquiry-bookMeta {
+    grid-column: 2 / -1;
+  }
+
+  .ert-ui .ert-settings-inquiry-bookCounts {
+    grid-column: 2;
+    align-self: center;
+  }
+
+  .ert-ui .ert-settings-inquiry-bookStatusCell {
+    grid-column: 3;
+    align-self: center;
+  }
+}
+
+@container ert-settings (max-width: 440px) {
+  .ert-ui .ert-settings-inquiry-bookCounts {
+    grid-column: 2 / -1;
+    white-space: normal;
+  }
+
+  .ert-ui .ert-settings-inquiry-bookStatusCell {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+  }
 }
 
 .ert-ui .ert-settings-inquiry-disclosure {
@@ -3558,9 +3731,9 @@ body.rt-modal-open .ert-inquiry-svg {
 
 .ert-ui .ert-settings-inquiry-disclosureBody {
   display: grid;
-  gap: var(--size-4-3);
-  margin-top: var(--size-4-3);
-  padding-top: var(--size-4-3);
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-2);
+  padding-top: var(--size-4-2);
   border-top: 1px solid var(--background-modifier-border);
 }
 
@@ -3618,16 +3791,156 @@ body.rt-modal-open .ert-inquiry-svg {
   display: block;
   width: 100%;
   max-width: 100%;
+  min-height: 52px;
   font-family: var(--font-monospace);
   font-size: var(--font-ui-smaller);
+  line-height: 1.45;
+  resize: vertical;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-inquiry-root .ert-controlGroup__row--card {
-  background: transparent;
-  border: 0;
+/* Slim Instrument Panel Class rules table (stays single-line at default ~550px Settings width) */
+.ert-ui .ert-settings-inquiry-classTable {
+  display: grid;
+  width: 100%;
+}
+
+.ert-ui .ert-settings-inquiry-classRow {
+  display: grid;
+  grid-template-columns: 20px minmax(72px, 1fr) minmax(76px, 96px) minmax(76px, 96px) minmax(72px, 92px) minmax(44px, max-content);
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) 0;
   border-top: 1px solid var(--background-modifier-border);
-  border-radius: 0;
-  padding-inline: 0;
+}
+
+.ert-ui .ert-settings-inquiry-classRow--header {
+  border-top: 0;
+  padding: 0 0 var(--size-4-1);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-medium);
+}
+
+.ert-ui .ert-settings-inquiry-classRow.is-disabled .ert-settings-inquiry-className {
+  color: var(--text-muted);
+}
+
+.ert-ui .ert-settings-inquiry-classCell {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  min-width: 0;
+  font-size: var(--font-ui-small);
+}
+
+.ert-ui .ert-settings-inquiry-classCell--toggle {
+  justify-content: center;
+}
+
+.ert-ui .ert-settings-inquiry-classCell--toggle input[type="checkbox"] {
+  margin: 0;
+}
+
+.ert-ui .ert-settings-inquiry-classCell--name {
+  flex-wrap: wrap;
+  gap: var(--size-2-1) var(--size-4-2);
+}
+
+.ert-ui .ert-settings-inquiry-className {
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+
+.ert-ui .ert-settings-inquiry-classSource {
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-inquiry-root select.ert-settings-inquiry-classSelect {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 22px 0 8px;
+  font-size: var(--font-ui-smaller);
+  text-align: left;
+}
+
+.ert-ui .ert-settings-inquiry-classExcluded,
+.ert-ui .ert-settings-inquiry-classDash {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+
+.ert-ui .ert-settings-inquiry-classCell--matches {
+  justify-content: flex-end;
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ert-ui .ert-settings-inquiry-matchLabel {
+  display: none;
+}
+
+@container ert-settings (max-width: 420px) {
+  .ert-ui .ert-settings-inquiry-classRow--header {
+    display: none;
+  }
+
+  /* With the header hidden, the first rule row would draw a second line under the disclosure's own. */
+  .ert-ui .ert-settings-inquiry-classRow--header + .ert-settings-inquiry-classRow {
+    border-top: 0;
+  }
+
+  .ert-ui .ert-settings-inquiry-matchNumber {
+    display: none;
+  }
+
+  .ert-ui .ert-settings-inquiry-matchLabel {
+    display: inline;
+  }
+
+  .ert-ui .ert-settings-inquiry-classRow {
+    grid-template-columns: 20px repeat(3, minmax(0, 1fr));
+    gap: var(--size-4-1) var(--size-4-2);
+  }
+
+  .ert-ui .ert-settings-inquiry-classCell--name {
+    grid-column: 2 / 4;
+  }
+
+  .ert-ui .ert-settings-inquiry-classCell--matches {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  .ert-ui .ert-settings-inquiry-classCell--scope {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .ert-ui .ert-settings-inquiry-classCell--scope::before {
+    content: attr(data-label);
+    color: var(--text-faint);
+    font-family: var(--font-monospace);
+    font-size: var(--font-ui-smaller);
+  }
+
+  .ert-ui .ert-settings-inquiry-classCell--scope:nth-child(3) {
+    grid-column: 2;
+  }
 }
 
 /* 4-Column Corpus Thresholds (CC) Tier Strip */

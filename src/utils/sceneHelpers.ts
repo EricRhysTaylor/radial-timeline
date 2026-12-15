@@ -9,7 +9,7 @@ import type { BookProfile, ChronologueBackdropMicroRing, ReadabilityScale } from
 import type { GossamerHistoricalRunOverlay, GossamerMinMaxBand, GossamerRun } from './gossamer';
 import { parseWhenField } from './date';
 import { sceneMoment } from './timeZones';
-import { comparePrefixTokens, extractPrefixToken } from './prefixOrder';
+import { compareNatural, comparePrefixTokens, extractPrefixToken } from './prefixOrder';
 import { isSearchHit, type TimelineSearchState } from '../services/searchState';
 import { readSavedGrade } from '../sceneAnalysis/pulseLines';
 
@@ -461,5 +461,5 @@ export function compareManuscriptTitles(a: string, b: string): number {
     if (tokenCmp !== 0) return tokenCmp;
 
     // If prefix tokens are equal or absent, sort by full title.
-    return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+    return compareNatural(a, b);
 }

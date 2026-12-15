@@ -139,11 +139,37 @@ const harnessPromise = vi.hoisted(async () => {
             return Object.prototype.hasOwnProperty.call(this.attributes, name);
         }
 
+        getAttributeNames(): string[] {
+            return Object.keys(this.attributes);
+        }
+
+        nodeType = 1;
+        get tagName(): string {
+            return this.tag.toUpperCase();
+        }
+
         instanceOf(_ctor: unknown): boolean {
             return true;
         }
 
-        blur(): void {}
+        private domListeners = new Map<string, Array<(evt?: unknown) => void>>();
+
+        override addEventListener(type: string, listener: (evt?: unknown) => void): void {
+            this.domListeners.set(type, [...(this.domListeners.get(type) ?? []), listener]);
+        }
+
+        override removeEventListener(type: string, listener: (evt?: unknown) => void): void {
+            this.domListeners.set(type, (this.domListeners.get(type) ?? []).filter(other => other !== listener));
+        }
+
+        override click(): void {
+            if (this.disabled) throw new Error(`The "${this.content}" button is disabled.`);
+            for (const listener of this.domListeners.get('click') ?? []) listener({});
+        }
+
+        blur(): void {
+            for (const listener of this.domListeners.get('blur') ?? []) listener({});
+        }
 
         override get textContent(): string {
             return super.textContent;
@@ -280,6 +306,7 @@ const harnessPromise = vi.hoisted(async () => {
         addToggle(build: (toggle: FakeToggle & { toggleEl: DomElement }) => unknown): this {
             const toggle = Object.assign(new FakeToggle(), { toggleEl: this.controlEl.createDiv('checkbox-container') });
             this.toggle = toggle;
+            Object.assign(this.settingEl, { toggle });
             build(toggle);
             return this;
         }
@@ -327,6 +354,14 @@ vi.mock('../../utils/domTooltip', () => ({
     },
     setTooltip: vi.fn(),
     withTooltip: <T>(el: T): T => el,
+}));
+
+const keyValidationControl = vi.hoisted(() => ({
+    validate: vi.fn(async () => ({ state: 'ready' as const, detail: '' })),
+}));
+
+vi.mock('../../ai/credentials/keyValidation', () => ({
+    validateProviderKeyQuick: (...args: unknown[]) => keyValidationControl.validate(...(args as [])),
 }));
 
 // A test can hold the engine estimate open to finish it later, out of turn.
@@ -467,6 +502,7 @@ describe('AI settings Instrument Panel', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
         aiClientControl.prepareRunEstimate = null;
+        keyValidationControl.validate.mockReset().mockResolvedValue({ state: 'ready', detail: '' });
     });
 
     it('keeps the engine readout on No API key when an older estimate finishes late', async () => {
@@ -799,6 +835,214 @@ describe('AI settings Instrument Panel', () => {
         expect(inquiryRoleLine()).toContain('~3k');
         expect(gossamerRoleLine()).toContain('~0.1k');
         expect(gossamerRoleLine()).not.toContain('~3k');
+        lifecycle.dispose();
+    });
+
+    it('progressively reveals controls from No-key to Ready, keeps Claude Opus 5.5 across AI off/on toggles, and isolates a missing Inquiry summary with direct fix actions', async () => {
+        const { DomElement } = await harnessPromise;
+        const { setTooltip } = await import('../../utils/domTooltip');
+        const { BUILTIN_MODELS } = await import('../../ai/registry/builtinModels');
+        vi.stubGlobal('HTMLElement', DomElement);
+
+        const opusModel = BUILTIN_MODELS.find(m => m.id === 'claude-opus-5-5')!;
+        aiClientControl.prepareRunEstimate = async () => ({
+            ok: true,
+            estimate: {
+                model: opusModel,
+                effectiveInputCeiling: 630_000,
+                maxInputTokens: 700_000,
+                maxOutputTokens: 57_600,
+            },
+        });
+
+        const secrets = new Map<string, string>();
+        let missingSummary = true;
+        let corpusLoaded = false;
+        let tabActivationHandler: (() => void) | null = null;
+        const revealInquirySource = vi.fn();
+
+        const sceneFile = new TFile('Book 1 Shail + Trisan/8 Shail at Clinic.md');
+        const aiSettings = buildDefaultAiSettings();
+        aiSettings.provider = 'anthropic';
+        aiSettings.modelPolicy = { type: 'latestStable' };
+
+        const container = new DomElement('div');
+        const aiRelated: FakeElement[] = [];
+        const app = {
+            vault: {
+                getMarkdownFiles: () => [sceneFile],
+                getAbstractFileByPath: (p: string) => (p === sceneFile.path ? sceneFile : null),
+                cachedRead: async () => 'x'.repeat(20_000),
+                read: async () => 'x'.repeat(20_000),
+            },
+            metadataCache: {
+                getFileCache: () => ({
+                    frontmatter: missingSummary
+                        ? { SceneNumber: 8 }
+                        : { SceneNumber: 8, Summary: 'Shail arrives at the clinic and confronts the diagnosis.' },
+                }),
+            },
+            secretStorage: {
+                getSecret: vi.fn(async (id: string) => secrets.get(id) ?? secrets.get(id.replace(/\./g, '-'))),
+                setSecret: vi.fn(async (id: string, value: string) => { secrets.set(id, value); }),
+            },
+        } as unknown as App;
+
+        const plugin = {
+            app,
+            settingsTab: { revealInquirySource },
+            gossamerCacheWindows: new Map(),
+            settings: { enableAiSceneAnalysis: true, aiSettings, sourcePath: 'Book 1 Shail + Trisan', books: [], activeBookId: '' },
+            getActiveBookTitle: () => 'Book 1 Shail + Trisan',
+            getSceneData: async () => [{ itemType: 'Scene', path: sceneFile.path, title: '8 Shail at Clinic', sceneNumber: 8 }],
+            saveSettings: vi.fn(async () => {}),
+            onSettingChanged: vi.fn(),
+            register: vi.fn(),
+            registerDomEvent: vi.fn(),
+            refreshCredentialPresence: vi.fn(async () => {}),
+            getInquiryService: () => ({
+                notifyAiSettingsChanged: vi.fn(),
+                getCurrentCorpusContext: () => (corpusLoaded ? {
+                    scope: 'book',
+                    activeBookId: 'b1',
+                    scopeLabel: 'Book 1 Shail + Trisan',
+                    manifestEntries: [{ path: sceneFile.path, mtime: 1, class: 'scene', mode: 'summary', isTarget: false }],
+                    requestTokens: 0,
+                    corpus: {
+                        sceneCount: 1,
+                        outlineCount: 0,
+                        referenceCount: 0,
+                        evidenceChars: 0,
+                        estimatedTokens: 0,
+                        method: 'rt_pending',
+                        breakdown: { scenesTokens: 0, outlineTokens: 0, referenceTokens: 0 },
+                    },
+                } : null),
+            }),
+            getOutputProfileStore: () => ({ listProfiles: () => [], predictExpectedOutput: () => null }),
+        } as unknown as RadialTimelinePlugin;
+
+        let keyInputRef: FakeElement | undefined;
+        const lifecycle = renderAiSection({
+            app,
+            plugin,
+            containerEl: container as unknown as HTMLElement,
+            addAiRelatedElement: el => aiRelated.push(el as unknown as FakeElement),
+            toggleAiSettingsVisibility: show => {
+                aiRelated.forEach(el => {
+                    el.classList.toggle('ert-settings-hidden', !show);
+                    el.classList.toggle('ert-settings-visible', show);
+                });
+            },
+            refreshProviderDimming: () => {},
+            scheduleKeyValidation: () => {},
+            setProviderSections: () => {},
+            setKeyInputRef: (prov, input) => { if (prov === 'anthropic') keyInputRef = input as unknown as FakeElement; },
+            setOllamaConnectionInputs: () => {},
+            isAiTabActive: () => true,
+            setAiTabActivationHandler: handler => { tabActivationHandler = handler; },
+            localCheckMemory: { settingsKey: null, report: null, error: null, lastValidatedAt: null, discovery: null },
+        });
+        const settle = async () => {
+            for (let i = 0; i < 8; i += 1) await new Promise(resolve => setTimeout(resolve, 0));
+        };
+        await settle();
+
+        // 1. No-key state: focused setup card; redundant preview box, Model row, What gets sent, and Refresh summaries are hidden; defaults folds are collapsed.
+        const previewFrame = container.querySelector('[data-ert-role="ai-setting:resolved-model-preview"]')!;
+        const modelRow = container.querySelector('[data-ert-role="ai-setting:model-override"]')!;
+        const payloadZone = container.querySelector('[data-ert-role="ai-setting:large-manuscript-handling"]')!;
+        const defaultsZone = container.querySelector('[data-ert-role="ai-setting:configuration"]')!;
+        const keyContainer = container.querySelector('.ert-ai-engine-key')!;
+        expect(previewFrame.classList.contains('ert-settings-hidden')).toBe(true);
+        expect(modelRow.classList.contains('ert-settings-hidden')).toBe(true);
+        expect(payloadZone.classList.contains('ert-settings-hidden')).toBe(true);
+        expect(keyContainer.classList.contains('is-setup-card')).toBe(true);
+        const defaultFolds = defaultsZone.querySelectorAll('.ert-ai-defaults-fold');
+        expect(defaultFolds.length).toBe(2);
+        expect((defaultFolds[0] as unknown as { open: boolean }).open).toBe(false);
+        expect((defaultFolds[1] as unknown as { open: boolean }).open).toBe(false);
+
+        // 2. Enter Anthropic key -> reveals Claude Opus 5.5, Model, and What gets sent.
+        expect(keyInputRef).toBeDefined();
+        (keyInputRef as unknown as { value: string; blur(): void }).value = ['valid', 'anthropic', 'key', '123456'].join('-');
+        (keyInputRef as unknown as { blur(): void }).blur();
+        await settle();
+
+        expect(previewFrame.classList.contains('ert-settings-hidden')).toBe(false);
+        expect(container.querySelector('.ert-ai-resolved-preview-model')!.content).toBe('Claude Opus 5.5');
+        expect(modelRow.classList.contains('ert-settings-hidden')).toBe(false);
+        expect(keyContainer.classList.contains('is-setup-card')).toBe(false);
+        expect(payloadZone.classList.contains('ert-settings-hidden')).toBe(false);
+
+        // 3. Turn AI off, open Inquiry on a book with a missing summary, and immediately turn AI back on (<10s).
+        const enableRow = container.querySelector('[data-ert-role="ai-setting:enable-features"]')! as FakeElement & { toggle?: { flip(next: boolean): Promise<void> } };
+        await enableRow.toggle!.flip(false); // off
+        await settle();
+        expect(enableRow.classList.contains('is-ai-off')).toBe(true);
+
+        corpusLoaded = true;
+        vi.mocked(setTooltip).mockClear();
+        await enableRow.toggle!.flip(true); // back on within <10s
+        await settle();
+
+        // Engine MUST stay Claude Opus 5.5 (never "No eligible model")!
+        expect(container.querySelector('.ert-ai-resolved-preview-model')!.content).toBe('Claude Opus 5.5');
+
+        // Gossamer card stays healthy (~5k full scene text); Inquiry card isolates the summary error and gives fix actions!
+        const [inquiryCell, gossamerCell] = container.querySelectorAll('.ert-ai-capacity-cell');
+        expect(gossamerCell.content).toContain('Scenes (1)');
+        expect(gossamerCell.content).toContain('~5k');
+        expect(gossamerCell.content).not.toContain('Failed');
+
+        expect(inquiryCell.content).toContain('Selected Inquiry Summary is missing');
+        expect(inquiryCell.content).not.toContain('Inquiry transparency forecast failed:');
+
+        // Stale tooltip on capacityInquiryToken was explicitly cleared via setTooltip(..., '')
+        const inquiryTokenEl = inquiryCell.querySelector('.ert-ai-capacity-meta')!;
+        expect(vi.mocked(setTooltip).mock.calls.some(([el, tip]) => el === inquiryTokenEl && tip === '')).toBe(true);
+
+        // Direct action link jumps to Settings -> Inquiry -> Sources & corpus -> Material rules
+        const fixSourcesBtn = inquiryCell.all().find(el => el.tag === 'button' && el.text === 'Inquiry sources →');
+        expect(fixSourcesBtn).toBeDefined();
+        fixSourcesBtn!.click();
+        expect(revealInquirySource).toHaveBeenCalledWith('material-rules');
+        const refreshSummariesBtn = inquiryCell.all().find(el => el.tag === 'button' && el.text === 'Refresh summaries…');
+        expect(refreshSummariesBtn).toBeDefined();
+
+        // 4. Replacing the key while offline (network_blocked) keeps the Engine readout visible ("Anthropic unreachable") without .is-setup-card; replacing with a rejected key hides the readout and restores .is-setup-card.
+        const clickReplaceIfShown = () => {
+            const replaceBtn = keyContainer.all().find(el => el.tag === 'button' && el.text.startsWith('Replace key'));
+            replaceBtn?.click();
+        };
+        keyValidationControl.validate.mockResolvedValueOnce({ state: 'network_blocked', detail: 'offline' });
+        clickReplaceIfShown();
+        (keyInputRef as unknown as { value: string; blur(): void }).value = ['offline', 'anthropic', 'key', '123456'].join('-');
+        (keyInputRef as unknown as { blur(): void }).blur();
+        await settle();
+        expect(previewFrame.classList.contains('ert-settings-hidden')).toBe(false);
+        expect(container.querySelector('.ert-ai-resolved-preview-model')!.content).toContain('unreachable');
+        expect(keyContainer.classList.contains('is-setup-card')).toBe(false);
+
+        keyValidationControl.validate.mockResolvedValueOnce({ state: 'rejected', detail: '401' });
+        clickReplaceIfShown();
+        (keyInputRef as unknown as { value: string; blur(): void }).value = ['rejected', 'anthropic', 'key', '123456'].join('-');
+        (keyInputRef as unknown as { blur(): void }).blur();
+        await settle();
+        expect(previewFrame.classList.contains('ert-settings-hidden')).toBe(true);
+        expect(modelRow.classList.contains('ert-settings-hidden')).toBe(true);
+        expect(keyContainer.classList.contains('is-setup-card')).toBe(true);
+
+        // 5. Restoring a valid key and fixing the summary refreshes Inquiry cleanly.
+        keyValidationControl.validate.mockResolvedValue({ state: 'ready', detail: '' });
+        (keyInputRef as unknown as { value: string; blur(): void }).value = ['valid', 'anthropic', 'key', '654321'].join('-');
+        (keyInputRef as unknown as { blur(): void }).blur();
+        missingSummary = false;
+        tabActivationHandler?.();
+        await settle();
+        expect(inquiryCell.content).toContain('~0k');
+        expect(inquiryCell.content).not.toContain('Selected Inquiry Summary is missing');
+
         lifecycle.dispose();
     });
 });

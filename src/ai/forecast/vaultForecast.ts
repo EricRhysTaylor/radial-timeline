@@ -27,6 +27,7 @@ import { estimateGossamerTokens, type GossamerTokenEstimate } from './estimateTo
 import { estimateCorpusFromManifestEntries } from './manifestCorpusEstimate';
 import { buildExactCorpusEstimateFromManifestEntries } from '../../inquiry/services/buildExactCorpusEstimate';
 import { buildNeutralRoleTemplate } from '../roleTemplate';
+import { t } from '../../i18n';
 
 export type PromptRequestBreakdown = {
     requestTokens: number | null;
@@ -52,6 +53,8 @@ export type FeatureForecast = {
     expectedPassCount?: number;
     /** No book text fits beside the instructions; there is no pass count. */
     noRoomForBookText?: boolean;
+    /** Inquiry corpus/source misconfiguration error (e.g. a missing scene summary), isolated so Gossamer still forecasts. */
+    error?: string;
 };
 
 export type VaultForecasts = { inquiry: FeatureForecast; gossamer: FeatureForecast };
@@ -62,6 +65,32 @@ export interface InquiryExecutionEstimate {
     expectedPassCount?: number;
     maxOutputTokens?: number;
     noRoomForBookText?: boolean;
+}
+
+const matchesLocalizedPathError = (message: string, key: string): boolean => {
+    const sentinel = '\u0000';
+    const template = t(key, { path: sentinel });
+    const idx = template.indexOf(sentinel);
+    if (idx === -1) return message === template;
+    const prefix = template.slice(0, idx);
+    const suffix = template.slice(idx + sentinel.length);
+    return message.startsWith(prefix) && message.endsWith(suffix) && message.length >= prefix.length + suffix.length;
+};
+
+export function isMissingSummaryError(message: string): boolean {
+    return matchesLocalizedPathError(message, 'ui.inquiryRunnerService.summaryMissing');
+}
+
+export function isInquiryCorpusSetupError(message: string): boolean {
+    if (!message) return false;
+    if (message === t('ui.inquiryRunnerService.noEvidenceSelected')) return true;
+    if (message.startsWith('Selected corpus file is missing:')) return true;
+    return [
+        'ui.inquiryRunnerService.summaryMissing',
+        'ui.inquiryRunnerService.sceneMissing',
+        'ui.inquiryRunnerService.sourceMissing',
+        'ui.inquiryRunnerService.sourceNoBody',
+    ].some(key => matchesLocalizedPathError(message, key));
 }
 
 /** First sentence and the rest; the Gossamer instruction's lead is counted as the request. */
@@ -116,11 +145,16 @@ export async function forecastVaultFeatures(params: {
         + buildOutputRulesText({ returnType: 'json', responseSchema: buildInquiryJsonSchema() }).length
     );
     let inquiryExecutionEstimate: InquiryExecutionEstimate | null | undefined = null;
+    let inquiryError: string | undefined;
     if (corpus && engine) {
         try {
             inquiryExecutionEstimate = await params.estimateInquiryExecution(engine.provider, engine.modelId);
-        } catch {
+        } catch (error) {
             inquiryExecutionEstimate = null;
+            const message = error instanceof Error ? error.message : String(error);
+            if (isInquiryCorpusSetupError(message)) {
+                inquiryError = message;
+            }
         }
     }
 
@@ -134,7 +168,13 @@ export async function forecastVaultFeatures(params: {
               vault: app.vault,
               metadataCache: app.metadataCache,
               frontmatterMappings
-          }).catch(() => corpus.corpus)
+          }).catch(error => {
+              const message = error instanceof Error ? error.message : String(error);
+              if (!inquiryError && isInquiryCorpusSetupError(message)) {
+                  inquiryError = message;
+              }
+              return corpus.corpus;
+          })
         : corpus?.corpus ?? null;
     const sceneData = await plugin.getSceneData();
     const selectedBeatModel = resolveSelectedBeatModelFromSettings(plugin.settings);
@@ -194,7 +234,8 @@ export async function forecastVaultFeatures(params: {
             },
             ...(inquiryExecutionEstimate?.noRoomForBookText
                 ? { noRoomForBookText: true }
-                : { expectedPassCount: inquiryExecutionEstimate?.expectedPassCount ?? corpus?.expectedPassCount ?? 1 })
+                : { expectedPassCount: inquiryExecutionEstimate?.expectedPassCount ?? corpus?.expectedPassCount ?? 1 }),
+            ...(inquiryError ? { error: inquiryError } : {})
         },
         gossamer: {
             available: true,

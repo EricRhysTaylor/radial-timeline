@@ -279,7 +279,7 @@ describe('AI settings models table', () => {
         expect(source.includes('renderPreviewUnavailable(copy.title, copy.detail);')).toBe(true);
         expect(source.includes("payloadVisibility.cloudKeyBlocked = cloudKeyBlocked;")).toBe(true);
         // A settled credential change on the active provider re-resolves the card both ways.
-        expect(source.includes('const blockedBefore = isCloudKeyBlockedState(lastSettledKeyState);')).toBe(true);
+        expect(source.includes('const prevKeyState = lastSettledKeyState;')).toBe(true);
         expect(source.includes('&& ensureCanonicalAiSettings().provider === options.provider) {')).toBe(true);
     });
 

@@ -11,7 +11,7 @@ import type { App, TextComponent } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { buildCostComparisonRows, costComparisonRowKey, listCostComparisonModels, type CostComparisonRow } from '../../ai/cost/costComparison';
 import { chooseAutoLocalModel, chooseAutoLocalServer, type DetectedLocalServer } from '../../ai/localLlm/detection';
-import { forecastVaultFeatures, type PromptRequestBreakdown, type VaultForecasts } from '../../ai/forecast/vaultForecast';
+import { forecastVaultFeatures, isInquiryCorpusSetupError, isMissingSummaryError, type PromptRequestBreakdown, type VaultForecasts } from '../../ai/forecast/vaultForecast';
 import { AiContextModal } from '../AiContextModal';
 import { executeCommandById } from '../../utils/obsidianInternals';
 import { renderInstrumentHeader } from '../../ui/ErtModal';
@@ -93,6 +93,7 @@ import {
 import { formatTokenHeadline, formatTokenShorthand } from '../../ai/estimates';
 import { fitSelectToSelectedLabel } from '../selectSizing';
 import { docsUrl } from '../../utils/docsUrl';
+import { getSynopsisGenerationWordLimit } from '../../utils/synopsisLimits';
 
 type Provider = 'anthropic' | 'google' | 'openai' | 'ollama';
 
@@ -101,7 +102,7 @@ type Provider = 'anthropic' | 'google' | 'openai' | 'ollama';
  * every change to data.json, so the folds are remembered here, for the rest
  * of the Obsidian session, rather than closing under the author's hand.
  */
-const aiPanelFolds = { cost: false };
+const aiPanelFolds = { cost: false, role: false, summaries: false };
 export type AiSectionLifecycle = {
     dispose: () => void;
     /** Redraw what names the active book: the title bar and the payload zone. */
@@ -152,6 +153,10 @@ export function renderAiSection(params: {
         .setName(t('settings.ai.panel.enableName'));
     enableSetting.settingEl.setAttr('data-ert-role', 'ai-setting:enable-features');
     enableSetting.settingEl.addClass('ert-ai-enable-row');
+    const enableStandbyFeaturesEl = enableSetting.infoEl.createDiv({
+        cls: 'ert-ai-off-features',
+        text: t('settings.ai.panel.standbyFeatures')
+    });
 
     const promoBannerContainer = containerEl.createDiv({ cls: 'ert-ai-promo-banners' });
     params.addAiRelatedElement(promoBannerContainer);
@@ -195,6 +200,9 @@ export function renderAiSection(params: {
 
     const updateEnableRow = (enabled: boolean): void => {
         enableSetting.setDesc(enabled ? t('settings.ai.panel.enableOnDesc') : t('settings.ai.panel.enableOffDesc'));
+        enableSetting.settingEl.toggleClass('is-ai-on', enabled);
+        enableSetting.settingEl.toggleClass('is-ai-off', !enabled);
+        enableStandbyFeaturesEl.toggleClass('ert-settings-hidden', enabled);
         drawHeader();
     };
 
@@ -206,12 +214,14 @@ export function renderAiSection(params: {
         plugin.onSettingChanged(IMPACT_FULL); // Tier 3: redraw the timeline for the new AI state (saved pulse and grades show either way)
         updateEnableRow(value);
         // Nothing was checked or fetched while AI was off, so the panel checks
-        // now and model data refreshes as it would have on load. Turning AI
-        // off drops any check still in flight.
+        // and re-resolves routing immediately when turned back on. Turning AI
+        // off drops any check or estimate still in flight.
         if (value) {
             onAiTabActivated();
             void getAIClient(plugin).refreshModelDataForAiOn();
         } else {
+            routingRefreshId += 1;
+            costComparisonRequestId += 1;
             localValidation.invalidate();
         }
     };
@@ -591,7 +601,56 @@ export function renderAiSection(params: {
         if (!dropdown) return;
         fitSelectToSelectedLabel(dropdown.selectEl, { minPx: 140, maxPx, extraPx: 18 });
     };
-    const contextTemplateSetting = new Settings(roleContextSection)
+
+    const createDefaultsFold = (key: 'role' | 'summaries', title: string) => {
+        const details = roleContextSection.createEl('details', { cls: `ert-ai-disclosure ert-ai-defaults-fold ert-ai-defaults-fold--${key}` });
+        details.open = aiPanelFolds[key];
+        const summary = details.createEl('summary', { cls: 'ert-ai-disclosure__summary' });
+        summary.createSpan({ cls: 'ert-ai-disclosure__title', text: title });
+        const meta = summary.createSpan({ cls: 'ert-ai-disclosure__meta' });
+        const chevron = summary.createSpan({ cls: 'ert-ai-disclosure__chevron', attr: { 'aria-hidden': 'true' } });
+        const sync = (): void => {
+            setIcon(chevron, details.open ? 'chevron-down' : 'chevron-right');
+            meta.toggleClass('ert-settings-hidden', details.open);
+        };
+        panelScope.registerDomEvent(details, 'toggle', () => {
+            aiPanelFolds[key] = details.open;
+            sync();
+        });
+        sync();
+        const body = details.createDiv({ cls: `${ERT_CLASSES.STACK} ert-ai-disclosure__body` });
+        return { details, body, meta, sync };
+    };
+
+    const roleFold = createDefaultsFold('role', t('settings.ai.panel.roleFoldTitle'));
+    const summariesFold = createDefaultsFold('summaries', t('settings.ai.panel.summariesFoldTitle'));
+
+    const syncDefaultsFoldSummaries = (): void => {
+        const activeTemplate = getResolvedRoleTemplate();
+        const roleLabel = activeTemplate.name ? activeTemplate.name : activeTemplate.id;
+        const pulseOn = plugin.settings.showFullTripletAnalysis !== false;
+        roleFold.meta.setText(t('settings.ai.panel.roleFoldSummary', {
+            role: roleLabel,
+            pulse: pulseOn ? t('settings.ai.panel.stateOn') : t('settings.ai.panel.stateOff')
+        }));
+
+        const targetWords = typeof plugin.settings.synopsisTargetWords === 'number' ? plugin.settings.synopsisTargetWords : 200;
+        const weakWords = typeof plugin.settings.synopsisWeakThreshold === 'number' ? plugin.settings.synopsisWeakThreshold : 75;
+        if (plugin.settings.alsoUpdateSynopsis === true) {
+            summariesFold.meta.setText(t('settings.ai.panel.summariesFoldSummaryOn', {
+                target: targetWords,
+                weak: weakWords,
+                max: getSynopsisGenerationWordLimit(plugin.settings)
+            }));
+        } else {
+            summariesFold.meta.setText(t('settings.ai.panel.summariesFoldSummaryOff', {
+                target: targetWords,
+                weak: weakWords
+            }));
+        }
+    };
+
+    const contextTemplateSetting = new Settings(roleFold.body)
         .setName(t('settings.ai.panel.roleName'))
         .setDesc(t('settings.ai.panel.roleDesc'));
     let roleTemplateDropdown: DropdownComponent | null = null;
@@ -604,6 +663,7 @@ export function renderAiSection(params: {
         });
         roleTemplateDropdown.setValue(getResolvedRoleTemplate().id);
         fitAiSelect(roleTemplateDropdown, 340);
+        syncDefaultsFoldSummaries();
     };
     contextTemplateSetting.addDropdown(dropdown => {
         roleTemplateDropdown = dropdown;
@@ -612,6 +672,7 @@ export function renderAiSection(params: {
         dropdown.onChange(async value => {
             ensureCanonicalAiSettings().roleTemplateId = value;
             fitAiSelect(roleTemplateDropdown, 340);
+            syncDefaultsFoldSummaries();
             await persistCanonical();
             void refreshRoutingUi();
         });
@@ -625,7 +686,7 @@ export function renderAiSection(params: {
                 void refreshRoutingUi();
             }).open();
         }));
-    const aiConfigBody = roleContextSection.createDiv({ cls: ERT_CLASSES.STACK });
+    const aiConfigBody = roleFold.body;
 
     const capabilityFloor: Capability[] = ['longContext', 'jsonStrict', 'reasoningStrong', 'highOutputCap'];
     const providerLabel: Record<AIProviderId, string> = {
@@ -933,7 +994,8 @@ export function renderAiSection(params: {
             void refreshRoutingUi();
         });
     });
-    params.addAiRelatedElement(modelOverrideSetting.settingEl);
+    // Kept off addAiRelatedElement: its Engine zone hides with AI off, and
+    // refreshRoutingUi hides Model while a cloud provider still needs a key.
 
     const LOCAL_MODEL_STRATEGY_COPY = t('ui.aiSection.localModelStrategyCopy');
 
@@ -1037,7 +1099,8 @@ export function renderAiSection(params: {
     const resolvedPreviewGossamerCacheEl = resolvedPreviewFrame.createDiv({
         cls: 'ert-ai-resolved-preview-gossamer-cache ert-settings-hidden'
     });
-    params.addAiRelatedElement(resolvedPreviewFrame);
+    // Kept off addAiRelatedElement: its Engine zone hides with AI off, and
+    // refreshRoutingUi hides the readout while a cloud provider needs a key.
 
     // Forward-declared; populated after credential helpers are defined.
     let localLlmConfigSectionEl: HTMLElement | null = null;
@@ -1616,14 +1679,66 @@ export function renderAiSection(params: {
     };
     const COST_ESTIMATE_CORPUS_UNAVAILABLE = t('ui.aiSection.costCorpusUnavailable');
 
+    let inquiryActionsScope = panelScope.addChild(new Component());
+    let costActionsScope = panelScope.addChild(new Component());
+    const resetInquiryActionsScope = (): Component => {
+        panelScope.removeChild(inquiryActionsScope);
+        inquiryActionsScope = panelScope.addChild(new Component());
+        return inquiryActionsScope;
+    };
+    const resetCostActionsScope = (): Component => {
+        panelScope.removeChild(costActionsScope);
+        costActionsScope = panelScope.addChild(new Component());
+        return costActionsScope;
+    };
+
+    const openInquirySources = (): void => {
+        const tab = (plugin as unknown as { settingsTab?: { revealInquirySource?: (target: string) => void } }).settingsTab;
+        tab?.revealInquirySource?.('material-rules');
+    };
+
+    const appendInquiryRecoveryActions = (host: HTMLElement, message: string, actionScope: Component): void => {
+        const actions = host.createDiv({ cls: 'ert-ai-capacity-actions' });
+        const sourcesBtn = actions.createEl('button', {
+            cls: 'ert-ai-zone__action',
+            text: t('settings.ai.panel.openInquirySources'),
+            attr: { type: 'button' }
+        });
+        actionScope.registerDomEvent(sourcesBtn, 'click', openInquirySources);
+        if (isMissingSummaryError(message)) {
+            const refreshBtn = actions.createEl('button', {
+                cls: 'ert-ai-zone__action',
+                text: t('settings.ai.panel.refreshSummaries'),
+                attr: { type: 'button' }
+            });
+            actionScope.registerDomEvent(refreshBtn, 'click', () => {
+                if (!executeCommandById(app, 'radial-timeline:refresh-scene-synopses-ai')) {
+                    new Notice(t('ui.aiConfiguration.summaryRefreshUnavailableNotice'));
+                }
+            });
+        }
+    };
+
     const renderCostComparisonFailure = (message: string): void => {
         lastCostComparisonRows = [];
         costEstimateTable.empty();
+        const scope = resetCostActionsScope();
         const isCorpusUnavailable = message === COST_ESTIMATE_CORPUS_UNAVAILABLE;
-        costEstimateTable.createDiv({
-            cls: isCorpusUnavailable ? 'ert-completion-no-data' : 'ert-completion-error',
-            text: isCorpusUnavailable ? message : t('ui.aiSection.costEstimateUnavailableReason', { message })
+        const isSetupIssue = !isCorpusUnavailable && isInquiryCorpusSetupError(message);
+        costEstimateSummaryMeta.setText(isSetupIssue ? t('settings.ai.panel.needsSetupChip') : '');
+        const errHost = costEstimateTable.createDiv({
+            cls: isCorpusUnavailable ? 'ert-completion-no-data' : 'ert-completion-error'
         });
+        errHost.createDiv({
+            text: isCorpusUnavailable
+                ? COST_ESTIMATE_CORPUS_UNAVAILABLE
+                : isSetupIssue
+                    ? message
+                    : t('ui.aiSection.costEstimateUnavailableReason', { message })
+        });
+        if (isSetupIssue) {
+            appendInquiryRecoveryActions(errHost, message, scope);
+        }
     };
 
     let activeCostComparisonRowKey: string | null = null;
@@ -1712,6 +1827,7 @@ export function renderAiSection(params: {
     const renderCostComparisonRows = (rows: CostComparisonRow[]): void => {
         lastCostComparisonRows = rows;
         costEstimateTable.empty();
+        resetCostActionsScope();
         const activeCacheRowKey = getActiveCostComparisonCacheRowKey();
 
         const headerRow = costEstimateTable.createDiv({ cls: 'ert-ai-models-row ert-ai-models-row--header' });
@@ -1945,6 +2061,17 @@ export function renderAiSection(params: {
     // the author changed them cannot put a stale label back.
     let routingRefreshId = 0;
 
+    const renderInquiryForecastError = (message: string): void => {
+        const scope = resetInquiryActionsScope();
+        capacityInquiryToken.setText(t('settings.ai.panel.needsSetupTitle'));
+        setTooltip(capacityInquiryToken, '');
+        capacityInquiry.chipEl.setText(t('settings.ai.panel.needsSetupChip'));
+        capacityInquiry.chipEl.toggleClass('ert-settings-hidden', false);
+        capacityInquiry.chipEl.toggleClass('is-warning', true);
+        renderCapacityNotes(capacityInquirySections, [message]);
+        appendInquiryRecoveryActions(capacityInquirySections, message, scope);
+    };
+
     const refreshPayloadForecastCards = async (options: {
         provider: AIProviderId;
         modelId: string;
@@ -1958,34 +2085,39 @@ export function renderAiSection(params: {
             modelId: options.modelId
         });
         if (options.superseded()) return;
-        const inquiryForecastInput: FeatureForecastInput = forecasts.inquiry.available
-            ? {
-                  kind: 'available',
-                  providerCount: forecasts.inquiry.providerCount,
-                  corpusBreakdown: forecasts.inquiry.breakdown,
-                  promptBreakdown: toBuilderPromptBreakdown(forecasts.inquiry.promptBreakdown),
-                  sceneCount: forecasts.inquiry.sceneCount,
-                  outlineCount: forecasts.inquiry.outlineCount,
-                  referenceCount: forecasts.inquiry.referenceCount,
-                  safeInputBudget: options.safeBudgetTokens,
-                  providerKnownPassCount: forecasts.inquiry.providerCount.source === 'provider_count'
-                      ? forecasts.inquiry.expectedPassCount
-                      : undefined,
-                  noRoomForBookText: forecasts.inquiry.noRoomForBookText
-              }
-            : { kind: 'pending', reason: t('ui.aiSection.corpusContextNotLoaded') };
-        const inquiryViewModel = buildPanelViewModel({
-            feature: 'inquiry',
-            provider: options.provider,
-            modelId: options.modelId,
-            forecast: inquiryForecastInput
-        });
-        renderPanelViewModelHeader({
-            tokenEl: capacityInquiryToken,
-            chipEl: capacityInquiry.chipEl,
-            viewModel: inquiryViewModel
-        });
-        renderPanelViewModelSections(capacityInquirySections, inquiryViewModel);
+        if (forecasts.inquiry.available && forecasts.inquiry.error) {
+            renderInquiryForecastError(forecasts.inquiry.error);
+        } else {
+            resetInquiryActionsScope();
+            const inquiryForecastInput: FeatureForecastInput = forecasts.inquiry.available
+                ? {
+                      kind: 'available',
+                      providerCount: forecasts.inquiry.providerCount,
+                      corpusBreakdown: forecasts.inquiry.breakdown,
+                      promptBreakdown: toBuilderPromptBreakdown(forecasts.inquiry.promptBreakdown),
+                      sceneCount: forecasts.inquiry.sceneCount,
+                      outlineCount: forecasts.inquiry.outlineCount,
+                      referenceCount: forecasts.inquiry.referenceCount,
+                      safeInputBudget: options.safeBudgetTokens,
+                      providerKnownPassCount: forecasts.inquiry.providerCount.source === 'provider_count'
+                          ? forecasts.inquiry.expectedPassCount
+                          : undefined,
+                      noRoomForBookText: forecasts.inquiry.noRoomForBookText
+                  }
+                : { kind: 'pending', reason: t('ui.aiSection.corpusContextNotLoaded') };
+            const inquiryViewModel = buildPanelViewModel({
+                feature: 'inquiry',
+                provider: options.provider,
+                modelId: options.modelId,
+                forecast: inquiryForecastInput
+            });
+            renderPanelViewModelHeader({
+                tokenEl: capacityInquiryToken,
+                chipEl: capacityInquiry.chipEl,
+                viewModel: inquiryViewModel
+            });
+            renderPanelViewModelSections(capacityInquirySections, inquiryViewModel);
+        }
 
         const gossamerForecastInput: FeatureForecastInput = {
             kind: 'available',
@@ -2015,11 +2147,11 @@ export function renderAiSection(params: {
     /** Both cards say the estimate failed, and why, in place of their figures. */
     const showPayloadForecastFailed = (message: string): void => {
         capacityInquiryToken.setText(t('ui.aiSection.forecastFailedShort'));
-        capacityInquiryToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
+        setTooltip(capacityInquiryToken, '');
         capacityInquiry.chipEl.addClass('ert-settings-hidden');
         renderCapacityNotes(capacityInquirySections, [t('ui.aiSection.inquiryForecastFailed', { message })]);
         capacityGossamerToken.setText(t('ui.aiSection.forecastFailedShort'));
-        capacityGossamerToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
+        setTooltip(capacityGossamerToken, '');
         capacityGossamer.chipEl.addClass('ert-settings-hidden');
         renderCapacityNotes(capacityGossamerSections, [t('ui.aiSection.gossamerForecastFailed', { message })]);
     };
@@ -2120,10 +2252,18 @@ export function renderAiSection(params: {
             isSyncingRoutingUi = false;
         }
 
+        const cloudKeyState = isOllama ? undefined : providerKeyStates[provider];
+        const cloudKeyBlocked = !isOllama && isCloudKeyBlockedState(cloudKeyState);
+        const isCloudSetupNeeded = !isOllama && (cloudKeyState === 'not_configured' || cloudKeyState === 'rejected');
+
         providerSetting.settingEl.toggleClass('ert-settings-hidden', false);
         providerSetting.settingEl.toggleClass('ert-settings-visible', true);
-        modelOverrideSetting.settingEl.toggleClass('ert-settings-hidden', false);
-        modelOverrideSetting.settingEl.toggleClass('ert-settings-visible', true);
+        // While a cloud provider still needs a key, focus Engine on Provider +
+        // the key setup card; reveal the model readout and Model selector once
+        // a key is stored.
+        resolvedPreviewFrame.toggleClass('ert-settings-hidden', isCloudSetupNeeded);
+        modelOverrideSetting.settingEl.toggleClass('ert-settings-hidden', isCloudSetupNeeded);
+        modelOverrideSetting.settingEl.toggleClass('ert-settings-visible', !isCloudSetupNeeded);
         // Setup (Auto / Custom) belongs to Local LLM only.
         localSetupSetting.settingEl.toggleClass('ert-settings-hidden', !isOllama);
         localSetupSetting.settingEl.toggleClass('ert-settings-visible', isOllama);
@@ -2133,6 +2273,9 @@ export function renderAiSection(params: {
 
         apiKeysFold.toggleClass('ert-settings-hidden', isOllama);
         apiKeysFold.toggleClass('ert-settings-visible', !isOllama);
+        apiKeysFold.toggleClass('is-setup-card', isCloudSetupNeeded);
+        const providerCannotRun = isOllama ? isCloudKeyBlockedState(providerKeyStates.ollama) : cloudKeyBlocked;
+        refreshSummariesBtn.toggleClass('ert-settings-hidden', providerCannotRun);
 
         const showLocalLlmStatusDetails = isOllama;
         // Config card (raw transport controls) is Custom-only now; auto mode stays
@@ -2157,8 +2300,6 @@ export function renderAiSection(params: {
         // card must say exactly that instead of dressing a stored certificate,
         // last-run cost, and forecasts up as if a run were possible. The
         // rendering comes back untouched the moment the key validates.
-        const cloudKeyState = isOllama ? undefined : providerKeyStates[provider];
-        const cloudKeyBlocked = !isOllama && isCloudKeyBlockedState(cloudKeyState);
         payloadVisibility.isOllama = isOllama;
         payloadVisibility.cloudKeyBlocked = cloudKeyBlocked;
         applyPayloadVisibility();
@@ -2167,6 +2308,8 @@ export function renderAiSection(params: {
             renderPreviewUnavailable(copy.title, copy.detail);
             costComparisonRequestId += 1; // drop any in-flight table refresh
             setActiveCostComparisonRow(null, null);
+            setTooltip(capacityInquiryToken, '');
+            setTooltip(capacityGossamerToken, '');
             renderPanelViewModelSections(capacityInquirySections, buildPanelViewModel({
                 feature: 'inquiry',
                 forecast: { kind: 'pending', reason: copy.forecastReason }
@@ -2179,14 +2322,14 @@ export function renderAiSection(params: {
         }
 
         capacityInquiryToken.setText(t('ui.aiSection.calculating'));
-        capacityInquiryToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
+        setTooltip(capacityInquiryToken, '');
         capacityInquiry.chipEl.addClass('ert-settings-hidden');
         renderPanelViewModelSections(capacityInquirySections, buildPanelViewModel({
             feature: 'inquiry',
             forecast: { kind: 'pending', reason: t('ui.aiSection.calculatingReason') }
         }));
         capacityGossamerToken.setText(t('ui.aiSection.calculating'));
-        capacityGossamerToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
+        setTooltip(capacityGossamerToken, '');
         capacityGossamer.chipEl.addClass('ert-settings-hidden');
         renderPanelViewModelSections(capacityGossamerSections, buildPanelViewModel({
             feature: 'gossamer',
@@ -2256,20 +2399,28 @@ export function renderAiSection(params: {
             const currentCorpus = getCurrentCorpusContext();
             if (!currentCorpus) setNoRoomIfCurrent(false);
             if (currentCorpus) {
-                const executionEstimate = await buildCurrentInquiryExecutionEstimate({
-                    provider,
-                    modelId: estimate.model.id,
-                    questionText: INQUIRY_CANONICAL_ESTIMATE_QUESTION
-                });
-                if (superseded()) return;
-                setNoRoomIfCurrent(isOllama && executionEstimate?.noRoomForBookText === true);
-                if (executionEstimate?.noRoomForBookText) {
-                    previewState.passBehaviorLabel = { text: 'Context · No room for book text beside the instructions' };
-                } else if (executionEstimate && executionEstimate.estimatedTokens > 0) {
-                    const passes = executionEstimate.expectedPassCount ?? 1;
-                    previewState.passBehaviorLabel = passes <= 1
-                        ? { text: 'Context · Single-pass at this corpus' }
-                        : { text: `Context · ${passes}-pass likely at this corpus` };
+                try {
+                    const executionEstimate = await buildCurrentInquiryExecutionEstimate({
+                        provider,
+                        modelId: estimate.model.id,
+                        questionText: INQUIRY_CANONICAL_ESTIMATE_QUESTION
+                    });
+                    if (superseded()) return;
+                    setNoRoomIfCurrent(isOllama && executionEstimate?.noRoomForBookText === true);
+                    if (executionEstimate?.noRoomForBookText) {
+                        previewState.passBehaviorLabel = { text: 'Context · No room for book text beside the instructions' };
+                    } else if (executionEstimate && executionEstimate.estimatedTokens > 0) {
+                        const passes = executionEstimate.expectedPassCount ?? 1;
+                        previewState.passBehaviorLabel = passes <= 1
+                            ? { text: 'Context · Single-pass at this corpus' }
+                            : { text: `Context · ${passes}-pass likely at this corpus` };
+                    }
+                } catch {
+                    // An Inquiry corpus problem (e.g. a missing scene summary)
+                    // belongs on the Inquiry forecast card below — never let it
+                    // replace the resolved Engine model with "No eligible model".
+                    if (superseded()) return;
+                    setNoRoomIfCurrent(false);
                 }
             }
             if (isOllama) {
@@ -2281,12 +2432,17 @@ export function renderAiSection(params: {
                 renderResolvedPreview(previewState);
                 setActiveCostComparisonRow(provider, displayModel.id);
             }
-            await refreshPayloadForecastCards({
-                provider,
-                modelId: estimate.model.id,
-                safeBudgetTokens,
-                superseded
-            });
+            try {
+                await refreshPayloadForecastCards({
+                    provider,
+                    modelId: estimate.model.id,
+                    safeBudgetTokens,
+                    superseded
+                });
+            } catch (forecastError) {
+                if (superseded()) return;
+                showPayloadForecastFailed(forecastError instanceof Error ? forecastError.message : String(forecastError));
+            }
         } catch (error) {
             setNoRoomIfCurrent(false);
             if (superseded()) return;
@@ -2388,6 +2544,7 @@ export function renderAiSection(params: {
 
     const credentialScope = new Component();
     credentialScope.load();
+    let aiSectionMounted = false;
     const renderCredentialSettings = (options: {
         section: HTMLElement;
         provider: 'openai' | 'anthropic' | 'google';
@@ -2407,11 +2564,13 @@ export function renderAiSection(params: {
                 refreshActiveCostComparisonRowState(options.provider, next);
                 // `checking` is transient: compare settled states only, so a
                 // rejected → checking → rejected round trip does not flash the
-                // old preview back for a second.
+                // old preview back for a second, while any settled change
+                // (including not_configured ↔ network_blocked) updates Engine.
                 if (next !== 'checking') {
-                    const blockedBefore = isCloudKeyBlockedState(lastSettledKeyState);
+                    const prevKeyState = lastSettledKeyState;
                     lastSettledKeyState = next;
-                    if (blockedBefore !== isCloudKeyBlockedState(next)
+                    if (aiSectionMounted
+                        && prevKeyState !== next
                         && ensureCanonicalAiSettings().provider === options.provider) {
                         void refreshRoutingUi();
                     }
@@ -3435,7 +3594,12 @@ export function renderAiSection(params: {
 
     const configurationScope = new Component();
     configurationScope.load();
-    renderAiConfiguration(aiConfigBody, plugin, configurationScope);
+    renderAiConfiguration(aiConfigBody, plugin, configurationScope, {
+        pulseParent: roleFold.body,
+        summariesParent: summariesFold.body,
+        onChange: syncDefaultsFoldSummaries
+    });
+    syncDefaultsFoldSummaries();
 
     // The AI tab, top to bottom: Engine, What gets sent to the AI, then
     // Editorial role & feature defaults.
@@ -3444,6 +3608,25 @@ export function renderAiSection(params: {
 
     // Apply provider dimming on first render
     params.refreshProviderDimming();
+    // Refresh Inquiry/Gossamer forecasts automatically when Summary scene
+    // refresh (or frontmatter edits) updates note metadata while AI is open.
+    if (typeof app.metadataCache?.on === 'function') {
+        let metadataRefreshTimer: number | null = null;
+        panelScope.register(() => {
+            if (metadataRefreshTimer !== null) window.clearTimeout(metadataRefreshTimer);
+        });
+        panelScope.registerEvent(app.metadataCache.on('changed', () => {
+            if (aiSectionDisposed || !params.isAiTabActive() || plugin.settings.enableAiSceneAnalysis !== true) return;
+            if (metadataRefreshTimer !== null) window.clearTimeout(metadataRefreshTimer);
+            metadataRefreshTimer = window.setTimeout(() => {
+                metadataRefreshTimer = null;
+                if (!aiSectionDisposed && params.isAiTabActive() && plugin.settings.enableAiSceneAnalysis === true) {
+                    void refreshRoutingUi();
+                }
+            }, 250);
+        }));
+    }
+    let inInitialMountCheck = false;
     const checkPanel = (askLocalServer: boolean): void => {
         // While AI is off the panel contacts nothing: no server detection,
         // model list, diagnostics or key check. Turning AI on runs this.
@@ -3455,15 +3638,24 @@ export function renderAiSection(params: {
             localValidation.queue();
         }
         Object.values(providerKeyRefreshers).forEach(refresh => { void refresh(); });
+        if (!inInitialMountCheck) {
+            void refreshRoutingUi();
+        }
     };
     const onAiTabActivated = (): void => checkPanel(true);
     params.setAiTabActivationHandler(onAiTabActivated);
+    aiSectionMounted = true;
     void refreshRoutingUi().then(() => {
         if (!params.isAiTabActive() || aiSectionDisposed) return;
         // Settings is drawn again whenever data.json changes, and every draw
         // builds this panel anew. With the Local settings unchanged it shows
         // the last check instead of asking the server again.
-        checkPanel(!localValidation.isCurrent());
+        inInitialMountCheck = true;
+        try {
+            checkPanel(!localValidation.isCurrent());
+        } finally {
+            inInitialMountCheck = false;
+        }
     });
 
     // Set initial visibility state
@@ -3474,6 +3666,9 @@ export function renderAiSection(params: {
             if (aiSectionDisposed) return;
             drawHeader();
             applyPayloadVisibility();
+            if (plugin.settings.enableAiSceneAnalysis === true) {
+                void refreshRoutingUi();
+            }
         },
         dispose: () => {
             aiSectionDisposed = true;

@@ -4,7 +4,19 @@ import { t } from '../../i18n';
 import { getSynopsisGenerationWordLimit } from '../../utils/synopsisLimits';
 
 /** Configuration controls share the owning AI section lifetime. */
-export function renderAiConfiguration(aiConfigBody: HTMLElement, plugin: RadialTimelinePlugin, scope: Component): void {
+export function renderAiConfiguration(
+    aiConfigBody: HTMLElement,
+    plugin: RadialTimelinePlugin,
+    scope: Component,
+    options?: {
+        pulseParent?: HTMLElement;
+        summariesParent?: HTMLElement;
+        onChange?: () => void;
+    }
+): void {
+    const pulseHost = options?.pulseParent ?? aiConfigBody;
+    const summariesHost = options?.summariesParent ?? aiConfigBody;
+    const notifyChanged = (): void => { options?.onChange?.(); };
     // ── AI Configuration settings (moved from Core) ───────────────────────
     const aiConfigCreateRow = (
         parent: HTMLElement,
@@ -66,7 +78,7 @@ export function renderAiConfiguration(aiConfigBody: HTMLElement, plugin: RadialT
 
     // Flat rows, in the order an author meets them: Pulse, then the
     // Summary refresh defaults, then the Synopsis written beside it.
-    aiConfigCreateRow(aiConfigBody, {
+    aiConfigCreateRow(pulseHost, {
         title: t('settings.ai.config.pulseContextName'),
         description: t('settings.ai.config.pulseContextDesc'),
         control: (setting) => {
@@ -75,6 +87,7 @@ export function renderAiConfiguration(aiConfigBody: HTMLElement, plugin: RadialT
                 .onChange(async (value) => {
                     plugin.settings.showFullTripletAnalysis = value;
                     await plugin.saveSettings();
+                    notifyChanged();
                 }));
         }
     });
@@ -84,7 +97,7 @@ export function renderAiConfiguration(aiConfigBody: HTMLElement, plugin: RadialT
         label: 'synopsisMaxWords' | 'targetSummary' | 'weakThreshold';
         value: number; min: number; max: number; step: number;
     }): void => {
-        aiConfigCreateRow(aiConfigBody, {
+        aiConfigCreateRow(summariesHost, {
             title: t(`settings.ai.config.${field.label}Name`),
             description: t(`settings.ai.config.${field.label}Desc`),
             control: setting => aiConfigCreateNumberInput(setting, {
@@ -93,6 +106,7 @@ export function renderAiConfiguration(aiConfigBody: HTMLElement, plugin: RadialT
                 onSave: async value => {
                     plugin.settings[field.key] = value;
                     await plugin.saveSettings();
+                    notifyChanged();
                 }
             })
         });
@@ -103,7 +117,7 @@ export function renderAiConfiguration(aiConfigBody: HTMLElement, plugin: RadialT
     numberRow({ key: 'synopsisWeakThreshold', label: 'weakThreshold',
         value: plugin.settings.synopsisWeakThreshold ?? 75, min: 10, max: 300, step: 5 });
 
-    aiConfigCreateRow(aiConfigBody, {
+    aiConfigCreateRow(summariesHost, {
         title: t('settings.ai.config.alsoUpdateSynopsisName'),
         description: t('settings.ai.config.alsoUpdateSynopsisDesc'),
         control: (setting) => {
@@ -112,6 +126,7 @@ export function renderAiConfiguration(aiConfigBody: HTMLElement, plugin: RadialT
                 .onChange(async (value) => {
                     plugin.settings.alsoUpdateSynopsis = value;
                     await plugin.saveSettings();
+                    notifyChanged();
                 }));
         }
     });
@@ -121,5 +136,5 @@ export function renderAiConfiguration(aiConfigBody: HTMLElement, plugin: RadialT
     // Provider citations are off for every provider (they break strict-JSON
     // replies). Inquiry's Sources list shows a quote for each finding instead,
     // so this is a note, not a switch that cannot be turned on.
-    aiConfigBody.createDiv({ cls: 'ert-ai-zone__note', text: t('settings.ai.config.sourcesNote') });
+    pulseHost.createDiv({ cls: 'ert-ai-zone__note', text: t('settings.ai.config.sourcesNote') });
 }

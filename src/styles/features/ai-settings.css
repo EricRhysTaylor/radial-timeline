@@ -104,9 +104,28 @@
   line-height: 1.45;
 }
 
-/* The master switch sits right under the title bar, its own row. */
-.ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-ai-enable-row {
+/* The master switch: framed standby card while off, compact control bar while on. */
+.ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-ai-enable-row.is-ai-on {
   border-top: none;
+  padding: var(--size-4-2) 0;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-ai-enable-row.is-ai-off {
+  margin-top: var(--size-4-1);
+  padding: var(--ert-pad-md);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-off-features:not(.ert-settings-hidden) {
+  margin-top: var(--ert-gap-xs);
+  padding-top: var(--ert-gap-xs);
+  border-top: 1px solid var(--background-modifier-border);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+  letter-spacing: 0.02em;
 }
 
 /* The engine readout leads its zone; the rows and the key follow it. */
@@ -114,6 +133,32 @@
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-engine-key:not(.ert-settings-hidden) {
   display: flex;
   flex-direction: column;
+}
+
+/* While a cloud provider has no usable key, frame key entry as a distinct setup card. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-engine-key.is-setup-card:not(.ert-settings-hidden) {
+  margin-top: var(--ert-gap-xs);
+  padding: var(--ert-gap-2xs) var(--ert-pad-md) var(--ert-pad-sm);
+  border: 1px solid color-mix(in srgb, var(--text-warning) 35%, var(--background-modifier-border));
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--text-warning) 4%, var(--background-secondary));
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-engine-key.is-setup-card .setting-item:first-child {
+  border-top: none;
+}
+
+/* Inline recovery buttons inside an Inquiry forecast or Cost estimate error. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-capacity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-2xs);
+  margin-top: var(--ert-gap-sm);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-capacity-actions button.ert-ai-zone__action {
+  padding: 0 var(--ert-gap-sm);
+  font-size: 11px;
 }
 
 /* Local LLM cards become plain stretches of the Engine zone. */
@@ -237,6 +282,11 @@
   padding-bottom: var(--size-4-3);
 }
 
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-defaults-fold .ert-ai-disclosure__body > .setting-item:first-child {
+  border-top: none;
+  padding-top: var(--size-4-1);
+}
+
 .ert-ui.ert-scope--settings .ert-ai-provider-key-state {
   display: flex;
   flex-direction: column;
@@ -277,6 +327,13 @@
   border-radius: var(--radius-m);
   overflow: hidden;
   font-variant-numeric: tabular-nums;
+}
+
+.ert-ui.ert-scope--settings .ert-ai-models-table > :is(.ert-completion-error, .ert-completion-no-data) {
+  padding: var(--ert-pad-md);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  line-height: 1.45;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-models-row {

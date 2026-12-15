@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { resolveGossamerProviderCount } from './vaultForecast';
+import { TFile, type App } from 'obsidian';
+import type RadialTimelinePlugin from '../../main';
+import { forecastVaultFeatures, resolveGossamerProviderCount } from './vaultForecast';
 
 describe('Gossamer card total', () => {
     it('uses the real request count, the one the run checks, even though it is counted locally', () => {
@@ -25,5 +27,86 @@ describe('Gossamer card total', () => {
             providerExecutionIsCanonical: true
         });
         expect(count).toEqual({ source: 'unavailable' });
+    });
+
+    it('keeps Gossamer scene forecast healthy and records inquiry.error when an Inquiry summary is missing', async () => {
+        const sceneFile = new TFile('Book 1 Shail + Trisan/8 Shail at Clinic.md');
+        const app = {
+            vault: {
+                getMarkdownFiles: () => [sceneFile],
+                getAbstractFileByPath: (p: string) => (p === sceneFile.path ? sceneFile : null),
+                cachedRead: async () => 'x'.repeat(16_000),
+                read: async () => 'x'.repeat(16_000),
+            },
+            metadataCache: {
+                getFileCache: () => ({ frontmatter: { SceneNumber: 8 } }),
+            },
+        } as unknown as App;
+        const plugin = {
+            app,
+            settings: { sourcePath: 'Book 1 Shail + Trisan', books: [], activeBookId: '' },
+            getSceneData: async () => [{ itemType: 'Scene', path: sceneFile.path, title: '8 Shail at Clinic', sceneNumber: 8 }],
+        } as unknown as RadialTimelinePlugin;
+
+        const summaryError = 'Selected Inquiry Summary is missing: "Book 1 Shail + Trisan/8 Shail at Clinic.md". Choose Full explicitly or exclude this note.';
+        const forecasts = await forecastVaultFeatures({
+            plugin,
+            app,
+            corpus: {
+                scope: 'book',
+                activeBookId: 'b1',
+                scopeLabel: 'Book 1 Shail + Trisan',
+                manifestEntries: [{ path: sceneFile.path, mtime: 1, class: 'scene', mode: 'summary', isTarget: false }],
+                requestTokens: 0,
+                corpus: {
+                    sceneCount: 1,
+                    outlineCount: 0,
+                    referenceCount: 0,
+                    evidenceChars: 0,
+                    estimatedTokens: 0,
+                    method: 'rt_pending',
+                    breakdown: { scenesTokens: 0, outlineTokens: 0, referenceTokens: 0 },
+                },
+            } as Parameters<typeof forecastVaultFeatures>[0]['corpus'],
+            roleTemplatePrompt: 'Commercial editor.',
+            engine: { provider: 'anthropic', modelId: 'claude-opus-5-5' },
+            estimateInquiryExecution: async () => {
+                throw new Error(summaryError);
+            },
+        });
+
+        expect(forecasts.inquiry.error).toBe(summaryError);
+        expect(forecasts.gossamer.available).toBe(true);
+        expect(forecasts.gossamer.sceneCount).toBe(1);
+        expect(forecasts.gossamer.corpusTokens).toBeGreaterThan(3_000);
+
+        // Non-corpus estimator errors fall back to unavailable providerCount without misclassifying as Inquiry setup error.
+        const nonSetupForecasts = await forecastVaultFeatures({
+            plugin,
+            app,
+            corpus: {
+                scope: 'book',
+                activeBookId: 'b1',
+                scopeLabel: 'Book 1 Shail + Trisan',
+                manifestEntries: [{ path: sceneFile.path, mtime: 1, class: 'scene', mode: 'full', isTarget: false }],
+                requestTokens: 4_000,
+                corpus: {
+                    sceneCount: 1,
+                    outlineCount: 0,
+                    referenceCount: 0,
+                    evidenceChars: 16_000,
+                    estimatedTokens: 4_000,
+                    method: 'rt_cleaned_corpus_exact',
+                    breakdown: { scenesTokens: 4_000, outlineTokens: 0, referenceTokens: 0 },
+                },
+            } as Parameters<typeof forecastVaultFeatures>[0]['corpus'],
+            roleTemplatePrompt: 'Commercial editor.',
+            engine: { provider: 'anthropic', modelId: 'claude-opus-5-5' },
+            estimateInquiryExecution: async () => {
+                throw new Error('Token estimate unavailable');
+            },
+        });
+        expect(nonSetupForecasts.inquiry.error).toBeUndefined();
+        expect(nonSetupForecasts.inquiry.providerCount).toEqual({ source: 'unavailable' });
     });
 });

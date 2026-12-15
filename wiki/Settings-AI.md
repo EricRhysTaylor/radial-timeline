@@ -11,12 +11,13 @@ The tab opens with the **AI** title bar. On the right it names the active book. 
 
 On a new install, turn this on, then add a cloud provider's API key or set up a local AI server. Existing vaults keep the setting you chose.
 
-While AI is off, the tab shows only this switch.
+While AI is off, the tab shows only this switch in a standby card.
 
 ## Engine
 
 The **Engine** section sets the provider and model for all books.
 
+*   While a cloud provider has no valid API key, **Engine** shows only **Provider** and the API key setup card. Once a key is accepted, the model card and **Model** appear.
 *   The card at the top names the model your next run will use, with its provider and model ID. Its tags show the last run's cost and whether the provider can reuse your book between runs.
 *   **Provider**: Choose **Anthropic**, **OpenAI**, **Google**, or **Local LLM**. The text under it says where your manuscript text goes.
 *   **Model**: Choose **Auto** for the latest stable model, or choose a model to pin it.
@@ -29,6 +30,7 @@ This section shows, for the active book, how much Inquiry and Gossamer send to t
 *   **How passes work…** opens a short explanation of single-pass and multi-pass runs.
 *   Each card gives the total sent and how many passes the run takes. Below the total, each line names one part of the request, such as your scenes or the instructions, with its size.
 *   The cards fill in while Inquiry is open, because Inquiry measures the book. If Inquiry is closed, click **Open Inquiry**.
+*   If an Inquiry source rule points to a missing summary, the **Inquiry** card names the note and offers **Inquiry sources →** and **Refresh summaries…** while **Gossamer** keeps showing its full-scene count.
 *   With **Local LLM**, the cards show how much of the book is sent against the local model's context window. The cloud **Cost estimate** table is hidden.
 *   **Cost estimate**: Click it to open the price table for your current book. Closed, its line shows your model's price for a fresh run and, when a cache is active, for a cached one. Settings remembers whether you left it open.
 
@@ -36,7 +38,8 @@ The section is hidden while the cloud provider has no key.
 
 ## Editorial role & feature defaults
 
-*   **Refresh summaries…** opens Summary scene refresh.
+*   **Refresh summaries…** opens Summary scene refresh once the provider has a usable key or local server.
+*   The defaults sit in two folded sections: **Editorial role & Pulse** and **Scene summaries & Synopsis**. Closed, each line shows the current choices. Click a line to open it; Settings remembers whether you left it open.
 *   **Editorial role template**: Choose how the AI reads your book in Inquiry and Pulse. Click **Edit…** to change or add templates. Gossamer scores and Summary scene refresh ignore the role template, so summaries stay factual.
 *   **Pulse context**: Include the saved previous and next scene notes in pinned Pulse details.
 *   **Target summary length**: The word count Summary scene refresh opens with. You can change it per run.

@@ -6125,6 +6125,7 @@ export const en = {
             previewHeadingNamed: 'Quick preview (Earth → {{planet}})',
             linkedToEarthDesc: 'Scenes here take their place among Earth scenes in Chronologue, through the epoch offset. Turn it off for a world with no tie to Earth.',
             zonesDesc: 'One per line: a name, then how far it is ahead (+) or behind (−) this world’s main clock, in hours and minutes. Example: Tharsis Gate -0:30. A line with no time is on the main clock. A scene names one in its Time zone as {{planet}} / Tharsis Gate.',
+            zonesPlaceholder: 'Jezero Base\nTharsis Gate -0:30',
             zonesFormatError: 'Can’t read “{{line}}”. Write a name, then a time like -0:30 or +4:10.',
             zonesDuplicateError: '“{{line}}” names a time zone twice.',
             zonesOffsetError: '“{{line}}” is a whole day or more away from the main clock.',

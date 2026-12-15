@@ -351,7 +351,7 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange 
         zonesSetting.addTextArea((text: TextAreaComponent) => {
             text.inputEl.addClass('ert-textarea', 'ert-textarea--wide');
             text.inputEl.rows = 4;
-            text.inputEl.placeholder = 'Jezero Base\nTharsis Gate -0:30';
+            text.inputEl.placeholder = t('ui.planetaryTimeSection.zonesPlaceholder');
             let originalValue = formatWorldZones(profile.zones);
             text.setValue(originalValue);
             // SAFE: addEventListener used in settings section; cleanup occurs when settings container is destroyed

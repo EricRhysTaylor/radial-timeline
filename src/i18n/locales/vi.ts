@@ -1255,10 +1255,6 @@ export const vi: DeepPartial<TranslationKeys> = {
                 one: '{{count}} tệp cảnh khác',
                 other: '{{count}} tệp cảnh khác',
             },
-            reader: {
-                one: '{{count}} người đọc',
-                other: '{{count}} người đọc',
-            },
         },
         more: 'Hơn',
     },

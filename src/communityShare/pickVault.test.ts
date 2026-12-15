@@ -369,10 +369,27 @@ describe('Is this book on Community?', () => {
                 plugin.settings.communityShare.connection.status = 'disconnected';
                 return answer(200, { ok: true, project: { id: ORIGINAL, title: match.title, plugin_book_key: key } });
             }) as never);
-        await expect(answerSameBook(plugin as never, match)).rejects.toMatchObject({ code: 'connection_required' });
+        // The join is reported, then why nothing more was sent (review 2026-12-15, nit).
+        const result = await answerSameBook(plugin as never, match);
+        expect(result.title).toBe(match.title);
+        expect(result.syncError).toMatchObject({ code: 'connection_required' });
         expect(request).toHaveBeenCalledTimes(1);
         expect(plugin.saveSettings).toHaveBeenCalled();
         expect(plugin.settings.communityShare.recognizedBookKeys).toEqual([{ profileId: 'profile-1', bookId: match.key, key }]);
+    });
+
+    it('a book deleted while Community joins it still reports the join', async () => {
+        const { plugin } = harness({ connected: VAULT_A });
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl')
+            .mockImplementationOnce((async () => {
+                plugin.settings.books = plugin.settings.books.filter((book: { id: string }) => book.id !== match.key);
+                return answer(200, { ok: true, project: { id: ORIGINAL, title: match.title, plugin_book_key: 'original-computer-key' } });
+            }) as never);
+        const result = await answerSameBook(plugin as never, match);
+        expect(result.title).toBe(match.title);
+        expect(result.syncError).toMatchObject({ code: 'book_changed' });
+        expect(request).toHaveBeenCalledTimes(1);
     });
 
     it('a failed closing sync still reports the join (review 2026-12-15, finding 3)', async () => {
@@ -391,11 +408,15 @@ describe('Is this book on Community?', () => {
 
     it('a returned key this computer cannot use is reported as that, not as a failed join', async () => {
         const { plugin } = harness({ connected: VAULT_A });
+        plugin.app.saveLocalStorage('rt.community-share.open-book-matches', [match]);
+        expect(openBookMatches(plugin as never)).toHaveLength(1);
         vi.clearAllMocks();
         vi.spyOn(obsidian, 'requestUrl')
             .mockResolvedValueOnce(answer(200, { ok: true, project: { id: ORIGINAL, title: match.title, plugin_book_key: ' padded ' } }));
         await expect(answerSameBook(plugin as never, match)).rejects.toMatchObject({ code: 'book_key_refused' });
         expect(plugin.settings.communityShare.recognizedBookKeys).toBeUndefined();
+        // Community already retired the fresh key, so the question closes rather than loop.
+        expect(openBookMatches(plugin as never)).toEqual([]);
     });
 
     it('confirms a Community title longer than the 140 characters the plugin sends', async () => {
@@ -420,11 +441,18 @@ describe('Is this book on Community?', () => {
             { profileId: 'profile-1', bookId: 'key-3', key: 'shared' },
             { profileId: 'profile-1', bookId: 'key-3', key: 'shared-2' },
         ];
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         const keys = communityBookKeys(plugin as never);
         expect(keys.send('new-key-1')).toBe('original-1');
         expect(keys.send('key-2')).toBe('key-2');
         expect(keys.send('key-3')).toBe('key-3');
         expect(keys.local('original-1')).toBe('new-key-1');
+        // Every request reads the links; each bad one is reported once.
+        const warned = warn.mock.calls.length;
+        expect(warned).toBe(3);
+        communityBookKeys(plugin as never);
+        expect(warn).toHaveBeenCalledTimes(warned);
+        warn.mockRestore();
     });
 
     it('stops if a match would send two local books under one key', async () => {

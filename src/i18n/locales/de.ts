@@ -1270,10 +1270,6 @@ export const de: DeepPartial<TranslationKeys> = {
                 one: '{{count}} anderer Szene-Datei',
                 other: '{{count}} andere Szene-Dateien',
             },
-            reader: {
-                one: '{{count}} Leser',
-                other: '{{count}} Leser',
-            },
         },
         more: 'Mehr',
     },

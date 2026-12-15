@@ -5,6 +5,8 @@ import { CommunityShareError } from './communityShareClient';
 
 type BookKeyLink = NonNullable<NonNullable<RadialTimelinePlugin['settings']['communityShare']>['recognizedBookKeys']>[number];
 
+const warnedLinks = new Set<string>();
+
 // Book IDs also identify notes, settings and history locally. A confirmation
 // on a second computer must change neither those IDs nor the first computer's
 // key on Community. Translate only at the request/response boundary.
@@ -32,7 +34,12 @@ export function communityBookKeys(plugin: RadialTimelinePlugin) {
         }
         for (const link of links) {
             if (!validBookKey(link.key) || ids.has(link.key) || keyUses.get(link.key) !== 1 || bookUses.get(link.bookId) !== 1) {
-                console.warn('Community Share: a saved book link was skipped because it conflicts with another book.');
+                // Every request reads the links: say it once per bad link, not once per request.
+                const warning = JSON.stringify([link.profileId, link.bookId, link.key]);
+                if (!warnedLinks.has(warning)) {
+                    warnedLinks.add(warning);
+                    console.warn('Community Share: a saved book link was skipped because it conflicts with another book.');
+                }
                 continue;
             }
             sent.set(link.bookId, link.key);

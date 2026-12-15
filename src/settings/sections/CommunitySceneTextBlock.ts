@@ -144,10 +144,15 @@ export function renderCommunitySceneTextBlock({ plugin, containerEl, book, reren
             })
             .catch((error: unknown) => {
                 if (!isCurrentMount()) return;
+                // With updates off, a book with no card on Community has no releases
+                // to show: the advice to turn updates on is the whole answer.
+                const noCard = !updatesEnabled && error instanceof CommunityShareError && error.code === 'project_mapping_required';
                 stateCache = {
                     key,
                     fetchedAt: Date.now(),
-                    error: error instanceof CommunityShareError ? error.message : t('ui.communityShareSection.sceneBodyStatusFailed'),
+                    error: noCard
+                        ? undefined
+                        : error instanceof CommunityShareError ? error.message : t('ui.communityShareSection.sceneBodyStatusFailed'),
                 };
             })
             .finally(() => {

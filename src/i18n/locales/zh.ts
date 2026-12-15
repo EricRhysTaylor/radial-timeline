@@ -1272,10 +1272,6 @@ export const zh: DeepPartial<TranslationKeys> = {
                 one: '{{count}} 其他场景文件',
                 other: '{{count}} 其他场景文件',
             },
-            reader: {
-                one: '{{count}} 读者',
-                other: '{{count}} 读者',
-            },
         },
         more: '更多',
     },

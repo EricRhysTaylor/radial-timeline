@@ -1271,10 +1271,6 @@ export const ja: DeepPartial<TranslationKeys> = {
                 one: '{{count}}その他のシーンファイル',
                 other: '{{count}}その他のシーンファイル',
             },
-            reader: {
-                one: '{{count}}読み手',
-                other: '{{count}}読み手',
-            },
         },
         more: 'もっと',
     },

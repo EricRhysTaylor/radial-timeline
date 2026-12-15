@@ -1258,10 +1258,6 @@ export const ko: DeepPartial<TranslationKeys> = {
                 one: '{{count}} 다른 장면 파일',
                 other: '{{count}} 다른 장면 파일들',
             },
-            reader: {
-                one: '{{count}} 독자',
-                other: '{{count}} 독자들',
-            },
             sharedTimeline: {
                 one: '자동으로 업데이트하는 타임라인 {{count}}개',
                 other: '자동으로 업데이트하는 타임라인 {{count}}개',

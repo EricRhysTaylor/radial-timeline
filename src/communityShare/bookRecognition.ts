@@ -184,8 +184,9 @@ export async function recognitionHoldFor(
 }
 
 /**
- * After "Yes, same book": the title Community kept, and the error of the
- * closing book-list sync when that sync failed. The join itself succeeded.
+ * After "Yes, same book": the title Community kept, and the error that stopped
+ * the closing book-list sync (the book was deleted, Community was
+ * disconnected, or the sync failed). The join itself succeeded.
  */
 export interface SameBookResult {
     title: string;
@@ -232,10 +233,18 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
     // original card, so save it before any later check can stop here, under
     // the profile that asked. (Older servers move the fresh key onto the
     // original instead and return none.)
+    const closeQuestion = () => saveOpenMatches(plugin, openBookMatches(plugin).filter(open => open.key !== match.key));
     if (answer.project.plugin_book_key !== undefined) {
-        rememberCommunityBookKey(plugin, connection.profileId ?? '', match.key, answer.project.plugin_book_key); // SAFE: an active connection always carries its profile; '' is refused inside
+        try {
+            rememberCommunityBookKey(plugin, connection.profileId ?? '', match.key, answer.project.plugin_book_key); // SAFE: an active connection always carries its profile; '' is refused inside
+        } catch (error) {
+            // The fresh key is already retired, so answering again can't help:
+            // the question closes, and the notice says the link wasn't made.
+            closeQuestion();
+            throw error;
+        }
     }
-    saveOpenMatches(plugin, openBookMatches(plugin).filter(open => open.key !== match.key));
+    closeQuestion();
     const book = plugin.settings.books?.find(candidate => candidate.id === match.key);
     // The title confirmed in the question belongs to the keeper. Older servers
     // echo the discarded card's title: never adopt that echo. A title the
@@ -246,10 +255,12 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
         if (before !== match.title) book.publicLabel = match.title === book.title ? undefined : match.title;
     }
     await plugin.saveSettings();
-    if (!book) throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
-    // Disconnect can land while the answer is out: the link is saved, nothing more is sent.
-    assertStillSendable(plugin, connection, true, true);
+    // The books are joined from here on: whatever stops the closing sync is
+    // reported after the join, never instead of it.
     try {
+        if (!book) throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
+        // Disconnect can land while the answer is out: the link is saved, nothing more is sent.
+        assertStillSendable(plugin, connection, true, true);
         await syncCommunityProjects(plugin);
         return { title: match.title };
     } catch (syncError) {

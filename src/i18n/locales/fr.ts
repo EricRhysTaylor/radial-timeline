@@ -1255,10 +1255,6 @@ export const fr: DeepPartial<TranslationKeys> = {
                 one: '{{count}} autre fichier de scène',
                 other: '{{count}} autres fichiers de scène',
             },
-            reader: {
-                one: '{{count}} lecteur',
-                other: '{{count}} lecteurs',
-            },
         },
         more: 'Plus',
     },

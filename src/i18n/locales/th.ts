@@ -1255,10 +1255,6 @@ export const th: DeepPartial<TranslationKeys> = {
                 one: '{{count}} ไฟล์ฉากอื่น',
                 other: '{{count}} ไฟล์ฉากอื่น',
             },
-            reader: {
-                one: '{{count}} ผู้อ่าน',
-                other: '{{count}} ผู้อ่าน',
-            },
         },
         more: 'มากขึ้น',
     },

@@ -147,6 +147,19 @@ describe('scenes asked for, and released, at Level 4', () => {
         expect(h.row(ASKED)!.desc.startsWith(t('ui.communityShareSection.sceneTextTimelineFirst'))).toBe(true);
     });
 
+    it('with updates off, a book with no card on Community shows only the advice (review 2026-12-15)', async () => {
+        const h = harness();
+        const request = await website();
+        request.mockImplementation((async () => ({ status: 409, text: JSON.stringify({ error: { code: 'project_mapping_required', message: 'Sync this book first.' } }) })) as never);
+        h.settings.timelineShares = undefined;
+        h.render();
+        await vi.waitFor(() => expect(request).toHaveBeenCalled());
+        await new Promise(resolve => setTimeout(resolve, 20));
+        h.render();
+        expect(h.row(ASKED)!.desc).toBe(t('ui.communityShareSection.sceneTextTimelineFirst'));
+        expect(actions(request)).toEqual(['status']);
+    });
+
     it('lists each request with Review, and each released scene with its readers and a changed note', async () => {
         const h = harness();
         const request = await website();

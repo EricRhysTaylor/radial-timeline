@@ -46,6 +46,8 @@
   display: grid;
   grid-template-columns: var(--ert-planet-time-label) minmax(0, 1fr);
   column-gap: var(--ert-gap-md);
+  /* Room for the time bar's arrow above the bars, clear of the heading. */
+  margin-top: 12px;
 }
 
 .ert-planet-time__span-labels {
@@ -251,6 +253,63 @@
   border-top: 8px solid var(--text-normal);
 }
 
+/* A muted left-right arrow above the bar says it moves either way. */
+.ert-planet-time__cursor-arrows {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  width: 22px;
+  height: 10px;
+  transform: translateX(-50%);
+  overflow: visible;
+  color: var(--text-faint);
+  transition: color 120ms ease;
+}
+
+.ert-planet-time__cursor-arrows path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The bar lights up wherever it can be dragged from, and while it is dragged. */
+.ert-planet-time__stage .ert-planet-time__cursor {
+  transition: background-color 120ms ease, width 120ms ease;
+}
+
+.ert-planet-time__stage .ert-planet-time__cursor::before {
+  transition: border-top-color 120ms ease;
+}
+
+.ert-planet-time__stage:hover .ert-planet-time__cursor,
+.ert-planet-time__stage.is-dragging .ert-planet-time__cursor {
+  width: 3px;
+  background: var(--interactive-accent);
+}
+
+.ert-planet-time__stage:hover .ert-planet-time__cursor::before,
+.ert-planet-time__stage.is-dragging .ert-planet-time__cursor::before {
+  border-top-color: var(--interactive-accent);
+}
+
+.ert-planet-time__stage:hover .ert-planet-time__cursor-arrows,
+.ert-planet-time__stage.is-dragging .ert-planet-time__cursor-arrows {
+  color: var(--interactive-accent);
+}
+
+/* What the time bar does, under the bars it crosses. */
+.ert-planet-time__drag-hint {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  margin-top: var(--ert-gap-sm);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
 .ert-planet-time__cursor:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 2px;
@@ -337,26 +396,80 @@
   background: var(--ert-planet-time-world);
 }
 
+/* The clocks at the cursor: one row per lane, the place first, its time after it. */
 .ert-planet-time__readout {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ert-gap-xs) var(--ert-gap-lg);
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: var(--ert-gap-xs) var(--ert-gap-sm);
   padding: var(--ert-gap-sm) var(--ert-gap-md);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s);
   background: var(--background-primary);
 }
 
-.ert-planet-time__reading-time {
+.ert-planet-time__readout-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  font-size: var(--font-ui-smaller);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+/* The cursor's own shape, small: the readout reads where it stands. */
+.ert-planet-time__cursor-mark {
+  position: relative;
+  width: 12px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+.ert-planet-time__cursor-mark::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 8px solid var(--text-normal);
+}
+
+.ert-planet-time__cursor-mark::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 0;
+  left: 5px;
+  width: 2px;
+  background: var(--text-normal);
+}
+
+.ert-planet-time__reading {
+  display: contents;
+}
+
+.ert-planet-time__reading .ert-planet-icon {
+  font-size: 1.15em;
+}
+
+.ert-planet-time__reading-place {
   font-weight: var(--font-semibold);
 }
 
-.ert-planet-time__reading.is-earth .ert-planet-time__reading-time {
+.ert-planet-time__reading.is-earth .ert-planet-time__reading-place {
   color: var(--ert-planet-time-earth);
 }
 
-.ert-planet-time__reading.is-world .ert-planet-time__reading-time {
+.ert-planet-time__reading.is-world .ert-planet-time__reading-place {
   color: var(--ert-planet-time-world);
+}
+
+.ert-planet-time__reading-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-normal);
 }
 
 .ert-planet-time__converter-title {

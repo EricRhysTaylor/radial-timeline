@@ -90,7 +90,8 @@ const files = [
     'writing-studio.css',
     'scene-when.css',
     'world-link.css',
-    'planet-time.css'
+    'planet-time.css',
+    'planet-look.css'
 ];
 
 async function bundle(options = {}) {

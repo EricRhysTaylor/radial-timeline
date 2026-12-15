@@ -96,6 +96,7 @@ import { WritingSessionService } from './services/WritingSessionService';
 import { ensureBundledPandocLayoutsRegistered, ensureSpecDrivenBundledFictionTemplatesCurrent, setPandocFontPathsForVault } from './utils/pandocBundledLayouts';
 import { DARIAN_MARS_MONTH_NAMES, MARS_TEMPLATE_ID, matchesLegacyMarsMonthNames } from './utils/planetaryMars';
 import { cleanWorldZones } from './utils/worldClock';
+import { isPlanetLook } from './utils/planetLook';
 import { cleanWorldLink } from './utils/worldLink';
 import type { GossamerHistoricalRunOverlay, GossamerMinMaxBand, GossamerRun, GossamerRunRecord } from './utils/gossamer';
 import { coerceGossamerSignal, DEFAULT_GOSSAMER_SIGNAL, type GossamerSignalType } from './types/gossamerSignals';
@@ -1177,7 +1178,7 @@ export default class RadialTimelinePlugin extends Plugin {
             }
             // World zones and the Earth link (schema 1): keep only well-formed zones; a missing link means linked.
             // A link that isn't true or false is read as no link, so no scene is placed by a setting nobody chose.
-            if (profile && (profile.zones !== undefined || profile.linkedToEarth !== undefined || profile.link !== undefined)) {
+            if (profile && (profile.zones !== undefined || profile.linkedToEarth !== undefined || profile.link !== undefined || profile.looksLike !== undefined)) {
                 const zones = cleanWorldZones(profile.zones);
                 if (JSON.stringify(zones) !== JSON.stringify(profile.zones)) {
                     profile.zones = zones;
@@ -1187,6 +1188,11 @@ export default class RadialTimelinePlugin extends Plugin {
                 const link = cleanWorldLink(profile.link);
                 if (JSON.stringify(link) !== JSON.stringify(profile.link)) {
                     profile.link = link;
+                    planetarySelectionMigrated = true;
+                }
+                // A look the plugin doesn't draw is dropped: the world is drawn plain until the author picks one.
+                if (profile.looksLike !== undefined && !isPlanetLook(profile.looksLike)) {
+                    delete profile.looksLike;
                     planetarySelectionMigrated = true;
                 }
                 if (profile.linkedToEarth !== undefined && typeof profile.linkedToEarth !== 'boolean') {

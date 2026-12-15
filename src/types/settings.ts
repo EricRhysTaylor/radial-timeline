@@ -4,6 +4,7 @@ import type { DesignedStyleSpec } from '../publishing/designedStyle';
 import type { ImportedTemplateCheckRecord } from '../publishing/importedTemplateCheck';
 import type { GossamerRunTiming } from '../gossamer/runTiming';
 import type { StoryMapProvenance } from '../timetable/storyMapProvenance';
+import type { PlanetLook } from '../utils/planetLook';
 
 export type AiContextTemplate = AIRoleTemplate;
 
@@ -1729,7 +1730,12 @@ export interface PlanetaryProfile {
      * that moves later asks before the link follows it. Missing for a world set by number.
      */
     link?: WorldLinkSetting;
-    /** Stamped when zones or the Earth link are saved. */
+    /**
+     * How the world is drawn on maps and beside its name (`desert` for Mars).
+     * Missing means no look picked: the world is drawn plain.
+     */
+    looksLike?: PlanetLook;
+    /** Stamped when zones, the Earth link or the look are saved. */
     worldSchemaVersion?: number;
 }
 

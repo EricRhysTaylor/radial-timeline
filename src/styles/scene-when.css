@@ -102,6 +102,54 @@
   color: var(--text-muted);
 }
 
+/* Each world's map: a small header with the planet, its name and its date. */
+.ert-scene-when__map-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-xs);
+  font-size: var(--font-ui-small);
+}
+
+.ert-scene-when__map-world {
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+
+.ert-scene-when__map-date {
+  margin-left: var(--ert-gap-xs);
+  color: var(--text-muted);
+}
+
+.ert-scene-when__map-unlinked {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+/* Between two maps: a dashed line, and "the same moment" when both show it. */
+.ert-scene-when__divider {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+.ert-scene-when__divider::before,
+.ert-scene-when__divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--background-modifier-border-hover);
+}
+
+.ert-scene-when__world-edge {
+  stroke: var(--background-modifier-border);
+  stroke-width: 1.5;
+}
+
+.ert-scene-when__pin.is-away.is-world .ert-scene-when__pin-name {
+  fill: var(--text-normal);
+}
+
 .ert-scene-when__map-note {
   font-size: var(--font-ui-smaller);
   color: var(--text-faint);

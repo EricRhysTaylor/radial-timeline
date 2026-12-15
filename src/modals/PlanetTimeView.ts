@@ -24,6 +24,8 @@ import {
     worldMarks, type Mark, type PlanetLane, type Span,
 } from '../utils/planetTime';
 import { bookPlaces } from '../sceneTime/SceneWhenModal';
+import { planetLookOf, type PlanetLook } from '../utils/planetLook';
+import { drawPlanetIcon } from '../ui/planetIcon';
 
 const HOUR_MS = 3_600_000;
 /** The span stage's rows, top to bottom, in pixels: the CSS grid of `.ert-planet-time__stage` uses the same. */
@@ -120,14 +122,22 @@ function fitRows(root: HTMLElement): void {
     root.querySelectorAll<HTMLElement>('.ert-planet-time__marks, .ert-planet-time__lane').forEach(hideCrowded);
 }
 
+/** A muted left-right arrow above the time bar: it can be dragged either way. */
+function timeBarArrows(cursor: HTMLElement): void {
+    const svg = cursor.createSvg('svg', { cls: 'ert-planet-time__cursor-arrows', attr: { viewBox: '0 0 22 10', 'aria-hidden': 'true', focusable: 'false' } });
+    svg.createSvg('path', { attr: { d: 'M1 5H21M5 1L1 5L5 9M17 1L21 5L17 9' } });
+}
+
 /** Drag on `el` to move the cursor: a press jumps to the pointer, a drag follows it. */
 function dragAcross(el: HTMLElement, move: (fraction: number) => void): void {
     el.addEventListener('pointerdown', event => { // SAFE: on an element this window makes and empties on each redraw; the listener goes with it (a modal has no registerDomEvent)
         if (event.button !== 0) return;
         el.setPointerCapture(event.pointerId);
+        el.addClass('is-dragging');
         move(pointerFraction(event, el));
         const follow = (next: PointerEvent) => move(pointerFraction(next, el));
         const stop = () => {
+            el.removeClass('is-dragging');
             el.removeEventListener('pointermove', follow);
             el.removeEventListener('pointerup', stop);
             el.removeEventListener('pointercancel', stop);
@@ -164,6 +174,19 @@ function laneOf(scene: TimelineItem, lanes: readonly PlanetLane[], profile: Plan
     }
     const zone = clock?.zone ?? FLOATING_ZONE; // SAFE: a scene read without zones is on the floating clock, as the timeline reads it
     return lanes.find(lane => lane.kind === 'earth' && sameZone(lane.zone, zone)) ?? null; // SAFE: a scene in a zone not drawn has no lane
+}
+
+/**
+ * The clocks at the cursor, one row per lane: which world it is on and how
+ * that world looks (Earth is always Earth-like), the place, then its time.
+ */
+export function clockRows(lanes: readonly PlanetLane[], moment: number): Array<{ kind: PlanetLane['kind']; look: PlanetLook | null; place: string; time: string }> {
+    return lanes.map(lane => ({
+        kind: lane.kind,
+        look: lane.kind === 'earth' ? 'earth-like' : planetLookOf(lane.profile),
+        place: lane.name,
+        time: laneReading(lane, moment) ?? '', // SAFE: a calendar that can't read the moment shows the place alone
+    }));
 }
 
 export class PlanetTimeView {
@@ -359,6 +382,7 @@ export class PlanetTimeView {
             cls: 'ert-planet-time__cursor', attr: { role: 'slider', tabindex: '0', 'aria-valuemin': '0', 'aria-valuemax': '100' },
         });
         setAccessibleLabel(cursor, t('ui.planetTime.cursorLabel'));
+        timeBarArrows(cursor);
         cursor.style.setProperty('left', percent(spanFraction(this.span, this.cursor)));
         this.setSliderValue();
         // Standard slider keys on the focused cursor: an hour, or a day with Page Up and Page Down.
@@ -370,6 +394,10 @@ export class PlanetTimeView {
             this.moveCursor(clamp(this.cursor + step, this.span.start, this.span.end), true);
         });
         dragAcross(stage, fraction => this.moveCursor(this.span.start + fraction * (this.span.end - this.span.start), true));
+        // Under the bars, where the time bar is: what it does.
+        const hint = grid.createDiv({ cls: 'ert-planet-time__drag-hint' });
+        hint.createSpan({ cls: 'ert-planet-time__cursor-mark', attr: { 'aria-hidden': 'true' } });
+        hint.createSpan({ text: t('ui.planetTime.dragHint') });
     }
 
     private label(parent: HTMLElement, name: string, note: string, cls: string): void {
@@ -436,6 +464,7 @@ export class PlanetTimeView {
             }
         }
         const cursor = this.dayCursorEl = stage.createDiv({ cls: 'ert-planet-time__cursor is-day', attr: { 'aria-hidden': 'true' } });
+        timeBarArrows(cursor);
         cursor.style.setProperty('left', percent(spanFraction(this.day, this.cursor)));
         dragAcross(stage, fraction => this.moveCursor(this.day.start + fraction * (this.day.end - this.day.start), false));
 
@@ -465,17 +494,21 @@ export class PlanetTimeView {
     }
 
     private readoutText(): string {
-        return this.lanes.map(lane => `${laneReading(lane, this.cursor) ?? ''} ${lane.name}`).join(' · '); // SAFE: a calendar that can't read the moment shows the lane's name alone
+        return clockRows(this.lanes, this.cursor).map(row => `${row.place} ${row.time}`).join(' · ');
     }
 
     private drawReadout(): void {
         const el = this.readoutEl;
         if (!el) return;
         el.empty();
-        for (const lane of this.lanes) {
-            const item = el.createSpan({ cls: `ert-planet-time__reading ${lane.kind === 'earth' ? 'is-earth' : 'is-world'}` });
-            item.createSpan({ cls: 'ert-planet-time__reading-time', text: laneReading(lane, this.cursor) ?? '' }); // SAFE: a calendar that can't read the moment shows the lane's name alone
-            item.createSpan({ text: ` ${lane.name}` });
+        const head = el.createDiv({ cls: 'ert-planet-time__readout-head' });
+        head.createSpan({ cls: 'ert-planet-time__cursor-mark', attr: { 'aria-hidden': 'true' } });
+        head.createSpan({ text: t('ui.planetTime.readoutTitle') });
+        for (const row of clockRows(this.lanes, this.cursor)) {
+            const item = el.createDiv({ cls: `ert-planet-time__reading ${row.kind === 'earth' ? 'is-earth' : 'is-world'}` });
+            drawPlanetIcon(item, row.look);
+            item.createSpan({ cls: 'ert-planet-time__reading-place', text: row.place });
+            item.createSpan({ cls: 'ert-planet-time__reading-time', text: row.time });
         }
     }
 

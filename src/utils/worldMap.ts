@@ -103,14 +103,16 @@ export function isNightAt(lat: number, lon: number, epochMs: number): boolean {
  * across every longitude, closed over the pole that is in darkness.
  */
 export function nightPath(epochMs: number): string {
-    const sun = subsolarPoint(epochMs);
-    // At an equinox the line runs pole to pole; a tiny tilt keeps the formula finite.
-    const declination = (Math.abs(sun.lat) < 0.01 ? (sun.lat < 0 ? -0.01 : 0.01) : sun.lat) * DEG;
-    const line: Array<[number, number]> = [];
-    for (let lon = -180; lon <= 180; lon += 2) {
-        const lat = Math.atan(-Math.cos((lon - sun.lon) * DEG) / Math.tan(declination)) / DEG;
-        line.push([lon, lat]);
-    }
+    return nightPathFor(subsolarPoint(epochMs));
+}
+
+/** The night side for a sun straight overhead at a point: Earth's at a moment, or another world's. */
+export function nightPathFor(sun: { lat: number; lon: number }): string {
+    // With the sun over the equator (an equinox, or a world with no seasons), night is the
+    // half of the globe between two meridians, 90° each side of midnight.
+    if (Math.abs(sun.lat) < 0.1) return equinoxNightPath(sun.lon);
+    const declination = sun.lat * DEG;
+    const line = terminatorLine(sun.lon * DEG, declination);
     // The sun north of the equator lights the north pole: the night closes over the south.
     // It closes along the map's own edge, which is curved: down the 180° meridian to the
     // pole, along the pole, and back up the −180° meridian, never a straight chord.
@@ -123,6 +125,41 @@ export function nightPath(epochMs: number): string {
     };
     const first = line[0], last = line[line.length - 1];
     return pathOf([...line, ...edge(180, last[1], pole), [-180, pole], ...edge(-180, pole, first[1])]);
+}
+
+/**
+ * The line between day and night, west to east: the circle 90° from the sun, one degree
+ * of arc at a time. Stepping along the circle, not along longitude, keeps the points close
+ * where the line runs nearly north to south, as it does near an equinox; points two degrees
+ * of longitude apart there are joined by straight lines that cut into the day.
+ */
+function terminatorLine(sunLon: number, declination: number): Array<[number, number]> {
+    const east = [-Math.sin(sunLon), Math.cos(sunLon), 0];
+    const north = [-Math.sin(declination) * Math.cos(sunLon), -Math.sin(declination) * Math.sin(sunLon), Math.cos(declination)];
+    const points: Array<[number, number]> = [];
+    for (let step = 0; step < 360; step++) {
+        const c = Math.cos(step * DEG), s = Math.sin(step * DEG);
+        const [x, y, z] = [0, 1, 2].map(i => c * east[i] + s * north[i]);
+        points.push([Math.atan2(y, x) / DEG, Math.asin(Math.max(-1, Math.min(1, z))) / DEG]);
+    }
+    points.sort((a, b) => a[0] - b[0]);
+    // The map's edges: where the line crosses the 180° meridian, on both sides.
+    const edgeLat = Math.atan(-Math.cos(Math.PI - sunLon) / Math.tan(declination)) / DEG;
+    return [[-180, edgeLat], ...points.filter(([lon]) => lon > -180 && lon < 180), [180, edgeLat]];
+}
+
+/** The night half for a sun over the equator: from 90° east of the sun to 90° west, pole to pole, split at the map's edge. */
+function equinoxNightPath(sunLon: number): string {
+    const start = ((sunLon + 90 + 180) % 360 + 360) % 360 - 180;
+    const lune = (from: number, to: number): string => {
+        const points: Array<[number, number]> = [];
+        for (let lat = -90; lat <= 90; lat += 2) points.push([from, lat]);
+        for (let lon = from; lon < to; lon += 2) points.push([lon, 90]);
+        for (let lat = 90; lat >= -90; lat -= 2) points.push([to, lat]);
+        for (let lon = to; lon > from; lon -= 2) points.push([lon, -90]);
+        return pathOf(points);
+    };
+    return start + 180 <= 180 ? lune(start, start + 180) : lune(start, 180) + lune(-180, start - 180);
 }
 
 /** Where a zone's main city is, in degrees. Null for a zone with no city (UTC). */

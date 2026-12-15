@@ -24,6 +24,8 @@ export function createMarsPlanetaryProfile(): PlanetaryProfile {
         epochLabel: 'Sol',
         monthNames: [...DARIAN_MARS_MONTH_NAMES],
         weekdayNames: [...DARIAN_MARS_WEEKDAY_NAMES],
+        looksLike: 'desert',
+        worldSchemaVersion: 1,
     };
 }
 

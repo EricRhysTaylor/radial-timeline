@@ -25,7 +25,7 @@ A scene happens on another world when its **Time zone** names that world and one
 
 **From Scene time.** On a world that isn't linked yet, Scene time says so at the top. **Link through this scene** opens the same sentence with this scene filled in. The scene needs a When on the world's calendar in its **When** property first; until then the button reads **Link Mars**.
 
-**See it in Planet time.** The **Planetary time calculator** command opens Planet time. It shows the book's scenes on Earth's bar and the world's bar, with the two link scenes joined by a dashed line. Drag the cursor to read every clock the book uses at any moment. See [Planetary time calculator](Commands#planetary-time-calculator).
+**See it in Planet time.** The **Planetary time calculator** command opens Planet time. It shows the book's scenes on Earth's bar and the world's bar, with the two link scenes joined by a dashed line. Drag the time bar to read every clock the book uses at any moment. See [Planetary time calculator](Commands#planetary-time-calculator).
 
 **Chronologue places the scene among Earth scenes.** Drag it like any other scene. Its **Time zone** stays on that world.
 
@@ -36,6 +36,8 @@ A scene happens on another world when its **Time zone** names that world and one
 **Scene time has an Earth / world switch.** For a scene on another world, two buttons above **Date** pick the calendar, such as **Earth** and **Mars**. Switching keeps the same moment and rewrites the fields on the other calendar. On the world side, a line under the fields gives the same moment on Earth. **Save** writes **When** in the form the switch shows.
 
 **Both clocks show.** The hover gives the Earth time, then the world's own clock in its zone: *Mars · Tharsis Gate · Sol Year 30, LUN Mesha 1, 24:30*. The **Place scene in time** window shows the world's clock under each time it offers. With **Alt** on, the rim shows a world scene's time on its own zone's clock.
+
+**A map for each world.** Under **The same moment around this book**, Scene time shows Earth's map, then a map of each world the book has places on. Each map starts with the planet, its name and the date on its own calendar, such as *Mars  Sol Year 30, Aries 26*. A dashed line, *the same moment*, sits between them. Each place sits on the world's equator, as far round from the main clock as its time zone is: a place 2 hours ahead on a 24-hour world is 30° east. Dark is night on each world, from that world's own sun at the moment. A place in the dark says so: *Tharsis Gate 03:10 · night*. The map is drawn from the world's **Looks like** in **Planetary time**. A world with **Linked to Earth** off shows its places with no clocks and no night, and a line saying why.
 
 **A world Chronologue can't place.** A scene stays in book order, beside a nearby scene, when its world:
 

@@ -6,6 +6,8 @@ import type { PlanetaryProfile } from '../../types';
 import { convertFromEarth, parseCommaNames, validatePlanetaryProfile } from '../../utils/planetaryTime';
 import { createMarsPlanetaryProfile, MARS_TEMPLATE_ID } from '../../utils/planetaryMars';
 import { formatWorldZones, parseWorldZones } from '../../utils/worldClock';
+import { isPlanetLook, planetLookOf, PLANET_LOOKS, type PlanetLook } from '../../utils/planetLook';
+import { drawPlanetIcon } from '../../ui/planetIcon';
 import { t } from '../../i18n';
 import { addHeadingIcon, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
 import { ERT_CLASSES } from '../../ui/classes';
@@ -31,6 +33,19 @@ const DEFAULT_PROFILE = (): PlanetaryProfile => ({
     monthNames: undefined,
     weekdayNames: undefined,
 });
+
+/** A look's name, as the Looks like menu lists it. */
+function planetLookName(look: PlanetLook): string {
+    switch (look) {
+        case 'earth-like': return t('ui.planetaryTimeSection.lookEarthLike');
+        case 'desert': return t('ui.planetaryTimeSection.lookDesert');
+        case 'airless-moon': return t('ui.planetaryTimeSection.lookAirlessMoon');
+        case 'lava': return t('ui.planetaryTimeSection.lookLava');
+        case 'water': return t('ui.planetaryTimeSection.lookWater');
+        case 'ice': return t('ui.planetaryTimeSection.lookIce');
+        case 'gas-giant': return t('ui.planetaryTimeSection.lookGasGiant');
+    }
+}
 
 // Mars template - built-in for fun! Based on the Darian calendar.
 const MARS_PROFILE = createMarsPlanetaryProfile;
@@ -237,7 +252,7 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange 
     });
     visibilityTargets.push(selectorSetting.settingEl, fieldsContainer, previewContainer);
 
-    const flash = (input: HTMLInputElement | HTMLTextAreaElement, type: 'success' | 'error') => {
+    const flash = (input: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, type: 'success' | 'error') => {
         const successClass = 'ert-setting-input-success';
         const errorClass = 'ert-setting-input-error';
         input.classList.remove(type === 'success' ? errorClass : successClass);
@@ -272,7 +287,7 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange 
 
     // Keys of PlanetaryProfile whose values are (optional) numbers / strings
     type NumberFieldKey = { [K in keyof PlanetaryProfile]-?: NonNullable<PlanetaryProfile[K]> extends number ? K : never }[keyof PlanetaryProfile];
-    type StringFieldKey = { [K in keyof PlanetaryProfile]-?: NonNullable<PlanetaryProfile[K]> extends string ? K : never }[keyof PlanetaryProfile];
+    type StringFieldKey = Exclude<{ [K in keyof PlanetaryProfile]-?: NonNullable<PlanetaryProfile[K]> extends string ? K : never }[keyof PlanetaryProfile], 'looksLike'>;
 
     const renderFields = () => {
         fieldsContainer.empty();
@@ -323,6 +338,36 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange 
                 })(); });
             });
         };
+
+        // Looks like: how the world is drawn on maps and beside its name.
+        const lookSetting = new Settings(fieldsContainer)
+            .setName(t('planetary.fields.looksLike'))
+            .setDesc(t('ui.planetaryTimeSection.looksLikeDesc'));
+        const lookIcon = lookSetting.controlEl.createSpan({ cls: 'ert-planetary-look-icon' });
+        const drawLook = () => {
+            lookIcon.empty();
+            drawPlanetIcon(lookIcon, planetLookOf(profile));
+        };
+        drawLook();
+        lookSetting.addDropdown(dropdown => {
+            dropdown.addOption('', t('ui.planetaryTimeSection.looksLikeNone'));
+            for (const look of PLANET_LOOKS) dropdown.addOption(look, planetLookName(look));
+            dropdown.setValue(planetLookOf(profile) ?? ''); // SAFE: no look chosen is the menu's Plain row
+            dropdown.onChange(async value => {
+                const before = profile.looksLike;
+                if (isPlanetLook(value)) profile.looksLike = value;
+                else delete profile.looksLike;
+                profile.worldSchemaVersion = 1;
+                if (!(await saveProfile(profile))) {
+                    // The world didn't save (another setting on it is wrong): the menu shows what is saved.
+                    if (before === undefined) delete profile.looksLike;
+                    else profile.looksLike = before;
+                    flash(dropdown.selectEl, 'error');
+                    dropdown.setValue(planetLookOf(profile) ?? ''); // SAFE: no look chosen is the menu's Plain row
+                }
+                drawLook();
+            });
+        });
 
         addNumberField(t('planetary.fields.hoursPerDay'), 'hoursPerDay', t('ui.planetaryTimeSection.hoursPerDayHint'));
         addNumberField(t('planetary.fields.daysPerWeek'), 'daysPerWeek', t('ui.planetaryTimeSection.daysPerWeekHint'));

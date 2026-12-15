@@ -2,7 +2,7 @@
  * The night side on the popover's world map, for known moments.
  */
 import { describe, expect, it } from 'vitest';
-import { isNightAt, MAP_HEIGHT, nightPath, projectPoint, subsolarPoint } from './worldMap';
+import { isNightAt, MAP_HEIGHT, nightPath, nightPathFor, projectPoint, subsolarPoint } from './worldMap';
 import { LAND_RINGS } from '../data/worldLand';
 
 const minneapolis = { lat: 44.98, lon: -93.27 };
@@ -80,5 +80,42 @@ describe('the night shape on the map', () => {
             expect(insidePath(d, projectPoint(lon, lat))).toBe(true);
         }
         expect(insidePath(d, projectPoint(0, 51.5))).toBe(false);
+    });
+});
+
+describe('the night shape with the sun over the equator', () => {
+    it('is the half of the globe between the two meridians 90° from the sun, pole to pole', () => {
+        // A world with no seasons, or Earth at an equinox. The sun is over 0°.
+        const d = nightPathFor({ lat: 0, lon: 0 });
+        for (const [lon, lat] of [[95, 0], [-95, 0], [179, 60], [-179, -60], [120, 85], [-120, -85]]) {
+            expect(insidePath(d, projectPoint(lon, lat)), `night at ${lon}, ${lat}`).toBe(true);
+        }
+        // Day reaches the meridians 90° each side at every latitude, not a narrower strip.
+        for (const [lon, lat] of [[60, 0], [-60, 0], [85, 0], [-85, 0], [80, 45], [0, 85]]) {
+            expect(insidePath(d, projectPoint(lon, lat)), `day at ${lon}, ${lat}`).toBe(false);
+        }
+    });
+
+    it('matches the sun from the spring equinox round the year, everywhere but right at the night’s edge', () => {
+        // 2025-03-20 09:01 UTC: the sun crosses the equator. Then the days after, as it climbs, and the solstices and autumn equinox.
+        for (const days of [0, 0.5, 1, 2, 4, 7, 45, 92, 183, 275]) {
+            const moment = Date.UTC(2025, 2, 20, 9, 1) + days * 86_400_000;
+            const d = nightPath(moment);
+            const sun = subsolarPoint(moment);
+            for (let lon = -175; lon <= 175; lon += 10) {
+                for (const lat of [-70, -40, 0, 40, 70]) {
+                    const fromEdge = Math.abs(Math.abs(((lon - sun.lon + 540) % 360) - 180) - 90);
+                    if (fromEdge < 6) continue;
+                    expect(insidePath(d, projectPoint(lon, lat)), `day ${days}: ${lon}, ${lat}`).toBe(isNightAt(lat, lon, moment));
+                }
+            }
+        }
+    });
+
+    it('stays in one piece when the night side doesn’t cross the map’s edge', () => {
+        const d = nightPathFor({ lat: 0, lon: 90 });
+        expect(d.match(/M/g)).toHaveLength(1);
+        expect(insidePath(d, projectPoint(-90, 0))).toBe(true);
+        expect(insidePath(d, projectPoint(90, 0))).toBe(false);
     });
 });

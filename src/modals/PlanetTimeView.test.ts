@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanetaryProfile, TimelineItem } from '../types';
 import { FLOATING_ZONE, type StoryZone } from '../utils/timeZones';
-import { planetLanes, scenesInTime } from './PlanetTimeView';
+import { clockRows, planetLanes, scenesInTime } from './PlanetTimeView';
 
 const chicago: StoryZone = { kind: 'earth', id: 'America/Chicago' };
 const rome: StoryZone = { kind: 'earth', id: 'Europe/Rome' };
@@ -43,5 +43,24 @@ describe('the scenes Planet time draws', () => {
             { title: 'Beat', path: 'c.md', itemType: 'Beat', moment: 2 },
         ] as unknown as TimelineItem[];
         expect(scenesInTime(items).map(item => item.title)).toEqual(['A']);
+    });
+});
+
+describe('the clocks at the cursor', () => {
+    it('names each place first, then its time, with the planet it is on', () => {
+        const desertMars = { ...mars, looksLike: 'desert' as const };
+        const lanes = planetLanes([scene('A', chicago), scene('B', rome), scene('C', chicago, 'Tharsis Gate')], chicago, desertMars);
+        const rows = clockRows(lanes, Date.UTC(2025, 11, 8, 18, 0));
+        expect(rows.map(row => [row.kind, row.look, row.place])).toEqual([
+            ['earth', 'earth-like', 'Chicago'], ['earth', 'earth-like', 'Rome'], ['world', 'desert', 'Tharsis Gate'],
+        ]);
+        expect(rows[0].time).toBe('Mon, Dec 8, 2025, 12:00 PM');
+        expect(rows[1].time).toBe('Mon, Dec 8, 2025, 7:00 PM');
+        expect(rows[2].time).toMatch(/\d{2}:\d{2}$/);
+    });
+
+    it('draws a world with no look picked plain', () => {
+        const rows = clockRows(planetLanes([scene('C', chicago, 'Tharsis Gate')], chicago, mars), 0);
+        expect(rows.find(row => row.kind === 'world')?.look).toBeNull();
     });
 });

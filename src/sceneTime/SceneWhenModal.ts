@@ -39,7 +39,9 @@ import { renderWorldLinkCheck, saveWorldChange } from '../settings/sections/Worl
 import { linkSceneNote } from '../services/worldLinkScenes';
 import { readWorldEnd } from '../utils/worldLink';
 import { placeNotePlaces, searchZonePlaces, zoneSummary, type ZonePlace } from '../utils/zonePlaces';
-import { globeOutlinePath, MAP_HEIGHT, MAP_WIDTH, nightPath, projectPoint, worldLandPath, zoneCoordinates } from '../utils/worldMap';
+import { globeOutlinePath, MAP_HEIGHT, MAP_WIDTH, nightPath, nightPathFor, projectPoint, worldLandPath, zoneCoordinates } from '../utils/worldMap';
+import { isWorldNightAt, planetLookOf, worldMapShapes, worldSunAt, worldZoneLongitude, type PlanetLook } from '../utils/planetLook';
+import { drawPlanetIcon, lookClasses } from '../ui/planetIcon';
 import { formatUpdateWhen, writeFrontmatterUpdates } from '../timelineRepair/frontmatterWriter';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import type { FrontmatterUpdate } from '../timelineRepair/types';
@@ -146,6 +148,67 @@ export function bookPlaces(scenes: readonly TimelineItem[], home: StoryZone, pla
     return places;
 }
 
+/** A world the book has places on, for its map under Earth's. */
+export interface BookWorld {
+    profile: PlanetaryProfile;
+    /** False for a world with no link to Earth: its clocks can't be read at an Earth moment. */
+    linked: boolean;
+    /** Its time zones the book uses, in the order scenes first use them. */
+    places: Array<{ name: string; offsetMinutes: number }>;
+}
+
+/**
+ * The worlds the book uses places on, other than Earth: each zone a scene's
+ * Time zone names, on a linked world or one with no link yet. `current` adds the
+ * zone this scene is being set to, so a new place shows before it is saved.
+ */
+export function bookWorlds(
+    scenes: readonly TimelineItem[],
+    profiles: readonly PlanetaryProfile[] | undefined,
+    current?: { worldId: string; zone?: string },
+): BookWorld[] {
+    const worlds: BookWorld[] = [];
+    const add = (profile: PlanetaryProfile | undefined, zoneText: string | undefined): void => {
+        const wanted = zoneText?.trim().toLowerCase();
+        // A zone the world doesn't have set up has no place on its map.
+        const zone = profile && wanted ? profile.zones?.find(item => item.name.trim().toLowerCase() === wanted) : undefined;
+        // A day with no length can't place a zone or a sun, as in Planet time.
+        if (!profile || !zone || !(profile.hoursPerDay > 0)) return;
+        let world = worlds.find(item => item.profile.id === profile.id);
+        if (!world) {
+            world = { profile, linked: profile.linkedToEarth !== false, places: [] };
+            worlds.push(world);
+        }
+        const name = zone.name.trim();
+        if (!world.places.some(place => place.name.toLowerCase() === name.toLowerCase())) world.places.push({ name, offsetMinutes: zone.offsetMinutes });
+    };
+    for (const scene of scenes) {
+        const clock = scene.clock?.world;
+        if (clock) add(worldProfile(profiles, clock), clock.zone);
+        const problem = scene.timeZoneProblem;
+        if (problem?.problem === 'unlinked-world' && problem.world) add(findWorld(profiles, problem.world), problem.worldZone);
+    }
+    if (current) add(worldProfile(profiles, current), current.zone);
+    return worlds;
+}
+
+/** A world's name as Planetary time spells it, or what Scene details calls a world with none. */
+function worldNameOf(profile: PlanetaryProfile): string {
+    return profile.label?.trim() || t('ui.sceneDetails.planet'); // SAFE: a world with no name is called what Scene details calls it
+}
+
+/** A pin on a map, with the place's name and clock above or below it, kept inside the map. */
+function pin(svg: SVGSVGElement, item: { x: number; y: number; index: number; name: string; clock: string; cls: string[]; large: boolean }): void {
+    const { x, y } = item;
+    const above = y < 68 ? false : y > MAP_HEIGHT - 68 ? true : item.index % 2 === 0;
+    const anchor = x > MAP_WIDTH * 0.8 ? 'end' : x < MAP_WIDTH * 0.2 ? 'start' : 'middle';
+    const labelY = Math.max(24, Math.min(MAP_HEIGHT - 28, above ? y - (item.clock ? 38 : 22) : y + 30));
+    const group = svg.createSvg('g', { cls: ['ert-scene-when__pin', ...item.cls] });
+    group.createSvg('text', { cls: 'ert-scene-when__pin-name', attr: { x: String(x), y: String(labelY), 'text-anchor': anchor } }).textContent = item.name;
+    if (item.clock) group.createSvg('text', { cls: 'ert-scene-when__pin-clock', attr: { x: String(x), y: String(labelY + 22), 'text-anchor': anchor } }).textContent = item.clock;
+    group.createSvg('circle', { attr: { cx: String(x), cy: String(y), r: item.large ? '9' : '8' } });
+}
+
 /** Place search for a Where field: Obsidian's own zone list and the book's Place notes; nothing leaves the vault. */
 export class ZonePlaceSuggest extends AbstractInputSuggest<ZonePlace> {
     constructor(
@@ -211,6 +274,8 @@ export class SceneWhenModal extends Modal {
     private fallbackProblem: ZoneProblem | null = null;
     /** Where holds text that is neither a picked place nor a zone name: Save waits for a pick. */
     private whereUnresolved = false;
+    /** A place typed in Where on a world with no Earth link: it can't be saved as a clock, but its map shows it. */
+    private typedUnlinked: { world: string; zone: string } | undefined;
     private closed = false;
 
     private dateInput!: HTMLInputElement;
@@ -406,6 +471,7 @@ export class SceneWhenModal extends Modal {
             this.zonePlaceName = place.kind === 'place-note' ? place.name : undefined;
             this.world = undefined;
             this.whereUnresolved = false;
+            this.typedUnlinked = undefined;
             this.update();
         });
         this.whereInput.addEventListener('input', () => {
@@ -416,6 +482,7 @@ export class SceneWhenModal extends Modal {
             const typed = parseTimeZoneName(text);
             const worldName = typed ? null : parseWorldZoneName(text);
             const typedWorld = worldName ? resolveWorldZone(worldName, this.plugin.settings.planetaryProfiles) : null;
+            this.typedUnlinked = worldName && typedWorld && 'problem' in typedWorld && typedWorld.problem === 'unlinked-world' ? worldName : undefined;
             if (!text) {
                 this.useFallback();
                 this.whereUnresolved = false;
@@ -684,16 +751,58 @@ export class SceneWhenModal extends Modal {
         this.renderMap(moment);
     }
 
-    /** The same moment around the book. Shown once the book uses more than one place. */
+    /** The same moment around the book: Earth's map, then a map for each other world it uses. Shown once the book uses more than one place. */
     private renderMap(moment: number): void {
         this.mapEl.empty();
+        // This scene's place on another world: a place on a world with no link, typed in Where
+        // or read from the scene's Time zone when Where is empty, else a linked world's clock.
+        const profiles = this.plugin.settings.planetaryProfiles;
+        const savedUnlinked = !this.whereInput.value.trim() && this.zoneProblem?.problem === 'unlinked-world' && this.zoneProblem.world
+            ? { world: this.zoneProblem.world, zone: this.zoneProblem.worldZone } : undefined;
+        const unlinkedOwn = this.typedUnlinked ? this.typedUnlinked : savedUnlinked;
+        const unlinkedId = unlinkedOwn ? findWorld(profiles, unlinkedOwn.world)?.id : undefined;
+        const current = unlinkedOwn && unlinkedId ? { worldId: unlinkedId, zone: unlinkedOwn.zone }
+            : this.world ? { worldId: this.world.worldId, zone: this.world.zone } : undefined;
+        // On another world, this scene's own place is on that world's map, not Earth's.
+        const onEarth = !current;
         const places = bookPlaces(this.scenes, this.home, this.placeNotes);
-        if (this.zone.kind !== 'floating' && !places.some(place => sameZone(place.zone, this.zone))) {
+        if (onEarth && this.zone.kind !== 'floating' && !places.some(place => sameZone(place.zone, this.zone))) {
             places.push({ name: this.zonePlaceName ?? zoneCity(this.zone), zone: this.zone, home: false });
         }
-        if (places.length < 2) return;
+        const worlds = bookWorlds(this.scenes, profiles, current);
+        const count = places.length + worlds.reduce((sum, world) => sum + world.places.length, 0);
+        if (count < 2) return;
 
         this.mapEl.createDiv({ cls: 'ert-scene-when__map-title', text: t('ui.sceneWhen.mapTitle') });
+        const withHeads = worlds.length > 0;
+        let drawn = 0;
+        if (places.length > 0) {
+            this.drawEarthMap(places, moment, onEarth, withHeads);
+            drawn++;
+        }
+        for (const world of worlds) {
+            // Maps of worlds linked to Earth show one moment; a world with no link can't be set beside them.
+            if (drawn > 0) {
+                const divider = this.mapEl.createDiv({ cls: 'ert-scene-when__divider' });
+                if (world.linked) divider.createSpan({ text: t('ui.sceneWhen.sameMoment') });
+            }
+            const isCurrent = (name: string): boolean => !!current && current.worldId === world.profile.id
+                && !!current.zone && current.zone.trim().toLowerCase() === name.toLowerCase();
+            this.drawWorldMap(world, moment, isCurrent);
+            drawn++;
+        }
+        this.mapEl.createDiv({ cls: 'ert-scene-when__map-note', text: withHeads ? t('ui.sceneWhen.mapNoteWorlds') : t('ui.sceneWhen.mapNote') });
+    }
+
+    /** A map's small header: the planet, its name and the date on its own calendar. */
+    private mapHead(look: PlanetLook | null, name: string, date: string): void {
+        const head = this.mapEl.createDiv({ cls: 'ert-scene-when__map-head' });
+        drawPlanetIcon(head, look);
+        head.createSpan({ cls: 'ert-scene-when__map-world', text: name });
+        if (date) head.createSpan({ cls: 'ert-scene-when__map-date', text: date });
+    }
+
+    private drawEarthMap(places: BookPlace[], moment: number, onEarth: boolean, withHead: boolean): void {
         const locale = getFormattingLocale();
         const clocks = places.map(place => {
             const wall = momentToWallClock(moment, place.zone);
@@ -701,6 +810,13 @@ export class SceneWhenModal extends Modal {
             const clock = `${date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })} ${date.toLocaleDateString(locale, { weekday: 'short', timeZone: 'UTC', calendar: 'gregory' })}`;
             return { place, clock, point: zoneCoordinates(place.zone) };
         });
+        const isCurrent = (place: BookPlace): boolean => onEarth && sameZone(place.zone, this.zone);
+        if (withHead) {
+            // The date where this scene is, else at home, else at the first place shown.
+            const reference = places.find(isCurrent) ?? places.find(place => place.home) ?? places[0]; // SAFE: the date is read where this scene is, else at home, else at the first place shown
+            const local = clockDate(momentToWallClock(moment, reference.zone));
+            this.mapHead('earth-like', t('ui.planetTime.earth'), local ? formatStoryDate(local, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '');
+        }
         const svg = this.mapEl.createSvg('svg', {
             cls: 'ert-scene-when__svg',
             attr: { viewBox: `0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`, role: 'img' },
@@ -715,17 +831,50 @@ export class SceneWhenModal extends Modal {
         clocks.forEach((item, index) => {
             if (!item.point) return;
             const [x, y] = projectPoint(item.point.lon, item.point.lat);
-            const cls = ['ert-scene-when__pin', item.place.home ? 'is-home' : 'is-away'];
-            if (sameZone(item.place.zone, this.zone)) cls.push('is-current');
-            const above = y < 68 ? false : y > MAP_HEIGHT - 68 ? true : index % 2 === 0;
-            const anchor = x > MAP_WIDTH * 0.8 ? 'end' : x < MAP_WIDTH * 0.2 ? 'start' : 'middle';
-            const labelY = Math.max(24, Math.min(MAP_HEIGHT - 28, above ? y - 38 : y + 30));
-            const group = svg.createSvg('g', { cls });
-            group.createSvg('text', { cls: 'ert-scene-when__pin-name', attr: { x: String(x), y: String(labelY), 'text-anchor': anchor } }).textContent = item.place.name;
-            group.createSvg('text', { cls: 'ert-scene-when__pin-clock', attr: { x: String(x), y: String(labelY + 22), 'text-anchor': anchor } }).textContent = item.clock;
-            group.createSvg('circle', { attr: { cx: String(x), cy: String(y), r: item.place.home ? '9' : '8' } });
+            pin(svg, { x, y, index, name: item.place.name, clock: item.clock, cls: [item.place.home ? 'is-home' : 'is-away', ...(isCurrent(item.place) ? ['is-current'] : [])], large: item.place.home });
         });
-        this.mapEl.createDiv({ cls: 'ert-scene-when__map-note', text: t('ui.sceneWhen.mapNote') });
+    }
+
+    /**
+     * Another world's map, drawn from its Looks like. Each place sits on the
+     * equator at the longitude its zone gives it; night comes from that world's
+     * sun at this moment. A world with no link to Earth shows its places alone.
+     */
+    private drawWorldMap(world: BookWorld, moment: number, isCurrent: (name: string) => boolean): void {
+        const { profile, linked } = world;
+        const look = planetLookOf(profile);
+        const name = worldNameOf(profile);
+        const reference = world.places.find(place => isCurrent(place.name)) ?? world.places[0]; // SAFE: with no current place here, the date is read at the first place shown
+        const day = linked ? worldWhenAt(moment, { offsetMinutes: reference.offsetMinutes }, profile, false) : null;
+        this.mapHead(look, name, day ? formatWorldWhen(day, profile) : '');
+        if (!linked) this.mapEl.createDiv({ cls: 'ert-scene-when__map-unlinked', text: t('ui.sceneWhen.worldUnlinked', { world: name }) });
+
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const clocks = world.places.map(place => {
+            const lon = worldZoneLongitude(place.offsetMinutes, profile);
+            const reading = linked ? worldWhenAt(moment, { offsetMinutes: place.offsetMinutes }, profile) : null;
+            const time = reading ? `${pad(reading.localHours)}:${pad(reading.localMinutes)}` : '';
+            const clock = time && isWorldNightAt(lon, moment, profile) ? t('ui.sceneWhen.worldClockNight', { time }) : time;
+            return { place, lon, clock };
+        });
+        const svg = this.mapEl.createSvg('svg', {
+            cls: ['ert-scene-when__svg', 'ert-scene-when__world-svg', ...lookClasses(look)],
+            attr: { viewBox: `0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`, role: 'img' },
+        });
+        setAccessibleLabel(svg, linked
+            ? t('ui.sceneWhen.worldMapAria', { world: name, clocks: clocks.map(item => `${item.place.name} ${item.clock}`).join(', ') })
+            : t('ui.sceneWhen.worldMapUnlinkedAria', { world: name, places: clocks.map(item => item.place.name).join(', ') }));
+        const clipId = `ert-scene-when-world-${Math.random().toString(36).slice(2)}`;
+        const defs = svg.createSvg('defs');
+        defs.createSvg('clipPath', { attr: { id: clipId } }).createSvg('path', { attr: { d: globeOutlinePath() } });
+        svg.createSvg('path', { cls: ['ert-look__surface', 'ert-scene-when__world-edge'], attr: { d: globeOutlinePath() } });
+        const surface = svg.createSvg('g', { attr: { 'clip-path': `url(#${clipId})` } });
+        for (const shape of worldMapShapes(look, profile.id)) surface.createSvg('path', { cls: `ert-look__${shape.kind}`, attr: { d: shape.d } });
+        if (linked) svg.createSvg('path', { cls: 'ert-scene-when__night', attr: { d: nightPathFor(worldSunAt(moment, profile)), 'clip-path': `url(#${clipId})` } });
+        clocks.forEach((item, index) => {
+            const [x, y] = projectPoint(item.lon, 0);
+            pin(svg, { x, y, index, name: item.place.name, clock: item.clock, cls: ['is-away', 'is-world', ...(isCurrent(item.place.name) ? ['is-current'] : [])], large: false });
+        });
     }
 
     private async save(): Promise<void> {

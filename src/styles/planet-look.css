@@ -1,0 +1,102 @@
+/*
+ * How each world looks: the small planet beside its name and its map in
+ * Scene time. Each look sets the colours; the shapes come from the plugin.
+ * The colours are the theme's own, mixed darker, so a planet reads the same
+ * in light and dark themes.
+ */
+
+.ert-look {
+  --ert-look-surface: color-mix(in srgb, white 42%, black);
+  --ert-look-patch: color-mix(in srgb, var(--ert-look-surface) 70%, black);
+  --ert-look-cap: color-mix(in srgb, white 85%, var(--ert-look-surface));
+  --ert-look-crater: color-mix(in srgb, var(--ert-look-surface) 65%, black);
+  --ert-look-crack: color-mix(in srgb, var(--ert-look-surface) 60%, black);
+  --ert-look-ripple: color-mix(in srgb, white 80%, var(--ert-look-surface));
+  --ert-look-band: color-mix(in srgb, var(--ert-look-surface) 72%, black);
+}
+
+.ert-look--earth-like {
+  --ert-look-surface: color-mix(in srgb, var(--color-blue) 60%, black);
+  --ert-look-patch: color-mix(in srgb, var(--color-green) 72%, black);
+}
+
+.ert-look--desert {
+  --ert-look-surface: color-mix(in srgb, color-mix(in srgb, var(--color-orange) 60%, var(--color-red)) 72%, black);
+  --ert-look-patch: color-mix(in srgb, var(--ert-look-surface) 78%, black);
+  --ert-look-cap: color-mix(in srgb, white 78%, var(--color-orange));
+}
+
+.ert-look--airless-moon {
+  --ert-look-surface: color-mix(in srgb, white 52%, black);
+  --ert-look-patch: color-mix(in srgb, white 40%, black);
+  --ert-look-crater: color-mix(in srgb, white 34%, black);
+}
+
+.ert-look--lava {
+  --ert-look-surface: color-mix(in srgb, var(--color-red) 28%, black);
+  --ert-look-patch: color-mix(in srgb, var(--color-red) 16%, black);
+  --ert-look-crack: color-mix(in srgb, var(--color-orange) 70%, var(--color-yellow));
+}
+
+.ert-look--water {
+  --ert-look-surface: color-mix(in srgb, var(--color-blue) 72%, black);
+}
+
+.ert-look--ice {
+  --ert-look-surface: color-mix(in srgb, var(--color-cyan) 40%, white);
+  --ert-look-cap: color-mix(in srgb, white 92%, var(--color-cyan));
+  --ert-look-crack: color-mix(in srgb, var(--color-cyan) 55%, black);
+}
+
+.ert-look--gas-giant {
+  --ert-look-surface: color-mix(in srgb, color-mix(in srgb, var(--color-yellow) 55%, var(--color-orange)) 78%, black);
+  --ert-look-band: color-mix(in srgb, color-mix(in srgb, var(--color-orange) 70%, var(--color-red)) 62%, black);
+}
+
+.ert-look__surface { fill: var(--ert-look-surface); }
+.ert-look__patch { fill: var(--ert-look-patch); }
+.ert-look__cap { fill: var(--ert-look-cap); }
+.ert-look__band { fill: var(--ert-look-band); }
+.ert-look__crater {
+  fill: var(--ert-look-crater);
+  stroke: color-mix(in srgb, white 30%, var(--ert-look-surface));
+  stroke-width: 0.6;
+}
+.ert-look__crack {
+  fill: none;
+  stroke: var(--ert-look-crack);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ert-look__ripple {
+  fill: none;
+  stroke: var(--ert-look-ripple);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The light from the upper left on the small planet. */
+.ert-look__light { stop-color: white; stop-opacity: 0.35; }
+.ert-look__light-fade { stop-color: white; stop-opacity: 0; }
+.ert-look__shadow { stop-color: black; stop-opacity: 0.5; }
+
+.ert-planet-icon {
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
+  vertical-align: -0.15em;
+}
+
+/* On a world's map the shapes are drawn at map size. */
+.ert-scene-when__world-svg .ert-look__crater { stroke-width: 2.5; }
+.ert-scene-when__world-svg .ert-look__crack { stroke-width: 4; }
+.ert-scene-when__world-svg .ert-look__ripple { stroke-width: 3; }
+
+/* Planetary time settings: the world's planet beside its Looks like menu. */
+.ert-planetary-look-icon {
+  display: inline-flex;
+  font-size: 22px;
+  margin-right: var(--ert-gap-xs);
+}

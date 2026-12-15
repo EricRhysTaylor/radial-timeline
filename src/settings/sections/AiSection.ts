@@ -576,7 +576,6 @@ export function renderAiSection(params: {
     // the defaults each feature starts from.
     const defaultsZone = createZone(t('settings.ai.panel.defaultsTitle'), 'ai-setting:configuration');
     const roleContextSection = defaultsZone.zone;
-    const aiConfigFold = roleContextSection;
     const refreshSummariesBtn = defaultsZone.actions.createEl('button', {
         cls: 'ert-ai-zone__action',
         text: t('settings.ai.panel.refreshSummaries'),

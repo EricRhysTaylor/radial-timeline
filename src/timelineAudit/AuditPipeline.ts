@@ -131,6 +131,8 @@ function setSuggestion(
     replaceExisting = false
 ): void {
     if (finding.suggestedWhen && finding.suggestedConfidence === 'high' && !replaceExisting) return;
+    // An Earth date would replace a When the author wrote on another world's calendar.
+    if (finding.worldCalendar) return;
     finding.suggestedWhen = suggestion.when;
     finding.suggestedDateOnly = suggestion.dateOnly;
     finding.suggestedConfidence = suggestion.confidence;
@@ -149,6 +151,7 @@ function createWorkingFinding(input: TimelineAuditSceneInput): WorkingFinding {
         currentWhenRaw: input.rawWhen,
         currentWhen: input.parsedWhen,
         whenParseIssue: input.whenParseIssue,
+        ...(input.clock?.worldWhen ? { worldCalendar: true } : {}),
         aiTimelinePosition: null,
         status: 'aligned',
         issues: [],

@@ -114,6 +114,8 @@ export interface TimelineAuditFinding {
     currentWhenRaw: string | null;
     currentWhen: Date | null;
     whenParseIssue: 'missing_when' | 'invalid_when' | null;
+    /** The When is written on another world's calendar: the audit offers no Earth date to replace it. */
+    worldCalendar?: boolean;
     /** Where the AI scan places the scene in the story, in its own words. */
     aiTimelinePosition: string | null;
     status: TimelineAuditStatus;

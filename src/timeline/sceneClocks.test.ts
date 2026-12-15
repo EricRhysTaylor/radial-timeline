@@ -16,11 +16,12 @@ import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { buildTimelineAuditSceneInputs, runTimelineAuditFromInputs } from '../timelineAudit/AuditPipeline';
 import { buildSharedSceneNoteFileMap, loadScopedSceneNotes, mapSharedSceneNotesToTimelineItems } from './sharedSceneNotes';
 import { runPatternSync } from '../timelineRepair/patternSync';
-import { createSession, setSceneTimeBucket } from '../timelineRepair/sessionDiff';
+import { createSession, setSceneTimeBucket, shiftSceneDays, toggleRippleMode } from '../timelineRepair/sessionDiff';
 import { formatUpdateWhen, prepareUpdates, writeFrontmatterUpdates } from '../timelineRepair/frontmatterWriter';
 import { TIME_BUCKET_HOURS, type PatternPresetId } from '../timelineRepair/types';
 import type { PlanetaryProfile } from '../types';
 import { createMarsPlanetaryProfile } from '../utils/planetaryMars';
+import { parseWorldWhen, worldClockMoment, worldWhenTextAt } from '../utils/worldClock';
 
 // The audit's AI client is never called here (runAiInference: false); mocked as the audit's own tests do.
 vi.mock('../ai/runtime/aiClient', () => ({ getAIClient: vi.fn() }));
@@ -74,8 +75,8 @@ async function scaffold(scenes: Record<string, string>, homeTimeZone?: string, p
     return { app, session };
 }
 
-function writtenWhens(session: ReturnType<typeof createSession>): Record<string, string> {
-    return Object.fromEntries(prepareUpdates(session).map(update => [update.file.basename, formatUpdateWhen(update)]));
+function writtenWhens(session: ReturnType<typeof createSession>, worlds?: PlanetaryProfile[]): Record<string, string> {
+    return Object.fromEntries(prepareUpdates(session, worlds).map(update => [update.file.basename, formatUpdateWhen(update)]));
 }
 
 describe('Timeline audit: order by the real moment', () => {
@@ -191,5 +192,38 @@ describe('Timeline scaffold: each When written on its scene\'s own clock', () =>
             'Book/2 Next.md': scene(''),
         }, undefined);
         expect(writtenWhens(session)).toEqual({ '2 Next': '2025-12-10 15:00' });
+    });
+
+});
+
+describe('a When written on the Mars calendar, in the scaffold and the audit', () => {
+    const mars: PlanetaryProfile = { ...createMarsPlanetaryProfile(), zones: [{ name: 'Tharsis Gate', offsetMinutes: -30 }] };
+    const tharsis = { worldId: mars.id, world: 'Mars', zone: 'Tharsis Gate', offsetMinutes: -30 };
+    const scenes = {
+        'Book/1 Opening.md': scene('When: 2025-12-08 07:30\nPlace: "[[Minneapolis]]"'),
+        'Book/2 Morning Edition.md': scene('When: Sol Year 30, Aries 26, 16:00\nPlace: "[[Tharsis Gate]]"'),
+    };
+
+    it('Ripple moves it by the same real time and writes it back on the Mars calendar', async () => {
+        const { session } = await scaffold(scenes, 'America/Chicago', 'daily', [mars]);
+        const moved = shiftSceneDays(toggleRippleMode(session), 0, 2);
+        const before = worldClockMoment(parseWorldWhen('Sol Year 30, Aries 26, 16:00', mars)!, tharsis, mars)!;
+        expect(writtenWhens(moved, [mars])).toEqual({
+            '1 Opening': '2025-12-10 07:30',
+            '2 Morning Edition': worldWhenTextAt(before + 2 * 86_400_000, tharsis, [mars]),
+        });
+        // Without the Mars calendar to write on, Apply writes nothing rather than an Earth date.
+        expect(() => prepareUpdates(moved)).toThrow();
+    });
+
+    it('the audit reads it as a date and never offers an Earth date to replace it', async () => {
+        const { plugin, app } = book(scenes, 'America/Chicago', [mars]);
+        const inputs = await buildTimelineAuditSceneInputs(plugin, app.vault as never);
+        const result = await runTimelineAuditFromInputs(inputs, { runAiInference: false });
+        const finding = result.findings.find(f => f.title === '2 Morning Edition')!;
+        expect(finding.whenParseIssue).toBeNull();
+        expect(finding.issues.map(issue => issue.type)).not.toContain('invalid_when');
+        expect(finding.worldCalendar).toBe(true);
+        expect(finding.suggestedWhen).toBeNull();
     });
 });

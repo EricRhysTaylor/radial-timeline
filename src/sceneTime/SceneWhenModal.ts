@@ -8,15 +8,16 @@
  * The Scene time popover (time zones, phase 1, mockup 1): a scene's date, time
  * and where it happens, the same moment around the book on a world map, and
  * Save, which writes When and Time zone into the scene's properties (a write
- * Eric approved on 2026-12-11). A scene on another world keeps an Earth-date When,
- * and the window shows that world's clock too.
+ * Eric approved on 2026-12-11). A scene on another world shows that world's clock
+ * too, and an Earth / world switch puts Date and Time on either calendar; Save
+ * writes the When in the form the switch shows.
  *
  * Design: Command Center/Agent Runs/2026-12-11 Time zones and worlds - design.md.
  */
 
 import { AbstractInputSuggest, ButtonComponent, MarkdownView, Modal, Notice, TFile, type App } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
-import type { TimelineItem } from '../types';
+import type { PlanetaryProfile, TimelineItem } from '../types';
 import { getFormattingLocale, t } from '../i18n';
 import { getBookIdForPath } from '../utils/books';
 import { clockDate, formatStoryDate, formatWhenClock, parseWhenClock, toRawWhenValue } from '../utils/date';
@@ -30,7 +31,9 @@ import {
     FLOATING_ZONE, momentToWallClock, parseTimeZoneName, parseWorldZoneName, sameZone, wallClockAsUtc, wallClockToMoment, zoneName,
     type StoryZone, type WallClock,
 } from '../utils/timeZones';
-import { resolveWorldZone, worldClockLine, type WorldClock } from '../utils/worldClock';
+import {
+    formatWorldWhen, parseWorldWhen, resolveWorldZone, worldClockLine, worldClockMoment, worldProfile, worldWhenAt, type WorldClock, type WorldWhen,
+} from '../utils/worldClock';
 import { placeNotePlaces, searchZonePlaces, zoneSummary, type ZonePlace } from '../utils/zonePlaces';
 import { globeOutlinePath, MAP_HEIGHT, MAP_WIDTH, nightPath, projectPoint, worldLandPath, zoneCoordinates } from '../utils/worldMap';
 import { formatUpdateWhen, writeFrontmatterUpdates } from '../timelineRepair/frontmatterWriter';
@@ -181,8 +184,18 @@ export class SceneWhenModal extends Modal {
     /** What the scene reads without a Time zone of its own: its Place note's zone, else the home. */
     private fallback: { zone: StoryZone; source: ZoneSource; placeName?: string; world?: WorldClock } = { zone: FLOATING_ZONE, source: 'none' };
     private zone: StoryZone = FLOATING_ZONE;
-    /** The world zone the scene happens in. Its Date and Time stay Earth time, read on `zone`. */
+    /** The world zone the scene happens in. Date and Time are Earth time read on `zone`, or the world's own calendar. */
     private world: WorldClock | undefined;
+    /** Which calendar Date and Time are on, for a scene on another world. */
+    private calendar: 'earth' | 'world' = 'earth';
+    /** The world zone Date and Time were last read with, so a change of Where can carry them over. */
+    private fieldsWorld: WorldClock | undefined;
+    /** The calendar the author last picked: a change of Where back onto the world returns to it. */
+    private wantsWorld = false;
+    private calendarEl!: HTMLElement;
+    private calendarButtons: { earth: HTMLButtonElement; world: HTMLButtonElement } | undefined;
+    /** The last conversion, so switching straight back gives back the text as it was. */
+    private lastConversion: { shown: [string, string]; before: [string, string]; target: string | undefined } | undefined;
     private zoneSource: ZoneSource | 'picked' = 'none';
     private zonePlaceName: string | undefined;
     private originalWhen: string | null = null;
@@ -282,6 +295,11 @@ export class SceneWhenModal extends Modal {
         this.zoneSource = chosen.source;
         this.zonePlaceName = chosen.placeName;
         this.world = chosen.world;
+        // A When written on the world's calendar opens on that calendar.
+        const profile = this.world ? worldProfile(settings.planetaryProfiles, this.world) : undefined;
+        if (this.originalWhen && profile && !parseWhenClock(this.originalWhen) && parseWorldWhen(this.originalWhen, profile)) this.calendar = 'world';
+        this.fieldsWorld = this.world;
+        this.wantsWorld = this.calendar === 'world';
     }
 
     private refreshFallback(): void {
@@ -325,13 +343,21 @@ export class SceneWhenModal extends Modal {
         const form = contentEl.createDiv({ cls: 'ert-scene-when__form' });
 
         const wall = this.originalWhen ? parseWhenClock(this.originalWhen) : null;
+        // Earth or the world's own calendar, for a scene on another world.
+        this.calendarEl = form.createDiv({ cls: 'ert-scene-when__calendar' });
         const row = form.createDiv({ cls: 'ert-scene-when__row' });
         const dateLabel = row.createEl('label', { cls: 'ert-scene-when__field ert-scene-when__field--date', text: t('ui.sceneWhen.date') });
         this.dateInput = dateLabel.createEl('input', { type: 'text', cls: 'ert-input', attr: { placeholder: 'YYYY-MM-DD' } });
-        this.dateInput.value = dateFieldText(this.originalWhen, wall);
         const timeLabel = row.createEl('label', { cls: 'ert-scene-when__field ert-scene-when__field--time', text: t('ui.sceneWhen.time') });
         this.timeInput = timeLabel.createEl('input', { type: 'text', cls: 'ert-input', attr: { placeholder: t('ui.sceneWhen.timePlaceholder') } });
-        this.timeInput.value = wall && this.originalWhen && whenTextHasClock(this.originalWhen) ? timeFieldText(wall) : '';
+        const worldReading = this.calendar === 'world' && this.originalWhen ? this.worldReading(this.originalWhen, this.world) : null;
+        const worldCalendar = this.world ? worldProfile(this.plugin.settings.planetaryProfiles, this.world) : undefined;
+        if (worldReading && worldCalendar) {
+            this.fillWorldFields(worldReading, worldCalendar);
+        } else {
+            this.dateInput.value = dateFieldText(this.originalWhen, wall);
+            this.timeInput.value = wall && this.originalWhen && whenTextHasClock(this.originalWhen) ? timeFieldText(wall) : '';
+        }
         this.dateHintEl = form.createDiv({ cls: 'ert-scene-when__hint' });
 
         const whereLabel = form.createEl('label', { cls: 'ert-scene-when__field', text: t('ui.sceneWhen.where') });
@@ -401,8 +427,114 @@ export class SceneWhenModal extends Modal {
         return this.zone.kind === 'floating' ? '' : this.zonePlaceName ?? zoneCity(this.zone);
     }
 
+    /** A When on `world`'s calendar, or null when it isn't one. */
+    private worldReading(text: string, world: WorldClock | undefined): WorldWhen | null {
+        const profile = world ? worldProfile(this.plugin.settings.planetaryProfiles, world) : undefined;
+        return profile ? parseWorldWhen(text, profile) : null;
+    }
+
+    /** Date and Time from a world-calendar reading: `Sol Year 30, Mesha 1` and `14:55`. */
+    private fillWorldFields(reading: WorldWhen, profile: PlanetaryProfile): void {
+        this.dateInput.value = formatWorldWhen({ ...reading, hasTime: false }, profile);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        this.timeInput.value = reading.hasTime ? `${pad(reading.localHours)}:${pad(reading.localMinutes)}` : '';
+    }
+
+    /** The Earth / world calendar switch, shown only for a scene on another world. Built once; update() marks the active side. */
+    private renderCalendar(): void {
+        this.calendarEl.toggleClass('is-hidden', !this.world);
+        if (!this.world) return;
+        if (!this.calendarButtons) {
+            setAccessibleLabel(this.calendarEl, t('ui.sceneWhen.calendarAria'));
+            const option = (value: 'earth' | 'world') => {
+                const button = this.calendarEl.createEl('button', { cls: 'ert-scene-when__calendar-option' });
+                button.addEventListener('click', event => {
+                    event.preventDefault();
+                    this.switchCalendar(value);
+                });
+                return button;
+            };
+            this.calendarButtons = { earth: option('earth'), world: option('world') };
+            this.calendarButtons.earth.setText(t('ui.sceneClock.earth'));
+        }
+        this.calendarButtons.world.setText(this.world.world);
+        for (const value of ['earth', 'world'] as const) {
+            const button = this.calendarButtons[value];
+            button.toggleClass('is-active', this.calendar === value);
+            button.setAttr('aria-pressed', String(this.calendar === value));
+        }
+    }
+
+    /** The author picks a calendar: Date and Time move to it, at the same moment. */
+    private switchCalendar(calendar: 'earth' | 'world'): void {
+        this.wantsWorld = calendar === 'world';
+        if (calendar === this.calendar) return;
+        this.convertFields(this.world, calendar, this.world);
+        this.update();
+    }
+
+    /**
+     * Rewrite Date and Time from the calendar they show (read with `fromWorld`) onto
+     * `calendar` (with `toWorld`), at the same moment. Switching back with no edit in
+     * between gives back the text as it was. A date with no time is carried by the
+     * middle of its day, so it stays the same day there and back.
+     */
+    private convertFields(fromWorld: WorldClock | undefined, calendar: 'earth' | 'world', toWorld: WorldClock | undefined): void {
+        const shown: [string, string] = [this.dateInput.value, this.timeInput.value];
+        const last = this.lastConversion;
+        const target = calendar === 'world' ? toWorld?.worldId : 'earth';
+        if (last && last.shown[0] === shown[0] && last.shown[1] === shown[1] && last.target === target) {
+            [this.dateInput.value, this.timeInput.value] = last.before;
+            this.calendar = calendar;
+            this.lastConversion = undefined;
+            return;
+        }
+        const fields = this.readFields(fromWorld);
+        const from = this.calendar === 'world' ? fromWorld?.worldId : 'earth';
+        this.calendar = calendar;
+        if ('error' in fields) return;
+        const profile = calendar === 'world' && toWorld ? worldProfile(this.plugin.settings.planetaryProfiles, toWorld) : undefined;
+        if (calendar === 'world' && toWorld && profile) {
+            const reading = worldWhenAt(fields.moment, toWorld, profile, fields.hasTime);
+            if (!reading) return;
+            this.fillWorldFields(reading, profile);
+        } else if (calendar === 'earth') {
+            const wall = momentToWallClock(fields.moment, this.zone);
+            this.dateInput.value = formatWhenClock(wall, 'day');
+            this.timeInput.value = fields.hasTime ? timeFieldText(wall) : '';
+        }
+        this.lastConversion = { shown: [this.dateInput.value, this.timeInput.value], before: shown, target: from };
+    }
+
     /** The clock reading the fields say, or why they can't be read. */
-    private readFields(): { wall: WallClock; hasTime: boolean } | { error: string } {
+    private readFields(world: WorldClock | undefined = this.world): { wall: WallClock; hasTime: boolean; moment: number; reading?: WorldWhen } | { error: string } {
+        if (this.calendar === 'world' && world) return this.readWorldFields(world);
+        const earth = this.readEarthFields();
+        return 'error' in earth ? earth : { ...earth, moment: wallClockToMoment(earth.wall, this.zone) };
+    }
+
+    /** Date and Time on the world's calendar, at its zone, as the home clock reads that moment. */
+    private readWorldFields(world: WorldClock): { wall: WallClock; hasTime: boolean; moment: number; reading: WorldWhen } | { error: string } {
+        const profile = worldProfile(this.plugin.settings.planetaryProfiles, world);
+        const dateText = this.dateInput.value.trim();
+        const timeText = this.timeInput.value.trim();
+        if (!dateText) return { error: t('ui.sceneWhen.dateMissing') };
+        if (!profile) return { error: t('ui.sceneWhen.dateUnreadable') };
+        const date = parseWorldWhen(dateText, profile);
+        if (!date || date.hasTime) {
+            const example = worldWhenAt(Date.now(), world, profile, false);
+            return example ? { error: t('ui.sceneWhen.worldDateUnreadable', { example: formatWorldWhen(example, profile) }) } : { error: t('ui.sceneWhen.dateUnreadable') };
+        }
+        const reading = timeText ? parseWorldWhen(`${dateText}, ${timeText}`, profile) : date;
+        if (!reading) return { error: t('ui.sceneWhen.timeUnreadable') };
+        const start = worldClockMoment(reading, world, profile);
+        if (start === null) return { error: t('ui.sceneWhen.dateUnreadable') };
+        // A day with no time is carried by its middle, as an Earth day is read at noon.
+        const moment = reading.hasTime ? start : start + profile.hoursPerDay * 1_800_000;
+        return { wall: momentToWallClock(moment, this.zone), hasTime: reading.hasTime, moment, reading };
+    }
+
+    private readEarthFields(): { wall: WallClock; hasTime: boolean } | { error: string } {
         const date = parseWhenClock(this.dateInput.value.trim());
         if (!date) return { error: this.dateInput.value.trim() ? t('ui.sceneWhen.dateUnreadable') : t('ui.sceneWhen.dateMissing') };
         const timeText = this.timeInput.value.trim();
@@ -423,6 +555,20 @@ export class SceneWhenModal extends Modal {
     }
 
     private update(): void {
+        if (this.fieldsWorld !== this.world) {
+            const before = this.fieldsWorld;
+            const now = this.world;
+            this.fieldsWorld = now;
+            // Another zone on the same world reads the fields as written there, as an Earth place does.
+            // A move to Earth, or to another world, carries the same moment over to its calendar.
+            if (this.calendar === 'world' && !now) this.convertFields(before, 'earth', undefined);
+            else if (this.calendar === 'world' && now && before && now.worldId !== before.worldId) this.convertFields(before, 'world', now);
+            // Back on a world after a pass through Earth: the calendar the author picked.
+            else if (this.calendar === 'earth' && now && this.wantsWorld) this.convertFields(undefined, 'world', now);
+        }
+        this.renderCalendar();
+        this.dateInput.placeholder = this.calendar === 'world' ? t('ui.sceneWhen.worldDatePlaceholder') : 'YYYY-MM-DD';
+        this.timeInput.placeholder = this.calendar === 'world' ? t('ui.sceneWhen.worldTimePlaceholder') : t('ui.sceneWhen.timePlaceholder');
         const fields = this.readFields();
         this.saveButton.setDisabled('error' in fields);
         if ('error' in fields) {
@@ -440,9 +586,17 @@ export class SceneWhenModal extends Modal {
             return;
         }
         const local = clockDate(fields.wall);
-        const partial = partialWhenToPreserve(this.dateInput.value, fields.hasTime);
-        this.dateHintEl.setText(partial ?? (local ? formatStoryDate(local, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : ''));
-        const moment = wallClockToMoment(fields.wall, this.zone);
+        const moment = fields.moment;
+        if (this.calendar === 'world') {
+            // The same moment on Earth, on the clock the scene is placed by.
+            const earth = local ? formatStoryDate(local, {
+                weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', ...(fields.hasTime ? { hour: 'numeric', minute: '2-digit' } : {}),
+            }) : '';
+            this.dateHintEl.setText(earth ? t('ui.sceneWhen.worldOnEarth', { date: earth }) : '');
+        } else {
+            const partial = partialWhenToPreserve(this.dateInput.value, fields.hasTime);
+            this.dateHintEl.setText(partial ?? (local ? formatStoryDate(local, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : ''));
+        }
 
         this.zoneLineEl.empty();
         const unresolvedClock = !this.whereInput.value.trim() ? this.fallbackProblem : null;
@@ -458,9 +612,11 @@ export class SceneWhenModal extends Modal {
             // Both clocks: the world's, in the scene's zone, then the Earth clock the When is written on.
             const line = worldClockLine(moment, this.world, this.plugin.settings.planetaryProfiles);
             if (line) this.zoneLineEl.createDiv({ cls: 'ert-scene-when__world', text: line });
-            this.zoneLineEl.createDiv({ cls: 'ert-scene-when__zone-note', text: this.zone.kind === 'floating'
-                ? t('ui.sceneWhen.worldEarthTimeAsWritten')
-                : t('ui.sceneWhen.worldEarthTime', { place: zoneCity(this.zone) }) });
+            this.zoneLineEl.createDiv({ cls: 'ert-scene-when__zone-note', text: this.calendar === 'world'
+                ? t('ui.sceneWhen.worldCalendarTime', { world: this.world.world, zone: this.world.zone })
+                : this.zone.kind === 'floating'
+                    ? t('ui.sceneWhen.worldEarthTimeAsWritten')
+                    : t('ui.sceneWhen.worldEarthTime', { place: zoneCity(this.zone) }) });
         } else if (this.zone.kind === 'floating') {
             this.zoneLineEl.appendText(t('ui.sceneWhen.floating'));
         } else {
@@ -535,7 +691,10 @@ export class SceneWhenModal extends Modal {
             world: this.zoneSource === 'picked' ? undefined : this.world,
             pickedWorld: this.zoneSource === 'picked' ? this.world : undefined,
         });
-        const whenRaw = partialWhenToPreserve(this.dateInput.value, fields.hasTime);
+        // On the world's calendar, the When is written in that form, as read.
+        const profile = this.world ? worldProfile(this.plugin.settings.planetaryProfiles, this.world) : undefined;
+        const whenRaw = fields.reading && profile ? formatWorldWhen(fields.reading, profile)
+            : partialWhenToPreserve(this.dateInput.value, fields.hasTime);
         this.saveButton.setDisabled(true);
         const update: FrontmatterUpdate = {
             file: this.file,

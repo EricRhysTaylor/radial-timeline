@@ -67,14 +67,15 @@ export function mapSceneDataToSharedSceneNotes(sceneData: SceneData[], clocks: S
         .sort(compareScenesByOrder)
         .map((scene, manuscriptOrderIndex) => {
             const rawWhen = toRawWhenValue(scene.frontmatter.When);
-            const parsedWhen = parseSharedSceneWhen(rawWhen);
+            // The same reading the timeline makes (utils/sceneTiming).
+            const timing = readNoteTiming(scene.frontmatter, clocks.placesOf(scene), clocks.home);
+            // A When on another world's calendar reads on its zone: its local clock is the date as written.
+            const parsedWhen = timing.clock?.worldWhen ? timing.clock.local : parseSharedSceneWhen(rawWhen);
             const whenParseIssue = rawWhen === null
                 ? 'missing_when'
                 : parsedWhen === null
                     ? 'invalid_when'
                     : null;
-            // The same reading the timeline makes (utils/sceneTiming).
-            const timing = readNoteTiming(scene.frontmatter, clocks.placesOf(scene), clocks.home);
 
             return {
                 file: scene.file,

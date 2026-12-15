@@ -19,7 +19,10 @@ import { Notice, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { TimelineItem } from '../../types';
 import { buildChronologueSceneSequence } from '../../utils/sceneHelpers';
-import { parseDuration, parseWhenClock, toRawWhenValue } from '../../utils/date';
+import { dateClock, parseDuration, parseWhenClock, toRawWhenValue } from '../../utils/date';
+import { FLOATING_ZONE, wallClockToMoment } from '../../utils/timeZones';
+import { worldProfile, worldWhenTextAt } from '../../utils/worldClock';
+import type { WorldTime } from '../../chronologue/placement/generateCandidates';
 import { homeDateToSceneWhen, isWorldProblem, TIME_ZONE_KEY, type ZoneProblem, type ZoneReading } from '../../utils/sceneClock';
 import { getActiveFrontmatterMappings } from '../../utils/frontmatter';
 import { zoneProblemMessage } from '../../utils/sceneClockLabel';
@@ -439,7 +442,7 @@ export class ChronologueDragController {
         const mappings = getActiveFrontmatterMappings(this.view.plugin.settings);
         const draggedDurationMs = parseDuration(draggedScene.Duration);
         const currentWhen = draggedScene.when instanceof Date ? draggedScene.when : null; // SAFE: an undated scene simply gets no keep-the-time candidate
-        const placementOptions = this.buildOptions(resolution, sequence, sourcePath, currentWhen, draggedDurationMs, draggedScene.readsOn, draggedScene.moment);
+        const placementOptions = this.buildOptions(resolution, sequence, sourcePath, currentWhen, draggedDurationMs, draggedScene.readsOn, draggedScene.moment, this.worldTimeOf(draggedScene));
         if (placementOptions.length === 0) {
             // A drop on the first scene can fail at either end of the ring: say which scene stopped it.
             const seams = resolution.kind === 'seam' ? resolveSeamIntervals(sequence, sourcePath) : null;
@@ -487,7 +490,12 @@ export class ChronologueDragController {
             const candidate = placement.moment === undefined ? homeDateToSceneWhen(placement.when, draggedScene.readsOn)
                 : parseWhenClock(placement.storedWhen);
             if (!candidate) throw new Error(t('ui.validatePlacement.cannotStore'));
-            const update: FrontmatterUpdate = { file, when: candidate, whenSource: 'manual', ...reviewed };
+            // A When written on its world's calendar is written back the same way, at the new moment.
+            const world = draggedScene.clock?.worldWhen ? draggedScene.clock.world : undefined;
+            const placedMoment = placement.moment ?? wallClockToMoment(dateClock(placement.when), draggedScene.readsOn?.home ?? FLOATING_ZONE); // SAFE: a scene with no reading is on the floating clock
+            const worldWhen = world ? worldWhenTextAt(placedMoment, world, this.view.plugin.settings.planetaryProfiles) : null;
+            if (world && !worldWhen) throw new Error(t('ui.validatePlacement.cannotStore'));
+            const update: FrontmatterUpdate = { file, when: candidate, whenSource: 'manual', ...(worldWhen ? { whenRaw: worldWhen } : {}), ...reviewed };
             const writeResult = await writeFrontmatterUpdates(
                 this.view.plugin.app,
                 [...pinned, update],
@@ -536,6 +544,13 @@ export class ChronologueDragController {
         return updates;
     }
 
+    /** The world calendar a scene's When is written on, so "Same time" keeps its time of day there. */
+    private worldTimeOf(scene: TimelineItem): WorldTime | undefined {
+        const world = scene.clock?.worldWhen?.hasTime ? scene.clock.world : undefined;
+        const profile = world ? worldProfile(this.view.plugin.settings.planetaryProfiles, world) : undefined;
+        return world && profile ? { world, profile } : undefined;
+    }
+
     /**
      * One option normally; two at the circular seam, where "before the opening
      * scene" and "after the closing scene" are the same arc and only the author
@@ -549,6 +564,7 @@ export class ChronologueDragController {
         draggedDurationMs: number | null,
         sceneClock: ZoneReading | undefined,
         currentMoment?: number,
+        worldTime?: WorldTime,
     ): PlacementOption[] {
         const toOption = (
             id: PlacementOption['id'],
@@ -560,7 +576,7 @@ export class ChronologueDragController {
                 id,
                 label,
                 interval: candidate.interval,
-                candidates: generateCandidates(candidate.interval, currentWhen, draggedDurationMs, sceneClock, currentMoment)
+                candidates: generateCandidates(candidate.interval, currentWhen, draggedDurationMs, sceneClock, currentMoment, worldTime)
             };
         };
 

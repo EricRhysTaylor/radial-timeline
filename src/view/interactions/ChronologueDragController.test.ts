@@ -9,6 +9,7 @@ import { createMarsPlanetaryProfile } from '../../utils/planetaryMars';
 import type { PlacementResult } from '../../modals/ChronologuePlacementModal';
 import { ChronologueDragController, wasRecentlyHandledByChronologueDrag } from './ChronologueDragController';
 import { formatUpdateWhen } from '../../timelineRepair/frontmatterWriter';
+import { formatWorldWhen, parseWorldWhen, worldClockMoment, worldWhenAt } from '../../utils/worldClock';
 
 const pending = vi.hoisted(() => ({
     resolvers: [] as Array<(result: PlacementResult | null) => void>,
@@ -95,7 +96,7 @@ function harness(): DragHarness {
     const controller = Object.assign(Object.create(ChronologueDragController.prototype), {
         view: {
             sceneData,
-            plugin: { settings: {}, app: { vault: { getAbstractFileByPath: (path: string) => new TFile(path), getFileByPath: (path: string) => new TFile(path) } } },
+            plugin: { settings: { planetaryProfiles: [MARS_WORLD] }, app: { vault: { getAbstractFileByPath: (path: string) => new TFile(path), getFileByPath: (path: string) => new TFile(path) } } },
         },
         options: { onRefresh: vi.fn() },
         overlays: { clear: vi.fn(), showTick: vi.fn(), showArc: vi.fn() },
@@ -354,6 +355,29 @@ describe('Timetable Chronologue placement', () => {
         // The Earth clock it is read on: a book with no Home time zone writes the time as shown.
         expect(formatUpdateWhen(update)).toBe('2026-01-01 21:00');
         expect(update).toMatchObject({ expectedWhenRaw: '2026-01-03 09:00' });
+        expect(update.timeZone).toBeUndefined();
+    });
+
+    // Eric, 2026-12-14: "We determine the conversoin back and forth between the planets and relative time zones."
+    it('moves a scene whose When is on the Mars calendar, and writes the new time on that calendar', async () => {
+        const tharsis = { offsetMinutes: -30 };
+        const marsWhen = (utc: number) => formatWorldWhen(worldWhenAt(utc, tharsis, MARS_WORLD)!, MARS_WORLD);
+        const written = marsWhen(Date.UTC(2026, 0, 3, 9));
+        expect(written).toMatch(/^Sol Year \d+, \S+ \d+, \d{2}:\d{2}$/);
+        const drag = timetable(scenes => atTharsisGate(scenes[2], written));
+        const scene = drag.view.sceneData[2];
+        // Read on the Tharsis Gate clock: the same moment as 9:00 on Earth.
+        expect(scene.moment).toBe(Date.UTC(2026, 0, 3, 9));
+        expect(scene.clock?.worldWhen).toEqual({ hasTime: true });
+        const place = drag.placeFromTimetable('C.md', 'B.md');
+        await vi.waitFor(() => expect(pending.resolvers).toHaveLength(1));
+        pending.resolvers[0]({ when: new Date(2026, 0, 1, 21), storedWhen: '2026-01-01 21:00', keepFollowers: false });
+        expect(await place).toBe(true);
+        const [update] = pending.writes.mock.calls[0][1];
+        expect(formatUpdateWhen(update)).toBe(marsWhen(Date.UTC(2026, 0, 1, 21)));
+        // It reads back as the moment it was dropped at.
+        expect(worldClockMoment(parseWorldWhen(formatUpdateWhen(update), MARS_WORLD)!, tharsis, MARS_WORLD)).toBe(Date.UTC(2026, 0, 1, 21));
+        expect(update).toMatchObject({ expectedWhenRaw: written });
         expect(update.timeZone).toBeUndefined();
     });
 

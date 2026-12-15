@@ -114,7 +114,8 @@ export function convertToEarth(input: PlanetaryDateTimeInput, profile: Planetary
     const localMinutes = Math.round(input.localMinutes);
     const localSeconds = Math.round(input.localSeconds ?? 0);
 
-    if (!Number.isFinite(localYear) || localYear < 1) return null;
+    // Years before Year 1 exist: convertFromEarth gives Year 0 and below for moments before the epoch.
+    if (!Number.isFinite(localYear)) return null;
     if (!Number.isFinite(localMonthIndex) || localMonthIndex < 0 || localMonthIndex >= monthCount) return null;
     if (!Number.isFinite(localDayOfMonth) || localDayOfMonth < 1) return null;
     if (localDayOfMonth > getPlanetaryMonthDayCount(profile, localMonthIndex)) return null;

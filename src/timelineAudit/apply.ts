@@ -21,7 +21,7 @@ export function buildAuditApplyPlan(findings: TimelineAuditFinding[]): TimelineA
     const whenUpdates: FrontmatterUpdate[] = [];
 
     for (const finding of findings) {
-        if (finding.reviewAction === 'apply' && finding.suggestedWhen && finding.suggestedProvenance) {
+        if (finding.reviewAction === 'apply' && finding.suggestedWhen && finding.suggestedProvenance && !finding.worldCalendar) {
             whenUpdates.push({
                 file: finding.file,
                 when: new Date(finding.suggestedWhen),

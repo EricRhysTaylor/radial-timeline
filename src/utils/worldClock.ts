@@ -151,3 +151,105 @@ export function cleanWorldZones(value: unknown): WorldZoneSetting[] | undefined 
         && Number.isFinite((zone as WorldZoneSetting).offsetMinutes));
     return zones.length ? zones.map(zone => ({ name: zone.name.trim(), offsetMinutes: Math.round(zone.offsetMinutes) })) : undefined;
 }
+
+/*
+ * A When written on a world's own calendar (part 2; Eric, 2026-12-14: "We determine
+ * the conversoin back and forth between the planets and relative time zones").
+ * The form is the hover's: `Sol Year 30, Mesha 1, 14:55`, or `Year 30, month 5,
+ * day 20, 14:55` on a calendar with no month names. The epoch label and a weekday
+ * before the month may be left out; the time may be left out for a whole day. It is
+ * a property's text, so its words stay English in every language, like `2025-12-09`.
+ */
+
+/** A world-calendar reading: the date and time on one of the world's clocks, and whether a time was written. */
+export interface WorldWhen extends PlanetaryDateTimeInput {
+    hasTime: boolean;
+}
+
+/** Read a When written on `profile`'s calendar. Null when it isn't one, or names a date the calendar doesn't have. */
+export function parseWorldWhen(text: string, profile: PlanetaryProfile): WorldWhen | null {
+    const parts = text.split(',').map(part => part.trim());
+    const [yearPart, monthPart, dayPart] = [parts[0], parts[1], parts[2]].map(part => part ?? ''); // SAFE: a missing part matches nothing below
+    const year = /^(?:(.+?)\s+)?year\s+(-?\d+)$/i.exec(yearPart);
+    if (!year) return null;
+    if (year[1] && !sameName(year[1], profile.epochLabel ?? '')) return null; // SAFE: a calendar with no epoch label takes no word before Year
+    let monthIndex: number;
+    let day: number;
+    let rest: string[];
+    const monthNumber = /^month\s+(\d+)$/i.exec(monthPart);
+    const dayNumber = /^day\s+(\d+)$/i.exec(dayPart);
+    if (monthNumber && dayNumber) {
+        monthIndex = Number(monthNumber[1]) - 1;
+        day = Number(dayNumber[1]);
+        rest = parts.slice(3);
+    } else {
+        const named = /^(.*\S)\s+(\d+)$/.exec(monthPart);
+        if (!named) return null;
+        const names = (profile.monthNames ?? []).map(name => name.trim()); // SAFE: a calendar with no month names has none to match
+        const words = named[1].split(/\s+/);
+        const find = (candidate: string) => names.findIndex(name => !!name && sameName(name, candidate));
+        monthIndex = find(named[1]);
+        // A weekday may come first, as the hover writes it: `LUN Mesha 1`.
+        if (monthIndex < 0 && words.length > 1 && isWeekdayWord(words[0], profile)) monthIndex = find(words.slice(1).join(' '));
+        if (monthIndex < 0) return null;
+        day = Number(named[2]);
+        rest = parts.slice(2);
+    }
+    if (rest.length > 1) return null;
+    const time = rest.length ? /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(rest[0]) : null;
+    if (rest.length && !time) return null;
+    const reading: WorldWhen = {
+        localYear: Number(year[2]), localMonthIndex: monthIndex, localDayOfMonth: day,
+        localHours: time ? Number(time[1]) : 0, localMinutes: time ? Number(time[2]) : 0, localSeconds: time?.[3] ? Number(time[3]) : 0,
+        hasTime: !!time,
+    };
+    // The calendar says which dates and times exist: Mesha 70, or 26:00 in a 25-hour sol, is no reading.
+    return convertToEarth(reading, profile) ? reading : null;
+}
+
+/** A weekday of `profile`'s week, by name or by the abbreviation the hover shows. */
+function isWeekdayWord(word: string, profile: PlanetaryProfile): boolean {
+    return (profile.weekdayNames ?? []).some((name, index) => { // SAFE: a calendar with no week names has no weekday to skip
+        const token = planetaryWeekdayToken(profile, index);
+        return sameName(name.trim(), word) || (!!token && sameName(token, word));
+    });
+}
+
+/** A world-calendar reading as a When writes it: `Sol Year 30, Mesha 1, 14:55`. */
+export function formatWorldWhen(reading: WorldWhen, profile: PlanetaryProfile): string {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const year = [profile.epochLabel?.trim(), `Year ${reading.localYear}`].filter(Boolean).join(' ');
+    const month = profile.monthNames?.[reading.localMonthIndex]?.trim();
+    const day = month ? `${month} ${reading.localDayOfMonth}` : `month ${reading.localMonthIndex + 1}, day ${reading.localDayOfMonth}`;
+    if (!reading.hasTime) return `${year}, ${day}`;
+    const seconds = reading.localSeconds ? `:${pad(reading.localSeconds)}` : '';
+    return `${year}, ${day}, ${pad(reading.localHours)}:${pad(reading.localMinutes)}${seconds}`;
+}
+
+/**
+ * A world zone's clock at a real moment, as a reading a When can write, to the
+ * nearest minute. A calendar whose day isn't a whole number of Earth minutes
+ * (a 24.66-hour sol) puts its minutes between Earth's, so the written time can
+ * be up to 30 seconds from the moment.
+ */
+export function worldWhenAt(moment: number, clock: Pick<WorldClock, 'offsetMinutes'>, profile: PlanetaryProfile, hasTime = true): WorldWhen | null {
+    const c = worldClockAt(hasTime ? moment + 30_000 : moment, clock, profile);
+    if (!c) return null;
+    return {
+        localYear: c.localYear, localMonthIndex: c.localMonthIndex, localDayOfMonth: c.localDayOfMonth,
+        localHours: hasTime ? c.localHours : 0, localMinutes: hasTime ? c.localMinutes : 0, localSeconds: 0,
+        hasTime,
+    };
+}
+/** The When text for a real moment on a world zone's clock, in the world-calendar form. Null when the world is gone or can't read it. */
+export function worldWhenTextAt(moment: number, world: WorldClock, profiles: readonly PlanetaryProfile[] | undefined, hasTime = true): string | null {
+    const profile = worldProfile(profiles, world);
+    const reading = profile ? worldWhenAt(moment, world, profile, hasTime) : null;
+    if (!reading || !profile) return null;
+    const text = formatWorldWhen(reading, profile);
+    // A month name or epoch label with a comma, or two months named alike, would read back as another date: write nothing.
+    const back = parseWorldWhen(text, profile);
+    const same = back && back.localYear === reading.localYear && back.localMonthIndex === reading.localMonthIndex
+        && back.localDayOfMonth === reading.localDayOfMonth && back.localHours === reading.localHours && back.localMinutes === reading.localMinutes;
+    return same ? text : null;
+}

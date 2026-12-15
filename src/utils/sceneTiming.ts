@@ -82,6 +82,6 @@ export function readNoteTiming(metadata: Record<string, unknown>, places: readon
         ...(choice.world ? { world: choice.world } : {}),
     };
     if (!whenText) return { readsOn };
-    const read = readSceneTime(whenText, choice, home.zone);
+    const read = readSceneTime(whenText, choice, home.zone, home.worlds);
     return read ? { when: read.when, clock: read.clock, readsOn } : { readsOn };
 }

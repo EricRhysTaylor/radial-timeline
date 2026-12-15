@@ -19,7 +19,13 @@ A scene happens on another world when its **Time zone** names that world and one
 - List its places in **Time zones**, one per line. Give each one how far it is ahead or behind the world's main clock, such as `Tharsis Gate -0:30`. A line with no time is on the main clock.
 - Leave **Linked to Earth** on. The world's **Epoch offset** ties its calendar to Earth's, so every moment on Earth has a moment on that world.
 
-**Chronologue places the scene among Earth scenes.** Its **When** is an Earth date and time, read on the book’s **Home time zone**. A book with no **Home time zone** reads it as written. Drag the scene like any other: the drop writes a new Earth date in **When**, and its **Time zone** stays on that world.
+**Chronologue places the scene among Earth scenes.** Drag it like any other scene. Its **Time zone** stays on that world.
+
+**Write When on either calendar.** An Earth date and time, such as `2025-12-09 21:25`, is read on the book’s **Home time zone**. A book with no **Home time zone** reads it as written. A date on the world's own calendar is read on the scene's zone, such as `Sol Year 30, Aries 27, 16:00` at Tharsis Gate. Write it the way the hover shows it; the epoch word and the weekday are optional. A calendar with no month names takes `Year 30, month 10, day 1, 16:00`.
+
+**A drag keeps the form you wrote.** An Earth When gets a new Earth date. A When on the world's calendar gets a new date on that calendar. **Ripple** in the timeline repair tool keeps it the same way. In the **Place scene in time** window, **Same time** keeps the world's time of day for it: a Mars sol has 25 hours, so the Earth time moves instead.
+
+**Scene time has an Earth / world switch.** For a scene on another world, two buttons above **Date** pick the calendar, such as **Earth** and **Mars**. Switching keeps the same moment and rewrites the fields on the other calendar. On the world side, a line under the fields gives the same moment on Earth. **Save** writes **When** in the form the switch shows.
 
 **Both clocks show.** The hover gives the Earth time, then the world's own clock in its zone: *Mars · Tharsis Gate · Sol Year 30, LUN Mesha 1, 24:30*. The **Place scene in time** window shows the world's clock under each time it offers. With **Alt** on, the rim shows a world scene's time on its own zone's clock.
 

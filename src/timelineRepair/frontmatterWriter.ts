@@ -19,6 +19,10 @@ import { getEffectiveWhen, keepsDateOnly } from './types';
 import { appendWhenChanges, type WhenChangeRecord } from './whenChangeLog';
 import { dateClock, formatWhenClock, toRawWhenValue } from '../utils/date';
 import { homeDateToSceneWhen, TIME_ZONE_KEY } from '../utils/sceneClock';
+import { FLOATING_ZONE, wallClockToMoment } from '../utils/timeZones';
+import { worldWhenTextAt } from '../utils/worldClock';
+import { t } from '../i18n';
+import type { PlanetaryProfile } from '../types';
 
 /** The same raw property the scene reader maps to When, or the mapped When key for a new property. */
 export function whenKeyOf(fm: Record<string, unknown>, mappings?: Record<string, string>): string {
@@ -71,13 +75,15 @@ export function formatUpdateWhen(update: FrontmatterUpdate): string {
  * One update for each scene whose date the review changes. The review places
  * every scene on the book's home clock; each When is written on its scene's
  * own clock, the same moment (3:15 PM at home is 10:15 PM for a scene in Rome).
+ * A When written on another world's calendar is written on that calendar.
  */
-export function prepareUpdates(session: SessionDiffModel): FrontmatterUpdate[] {
+export function prepareUpdates(session: SessionDiffModel, worlds?: readonly PlanetaryProfile[]): FrontmatterUpdate[] {
     return session.entries
         .filter(entry => entry.isChanged)
         .map(entry => ({
             file: entry.file,
             when: homeDateToSceneWhen(getEffectiveWhen(entry), entry.scene.readsOn),
+            ...worldWhenUpdate(entry, worlds),
             dateOnly: keepsDateOnly(entry),
             // A scene's own date is never written back. One that changed was
             // moved by Ripple, which the author turned on: their change.
@@ -90,6 +96,17 @@ export function prepareUpdates(session: SessionDiffModel): FrontmatterUpdate[] {
                 }
             } : {})
         }));
+}
+
+/** The When text for a scene whose When is on its world's calendar, at its new moment. */
+function worldWhenUpdate(entry: SessionDiffModel['entries'][number], worlds: readonly PlanetaryProfile[] | undefined): { whenRaw?: string } {
+    const clock = entry.scene.clock;
+    if (!clock?.worldWhen || !clock.world) return {};
+    const moment = wallClockToMoment(dateClock(getEffectiveWhen(entry)), entry.scene.readsOn?.home ?? FLOATING_ZONE); // SAFE: a scene with no reading is on the floating clock
+    const text = worldWhenTextAt(moment, clock.world, worlds, !keepsDateOnly(entry));
+    // Never an Earth date over a When the author wrote on another world's calendar.
+    if (!text) throw new Error(t('ui.validatePlacement.cannotStore'));
+    return { whenRaw: text };
 }
 
 // ============================================================================

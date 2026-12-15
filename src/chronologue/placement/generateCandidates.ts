@@ -17,6 +17,14 @@ import { placementDateFromShown, shownPlacementDate, showsHomeClock, type ZoneRe
 
 import { dateClock } from '../../utils/date';
 import { FLOATING_ZONE, momentToWallClock, utcWallClock, wallClockAsUtc, wallClockToMoment } from '../../utils/timeZones';
+import { worldClockAt, worldClockMoment, type WorldClock } from '../../utils/worldClock';
+import type { PlanetaryProfile } from '../../types';
+
+/** The world calendar a dragged scene's When is written on. */
+export interface WorldTime {
+    world: WorldClock;
+    profile: PlanetaryProfile;
+}
 
 /**
  * Build the candidate list for a drop interval.
@@ -25,6 +33,7 @@ import { FLOATING_ZONE, momentToWallClock, utcWallClock, wallClockAsUtc, wallClo
  * @param currentWhen - The dragged scene's existing When, or null when it has none.
  * @param draggedDurationMs - The dragged scene's parsed `Duration`, or null.
  * @param sceneClock - The dragged scene's clock. In a book with no home, "same time" is kept on it.
+ * @param worldTime - The world calendar the scene's When is written on: "same time" is that world's time of day.
  */
 export function generateCandidates(
     interval: PlacementInterval,
@@ -32,10 +41,12 @@ export function generateCandidates(
     draggedDurationMs: number | null,
     sceneClock?: ZoneReading,
     currentMoment?: number,
+    worldTime?: WorldTime,
 ): PlacementCandidate[] {
     const proposals = [
-        ...(interval.usesMoments ? keepMomentClock(interval, currentWhen, sceneClock, currentMoment)
-            : keepTimeAdvanceDay(interval, currentWhen, sceneClock)),
+        ...(worldTime && currentMoment !== undefined ? keepWorldClock(interval, worldTime, currentMoment)
+            : interval.usesMoments ? keepMomentClock(interval, currentWhen, sceneClock, currentMoment)
+                : keepTimeAdvanceDay(interval, currentWhen, sceneClock)),
         midpoint(interval)
     ];
 
@@ -117,6 +128,26 @@ function keepMomentClock(
     const localDay = wallClockAsUtc({ ...lower, hour: current.hour, minute: current.minute, second: 0 });
     for (let day = 0; day <= 1; day++) {
         const when = wallClockToMoment(utcWallClock(localDay + day * 86400000), zone);
+        if (when > interval.lowerMs && when < interval.upperMs) {
+            return [{ id: 'keep-time', label: t(day === 0 ? 'ui.generateCandidates.sameTimeSameDay' : 'ui.generateCandidates.sameTimeNextDay'), when }];
+        }
+    }
+    return [];
+}
+
+/** Keep the scene's time of day on its world's clock, on the first day there that fits. */
+function keepWorldClock(interval: PlacementInterval, { world, profile }: WorldTime, currentMoment: number): CandidateProposal[] {
+    const current = worldClockAt(currentMoment, world, profile);
+    const lower = worldClockAt(interval.lowerMs, world, profile);
+    if (!current || !lower) return [];
+    const sameDay = worldClockMoment({
+        localYear: lower.localYear, localMonthIndex: lower.localMonthIndex, localDayOfMonth: lower.localDayOfMonth,
+        localHours: current.localHours, localMinutes: current.localMinutes, localSeconds: current.localSeconds,
+    }, world, profile);
+    if (sameDay === null) return [];
+    const dayMs = profile.hoursPerDay * 3_600_000;
+    for (let day = 0; day <= 1; day++) {
+        const when = sameDay + day * dayMs;
         if (when > interval.lowerMs && when < interval.upperMs) {
             return [{ id: 'keep-time', label: t(day === 0 ? 'ui.generateCandidates.sameTimeSameDay' : 'ui.generateCandidates.sameTimeNextDay'), when }];
         }

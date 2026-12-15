@@ -37,6 +37,11 @@ function applyAuditFindings(app: App, findings: TimelineAuditFinding[]) {
 }
 
 describe('timeline audit apply adapter', () => {
+    it('never writes an Earth date over a When written on another world’s calendar', () => {
+        const mars = makeFinding('Mars.md', 'apply', { currentWhenRaw: 'Sol Year 30, Aries 26, 16:00', suggestedWhen: new Date('2026-01-02T19:00:00'), worldCalendar: true });
+        expect(buildAuditApplyPlan([mars]).whenUpdates).toEqual([]);
+    });
+
     it('keeps the same approved dates when findings change while Apply is pending', async () => {
         const path1 = 'First.md';
         const path2 = 'Second.md';

@@ -49,6 +49,31 @@
   color: var(--text-normal);
 }
 
+/* Earth / world calendar switch, for a scene on another world. */
+.ert-scene-when__calendar {
+  display: flex;
+  gap: var(--ert-gap-xs);
+}
+
+.ert-scene-when__calendar.is-hidden {
+  display: none;
+}
+
+.ert-scene-when__calendar-option {
+  padding: var(--ert-gap-xs) var(--ert-gap-sm);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+}
+
+.ert-scene-when__calendar-option.is-active {
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
 .ert-scene-when__zone-problem {
   margin-bottom: var(--ert-gap-xs);
   color: var(--text-error);

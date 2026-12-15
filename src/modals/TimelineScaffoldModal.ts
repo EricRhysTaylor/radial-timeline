@@ -30,6 +30,7 @@ import {
     keepsUnreadableWhen,
     wasWrittenDateOnly
 } from '../timelineRepair/types';
+import type { FrontmatterUpdate } from '../timelineRepair/types';
 import { detectTimeBucket, runPatternSync } from '../timelineRepair/patternSync';
 import { buildSharedSceneNoteFileMap, loadScopedSceneNotes, mapSharedSceneNotesToTimelineItems } from '../timeline/sharedSceneNotes';
 import {
@@ -634,7 +635,14 @@ export class TimelineScaffoldModal extends Modal {
 
         // One list of updates feeds both the snapshot and the write, so the
         // snapshot records exactly the values that are about to be written.
-        const updates = prepareUpdates(this.session);
+        let updates: FrontmatterUpdate[];
+        try {
+            updates = prepareUpdates(this.session, this.plugin.settings.planetaryProfiles);
+        } catch (error) {
+            // A When on another world's calendar that can't be written there: nothing is written.
+            new Notice(error instanceof Error ? error.message : String(error));
+            return;
+        }
         if (updates.length === 0) return;
 
         const confirmed = await this.confirm({

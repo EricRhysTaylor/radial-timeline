@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { generateCandidates } from './generateCandidates';
 import type { PlacementInterval } from './types';
+import { createMarsPlanetaryProfile } from '../../utils/planetaryMars';
+import { FLOATING_ZONE } from '../../utils/timeZones';
+import { worldClockAt } from '../../utils/worldClock';
 
 function interval(lowerIso: string, upperIso: string): PlacementInterval {
     return {
@@ -118,5 +121,23 @@ describe('generateCandidates', () => {
             expect(candidate.when.getTime()).toBeGreaterThan(bounds.lowerMs);
             expect(candidate.when.getTime()).toBeLessThan(bounds.upperMs);
         });
+    });
+
+    // A When written on the Mars calendar keeps its Mars time: a sol is 25 hours, so the Earth time moves.
+    it('keeps the Mars time of day for a scene whose When is on the Mars calendar', () => {
+        const profile = { ...createMarsPlanetaryProfile(), zones: [{ name: 'Tharsis Gate', offsetMinutes: -30 }] };
+        const world = { worldId: profile.id, world: 'Mars', zone: 'Tharsis Gate', offsetMinutes: -30 };
+        const bounds: PlacementInterval = {
+            ...interval('2025-12-08T07:30:00Z', '2025-12-09T12:30:00Z'),
+            usesMoments: true,
+        };
+        const scene = Date.UTC(2025, 11, 9, 22, 30);
+        const before = worldClockAt(scene, world, profile)!;
+        const keep = generateCandidates(bounds, new Date(scene), null, { zone: FLOATING_ZONE, home: FLOATING_ZONE, away: false }, scene, { world, profile })
+            .find(c => c.id === 'keep-time')!;
+        const after = worldClockAt(keep.moment!, world, profile)!;
+        expect([after.localHours, after.localMinutes]).toEqual([before.localHours, before.localMinutes]);
+        expect(keep.moment).toBeGreaterThan(bounds.lowerMs);
+        expect(keep.moment).toBeLessThan(bounds.upperMs);
     });
 });

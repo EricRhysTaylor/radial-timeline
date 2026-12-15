@@ -25,7 +25,7 @@ import {
     FLOATING_ZONE, momentToWallClock, parseTimeZoneName, parseWorldZoneName, sameZone, wallClockToMoment, zoneName,
     type StoryZone, type WallClock,
 } from './timeZones';
-import { resolveWorldZone, type WorldClock, type WorldProblem } from './worldClock';
+import { parseWorldWhen, resolveWorldZone, worldClockMoment, worldProfile, type WorldClock, type WorldProblem } from './worldClock';
 
 export { sceneMoment } from './timeZones';
 
@@ -99,6 +99,8 @@ export interface SceneClock {
     home: StoryZone;
     /** The world zone the scene happens in, when it is on another world. */
     world?: WorldClock;
+    /** Set when the When is written on the world's own calendar: writes keep that form. */
+    worldWhen?: { hasTime: boolean };
 }
 
 function textOf(value: unknown): string | null {
@@ -167,11 +169,14 @@ export function isZoneProblem(choice: ZoneChoice | ZoneProblem): choice is ZoneP
 /**
  * Read a When on its zone's clock. `when` is the home clock at the real moment,
  * as a local Date for labels; `clock` says which zone the When was read in.
- * Null when the When can't be read.
+ * A scene on another world may write its When on that world's calendar
+ * (`Sol Year 30, Mesha 1, 14:55`), read on its zone's clock. Null when the When can't be read.
  */
-export function readSceneTime(whenText: string, choice: ZoneChoice, home: StoryZone): { when: Date; clock: SceneClock } | null {
+export function readSceneTime(
+    whenText: string, choice: ZoneChoice, home: StoryZone, worlds?: readonly PlanetaryProfile[],
+): { when: Date; clock: SceneClock } | null {
     const wall = parseWhenClock(whenText);
-    if (!wall) return null;
+    if (!wall) return choice.world ? readWorldWhen(whenText, choice, choice.world, home, worlds) : null;
     const local = clockDate(wall);
     if (!local) return null;
     const moment = wallClockToMoment(wall, choice.zone);
@@ -181,6 +186,30 @@ export function readSceneTime(whenText: string, choice: ZoneChoice, home: StoryZ
     return {
         when,
         clock: { zone: choice.zone, source: choice.source, placeName: choice.placeName, moment, local, localWall: wall, away, home, ...(choice.world ? { world: choice.world } : {}) },
+    };
+}
+
+/** A When on the world's own calendar, read on the scene's world zone: the same reading as an Earth date on the home clock. */
+function readWorldWhen(
+    whenText: string, choice: ZoneChoice, world: WorldClock, home: StoryZone, worlds: readonly PlanetaryProfile[] | undefined,
+): { when: Date; clock: SceneClock } | null {
+    const profile = worldProfile(worlds, world);
+    const reading = profile ? parseWorldWhen(whenText, profile) : null;
+    const moment = reading && profile ? worldClockMoment(reading, world, profile) : null;
+    if (moment === null || !reading) return null;
+    // The world zone reads on the home clock (readZoneText), so `local` is the home clock too.
+    const localWall = momentToWallClock(moment, choice.zone);
+    const local = clockDate(localWall);
+    if (!local) return null;
+    const away = !sameZone(choice.zone, home);
+    const when = away ? clockDate(momentToWallClock(moment, home)) : local;
+    if (!when) return null;
+    return {
+        when,
+        clock: {
+            zone: choice.zone, source: choice.source, placeName: choice.placeName, moment, local, localWall, away, home,
+            world, worldWhen: { hasTime: reading.hasTime },
+        },
     };
 }
 

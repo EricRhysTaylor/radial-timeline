@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { FLOATING_ZONE, parseWorldZoneName } from './timeZones';
-import { chooseSceneZone, homeZoneOf, isZoneProblem, readSceneTime } from './sceneClock';
+import { chooseSceneZone, homeZoneOf, isZoneProblem, readSceneTime, TIME_ZONE_KEY } from './sceneClock';
+import { readNoteTiming } from './sceneTiming';
 import { zoneProblemMessage } from './sceneClockLabel';
 import { createMarsPlanetaryProfile } from './planetaryMars';
 import {
-    cleanWorldZones, formatWorldZones, parseWorldZones, resolveWorldZone, worldClockAt, worldClockLine, worldClockMoment,
+    cleanWorldZones, formatWorldWhen, formatWorldZones, parseWorldWhen, parseWorldZones, resolveWorldZone, worldClockAt, worldClockLine,
+    worldClockMoment, worldWhenAt, worldWhenTextAt,
 } from './worldClock';
 import type { PlanetaryProfile } from '../types';
 
@@ -147,6 +149,91 @@ describe('the world clock', () => {
     it('prints the world, the zone and the date in one line', () => {
         const line = worldClockLine(Date.UTC(2025, 11, 11, 14, 0, 0), tharsis, [profile]);
         expect(line).toMatch(/^Mars · Tharsis Gate · Sol Year \d+, \w+ \w+ \d+, \d\d:\d\d$/);
+    });
+});
+
+describe('a When written on the world’s calendar', () => {
+    const profile = mars();
+    const tharsis = resolveWorldZone({ world: 'Mars', zone: 'Tharsis Gate' }, [profile]);
+    if ('problem' in tharsis) throw new Error('Mars zones not set up');
+    const months = profile.monthNames ?? [];
+
+    it('reads the hover’s form, with or without the epoch label and the weekday', () => {
+        const reading = { localYear: 30, localMonthIndex: months.indexOf('Mesha'), localDayOfMonth: 1, localHours: 14, localMinutes: 55, localSeconds: 0, hasTime: true };
+        expect(parseWorldWhen('Sol Year 30, LUN Mesha 1, 14:55', profile)).toEqual(reading);
+        expect(parseWorldWhen('Year 30, Mesha 1, 14:55', profile)).toEqual(reading);
+        expect(parseWorldWhen('sol year 30, mesha 1, 14:55', profile)).toEqual(reading);
+        expect(parseWorldWhen('Year 30, Mesha 1', profile)).toEqual({ ...reading, localHours: 0, localMinutes: 0, hasTime: false });
+    });
+
+    it('reads a calendar with no month names by number', () => {
+        const plain = mars({ monthNames: undefined, epochLabel: undefined });
+        expect(parseWorldWhen('Year 30, month 10, day 1, 14:55', plain)).toMatchObject({ localMonthIndex: 9, localDayOfMonth: 1, hasTime: true });
+        expect(formatWorldWhen(parseWorldWhen('Year 30, month 10, day 1, 14:55', plain)!, plain)).toBe('Year 30, month 10, day 1, 14:55');
+    });
+
+    it('reads nothing that isn’t on the calendar', () => {
+        expect(parseWorldWhen('2025-12-09 21:25', profile)).toBeNull();
+        expect(parseWorldWhen('Year 30, Smarch 1, 14:55', profile)).toBeNull();
+        // Mars’s sol has 25 hours, so 25:00 is no time of day; Mesha has no day 70.
+        expect(parseWorldWhen('Year 30, Mesha 1, 25:00', profile)).toBeNull();
+        expect(parseWorldWhen('Year 30, Mesha 70, 14:55', profile)).toBeNull();
+        expect(parseWorldWhen('Ky Year 30, Mesha 1', profile)).toBeNull();
+    });
+
+    it('writes a moment on the Tharsis Gate clock and reads it back with no drift', () => {
+        for (const moment of [Date.UTC(2025, 11, 9, 21, 25), Date.UTC(1999, 0, 1, 0, 0), Date.UTC(2087, 6, 4, 23, 59)]) {
+            const text = formatWorldWhen(worldWhenAt(moment, tharsis, profile)!, profile);
+            expect(text).toMatch(/^Sol Year \d+, \S+ \d+, \d{2}:\d{2}$/);
+            expect(worldClockMoment(parseWorldWhen(text, profile)!, tharsis, profile)).toBe(moment);
+        }
+    });
+
+    it('skips only a weekday before the month, and refuses any other word', () => {
+        const weekday = profile.weekdayNames?.[0];
+        expect(weekday).toBeTruthy();
+        expect(parseWorldWhen(`Year 30, ${weekday} Mesha 1, 14:55`, profile)).toMatchObject({ localDayOfMonth: 1 });
+        expect(parseWorldWhen('Year 30, Banana Mesha 1, 14:55', profile)).toBeNull();
+    });
+
+    it('writes nothing when the text would read back as another date', () => {
+        const commas = mars({ monthNames: ['Frost, Early', ...(profile.monthNames ?? []).slice(1)] });
+        const inFrost = worldClockMoment({ localYear: 30, localMonthIndex: 0, localDayOfMonth: 4, localHours: 10, localMinutes: 0 }, tharsis, commas)!;
+        expect(worldWhenTextAt(inFrost, { ...tharsis, worldId: commas.id }, [commas])).toBeNull();
+        expect(worldWhenTextAt(inFrost, tharsis, [profile])).toMatch(/^Sol Year 30, /);
+    });
+
+    it('on a sol that isn’t a whole number of minutes, writes the nearest minute and reads back within 30 seconds', () => {
+        const odd = mars({ hoursPerDay: 24.66, epochOffsetDays: 12.345 });
+        const zone = resolveWorldZone({ world: 'Mars', zone: 'Tharsis Gate' }, [odd]);
+        if ('problem' in zone) throw new Error('Mars zones not set up');
+        for (const moment of [Date.UTC(2025, 11, 9, 21, 25, 17), Date.UTC(2031, 2, 1, 3, 59, 44), Date.UTC(2087, 6, 4, 23, 59, 59)]) {
+            const text = worldWhenTextAt(moment, zone, [odd])!;
+            expect(text).toMatch(/\d{2}:\d{2}$/);
+            const back = worldClockMoment(parseWorldWhen(text, odd)!, zone, odd)!;
+            expect(Math.abs(back - moment)).toBeLessThanOrEqual(30_000);
+            // Written again from where it reads back, the text doesn’t change: no drift.
+            expect(worldWhenTextAt(back, zone, [odd])).toBe(text);
+        }
+    });
+
+    it('reads a year before Year 1, as the calendar counts years before its epoch', () => {
+        const early = Date.UTC(1888, 0, 7, 9, 0);
+        const text = formatWorldWhen(worldWhenAt(early, tharsis, profile)!, profile);
+        expect(text).toMatch(/^Sol Year -\d+, /);
+        expect(worldClockMoment(parseWorldWhen(text, profile)!, tharsis, profile)).toBe(early);
+    });
+
+    it('reads a scene’s When on its world zone’s clock, and says it was written on that calendar', () => {
+        const timing = readNoteTiming({ When: 'Sol Year 30, Mesha 1, 14:55', [TIME_ZONE_KEY]: 'Mars / Tharsis Gate' }, [],
+            { text: 'America/Chicago', zone: homeZoneOf('America/Chicago'), worlds: [profile] });
+        const reading = parseWorldWhen('Year 30, Mesha 1, 14:55', profile)!;
+        expect(timing.clock?.moment).toBe(worldClockMoment(reading, tharsis, profile));
+        expect(timing.clock?.worldWhen).toEqual({ hasTime: true });
+        // On Earth it reads on the book’s home clock, Chicago.
+        expect(timing.clock?.zone).toEqual(homeZoneOf('America/Chicago'));
+        // The same text on Earth is no date.
+        expect(readNoteTiming({ When: 'Sol Year 30, Mesha 1, 14:55' }, [], { text: 'America/Chicago', zone: homeZoneOf('America/Chicago'), worlds: [profile] }).when).toBeUndefined();
     });
 });
 

@@ -406,7 +406,7 @@ describe('Timetable Chronologue placement', () => {
         const drag = timetable(scenes => onMars(scenes[0], '2025-12-11 08:00'));
         await drag.placeFromTimetable('A.md', 'C.md');
         expect(pending.links.map(link => [link.text, link.href])).toEqual([
-            ['Open Planetary time', '#'],
+            ['Open Planet time', '#'],
             ['Read about scenes on other worlds', 'https://docs.radialtimeline.com/Chronologue-Mode/#scenes-on-other-worlds'],
         ]);
         const preventDefault = vi.fn();

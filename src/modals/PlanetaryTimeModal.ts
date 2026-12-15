@@ -13,6 +13,23 @@ import { FLOATING_ZONE, momentToWallClock, wallClockToMoment, type StoryZone } f
 import { nowOn } from '../utils/planetTime';
 import { zoneCity } from '../utils/sceneClockLabel';
 import { PlanetTimeView } from './PlanetTimeView';
+import { renderWorldLinkPanel, type WorldLinkPreview } from '../settings/sections/WorldLinkEditor';
+import { bookFolderOf, bookLinkNotes, linkBookFolder } from '../services/worldLinkScenes';
+
+/**
+ * Open Planet time with the Link panel at the top, for one world (Eric, 2026-12-15:
+ * "Move to right-click"). From the timeline's right-click menu, from Scene time, or
+ * from Settings.
+ */
+export interface PlanetLinkRequest {
+    profileId: string;
+    /** The scene it was opened from: picked in the panel's first or last menu. */
+    scenePath?: string;
+    /** After Pick another scene: the menu whose scene is missing. */
+    focusEnd?: 'world' | 'other';
+    /** After Link saved the link. */
+    onLinked?: () => void;
+}
 
 export class PlanetaryTimeModal extends Modal {
     private plugin: RadialTimelinePlugin;
@@ -43,10 +60,18 @@ export class PlanetaryTimeModal extends Modal {
     private lastMoment: number | null = null;
     private subtitleEl: HTMLElement | null = null;
     private view: PlanetTimeView | null = null;
+    /** The Link panel's request while it is open; null once it is saved or cancelled. */
+    private link: PlanetLinkRequest | null;
+    /** The link the panel proposes, kept for a view drawn after it. */
+    private preview: WorldLinkPreview | null = null;
+    /** The world the window shows: the one being linked, else the active world. */
+    private shownId: string | undefined;
 
-    constructor(app: App, plugin: RadialTimelinePlugin) {
+    constructor(app: App, plugin: RadialTimelinePlugin, link?: PlanetLinkRequest) {
         super(app);
         this.plugin = plugin;
+        this.link = link ?? null;
+        this.shownId = link?.profileId ?? plugin.settings.activePlanetaryProfileId;
         if (
             plugin.settings.planetaryTimeLastDirection === 'earth-to-planet'
             || plugin.settings.planetaryTimeLastDirection === 'planet-to-earth'
@@ -75,6 +100,8 @@ export class PlanetaryTimeModal extends Modal {
     private renderConverter(): void {
         const { contentEl, modalEl } = this;
         contentEl.empty();
+        this.view?.destroy();
+        this.view = null;
 
         // Apply generic modal shell + modal-specific class
         if (modalEl) {
@@ -89,10 +116,9 @@ export class PlanetaryTimeModal extends Modal {
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.planetTime.title') });
         this.subtitleEl = contentEl.createDiv({ cls: 'ert-modal-subtitle' });
         this.syncSubtitle();
+        this.renderLinkPanel(contentEl);
 
         if (!this.profiles.length) {
-            this.view?.destroy();
-            this.view = null;
             const { actions } = setupPanel(contentEl, t('modalSetup.calendarSteps'), t('modalSetup.calendar'));
             const mars = new ButtonComponent(actions).setButtonText(t('modalSetup.mars')).setCta()
                 .onClick(async () => {
@@ -122,9 +148,15 @@ export class PlanetaryTimeModal extends Modal {
             this.profiles.forEach(p => { drop.addOption(p.id, p.label || t('ui.planetaryTimeModal.unnamedProfile')); });
             drop.setValue(this.getActiveProfile()?.id ?? '');
             drop.onChange((value) => { void (async () => {
+                this.shownId = value;
                 this.plugin.settings.activePlanetaryProfileId = value;
                 await this.plugin.saveSettings();
                 this.plugin.onSettingChanged(IMPACT_FULL);
+                // The Link panel is for one world: another world closes it, unsaved.
+                if (this.link && this.link.profileId !== value) {
+                    this.closeLinkPanel();
+                    return;
+                }
                 this.syncSubtitle();
                 this.view?.show(this.getActiveProfile(), true);
                 this.renderInputs();
@@ -133,8 +165,8 @@ export class PlanetaryTimeModal extends Modal {
         });
 
         // The book's span and one day at the cursor, above the converter.
-        this.view?.destroy();
         this.view = new PlanetTimeView(this.plugin, contentEl.createDiv({ cls: 'ert-planet-time' }));
+        this.view.setPreview(this.preview);
         void this.view.load(this.getActiveProfile()); // A failed read says so in a Notice (PlanetTimeView.load).
 
         contentEl.createDiv({ cls: 'ert-planet-time__converter-title', text: t('ui.planetTime.converterTitle') });
@@ -513,8 +545,39 @@ export class PlanetaryTimeModal extends Modal {
     }
 
     private getActiveProfile(): PlanetaryProfile | null {
-        const activeId = this.plugin.settings.activePlanetaryProfileId;
-        return this.profiles.find(profile => profile.id === activeId) ?? null;
+        return this.profiles.find(profile => profile.id === this.shownId) ?? null;
+    }
+
+    /** The Link panel, at the top while a link is being made. Nothing saves until its Link button. */
+    private renderLinkPanel(contentEl: HTMLElement): void {
+        const request = this.link;
+        const profile = request ? this.profiles.find(item => item.id === request.profileId) : undefined;
+        if (!request || !profile) {
+            this.link = null;
+            this.preview = null;
+            return;
+        }
+        const folder = request.scenePath ? bookFolderOf(this.plugin, request.scenePath) : linkBookFolder(this.plugin, profile);
+        renderWorldLinkPanel(contentEl, {
+            plugin: this.plugin, profile, notes: bookLinkNotes(this.plugin, folder),
+            scenePath: request.scenePath, focusEnd: request.focusEnd,
+            onPreview: preview => {
+                this.preview = preview;
+                this.view?.setPreview(preview);
+            },
+            onLinked: () => {
+                this.closeLinkPanel();
+                request.onLinked?.();
+            },
+            onCancel: () => this.closeLinkPanel(),
+        });
+    }
+
+    /** Close the Link panel: the bars draw the saved link again. */
+    private closeLinkPanel(): void {
+        this.link = null;
+        this.preview = null;
+        this.renderConverter();
     }
 
     /**

@@ -6,7 +6,7 @@ import { readNoteTiming, type BookHomeClock } from './sceneTiming';
 import { worldWhenTextAt } from './worldClock';
 import {
     checkWorldLink, cleanWorldLink, keptWorldLink, linkLeansOn, makeWorldLink, readOtherEnd, readWorldEnd,
-    renameWorldLinkScenes, updatedWorldLink, worldLinkChoices, type LinkSceneNote,
+    renameWorldLinkScenes, updatedWorldLink, worldLinkChoices, worldsToLinkThrough, type LinkSceneNote,
 } from './worldLink';
 
 const DAY = 86_400_000;
@@ -205,5 +205,27 @@ describe('a world with no link scenes', () => {
         expect(cleanWorldLink({ ...link, unit: 'sols' })).toBeUndefined();
         expect(cleanWorldLink({ ...link, amount: -1 })).toBeUndefined();
         expect(cleanWorldLink({ ...link, other: { ...link.other, moment: 'soon' } })).toBeUndefined();
+    });
+});
+
+describe('the worlds the right-click menu offers to link (Eric, 2026-12-15: "Move to right-click")', () => {
+    const titan: PlanetaryProfile = { ...mars(), id: 'titan', label: 'Titan', zones: [{ name: 'Kraken Port', offsetMinutes: 0 }] };
+    const ids = (worlds: PlanetaryProfile[]) => worlds.map(world => world.id);
+
+    it('offers a scene on Mars its own world, linked or not', () => {
+        expect(ids(worldsToLinkThrough(landing, [launch, landing], [mars()]))).toEqual(['mars-template']);
+        expect(ids(worldsToLinkThrough(habCheck, [launch, habCheck], [mars({ linkedToEarth: true })]))).toEqual(['mars-template']);
+    });
+
+    it('offers an Earth scene each world its book uses', () => {
+        const onTitan = note('30 Kraken', { When: '2026-01-02 09:00', [TIME_ZONE_KEY]: 'Titan / Kraken Port' });
+        expect(ids(worldsToLinkThrough(launch, [launch, landing], [mars(), titan]))).toEqual(['mars-template']);
+        expect(ids(worldsToLinkThrough(launch, [launch, landing, onTitan], [mars(), titan]))).toEqual(['mars-template', 'titan']);
+    });
+
+    it('offers nothing in a book set only on Earth, or with no world set up', () => {
+        const other = note('5 Houston', { When: '2025-12-10 09:00', [TIME_ZONE_KEY]: 'America/Chicago' });
+        expect(worldsToLinkThrough(launch, [launch, other], [mars()])).toEqual([]);
+        expect(worldsToLinkThrough(landing, [launch, landing], [])).toEqual([]);
     });
 });

@@ -1,4 +1,4 @@
-/* Link through two scenes (board 6): in Planetary time, and in the window Scene time opens. */
+/* Link a world through two scenes (board 6): the Link panel at the top of Planet time. */
 
 .ert-world-link {
   display: flex;
@@ -7,8 +7,27 @@
   padding: var(--size-4-3) 0;
 }
 
+/* The panel stands apart from the bars it previews. */
+.ert-world-link--panel {
+  padding: var(--size-4-3) var(--size-4-4);
+  border: 1px solid var(--interactive-accent);
+  border-radius: var(--radius-l);
+  margin-bottom: var(--size-4-3);
+}
+
 .ert-world-link__title {
   font-weight: var(--font-semibold);
+}
+
+.ert-world-link--panel > .ert-world-link__title {
+  font-size: var(--font-ui-medium);
+}
+
+/* Cancel and Link, at the panel's end. */
+.ert-world-link__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--size-4-2);
 }
 
 .ert-world-link__desc,
@@ -46,7 +65,6 @@
 /* One moment on both clocks. */
 .ert-world-link__result {
   padding: var(--size-4-2) var(--size-4-3);
-  border: 1px solid var(--interactive-accent);
   border-radius: var(--radius-m);
   background-color: var(--background-secondary);
 }
@@ -68,11 +86,6 @@
   gap: var(--size-4-2);
 }
 
-.ert-world-link__by-number > summary {
-  cursor: pointer;
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
-}
 
 /* Scene time: a scene on a world with no link yet. */
 .ert-scene-when__unlinked {

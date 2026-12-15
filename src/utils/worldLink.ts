@@ -147,6 +147,24 @@ export function worldLinkChoices(notes: readonly LinkSceneNote[], profiles: read
     return choices;
 }
 
+/** The world a scene is on, read as if every world were linked to Earth. Undefined for a scene on Earth. */
+function noteWorldId(note: LinkSceneNote, profiles: readonly PlanetaryProfile[]): string | undefined {
+    const linked = profiles.map(profile => ({ ...profile, linkedToEarth: true }));
+    return timingWith(note, linked).readsOn?.world?.worldId;
+}
+
+/**
+ * The worlds **Link <World> through this scene…** offers for a scene: the scene's own
+ * world when it is on one, else each world the book's scenes are on. None for a book
+ * set only on Earth, so the item shows only when it matters (Eric, 2026-12-15).
+ */
+export function worldsToLinkThrough(note: LinkSceneNote, bookNotes: readonly LinkSceneNote[], profiles: readonly PlanetaryProfile[]): PlanetaryProfile[] {
+    if (!profiles.length) return [];
+    const own = noteWorldId(note, profiles);
+    const used = new Set(own ? [own] : bookNotes.flatMap(other => noteWorldId(other, profiles) ?? []));
+    return profiles.filter(profile => used.has(profile.id));
+}
+
 /**
  * A link through two scenes, and the epoch offset it sets: the world's scene, read on
  * the world's calendar, happens `amount` `unit` after (or before, or at the same moment

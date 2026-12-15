@@ -5,11 +5,12 @@
  */
 
 import type RadialTimelinePlugin from '../main';
-import { openSettingsTab } from './obsidianInternals';
+import { PlanetaryTimeModal, type PlanetLinkRequest } from '../modals/PlanetaryTimeModal';
 
-/** Open Settings → Core at Planetary time, where a world's zones and its link to Earth are set. */
-export function openPlanetaryTime(plugin: RadialTimelinePlugin): void {
-    plugin.settingsTab?.setActiveTab('core');
-    openSettingsTab(plugin.app);
-    plugin.settingsTab?.revealSettingsSection('core', 'planetary');
+/**
+ * Open the Planet time window: the book's scenes on Earth's bar and a world's bar.
+ * With `link`, its Link panel opens at the top for that world.
+ */
+export function openPlanetaryTime(plugin: RadialTimelinePlugin, link?: PlanetLinkRequest): void {
+    new PlanetaryTimeModal(plugin.app, plugin, link).open();
 }

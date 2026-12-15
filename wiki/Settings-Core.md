@@ -213,8 +213,8 @@ Configure custom calendars for sci-fi and fantasy worlds.
 *   **Active profile**: Selects which custom calendar profile is currently active.
 *   **Profiles**: Create and edit profiles with day length, year length, time zones, and custom month/day names.
 *   **Looks like**: How the world is drawn on its map in Scene time and beside its clocks in Planet time: Earth-like, Desert, Airless moon, Lava, Water world, Ice or Gas giant. A new Mars starts as Desert. **Plain (none chosen)** draws it grey.
-*   **Linked to Earth**: On, the world's scenes are placed among Earth scenes. **Link through two scenes** ties the world to Earth with a sentence: *18 Landing at Jezero happens 30 Earth days after 4 Launch*. See [Scenes on other worlds](Chronologue-Mode#scenes-on-other-worlds).
-*   **Epoch offset (Earth days)**: The same tie as a number of days from 1970. It sits under **Set by number instead** for a world with no link scenes, and in the list for a world not linked to Earth, whose **Alt** view still reads Earth dates on its calendar through it.
+*   **Linked to Earth**: On, the world's scenes are placed among Earth scenes. **The link** shows how the world is tied to Earth, as a sentence: *18 Landing at Jezero happens 30 Earth days after 4 Launch.* To make it, right-click a scene on that world in the timeline and choose **Link Mars through this scene…**. **Change in Planet time** opens the same panel. **Remove link** keeps the world where it is, as a number. See [Scenes on other worlds](Chronologue-Mode#scenes-on-other-worlds).
+*   **Epoch offset (Earth days)**: The same tie as a number of days from 1970. Click **Set by number** to show it, for a world with no scenes yet. A world not linked to Earth shows it in the list: its **Alt** view still reads Earth dates on its calendar through it.
 
 > [!NOTE]
 > See [Planetary Calendar](Chronologue-Mode#alt-sub-mode).

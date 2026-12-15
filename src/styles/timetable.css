@@ -185,22 +185,22 @@
 }
 
 /* A When on another clock than its day heading: a small globe or orbit, its hover gives both times.
-   Centred on the middle of the When's capitals and digits (0.5cap), not the lowercase middle
-   `vertical-align: middle` uses, which sits about a pixel lower. */
+   Centred on the middle of the When's capitals and digits (0.5cap), then 2px higher (Eric, 2026-12-14:
+   "move both up another 2px"). */
 .ert-timetable__when-clock {
   display: inline-flex;
   margin-inline-start: var(--size-2-2);
-  vertical-align: calc(0.5cap - var(--icon-size) / 2);
+  vertical-align: calc(0.5cap - var(--icon-size) / 2 + 2px);
   color: var(--text-muted);
   --icon-size: var(--icon-xs);
 }
 .ert-timetable__when-clock:hover { color: var(--text-normal); }
 
-/* When's Duration, quietly beside it. Raised a twentieth of its text so the pill's middle
-   meets the When's capitals: on the baseline its smaller text sits half a pixel low. */
+/* When's Duration, quietly beside it. Its middle meets the When's capitals (a twentieth of its
+   text above the baseline), then 2px higher, as the clock icon is. */
 .ert-timetable__duration {
   margin-inline-start: var(--size-2-3);
-  vertical-align: 0.05em;
+  vertical-align: calc(0.05em + 2px);
   padding: 0 var(--size-2-2);
   border: var(--border-width) solid var(--background-modifier-border);
   border-radius: var(--radius-l);

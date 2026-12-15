@@ -1965,7 +1965,8 @@ export function renderAiSection(params: {
     const refreshPayloadForecastCards = async (options: {
         provider: AIProviderId;
         modelId: string;
-        safeBudgetTokens: number;
+        /** Undefined when the model's context size is unknown: no pass count is shown. */
+        safeBudgetTokens: number | undefined;
         superseded: () => boolean;
         skipProviderCount?: boolean;
     }): Promise<void> => {
@@ -2043,7 +2044,11 @@ export function renderAiSection(params: {
     const refreshOfflineLocalPayloadForecastCards = async (superseded: () => boolean): Promise<void> => {
         if (!getCurrentCorpusContext()) return;
         const localInfo = resolveLocalLlmModelInfoFor(getLocalLlmSettings(ensureCanonicalAiSettings()));
-        const safeBudgetTokens = Math.max(0, (localInfo.contextWindow ?? 32_000) - (localInfo.maxOutput ?? 4_000));
+        // Offline, the server cannot say how much the model holds; without that
+        // the cards give no pass count rather than one from a guessed size.
+        const safeBudgetTokens = localInfo.contextWindow
+            ? Math.max(0, localInfo.contextWindow - (localInfo.maxOutput ?? 4_000))
+            : undefined;
         try {
             await refreshPayloadForecastCards({
                 provider: 'ollama',
@@ -2571,12 +2576,12 @@ export function renderAiSection(params: {
     // the card folds down to this one line (the preview card above already
     // carries the full story) and expands on click or on any problem.
     const localLlmStatusHeader = localLlmStatusSection.createDiv({ cls: 'ert-ai-local-llm-status-header' });
+    localLlmStatusHeader.createDiv({ cls: 'ert-section-title', text: t('settings.ai.localLlm.statusTitle') });
+    const localLlmStatusHeaderSummary = localLlmStatusHeader.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
     const localLlmStatusChevron = withAccessibleLabel(localLlmStatusHeader.createEl('button', {
         cls: 'clickable-icon ert-ai-local-llm-status-chevron',
         attr: { type: 'button', 'aria-expanded': 'true' }
     }), t('ui.aiSection.toggleStatusDetails'));
-    localLlmStatusHeader.createDiv({ cls: 'ert-section-title', text: t('settings.ai.localLlm.statusTitle') });
-    const localLlmStatusHeaderSummary = localLlmStatusHeader.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
     let localLlmStatusManuallyExpanded = false;
     localLlmScope.registerDomEvent(localLlmStatusHeader, 'click', () => {
         if (!localLlmStatusSection.hasClass('is-collapsible')) return;
@@ -2637,12 +2642,12 @@ export function renderAiSection(params: {
     });
     localLlmAdvancedSectionEl = localLlmAdvancedSection;
     const localLlmAdvancedHeader = localLlmAdvancedSection.createDiv({ cls: 'ert-ai-local-llm-status-header' });
+    localLlmAdvancedHeader.createDiv({ cls: 'ert-section-title', text: t('settings.ai.localLlmConfig.advancedTitle') });
+    const localLlmAdvancedSummary = localLlmAdvancedHeader.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
     const localLlmAdvancedChevron = withAccessibleLabel(localLlmAdvancedHeader.createEl('button', {
         cls: 'clickable-icon ert-ai-local-llm-status-chevron',
         attr: { type: 'button', 'aria-expanded': 'false' }
     }), t('settings.ai.localLlmConfig.advancedTooltip'));
-    localLlmAdvancedHeader.createDiv({ cls: 'ert-section-title', text: t('settings.ai.localLlmConfig.advancedTitle') });
-    const localLlmAdvancedSummary = localLlmAdvancedHeader.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
     const localLlmAdvancedBody = localLlmAdvancedSection.createDiv({ cls: ERT_CLASSES.STACK });
     localLlmAdvancedBody.createDiv({ cls: 'ert-section-desc', text: t('settings.ai.localLlmConfig.advancedDesc') });
     let localLlmAdvancedFold: LocalLlmAdvancedFold = { expanded: null, checksFailed: false, failedCheckAt: null };

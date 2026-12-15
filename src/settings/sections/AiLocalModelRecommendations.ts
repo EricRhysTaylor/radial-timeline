@@ -82,13 +82,13 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         cls: [ERT_CLASSES.CARD, ERT_CLASSES.PANEL, ERT_CLASSES.STACK, 'ert-ai-local-models']
     });
     const header = section.createDiv({ cls: 'ert-ai-local-llm-status-header' });
+    header.createDiv({ cls: 'ert-section-title', text: t('settings.ai.localModels.title') });
+    // Folded, the header says what the list is set to: memory and countries.
+    const headerSummary = header.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
     const chevron = withAccessibleLabel(header.createEl('button', {
         cls: 'clickable-icon ert-ai-local-llm-status-chevron',
         attr: { type: 'button', 'aria-expanded': 'true' }
     }), t('settings.ai.localModels.expandTooltip'));
-    header.createDiv({ cls: 'ert-section-title', text: t('settings.ai.localModels.title') });
-    // Folded, the header says what the list is set to: memory and countries.
-    const headerSummary = header.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
     const body = section.createDiv({ cls: ERT_CLASSES.STACK });
     const renderScope = options.scope.addChild(new Component());
     let expanded: boolean | null = null; // null: decided by whether a model is installed

@@ -81,6 +81,12 @@
   color: var(--text-warning);
 }
 
+/* Only the closed menu is coloured; the open list keeps the normal colour. */
+.ert-ui.ert-scope--settings .ert-settings-panel select.dropdown.is-ready option,
+.ert-ui.ert-scope--settings .ert-settings-panel select.dropdown.is-warning option {
+  color: var(--text-normal);
+}
+
 /* The key fields share the panel's control height. */
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-setting-full-width-input .setting-item-control input[type="text"],
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-setting-full-width-input .setting-item-control input[type="password"] {
@@ -137,7 +143,7 @@
 
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section .ert-ai-local-llm-status-header-summary {
   margin-inline-start: auto;
-  font-size: 12px;
+  font-size: var(--font-ui-smaller);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   text-align: end;
@@ -217,7 +223,7 @@
 
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__meta {
   margin-inline-start: auto;
-  font-size: 12px;
+  font-size: var(--font-ui-smaller);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   text-align: end;

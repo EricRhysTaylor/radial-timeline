@@ -117,6 +117,9 @@ describe('AI credentials', () => {
         expect(looksLikeRawApiKey(fakeGoogle)).toBe(true);
         expect(looksLikeRawApiKey(fakeHf)).toBe(true);
         expect(looksLikeRawApiKey(fakeBearer)).toBe(true);
+        // Real keys whose random part is broken up by - and _ (most Google keys).
+        expect(looksLikeRawApiKey(['AIzaSyD', '9tSrke72PouQMnMX', 'a7eZSW0jkFMBWY'].join('-'))).toBe(true);
+        expect(looksLikeRawApiKey(['sk', 'ant', 'api03', 'Ab_cD3fGh', 'IjK_lMn0pQr', 'StUv_WxYz12', 'AbCd_EfGh34', 'IjKl_MnOp56', 'QrSt_UvWx78', 'YzAb_CdEf90', 'GhIj', 'KlMnAA'].join('-'))).toBe(true);
         expect(looksLikeRawApiKey('rt.openai.api-key')).toBe(false);
         expect(looksLikeRawApiKey('openai-main')).toBe(false);
         // An author's own names that start like a key prefix stay names.

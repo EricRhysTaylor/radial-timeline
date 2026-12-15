@@ -43,10 +43,14 @@ export function renderPovReviewList(app: App, containerEl: HTMLElement, plan: Po
 /**
  * Confirm, then migrate. The scene templates rename POV and the alert closes
  * only when every planned scene was written; after a failure the alert stays,
- * and applying it again finishes the rest. 'cancelled' when nothing was
- * written; 'incomplete' when some scenes failed; 'complete' when the alert closed.
+ * and applying it again finishes the rest. 'cancelled' when the writer said
+ * no; 'incomplete' when some scenes failed; 'complete' when the alert closed.
+ * `written` counts the scenes changed on disk.
  */
-export type PovToNarrationOutcome = 'cancelled' | 'incomplete' | 'complete';
+export interface PovToNarrationOutcome {
+    outcome: 'cancelled' | 'incomplete' | 'complete';
+    written: number;
+}
 
 export async function applyPovToNarration(app: App, plugin: RadialTimelinePlugin): Promise<PovToNarrationOutcome> {
     const plan = planPovToNarration(app, plugin.settings);
@@ -64,13 +68,14 @@ export async function applyPovToNarration(app: App, plugin: RadialTimelinePlugin
             renderPovReviewList(app, body, plan);
         }
     });
-    if (!confirmed) return 'cancelled';
+    if (!confirmed) return { outcome: 'cancelled', written: 0 };
 
     const result = await runPovToNarration(app, plan.files, plugin.settings);
+    const written = result.renamed + result.removed;
     if (result.failed > 0) {
         console.error('[Radial Timeline] POV → Narration: some scenes were not changed.', result.errors);
         new Notice(t('ui.refactorAlerts.povToNarrationFailedNotice', { scenes: tCount('scene', result.failed) }), 0);
-        return 'incomplete';
+        return { outcome: 'incomplete', written };
     }
 
     plugin.settings.sceneYamlTemplates = withNarrationTemplateField({
@@ -91,5 +96,5 @@ export async function applyPovToNarration(app: App, plugin: RadialTimelinePlugin
         removed: tCount('scene', result.removed),
         kept: tCount('scene', plan.kept.length),
     }), 12000);
-    return 'complete';
+    return { outcome: 'complete', written };
 }

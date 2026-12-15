@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeElement } from '../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../main';
 import { DEFAULT_SETTINGS } from './defaults';
@@ -6,6 +6,7 @@ import { renderCoreNotifications } from './coreNotifications';
 import { getAllRefactorAlertIds, TEMPLATE_HOTFIX_ALERT_ID } from './refactorAlerts';
 import { POV_TO_NARRATION_ALERT_ID } from '../utils/narrationMigration';
 import { applyPovToNarration } from './povToNarrationAlert';
+import { waitForMetadataResolved } from '../utils/metadataCacheWait';
 
 vi.mock('../../tests/mocks/obsidian', async original => {
     const { FakeSetting, FakeNotice } = await import('../../tests/mocks/fakeDom');
@@ -35,6 +36,8 @@ function setup(ids: string[], scenes: Record<string, string>[] = []) {
 }
 
 describe('Core notifications', () => {
+    beforeEach(() => vi.clearAllMocks());
+
     it('shows the affected scene count, keeps review behind confirmation and scans the books once', async () => {
         const { root, settings, getMarkdownFiles } = setup([TEMPLATE_HOTFIX_ALERT_ID], [
             { Class: 'Scene', POV: 'first' },
@@ -46,7 +49,7 @@ describe('Core notifications', () => {
         expect(root.settings[0].descEl.text).toContain('1 scene');
         expect(root.find('ert-setting-details')).toHaveLength(1);
         expect(root.buttons.map(button => button.text)).toEqual(['Review changes']);
-        vi.mocked(applyPovToNarration).mockResolvedValueOnce('cancelled');
+        vi.mocked(applyPovToNarration).mockResolvedValueOnce({ outcome: 'cancelled', written: 0 });
         await root.buttonNamed('Review changes').click();
         expect(applyPovToNarration).toHaveBeenCalledOnce();
         expect(settings.dismissedAlerts).toEqual([]);
@@ -59,18 +62,30 @@ describe('Core notifications', () => {
         const scenes = [{ Class: 'Scene', POV: 'first' }, { Class: 'Scene', POV: 'third' }, { Class: 'Scene', POV: 'second' }];
         const { root, editor } = setup([], scenes);
         expect(root.settings[0].descEl.text).toContain('3 scenes');
-        vi.mocked(applyPovToNarration).mockImplementationOnce(async () => {
-            // Two scenes were written; the third failed and still says POV.
+        // Two scenes were written; the third failed and still says POV. Obsidian's
+        // cache shows the two written scenes only once it has reread them.
+        vi.mocked(applyPovToNarration).mockResolvedValueOnce({ outcome: 'incomplete', written: 2 });
+        vi.mocked(waitForMetadataResolved).mockImplementationOnce(async () => {
             for (const scene of scenes.slice(0, 2)) {
                 delete (scene as Record<string, string>).POV;
                 (scene as Record<string, string>).Narration = 'first';
             }
-            return 'incomplete';
         });
         await root.buttonNamed('Review changes').click();
+        expect(waitForMetadataResolved).toHaveBeenCalledOnce();
         expect(root.settings[0].settingEl.getAttribute('data-alert-id')).toBe(POV_TO_NARRATION_ALERT_ID);
         expect(root.settings[0].descEl.text).toContain('1 scene');
         expect(editor.refreshTemplate).toHaveBeenCalledOnce();
+    });
+
+    it('redraws at once, without waiting for a reread, when every scene failed', async () => {
+        const scenes = [{ Class: 'Scene', POV: 'first' }, { Class: 'Scene', POV: 'third' }];
+        const { root, getMarkdownFiles } = setup([], scenes);
+        vi.mocked(applyPovToNarration).mockResolvedValueOnce({ outcome: 'incomplete', written: 0 });
+        await root.buttonNamed('Review changes').click();
+        expect(waitForMetadataResolved).not.toHaveBeenCalled();
+        expect(getMarkdownFiles).toHaveBeenCalledTimes(2);
+        expect(root.settings[0].descEl.text).toContain('2 scenes');
     });
 
     it('describes a template-only change and keeps history folded while other alerts are active', () => {

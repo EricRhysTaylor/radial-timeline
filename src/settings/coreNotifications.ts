@@ -65,11 +65,12 @@ export function renderCoreNotifications(
         if (alert.migrations?.length) {
             if (alert.migratesNotes) {
                 row.addButton(button => button.setButtonText(t('ui.refactorAlerts.reviewChanges')).onClick(async () => {
-                    const outcome = await applyPovToNarration(plugin.app, plugin);
+                    const { outcome, written } = await applyPovToNarration(plugin.app, plugin);
                     if (outcome === 'cancelled') return;
                     // After a partial run the alert stays. Count its scenes again once
-                    // Obsidian has reread the notes that were written.
-                    if (outcome === 'incomplete') await waitForMetadataResolved(plugin.app, 2000);
+                    // Obsidian has reread the notes that were written. With none written
+                    // there is nothing to reread.
+                    if (outcome === 'incomplete' && written > 0) await waitForMetadataResolved(plugin.app, 2000);
                     editor.refreshTemplate();
                     refresh();
                 }));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutNarrativeActLabel, renderActLabels } from './ActLabels';
+import { layoutNarrativeActLabel, renderActLabels, usesCenteredActLabels } from './ActLabels';
 import { getSegmentBoundaries } from '../utils/TimelineSegments';
 
 const RADIUS = 790;
@@ -125,5 +125,20 @@ describe('Narrative Act labels', () => {
         expect(label.lines.join(' ')).toBe(title);
         expect(label.inset).toBe(false);
         expect(label.x).toBeGreaterThan(0);
+    });
+});
+
+describe('usesCenteredActLabels', () => {
+    it('enables centered Act labels and enlarged beat titles for Narrative and Gossamer', () => {
+        expect(usesCenteredActLabels({ currentMode: 'narrative', isNarrativeRuntime: false, isSagaScope: false, sortByWhen: false })).toBe(true);
+        expect(usesCenteredActLabels({ currentMode: 'gossamer', isNarrativeRuntime: false, isSagaScope: false, sortByWhen: false })).toBe(true);
+    });
+
+    it('keeps standard placement for other modes, runtime view, saga scope, and When ordering', () => {
+        expect(usesCenteredActLabels({ currentMode: 'progress', isNarrativeRuntime: false, isSagaScope: false, sortByWhen: false })).toBe(false);
+        expect(usesCenteredActLabels({ currentMode: 'chronologue', isNarrativeRuntime: false, isSagaScope: false, sortByWhen: false })).toBe(false);
+        expect(usesCenteredActLabels({ currentMode: 'narrative', isNarrativeRuntime: true, isSagaScope: false, sortByWhen: false })).toBe(false);
+        expect(usesCenteredActLabels({ currentMode: 'gossamer', isNarrativeRuntime: false, isSagaScope: true, sortByWhen: false })).toBe(false);
+        expect(usesCenteredActLabels({ currentMode: 'gossamer', isNarrativeRuntime: false, isSagaScope: false, sortByWhen: true })).toBe(false);
     });
 });

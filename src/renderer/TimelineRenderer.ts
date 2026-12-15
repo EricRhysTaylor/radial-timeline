@@ -64,7 +64,7 @@ import { renderDefs } from './components/Defs';
 import { renderEstimatedDateElements } from './components/Progress';
 import { renderActBorders } from './components/Acts';
 import { renderPlaceholderRings } from './components/PlaceholderRings';
-import { renderActLabels, renderNarrativeActLabels } from './components/ActLabels';
+import { renderActLabels, renderNarrativeActLabels, usesCenteredActLabels } from './components/ActLabels';
 import { renderTargetDateTick, type TargetTickEnhancedData } from './components/ProgressTicks';
 import { renderProgressRing, resolveProgressEstimate, resolveProgressRingDate } from './components/ProgressRing';
 import { renderCalendarSpokesLayer } from './utils/MonthSpokes';
@@ -304,7 +304,7 @@ export function createTimelineSVG(
     const isChronologueMode = currentMode === 'chronologue';
     const isSagaScope = getTimelineScope(settings) === 'saga';
     const sortByWhen = usesWhenOrdering(settings);
-    const centeredActLabels = isNarrativeMode && !isNarrativeRuntime && !isSagaScope && !sortByWhen;
+    const centeredActLabels = usesCenteredActLabels({ currentMode, isNarrativeRuntime, isSagaScope, sortByWhen });
     // Beat titles use the timeline's 140% Large text size, also used by the CSS scene-title rules.
     const beatLabelFontSize = (centeredActLabels ? NARRATIVE_BEAT_LABEL_FONT_SIZE_PX : BEAT_LABEL_FONT_SIZE_PX)
         * (readabilityScale === 'large' ? 1.4 : 1);

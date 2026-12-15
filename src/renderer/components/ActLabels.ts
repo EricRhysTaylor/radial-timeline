@@ -3,6 +3,19 @@ import { escapeXml, formatNumber } from '../../utils/svg';
 import { VERSION_ICON_Y } from '../layout/LayoutConstants';
 import { getSegmentBoundaries } from '../utils/TimelineSegments';
 
+export function usesCenteredActLabels(params: {
+  currentMode: string;
+  isNarrativeRuntime: boolean;
+  isSagaScope: boolean;
+  sortByWhen: boolean;
+}): boolean {
+  const { currentMode, isNarrativeRuntime, isSagaScope, sortByWhen } = params;
+  return (currentMode === 'narrative' || currentMode === 'gossamer')
+    && !isNarrativeRuntime
+    && !isSagaScope
+    && !sortByWhen;
+}
+
 export function renderActLabels(params: {
   numActs: number;
   actLabels: string[];

@@ -21,27 +21,26 @@ To browse alphabetically, leave the search box empty and scroll to **Radial time
 10. **[Gossamer analysis](#gossamer-analysis)**
 11. **[Gossamer score manager](#gossamer-score-manager)**
 12. **[Inquiry ask all questions](#inquiry-ask-all-questions)**
-13. **[Inquiry omnibus](#inquiry-omnibus)**
-14. **Inquiry open**: opens the [Inquiry View](Inquiry).
-15. **[Manuscript import](#onboard-manuscript)**
-16. **[Marker add](Manuscript-Markers)**: adds a marker to the scene you're editing.
-17. **[Markers open](Manuscript-Markers)**: opens the Markers sidebar.
-18. **[Note create](#create-note)**
-19. **[Planetary time calculator](#planetary-time-calculator)**
-20. **[Runtime estimator](#runtime-estimator)**
-21. **[Scene promote note](#scene-promote-note)**
-22. **[Scene pulse analysis (manuscript order)](#scene-pulse-analysis-manuscript-order)**
-23. **[Scene pulse analysis (subplot order)](#scene-pulse-analysis-subplot-order)**
-24. **[Scene time assignment](Scene-Time)** ← standalone guide
-25. **[Subplot manager](#manage-subplots)**
-26. **[Summary scene refresh](#summary-refresh)**
-27. **Timeline open**: opens the [Radial Timeline View](Radial-Timeline-View).
-28. **[Timeline search](#search-timeline)**
-29. **[Timetable open](#timetable-open)**
-30. **[Timetable reset columns to recommended](#timetable-reset-columns-to-recommended)**
-31. **[Timetable restore a Radial Timetable view](#timetable-restore-a-radial-timetable-view)**
-32. **[Welcome screen](#welcome-screen)**
-33. **[Writing Studio open](Writing-Studio)** ← standalone guide
+13. **Inquiry open**: opens the [Inquiry View](Inquiry).
+14. **[Manuscript import](#onboard-manuscript)**
+15. **[Marker add](Manuscript-Markers)**: adds a marker to the scene you're editing.
+16. **[Markers open](Manuscript-Markers)**: opens the Markers sidebar.
+17. **[Note create](#create-note)**
+18. **[Planetary time calculator](#planetary-time-calculator)**
+19. **[Runtime estimator](#runtime-estimator)**
+20. **[Scene promote note](#scene-promote-note)**
+21. **[Scene pulse analysis (manuscript order)](#scene-pulse-analysis-manuscript-order)**
+22. **[Scene pulse analysis (subplot order)](#scene-pulse-analysis-subplot-order)**
+23. **[Scene time assignment](Scene-Time)** ← standalone guide
+24. **[Subplot manager](#manage-subplots)**
+25. **[Summary scene refresh](#summary-refresh)**
+26. **Timeline open**: opens the [Radial Timeline View](Radial-Timeline-View).
+27. **[Timeline search](#search-timeline)**
+28. **[Timetable open](#timetable-open)**
+29. **[Timetable reset columns to recommended](#timetable-reset-columns-to-recommended)**
+30. **[Timetable restore a Radial Timetable view](#timetable-restore-a-radial-timetable-view)**
+31. **[Welcome screen](#welcome-screen)**
+32. **[Writing Studio open](Writing-Studio)** ← standalone guide
 
 ## Conditional Visibility
 
@@ -53,7 +52,7 @@ Some commands are hidden until their required feature is enabled. Others remain 
 *   **Runtime estimator** configuration lives in [Settings → Core](Settings-Core#runtime-estimation).
 *   With AI off, the **Date audit** AI scan and the runtime estimator's AI mode tell you AI is off instead of running.
 *   **Planetary time calculator** is visible, but it needs at least one configured planetary profile before it can produce a conversion.
-*   **Inquiry ask all questions** stays listed with AI off, and tells you why instead of opening its card. **Inquiry omnibus** also stays listed and asks you to turn on AI.
+*   **Inquiry ask all questions** stays listed with AI off, and tells you why instead of opening its card.
 
 ---
 
@@ -215,6 +214,7 @@ Related: [Settings → Core → Runtime estimation](Settings-Core#runtime-estima
 
 ---
 
+<a name="inquiry-omnibus-pass"></a>
 <a name="ask-every-inquiry-question"></a>
 <a name="inquiry-ask-all-questions"></a>
 ## Inquiry ask all questions
@@ -224,13 +224,6 @@ Opens the Inquiry view with a card below the glyph, ready to ask every enabled q
 The run asks one question at a time, Setup through Payoff, and saves a brief and a log for each. Click **Stop run** at any time, and **Resume** to ask the rest. At the end, an index note links every brief.
 
 Related: [Ask every question](Inquiry#ask-every-question), [Running an Inquiry](Inquiry#running-an-inquiry).
-
----
-
-<a name="inquiry-omnibus-pass"></a>
-## Inquiry omnibus
-
-Opens **Run Omnibus Pass**. Review the questions for your book or saga before you choose **Run Omnibus**. To continue an interrupted run, open the command again and choose **Resume Omnibus**.
 
 ---
 

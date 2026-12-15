@@ -5,7 +5,7 @@ import { summarizePerfMeasurements, resetPerfMeasurements } from '../renderer/ut
 import { TimelineImageExportModal } from '../modals/TimelineImageExportModal';
 import { TimelineExportService } from './export/TimelineExportService';
 
-type DevTool = 'copyPerformanceReport' | 'exportTimelineImage';
+type DevTool = 'copyPerformanceReport' | 'inquiryOmnibusPass' | 'exportTimelineImage';
 
 export class DevToolsPicker extends FuzzySuggestModal<DevTool> {
     constructor(private readonly plugin: RadialTimelinePlugin) {
@@ -14,7 +14,7 @@ export class DevToolsPicker extends FuzzySuggestModal<DevTool> {
     }
 
     getItems(): DevTool[] {
-        return ['copyPerformanceReport', 'exportTimelineImage'];
+        return ['copyPerformanceReport', 'inquiryOmnibusPass', 'exportTimelineImage'];
     }
 
     getItemText(tool: DevTool): string {
@@ -22,6 +22,10 @@ export class DevToolsPicker extends FuzzySuggestModal<DevTool> {
     }
 
     async onChooseItem(tool: DevTool): Promise<void> {
+        if (tool === 'inquiryOmnibusPass') {
+            await this.plugin.getInquiryService().runOmnibusPass();
+            return;
+        }
         if (tool === 'exportTimelineImage') {
             new TimelineImageExportModal(this.app, async choice => {
                 const service = new TimelineExportService(this.plugin, this.app);

@@ -127,13 +127,6 @@ export class CommandRegistrar {
             },
         });
         this.plugin.addCommand({
-            id: 'inquiry-omnibus-pass',
-            name: t('commands.inquiryOmnibusPass'),
-            callback: async () => {
-                await this.plugin.getInquiryService().runOmnibusPass();
-            },
-        });
-        this.plugin.addCommand({
             id: 'open-writing-studio',
             name: t('commands.openWritingStudio'),
             callback: () => {

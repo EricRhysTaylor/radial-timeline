@@ -447,7 +447,8 @@
   font-weight: var(--font-medium);
 }
 
-.ert-ui.ert-scope--settings .ert-prop-row > * {
+/* Not the hidden spoken-name spans that setAccessibleLabel puts beside a control. */
+.ert-ui.ert-scope--settings .ert-prop-row > :where(:not([hidden])) {
   display: flex;
   align-items: center;
   min-width: 0;

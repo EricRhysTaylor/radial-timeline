@@ -117,4 +117,11 @@ describe('One shared property row', () => {
             expect(source).not.toMatch(/ert-yaml-row|ert-icon-input|IconSuggest|ert-hover-icon-wrapper/);
         }
     });
+
+    it('keeps spoken names out of sight: no row-cell rule shows a hidden label span', () => {
+        // Seen in Obsidian Test: "Pick an icon" showed in the row while the picker was open.
+        const css = read('../styles/features/templates.css');
+        expect(css).not.toMatch(/\.ert-prop-row > \* \{/);
+        expect(css).toContain('.ert-prop-row > :where(:not([hidden])) {');
+    });
 });

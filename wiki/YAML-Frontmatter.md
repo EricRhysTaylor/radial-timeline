@@ -197,7 +197,7 @@ Gossamer2 Justification:
 
 Beat notes have their own **Beat properties editor** in **Settings → Core → Story beats system**. Use it to add custom keys and choose which fields appear in beat hovers. Its rows look like the [scene rows](#advanced-yaml-editor), and so do the backdrop properties rows: an icon you click to change, the name, the default value and a **Hover** checkbox. They differ from the scene rows in three ways:
 
-*   No beat or backdrop property is locked, Chapter included.
+*   No beat or backdrop property is locked. Chapter has a trash icon, but it comes back the next time Settings opens.
 *   Dragging a row changes the order of the properties in new notes, not the order in the hover.
 *   In backdrop properties, **Reset to built-in** brings back the defaults at once, without asking first.
 

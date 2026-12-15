@@ -26,6 +26,8 @@ Thanks to Devin Newby for asking how to keep scenes in different time zones in o
 
 - **PDF styles** now show each layout as sample pages, so you can compare them before you export. Choose a style, or click **Customize a copy** to make your own and see an approximate page as you change it. Find it in **Settings → Publish → PDF styles**.
 
+- **One place for your book's public name.** Type it as **Title** in **Settings → Publish → Book details**. Community and the shared timeline now use that Title. The book's **Description** for Community is there too. A book that had a **Public label** shows it once in Book details: click **Use as Title** to keep it. In **Settings → Core → Books**, the button on each book now opens **Book setup**, with its narration and home time zone.
+
 - **Settings and dialogs** have a title bar that names the active book. **Settings → Inquiry** opens on your **Questions**, with books and source rules under **Sources & corpus**. **Settings → Social** gives each report campaign its own tab. When a dialog needs a step you haven’t set up, such as Pandoc, it says what is missing and links to the setting.
 
 ## Fixes

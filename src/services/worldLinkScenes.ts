@@ -78,6 +78,8 @@ export function registerWorldLinkRenames(plugin: RadialTimelinePlugin): void {
     plugin.registerEvent(plugin.app.vault.on('rename', (file, oldPath) => {
         if (!(file instanceof TFile)) return;
         const profiles = plugin.settings.planetaryProfiles ?? []; // SAFE: a vault with no profiles has no links
-        if (renameWorldLinkScenes(profiles, oldPath, file.path, file.basename)) void plugin.saveSettings();
+        if (renameWorldLinkScenes(profiles, oldPath, file.path, file.basename)) {
+            void plugin.saveSettings().catch(error => console.warn('[Radial Timeline] Could not save a renamed link scene:', error));
+        }
     }));
 }

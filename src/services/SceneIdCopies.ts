@@ -134,7 +134,7 @@ export async function originalOfCopy(
     file: TFile,
     madeAt: ReadonlyMap<string, number>,
     now: number
-): Promise<{ original: TFile; id: string } | null> {
+): Promise<{ original: TFile; id: string; folder: string } | null> {
     const books = booksForFile(file.path, plugin.settings.books);
     if (books.length !== 1) return null;
     if (Math.abs(now - file.stat.mtime) > JUST_MADE_MS) return null;
@@ -150,7 +150,8 @@ export async function originalOfCopy(
     if (!isSceneClassFrontmatter(values)) return null;
     const id = readSceneId(values);
     if (!id) return null;
-    const matches = bookNotes(plugin, books[0].sourceFolder).filter(note => note.file.path !== file.path && note.id === id);
+    const folder = books[0].sourceFolder;
+    const matches = bookNotes(plugin, folder).filter(note => note.file.path !== file.path && note.id === id);
     if (matches.length !== 1) return null;
     const original = matches[0].file;
     if (!isNumberedCopy(file, original)) return null;
@@ -158,7 +159,7 @@ export async function originalOfCopy(
     const originalMade = madeAt.get(original.path);
     if (originalMade !== undefined && now - originalMade <= JUST_MADE_MS) return null;
     if (await plugin.app.vault.read(original) !== content) return null;
-    return { original, id };
+    return { original, id, folder };
 }
 
 /** Watch for copied scenes. Call once the workspace layout is ready, so notes indexed at startup never count as new. */
@@ -167,8 +168,10 @@ export function registerSceneIdCopies(plugin: RadialTimelinePlugin): void {
     const handle = async (file: TFile, now: number, earlier: ReadonlyMap<string, number>) => {
         const copy = await originalOfCopy(plugin, file, earlier, now);
         if (!copy) return;
-        const { original, id } = copy;
-        const taken = new Set(bookNotes(plugin, booksForFile(file.path, plugin.settings.books)[0].sourceFolder)
+        // The book was found before the awaits in originalOfCopy; a book setup
+        // change since then must not leave this lookup reading [0] of nothing.
+        const { original, id, folder } = copy;
+        const taken = new Set(bookNotes(plugin, folder)
             .map(note => note.id).filter((value): value is string => !!value));
         let next: string | null = null;
         try {

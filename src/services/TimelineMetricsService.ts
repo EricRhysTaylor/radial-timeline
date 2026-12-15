@@ -24,7 +24,7 @@ export interface CompletionEstimate {
      * then come from the window that ends on this day, the last completion.
      */
     lastKnownPaceEnd?: Date;
-    /** Scenes with a completion date in the current calendar month, up to today. */
+    /** Scenes at the active stage with a completion date in the current calendar month, up to today. */
     completedThisMonth?: number;
 }
 
@@ -278,7 +278,11 @@ export class TimelineMetricsService {
         }
 
         const monthStart = new Date(today.getFullYear(), today.getMonth(), 1).getTime();
-        const completedThisMonth = new Set(completions.filter(c => c.time >= monthStart).map(c => c.path)).size;
+        // Only this stage's completions, the ones in the bar's done count.
+        const activeStagePaths = new Set(stageScenes.map(scene => scene.path));
+        const completedThisMonth = new Set(completions
+            .filter(c => c.time >= monthStart && activeStagePaths.has(c.path))
+            .map(c => c.path)).size;
 
         // A last known pace is old by definition, even beside a future Due.
         const staleness = lastKnownPaceEnd ? 'stalled' : this.classifyStaleness(lastProgressDate, today);

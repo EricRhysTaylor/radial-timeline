@@ -26,9 +26,9 @@ export function renderEstimatedDateElements(params: {
   const dateDisplay = labelText ?? `${formattedDate}${yearSuffix}`;
 
   // Build tooltip text (escaped for use in data attribute)
-  // A last known pace has a date, like the settings bars; only no pace at
-  // all is "insufficient data".
-  const tooltipText = estimate.lastKnownPaceEnd && estimateDate !== null
+  // An old or thin pace still has a date, as in the settings bars, which say
+  // "last known pace" for the same '?'. Only no pace at all is "insufficient data".
+  const tooltipText = labelText === '?' && estimateDate !== null
     ? t('ui.progressSection.estimateLastKnownPaceTooltip', { date: `${formattedDate}${yearSuffix}` })
     : labelText === '?'
     ? 'Estimated completion: insufficient data'

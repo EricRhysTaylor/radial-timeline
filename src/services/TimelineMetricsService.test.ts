@@ -62,6 +62,17 @@ describe('TimelineMetricsService', () => {
         expect(plugin.latestStatusCounts.Due).toBe(2);
     });
 
+    it("counts this month's completions at the active stage only, as the bar's done count does", () => {
+        const { service } = makeService();
+        const estimate = service.calculateCompletionEstimate([
+            scene({ title: '1', path: 'Book/1.md', status: 'Complete', due: '2026-05-10' }),
+            scene({ title: '2', path: 'Book/2.md', status: 'Complete', due: '2026-05-17' }),
+            scene({ title: '3 Zero', path: 'Book/3.md', 'Publish Stage': 'Zero', status: 'Complete', due: '2026-05-20' }),
+            scene({ title: '4', path: 'Book/4.md', status: 'Todo' }),
+        ]);
+        expect(estimate).toMatchObject({ stage: 'Author', total: 4, remaining: 2, completedThisMonth: 2 });
+    });
+
     it('keeps recorded progress after the pace window expires on a fresh service', () => {
         const { service, plugin } = makeService();
         const scenes = [

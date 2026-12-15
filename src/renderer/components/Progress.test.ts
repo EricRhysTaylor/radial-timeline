@@ -31,6 +31,14 @@ describe('estimated completion tick', () => {
         expect(x).toBeGreaterThan(0);
     });
 
+    it.each([
+        ['one completion in the window', 'late'],
+        ['a last completion 21 to 30 days ago', 'stalled'],
+    ] as const)('names the old pace for %s, as the settings bars do', (_, staleness) => {
+        const { tooltip } = tick({ ...stalled, staleness, rate: 0.2, date: new Date(2027, 1, 13) });
+        expect(tooltip).toBe('Estimated completion: Feb 13 &apos;27 · last known pace');
+    });
+
     it('says insufficient data only when there is no pace at all', () => {
         const { tooltip, x } = tick(stalled);
         expect(tooltip).toBe('Estimated completion: insufficient data');

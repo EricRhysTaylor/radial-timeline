@@ -15,6 +15,7 @@ import {
     formatLastTested
 } from '../../ai/localLlm/localModelList';
 import type { LocalLlmSettings } from '../../ai/types';
+import { drawCountryFlag } from './AiCountryFlags';
 import { ERT_CLASSES } from '../../ui/classes';
 import { withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
 import { getFormattingLocale, t } from '../../i18n';
@@ -240,10 +241,10 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
                     ? t('settings.ai.localModels.countryModelsOne', { count: country.count })
                     : t('settings.ai.localModels.countryModels', { count: country.count });
             const chip = row.createEl('button', {
-                cls: `ert-ai-local-models-country${isShown ? ' is-shown' : ''}${isUnknown ? ' is-unrecorded' : ''}`,
+                cls: `ert-ai-local-models-country${isShown ? ' is-shown' : ''}`,
                 attr: { type: 'button', 'aria-pressed': String(isShown), 'data-country': country.code }
             });
-            chip.createSpan({ cls: 'ert-ai-local-models-country-flag', attr: { 'aria-hidden': 'true' } });
+            drawCountryFlag(chip.createSpan({ cls: 'ert-ai-local-models-country-flag', attr: { 'aria-hidden': 'true' } }), country.code);
             chip.createSpan({ cls: 'ert-ai-local-models-country-name', text: name });
             // The chip shows the number; the hover and the spoken name say "8 models".
             if (!isUnknown) chip.createSpan({ cls: 'ert-ai-local-models-country-count', text: String(country.count) });

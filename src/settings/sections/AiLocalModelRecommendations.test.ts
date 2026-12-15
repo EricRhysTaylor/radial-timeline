@@ -27,6 +27,7 @@ import { FakeElement, notices, resetFakeDom } from '../../../tests/mocks/fakeDom
 import { listDeveloperCountries, UNKNOWN_COUNTRY } from '../../ai/localLlm/localModelList';
 import type { LocalLlmSettings } from '../../ai/types';
 import { createLocalModelRecommendations } from './AiLocalModelRecommendations';
+import { FLAG_COUNTRY_CODES } from './AiCountryFlags';
 
 function harness() {
     const container = new FakeElement();
@@ -85,7 +86,26 @@ describe('Developer country chips', () => {
             expect(el.find('ert-ai-local-models-country-map')).toHaveLength(0);
             expect(el.find('ert-ai-local-models-country-label')).toHaveLength(0);
         }
-        expect(h.chip(UNKNOWN_COUNTRY).classList.contains('is-unrecorded')).toBe(true);
+        // Each flag is one vector SVG drawn at its real size: never an image, an emoji or a CSS gradient.
+        for (const el of h.chips()) {
+            const flag = el.find('ert-ai-local-models-country-flag')[0];
+            expect(flag.children).toHaveLength(1);
+            const svg = flag.children[0];
+            expect(svg.tag).toBe('svg');
+            expect(svg.attributes.viewBox).toMatch(/^0 0 \d+ \d+$/);
+            expect([svg.attributes.width, svg.attributes.height]).toEqual(['20', '13']);
+            expect(svg.children.length).toBeGreaterThan(0);
+            expect(flag.all().some(node => node.tag === 'img' || node.tag === 'image')).toBe(false);
+            expect(flag.content).toBe('');
+        }
+        const shapes = (code: string) => h.chip(code).find('ert-ai-local-models-country-flag')[0].children[0].children;
+        // China: the red field and five stars. United States: white field, 7 red stripes of 1 px, the canton.
+        expect(shapes('CN').map(s => s.tag)).toEqual(['rect', 'polygon', 'polygon', 'polygon', 'polygon', 'polygon']);
+        const usStripes = shapes('US').filter(s => s.cls === 'ert-flag-us-red');
+        expect(usStripes.map(s => [s.attributes.y, s.attributes.height])).toEqual(
+            [0, 2, 4, 6, 8, 10, 12].map(y => [String(y), '1'])
+        );
+        expect(shapes(UNKNOWN_COUNTRY).every(s => s.tag === 'line' && s.cls === 'ert-flag-hatch')).toBe(true);
         expect(h.status()).toBe('All countries');
         expect(h.tool('all').disabled).toBe(true);
         expect(h.tool('none').disabled).toBe(false);
@@ -207,16 +227,27 @@ describe('Developer country artwork', () => {
         expect(Number(/(?:^|[\s;])height:\s*(\d+)px/.exec(flag)?.[1])).toBeLessThanOrEqual(16);
     });
 
-    it('has a flag for every country in the bundled model list', () => {
+    it('has a vector flag for every country in the bundled model list, and a colour token for every tone', () => {
         for (const { code } of listDeveloperCountries()) {
-            const flagRule = `.ert-ai-local-models-country[data-country="${code}"] .ert-ai-local-models-country-flag {`;
-            expect(css.includes(flagRule), `flag for ${code}`).toBe(true);
+            expect(FLAG_COUNTRY_CODES, `flag for ${code}`).toContain(code);
         }
+        const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiCountryFlags.ts'), 'utf8');
+        const tones = [...new Set(source.match(/'ert-flag-[a-z-]+'/g) ?? [])].map(tone => tone.slice(1, -1));
+        expect(tones.length).toBeGreaterThan(0);
+        for (const tone of tones) {
+            expect(css.includes(`.ert-ai-local-models-country-flag .${tone} {`), `colour for ${tone}`).toBe(true);
+        }
+        // The flag file holds geometry only: no literal colours, no raster or emoji flags.
+        expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|data:image|\.png|\.webp|[\u{1F1E6}-\u{1F1FF}]/u);
     });
 
-    it('gives every flag the same strength: no country rule sets its own opacity or filter', () => {
-        const rules = css.match(/\[data-country="[A-Z]{2}"\][^{]*\{[^}]*\}/g) ?? [];
-        expect(rules.length).toBeGreaterThan(0);
-        for (const rule of rules) expect(rule).not.toMatch(/opacity|filter|mask/);
+    it('gives every flag the same strength: only the shared flag rule sets opacity or filter', () => {
+        const flagRules = css.match(/[^{}]*\.ert-ai-local-models-country-flag[^{]*\{[^}]*\}/g) ?? [];
+        expect(flagRules.length).toBeGreaterThan(0);
+        for (const rule of flagRules) {
+            const selector = rule.slice(0, rule.indexOf('{'));
+            if (/\.ert-flag-|data-country/.test(selector)) expect(rule).not.toMatch(/opacity|filter|mask/);
+            expect(rule).not.toMatch(/url\(|gradient\(/);
+        }
     });
 });

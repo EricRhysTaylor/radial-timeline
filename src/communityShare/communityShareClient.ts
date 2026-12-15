@@ -1169,7 +1169,7 @@ export async function syncCommunityProjects(
         communityBooks.clear();
         for (const project of parsed.projects) {
             const bookId = keys.local(project.book_key);
-            communityBooks.set(bookId, { projectId: project.id, title: project.title });
+            communityBooks.set(bookId, { connectionId: attemptConnectionId, projectId: project.id, title: project.title });
             const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
             if (book && hasTitleChange(plugin, book) && pluginBookTitle(plugin, book) === project.title) {
                 clearTitleChange(plugin, book.id);
@@ -1200,11 +1200,18 @@ const refusedDescriptionsShown = new Set<string>();
  * by local book ID: the name Community shows and the card's ID. Memory only:
  * Settings → Publish reads it to say what Community shows.
  */
-const communityBooks = new Map<string, { projectId: string; title: string }>();
+const communityBooks = new Map<string, { connectionId: string | undefined; projectId: string; title: string }>();
 
-/** The name Community showed for this book at the last book-list sync, and its card. */
-export function communityBookFor(bookId: string): { projectId: string; title: string } | undefined {
-    return communityBooks.get(bookId);
+/**
+ * The name Community showed for this book at the last book-list sync, and its
+ * card. Nothing once the vault is disconnected, connected elsewhere or paused:
+ * the card then may not be this vault's, and no name can be sent.
+ */
+export function communityBookFor(plugin: RadialTimelinePlugin, bookId: string): { projectId: string; title: string } | undefined {
+    const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    const card = communityBooks.get(bookId);
+    if (!card || current.sharingPaused || !hasCommunityConnection(current) || current.connection.connectionId !== card.connectionId) return undefined;
+    return { projectId: card.projectId, title: card.title };
 }
 
 /**

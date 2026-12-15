@@ -39,6 +39,7 @@ import {
     revokeCommunityShareReport,
     syncCommunityDailyIfEligible,
     syncCommunityProjects,
+    communityBookFor,
     syncCommunityProjectsIfConnected,
     syncCommunityShareIfDue,
     syncDeskLamps,
@@ -956,6 +957,19 @@ describe('Community Share activation client', () => {
         expect(body.projects[1].press_target_date).toBeNull();
         expect(body.projects[1]).not.toHaveProperty('zero_draft_mode');
         expect(result.created).toBe(2);
+
+        // Settings → Publish says what Community shows, from this answer...
+        expect(communityBookFor(plugin as never, 'book-1')).toEqual({ projectId: 'p-1', title: 'Public Title' });
+        // ...only while this vault can send to that card. (The sync saved new settings.)
+        const live = () => plugin.settings.communityShare;
+        live().sharingPaused = true;
+        expect(communityBookFor(plugin as never, 'book-1')).toBeUndefined();
+        live().sharingPaused = false;
+        expect(communityBookFor(plugin as never, 'book-1')).toBeDefined();
+        live().connection = { ...live().connection, connectionId: 'conn-2' };
+        expect(communityBookFor(plugin as never, 'book-1')).toBeUndefined();
+        live().connection = { status: 'disconnected' } as never;
+        expect(communityBookFor(plugin as never, 'book-1')).toBeUndefined();
     });
 
     it('names each book whose Description Community refused, so the author can edit it', async () => {

@@ -1959,7 +1959,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
             void renderMatterPreview();
         };
 
-        const normalizeValue =(value?: string | number | null): string | null => {
+        const normalizeValue = (value?: string | number | null): string | null => {
             if (value === undefined || value === null) return null;
             const normalized = String(value).trim();
             return normalized.length > 0 ? normalized : null;

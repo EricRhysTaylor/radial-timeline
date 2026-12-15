@@ -78,7 +78,7 @@ export async function publishTitleSaved(plugin: RadialTimelinePlugin, book: Book
 
 /** The Community line under Title. Draws nothing for a book Community hasn't listed. */
 export function renderPublicNameLine(host: HTMLElement, scope: Component, plugin: RadialTimelinePlugin, book: BookProfile, publishTitle: string | undefined, redraw: () => void): void {
-    const line = publicNameLine(book, publishTitle, communityBookFor(book.id));
+    const line = publicNameLine(book, publishTitle, communityBookFor(plugin, book.id));
     if (line.kind === 'none') return;
     const row = host.createDiv({ cls: 'ert-bookmeta-community' });
     row.createSpan({

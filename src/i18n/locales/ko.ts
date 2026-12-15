@@ -3158,14 +3158,9 @@ export const ko: DeepPartial<TranslationKeys> = {
         },
         bonusVaultsSection: {
             secretVault: '비밀 보관함',
-            viewDemoPage: '데모 페이지 보기',
-            viewDemoPageAria: '{{title}} 데모 페이지 보기',
             freeDemosBadge: '무료 데모',
             heading: '데모 보관함',
-            description: '저장된 분석이 포함된 완전한 작업 예시를 살펴보세요. 무료로 제공되는 오만과 편견, 오디세이아 또는 셜록 홈즈 프로젝트로 시작하세요. 저장된 결과를 둘러보는 데는 API 키가 필요하지 않습니다. 데모를 이 보관함에 바로 추가하거나, 별도의 보관함을 ZIP으로 다운로드하세요.',
-            comingSoon: '출시 예정',
             exploreDemo: '데모 살펴보기',
-            exploreDemoAria: '{{title}} 데모 살펴보기',
         },
         bookDesignerModal: {
             defaultLayoutNameBasic: '장면 레이아웃 기본 {{date}}',
@@ -7132,8 +7127,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             tabPro: '자료',
             resourcesHelp: '자세히 알아보기',
             resourcesGettingStarted: '시작하기',
-            resourcesWiki: 'Radial Timeline 문서',
-            resourcesVideos: 'YouTube 동영상',
             guardGeneral: '일반 설정',
             guardProgress: '진행 상태',
             guardGoalsSessions: '목표 및 세션',

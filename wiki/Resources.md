@@ -4,13 +4,17 @@
 
 ## Story Vaults
 
-The **Story Vaults** section under **Settings → Resources** (the **Res** tab) lists complete worked examples with saved analysis. [Pride & Prejudice](Sample-Vault), [The Odyssey](Odyssey-Demo-Vault), and *Sherlock Holmes* are free: **Explore story** opens the Story Vault chooser, where **Add story to this vault** adds one to a **Demo Projects** folder and **Download ZIP** downloads it as a separate vault. A fourth card, the **Secret vault**, is **In preparation**.
+The **Story Vaults** list is at the top of **Settings → Res**. [Pride & Prejudice](Sample-Vault), [The Odyssey](Odyssey-Demo-Vault), and *Sherlock Holmes* are free Story Vaults. You can read their saved analysis without an API key.
 
-<p align="center"><img src="images/settings-resources.webp" alt="Settings → Resources: the Res tab selected, the Story Vaults heading with its CLASSICS badge, and the Pride and Prejudice and Odyssey cards with their editions" width="600"></p>
+<p align="center"><img src="images/settings-resources.webp" alt="Resources shows three illustrated story rows with edition dates, Story page and ZIP links, and an Explore story button for each. The Secret vault is in preparation." width="600"></p>
 
-Each card names its edition. Once you have a story, its card compares yours with the latest (**Your edition: … · Up to date**). When a newer edition is out, **Download new edition ↗** downloads it as a separate vault, and your copy stays as it is. The Welcome screen offers the same download.
+- **Explore story** opens the chooser. Select **Add story to this vault** to put the story in **Demo Projects** alongside your own books.
+- **Story page** opens the story’s page on the web.
+- **ZIP** downloads a separate vault. The link shows the download size.
 
-Below the vaults, **Learn more** links to **Getting started**, the **Radial Timeline Wiki**, and the **YouTube Video** tutorials.
+Each row shows the available edition. When you open a standalone Story Vault, its row compares your edition with the latest one. If an update is available, **Download new edition ↗** downloads a separate vault and leaves your copy intact. The Welcome screen offers the same download.
+
+Under **Learn more**, choose **Getting started**, **Wiki**, or **Video tutorials**.
 
 ---
 

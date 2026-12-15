@@ -3165,14 +3165,9 @@ export const th: DeepPartial<TranslationKeys> = {
         },
         "bonusVaultsSection": {
             "secretVault": "ห้องนิรภัยลับ",
-            "viewDemoPage": "ดูหน้าเดโม",
-            "viewDemoPageAria": "ดูหน้าเดโม {{title}}",
             "freeDemosBadge": "การสาธิตฟรี",
             "heading": "สาธิตห้องนิรภัย",
-            "description": "สำรวจตัวอย่างการทำงานที่สมบูรณ์ด้วยการวิเคราะห์ที่บันทึกไว้ เริ่มต้นด้วยโครงการ Pride & Prejudice, Odyssey หรือ Sherlock Holmes ฟรี ไม่ต้องใช้คีย์ API เพื่อเรียกดูผลลัพธ์ที่บันทึกไว้ เพิ่มการสาธิตไปยังห้องนิรภัยนี้โดยตรง หรือดาวน์โหลดห้องนิรภัยแยกต่างหากเป็น zip",
-            "comingSoon": "เร็วๆนี้",
             "exploreDemo": "สำรวจการสาธิต",
-            "exploreDemoAria": "สำรวจ {{title}}"
         },
         "bookDesignerModal": {
             "defaultLayoutNameBasic": "เค้าโครงฉากพื้นฐาน {{date}}",
@@ -7139,8 +7134,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "tabPro": "แหล่งข้อมูล",
             "resourcesHelp": "เรียนรู้เพิ่มเติม",
             "resourcesGettingStarted": "เริ่มต้นใช้งาน",
-            "resourcesWiki": "เอกสาร Radial Timeline",
-            "resourcesVideos": "YouTube วิดีโอ",
             "guardGeneral": "การตั้งค่าทั่วไป",
             "guardProgress": "สถานะความคืบหน้า",
             "guardGoalsSessions": "เป้าหมายและเซสชัน",

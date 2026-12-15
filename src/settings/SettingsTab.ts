@@ -832,7 +832,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         });
         const aiContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-ai-content ert-settings-panel ert-ui ert-scope--settings ert-density--compact' });
         const advancedContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-advanced-content ert-scope--settings' });
-        const resourcesContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-scope--settings', attr: { [ERT_DATA.SECTION]: 'resources' } });
+        const resourcesContent = containerEl.createDiv({ cls: 'ert-settings-tab-content ert-settings-panel ert-scope--settings', attr: { [ERT_DATA.SECTION]: 'resources' } });
 
         this._tabEls = {
             core: coreTab,
@@ -1087,30 +1087,28 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         });
 
         const resourcesStack = resourcesContent.createDiv({ cls: ERT_CLASSES.STACK });
+        renderInstrumentHeader(resourcesStack, {
+            title: t('ui.settingsTab.resourcesTitle'),
+            context: t('ui.bonusVaultsSection.freeDemosBadge'),
+            wikiUrl: docsUrl('Resources'),
+            wikiLabel: t('ui.settingsTab.wikiAria'),
+        });
         this.renderGuarded(t('ui.settingsTab.guardBonusVaults'), resourcesStack, () => {
-            renderBonusVaultsSection({
-                app: this.app,
-                plugin: this.plugin,
-                containerEl: resourcesStack
-            });
+            renderBonusVaultsSection(resourcesStack, this.plugin);
         });
 
-        const resources = resourcesStack.createDiv({ cls: `${ERT_CLASSES.CARD} ${ERT_CLASSES.STACK}` });
-        resources.createDiv({ cls: ERT_CLASSES.SECTION_TITLE, text: t('ui.settingsTab.resourcesHelp') });
-        const resourceLinks = resources.createDiv({ cls: 'ert-resource-links' });
+        // The heading names the nav, so "Learn more" is announced once.
+        const links = resourcesStack.createEl('nav', { cls: 'ert-resource-links' });
+        const helpHeading = links.createEl('h2', { text: t('ui.settingsTab.resourcesHelp') });
+        helpHeading.id = `ert-resources-help-${crypto.randomUUID()}`;
+        links.setAttribute('aria-labelledby', helpHeading.id);
         [
-            { label: t('ui.settingsTab.resourcesGettingStarted'), icon: 'compass', href: docsUrl('Getting-Started') },
-            { label: t('ui.settingsTab.resourcesWiki'), icon: 'book-open', href: docsUrl() },
-            { label: t('ui.settingsTab.resourcesVideos'), icon: 'circle-play', href: 'https://www.youtube.com/@RadialTimeline' }
-        ].forEach(({ label, icon, href }) => {
-            const link = resourceLinks.createEl('a', {
-                cls: 'ert-resource-link', href, attr: { target: '_blank', rel: 'noopener noreferrer' }
-            });
-            const leadingIcon = link.createSpan({ cls: 'ert-resource-link__icon', attr: { 'aria-hidden': 'true' } });
-            setIcon(leadingIcon, icon);
-            link.createSpan({ cls: 'ert-resource-link__label', text: label });
-            const externalIcon = link.createSpan({ cls: 'ert-resource-link__external', attr: { 'aria-hidden': 'true' } });
-            setIcon(externalIcon, 'external-link');
+            { label: t('ui.settingsTab.resourcesGettingStarted'), href: docsUrl('Getting-Started') },
+            { label: t('ui.settingsTab.resourcesWiki'), href: docsUrl() },
+            { label: t('ui.settingsTab.resourcesVideos'), href: 'https://www.youtube.com/@RadialTimeline' }
+        ].forEach(({ label, href }) => {
+            const link = links.createEl('a', { text: label, href, attr: { target: '_blank', rel: 'noopener noreferrer' } });
+            setIcon(link.createSpan({ attr: { 'aria-hidden': 'true' } }), 'arrow-up-right');
         });
 
         this.applyElementBlockLayout(containerEl);

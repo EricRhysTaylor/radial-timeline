@@ -1615,8 +1615,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "statusTodoLabel": "Todo",
             "statusWorkingLabel": "Working",
             "statusCompleteLabel": "Complete",
-            legendQuestionProFresh: 'Signature — prêt',
-            legendQuestionProRun: 'Signature — un résultat existe',
         },
         "settingsExtra": {
             "autopopulateName": "Remplir automatiquement Pending Edits",
@@ -6758,8 +6756,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "logFoldersDescription": "Les journaux vivent désormais sous Radial Timeline/logs avec des dossiers dédiés pour Inquiry, Gossamer, pouls, mouvements, snapshots et Gossamer Archive. Les journaux de contenu AI complets sont stockés dans les sous-dossiers de contenu pour la fonction de correspondance.",
             "recoveryFilesTitle": "Les fichiers de récupération ont été retirés des journaux",
             "recoveryFilesDescription": "Les instantanés et Gossamer Archive — les fichiers utilisés pour récupérer les données de notes supprimées ou écrasées — se trouvent désormais dans Radial Timeline/Recover au lieu de Radial Timeline/Logs. Le dossier Logs ne contient que des journaux d’exécution jetables : vous pouvez le vider sans perdre les données de récupération. Si un dossier antérieur à cette mise à jour existe encore dans Radial Timeline/Logs/Snapshots ou Radial Timeline/Logs/Gossamer Archive, déplacez uniquement ce dossier dans Radial Timeline/Recover pour conserver les anciennes données de récupération. Avertissement : NE déplacez PAS Radial Timeline/Snapshots. Il s’agit d’un autre dossier, actuellement utilisé par Timeline Repair pour restaurer votre chronologie ; le déplacer empêchera cette restauration.",
-            "inquiryProButtonsTitle": "Boutons signature d'Inquiry redessinés",
-            "inquiryProButtonsDescription": "Dans la vue Inquiry, les questions signature sont désormais marquées par un numéro magenta au lieu d'un anneau intérieur. Le cercle de points indique à lui seul l'état d'exécution (prête, exécutée, obsolète), de sorte que chaque bouton se lit plus facilement d'un coup d'œil. Changement purement esthétique — aucune action requise.",
             "templateHotfixTitle": "PDF Modèles et pages de livres Exemples de mise à jour",
             "povToNarrationTooltip": "Renomme le champ de scène \"POV\" en \"Narration\", valeur conservée.",
             "povToNarrationConfirmSubtitle": "Radial Timeline renomme uniquement la ligne POV dans ces scènes et conserve sa valeur. Les autres propriétés, commentaires et lignes restent tels que vous les avez écrits.",

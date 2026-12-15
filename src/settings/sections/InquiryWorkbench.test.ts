@@ -179,10 +179,13 @@ describe('Inquiry workspaces and Instrument Panel header', () => {
 
 describe('Inquiry Questions workspace', () => {
     it('switches two ways across Starter (3), Core (12), and Extended (27) loadouts', async () => {
-        const { root, count, press } = mount('full-signature');
+        const { root, count, press } = mount('extended');
         expect(count.text).toBe('27');
         expect(root.find('ert-settings-inquiry-banner')).toHaveLength(0);
-        expect(root.find('ert-settings-inquiry-ringDivider')).toHaveLength(1);
+        // One plain list of nine per zone: no slot 1-4 / 5-9 split, legend or divider (Eric, 2026-12-15).
+        expect(root.find('ert-settings-inquiry-promptList')[0].find('ert-settings-inquiry-prompt-row')).toHaveLength(9);
+        expect(root.find('ert-settings-inquiry-promptList')[0].children).toHaveLength(9);
+        expect(root.textContent).not.toMatch(/inner ring|outer ring|signature|slots 5/i);
 
         const loadoutBtn = (name: string) =>
             root.find('ert-settings-inquiry-loadoutBtn').find(el => el.content.startsWith(name))!;
@@ -191,7 +194,7 @@ describe('Inquiry Questions workspace', () => {
         await press(loadoutBtn('Core'));
         expect(count.text).toBe('12');
         expect(loadoutBtn('Core').attributes['aria-pressed']).toBe('true');
-        expect(root.find('ert-settings-inquiry-ringDivider')).toHaveLength(0);
+        expect(root.find('ert-settings-inquiry-promptList')[0].children).toHaveLength(4);
 
         await press(loadoutBtn('Starter'));
         expect(count.text).toBe('3');
@@ -285,7 +288,7 @@ describe('Inquiry Questions workspace', () => {
     });
 
     it('edits the tenth question of an older zone without deleting work', async () => {
-        const { edit, root, text, settings } = mount('full-signature', true);
+        const { edit, root, text, settings } = mount('extended', true);
         edit(9);
         text()!.typeText('What was the cost?');
         await root.buttonNamed('Done').click();
@@ -303,7 +306,7 @@ describe('Inquiry Questions workspace', () => {
     });
 
     it('shows only one full zone and edits in place when other templates remain', async () => {
-        const { root, count, settings, edit, text } = mount('full-signature');
+        const { root, count, settings, edit, text } = mount('extended');
         expect(root.find('ert-settings-inquiry-prompt-row')).toHaveLength(9);
         expect(root.buttonNamed('+ Add question').disabled).toBe(true);
         edit();

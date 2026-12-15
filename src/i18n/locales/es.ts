@@ -1615,8 +1615,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "statusTodoLabel": "Todo",
             "statusWorkingLabel": "Working",
             "statusCompleteLabel": "Complete",
-            legendQuestionProFresh: 'Firma — lista',
-            legendQuestionProRun: 'Firma — existe resultado',
         },
         "settingsExtra": {
             "autopopulateName": "Población automática Pending Edits",
@@ -6758,8 +6756,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "logFoldersDescription": "Los registros ahora viven bajo Radial Timeline/logs con carpetas dedicadas para Inquiry, Gossamer, pulso, movimientos, instantáneas y Gossamer archivo. Los registros de contenido de IA completa se almacenan dentro de las subcarpetas de contenido para la función de coincidencia.",
             "recoveryFilesTitle": "Los archivos de recuperación se sacaron de los registros",
             "recoveryFilesDescription": "Las instantáneas y Gossamer Archive — los archivos usados para recuperar datos de notas eliminados o sobrescritos — ahora se encuentran en Radial Timeline/Recover en lugar de Radial Timeline/Logs. La carpeta Logs solo contiene registros de ejecución desechables, por lo que puede vaciarla sin perder datos de recuperación. Si aún existe una carpeta anterior a esta actualización en Radial Timeline/Logs/Snapshots o Radial Timeline/Logs/Gossamer Archive, mueva únicamente esa carpeta a Radial Timeline/Recover para conservar los datos de recuperación anteriores. Advertencia: NO mueva Radial Timeline/Snapshots. Es otra carpeta que Timeline Repair utiliza actualmente para restaurar la cronología; moverla impedirá esa restauración.",
-            "inquiryProButtonsTitle": "Botones distintivos de Inquiry rediseñados",
-            "inquiryProButtonsDescription": "En la vista Inquiry, las preguntas distintivas ahora se marcan con un número magenta en lugar de un anillo interior. El círculo de puntos indica por sí solo el estado de ejecución (lista, ejecutada, obsoleta), así que cada botón se lee más fácilmente de un vistazo. Cambio puramente estético: no requiere ninguna acción.",
             "templateHotfixTitle": "PDF Plantillas y ejemplos de páginas de libros actualizados",
             "povToNarrationTooltip": "Renombra el campo de escena \"POV\" a \"Narration\" y conserva su valor.",
             "povToNarrationConfirmSubtitle": "Radial Timeline solo renombra la línea POV en estas escenas y conserva su valor. Todas las demás propiedades, comentarios y líneas quedan como las escribió.",

@@ -12,7 +12,7 @@ import type {
     InquiryPromptSlot
 } from '../types/settings';
 
-export type InquiryCanonicalLoadout = 'core' | 'full-signature';
+export type InquiryCanonicalLoadout = 'core' | 'extended';
 export type InquiryPromptLoadoutId = 'starter' | InquiryCanonicalLoadout;
 export type InquiryPromptSlotState = 'empty' | 'canonical-loaded' | 'customized';
 
@@ -80,7 +80,6 @@ const buildCanonicalSlot = (
         canonical: {
             id: canonical.id,
             version: canonical.version,
-            tier: canonical.tier,
             zone: canonical.zone,
             state: buildCanonicalPromptState({ label, question }, canonical)
         }
@@ -253,7 +252,7 @@ export const detectInquiryPromptLoadout = (
         });
     if (matches(buildDefaultInquiryPromptConfig())) return 'starter';
     if (matches(buildInquiryPromptConfigFromLoadout('core'))) return 'core';
-    if (matches(buildInquiryPromptConfigFromLoadout('full-signature'))) return 'full-signature';
+    if (matches(buildInquiryPromptConfigFromLoadout('extended'))) return 'extended';
     return null;
 };
 

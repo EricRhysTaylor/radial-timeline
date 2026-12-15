@@ -108,13 +108,6 @@ export const REFACTOR_ALERTS: RefactorAlert[] = [
         get description() { return t('ui.refactorAlerts.recoveryFilesDescription'); },
     },
     {
-        id: 'inquiry-pro-button-design-v1',
-        severity: 'info',
-        icon: 'sparkles',
-        get title() { return t('ui.refactorAlerts.inquiryProButtonsTitle'); },
-        get description() { return t('ui.refactorAlerts.inquiryProButtonsDescription'); },
-    },
-    {
         // Applying it migrates scene notes too (src/utils/narrationMigration.ts);
         // see applyPovToNarration in povToNarrationAlert.ts.
         id: POV_TO_NARRATION_ALERT_ID,

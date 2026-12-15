@@ -921,13 +921,12 @@ export interface InquiryTimingHistory {
     latest?: InquiryTimingHistoryEntry;
 }
 
-export type InquiryCanonicalQuestionTier = 'core' | 'signature';
 export type InquiryCanonicalPromptState = 'loaded' | 'customized';
 
+/** Older vaults may still store a `tier` ('core' | 'signature') here; it is never read and is dropped on load. */
 export interface InquiryCanonicalPromptRef {
     id: string;
     version: number;
-    tier: InquiryCanonicalQuestionTier;
     zone: InquiryZone;
     state?: InquiryCanonicalPromptState;
 }

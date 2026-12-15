@@ -1,6 +1,5 @@
 import type { AIProviderId } from '../../ai/types';
 import type {
-    InquiryCanonicalQuestionTier,
     SceneInclusion,
     OmnibusProgressState
 } from '../../types/settings';
@@ -22,7 +21,6 @@ export type InquiryQuestion = {
     focusedPrompt?: string;
     zone: InquiryZone;
     icon: string;
-    tier?: InquiryCanonicalQuestionTier;
 };
 
 export type InquiryBriefModel = {

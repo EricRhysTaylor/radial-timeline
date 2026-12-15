@@ -1,4 +1,3 @@
-import type { InquiryCanonicalQuestionTier } from '../../types/settings';
 import { addTooltipData } from '../../utils/tooltip';
 import { movesOutOf } from '../../utils/eventTargets';
 import { polarToCartesian } from '../utils/inquiryGeometry';
@@ -18,7 +17,6 @@ export interface InquiryGlyphProps {
 export interface InquiryZonePromptItem {
     id: string;
     question: string;
-    tier?: InquiryCanonicalQuestionTier;
 }
 
 export interface InquiryGlyphPromptState {
@@ -549,7 +547,6 @@ export class InquiryGlyph {
                 const isStale = !!prompt && !isProcessed && !isCached && !isPrior && !!stalePromptIds && stalePromptIds.has(prompt.id);
                 marker.text.textContent = prompt ? (isError ? 'X' : String(idx + 1)) : '';
                 marker.group.setAttribute('display', prompt ? 'inline' : 'none');
-                marker.group.classList.toggle('is-signature', prompt?.tier === 'signature');
                 marker.group.classList.toggle('is-active', !!prompt && selectedId === prompt.id);
                 marker.group.classList.toggle('is-processed', isProcessed);
                 marker.group.classList.toggle('is-processed-success', isProcessed && processedStatus === 'success');

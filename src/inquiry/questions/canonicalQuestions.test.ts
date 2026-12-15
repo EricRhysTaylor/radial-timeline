@@ -2,15 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
     ALL_CANONICAL_QUESTIONS,
     CORE_CANONICAL_QUESTIONS,
-    SIGNATURE_CANONICAL_QUESTIONS,
-    getCanonicalQuestionsByTierAndZone,
+    EXTENDED_CANONICAL_QUESTIONS,
     groupCanonicalQuestionsByZone
 } from './canonicalQuestions';
 
 describe('canonical Inquiry questions', () => {
-    it('exports the curated core, signature, and combined libraries', () => {
+    it('exports the Core set, the questions Extended adds, and the combined library', () => {
         expect(CORE_CANONICAL_QUESTIONS).toHaveLength(12);
-        expect(SIGNATURE_CANONICAL_QUESTIONS).toHaveLength(15);
+        expect(EXTENDED_CANONICAL_QUESTIONS).toHaveLength(15);
         expect(ALL_CANONICAL_QUESTIONS).toHaveLength(27);
     });
 
@@ -51,14 +50,10 @@ describe('canonical Inquiry questions', () => {
         ]);
     });
 
-    it('filters by tier and zone without losing registry order', () => {
-        expect(getCanonicalQuestionsByTierAndZone('signature', 'pressure').map(question => question.id)).toEqual([
-            'pressure-escalation-consistency',
-            'pressure-conflict-density',
-            'pressure-scene-function-drift',
-            'pressure-tension-leakage',
-            'pressure-irreversible-moves'
-        ]);
+    it('carries no tier: every built-in question is the same kind (no core/signature split)', () => {
+        for (const question of ALL_CANONICAL_QUESTIONS) {
+            expect(Object.keys(question)).not.toContain('tier');
+        }
     });
 
     it('defines focused variants only for the focused execution subset', () => {

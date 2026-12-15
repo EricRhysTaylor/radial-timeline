@@ -78,19 +78,8 @@ describe('settings notification center log-folder alert', () => {
         expect(alert?.description).toBe('ui.refactorAlerts.recoveryFilesDescription');
     });
 
-    it('shows the Inquiry Pro-button restyle as a low-priority (info) notice, newest last', () => {
-        const active = getActiveRefactorAlerts({ ...DEFAULT_SETTINGS, dismissedAlerts: [] });
-        const ids = active.map(alert => alert.id);
-        const alert = active.find(item => item.id === 'inquiry-pro-button-design-v1');
-
-        expect(alert).toMatchObject({
-            severity: 'info',
-            icon: 'sparkles',
-            title: 'ui.refactorAlerts.inquiryProButtonsTitle'
-        });
-        expect(alert?.description).toBe('ui.refactorAlerts.inquiryProButtonsDescription');
-        // Newest notification sorts last in the active list.
-        expect(ids.at(-1)).toBe('inquiry-pro-button-design-v1');
+    it('no longer announces the old Inquiry signature-question restyle (every question is the same now)', () => {
+        expect(getAllRefactorAlertIds()).not.toContain('inquiry-pro-button-design-v1');
     });
 });
 

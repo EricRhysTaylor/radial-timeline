@@ -44,7 +44,6 @@ import { elementOf } from '../utils/eventTargets';
 import { providerSupportsCitations } from '../api/providerCapabilities';
 import { formatProviderCacheTtlLabel, normalizeGeminiCacheTtlSeconds, resolveProviderCacheWindowMs } from '../ai/settings/cacheWindows';
 import type {
-    InquiryCanonicalQuestionTier,
     InquiryClassConfig,
     InquiryProjectTarget,
     InquiryPromptConfig,
@@ -2659,15 +2658,10 @@ export class InquiryView extends ItemView {
         return focusedPrompt.trim().length ? focusedPrompt : undefined;
     }
 
-    private resolveSlotTier(slotIndex: number): InquiryCanonicalQuestionTier {
-        return slotIndex >= 4 ? 'signature' : 'core';
-    }
-
     private buildInquiryQuestion(
         zone: InquiryZone,
         slot: InquiryPromptSlot,
-        icon: string,
-        slotIndex: number
+        icon: string
     ): InquiryQuestion | null {
         const standardPrompt = this.getQuestionTextForSlot(zone, slot).trim();
         if (!standardPrompt) return null;
@@ -2677,8 +2671,7 @@ export class InquiryView extends ItemView {
             standardPrompt,
             focusedPrompt: this.getFocusedPromptForSlot(zone, slot, standardPrompt),
             zone,
-            icon,
-            tier: this.resolveSlotTier(slotIndex)
+            icon
         };
     }
 
@@ -2703,7 +2696,7 @@ export class InquiryView extends ItemView {
         const icon = zone === 'setup' ? 'help-circle' : zone === 'pressure' ? 'activity' : 'check-circle';
         const slots = config[zone] ?? []; // SAFE: zone may be absent from prompt config — no slots visible
         return slots
-            .map((slot, slotIndex) => this.buildInquiryQuestion(zone, slot, icon, slotIndex))
+            .map(slot => this.buildInquiryQuestion(zone, slot, icon))
             .filter((question): question is InquiryQuestion => !!question);
     }
 
@@ -2896,9 +2889,9 @@ export class InquiryView extends ItemView {
         const processed = this.getProcessedPromptState();
         const selectionMode = this.getSelectionMode(this.getActiveTargetSceneIds());
         const promptsByZone = {
-            setup: this.getPromptOptions('setup').map(prompt => ({ id: prompt.id, question: prompt.standardPrompt, tier: prompt.tier })),
-            pressure: this.getPromptOptions('pressure').map(prompt => ({ id: prompt.id, question: prompt.standardPrompt, tier: prompt.tier })),
-            payoff: this.getPromptOptions('payoff').map(prompt => ({ id: prompt.id, question: prompt.standardPrompt, tier: prompt.tier }))
+            setup: this.getPromptOptions('setup').map(prompt => ({ id: prompt.id, question: prompt.standardPrompt })),
+            pressure: this.getPromptOptions('pressure').map(prompt => ({ id: prompt.id, question: prompt.standardPrompt })),
+            payoff: this.getPromptOptions('payoff').map(prompt => ({ id: prompt.id, question: prompt.standardPrompt }))
         };
         const focusedFormIds = new Set<string>();
         for (const zone of ['setup', 'pressure', 'payoff'] as const) {
@@ -7090,10 +7083,10 @@ export class InquiryView extends ItemView {
             if (!slots.length) return;
             const zoneLabel = zone === 'setup' ? 'Setup' : zone === 'pressure' ? 'Pressure' : 'Payoff';
             const icon = zone === 'setup' ? 'help-circle' : zone === 'pressure' ? 'activity' : 'check-circle';
-            slots.forEach((slot, slotIndex) => {
+            slots.forEach(slot => {
                 if (!slot.enabled) return;
                 if (seen.has(slot.id)) return;
-                const question = this.buildInquiryQuestion(zone, slot, icon, slotIndex);
+                const question = this.buildInquiryQuestion(zone, slot, icon);
                 if (!question) return;
                 questions.push({
                     ...question,

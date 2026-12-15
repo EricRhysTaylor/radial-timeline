@@ -7,6 +7,7 @@ import { TFile, App, getFrontMatterInfo, parseYaml } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import type { TimelineItem, BookMeta, MatterMeta, LegacyMatterOrder } from '../types';
 import { getScenePrefixNumber, countWords } from './text';
+import { compareNatural } from './prefixOrder';
 import { getActiveBookExportContext } from './exportContext';
 import { normalizeMatterBodyMode, parseMatterMetaFromFrontmatter, type MatterBodyMode } from './matterMeta';
 import { extractFrontmatterObject } from './frontmatter';
@@ -694,7 +695,7 @@ export async function getSceneFilesByOrder(
     const bPrefix = extractMatterPrefixToken(bTitle);
 
     if (aPrefix && bPrefix) {
-      const prefixCmp = aPrefix.localeCompare(bPrefix, undefined, { numeric: true, sensitivity: 'base' });
+      const prefixCmp = compareNatural(aPrefix, bPrefix);
       if (prefixCmp !== 0) return prefixCmp;
     } else if (aPrefix && !bPrefix) {
       return -1;
@@ -702,7 +703,7 @@ export async function getSceneFilesByOrder(
       return 1;
     }
 
-    return aTitle.localeCompare(bTitle, undefined, { numeric: true, sensitivity: 'base' });
+    return compareNatural(aTitle, bTitle);
   };
 
   const orderedItems = (() => {

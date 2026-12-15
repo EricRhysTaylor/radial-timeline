@@ -12,10 +12,10 @@ const PREFIX_TOKEN_REGEX = /^\s*(\d+(?:\.\d+)?)\s+/;
 
 /*
  * `a.localeCompare(b, locale, options)` builds a new ICU collator on every
- * call. Manuscript order is the comparator behind every timeline sort, so that
- * cost was most of a Chronologue placement (85% of the drag sweep in
- * placementRingAgreement.test.ts, which timed out under CI load). A collator
- * made once compares exactly as those calls did.
+ * call. Manuscript order is the comparator behind every timeline sort and
+ * Chronologue placement, so that cost dominated them. A collator made once
+ * compares exactly as those calls did. The default locale is fixed for the
+ * life of the app, so capturing it at load changes nothing.
  */
 const naturalCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const exactCollator = new Intl.Collator();

@@ -1,4 +1,5 @@
 import type { TFile } from 'obsidian';
+import { compareNatural } from '../utils/prefixOrder';
 
 const IMAGE_EXTENSION = /^(png|jpe?g|gif|webp|avif)$/i;
 /** Whether a vault file is an image the story image matching can show. */
@@ -43,7 +44,7 @@ export function matchingStoryImages(files: readonly TFile[], subject: string): T
         counts.set(name, (counts.get(name) ?? 0) + 1); // SAFE: a name not counted yet counts from zero
     }
     return matches.filter(file => counts.get(file.basename.normalize('NFC').toLocaleLowerCase()) === 1)
-        .sort((a, b) => a.basename.localeCompare(b.basename, undefined, { numeric: true, sensitivity: 'base' }) || a.path.localeCompare(b.path));
+        .sort((a, b) => compareNatural(a.basename, b.basename) || a.path.localeCompare(b.path));
 }
 
 /** A deterministic selection per scene, unchanged by rendering or filter changes. */

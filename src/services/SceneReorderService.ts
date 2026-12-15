@@ -5,7 +5,8 @@ import {
     comparePrefixTokens,
     extractPrefixToken,
     formatBeatDecimalPrefix,
-    formatIntegerPrefix
+    formatIntegerPrefix,
+    compareNatural
 } from '../utils/prefixOrder';
 import { readReferenceId } from '../utils/sceneIds';
 import { timelineItemAct } from '../utils/acts';
@@ -285,7 +286,7 @@ function buildCanonicalOrder(candidates: RippleCandidate[]): RippleCandidate[] {
             const prefixCmp = comparePrefixTokens(aPos, bPos);
             if (prefixCmp !== 0) return prefixCmp;
 
-            const basenameCmp = a.basename.localeCompare(b.basename, undefined, { numeric: true, sensitivity: 'base' });
+            const basenameCmp = compareNatural(a.basename, b.basename);
             if (basenameCmp !== 0) return basenameCmp;
 
             const pathCmp = a.path.localeCompare(b.path);

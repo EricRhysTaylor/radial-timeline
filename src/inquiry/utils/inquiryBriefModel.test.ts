@@ -981,7 +981,7 @@ describe('InquiryView wrappers delegate (B1+B2+B3+B4a+B4b+B4c+B4d+B4e source-loc
         // Original inline body markers must be gone from InquiryView.
         expect(src.includes("if (result.scope !== 'book') return [];")).toBe(false);
         expect(src.includes("order: order >= 0 ? order : Number.MAX_SAFE_INTEGER,")).toBe(false);
-        expect(src.includes("a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' })")).toBe(false);
+        expect(src.includes('compareNatural(a.label, b.label)')).toBe(false);
     });
     it('B4e: composite wrapper pre-resolves options bag exactly and delegates', () => {
         // Uniquely-anchored positive assertions for the delegation contract.

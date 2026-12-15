@@ -18,11 +18,17 @@ const PREFIX_TOKEN_REGEX = /^\s*(\d+(?:\.\d+)?)\s+/;
  * life of the app, so capturing it at load changes nothing.
  */
 const naturalCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const naturalCasedCollator = new Intl.Collator(undefined, { numeric: true });
 const exactCollator = new Intl.Collator();
 
 /** Natural order, case and accents ignored: "2 Scene" before "10 scene". */
 export function compareNatural(a: string, b: string): number {
     return naturalCollator.compare(a, b);
+}
+
+/** Natural order where case and accents still count: "scene" and "Scene" differ. */
+export function compareNaturalCased(a: string, b: string): number {
+    return naturalCasedCollator.compare(a, b);
 }
 
 export function extractPrefixToken(value: string | undefined | null): string | null {

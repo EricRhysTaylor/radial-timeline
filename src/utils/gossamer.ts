@@ -6,7 +6,7 @@ import { parseRange, isScoreInRange } from './rangeValidation';
 import { STAGE_ORDER } from './constants';
 import { buildProgressSnapshot } from '../progress/progressSnapshot';
 import { normalizeBeatSetNameInput, toBeatMatchKey, toBeatModelMatchKey } from './beatsInputNormalize';
-import { comparePrefixTokens, extractPrefixToken } from './prefixOrder';
+import { compareNatural, comparePrefixTokens, extractPrefixToken } from './prefixOrder';
 import { coerceGossamerSignal, DEFAULT_GOSSAMER_SIGNAL, type GossamerSignalType } from '../types/gossamerSignals';
 import type { TimelineItem } from '../types';
 import { AI_JOB_PROVIDER, getModelDisplayName } from './modelResolver';
@@ -930,7 +930,7 @@ export function extractBeatOrder(scenes: { itemType?: string; subplot?: string; 
     const bPrefix = extractPrefixToken(b.title || '');
     const prefixCmp = comparePrefixTokens(aPrefix, bPrefix);
     if (prefixCmp !== 0) return prefixCmp;
-    return (a.title || '').localeCompare(b.title || '', undefined, { numeric: true, sensitivity: 'base' });
+    return compareNatural(a.title || '', b.title || '');
   });
   
   // Strip leading numbers from titles

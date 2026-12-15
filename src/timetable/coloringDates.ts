@@ -1,5 +1,6 @@
 import { getFormattingLocale, t } from '../i18n';
 import { createLocalDate, formatLocalDateKey, formatStoryDate, formatStoryYear, isCalendarDay, parseLocalDateKey, parseWhenField, splitWhenEra } from '../utils/date';
+import { compareNaturalCased } from '../utils/prefixOrder';
 
 export type DateGrouping = { kind: 'day' | 'month' | 'year' | 'due' } | { kind: 'range'; start: string; end: string };
 
@@ -133,5 +134,5 @@ export function compareDateCategories(a: string, b: string): number {
     const left = DATE_CATEGORY.exec(a);
     const right = DATE_CATEGORY.exec(b);
     const inTime = left && right && left[1] === right[1] ? compareDateKeys(left[2], right[2]) : null;
-    return inTime ?? a.localeCompare(b, undefined, { numeric: true });
+    return inTime ?? compareNaturalCased(a, b);
 }

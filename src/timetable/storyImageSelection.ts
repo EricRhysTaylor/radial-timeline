@@ -6,6 +6,7 @@ import { authorKeyFor } from './timetableFiles';
 import { buildTableRow } from './timetableModel';
 import { chooseImageSubject, imageSubjectName, type StoryImageStrategy } from './storyImageMatching';
 import { resolveStoryPortrait } from './storyPortrait';
+import { compareNaturalCased } from '../utils/prefixOrder';
 
 /** Build choices for complete books, independent of the active Bases filter. */
 export function storyCharacterSelections(plugin: RadialTimelinePlugin, images: readonly TFile[], strategy: StoryImageStrategy, bookIds?: ReadonlySet<string>): Map<string, string> {
@@ -28,7 +29,7 @@ export function storyCharacterSelections(plugin: RadialTimelinePlugin, images: r
     for (const scenes of books.values()) {
         const counts = new Map<string, number>();
         for (const scene of scenes) for (const key of new Set(scene.names.map(name => name.normalize('NFC').toLocaleLowerCase()))) counts.set(key, (counts.get(key) ?? 0) + 1); // SAFE: a name not counted yet counts from zero
-        scenes.sort((a, b) => a.act - b.act || a.prefix.localeCompare(b.prefix, undefined, { numeric: true }) || a.path.localeCompare(b.path));
+        scenes.sort((a, b) => a.act - b.act || compareNaturalCased(a.prefix, b.prefix) || a.path.localeCompare(b.path));
         let previous: string | null = null;
         for (const scene of scenes) {
             const candidates = scene.names.filter((name, index) => !!resolveStoryPortrait(app, scene.path, scene.links[index], images));

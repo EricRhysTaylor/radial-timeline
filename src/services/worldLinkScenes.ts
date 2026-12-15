@@ -18,6 +18,7 @@ import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils
 import { isPathInExplicitFolderScope } from '../utils/pathScope';
 import { homeClockForFolder, placeZoneNotes } from '../utils/sceneTiming';
 import { readOtherEnd, readWorldEnd, renameWorldLinkScenes, type LinkSceneNote } from '../utils/worldLink';
+import { compareNaturalCased } from '../utils/prefixOrder';
 
 /** A scene note as a link reads it, in its own book. Null for a note that isn't a scene. */
 export function linkSceneNote(plugin: RadialTimelinePlugin, file: TFile): LinkSceneNote | null {
@@ -37,7 +38,7 @@ export function linkSceneNote(plugin: RadialTimelinePlugin, file: TFile): LinkSc
 export function bookLinkNotes(plugin: RadialTimelinePlugin, folder: string): LinkSceneNote[] {
     return plugin.app.vault.getMarkdownFiles()
         .filter(file => isPathInExplicitFolderScope(file.path, folder))
-        .sort((a, b) => a.basename.localeCompare(b.basename, undefined, { numeric: true }))
+        .sort((a, b) => compareNaturalCased(a.basename, b.basename))
         .flatMap(file => {
             const note = linkSceneNote(plugin, file);
             return note ? [note] : [];

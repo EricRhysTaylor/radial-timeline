@@ -23,7 +23,7 @@ import {
 } from '../utils/beatSystemState';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { getActiveBookTitle } from '../utils/books';
-import { comparePrefixTokens, extractPrefixToken } from '../utils/prefixOrder';
+import { compareNatural, comparePrefixTokens, extractPrefixToken } from '../utils/prefixOrder';
 import { getActiveLoadedBeatTab } from '../storyBeats/workspaceState';
 import { archiveGossamerFrontmatterFields } from '../gossamer/logs';
 
@@ -719,7 +719,7 @@ export class GossamerScoreModal extends Modal {
       const bPrefix = extractPrefixToken(b.title || '');
       const prefixCmp = comparePrefixTokens(aPrefix, bPrefix);
       if (prefixCmp !== 0) return prefixCmp;
-      return (a.title || '').localeCompare(b.title || '', undefined, { numeric: true, sensitivity: 'base' });
+      return compareNatural(a.title || '', b.title || '');
     });
 
     for (const beat of sortedBeats) {

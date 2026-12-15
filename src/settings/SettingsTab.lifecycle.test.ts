@@ -5,9 +5,16 @@ import { Component } from 'obsidian';
 import { dirtyState } from './sections/beats/dirtyState';
 import { renderBeatPropertiesSection } from './sections/BeatPropertiesSection';
 import { renderProgressSection } from './sections/ProgressSection';
+import { renderBonusVaultsSection } from './sections/BonusVaultsSection';
+import { FakeElement } from '../../tests/mocks/fakeDom';
 import { RadialTimelineSettingsTab } from './SettingsTab';
 
 vi.mock('./FolderSuggest', () => ({ FolderSuggest: class {} }));
+vi.mock('../utils/domTooltip', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../utils/domTooltip')>()),
+    // The fake DOM has no window to make the hidden label span in.
+    setAccessibleLabel: (el: FakeElement, text: string) => el.setAttribute('aria-label', text),
+}));
 
 vi.mock('../../tests/mocks/obsidian', async (importOriginal) => ({
     ...(await importOriginal<typeof import('obsidian')>()),
@@ -268,6 +275,20 @@ describe('Core quick links', () => {
         expect(reveal.mock.calls.map(([target]) => target)).toEqual(linked);
         for (const target of linked) expect(target.scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
         expect(expandCalendar).toHaveBeenCalledOnce();
+    });
+});
+
+describe('Settings → Resources', () => {
+    it('puts the Learn more links above the story vault rows', () => {
+        const { tab } = mountPanels();
+        vi.mocked(renderBonusVaultsSection).mockImplementation((containerEl) => {
+            containerEl.createDiv({ cls: 'ert-bonus-section' });
+        });
+        const page = new FakeElement();
+        // SAFE: exercise the private Resources renderer on the fake DOM.
+        (tab as unknown as { renderResourcesPage(el: unknown): void }).renderResourcesPage(page);
+        const order = page.all().filter(el => el.classList.contains('ert-resource-links') || el.classList.contains('ert-bonus-section'));
+        expect(order.map(el => el.cls)).toEqual(['ert-resource-links', 'ert-bonus-section']);
     });
 });
 

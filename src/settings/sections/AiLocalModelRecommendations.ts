@@ -14,10 +14,10 @@ import {
     type LocalModelStrength,
     formatLastTested
 } from '../../ai/localLlm/localModelList';
-import { COUNTRY_SHAPES, COUNTRY_SHAPE_VIEWBOX, UNMAPPED_SHAPE } from '../../ai/localLlm/countryShapes';
 import type { LocalLlmSettings } from '../../ai/types';
+import { drawCountryFlag } from './AiCountryFlags';
 import { ERT_CLASSES } from '../../ui/classes';
-import { withAccessibleLabel } from '../../utils/domTooltip';
+import { withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
 import { getFormattingLocale, t } from '../../i18n';
 
 const STRENGTH_KEYS: Record<LocalModelStrength, string> = {
@@ -196,8 +196,8 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
     }
 
     /**
-     * Developer country: one tile per country, each with the same size of map and the same strength
-     * of flag colour, in the list's own order (by country code). Origin is a fact, never a rating.
+     * Developer country: one slim toggle chip per country, each with the same small flag at the same
+     * strength of colour, in the list's own order (by country code). Origin is a fact, never a rating.
      */
     function renderCountryFilter(settings: LocalLlmSettings): void {
         const countries = [...listDeveloperCountries(), { code: UNKNOWN_COUNTRY, count: 0 }];
@@ -230,33 +230,29 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
             saveHiddenCountries(countries.map(country => country.code), '[data-country-tool="all"]');
         });
 
-        const grid = body.createDiv({ cls: 'ert-ai-local-models-countries' });
+        const row = body.createDiv({ cls: 'ert-ai-local-models-countries' });
         for (const country of countries) {
             const isShown = !hidden.has(country.code);
-            const shape = COUNTRY_SHAPES[country.code];
-            const tile = grid.createEl('button', {
-                cls: `ert-ai-local-models-country${isShown ? ' is-shown' : ''}${shape ? '' : ' is-unmapped'}`,
+            const isUnknown = country.code === UNKNOWN_COUNTRY;
+            const name = formatCountryName(country.code);
+            const countText = isUnknown
+                ? t('settings.ai.localModels.countryUnknownDesc')
+                : country.count === 1
+                    ? t('settings.ai.localModels.countryModelsOne', { count: country.count })
+                    : t('settings.ai.localModels.countryModels', { count: country.count });
+            const chip = row.createEl('button', {
+                cls: `ert-ai-local-models-country${isShown ? ' is-shown' : ''}`,
                 attr: { type: 'button', 'aria-pressed': String(isShown), 'data-country': country.code }
             });
-            tile.createDiv({ cls: 'ert-ai-local-models-country-flag' });
-            const map = tile.createSvg('svg', {
-                cls: 'ert-ai-local-models-country-map',
-                attr: { viewBox: COUNTRY_SHAPE_VIEWBOX, 'aria-hidden': 'true' }
-            });
-            map.createSvg('path', { attr: { d: shape ?? UNMAPPED_SHAPE } });
-            const tick = tile.createSpan({ cls: 'ert-ai-local-models-country-tick' });
+            drawCountryFlag(chip.createSpan({ cls: 'ert-ai-local-models-country-flag', attr: { 'aria-hidden': 'true' } }), country.code);
+            chip.createSpan({ cls: 'ert-ai-local-models-country-name', text: name });
+            // The chip shows the number; the hover and the spoken name say "8 models".
+            if (!isUnknown) chip.createSpan({ cls: 'ert-ai-local-models-country-count', text: String(country.count) });
+            // Always drawn, so a chip keeps its width when it is turned off; only its colour changes.
+            const tick = chip.createSpan({ cls: 'ert-ai-local-models-country-tick', attr: { 'aria-hidden': 'true' } });
             setIcon(tick, 'check');
-            const label = tile.createSpan({ cls: 'ert-ai-local-models-country-label' });
-            label.createSpan({ cls: 'ert-ai-local-models-country-name', text: formatCountryName(country.code) });
-            label.createSpan({
-                cls: 'ert-ai-local-models-country-count',
-                text: country.code === UNKNOWN_COUNTRY
-                    ? t('settings.ai.localModels.countryUnknownDesc')
-                    : country.count === 1
-                        ? t('settings.ai.localModels.countryModelsOne', { count: country.count })
-                        : t('settings.ai.localModels.countryModels', { count: country.count })
-            });
-            renderScope.registerDomEvent(tile, 'click', () => {
+            withTooltip(chip, t('settings.ai.localModels.countryChipLabel', { name, count: countText }));
+            renderScope.registerDomEvent(chip, 'click', () => {
                 const next = new Set(options.getSettings().hiddenDeveloperCountries);
                 // Read the saved state, not the drawn one: a second click can land before the redraw.
                 if (next.has(country.code)) next.delete(country.code);

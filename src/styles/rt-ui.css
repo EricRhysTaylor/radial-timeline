@@ -2874,8 +2874,8 @@
 }
 
 /*
- * Developer country tiles. Every country gets the same tile, the same size of map and the same
- * strength of flag colour: origin is a fact, never a rating. Flag colours are tokens here only.
+ * Developer country chips. Every country gets the same chip and the same small flag at the same
+ * strength of colour: origin is a fact, never a rating. Flag colours are tokens here only.
  */
 .ert-ui.ert-scope--settings .ert-ai-local-models-country-tools {
   flex-wrap: nowrap;
@@ -2897,172 +2897,126 @@
   --ert-flag-us-red: #b22234;
   --ert-flag-us-white: #ffffff;
   --ert-flag-us-blue: #3c3b6e;
-  --ert-flag-wash: 0.34;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--ert-gap-sm);
 }
 
-.theme-light .ert-ui.ert-scope--settings .ert-ai-local-models-countries {
-  --ert-flag-wash: 0.26;
-}
-
 .ert-ui.ert-scope--settings .ert-ai-local-models-country {
-  position: relative;
-  display: block;
-  height: 92px;
-  padding: 0;
-  overflow: hidden;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 10px 0 9px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
-  background: var(--background-primary);
+  border-radius: 16px;
+  background: transparent;
   box-shadow: none;
-  color: var(--text-normal);
-  text-align: left;
+  color: var(--text-faint);
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
   cursor: pointer;
 }
 
+.ert-ui.ert-scope--settings .ert-ai-local-models-country:hover {
+  background: var(--background-modifier-hover);
+}
+
 .ert-ui.ert-scope--settings .ert-ai-local-models-country.is-shown {
-  border-color: var(--text-faint);
+  border-color: color-mix(in srgb, var(--interactive-accent) 55%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-ai-local-models-country.is-shown:hover {
+  background: color-mix(in srgb, var(--interactive-accent) 20%, transparent);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-local-models-country:focus-visible {
-  border-color: var(--interactive-accent);
   outline: 2px solid var(--interactive-accent);
   outline-offset: 1px;
 }
 
+/*
+ * The flag is an SVG drawn at its real size (AiCountryFlags.ts): no raster, no scaling, so it is sharp at
+ * any screen scale. Shapes take their colour from the tone classes below. When a chip is on, every flag
+ * shows its own colours at full strength; when it is off, every flag turns the same grey.
+ */
 .ert-ui.ert-scope--settings .ert-ai-local-models-country-flag {
-  position: absolute;
-  inset: 0;
-  opacity: 0.1;
+  /* Centred in the chip's 30 px inside, 13 px would sit on a half pixel; this moves it onto a whole one. */
+  margin-top: 1px;
+  display: block;
+  flex: none;
+  width: 20px;
+  height: 13px;
+  overflow: hidden;
+  border-radius: 2px;
+  /* A hairline outside the art, so white bands keep an edge on a light background. */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-normal) 16%, transparent);
+  opacity: 0.45;
   filter: grayscale(1);
-  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 38%, transparent 80%);
-  mask-image: linear-gradient(to bottom, black 0%, black 38%, transparent 80%);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-local-models-country.is-shown .ert-ai-local-models-country-flag {
-  opacity: var(--ert-flag-wash);
-  filter: saturate(0.75);
+  opacity: 1;
+  filter: none;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-local-models-country[data-country="CN"] .ert-ai-local-models-country-flag {
-  background:
-    radial-gradient(circle at 16% 24%, var(--ert-flag-cn-gold) 0 9%, transparent 9.6%),
-    radial-gradient(circle at 31% 9%, var(--ert-flag-cn-gold) 0 3%, transparent 3.6%),
-    radial-gradient(circle at 38% 18%, var(--ert-flag-cn-gold) 0 3%, transparent 3.6%),
-    radial-gradient(circle at 38% 31%, var(--ert-flag-cn-gold) 0 3%, transparent 3.6%),
-    radial-gradient(circle at 31% 40%, var(--ert-flag-cn-gold) 0 3%, transparent 3.6%),
-    var(--ert-flag-cn-red);
+.ert-ui.ert-scope--settings .ert-ai-local-models-country-flag-art {
+  display: block;
+  width: 20px;
+  height: 13px;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-local-models-country[data-country="FR"] .ert-ai-local-models-country-flag {
-  background: linear-gradient(90deg, var(--ert-flag-fr-blue) 0 33.33%, var(--ert-flag-fr-white) 33.33% 66.66%, var(--ert-flag-fr-red) 66.66%);
-}
+.ert-ui.ert-scope--settings .ert-ai-local-models-country-flag .ert-flag-cn-red { fill: var(--ert-flag-cn-red); }
+.ert-ui.ert-scope--settings .ert-ai-local-models-country-flag .ert-flag-cn-gold { fill: var(--ert-flag-cn-gold); }
+.ert-ui.ert-scope--settings .ert-ai-local-models-country-flag .ert-flag-fr-blue { fill: var(--ert-flag-fr-blue); }
+.ert-ui.ert-scope--settings .ert-ai-local-models-country-flag .ert-flag-fr-white { fill: var(--ert-flag-fr-white); }
+.ert-ui.ert-scope--settings .ert-ai-local-models-country-flag .ert-flag-fr-red { fill: var(--ert-flag-fr-red); }
+.ert-ui.ert-scope--settings .ert-ai-local-models-country-flag .ert-flag-us-red { fill: var(--ert-flag-us-red); }
+.ert-ui.ert-scope--settings .ert-ai-local-models-country-flag .ert-flag-us-white { fill: var(--ert-flag-us-white); }
+.ert-ui.ert-scope--settings .ert-ai-local-models-country-flag .ert-flag-us-blue { fill: var(--ert-flag-us-blue); }
 
-.ert-ui.ert-scope--settings .ert-ai-local-models-country[data-country="US"] .ert-ai-local-models-country-flag {
-  background:
-    linear-gradient(var(--ert-flag-us-blue), var(--ert-flag-us-blue)) 0 0 / 42% 54% no-repeat,
-    repeating-linear-gradient(180deg, var(--ert-flag-us-red) 0 7.69%, var(--ert-flag-us-white) 7.69% 15.38%);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-models-country.is-unmapped .ert-ai-local-models-country-flag {
-  background: repeating-linear-gradient(135deg, var(--text-muted) 0 1px, transparent 1px 9px);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-models-country-map {
-  position: absolute;
-  top: var(--ert-gap-sm);
-  left: 50%;
-  width: 44px;
-  height: 44px;
-  overflow: visible;
-  transform: translateX(-50%);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-models-country-map path {
+.ert-ui.ert-scope--settings .ert-ai-local-models-country-flag .ert-flag-hatch {
   fill: none;
-  stroke: var(--text-faint);
-  stroke-width: 1.4;
-  stroke-linejoin: round;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-models-country.is-shown .ert-ai-local-models-country-map path {
-  fill: var(--text-normal);
-  fill-opacity: 0.9;
-  stroke: none;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-models-country.is-unmapped .ert-ai-local-models-country-map path {
-  fill: none;
-  stroke-width: 2.4;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-models-country.is-shown.is-unmapped .ert-ai-local-models-country-map path {
-  stroke: var(--text-normal);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-models-country-tick {
-  position: absolute;
-  top: var(--ert-gap-sm);
-  right: var(--ert-gap-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  box-sizing: border-box;
-  border: 1.5px solid var(--text-faint);
-  border-radius: 50%;
-  color: transparent;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-models-country-tick svg {
-  width: 10px;
-  height: 10px;
-  stroke-width: 3;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-models-country.is-shown .ert-ai-local-models-country-tick {
-  border-color: var(--interactive-accent);
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-models-country-label {
-  position: absolute;
-  right: var(--ert-gap-xs);
-  bottom: var(--ert-gap-xs);
-  left: var(--ert-gap-xs);
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  text-align: center;
+  stroke: var(--text-muted);
+  stroke-width: 1.2;
+  stroke-linecap: square;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-local-models-country-name {
-  overflow: hidden;
-  font-size: var(--font-ui-small);
-  font-weight: var(--font-semibold);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--text-muted);
+  font-weight: var(--font-medium);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-local-models-country-count {
-  overflow: hidden;
-  font-size: var(--font-ui-smaller);
-  white-space: nowrap;
-  text-overflow: ellipsis;
   color: var(--text-faint);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-models-country.is-shown .ert-ai-local-models-country-name {
-  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-local-models-country.is-shown .ert-ai-local-models-country-count {
   color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-ai-local-models-country-tick {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 14px;
+  height: 14px;
+  color: transparent;
+}
+
+.ert-ui.ert-scope--settings .ert-ai-local-models-country-tick svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.75;
+}
+
+.ert-ui.ert-scope--settings .ert-ai-local-models-country.is-shown .ert-ai-local-models-country-tick {
+  color: var(--interactive-accent);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-local-llm-status-grid {

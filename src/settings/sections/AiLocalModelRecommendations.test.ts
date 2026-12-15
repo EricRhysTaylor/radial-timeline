@@ -1,5 +1,5 @@
 /**
- * Settings → AI → Local LLM → Recommended models: the Developer country tiles, Select all and
+ * Settings → AI → Local LLM → Recommended models: the Developer country chips, Select all and
  * Select none, the copy pills and the tested label. Runs the real panel against the bundled model
  * list; only Obsidian's widgets are faked.
  */
@@ -10,17 +10,24 @@ vi.mock('../../../tests/mocks/obsidian', async (original) => {
     const dom = await import('../../../tests/mocks/fakeDom');
     return { ...await original<typeof import('../../../tests/mocks/obsidian')>(), Setting: dom.FakeSetting, Notice: dom.FakeNotice };
 });
-// The header's chevron label needs a real document; the panel's other parts don't.
-vi.mock('../../utils/domTooltip', () => ({ withAccessibleLabel: <T>(el: T): T => el }));
+// The header's chevron label needs a real document; the panel's other parts don't. Hover help
+// keeps its spoken name in aria-label, as the real one does.
+vi.mock('../../utils/domTooltip', () => ({
+    withAccessibleLabel: <T>(el: T): T => el,
+    withTooltip: <T extends { setAttribute(name: string, value: string): void }>(el: T, text: string): T => {
+        el.setAttribute('aria-label', text);
+        return el;
+    }
+}));
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Component } from 'obsidian';
 import { FakeElement, notices, resetFakeDom } from '../../../tests/mocks/fakeDom';
 import { listDeveloperCountries, UNKNOWN_COUNTRY } from '../../ai/localLlm/localModelList';
-import { COUNTRY_SHAPES } from '../../ai/localLlm/countryShapes';
 import type { LocalLlmSettings } from '../../ai/types';
 import { createLocalModelRecommendations } from './AiLocalModelRecommendations';
+import { FLAG_COUNTRY_CODES } from './AiCountryFlags';
 
 function harness() {
     const container = new FakeElement();
@@ -43,64 +50,91 @@ function harness() {
         onFilterChange: () => panel.render()
     });
     panel.render();
-    const tiles = () => container.find('ert-ai-local-models-country');
-    const tile = (code: string) => tiles().find(el => el.attributes['data-country'] === code)!;
+    const chips = () => container.find('ert-ai-local-models-country');
+    const chip = (code: string) => chips().find(el => el.attributes['data-country'] === code)!;
     const tool = (which: 'all' | 'none') => container.querySelector(`[data-country-tool="${which}"]`)!;
     const status = () => container.find('ert-ai-local-models-country-status')[0].text;
     const settle = () => new Promise(resolve => setTimeout(resolve, 0));
-    return { container, settings, saves, tiles, tile, tool, status, settle };
+    return { container, settings, saves, chips, chip, tool, status, settle };
 }
 
-describe('Developer country tiles', () => {
+describe('Developer country chips', () => {
     beforeEach(() => resetFakeDom());
     afterEach(() => vi.unstubAllGlobals());
 
-    it('draws one tile per country, each with its map, name and model count, all shown at first', () => {
+    it('draws one slim toggle chip per country: small flag, name, count and check, all on at first', () => {
         const h = harness();
-        expect(h.tiles().map(el => el.attributes['data-country'])).toEqual(['CN', 'FR', 'US', UNKNOWN_COUNTRY]);
-        expect(h.tiles().map(el => el.content)).toEqual([
-            'China 8 models', 'France 1 model', 'United States 7 models', 'Not recorded Other models'
+        expect(h.chips().map(el => el.attributes['data-country'])).toEqual(['CN', 'FR', 'US', UNKNOWN_COUNTRY]);
+        expect(h.chips().map(el => el.content)).toEqual(['China 8', 'France 1', 'United States 7', 'Not recorded']);
+        // The spoken name and the hover say the count in words.
+        expect(h.chips().map(el => el.attributes['aria-label'])).toEqual([
+            'China, 8 models', 'France, 1 model', 'United States, 7 models', 'Not recorded, Other models'
         ]);
-        for (const el of h.tiles()) {
+        for (const el of h.chips()) {
             expect(el.tag).toBe('button');
+            expect(el.attributes.type).toBe('button');
             expect(el.attributes['aria-pressed']).toBe('true');
             expect(el.classList.contains('is-shown')).toBe(true);
-            expect(el.find('ert-ai-local-models-country-flag')).toHaveLength(1);
-            const path = el.find('ert-ai-local-models-country-map')[0].children[0];
-            expect(path.tag).toBe('path');
-            expect(path.attributes.d.length).toBeGreaterThan(20);
+            // One row of chips: a flag swatch, the name, the count and a check; no map, no tile label block.
+            expect(el.children.map(child => child.cls)).toEqual([
+                'ert-ai-local-models-country-flag',
+                'ert-ai-local-models-country-name',
+                ...(el.attributes['data-country'] === UNKNOWN_COUNTRY ? [] : ['ert-ai-local-models-country-count']),
+                'ert-ai-local-models-country-tick'
+            ]);
+            expect(el.find('ert-ai-local-models-country-flag')[0].attributes['aria-hidden']).toBe('true');
+            expect(el.find('ert-ai-local-models-country-map')).toHaveLength(0);
+            expect(el.find('ert-ai-local-models-country-label')).toHaveLength(0);
         }
-        expect(h.tile('FR').find('ert-ai-local-models-country-map')[0].children[0].attributes.d).toBe(COUNTRY_SHAPES.FR);
-        expect(h.tile(UNKNOWN_COUNTRY).classList.contains('is-unmapped')).toBe(true);
+        // Each flag is one vector SVG drawn at its real size: never an image, an emoji or a CSS gradient.
+        for (const el of h.chips()) {
+            const flag = el.find('ert-ai-local-models-country-flag')[0];
+            expect(flag.children).toHaveLength(1);
+            const svg = flag.children[0];
+            expect(svg.tag).toBe('svg');
+            expect(svg.attributes.viewBox).toMatch(/^0 0 \d+ \d+$/);
+            expect([svg.attributes.width, svg.attributes.height]).toEqual(['20', '13']);
+            expect(svg.children.length).toBeGreaterThan(0);
+            expect(flag.all().some(node => node.tag === 'img' || node.tag === 'image')).toBe(false);
+            expect(flag.content).toBe('');
+        }
+        const shapes = (code: string) => h.chip(code).find('ert-ai-local-models-country-flag')[0].children[0].children;
+        // China: the red field and five stars. United States: white field, 7 red stripes of 1 px, the canton.
+        expect(shapes('CN').map(s => s.tag)).toEqual(['rect', 'polygon', 'polygon', 'polygon', 'polygon', 'polygon']);
+        const usStripes = shapes('US').filter(s => s.cls === 'ert-flag-us-red');
+        expect(usStripes.map(s => [s.attributes.y, s.attributes.height])).toEqual(
+            [0, 2, 4, 6, 8, 10, 12].map(y => [String(y), '1'])
+        );
+        expect(shapes(UNKNOWN_COUNTRY).every(s => s.tag === 'line' && s.cls === 'ert-flag-hatch')).toBe(true);
         expect(h.status()).toBe('All countries');
         expect(h.tool('all').disabled).toBe(true);
         expect(h.tool('none').disabled).toBe(false);
     });
 
-    it('hides a country when its tile is clicked, and shows it again on a second click', async () => {
+    it('hides a country when its chip is clicked, and shows it again on a second click', async () => {
         const h = harness();
-        h.tile('FR').click();
+        h.chip('FR').click();
         await h.settle();
         expect(h.saves.at(-1)).toEqual(['FR']);
-        expect(h.tile('FR').attributes['aria-pressed']).toBe('false');
-        expect(h.tile('FR').classList.contains('is-shown')).toBe(false);
-        expect(h.tile('CN').attributes['aria-pressed']).toBe('true');
+        expect(h.chip('FR').attributes['aria-pressed']).toBe('false');
+        expect(h.chip('FR').classList.contains('is-shown')).toBe(false);
+        expect(h.chip('CN').attributes['aria-pressed']).toBe('true');
         expect(h.status()).toBe('3 of 4 countries');
-        expect(FakeElement.focused).toBe(h.tile('FR'));
-        h.tile('FR').click();
+        expect(FakeElement.focused).toBe(h.chip('FR'));
+        h.chip('FR').click();
         await h.settle();
         expect(h.saves.at(-1)).toEqual([]);
-        expect(h.tile('FR').attributes['aria-pressed']).toBe('true');
+        expect(h.chip('FR').attributes['aria-pressed']).toBe('true');
     });
 
     it('turns a country back on when the second click lands before the redraw', async () => {
         const h = harness();
-        const france = h.tile('FR');
+        const france = h.chip('FR');
         france.click();
         france.click();
         await h.settle();
         expect(h.saves).toEqual([['FR'], []]);
-        expect(h.tile('FR').attributes['aria-pressed']).toBe('true');
+        expect(h.chip('FR').attributes['aria-pressed']).toBe('true');
     });
 
     it('Select none hides every country and Select all shows them again', async () => {
@@ -108,7 +142,7 @@ describe('Developer country tiles', () => {
         h.tool('none').click();
         await h.settle();
         expect(h.saves.at(-1)).toEqual(['CN', 'FR', 'US', UNKNOWN_COUNTRY].sort());
-        expect(h.tiles().every(el => el.attributes['aria-pressed'] === 'false')).toBe(true);
+        expect(h.chips().every(el => el.attributes['aria-pressed'] === 'false')).toBe(true);
         expect(h.status()).toBe('0 of 4 countries');
         expect(h.tool('none').disabled).toBe(true);
         expect(FakeElement.focused).toBe(h.tool('all'));
@@ -116,7 +150,7 @@ describe('Developer country tiles', () => {
         h.tool('all').click();
         await h.settle();
         expect(h.saves.at(-1)).toEqual([]);
-        expect(h.tiles().every(el => el.attributes['aria-pressed'] === 'true')).toBe(true);
+        expect(h.chips().every(el => el.attributes['aria-pressed'] === 'true')).toBe(true);
         expect(h.status()).toBe('All countries');
     });
 });
@@ -153,7 +187,7 @@ describe('Recommended model cards', () => {
     it('shows when we last tested a model we tested', async () => {
         const h = harness();
         // At 64 GB the tested Qwen3-Next is the fourth pick; hiding US models brings it into the three shown.
-        h.tile('US').click();
+        h.chip('US').click();
         await h.settle();
         const alert = h.container.find('ert-ai-local-models-filter-notice')[0];
         expect(alert.attributes.role).toBe('alert');
@@ -171,17 +205,49 @@ describe('Recommended model cards', () => {
 describe('Developer country artwork', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/rt-ui.css'), 'utf8');
 
-    it('has a map and a flag for every country in the bundled model list', () => {
-        for (const { code } of listDeveloperCountries()) {
-            expect(COUNTRY_SHAPES[code], `map for ${code}`).toBeTruthy();
-            const flagRule = `.ert-ai-local-models-country[data-country="${code}"] .ert-ai-local-models-country-flag {`;
-            expect(css.includes(flagRule), `flag for ${code}`).toBe(true);
-        }
+    /** The body of the first rule whose selector ends with this text. */
+    const ruleBody = (selectorEnd: string): string => {
+        const at = css.indexOf(`${selectorEnd} {`);
+        expect(at, selectorEnd).toBeGreaterThan(-1);
+        return css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
+    };
+
+    it('draws slim chips in one wrapping row, not large tiles in a grid', () => {
+        const row = ruleBody('.ert-ui.ert-scope--settings .ert-ai-local-models-countries');
+        expect(row).toMatch(/display:\s*flex;/);
+        expect(row).toMatch(/flex-wrap:\s*wrap;/);
+        expect(row).not.toMatch(/grid/);
+        const chip = ruleBody('.ert-ui.ert-scope--settings .ert-ai-local-models-country');
+        const height = Number(/(?:^|[\s;])height:\s*(\d+)px/.exec(chip)?.[1]);
+        expect(height).toBeGreaterThanOrEqual(28);
+        expect(height).toBeLessThanOrEqual(34);
+        expect(chip).not.toMatch(/position:\s*absolute/);
+        const flag = ruleBody('.ert-ui.ert-scope--settings .ert-ai-local-models-country-flag');
+        expect(flag).not.toMatch(/inset:\s*0/);
+        expect(Number(/(?:^|[\s;])height:\s*(\d+)px/.exec(flag)?.[1])).toBeLessThanOrEqual(16);
     });
 
-    it('gives every flag the same strength: no country rule sets its own opacity or filter', () => {
-        const rules = css.match(/\[data-country="[A-Z]{2}"\][^{]*\{[^}]*\}/g) ?? [];
-        expect(rules.length).toBeGreaterThan(0);
-        for (const rule of rules) expect(rule).not.toMatch(/opacity|filter|mask/);
+    it('has a vector flag for every country in the bundled model list, and a colour token for every tone', () => {
+        for (const { code } of listDeveloperCountries()) {
+            expect(FLAG_COUNTRY_CODES, `flag for ${code}`).toContain(code);
+        }
+        const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiCountryFlags.ts'), 'utf8');
+        const tones = [...new Set(source.match(/'ert-flag-[a-z-]+'/g) ?? [])].map(tone => tone.slice(1, -1));
+        expect(tones.length).toBeGreaterThan(0);
+        for (const tone of tones) {
+            expect(css.includes(`.ert-ai-local-models-country-flag .${tone} {`), `colour for ${tone}`).toBe(true);
+        }
+        // The flag file holds geometry only: no literal colours, no raster or emoji flags.
+        expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|data:image|\.png|\.webp|[\u{1F1E6}-\u{1F1FF}]/u);
+    });
+
+    it('gives every flag the same strength: only the shared flag rule sets opacity or filter', () => {
+        const flagRules = css.match(/[^{}]*\.ert-ai-local-models-country-flag[^{]*\{[^}]*\}/g) ?? [];
+        expect(flagRules.length).toBeGreaterThan(0);
+        for (const rule of flagRules) {
+            const selector = rule.slice(0, rule.indexOf('{'));
+            if (/\.ert-flag-|data-country/.test(selector)) expect(rule).not.toMatch(/opacity|filter|mask/);
+            expect(rule).not.toMatch(/url\(|gradient\(/);
+        }
     });
 });

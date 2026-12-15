@@ -11,7 +11,6 @@ import {
     buildCommunityShareModeUpdate,
     canShareTimelineToCommunity,
     deriveCommunityShareMode,
-    modeIncludesActivity,
     normalizeCommunityShareSettings,
     sendsDailyActivity,
     type CommunityShareMode
@@ -39,6 +38,7 @@ import { renderInstrumentHeader, type ErtModalHeaderOptions } from '../../ui/Ert
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
 import { addVideoLinkToElement } from '../wikiLink';
 import { forgetTimelineStatus, renderCommunityTimelineBlock } from './CommunityTimelineBlock';
+import { renderSharingDetails } from './CommunitySharingDetails';
 import { accountPausedNote, formatCommunityDate, serverDisconnectNote } from '../../communityShare/sharingWords';
 import type { VaultSharingState } from '../../communityShare/sharingState';
 import { clearMountedSceneTextBlock, forgetSceneTextState, knownSceneTextCounts, renderCommunitySceneTextBlock } from './CommunitySceneTextBlock';
@@ -135,12 +135,7 @@ const getModeLabels = (): Record<CommunityShareMode, string> => ({
     scene_text: t('ui.communityShareSection.modeLabelSceneText')
 });
 
-const getModeNotes = (): Record<CommunityShareMode, string> => ({
-    private: t('ui.communityShareSection.modeNotePrivate'),
-    profile_books: t('ui.communityShareSection.modeNoteProfileBooks'),
-    progress: t('ui.communityShareSection.modeNoteProgress'),
-    scene_text: t(modeIncludesActivity('scene_text') ? 'ui.communityShareSection.modeNoteSceneText' : 'ui.communityShareSection.modeNoteSceneTextBooks')
-});
+const isActivityKey = (key: CommunityShareFieldKey): key is Extract<CommunityShareFieldKey, `activity.${string}`> => key.startsWith('activity.');
 
 // Canonical website context for the Complete Preview. Profile and project
 // shell fields (title, status, genre, description) are managed on the
@@ -215,29 +210,6 @@ function getConnectedWebsiteProject(settings: CommunityShareSettings, context?: 
     return context.projects.find(project => project.id === projectId) ?? null;
 }
 
-// Preview card title: the active project's title, plus a "& others (N)"
-// suffix when the website connection carries more than one shared project.
-// Only `public` projects count — project sync creates an initially-private
-// shell for every local book, and those must not inflate the tally.
-function formatPreviewTitle(baseTitle: string, context?: CommunityShareContext): string {
-    const sharedCount = context?.projects.filter(project => project.visibility === 'public').length ?? 0; // SAFE: no share context loaded yet, so nothing is known to be public
-    return sharedCount > 1 ? t('ui.communityShareSection.previewTitleWithOthers', { title: baseTitle, count: sharedCount }) : baseTitle;
-}
-
-const getProjectStatusLabels = (): Record<string, string> => ({
-    drafting: t('ui.communityShareSection.projectStatusDrafting'),
-    revising: t('ui.communityShareSection.projectStatusRevising'),
-    querying: t('ui.communityShareSection.projectStatusQuerying'),
-    published: t('ui.communityShareSection.projectStatusPublished'),
-    hiatus: t('ui.communityShareSection.projectStatusHiatus')
-});
-
-function formatWebsiteGenre(project: CommunityShareContextProject | null): string | undefined {
-    if (!project) return undefined;
-    const path = [project.genre_l1, project.genre_l2, project.genre_l3].filter(Boolean).join(' › ');
-    return path || undefined;
-}
-
 function getCommunitySettings(plugin: RadialTimelinePlugin): CommunityShareSettings {
     const normalized = normalizeCommunityShareSettings(plugin.settings.communityShare);
     if (JSON.stringify(plugin.settings.communityShare ?? null) !== JSON.stringify(normalized)) {
@@ -270,10 +242,6 @@ function getSelectedFieldLabels(settings: CommunityShareSettings): string[] {
     return COMMUNITY_SHARE_FIELD_KEYS
         .filter(key => settings.fieldPolicy[key])
         .map(key => getFieldLabels()[key]);
-}
-
-function formatGeneratedAt(value?: string): string {
-    return value ? formatCommunityDate(value) : t('ui.communityShareSection.timeNotRecorded');
 }
 
 const getModeShortLabels = (): Record<CommunityShareMode, string> => ({
@@ -1015,166 +983,30 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     details.open = sharingDetailsOpen;
     details.addEventListener('toggle', () => { sharingDetailsOpen = details.open; });
     details.createEl('summary', { text: t('ui.communityShareSection.reviewSharingDetails') });
-    const previewFrame = details.createDiv({ cls: `${ERT_CLASSES.PREVIEW_FRAME} ${ERT_CLASSES.STACK} ert-previewFrame--flush ert-communityPreview` });
-    const addDivider = () => previewFrame.createDiv({ cls: `${ERT_CLASSES.DIVIDER} ert-divider--previewFrame ert-communityPreview__divider` });
-    const addChip = (parent: HTMLElement, label: string, value?: string) => {
-        const chip = parent.createSpan({ cls: ERT_CLASSES.CHIP });
-        if (value !== undefined) {
-            chip.createSpan({ cls: 'ert-communityPreview__chipLabel', text: label });
-            chip.createSpan({ text: value });
-        } else {
-            chip.setText(label);
-        }
-    };
-
     const previewTitleBase = websiteProject?.title || activeBook?.publicLabel || activeBook?.title;
-    previewFrame.createDiv({
-        cls: 'ert-communityPreview__title',
-        text: previewTitleBase ? formatPreviewTitle(previewTitleBase, websiteContext) : t('ui.communityShareSection.noActiveProject')
+    renderSharingDetails(details, {
+        mode,
+        modeLabel: getModeLabels()[mode],
+        bookTitle: previewTitleBase || undefined,
+        isConnected,
+        website: cachedWebsiteContext,
+        websiteProject,
+        aprCampaigns: communityAprCampaigns.map(campaign => ({
+            name: campaign.name,
+            bookTitle: (campaign.targetBookId ? plugin.settings.books.find(book => book.id === campaign.targetBookId) : activeBook)?.title,
+            frequency: campaign.updateFrequency ?? 'manual' // SAFE: mirrors the fail-closed cadence default in AuthorProgressCampaignService
+        })),
+        activityKeys: COMMUNITY_SHARE_FIELD_KEYS.filter(isActivityKey).filter(key => settings.fieldPolicy[key]),
+        sendsDailyActivity: sendsDailyActivity(settings),
+        wordsShared: settings.fieldPolicy['activity.words_added'],
+        preview: {
+            ready: hasReadyPreview(settings),
+            blocked: settings.preview.status === 'blocked',
+            generatedAt: settings.preview.generatedAt,
+            summary: settings.preview.summary,
+            hash: settings.preview.previewHash
+        }
     });
-    previewFrame.createDiv({ cls: 'ert-kicker', text: t('ui.communityShareSection.sharingKicker', { mode: getModeLabels()[mode] }) });
-
-    if (mode === 'private') {
-        addDivider();
-        previewFrame.createDiv({ cls: 'ert-communityPreview__note', text: getModeNotes().private });
-    } else {
-        // One publish, two origins. Profile and project shell fields are
-        // managed on the website and shown here with their canonical
-        // server-side values; only activity summaries come from this vault.
-        addDivider();
-        previewFrame.createDiv({ cls: 'ert-kicker', text: t('ui.communityShareSection.fromWebsiteKicker') });
-        if (!isConnected) {
-            previewFrame.createDiv({
-                cls: 'ert-communityPreview__note',
-                text: t('ui.communityShareSection.connectToLoadNote')
-            });
-        } else if (cachedWebsiteContext?.error) {
-            previewFrame.createDiv({
-                cls: 'ert-communityPreview__note',
-                text: t('ui.communityShareSection.websiteLoadError', { error: cachedWebsiteContext.error })
-            });
-        } else if (!websiteContext) {
-            previewFrame.createDiv({ cls: 'ert-communityPreview__note', text: t('ui.communityShareSection.loadingProfile') });
-        } else {
-            const profile = websiteContext.profile;
-            const websitePills = previewFrame.createDiv({ cls: 'ert-communityPreview__pills' });
-            const authorLabel = profile?.display_name && profile.handle
-                ? `${profile.display_name} @${profile.handle}`
-                : profile?.display_name || (profile?.handle ? `@${profile.handle}` : undefined);
-            addChip(websitePills, t('ui.communityShareSection.chipAuthor'), authorLabel || t('ui.communityShareSection.notSet')); // SAFE: chip label — tells the author the website author name is still empty
-            if (websiteProject) {
-                addChip(websitePills, t('ui.communityShareSection.chipTitle'), websiteProject.title || t('ui.communityShareSection.notSet')); // SAFE: chip label — tells the author the website project title is still empty
-                addChip(websitePills, t('ui.communityShareSection.chipStatus'), websiteProject.status
-                    ? getProjectStatusLabels()[websiteProject.status] ?? websiteProject.status
-                    : t('ui.communityShareSection.notSet'));
-                addChip(websitePills, t('ui.communityShareSection.chipGenre'), formatWebsiteGenre(websiteProject) || t('ui.communityShareSection.notSet')); // SAFE: chip label — tells the author no website genre has been chosen
-                if (websiteProject.custom_genre_label) {
-                    addChip(websitePills, t('ui.communityShareSection.chipCustomGenre'), websiteProject.custom_genre_label);
-                }
-                addChip(websitePills, t('ui.communityShareSection.chipDescription'), websiteProject.logline || t('ui.communityShareSection.notSet')); // SAFE: chip label — tells the author the website logline is still empty
-            } else {
-                previewFrame.createDiv({
-                    cls: 'ert-communityPreview__note',
-                    text: t('ui.communityShareSection.projectNotFound')
-                });
-            }
-        }
-        const editOnWebsiteNote = previewFrame.createDiv({ cls: 'ert-communityPreview__note' });
-        editOnWebsiteNote.appendText(t('ui.communityShareSection.editOnWebsite'));
-        editOnWebsiteNote.createEl('a', {
-            text: t('ui.communityShareSection.myShareLink'),
-            href: COMMUNITY_MY_BOOKS_URL,
-            attr: { target: '_blank', rel: 'noopener' }
-        });
-
-        addDivider();
-        previewFrame.createDiv({ cls: 'ert-kicker', text: t('ui.communityShareSection.fromVaultKicker') });
-        // Publishing targets ride along with project sync (active book), but
-        // stay hidden on the website until revealed in My Books.
-        previewFrame.createDiv({
-            cls: 'ert-communityPreview__note',
-            text: t('ui.communityShareSection.targetDatesNote')
-        });
-        if (communityAprCampaigns.length > 0) {
-            const aprPills = previewFrame.createDiv({ cls: 'ert-communityPreview__pills' });
-            communityAprCampaigns.forEach(campaign => {
-                const targetBook = campaign.targetBookId
-                    ? plugin.settings.books.find(book => book.id === campaign.targetBookId)
-                    : activeBook;
-                const frequency = campaign.updateFrequency ?? 'manual'; // SAFE: mirrors the fail-closed cadence default in AuthorProgressCampaignService
-                addChip(aprPills, t('ui.communityShareSection.chipApr'), `${campaign.name} · ${targetBook?.title ?? t('ui.communityShareSection.noBook')} · ${frequency}`); // SAFE: chip label — states plainly that the campaign has no book attached
-            });
-            previewFrame.createDiv({
-                cls: 'ert-communityPreview__note',
-                text: t('ui.communityShareSection.aprLandsNote')
-            });
-        } else {
-            previewFrame.createDiv({
-                cls: 'ert-communityPreview__note',
-                text: t('ui.communityShareSection.noAprNote')
-            });
-        }
-        const PREVIEW_FIELD_LABELS: Partial<Record<CommunityShareFieldKey, string>> = {
-            'activity.minutes_total': t('ui.communityShareSection.previewSessionLength'),
-            'activity.words_added': t('ui.communityShareSection.previewWordsWritten'),
-            'activity.session_count': t('ui.communityShareSection.previewSessions'),
-            'activity.scenes_completed_by_stage': t('ui.communityShareSection.previewScenesByStage'),
-            'activity.stage_mix': t('ui.communityShareSection.previewStageMix'),
-            'activity.completed_scene_count': t('ui.communityShareSection.previewScenesCompleted'),
-            'activity.revised_scene_count': t('ui.communityShareSection.previewScenesRevised')
-        };
-        const activityFieldLabels = COMMUNITY_SHARE_FIELD_KEYS
-            .filter(key => settings.fieldPolicy[key] && key.startsWith('activity.'))
-            .map(key => PREVIEW_FIELD_LABELS[key] ?? getFieldLabels()[key]);
-        if (activityFieldLabels.length) {
-            const fieldPills = previewFrame.createDiv({ cls: 'ert-communityPreview__pills' });
-            activityFieldLabels.forEach(label => addChip(fieldPills, label));
-            if (sendsDailyActivity(settings)) {
-                addChip(fieldPills, t('ui.communityShareSection.chipPerDayTotals'));
-                if (settings.fieldPolicy['activity.words_added']) {
-                    addChip(fieldPills, t('ui.communityShareSection.chipWordsPerDay'));
-                    previewFrame.createDiv({
-                        cls: 'ert-communityPreview__note',
-                        text: t('ui.communityShareSection.wordsPerDayNote')
-                    });
-                }
-                addChip(fieldPills, t('ui.communityShareSection.chipWritingTimePattern'));
-                previewFrame.createDiv({
-                    cls: 'ert-communityPreview__note',
-                    text: t('ui.communityShareSection.writingTimePatternNote')
-                });
-            }
-        } else {
-            previewFrame.createDiv({
-                cls: 'ert-communityPreview__note',
-                text: t('ui.communityShareSection.noActivityNote')
-            });
-        }
-
-        addDivider();
-        previewFrame.createDiv({ cls: 'ert-kicker', text: t('ui.communityShareSection.staysKicker') });
-        previewFrame.createDiv({
-            cls: 'ert-communityPreview__note',
-            text: t('ui.communityShareSection.staysNote')
-        });
-
-        addDivider();
-        previewFrame.createDiv({
-            cls: 'ert-communityPreview__status',
-            text: hasReadyPreview(settings)
-                ? t('ui.communityShareSection.previewReady', { date: formatGeneratedAt(settings.preview.generatedAt) })
-                : settings.preview.status === 'blocked'
-                    ? t('ui.communityShareSection.previewUnavailable')
-                    : t('ui.communityShareSection.updatingPreview')
-        });
-        if (settings.preview.summary) {
-            previewFrame.createDiv({ cls: 'ert-communityPreview__note', text: settings.preview.summary });
-        }
-        if (settings.preview.previewHash) {
-            const hashPills = previewFrame.createDiv({ cls: 'ert-communityPreview__pills' });
-            addChip(hashPills, t('ui.communityShareSection.chipPreviewHash'), `${settings.preview.previewHash.slice(0, 12)}...`);
-        }
-    }
 
     // Regenerate the signed preview so the drawer and hash always match the chosen policy.
     void (async () => {

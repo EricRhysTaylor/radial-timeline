@@ -1206,4 +1206,38 @@ describe('Settings → Community Instrument Panel workbench', () => {
         expect(h.container.content).not.toContain('1 of 2 scenes revealed');
         expect(h.container.content).not.toContain('02 A Reply in Bark');
     });
+
+    it('Review sharing details shows the website, vault and preview facts as label and value rows, not chips', async () => {
+        const h = createWorkbenchHarness({ connected: true });
+        h.mount();
+
+        const readout = (label: string) => h.container.find('ert-sharing-details__row')
+            .find(row => row.children[0]?.text === label)?.children[1];
+
+        await vi.waitFor(() => {
+            expect(readout('Author')?.content).toBe('Eric Taylor @erictaylor');
+        });
+        const fold = h.container.find('ert-communityPreviewDetails')[0];
+        expect(fold.find('ert-chip')).toEqual([]);
+        expect(fold.find('ert-previewFrame')).toEqual([]);
+        expect(fold.find('ert-kicker')).toEqual([]);
+
+        expect(readout('Book')?.content).toBe('The Paper Orchard');
+        expect(readout('Sharing')?.content).toBe('Level 4 — Everything above, plus scene text you send');
+        expect(readout('Title')?.content).toBe('The Paper Orchard');
+        expect(readout('Status')?.content).toBe('Revising');
+        expect(readout('Genre')?.classList.contains('is-empty')).toBe(true);
+        expect(readout('Writing')?.content).toContain('Writing days');
+        expect(readout('Scenes')?.content).toContain('Stage mix');
+        expect(readout('Words per day')?.content).toContain('Rounded to 50');
+        expect(readout('Writing-time pattern')?.content).toContain('Never exact times or dates');
+        expect(readout('Scene text')?.content).toBe('Until you send a scene Community asked for');
+        expect(readout('Hash')?.classList.contains('is-mono')).toBe(true);
+
+        const titles = fold.find('ert-sharing-details__title').map(el => el.text);
+        expect(titles).toEqual(['From your website profile', 'From this vault', 'Stays in this vault', 'Preview']);
+        const edit = fold.find('ert-sharing-details__link')[0];
+        expect(edit.text).toBe('Edit on My Books');
+        expect(edit.href).toMatch(/\/me$/);
+    });
 });

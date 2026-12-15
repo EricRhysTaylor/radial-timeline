@@ -132,6 +132,19 @@ describe('scenes asked for, and released, at Level 4', () => {
         expect(h.plugin.app.vault.read).not.toHaveBeenCalled();
         expect(knownSceneTextCounts(h.settings, h.book as never)).toEqual({ released: 1 });
         expect(h.row('2 Storm')!.desc).toContain(tCount('privateReader', 2));
+        // Nothing in the vault was read, so the list says it wasn't compared (review 2026-12-15).
+        expect(h.row(RELEASED)!.desc).toContain(t('ui.communityShareSection.releasedNotCompared'));
+        expect(h.row('2 Storm')!.desc).not.toContain(t('ui.communityShareSection.releasedChanged'));
+    });
+
+    it('with updates off, a failed read keeps the advice to turn them on and shows the error under it', async () => {
+        const h = harness();
+        const request = await website();
+        request.mockImplementation((async () => ({ status: 500, text: JSON.stringify({ error: { code: 'server_error', message: 'Community is down.' } }) })) as never);
+        h.settings.timelineShares = undefined;
+        h.render();
+        await vi.waitFor(() => expect(h.row(ASKED)!.desc).toContain('Community is down.'));
+        expect(h.row(ASKED)!.desc.startsWith(t('ui.communityShareSection.sceneTextTimelineFirst'))).toBe(true);
     });
 
     it('lists each request with Review, and each released scene with its readers and a changed note', async () => {

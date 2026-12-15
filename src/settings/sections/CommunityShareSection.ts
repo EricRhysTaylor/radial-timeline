@@ -1275,13 +1275,19 @@ function renderBookMatchQuestions(targetEl: HTMLElement, plugin: RadialTimelineP
             .onClick(async () => {
                 button.setDisabled(true);
                 try {
-                    const title = await answerSameBook(plugin, match);
+                    const { title, syncError } = await answerSameBook(plugin, match);
+                    new Notice(t('ui.communityShareSection.bookMatchJoined', { title }));
+                    // The books are joined; only the closing book-list sync failed, and the next one sends it.
+                    if (syncError) {
+                        new Notice(syncError instanceof CommunityShareError ? syncError.message : t('ui.communityShareClient.projectSyncFailed'));
+                    }
+                } catch (error) {
+                    new Notice(error instanceof CommunityShareError ? error.message : t('ui.communityShareSection.bookJoinFailed'));
+                } finally {
+                    // A join can land even when a later step fails: the discarded card's website answers go either way.
                     websiteContextCache = null;
                     forgetTimelineStatus();
                     forgetSceneTextState();
-                    new Notice(t('ui.communityShareSection.bookMatchJoined', { title }));
-                } catch (error) {
-                    new Notice(error instanceof CommunityShareError ? error.message : t('ui.communityShareSection.bookJoinFailed'));
                 }
                 redraw();
             }));

@@ -174,12 +174,16 @@ export function renderCommunitySceneTextBlock({ plugin, containerEl, book, reren
     // Scenes asked for on Community: each opens the Send scene dialog.
     const asked = new Setting(block)
         .setName(t('ui.communityShareSection.requestsName'))
-        .setDesc(state
-            ? !updatesEnabled
-                ? t('ui.communityShareSection.sceneTextTimelineFirst')
-                : requests.length ? tCount('sceneAsked', requests.length) : t('ui.communityShareSection.requestsNone')
-            : cached?.error ?? t('ui.communityShareSection.timelineShareChecking'));
+        .setDesc(!updatesEnabled
+            ? t('ui.communityShareSection.sceneTextTimelineFirst')
+            : state
+                ? requests.length ? tCount('sceneAsked', requests.length) : t('ui.communityShareSection.requestsNone')
+                : cached?.error ?? t('ui.communityShareSection.timelineShareChecking'));
     asked.settingEl.addClass('ert-community-scene-text__summary');
+    // With updates off the advice stays; a failed read of the releases shows under it.
+    if (!updatesEnabled && cached?.error) {
+        asked.descEl.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: cached.error });
+    }
     if (state?.status.standing) {
         asked.descEl.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: t('ui.communityShareSection.sceneBodyStandingNote') });
     }
@@ -226,6 +230,10 @@ export function renderCommunitySceneTextBlock({ plugin, containerEl, book, reren
         .setName(t('ui.communityShareSection.releasedName'))
         .setDesc(t('ui.communityShareSection.releasedCount', { count: state.status.releases.length, limit: state.status.limit }));
     releasedRow.settingEl.addClass('ert-community-released__header');
+    // Without updates nothing in the vault is read, so no release is marked changed or missing.
+    if (!updatesEnabled) {
+        releasedRow.descEl.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: t('ui.communityShareSection.releasedNotCompared') });
+    }
     const readersLink = releasedRow.controlEl.createEl('a', {
         cls: 'ert-community-released__link',
         href: `${COMMUNITY_SITE_URL}/me/scenes/${encodeURIComponent(state.status.project_id)}`,

@@ -18,9 +18,19 @@ export function requestTitleChange(plugin: RadialTimelinePlugin, book: BookProfi
     if (key) plugin.app.saveLocalStorage(key, pluginBookTitle(book));
 }
 
+/**
+ * Whether this computer asked to rename the book to its current title. A
+ * request for another title is stale (the title changed again without one) and
+ * is dropped, so a title that later returns to it is not renamed by accident.
+ */
 export function hasTitleChange(plugin: RadialTimelinePlugin, book: BookProfile): boolean {
     const key = editKey(plugin, book.id);
-    return !!key && plugin.app.loadLocalStorage?.(key) === pluginBookTitle(book);
+    if (!key) return false;
+    const requested: unknown = plugin.app.loadLocalStorage?.(key);
+    if (requested === null || requested === undefined) return false;
+    if (requested === pluginBookTitle(book)) return true;
+    plugin.app.saveLocalStorage(key, null);
+    return false;
 }
 
 export function clearTitleChange(plugin: RadialTimelinePlugin, id: string): void {

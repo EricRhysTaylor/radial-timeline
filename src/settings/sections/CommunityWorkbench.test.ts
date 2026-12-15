@@ -449,6 +449,7 @@ import { TFile, TFolder } from 'obsidian';
 import { buildCommunityShareModeUpdate, buildDefaultCommunityShareSettings } from '../../communityShare/communityShareSettings';
 import { SCENE_AUTHOR_AGREEMENT_VERSION } from '../../communityShare/sceneAgreement';
 import { DEFAULT_SETTINGS } from '../defaults';
+import { t } from '../../i18n';
 import { SceneTextSendModal } from '../../modals/SceneTextSendModal';
 import { BookFromCommunityModal } from '../../modals/BookFromCommunityModal';
 import { COMMUNITY_PRIVATE_SCENES_SECTION_KEY } from '../settingsAnchors';
@@ -856,6 +857,31 @@ describe('Settings → Community Instrument Panel workbench', () => {
         expect(button.text).toBe('Get Code');
         expect(button.disabled).toBe(false);
         expect(window.open).not.toHaveBeenCalled();
+    });
+
+    it('Yes, same book says the books were joined even when the closing book-list sync fails (review 2026-12-15)', async () => {
+        const h = createWorkbenchHarness();
+        const match = { key: 'book-a', project_id: PROJECT_A, title: 'The Paper Orchard', matched: 1, total: 1 };
+        let open: unknown = [match];
+        h.app.loadLocalStorage = ((key: string) => (key === 'rt.community-share.open-book-matches' ? open : null)) as never;
+        h.app.saveLocalStorage = ((key: string, value: unknown) => { if (key === 'rt.community-share.open-book-matches') open = value; }) as never;
+        const website = h.reqSpy.getMockImplementation()!;
+        h.reqSpy.mockImplementation((async (req: { url: string; body?: string }) => {
+            if (req.url.endsWith('/community-book-recognize')) {
+                return { status: 200, text: JSON.stringify({ ok: true, project: { id: PROJECT_A, title: match.title, plugin_book_key: 'original-key' } }) };
+            }
+            if (req.url.endsWith('/community-project-sync')) {
+                return { status: 500, text: JSON.stringify({ error: { code: 'server_error', message: 'Could not sync projects. Try again.' } }) };
+            }
+            return website(req as never);
+        }) as never);
+        h.mount();
+        const yes = h.container.buttons.find(button => button.text === t('ui.communityShareSection.bookMatchYes'))!;
+        await yes.click();
+        expect(domNotices).toContain(t('ui.communityShareSection.bookMatchJoined', { title: match.title }));
+        expect(domNotices).not.toContain(t('ui.communityShareSection.bookJoinFailed'));
+        expect(domNotices).toContain('Could not sync projects. Try again.');
+        expect(open).toEqual([]);
     });
 
     it('shows Get Code when replacing a connection', async () => {

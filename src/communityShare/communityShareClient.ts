@@ -1171,6 +1171,11 @@ export async function syncCommunityProjects(
                 clearTitleChange(plugin, book.id);
             }
         }
+        // A book disconnected from this vault on Community takes no rename:
+        // drop its request rather than send it on every later sync.
+        for (const disconnected of parsed.disconnected ?? []) { // SAFE: absent on servers before 2026-11-22, which list no disconnected books
+            clearTitleChange(plugin, disconnected.book_key);
+        }
     }
     await recordBookListSync(plugin, attemptConnectionId, { synced: parsed, requestedAt });
     // A refused Description is the author's to edit: say so, naming the book,

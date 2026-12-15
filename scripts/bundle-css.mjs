@@ -88,7 +88,8 @@ const files = [
     'timeline-audit.css',
     'timetable.css',
     'writing-studio.css',
-    'scene-when.css'
+    'scene-when.css',
+    'world-link.css'
 ];
 
 async function bundle(options = {}) {

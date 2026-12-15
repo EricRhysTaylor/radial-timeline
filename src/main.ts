@@ -3,6 +3,7 @@ import { MARKERS_VIEW_TYPE, MarkersView } from './markers/MarkersView';
 import { registerTimeReferences } from './chronologue/timeReferences/editor';
 import { registerManualTime } from './sceneTime/ManualTimeModal';
 import { registerSceneWhen } from './sceneTime/SceneWhenModal';
+import { registerWorldLinkRenames } from './services/worldLinkScenes';
 /* global __RT_DEV__ -- build-time flags injected by esbuild define; see esbuild.config.mjs */
 /*
  * Radial Timeline Plugin for Obsidian
@@ -95,6 +96,7 @@ import { WritingSessionService } from './services/WritingSessionService';
 import { ensureBundledPandocLayoutsRegistered, ensureSpecDrivenBundledFictionTemplatesCurrent, setPandocFontPathsForVault } from './utils/pandocBundledLayouts';
 import { DARIAN_MARS_MONTH_NAMES, MARS_TEMPLATE_ID, matchesLegacyMarsMonthNames } from './utils/planetaryMars';
 import { cleanWorldZones } from './utils/worldClock';
+import { cleanWorldLink } from './utils/worldLink';
 import type { GossamerHistoricalRunOverlay, GossamerMinMaxBand, GossamerRun, GossamerRunRecord } from './utils/gossamer';
 import { coerceGossamerSignal, DEFAULT_GOSSAMER_SIGNAL, type GossamerSignalType } from './types/gossamerSignals';
 import type { GossamerCacheEntry } from './gossamer/cacheWindow';
@@ -793,6 +795,7 @@ export default class RadialTimelinePlugin extends Plugin {
         await sceneTimeService.initialize();
         registerManualTime(sceneTimeService);
         registerSceneWhen(this);
+        registerWorldLinkRenames(this);
         this.sceneTimeHeader = this.addChild(new SceneTimeHeader(this, sceneTimeService));
         this.registerEditorExtension(sceneTimeEditorExtension(sceneTimeService));
         this.registerMarkdownPostProcessor((el, ctx) => renderReadingTime(sceneTimeService, el, ctx));
@@ -1174,10 +1177,16 @@ export default class RadialTimelinePlugin extends Plugin {
             }
             // World zones and the Earth link (schema 1): keep only well-formed zones; a missing link means linked.
             // A link that isn't true or false is read as no link, so no scene is placed by a setting nobody chose.
-            if (profile && (profile.zones !== undefined || profile.linkedToEarth !== undefined)) {
+            if (profile && (profile.zones !== undefined || profile.linkedToEarth !== undefined || profile.link !== undefined)) {
                 const zones = cleanWorldZones(profile.zones);
                 if (JSON.stringify(zones) !== JSON.stringify(profile.zones)) {
                     profile.zones = zones;
+                    planetarySelectionMigrated = true;
+                }
+                // A link through two scenes (schema 1) that isn't well formed is dropped: the epoch offset it set stays.
+                const link = cleanWorldLink(profile.link);
+                if (JSON.stringify(link) !== JSON.stringify(profile.link)) {
+                    profile.link = link;
                     planetarySelectionMigrated = true;
                 }
                 if (profile.linkedToEarth !== undefined && typeof profile.linkedToEarth !== 'boolean') {

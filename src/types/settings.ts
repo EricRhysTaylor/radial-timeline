@@ -1723,8 +1723,47 @@ export interface PlanetaryProfile {
      * placed among Earth scenes. Missing means linked, through the epoch offset.
      */
     linkedToEarth?: boolean;
+    /**
+     * The two scenes that set the epoch offset ("18 Landing at Jezero happens 30 Earth
+     * days after 4 Launch"). The offset is fixed when the link is made: a link scene
+     * that moves later asks before the link follows it. Missing for a world set by number.
+     */
+    link?: WorldLinkSetting;
     /** Stamped when zones or the Earth link are saved. */
     worldSchemaVersion?: number;
+}
+
+/** How far apart the two link scenes are. */
+export type WorldLinkUnit = 'minutes' | 'hours' | 'days' | 'weeks';
+/** The world's scene happens after, before, or at the same moment as the other scene. */
+export type WorldLinkRelation = 'after' | 'before' | 'same';
+
+/** One of the two scenes a link was made through, as it was when the link was made or last confirmed. */
+export interface WorldLinkScene {
+    path: string;
+    /** The note's name then, for the line that says it is gone. */
+    title: string;
+    /** The When as written then. */
+    when: string;
+    /**
+     * The real moment then (ms since 1970 UTC). For the scene on the linked world, its
+     * moment with an epoch offset of 0: the When on the world's calendar alone.
+     */
+    moment: number;
+    /** Set when this scene's When is on another world's calendar: the link leans on that world's link. */
+    worldId?: string;
+}
+
+/** A world's link to Earth through two scenes (schema 1). */
+export interface WorldLinkSetting {
+    schema: 1;
+    /** The scene on this world, with a When on this world's calendar. */
+    world: WorldLinkScene;
+    /** A scene placed in real time that isn't on this world: on Earth, or on a world already linked. */
+    other: WorldLinkScene;
+    amount: number;
+    unit: WorldLinkUnit;
+    relation: WorldLinkRelation;
 }
 
 /** A time zone on another world. `offsetMinutes` is ahead (+) or behind (−) the world's main clock. */

@@ -17,7 +17,13 @@ A scene happens on another world when its **Time zone** names that world and one
 **Set up the world first.** In Settings, open **Planetary time** and pick the world's calendar. Then:
 
 - List its places in **Time zones**, one per line. Give each one how far it is ahead or behind the world's main clock, such as `Tharsis Gate -0:30`. A line with no time is on the main clock.
-- Leave **Linked to Earth** on. The world's **Epoch offset** ties its calendar to Earth's, so every moment on Earth has a moment on that world.
+- Leave **Linked to Earth** on, and link the world through two scenes you know (below).
+
+**Link a world through two scenes.** Under **Linked to Earth**, **Link through two scenes** reads as a sentence: *18 Landing at Jezero* happens *30* *Earth days* *after* *4 Launch*. Pick a scene with a When on the world's own calendar, how far apart the two are, and a scene already placed in real time, on Earth or on a world already linked. The line under it gives that one moment on both clocks: *So Sol Year 30, Aries 26, 16:00 at Jezero Base is Thu Jan 8, 2026 @ 4PM in Chicago.* Every scene on that world moves with it, each in its own time zone. A world with no such scenes can still be placed by number under **Set by number instead**.
+
+**The link stays put.** It lives in the plugin's settings and never changes a scene. If one of its two scenes gets a new When, a line asks: *Mars was linked through 4 Launch, and 4 Launch has moved 2 days. Update the link?* **Update link** keeps the sentence and moves the world's scenes with the scene. **Keep it** keeps the world's scenes where they are and rewrites the sentence to match. Scene time asks right after you save, once for each world linked through that scene. A link scene that is renamed stays linked. One that is deleted keeps the link, and the line offers **Pick another scene**.
+
+**From Scene time.** On a world that isn't linked yet, Scene time says so at the top. **Link through this scene** opens the same sentence with this scene filled in. The scene needs a When on the world's calendar in its **When** property first; until then the button reads **Link Mars**.
 
 **Chronologue places the scene among Earth scenes.** Drag it like any other scene. Its **Time zone** stays on that world.
 

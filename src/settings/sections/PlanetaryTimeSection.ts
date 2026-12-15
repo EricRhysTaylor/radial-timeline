@@ -10,6 +10,8 @@ import { t } from '../../i18n';
 import { addHeadingIcon, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
 import { ERT_CLASSES } from '../../ui/classes';
 import { IMPACT_FULL } from '../SettingImpact';
+import { bookLinkNotes, linkBookFolder } from '../../services/worldLinkScenes';
+import { applyWorldLink, renderWorldLinkCheck, renderWorldLinkEditor, sameWorldLink, worldName } from './WorldLinkEditor';
 
 interface SectionParams {
     app: App;
@@ -325,11 +327,6 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange 
         addNumberField(t('planetary.fields.hoursPerDay'), 'hoursPerDay', t('ui.planetaryTimeSection.hoursPerDayHint'));
         addNumberField(t('planetary.fields.daysPerWeek'), 'daysPerWeek', t('ui.planetaryTimeSection.daysPerWeekHint'));
         addNumberField(t('planetary.fields.daysPerYear'), 'daysPerYear', t('ui.planetaryTimeSection.daysPerYearHint'));
-        addNumberField(
-            t('planetary.fields.epochOffset'),
-            'epochOffsetDays',
-            t('ui.planetaryTimeSection.epochOffsetHint')
-        );
         addTextField(t('planetary.fields.epochLabel'), 'epochLabel', t('ui.planetaryTimeSection.epochLabelHint'));
 
         new Settings(fieldsContainer)
@@ -341,8 +338,91 @@ export function renderPlanetaryTimeSection({ app, plugin, containerEl, onChange 
                     profile.linkedToEarth = value;
                     profile.worldSchemaVersion = 1;
                     await saveProfile(profile);
+                    renderFields();
                 });
             });
+
+        // The epoch offset as a number: for a world with no link scenes, and for one not linked to Earth,
+        // whose Alt view still reads Earth dates on its calendar through it.
+        const addEpochOffset = (parent: HTMLElement) => {
+            // A world turned off from Earth may still hold a link: a number typed here replaces it.
+            const hint = profile.link
+                ? `${t('ui.planetaryTimeSection.epochOffsetHint')} ${t('ui.worldLink.numberReplacesLink', { other: profile.link.other.title, world: profile.link.world.title })}`
+                : t('ui.planetaryTimeSection.epochOffsetHint');
+            new Settings(parent)
+                .setName(t('planetary.fields.epochOffset'))
+                .setDesc(hint)
+                .addText((text: TextComponent) => {
+                    text.inputEl.type = 'number';
+                    // An offset a link set has many decimals: the box shows them all.
+                    text.inputEl.addClass('ert-input--md');
+                    const originalValue = profile.epochOffsetDays !== undefined ? String(profile.epochOffsetDays) : '';
+                    text.setValue(originalValue);
+                    // SAFE: addEventListener used in settings section; cleanup occurs when settings container is destroyed
+                    text.inputEl.addEventListener('blur', () => { void (async () => {
+                        const value = text.getValue();
+                        if (value === originalValue) return;
+                        const num = parseFloat(value);
+                        if (!Number.isFinite(num)) {
+                            flash(text.inputEl, 'error');
+                            return;
+                        }
+                        profile.epochOffsetDays = num;
+                        const hadLink = !!profile.link;
+                        profile.link = undefined;
+                        profile.worldSchemaVersion = 1;
+                        if (await saveProfile(profile, text.inputEl) && hadLink) renderFields();
+                    })(); });
+                });
+        };
+
+        // Linked to Earth: through two scenes the author knows (board 6), or by number for a world with none.
+        if (profile.linkedToEarth !== false) {
+            const linkEl = fieldsContainer.createDiv({ cls: ['ert-world-link-section', ERT_CLASSES.STACK] });
+            const sentenceEl = linkEl.createDiv();
+            const drawSentence = () => {
+                sentenceEl.empty();
+                const current = getActiveProfile();
+                if (!current) return;
+                renderWorldLinkCheck(sentenceEl, plugin, current, {
+                    // Saved the way every field here saves, so a field saved before can't be lost.
+                    save: async change => {
+                        change(profile);
+                        await saveProfile(profile);
+                    },
+                    onSaved: () => renderFields(),
+                    onPick: end => sentenceEl.querySelectorAll<HTMLSelectElement>('select.ert-world-link__scene')[end === 'world' ? 0 : 1]?.focus(),
+                });
+                renderWorldLinkEditor(sentenceEl, {
+                    profile: current, profiles, notes: bookLinkNotes(plugin, linkBookFolder(plugin, current)),
+                    onChange: made => {
+                        if (!made || sameWorldLink(current.link, made.link)) return;
+                        void (async () => {
+                            applyWorldLink(current, made);
+                            if (await saveProfile(current)) renderFields();
+                        })();
+                    },
+                });
+            };
+            drawSentence();
+            if (profile.link) {
+                new Settings(linkEl)
+                    .setName(t('ui.worldLink.removeLinkName'))
+                    .setDesc(t('ui.worldLink.removeLinkDesc', { world: worldName(profile) }))
+                    .addButton(button => button.setButtonText(t('ui.worldLink.removeLink')).onClick(async () => {
+                        profile.link = undefined;
+                        profile.worldSchemaVersion = 1;
+                        if (await saveProfile(profile)) renderFields();
+                    }));
+            } else {
+                // A world with no link scenes keeps its place by number, folded under the sentence.
+                const byNumber = linkEl.createEl('details', { cls: 'ert-world-link__by-number' });
+                byNumber.createEl('summary', { text: t('ui.worldLink.byNumber') });
+                addEpochOffset(byNumber);
+            }
+        } else {
+            addEpochOffset(fieldsContainer);
+        }
 
         const zonesSetting = new Settings(fieldsContainer)
             .setName(t('planetary.fields.zones'))

@@ -51,7 +51,7 @@ export function awaySceneWhen(scene: Pick<TimelineItem, 'clock' | 'when' | 'when
 }
 
 /** A time on a zone's clock, and where: "… in Rome", or "… with no time zone" on the floating clock. */
-function onZone(local: string, zone: StoryZone, place?: string): string {
+export function onZone(local: string, zone: StoryZone, place?: string): string {
     const name = place ?? zoneCity(zone); // SAFE: a zone that came from no Place note is named by its city
     return name ? t('ui.sceneClock.localWhen', { local, place: name }) : t('ui.sceneClock.noZoneWhen', { local });
 }

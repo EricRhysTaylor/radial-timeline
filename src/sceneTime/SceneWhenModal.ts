@@ -32,8 +32,12 @@ import {
     type StoryZone, type WallClock,
 } from '../utils/timeZones';
 import {
-    formatWorldWhen, parseWorldWhen, resolveWorldZone, worldClockLine, worldClockMoment, worldProfile, worldWhenAt, type WorldClock, type WorldWhen,
+    findWorld, formatWorldWhen, parseWorldWhen, resolveWorldZone, worldClockLine, worldClockMoment, worldProfile, worldWhenAt, type WorldClock, type WorldWhen,
 } from '../utils/worldClock';
+import { askAboutLinksAfterSave, worldsLinkedThrough, WorldLinkModal } from '../modals/WorldLinkModal';
+import { renderWorldLinkCheck, saveWorldChange } from '../settings/sections/WorldLinkEditor';
+import { linkSceneNote } from '../services/worldLinkScenes';
+import { readWorldEnd } from '../utils/worldLink';
 import { placeNotePlaces, searchZonePlaces, zoneSummary, type ZonePlace } from '../utils/zonePlaces';
 import { globeOutlinePath, MAP_HEIGHT, MAP_WIDTH, nightPath, projectPoint, worldLandPath, zoneCoordinates } from '../utils/worldMap';
 import { formatUpdateWhen, writeFrontmatterUpdates } from '../timelineRepair/frontmatterWriter';
@@ -216,9 +220,15 @@ export class SceneWhenModal extends Modal {
     private zoneLineEl!: HTMLElement;
     private mapEl!: HTMLElement;
     private saveButton!: ButtonComponent;
+    private unlinkedLineEl: HTMLElement | undefined;
+    /** Date, Time and Where as the window opened, to tell whether the author typed anything. */
+    private initialFields: { date: string; time: string; where: string } | undefined;
+    /** What the author had typed, kept across a reopen after a link change. */
+    private typed: { calendar: 'earth' | 'world'; date?: string; time?: string; where?: string } | undefined;
 
-    constructor(private plugin: RadialTimelinePlugin, private file: TFile) {
+    constructor(private plugin: RadialTimelinePlugin, private file: TFile, typed?: { calendar: 'earth' | 'world'; date?: string; time?: string; where?: string }) {
         super(plugin.app);
+        this.typed = typed;
     }
 
     onOpen(): void {
@@ -341,6 +351,32 @@ export class SceneWhenModal extends Modal {
         const { contentEl } = this;
         contentEl.querySelector('.ert-scene-when__loading')?.remove();
         const form = contentEl.createDiv({ cls: 'ert-scene-when__form' });
+        // A world linked through this scene whose link no longer matches it, or whose other scene is gone.
+        for (const profile of worldsLinkedThrough(this.plugin, this.file.path)) {
+            renderWorldLinkCheck(form, this.plugin, profile, {
+                save: saveWorldChange(this.plugin, profile.id),
+                onSaved: () => this.reopen(),
+                onPick: end => new WorldLinkModal(this.plugin, profile.id, { mode: 'link', file: this.file, focusEnd: end, onLinked: () => this.reopen() }).open(),
+            });
+        }
+        // A scene on a world with no link to Earth yet: link it through this scene (board 6).
+        const unlinkedProblem = [this.zoneProblem, this.fallbackProblem].find(problem => problem?.problem === 'unlinked-world');
+        const unlinked = unlinkedProblem ? findWorld(this.plugin.settings.planetaryProfiles, unlinkedProblem.world ?? '') : undefined; // SAFE: a world problem always names its world
+        if (unlinked) {
+            const world = unlinked.label.trim();
+            this.unlinkedLineEl = form.createDiv({ cls: 'ert-scene-when__unlinked' });
+            this.unlinkedLineEl.createDiv({ text: t('ui.worldLink.unlinked', { world }) });
+            // The sentence starts with this scene only when its When is on the world's calendar.
+            const note = linkSceneNote(this.plugin, this.file);
+            const canLink = !!note && !!readWorldEnd(note, this.plugin.settings.planetaryProfiles ?? [], unlinked.id); // SAFE: a vault with no profiles has no worlds
+            if (!canLink) {
+                const example = worldWhenAt(Date.now(), { offsetMinutes: 0 }, unlinked);
+                this.unlinkedLineEl.createDiv({ text: t('ui.worldLink.unlinkedNoWhen', { world, example: example ? formatWorldWhen(example, unlinked) : '' }) });
+            }
+            new ButtonComponent(this.unlinkedLineEl).setButtonText(canLink ? t('ui.worldLink.linkThrough') : t('ui.worldLink.link', { world })).setCta().onClick(() => {
+                new WorldLinkModal(this.plugin, unlinked.id, { mode: 'link', file: this.file, onLinked: () => this.reopen() }).open();
+            });
+        }
 
         const wall = this.originalWhen ? parseWhenClock(this.originalWhen) : null;
         // Earth or the world's own calendar, for a scene on another world.
@@ -417,6 +453,16 @@ export class SceneWhenModal extends Modal {
 
         this.dateInput.addEventListener('input', () => this.update());
         this.timeInput.addEventListener('input', () => this.update());
+        this.initialFields = { date: this.dateInput.value, time: this.timeInput.value, where: this.whereInput.value };
+        // Only the boxes the author changed: Where left alone reads the scene's zone as it now is.
+        // A date typed on Earth's calendar isn't put in the world's boxes: the When the link was made through shows.
+        const sameCalendar = this.typed?.calendar === this.calendar;
+        if (sameCalendar && this.typed?.date !== undefined) this.dateInput.value = this.typed.date;
+        if (sameCalendar && this.typed?.time !== undefined) this.timeInput.value = this.typed.time;
+        if (this.typed?.where !== undefined && this.typed.where !== this.whereInput.value) {
+            this.whereInput.value = this.typed.where;
+            this.whereInput.dispatchEvent(new Event('input'));
+        }
         this.update();
         this.dateInput.focus();
     }
@@ -555,6 +601,8 @@ export class SceneWhenModal extends Modal {
     }
 
     private update(): void {
+        // The unlinked world's line is about the scene's own zone: a Where the author picks instead hides it.
+        this.unlinkedLineEl?.toggleClass('is-hidden', !!this.whereInput.value.trim() && this.zoneSource === 'picked');
         if (this.fieldsWorld !== this.world) {
             const before = this.fieldsWorld;
             const now = this.world;
@@ -602,7 +650,8 @@ export class SceneWhenModal extends Modal {
         const unresolvedClock = !this.whereInput.value.trim() ? this.fallbackProblem : null;
         if (unresolvedClock) this.saveButton.setDisabled(true);
         const problem = unresolvedClock ?? this.zoneProblem;
-        if (problem && !this.whereInput.value.trim()) {
+        // A world with no link yet says so at the top of the window, with Link through this scene.
+        if (problem && problem.problem !== 'unlinked-world' && !this.whereInput.value.trim()) {
             // A world problem's message already says where to fix it.
             const hint = isWorldProblem(problem) ? ''
                 : problem.source === 'place' ? t('ui.sceneWhen.zoneProblemPlaceHint') : t('ui.sceneWhen.zoneProblemHint');
@@ -707,20 +756,38 @@ export class SceneWhenModal extends Modal {
             expectedClock: this.originalClock,
             ...(timeZone !== undefined ? { timeZone } : {}),
         };
+        // A world linked through this scene asks before its link follows the new When. It listens
+        // before the write, so Obsidian reading the note again can't come first.
+        const stopAsking = askAboutLinksAfterSave(this.plugin, this.file);
         const result = await writeFrontmatterUpdates(this.app, [update], { logTool: 'scene-time', mappings: this.mappings });
         if (this.closed) return;
         if (result.conflicts.length > 0) {
+            stopAsking();
             new Notice(t('ui.sceneWhen.changedSinceOpened'));
             this.saveButton.setDisabled(false);
             return;
         }
         if (result.success === 0) {
+            stopAsking();
             new Notice(t('ui.sceneWhen.saveFailed', { detail: result.errors[0]?.error ?? '' }));
             this.saveButton.setDisabled(false);
             return;
         }
         new Notice(`${this.file.basename} → ${formatUpdateWhen(update)}${timeZone ? ` · ${timeZone}` : ''}`, 2500);
         this.close();
+    }
+
+    /** Open again, after a link change: the scene may now be read on its world. */
+    private reopen(): void {
+        const start = this.initialFields;
+        const typed = {
+            calendar: this.calendar,
+            ...(start && this.dateInput.value !== start.date ? { date: this.dateInput.value } : {}),
+            ...(start && this.timeInput.value !== start.time ? { time: this.timeInput.value } : {}),
+            ...(start && this.whereInput.value !== start.where ? { where: this.whereInput.value } : {}),
+        };
+        this.close();
+        new SceneWhenModal(this.plugin, this.file, typed).open();
     }
 }
 

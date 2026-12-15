@@ -1255,14 +1255,8 @@
   fill: var(--background-secondary);
   stroke: var(--background-modifier-border);
 }
-.radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-ring-background {
-  stroke: var(--background-secondary);
-}
 .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-overlap {
   opacity: 0;
-}
-.radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-backdrop-border {
-  stroke: var(--background-modifier-border);
 }
 .radial-timeline-svg.scene-hover .rt-scene-title.rt-non-selected,
 .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:not(:hover) .rt-backdrop-label {

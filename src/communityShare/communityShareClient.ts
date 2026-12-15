@@ -1165,10 +1165,10 @@ export async function syncCommunityProjects(
     }
     if (!parsed) return { ok: true, created: 0, updated: 0, projects: [] };
     if (plugin.settings.communityShare?.connection.connectionId === attemptConnectionId) {
-        const keys = communityBookKeys(plugin);
         communityBooks.clear();
         for (const project of parsed.projects) {
-            const bookId = keys.local(project.book_key);
+            // postCommunityProjects already names books by this vault's own ids.
+            const bookId = project.book_key;
             communityBooks.set(bookId, { connectionId: attemptConnectionId, projectId: project.id, title: project.title });
             const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
             if (book && hasTitleChange(plugin, book) && pluginBookTitle(plugin, book) === project.title) {

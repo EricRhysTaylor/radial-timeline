@@ -503,7 +503,7 @@ describe('Is this book on Community?', () => {
             ok: true, created: 0, updated: 1,
             projects: [{ book_key: match.key, title: 'Shail + Trisan', id: ORIGINAL, visibility: 'public' }],
         }));
-        await sendPublicTitle(plugin as never, match.key);
+        await sendPublicTitle(plugin as never, match.key, 'Shail + Trisan');
         expect(bodyOf(request, 0).projects).toMatchObject([
             { book_key: 'key-3', rename_title: false },
             { book_key: 'key-2', title: 'Book 2 Saturn & Jupiter', rename_title: false },
@@ -511,6 +511,16 @@ describe('Is this book on Community?', () => {
         ]);
         await syncCommunityProjects(plugin as never);
         expect((bodyOf(request, 1).projects as { rename_title: boolean }[]).every(project => !project.rename_title)).toBe(true);
+    });
+
+    it('Send refuses a name changed since the button was drawn, and sends nothing', async () => {
+        const { plugin } = harness({ connected: VAULT_A });
+        withBookDetails(plugin, { 'Book 1': 'Shail + Trisan' });
+        vi.clearAllMocks();
+        const request = vi.spyOn(obsidian, 'requestUrl');
+        await expect(sendPublicTitle(plugin as never, match.key, 'An older name'))
+            .rejects.toMatchObject({ code: 'book_changed' });
+        expect(request).not.toHaveBeenCalled();
     });
 
     it('Send on a book disconnected on Community says so, and the name is not sent again', async () => {
@@ -521,7 +531,7 @@ describe('Is this book on Community?', () => {
             ok: true, created: 0, updated: 1, projects: [],
             disconnected: [{ book_key: match.key, at: '2026-12-10T10:00:00.000Z' }],
         }));
-        await expect(sendPublicTitle(plugin as never, match.key))
+        await expect(sendPublicTitle(plugin as never, match.key, 'Shail + Trisan'))
             .rejects.toMatchObject({ code: 'book_disconnected' });
         expect((bodyOf(request, 0).projects as unknown[])[0]).toMatchObject({ book_key: match.key, rename_title: true });
         await syncCommunityProjects(plugin as never);

@@ -269,13 +269,14 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
 /**
  * Send this vault's public name for a book to Community, by book key. The
  * author asks for it in Settings → Publish when Community shows another name.
+ * `shown` is the name on the Send button: a name changed since is refused.
  */
-export async function sendPublicTitle(plugin: RadialTimelinePlugin, bookId: string): Promise<void> {
+export async function sendPublicTitle(plugin: RadialTimelinePlugin, bookId: string, shown: string): Promise<void> {
     const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
-    if (!book || openBookMatchFor(plugin, bookId)) {
+    const title = book && pluginBookTitle(plugin, book);
+    if (!book || title !== shown || openBookMatchFor(plugin, bookId)) {
         throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
     }
-    const title = pluginBookTitle(plugin, book);
     requestTitleChange(plugin, book, title);
     const answer = await syncCommunityProjects(plugin);
     // The answer names books by this vault's own ids (syncCommunityProjects).

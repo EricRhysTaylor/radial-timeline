@@ -96,7 +96,7 @@ export function renderPublicNameLine(host: HTMLElement, scope: Component, plugin
         send.onClick(async () => {
             send.setDisabled(true);
             try {
-                await sendPublicTitle(plugin, book.id);
+                await sendPublicTitle(plugin, book.id, line.vaultTitle);
                 new Notice(t('ui.publishSection.communityNameSent', { title: line.vaultTitle }));
             } catch (error) {
                 new Notice(communityShareErrorText(error, t('ui.communityShareSection.titleNotSynced')));

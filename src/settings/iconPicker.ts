@@ -126,8 +126,8 @@ export function openIconPicker(params: {
             setIcon(tile, iconId);
             setAccessibleLabel(tile, spokenIconName(iconId));
             // Keep focus in the search box, so the picker stays open and the keys keep working.
-            tile.addEventListener('mousedown', (event) => event.preventDefault());
-            tile.addEventListener('click', () => pick(iconId));
+            tile.addEventListener('mousedown', (event) => event.preventDefault()); // SAFE: direct addEventListener; the element goes when Settings re-renders
+            tile.addEventListener('click', () => pick(iconId)); // SAFE: direct addEventListener; the element goes when Settings re-renders
             return tile;
         });
         emptyEl.toggleClass('ert-settings-hidden', tiles.length > 0);
@@ -135,8 +135,8 @@ export function openIconPicker(params: {
         else input.removeAttribute('aria-activedescendant');
     };
 
-    input.addEventListener('input', draw);
-    input.addEventListener('keydown', (event: KeyboardEvent) => {
+    input.addEventListener('input', draw); // SAFE: direct addEventListener; the element goes when Settings re-renders
+    input.addEventListener('keydown', (event: KeyboardEvent) => { // SAFE: direct addEventListener; the element goes when Settings re-renders
         const moves: Record<string, number> = {
             ArrowRight: 1,
             ArrowLeft: -1,
@@ -157,7 +157,7 @@ export function openIconPicker(params: {
             anchor.focus();
         }
     });
-    picker.addEventListener('focusout', (event: FocusEvent) => {
+    picker.addEventListener('focusout', (event: FocusEvent) => { // SAFE: direct addEventListener; the element goes when Settings re-renders
         const next = event.relatedTarget as Node | null;
         if (next && (picker.contains(next) || next === anchor)) return;
         close();

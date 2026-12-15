@@ -67,7 +67,7 @@ function createIconButton(row: HTMLElement, name: string, icon: string, onPick: 
     setIcon(glyph, icon);
     setIcon(button.createSpan({ cls: 'ert-prop-row__iconCaret', attr: { 'aria-hidden': 'true' } }), 'chevron-down');
     let current = icon;
-    button.addEventListener('click', () => {
+    button.addEventListener('click', () => { // SAFE: direct addEventListener; the element goes when Settings re-renders
         if (row.classList.contains('is-picking')) {
             closeIconPicker();
             return;
@@ -125,7 +125,7 @@ function renderRow(listEl: HTMLElement, spec: PropertyRowSpec, drag: { from: num
         const nameInput = nameCell.createEl('input', { type: 'text', cls: 'ert-prop-row__input ert-prop-row__input--name' });
         nameInput.value = spec.key;
         setAccessibleLabel(nameInput, t('ui.propertyRows.nameLabel', { name: spec.key }));
-        nameInput.addEventListener('change', () => {
+        nameInput.addEventListener('change', () => { // SAFE: direct addEventListener; the element goes when Settings re-renders
             const accepted = spec.onRename?.(nameInput.value) ?? false;
             if (!accepted) nameInput.value = spec.key;
         });
@@ -139,14 +139,14 @@ function renderRow(listEl: HTMLElement, spec: PropertyRowSpec, drag: { from: num
         valueInput.value = valueText(spec.value);
         valueInput.placeholder = Array.isArray(spec.value) ? t('ui.propertyRows.listPlaceholder') : t('ui.propertyRows.noDefault');
         setAccessibleLabel(valueInput, t('ui.propertyRows.valueLabel', { name: spec.key }));
-        valueInput.addEventListener('change', () => {
+        valueInput.addEventListener('change', () => { // SAFE: direct addEventListener; the element goes when Settings re-renders
             const shown = spec.onValueChange?.(valueInput.value);
             if (typeof shown === 'string') valueInput.value = shown;
         });
     }
 
     const hoverBox = createHoverCheckbox(row, spec.key, spec.hover);
-    hoverBox.addEventListener('change', () => spec.onHoverChange(icon, hoverBox.checked));
+    hoverBox.addEventListener('change', () => spec.onHoverChange(icon, hoverBox.checked)); // SAFE: direct addEventListener; the element goes when Settings re-renders
 
     const actionCell = row.createDiv({ cls: 'ert-prop-row__action' });
     if (spec.locked) {
@@ -161,33 +161,33 @@ function renderRow(listEl: HTMLElement, spec: PropertyRowSpec, drag: { from: num
         });
         setIcon(migrate, 'arrow-right-circle');
         setTooltip(migrate, pending.tooltip);
-        migrate.addEventListener('click', () => { void pending.onApply(); });
+        migrate.addEventListener('click', () => { void pending.onApply(); }); // SAFE: direct addEventListener; the element goes when Settings re-renders
     } else if (spec.onDelete) {
         const remove = actionCell.createEl('button', { cls: ['ert-iconBtn', 'ert-prop-row__remove'], attr: { type: 'button' } });
         setIcon(remove, 'trash');
         setAccessibleLabel(remove, t('ui.propertyRows.removeLabel', { name: spec.key }));
         const onDelete = spec.onDelete;
-        remove.addEventListener('click', () => onDelete());
+        remove.addEventListener('click', () => onDelete()); // SAFE: direct addEventListener; the element goes when Settings re-renders
     }
 
     const moveIndex = spec.moveIndex;
     if (moveIndex !== undefined) {
-        handleCell.addEventListener('dragstart', (event: DragEvent) => {
+        handleCell.addEventListener('dragstart', (event: DragEvent) => { // SAFE: direct addEventListener; the element goes when Settings re-renders
             drag.from = moveIndex;
             row.addClass('is-dragging');
             event.dataTransfer?.setData('text/plain', String(moveIndex));
             if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
         });
-        handleCell.addEventListener('dragend', () => {
+        handleCell.addEventListener('dragend', () => { // SAFE: direct addEventListener; the element goes when Settings re-renders
             drag.from = null;
             row.removeClass('is-dragging', 'is-dragover');
         });
-        row.addEventListener('dragover', (event: DragEvent) => {
+        row.addEventListener('dragover', (event: DragEvent) => { // SAFE: direct addEventListener; the element goes when Settings re-renders
             event.preventDefault();
             row.addClass('is-dragover');
         });
-        row.addEventListener('dragleave', () => row.removeClass('is-dragover'));
-        row.addEventListener('drop', (event: DragEvent) => {
+        row.addEventListener('dragleave', () => row.removeClass('is-dragover')); // SAFE: direct addEventListener; the element goes when Settings re-renders
+        row.addEventListener('drop', (event: DragEvent) => { // SAFE: direct addEventListener; the element goes when Settings re-renders
             event.preventDefault();
             row.removeClass('is-dragover');
             const from = drag.from;
@@ -234,9 +234,9 @@ function renderDraftRow(listEl: HTMLElement, footer: HTMLElement, onAdd: Propert
         nameInput.value = '';
         valueInput.value = '';
     };
-    addBtn.addEventListener('click', commit);
+    addBtn.addEventListener('click', commit); // SAFE: direct addEventListener; the element goes when Settings re-renders
     for (const input of [nameInput, valueInput]) {
-        input.addEventListener('keydown', (event: KeyboardEvent) => {
+        input.addEventListener('keydown', (event: KeyboardEvent) => { // SAFE: direct addEventListener; the element goes when Settings re-renders
             if (event.key === 'Enter') {
                 event.preventDefault();
                 commit();
@@ -274,13 +274,13 @@ export function renderPropertyTable(parent: HTMLElement, options: PropertyTableO
     const addBtn = footer.createEl('button', { cls: 'ert-prop-table__add', attr: { type: 'button' } });
     setIcon(addBtn.createSpan({ cls: 'ert-prop-table__addIcon', attr: { 'aria-hidden': 'true' } }), 'plus');
     addBtn.createSpan({ text: t('ui.propertyRows.addProperty') });
-    addBtn.addEventListener('click', () => draft.open());
+    addBtn.addEventListener('click', () => draft.open()); // SAFE: direct addEventListener; the element goes when Settings re-renders
     const resetBtn = footer.createEl('button', {
         cls: 'ert-prop-table__reset',
         attr: { type: 'button' },
         text: t('ui.propertyRows.resetToBuiltIn'),
     });
-    resetBtn.addEventListener('click', () => { void options.onReset(); });
+    resetBtn.addEventListener('click', () => { void options.onReset(); }); // SAFE: direct addEventListener; the element goes when Settings re-renders
     return table;
 }
 

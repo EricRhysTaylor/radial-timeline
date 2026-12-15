@@ -638,8 +638,6 @@ export const th: DeepPartial<TranslationKeys> = {
             },
             "scanRoots": {
                 "name": "สนับสนุนโฟลเดอร์วัสดุ",
-                "desc": "Inquiry ใช้ฉากและโครงร่างจากหนังสือผู้จัดการหนังสือเสมอ เพิ่มโฟลเดอร์ที่นี่สำหรับเนื้อหาสนับสนุนเพิ่มเติม เช่น ตัวละคร สถานที่ กรรมพันธุ์ ตำนาน หรือการวิจัย",
-                "placeholder": "/ตัวละคร/\n/สถานที่/\n/heredity/\n/lore/\n/research/",
                 "characterFolder": "โฟลเดอร์ตัวอักษร",
                 "placeFolder": "วางโฟลเดอร์",
                 "commonSupportFolders": "โฟลเดอร์สนับสนุนทั่วไป",
@@ -657,7 +655,6 @@ export const th: DeepPartial<TranslationKeys> = {
                 "deep": "ลึก"
             },
             "classTable": {
-                "enabled": "ที่เปิดใช้งาน",
                 "class": "ชั้น",
                 "book": "หนังสือ",
                 "saga": "นิยายเกี่ยวกับความกล้าหาญ",
@@ -672,10 +669,6 @@ export const th: DeepPartial<TranslationKeys> = {
                 "missingOutline": "ขาดโครงร่าง"
             },
             "booksTable": {
-                "sequence": "ลำดับ",
-                "book": "หนังสือ",
-                "detectedMaterial": "ตรวจพบวัสดุ",
-                "status": "สถานะ",
                 "empty": "ยังไม่มีการกำหนดค่าหนังสือตัวจัดการหนังสือ",
                 "materialCounts": "{{sceneCount}} ฉาก · {{outlineCount}}"
             },

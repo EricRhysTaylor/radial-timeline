@@ -638,8 +638,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             },
             "scanRoots": {
                 "name": "Dossiers de matériel de soutien",
-                "desc": "Inquiry Utilise toujours des scènes et des contours des livres de Book Manager. Ajoutez des dossiers ici uniquement pour des documents supplémentaires tels que des personnages, des lieux, hérédité, tradition ou recherche.",
-                "placeholder": "/Personnage/\n/Lieu/\n/Héritage/\n/Univers/\n/Recherche/",
                 "characterFolder": "Dossier des personnages",
                 "placeFolder": "Dossier des lieux",
                 "commonSupportFolders": "Dossiers de soutien courants",
@@ -657,7 +655,6 @@ export const fr: DeepPartial<TranslationKeys> = {
                 "deep": "Profond"
             },
             "classTable": {
-                "enabled": "Activé",
                 "class": "Classe",
                 "book": "Livre",
                 "saga": "Saga",
@@ -672,10 +669,6 @@ export const fr: DeepPartial<TranslationKeys> = {
                 "missingOutline": "Plan manquant"
             },
             "booksTable": {
-                "sequence": "Séquence",
-                "book": "Livre",
-                "detectedMaterial": "Matériel détecté",
-                "status": "Statut",
                 "empty": "Aucun livre de Book Manager n'est encore configuré.",
                 "materialCounts": "{{sceneCount}} scènes · {{outlineCount}} plans"
             },

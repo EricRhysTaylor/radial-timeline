@@ -3806,7 +3806,7 @@ body.rt-modal-open .ert-inquiry-svg {
 
 .ert-ui .ert-settings-inquiry-classRow {
   display: grid;
-  grid-template-columns: 20px minmax(72px, 1fr) minmax(76px, 96px) minmax(76px, 96px) minmax(72px, 92px) 44px;
+  grid-template-columns: 20px minmax(72px, 1fr) minmax(76px, 96px) minmax(76px, 96px) minmax(72px, 92px) minmax(44px, max-content);
   align-items: center;
   gap: var(--size-4-2);
   padding: var(--size-4-2) 0;
@@ -3889,9 +3889,26 @@ body.rt-modal-open .ert-inquiry-svg {
   white-space: nowrap;
 }
 
+.ert-ui .ert-settings-inquiry-matchLabel {
+  display: none;
+}
+
 @container ert-settings (max-width: 420px) {
   .ert-ui .ert-settings-inquiry-classRow--header {
     display: none;
+  }
+
+  /* With the header hidden, the first rule row would draw a second line under the disclosure's own. */
+  .ert-ui .ert-settings-inquiry-classRow--header + .ert-settings-inquiry-classRow {
+    border-top: 0;
+  }
+
+  .ert-ui .ert-settings-inquiry-matchNumber {
+    display: none;
+  }
+
+  .ert-ui .ert-settings-inquiry-matchLabel {
+    display: inline;
   }
 
   .ert-ui .ert-settings-inquiry-classRow {

@@ -653,8 +653,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             },
             scanRoots: {
                 name: '補足資料フォルダ',
-                desc: 'Inquiry は常にブックマネージャーの書籍からシーンとアウトラインを使用します。キャラクター、場所、血統、伝承、リサーチなどの補足資料がある場合にのみ、ここにフォルダを追加してください。',
-                placeholder: '/Character/\n/Place/\n/Heredity/\n/Lore/\n/Research/',
                 characterFolder: 'キャラクターフォルダ',
                 placeFolder: '場所フォルダ',
                 commonSupportFolders: '一般的な補足フォルダ',
@@ -672,7 +670,6 @@ export const ja: DeepPartial<TranslationKeys> = {
                 deep: 'ディープ',
             },
             classTable: {
-                enabled: '有効',
                 class: 'クラス',
                 book: 'Book',
                 saga: 'Saga',
@@ -687,10 +684,6 @@ export const ja: DeepPartial<TranslationKeys> = {
                 missingOutline: 'アウトラインなし',
             },
             booksTable: {
-                sequence: '順序',
-                book: '書籍',
-                detectedMaterial: '検出された素材',
-                status: 'ステータス',
                 empty: 'ブックマネージャーの書籍はまだ設定されていません。',
                 materialCounts: '{{sceneCount}} シーン · {{outlineCount}} アウトライン',
             },

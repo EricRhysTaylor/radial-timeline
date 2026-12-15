@@ -648,8 +648,6 @@ export const en = {
             },
             scanRoots: {
                 name: 'Supporting material folders',
-                desc: 'Inquiry always uses scenes and outlines from Book Manager books. Add folders here only for extra supporting material such as characters, places, heredity, lore, or research.',
-                placeholder: '/Character/\n/Place/\n/Heredity/\n/Lore/\n/Research/',
                 characterFolder: 'Character folder',
                 placeFolder: 'Place folder',
                 commonSupportFolders: 'Common support folders',
@@ -663,7 +661,7 @@ export const en = {
                 light: 'Light',
                 deep: 'Deep',
             },
-            classTable: { enabled: 'Enabled', class: 'Class', book: 'Book', saga: 'Saga', reference: 'Reference', matches: 'Matches', matchCount: '{{count}} matches' },
+            classTable: { class: 'Class', book: 'Book', saga: 'Saga', reference: 'Reference', matches: 'Matches', matchCount: '{{count}} matches' },
             bookStatus: {
                 ready: 'Ready',
                 missingScenesAndOutline: 'Missing scenes + outline',
@@ -671,10 +669,6 @@ export const en = {
                 missingOutline: 'Missing outline',
             },
             booksTable: {
-                sequence: 'Sequence',
-                book: 'Book',
-                detectedMaterial: 'Detected material',
-                status: 'Status',
                 empty: 'No Book Manager books are configured yet.',
                 materialCounts: '{{sceneCount}} scenes \u00b7 {{outlineCount}} outlines',
             },

@@ -654,8 +654,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             },
             scanRoots: {
                 name: '辅助材料文件夹',
-                desc: 'Inquiry 始终使用 Book Manager 书籍中的场景和大纲。仅当需要额外的辅助材料（如人物、地点、血统、设定或研究资料）时，才在此添加文件夹。',
-                placeholder: '/人物/\n/地点/\n/血统/\n/设定/\n/研究/',
                 characterFolder: '人物文件夹',
                 placeFolder: '地点文件夹',
                 commonSupportFolders: '常用辅助文件夹',
@@ -673,7 +671,6 @@ export const zh: DeepPartial<TranslationKeys> = {
                 deep: '深入',
             },
             classTable: {
-                enabled: '启用',
                 class: '类',
                 book: 'Book',
                 saga: 'Saga',
@@ -688,10 +685,6 @@ export const zh: DeepPartial<TranslationKeys> = {
                 missingOutline: '缺少大纲',
             },
             booksTable: {
-                sequence: '顺序',
-                book: '书籍',
-                detectedMaterial: '检测到的材料',
-                status: '状态',
                 empty: '尚未配置任何 Book Manager 书籍。',
                 materialCounts: '{{sceneCount}} 个场景 · {{outlineCount}} 个大纲',
             },

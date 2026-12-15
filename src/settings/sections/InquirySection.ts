@@ -4,7 +4,7 @@ import { renderInstrumentHeader } from '../../ui/ErtModal';
 import { docsUrl } from '../../utils/docsUrl';
 import { getActiveBook } from '../../utils/books';
 import { renderQuestionLibrary, type QuestionSession } from './inquiry/questionLibrary';
-import { App, ButtonComponent, Setting as Settings, TextAreaComponent, normalizePath, Notice, setIcon } from 'obsidian';
+import { App, ButtonComponent, Component, Setting as Settings, TextAreaComponent, normalizePath, Notice, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { DEFAULT_SETTINGS } from '../defaults';
 import type {
@@ -491,6 +491,8 @@ export function renderInquirySection(params: SectionParams) {
     let resolvedRootCache: { signature: string; resolvedRoots: string[] } | null = null;
     let scanId = 0;
     let disposed = false;
+    let classTableScope = new Component();
+    classTableScope.load();
 
     const inferPresetFromClasses = (classes: InquiryClassConfig[] | undefined): InquirySourcesPreset | null => {
         if (!classes || !classes.length) return null;
@@ -621,6 +623,11 @@ export function renderInquirySection(params: SectionParams) {
     };
 
     const renderClassTable = (configs: InquiryClassConfig[], counts: Record<string, number>, classSources?: Record<string, Set<string>>) => {
+        // Every rescan rebuilds these inputs, so their listeners live on a scope
+        // that is dropped with the old rows, not on the plugin until unload.
+        classTableScope.unload();
+        classTableScope = new Component();
+        classTableScope.load();
         const container = classTableWrap.ownerDocument.win.createDiv();
         const headerRow = container.createDiv({ cls: 'ert-settings-inquiry-classRow ert-settings-inquiry-classRow--header' });
         headerRow.createDiv({ cls: 'ert-settings-inquiry-classCell ert-settings-inquiry-classCell--toggle', attr: { 'aria-hidden': 'true' } });
@@ -639,7 +646,7 @@ export function renderInquirySection(params: SectionParams) {
             const enabledToggle = enabledCell.createEl('input', { type: 'checkbox' });
             setAccessibleLabel(enabledToggle, config.className);
             enabledToggle.checked = config.enabled;
-            plugin.registerDomEvent(enabledToggle, 'change', () => {
+            classTableScope.registerDomEvent(enabledToggle, 'change', () => {
                 inquirySources = {
                     ...inquirySources,
                     preset: undefined,
@@ -692,7 +699,7 @@ export function renderInquirySection(params: SectionParams) {
                 });
                 setAccessibleLabel(selectEl, [config.className, columnLabel].join(' · '));
                 selectEl.value = value;
-                plugin.registerDomEvent(selectEl, 'change', () => {
+                classTableScope.registerDomEvent(selectEl, 'change', () => {
                     onChange(selectEl.value as SceneInclusion);
                 });
             };
@@ -732,11 +739,15 @@ export function renderInquirySection(params: SectionParams) {
             );
 
             const matchCount = counts[config.className] ?? 0;
+            const matchLabel = t('settings.inquiry.classTable.matchCount', { count: matchCount });
             const countCell = row.createDiv({
-                cls: 'ert-settings-inquiry-classCell ert-settings-inquiry-classCell--matches',
-                text: String(matchCount)
+                cls: 'ert-settings-inquiry-classCell ert-settings-inquiry-classCell--matches'
             });
-            setTooltip(countCell, t('settings.inquiry.classTable.matchCount', { count: matchCount }));
+            // The bare number sits under the Matches header. At 420 px and below the
+            // header is hidden, so CSS swaps in the full "N matches" label.
+            countCell.createSpan({ cls: 'ert-settings-inquiry-matchNumber', text: String(matchCount) });
+            countCell.createSpan({ cls: 'ert-settings-inquiry-matchLabel', text: matchLabel });
+            setTooltip(countCell, matchLabel);
             setTooltip(nameCell, config.className);
         });
 
@@ -780,7 +791,7 @@ export function renderInquirySection(params: SectionParams) {
                     const folder = (entry.sourceFolder || '').trim();
                     return Boolean(folder) && normalizePath(folder) === normalizedBookPath;
                 });
-                const isActive = normalizedBookPath === activeBookPath;
+                const isActive = showActiveTag && normalizedBookPath === activeBookPath;
 
                 const row = container.createDiv({ cls: 'ert-settings-inquiry-bookRow' });
 
@@ -797,7 +808,7 @@ export function renderInquirySection(params: SectionParams) {
                     cls: 'ert-settings-inquiry-bookName',
                     text: bookTitle
                 });
-                if (isActive && showActiveTag) {
+                if (isActive) {
                     nameRow.createSpan({
                         cls: 'ert-settings-inquiry-tabCount',
                         text: t('ui.inquirySection.activeBook')
@@ -1139,6 +1150,9 @@ export function renderInquirySection(params: SectionParams) {
     return {
         reveal,
         refresh: () => { if (!disposed) void refreshClassScan(); },
-        dispose: () => { disposed = true; }
+        dispose: () => {
+            disposed = true;
+            classTableScope.unload();
+        }
     };
 }

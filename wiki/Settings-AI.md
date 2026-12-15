@@ -127,7 +127,7 @@ The card is folded until you need it. Folded, it shows the numbers in use, such 
 
 **Recommended models** lists models that fit your computer. Download one with Ollama or LM Studio, then choose it in **Engine → Model**. The card sits under **Advanced**.
 
-<p align="center"><img src="images/settings-ai-recommended-models.png" alt="The Recommended models card in the dark theme, set to 64 GB: the Developer country tiles China, France, United States and Not recorded all selected, and cards for Gemma 4 31B, Qwen3.8 27B and Muse Glimmer 30B, each with Copy buttons for Ollama and LM Studio search" width="600"></p>
+<p align="center"><img src="images/settings-ai-recommended-models.png" alt="The Recommended models card in the dark theme, set to 64 GB: the Developer country chips China 8, France 1, United States 7 and Not recorded, each with a small flag and a check, and cards for Gemma 4 31B, Qwen3.8 27B and Muse Glimmer 30B, each with Copy buttons for Ollama and LM Studio search" width="600"></p>
 <p align="center"><sub>Recommended models for a computer with 64 GB of memory</sub></p>
 
 *   **Your computer's memory**: On a Mac with Apple silicon, Radial Timeline reads it for you. On another computer, choose your graphics card's memory. Choose 32, 64, 128, 256 or 512 GB to see the picks for that size.
@@ -139,11 +139,11 @@ The card is folded until you need it. Folded, it shows the numbers in use, such 
 <a name="developer-country"></a>
 #### Developer country
 
-The **Developer country** tiles show models by the country of their developer, and of any model they are built on. Each tile names a country and how many models it has. **Not recorded** holds the models with no country on record.
+The **Developer country** chips show models by the country of their developer, and of any model they are built on. Each chip shows a small flag, the country's name and how many models it has. Point at a chip to read the count in words, such as **China, 8 models**. **Not recorded** holds the models with no country on record.
 
-*   Click a tile to hide that country's models. Click it again to show them.
-*   **Select all** and **Select none** change every tile at once.
-*   The line above the tiles reads **All countries**, or how many are shown, such as **3 of 4 shown**.
+*   A chip with a check is on. Click it to hide that country's models. The chip turns grey. Click it again to show them.
+*   **Select all** and **Select none** change every chip at once.
+*   The line under **Developer country** reads **All countries**, or how many are shown, such as **3 of 4 countries**.
 
 When your choice hides the top pick for your memory size, a note says so, and the list shows the next models that fit.
 

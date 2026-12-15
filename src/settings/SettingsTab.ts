@@ -25,6 +25,7 @@ import { renderGoalsSessionsSection } from './sections/GoalsSessionsSection';
 import { renderBonusVaultsSection } from './sections/BonusVaultsSection';
 import { renderResourceLinks } from './sections/ResourceLinksSection';
 import { renderPublishSection } from './sections/PublishSection';
+import { forgetDescriptionCursors } from './sections/publish/publicName';
 import { TOOL_PATHS_SECTION } from '../utils/publishingProgress';
 import { FolderSuggest } from './FolderSuggest';
 import { t } from '../i18n';
@@ -180,6 +181,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             this.endSectionReveal();
         }, 0);
         this.disposeAsyncWork();
+        // Unloading Publish saved the Description; its cursor is for a redraw, not the next visit.
+        forgetDescriptionCursors();
         this.inquirySession = { drafts: new Map() };
         // Opening Settings again checks the Local server again.
         Object.assign(this._localCheckMemory, createLocalCheckMemory());

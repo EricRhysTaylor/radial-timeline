@@ -16,6 +16,7 @@ vi.mock('./communitySharePreview', async (importOriginal) => {
 });
 
 import * as obsidian from 'obsidian';
+import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
 import { checkCommunityConnectionHere, warnIfCommunityNotConnectedHere } from './connectionHere';
 import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } from './communityShareSettings';
 import { COMMUNITY_DAILY_BACKFILL_VERSION, buildCommunitySharePreview } from './communitySharePreview';
@@ -38,6 +39,8 @@ import {
     revokeCommunityShareReport,
     syncCommunityDailyIfEligible,
     syncCommunityProjects,
+    communityBookFor,
+    PROJECT_SYNC_TIMEOUT_MS,
     syncCommunityProjectsIfConnected,
     syncCommunityShareIfDue,
     syncDeskLamps,
@@ -54,6 +57,8 @@ function createPluginHarness(options: {
     const plugin = {
         manifest: { version: '7.3.2' },
         app: {
+            // The book's public name is its Title in Settings → Publish.
+            ...bookDetailsVault({ 'Books/Private Path': 'Public Project Alias' }),
             loadLocalStorage: (key: string) => local.get(key) ?? null,
             saveLocalStorage: (key: string, value: unknown) => { if (value === null) local.delete(key); else local.set(key, value); },
             secretStorage: {
@@ -87,9 +92,7 @@ function createPluginHarness(options: {
             books: [{
                 id: 'book-1',
                 title: 'Private Local Draft Title',
-                publicLabel: 'Public Project Alias',
-                sourceFolder: 'Books/Private Path',
-                genre: 'Fantasy'
+                sourceFolder: 'Books/Private Path'
             }],
             communityShare: buildDefaultCommunityShareSettings()
         },
@@ -860,6 +863,80 @@ describe('Community Share activation client', () => {
         })).rejects.toMatchObject({ code: 'sharing_level_required' });
     });
 
+    it('runs book-list syncs one at a time, so an older answer never lands last', async () => {
+        const { plugin, secrets } = createPluginHarness();
+        vi.clearAllMocks();
+        const settings = plugin.settings.communityShare;
+        settings.enabled = true;
+        settings.connection = {
+            status: 'connected',
+            connectionId: 'conn-1',
+            profileId: 'profile-1',
+            projectId: 'project-1',
+            secretId: 'rt.community-share.connection-secret'
+        };
+        secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
+        (plugin.settings as { books?: unknown }).books = [{ id: 'book-1', title: 'Night Book' }];
+        const answer = (title: string) => ({
+            status: 200,
+            text: JSON.stringify({ ok: true, created: 0, updated: 1, projects: [{ id: 'p-1', book_key: 'book-1', title, visibility: 'private' }] })
+        });
+        let finishFirst: ((value: unknown) => void) | undefined;
+        const mockedRequestUrl = vi.spyOn(obsidian, 'requestUrl')
+            .mockImplementationOnce(() => new Promise(resolve => { finishFirst = resolve; }) as never)
+            .mockResolvedValueOnce(answer('Night Book') as never);
+
+        const first = syncCommunityProjects(plugin as never);
+        const second = syncCommunityProjects(plugin as never);
+        await vi.waitFor(() => expect(finishFirst).toBeDefined());
+        await new Promise(resolve => setTimeout(resolve, 0));
+        // The second sync waits for the first to finish before it reads the books.
+        expect(mockedRequestUrl).toHaveBeenCalledTimes(1);
+        finishFirst?.(answer('Old Name'));
+        await first;
+        await second;
+        expect(mockedRequestUrl).toHaveBeenCalledTimes(2);
+        // The last answer is the one Publish shows.
+        expect(communityBookFor(plugin as never, 'book-1')?.title).toBe('Night Book');
+    });
+
+    it('fails a book-list sync Community never answers after a minute, and runs the next one', async () => {
+        const { plugin, secrets } = createPluginHarness();
+        vi.clearAllMocks();
+        const settings = plugin.settings.communityShare;
+        settings.enabled = true;
+        settings.connection = {
+            status: 'connected',
+            connectionId: 'conn-1',
+            profileId: 'profile-1',
+            projectId: 'project-1',
+            secretId: 'rt.community-share.connection-secret'
+        };
+        secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
+        (plugin.settings as { books?: unknown }).books = [{ id: 'book-1', title: 'Night Book' }];
+        vi.useFakeTimers();
+        try {
+            const mockedRequestUrl = vi.spyOn(obsidian, 'requestUrl')
+                .mockImplementationOnce(() => new Promise(() => undefined) as never)
+                .mockResolvedValueOnce({
+                    status: 200,
+                    text: JSON.stringify({ ok: true, created: 0, updated: 1, projects: [{ id: 'p-1', book_key: 'book-1', title: 'Night Book', visibility: 'private' }] })
+                } as never);
+            const hung = syncCommunityProjects(plugin as never);
+            const hungResult = hung.then(() => 'answered', (error: unknown) => error);
+            const next = syncCommunityProjects(plugin as never);
+            await vi.advanceTimersByTimeAsync(PROJECT_SYNC_TIMEOUT_MS - 1);
+            expect(mockedRequestUrl).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(await hungResult).toMatchObject({ code: 'project_sync_timeout' });
+            await expect(next).resolves.toMatchObject({ ok: true });
+            expect(mockedRequestUrl).toHaveBeenCalledTimes(2);
+            expect(communityBookFor(plugin as never, 'book-1')?.title).toBe('Night Book');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('syncs Book Manager books as private community project shells', async () => {
         const { plugin, secrets } = createPluginHarness();
         vi.clearAllMocks();
@@ -873,11 +950,14 @@ describe('Community Share activation client', () => {
             secretId: 'rt.community-share.connection-secret'
         };
         secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
+        // Book 1's public name is its Title in Settings → Publish. Book 2 has
+        // only an old Public label, which names it until Use as Title.
+        Object.assign(plugin.app, bookDetailsVault({ 'Books/One': 'Public Title' }));
         (plugin.settings as { books?: unknown }).books = [
             {
                 id: 'book-1',
                 title: 'Private Draft Title',
-                publicLabel: 'Public Title',
+                sourceFolder: 'Books/One',
                 publicDescription: '  A pilot\n\ncrosses the sea.  ',
                 // Per-book publishing targets ride along with each book.
                 stageTargetDates: {
@@ -886,7 +966,7 @@ describe('Community Share activation client', () => {
                     House: 'not-a-date' // malformed -> sent as null (clears), never breaks the sync
                 }
             },
-            { id: 'book-2', title: 'Second Book' },
+            { id: 'book-2', title: 'Second Book', publicLabel: 'Old Public Label' },
             { id: 'book-3', title: 'Long Book', publicDescription: 'word '.repeat(200) },
             { id: 'book-4', title: 'Wave Book', publicDescription: 'abcd'.repeat(125).slice(0, 499) + '🌊🌊' }
         ];
@@ -927,8 +1007,12 @@ describe('Community Share activation client', () => {
             // Zero-draft mode is a vault-global working mode -> active book only.
             zero_draft_mode: true
         });
-        // A book with a public label sends the label, never its working title.
+        // A book with a Publish Title sends it, never its working title.
         expect(JSON.stringify(body)).not.toContain('Private Draft Title');
+        // A book with no Title keeps its old Public label until Use as Title:
+        // its Books name may be a private working name (review 2026-12-15).
+        expect(body.projects[1].title).toBe('Old Public Label');
+        expect(JSON.stringify(body)).not.toContain('Second Book');
         // The website's logline is its own field: the book list never sets it.
         expect(body.projects[0]).not.toHaveProperty('logline');
         // A book without a Description sends null, which clears Community's copy.
@@ -937,11 +1021,12 @@ describe('Community Share activation client', () => {
         expect(body.projects[2].description).toHaveLength(500);
         // The cut counts characters, so an emoji at the edge stays whole.
         expect(body.projects[3].description).toBe('abcd'.repeat(125).slice(0, 499) + '🌊');
-        // A book with no public label sends its working title: the contract's
-        // share-surfaces amendment stores every book as a PRIVATE shell that only
-        // the author can see on My Books until they switch it on there. See
-        // docs/engineering/standards/writing-session-privacy.md, "On connection".
-        expect(body.projects[1].title).toBe('Second Book');
+        // A book with neither a Title nor a label sends its working title: the
+        // contract's share-surfaces amendment stores every book as a PRIVATE
+        // shell that only the author can see on My Books until they switch it
+        // on there. See docs/engineering/standards/writing-session-privacy.md,
+        // "On connection".
+        expect(body.projects[2].title).toBe('Long Book');
         // Book Manager array order rides along so the website can mirror it.
         expect(body.projects[1].order_index).toBe(1);
         // A book without targets still sends its dates (as null) — the plugin
@@ -950,6 +1035,19 @@ describe('Community Share activation client', () => {
         expect(body.projects[1].press_target_date).toBeNull();
         expect(body.projects[1]).not.toHaveProperty('zero_draft_mode');
         expect(result.created).toBe(2);
+
+        // Settings → Publish says what Community shows, from this answer...
+        expect(communityBookFor(plugin as never, 'book-1')).toEqual({ projectId: 'p-1', title: 'Public Title' });
+        // ...only while this vault can send to that card. (The sync saved new settings.)
+        const live = () => plugin.settings.communityShare;
+        live().sharingPaused = true;
+        expect(communityBookFor(plugin as never, 'book-1')).toBeUndefined();
+        live().sharingPaused = false;
+        expect(communityBookFor(plugin as never, 'book-1')).toBeDefined();
+        live().connection = { ...live().connection, connectionId: 'conn-2' };
+        expect(communityBookFor(plugin as never, 'book-1')).toBeUndefined();
+        live().connection = { status: 'disconnected' } as never;
+        expect(communityBookFor(plugin as never, 'book-1')).toBeUndefined();
     });
 
     it('names each book whose Description Community refused, so the author can edit it', async () => {

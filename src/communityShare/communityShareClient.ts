@@ -1142,16 +1142,45 @@ const BOOK_LIST_SYNC_NOT_DUE = new Set(['connection_required', 'sharing_paused',
  * is the one exception, and only the author sets it: turning Keep timeline
  * updated on for that book (startTimelineSharing) sends it as a new private
  * book, the next step that row offers.
+ *
+ * Syncs run one at a time, in the order they were asked for. Each reads the
+ * books when it starts and writes what Community shows when it ends, so two at
+ * once could finish out of order and leave an older name (review 2026-12-15).
+ * A sync Community doesn't answer within PROJECT_SYNC_TIMEOUT_MS fails, and
+ * the next one goes: Obsidian's requestUrl has no time limit of its own.
  */
-export async function syncCommunityProjects(
+export function syncCommunityProjects(
     plugin: RadialTimelinePlugin,
     options: { shareAsNewBookKey?: string } = {}
+): Promise<ProjectSyncSuccess> {
+    const run = projectSyncQueue.then(() => syncCommunityProjectsNow(plugin, options));
+    projectSyncQueue = run.catch(() => undefined); // SAFE: each caller gets its own sync's failure; the queue only keeps the order
+    return run;
+}
+
+let projectSyncQueue: Promise<unknown> = Promise.resolve();
+
+export const PROJECT_SYNC_TIMEOUT_MS = 60 * 1000;
+
+/** The book-list request, or a failure once Community has taken too long. A late answer is ignored. */
+function postCommunityProjectsInTime(plugin: RadialTimelinePlugin, shareAsNewBookKey: string | undefined): Promise<ProjectSyncSuccess | null> {
+    let timer: number | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+        timer = window.setTimeout(() => reject(new CommunityShareError('project_sync_timeout', t('ui.communityShareClient.projectSyncTimeout'))), PROJECT_SYNC_TIMEOUT_MS);
+    });
+    return Promise.race([postCommunityProjects(plugin, shareAsNewBookKey), timeout])
+        .finally(() => window.clearTimeout(timer));
+}
+
+async function syncCommunityProjectsNow(
+    plugin: RadialTimelinePlugin,
+    options: { shareAsNewBookKey?: string }
 ): Promise<ProjectSyncSuccess> {
     const attemptConnectionId = normalizeCommunityShareSettings(plugin.settings.communityShare).connection.connectionId;
     const requestedAt = Date.now();
     let parsed: ProjectSyncSuccess | null;
     try {
-        parsed = await postCommunityProjects(plugin, options.shareAsNewBookKey);
+        parsed = await postCommunityProjectsInTime(plugin, options.shareAsNewBookKey);
     } catch (error) {
         // A problem with this computer's key stops this computer only: the
         // connection record travels to the vault's other computers, so it
@@ -1165,9 +1194,13 @@ export async function syncCommunityProjects(
     }
     if (!parsed) return { ok: true, created: 0, updated: 0, projects: [] };
     if (plugin.settings.communityShare?.connection.connectionId === attemptConnectionId) {
+        communityBooks.clear();
         for (const project of parsed.projects) {
-            const book = plugin.settings.books?.find(candidate => candidate.id === project.book_key);
-            if (book && hasTitleChange(plugin, book) && pluginBookTitle(book) === project.title) {
+            // postCommunityProjects already names books by this vault's own ids.
+            const bookId = project.book_key;
+            communityBooks.set(bookId, { connectionId: attemptConnectionId, projectId: project.id, title: project.title });
+            const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
+            if (book && hasTitleChange(plugin, book) && pluginBookTitle(plugin, book) === project.title) {
                 clearTitleChange(plugin, book.id);
             }
         }
@@ -1190,6 +1223,25 @@ export async function syncCommunityProjects(
 
 /** Books whose refused Description was already named this session. */
 const refusedDescriptionsShown = new Set<string>();
+
+/**
+ * Each vault book's Community card as the last book-list sync answered it,
+ * by local book ID: the name Community shows and the card's ID. Memory only:
+ * Settings → Publish reads it to say what Community shows.
+ */
+const communityBooks = new Map<string, { connectionId: string | undefined; projectId: string; title: string }>();
+
+/**
+ * The name Community showed for this book at the last book-list sync, and its
+ * card. Nothing once the vault is disconnected, connected elsewhere or paused:
+ * the card then may not be this vault's, and no name can be sent.
+ */
+export function communityBookFor(plugin: RadialTimelinePlugin, bookId: string): { projectId: string; title: string } | undefined {
+    const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    const card = communityBooks.get(bookId);
+    if (!card || current.sharingPaused || !hasCommunityConnection(current) || current.connection.connectionId !== card.connectionId) return undefined;
+    return { projectId: card.projectId, title: card.title };
+}
 
 /**
  * Store one book-list sync outcome on the live connection and save. An
@@ -1285,10 +1337,10 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, shareAsNewBoo
             current_secret: currentSecret,
             projects: books.map((book, index) => ({
                 book_key: keys.send(book.id),
-                title: pluginBookTitle(book),
+                title: pluginBookTitle(plugin, book),
                 rename_title: hasTitleChange(plugin, book),
-                // The Description from Book details shows with the book on
-                // Community (Eric, 2026-12-11). null clears the server copy.
+                // The Description from Settings → Publish shows with the book
+                // on Community (Eric, 2026-12-11). null clears the server copy.
                 description: cleanPublicString(book.publicDescription, 500) ?? null, // SAFE: an unset or blank Description is sent as null, which clears it on Community
                 // Book Manager array order — the website renders books in this order.
                 order_index: index,

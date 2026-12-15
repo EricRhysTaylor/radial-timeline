@@ -191,7 +191,7 @@ async function roundTrip(
     } as unknown as App; // SAFE: SceneDataService reads only these two calls of the app
     const { items, bookMeta } = await new SceneDataService(app, settings).getSceneDataWithBookMeta({ sourcePath: FOLDER, filterBeatsBySystem: false });
     // The book as the writer registers it: the stored title, the new folder.
-    const book: Pick<BookProfile, 'title' | 'publicLabel'> = { title: plan.title };
+    const book: Pick<BookProfile, 'title'> = { title: plan.title };
     const payload = buildTimelineSharePayload({
         items,
         bookMeta,

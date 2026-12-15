@@ -27,7 +27,21 @@ export interface ActiveBookMetaStatus {
 
 /** The first `Class: BookMeta` note (by path) inside the active book's source folder. */
 export function getActiveBookMetaStatus(plugin: RadialTimelinePlugin): ActiveBookMetaStatus {
-    const sourceFolder = getActiveBookExportContext(plugin).sourceFolder.trim();
+    return getBookMetaStatus(plugin, getActiveBookExportContext(plugin).sourceFolder);
+}
+
+/**
+ * A book's Title from Settings → Publish (its Book Details note), or
+ * undefined when the book has no such note or the note has no Title.
+ */
+export function bookPublishTitle(plugin: RadialTimelinePlugin, book: { sourceFolder?: string }): string | undefined {
+    const title = getBookMetaStatus(plugin, book.sourceFolder ?? '').bookMeta?.title?.trim(); // SAFE: a book with no folder has no Book Details note
+    return title || undefined;
+}
+
+/** The first `Class: BookMeta` note (by path) inside a book's source folder. */
+export function getBookMetaStatus(plugin: RadialTimelinePlugin, folder: string): ActiveBookMetaStatus {
+    const sourceFolder = folder.trim();
     if (!sourceFolder) return { found: false, sourceFolder };
 
     const mappings = getActiveFrontmatterMappings(plugin.settings);

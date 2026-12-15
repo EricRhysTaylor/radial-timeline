@@ -24,9 +24,9 @@ import {
     type TimelineSceneDetail,
     type TimelineShareAnswer,
 } from '../../communityShare/communityShareClient';
-import { editPluginTitle, openBookMatchFor } from '../../communityShare/bookRecognition';
+import { openBookMatchFor } from '../../communityShare/bookRecognition';
 import { pluginBookTitle } from '../../communityShare/bookTitle';
-import { NamePromptModal } from '../../ui/NamePromptModal';
+import { openBookNameSettings } from '../../services/BookNameLinkService';
 import { COMMUNITY_SITE_URL } from '../../communityShare/communityMailbox';
 import {
     canShareTimelineToCommunity,
@@ -111,8 +111,9 @@ function renderSharingHistory(block: HTMLElement, sharing: BookSharingState | nu
     return details;
 }
 
+/** publicTitle: the name Community shows for this book (Publish Title, else the Books name). */
 export function shareDescription(
-    book: BookProfile,
+    publicTitle: string,
     record: CommunityTimelineShareRecord | undefined,
     answer: TimelineShareAnswer | undefined
 ): string {
@@ -120,7 +121,7 @@ export function shareDescription(
     if (!record?.enabled) {
         return answer.shared
             ? t('ui.communityShareSection.timelineShareOffExisting')
-            : t('ui.communityShareSection.timelineShareOff', { book: book.title });
+            : t('ui.communityShareSection.timelineShareOff', { book: publicTitle });
     }
     return answer.share?.status === 'active'
         ? t('ui.communityShareSection.timelineShareLive')
@@ -231,33 +232,14 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks, rel
     setAccessibleLabel(bookShortcut, `${bookTitle} — ${switchTip}`);
     bookShortcut.addEventListener('click', () => { openCoreBooks?.(); });
 
-    if (!settings.sharingPaused && !openBookMatchFor(plugin, book.id)) {
-        const title = pluginBookTitle(book);
-        const edit = bookHeader.createEl('button', {
+    if (!openBookMatchFor(plugin, book.id)) {
+        // The public name is set in one place, Settings → Publish: this line says it and goes there.
+        const name = bookHeader.createEl('button', {
             cls: 'ert-community-book-header__edit',
             attr: { type: 'button' },
-            text: t('ui.communityShareSection.editPluginTitle', { title }),
+            text: t('ui.communityShareSection.publicNameInPublish', { title: pluginBookTitle(plugin, book) }),
         });
-        edit.onclick = () => {
-            new NamePromptModal(plugin.app, {
-                title: t('ui.communityShareSection.pluginTitle'),
-                subtitle: t('ui.communityShareSection.pluginTitleHelp', { book: bookTitle }),
-                initialValue: title,
-                actionLabel: t('ui.communityShareSection.savePluginTitle'),
-                emptyNotice: t('ui.communityShareSection.bookTitleLength'),
-                onSubmit: async value => {
-                    try {
-                        await editPluginTitle(plugin, book.id, title, value);
-                        new Notice(t('ui.communityShareSection.pluginTitleSaved'));
-                    } catch (error) {
-                        new Notice(communityShareErrorText(error, t('ui.communityShareSection.titleNotSynced')));
-                        if (value.length > 140) return false;
-                    }
-                    rerender();
-                    return true;
-                },
-            }).open();
-        };
+        name.onclick = () => { void openBookNameSettings(plugin, book.id); };
     }
 
     // The section renders this block only while connected at a level that
@@ -344,7 +326,7 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks, rel
             ? t('ui.communityShareSection.timelineStatusUnknown')
             : paused
                 ? t('ui.communityShareSection.timelineUpdatesPausedVault')
-                : shareDescription(book, record, answer))
+                : shareDescription(pluginBookTitle(plugin, book), record, answer))
         .addToggle(toggle => {
             toggle.setValue(record?.enabled === true).setDisabled(paused || (!canShare && !record?.enabled));
             toggle.onChange(async next => {

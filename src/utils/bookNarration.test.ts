@@ -4,7 +4,7 @@ import { BONUS_VAULTS } from '../settings/bonusVaults';
 import type { BookProfile } from '../types/settings';
 import { bookNarrationMode, markNarrationChosen, migrateVaultNarrationDefault, normalizeBookProfile, recordBookNarrations } from './books';
 import { isNarrationValue, NARRATION_MODES, resolveScenePov } from './pov';
-import { narrationModeLabel } from '../settings/sections/BookDetailsModal';
+import { narrationModeLabel } from '../settings/sections/BookSetupModal';
 import { t } from '../i18n';
 import { registerSampleBookProfiles } from './sampleVault';
 import { buildTimelineSharePayload } from '../communityShare/timelineSharePayload';

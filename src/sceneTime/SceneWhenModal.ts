@@ -391,10 +391,10 @@ export class SceneWhenModal extends Modal {
     }
 
     private async editHome(): Promise<void> {
-        const { openBookDetails } = await import('../settings/sections/BookDetailsModal');
+        const { openBookSetup } = await import('../settings/sections/BookSetupModal');
         const book = this.plugin.settings.books.find(item => item.id === this.bookId);
         if (!book || this.closed) return;
-        openBookDetails(this.plugin, book, () => {
+        openBookSetup(this.plugin, book, () => {
             if (this.closed) return;
             this.homeText = book.homeTimeZone;
             this.home = homeZoneOf(this.homeText, this.plugin.settings.planetaryProfiles) ?? FLOATING_ZONE;

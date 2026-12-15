@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
-import type { RadialTimelineSettings } from '../types/settings';
+import type { BookProfile, RadialTimelineSettings } from '../types/settings';
 import { getActiveBookExportContext } from './exportContext';
 import {
   getBookSequenceNumber,
@@ -84,6 +84,7 @@ describe('shouldSeedBookProfileFromLegacySettings', () => {
 
 describe('book sequencing', () => {
   it('normalizes optional project metadata without leaking blank values', () => {
+    // Settings saved before 9.0.0 may still hold a Genre and a Project stage.
     const book = normalizeBookProfile({
       id: 'b1',
       title: 'Private Title',
@@ -93,11 +94,13 @@ describe('book sequencing', () => {
       publicLabel: ' Public Project ',
       publicDescription: '  Drafting the sequel.  ',
       homeTimeZone: ' America/Chicago '
-    });
+    } as BookProfile);
 
     expect(book.homeTimeZone).toBe('America/Chicago');
-    expect(book.genre).toBe('sci-fi');
-    expect(book.projectStage).toBe('first book');
+    // Genre and Project stage are set on Community now: the plugin keeps neither.
+    expect(book).not.toHaveProperty('genre');
+    expect(book).not.toHaveProperty('projectStage');
+    // The old Public label stays until Publish's "Use as Title" row takes it.
     expect(book.publicLabel).toBe('Public Project');
     expect(book.publicDescription).toBe('Drafting the sequel.');
 
@@ -105,15 +108,11 @@ describe('book sequencing', () => {
       id: 'b2',
       title: 'Blank',
       sourceFolder: 'Books/Blank',
-      genre: ' ',
-      projectStage: '',
       publicLabel: ' ',
       publicDescription: '',
       homeTimeZone: ' '
     });
     expect(blank.homeTimeZone).toBeUndefined();
-    expect(blank.genre).toBeUndefined();
-    expect(blank.projectStage).toBeUndefined();
     expect(blank.publicLabel).toBeUndefined();
     expect(blank.publicDescription).toBeUndefined();
   });

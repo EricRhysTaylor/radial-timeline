@@ -27,6 +27,7 @@ import { parsePastedScene, sceneTextHash } from '../../communityShare/sceneRelea
 import { SceneTextSendModal } from '../../modals/SceneTextSendModal';
 import { t, tCount } from '../../i18n';
 import { forgetSceneTextState, knownSceneTextCounts, renderCommunitySceneTextBlock } from './CommunitySceneTextBlock';
+import { bookDetailsVault } from '../../../tests/helpers/bookDetailsVault';
 
 const PROJECT_ID = '33333333-3333-4333-8333-333333333333';
 const REQUEST_ID = '55555555-5555-4555-8555-555555555555';
@@ -49,7 +50,7 @@ function harness() {
         secretId: 'rt.community-share.connection-secret'
     };
     settings.timelineShares = { 'book-1': { profileId: 'profile-1', enabled: true } };
-    const book = { id: 'book-1', title: 'Private Title', publicLabel: 'The Long Night', sourceFolder: 'Book' };
+    const book = { id: 'book-1', title: 'Private Title', sourceFolder: 'Book' };
     const items = Object.keys(NOTES).map((path, index) => ({
         itemType: 'Scene', title: path.split('/').pop()!.replace(/\.md$/, ''), date: '', path, subplot: 'Main Plot', sceneId: `scn_0000000${index + 1}`,
     }));
@@ -57,7 +58,10 @@ function harness() {
         manifest: { version: '8.1.0' },
         app: {
             loadLocalStorage: () => null, saveLocalStorage: () => {}, secretStorage: { getSecret: () => 'rtcs_current-secret' },
+            // The book's Title in Settings → Publish is its public name.
+            metadataCache: bookDetailsVault({ Book: 'The Long Night' }).metadataCache,
             vault: {
+                ...bookDetailsVault({ Book: 'The Long Night' }).vault,
                 getAbstractFileByPath: (path: string) => (path in NOTES ? new TFile(path) : null),
                 read: vi.fn(async (file: TFile) => NOTES[file.path]),
             },

@@ -29,6 +29,7 @@ import { sceneBlockText, sceneBlocksFromNote, type SceneBlock } from '../communi
 import type { SceneTextRequest } from '../communityShare/sceneTextRequests';
 import { t } from '../i18n';
 import { SceneTextSendModal } from './SceneTextSendModal';
+import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
 
 const PATH = 'Book/1 Opening.md';
 const PROJECT_ID = '33333333-3333-4333-8333-333333333333';
@@ -58,7 +59,10 @@ function harness(options: { content?: string; request?: Partial<SceneTextRequest
     };
     const app = {
         loadLocalStorage: () => null, saveLocalStorage: () => {}, secretStorage: { getSecret: () => 'rtcs_current-secret' },
+        // The book's Title in Settings → Publish is its public name.
+        metadataCache: bookDetailsVault({ Book: 'The Long Night' }).metadataCache,
         vault: {
+            ...bookDetailsVault({ Book: 'The Long Night' }).vault,
             getAbstractFileByPath: (path: string) => (path === PATH ? new TFile(path) : null),
             read: vi.fn(async () => note.content)
         }
@@ -73,7 +77,7 @@ function harness(options: { content?: string; request?: Partial<SceneTextRequest
     const request = { ...REQUEST, ...options.request };
     const modal = new SceneTextSendModal(app as never, {
         plugin: plugin as never,
-        book: { id: 'book-1', title: 'Private Title', publicLabel: 'The Long Night' },
+        book: { id: 'book-1', title: 'Private Title', sourceFolder: 'Book' },
         request,
         ...(options.scenePath === null ? {} : { scenePath: options.scenePath ?? PATH }),
         status: {

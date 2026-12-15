@@ -1,4 +1,4 @@
-import { requestTitleChange } from '../../communityShare/bookTitle';
+import { requestBooksRename } from '../../communityShare/bookTitle';
 import { setAccessibleLabel, setTooltip, withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
 import type { App } from 'obsidian';
 import { Setting as ObsidianSetting, normalizePath, Notice, ButtonComponent, ExtraButtonComponent, TextComponent, setIcon, TFile, TFolder } from 'obsidian';
@@ -26,7 +26,7 @@ import { extractCountableBodyText } from '../../utils/manuscript';
 import { countWords } from '../../utils/text';
 import { t, tCount } from '../../i18n';
 import { forgetBookSubplotMemory } from '../../timetable/canvasSubplotMemory';
-import { openBookDetails } from './BookDetailsModal';
+import { openBookSetup } from './BookSetupModal';
 import { ZonePlaceSuggest } from '../../sceneTime/SceneWhenModal';
 import { parseTimeZoneName, thisComputerZoneName, zoneName } from '../../utils/timeZones';
 import type { BookProfile } from '../../types/settings';
@@ -348,7 +348,8 @@ export function renderGeneralSection(params: {
                         const trimmed = newTitle.trim();
                         if (!trimmed) return false;
                         book.title = trimmed;
-                        if (!book.publicLabel) requestTitleChange(plugin, book);
+                        // Community takes the new name only while it is the public name.
+                        requestBooksRename(plugin, book);
                         await plugin.persistBookSettings();
                         renderBooksManager();
                         return true;
@@ -568,9 +569,9 @@ export function renderGeneralSection(params: {
                 button.buttonEl.empty();
                 button.buttonEl.addClass('ert-iconBtn');
                 setAccessibleLabel(button.buttonEl, t('ui.generalSection.metadataTitle'));
-                setIcon(button.buttonEl, 'tags');
+                setIcon(button.buttonEl, 'sliders-horizontal');
                 withTooltip(button, t('ui.generalSection.metadataTooltip'));
-                button.onClick(() => openBookDetails(plugin, book, renderBooksManager));
+                button.onClick(() => openBookSetup(plugin, book, renderBooksManager));
             });
 
             const text = new TextComponent(folderRow);

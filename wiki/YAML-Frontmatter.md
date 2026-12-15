@@ -52,7 +52,7 @@ Obsidian links are supported in properties. Use the double-bracket wikilink form
 <a name="narration-keywords"></a>
 ## Narration Keywords
 
-Each book sets how it is narrated in its book details (**Settings → Core → Books**, the tag button on the book's card). The POV character is always the first name in `Character`. A scene narrated differently from its book says so in its `Narration` property:
+Each book sets how it is narrated in its book setup (**Settings → Core → Books**, the sliders button on the book's card). The POV character is always the first name in `Character`. A scene narrated differently from its book says so in its `Narration` property:
 
 ```yaml
 Character:

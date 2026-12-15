@@ -8,7 +8,7 @@ import { t } from '../../i18n';
 import { addHeadingIcon, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
 import { ERT_CLASSES } from '../../ui/classes';
 import { IMPACT_FULL } from '../SettingImpact';
-import { narrationModeLabel, openBookDetails } from './BookDetailsModal';
+import { narrationModeLabel, openBookSetup } from './BookSetupModal';
 
 const POV_LABELS: Record<string, string> = {
     '0': '°',
@@ -84,7 +84,7 @@ export function renderPovSection(params: {
         }));
         bookNarrationSetting.addButton(button => button
             .setButtonText(t('settings.pov.bookDefault.button'))
-            .onClick(() => openBookDetails(plugin, activeBook, renderBookNarration)));
+            .onClick(() => openBookSetup(plugin, activeBook, renderBookNarration)));
     };
     renderBookNarration();
 

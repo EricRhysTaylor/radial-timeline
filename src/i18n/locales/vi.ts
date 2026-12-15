@@ -311,6 +311,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             "heading": "Tiến độ và trạng thái",
             "completionEstimate": {
                 "projectionHeading": "Dự báo tiến độ hàng tháng",
+                "projectionHeadingLastPace": "Dự báo tiến độ hàng tháng (dựa trên nhịp độ gần nhất)",
             }
         },
         "beats": {

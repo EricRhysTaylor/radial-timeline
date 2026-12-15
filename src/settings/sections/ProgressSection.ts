@@ -198,7 +198,6 @@ export function renderCompletionEstimatePreview(params: {
     plugin: RadialTimelinePlugin;
     containerEl: HTMLElement;
     scope: Component;
-    forceExpanded?: boolean;
 }): void {
     const { app, plugin, containerEl, scope } = params;
     const panel = containerEl.createDiv({ cls: 'ert-stage-progress', attr: { 'data-preview': 'completion' } });
@@ -246,28 +245,26 @@ export function renderCompletionEstimatePreview(params: {
         const last = lastProgressDate && lastProgressDate.getTime() <= Date.now()
             ? t('ui.progressSection.lastCompletion', { date: formatDate(lastProgressDate) })
             : undefined;
-        // A single sample can position a timeline tick, but cannot support a forecast.
-        if (!date || estimate.labelText === '?' || rate <= 0 || estimate.staleness === 'stalled') {
+        // No completion in the pace window means no pace to project.
+        if (!date || rate <= 0) {
             summary(title, last ?? t('ui.progressSection.paceHint', { days: windowDays }));
             return;
         }
-        const details = panel.createEl('details');
-        const expanded = params.forceExpanded || plugin.settings.coreCompletionPreviewExpanded === true;
-        details.open = expanded;
-        let previous = expanded;
-        scope.registerDomEvent(details, 'toggle', () => {
-            if (details.open === previous) return;
-            previous = details.open;
-            plugin.settings.coreCompletionPreviewExpanded = details.open;
-            void plugin.saveSettings();
-        });
-        summary(title, t('ui.progressSection.forecastDate', { date: formatDate(date) }), undefined, details);
+        // Too few or too old completions still project, on the last known
+        // pace, with the months after this one in the stale colour.
+        const lastKnownPace = estimate.labelText === '?';
+        summary(title, lastKnownPace ? last : t('ui.progressSection.forecastDate', { date: formatDate(date) }));
         const pace = t('ui.progressSection.pace', {
             remaining, rate: rate.toLocaleString(getFormattingLocale(), { maximumFractionDigits: 1 }), days: windowDays,
         });
-        details.createDiv({ cls: 'ert-stage-progress__detail', text: last ? pace + ' · ' + last : pace });
-        const projection = details.createDiv({ cls: 'ert-completion-projection' });
-        projection.createDiv({ cls: 'ert-completion-projection-heading', text: t('settings.progress.completionEstimate.projectionHeading') });
+        panel.createDiv({ cls: 'ert-stage-progress__detail', text: last && !lastKnownPace ? pace + ' · ' + last : pace });
+        const projection = panel.createDiv({ cls: 'ert-completion-projection' });
+        projection.createDiv({
+            cls: 'ert-completion-projection-heading',
+            text: lastKnownPace
+                ? t('settings.progress.completionEstimate.projectionHeadingLastPace')
+                : t('settings.progress.completionEstimate.projectionHeading'),
+        });
         renderMonthlyProjection(projection.createDiv({ cls: 'ert-completion-projection-grid' }), estimate);
     }
 
@@ -376,11 +373,17 @@ export function renderCompletionEstimatePreview(params: {
 
         const dateFormatter = new Intl.DateTimeFormat(getFormattingLocale(), { month: 'short', day: 'numeric' });
 
-        for (const m of months) {
+        // This month starts from recorded progress and keeps the normal colour;
+        // the months after it are pure projection, so they take the pace's
+        // stale colour.
+        const stale = estimate.staleness === 'fresh' ? null : estimate.staleness;
+        months.forEach((m, index) => {
             const hasTargets = m.stageTargets.length > 0;
+            const staleRow = stale && index > 0 ? stale : null;
             const rowClasses = [
                 'ert-completion-projection-row',
                 m.isLast ? 'ert-completion-projection-final' : '',
+                staleRow ? `ert-completion-projection-${staleRow}` : '',
                 hasTargets ? 'ert-completion-projection-has-target' : ''
             ].filter(Boolean).join(' ');
 
@@ -413,16 +416,27 @@ export function renderCompletionEstimatePreview(params: {
             const percent = m.cumulative === estimate.total ? 100 : Math.floor(m.cumulative / estimate.total * 100);
             const progressContainer = row.createSpan({ cls: 'ert-completion-projection-progress' });
             const track = progressContainer.createSpan({ cls: 'ert-completion-projection-track' });
-            const progressBar = track.createSpan({ cls: 'ert-completion-projection-bar' });
+            const progressBar = track.createSpan({
+                cls: staleRow ? `ert-completion-projection-bar ert-completion-bar-${staleRow}` : 'ert-completion-projection-bar',
+            });
             progressBar.setCssStyles({ width: `${percent}%` });
             progressContainer.createSpan({ cls: 'ert-completion-projection-percent', text: `${percent}%` });
+        });
+
+        // The table stops at two years; say what is left past it.
+        if (remaining > 0) {
+            container.createDiv({
+                cls: 'ert-stage-progress__detail',
+                text: t('ui.progressSection.projectionBeyond', {
+                    remaining, month: months[months.length - 1].month, date: formatDate(targetDate),
+                }),
+            });
         }
     }
 
 }
 
 export function renderProgressSection(params: {
-    forceExpanded?: boolean;
     /** Owns this render's listeners; the settings tab re-renders the section when the active book changes. */
     scope: Component;
     plugin: RadialTimelinePlugin;
@@ -437,7 +451,7 @@ export function renderProgressSection(params: {
     addHeadingIcon(progressHeading, 'activity');
     addWikiLink(progressHeading, 'Settings-Core#progress-and-status');
     applyErtHeaderLayout(progressHeading);
-    renderCompletionEstimatePreview({ app: plugin.app, plugin, containerEl, scope, forceExpanded: params.forceExpanded });
+    renderCompletionEstimatePreview({ app: plugin.app, plugin, containerEl, scope });
 
     const stackEl = containerEl.createDiv({ cls: ERT_CLASSES.STACK });
 

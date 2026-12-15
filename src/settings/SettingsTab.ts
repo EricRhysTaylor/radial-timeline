@@ -186,7 +186,6 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         return () => this.calendarListeners.delete(listener);
     }
 
-    private _forceExpandCoreCompletionPreview = false;
     private _pendingSectionRevealTimer: number | null = null;
     private _tabEls: Partial<Record<RadialTimelineSettingsTabId, HTMLElement>> = {};
     private _tabContentEls: Partial<Record<RadialTimelineSettingsTabId, HTMLElement>> = {};
@@ -284,9 +283,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
     private renderProgressStatus(containerEl: HTMLElement, scope: Component): void {
         this.renderGuarded(t('ui.settingsTab.guardProgress'), containerEl, () => {
-            const forceExpanded = this._forceExpandCoreCompletionPreview;
-            this._forceExpandCoreCompletionPreview = false;
-            renderProgressSection({ scope, plugin: this.plugin, containerEl, forceExpanded });
+            renderProgressSection({ scope, plugin: this.plugin, containerEl });
         });
     }
 
@@ -360,10 +357,6 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             };
             attempt();
         });
-    }
-
-    public forceExpandCoreCompletionPreview(): void {
-        this._forceExpandCoreCompletionPreview = true;
     }
 
     constructor(app: App, plugin: RadialTimelinePlugin) {

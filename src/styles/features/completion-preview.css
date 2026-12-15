@@ -136,6 +136,36 @@
   max-width: 100%;
 }
 
+/* Projected months on a stale pace: amber, then red, as the timeline's estimate. */
+.ert-ui.ert-scope--settings .ert-completion-bar-warn {
+  background: var(--rt-completion-bar-warn);
+}
+
+.ert-ui.ert-scope--settings .ert-completion-bar-late {
+  background: var(--rt-completion-bar-late);
+}
+
+.ert-ui.ert-scope--settings .ert-completion-bar-stalled {
+  background: var(--rt-completion-bar-stalled);
+}
+
+.ert-ui.ert-scope--settings .ert-completion-projection-warn .ert-completion-projection-added {
+  color: var(--rt-completion-warn);
+}
+
+.ert-ui.ert-scope--settings .ert-completion-projection-late .ert-completion-projection-added {
+  color: var(--rt-completion-late);
+}
+
+.ert-ui.ert-scope--settings .ert-completion-projection-stalled .ert-completion-projection-added {
+  color: var(--rt-completion-stalled);
+}
+
+.ert-ui.ert-scope--settings .ert-completion-projection-stalled .ert-completion-projection-added::after {
+  content: ' ?';
+  opacity: 0.7;
+}
+
 .ert-ui.ert-scope--settings .ert-completion-projection-percent {
   font-size: 0.75rem;
   color: var(--text-muted);

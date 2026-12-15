@@ -311,6 +311,7 @@ export const th: DeepPartial<TranslationKeys> = {
             "heading": "ความคืบหน้าและสถานะ",
             "completionEstimate": {
                 "projectionHeading": "การพยากรณ์ความคืบหน้ารายเดือน",
+                "projectionHeadingLastPace": "การพยากรณ์ความคืบหน้ารายเดือน (อ้างอิงจากจังหวะล่าสุด)",
             }
         },
         "beats": {

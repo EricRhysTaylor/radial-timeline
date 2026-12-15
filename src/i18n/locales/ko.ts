@@ -325,6 +325,7 @@ export const ko: DeepPartial<TranslationKeys> = {
             heading: '진행 및 상태',
             completionEstimate: {
                 projectionHeading: '월별 진행 예측',
+                projectionHeadingLastPace: '월별 진행 예측 (마지막으로 확인된 속도 기준)',
             },
         },
         beats: {

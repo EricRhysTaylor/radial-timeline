@@ -327,6 +327,7 @@ export const zh: DeepPartial<TranslationKeys> = {
             heading: '进度与状态',
             completionEstimate: {
                 projectionHeading: '每月进度预测',
+                projectionHeadingLastPace: '每月进度预测（基于最近已知的速度）',
             },
         },
         beats: {

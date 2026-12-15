@@ -326,6 +326,7 @@ export const ja: DeepPartial<TranslationKeys> = {
             heading: '進捗とステータス',
             completionEstimate: {
                 projectionHeading: '月間進捗予測',
+                projectionHeadingLastPace: '月間進捗予測（最後に記録されたペースに基づく）',
             },
         },
         beats: {

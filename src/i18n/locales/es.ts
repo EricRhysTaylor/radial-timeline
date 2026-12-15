@@ -311,6 +311,7 @@ export const es: DeepPartial<TranslationKeys> = {
             "heading": "Progreso y estado",
             "completionEstimate": {
                 "projectionHeading": "Proyección de progreso mensual",
+                "projectionHeadingLastPace": "Proyección de progreso mensual (basada en el ritmo más reciente)",
             }
         },
         "beats": {

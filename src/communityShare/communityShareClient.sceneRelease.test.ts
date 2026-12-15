@@ -101,7 +101,7 @@ const releaseAnswer = () => ({
 function harness() {
     const secrets = new Map<string, string>([[SECRET_KEY, 'rtcs_current-secret']]);
     const local = new Map<string, unknown>();
-    const book = { id: 'book-1', title: 'Private Title', publicLabel: 'Public Name', sourceFolder: 'Books/Private Path' };
+    const book = { id: 'book-1', title: 'Private Title', sourceFolder: 'Books/Private Path' };
     const scenes = [{
         title: '1 Scene', date: '', path: 'Books/Private Path/1 Scene.md', sceneId: 'scn_a1b2c3d4',
         subplot: 'Main Plot', synopsis: 'A synopsis.', itemType: 'Scene', Character: ['Mira'],

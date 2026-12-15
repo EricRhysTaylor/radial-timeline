@@ -83,7 +83,7 @@ describe('settings section navigation anchors', () => {
         const panelSource = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiCredentialPanel.ts'), 'utf8');
         const activation = aiSource.slice(aiSource.indexOf('const checkPanel = (askLocalServer: boolean): void => {'));
         const firstStatement = activation.split('\n').map(line => line.trim()).find(line => line && !line.startsWith('//') && !line.startsWith('const checkPanel'));
-        expect(aiSource.includes('const onAiTabActivated = (): void => checkPanel(true);')).toBe(true);
+        expect(aiSource).toMatch(/const onAiTabActivated = \(\): void => \{\s*cancelNoteChangeRecheck\(\);\s*checkPanel\(true\);\s*\};/);
 
         // Opening the AI tab: no detection, model list, diagnostics or key check.
         expect(firstStatement).toBe('if (plugin.settings.enableAiSceneAnalysis !== true) return;');

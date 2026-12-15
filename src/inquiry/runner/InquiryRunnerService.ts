@@ -33,6 +33,7 @@ import { buildInquiryPromptParts, INQUIRY_EVIDENCE_HEADING, INQUIRY_ROLE_TEMPLAT
 import { BUILTIN_MODELS } from '../../ai/registry/builtinModels';
 import { buildInquiryBookAnchorId } from '../services/canonicalInquiryCorpus';
 import { fnv1a32Hex, fnv1a32HexUnpadded } from '../../utils/hash';
+import { InquiryCorpusSetupError } from '../corpusSetupError';
 
 export { cleanEvidenceBody } from '../utils/evidenceCleaning';
 
@@ -587,6 +588,7 @@ export class InquiryRunnerService implements InquiryRunner {
             jsonSchema: this.getJsonSchema(),
             temperature: 0.2,
             maxTokens: this.getOutputTokenCap(input.ai.provider),
+            forceMaxOutputCeiling: true,
             evidenceBlocks,
             instructionPrompt,
             cacheableUserInput,
@@ -678,7 +680,7 @@ export class InquiryRunnerService implements InquiryRunner {
             const sceneLabel = scene.title ? `${scene.title} (${scene.label})` : scene.label;
             const sceneMeta: EvidenceDocumentMeta = { title: scene.title || scene.label, path: scene.path, sceneId: scene.sceneId, evidenceClass: 'scene' };
             if (mode === 'summary') {
-                if (!scene.summary) throw new Error(t('ui.inquiryRunnerService.summaryMissing', { path: scene.path }));
+                if (!scene.summary) throw new InquiryCorpusSetupError('summary-missing', t('ui.inquiryRunnerService.summaryMissing', { path: scene.path }));
                 blocks.push({ label: `Scene ${sceneLabel} (${scene.sceneId}) (Summary)`, content: scene.summary, meta: sceneMeta });
                 continue;
             }
@@ -698,7 +700,7 @@ export class InquiryRunnerService implements InquiryRunner {
             dedupedBlocks.push(block);
         });
 
-        if (!dedupedBlocks.length) throw new Error(t('ui.inquiryRunnerService.noEvidenceSelected'));
+        if (!dedupedBlocks.length) throw new InquiryCorpusSetupError('no-evidence', t('ui.inquiryRunnerService.noEvidenceSelected'));
 
         // Hard guard: Inquiry corpus must never include Synopsis-sourced content.
         // Catches accidental reintroduction of Synopsis semantics in future changes.
@@ -725,7 +727,7 @@ export class InquiryRunnerService implements InquiryRunner {
             if (!normalizedPath || seenPaths.has(normalizedPath)) return;
             seenPaths.add(normalizedPath);
             const file = this.vault.getAbstractFileByPath(entry.path);
-            if (!file || !this.isTFile(file)) throw new Error(t('ui.inquiryRunnerService.sceneMissing', { path: entry.path }));
+            if (!file || !this.isTFile(file)) throw new InquiryCorpusSetupError('scene-missing', t('ui.inquiryRunnerService.sceneMissing', { path: entry.path }));
             const frontmatter = this.getFrontmatter(file);
             const summary = cleanEvidenceBody(extractSummary(frontmatter));
             const sceneNumber = this.extractSceneNumber(frontmatter) ?? this.extractSceneNumberFromText(file.basename);
@@ -839,19 +841,19 @@ export class InquiryRunnerService implements InquiryRunner {
 
     private async readFileContent(path: string): Promise<string> {
         const file = this.vault.getAbstractFileByPath(path);
-        if (!file || !this.isTFile(file)) throw new Error(t('ui.inquiryRunnerService.sourceMissing', { path }));
+        if (!file || !this.isTFile(file)) throw new InquiryCorpusSetupError('source-missing', t('ui.inquiryRunnerService.sourceMissing', { path }));
         const raw = await this.vault.read(file);
         const content = cleanEvidenceBody(raw);
-        if (!content) throw new Error(t('ui.inquiryRunnerService.sourceNoBody', { path }));
+        if (!content) throw new InquiryCorpusSetupError('source-no-body', t('ui.inquiryRunnerService.sourceNoBody', { path }));
         return content;
     }
 
     private getSummaryForPath(path: string): string {
         const file = this.vault.getAbstractFileByPath(path);
-        if (!file || !this.isTFile(file)) throw new Error(t('ui.inquiryRunnerService.sourceMissing', { path }));
+        if (!file || !this.isTFile(file)) throw new InquiryCorpusSetupError('source-missing', t('ui.inquiryRunnerService.sourceMissing', { path }));
         const frontmatter = this.getFrontmatter(file);
         const summary = cleanEvidenceBody(extractSummary(frontmatter));
-        if (!summary) throw new Error(t('ui.inquiryRunnerService.summaryMissing', { path }));
+        if (!summary) throw new InquiryCorpusSetupError('summary-missing', t('ui.inquiryRunnerService.summaryMissing', { path }));
         return summary;
     }
 
@@ -3238,7 +3240,7 @@ export class InquiryRunnerService implements InquiryRunner {
             userPrompt,
             evidenceText,
             tokenEstimate,
-            outputTokenCap,
+            outputTokenCap: tokenEstimate.outputTokens,
             response: null,
             sanitizationNotes,
             notes
@@ -3296,7 +3298,7 @@ export class InquiryRunnerService implements InquiryRunner {
             userPrompt,
             evidenceText,
             tokenEstimate,
-            outputTokenCap,
+            outputTokenCap: tokenEstimate.outputTokens,
             response: null,
             sanitizationNotes,
             notes
@@ -3343,6 +3345,7 @@ export class InquiryRunnerService implements InquiryRunner {
             jsonSchema,
             temperature: 0.2,
             maxTokens: outputTokens,
+            forceMaxOutputCeiling: true,
             evidenceBlocks,
             instructionPrompt,
             cacheableUserInput,
@@ -3365,8 +3368,8 @@ export class InquiryRunnerService implements InquiryRunner {
         }
         const tokenEstimate: InquiryRunTrace['tokenEstimate'] = {
             inputTokens: prepared.tokenEstimateInput,
-            outputTokens,
-            totalTokens: prepared.tokenEstimateInput + outputTokens,
+            outputTokens: prepared.maxOutputTokens,
+            totalTokens: prepared.tokenEstimateInput + prepared.maxOutputTokens,
             inputChars,
             estimationMethod: prepared.tokenEstimateMethod,
             uncertaintyTokens: prepared.tokenEstimateUncertainty,

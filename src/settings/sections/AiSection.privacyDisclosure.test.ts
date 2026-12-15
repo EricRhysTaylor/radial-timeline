@@ -139,11 +139,37 @@ const harnessPromise = vi.hoisted(async () => {
             return Object.prototype.hasOwnProperty.call(this.attributes, name);
         }
 
+        getAttributeNames(): string[] {
+            return Object.keys(this.attributes);
+        }
+
+        nodeType = 1;
+        get tagName(): string {
+            return this.tag.toUpperCase();
+        }
+
         instanceOf(_ctor: unknown): boolean {
             return true;
         }
 
-        blur(): void {}
+        private domListeners = new Map<string, Array<(evt?: unknown) => void>>();
+
+        override addEventListener(type: string, listener: (evt?: unknown) => void): void {
+            this.domListeners.set(type, [...(this.domListeners.get(type) ?? []), listener]);
+        }
+
+        override removeEventListener(type: string, listener: (evt?: unknown) => void): void {
+            this.domListeners.set(type, (this.domListeners.get(type) ?? []).filter(other => other !== listener));
+        }
+
+        override click(): void {
+            if (this.disabled) throw new Error(`The "${this.content}" button is disabled.`);
+            for (const listener of this.domListeners.get('click') ?? []) listener({});
+        }
+
+        blur(): void {
+            for (const listener of this.domListeners.get('blur') ?? []) listener({});
+        }
 
         override get textContent(): string {
             return super.textContent;
@@ -280,6 +306,7 @@ const harnessPromise = vi.hoisted(async () => {
         addToggle(build: (toggle: FakeToggle & { toggleEl: DomElement }) => unknown): this {
             const toggle = Object.assign(new FakeToggle(), { toggleEl: this.controlEl.createDiv('checkbox-container') });
             this.toggle = toggle;
+            Object.assign(this.settingEl, { toggle });
             build(toggle);
             return this;
         }
@@ -329,6 +356,14 @@ vi.mock('../../utils/domTooltip', () => ({
     withTooltip: <T>(el: T): T => el,
 }));
 
+const keyValidationControl = vi.hoisted(() => ({
+    validate: vi.fn(async () => ({ state: 'ready' as const, detail: '' })),
+}));
+
+vi.mock('../../ai/credentials/keyValidation', () => ({
+    validateProviderKeyQuick: (...args: unknown[]) => keyValidationControl.validate(...(args as [])),
+}));
+
 // A test can hold the engine estimate open to finish it later, out of turn.
 const aiClientControl = vi.hoisted(() => ({
     prepareRunEstimate: null as null | (() => Promise<unknown>),
@@ -344,9 +379,27 @@ vi.mock('../../ai/runtime/aiClient', () => ({
     }),
 }));
 
-import { renderAiSection } from './AiSection';
+// A test can stand in for the local server search and finish it when it likes.
+const localProbeControl = vi.hoisted(() => ({
+    probe: null as null | (() => Promise<unknown[]>),
+}));
 
-async function mountAiSection(provider: 'anthropic' | 'openai' | 'google' | 'ollama' = 'anthropic', options: { enabled?: boolean } = {}) {
+vi.mock('../../ai/localLlm/detection', async original => {
+    const actual = await original<typeof import('../../ai/localLlm/detection')>();
+    return {
+        ...actual,
+        probeLocalServers: (...args: Parameters<typeof actual.probeLocalServers>) => localProbeControl.probe
+            ? localProbeControl.probe()
+            : actual.probeLocalServers(...args),
+    };
+});
+
+import { NOTE_CHANGE_RECHECK_DELAY_MS, renderAiSection } from './AiSection';
+
+async function mountAiSection(
+    provider: 'anthropic' | 'openai' | 'google' | 'ollama' = 'anthropic',
+    options: { enabled?: boolean; isAiTabActive?: () => boolean; key?: string } = {}
+) {
     const { DomElement } = await harnessPromise;
     vi.stubGlobal('HTMLElement', DomElement);
     type DomElementInstance = InstanceType<typeof DomElement>;
@@ -355,14 +408,24 @@ async function mountAiSection(provider: 'anthropic' | 'openai' | 'google' | 'oll
     const aiSettings = buildDefaultAiSettings();
     aiSettings.provider = provider;
     const container = new DomElement('div');
+    // Every note change Obsidian reports, as Summary scene refresh saves scenes.
+    const noteChangeListeners: Array<() => void> = [];
     const app = {
         vault: { getMarkdownFiles: () => [] },
-        metadataCache: { getFileCache: () => null },
+        metadataCache: {
+            getFileCache: () => null,
+            on: (name: string, listener: () => void) => {
+                if (name === 'changed') noteChangeListeners.push(listener);
+                return { name, listener };
+            },
+            offref: () => {},
+        },
         secretStorage: {
-            getSecret: vi.fn(async () => undefined),
+            getSecret: vi.fn(async () => options.key),
             setSecret: vi.fn(async () => {}),
         },
     } as unknown as App;
+    const noteChanged = (): void => noteChangeListeners.forEach(listener => listener());
     const plugin = {
         app,
         gossamerCacheWindows: new Map(),
@@ -389,6 +452,7 @@ async function mountAiSection(provider: 'anthropic' | 'openai' | 'google' | 'oll
         }),
     } as unknown as RadialTimelinePlugin;
 
+    let tabActivationHandler: (() => void) | null = null;
     const lifecycle = renderAiSection({
         app,
         plugin,
@@ -400,10 +464,11 @@ async function mountAiSection(provider: 'anthropic' | 'openai' | 'google' | 'oll
         setProviderSections: () => {},
         setKeyInputRef: () => {},
         setOllamaConnectionInputs: () => {},
-        isAiTabActive: () => false,
-        setAiTabActivationHandler: () => {},
+        isAiTabActive: options.isAiTabActive ?? (() => false),
+        setAiTabActivationHandler: handler => { tabActivationHandler = handler; },
         localCheckMemory: { current: null },
     });
+    const openAiTab = (): void => tabActivationHandler?.();
 
     const settle = async () => {
         for (let i = 0; i < 4; i += 1) {
@@ -420,7 +485,7 @@ async function mountAiSection(provider: 'anthropic' | 'openai' | 'google' | 'oll
     // detached element does not show up here, just as the author never sees it.
     const disclosure = (): string => container.content;
 
-    return { container, aiSettings, lifecycle, settle, providerRow, disclosure };
+    return { container, aiSettings, plugin, lifecycle, settle, providerRow, disclosure, noteChanged, openAiTab };
 }
 
 describe('AI settings Provider privacy disclosure', () => {
@@ -467,6 +532,7 @@ describe('AI settings Instrument Panel', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
         aiClientControl.prepareRunEstimate = null;
+        keyValidationControl.validate.mockReset().mockResolvedValue({ state: 'ready', detail: '' });
     });
 
     it('keeps the engine readout on No API key when an older estimate finishes late', async () => {
@@ -552,6 +618,11 @@ describe('AI settings Instrument Panel', () => {
         const zone = view.container.querySelector('[data-ert-role="ai-setting:large-manuscript-handling"]');
         expect(zone!.classList.contains('ert-settings-hidden')).toBe(true);
         expect(tagText(view.container)).toBe('No key');
+        // Eric, 2026-12-15: the key setup says where the key is kept, and
+        // nothing about where it is not.
+        expect(view.disclosure()).toContain('It is stored only in Obsidian secret storage on this device.');
+        expect(view.disclosure()).toContain('Saved privately on this device. Paste a key, then click outside this field or press Enter/Return to save or replace it.');
+        expect(view.disclosure()).not.toContain('settings file');
         view.lifecycle.dispose();
     });
 
@@ -799,6 +870,525 @@ describe('AI settings Instrument Panel', () => {
         expect(inquiryRoleLine()).toContain('~3k');
         expect(gossamerRoleLine()).toContain('~0.1k');
         expect(gossamerRoleLine()).not.toContain('~3k');
+        lifecycle.dispose();
+    });
+
+    it('progressively reveals controls from No-key to Ready, keeps Claude Opus 5.5 across AI off/on toggles, and isolates a missing Inquiry summary with direct fix actions', async () => {
+        const { DomElement } = await harnessPromise;
+        const { setTooltip } = await import('../../utils/domTooltip');
+        const { BUILTIN_MODELS } = await import('../../ai/registry/builtinModels');
+        vi.stubGlobal('HTMLElement', DomElement);
+
+        const opusModel = BUILTIN_MODELS.find(m => m.id === 'claude-opus-5-5')!;
+        aiClientControl.prepareRunEstimate = async () => ({
+            ok: true,
+            estimate: {
+                model: opusModel,
+                effectiveInputCeiling: 630_000,
+                maxInputTokens: 700_000,
+                maxOutputTokens: 57_600,
+            },
+        });
+
+        const secrets = new Map<string, string>();
+        let missingSummary = true;
+        let corpusLoaded = false;
+        let tabActivationHandler: (() => void) | null = null;
+        const revealInquirySource = vi.fn();
+
+        const sceneFile = new TFile('Book 1 Shail + Trisan/8 Shail at Clinic.md');
+        const aiSettings = buildDefaultAiSettings();
+        aiSettings.provider = 'anthropic';
+        aiSettings.modelPolicy = { type: 'latestStable' };
+
+        const container = new DomElement('div');
+        const aiRelated: FakeElement[] = [];
+        const app = {
+            vault: {
+                getMarkdownFiles: () => [sceneFile],
+                getAbstractFileByPath: (p: string) => (p === sceneFile.path ? sceneFile : null),
+                cachedRead: async () => 'x'.repeat(20_000),
+                read: async () => 'x'.repeat(20_000),
+            },
+            metadataCache: {
+                getFileCache: () => ({
+                    frontmatter: missingSummary
+                        ? { SceneNumber: 8 }
+                        : { SceneNumber: 8, Summary: 'Shail arrives at the clinic and confronts the diagnosis.' },
+                }),
+            },
+            secretStorage: {
+                getSecret: vi.fn(async (id: string) => secrets.get(id) ?? secrets.get(id.replace(/\./g, '-'))),
+                setSecret: vi.fn(async (id: string, value: string) => { secrets.set(id, value); }),
+            },
+        } as unknown as App;
+
+        const plugin = {
+            app,
+            settingsTab: { revealInquirySource },
+            gossamerCacheWindows: new Map(),
+            settings: { enableAiSceneAnalysis: true, aiSettings, sourcePath: 'Book 1 Shail + Trisan', books: [], activeBookId: '' },
+            getActiveBookTitle: () => 'Book 1 Shail + Trisan',
+            getSceneData: async () => [{ itemType: 'Scene', path: sceneFile.path, title: '8 Shail at Clinic', sceneNumber: 8 }],
+            saveSettings: vi.fn(async () => {}),
+            onSettingChanged: vi.fn(),
+            register: vi.fn(),
+            registerDomEvent: vi.fn(),
+            refreshCredentialPresence: vi.fn(async () => {}),
+            getInquiryService: () => ({
+                notifyAiSettingsChanged: vi.fn(),
+                getCurrentCorpusContext: () => (corpusLoaded ? {
+                    scope: 'book',
+                    activeBookId: 'b1',
+                    scopeLabel: 'Book 1 Shail + Trisan',
+                    manifestEntries: [{ path: sceneFile.path, mtime: 1, class: 'scene', mode: 'summary', isTarget: false }],
+                    requestTokens: 0,
+                    corpus: {
+                        sceneCount: 1,
+                        outlineCount: 0,
+                        referenceCount: 0,
+                        evidenceChars: 0,
+                        estimatedTokens: 0,
+                        method: 'rt_pending',
+                        breakdown: { scenesTokens: 0, outlineTokens: 0, referenceTokens: 0 },
+                    },
+                } : null),
+            }),
+            getOutputProfileStore: () => ({ listProfiles: () => [], predictExpectedOutput: () => null }),
+        } as unknown as RadialTimelinePlugin;
+
+        let keyInputRef: FakeElement | undefined;
+        const lifecycle = renderAiSection({
+            app,
+            plugin,
+            containerEl: container as unknown as HTMLElement,
+            addAiRelatedElement: el => aiRelated.push(el as unknown as FakeElement),
+            toggleAiSettingsVisibility: show => {
+                aiRelated.forEach(el => {
+                    el.classList.toggle('ert-settings-hidden', !show);
+                    el.classList.toggle('ert-settings-visible', show);
+                });
+            },
+            refreshProviderDimming: () => {},
+            scheduleKeyValidation: () => {},
+            setProviderSections: () => {},
+            setKeyInputRef: (prov, input) => { if (prov === 'anthropic') keyInputRef = input as unknown as FakeElement; },
+            setOllamaConnectionInputs: () => {},
+            isAiTabActive: () => true,
+            setAiTabActivationHandler: handler => { tabActivationHandler = handler; },
+            localCheckMemory: { settingsKey: null, report: null, error: null, lastValidatedAt: null, discovery: null },
+        });
+        const settle = async () => {
+            for (let i = 0; i < 8; i += 1) await new Promise(resolve => setTimeout(resolve, 0));
+        };
+        await settle();
+
+        // 1. No-key state: focused setup card; redundant preview box, Model row, What gets sent, and Refresh summaries are hidden; defaults folds are collapsed.
+        const previewFrame = container.querySelector('[data-ert-role="ai-setting:resolved-model-preview"]')!;
+        const modelRow = container.querySelector('[data-ert-role="ai-setting:model-override"]')!;
+        const payloadZone = container.querySelector('[data-ert-role="ai-setting:large-manuscript-handling"]')!;
+        const defaultsZone = container.querySelector('[data-ert-role="ai-setting:configuration"]')!;
+        const keyContainer = container.querySelector('.ert-ai-engine-key')!;
+        expect(previewFrame.classList.contains('ert-settings-hidden')).toBe(true);
+        expect(modelRow.classList.contains('ert-settings-hidden')).toBe(true);
+        expect(payloadZone.classList.contains('ert-settings-hidden')).toBe(true);
+        expect(keyContainer.classList.contains('is-setup-card')).toBe(true);
+        const defaultFolds = defaultsZone.querySelectorAll('.ert-ai-defaults-fold');
+        expect(defaultFolds.length).toBe(2);
+        expect((defaultFolds[0] as unknown as { open: boolean }).open).toBe(false);
+        expect((defaultFolds[1] as unknown as { open: boolean }).open).toBe(false);
+
+        // 2. Enter Anthropic key -> reveals Claude Opus 5.5, Model, and What gets sent.
+        expect(keyInputRef).toBeDefined();
+        (keyInputRef as unknown as { value: string; blur(): void }).value = ['valid', 'anthropic', 'key', '123456'].join('-');
+        (keyInputRef as unknown as { blur(): void }).blur();
+        await settle();
+
+        expect(previewFrame.classList.contains('ert-settings-hidden')).toBe(false);
+        expect(container.querySelector('.ert-ai-resolved-preview-model')!.content).toBe('Claude Opus 5.5');
+        expect(modelRow.classList.contains('ert-settings-hidden')).toBe(false);
+        expect(keyContainer.classList.contains('is-setup-card')).toBe(false);
+        expect(payloadZone.classList.contains('ert-settings-hidden')).toBe(false);
+
+        // 3. Turn AI off, open Inquiry on a book with a missing summary, and immediately turn AI back on (<10s).
+        const enableRow = container.querySelector('[data-ert-role="ai-setting:enable-features"]')! as FakeElement & { toggle?: { flip(next: boolean): Promise<void> } };
+        await enableRow.toggle!.flip(false); // off
+        await settle();
+        expect(enableRow.classList.contains('is-ai-off')).toBe(true);
+
+        corpusLoaded = true;
+        vi.mocked(setTooltip).mockClear();
+        await enableRow.toggle!.flip(true); // back on within <10s
+        await settle();
+
+        // Engine MUST stay Claude Opus 5.5 (never "No eligible model")!
+        expect(container.querySelector('.ert-ai-resolved-preview-model')!.content).toBe('Claude Opus 5.5');
+
+        // Gossamer card stays healthy (~5k full scene text); Inquiry card isolates the summary error and gives fix actions!
+        const [inquiryCell, gossamerCell] = container.querySelectorAll('.ert-ai-capacity-cell');
+        expect(gossamerCell.content).toContain('Scenes (1)');
+        expect(gossamerCell.content).toContain('~5k');
+        expect(gossamerCell.content).not.toContain('Failed');
+
+        expect(inquiryCell.content).toContain('Selected Inquiry Summary is missing');
+        expect(inquiryCell.content).not.toContain('Inquiry transparency forecast failed:');
+
+        // Stale tooltip on capacityInquiryToken was explicitly cleared via setTooltip(..., '')
+        const inquiryTokenEl = inquiryCell.querySelector('.ert-ai-capacity-meta')!;
+        expect(vi.mocked(setTooltip).mock.calls.some(([el, tip]) => el === inquiryTokenEl && tip === '')).toBe(true);
+
+        // Direct action link jumps to Settings -> Inquiry -> Sources & corpus -> Material rules
+        const fixSourcesBtn = inquiryCell.all().find(el => el.tag === 'button' && el.text === 'Inquiry sources →');
+        expect(fixSourcesBtn).toBeDefined();
+        fixSourcesBtn!.click();
+        expect(revealInquirySource).toHaveBeenCalledWith('material-rules');
+        const refreshSummariesBtn = inquiryCell.all().find(el => el.tag === 'button' && el.text === 'Refresh summaries…');
+        expect(refreshSummariesBtn).toBeDefined();
+
+        // 4. Replacing the key while offline (network_blocked) keeps the Engine readout visible ("Anthropic unreachable") without .is-setup-card; replacing with a rejected key hides the readout and restores .is-setup-card.
+        const clickReplaceIfShown = () => {
+            const replaceBtn = keyContainer.all().find(el => el.tag === 'button' && el.text.startsWith('Replace key'));
+            replaceBtn?.click();
+        };
+        keyValidationControl.validate.mockResolvedValueOnce({ state: 'network_blocked', detail: 'offline' });
+        clickReplaceIfShown();
+        (keyInputRef as unknown as { value: string; blur(): void }).value = ['offline', 'anthropic', 'key', '123456'].join('-');
+        (keyInputRef as unknown as { blur(): void }).blur();
+        await settle();
+        expect(previewFrame.classList.contains('ert-settings-hidden')).toBe(false);
+        expect(container.querySelector('.ert-ai-resolved-preview-model')!.content).toContain('unreachable');
+        expect(keyContainer.classList.contains('is-setup-card')).toBe(false);
+
+        keyValidationControl.validate.mockResolvedValueOnce({ state: 'rejected', detail: '401' });
+        clickReplaceIfShown();
+        (keyInputRef as unknown as { value: string; blur(): void }).value = ['rejected', 'anthropic', 'key', '123456'].join('-');
+        (keyInputRef as unknown as { blur(): void }).blur();
+        await settle();
+        expect(previewFrame.classList.contains('ert-settings-hidden')).toBe(true);
+        expect(modelRow.classList.contains('ert-settings-hidden')).toBe(true);
+        expect(keyContainer.classList.contains('is-setup-card')).toBe(true);
+
+        // 5. Restoring a valid key and fixing the summary refreshes Inquiry cleanly.
+        keyValidationControl.validate.mockResolvedValue({ state: 'ready', detail: '' });
+        (keyInputRef as unknown as { value: string; blur(): void }).value = ['valid', 'anthropic', 'key', '654321'].join('-');
+        (keyInputRef as unknown as { blur(): void }).blur();
+        missingSummary = false;
+        tabActivationHandler?.();
+        await settle();
+        expect(inquiryCell.content).toContain('~0k');
+        expect(inquiryCell.content).not.toContain('Selected Inquiry Summary is missing');
+
+        lifecycle.dispose();
+    });
+});
+
+describe('AI settings checks only while the author looks', () => {
+    beforeEach(() => resetFakeDom());
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+        aiClientControl.prepareRunEstimate = null;
+    });
+
+    const FIXTURE_KEY = ['sk', 'ant', 'fixture', '123456'].join('-');
+    // Each full check of the panel asks the engine for an estimate once.
+    const countChecks = () => {
+        const estimate = vi.fn(() => Promise.reject(new Error('No estimate in this test')));
+        aiClientControl.prepareRunEstimate = estimate;
+        return () => estimate.mock.calls.length;
+    };
+
+    it('does not re-check the hidden AI tab when the active book changes, and checks when the tab opens', async () => {
+        // Inquiry is open and the author saves a Title on the Core tab.
+        let aiTabShown = false;
+        const checks = countChecks();
+        const view = await mountAiSection('anthropic', { enabled: true, isAiTabActive: () => aiTabShown, key: FIXTURE_KEY });
+        await view.settle();
+        const before = checks();
+
+        view.lifecycle.refreshActiveBook();
+        await view.settle();
+        expect(checks()).toBe(before);
+
+        aiTabShown = true;
+        view.openAiTab();
+        await view.settle();
+        expect(checks()).toBeGreaterThan(before);
+        view.lifecycle.dispose();
+    });
+
+    it('checks once after Summary scene refresh pauses, not once per saved scene', async () => {
+        const checks = countChecks();
+        const view = await mountAiSection('anthropic', { enabled: true, isAiTabActive: () => true, key: FIXTURE_KEY });
+        await view.settle();
+        const before = checks();
+
+        // Three scenes saved 0.4 s apart, then a second of quiet.
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        view.noteChanged();
+        vi.advanceTimersByTime(400);
+        view.noteChanged();
+        vi.advanceTimersByTime(400);
+        view.noteChanged();
+        vi.advanceTimersByTime(1000);
+        vi.useRealTimers();
+        await view.settle();
+        expect(checks()).toBe(before);
+
+        // The trailing check runs once the saves have paused long enough.
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        view.noteChanged();
+        vi.advanceTimersByTime(NOTE_CHANGE_RECHECK_DELAY_MS);
+        vi.useRealTimers();
+        await view.settle();
+        expect(checks()).toBe(before + 1);
+        view.lifecycle.dispose();
+    });
+
+    it('does not check a hidden AI tab when notes change', async () => {
+        const checks = countChecks();
+        const view = await mountAiSection('anthropic', { enabled: true, isAiTabActive: () => false, key: FIXTURE_KEY });
+        await view.settle();
+        const before = checks();
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        view.noteChanged();
+        vi.advanceTimersByTime(NOTE_CHANGE_RECHECK_DELAY_MS * 2);
+        vi.useRealTimers();
+        await view.settle();
+        expect(checks()).toBe(before);
+        view.lifecycle.dispose();
+    });
+
+    it('checks once when the author leaves the AI tab after a note change and comes back within 1.5 s', async () => {
+        let aiTabShown = true;
+        const checks = countChecks();
+        const view = await mountAiSection('anthropic', { enabled: true, isAiTabActive: () => aiTabShown, key: FIXTURE_KEY });
+        await view.settle();
+        const before = checks();
+
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        view.noteChanged();
+        vi.advanceTimersByTime(500);
+        aiTabShown = false; // Core tab
+        vi.advanceTimersByTime(300);
+        aiTabShown = true; // back to AI: opening the tab checks the panel
+        view.openAiTab();
+        vi.advanceTimersByTime(NOTE_CHANGE_RECHECK_DELAY_MS * 2);
+        vi.useRealTimers();
+        await view.settle();
+        expect(checks()).toBe(before + 1);
+        view.lifecycle.dispose();
+    });
+});
+
+describe('AI settings title bar pill', () => {
+    beforeEach(() => resetFakeDom());
+    afterEach(() => vi.unstubAllGlobals());
+
+    const pill = (container: FakeElement) =>
+        (container as unknown as { querySelector(sel: string): FakeElement | null }).querySelector('.ert-modal-tag');
+    const enableDescription = (container: FakeElement): string => {
+        const row = (container as unknown as { querySelector(sel: string): FakeElement | null })
+            .querySelector('[data-ert-role="ai-setting:enable-features"]')!;
+        return (row as unknown as { querySelector(sel: string): FakeElement | null })
+            .querySelector('.setting-item-description')!.content;
+    };
+    const enableName = (container: FakeElement): string => {
+        const row = (container as unknown as { querySelector(sel: string): FakeElement | null })
+            .querySelector('[data-ert-role="ai-setting:enable-features"]')!;
+        return (row as unknown as { querySelector(sel: string): FakeElement | null })
+            .querySelector('.setting-item-name')!.content;
+    };
+
+    it('says OFF (muted) or ON (green) next to AI, follows the switch at once, and does not repeat it below', async () => {
+        const view = await mountAiSection('anthropic', { enabled: false, key: ['sk', 'ant', 'fixture', '123456'].join('-') });
+        await view.settle();
+
+        expect(pill(view.container)!.content).toBe('Off');
+        expect(pill(view.container)!.classList.contains('ert-modal-tag--ok')).toBe(false);
+        // Eric, 2026-12-15: the name says what the switch does from where it
+        // stands: "Enable AI features" while off, "AI features enabled" while on.
+        expect(enableName(view.container)).toBe('Enable AI features');
+        expect(enableDescription(view.container)).toBe('Saved Inquiry briefings, Pulse notes and Gossamer scores stay available to read.');
+
+        const row = view.container.querySelector('[data-ert-role="ai-setting:enable-features"]') as unknown as { toggle: { flip(next: boolean): Promise<void> } };
+        const turningOn = row.toggle.flip(true);
+        // The name changes the moment the switch flips, before the save finishes.
+        expect(enableName(view.container)).toBe('AI features enabled');
+        await turningOn;
+        // Before the key check answers, the pill says On but stays muted.
+        expect(pill(view.container)!.content).toBe('On');
+        expect(pill(view.container)!.classList.contains('ert-modal-tag--ok')).toBe(false);
+        await view.settle();
+        expect(pill(view.container)!.content).toBe('On');
+        expect(pill(view.container)!.classList.contains('ert-modal-tag--ok')).toBe(true);
+        expect(enableName(view.container)).toBe('AI features enabled');
+        expect(enableDescription(view.container)).toBe('Inquiry, Pulse, Gossamer and scene summaries can send manuscript text to the provider below.');
+
+        const turningOff = row.toggle.flip(false);
+        expect(enableName(view.container)).toBe('Enable AI features');
+        await turningOff;
+        expect(pill(view.container)!.content).toBe('Off');
+        expect(pill(view.container)!.classList.contains('ert-modal-tag--ok')).toBe(false);
+        expect(enableName(view.container)).toBe('Enable AI features');
+        view.lifecycle.dispose();
+    });
+});
+
+describe('AI settings title bar pill without a key', () => {
+    beforeEach(() => resetFakeDom());
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('never shows a green ON to an author with no key: muted On, then No key', async () => {
+        const { DomElement } = await harnessPromise;
+        const seen: string[] = [];
+        const pillNow = (container: InstanceType<typeof DomElement>): string => {
+            const tag = container.querySelector('.ert-modal-tag');
+            return tag ? `${tag.content}|${tag.classList.contains('ert-modal-tag--ok') ? 'green' : 'not-green'}` : 'none';
+        };
+        const view = await mountAiSection('anthropic', { enabled: false });
+        await view.settle();
+        const row = view.container.querySelector('[data-ert-role="ai-setting:enable-features"]') as unknown as { toggle: { flip(next: boolean): Promise<void> } };
+        const flipped = row.toggle.flip(true);
+        seen.push(pillNow(view.container));
+        await flipped;
+        seen.push(pillNow(view.container));
+        for (let i = 0; i < 6; i += 1) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            seen.push(pillNow(view.container));
+        }
+        expect(seen.some(state => state.endsWith('|green'))).toBe(false);
+        expect(seen[seen.length - 1]).toBe('No key|not-green');
+        view.lifecycle.dispose();
+    });
+});
+
+describe('AI settings title bar pill with Local LLM', () => {
+    beforeEach(() => resetFakeDom());
+    afterEach(() => {
+        localProbeControl.probe = null;
+        vi.unstubAllGlobals();
+    });
+
+    it('stays muted On until the first server search answers, and says No server only after a search finds none', async () => {
+        const { DomElement } = await harnessPromise;
+        let finishSearch: (servers: unknown[]) => void = () => {};
+        let searches = 0;
+        localProbeControl.probe = () => {
+            searches += 1;
+            return new Promise(resolve => { finishSearch = resolve; });
+        };
+        const pillNow = (container: InstanceType<typeof DomElement>): string => {
+            const tag = container.querySelector('.ert-modal-tag');
+            return tag ? `${tag.content}|${tag.classList.contains('ert-modal-tag--ok') ? 'green' : 'not-green'}` : 'none';
+        };
+
+        // Settings opens on another tab: no server search has run yet.
+        const view = await mountAiSection('ollama', { enabled: true, isAiTabActive: () => false });
+        await view.settle();
+        expect(pillNow(view.container)).toBe('On|not-green');
+
+        // The author opens AI; while the search runs the pill stays muted On.
+        view.openAiTab();
+        // The check starts after a short wait.
+        for (let i = 0; i < 50 && searches === 0; i += 1) {
+            expect(pillNow(view.container)).toBe('On|not-green');
+            await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        expect(searches).toBe(1);
+        expect(pillNow(view.container)).toBe('On|not-green');
+
+        // The search answers: no server is running.
+        finishSearch([]);
+        await view.settle();
+        expect(pillNow(view.container)).toBe('No server|not-green');
+        view.lifecycle.dispose();
+    });
+});
+
+describe('AI settings estimate errors', () => {
+    beforeEach(() => resetFakeDom());
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        aiClientControl.prepareRunEstimate = null;
+    });
+
+    it('shows an estimate error that is not an Inquiry setup problem instead of hiding it', async () => {
+        const { DomElement } = await harnessPromise;
+        const { BUILTIN_MODELS } = await import('../../ai/registry/builtinModels');
+        vi.stubGlobal('HTMLElement', DomElement);
+        const opusModel = BUILTIN_MODELS.find(m => m.id === 'claude-opus-5-5')!;
+        aiClientControl.prepareRunEstimate = async () => ({
+            ok: true,
+            estimate: { model: opusModel, effectiveInputCeiling: 630_000, maxInputTokens: 700_000, maxOutputTokens: 57_600 },
+        });
+        const sceneFile = new TFile('Book 1/01 Scene.md');
+        const aiSettings = buildDefaultAiSettings();
+        aiSettings.provider = 'anthropic';
+        const container = new DomElement('div');
+        const app = {
+            vault: {
+                getMarkdownFiles: () => [sceneFile],
+                getAbstractFileByPath: (p: string) => (p === sceneFile.path ? sceneFile : null),
+                cachedRead: async () => 'x'.repeat(8_000),
+                // The scene's text cannot be read: a fault, not a setup problem.
+                read: async () => { throw new Error('The disk could not be read.'); },
+            },
+            metadataCache: { getFileCache: () => ({ frontmatter: { SceneNumber: 1 } }) },
+            secretStorage: {
+                getSecret: vi.fn(async () => ['sk', 'ant', 'fixture', '123456'].join('-')),
+                setSecret: vi.fn(async () => {}),
+            },
+        } as unknown as App;
+        const plugin = {
+            app,
+            gossamerCacheWindows: new Map(),
+            settings: { enableAiSceneAnalysis: true, aiSettings, sourcePath: 'Book 1', books: [], activeBookId: '' },
+            getActiveBookTitle: () => 'Book 1',
+            getSceneData: async () => [],
+            saveSettings: vi.fn(async () => {}),
+            onSettingChanged: vi.fn(),
+            register: vi.fn(),
+            registerDomEvent: vi.fn(),
+            refreshCredentialPresence: vi.fn(async () => {}),
+            getInquiryService: () => ({
+                notifyAiSettingsChanged: vi.fn(),
+                getCurrentCorpusContext: () => ({
+                    scope: 'book',
+                    activeBookId: 'b1',
+                    scopeLabel: 'Book 1',
+                    manifestEntries: [{ path: sceneFile.path, mtime: 1, class: 'scene', mode: 'full', isTarget: false }],
+                    requestTokens: 2_000,
+                    corpus: {
+                        sceneCount: 1, outlineCount: 0, referenceCount: 0, evidenceChars: 8_000, estimatedTokens: 2_000,
+                        method: 'rt_cleaned_corpus_exact',
+                        breakdown: { scenesTokens: 2_000, outlineTokens: 0, referenceTokens: 0 },
+                    },
+                }),
+            }),
+            getOutputProfileStore: () => ({ listProfiles: () => [], predictExpectedOutput: () => null }),
+        } as unknown as RadialTimelinePlugin;
+
+        const lifecycle = renderAiSection({
+            app,
+            plugin,
+            containerEl: container as unknown as HTMLElement,
+            addAiRelatedElement: () => {},
+            toggleAiSettingsVisibility: () => {},
+            refreshProviderDimming: () => {},
+            scheduleKeyValidation: () => {},
+            setProviderSections: () => {},
+            setKeyInputRef: () => {},
+            setOllamaConnectionInputs: () => {},
+            isAiTabActive: () => true,
+            setAiTabActivationHandler: () => {},
+            localCheckMemory: { settingsKey: null, report: null, error: null, lastValidatedAt: null, discovery: null },
+        });
+        for (let i = 0; i < 8; i += 1) await new Promise(resolve => setTimeout(resolve, 0));
+
+        const [inquiryCell] = container.querySelectorAll('.ert-ai-capacity-cell');
+        expect(inquiryCell.content).toContain('The disk could not be read.');
+        expect(inquiryCell.content).not.toContain('Needs Inquiry setup');
         lifecycle.dispose();
     });
 });

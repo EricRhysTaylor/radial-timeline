@@ -1,5 +1,10 @@
 import type RadialTimelinePlugin from '../../main';
-import { buildDefaultAiSettings, type CredentialSecretField, type CredentialSecretProvider } from '../settings/aiSettings';
+import {
+    buildDefaultAiSettings,
+    DEFAULT_CREDENTIAL_SECRET_IDS,
+    type CredentialSecretField,
+    type CredentialSecretProvider
+} from '../settings/aiSettings';
 import { hasLegacyAiKeys } from '../settings/migrateAiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
 import type { AIProviderId, AiSettingsV1 } from '../types';
@@ -40,6 +45,12 @@ function getLegacyValue(plugin: RadialTimelinePlugin, provider: CredentialSecret
     const field = toLegacySettingField(provider);
     const value = (plugin.settings as unknown as Record<string, unknown>)[field];
     return typeof value === 'string' ? value.trim() : '';
+}
+
+export function getDefaultCredentialSecretId(provider: CredentialProvider): string {
+    const canonical = toCanonicalProvider(provider);
+    if (!canonical) return '';
+    return DEFAULT_CREDENTIAL_SECRET_IDS[toSecretField(canonical)];
 }
 
 export function getCredentialSecretId(

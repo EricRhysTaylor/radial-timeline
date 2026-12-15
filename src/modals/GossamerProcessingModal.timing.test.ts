@@ -3,6 +3,7 @@ import { GossamerProcessingModal } from './GossamerProcessingModal';
 import type { GossamerRunTiming } from '../gossamer/runTiming';
 import { formatGossamerCacheClock } from '../gossamer/cacheWindow';
 import { t } from '../i18n';
+import { formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
 
 function timingModal(saveSettings = vi.fn().mockResolvedValue(undefined)) {
     const settings: { gossamerLastRunTiming?: GossamerRunTiming } = {};
@@ -51,6 +52,29 @@ describe('Gossamer timing lifecycle', () => {
         expect(modal.progressSimulator.complete).not.toHaveBeenCalled();
         modal.completeProcessing(true, 'Saved');
         expect(modal.progressSimulator.complete).toHaveBeenCalledOnce();
+    });
+
+    it('times the next run for one call when a cut-off answer was asked for again', () => {
+        vi.useFakeTimers();
+        const { modal, settings } = timingModal();
+        modal.apiCallStarted(20_000);
+        // The cut-off call took 20 s; asking again took 25 s more.
+        vi.advanceTimersByTime(45_000);
+        Object.assign(modal, { aiAdvancedContext: { truncatedAttempt: { usage: null, durationMs: 20_000 } } });
+        modal.apiCallSuccess();
+        expect(settings.gossamerLastRunTiming?.durationMs).toBe(20_000);
+    });
+
+    it('says plainly that a cut-off answer was asked for again, with both calls’ total', () => {
+        const { modal } = timingModal();
+        const status = (modal as unknown as { apiStatusEl: { setText: ReturnType<typeof vi.fn> } }).apiStatusEl;
+        (modal as unknown as GossamerProcessingModal).noteCutOffAskedAgain(0.4213);
+        expect(status.setText).toHaveBeenLastCalledWith(
+            t('ui.gossamerProcessingModal.cutOffAskedAgain', { cost: formatExactUsdCost(0.4213) })
+        );
+        expect(String(status.setText.mock.lastCall?.[0])).toContain('2 paid calls');
+        (modal as unknown as GossamerProcessingModal).noteCutOffAskedAgain(undefined);
+        expect(status.setText).toHaveBeenLastCalledWith(t('ui.gossamerProcessingModal.cutOffAskedAgainNoCost'));
     });
 
     it('stops the display timer on close and still learns the background request duration', () => {

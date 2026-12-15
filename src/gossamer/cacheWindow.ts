@@ -36,6 +36,7 @@ import type { RadialTimelineSettings } from '../types';
 import { getActiveBook } from '../utils/books';
 import { resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { fnv1a32Hex } from '../utils/hash';
+import { t } from '../i18n';
 
 export interface GossamerCacheContext {
   bookKey: string;
@@ -123,6 +124,11 @@ export interface GossamerCacheWindow {
    * projection.
    */
   lastRunCostUSD?: number;
+  /**
+   * The run's first answer was cut off and asked for again: two paid calls,
+   * and `lastRunCostUSD` is their total.
+   */
+  cutOffAskedAgain?: boolean;
 }
 
 const CACHE_PROVIDERS: readonly AIProviderId[] = ['anthropic', 'openai', 'google'];
@@ -220,6 +226,11 @@ export function formatGossamerCacheCostHint(
     return null;
   }
   const cost = formatExactUsdCost(window.lastRunCostUSD);
+  // The cache status belongs to the second call only, so it is not shown
+  // beside the two calls' total.
+  if (window.cutOffAskedAgain) {
+    return t('gossamer.cacheCostHintTwoCalls', { cost });
+  }
   const status = window.cacheStatus ? ` · cache ${window.cacheStatus}` : '';
   return `last run ${cost}${status}`;
 }

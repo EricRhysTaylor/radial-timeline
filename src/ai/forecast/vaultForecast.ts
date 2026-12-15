@@ -27,6 +27,7 @@ import { estimateGossamerTokens, type GossamerTokenEstimate } from './estimateTo
 import { estimateCorpusFromManifestEntries } from './manifestCorpusEstimate';
 import { buildExactCorpusEstimateFromManifestEntries } from '../../inquiry/services/buildExactCorpusEstimate';
 import { buildNeutralRoleTemplate } from '../roleTemplate';
+import { isInquiryCorpusSetupError, type InquiryCorpusSetupError } from '../../inquiry/corpusSetupError';
 
 export type PromptRequestBreakdown = {
     requestTokens: number | null;
@@ -52,6 +53,8 @@ export type FeatureForecast = {
     expectedPassCount?: number;
     /** No book text fits beside the instructions; there is no pass count. */
     noRoomForBookText?: boolean;
+    /** Inquiry corpus/source misconfiguration error (e.g. a missing scene summary), isolated so Gossamer still forecasts. */
+    error?: InquiryCorpusSetupError;
 };
 
 export type VaultForecasts = { inquiry: FeatureForecast; gossamer: FeatureForecast };
@@ -116,11 +119,15 @@ export async function forecastVaultFeatures(params: {
         + buildOutputRulesText({ returnType: 'json', responseSchema: buildInquiryJsonSchema() }).length
     );
     let inquiryExecutionEstimate: InquiryExecutionEstimate | null | undefined = null;
+    let inquiryError: InquiryCorpusSetupError | undefined;
     if (corpus && engine) {
         try {
             inquiryExecutionEstimate = await params.estimateInquiryExecution(engine.provider, engine.modelId);
-        } catch {
+        } catch (error) {
             inquiryExecutionEstimate = null;
+            if (isInquiryCorpusSetupError(error)) {
+                inquiryError = error;
+            }
         }
     }
 
@@ -134,7 +141,12 @@ export async function forecastVaultFeatures(params: {
               vault: app.vault,
               metadataCache: app.metadataCache,
               frontmatterMappings
-          }).catch(() => corpus.corpus)
+          }).catch((error: unknown) => {
+              if (!inquiryError && isInquiryCorpusSetupError(error)) {
+                  inquiryError = error;
+              }
+              return corpus.corpus;
+          })
         : corpus?.corpus ?? null;
     const sceneData = await plugin.getSceneData();
     const selectedBeatModel = resolveSelectedBeatModelFromSettings(plugin.settings);
@@ -194,7 +206,8 @@ export async function forecastVaultFeatures(params: {
             },
             ...(inquiryExecutionEstimate?.noRoomForBookText
                 ? { noRoomForBookText: true }
-                : { expectedPassCount: inquiryExecutionEstimate?.expectedPassCount ?? corpus?.expectedPassCount ?? 1 })
+                : { expectedPassCount: inquiryExecutionEstimate?.expectedPassCount ?? corpus?.expectedPassCount ?? 1 }),
+            ...(inquiryError ? { error: inquiryError } : {})
         },
         gossamer: {
             available: true,

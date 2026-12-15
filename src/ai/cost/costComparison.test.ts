@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PROVIDER_MAX_OUTPUT_TOKENS } from '../../constants/tokenLimits';
 import type { InquirySessionStore } from '../../inquiry/InquirySessionStore';
 import {
     activeCacheReuseRatioForModel,
@@ -69,6 +70,18 @@ describe('activeCacheReuseRatioForModel', () => {
 });
 
 describe('buildCostComparisonRows', () => {
+    it('prices the learned 40k Opus reply without clipping it to the retired 16k limit', async () => {
+        const model = { ...anthropic, modelId: 'claude-opus-5-5', modelLabel: 'Claude Opus 5.5' };
+        const [row] = await buildCostComparisonRows([model], deps({
+            estimateExecution: async () => ({
+                estimatedTokens: 120_000, method: 'anthropic_count', expectedPassCount: 1,
+                maxOutputTokens: PROVIDER_MAX_OUTPUT_TOKENS.anthropic
+            }),
+            predictExpectedOutput: () => 40_000
+        }));
+        expect(row.freshText).toBe('$1.28 (1h)');
+    });
+
     it('refuses to price an unavailable input and says so instead of a fabricated figure', async () => {
         const [row] = await buildCostComparisonRows([anthropic], deps({
             estimateExecution: async () => ({ estimatedTokens: 0, method: 'unavailable', expectedPassCount: 1, maxOutputTokens: 8_000 })

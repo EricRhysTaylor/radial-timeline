@@ -1,5 +1,5 @@
 import { setAccessibleLabel, withAccessibleLabel } from '../utils/domTooltip';
-import { App, ButtonComponent, Component, type Modal, Notice, PluginSettingTab, SettingPage, setIcon, TextComponent, type SettingDefinitionItem } from 'obsidian';
+import { App, ButtonComponent, Component, type Modal, PluginSettingTab, SettingPage, setIcon, TextComponent, type SettingDefinitionItem } from 'obsidian';
 import { renderGeneralSection } from './sections/GeneralSection';
 import { renderProgressSection } from './sections/ProgressSection';
 import { renderChronologueSection } from './sections/ChronologueSection';
@@ -25,20 +25,9 @@ import { renderGoalsSessionsSection } from './sections/GoalsSessionsSection';
 import { renderBonusVaultsSection } from './sections/BonusVaultsSection';
 import { renderPublishSection } from './sections/PublishSection';
 import { FolderSuggest } from './FolderSuggest';
-import { t, tCount } from '../i18n';
+import { t } from '../i18n';
 import { ERT_CLASSES, ERT_DATA } from '../ui/classes';
-import {
-    getActiveRefactorAlerts,
-    getAllNotificationsForHistory,
-    applyAlertMigrations,
-    dismissAlert,
-    TEMPLATE_HOTFIX_ALERT_ID,
-    type RefactorAlert
-} from './refactorAlerts';
-import { applyPovToNarration, renderPovReviewList } from './povToNarrationAlert';
-import { pendingNoteMigrations, POV_TO_NARRATION_ALERT_ID } from '../utils/narrationMigration';
-import { acknowledgeHotfixHistory } from '../utils/pandocBundledLayouts';
-import { getTemplateParts } from '../utils/yamlTemplateNormalize';
+import { renderCoreNotifications } from './coreNotifications';
 import { getCredential } from '../ai/credentials/credentials';
 import type { AIProviderId } from '../ai/types';
 import { getCanonicalAiSettings } from '../ai/runtime/runtimeSelection';
@@ -161,6 +150,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this._redrawSocialHeader = undefined;
         this._redrawCommunitySection = undefined;
         this.expandCalendar = undefined;
+        this.refreshNotifications = undefined;
+        this.sceneEditor = undefined;
     }
 
     hide(): void {
@@ -201,6 +192,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     private _tabContentEls: Partial<Record<RadialTimelineSettingsTabId, HTMLElement>> = {};
     private _progressStatusStack?: HTMLElement;
     private _beatsWrapper?: HTMLElement;
+    private sceneEditor?: ReturnType<typeof renderBeatPropertiesSection>;
+    private refreshNotifications?: () => void;
     private _backdropYamlTarget?: HTMLElement;
     /** Narration names the active book's narration, so it redraws with the active book. */
     private _narrationSection?: HTMLElement;
@@ -299,7 +292,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
     private renderBeatProperties(containerEl: HTMLElement, scope: Component): void {
         this.renderGuarded(t('ui.settingsTab.guardStoryProperties'), containerEl, () => {
-            renderBeatPropertiesSection({
+            this.sceneEditor = renderBeatPropertiesSection({
+                onMigrationComplete: () => this.refreshNotifications?.(),
                 scope,
                 app: this.app,
                 plugin: this.plugin,
@@ -532,243 +526,6 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
                 window.setTimeout(() => inputEl.removeClass('ert-setting-input-error'), 1400);
             }
         })(); }, 800);
-    }
-
-    /**
-     * Render refactor alerts at the top of Core settings.
-     * Shows a persistent notification panel that can be collapsed/expanded.
-     * Active alerts are shown with full interaction; dismissed alerts shown in history.
-     */
-    private renderRefactorAlerts(containerEl: HTMLElement): void {
-        // Scenes in any book that still say POV offer the Narration update, templates or not.
-        const pendingNotes = pendingNoteMigrations(this.app, this.plugin.settings);
-        const activeAlerts = getActiveRefactorAlerts(this.plugin.settings, pendingNotes);
-        const historyAlerts = getAllNotificationsForHistory(this.plugin.settings, pendingNotes);
-        const hasActive = activeAlerts.length > 0;
-        const hasHistory = historyAlerts.length > 0;
-
-        // Don't render anything if no alerts exist at all
-        if (!hasActive && !hasHistory) return;
-
-        // Create the notification panel wrapper
-        const panelEl = containerEl.createDiv({
-            cls: ['ert-notification-panel', hasActive ? 'ert-notification-panel--active' : 'ert-notification-panel--muted']
-        });
-
-        if (hasActive) {
-            // Sort active alerts by severity (critical first, then warning, then info)
-            const sortedAlerts = [...activeAlerts].sort((a, b) => {
-                const severityOrder = { critical: 0, warning: 1, info: 2 };
-                return severityOrder[a.severity] - severityOrder[b.severity];
-            });
-
-            // Render each active alert
-            for (const alert of sortedAlerts) {
-                this.renderActiveAlert(panelEl, alert);
-            }
-
-            // If there's also history, add a separator and collapsed history section
-            if (hasHistory) {
-                this.renderHistorySection(panelEl, historyAlerts, false);
-            }
-        } else {
-            // No active alerts - show collapsed stub with history
-            this.renderHistorySection(panelEl, historyAlerts, true);
-        }
-    }
-
-    /**
-     * Render a single active (actionable) alert
-     */
-    private renderActiveAlert(containerEl: HTMLElement, alert: RefactorAlert): void {
-        const alertEl = containerEl.createDiv({
-            cls: ['ert-refactor-alert', `ert-refactor-alert--${alert.severity}`],
-            attr: { 'data-alert-id': alert.id }
-        });
-
-        // Left side: Icon + Content
-        const contentSide = alertEl.createDiv({ cls: 'ert-refactor-alert__content' });
-
-        const heading = contentSide.createDiv({ cls: 'ert-refactor-alert__heading' });
-        const iconWrapper = heading.createDiv({ cls: 'ert-refactor-alert__icon' });
-        setIcon(iconWrapper, alert.icon);
-        heading.createSpan({ text: alert.title, cls: 'ert-refactor-alert__title' });
-
-        const description = contentSide.createDiv({ cls: 'ert-refactor-alert__description' });
-        description.setText(alert.description);
-        if (alert.id === POV_TO_NARRATION_ALERT_ID) renderPovReviewList(this.app, this.plugin, contentSide);
-
-        // Reassurance text inside alert - for migration and cleanup alerts
-        if (alert.migrations?.length || alert.id === 'advanced-template-cleanup-v7') {
-            const reassurance = contentSide.createDiv({ cls: 'ert-refactor-alert__reassurance' });
-            reassurance.setText(t('ui.settingsTab.alertReassurance'));
-        }
-
-        // Right side: Action buttons (stacked vertically)
-        const actionSide = alertEl.createDiv({ cls: 'ert-refactor-alert__actions' });
-
-        // Dismiss button (X) - only for non-critical alerts
-        if (alert.severity !== 'critical') {
-            const dismissBtn = withAccessibleLabel(actionSide.createEl('button', {
-                cls: 'ert-iconBtn ert-refactor-alert__btn--dismiss',
-            }), t('ui.settingsTab.dismissAlert'));
-            setIcon(dismissBtn, 'x');
-            this.plugin.registerDomEvent(dismissBtn, 'click', async () => {
-                if (alert.id === TEMPLATE_HOTFIX_ALERT_ID) {
-                    // Synthetic alert is generated from templateHotfixHistory.
-                    // Acknowledge entries instead of pushing to dismissedAlerts so
-                    // the alert can re-appear after a future hotfix.
-                    this.plugin.settings.templateHotfixHistory = acknowledgeHotfixHistory(
-                        this.plugin.settings.templateHotfixHistory
-                    );
-                } else {
-                    dismissAlert(alert.id, this.plugin.settings);
-                }
-                await this.plugin.saveSettings();
-
-                // Re-render the entire alerts section
-                const panelParent = alertEl.closest('.ert-notification-panel')?.parentElement;
-                if (panelParent) {
-                    panelParent.empty();
-                    this.renderRefactorAlerts(panelParent);
-                }
-            });
-        }
-
-        // Auto Update button - for migration alerts
-        if (alert.migrations?.length) {
-            const autoUpdateBtn = withAccessibleLabel(actionSide.createEl('button', {
-                cls: 'ert-iconBtn ert-refactor-alert__btn--update',
-            }), t('ui.settingsTab.applyUpdate'));
-            setIcon(autoUpdateBtn, 'check');
-            this.plugin.registerDomEvent(autoUpdateBtn, 'click', async () => {
-                if (alert.migratesNotes) {
-                    // Rewrites scene notes: applied only after the writer confirms the plan.
-                    if (!await applyPovToNarration(this.app, this.plugin)) return;
-                    const panelParent = alertEl.closest('.ert-notification-panel')?.parentElement;
-                    if (panelParent) {
-                        panelParent.empty();
-                        this.renderRefactorAlerts(panelParent);
-                    }
-                    return;
-                }
-                const template = this.plugin.settings.sceneYamlTemplates?.advanced ?? '';
-                const updated = applyAlertMigrations(alert, template);
-                const migrationMap = new Map((alert.migrations ?? []).map(migration => [migration.oldKey, migration.newKey]));
-
-                this.plugin.settings.sceneYamlTemplates = { base: getTemplateParts('Scene', this.plugin.settings).base, advanced: updated };
-                if (migrationMap.size && Array.isArray(this.plugin.settings.hoverMetadataFields)) {
-                    this.plugin.settings.hoverMetadataFields = this.plugin.settings.hoverMetadataFields.map(field => {
-                        const nextKey = migrationMap.get(field.key);
-                        if (!nextKey) return field;
-                        return {
-                            ...field,
-                            key: nextKey,
-                            label: field.label === field.key ? nextKey : field.label,
-                        };
-                    });
-                }
-
-                dismissAlert(alert.id, this.plugin.settings);
-                await this.plugin.saveSettings();
-
-                // Re-render the entire alerts section
-                const panelParent = alertEl.closest('.ert-notification-panel')?.parentElement;
-                if (panelParent) {
-                    panelParent.empty();
-                    this.renderRefactorAlerts(panelParent);
-                }
-                new Notice(t('ui.settingsTab.templateUpdatedNotice'));
-            });
-
-            // View YAML button (↓): the template row to migrate. A note migration has none.
-            if (!alert.migratesNotes) {
-                const viewBtn = withAccessibleLabel(actionSide.createEl('button', {
-                    cls: 'ert-iconBtn ert-refactor-alert__btn--view',
-                }), t('ui.settingsTab.viewInYamlEditor'));
-                setIcon(viewBtn, 'chevron-down');
-                this.plugin.registerDomEvent(viewBtn, 'click', async () => {
-                    // Enable advanced YAML editor if not already
-                    this.plugin.settings.enableAdvancedYamlEditor = true;
-                    await this.plugin.saveSettings();
-
-                    // Small delay to let the editor expand, then scroll to the migration row or advanced card
-                    window.setTimeout(() => {
-                        // Try to scroll to the specific migration row first
-                        const migrationRow = viewBtn.ownerDocument.querySelector('.ert-yaml-row--needs-migration');
-                        if (migrationRow) {
-                            migrationRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                            return;
-                        }
-                        // Fallback: scroll to the advanced template card
-                        const advancedCard = viewBtn.ownerDocument.querySelector('.ert-advanced-template-card');
-                        if (advancedCard) {
-                            advancedCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }
-                    }, 100);
-                });
-            }
-        }
-    }
-
-    /**
-     * Render the notification history section (collapsed or expanded)
-     */
-    private renderHistorySection(containerEl: HTMLElement, alerts: RefactorAlert[], startCollapsed: boolean): void {
-        const historyWrapper = containerEl.createDiv({
-            cls: ['ert-notification-history', startCollapsed ? 'ert-notification-history--collapsed' : '']
-        });
-
-        // Header row (always visible) - clickable to toggle
-        const headerRow = historyWrapper.createDiv({ cls: 'ert-notification-history__header' });
-
-        const toggleBtn = withAccessibleLabel(headerRow.createEl('button', {
-            cls: 'ert-iconBtn ert-notification-history__toggle',
-        }), t('ui.settingsTab.toggleHistory'));
-        setIcon(toggleBtn, startCollapsed ? 'chevron-right' : 'chevron-down');
-
-        const headerText = headerRow.createSpan({
-            cls: 'ert-notification-history__label',
-            text: t('ui.settingsTab.notificationsProcessed', { notifications: tCount('notification', alerts.length) })
-        });
-
-        // Content area (collapsible)
-        const contentArea = historyWrapper.createDiv({ cls: 'ert-notification-history__content' });
-
-        // Render each history item
-        for (const alert of alerts) {
-            this.renderHistoryItem(contentArea, alert);
-        }
-
-        // Toggle behavior
-        const toggle = () => {
-            const isCollapsed = historyWrapper.hasClass('ert-notification-history--collapsed');
-            historyWrapper.toggleClass('ert-notification-history--collapsed', !isCollapsed);
-            setIcon(toggleBtn, isCollapsed ? 'chevron-down' : 'chevron-right');
-        };
-
-        this.plugin.registerDomEvent(toggleBtn, 'click', toggle);
-        this.plugin.registerDomEvent(headerText, 'click', toggle);
-    }
-
-    /**
-     * Render a single history item (dismissed notification with checkmark)
-     */
-    private renderHistoryItem(containerEl: HTMLElement, alert: RefactorAlert): void {
-        const itemEl = containerEl.createDiv({
-            cls: ['ert-notification-history__item', `ert-notification-history__item--${alert.severity}`]
-        });
-
-        // Checkmark icon
-        const checkIcon = itemEl.createDiv({ cls: 'ert-notification-history__check' });
-        setIcon(checkIcon, 'check-circle-2');
-
-        // Alert info
-        const infoEl = itemEl.createDiv({ cls: 'ert-notification-history__info' });
-        infoEl.createSpan({ text: alert.title, cls: 'ert-notification-history__title' });
-        infoEl.createSpan({ text: alert.description, cls: 'ert-notification-history__description' });
-        // Scenes whose POV stayed for review remain listed after the alert is applied.
-        if (alert.id === POV_TO_NARRATION_ALERT_ID) renderPovReviewList(this.app, this.plugin, infoEl);
     }
 
     private applyElementBlockLayout(containerEl: HTMLElement): void {
@@ -1137,9 +894,11 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         // The book name follows the active book (refreshActiveBookSections).
         this._coreHeaderContext = coreHeader.querySelector<HTMLElement>('.ert-modal-context');
 
-        // Refactor alerts (shown at top when migrations are needed)
         const alertsRow = coreStack.createDiv({ attr: { [ERT_DATA.SECTION]: CORE_ALERTS_SECTION_KEY } });
-        this.renderRefactorAlerts(alertsRow);
+        this.refreshNotifications = renderCoreNotifications(alertsRow, this.plugin, {
+            viewTemplate: () => { void this.sceneEditor?.revealMigration(); },
+            refreshTemplate: () => this.sceneEditor?.refresh(),
+        });
 
         let backdropSection: HTMLElement | null = null;
         let chronologueSection: HTMLElement | null = null;

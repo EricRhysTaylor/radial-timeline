@@ -146,8 +146,10 @@ export function booksNeedPovMigration(app: App, settings: RadialTimelineSettings
  * timeline's SETTINGS ALERT badge and the alert list in Settings both read
  * this, so the badge never points at a Settings page with nothing on it.
  */
-export function pendingNoteMigrations(app: App, settings: RadialTimelineSettings): Set<string> {
-    return new Set(booksNeedPovMigration(app, settings) ? [POV_TO_NARRATION_ALERT_ID] : []);
+export function pendingNoteMigrations(app: App, settings: RadialTimelineSettings, plan?: PovMigrationPlan): Set<string> {
+    // Core already has the full review plan. The timeline only needs the first match.
+    const pending = plan ? plan.files.length > 0 : booksNeedPovMigration(app, settings);
+    return new Set(pending ? [POV_TO_NARRATION_ALERT_ID] : []);
 }
 
 /** Scene notes in the given book folders, read from the metadata cache. */

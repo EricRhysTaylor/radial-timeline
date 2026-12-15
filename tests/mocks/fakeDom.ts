@@ -93,6 +93,7 @@ export class FakeElement {
     removeClass(...names: string[]): void { this.classList.remove(...names); }
     toggleClass(name: string, on: boolean): void { this.classList.toggle(name, on); }
     setAttribute(name: string, value: string): void { this.attributes[name] = value; }
+    setAttr(name: string, value: string): void { this.setAttribute(name, value); }
     getAttribute(name: string): string | null { return this.attributes[name] ?? null; }
     /** How many times the element was scrolled into view. */
     scrolledIntoView = 0;
@@ -118,8 +119,10 @@ export class FakeElement {
         for (const listener of this.listeners.get('click') ?? []) listener();
     }
 
-    /** The first element under this one matching `[name="value"]`, optionally after a tag name. */
+    /** The first element under this one matching `.class`, or `[name="value"]` optionally after a tag name. */
     querySelector(selector: string): FakeElement | null {
+        const byClass = /^\.([\w-]+)$/.exec(selector);
+        if (byClass) return this.find(byClass[1])[0] ?? null;
         const match = /^([a-z]*)\[([\w-]+)="([^"]*)"\]$/.exec(selector);
         if (!match) throw new Error(`The fake DOM can't read the selector ${selector}`);
         const [, tag, name, value] = match;

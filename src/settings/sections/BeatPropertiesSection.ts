@@ -69,7 +69,8 @@ export function renderBeatPropertiesSection(params: {
     containerEl: HTMLElement;
     backdropYamlTargetEl?: HTMLElement;
     scope: Component;
-}): void {
+    onMigrationComplete: () => void;
+}): ReturnType<typeof renderScenePropertiesSection> {
     const { app, plugin, containerEl, backdropYamlTargetEl, scope } = params;
     let disposed = false;
     let _unsubTopBeatTabsDirty: (() => void) | null = null;
@@ -3065,7 +3066,8 @@ export function renderBeatPropertiesSection(params: {
         renderBeatSystemTabs();
     });
 
-    renderScenePropertiesSection({
+    const sceneEditor = renderScenePropertiesSection({
+        onMigrationComplete: params.onMigrationComplete,
         app,
         plugin,
         parentEl: yamlStack,
@@ -3957,4 +3959,5 @@ export function renderBeatPropertiesSection(params: {
             new Notice(t('ui.beatPropertiesSection.createFailedNotice', { error: error instanceof Error ? error.message : String(error) }));
         }
     }
+    return sceneEditor;
 }

@@ -475,7 +475,8 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     const redraw = () => {
         if (!containerEl.isConnected) return;
         // Ask the page, not this render: an older render's read can call redraw too.
-        viewState.focusConnectionStatus = hasFocus(containerEl.querySelector<HTMLElement>('.ert-community-header-manage') ?? undefined);
+        viewState.focusConnectionStatus = viewState.focusConnectionStatus === true
+            || hasFocus(containerEl.querySelector<HTMLElement>('.ert-community-header-manage') ?? undefined);
         containerEl.empty();
         renderCommunityShareSection({ app, plugin, containerEl, openCoreBooks });
     };
@@ -548,8 +549,8 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
 
     const drawHeader = (tag: ErtModalHeaderOptions['tag']): void => {
         // The status is drawn again when the connection check finishes; keep keyboard focus on it.
-        const hadFocus = hasFocus(manageControl?.button) || viewState.focusConnectionStatus === true;
-        viewState.focusConnectionStatus = false;
+        // If it becomes a plain readout, the flag stays set until the drawer's first control takes focus.
+        viewState.focusConnectionStatus = hasFocus(manageControl?.button) || viewState.focusConnectionStatus === true;
         headerHost.empty();
         const bar = renderInstrumentHeader(headerHost, {
             title: t('ui.settingsTab.communityHeaderTitle'),
@@ -580,9 +581,21 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
                 syncConnectionSurface();
             });
             manageControl = { button, chevron };
-            if (hadFocus) button.focus();
+            if (viewState.focusConnectionStatus) {
+                viewState.focusConnectionStatus = false;
+                button.focus();
+            }
         }
         syncConnectionSurface();
+    };
+
+    // The status lost its button while it had focus: the drawer is forced open, so focus moves into it.
+    const focusDrawerIfPending = (): void => {
+        if (!viewState.focusConnectionStatus) return;
+        viewState.focusConnectionStatus = false;
+        const first = Array.from(activationSection.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea'))
+            .find(el => !(el as HTMLButtonElement).disabled);
+        first?.focus();
     };
 
     drawHeader(initialHeaderTag(settings));
@@ -731,6 +744,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
                         : { text: t('ui.communityShareSection.statusConnected'), tone: 'ok' };
                 drawHeader(nextTag);
                 renderState(!replacementContainer.classList.contains('ert-hidden'));
+                focusDrawerIfPending();
                 if (!connectionHealthy) {
                     const help = statusRow.descEl.createDiv({
                         cls: [ERT_CLASSES.FIELD_NOTE, 'ert-field-note--paragraph'],
@@ -797,6 +811,8 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
         text: t('ui.communityShareSection.pricingPromise'),
     });
     syncConnectionSurface();
+    // A connected vault waits for its check, which enables Reconnect first.
+    if (!isConnected) focusDrawerIfPending();
 
     // ─────────────────────────────────────────────────────────────────────────
     // TWO DISTINCT WORKSPACES: Vault → Community | Community → Vault

@@ -9294,12 +9294,18 @@
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
+/* The two tabs never wrap onto two rows; a tab wraps its own text instead. */
 .ert-ui.ert-scope--settings .ert-community-navigation .ert-community-tabs {
   flex: 1 1 9rem;
   min-width: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--ert-gap-sm);
   margin-bottom: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-community-tabs button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .ert-ui.ert-scope--settings .ert-community-my-books {
@@ -9343,7 +9349,6 @@
 
   .ert-ui.ert-scope--settings .ert-community-navigation .ert-community-tabs {
     flex: 1 1 100%;
-    flex-wrap: nowrap;
     border-bottom: 1px solid var(--background-modifier-border);
   }
 

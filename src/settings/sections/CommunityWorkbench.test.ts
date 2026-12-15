@@ -250,6 +250,12 @@ class DomElement {
             const cls = selector.slice(1);
             return this.all().filter(el => el.classList.contains(cls));
         }
+        // A list of tags, each optionally with one required attribute: "button, a[href]".
+        const parts = selector.split(',').map(part => /^([a-z]+)(?:\[([\w-]+)\])?$/.exec(part.trim()));
+        if (parts.every(Boolean)) {
+            return this.all().filter(el => parts.some(m => m![1] === el.tag
+                && (!m![2] || (m![2] === 'href' ? Boolean(el.href) : el.hasAttribute(m![2])))));
+        }
         return [];
     }
 
@@ -861,6 +867,26 @@ describe('Settings → Community Instrument Panel workbench', () => {
         expect(sharedDoc.activeElement).toBe(connected);
         const label = h.container.all().find(el => el.id === connected.getAttribute('aria-labelledby'));
         expect(label?.text).toBe('Connected, manage connection');
+    });
+
+    it('moves keyboard focus into the forced-open drawer when the check ends with Reconnect', async () => {
+        const h = createWorkbenchHarness({ connected: true });
+        h.app.secretStorage.getSecret = () => null;
+        h.mount();
+        const checking = h.container.all().find(el => el.tag === 'button' && el.hasClass('ert-community-header-manage'));
+        checking!.focus();
+
+        await vi.waitFor(() => {
+            expect(h.container.find('ert-modal-tag--warn')[0]?.content).toBe('Reconnect this computer');
+        });
+        expect(h.container.find('ert-community-header-manage')).toEqual([]);
+        const drawer = h.container.find('ert-community-connection')[0];
+        expect(drawer.hasAttribute('hidden')).toBe(false);
+        // The drawer's first control: Reconnect, enabled once the check has finished.
+        const focused = sharedDoc.activeElement!;
+        expect(focused.tag).toBe('button');
+        expect(focused.content).toBe('Reconnect');
+        expect(focused.disabled).toBe(false);
     });
 
     it('opens Plugin connection from the empty field, including after a saved Sync warning', async () => {

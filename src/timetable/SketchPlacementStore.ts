@@ -13,7 +13,7 @@
  * again. From then on the sidecar is the only source.
  */
 
-import { Component, Notice, TAbstractFile, TFile, normalizePath } from 'obsidian';
+import { Component, Notice, TAbstractFile, TFile, getFrontMatterInfo, normalizePath, parseYaml } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { readFrontmatterProperty } from '../utils/frontmatterKeys';
@@ -61,7 +61,7 @@ export function legacyNotePlacement(frontmatter: Record<string, unknown> | undef
 export class SketchPlacementStore extends Component {
     private data: PlacementFile = { schemaVersion: 1, sketches: {} };
     private hasFile = false;
-    private imported = false;
+    private importStarted = false;
     private importDone!: () => void;
     /** Writes wait for the one-time import, so it never misses a note. */
     private readonly importReady = new Promise<void>(resolve => { this.importDone = resolve; });
@@ -84,19 +84,8 @@ export class SketchPlacementStore extends Component {
     }
 
     onload(): void {
-        const { vault, workspace, metadataCache } = this.plugin.app;
-        workspace.onLayoutReady(() => {
-            // The import reads each note's properties, so it waits until Obsidian has
-            // read every note: a note it has not reached yet has no cache, and its
-            // placement would be missed for good. Nothing to import needs no wait.
-            const indexed = (): boolean => vault.getMarkdownFiles().every(file => metadataCache.getFileCache(file) !== null);
-            if (this.hasFile || this.error || indexed()) { void this.importFromNotes(); return; }
-            const ref = metadataCache.on('resolved', () => {
-                metadataCache.offref(ref);
-                void this.importFromNotes();
-            });
-            this.registerEvent(ref);
-        });
+        const { vault, workspace } = this.plugin.app;
+        workspace.onLayoutReady(() => { void this.importFromNotes(); });
         this.registerEvent(vault.on('rename', (file, oldPath) => this.moved(file, oldPath)));
         this.registerEvent(vault.on('delete', file => this.deleted(file)));
         // The sidecar changed on disk (another device synced it): read it again.
@@ -138,28 +127,61 @@ export class SketchPlacementStore extends Component {
      * note's old placement lines into one. The notes are not edited. With
      * nothing to copy, no file is made; the first placement makes it.
      */
-    async importFromNotes(): Promise<void> {
-        if (this.imported) return;
+    importFromNotes(): Promise<void> {
+        if (!this.importStarted) {
+            this.importStarted = true;
+            void this.copyFromNotes().finally(() => this.importDone());
+        }
+        return this.importReady;
+    }
+
+    private async copyFromNotes(): Promise<void> {
         try {
             if (this.hasFile || this.error) return;
             const { app, settings } = this.plugin;
-            const found: Record<string, SketchPlacement> = {};
+            const found: Array<[TFile, SketchPlacement]> = [];
             for (const file of app.vault.getMarkdownFiles()) {
-                const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
+                const frontmatter = await this.noteProperties(file);
                 const placement = legacyNotePlacement(frontmatter);
-                if (placement && buildTableRow(file.path, file.basename, frontmatter, settings).kind === 'sketch') found[file.path] = placement;
+                if (placement && buildTableRow(file.path, file.basename, frontmatter, settings).kind === 'sketch') found.push([file, placement]);
             }
-            if (Object.keys(found).length === 0) return;
+            // Reading the notes takes time. A sidecar another device synced in meanwhile wins outright.
+            if (found.length === 0 || this.hasFile) return;
             await this.writeNow(data => {
-                // The sidecar wins over anything a note still says.
-                for (const [path, placement] of Object.entries(found)) data.sketches[path] ??= placement;
+                // The sidecar wins over anything a note still says. A note renamed meanwhile is saved under its new name.
+                for (const [file, placement] of found) data.sketches[file.path] ??= placement;
             });
         } catch (error) {
             console.error('[Sketch placement] Could not copy the sketch positions from the notes', error);
             showWriteFailedNotice(error);
-        } finally {
-            this.imported = true;
-            this.importDone();
+        }
+    }
+
+    /**
+     * A note's properties for the import. Obsidian's cache has them once it has
+     * read the note. At startup with an empty cache it has not, and its
+     * `resolved` signal comes after each note, not once at the end, so the
+     * import reads such a note itself: its placement would be missed for good.
+     */
+    private async noteProperties(file: TFile): Promise<Record<string, unknown> | undefined> {
+        const { vault, metadataCache } = this.plugin.app;
+        const cache = metadataCache.getFileCache(file);
+        if (cache) return cache.frontmatter;
+        let text: string;
+        try {
+            text = await vault.cachedRead(file);
+        } catch (error) {
+            // A note that cannot be read has no placement anyone can copy.
+            console.warn('[Sketch placement] Could not read a note for its old sketch position', file.path, error);
+            return undefined;
+        }
+        try {
+            const info = getFrontMatterInfo(text);
+            const parsed: unknown = info.exists ? parseYaml(info.frontmatter) : null;
+            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : undefined;
+        } catch {
+            // Properties that do not parse: Obsidian's cache has none for such a note either.
+            return undefined;
         }
     }
 

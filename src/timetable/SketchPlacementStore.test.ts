@@ -14,6 +14,15 @@ function fixture(notes: Record<string, Record<string, unknown>>, sidecar?: unkno
     const cacheHandlers = new Map<string, Handler>();
     /** Notes Obsidian has not read yet: no cache at all. */
     const unindexed = new Set<string>();
+    /** The vault's notes, the same objects each time, as Obsidian keeps one per note. */
+    let noteFiles: TFile[] | null = null;
+    const files = () => noteFiles ??= Object.keys(notes).map(path => new TFile(path));
+    /** Notes whose file cannot be read at all. */
+    const unreadable = new Set<string>();
+    const cachedRead = vi.fn(async (file: TFile) => {
+        if (unreadable.has(file.path)) throw new Error(`cannot read ${file.path}`);
+        return `---\n${Object.entries(notes[file.path]).map(([key, value]) => `${key}: ${String(value)}`).join('\n')}\n---\nThe note's text.\n`;
+    });
     let layoutReady: (() => void) | null = null;
     const adapter = {
         exists: vi.fn(async (path: string) => disk.has(path)),
@@ -27,8 +36,8 @@ function fixture(notes: Record<string, Record<string, unknown>>, sidecar?: unkno
         settings: { ...DEFAULT_SETTINGS, books: [{ id: 'b', title: 'Book', sourceFolder: 'Book' }] },
         app: {
             vault: {
-                adapter, process,
-                getMarkdownFiles: () => Object.keys(notes).map(path => new TFile(path)),
+                adapter, process, cachedRead,
+                getMarkdownFiles: () => files(),
                 on: (name: string, handler: Handler) => { handlers.set(name, handler); return {}; },
             },
             metadataCache: {
@@ -51,9 +60,10 @@ function fixture(notes: Record<string, Record<string, unknown>>, sidecar?: unkno
     };
     const fire = (name: string, ...args: unknown[]) => handlers.get(name)?.(...args);
     const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+    /** Obsidian's own signal. The store no longer listens for it; a test sends it as Obsidian does. */
     const fireCache = (name: string) => cacheHandlers.get(name)?.();
     const layout = () => layoutReady?.();
-    return { store, disk, saved, start, fire, fireCache, layout, unindexed, settle, processFrontMatter, process, notes };
+    return { store, disk, saved, start, fire, fireCache, layout, files, unindexed, unreadable, cachedRead, settle, processFrontMatter, process, notes };
 }
 
 describe('sketch placement sidecar', () => {
@@ -88,19 +98,90 @@ describe('sketch placement sidecar', () => {
         expect(f.process).not.toHaveBeenCalled();
     });
 
-    it('waits for Obsidian to read every note before the one-time import, so no placement is missed', async () => {
-        const f = fixture({ 'Book/A.md': { Class: 'Sketch', 'Sketch order': 20 }, 'Book/B.md': { Class: 'Sketch', 'Sketch order': 10 } });
+    it('copies the position of a note Obsidian has not read yet, by reading the note itself', async () => {
+        const f = fixture({
+            'Book/A.md': { Class: 'Sketch', 'Sketch order': 20 },
+            'Book/B.md': { Class: 'Sketch', 'Place after scene': 'scn_1', 'Sketch order': 10 },
+            'Book/Scene.md': { Class: 'Scene', 'Sketch order': 30 },
+        });
         f.unindexed.add('Book/B.md');
+        f.unindexed.add('Book/Scene.md');
         await f.store.initialize();
         f.store.load();
         f.layout();
-        await f.settle();
-        // B is not read yet: importing now would leave it out for good.
-        expect(f.saved()).toBeNull();
-        f.unindexed.clear();
+        // At startup with an empty cache Obsidian sends `resolved` after each note, long before the last.
         f.fireCache('resolved');
         await f.store.assertWritable();
-        expect(f.saved()?.sketches).toEqual({ 'Book/A.md': { order: 20 }, 'Book/B.md': { order: 10 } });
+        expect(f.saved()?.sketches).toEqual({ 'Book/A.md': { order: 20 }, 'Book/B.md': { after: 'scn_1', order: 10 } });
+        // Only the notes Obsidian had not read were opened.
+        expect(f.cachedRead.mock.calls.map(([file]) => file.path)).toEqual(['Book/B.md', 'Book/Scene.md']);
+    });
+
+    it('does not hold a change for a note that cannot be read, and copies the rest', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const f = fixture({ 'Book/A.md': { Class: 'Sketch', 'Sketch order': 20 }, 'Book/Broken.md': { Class: 'Sketch', 'Sketch order': 10 } });
+        f.unindexed.add('Book/Broken.md');
+        f.unreadable.add('Book/Broken.md');
+        await f.store.initialize();
+        f.store.load();
+        f.layout();
+        await f.store.set([['Book/New.md', { after: 'scn_1' }]]);
+        expect(f.saved()?.sketches).toEqual({ 'Book/A.md': { order: 20 }, 'Book/New.md': { after: 'scn_1' } });
+        expect(warn).toHaveBeenCalledWith(expect.any(String), 'Book/Broken.md', expect.any(Error));
+        warn.mockRestore();
+    });
+
+    it('leaves a sidecar alone when another device syncs it in while the notes are being read', async () => {
+        const f = fixture({ 'Book/A.md': { Class: 'Sketch', 'Sketch order': 20 }, 'Book/B.md': { Class: 'Sketch', 'Sketch order': 10 } });
+        f.unindexed.add('Book/B.md');
+        f.cachedRead.mockImplementationOnce(async () => {
+            f.disk.set(SKETCH_PLACEMENT_PATH, JSON.stringify({ schemaVersion: 1, sketches: { 'Book/A.md': { order: 5 } } }));
+            f.fire('create', new TFile(SKETCH_PLACEMENT_PATH));
+            await f.settle();
+            return '---\nClass: Sketch\nSketch order: 10\n---\n';
+        });
+        await f.store.initialize();
+        f.store.load();
+        f.layout();
+        await f.store.assertWritable();
+        // B has no place on the other device; its old line does not put it back.
+        expect(f.saved()?.sketches).toEqual({ 'Book/A.md': { order: 5 } });
+        expect(f.store.get('Book/B.md')).toBeUndefined();
+    });
+
+    it('saves a note renamed while the notes are being read under its new name', async () => {
+        const f = fixture({ 'Book/A.md': { Class: 'Sketch', 'Sketch order': 20 }, 'Book/B.md': { Class: 'Sketch', 'Sketch order': 10 } });
+        f.unindexed.add('Book/B.md');
+        const files = f.files();
+        f.cachedRead.mockImplementationOnce(async () => {
+            // Obsidian renames A in place while B is being read.
+            files[0].path = 'Book/Renamed.md';
+            return '---\nClass: Sketch\nSketch order: 10\n---\n';
+        });
+        await f.store.initialize();
+        f.store.load();
+        f.layout();
+        await f.store.assertWritable();
+        expect(f.saved()?.sketches).toEqual({ 'Book/Renamed.md': { order: 20 }, 'Book/B.md': { order: 10 } });
+    });
+
+    it('copies once when the import is asked for twice', async () => {
+        const f = fixture({ 'Book/A.md': { Class: 'Sketch', 'Sketch order': 20 } });
+        f.unindexed.add('Book/A.md');
+        await f.start();
+        expect(f.cachedRead).toHaveBeenCalledTimes(1);
+        expect(f.saved()?.sketches).toEqual({ 'Book/A.md': { order: 20 } });
+    });
+
+    it('opens no note when a sidecar exists', async () => {
+        const f = fixture({ 'Book/A.md': { Class: 'Sketch', 'Sketch order': 20 } }, { schemaVersion: 1, sketches: {} });
+        f.unindexed.add('Book/A.md');
+        await f.store.initialize();
+        f.store.load();
+        f.layout();
+        await f.store.assertWritable();
+        expect(f.cachedRead).not.toHaveBeenCalled();
+        expect(f.saved()?.sketches).toEqual({});
     });
 
     it('imports at layout ready when every note is already read', async () => {

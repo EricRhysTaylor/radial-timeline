@@ -51,7 +51,6 @@ describe('migrateAiSettings', () => {
                     { id: 'commercial_genre', name: 'Commercial', prompt: 'Prompt', isBuiltIn: true }
                 ],
                 overrides: { maxOutputMode: 'auto', reasoningDepth: 'standard', jsonStrict: true },
-                aiAccessProfile: { anthropicTier: 1, openaiTier: 1, googleTier: 1 },
                 privacy: { allowTelemetry: false, allowProviderSnapshot: false },
                 localLlm: {
                     enabled: true,

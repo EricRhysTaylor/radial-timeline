@@ -82,7 +82,6 @@ describe('mergeCuratedWithSnapshot', () => {
             provider: 'openai' as const,
             policy: { type: 'latestStable' as const },
             requiredCapabilities: ['jsonStrict'] as const,
-            accessTier: 1 as const,
             contextTokensNeeded: 1000,
             outputTokensNeeded: 100
         };

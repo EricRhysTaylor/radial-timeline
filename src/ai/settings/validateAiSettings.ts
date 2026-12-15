@@ -8,6 +8,7 @@ import {
     GEMINI_CACHE_TTL_DEFAULT_SECONDS,
     normalizeGeminiCacheTtlSeconds
 } from './cacheWindows';
+import { looksLikeRawApiKey } from '../credentials/rawKeyShape';
 
 export interface AiSettingsValidationResult {
     value: AiSettingsV1;
@@ -32,7 +33,12 @@ export function validateAiSettings(input?: AiSettingsV1 | null): AiSettingsValid
     const pickSecretId = (value: unknown): string | undefined => {
         if (typeof value !== 'string') return undefined;
         const trimmed = value.trim();
-        return trimmed.length ? trimmed : undefined;
+        if (!trimmed.length) return undefined;
+        if (looksLikeRawApiKey(trimmed)) {
+            warnings.push('Ignored raw API key found in credential secret-name field; falling back to default secret name.');
+            return undefined;
+        }
+        return trimmed;
     };
 
     const inputCredentials = (input?.credentials && typeof input.credentials === 'object')
@@ -74,10 +80,6 @@ export function validateAiSettings(input?: AiSettingsV1 | null): AiSettingsValid
         overrides: {
             ...defaults.overrides,
             ...(input?.overrides || {})
-        },
-        aiAccessProfile: {
-            ...defaults.aiAccessProfile,
-            ...(input?.aiAccessProfile || {})
         },
         privacy: {
             ...defaults.privacy,
@@ -255,14 +257,9 @@ export function validateAiSettings(input?: AiSettingsV1 | null): AiSettingsValid
         value.roleTemplateId = (value.roleTemplates || [])[0]?.id ?? defaults.roleTemplateId;
     }
 
-    const sanitizeTier = (tier: unknown): 1 | 2 | 3 | 4 => {
-        const supported = [1, 2, 3, 4].find(candidate => candidate === tier);
-        if (supported !== undefined) return supported as 1 | 2 | 3 | 4; // SAFE: supported comes from the exact access-tier allowlist
-        return 1;
-    };
-    value.aiAccessProfile.anthropicTier = sanitizeTier(value.aiAccessProfile.anthropicTier);
-    value.aiAccessProfile.openaiTier = sanitizeTier(value.aiAccessProfile.openaiTier);
-    value.aiAccessProfile.googleTier = sanitizeTier(value.aiAccessProfile.googleTier);
+    // The Access setting (provider account tier) was retired 2026-12-14; every
+    // request now uses one set of limits per provider. Drop the stored choice.
+    delete (value as { aiAccessProfile?: unknown }).aiAccessProfile;
 
     let retiredPinSwap: AiSettingsValidationResult['retiredPinSwap'];
     if (value.modelPolicy.type === 'pinned') {
@@ -340,12 +337,7 @@ export function validateAiSettings(input?: AiSettingsV1 | null): AiSettingsValid
                 ? check.observedFields
                 : {};
             check.noLimitInfoAvailable = !!check.noLimitInfoAvailable;
-            if (check.heuristicTierSuggestion !== 1
-                && check.heuristicTierSuggestion !== 2
-                && check.heuristicTierSuggestion !== 3
-                && check.heuristicTierSuggestion !== 4) {
-                check.heuristicTierSuggestion = undefined;
-            }
+            delete (check as { heuristicTierSuggestion?: unknown }).heuristicTierSuggestion;
             if (typeof check.heuristicSummary !== 'string' || !check.heuristicSummary.trim()) {
                 check.heuristicSummary = 'No limit info available.';
             }

@@ -10,7 +10,6 @@ describe('validateAiSettings', () => {
             provider: 'bad-provider' as any,
             modelPolicy: { type: 'pinned', pinnedAlias: 'missing' },
             overrides: {},
-            aiAccessProfile: {},
             privacy: { allowTelemetry: false, allowProviderSnapshot: false }
         } as any);
 
@@ -72,7 +71,6 @@ describe('validateAiSettings', () => {
             provider: 'anthropic',
             modelPolicy: { type: 'pinned', pinnedAlias: 'claude-haiku-4-5' },
             overrides: {},
-            aiAccessProfile: {},
             privacy: { allowTelemetry: false, allowProviderSnapshot: false }
         } as unknown as AiSettingsV1);
 
@@ -105,7 +103,6 @@ describe('validateAiSettings', () => {
             modelPolicy: { type: 'latestStable' },
             localLlm: { declaredCapabilities: ['highOutputCap', 'reasoningStrong', 'vision', 'reasoningStrong'] },
             overrides: {},
-            aiAccessProfile: {},
             privacy: { allowTelemetry: false, allowProviderSnapshot: false }
         } as any);
 
@@ -113,33 +110,44 @@ describe('validateAiSettings', () => {
         expect(result.warnings.some(warning => warning.includes('vision'))).toBe(true);
     });
 
-    it('normalizes tiers and override bounds', () => {
+    it('normalizes override bounds', () => {
         const result = validateAiSettings({
             schemaVersion: 1,
             provider: 'openai',
             modelPolicy: { type: 'latestStable' },
-            overrides: { temperature: 99, topP: 99, maxOutputMode: 'bad' as any },
-            aiAccessProfile: { openaiTier: 99 as any },
+            overrides: { temperature: 99, topP: 99, maxOutputMode: 'bad' as any }, // SAFE: deliberately invalid mode to exercise normalization
             privacy: { allowTelemetry: false, allowProviderSnapshot: false }
-        } as any);
+        } as any); // SAFE: partial legacy settings shape under test
 
         expect(result.value.overrides.temperature).toBe(2);
         expect(result.value.overrides.topP).toBe(1);
         expect(result.value.overrides.maxOutputMode).toBe('auto');
-        expect(result.value.aiAccessProfile.openaiTier).toBe(1);
     });
 
-    it('accepts tier 4 in access profile', () => {
+    it('drops the retired Access tier from older saved settings', () => {
         const result = validateAiSettings({
             schemaVersion: 1,
             provider: 'openai',
             modelPolicy: { type: 'latestStable' },
             overrides: {},
-            aiAccessProfile: { openaiTier: 4 },
+            aiAccessProfile: { anthropicTier: 2, openaiTier: 4, googleTier: 3 },
+            lastThroughputCheck: {
+                checkedAt: '2026-06-01T00:00:00.000Z',
+                provider: 'openai',
+                endpoint: 'https://api.openai.com/v1/models',
+                statusCode: 200,
+                observedHeaders: {},
+                noLimitInfoAvailable: false,
+                heuristicTierSuggestion: 4,
+                heuristicSummary: 'Looks like tier 4.'
+            },
             privacy: { allowTelemetry: false, allowProviderSnapshot: false }
         } as unknown as AiSettingsV1);
 
-        expect(result.value.aiAccessProfile.openaiTier).toBe(4);
+        expect('aiAccessProfile' in result.value).toBe(false);
+        expect(result.value.lastThroughputCheck).toBeDefined();
+        expect('heuristicTierSuggestion' in (result.value.lastThroughputCheck ?? {})).toBe(false);
+        expect(result.value.lastThroughputCheck?.heuristicSummary).toBe('Looks like tier 4.');
     });
 
     it('strips legacy raw credential fields and keeps secret-id credentials only', () => {
@@ -148,7 +156,6 @@ describe('validateAiSettings', () => {
             provider: 'openai',
             modelPolicy: { type: 'latestStable' },
             overrides: {},
-            aiAccessProfile: {},
             privacy: { allowTelemetry: false, allowProviderSnapshot: false },
             credentials: {
                 openaiApiKey: 'raw-key-should-not-persist',
@@ -166,7 +173,6 @@ describe('validateAiSettings', () => {
             provider: 'openai',
             modelPolicy: { type: 'manual' as unknown as AiSettingsV1['modelPolicy']['type'] },
             overrides: {},
-            aiAccessProfile: {},
             privacy: { allowTelemetry: false, allowProviderSnapshot: false }
         } as unknown as AiSettingsV1);
 
@@ -180,7 +186,6 @@ describe('validateAiSettings', () => {
             provider: 'openai',
             modelPolicy: { type: 'latestPro' },
             overrides: {},
-            aiAccessProfile: {},
             privacy: { allowTelemetry: false, allowProviderSnapshot: false }
         } as unknown as AiSettingsV1);
 
@@ -203,7 +208,6 @@ describe('validateAiSettings', () => {
                 jsonMode: 'bad-mode' as any
             },
             overrides: {},
-            aiAccessProfile: {},
             privacy: { allowTelemetry: false, allowProviderSnapshot: false }
         } as unknown as AiSettingsV1);
 
@@ -224,7 +228,6 @@ describe('validateAiSettings', () => {
             provider: 'anthropic',
             modelPolicy: { type: 'latestStable' },
             overrides: {},
-            aiAccessProfile: {},
             privacy: { allowTelemetry: false, allowProviderSnapshot: false },
             cacheWindows: {
                 anthropicTtl: '5m',
@@ -244,7 +247,6 @@ describe('validateAiSettings', () => {
             provider: 'openai',
             modelPolicy: { type: 'latestStable' },
             overrides: {},
-            aiAccessProfile: {},
             privacy: { allowTelemetry: false, allowProviderSnapshot: false },
             cacheWindows: {
                 anthropicTtl: '1h',
@@ -265,7 +267,6 @@ describe('validateAiSettings', () => {
             provider: 'google',
             modelPolicy: { type: 'latestStable' },
             overrides: {},
-            aiAccessProfile: {},
             privacy: { allowTelemetry: false, allowProviderSnapshot: false },
             cacheWindows: {
                 anthropicTtl: '1h',

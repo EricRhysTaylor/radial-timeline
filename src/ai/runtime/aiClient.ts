@@ -45,7 +45,6 @@ import { validateJsonResponse } from './jsonValidator';
 import { estimateHeuristicInputTokens, estimateInputTokens, estimateUncertaintyTokens } from '../tokens/inputTokenEstimate';
 import { extractTokenUsage } from '../usage/providerUsage';
 import { estimateTokensFromChars } from '../estimates';
-import { resolveAccessTier } from './runtimeSelection';
 import { createHash } from 'crypto';
 import { cleanEvidenceBody } from '../../inquiry/utils/evidenceCleaning';
 import { getCredential } from '../credentials/credentials';
@@ -726,7 +725,6 @@ export class AIClient {
                 provider,
                 policy,
                 requiredCapabilities,
-                accessTier: resolveAccessTier(aiSettings, provider),
                 contextTokensNeeded: heuristicEstimate,
                 outputTokensNeeded: 0
             });
@@ -741,7 +739,6 @@ export class AIClient {
         const caps = computeCaps({
             provider,
             model: initialSelection.model,
-            accessTier: resolveAccessTier(aiSettings, provider),
             feature: request.feature,
             overrides,
             userCitationsEnabled: aiSettings.citationsEnabled

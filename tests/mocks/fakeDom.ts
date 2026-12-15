@@ -187,6 +187,7 @@ export class FakeButton {
 
     setButtonText(text: string): this { this.text = text; this.buttonEl.text = text; return this; }
     setCta(): this { this.cta = true; return this; }
+    setClass(cls: string): this { this.buttonEl.addClass(cls); return this; }
     setDisabled(disabled: boolean): this { this.disabled = disabled; return this; }
     onClick(handler: () => unknown): this { this.handler = handler; return this; }
 

@@ -3,13 +3,14 @@ import { Component } from 'obsidian';
 import type { App } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { buildDefaultAiSettings } from '../../ai/settings/aiSettings';
+import { validateAiSettings } from '../../ai/settings/validateAiSettings';
 import { setCredentialSecretId } from '../../ai/credentials/credentials';
 import { validateProviderKeyQuick } from '../../ai/credentials/keyValidation';
 import type { ProviderKeyValidationResult } from '../../ai/credentials/keyValidation';
 import { renderAiCredentialPanel } from './AiCredentialPanel';
 
 interface TextStub { inputEl: ElementStub; setValue(value: string): TextStub; getValue(): string; setPlaceholder(value: string): TextStub; }
-interface RowStub { name: string; descEl: ElementStub; settingEl: ElementStub; text?: TextStub; }
+interface RowStub { name: string; descEl: ElementStub; controlEl: ElementStub; settingEl: ElementStub; text?: TextStub; }
 const ui = vi.hoisted(() => ({ rows: [] as RowStub[], notices: [] as string[] }));
 class ElementStub extends EventTarget {
     children: ElementStub[] = [];
@@ -26,7 +27,7 @@ class ElementStub extends EventTarget {
     createSpan(options?: { text?: string; cls?: string }) { return this.createDiv(options); }
     createEl(_tag: string, options?: { text?: string; cls?: string }) { return this.createDiv(options); }
     appendText(text: string) { this.textContent += text; }
-    appendChild(child: ElementStub) { this.children.push(child); }
+    appendChild(child: ElementStub) { this.children = this.children.filter(other => other !== child); this.children.push(child); }
     empty() { this.children = []; this.textContent = ''; }
     blur() { this.dispatchEvent(new Event('blur')); }
     allText(): string { return this.textContent + this.children.map(child => child.allText()).join(' '); }
@@ -43,8 +44,8 @@ vi.mock('../../../tests/mocks/obsidian.ts', async importOriginal => ({
     ...await importOriginal<typeof import('obsidian')>(), setIcon: vi.fn(),
     Notice: class { constructor(message: string) { ui.notices.push(message); } },
     Setting: class {
-        name = ''; descEl = new ElementStub(); settingEl = new ElementStub(); text?: TextStub;
-        constructor() { ui.rows.push(this); }
+        name = ''; descEl = new ElementStub(); controlEl = new ElementStub(); settingEl = new ElementStub(); text?: TextStub;
+        constructor(parent?: ElementStub) { parent?.appendChild(this.settingEl); ui.rows.push(this); }
         setName(name: string) { this.name = name; return this; }
         setDesc(text: string) { this.descEl.textContent = text; return this; }
         addText(build: (text: TextStub) => void) {
@@ -106,7 +107,7 @@ describe('AI credential panel', () => {
         await vi.waitFor(() => expect(p.changed).toHaveBeenLastCalledWith('ready'));
         const writeText = vi.fn(async () => {});
         vi.stubGlobal('navigator', { clipboard: { writeText } });
-        p.status.descEl.find('Copy key name')!.dispatchEvent(new Event('click'));
+        p.status.controlEl.find('Copy key name')!.dispatchEvent(new Event('click'));
         expect(writeText).toHaveBeenCalledWith('openai-main');
         expect(p.name.settingEl.attributes.has('hidden')).toBe(false);
         p.scope.unload(); vi.unstubAllGlobals();
@@ -160,7 +161,7 @@ describe('AI credential panel', () => {
     });
     it('removes status action listeners and ignores validation after disposal', async () => {
         const p = render(); await p.panel.refresh();
-        const replace = p.status.descEl.find('Replace key...'); expect(replace).toBeDefined();
+        const replace = p.status.controlEl.find('Replace key...'); expect(replace).toBeDefined();
         replace!.dispatchEvent(new Event('click')); expect(p.key.settingEl.attributes.has('hidden')).toBe(false);
         const count = p.changed.mock.calls.length; replace!.dispatchEvent(new Event('click'));
         expect(p.changed).toHaveBeenCalledTimes(count);
@@ -170,5 +171,78 @@ describe('AI credential panel', () => {
         const pending = q.panel.refresh();
         q.scope.unload(); const before = q.changed.mock.calls.length; late.resolve({ state: 'ready', detail: '' });
         await pending; expect(q.changed).toHaveBeenCalledTimes(before);
+    });
+
+    it('orders status and masked API key above secret name, shows the name only while nothing is stored under it, and refuses raw API keys pasted into secret name', async () => {
+        const section = new ElementStub();
+        const ai = buildDefaultAiSettings();
+        setCredentialSecretId(ai, 'openai', 'rt.openai.api-key');
+        const storage = {
+            getSecret: vi.fn(async () => undefined),
+            setSecret: vi.fn(async () => {}),
+        };
+        const app = { secretStorage: storage } as unknown as App;
+        const plugin = { settings: { enableAiSceneAnalysis: true }, refreshCredentialPresence: vi.fn(async () => {}) };
+        const scope = new Component();
+        scope.load();
+        const persist = vi.fn(async () => {});
+        const panel = renderAiCredentialPanel({
+            section: section as unknown as HTMLElement,
+            provider: 'openai',
+            providerName: 'OpenAI',
+            keyPlaceholder: 'sk-...',
+            docsUrl: 'https://platform.openai.com',
+            app,
+            plugin: plugin as unknown as RadialTimelinePlugin,
+            parentScope: scope,
+            secretStorageAvailable: true,
+            ensureCanonicalAiSettings: () => ai,
+            persistCanonical: persist,
+            onStateChange: vi.fn(),
+            onInput: vi.fn(),
+        });
+        await panel.refresh();
+        const [name, status, key] = ui.rows.slice(-3);
+
+        expect(section.children.slice(0, 3)).toEqual([status.settingEl, key.settingEl, name.settingEl]);
+        expect(key.descEl.allText()).toContain('ui.aiCredentialPanel.getKeyLink');
+        expect(key.settingEl.attributes.has('hidden')).toBe(false);
+        // Nothing is stored under the name, so the name may be the problem: it shows.
+        expect(name.settingEl.attributes.has('hidden')).toBe(false);
+
+        name.text!.setValue(['sk', 'proj', 'fixture1234567890abcdef'].join('-'));
+        name.text!.inputEl.blur();
+        await Promise.resolve();
+        expect(ai.credentials?.openaiSecretId).toBe('rt.openai.api-key');
+        expect(name.text!.getValue()).toBe('rt.openai.api-key');
+        expect(persist).not.toHaveBeenCalled();
+        expect(ui.notices).toContain('ui.aiCredentialPanel.secretNameLooksLikeApiKeyNotice {"provider":"OpenAI"}');
+
+        // Ready state hides the key input; clicking Copy key name reveals secret name, and pasting a raw key there reveals the key input so focus lands on a visible control.
+        storage.getSecret.mockResolvedValue('valid-stored-key-123456');
+        const nextTick = Date.now() + 20_000;
+        vi.spyOn(Date, 'now').mockReturnValue(nextTick);
+        await panel.refresh();
+        expect(key.settingEl.attributes.has('hidden')).toBe(true);
+        expect(name.settingEl.attributes.has('hidden')).toBe(true);
+        vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn(async () => {}) } });
+        status.controlEl.find('Copy key name')!.dispatchEvent(new Event('click'));
+        expect(name.settingEl.attributes.has('hidden')).toBe(false);
+        name.text!.setValue(['gsk', 'fixture1234567890abcdef'].join('_'));
+        name.text!.inputEl.blur();
+        await Promise.resolve();
+        expect(key.settingEl.attributes.has('hidden')).toBe(false);
+
+        // Clearing the secret name syncs the input back when validateAiSettings restores the default name.
+        persist.mockImplementationOnce(async () => {
+            Object.assign(ai, validateAiSettings(ai).value);
+        });
+        name.text!.setValue('');
+        name.text!.inputEl.blur();
+        await vi.waitFor(() => expect(persist).toHaveBeenCalledOnce());
+        expect(name.text!.getValue()).toBe('rt.openai.api-key');
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+        scope.unload();
     });
 });

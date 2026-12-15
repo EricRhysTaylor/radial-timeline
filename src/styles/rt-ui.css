@@ -934,14 +934,6 @@
   margin-bottom: 12px;
 }
 
-.ert-ui.ert-scope--settings .ert-config-group-heading {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-  margin-inline-start: var(--ert-pad-md);
-  margin-bottom: 4px;
-}
-
 .ert-ui.ert-scope--settings .ert-config-group-title {
   font-size: 11px;
   letter-spacing: 0.06em;
@@ -949,11 +941,6 @@
   color: var(--text-muted);
   margin-inline-start: var(--ert-pad-md);
   margin-bottom: 4px;
-}
-
-.ert-ui.ert-scope--settings .ert-config-group-heading .ert-config-group-title {
-  margin-inline-start: 0;
-  margin-bottom: 0;
 }
 
 /* Lucide icon before a Configuration row's title */
@@ -967,38 +954,6 @@
 .ert-ui.ert-scope--settings .ert-config-row-icon svg {
   width: 16px;
   height: 16px;
-}
-
-.ert-ui.ert-scope--settings .ert-config-group-modal-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  min-width: 18px;
-  min-height: 18px;
-  flex: 0 0 18px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-muted);
-  opacity: 0.65;
-  cursor: pointer;
-  transition: opacity 0.2s ease, color 0.2s ease, background-color 0.2s ease;
-}
-
-.ert-ui.ert-scope--settings .ert-config-group-modal-link:hover,
-.ert-ui.ert-scope--settings .ert-config-group-modal-link:focus-visible {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-  opacity: 1;
-}
-
-.ert-ui.ert-scope--settings .ert-config-group-modal-link svg {
-  width: 14px;
-  height: 14px;
 }
 
 .ert-ui .ert-label {
@@ -2560,60 +2515,6 @@
   }
 }
 
-.ert-ui.ert-scope--settings .ert-ai-hero-badge-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ert-gap-md);
-  min-width: 0;
-  width: 100%;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-hero-toggle {
-  margin-left: auto;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-hero-card,
-.ert-ui.ert-scope--settings .ert-ai-hero-state-on,
-.ert-ui.ert-scope--settings .ert-ai-hero-state-off {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-hero-muted {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-section-card {
-  padding: var(--ert-pad-md);
-  position: relative;
-  overflow: visible;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-strategy-select.is-ready {
-  color: var(--text-success);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-strategy-select.is-warning {
-  color: var(--text-warning);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-strategy-select.is-muted {
-  color: var(--text-muted);
-}
-
-@keyframes ert-border-flash-green {
-  0%   { border-color: color-mix(in srgb, var(--text-success) 60%, var(--background-modifier-border)); }
-  100% { border-color: color-mix(in srgb, var(--background-modifier-border) 100%, transparent); }
-}
-
-.ert-ui.ert-scope--settings .ert-ai-grid-item.is-strategy-ready {
-  animation: ert-border-flash-green 1.2s ease-out forwards;
-}
-
 .ert-ui.ert-scope--settings [data-ert-section].ert-settings-section--revealed {
   outline: 1px solid var(--interactive-accent);
   outline-offset: 6px;
@@ -2621,177 +2522,68 @@
   transition: outline-color 0.35s ease, outline-offset 0.35s ease;
 }
 
-/* ── AI Strategy step hierarchy ───────────────────────────────────────── */
-.ert-ui.ert-scope--settings .ert-ai-steps-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--ert-gap-md);
-  align-items: start;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-step-card {
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 75%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--background-secondary) 78%, transparent);
-  padding: var(--ert-pad-md);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-step-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-step3-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-quick-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--ert-gap-sm) var(--ert-gap-md);
-}
-
-/* ── AI Strategy compact cards (Step 3 grid items) ───────────────────── */
-.ert-ui.ert-scope--settings :is(.ert-ai-quick-grid, .ert-ai-step3-grid, .ert-ai-step-card) .ert-ai-grid-item {
-  margin: 0;
-  position: relative;
-  overflow: visible;
-}
-
-.ert-ui.ert-scope--settings :is(.ert-ai-quick-grid, .ert-ai-step3-grid, .ert-ai-step-card) .setting-item.ert-ai-strategy-row.ert-ai-grid-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr);
-  gap: calc(var(--ert-gap-xs) / 2) var(--ert-gap-sm);
-  align-items: start;
-  align-content: start;
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 75%, transparent);
-  border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 75%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--background-secondary) 78%, transparent);
-  padding: calc(var(--ert-gap-sm) + (var(--ert-gap-xs) / 2)) var(--ert-gap-sm);
-  position: relative;
-  overflow: visible;
-}
-
-/* Stack each label, dropdown, and description so three cards fit the settings pane. */
-
-.ert-ui.ert-scope--settings :is(.ert-ai-quick-grid, .ert-ai-step3-grid, .ert-ai-step-card) .setting-item.ert-ai-strategy-row > .setting-item-info {
-  grid-column: 1 / 2;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-  align-self: center;
-}
-
-.ert-ui.ert-scope--settings :is(.ert-ai-quick-grid, .ert-ai-step3-grid, .ert-ai-step-card) .setting-item.ert-ai-strategy-row > .setting-item-info .setting-item-description {
-  display: none;
-}
-
-.ert-ui.ert-scope--settings :is(.ert-ai-quick-grid, .ert-ai-step3-grid, .ert-ai-step-card) .setting-item.ert-ai-strategy-row .setting-item-name {
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.3;
-  white-space: nowrap;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  overflow: hidden;
-  text-overflow: clip;
-}
-
-.ert-ui.ert-scope--settings :is(.ert-ai-quick-grid, .ert-ai-step3-grid, .ert-ai-step-card) .setting-item.ert-ai-strategy-row.ert-ai-grid-item > .setting-item-control {
-  grid-column: 1 / -1;
-  justify-self: stretch;
-  align-self: start;
-  margin: var(--ert-gap-xs) 0;
-  padding: 0;
-  min-width: 0;
-}
-
-.ert-ui.ert-scope--settings :is(.ert-ai-quick-grid, .ert-ai-step3-grid, .ert-ai-step-card) .setting-item.ert-ai-strategy-row > .setting-item-control :is(select, .dropdown).ert-ai-strategy-select {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  flex: 1 1 auto;
-  --ert-control-width: 100%;
-  /* The interface font, left-aligned: three cards share a narrow settings
-     pane, and a monospace label like "Anthropic (No key)" did not fit. */
-  font-family: var(--font-interface);
-  text-align: start;
-  white-space: nowrap;
-  overflow: hidden;
-  /* Prefer showing the canonical version prefix (e.g. "Gemini 3.5") and
-     clipping trailing variant text (e.g. "flash") over surfacing an
-     ellipsis that consumes column width while signaling nothing useful. */
-  text-overflow: clip;
-  padding-left: var(--ert-gap-sm);
-  padding-right: var(--ert-select-pad-end);
-}
-
-.ert-ui.ert-scope--settings :is(.ert-ai-quick-grid, .ert-ai-step3-grid, .ert-ai-step-card) .setting-item.ert-ai-strategy-row > .ert-ai-strategy-row__desc {
-  grid-column: 1 / -1;
-  margin: 0;
-  font-size: 11px;
-  color: var(--text-muted);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview {
   margin-top: 0;
-  padding: var(--ert-pad-lg) var(--ert-pad-md);
-  align-items: center;
-  text-align: center;
-  gap: var(--ert-gap-md);
+  padding: var(--ert-gap-md) var(--ert-gap-loose);
+  align-items: stretch;
+  text-align: start;
+  gap: var(--ert-gap-tight);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
 }
 
+/* Top line: the model and its id on the left, its chips on the right. */
+.ert-ui.ert-scope--settings .ert-ai-engine-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-tight) var(--ert-gap-md);
+}
+
+.ert-ui.ert-scope--settings .ert-ai-engine-top__name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-2xs);
+  min-width: 0;
+}
+
+/* The engine readout is a plain instrument: the state shows on its edge
+   and in its status line, never as a wash of colour over the frame. */
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-frame.ert-ai-resolved-preview-frame--success {
-  background:
-    radial-gradient(145% 125% at 50% -10%, color-mix(in srgb, var(--text-success) 50%, transparent) 0%, transparent 54%),
-    radial-gradient(135% 95% at 50% 108%, color-mix(in srgb, var(--text-success) 24%, transparent) 0%, transparent 68%),
-    linear-gradient(180deg, color-mix(in srgb, var(--ert-previewFrame-bg) 34%, var(--text-success) 66%) 0%, color-mix(in srgb, var(--ert-previewFrame-bg) 56%, var(--text-success) 44%) 100%);
-  border-color: color-mix(in srgb, var(--text-success) 68%, transparent);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 16%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--text-success) 28%, transparent),
-    0 20px 46px color-mix(in srgb, var(--text-success) 22%, transparent);
+  border-color: color-mix(in srgb, var(--text-success) 45%, var(--ert-previewFrame-border));
 }
 
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-frame.ert-ai-resolved-preview-frame--warning {
-  background: color-mix(in srgb, var(--ert-previewFrame-bg) 82%, var(--color-yellow) 18%);
-  border-color: color-mix(in srgb, var(--color-yellow) 36%, transparent);
+  border-color: color-mix(in srgb, var(--text-warning) 55%, var(--ert-previewFrame-border));
 }
 
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-frame.ert-ai-resolved-preview-frame--error {
-  background: color-mix(in srgb, var(--ert-previewFrame-bg) 84%, var(--text-error) 16%);
-  border-color: color-mix(in srgb, var(--text-error) 34%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-kicker {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
+  border-color: color-mix(in srgb, var(--text-error) 55%, var(--ert-previewFrame-border));
 }
 
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-model {
-  font-size: clamp(28px, 3.6vw, 42px);
-  font-weight: 800;
-  line-height: 1.05;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.25;
   color: var(--text-normal);
   white-space: normal;
   word-break: normal;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-provider {
-  font-size: 14px;
-  font-weight: 600;
+  font-family: var(--font-monospace);
+  font-size: 12px;
   color: var(--text-muted);
   white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* When the engine can't run, the line under the title is a sentence, not an id. */
+.ert-ui.ert-scope--settings .ert-ai-resolved-preview-provider.is-sentence {
+  font-family: inherit;
+  overflow-wrap: normal;
 }
 
 /* Active-check heartbeat ─────────────────────────────────────────────────
@@ -2804,7 +2596,7 @@
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-busy:not(.ert-settings-hidden) {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: var(--ert-gap-sm);
   height: 10px;
 }
@@ -2854,7 +2646,7 @@
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-comparator {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--ert-gap-xs);
   min-height: 42px;
 }
@@ -2876,25 +2668,20 @@
 }
 
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-status {
-  justify-content: center;
+  justify-content: flex-start;
   flex-wrap: wrap;
-  text-align: center;
+  text-align: start;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-status-text {
   font-size: 12px;
+  font-weight: 500;
   line-height: 1.35;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-frame--success .ert-ai-resolved-preview-status-text {
-  font-size: clamp(14px, 1.45vw, 16px);
-  font-weight: 700;
-  line-height: 1.3;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-frame--success .ert-preview-status-icon svg {
-  width: 15px;
-  height: 15px;
+.ert-ui.ert-scope--settings .ert-ai-resolved-preview-status .ert-preview-status-icon svg {
+  width: 13px;
+  height: 13px;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-models-cell--cache-active {
@@ -2904,36 +2691,52 @@
 
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--ert-gap-tight);
-  width: min(760px, 100%);
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-pill-row {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: center;
-  gap: var(--ert-gap-sm);
-  width: 100%;
+  gap: var(--ert-gap-tight);
 }
 
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pill {
-  background: color-mix(in srgb, var(--background-primary) 82%, var(--interactive-accent) 7%);
-  border-color: color-mix(in srgb, var(--background-modifier-border) 65%, var(--interactive-accent) 30%);
-  letter-spacing: 0.01em;
+/* Chips are outlined, never filled: grey by default, green when active. */
+.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-badgePill {
+  padding: var(--ert-gap-2xs) var(--ert-gap-sm);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-frame--success .ert-ai-resolved-preview-pill {
-  background: color-mix(in srgb, var(--background-primary) 72%, var(--text-success) 28%);
-  border-color: color-mix(in srgb, var(--text-success) 34%, var(--background-modifier-border));
+.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-pill--active {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--text-success) 55%, transparent);
+  color: var(--text-success);
 }
 
-.ert-ui.ert-scope--settings .ert-ai-pill--active {
-  background: color-mix(in srgb, var(--background-primary) 72%, var(--text-success) 28%);
-  border-color: color-mix(in srgb, var(--text-success) 40%, var(--background-modifier-border));
+.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-badgePill.ert-ai-pill--active {
+  border-color: color-mix(in srgb, var(--text-success) 55%, transparent);
+  color: var(--text-success);
 }
+
+/* A local model's tier chip takes its tier's colour, outlined. */
+.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-badgePill:is(.ert-ai-local-model-pill--tier0, .ert-ai-local-model-pill--tier1, .ert-ai-local-model-pill--tier2, .ert-ai-local-model-pill--tier3, .ert-ai-local-model-pill--tier4) {
+  border-color: color-mix(in srgb, var(--ert-ai-chip-tier) 60%, transparent);
+  color: var(--ert-ai-chip-tier);
+}
+
+.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-ai-local-model-pill--tier0 { --ert-ai-chip-tier: var(--ert-local-llm-tier0-accent); }
+.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-ai-local-model-pill--tier1 { --ert-ai-chip-tier: var(--ert-local-llm-tier1-accent); }
+.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-ai-local-model-pill--tier2 { --ert-ai-chip-tier: var(--ert-local-llm-tier2-accent); }
+.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-ai-local-model-pill--tier3 { --ert-ai-chip-tier: var(--ert-local-llm-tier3-accent); }
+.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-ai-local-model-pill--tier4 { --ert-ai-chip-tier: var(--ert-local-llm-tier4-accent); }
 
 .ert-ui.ert-scope--settings .ert-ai-pill--muted {
   opacity: 0.55;
@@ -2942,27 +2745,27 @@
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-cache-meter {
   appearance: none;
   -webkit-appearance: none;
-  width: min(560px, 100%);
-  height: 10px;
+  width: 100%;
+  height: 5px;
+  border: none;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 78%, transparent);
-  background: color-mix(in srgb, var(--background-primary) 88%, transparent);
+  background: var(--background-modifier-border);
   overflow: hidden;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-cache-meter::-webkit-progress-bar {
-  background: color-mix(in srgb, var(--background-primary) 88%, transparent);
+  background: var(--background-modifier-border);
   border-radius: inherit;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-cache-meter::-webkit-progress-value {
   border-radius: inherit;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--text-success) 78%, white 22%), color-mix(in srgb, var(--text-success) 58%, var(--interactive-accent) 42%));
+  background: var(--text-success);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-cache-meter::-moz-progress-bar {
   border-radius: inherit;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--text-success) 78%, white 22%), color-mix(in srgb, var(--text-success) 58%, var(--interactive-accent) 42%));
+  background: var(--text-success);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-cache-meter-label {
@@ -2975,7 +2778,7 @@
 .ert-ui.ert-scope--settings .ert-ai-resolved-preview-gossamer-cache {
   display: inline-flex;
   align-items: center;
-  align-self: center;
+  align-self: flex-start;
   margin-top: var(--ert-gap-2xs);
   padding: var(--ert-pad-tight) var(--ert-pad-cozy);
   border: 1px dashed color-mix(in srgb, var(--interactive-accent) 45%, var(--background-modifier-border));
@@ -3119,16 +2922,6 @@
 .ert-ui.ert-scope--settings .ert-ai-local-models .ert-ai-local-llm-status-header,
 .ert-ui.ert-scope--settings .ert-ai-local-llm-advanced .ert-ai-local-llm-status-header {
   cursor: pointer;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-models .ert-ai-local-llm-status-chevron,
-.ert-ui.ert-scope--settings .ert-ai-local-llm-advanced .ert-ai-local-llm-status-chevron {
-  margin-left: auto;
-}
-
-/* Advanced's summary sits beside the chevron, not pushed against it. */
-.ert-ui.ert-scope--settings .ert-ai-local-llm-advanced .ert-ai-local-llm-status-header-summary + .ert-ai-local-llm-status-chevron {
-  margin-left: 0;
 }
 
 /* A setting's longer help, behind "More" under its one-line description. */
@@ -3649,114 +3442,113 @@
 
 .ert-ui.ert-scope--settings .ert-ai-capacity-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(180px, 1fr));
-  gap: var(--ert-gap-sm);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ert-gap-cozy);
   font-variant-numeric: tabular-nums;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-capacity-cell {
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 75%, transparent);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--background-primary) 88%, transparent);
-  padding: var(--ert-pad-cozy) var(--ert-pad-loose);
+  gap: var(--ert-gap-tight);
+  min-width: 0;
+  padding: var(--ert-gap-cozy) var(--ert-gap-md);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.ert-ui.ert-scope--settings .ert-ai-capacity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ert-gap-sm);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-capacity-label {
   font-size: 11px;
   font-weight: 500;
-  color: var(--text-muted);
-  margin-bottom: 2px;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-capacity-label--forecast {
-  font-size: 11px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--text-muted);
-  margin-bottom: 2px;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-capacity-value {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-normal);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-tight);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-capacity-meta {
-  font-size: 11px;
-  color: var(--text-muted);
-  line-height: 1.3;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-capacity-composition {
-  display: grid;
-  gap: var(--ert-gap-sm);
-  margin-top: 10px;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-capacity-block {
-  display: grid;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-capacity-block-title {
-  font-size: 11px;
-  font-weight: 650;
-  color: var(--text-normal);
-  letter-spacing: 0.02em;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-capacity-list {
-  margin: 0;
-  padding-left: 16px;
-  display: grid;
-  gap: var(--ert-gap-2xs);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-capacity-divider {
-  list-style: none;
-  border-top: 1px solid var(--background-modifier-border);
-  margin: 0.5rem 0;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-capacity-item {
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 11.5px;
   color: var(--text-muted);
   line-height: 1.35;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-capacity-item--citation-active {
-  color: color-mix(in srgb, var(--text-success) 85%, var(--text-normal) 15%);
-  font-weight: 600;
+.ert-ui.ert-scope--settings .ert-ai-capacity-composition {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-xs);
 }
 
-.ert-ui.ert-scope--settings .ert-ai-capacity-estimate {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-normal);
+/* One line per part that costs tokens: its name, then its count. */
+.ert-ui.ert-scope--settings .ert-ai-capacity-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ert-gap-sm);
+  padding-top: 4px;
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-ai-capacity-line__value {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ert-ui.ert-scope--settings .ert-ai-capacity-note {
+  font-size: 11.5px;
+  color: var(--text-muted);
   line-height: 1.4;
 }
 
-/* ── Token number / unit (capacity grid emphasis) ──────────────────── */
+/* Small outlined chip: green when it reports, amber when it warns. */
+.ert-ui.ert-scope--settings .ert-ai-chip:not(.ert-settings-hidden) {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: var(--ert-gap-2xs) var(--ert-gap-sm);
+  border: 1px solid color-mix(in srgb, var(--text-success) 55%, transparent);
+  border-radius: 999px;
+  color: var(--text-success);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* A warning chip can hold a sentence; it wraps instead of leaving the card. */
+.ert-ui.ert-scope--settings .ert-ai-chip.is-warning {
+  flex: 0 1 auto;
+  white-space: normal;
+  border-color: color-mix(in srgb, var(--text-warning) 55%, transparent);
+  color: var(--text-warning);
+}
+
+/* ── Token number / unit (payload card headline) ──────────────────── */
 .ert-ui.ert-scope--settings .ert-ai-token-value {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 650;
-  letter-spacing: 0.01em;
-  line-height: 1.1;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
-  display: inline;
+  color: var(--text-normal);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-token-unit {
-  font-size: 11px;
-  color: var(--text-muted);
-  line-height: 1.2;
   margin-left: 4px;
-  display: inline;
+  font-size: 11.5px;
+  color: var(--text-muted);
 }
 
 /* ── Status grid (2-column: label + chip) ─────────────────────────── */
@@ -3830,20 +3622,6 @@
 .ert-ui.ert-scope--settings .ert-ai-near-limit-icon svg {
   width: 14px;
   height: 14px;
-}
-
-/* ── Details link ─────────────────────────────────────────────────── */
-.ert-ui.ert-scope--settings .ert-ai-details-link {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--text-accent);
-  opacity: 0.85;
-  cursor: pointer;
-  padding-top: 2px;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-details-link:hover {
-  text-decoration: underline;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-cost-freshness {
@@ -3996,9 +3774,8 @@
   margin-bottom: 10px;
 }
 
-@container ert-settings (max-width: 440px) {
-  .ert-ui.ert-scope--settings .ert-ai-capacity-grid,
-  .ert-ui.ert-scope--settings .ert-ai-quick-grid {
+@container ert-settings (max-width: 500px) {
+  .ert-ui.ert-scope--settings .ert-ai-capacity-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -4822,6 +4599,30 @@
   align-items: center;
   gap: var(--ert-gap-sm);
   min-width: 0;
+}
+
+/* Centre the letters, not their boxes. The title font and the monospace
+   reserve different space above and below their capitals, so centred boxes
+   left the title about 1px low and the tag text 1px high in its box.
+   Trimming each text to its capitals lines them up; the bar keeps its
+   height so nothing below moves. Obsidian's engine supports text-box. */
+.ert-ui.ert-scope--settings .ert-modal-header__bar {
+  min-height: 1.5rem;
+}
+
+.ert-ui.ert-scope--settings .ert-modal-header__bar :is(.ert-modal-title, .ert-modal-context, .ert-modal-tag > span:not(.ert-modal-tag__icon)) {
+  text-box: trim-both cap alphabetic;
+}
+
+.ert-ui.ert-scope--settings .ert-modal-header__bar .ert-modal-tag {
+  padding-block: var(--ert-gap-xs);
+}
+
+/* The book name clips its overflow (long titles end in an ellipsis), so the
+   trim would cut accents above capitals (É, Å), descenders and CJK or Thai
+   glyphs. Equal room above and below keeps the capitals centred. */
+.ert-ui.ert-scope--settings .ert-modal-header__bar .ert-modal-context {
+  padding-block: 0.35em;
 }
 
 .ert-ui .ert-modal-context {

@@ -4,54 +4,37 @@ import { isValidLocalAnswerLimit, LOCAL_ANSWER_LIMIT_MIN } from '../settings/aiS
 import { BUILTIN_MODELS } from '../registry/builtinModels';
 
 describe('computeCaps', () => {
-    it('increases output cap for higher access tiers', () => {
+    it('gives every author one set of limits per provider (the old Tier 1)', () => {
         const model = BUILTIN_MODELS.find(entry => entry.alias === 'claude-opus-5');
         expect(model).toBeDefined();
-        const tier1 = computeCaps({
+        const caps = computeCaps({
             provider: 'anthropic',
             model: model!,
-            accessTier: 1,
             feature: 'InquiryMode',
             overrides: { maxOutputMode: 'high' }
         });
-        const tier3 = computeCaps({
-            provider: 'anthropic',
-            model: model!,
-            accessTier: 3,
-            feature: 'InquiryMode',
-            overrides: { maxOutputMode: 'high' }
-        });
-        const tier4 = computeCaps({
-            provider: 'anthropic',
-            model: model!,
-            accessTier: 4,
-            feature: 'InquiryMode',
-            overrides: { maxOutputMode: 'high' }
-        });
-        expect(tier3.maxOutputTokens).toBeGreaterThan(tier1.maxOutputTokens);
-        expect(tier4.requestPerMinute).toBeGreaterThan(tier3.requestPerMinute);
-        expect(tier4.safeChunkThreshold).toBeGreaterThanOrEqual(tier3.safeChunkThreshold);
-        expect(tier1.maxInputTokens).toBe(700000);
-        expect(tier4.maxInputTokens).toBe(900000);
+        expect(caps.maxOutputTokens).toBe(14400);
+        expect(caps.maxInputTokens).toBe(700000);
+        expect(caps.safeChunkThreshold).toBe(0.7);
+        expect(caps.requestPerMinute).toBe(20);
+        expect(caps.retryPolicy.maxAttempts).toBe(1);
     });
 
-    it('forceMaxOutputCeiling lifts a tier-clamped output cap to the model ceiling', () => {
+    it('forceMaxOutputCeiling lifts a capped output limit to the model ceiling', () => {
         const model = BUILTIN_MODELS.find(entry => entry.alias === 'claude-opus-5');
         expect(model).toBeDefined();
-        // Tier 1 clamps Opus output to the tier cap (16000) — below the
+        // The request cap holds Opus output to 16000 — below the
         // 128k model/provider ceiling reachable via forceMaxOutputCeiling.
         const clamped = computeCaps({
             provider: 'anthropic',
             model: model!,
-            accessTier: 1,
             feature: 'InquiryMode',
             overrides: { maxOutputMode: 'max' }
         });
-        // The ceiling override (truncation retry) ignores the tier clamp.
+        // The ceiling override (truncation retry) ignores the request cap.
         const ceiling = computeCaps({
             provider: 'anthropic',
             model: model!,
-            accessTier: 1,
             feature: 'InquiryMode',
             overrides: { maxOutputMode: 'max', forceMaxOutputCeiling: true }
         });
@@ -66,39 +49,35 @@ describe('computeCaps', () => {
         const standard = computeCaps({
             provider: 'openai',
             model: model!,
-            accessTier: 2,
             feature: 'InquiryMode',
             overrides: { reasoningDepth: 'standard' }
         });
         const deep = computeCaps({
             provider: 'openai',
             model: model!,
-            accessTier: 2,
             feature: 'InquiryMode',
             overrides: { reasoningDepth: 'deep' }
         });
         expect(deep.temperature).toBeLessThanOrEqual(standard.temperature);
     });
 
-    it('uses expanded OpenAI GPT-5.4 output ceilings', () => {
+    it('caps OpenAI output per request and lifts it to the 128k ceiling on a truncation retry', () => {
         const model = BUILTIN_MODELS.find(entry => entry.alias === 'gpt-6.2-sol');
         expect(model).toBeDefined();
-        const tier1 = computeCaps({
+        const capped = computeCaps({
             provider: 'openai',
             model: model!,
-            accessTier: 1,
             feature: 'InquiryMode',
             overrides: { maxOutputMode: 'max' }
         });
-        const tier3 = computeCaps({
+        const ceiling = computeCaps({
             provider: 'openai',
             model: model!,
-            accessTier: 3,
             feature: 'InquiryMode',
-            overrides: { maxOutputMode: 'max' }
+            overrides: { maxOutputMode: 'max', forceMaxOutputCeiling: true }
         });
-        expect(tier3.maxOutputTokens).toBeGreaterThan(tier1.maxOutputTokens);
-        expect(tier3.maxOutputTokens).toBe(128000);
+        expect(capped.maxOutputTokens).toBe(32000);
+        expect(ceiling.maxOutputTokens).toBe(128000);
     });
 
     // Seth, issue #78: llama.cpp counts a reasoning model's thinking as
@@ -110,20 +89,20 @@ describe('computeCaps', () => {
             const model = { ...local, contextWindow: 131072, maxOutput: 32000 };
             for (const feature of ['InquiryMode', 'SceneAnalysis', 'RuntimeEstimate', 'Gossamer']) {
                 for (const maxOutputMode of ['auto', 'high', 'max'] as const) {
-                    const caps = computeCaps({ provider: 'ollama', model, accessTier: 1, feature, overrides: { maxOutputMode } });
+                    const caps = computeCaps({ provider: 'ollama', model, feature, overrides: { maxOutputMode } });
                     expect(caps.maxOutputTokens).toBe(32000);
                 }
             }
         });
 
-        it('gives an undeclared Local model its registry limit, not a cloud tier share', () => {
-            const caps = computeCaps({ provider: 'ollama', model: local, accessTier: 1, feature: 'SceneAnalysis' });
+        it('gives an undeclared Local model its registry limit, not a cloud request share', () => {
+            const caps = computeCaps({ provider: 'ollama', model: local, feature: 'SceneAnalysis' });
             expect(caps.maxOutputTokens).toBe(4000);
         });
 
         it('keeps at most half the context window for the answer', () => {
             const model = { ...local, contextWindow: 32000, maxOutput: 64000 };
-            const caps = computeCaps({ provider: 'ollama', model, accessTier: 1, feature: 'InquiryMode' });
+            const caps = computeCaps({ provider: 'ollama', model, feature: 'InquiryMode' });
             expect(caps.maxOutputTokens).toBe(16000);
         });
 
@@ -132,7 +111,7 @@ describe('computeCaps', () => {
             // so the number the author saved is the number the request carries.
             expect(isValidLocalAnswerLimit(300)).toBe(false);
             const lowest = { ...local, contextWindow: 32000, maxOutput: LOCAL_ANSWER_LIMIT_MIN };
-            const caps = computeCaps({ provider: 'ollama', model: lowest, accessTier: 1, feature: 'SceneAnalysis' });
+            const caps = computeCaps({ provider: 'ollama', model: lowest, feature: 'SceneAnalysis' });
             expect(caps.maxOutputTokens).toBe(LOCAL_ANSWER_LIMIT_MIN);
             expect(isValidLocalAnswerLimit(LOCAL_ANSWER_LIMIT_MIN)).toBe(true);
         });

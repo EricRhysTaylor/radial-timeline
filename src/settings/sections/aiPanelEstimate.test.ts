@@ -108,6 +108,15 @@ describe('aiPanelEstimate — invariants', () => {
         expect(formatExpectedPassesLabel(vm.header.expectedPasses)).toBe('ui.aiPanelEstimate.expectedPassesUnavailable');
     });
 
+    it('unmeasured corpus (positive scene count with zero measured corpus tokens) reports unavailable instead of prompt-only overhead', () => {
+        const vm = buildPanelViewModel(buildInput({
+            providerCount: { source: 'unavailable' },
+            sceneCount: 24,
+            corpusBreakdown: { scenesTokens: 0, outlineTokens: 0, referenceTokens: 0 },
+        }));
+        expect(vm.header.headline.source).toBe('unavailable');
+    });
+
     it('expected passes discloses source — provider_count is authoritative, local_estimate is disclosed', () => {
         const providerVm = buildPanelViewModel(buildInput({
             providerCount: { source: 'provider_count', tokens: 140_000 },
@@ -281,9 +290,26 @@ describe('aiPanelEstimate — cosmetic cleanups', () => {
             expect(formatTotalRowText(totalItem.estimate)).not.toContain('0k');
         }
     });
+    it('labels Gossamer with the neutral scoring role while Inquiry names the author-defined role template', () => {
+        const inquiryVm = buildPanelViewModel({
+            feature: 'inquiry',
+            provider: 'anthropic',
+            modelId: 'claude-opus-5-5',
+            forecast: baseAvailableForecast
+        });
+        const gossamerVm = buildPanelViewModel({
+            feature: 'gossamer',
+            provider: 'anthropic',
+            modelId: 'claude-opus-5-5',
+            forecast: baseAvailableForecast
+        });
+        const rowLabels = (sections: PanelSection[]) =>
+            sections.flatMap(section => section.items.flatMap(item => item.kind === 'token_row' ? [item.row.label] : []));
+        expect(rowLabels(inquiryVm.sections)).toContain('ui.aiPanelEstimate.roleTemplate');
+        expect(rowLabels(gossamerVm.sections)).toContain('ui.aiPanelEstimate.neutralRoleTemplate');
+        expect(rowLabels(gossamerVm.sections)).not.toContain('ui.aiPanelEstimate.roleTemplate');
+    });
 });
-
-// ── Pending feature forecast ───────────────────────────────────────
 
 describe('aiPanelEstimate — pending forecast', () => {
     it('renders explicit pending header instead of zero', () => {

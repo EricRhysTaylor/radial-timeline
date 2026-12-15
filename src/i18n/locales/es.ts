@@ -101,44 +101,38 @@ export const es: DeepPartial<TranslationKeys> = {
             },
         },
         "ai": {
-            "hero": {
-                "badgeText": "IA",
+            "panel": {
+                "title": "IA",
+                "subtitle": "Proveedor, qué se envía y los valores predeterminados de Inquiry, Pulse, Gossamer y los resúmenes de escena.",
                 "wikiAriaLabel": "Leer más en la documentación",
-                "toggleInactive": "Inactivo",
-                "toggleActive": "Activo",
-                "toggleAriaLabel": "Activar funciones de IA",
-                "titleActive": "IA editorial para tu manuscrito.",
-                "titleInactive": "La IA está pausada actualmente.",
-                "descriptionActive": "Evalúa la estructura, el ritmo y la continuidad de tu manuscrito. Elige un proveedor, revisa los precios y ejecuta Inquiry cuando estés listo.",
-                "highlightsKicker": "Resaltados de IA",
-                "featureInquiry": "Inquiry — Haz preguntas entre escenas y recibe retroalimentación editorial estructurada.",
-                "featurePulse": "Pulse — Examina escenas en contexto usando la lente de tres escenas de Radial Timeline.",
-                "featureGossamer": "Gossamer — Mide la tensión a nivel de beats y el impulso narrativo.",
-                "featureForceMultiplier": "Multiplicador de fuerza — Amplía tu alcance analítico con insights contextuales y accionables."
-            },
-            "heroOff": {
-                "descriptionPrimary": "Radial Timeline sigue apoyando la estructura, la secuenciación y la arquitectura narrativa sin análisis de IA.",
-                "descriptionSecondary": "Habilita la IA en cualquier momento para añadir una capa de retroalimentación editorial estructurada.",
-                "toolsKicker": "Disponible cuando se habilita",
-                "featureInquiry": "Inquiry — Análisis estructural entre escenas.",
-                "featurePulse": "Pulse — Evaluación de escenas con conciencia de contexto.",
-                "featureGossamer": "Gossamer — Impulso narrativo a nivel de beats.",
-                "featureEnhanced": "Resúmenes de escena, estimaciones de duración y herramientas de flujo de trabajo.",
-                "muted": "Tu voz lidera. La IA apoya."
-            },
-            "strategy": {
-                "title": "Estrategia de IA",
-                "desc": "Elige qué proveedor y modelo de IA usar para Inquiry."
+                "enableName": "Activar funciones de IA",
+                "enableOnDesc": "Activado. Inquiry, Pulse, Gossamer y los resúmenes de escena pueden enviar texto del manuscrito al proveedor de abajo.",
+                "enableOffDesc": "Desactivado. Los informes de Inquiry, las notas de Pulse y las puntuaciones de Gossamer guardados siguen disponibles para leer.",
+                "tagOff": "Desactivado",
+                "tagNoKey": "Sin clave",
+                "tagKeyRejected": "Clave rechazada",
+                "tagNoConnection": "Sin conexión",
+                "tagNoServer": "Sin servidor",
+                "engineTitle": "Motor",
+                "engineMeta": "Todos los libros",
+                "passesButton": "Cómo funcionan las pasadas…",
+                "openInquiry": "Abrir Inquiry",
+                "corpusNotLoaded": "Abre Inquiry para medir {{book}}. Mientras Inquiry esté abierto, aquí verás qué envía cada función y cuánto cuesta.",
+                "defaultsTitle": "Rol editorial y valores de las funciones",
+                "refreshSummaries": "Actualizar resúmenes…",
+                "roleName": "Plantilla de rol editorial",
+                "roleDesc": "Cómo lee la IA su libro en Inquiry y Pulse. Las puntuaciones de Gossamer y los resúmenes de escena siguen siendo neutrales.",
+                "editTemplates": "Editar…",
+                "costSummary": "{{model}} · {{fresh}} nuevo · {{cached}} en caché",
+                "costSummaryFresh": "{{model}} · {{fresh}} nuevo",
             },
             "costEstimate": {
                 "title": "Estimación de costos",
-                "desc": "Precio estimado para el alcance actual de tu manuscrito.",
                 "corpusCalculating": "Corpus de Inquiry: Calculando...",
                 "corpusScanning": "Escaneando corpus..."
             },
             "provider": {
                 "name": "Proveedor",
-                "desc": "El proveedor de IA utilizado para Inquiry y otras funciones de IA.",
                 "disclosureCloud": "El texto de su manuscrito va a {{provider}}, bajo {{provider}}los términos. Radial Timeline Lo transmite: lo que hacen con él es su acuerdo contigo, no con el nuestro.",
                 "disclosureLocal": "El material seleccionado se envía al servidor de LLM local en la URL base configurada. Usa un servidor en esta computadora para mantener el texto del manuscrito en el dispositivo.",
                 "optionAnthropic": "Anthropic",
@@ -148,35 +142,11 @@ export const es: DeepPartial<TranslationKeys> = {
             },
             "modelOverride": {
                 "name": "Modelo",
-                "desc": "Automático usa el modelo estable más reciente. Selecciona un modelo específico para fijarlo."
-            },
-            "accessTier": {
-                "name": "Acceso",
-                "desc": "Define tu nivel de acceso al proveedor. Los niveles superiores desbloquean más capacidad de contexto.",
-                "tier1": "Nivel 1",
-                "tier2": "Nivel 2",
-                "tier3": "Nivel 3",
-                "tier4": "Nivel 4"
             },
             "largeHandling": {
                 "name": "Qué se envía a la IA"
             },
-            "roleContext": {
-                "title": "Contexto del rol",
-                "desc": "Marco de rol y contexto aplicado a todas las funciones de IA."
-            },
-            "apiKeys": {
-                "name": "Claves de API"
-            },
-            "configuration": {
-                "name": "Configuración"
-            },
-            "contextTemplate": {
-                "name": "Plantilla de rol y contexto para la solicitud de IA",
-                "tooltip": "Gestiona plantillas de contexto para generación de solicitudes de IA y generación de puntuación Gossamer"
-            },
             "preview": {
-                "kicker": "VISTA PREVIA",
                 "resolving": "Resolviendo...",
                 "providerPlaceholder": "Proveedor: —"
             },
@@ -195,8 +165,8 @@ export const es: DeepPartial<TranslationKeys> = {
                 "statusChecking": "Verificando — una clave se almacena en el almacenamiento secreto de Obsidian como “{{secret}}”; validándola con {{provider}}…",
                 "statusNotConfigured": "Sin clave — nada se almacena en el almacenamiento secreto de Obsidian como “{{secret}}”.",
                 "statusNoSecretStorage": "El almacenamiento secreto de Obsidian no está disponible en esta versión de Obsidian, por lo que no se puede almacenar ninguna clave {{provider}}.",
-                "statusNoSecretName": "Sin clave — establezca un nombre de almacenamiento secreto de Obsidian arriba antes de almacenar una clave {{provider}}.",
-                "helperNotConfigured": "Pegue una clave {{provider}} a continuación. Se almacena únicamente en el almacenamiento secreto de Obsidian en este dispositivo, nunca en un archivo de configuración.",
+                "statusNoSecretName": "Sin clave — establezca un nombre de almacenamiento secreto de Obsidian abajo antes de almacenar una clave {{provider}}.",
+                "helperNotConfigured": "Pegue abajo su clave de API de {{provider}}. Se almacena únicamente en el almacenamiento secreto de Obsidian en este dispositivo, nunca en un archivo de configuración.",
                 "helperRejected": "Pegue una nueva clave {{provider}} a continuación para reemplazar la almacenada.",
                 "helperNetworkBlocked": "Aún puede reemplazar la clave almacenada a continuación.",
                 "helperChecking": "Esto normalmente toma un segundo o dos.",
@@ -275,15 +245,11 @@ export const es: DeepPartial<TranslationKeys> = {
             },
             "config": {
                 "inquiryTitle": "Inquiry",
-                "citationsName": "Habilitar citas (temporalmente no disponible)",
-                "citationsDesc": "Las citas en línea a nivel de proveedor se desactivan temporalmente en todos los proveedores; son estructuralmente incompatibles con estrictos.JSON salida (Anthropic, OpenAI, Gemini). Los hallazgos todavía emergen una cotización textual por escena a través del campo EVIDE_QUOTE por búsqueda, que aparece en el bloque Fuentes.",
-                "timelineDisplayTitle": "Visualización de la línea de tiempo",
                 "pulseContextName": "Contexto de Pulse",
                 "pulseContextDesc": "Incluir escenas anteriores y siguientes en el análisis de tripletes al pasar el ratón. (No afecta las propiedades subyacentes de la escena.)",
                 "synopsisMaxWordsName": "Máximo de palabras del sinopsis",
-                "synopsisMaxWordsDesc": "Límite base para el texto generado del Sinopsis. El hover puede usar un poco más cuando el espacio lo permite, pero este sigue siendo el objetivo almacenado del Sinopsis.",
+                "synopsisMaxWordsDesc": "La Synopsis más larga que escribe la IA. Al pasar el cursor se muestran hasta 20 palabras más si hay espacio. La revisión de propiedades solo marca una Synopsis más larga.",
                 "synopsisMaxWordsInvalid": "La longitud del sinopsis debe estar entre 10 y 300 palabras.",
-                "summaryRefreshTitle": "Predeterminados de actualización de escena de resumen",
                 "targetSummaryName": "Longitud objetivo del resumen",
                 "targetSummaryDesc": "Recuento de palabras predeterminado usado al abrir la actualización de la escena de Resumen. Aún puedes cambiarlo por ejecución.",
                 "targetSummaryInvalid": "La longitud objetivo del resumen debe estar entre 75 y 500 palabras.",
@@ -291,11 +257,12 @@ export const es: DeepPartial<TranslationKeys> = {
                 "weakThresholdDesc": "Umbral predeterminado usado para decidir qué escenas se seleccionan para la actualización de la escena de Resumen.",
                 "weakThresholdInvalid": "El umbral de resumen débil debe estar entre 10 y 300 palabras.",
                 "alsoUpdateSynopsisName": "También actualizar Sinopsis",
-                "alsoUpdateSynopsisDesc": "Cuando está habilitado, la actualización de la escena de Resumen también escribe el Sinopsis usando el máximo de palabras configurado para Sinopsis."
+                "alsoUpdateSynopsisDesc": "Cuando está habilitado, la actualización de la escena de Resumen también escribe el Sinopsis usando el máximo de palabras configurado para Sinopsis.",
+                "sourcesNote": "Las citas del proveedor están desactivadas en todos los proveedores. La lista de fuentes de Inquiry muestra una cita de la escena para cada hallazgo.",
             },
             localModels: {
                 title: 'Modelos recomendados',
-                desc: 'Modelos que se adapten a tu computadora. Descarga uno con Ollama o LM Studio, luego elige uno bajo Local LLM Status / Validación.',
+                desc: 'Modelos adecuados para tu equipo. Descarga uno con Ollama o LM Studio y elígelo en Motor → Modelo.',
                 memoryName: 'La memoria de tu computadora',
                 memoryDescMac: 'Lee desde esta Mac. Cambialo para ver las recomendaciones para otra computadora.',
                 memoryDescOther: 'Elige la memoria de tu tarjeta gráfica. En una Mac, elige su memoria.',
@@ -304,7 +271,7 @@ export const es: DeepPartial<TranslationKeys> = {
                 countryName: 'País del desarrollador',
                 countryDesc: 'Muestra los modelos según el país de su desarrollador y del cual se basan los modelos.',
                 countryAll: 'Todos los países',
-                countrySome: '{{shown}} de {{total}} mostrados',
+                countrySome: '{{shown}} de {{total}} países',
                 countrySelectAll: 'Seleccionar todo',
                 countrySelectNone: 'Seleccionar ninguno',
                 countryModels: '{{count}} modelos',
@@ -2650,8 +2617,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "doneButton": "Listo"
         },
         "aiConfiguration": {
-            "citationsDisabledTooltip": "Discapacitado temporalmente: las citas de proveedores entran en conflicto con estricto.JSON salida en todos los proveedores. Los hallazgos todavía surgen citas textuales a través del campo Evidencia_Quote por búsqueda.",
-            "openSummaryRefreshLabel": "Modal de actualización de resumen abierto",
             "summaryRefreshUnavailableNotice": "El comando de actualización de resumen no está disponible."
         },
         "aiContextModal": {
@@ -2700,7 +2665,8 @@ export const es: DeepPartial<TranslationKeys> = {
             "setKeyNameFirstNotice": "Establezca primero un nombre de clave guardado {{provider}}.",
             "saveKeyFailedNotice": "No se puede guardar la tecla {{provider}} de forma privada.",
             "refreshStatusFailedNotice": "No se puede actualizar {{provider}} Estado de credencial.",
-            "requiresSecretStorage": "{{provider}} Requiere Obsidian Almacenamiento secreto. Ya no se admiten los campos de clave de texto sin formato antiguos."
+            "requiresSecretStorage": "{{provider}} Requiere Obsidian Almacenamiento secreto. Ya no se admiten los campos de clave de texto sin formato antiguos.",
+            "secretNameLooksLikeApiKeyNotice": "Eso parece una clave de API de {{provider}}. Pegue las claves arriba en el campo oculto de clave de API, no en el nombre del secreto."
         },
         "aiLocalLlmValidation": {
             "completeNotice": "Validación LLM local completa.",
@@ -2730,6 +2696,7 @@ export const es: DeepPartial<TranslationKeys> = {
             "promptTitle": "Rápido",
             "beatScoringRequest": "Solicitud de puntuación de beats",
             "roleTemplate": "Plantilla de rol de IA (definida por un autor)",
+            "neutralRoleTemplate": "Rol de puntuación neutral",
             "beatScoringInstructions": "Instrucciones de puntuación de beats",
             "zoneQuestion": "cuestión de zona",
             "editorialInstructions": "Instrucciones de análisis editorial",
@@ -2787,8 +2754,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "gossamerLabel": "Gossamer",
             "calculating": "calculando...",
             "calculatingReason": "calculando…",
-            "passesDetailsLink": "Cómo el análisis pasa por el trabajo →",
-            "activeTemplate": "Activo: {{name}}",
             "providerDisabled": "Discapacitado",
             "pinnedInternalModel": "Modelo interno anclado",
             "snapshotPinnedDated": "{{model}} Instantánea ({{date}}, fijada)",
@@ -2802,7 +2767,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "localSuffixNotReachable": " (no accesible)",
             "disclosureGoogleNote": " Gemini Los servicios no remunerados pueden utilizar el contenido para la mejora del producto y la revisión humana; El tratamiento pagado depende de la facturación de su proyecto en la nube, con excepciones regionales. Todas las estimaciones se mantienen locales.",
             "disclosureEstimatesLocal": " Todas las estimaciones se mantienen locales.",
-            "providerStrategyCopy": "Seleccione el servicio de IA o el tiempo de ejecución local de LLM que impulsa el análisis estructural y la información editorial.",
             "modelStrategyCopy": "Utilice Auto para la selección más reciente determinista o fijar un modelo específico.",
             "scopeSaga": "Saga",
             "scopeBook": "Libro",
@@ -2917,14 +2881,14 @@ export const es: DeepPartial<TranslationKeys> = {
             "cacheRemainingHours": "{{hours}}h restante",
             "cacheRemainingMinutes": "{{minutes}}m restante",
             "keyRejectedTitle": "Clave rechazada",
-            "keyRejectedDetail": "{{provider}} · reemplace la clave guardada en Claves de API para ejecutar",
-            "keyRejectedForecast": "{{provider}} rechazó la clave guardada. Reemplácela en Claves de API para pronosticar.",
+            "keyRejectedDetail": "{{provider}} · reemplace abajo la clave guardada para ejecutar",
+            "keyRejectedForecast": "{{provider}} rechazó la clave guardada. Reemplácela abajo para pronosticar.",
             "unreachableTitle": "Proveedor inalcanzable",
             "unreachableDetail": "{{provider}} · La validación de claves no pudo llegar al proveedor",
             "unreachableForecast": "{{provider}} no se pudo alcanzar para validar la clave. Los pronósticos se reanudan una vez que se valida.",
             "noKeyTitle": "Sin clave de API",
-            "noKeyDetail": "{{provider}} · pegue una clave en Claves de API para ejecutar",
-            "noKeyForecast": "No hay ninguna clave de {{provider}} guardada. Pegue una en Claves de API para pronosticar."
+            "noKeyDetail": "{{provider}} · pegue abajo una clave de API para ejecutar",
+            "noKeyForecast": "No hay ninguna clave de {{provider}} guardada. Pegue una abajo para pronosticar."
         },
         "aprConstants": {
             "ringDesc": "Solo anillo de progreso: misterio máximo",

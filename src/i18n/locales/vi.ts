@@ -101,44 +101,38 @@ export const vi: DeepPartial<TranslationKeys> = {
             },
         },
         "ai": {
-            "hero": {
-                "badgeText": "AI",
+            "panel": {
+                "title": "AI",
+                "subtitle": "Nhà cung cấp, nội dung được gửi đi và mặc định cho Inquiry, Pulse, Gossamer và tóm tắt cảnh.",
                 "wikiAriaLabel": "Đọc thêm trong tài liệu",
-                "toggleInactive": "Tắt",
-                "toggleActive": "Đang hoạt động",
-                "toggleAriaLabel": "Bật tính năng AI",
-                "titleActive": "Trí tuệ nhân tạo biên tập cho bản thảo của bạn.",
-                "titleInactive": "AI hiện đang tạm dừng.",
-                "descriptionActive": "Đánh giá cấu trúc, nhịp độ và tính liên tục trong toàn bộ bản thảo của bạn. Chọn nhà cung cấp, xem giá và chạy Inquiry khi bạn sẵn sàng.",
-                "highlightsKicker": "Điểm nổi bật của AI",
-                "featureInquiry": "Inquiry — Đặt câu hỏi xuyên cảnh và nhận phản hồi biên tập có cấu trúc.",
-                "featurePulse": "Pulse — Xem xét các cảnh trong bối cảnh bằng ống kính ba cảnh của Radial Timeline.",
-                "featureGossamer": "Gossamer — Đo lường mức độ căng thẳng và sức mạnh kể chuyện ở cấp độ beat.",
-                "featureForceMultiplier": "Bộ nhân lực — Mở rộng khả năng phân tích với những hiểu biết mang tính hành động và bối cảnh."
-            },
-            "heroOff": {
-                "descriptionPrimary": "Radial Timeline vẫn hỗ trợ cấu trúc, thứ tự và kiến trúc câu chuyện mà không cần phân tích AI.",
-                "descriptionSecondary": "Kích hoạt AI bất kỳ lúc nào để thêm lớp phân tích biên tập có cấu trúc.",
-                "toolsKicker": "Có sẵn khi kích hoạt",
-                "featureInquiry": "Inquiry — Phân tích cấu trúc xuyên cảnh.",
-                "featurePulse": "Pulse — Đánh giá cảnh theo ngữ cảnh.",
-                "featureGossamer": "Gossamer — Nhịp điệu kể chuyện ở cấp độ beat.",
-                "featureEnhanced": "Tóm tắt cảnh, ước lượng thời gian chạy và các công cụ quy trình làm việc.",
-                "muted": "Giọng nói của bạn dẫn dắt. AI hỗ trợ."
-            },
-            "strategy": {
-                "title": "Chiến lược AI",
-                "desc": "Chọn nhà cung cấp và mô hình AI để sử dụng cho Inquiry."
+                "enableName": "Bật tính năng AI",
+                "enableOnDesc": "Bật. Inquiry, Pulse, Gossamer và tóm tắt cảnh có thể gửi văn bản bản thảo đến nhà cung cấp bên dưới.",
+                "enableOffDesc": "Tắt. Báo cáo Inquiry, ghi chú Pulse và điểm Gossamer đã lưu vẫn đọc được.",
+                "tagOff": "Tắt",
+                "tagNoKey": "Chưa có khóa",
+                "tagKeyRejected": "Khóa bị từ chối",
+                "tagNoConnection": "Không có kết nối",
+                "tagNoServer": "Không có máy chủ",
+                "engineTitle": "Động cơ",
+                "engineMeta": "Mọi cuốn sách",
+                "passesButton": "Cách các lượt hoạt động…",
+                "openInquiry": "Mở Inquiry",
+                "corpusNotLoaded": "Mở Inquiry để đo {{book}}. Khi Inquiry đang mở, mục này cho biết mỗi tính năng gửi gì và tốn bao nhiêu.",
+                "defaultsTitle": "Vai trò biên tập & mặc định tính năng",
+                "refreshSummaries": "Làm mới tóm tắt…",
+                "roleName": "Mẫu vai trò biên tập",
+                "roleDesc": "Cách AI đọc cuốn sách của bạn trong Inquiry và Pulse. Điểm Gossamer và tóm tắt cảnh vẫn trung lập.",
+                "editTemplates": "Sửa…",
+                "costSummary": "{{model}} · mới {{fresh}} · bộ nhớ đệm {{cached}}",
+                "costSummaryFresh": "{{model}} · mới {{fresh}}",
             },
             "costEstimate": {
                 "title": "Ước tính chi phí",
-                "desc": "Giá ước tính cho phạm vi bản thảo hiện tại của bạn.",
                 "corpusCalculating": "Corpus Inquiry: Đang tính toán...",
                 "corpusScanning": "Đang quét corpus..."
             },
             "provider": {
                 "name": "Nhà cung cấp",
-                "desc": "Nhà cung cấp AI được sử dụng cho Inquiry và các tính năng AI khác.",
                 "disclosureCloud": "Văn bản bản thảo của bạn được chuyển đến {{provider}}, dưới {{provider}}các điều khoản của. Radial Timeline vượt qua nó - những gì họ làm với nó là sự đồng ý của họ với bạn, không phải của chúng tôi.",
                 "disclosureLocal": "Vật liệu được chọn sẽ được gửi đến máy chủ LLM cục bộ tại URL cơ sở đã cấu hình. Sử dụng máy chủ trên máy tính này để giữ văn bản bản thảo trên thiết bị.",
                 "optionAnthropic": "Anthropic",
@@ -148,35 +142,11 @@ export const vi: DeepPartial<TranslationKeys> = {
             },
             "modelOverride": {
                 "name": "Mô hình",
-                "desc": "Tự động sử dụng mô hình ổn định mới nhất. Chọn một mô hình cụ thể để cố định nó."
-            },
-            "accessTier": {
-                "name": "Truy cập",
-                "desc": "Thiết lập cấp độ truy cập nhà cung cấp của bạn. Các cấp độ cao hơn mở khóa nhiều không gian ngữ cảnh hơn.",
-                "tier1": "Cấp độ 1",
-                "tier2": "Cấp độ 2",
-                "tier3": "Cấp độ 3",
-                "tier4": "Cấp độ 4"
             },
             "largeHandling": {
                 "name": "Gửi gì đến AI"
             },
-            "roleContext": {
-                "title": "Bối cảnh vai trò",
-                "desc": "Định dạng vai trò và bối cảnh được áp dụng cho tất cả các tính năng AI."
-            },
-            "apiKeys": {
-                "name": "Khóa API"
-            },
-            "configuration": {
-                "name": "Cấu hình"
-            },
-            "contextTemplate": {
-                "name": "Mẫu vai trò & bối cảnh lệnh AI",
-                "tooltip": "Quản lý các mẫu bối cảnh để tạo lệnh AI và tạo điểm Gossamer"
-            },
             "preview": {
-                "kicker": "XEM TRƯỚC",
                 "resolving": "Đang xử lý...",
                 "providerPlaceholder": "Nhà cung cấp: —"
             },
@@ -195,8 +165,8 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "statusChecking": "Đang kiểm tra — một khóa được lưu trong bộ lưu trữ bí mật Obsidian dưới tên “{{secret}}”; đang xác minh với {{provider}}…",
                 "statusNotConfigured": "Không có khóa — không có gì được lưu trong bộ lưu trữ bí mật Obsidian dưới tên “{{secret}}”.",
                 "statusNoSecretStorage": "Bộ lưu trữ bí mật Obsidian không khả dụng trong phiên bản Obsidian này, nên không thể lưu bất kỳ khóa {{provider}} nào.",
-                "statusNoSecretName": "Không có khóa — hãy thiết lập tên bộ lưu trữ bí mật Obsidian ở trên trước khi lưu khóa {{provider}}.",
-                "helperNotConfigured": "Dán khóa {{provider}} bên dưới. Khóa này chỉ được lưu trong bộ lưu trữ bí mật Obsidian trên thiết bị này, không bao giờ trong tệp cài đặt.",
+                "statusNoSecretName": "Không có khóa — hãy thiết lập tên bộ lưu trữ bí mật Obsidian ở dưới trước khi lưu khóa {{provider}}.",
+                "helperNotConfigured": "Dán khóa API {{provider}} bên dưới. Khóa này chỉ được lưu trong bộ lưu trữ bí mật Obsidian trên thiết bị này, không bao giờ trong tệp cài đặt.",
                 "helperRejected": "Dán một khóa {{provider}} mới bên dưới để thay thế khóa đã lưu.",
                 "helperNetworkBlocked": "Bạn vẫn có thể thay thế khóa đã lưu bên dưới.",
                 "helperChecking": "Điều này thường mất một hoặc hai giây.",
@@ -275,15 +245,11 @@ export const vi: DeepPartial<TranslationKeys> = {
             },
             "config": {
                 "inquiryTitle": "Inquiry",
-                "citationsName": "Bật trích dẫn (tạm thời không khả dụng)",
-                "citationsDesc": "Các trích dẫn nội tuyến cấp nhà cung cấp tạm thời bị vô hiệu hóa trên tất cả các nhà cung cấp - chúng không tương thích về mặt cấu trúc với nghiêm ngặt-JSON Đầu ra (Anthropic, OpenAI, Gemini). Các phát hiện vẫn xuất hiện một trích dẫn nguyên văn cho mỗi cảnh thông qua trường EVAY_QUOTE mỗi tìm kiếm, xuất hiện trong khối Nguồn.",
-                "timelineDisplayTitle": "Hiển thị Lịch",
                 "pulseContextName": "Bối cảnh Pulse",
                 "pulseContextDesc": "Bao gồm cảnh trước và sau trong phân tích tam giác khi di chuột hiển thị. (Không ảnh hưởng đến các thuộc tính cảnh gốc.)",
                 "synopsisMaxWordsName": "Số từ tối đa cho Tóm tắt",
-                "synopsisMaxWordsDesc": "Giới hạn cơ bản cho văn bản Tóm tắt được tạo. Khi di chuột, có thể dùng thêm một chút nếu không gian cho phép, nhưng đây vẫn là mục tiêu lưu trữ của Tóm tắt.",
+                "synopsisMaxWordsDesc": "Synopsis dài nhất mà AI viết. Khi di chuột, có thể hiển thị thêm tối đa 20 từ nếu còn chỗ. Kiểm tra thuộc tính chỉ đánh dấu Synopsis dài hơn thế.",
                 "synopsisMaxWordsInvalid": "Độ dài Tóm tắt phải nằm trong khoảng 10 đến 300 từ.",
-                "summaryRefreshTitle": "Mặc định làm mới cảnh Tóm tắt",
                 "targetSummaryName": "Độ dài tóm tắt mục tiêu",
                 "targetSummaryDesc": "Số từ mặc định được sử dụng khi mở làm mới cảnh Tóm tắt. Bạn vẫn có thể thay đổi nó cho từng lần chạy.",
                 "targetSummaryInvalid": "Độ dài tóm tắt mục tiêu phải nằm trong khoảng 75 đến 500 từ.",
@@ -291,11 +257,12 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "weakThresholdDesc": "Ngưỡng mặc định được sử dụng để quyết định cảnh nào được chọn để làm mới cảnh Tóm tắt.",
                 "weakThresholdInvalid": "Ngưỡng tóm tắt yếu phải nằm trong khoảng 10 đến 300 từ.",
                 "alsoUpdateSynopsisName": "Cập nhật cả Tóm tắt",
-                "alsoUpdateSynopsisDesc": "Khi được kích hoạt, việc làm mới cảnh Tóm tắt cũng ghi Tóm tắt bằng số từ tối đa đã cấu hình."
+                "alsoUpdateSynopsisDesc": "Khi được kích hoạt, việc làm mới cảnh Tóm tắt cũng ghi Tóm tắt bằng số từ tối đa đã cấu hình.",
+                "sourcesNote": "Trích dẫn của nhà cung cấp đang tắt với mọi nhà cung cấp. Danh sách Nguồn của Inquiry hiển thị một trích đoạn từ cảnh cho mỗi phát hiện.",
             },
             localModels: {
                 title: 'Mô hình được đề xuất',
-                desc: 'Các mô hình phù hợp với máy tính của bạn. Tải một mô hình bằng Ollama hoặc LM Studio, sau đó chọn nó trong phần Trạng thái Local LLM / Kiểm tra.',
+                desc: 'Các mô hình phù hợp với máy tính của bạn. Tải một mô hình bằng Ollama hoặc LM Studio, sau đó chọn trong Động cơ → Mô hình.',
                 memoryName: 'Bộ nhớ của máy tính bạn',
                 memoryDescMac: 'Đọc từ bộ nhớ này cho Mac. Thay đổi nó để xem các lựa chọn cho máy tính khác.',
                 memoryDescOther: 'Chọn bộ nhớ của card đồ họa. Trên Mac, chọn bộ nhớ của nó.',
@@ -304,7 +271,7 @@ export const vi: DeepPartial<TranslationKeys> = {
                 countryName: 'Quốc gia phát triển',
                 countryDesc: 'Hiển thị các mô hình theo quốc gia của nhà phát triển và của các mô hình mà chúng được xây dựng trên',
                 countryAll: 'Tất cả các quốc gia',
-                countrySome: '{{shown}} của {{total}} được hiển thị',
+                countrySome: '{{shown}} trên {{total}} quốc gia',
                 countrySelectAll: 'Chọn tất cả',
                 countrySelectNone: 'Chọn không',
                 countryModels: '{{count}} mô hình',
@@ -2650,8 +2617,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "doneButton": "Xong"
         },
         "aiConfiguration": {
-            "citationsDisabledTooltip": "tạm thời bị vô hiệu hóa - trích dẫn của nhà cung cấp xung đột với nghiêm ngặt-JSON đầu ra trên tất cả các nhà cung cấp. Các phát hiện vẫn xuất hiện các trích dẫn nguyên văn thông qua trường EVAY_QUOTE mỗi lần tìm kiếm.",
-            "openSummaryRefreshLabel": "Mở phương thức làm mới tóm tắt",
             "summaryRefreshUnavailableNotice": "Lệnh làm mới tóm tắt không khả dụng."
         },
         "aiContextModal": {
@@ -2700,7 +2665,8 @@ export const vi: DeepPartial<TranslationKeys> = {
             "setKeyNameFirstNotice": "Đặt tên khóa đã lưu {{provider}} trước tiên.",
             "saveKeyFailedNotice": "Không thể lưu khóa {{provider}} một cách riêng tư.",
             "refreshStatusFailedNotice": "Không thể làm mới trạng thái thông tin đăng nhập {{provider}}.",
-            "requiresSecretStorage": "{{provider}} Yêu cầu Obsidian Bí mật lưu trữ. Các trường khóa văn bản rõ cũ không còn được hỗ trợ nữa."
+            "requiresSecretStorage": "{{provider}} Yêu cầu Obsidian Bí mật lưu trữ. Các trường khóa văn bản rõ cũ không còn được hỗ trợ nữa.",
+            "secretNameLooksLikeApiKeyNotice": "Chuỗi đó trông giống khóa API {{provider}}. Hãy dán khóa vào trường khóa API đã ẩn ở trên, không phải vào tên bí mật."
         },
         "aiLocalLlmValidation": {
             "completeNotice": "Xác thực LLM cục bộ hoàn tất.",
@@ -2730,6 +2696,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             "promptTitle": "Đúng",
             "beatScoringRequest": "Yêu cầu chấm điểm nhịp",
             "roleTemplate": "Mẫu vai trò AI (do tác giả xác định)",
+            "neutralRoleTemplate": "Vai trò chấm điểm trung lập",
             "beatScoringInstructions": "Hướng dẫn chấm điểm nhịp",
             "zoneQuestion": "Câu hỏi khu vực",
             "editorialInstructions": "Hướng dẫn phân tích biên tập",
@@ -2787,8 +2754,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "gossamerLabel": "Gossamer",
             "calculating": "Tính...",
             "calculatingReason": "Tính toán…",
-            "passesDetailsLink": "Cách phân tích hoạt động →",
-            "activeTemplate": "Hoạt động: {{name}}",
             "providerDisabled": "Tàn tật",
             "pinnedInternalModel": "Mô hình bên trong được ghim",
             "snapshotPinnedDated": "Ảnh chụp nhanh {{model}} ({{date}}, được ghim)",
@@ -2802,7 +2767,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "localSuffixNotReachable": " (không thể truy cập)",
             "disclosureGoogleNote": " Gemini Các dịch vụ chưa thanh toán có thể sử dụng nội dung để cải tiến sản phẩm và xem xét con người; Điều trị trả phí phụ thuộc vào thanh toán dự án đám mây của bạn, với ngoại lệ khu vực. Tất cả các ước tính ở lại địa phương.",
             "disclosureEstimatesLocal": " Tất cả các ước tính ở lại địa phương.",
-            "providerStrategyCopy": "Chọn dịch vụ AI hoặc thời gian chạy LLM cục bộ hỗ trợ phân tích cấu trúc và thông tin chi tiết về biên tập.",
             "modelStrategyCopy": "Sử dụng tự động để xác định lựa chọn ổn định mới nhất hoặc ghim một mô hình cụ thể.",
             "scopeSaga": "Saga",
             "scopeBook": "Sách",
@@ -2917,14 +2881,14 @@ export const vi: DeepPartial<TranslationKeys> = {
             "cacheRemainingHours": "{{hours}}h còn lại",
             "cacheRemainingMinutes": "{{minutes}}m còn lại",
             "keyRejectedTitle": "khóa bị từ chối",
-            "keyRejectedDetail": "{{provider}} · thay khóa đã lưu trong mục Khóa API để chạy",
-            "keyRejectedForecast": "{{provider}} đã từ chối khóa đã lưu. Hãy thay nó trong mục Khóa API để dự báo.",
+            "keyRejectedDetail": "{{provider}} · thay khóa đã lưu bên dưới để chạy",
+            "keyRejectedForecast": "{{provider}} đã từ chối khóa đã lưu. Hãy thay khóa bên dưới để dự báo.",
             "unreachableTitle": "nhà cung cấp không thể truy cập",
             "unreachableDetail": "{{provider}} · Xác thực khóa không thể đến nhà cung cấp",
             "unreachableForecast": "Không thể liên lạc với {{provider}} để xác thực khóa. Dự báo tiếp tục sau khi nó xác thực.",
             "noKeyTitle": "Không có khóa API",
-            "noKeyDetail": "{{provider}} · dán khóa vào mục Khóa API để chạy",
-            "noKeyForecast": "Chưa lưu khóa {{provider}} nào. Hãy dán một khóa vào mục Khóa API để dự báo."
+            "noKeyDetail": "{{provider}} · dán khóa API bên dưới để chạy",
+            "noKeyForecast": "Chưa lưu khóa {{provider}} nào. Hãy dán một khóa bên dưới để dự báo."
         },
         "aprConstants": {
             "ringDesc": "Chỉ vòng tiến trình - Bí ẩn tối đa",

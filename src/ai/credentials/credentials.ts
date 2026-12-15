@@ -3,6 +3,7 @@ import { buildDefaultAiSettings, type CredentialSecretField, type CredentialSecr
 import { hasLegacyAiKeys } from '../settings/migrateAiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
 import type { AIProviderId, AiSettingsV1 } from '../types';
+import { looksLikeRawApiKey } from './rawKeyShape';
 import { getSecret, isSecretStorageAvailable, setSecret } from './secretStorage';
 
 export type CredentialProvider = AIProviderId;
@@ -59,9 +60,11 @@ export function setCredentialSecretId(
 ): void {
     const canonical = toCanonicalProvider(provider);
     if (!canonical) return;
+    const trimmed = secretId.trim();
+    if (looksLikeRawApiKey(trimmed)) return;
     const field = toSecretField(canonical);
     if (!aiSettings.credentials) aiSettings.credentials = {};
-    aiSettings.credentials[field] = secretId.trim();
+    aiSettings.credentials[field] = trimmed;
 }
 
 export async function getCredential(

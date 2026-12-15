@@ -3,7 +3,7 @@ import { selectModel } from '../router/selectModel';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
-import type { AccessTier, AIProviderId, AiSettingsV1, Capability, ModelSelectionResult } from '../types';
+import type { AIProviderId, AiSettingsV1, Capability, ModelSelectionResult } from '../types';
 import { resolveLocalLlmSelection } from '../localLlm/settings';
 
 export const CANONICAL_PROVIDER_LABELS: Record<AIProviderId, string> = {
@@ -18,13 +18,6 @@ export function getCanonicalAiSettings(plugin: RadialTimelinePlugin): AiSettings
     const validated = validateAiSettings(plugin.settings.aiSettings ?? buildDefaultAiSettings());
     plugin.settings.aiSettings = validated.value;
     return validated.value;
-}
-
-export function resolveAccessTier(aiSettings: AiSettingsV1, provider: AIProviderId): AccessTier {
-    if (provider === 'anthropic') return aiSettings.aiAccessProfile.anthropicTier ?? 1;
-    if (provider === 'openai') return aiSettings.aiAccessProfile.openaiTier ?? 1;
-    if (provider === 'google') return aiSettings.aiAccessProfile.googleTier ?? 1;
-    return 1;
 }
 
 export function resolveConfiguredProvider(
@@ -50,7 +43,6 @@ export function resolveConfiguredSelection(
     return selectModel(BUILTIN_MODELS, {
         provider,
         policy: featureProfile?.modelPolicy ?? aiSettings.modelPolicy,
-        requiredCapabilities: options?.requiredCapabilities ?? [],
-        accessTier: resolveAccessTier(aiSettings, provider)
+        requiredCapabilities: options?.requiredCapabilities ?? []
     });
 }

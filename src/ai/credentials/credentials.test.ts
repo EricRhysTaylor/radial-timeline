@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
-import { getCredential, migrateLegacyKeysToSecretStorage } from './credentials';
+import { validateAiSettings } from '../settings/validateAiSettings';
+import { getCredential, migrateLegacyKeysToSecretStorage, setCredentialSecretId } from './credentials';
+import { looksLikeRawApiKey } from './rawKeyShape';
 
 type MockPlugin = {
     app: {
@@ -99,5 +101,46 @@ describe('AI credentials', () => {
         expect(serialized.includes('openaiSecretId')).toBe(true);
         expect(serialized.includes('anthropicSecretId')).toBe(true);
         expect(serialized.includes('googleSecretId')).toBe(true);
+    });
+
+    it('detects raw API keys across provider formats and heals pre-existing raw keys in secret-name settings', () => {
+        const fakeAnthropic = ['sk', 'ant', 'fixture1234567890abcdef'].join('-');
+        const fakeOpenAiProj = ['sk', 'proj', 'fixture1234567890abcdef'].join('-');
+        const fakeGroq = ['gsk', 'fixture1234567890abcdef'].join('_');
+        const fakeGoogle = ['AIza', 'SyFixture1234567890abcdef'].join('');
+        const fakeHf = ['hf', 'fixture1234567890abcdef'].join('_');
+        const fakeBearer = `Bearer ${['sk', 'fixture1234567890abcdef'].join('-')}`;
+
+        expect(looksLikeRawApiKey(fakeAnthropic)).toBe(true);
+        expect(looksLikeRawApiKey(fakeOpenAiProj)).toBe(true);
+        expect(looksLikeRawApiKey(fakeGroq)).toBe(true);
+        expect(looksLikeRawApiKey(fakeGoogle)).toBe(true);
+        expect(looksLikeRawApiKey(fakeHf)).toBe(true);
+        expect(looksLikeRawApiKey(fakeBearer)).toBe(true);
+        // Real keys whose random part is broken up by - and _ (most Google keys).
+        expect(looksLikeRawApiKey(['AIzaSyD', '9tSrke72PouQMnMX', 'a7eZSW0jkFMBWY'].join('-'))).toBe(true);
+        expect(looksLikeRawApiKey(['sk', 'ant', 'api03', 'Ab_cD3fGh', 'IjK_lMn0pQr', 'StUv_WxYz12', 'AbCd_EfGh34', 'IjKl_MnOp56', 'QrSt_UvWx78', 'YzAb_CdEf90', 'GhIj', 'KlMnAA'].join('-'))).toBe(true);
+        expect(looksLikeRawApiKey('rt.openai.api-key')).toBe(false);
+        expect(looksLikeRawApiKey('openai-main')).toBe(false);
+        // An author's own names that start like a key prefix stay names.
+        expect(looksLikeRawApiKey('sk-anthropic-personal')).toBe(false);
+        expect(looksLikeRawApiKey('sk-openai-work-account-2024')).toBe(false);
+        expect(looksLikeRawApiKey('hf_token_for_reading')).toBe(false);
+        expect(looksLikeRawApiKey('pk-main')).toBe(false);
+
+        const ai = buildDefaultAiSettings();
+        setCredentialSecretId(ai, 'openai', fakeOpenAiProj);
+        expect(ai.credentials?.openaiSecretId).toBe('rt.openai.api-key');
+
+        const dirty = buildDefaultAiSettings();
+        dirty.credentials = { ...dirty.credentials, openaiSecretId: fakeGroq };
+        const validated = validateAiSettings(dirty);
+        expect(validated.value.credentials?.openaiSecretId).toBe('rt.openai.api-key');
+        expect(validated.warnings.some(w => w.includes('Ignored raw API key'))).toBe(true);
+
+        // Loading settings keeps an author's own name, even one that starts like a key.
+        const named = buildDefaultAiSettings();
+        named.credentials = { ...named.credentials, anthropicSecretId: 'sk-anthropic-personal' };
+        expect(validateAiSettings(named).value.credentials?.anthropicSecretId).toBe('sk-anthropic-personal');
     });
 });

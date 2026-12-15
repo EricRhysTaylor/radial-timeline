@@ -92,6 +92,13 @@ export interface GossamerTokenEstimate {
         method: TokenEstimateMethod;
         promptEnvelopeCharsAdded: number;
     };
+    /**
+     * True when providerExecutionEstimate counts the real Gossamer request
+     * (prompt, beats, schema), as the run does. False for the stand-in used
+     * before the book has beats and scene text: the book's text plus a fixed
+     * allowance, too rough to show as the total.
+     */
+    providerExecutionIsCanonical: boolean;
 }
 
 const SYNOPSIS_CAPABLE_CLASSES = new Set(['scene', 'outline']);
@@ -356,6 +363,7 @@ export const buildCanonicalGossamerExecutionEstimate = async (
     const prepared = await getAIClient(params.plugin).prepareRunEstimate({
         feature: 'Gossamer',
         task: 'BeatMomentumAnalysis',
+        bypassRoleTemplate: true,
         requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap'],
         featureModeInstructions: 'Evaluate narrative momentum at each beat using only the submitted manuscript and beat list.',
         userInput: params.promptText,
@@ -658,13 +666,23 @@ export async function estimateGossamerTokens(params: {
         method: 'heuristic_chars' as const,
         promptEnvelopeCharsAdded: (params.promptOverheadTokens ?? FORECAST_PROMPT_OVERHEAD_TOKENS) * FORECAST_CHARS_PER_TOKEN
     };
+    let providerExecutionIsCanonical = false;
     if (params.provider && params.modelId && params.beatSystem && (params.beats?.length ?? 0) > 0 && evidenceChars > 0) {
-        providerExecutionEstimate = await buildCanonicalGossamerExecutionEstimate({
+        try {
+            providerExecutionEstimate = await buildCanonicalGossamerExecutionEstimate({
                 plugin: params.plugin,
                 provider: params.provider,
                 modelId: params.modelId,
                 promptText: buildUnifiedBeatAnalysisPrompt(evidence.text, params.beats ?? [], params.beatSystem)
             });
+            providerExecutionIsCanonical = true;
+        } catch {
+            providerExecutionEstimate = {
+                estimatedTokens: 0,
+                method: 'unavailable',
+                promptEnvelopeCharsAdded: 0
+            };
+        }
     }
     logCountingForensics({
         path: 'gossamer',
@@ -696,6 +714,7 @@ export async function estimateGossamerTokens(params: {
     return {
         corpus: corpusEstimate,
         includedSceneCount: evidence.includedScenes,
-        providerExecutionEstimate
+        providerExecutionEstimate,
+        providerExecutionIsCanonical
     };
 }

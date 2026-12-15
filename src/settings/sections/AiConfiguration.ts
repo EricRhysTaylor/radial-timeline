@@ -1,9 +1,7 @@
-import { setAccessibleLabel, setTooltip, withAccessibleLabel } from '../../utils/domTooltip';
-import { Component, Setting as Settings, Notice, setIcon} from 'obsidian';
+import { Component, Setting as Settings, Notice } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { t } from '../../i18n';
 import { getSynopsisGenerationWordLimit } from '../../utils/synopsisLimits';
-import { executeCommandById } from '../../utils/obsidianInternals';
 
 /** Configuration controls share the owning AI section lifetime. */
 export function renderAiConfiguration(aiConfigBody: HTMLElement, plugin: RadialTimelinePlugin, scope: Component): void {
@@ -66,33 +64,9 @@ export function renderAiConfiguration(aiConfigBody: HTMLElement, plugin: RadialT
         });
     };
 
-    const inquiryGroup = aiConfigBody.createDiv({ cls: 'ert-config-group' });
-    inquiryGroup.createDiv({ cls: 'ert-config-group-title', text: t('settings.ai.config.inquiryTitle') });
-
-    const citationsRow = aiConfigCreateRow(inquiryGroup, {
-        title: t('settings.ai.config.citationsName'),
-        description: t('settings.ai.config.citationsDesc'),
-        control: (setting) => {
-            // Provider-level inline citations are temporarily disabled across all
-            // providers — they're structurally incompatible with strict-JSON output.
-            // Toggle stays present so the persisted setting remains visible, but
-            // it's locked off; per-finding evidence_quote field still surfaces a
-            // verbatim quote per finding in the Sources block.
-            setting.addToggle(toggle => {
-                toggle.setValue(false).setDisabled(true);
-                setTooltip(toggle.toggleEl, t('ui.aiConfiguration.citationsDisabledTooltip'));
-            });
-        }
-    });
-    // Visually mute the entire row (title, description, toggle) so it reads
-    // as "feature paused" at a glance, not "active setting you might want
-    // to flip". Removed alongside the resolver flip when citations are restored.
-    citationsRow.settingEl.addClass('ert-settingRow--disabled-feature');
-
-    const aiDisplayGroup = aiConfigBody.createDiv({ cls: 'ert-config-group' });
-    aiDisplayGroup.createDiv({ cls: 'ert-config-group-title', text: t('settings.ai.config.timelineDisplayTitle') });
-
-    aiConfigCreateRow(aiDisplayGroup, {
+    // Flat rows, in the order an author meets them: Pulse, then the
+    // Summary refresh defaults, then the Synopsis written beside it.
+    aiConfigCreateRow(aiConfigBody, {
         title: t('settings.ai.config.pulseContextName'),
         description: t('settings.ai.config.pulseContextDesc'),
         control: (setting) => {
@@ -105,32 +79,12 @@ export function renderAiConfiguration(aiConfigBody: HTMLElement, plugin: RadialT
         }
     });
 
-    const summaryRefreshGroup = aiConfigBody.createDiv({ cls: 'ert-config-group' });
-    const summaryRefreshHeading = summaryRefreshGroup.createDiv({ cls: 'ert-config-group-heading' });
-    summaryRefreshHeading.createSpan({ cls: 'ert-config-group-title', text: t('settings.ai.config.summaryRefreshTitle') });
-    const summaryRefreshOpenButton = withAccessibleLabel(summaryRefreshHeading.createEl('button', {
-        cls: 'ert-config-group-modal-link',
-        attr: { type: 'button' }
-    }), t('ui.aiConfiguration.openSummaryRefreshLabel'));
-    setIcon(summaryRefreshOpenButton, 'panel-top-open');
-    setAccessibleLabel(summaryRefreshOpenButton, t('ui.aiConfiguration.openSummaryRefreshLabel'));
-    scope.registerDomEvent(summaryRefreshOpenButton, 'click', (evt: MouseEvent) => {
-        evt.preventDefault();
-        if (!executeCommandById(plugin.app, 'radial-timeline:refresh-scene-synopses-ai')) {
-            new Notice(t('ui.aiConfiguration.summaryRefreshUnavailableNotice'));
-        }
-    });
-
-    const numberFields = [
-        { parent: aiDisplayGroup, key: 'synopsisGenerationMaxWords', label: 'synopsisMaxWords',
-            value: getSynopsisGenerationWordLimit(plugin.settings), min: 10, max: 300, step: 5 },
-        { parent: summaryRefreshGroup, key: 'synopsisTargetWords', label: 'targetSummary',
-            value: plugin.settings.synopsisTargetWords ?? 200, min: 75, max: 500, step: 25 },
-        { parent: summaryRefreshGroup, key: 'synopsisWeakThreshold', label: 'weakThreshold',
-            value: plugin.settings.synopsisWeakThreshold ?? 75, min: 10, max: 300, step: 5 }
-    ] as const;
-    for (const field of numberFields) {
-        aiConfigCreateRow(field.parent, {
+    const numberRow = (field: {
+        key: 'synopsisGenerationMaxWords' | 'synopsisTargetWords' | 'synopsisWeakThreshold';
+        label: 'synopsisMaxWords' | 'targetSummary' | 'weakThreshold';
+        value: number; min: number; max: number; step: number;
+    }): void => {
+        aiConfigCreateRow(aiConfigBody, {
             title: t(`settings.ai.config.${field.label}Name`),
             description: t(`settings.ai.config.${field.label}Desc`),
             control: setting => aiConfigCreateNumberInput(setting, {
@@ -142,9 +96,14 @@ export function renderAiConfiguration(aiConfigBody: HTMLElement, plugin: RadialT
                 }
             })
         });
-    }
+    };
 
-    aiConfigCreateRow(summaryRefreshGroup, {
+    numberRow({ key: 'synopsisTargetWords', label: 'targetSummary',
+        value: plugin.settings.synopsisTargetWords ?? 200, min: 75, max: 500, step: 25 });
+    numberRow({ key: 'synopsisWeakThreshold', label: 'weakThreshold',
+        value: plugin.settings.synopsisWeakThreshold ?? 75, min: 10, max: 300, step: 5 });
+
+    aiConfigCreateRow(aiConfigBody, {
         title: t('settings.ai.config.alsoUpdateSynopsisName'),
         description: t('settings.ai.config.alsoUpdateSynopsisDesc'),
         control: (setting) => {
@@ -156,5 +115,11 @@ export function renderAiConfiguration(aiConfigBody: HTMLElement, plugin: RadialT
                 }));
         }
     });
+    numberRow({ key: 'synopsisGenerationMaxWords', label: 'synopsisMaxWords',
+        value: getSynopsisGenerationWordLimit(plugin.settings), min: 10, max: 300, step: 5 });
 
+    // Provider citations are off for every provider (they break strict-JSON
+    // replies). Inquiry's Sources list shows a quote for each finding instead,
+    // so this is a note, not a switch that cannot be turned on.
+    aiConfigBody.createDiv({ cls: 'ert-ai-zone__note', text: t('settings.ai.config.sourcesNote') });
 }

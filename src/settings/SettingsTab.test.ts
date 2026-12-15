@@ -94,6 +94,11 @@ describe('settings section navigation anchors', () => {
         // The render-time key check and the debounced key/server check are gated too.
         expect(panelSource.includes('if (plugin.settings.enableAiSceneAnalysis !== true) return;')).toBe(true);
         expect(settingsSource.includes('if (this.plugin.settings.enableAiSceneAnalysis !== true) return;')).toBe(true);
+        // Re-showing AI settings re-applies active-provider hiding so inactive cloud key panels never all appear together.
+        expect(settingsSource).toMatch(/toggleAiSettingsVisibility\(show: boolean\) \{[\s\S]*?if \(show\) \{\s*this\.refreshProviderDimming\(\);\s*\}/);
+        expect(aiSource.includes('params.addAiRelatedElement(anthropicSection)')).toBe(false);
+        expect(aiSource.includes('params.addAiRelatedElement(googleSection)')).toBe(false);
+        expect(aiSource.includes('params.addAiRelatedElement(openaiSection)')).toBe(false);
     });
 
 

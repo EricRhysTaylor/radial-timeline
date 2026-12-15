@@ -218,7 +218,7 @@ function buildPromptSection(
             title: t('ui.aiPanelEstimate.promptTitle'),
             items: [
                 { kind: 'token_row', row: makeRow(t('ui.aiPanelEstimate.beatScoringRequest'), promptBreakdown.requestTokens, 'local_estimate') },
-                { kind: 'token_row', row: makeRow(t('ui.aiPanelEstimate.roleTemplate'), promptBreakdown.roleTemplateTokens, 'local_estimate') },
+                { kind: 'token_row', row: makeRow(t('ui.aiPanelEstimate.neutralRoleTemplate'), promptBreakdown.roleTemplateTokens, 'local_estimate') },
                 { kind: 'token_row', row: makeRow(t('ui.aiPanelEstimate.beatScoringInstructions'), promptBreakdown.instructionTokens, 'local_estimate') }
             ]
         };
@@ -340,17 +340,22 @@ export function buildPanelViewModel(input: BuildPanelInput): PanelViewModel {
         };
     }
     const fc = input.forecast;
-    const localTotal = sumLocalEstimateTokens(
+    const corpusTokenSum = sumLocalEstimateTokens(
         fc.corpusBreakdown.scenesTokens,
         fc.corpusBreakdown.outlineTokens,
-        fc.corpusBreakdown.referenceTokens,
+        fc.corpusBreakdown.referenceTokens
+    );
+    const corpusEntryCount = fc.sceneCount + fc.outlineCount + fc.referenceCount;
+    const corpusStillUnmeasured = corpusEntryCount > 0 && corpusTokenSum <= 0;
+    const localTotal = sumLocalEstimateTokens(
+        corpusTokenSum,
         fc.promptBreakdown.requestTokens,
         fc.promptBreakdown.roleTemplateTokens,
         fc.promptBreakdown.instructionTokens,
         fc.promptBreakdown.outputContractTokens,
         fc.promptBreakdown.transformTokens
     );
-    const localEstimate: PanelTokenEstimate = localTotal > 0
+    const localEstimate: PanelTokenEstimate = !corpusStillUnmeasured && localTotal > 0
         ? { source: 'local_estimate', tokens: localTotal }
         : { source: 'unavailable' };
     const headline = pickBestTokenEstimate(fc.providerCount, localEstimate);

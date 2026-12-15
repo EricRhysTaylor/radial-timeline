@@ -10,76 +10,255 @@
   opacity: 0.55;
 }
 
-/* Where the manuscript goes, under the provider choice. */
-.ert-ui.ert-scope--settings .ert-ai-provider-disclosure {
+/* ── AI tab as an Instrument Panel ──────────────────────────────────
+   Three zones under the title bar: Engine, What gets sent to the AI,
+   Editorial role & feature defaults. Each zone starts below a hairline
+   with its title and, on the right, its one action. Rows are the panel's
+   plain rows (rt-ui.css, "Settings Instrument Panel"). */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-zone:not(.ert-settings-hidden) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-sm);
+  padding-top: var(--ert-pad-md);
+  margin-top: var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-zone__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-xs) var(--ert-gap-md);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-zone__title {
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-zone__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ert-gap-md);
+  min-width: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-zone__meta {
+  font-size: 11.5px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ghost buttons: the zones' secondary actions, quiet until hovered. */
+.ert-ui.ert-scope--settings .ert-settings-panel button:is(.ert-ai-zone__action, .ert-ai-provider-key-action) {
+  min-height: 26px;
+  height: auto;
+  padding: 0 var(--ert-gap-cozy);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel button:is(.ert-ai-zone__action, .ert-ai-provider-key-action):is(:hover, :focus-visible) {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* The Provider menu reads green while its key works, amber when it can't run. */
+.ert-ui.ert-scope--settings .ert-settings-panel select.dropdown.is-ready {
+  color: var(--text-success);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel select.dropdown.is-warning {
+  color: var(--text-warning);
+}
+
+/* Only the closed menu is coloured; the open list keeps the normal colour. */
+.ert-ui.ert-scope--settings .ert-settings-panel select.dropdown.is-ready option,
+.ert-ui.ert-scope--settings .ert-settings-panel select.dropdown.is-warning option {
+  color: var(--text-normal);
+}
+
+/* The key fields share the panel's control height. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-setting-full-width-input .setting-item-control input[type="text"],
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-setting-full-width-input .setting-item-control input[type="password"] {
+  height: var(--ert-control-height);
+  padding: var(--ert-control-pad-y) var(--ert-control-pad-x);
+  font-size: var(--font-ui-small);
+  border-radius: var(--ert-control-radius);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-zone__note {
+  padding-top: var(--size-4-3);
+  border-top: 1px solid var(--background-modifier-border);
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
   line-height: 1.45;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-key-status {
-  display: inline-flex;
+/* The master switch sits right under the title bar, its own row. */
+.ert-ui.ert-scope--settings .ert-settings-panel .setting-item.ert-ai-enable-row {
+  border-top: none;
+}
+
+/* The engine readout leads its zone; the rows and the key follow it. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-engine-rows,
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-engine-key:not(.ert-settings-hidden) {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Local LLM cards become plain stretches of the Engine zone. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section > .ert-card {
+  --ert-panel-bg: transparent;
+  padding: var(--ert-gap-cozy) 0 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* A Local section's header is a fold's head: title, its summary pushed
+   right, the chevron last. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section .ert-ai-local-llm-status-header {
+  display: flex;
   align-items: center;
-  gap: var(--ert-gap-tight);
+  gap: var(--ert-gap-sm);
+  cursor: pointer;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-key-status__icon {
-  width: 14px;
-  height: 14px;
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section .ert-ai-local-llm-status-header > .ert-section-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section .ert-ai-local-llm-status-header-summary {
+  margin-inline-start: auto;
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+  text-align: end;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-key-status.is-saved .ert-ai-key-status__icon {
-  color: var(--interactive-accent);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-key-status.is-not_saved .ert-ai-key-status__icon {
-  color: var(--text-warning);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-provider-key-state {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0 var(--ert-gap-md);
-  align-items: start;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-provider-key-state__icon {
-  width: 46px;
-  height: 46px;
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section button.clickable-icon.ert-ai-local-llm-status-chevron:not(.ert-settings-hidden) {
+  order: 3;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-top: 2px;
+  margin-inline-start: 0;
+  padding: 0;
+  min-height: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--text-muted);
+  flex-shrink: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-provider-key-state__icon svg {
-  width: 46px;
-  height: 46px;
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section button.clickable-icon.ert-ai-local-llm-status-chevron svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-provider-key-state.is-ready .ert-ai-provider-key-state__icon {
-  color: var(--text-success);
+/* Inquiry has not measured the book yet: one line and the way to do it. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-corpus-notice:not(.ert-settings-hidden) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm) var(--ert-gap-md);
+  padding: var(--ert-pad-md);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
 }
 
-.ert-ui.ert-scope--settings .ert-ai-provider-key-state:is(.is-not_configured, .is-rejected, .is-network_blocked) .ert-ai-provider-key-state__icon {
-  color: var(--text-warning);
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-corpus-notice__text {
+  flex: 1 1 18rem;
+  color: var(--text-muted);
+  line-height: 1.45;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-provider-key-state.is-checking .ert-ai-provider-key-state__icon {
+/* A fold with a one-line summary: the cost table, Local's server limits. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  padding: var(--size-4-2) 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__summary::-webkit-details-marker {
+  display: none;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__chevron {
+  display: inline-flex;
   color: var(--text-muted);
 }
 
-.ert-ui.ert-scope--settings .ert-ai-provider-key-state__text {
-  font-weight: 600;
-  color: var(--text-normal);
-  line-height: 1.35;
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__chevron svg {
+  width: 14px;
+  height: 14px;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-provider-key-state__body {
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__meta {
+  margin-inline-start: auto;
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  text-align: end;
+}
+
+/* Open, the summary hides; the chevron still sits on the right. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__meta.ert-settings-hidden + .ert-ai-disclosure__chevron {
+  margin-inline-start: auto;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-disclosure__body {
+  padding-bottom: var(--size-4-3);
+}
+
+.ert-ui.ert-scope--settings .ert-ai-provider-key-state {
   display: flex;
   flex-direction: column;
-  gap: var(--ert-gap-tight);
+  gap: var(--ert-gap-2xs);
+}
+
+.ert-ui.ert-scope--settings .ert-ai-provider-key-state__text {
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.ert-ui.ert-scope--settings .ert-ai-provider-key-state__word {
+  font-weight: 500;
+}
+
+.ert-ui.ert-scope--settings .ert-ai-provider-key-state.is-ready .ert-ai-provider-key-state__word {
+  color: var(--text-success);
+}
+
+.ert-ui.ert-scope--settings .ert-ai-provider-key-state:is(.is-not_configured, .is-rejected, .is-network_blocked) .ert-ai-provider-key-state__word {
+  color: var(--text-warning);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-provider-key-state__helper {
@@ -88,85 +267,25 @@
   line-height: 1.4;
 }
 
-.ert-ui.ert-scope--settings .ert-ai-provider-key-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
+.ert-ui.ert-scope--settings .ert-ai-provider-key-status-row > .setting-item-control {
+  gap: var(--ert-gap-tight);
   flex-wrap: wrap;
-  overflow: visible;
-  padding: var(--ert-gap-2xs) 0;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-provider-key-action {
-  border: 1px solid var(--background-modifier-border);
-  background: var(--interactive-normal);
-  color: var(--text-normal);
-  font-size: 12px;
-  line-height: 1;
-  min-height: var(--ert-iconBtn-size);
-  padding: 0 var(--ert-pad-loose);
-  border-radius: 8px;
-  cursor: pointer;
-  box-shadow: none;
-  overflow: visible;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-provider-key-status-row > .setting-item-info,
-.ert-ui.ert-scope--settings .ert-ai-provider-key-status-row .setting-item-description,
-.ert-ui.ert-scope--settings .ert-ai-provider-key-status-row .ert-ai-provider-key-state,
-.ert-ui.ert-scope--settings .ert-ai-provider-key-status-row .ert-ai-provider-key-state__body {
-  overflow: visible;
-}
-
-.ert-ui.ert-scope--settings .ert-local-llm-advisory {
-  margin: var(--ert-gap-lg) 0 var(--ert-gap-xl) 0;
-  padding: var(--ert-pad-loose) var(--ert-pad-roomy);
-  background: rgba(255, 165, 0, 0.08);
-  border: 1px solid rgba(255, 165, 0, 0.25);
-  border-left: 4px solid rgba(255, 165, 0, 0.6);
-  border-radius: 8px;
-  color: var(--text-normal);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.ert-ui.ert-scope--settings .ert-local-llm-advisory-title {
-  display: block;
-  margin-bottom: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-model-picker-select {
-  flex: 0 0 var(--rt-settings-select-width);
-}
-
-.ert-ui.ert-scope--settings .ert-model-guidance {
-  margin-top: var(--ert-gap-tight);
-  font-size: 13px;
-  color: var(--text-muted);
-  font-style: italic;
-  line-height: 1.5;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-models-panel {
-  margin-top: 8px;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-models-refreshed {
-  font-size: 12px;
-  color: var(--text-muted);
+  justify-content: flex-end;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-models-table {
   border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   overflow: hidden;
+  font-variant-numeric: tabular-nums;
 }
 
 .ert-ui.ert-scope--settings .ert-ai-models-row {
   display: grid;
-  grid-template-columns: 2fr 1.5fr 1.5fr 2fr 1.5fr;
-  gap: var(--ert-gap-cozy);
-  padding: var(--ert-pad-xs) var(--ert-pad-cozy);
+  grid-template-columns: 0.9fr 1.35fr 1.1fr 1.1fr 0.6fr;
+  gap: var(--ert-gap-sm);
+  align-items: center;
+  padding: var(--ert-gap-tight) var(--ert-gap-cozy);
   border-bottom: 1px solid var(--background-modifier-border);
   width: 100%;
   text-align: left;
@@ -185,27 +304,36 @@
 }
 
 .ert-ui.ert-scope--settings .ert-ai-models-row--header {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
   background: var(--background-secondary);
 }
 
+.ert-ui.ert-scope--settings .ert-ai-models-row--header .ert-ai-models-cell {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* The model in use: a thin bar on its left edge, its text a little bolder. */
 .ert-ui.ert-scope--settings .ert-ai-models-row--active {
-  position: relative;
-  background:
-    linear-gradient(90deg,
-      color-mix(in srgb, var(--interactive-accent) 22%, transparent) 0%,
-      color-mix(in srgb, var(--interactive-accent) 9%, transparent) 14%,
-      color-mix(in srgb, var(--background-secondary) 92%, transparent) 100%);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 58%, transparent),
-    inset 0.3rem 0 0 color-mix(in srgb, var(--interactive-accent) 90%, transparent);
+  background: var(--background-secondary);
+  box-shadow: inset 3px 0 0 var(--interactive-accent);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-models-row--active .ert-ai-models-cell {
-  color: color-mix(in srgb, var(--text-normal) 96%, white);
-  font-weight: 700;
+  font-weight: 600;
+}
+
+/* A price, with its note quieter on the line below. */
+.ert-ui.ert-scope--settings .ert-ai-models-cell.ert-ai-models-cell--price {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ert-gap-3xs);
+}
+
+.ert-ui.ert-scope--settings .ert-ai-models-cell__note {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-faint);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-models-row--active.ert-ai-models-row--ready {
@@ -218,17 +346,6 @@
 
 .ert-ui.ert-scope--settings button.ert-ai-models-row:hover {
   background: color-mix(in srgb, var(--background-secondary) 70%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-models-provider {
-  padding: var(--ert-pad-tight) var(--ert-pad-cozy);
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-faint);
-  background: color-mix(in srgb, var(--background-secondary) 55%, transparent);
-  border-bottom: 1px solid var(--background-modifier-border);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-models-cell {
@@ -261,58 +378,6 @@
   color: var(--color-green);
   white-space: nowrap;
   vertical-align: middle;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-models-provider-mark {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 1px solid var(--background-modifier-border);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-models-name {
-  font-weight: 600;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-models-alias {
-  color: var(--text-faint);
-  font-family: var(--font-monospace);
-  font-size: 11px;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-models-tags .ert-badgePill {
-  margin: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-model-details {
-  margin-top: 10px;
-  padding: var(--ert-pad-cozy);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-  background: var(--background-secondary);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-model-details-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-normal);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-model-warning {
-  color: var(--text-warning);
-  font-size: 12px;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-model-raw-pre {
-  max-height: 220px;
-  overflow: auto;
-  margin-top: 8px;
 }
 
 /* A green run's one actionable finding: readable, not alarming — nothing is

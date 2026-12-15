@@ -83,8 +83,11 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
     });
     const header = section.createDiv({ cls: 'ert-ai-local-llm-status-header' });
     header.createDiv({ cls: 'ert-section-title', text: t('settings.ai.localModels.title') });
+    // Folded, the header says what the list is set to: memory and countries.
+    const headerSummary = header.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
     const chevron = withAccessibleLabel(header.createEl('button', {
-        cls: 'clickable-icon ert-ai-local-llm-status-chevron'
+        cls: 'clickable-icon ert-ai-local-llm-status-chevron',
+        attr: { type: 'button', 'aria-expanded': 'true' }
     }), t('settings.ai.localModels.expandTooltip'));
     const body = section.createDiv({ cls: ERT_CLASSES.STACK });
     const renderScope = options.scope.addChild(new Component());
@@ -160,11 +163,14 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         const links = card.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-ai-local-models-links` });
         links.createEl('a', {
             text: t('settings.ai.localModels.modelPage'),
-            href: `https://huggingface.co/${entry.get.huggingFace}`
+            href: `https://huggingface.co/${entry.get.huggingFace}`,
+            attr: { target: '_blank', rel: 'noopener' }
         });
+        links.createSpan({ cls: 'ert-field-note', text: '·', attr: { 'aria-hidden': 'true' } });
         links.createEl('a', {
             text: t('settings.ai.localModels.modelScope'),
-            href: `https://modelscope.cn/search?search=${encodeURIComponent(entry.name)}`
+            href: `https://modelscope.cn/search?search=${encodeURIComponent(entry.name)}`,
+            attr: { target: '_blank', rel: 'noopener' }
         });
     }
 
@@ -177,6 +183,16 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
             options.onFilterChange();
             body.querySelector<HTMLButtonElement>(focusSelector)?.focus();
         });
+    }
+
+    /** "All countries", or "3 of 9 countries": the filter's line, and the folded header's. */
+    function countryFilterStatus(settings: LocalLlmSettings): string {
+        const countries = [...listDeveloperCountries(), { code: UNKNOWN_COUNTRY, count: 0 }];
+        const hidden = new Set(settings.hiddenDeveloperCountries);
+        const shown = countries.filter(country => !hidden.has(country.code)).length;
+        return hidden.size === 0
+            ? t('settings.ai.localModels.countryAll')
+            : t('settings.ai.localModels.countrySome', { shown, total: countries.length });
     }
 
     /**
@@ -194,9 +210,7 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         countrySetting.settingEl.addClass(ERT_CLASSES.ROW);
         countrySetting.descEl.createDiv({
             cls: 'ert-field-note ert-ai-local-models-country-status',
-            text: hidden.size === 0
-                ? t('settings.ai.localModels.countryAll')
-                : t('settings.ai.localModels.countrySome', { shown, total: countries.length })
+            text: countryFilterStatus(settings)
         });
         const tools = countrySetting.controlEl.createDiv({ cls: `${ERT_CLASSES.INLINE} ert-ai-local-models-country-tools` });
         const selectAll = tools.createEl('button', {
@@ -259,12 +273,15 @@ export function createLocalModelRecommendations(options: LocalModelRecommendatio
         body.empty();
         const open = isExpanded();
         section.toggleClass('is-collapsed', !open);
+        chevron.setAttribute('aria-expanded', String(open));
         setIcon(chevron, open ? 'chevron-down' : 'chevron-right');
         body.toggleClass('ert-settings-hidden', !open);
-        if (!open) return;
-
         const settings = options.getSettings();
         const tier = currentTier(settings);
+        const countryStatus = countryFilterStatus(settings);
+        headerSummary.setText(open ? '' : [t('settings.ai.localModels.memoryOption', { gb: tier }), countryStatus].join(' · '));
+        if (!open) return;
+
         body.createDiv({ cls: 'ert-field-note', text: t('settings.ai.localModels.desc') });
 
         new Setting(body)

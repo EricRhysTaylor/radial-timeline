@@ -13,7 +13,6 @@ function settings(overrides: Partial<NonNullable<AiSettingsV1['cacheWindows']>> 
         provider: 'google',
         modelPolicy: { type: 'latestStable' },
         overrides: {},
-        aiAccessProfile: {},
         privacy: { allowTelemetry: false, allowProviderSnapshot: false },
         cacheWindows: {
             anthropicTtl: '1h',

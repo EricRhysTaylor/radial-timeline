@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { MetadataCache, Vault } from 'obsidian';
 import { TFile } from 'obsidian';
+import type RadialTimelinePlugin from '../../main';
+import * as aiClientModule from '../runtime/aiClient';
 import { cleanEvidenceBody } from '../../inquiry/utils/evidenceCleaning';
 import {
     FORECAST_CHARS_PER_TOKEN,
+    buildCanonicalGossamerExecutionEstimate,
     estimateInquiryTokens
 } from './estimateTokensFromVault';
 
@@ -99,5 +102,34 @@ This very long body should not be counted when summary mode is selected.`;
         expect(result.corpus.sceneCount).toBe(1);
         expect(result.corpus.outlineCount).toBe(0);
         expect(result.corpus.method).toBe('rt_chars_heuristic');
+    });
+
+    it('passes bypassRoleTemplate: true when preparing the canonical Gossamer execution estimate', async () => {
+        const prepareRunEstimate = vi.fn(async () => ({
+            ok: true as const,
+            estimate: {
+                estimatedInputTokens: 4200,
+                tokenEstimateMethod: 'provider_count' as const,
+                promptEnvelopeCharsAdded: 800,
+                maxOutputTokens: 4000,
+            },
+        }));
+        const spy = vi.spyOn(aiClientModule, 'getAIClient').mockReturnValue({
+            prepareRunEstimate,
+        } as unknown as ReturnType<typeof aiClientModule.getAIClient>);
+        try {
+            await buildCanonicalGossamerExecutionEstimate({
+                plugin: {} as RadialTimelinePlugin,
+                provider: 'anthropic',
+                modelId: 'claude-opus-5-5',
+                promptText: 'Scene 1 text',
+            });
+            expect(prepareRunEstimate).toHaveBeenCalledWith(expect.objectContaining({
+                feature: 'Gossamer',
+                bypassRoleTemplate: true,
+            }));
+        } finally {
+            spy.mockRestore();
+        }
     });
 });

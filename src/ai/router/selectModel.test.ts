@@ -122,21 +122,4 @@ describe('selectModel', () => {
         });
         expect(result.model.alias).toBe('gpt-6.2-sol');
     });
-
-    it('ignores access tier for OpenAI latestStable resolution', () => {
-        const tier1 = selectModel(BUILTIN_MODELS, {
-            provider: 'openai',
-            policy: { type: 'latestStable' },
-            requiredCapabilities: ['longContext', 'jsonStrict', 'reasoningStrong', 'highOutputCap'],
-            accessTier: 1
-        });
-        const tier4 = selectModel(BUILTIN_MODELS, {
-            provider: 'openai',
-            policy: { type: 'latestStable' },
-            requiredCapabilities: ['longContext', 'jsonStrict', 'reasoningStrong', 'highOutputCap'],
-            accessTier: 4
-        });
-        expect(tier1.model.alias).toBe('gpt-6.2-sol');
-        expect(tier4.model.alias).toBe('gpt-6.2-sol');
-    });
 });

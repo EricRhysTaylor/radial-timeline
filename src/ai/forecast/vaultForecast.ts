@@ -23,8 +23,10 @@ import { resolveSelectedBeatModelFromSettings } from '../../utils/beatSystemStat
 import { extractBeatOrder } from '../../utils/gossamer';
 import { getSortedSceneFiles } from '../../utils/manuscript';
 import { getActiveFrontmatterMappings } from '../../utils/frontmatter';
-import { estimateGossamerTokens } from './estimateTokensFromVault';
+import { estimateGossamerTokens, type GossamerTokenEstimate } from './estimateTokensFromVault';
 import { estimateCorpusFromManifestEntries } from './manifestCorpusEstimate';
+import { buildExactCorpusEstimateFromManifestEntries } from '../../inquiry/services/buildExactCorpusEstimate';
+import { buildNeutralRoleTemplate } from '../roleTemplate';
 
 export type PromptRequestBreakdown = {
     requestTokens: number | null;
@@ -74,6 +76,22 @@ export function splitLeadSentence(text: string): { lead: string; remainder: stri
     };
 }
 
+/**
+ * The Gossamer card's total: the count of the real request, the one the run
+ * itself checks. The stand-in used before the book has beats and scene text is
+ * not a total, so the card falls back to the sum of its lines.
+ */
+export function resolveGossamerProviderCount(
+    hasEngine: boolean,
+    estimate: Pick<GossamerTokenEstimate, 'providerExecutionEstimate' | 'providerExecutionIsCanonical'>
+): TokenEstimate {
+    if (!hasEngine || !estimate.providerExecutionIsCanonical) return { source: 'unavailable' };
+    return tokenEstimateFromMethod(
+        estimate.providerExecutionEstimate.method,
+        estimate.providerExecutionEstimate.estimatedTokens
+    );
+}
+
 export async function forecastVaultFeatures(params: {
     plugin: RadialTimelinePlugin;
     app: App;
@@ -85,6 +103,7 @@ export async function forecastVaultFeatures(params: {
 }): Promise<VaultForecasts> {
     const { plugin, app, corpus, engine } = params;
     const roleTemplateTokens = estimateTokensFromChars(params.roleTemplatePrompt.length);
+    const gossamerRoleTemplateTokens = estimateTokensFromChars(buildNeutralRoleTemplate('Gossamer').prompt.length);
     const inquiryPromptParts = buildInquiryPromptParts('');
     const inquiryRequestTokens = estimateTokensFromChars(INQUIRY_CANONICAL_ESTIMATE_QUESTION.length);
     const inquiryInstructionTokens = estimateTokensFromChars(
@@ -96,15 +115,31 @@ export async function forecastVaultFeatures(params: {
         inquiryPromptParts.schemaText.length
         + buildOutputRulesText({ returnType: 'json', responseSchema: buildInquiryJsonSchema() }).length
     );
-    const inquiryExecutionEstimate = corpus && engine
-        ? await params.estimateInquiryExecution(engine.provider, engine.modelId)
-        : null;
+    let inquiryExecutionEstimate: InquiryExecutionEstimate | null | undefined = null;
+    if (corpus && engine) {
+        try {
+            inquiryExecutionEstimate = await params.estimateInquiryExecution(engine.provider, engine.modelId);
+        } catch {
+            inquiryExecutionEstimate = null;
+        }
+    }
 
+    const frontmatterMappings = getActiveFrontmatterMappings(plugin.settings);
+    const resolvedInquiryCorpus = corpus && (
+        corpus.corpus.method === 'rt_pending'
+        || (corpus.corpus.estimatedTokens === 0 && corpus.manifestEntries.length > 0)
+    )
+        ? await buildExactCorpusEstimateFromManifestEntries({
+              entries: corpus.manifestEntries,
+              vault: app.vault,
+              metadataCache: app.metadataCache,
+              frontmatterMappings
+          }).catch(() => corpus.corpus)
+        : corpus?.corpus ?? null;
     const sceneData = await plugin.getSceneData();
     const selectedBeatModel = resolveSelectedBeatModelFromSettings(plugin.settings);
     const beatOrder = extractBeatOrder(sceneData, selectedBeatModel);
     const beats = beatOrder.map((beatName, index) => ({ beatName, beatNumber: index + 1, idealRange: '0-100' }));
-    const frontmatterMappings = getActiveFrontmatterMappings(plugin.settings);
     const gossamerEstimate = await estimateGossamerTokens({
         plugin,
         vault: app.vault,
@@ -136,15 +171,20 @@ export async function forecastVaultFeatures(params: {
         }))
     });
 
+    const inquiryProviderCount: TokenEstimate = engine && inquiryExecutionEstimate
+        ? tokenEstimateFromMethod(inquiryExecutionEstimate.method, inquiryExecutionEstimate.estimatedTokens)
+        : { source: 'unavailable' };
+    const gossamerProviderCount = resolveGossamerProviderCount(Boolean(engine), gossamerEstimate);
+
     return {
         inquiry: {
             available: Boolean(corpus),
-            corpusTokens: corpus?.corpus.estimatedTokens ?? 0,
-            providerCount: tokenEstimateFromMethod(inquiryExecutionEstimate?.method, inquiryExecutionEstimate?.estimatedTokens),
-            sceneCount: corpus?.corpus.sceneCount ?? 0,
-            outlineCount: corpus?.corpus.outlineCount ?? 0,
-            referenceCount: corpus?.corpus.referenceCount ?? 0,
-            breakdown: corpus?.corpus.breakdown ?? { scenesTokens: 0, outlineTokens: 0, referenceTokens: 0 },
+            corpusTokens: resolvedInquiryCorpus?.estimatedTokens ?? 0,
+            providerCount: inquiryProviderCount,
+            sceneCount: resolvedInquiryCorpus?.sceneCount ?? 0,
+            outlineCount: resolvedInquiryCorpus?.outlineCount ?? 0,
+            referenceCount: resolvedInquiryCorpus?.referenceCount ?? 0,
+            breakdown: resolvedInquiryCorpus?.breakdown ?? { scenesTokens: 0, outlineTokens: 0, referenceTokens: 0 },
             promptBreakdown: {
                 requestTokens: inquiryRequestTokens,
                 roleTemplateTokens,
@@ -159,17 +199,14 @@ export async function forecastVaultFeatures(params: {
         gossamer: {
             available: true,
             corpusTokens: gossamerCorpus.estimatedTokens,
-            providerCount: tokenEstimateFromMethod(
-                gossamerEstimate.providerExecutionEstimate.method,
-                gossamerEstimate.providerExecutionEstimate.estimatedTokens
-            ),
+            providerCount: gossamerProviderCount,
             sceneCount: gossamerCorpus.sceneCount,
             outlineCount: gossamerCorpus.outlineCount,
             referenceCount: gossamerCorpus.referenceCount,
             breakdown: gossamerCorpus.breakdown,
             promptBreakdown: {
                 requestTokens: estimateTokensFromChars(gossamerPromptSplit.lead.length),
-                roleTemplateTokens,
+                roleTemplateTokens: gossamerRoleTemplateTokens,
                 instructionTokens: estimateTokensFromChars(gossamerPromptSplit.remainder.length),
                 outputContractTokens: gossamerOutputContractTokens,
                 transformTokens: estimateTokensFromChars(gossamerPromptParts.transformText.length)

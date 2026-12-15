@@ -1,15 +1,15 @@
 import { PROVIDER_CAPS } from './providerCaps';
 import { LOCAL_ANSWER_LIMIT_MIN } from '../settings/aiSettings';
-import type { AccessTier, AIProviderId, AIOverrides, ModelInfo } from '../types';
+import type { AIProviderId, AIOverrides, ModelInfo } from '../types';
 
 /**
- * Safety factor applied on top of the per-tier `maxInputTokens` before
+ * Safety factor applied on top of the per-provider `maxInputTokens` before
  * reaching the provider.  Accounts for token-estimation imprecision
  * (char-based estimates can under-count vs real BPE tokenisation).
  *
  * 0.9 leaves ~10% headroom for BPE under-count, which is sufficient for
- * English prose (the primary Inquiry corpus type).  The per-tier
- * `safeUtilization` already provides an additional margin (0.7–0.9),
+ * English prose (the primary Inquiry corpus type).  The per-provider
+ * `safeUtilization` already provides an additional margin (0.7 for cloud providers, 0.6 for Local),
  * so the combined effective ceiling is contextWindow × safeUtil × 0.9.
  *
  * Used by both the aiClient pre-flight guard and the Inquiry execution
@@ -37,7 +37,6 @@ export interface ComputedCaps {
 export interface ComputeCapsInput {
     provider: AIProviderId;
     model: ModelInfo;
-    accessTier?: AccessTier;
     feature: string;
     overrides?: Partial<AIOverrides>;
     /** User-level toggle from AI settings. When false, citations are disabled regardless of provider/feature support. */
@@ -121,7 +120,7 @@ function resolveDefaultTemperature(feature: string, reasoningDepth?: 'standard' 
 /**
  * A Local model gets its whole answer limit on every request.
  *
- * The cloud clamps (access tier, mode and feature multipliers) model a
+ * The cloud clamps (request cap, mode and feature multipliers) model a
  * provider's rate limits and bill. A local server has neither, so a lower
  * limit saves nothing; it only cuts answers off. That matters most for
  * reasoning models on llama.cpp, which count their thinking as output: with
@@ -150,15 +149,14 @@ export function computeCaps(input: ComputeCapsInput): ComputedCaps {
     }
 
     const providerCaps = PROVIDER_CAPS[input.provider];
-    const tier = input.accessTier ?? 1;
-    const tierCaps = providerCaps.tiers[tier];
+    const requestCaps = providerCaps.request;
     const modeMultiplier = resolveModeMultiplier(input.overrides?.maxOutputMode);
     const featureMultiplier = resolveFeatureMultiplier(input.feature);
     const modelMaxOutput = Math.max(1, input.model.maxOutput || providerCaps.providerMaxOutputTokens);
 
     const baseOutput = Math.min(
         providerCaps.providerMaxOutputTokens,
-        tierCaps.maxOutputTokens,
+        requestCaps.maxOutputTokens,
         modelMaxOutput
     );
 
@@ -168,8 +166,8 @@ export function computeCaps(input: ComputeCapsInput): ComputedCaps {
     );
 
     // Ceiling override (truncation retry): use the full model/provider output
-    // ceiling, ignoring the rate-limit tier clamp and the mode/feature
-    // multipliers. The tier governs request RATE, not per-request max_tokens,
+    // ceiling, ignoring the per-request output cap and the mode/feature
+    // multipliers. A provider account tier governs request RATE, not per-request max_tokens,
     // and a lower cap saves nothing on cost — it only truncates large
     // structured replies. Still bounded by the provider/model hard maximum.
     const ceilingOutput = Math.max(512, Math.min(providerCaps.providerMaxOutputTokens, modelMaxOutput));
@@ -178,11 +176,11 @@ export function computeCaps(input: ComputeCapsInput): ComputedCaps {
         : input.overrides?.forceMaxOutputCeiling
             ? ceilingOutput
             : Math.min(baseOutput, targetOutput);
-    const safeChunkThreshold = tierCaps.safeUtilization;
+    const safeChunkThreshold = requestCaps.safeUtilization;
     const maxInputTokens = Math.max(1024, Math.floor((input.model.contextWindow || providerCaps.defaultInputTokens) * safeChunkThreshold));
 
     const retryPolicy: RetryPolicy = {
-        maxAttempts: tierCaps.retryAttempts,
+        maxAttempts: requestCaps.retryAttempts,
         baseDelayMs: input.provider === 'ollama' ? 600 : 400,
         retryMalformedJson: true
     };
@@ -206,7 +204,7 @@ export function computeCaps(input: ComputeCapsInput): ComputedCaps {
         safeChunkThreshold,
         temperature,
         retryPolicy,
-        requestPerMinute: tierCaps.requestPerMinute,
+        requestPerMinute: requestCaps.requestPerMinute,
         thinkingBudgetTokens,
         citationsEnabled
     };

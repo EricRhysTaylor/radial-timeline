@@ -6,14 +6,15 @@ import { localCheckSettingsKey, renderAiLocalLlmValidation, type LocalCheckMemor
 import { createLocalModelRecommendations, outsideCountryFilterNote } from './AiLocalModelRecommendations';
 import { renderAiCredentialPanel, type ProviderKeyUiState } from './AiCredentialPanel';
 import { renderAiConfiguration } from './AiConfiguration';
-import { Component, Setting as Settings, Notice, DropdownComponent,setIcon} from 'obsidian';
-import type { App, ButtonComponent, TextComponent } from 'obsidian';
+import { ButtonComponent, Component, Setting as Settings, Notice, DropdownComponent,setIcon} from 'obsidian';
+import type { App, TextComponent } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { buildCostComparisonRows, costComparisonRowKey, listCostComparisonModels, type CostComparisonRow } from '../../ai/cost/costComparison';
 import { chooseAutoLocalModel, chooseAutoLocalServer, type DetectedLocalServer } from '../../ai/localLlm/detection';
 import { forecastVaultFeatures, type PromptRequestBreakdown, type VaultForecasts } from '../../ai/forecast/vaultForecast';
 import { AiContextModal } from '../AiContextModal';
-import { addHeadingIcon, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
+import { executeCommandById } from '../../utils/obsidianInternals';
+import { renderInstrumentHeader } from '../../ui/ErtModal';
 import { ERT_CLASSES } from '../../ui/classes';
 import { IMPACT_FULL } from '../SettingImpact';
 import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, isValidLocalAnswerLimit, isValidLocalContextWindow, LOCAL_ANSWER_LIMIT_MAX, LOCAL_ANSWER_LIMIT_MIN, LOCAL_CONTEXT_WINDOW_MAX, LOCAL_CONTEXT_WINDOW_MIN, LOCAL_WAIT_DEFAULT_MS, LOCAL_WAIT_MINUTES_MAX, LOCAL_WAIT_MINUTES_MIN } from '../../ai/settings/aiSettings';
@@ -26,14 +27,14 @@ import { resolveCitationsEnabled } from '../../ai/caps/computeCaps';
 import { getModelUiSignals } from '../../ai/caps/engineCapabilities';
 import { getAIClient } from '../../ai/runtime/aiClient';
 import { getLocalLlmClient } from '../../ai/localLlm/client';
-import { isUnencryptedNetworkUrl, isUnencryptedOffNetworkUrl } from '../../ai/localLlm/networkLocality';
+import { isLoopbackUrl, isUnencryptedNetworkUrl, isUnencryptedOffNetworkUrl } from '../../ai/localLlm/networkLocality';
 import {
     migrateLegacyKeysToSecretStorage,
     needsLegacyKeyMigration
 } from '../../ai/credentials/credentials';
 import { isSecretStorageAvailable } from '../../ai/credentials/secretStorage';
 import { hasLocalLlmKey, removeLocalLlmKey, saveLocalLlmKey } from '../../ai/credentials/localLlmKey';
-import type { AccessTier, AIProviderId, Capability, LocalLlmConfigurationMode, LocalLlmSettings, ModelInfo } from '../../ai/types';
+import type { AIProviderId, Capability, LocalLlmConfigurationMode, LocalLlmSettings, ModelInfo } from '../../ai/types';
 import {
     getLocalLlmDiagnosticTimeoutMs
 } from '../../ai/localLlm/diagnostics';
@@ -86,19 +87,25 @@ import {
     buildPanelViewModel,
     formatExpectedPassesLabel,
     formatProviderInputSummary,
-    formatTokenRowText,
-    formatTotalRowText,
     type FeatureForecastInput,
     type PanelViewModel
 } from './aiPanelEstimate';
-import {formatTokenHeadline } from '../../ai/estimates';
-import { resolveAccessTier } from '../../ai/runtime/runtimeSelection';
+import { formatTokenHeadline, formatTokenShorthand } from '../../ai/estimates';
+import { fitSelectToSelectedLabel } from '../selectSizing';
 import { docsUrl } from '../../utils/docsUrl';
 
 type Provider = 'anthropic' | 'google' | 'openai' | 'ollama';
-type CapacityItem = string | { text: string; dividerBefore?: boolean; extraCls?: string };
+
+/**
+ * Which folds the author opened on the AI tab. Settings is drawn again on
+ * every change to data.json, so the folds are remembered here, for the rest
+ * of the Obsidian session, rather than closing under the author's hand.
+ */
+const aiPanelFolds = { cost: false };
 export type AiSectionLifecycle = {
     dispose: () => void;
+    /** Redraw what names the active book: the title bar and the payload zone. */
+    refreshActiveBook: () => void;
 };
 
 export function renderAiSection(params: {
@@ -124,85 +131,27 @@ export function renderAiSection(params: {
         plugin,
         validateAiSettings(plugin.settings.aiSettings ?? buildDefaultAiSettings()).value
     );
-    const getActiveTemplateName = (): string => getResolvedRoleTemplate().name;
     const getActiveTemplatePrompt = (): string => getResolvedRoleTemplate().prompt.trim();
-    const aiHero = containerEl.createDiv({
-        cls: `${ERT_CLASSES.CARD} ${ERT_CLASSES.CARD_HERO} ${ERT_CLASSES.STACK} ert-ai-hero-card`
-    });
-    const heroBadgeRow = aiHero.createDiv({ cls: 'ert-ai-hero-badge-row' });
-    const badge = heroBadgeRow.createSpan({ cls: ERT_CLASSES.BADGE_PILL });
-    const badgeIcon = badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_ICON });
-    setIcon(badgeIcon, 'cpu');
-    badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_TEXT, text: t('settings.ai.hero.badgeText') });
-    const badgeWikiLink = withAccessibleLabel(badge.createEl('a', {
-        href: docsUrl('Settings-AI'),
-        cls: ERT_CLASSES.BADGE_PILL_WIKI,
-        attr: { 'target': '_blank', 'rel': 'noopener' }
-    }), t('settings.ai.hero.wikiAriaLabel'));
-    setIcon(badgeWikiLink, 'external-link');
+    // Instrument Panel title bar: quiet while AI is ready; a tag only when
+    // something needs the author (AI off, no usable key, no local server).
+    const headerHost = containerEl.createDiv();
+    const drawHeader = (): void => {
+        headerHost.empty();
+        renderInstrumentHeader(headerHost, {
+            title: t('settings.ai.panel.title'),
+            subtitle: t('settings.ai.panel.subtitle'),
+            context: plugin.getActiveBookTitle(),
+            tag: aiHeaderTag(),
+            wikiUrl: docsUrl('Settings-AI'),
+            wikiLabel: t('settings.ai.panel.wikiAriaLabel')
+        });
+    };
 
-    const heroToggleWrap = heroBadgeRow.createDiv({ cls: 'ert-toggle-item ert-ai-hero-toggle' });
-    const heroToggleLabel = heroToggleWrap.createSpan({ cls: 'ert-toggle-label', text: t('settings.ai.hero.toggleInactive') });
-    const heroToggleInput = withAccessibleLabel(heroToggleWrap.createEl('input', {
-        cls: 'ert-toggle-input',
-        attr: { type: 'checkbox' }
-    }), t('settings.ai.hero.toggleAriaLabel'));
-
-    const heroTitle = aiHero.createEl('h3', {
-        cls: `${ERT_CLASSES.SECTION_TITLE} ert-hero-title`,
-        text: t('settings.ai.hero.titleActive')
-    });
-    const heroOnState = aiHero.createDiv({ cls: `${ERT_CLASSES.STACK} ert-ai-hero-state-on` });
-    heroOnState.createEl('p', {
-        cls: `${ERT_CLASSES.SECTION_DESC} ert-hero-subtitle`,
-        text: t('settings.ai.hero.descriptionActive')
-    });
-    const heroOnFeatures = heroOnState.createDiv({
-        cls: `${ERT_CLASSES.HERO_FEATURES} ${ERT_CLASSES.STACK} ${ERT_CLASSES.STACK_TIGHT}`
-    });
-    heroOnFeatures.createEl('h5', { text: t('settings.ai.hero.highlightsKicker'), cls: 'ert-kicker' });
-    const heroOnList = heroOnFeatures.createEl('ul', { cls: ERT_CLASSES.STACK });
-    [
-        { icon: 'ri-logo', text: t('settings.ai.hero.featureInquiry') },
-        { icon: 'activity', text: t('settings.ai.hero.featurePulse') },
-        { icon: 'waypoints', text: t('settings.ai.hero.featureGossamer') },
-        { icon: 'sparkles', text: t('settings.ai.hero.featureForceMultiplier') }
-    ].forEach(item => {
-        const li = heroOnList.createEl('li', { cls: `${ERT_CLASSES.INLINE} ert-feature-item` });
-        const icon = li.createSpan({ cls: 'ert-feature-icon' });
-        setIcon(icon, item.icon);
-        li.createSpan({ text: item.text });
-    });
-
-    const heroOffState = aiHero.createDiv({ cls: `${ERT_CLASSES.STACK} ert-ai-hero-state-off` });
-    heroOffState.createEl('p', {
-        cls: `${ERT_CLASSES.SECTION_DESC} ert-hero-subtitle`,
-        text: t('settings.ai.heroOff.descriptionPrimary')
-    });
-    heroOffState.createEl('p', {
-        cls: `${ERT_CLASSES.SECTION_DESC} ert-hero-subtitle`,
-        text: t('settings.ai.heroOff.descriptionSecondary')
-    });
-    const heroOffFeatures = heroOffState.createDiv({
-        cls: `${ERT_CLASSES.HERO_FEATURES} ${ERT_CLASSES.STACK} ${ERT_CLASSES.STACK_TIGHT}`
-    });
-    heroOffFeatures.createEl('h5', { text: t('settings.ai.heroOff.toolsKicker'), cls: 'ert-kicker' });
-    const heroOffList = heroOffFeatures.createEl('ul', { cls: ERT_CLASSES.STACK });
-    [
-        t('settings.ai.heroOff.featureInquiry'),
-        t('settings.ai.heroOff.featurePulse'),
-        t('settings.ai.heroOff.featureGossamer'),
-        t('settings.ai.heroOff.featureEnhanced')
-    ].forEach(text => {
-        const li = heroOffList.createEl('li', { cls: `${ERT_CLASSES.INLINE} ert-feature-item` });
-        const icon = li.createSpan({ cls: 'ert-feature-icon' });
-        setIcon(icon, 'x-circle');
-        li.createSpan({ text });
-    });
-    heroOffState.createDiv({
-        cls: 'ert-ai-hero-muted',
-        text: t('settings.ai.heroOff.muted')
-    });
+    // The master switch stays visible while AI is off: it is how AI comes back.
+    const enableSetting = new Settings(containerEl)
+        .setName(t('settings.ai.panel.enableName'));
+    enableSetting.settingEl.setAttr('data-ert-role', 'ai-setting:enable-features');
+    enableSetting.settingEl.addClass('ert-ai-enable-row');
 
     const promoBannerContainer = containerEl.createDiv({ cls: 'ert-ai-promo-banners' });
     params.addAiRelatedElement(promoBannerContainer);
@@ -244,17 +193,9 @@ export function renderAiSection(params: {
     const aiStateContent = containerEl.createDiv({ cls: ERT_CLASSES.STACK });
     params.addAiRelatedElement(aiStateContent);
 
-    const updateAiHeroState = (enabled: boolean): void => {
-        heroToggleInput.checked = enabled;
-        heroToggleLabel.setText(enabled ? t('settings.ai.hero.toggleActive') : t('settings.ai.hero.toggleInactive'));
-        heroToggleLabel.toggleClass('is-active', enabled);
-        heroTitle.setText(enabled
-            ? t('settings.ai.hero.titleActive')
-            : t('settings.ai.hero.titleInactive'));
-        heroOnState.toggleClass('ert-settings-hidden', !enabled);
-        heroOnState.toggleClass('ert-settings-visible', enabled);
-        heroOffState.toggleClass('ert-settings-hidden', enabled);
-        heroOffState.toggleClass('ert-settings-visible', !enabled);
+    const updateEnableRow = (enabled: boolean): void => {
+        enableSetting.setDesc(enabled ? t('settings.ai.panel.enableOnDesc') : t('settings.ai.panel.enableOffDesc'));
+        drawHeader();
     };
 
     const onAiToggleChanged = async (value: boolean): Promise<void> => {
@@ -263,7 +204,7 @@ export function renderAiSection(params: {
         params.toggleAiSettingsVisibility(value);
         plugin.getInquiryService().notifyAiSettingsChanged();
         plugin.onSettingChanged(IMPACT_FULL); // Tier 3: redraw the timeline for the new AI state (saved pulse and grades show either way)
-        updateAiHeroState(value);
+        updateEnableRow(value);
         // Nothing was checked or fetched while AI was off, so the panel checks
         // now and model data refreshes as it would have on load. Turning AI
         // off drops any check still in flight.
@@ -275,39 +216,65 @@ export function renderAiSection(params: {
         }
     };
 
-    heroToggleInput.setAttribute('data-ert-role', 'ai-setting:enable-features');
-    heroToggleInput.checked = plugin.settings.enableAiSceneAnalysis;
-    plugin.registerDomEvent(heroToggleInput, 'change', () => {
-        void onAiToggleChanged(heroToggleInput.checked);
+    enableSetting.addToggle(toggle => {
+        toggle.setValue(plugin.settings.enableAiSceneAnalysis === true);
+        toggle.onChange(value => { void onAiToggleChanged(value); });
     });
-    updateAiHeroState(plugin.settings.enableAiSceneAnalysis);
 
     const aiSettingsGroup = aiStateContent.createDiv({ cls: ERT_CLASSES.STACK });
     params.addAiRelatedElement(aiSettingsGroup);
 
-    const quickSetupSection = aiSettingsGroup.createDiv({
-        cls: `${ERT_CLASSES.CARD} ${ERT_CLASSES.PANEL} ${ERT_CLASSES.STACK} ert-ai-section-card`
-    });
-    quickSetupSection.createDiv({ cls: 'ert-section-title', text: t('settings.ai.strategy.title') });
-    quickSetupSection.createDiv({
-        cls: 'ert-section-desc',
-        text: t('settings.ai.strategy.desc')
-    });
-    const quickSetupGrid = quickSetupSection.createDiv({
-        cls: `${ERT_CLASSES.GRID_FORM} ${ERT_CLASSES.GRID_FORM_3} ert-ai-quick-grid`
-    });
-    const quickSetupPreviewSection = aiSettingsGroup.createDiv({
+    /**
+     * A zone of the Instrument Panel: a hairline, a title, and room on the
+     * right for the zone's one action. No card around it.
+     */
+    const createZone = (title: string, role?: string): { zone: HTMLElement; actions: HTMLElement } => {
+        const zone = aiSettingsGroup.createDiv({ cls: 'ert-ai-zone' });
+        if (role) zone.setAttr('data-ert-role', role);
+        const head = zone.createDiv({ cls: 'ert-ai-zone__head' });
+        head.createDiv({ cls: 'ert-ai-zone__title', text: title });
+        const actions = head.createDiv({ cls: 'ert-ai-zone__actions' });
+        return { zone, actions };
+    };
+
+    // Zone 1, Engine: the readout of what will run, the choices that decide it
+    // (Provider, Model, and Setup for Local), then the active provider's key or
+    // the Local server's setup.
+    const engineZone = createZone(t('settings.ai.panel.engineTitle'));
+    engineZone.actions.createSpan({ cls: 'ert-ai-zone__meta', text: t('settings.ai.panel.engineMeta') });
+    const quickSetupSection = engineZone.zone;
+    const engineReadoutHost = quickSetupSection.createDiv({ cls: 'ert-ai-engine-readout' });
+    const quickSetupGrid = quickSetupSection.createDiv({ cls: 'ert-ai-engine-rows' });
+    const apiKeysFold = quickSetupSection.createDiv({ cls: `${ERT_CLASSES.STACK} ert-ai-engine-key` });
+    const configurationBody = apiKeysFold.createDiv({ cls: ERT_CLASSES.STACK });
+    const quickSetupPreviewSection = quickSetupSection.createDiv({
         cls: `${ERT_CLASSES.STACK} ert-ai-preview-section`
     });
-    const costEstimateSection = aiSettingsGroup.createDiv({
-        cls: `${ERT_CLASSES.CARD} ${ERT_CLASSES.PANEL} ${ERT_CLASSES.STACK} ert-ai-section-card`
+
+    // Listeners on the panel's own controls; unloaded when the section is disposed.
+    const panelScope = new Component();
+    panelScope.load();
+
+    // The cost table folds inside "What gets sent to the AI"; its summary
+    // line names the active model's price, so the fold rarely needs opening.
+    const costEstimateSection = aiSettingsGroup.createEl('details', { cls: 'ert-ai-disclosure ert-ai-cost-fold' });
+    costEstimateSection.open = aiPanelFolds.cost;
+    const costEstimateSummaryEl = costEstimateSection.createEl('summary', { cls: 'ert-ai-disclosure__summary' });
+    // Title on the left; the price summary and the chevron on the right.
+    costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__title', text: t('settings.ai.costEstimate.title') });
+    const costEstimateSummaryMeta = costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__meta' });
+    const costEstimateChevron = costEstimateSummaryEl.createSpan({ cls: 'ert-ai-disclosure__chevron', attr: { 'aria-hidden': 'true' } });
+    const syncCostFold = (): void => {
+        setIcon(costEstimateChevron, costEstimateSection.open ? 'chevron-down' : 'chevron-right');
+        costEstimateSummaryMeta.toggleClass('ert-settings-hidden', costEstimateSection.open);
+    };
+    panelScope.registerDomEvent(costEstimateSection, 'toggle', () => {
+        aiPanelFolds.cost = costEstimateSection.open;
+        syncCostFold();
     });
-    costEstimateSection.createDiv({ cls: 'ert-section-title', text: t('settings.ai.costEstimate.title') });
-    costEstimateSection.createDiv({
-        cls: 'ert-section-desc',
-        text: t('settings.ai.costEstimate.desc')
-    });
-    const costEstimateCorpusSummary = costEstimateSection.createDiv({ cls: `${ERT_CLASSES.STACK_TIGHT}` });
+    syncCostFold();
+    const costEstimateBody = costEstimateSection.createDiv({ cls: `${ERT_CLASSES.STACK} ert-ai-disclosure__body` });
+    const costEstimateCorpusSummary = costEstimateBody.createDiv({ cls: `${ERT_CLASSES.STACK_TIGHT}` });
     const costEstimateCorpusSize = costEstimateCorpusSummary.createDiv({
         cls: 'ert-section-desc',
         text: t('settings.ai.costEstimate.corpusCalculating')
@@ -316,9 +283,9 @@ export function renderAiSection(params: {
         cls: 'ert-field-note',
         text: t('settings.ai.costEstimate.corpusScanning')
     });
-    const costEstimateTable = costEstimateSection.createDiv({ cls: 'ert-ai-models-table' });
-    const costEstimateFreshness = costEstimateSection.createDiv({ cls: 'ert-ai-cost-freshness' });
-    const costEstimateFootnote = costEstimateSection.createDiv({ cls: 'ert-ai-cost-footnote' });
+    const costEstimateTable = costEstimateBody.createDiv({ cls: 'ert-ai-models-table' });
+    const costEstimateFreshness = costEstimateBody.createDiv({ cls: 'ert-ai-cost-freshness' });
+    const costEstimateFootnote = costEstimateBody.createDiv({ cls: 'ert-ai-cost-footnote' });
     costEstimateFootnote.appendText(t('ui.aiSection.costFootnotePricing'));
     costEstimateFootnote.createSpan({ text: t('ui.aiSection.costFootnoteSeePricing') });
     [
@@ -471,70 +438,81 @@ export function renderAiSection(params: {
 
     let isSyncingRoutingUi = false;
 
-    const largeHandlingSection = aiSettingsGroup.createDiv({
-        cls: `${ERT_CLASSES.STACK} ert-ai-large-handling`
+    // Zone 2, What gets sent to the AI: how much of the book each feature
+    // sends, and what that costs. Cloud only; hidden while the key is blocked.
+    const payloadZone = createZone(t('settings.ai.largeHandling.name'), 'ai-setting:large-manuscript-handling');
+    const largeHandlingSection = payloadZone.zone;
+    largeHandlingSection.addClass('ert-ai-large-handling');
+    const payloadMeta = payloadZone.actions.createSpan({ cls: 'ert-ai-zone__meta' });
+    const detailsBtn = payloadZone.actions.createEl('button', {
+        cls: 'ert-ai-zone__action',
+        text: t('settings.ai.panel.passesButton'),
+        attr: { type: 'button' }
     });
-    largeHandlingSection.setAttr('data-ert-role', 'ai-setting:large-manuscript-handling');
-    const largeHandlingHeader = new Settings(largeHandlingSection)
-        .setName(t('settings.ai.largeHandling.name'))
-        .setHeading();
-    applyErtHeaderLayout(largeHandlingHeader);
-    const capacityGrid = largeHandlingSection.createDiv({ cls: 'ert-ai-capacity-grid' });
-    const createCapacityCell = (label: string): { cellEl: HTMLElement; valueEl: HTMLElement; labelEl: HTMLElement } => {
-        const cell = capacityGrid.createDiv({ cls: 'ert-ai-capacity-cell' });
-        const labelEl = cell.createDiv({ cls: 'ert-ai-capacity-label', text: label });
-        const valueEl = cell.createDiv({ cls: 'ert-ai-capacity-value' });
-        return { cellEl: cell, valueEl, labelEl };
-    };
-    const renderCapacitySections = (
-        container: HTMLElement,
-        sections: Array<{ title: string; items: CapacityItem[] }>
-    ): void => {
-        container.empty();
-        sections.forEach(section => {
-            const sectionEl = container.createDiv({ cls: 'ert-ai-capacity-block' });
-            sectionEl.createDiv({ cls: 'ert-ai-capacity-block-title', text: section.title });
-            const listEl = sectionEl.createEl('ul', { cls: 'ert-ai-capacity-list' });
-            section.items.forEach(item => {
-                const normalized = typeof item === 'string' ? { text: item } : item;
-                if (normalized.dividerBefore) {
-                    listEl.createEl('li', { cls: 'ert-ai-capacity-divider' });
-                }
-                const itemCls = ['ert-ai-capacity-item', normalized.extraCls].filter(Boolean).join(' ');
-                listEl.createEl('li', { cls: itemCls, text: normalized.text });
-            });
+    panelScope.registerDomEvent(detailsBtn, 'click', () => {
+        void import('../../modals/AiPassStrategyDetailsModal').then(({ AiPassStrategyDetailsModal }) => {
+            new AiPassStrategyDetailsModal(plugin.app).open();
         });
+    });
+    // Inquiry measures the book; until it has, one line says so and offers
+    // the way to fix it, in place of "not loaded" in every cell.
+    const corpusNotice = largeHandlingSection.createDiv({ cls: 'ert-ai-corpus-notice ert-settings-hidden' });
+    const corpusNoticeText = corpusNotice.createDiv({ cls: 'ert-ai-corpus-notice__text' });
+    const openInquiryButton = new ButtonComponent(corpusNotice)
+        .setButtonText(t('settings.ai.panel.openInquiry'))
+        .setCta();
+    openInquiryButton.onClick(async () => {
+        openInquiryButton.setDisabled(true);
+        try {
+            // Inquiry measures the book once its view has opened.
+            await plugin.getInquiryService().openView();
+        } catch {
+            new Notice(t('inquiry.notice.inquiryViewFailed'));
+            return;
+        } finally {
+            if (!aiSectionDisposed) openInquiryButton.setDisabled(false);
+        }
+        if (aiSectionDisposed) return;
+        applyPayloadVisibility();
+        void refreshRoutingUi();
+    });
+    const capacityGrid = largeHandlingSection.createDiv({ cls: 'ert-ai-capacity-grid' });
+    const createCapacityCell = (label: string): { cellEl: HTMLElement; valueEl: HTMLElement; labelEl: HTMLElement; chipEl: HTMLElement } => {
+        const cell = capacityGrid.createDiv({ cls: 'ert-ai-capacity-cell' });
+        const head = cell.createDiv({ cls: 'ert-ai-capacity-head' });
+        const labelEl = head.createDiv({ cls: 'ert-ai-capacity-label', text: label });
+        const chipEl = head.createSpan({ cls: 'ert-ai-chip ert-settings-hidden' });
+        const valueEl = cell.createDiv({ cls: 'ert-ai-capacity-value' });
+        return { cellEl: cell, valueEl, labelEl, chipEl };
+    };
+    /** A card with no figures to show says why, in one quiet line per reason. */
+    const renderCapacityNotes = (container: HTMLElement, notes: string[]): void => {
+        container.empty();
+        notes.forEach(text => container.createDiv({ cls: 'ert-ai-capacity-note', text }));
     };
     /**
-     * Render the panel's sections list from a typed view-model. The
-     * view-model owns all label/visibility decisions (overhead row
-     * presence, "Outline — none" wording, total-vs-headline alignment) so
-     * this function is a thin DOM serializer.
+     * Render a card's lines from the typed view-model: each part that costs
+     * tokens as its label and its count, as a ledger. The headline above is
+     * the total, so the total row is not repeated. Until the figures exist,
+     * the view-model's own wording says why, as a quiet note.
      */
     const renderPanelViewModelSections = (
         container: HTMLElement,
         viewModel: PanelViewModel
     ): void => {
+        const tokenRows = viewModel.sections.flatMap(section => section.items.flatMap(item => item.kind === 'token_row' ? [item.row] : []));
+        if (!tokenRows.length) {
+            renderCapacityNotes(container, viewModel.sections.flatMap(section =>
+                section.items.flatMap(item => item.kind === 'plain_text' ? [item.text] : [])));
+            return;
+        }
         container.empty();
-        viewModel.sections.forEach(section => {
-            const sectionEl = container.createDiv({ cls: 'ert-ai-capacity-block' });
-            sectionEl.createDiv({ cls: 'ert-ai-capacity-block-title', text: section.title });
-            const listEl = sectionEl.createEl('ul', { cls: 'ert-ai-capacity-list' });
-            section.items.forEach(item => {
-                if (item.kind === 'total_row') {
-                    listEl.createEl('li', { cls: 'ert-ai-capacity-divider' });
-                    listEl.createEl('li', {
-                        cls: 'ert-ai-capacity-item',
-                        text: formatTotalRowText(item.estimate)
-                    });
-                    return;
-                }
-                if (item.kind === 'plain_text') {
-                    listEl.createEl('li', { cls: 'ert-ai-capacity-item', text: item.text });
-                    return;
-                }
-                // token_row
-                listEl.createEl('li', { cls: 'ert-ai-capacity-item', text: formatTokenRowText(item.row) });
+        tokenRows.forEach(row => {
+            const line = container.createDiv({ cls: 'ert-ai-capacity-line' });
+            line.createSpan({ cls: 'ert-ai-capacity-line__label', text: row.label });
+            line.createSpan({
+                cls: 'ert-ai-capacity-line__value',
+                text: row.estimate.source === 'unavailable' ? '' : formatTokenShorthand(row.estimate)
             });
         });
     };
@@ -546,35 +524,29 @@ export function renderAiSection(params: {
      */
     const renderPanelViewModelHeader = (params: {
         tokenEl: HTMLElement;
-        expectedEl: HTMLElement;
-        providerInputEl: HTMLElement;
+        chipEl: HTMLElement;
         viewModel: PanelViewModel;
     }): void => {
-        const { tokenEl, expectedEl, providerInputEl, viewModel } = params;
+        const { tokenEl, chipEl, viewModel } = params;
         const headlineFmt = formatTokenHeadline(viewModel.header.headline);
         tokenEl.empty();
         tokenEl.createSpan({ cls: 'ert-ai-token-value', text: headlineFmt.numericText });
         if (headlineFmt.unitText) {
             tokenEl.createSpan({ cls: 'ert-ai-token-unit', text: headlineFmt.unitText });
         }
-        expectedEl.setText(formatExpectedPassesLabel(viewModel.header.expectedPasses));
-        providerInputEl.setText(formatProviderInputSummary(viewModel.header.providerInputSummary));
-        if (viewModel.header.headlineDisclosure) {
-            setTooltip(tokenEl, viewModel.header.headlineDisclosure);
-            setTooltip(providerInputEl, viewModel.header.headlineDisclosure);
-        }
+        const passes = viewModel.header.expectedPasses;
+        // The chip says how many passes; "no room" and "unknown" say so in full.
+        chipEl.setText(passes.kind === 'known' ? tCount('pass', passes.passes) : formatExpectedPassesLabel(passes));
+        chipEl.toggleClass('ert-settings-hidden', false);
+        chipEl.toggleClass('is-warning', passes.kind !== 'known');
+        // How the figure was counted stays one hover away, on the figure.
+        setTooltip(tokenEl, [
+            formatProviderInputSummary(viewModel.header.providerInputSummary),
+            viewModel.header.headlineDisclosure
+        ].filter(Boolean).join('\n'));
     };
     const capacityInquiry = createCapacityCell(t('settings.ai.config.inquiryTitle'));
-    capacityInquiry.labelEl.addClass('ert-ai-capacity-label--forecast');
     const capacityInquiryToken = capacityInquiry.valueEl.createDiv({
-        cls: 'ert-ai-capacity-meta',
-        text: t('ui.aiSection.calculating')
-    });
-    const capacityInquiryExpected = capacityInquiry.valueEl.createDiv({
-        cls: 'ert-ai-capacity-meta',
-        text: t('ui.aiSection.calculating')
-    });
-    const capacityInquiryProvider = capacityInquiry.valueEl.createDiv({
         cls: 'ert-ai-capacity-meta',
         text: t('ui.aiSection.calculating')
     });
@@ -585,16 +557,7 @@ export function renderAiSection(params: {
     }));
 
     const capacityGossamer = createCapacityCell(t('ui.aiSection.gossamerLabel'));
-    capacityGossamer.labelEl.addClass('ert-ai-capacity-label--forecast');
     const capacityGossamerToken = capacityGossamer.valueEl.createDiv({
-        cls: 'ert-ai-capacity-meta',
-        text: t('ui.aiSection.calculating')
-    });
-    const capacityGossamerExpected = capacityGossamer.valueEl.createDiv({
-        cls: 'ert-ai-capacity-meta',
-        text: t('ui.aiSection.calculating')
-    });
-    const capacityGossamerProvider = capacityGossamer.valueEl.createDiv({
         cls: 'ert-ai-capacity-meta',
         text: t('ui.aiSection.calculating')
     });
@@ -608,60 +571,62 @@ export function renderAiSection(params: {
         feature: 'gossamer',
         forecast: { kind: 'pending', reason: t('ui.aiSection.calculatingReason') }
     }));
-    // ── Details link → modal ──
-    const detailsBtn = aiSettingsGroup.createDiv({ cls: 'ert-ai-details-link' });
-    detailsBtn.createSpan({ text: t('ui.aiSection.passesDetailsLink') });
-    detailsBtn.addEventListener('click', () => {
-        void import('../../modals/AiPassStrategyDetailsModal').then(({ AiPassStrategyDetailsModal }) => {
-            new AiPassStrategyDetailsModal(plugin.app).open();
+    largeHandlingSection.appendChild(costEstimateSection);
+    // Zone 3, Editorial role & feature defaults: who the AI reads as, and
+    // the defaults each feature starts from.
+    const defaultsZone = createZone(t('settings.ai.panel.defaultsTitle'), 'ai-setting:configuration');
+    const roleContextSection = defaultsZone.zone;
+    const aiConfigFold = roleContextSection;
+    const refreshSummariesBtn = defaultsZone.actions.createEl('button', {
+        cls: 'ert-ai-zone__action',
+        text: t('settings.ai.panel.refreshSummaries'),
+        attr: { type: 'button' }
+    });
+    panelScope.registerDomEvent(refreshSummariesBtn, 'click', () => {
+        if (!executeCommandById(app, 'radial-timeline:refresh-scene-synopses-ai')) {
+            new Notice(t('ui.aiConfiguration.summaryRefreshUnavailableNotice'));
+        }
+    });
+
+    const fitAiSelect = (dropdown: DropdownComponent | null, maxPx = 320): void => {
+        if (!dropdown) return;
+        fitSelectToSelectedLabel(dropdown.selectEl, { minPx: 140, maxPx, extraPx: 18 });
+    };
+    const contextTemplateSetting = new Settings(roleContextSection)
+        .setName(t('settings.ai.panel.roleName'))
+        .setDesc(t('settings.ai.panel.roleDesc'));
+    let roleTemplateDropdown: DropdownComponent | null = null;
+    const fillRoleTemplates = (): void => {
+        if (!roleTemplateDropdown) return;
+        const aiSettings = ensureCanonicalAiSettings();
+        roleTemplateDropdown.selectEl.empty();
+        (aiSettings.roleTemplates ?? []).forEach(template => {
+            roleTemplateDropdown?.addOption(template.id, template.name || template.id);
+        });
+        roleTemplateDropdown.setValue(getResolvedRoleTemplate().id);
+        fitAiSelect(roleTemplateDropdown, 340);
+    };
+    contextTemplateSetting.addDropdown(dropdown => {
+        roleTemplateDropdown = dropdown;
+        dropdown.selectEl.addClass('ert-input', 'ert-input--fit-selected');
+        fillRoleTemplates();
+        dropdown.onChange(async value => {
+            ensureCanonicalAiSettings().roleTemplateId = value;
+            fitAiSelect(roleTemplateDropdown, 340);
+            await persistCanonical();
+            void refreshRoutingUi();
         });
     });
-
-    params.addAiRelatedElement(largeHandlingSection);
-    params.addAiRelatedElement(detailsBtn);
-
-    const roleContextSection = aiSettingsGroup.createDiv({
-        cls: `${ERT_CLASSES.CARD} ${ERT_CLASSES.PANEL} ${ERT_CLASSES.STACK} ert-ai-section-card`
-    });
-    roleContextSection.createDiv({ cls: 'ert-section-title', text: t('settings.ai.roleContext.title') });
-    roleContextSection.createDiv({
-        cls: 'ert-section-desc',
-        text: t('settings.ai.roleContext.desc')
-    });
-
-    const apiKeysFold = aiSettingsGroup.createDiv({
-        cls: `${ERT_CLASSES.STACK} ert-ai-configuration`
-    });
-    const apiKeysHeader = new Settings(apiKeysFold)
-        .setName(t('settings.ai.apiKeys.name'))
-        .setHeading();
-    addHeadingIcon(apiKeysHeader, 'key');
-    addWikiLink(apiKeysHeader, 'Settings-AI#api-keys');
-    applyErtHeaderLayout(apiKeysHeader);
-    const configurationBody = apiKeysFold.createDiv({ cls: [ERT_CLASSES.SECTION_BODY, ERT_CLASSES.STACK] });
-
-    const aiConfigFold = aiSettingsGroup.createDiv({
-        cls: ERT_CLASSES.STACK
-    });
-    aiConfigFold.setAttr('data-ert-role', 'ai-setting:configuration');
-    const aiConfigHeader = new Settings(aiConfigFold)
-        .setName(t('settings.ai.configuration.name'))
-        .setHeading();
-    applyErtHeaderLayout(aiConfigHeader);
-    const aiConfigBody = aiConfigFold.createDiv({ cls: [ERT_CLASSES.SECTION_BODY, ERT_CLASSES.STACK] });
-
-    const contextTemplateSetting = new Settings(roleContextSection)
-        .setName(t('settings.ai.contextTemplate.name'))
-        .setDesc(t('ui.aiSection.activeTemplate', { name: getActiveTemplateName() }))
-        .addExtraButton(button => withTooltip(button
-            .setIcon('gear'), t('settings.ai.contextTemplate.tooltip'))
-            .onClick(() => {
-                const modal = new AiContextModal(app, plugin, () => {
-                    contextTemplateSetting.setDesc(t('ui.aiSection.activeTemplate', { name: getActiveTemplateName() }));
-                });
-                modal.open();
-            }));
-    params.addAiRelatedElement(contextTemplateSetting.settingEl);
+    contextTemplateSetting.addButton(button => button
+        .setButtonText(t('settings.ai.panel.editTemplates'))
+        .setClass('ert-ai-zone__action')
+        .onClick(() => {
+            new AiContextModal(app, plugin, () => {
+                fillRoleTemplates();
+                void refreshRoutingUi();
+            }).open();
+        }));
+    const aiConfigBody = roleContextSection.createDiv({ cls: ERT_CLASSES.STACK });
 
     const capabilityFloor: Capability[] = ['longContext', 'jsonStrict', 'reasoningStrong', 'highOutputCap'];
     const providerLabel: Record<AIProviderId, string> = {
@@ -781,8 +746,6 @@ export function renderAiSection(params: {
         };
     };
 
-    const getAccessTier = (provider: AIProviderId): AccessTier => resolveAccessTier(ensureCanonicalAiSettings(), provider);
-
     const persistCanonical = async (): Promise<void> => {
         ensureCanonicalAiSettings();
         await plugin.saveSettings();
@@ -791,6 +754,24 @@ export function renderAiSection(params: {
     };
 
     const providerKeyStates: Record<string, string> = {};
+    /** The title bar's tag: shown only when AI is off or the active provider cannot run. */
+    const aiHeaderTag = (): { text: string; tone: 'warn' | 'neutral'; icon?: string } | undefined => {
+        if (plugin.settings.enableAiSceneAnalysis !== true) {
+            return { text: t('settings.ai.panel.tagOff'), tone: 'neutral' };
+        }
+        const provider = ensureCanonicalAiSettings().provider;
+        const state = providerKeyStates[provider];
+        if (provider === 'ollama') {
+            return state === 'not_configured' || state === 'rejected' || state === 'network_blocked'
+                ? { text: t('settings.ai.panel.tagNoServer'), tone: 'warn', icon: 'alert-triangle' }
+                : undefined;
+        }
+        if (state === 'not_configured') return { text: t('settings.ai.panel.tagNoKey'), tone: 'warn', icon: 'alert-triangle' };
+        if (state === 'rejected') return { text: t('settings.ai.panel.tagKeyRejected'), tone: 'warn', icon: 'alert-triangle' };
+        if (state === 'network_blocked') return { text: t('settings.ai.panel.tagNoConnection'), tone: 'warn', icon: 'alert-triangle' };
+        return undefined;
+    };
+    updateEnableRow(plugin.settings.enableAiSceneAnalysis === true);
     /**
      * Re-check the selected provider's key when the author is actually looking.
      *
@@ -842,8 +823,6 @@ export function renderAiSection(params: {
     const refreshDropdownKeyIndicators = (): void => {
         if (!providerDropdown) return;
         const selectEl = providerDropdown.selectEl;
-        const selectedState = providerKeyStates[selectEl.value];
-
         // Every option carries its own state, so the closed dropdown names the
         // active provider's state and the open list shows which alternatives
         // are actually usable — without opening Settings further.
@@ -853,31 +832,20 @@ export function renderAiSection(params: {
             if (!base) continue;
             option.text = `${base}${describeProviderKeyState(option.value, providerKeyStates[option.value])}`;
         }
-
-        selectEl.removeClass('is-ready', 'is-warning', 'is-muted');
-        // The grid card flashes green on readiness; mirror the state onto it so
-        // rt-ui.css needs no :has() lookup into the select.
-        selectEl.closest('.ert-ai-grid-item')?.classList.toggle('is-strategy-ready', selectedState === 'ready');
-        if (selectedState === 'ready') {
-            selectEl.addClass('is-ready');
-        } else if (selectedState === 'not_configured' || selectedState === 'rejected' || selectedState === 'network_blocked') {
-            selectEl.addClass('is-warning');
-        } else if (selectedState === 'checking') {
-            selectEl.addClass('is-muted');
-        }
+        const selectedState = providerKeyStates[selectEl.value];
+        selectEl.toggleClass('is-ready', selectedState === 'ready');
+        selectEl.toggleClass('is-warning', isCloudKeyBlockedState(selectedState));
+        fitAiSelect(providerDropdown);
+        // The title bar's tag follows the active provider's state.
+        drawHeader();
     };
 
+    // The Provider row's description is the disclosure: where the
+    // manuscript goes is said on the control that decides it.
     const providerSetting = new Settings(quickSetupGrid)
-        .setName(t('settings.ai.provider.name'))
-        .setDesc(t('settings.ai.provider.desc'));
+        .setName(t('settings.ai.provider.name'));
     providerSetting.settingEl.setAttr('data-ert-role', 'ai-setting:provider');
-
-    // Its own line, not the row's native description: the strategy-row layout
-    // removes that description from the page, and with it this sentence.
-    const providerDisclosureEl = quickSetupSection.createDiv({
-        cls: 'ert-ai-provider-disclosure',
-        attr: { 'data-ert-role': 'ai-setting:provider-disclosure' }
-    });
+    providerSetting.descEl.setAttr('data-ert-role', 'ai-setting:provider-disclosure');
     /**
      * Say where the author's manuscript actually goes, on the control that
      * decides it.
@@ -893,7 +861,7 @@ export function renderAiSection(params: {
      */
     const refreshProviderDisclosure = (provider: string): void => {
         const label = providerOptionBaseLabels[provider] ?? provider;
-        providerDisclosureEl.setText(
+        providerSetting.setDesc(
             provider === 'ollama'
                 ? t('settings.ai.provider.disclosureLocal')
                 : t('settings.ai.provider.disclosureCloud', { provider: label }) + (provider === 'google' ? t('ui.aiSection.disclosureGoogleNote') : t('ui.aiSection.disclosureEstimatesLocal'))
@@ -902,7 +870,7 @@ export function renderAiSection(params: {
     let providerDropdown: DropdownComponent | null = null;
     providerSetting.addDropdown(dropdown => {
         providerDropdown = dropdown;
-        dropdown.selectEl.addClass('ert-input', 'ert-input--md', 'ert-ai-strategy-select');
+        dropdown.selectEl.addClass('ert-input', 'ert-input--fit-selected');
         dropdown.addOption('anthropic', providerOptionBaseLabels.anthropic);
         dropdown.addOption('openai', providerOptionBaseLabels.openai);
         dropdown.addOption('google', providerOptionBaseLabels.google);
@@ -942,16 +910,17 @@ export function renderAiSection(params: {
 
     const modelOverrideSetting = new Settings(quickSetupGrid)
         .setName(t('settings.ai.modelOverride.name'))
-        .setDesc(t('settings.ai.modelOverride.desc'));
+        .setDesc(t('ui.aiSection.modelStrategyCopy'));
     modelOverrideSetting.settingEl.setAttr('data-ert-role', 'ai-setting:model-override');
     let modelOverrideDropdown: DropdownComponent | null = null;
     modelOverrideSetting.addDropdown(dropdown => {
         modelOverrideDropdown = dropdown;
-        dropdown.selectEl.addClass('ert-input', 'ert-input--md', 'ert-ai-strategy-select');
+        dropdown.selectEl.addClass('ert-input', 'ert-input--fit-selected');
         dropdown.onChange(async value => {
             if (isSyncingRoutingUi) return;
             const aiSettings = ensureCanonicalAiSettings();
             if (aiSettings.provider === 'ollama') {
+                fitAiSelect(modelOverrideDropdown);
                 await selectLocalLlmModel(value);
                 return;
             }
@@ -960,85 +929,54 @@ export function renderAiSection(params: {
             } else {
                 aiSettings.modelPolicy = { type: 'pinned', pinnedAlias: value };
             }
+            fitAiSelect(modelOverrideDropdown);
             await persistCanonical();
             void refreshRoutingUi();
         });
     });
     params.addAiRelatedElement(modelOverrideSetting.settingEl);
 
-    // Do not rewrite this copy as generic: it reflects limits specifically granted to the author/user by their provider.
-    const ACCESS_TIER_COPY = t('settings.ai.accessTier.desc');
     const LOCAL_MODEL_STRATEGY_COPY = t('ui.aiSection.localModelStrategyCopy');
-    const LOCAL_OVERRIDE_COPY = t('ui.aiSection.localOverrideCopy');
 
-    const accessTierSetting = new Settings(quickSetupGrid)
-        .setName(t('settings.ai.accessTier.name'))
-        .setDesc(ACCESS_TIER_COPY);
-    accessTierSetting.settingEl.setAttr('data-ert-role', 'ai-setting:access-level');
-    let accessTierDropdown: DropdownComponent | null = null;
-    accessTierSetting.addDropdown(dropdown => {
-        accessTierDropdown = dropdown;
-        dropdown.selectEl.addClass('ert-input', 'ert-input--md', 'ert-ai-strategy-select');
-        dropdown.addOption('1', t('settings.ai.accessTier.tier1'));
-        dropdown.addOption('2', t('settings.ai.accessTier.tier2'));
-        dropdown.addOption('3', t('settings.ai.accessTier.tier3'));
-        dropdown.addOption('4', t('settings.ai.accessTier.tier4'));
+    // Local LLM only: Auto finds the server, Custom sets it by hand. Cloud
+    // providers have no row here (the Access tier setting was retired 2026-12-14).
+    const localSetupSetting = new Settings(quickSetupGrid)
+        .setName(t('ui.aiSection.setupName'))
+        .setDesc(t('ui.aiSection.localOverrideCopy'));
+    localSetupSetting.settingEl.setAttr('data-ert-role', 'ai-setting:local-setup');
+    let localSetupDropdown: DropdownComponent | null = null;
+    localSetupSetting.addDropdown(dropdown => {
+        localSetupDropdown = dropdown;
+        dropdown.selectEl.addClass('ert-input', 'ert-input--fit-selected');
+        dropdown.addOption('auto', t('ui.aiSection.autoOption'));
+        dropdown.addOption('custom', t('ui.aiSection.customOption'));
         dropdown.onChange(async value => {
             if (isSyncingRoutingUi) return;
-            const aiSettings = ensureCanonicalAiSettings();
-            const provider = aiSettings.provider === 'none' ? 'openai' : aiSettings.provider;
-            if (provider === 'ollama') {
-                setLocalLlmConfigurationMode(value === 'custom' ? 'custom' : 'auto');
-                await persistCanonical();
-                renderLocalLlmModelList();
-                renderLocalLlmStatus();
-                void refreshRoutingUi();
-                return;
-            }
-            const numTier = Number(value) as AccessTier;
-            if (provider === 'anthropic') aiSettings.aiAccessProfile.anthropicTier = numTier;
-            else if (provider === 'openai') aiSettings.aiAccessProfile.openaiTier = numTier;
-            else if (provider === 'google') aiSettings.aiAccessProfile.googleTier = numTier;
+            setLocalLlmConfigurationMode(value === 'custom' ? 'custom' : 'auto');
+            fitAiSelect(localSetupDropdown);
             await persistCanonical();
+            renderLocalLlmModelList();
+            renderLocalLlmStatus();
             void refreshRoutingUi();
         });
     });
-    params.addAiRelatedElement(accessTierSetting.settingEl);
+    // Not an AI-related element: the AI switch would re-show it for cloud
+    // providers. Its zone hides with AI off; refreshRoutingUi shows it for Local.
 
-    const applyQuickSetupLayoutOrder = (): void => {
-        [providerSetting, modelOverrideSetting, accessTierSetting].forEach(setting => {
-            quickSetupGrid.appendChild(setting.settingEl);
-            setting.settingEl.addClass('ert-ai-grid-item');
-        });
-    };
-
-    const applyStrategyRowCopyLayout = (setting: Settings, description: string): void => {
-        setting.setDesc('');
-        setting.settingEl.addClass('ert-ai-strategy-row', 'ert-setting-two-row');
-        const nativeDesc = setting.settingEl.querySelector('.setting-item-description');
-        if (nativeDesc) nativeDesc.remove();
-        const existing = setting.settingEl.querySelector('.ert-ai-strategy-row__desc');
-        if (!existing) {
-            setting.settingEl.createDiv({ cls: 'ert-ai-strategy-row__desc', text: description });
-        } else {
-            existing.setText(description);
-        }
-    };
-
-    const resolvedPreviewFrame = quickSetupPreviewSection.createDiv({
-        cls: [ERT_CLASSES.PREVIEW_FRAME, ERT_CLASSES.STACK, 'ert-previewFrame--center', 'ert-previewFrame--flush', 'ert-ai-resolved-preview'],
+    const resolvedPreviewFrame = engineReadoutHost.createDiv({
+        cls: [ERT_CLASSES.PREVIEW_FRAME, ERT_CLASSES.STACK, 'ert-previewFrame--flush', 'ert-ai-resolved-preview'],
         attr: { 'data-ert-role': 'ai-setting:resolved-model-preview' }
     });
-    const resolvedPreviewKicker = resolvedPreviewFrame.createDiv({
-        cls: 'ert-ai-resolved-preview-kicker',
-        text: t('settings.ai.preview.kicker')
-    });
-    const resolvedPreviewModel = resolvedPreviewFrame.createDiv({
+    // Top line of the readout: what will run on the left, its chips on the right.
+    const resolvedPreviewTop = resolvedPreviewFrame.createDiv({ cls: 'ert-ai-engine-top' });
+    const resolvedPreviewHead = resolvedPreviewTop.createDiv({ cls: 'ert-ai-engine-top__name' });
+    const resolvedPreviewPills = resolvedPreviewTop.createDiv({ cls: 'ert-ai-resolved-preview-pills' });
+    const resolvedPreviewModel = resolvedPreviewHead.createDiv({
         cls: 'ert-ai-resolved-preview-model',
         text: t('settings.ai.preview.resolving')
     });
-    const resolvedPreviewProvider = resolvedPreviewFrame.createDiv({
-        cls: 'ert-ai-resolved-preview-provider',
+    const resolvedPreviewProvider = resolvedPreviewHead.createDiv({
+        cls: 'ert-ai-resolved-preview-provider is-sentence',
         text: t('settings.ai.preview.providerPlaceholder')
     });
     /**
@@ -1087,7 +1025,6 @@ export function renderAiSection(params: {
     const resolvedPreviewStatusText = resolvedPreviewStatus.createSpan({
         cls: 'ert-ai-resolved-preview-status-text'
     });
-    const resolvedPreviewPills = resolvedPreviewFrame.createDiv({ cls: 'ert-ai-resolved-preview-pills' });
     const resolvedPreviewCacheMeter = resolvedPreviewFrame.createEl('progress', {
         cls: 'ert-ai-resolved-preview-cache-meter ert-settings-hidden'
     });
@@ -1108,12 +1045,6 @@ export function renderAiSection(params: {
     let localLlmStatusSectionEl: HTMLElement | null = null;
     let localLlmAdvancedSectionEl: HTMLElement | null = null;
     let localModelRecommendations: ReturnType<typeof createLocalModelRecommendations> | null = null;
-
-    applyStrategyRowCopyLayout(providerSetting, t('ui.aiSection.providerStrategyCopy'));
-    applyStrategyRowCopyLayout(modelOverrideSetting, t('ui.aiSection.modelStrategyCopy'));
-    applyStrategyRowCopyLayout(accessTierSetting, ACCESS_TIER_COPY);
-
-    applyQuickSetupLayoutOrder();
 
     const dropdownHasValue = (dropdown: DropdownComponent | null, value: string): boolean => {
         if (!dropdown) return false;
@@ -1544,7 +1475,7 @@ export function renderAiSection(params: {
             renderCostComparisonRows(lastCostComparisonRows);
         }
     }, 1000);
-    plugin.register(() => {
+    panelScope.register(() => {
         window.clearInterval(previewCertificateIntervalId);
     });
 
@@ -1552,9 +1483,9 @@ export function renderAiSection(params: {
         lastResolvedPreviewState = null;
         lastPreviewCertificateContext = null;
         lastLocalPreviewCertificate = null;
-        resolvedPreviewKicker.setText(t('settings.ai.preview.kicker'));
         resolvedPreviewModel.setText(title);
         resolvedPreviewProvider.setText(detail);
+        resolvedPreviewProvider.addClass('is-sentence');
         renderResolvedPreviewPills([]);
         resetResolvedPreviewCertificateUi();
     };
@@ -1573,9 +1504,9 @@ export function renderAiSection(params: {
         const liveEntry = localLlmLoadedModels.find(model => model.id === selectedModelId) ?? null;
         const capability = getLocalCapabilityAssessment(selectedModelId, liveEntry);
 
-        resolvedPreviewKicker.setText(t('settings.ai.preview.kicker'));
         resolvedPreviewModel.setText(abbreviateLocalModelId(selectedModelId) || t('ui.aiSection.localModelFallback')); // SAFE: preview caption only — a model id that abbreviates to nothing still needs a readable label
         resolvedPreviewProvider.setText(`${LOCAL_LLM_BACKEND_LABELS[localLlm.backend]} · ${getOllamaBaseUrl()}`);
+        resolvedPreviewProvider.removeClass('is-sentence');
 
         const localStatus = getLocalStatus();
         const statusValue = localStatus.label;
@@ -1592,7 +1523,9 @@ export function renderAiSection(params: {
         if (typeof contextWindow === 'number' && Number.isFinite(contextWindow) && contextWindow > 0) {
             pills.push({ text: t('ui.aiSection.localContextPill', { count: Math.round(contextWindow / 1000) }) });
         }
-        pills.push({ text: t('ui.aiSection.onDevicePill') });
+        if (isLoopbackUrl(getOllamaBaseUrl())) {
+            pills.push({ text: t('ui.aiSection.onDevicePill') });
+        }
 
         lastLocalPreviewCertificate = {
             tone: validated ? 'success' : 'warning',
@@ -1632,7 +1565,6 @@ export function renderAiSection(params: {
             provider: state.provider,
             modelId: state.modelId
         };
-        resolvedPreviewKicker.setText(t('settings.ai.preview.kicker'));
         const previewModelLabel = state.provider === 'ollama'
             ? state.modelLabel.replace(/^Local LLM:\s*/i, '').trim() || state.modelLabel
             : state.modelLabel;
@@ -1647,6 +1579,8 @@ export function renderAiSection(params: {
                 ? t('ui.aiSection.providerIdPending', { provider: providerLabel[state.provider], alias: state.modelAlias })
                 : `${providerLabel[state.provider]} · ${(state.modelId || state.modelLabel)}${previewSuffix}`);
         resolvedPreviewProvider.setText(providerDetail);
+        // Monospace only when the line ends in a real model ID.
+        resolvedPreviewProvider.toggleClass('is-sentence', !state.modelId || state.idPending === true);
         applyResolvedPreviewCertificate();
     };
 
@@ -1658,6 +1592,18 @@ export function renderAiSection(params: {
             cls: ['ert-ai-models-cell', extraCls].filter(Boolean).join(' '),
             text
         });
+    };
+    /** "$0.99 (1h cache window)": the price on its own line, its note quieter below. */
+    const leadingPrice = (text: string): string | null => /^\$[\d.,]+/.exec(text.trim())?.[0] ?? null;
+    const createCostPriceCell = (rowEl: HTMLElement, text: string): HTMLDivElement => {
+        // Keep a footnote mark (Google's "**") with the price it belongs to.
+        const price = /^\$[\d.,]+\**/.exec(text.trim())?.[0] ?? null;
+        const note = price ? text.trim().slice(price.length).trim() : '';
+        if (!price || !note) return createCostTableCell(rowEl, text);
+        const cell = createCostTableCell(rowEl, '', 'ert-ai-models-cell--price');
+        cell.createSpan({ text: price });
+        cell.createSpan({ cls: 'ert-ai-models-cell__note', text: note });
+        return cell;
     };
 
     // formatCorpusStructureSummary + formatCorpusTokenSummary live in ./aiSettingsPreview.
@@ -1686,6 +1632,29 @@ export function renderAiSection(params: {
     let lastCostComparisonRows: CostComparisonRow[] = [];
 
     const getCurrentCorpusContext = () => plugin.getInquiryService().getCurrentCorpusContext();
+
+    /**
+     * One place decides what "What gets sent to the AI" shows: nothing while
+     * the cloud key is blocked; the Open Inquiry line until Inquiry has
+     * measured the book; the per-feature payload cards for every provider;
+     * and the cloud pricing table for cloud providers only.
+     */
+    const payloadVisibility = { isOllama: false, cloudKeyBlocked: false };
+    const applyPayloadVisibility = (): void => {
+        const corpus = getCurrentCorpusContext();
+        const bookTitle = plugin.getActiveBookTitle();
+        largeHandlingSection.toggleClass('ert-settings-hidden', payloadVisibility.cloudKeyBlocked);
+        corpusNotice.toggleClass('ert-settings-hidden', Boolean(corpus));
+        corpusNoticeText.setText(t('settings.ai.panel.corpusNotLoaded', { book: bookTitle }));
+        capacityGrid.toggleClass('ert-settings-hidden', !corpus);
+        costEstimateSection.toggleClass('ert-settings-hidden', !corpus || payloadVisibility.isOllama);
+        payloadMeta.setText(corpus
+            // The counts are for what Inquiry measured, which may be the
+            // whole saga rather than the active book: name it that way.
+            ? [corpus.scope === 'saga' ? t('ui.aiSection.scopeSaga') : bookTitle,
+                formatCorpusStructureSummary(corpus.corpus.sceneCount, corpus.corpus.outlineCount)].filter(Boolean).join(' · ')
+            : '');
+    };
 
     const getActiveCostComparisonCacheRowKey = (): string | null => {
         const currentFingerprint = getPreviewCurrentCacheReuseFingerprint();
@@ -1787,13 +1756,22 @@ export function renderAiSection(params: {
                     text: row.promoLabel
                 });
             }
-            createCostTableCell(rowEl, row.freshText);
-            const cachedCell = createCostTableCell(rowEl, row.cachedText);
+            createCostPriceCell(rowEl, row.freshText);
+            const cachedCell = createCostPriceCell(rowEl, row.cachedText);
             if (activeCacheRowKey === costComparisonRowKey(row.model.provider, row.model.modelId)) {
                 cachedCell.addClass('ert-ai-models-cell--cache-active');
             }
             createCostTableCell(rowEl, row.passesText);
         });
+        const activeRow = sorted.find(row => activeCostComparisonRowKey === costComparisonRowKey(row.model.provider, row.model.modelId));
+        // The summary names the price alone; the table's cells carry the notes.
+        const freshPrice = activeRow ? leadingPrice(activeRow.freshText) : null;
+        const cachedPrice = activeRow ? leadingPrice(activeRow.cachedText) : null;
+        costEstimateSummaryMeta.setText(!activeRow || !freshPrice
+            ? ''
+            : cachedPrice
+                ? t('settings.ai.panel.costSummary', { model: activeRow.model.modelLabel, fresh: freshPrice, cached: cachedPrice })
+                : t('settings.ai.panel.costSummaryFresh', { model: activeRow.model.modelLabel, fresh: freshPrice }));
     };
 
     const setActiveCostComparisonRow = (provider: AIProviderId | null, modelId: string | null): void => {
@@ -1892,6 +1870,7 @@ export function renderAiSection(params: {
 
     const refreshCostComparisonTable = async (): Promise<void> => {
         const requestId = ++costComparisonRequestId;
+        applyPayloadVisibility();
         renderCostEstimateCorpusSummary({
             sizeText: t('ui.aiSection.fullRequestCalculating'),
             structureText: t('settings.ai.costEstimate.corpusScanning')
@@ -1967,11 +1946,116 @@ export function renderAiSection(params: {
     // the author changed them cannot put a stale label back.
     let routingRefreshId = 0;
 
+    const refreshPayloadForecastCards = async (options: {
+        provider: AIProviderId;
+        modelId: string;
+        /** Undefined when the model's context size is unknown: no pass count is shown. */
+        safeBudgetTokens: number | undefined;
+        superseded: () => boolean;
+        skipProviderCount?: boolean;
+    }): Promise<void> => {
+        const forecasts = await computeVaultForecasts(options.skipProviderCount ? undefined : {
+            provider: options.provider,
+            modelId: options.modelId
+        });
+        if (options.superseded()) return;
+        const inquiryForecastInput: FeatureForecastInput = forecasts.inquiry.available
+            ? {
+                  kind: 'available',
+                  providerCount: forecasts.inquiry.providerCount,
+                  corpusBreakdown: forecasts.inquiry.breakdown,
+                  promptBreakdown: toBuilderPromptBreakdown(forecasts.inquiry.promptBreakdown),
+                  sceneCount: forecasts.inquiry.sceneCount,
+                  outlineCount: forecasts.inquiry.outlineCount,
+                  referenceCount: forecasts.inquiry.referenceCount,
+                  safeInputBudget: options.safeBudgetTokens,
+                  providerKnownPassCount: forecasts.inquiry.providerCount.source === 'provider_count'
+                      ? forecasts.inquiry.expectedPassCount
+                      : undefined,
+                  noRoomForBookText: forecasts.inquiry.noRoomForBookText
+              }
+            : { kind: 'pending', reason: t('ui.aiSection.corpusContextNotLoaded') };
+        const inquiryViewModel = buildPanelViewModel({
+            feature: 'inquiry',
+            provider: options.provider,
+            modelId: options.modelId,
+            forecast: inquiryForecastInput
+        });
+        renderPanelViewModelHeader({
+            tokenEl: capacityInquiryToken,
+            chipEl: capacityInquiry.chipEl,
+            viewModel: inquiryViewModel
+        });
+        renderPanelViewModelSections(capacityInquirySections, inquiryViewModel);
+
+        const gossamerForecastInput: FeatureForecastInput = {
+            kind: 'available',
+            providerCount: forecasts.gossamer.providerCount,
+            corpusBreakdown: forecasts.gossamer.breakdown,
+            promptBreakdown: toBuilderPromptBreakdown(forecasts.gossamer.promptBreakdown),
+            sceneCount: forecasts.gossamer.sceneCount,
+            outlineCount: forecasts.gossamer.outlineCount,
+            referenceCount: forecasts.gossamer.referenceCount,
+            safeInputBudget: options.safeBudgetTokens
+            // No providerKnownPassCount — Gossamer is always single-pass.
+        };
+        const gossamerViewModel = buildPanelViewModel({
+            feature: 'gossamer',
+            provider: options.provider,
+            modelId: options.modelId,
+            forecast: gossamerForecastInput
+        });
+        renderPanelViewModelHeader({
+            tokenEl: capacityGossamerToken,
+            chipEl: capacityGossamer.chipEl,
+            viewModel: gossamerViewModel
+        });
+        renderPanelViewModelSections(capacityGossamerSections, gossamerViewModel);
+    };
+
+    /** Both cards say the estimate failed, and why, in place of their figures. */
+    const showPayloadForecastFailed = (message: string): void => {
+        capacityInquiryToken.setText(t('ui.aiSection.forecastFailedShort'));
+        capacityInquiryToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
+        capacityInquiry.chipEl.addClass('ert-settings-hidden');
+        renderCapacityNotes(capacityInquirySections, [t('ui.aiSection.inquiryForecastFailed', { message })]);
+        capacityGossamerToken.setText(t('ui.aiSection.forecastFailedShort'));
+        capacityGossamerToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
+        capacityGossamer.chipEl.addClass('ert-settings-hidden');
+        renderCapacityNotes(capacityGossamerSections, [t('ui.aiSection.gossamerForecastFailed', { message })]);
+    };
+
+    const refreshOfflineLocalPayloadForecastCards = async (superseded: () => boolean): Promise<void> => {
+        if (!getCurrentCorpusContext()) return;
+        const localInfo = resolveLocalLlmModelInfoFor(getLocalLlmSettings(ensureCanonicalAiSettings()));
+        // Offline, the server cannot say how much the model holds; without that
+        // the cards give no pass count rather than one from a guessed size.
+        const safeBudgetTokens = localInfo.contextWindow
+            ? Math.max(0, localInfo.contextWindow - (localInfo.maxOutput ?? 4_000))
+            : undefined;
+        try {
+            await refreshPayloadForecastCards({
+                provider: 'ollama',
+                modelId: getOllamaModelId(),
+                safeBudgetTokens,
+                superseded,
+                skipProviderCount: true
+            });
+        } catch (error) {
+            // Say so, rather than leave the cards on Estimating….
+            if (superseded()) return;
+            showPayloadForecastFailed(error instanceof Error ? error.message : String(error));
+        }
+    };
+
     const runRefreshRoutingUi = async (): Promise<void> => {
         const refreshId = ++routingRefreshId;
         const setNoRoomIfCurrent = (value: boolean): void => {
             if (refreshId === routingRefreshId) setLocalInquiryNoRoom(value);
         };
+        // A newer refresh has started (the key check settled, the provider
+        // changed): this one's results are stale and must not draw over it.
+        const superseded = (): boolean => refreshId !== routingRefreshId;
         const aiSettings = ensureCanonicalAiSettings();
         const provider = aiSettings.provider === 'none' ? 'openai' : aiSettings.provider;
         const providerAllowedAliases = getProviderAllowedAliases(provider);
@@ -1991,6 +2075,8 @@ export function renderAiSection(params: {
         isSyncingRoutingUi = true;
         try {
             setDropdownValueSafe(providerDropdown, provider, 'openai');
+            // The menu's colour follows the provider it now shows.
+            refreshDropdownKeyIndicators();
             refreshProviderDisclosure(provider);
 
             if (modelOverrideDropdown) {
@@ -2024,26 +2110,11 @@ export function renderAiSection(params: {
                         : 'auto';
                     setDropdownValueSafe(modelOverrideDropdown, overrideValue, 'auto');
                 }
+                fitAiSelect(modelOverrideDropdown);
             }
 
-            if (accessTierDropdown) {
-                if (isOllama) {
-                    accessTierDropdown.selectEl.empty();
-                    accessTierDropdown.addOption('auto', t('ui.aiSection.autoOption'));
-                    accessTierDropdown.addOption('custom', t('ui.aiSection.customOption'));
-                    accessTierDropdown.selectEl.disabled = false;
-                    setDropdownValueSafe(accessTierDropdown, getLocalLlmConfigurationMode(), 'auto');
-                } else {
-                    accessTierDropdown.selectEl.disabled = false;
-                    // Restore tier options if they were replaced by "—"
-                    if (!Array.from(accessTierDropdown.selectEl.options).some(o => o.value === '1')) {
-                        accessTierDropdown.selectEl.empty();
-                        accessTierDropdown.addOption('1', t('settings.ai.accessTier.tier1'));
-                        accessTierDropdown.addOption('2', t('settings.ai.accessTier.tier2'));
-                        accessTierDropdown.addOption('3', t('settings.ai.accessTier.tier3'));
-                        accessTierDropdown.addOption('4', t('settings.ai.accessTier.tier4'));
-                    }
-                }
+            if (localSetupDropdown && isOllama) {
+                setDropdownValueSafe(localSetupDropdown, getLocalLlmConfigurationMode(), 'auto');
             }
 
         } finally {
@@ -2052,33 +2123,14 @@ export function renderAiSection(params: {
 
         providerSetting.settingEl.toggleClass('ert-settings-hidden', false);
         providerSetting.settingEl.toggleClass('ert-settings-visible', true);
-        // Model and Access Tier stay visible but show "—" when Local LLM is active.
         modelOverrideSetting.settingEl.toggleClass('ert-settings-hidden', false);
         modelOverrideSetting.settingEl.toggleClass('ert-settings-visible', true);
-        accessTierSetting.settingEl.toggleClass('ert-settings-hidden', false);
-        accessTierSetting.settingEl.toggleClass('ert-settings-visible', true);
+        // Setup (Auto / Custom) belongs to Local LLM only.
+        localSetupSetting.settingEl.toggleClass('ert-settings-hidden', !isOllama);
+        localSetupSetting.settingEl.toggleClass('ert-settings-visible', isOllama);
 
-        const modelStrategyDesc = modelOverrideSetting.settingEl.querySelector('.ert-ai-strategy-row__desc');
-        if (modelStrategyDesc?.instanceOf(HTMLElement)) {
-            modelStrategyDesc.textContent = isOllama ? LOCAL_MODEL_STRATEGY_COPY : t('ui.aiSection.modelStrategyCopy');
-        }
-        const accessTierDesc = accessTierSetting.settingEl.querySelector('.ert-ai-strategy-row__desc');
-        if (accessTierDesc?.instanceOf(HTMLElement)) {
-            accessTierDesc.textContent = isOllama ? LOCAL_OVERRIDE_COPY : ACCESS_TIER_COPY;
-        }
-        const accessTierName = accessTierSetting.settingEl.querySelector('.setting-item-name');
-        if (accessTierName?.instanceOf(HTMLElement)) {
-            accessTierName.textContent = isOllama ? t('ui.aiSection.setupName') : t('settings.ai.accessTier.name');
-        }
-
-        if (!isOllama) {
-            const supportsAccessTier = provider === 'anthropic' || provider === 'openai' || provider === 'google';
-            if (supportsAccessTier) {
-                accessTierDropdown?.setValue(String(getAccessTier(provider)));
-            } else {
-                accessTierDropdown?.setValue('1');
-            }
-        }
+        modelOverrideSetting.setDesc(isOllama ? LOCAL_MODEL_STRATEGY_COPY : t('ui.aiSection.modelStrategyCopy'));
+        fitAiSelect(localSetupDropdown);
 
         apiKeysFold.toggleClass('ert-settings-hidden', isOllama);
         apiKeysFold.toggleClass('ert-settings-visible', !isOllama);
@@ -2108,10 +2160,9 @@ export function renderAiSection(params: {
         // rendering comes back untouched the moment the key validates.
         const cloudKeyState = isOllama ? undefined : providerKeyStates[provider];
         const cloudKeyBlocked = !isOllama && isCloudKeyBlockedState(cloudKeyState);
-        largeHandlingSection.toggleClass('ert-settings-hidden', isOllama || cloudKeyBlocked);
-        largeHandlingSection.toggleClass('ert-settings-visible', !(isOllama || cloudKeyBlocked));
-        costEstimateSection.toggleClass('ert-settings-hidden', cloudKeyBlocked);
-        costEstimateSection.toggleClass('ert-settings-visible', !cloudKeyBlocked);
+        payloadVisibility.isOllama = isOllama;
+        payloadVisibility.cloudKeyBlocked = cloudKeyBlocked;
+        applyPayloadVisibility();
         if (!isOllama && isCloudKeyBlockedState(cloudKeyState)) {
             const copy = buildKeyBlockedPreviewCopy(providerLabel[provider], cloudKeyState);
             renderPreviewUnavailable(copy.title, copy.detail);
@@ -2129,29 +2180,38 @@ export function renderAiSection(params: {
         }
 
         capacityInquiryToken.setText(t('ui.aiSection.calculating'));
-        capacityInquiryExpected.setText(t('ui.aiSection.calculating'));
+        capacityInquiryToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
+        capacityInquiry.chipEl.addClass('ert-settings-hidden');
         renderPanelViewModelSections(capacityInquirySections, buildPanelViewModel({
             feature: 'inquiry',
             forecast: { kind: 'pending', reason: t('ui.aiSection.calculatingReason') }
         }));
         capacityGossamerToken.setText(t('ui.aiSection.calculating'));
-        capacityGossamerExpected.setText(t('ui.aiSection.calculating'));
+        capacityGossamerToken.removeAttribute('aria-label'); // no figure, so no figure's tooltip
+        capacityGossamer.chipEl.addClass('ert-settings-hidden');
         renderPanelViewModelSections(capacityGossamerSections, buildPanelViewModel({
             feature: 'gossamer',
             forecast: { kind: 'pending', reason: t('ui.aiSection.calculatingReason') }
         }));
-        void refreshCostComparisonTable();
+        if (!isOllama) {
+            void refreshCostComparisonTable();
+        } else {
+            costComparisonRequestId += 1;
+            setActiveCostComparisonRow(null, null);
+        }
 
         if (isOllama) {
             if (localDiscovery.discovering || localDiscovery.loading) {
                 renderPreviewUnavailable(t('ui.aiSection.checkingServerTitle'), t('ui.aiSection.checkingServerDetail'));
                 setActiveCostComparisonRow(null, null);
+                await refreshOfflineLocalPayloadForecastCards(superseded);
                 return;
             }
             if (!localLlmDetectedServers.length) {
                 setNoRoomIfCurrent(false);
                 renderPreviewUnavailable(t('ui.aiSection.noServerTitle'), t('ui.aiSection.noServerDetail'));
                 setActiveCostComparisonRow(null, null);
+                await refreshOfflineLocalPayloadForecastCards(superseded);
                 return;
             }
         }
@@ -2170,11 +2230,13 @@ export function renderAiSection(params: {
                 policyOverride: policy,
                 overrides: aiSettings.overrides
             });
+            if (superseded()) return;
             if (!prepared.ok) {
                 throw new Error(prepared.result.error || prepared.result.reason || t('ui.aiSection.capacityUnresolved'));
             }
             const estimate = prepared.estimate;
             const registryModels = await getAIClient(plugin).getRegistryModels();
+            if (superseded()) return;
             const latestResolution = resolveDisplayModelForLatestAlias(registryModels, estimate.model);
             const displayModel = latestResolution.displayModel;
             const safeBudgetTokens = Math.max(0, Math.floor(estimate.effectiveInputCeiling));
@@ -2200,6 +2262,7 @@ export function renderAiSection(params: {
                     modelId: estimate.model.id,
                     questionText: INQUIRY_CANONICAL_ESTIMATE_QUESTION
                 });
+                if (superseded()) return;
                 setNoRoomIfCurrent(isOllama && executionEstimate?.noRoomForBookText === true);
                 if (executionEstimate?.noRoomForBookText) {
                     previewState.passBehaviorLabel = { text: 'Context · No room for book text beside the instructions' };
@@ -2219,66 +2282,15 @@ export function renderAiSection(params: {
                 renderResolvedPreview(previewState);
                 setActiveCostComparisonRow(provider, displayModel.id);
             }
-            const forecasts = await computeVaultForecasts({
-                provider,
-                modelId: estimate.model.id
-            });
-            const inquiryForecastInput: FeatureForecastInput = forecasts.inquiry.available
-                ? {
-                      kind: 'available',
-                      providerCount: forecasts.inquiry.providerCount,
-                      corpusBreakdown: forecasts.inquiry.breakdown,
-                      promptBreakdown: toBuilderPromptBreakdown(forecasts.inquiry.promptBreakdown),
-                      sceneCount: forecasts.inquiry.sceneCount,
-                      outlineCount: forecasts.inquiry.outlineCount,
-                      referenceCount: forecasts.inquiry.referenceCount,
-                      safeInputBudget: safeBudgetTokens,
-                      providerKnownPassCount: forecasts.inquiry.providerCount.source === 'provider_count'
-                          ? forecasts.inquiry.expectedPassCount
-                          : undefined,
-                      noRoomForBookText: forecasts.inquiry.noRoomForBookText
-                  }
-                : { kind: 'pending', reason: t('ui.aiSection.corpusContextNotLoaded') };
-            const inquiryViewModel = buildPanelViewModel({
-                feature: 'inquiry',
+            await refreshPayloadForecastCards({
                 provider,
                 modelId: estimate.model.id,
-                forecast: inquiryForecastInput
+                safeBudgetTokens,
+                superseded
             });
-            renderPanelViewModelHeader({
-                tokenEl: capacityInquiryToken,
-                expectedEl: capacityInquiryExpected,
-                providerInputEl: capacityInquiryProvider,
-                viewModel: inquiryViewModel
-            });
-            renderPanelViewModelSections(capacityInquirySections, inquiryViewModel);
-
-            const gossamerForecastInput: FeatureForecastInput = {
-                kind: 'available',
-                providerCount: forecasts.gossamer.providerCount,
-                corpusBreakdown: forecasts.gossamer.breakdown,
-                promptBreakdown: toBuilderPromptBreakdown(forecasts.gossamer.promptBreakdown),
-                sceneCount: forecasts.gossamer.sceneCount,
-                outlineCount: forecasts.gossamer.outlineCount,
-                referenceCount: forecasts.gossamer.referenceCount,
-                safeInputBudget: safeBudgetTokens
-                // No providerKnownPassCount — Gossamer is always single-pass.
-            };
-            const gossamerViewModel = buildPanelViewModel({
-                feature: 'gossamer',
-                provider,
-                modelId: estimate.model.id,
-                forecast: gossamerForecastInput
-            });
-            renderPanelViewModelHeader({
-                tokenEl: capacityGossamerToken,
-                expectedEl: capacityGossamerExpected,
-                providerInputEl: capacityGossamerProvider,
-                viewModel: gossamerViewModel
-            });
-            renderPanelViewModelSections(capacityGossamerSections, gossamerViewModel);
         } catch (error) {
             setNoRoomIfCurrent(false);
+            if (superseded()) return;
             const message = error instanceof Error ? error.message : String(error);
             if (isOllama) {
                 // The cost/capacity forecast is cloud-oriented and can't resolve a
@@ -2287,6 +2299,7 @@ export function renderAiSection(params: {
                 // of a false "No eligible model" contradiction.
                 renderLocalResolvedPreview();
                 setActiveCostComparisonRow(null, null);
+                await refreshOfflineLocalPayloadForecastCards(superseded);
                 return;
             }
             renderResolvedPreview({
@@ -2304,20 +2317,7 @@ export function renderAiSection(params: {
                 isPreview: false
             });
             setActiveCostComparisonRow(null, null);
-            capacityInquiryToken.setText(t('ui.aiSection.forecastFailedShort'));
-            capacityInquiryExpected.setText(t('ui.aiSection.forecastFailed'));
-            capacityInquiryProvider.setText(message);
-            renderCapacitySections(capacityInquirySections, [{
-                title: t('ui.aiSection.failureTitle'),
-                items: [t('ui.aiSection.inquiryForecastFailed', { message })]
-            }]);
-            capacityGossamerToken.setText(t('ui.aiSection.forecastFailedShort'));
-            capacityGossamerExpected.setText(t('ui.aiSection.forecastFailed'));
-            capacityGossamerProvider.setText(message);
-            renderCapacitySections(capacityGossamerSections, [{
-                title: t('ui.aiSection.failureTitle'),
-                items: [t('ui.aiSection.gossamerForecastFailed', { message })]
-            }]);
+            showPayloadForecastFailed(message);
         }
 
     };
@@ -2348,9 +2348,6 @@ export function renderAiSection(params: {
         cls: ['ert-provider-section', 'ert-provider-openai', ERT_CLASSES.STACK]
     });
     params.setProviderSections({ anthropic: anthropicSection, google: googleSection, openai: openaiSection });
-    params.addAiRelatedElement(anthropicSection);
-    params.addAiRelatedElement(googleSection);
-    params.addAiRelatedElement(openaiSection);
 
     const secretStorageAvailable = isSecretStorageAvailable(app);
 
@@ -2540,7 +2537,7 @@ export function renderAiSection(params: {
     const localLlmStatusHeaderSummary = localLlmStatusHeader.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
     const localLlmStatusChevron = withAccessibleLabel(localLlmStatusHeader.createEl('button', {
         cls: 'clickable-icon ert-ai-local-llm-status-chevron',
-        attr: { type: 'button' }
+        attr: { type: 'button', 'aria-expanded': 'true' }
     }), t('ui.aiSection.toggleStatusDetails'));
     let localLlmStatusManuallyExpanded = false;
     localLlmScope.registerDomEvent(localLlmStatusHeader, 'click', () => {
@@ -2606,7 +2603,7 @@ export function renderAiSection(params: {
     const localLlmAdvancedSummary = localLlmAdvancedHeader.createDiv({ cls: 'ert-ai-local-llm-status-header-summary' });
     const localLlmAdvancedChevron = withAccessibleLabel(localLlmAdvancedHeader.createEl('button', {
         cls: 'clickable-icon ert-ai-local-llm-status-chevron',
-        attr: { type: 'button' }
+        attr: { type: 'button', 'aria-expanded': 'false' }
     }), t('settings.ai.localLlmConfig.advancedTooltip'));
     const localLlmAdvancedBody = localLlmAdvancedSection.createDiv({ cls: ERT_CLASSES.STACK });
     localLlmAdvancedBody.createDiv({ cls: 'ert-section-desc', text: t('settings.ai.localLlmConfig.advancedDesc') });
@@ -2615,6 +2612,7 @@ export function renderAiSection(params: {
         const open = isLocalLlmAdvancedOpen(localLlmAdvancedFold);
         localLlmAdvancedSection.toggleClass('is-collapsed', !open);
         localLlmAdvancedBody.toggleClass('ert-settings-hidden', !open);
+        localLlmAdvancedChevron.setAttribute('aria-expanded', String(open));
         setIcon(localLlmAdvancedChevron, open ? 'chevron-down' : 'chevron-right');
         const localLlm = getLocalLlmSettings(ensureCanonicalAiSettings());
         const limits = localLlmAdvancedLimits(resolveLocalLlmModelInfoFor(localLlm));
@@ -3331,6 +3329,7 @@ export function renderAiSection(params: {
         localLlmStatusSection.toggleClass('is-collapsible', statusHealthy);
         localLlmStatusSection.toggleClass('is-collapsed', statusCollapsed);
         localLlmStatusChevron.toggleClass('ert-settings-hidden', !statusHealthy);
+        localLlmStatusChevron.setAttribute('aria-expanded', String(!statusCollapsed));
         setIcon(localLlmStatusChevron, statusCollapsed ? 'chevron-right' : 'chevron-down');
         localLlmStatusHeaderSummary.setText(statusCollapsed
             ? [statusValue, statusStamp, abbreviateLocalModelId(selectedModelId)].filter(Boolean).join(' · ')
@@ -3439,26 +3438,10 @@ export function renderAiSection(params: {
     configurationScope.load();
     renderAiConfiguration(aiConfigBody, plugin, configurationScope);
 
-    // Final section order in AI tab:
-    // 1) AI Strategy
-    // 2) Preview (Active Model)
-    // 3) Local LLM Configuration
-    // 4) Local LLM Status / Validation
-    // 5) AI Cost Estimate
-    // 6) AI transparency (What gets sent to the AI)
-    // 7) Role context
-    // 8) API Keys
-    // 9) Configuration
-    [
-        quickSetupSection,
-        quickSetupPreviewSection,
-        costEstimateSection,
-        largeHandlingSection,
-        detailsBtn,
-        roleContextSection,
-        apiKeysFold,
-        aiConfigFold
-    ].forEach(section => aiSettingsGroup.appendChild(section));
+    // The AI tab, top to bottom: Engine, What gets sent to the AI, then
+    // Editorial role & feature defaults.
+    [quickSetupSection, largeHandlingSection, roleContextSection]
+        .forEach(section => aiSettingsGroup.appendChild(section));
 
     // Apply provider dimming on first render
     params.refreshProviderDimming();
@@ -3488,8 +3471,14 @@ export function renderAiSection(params: {
     params.toggleAiSettingsVisibility(plugin.settings.enableAiSceneAnalysis);
 
     return {
+        refreshActiveBook: () => {
+            if (aiSectionDisposed) return;
+            drawHeader();
+            applyPayloadVisibility();
+        },
         dispose: () => {
             aiSectionDisposed = true;
+            panelScope.unload();
             configurationScope.unload();
             credentialScope.unload();
             localLlmScope.unload();

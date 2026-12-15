@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetFakeDom, type FakeElement } from '../../../tests/mocks/fakeDom';
+import { notices, resetFakeDom, type FakeElement } from '../../../tests/mocks/fakeDom';
 import { buildDefaultAiSettings } from '../../ai/settings/aiSettings';
-import type { App } from 'obsidian';
+import { TFile, type App } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 
 const harnessPromise = vi.hoisted(async () => {
@@ -329,16 +329,24 @@ vi.mock('../../utils/domTooltip', () => ({
     withTooltip: <T>(el: T): T => el,
 }));
 
+// A test can hold the engine estimate open to finish it later, out of turn.
+const aiClientControl = vi.hoisted(() => ({
+    prepareRunEstimate: null as null | (() => Promise<unknown>),
+}));
+
 vi.mock('../../ai/runtime/aiClient', () => ({
     getAIClient: () => ({
         getRegistryModels: vi.fn(async () => []),
         refreshModelDataForAiOn: vi.fn(async () => {}),
+        prepareRunEstimate: () => aiClientControl.prepareRunEstimate
+            ? aiClientControl.prepareRunEstimate()
+            : Promise.reject(new Error('No estimate in this test')),
     }),
 }));
 
 import { renderAiSection } from './AiSection';
 
-async function mountAiSection(provider: 'anthropic' | 'openai' | 'google' | 'ollama' = 'anthropic') {
+async function mountAiSection(provider: 'anthropic' | 'openai' | 'google' | 'ollama' = 'anthropic', options: { enabled?: boolean } = {}) {
     const { DomElement } = await harnessPromise;
     vi.stubGlobal('HTMLElement', DomElement);
     type DomElementInstance = InstanceType<typeof DomElement>;
@@ -359,7 +367,7 @@ async function mountAiSection(provider: 'anthropic' | 'openai' | 'google' | 'oll
         app,
         gossamerCacheWindows: new Map(),
         settings: {
-            enableAiSceneAnalysis: false,
+            enableAiSceneAnalysis: options.enabled ?? false,
             aiSettings,
             books: [],
             activeBookId: '',
@@ -374,6 +382,7 @@ async function mountAiSection(provider: 'anthropic' | 'openai' | 'google' | 'oll
             notifyAiSettingsChanged: vi.fn(),
             getCurrentCorpusSnapshotForSettings: () => null,
             getCurrentCorpusContext: () => null,
+            openView: vi.fn(async () => { throw new Error('The Inquiry view could not be opened.'); }),
         }),
         getOutputProfileStore: () => ({
             listProfiles: () => [],
@@ -450,5 +459,346 @@ describe('AI settings Provider privacy disclosure', () => {
         expect(view.disclosure()).not.toContain('Your manuscript text goes to');
 
         view.lifecycle.dispose();
+    });
+});
+
+describe('AI settings Instrument Panel', () => {
+    beforeEach(() => resetFakeDom());
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        aiClientControl.prepareRunEstimate = null;
+    });
+
+    it('keeps the engine readout on No API key when an older estimate finishes late', async () => {
+        // The estimate started while the key was being checked finishes only
+        // after the check found no key. Its model must not draw over the
+        // readout that says the key is missing.
+        const held: Array<(value: unknown) => void> = [];
+        aiClientControl.prepareRunEstimate = () => new Promise(resolve => { held.push(resolve); });
+        const view = await mountAiSection('anthropic', { enabled: true });
+        await view.settle();
+
+        const model = () => view.container.querySelector('.ert-ai-resolved-preview-model')!.content;
+        expect(model()).toBe('No API key');
+        expect(held.length).toBeGreaterThan(0);
+
+        held.forEach(resolve => resolve({
+            ok: true,
+            estimate: {
+                model: { id: 'claude-opus-5-5', alias: 'claude-opus-5-5', label: 'Claude Opus 5.5', contextWindow: 200000, status: 'stable' },
+                effectiveInputCeiling: 150000,
+                maxInputTokens: 150000,
+                maxOutputTokens: 8000
+            }
+        }));
+        await view.settle();
+
+        expect(model()).toBe('No API key');
+        view.lifecycle.dispose();
+    });
+
+    const tagText = (container: FakeElement): string | null => {
+        const tag = (container as unknown as { querySelector(sel: string): FakeElement | null }).querySelector('.ert-modal-tag');
+        return tag ? tag.content : null;
+    };
+
+    it('keeps the enable-features deep link on the row that holds the AI switch', async () => {
+        const view = await mountAiSection('anthropic');
+        await view.settle();
+
+        const row = view.container.querySelector('[data-ert-role="ai-setting:enable-features"]');
+        expect(row).not.toBeNull();
+        expect(row!.querySelector('.checkbox-container')).not.toBeNull();
+        view.lifecycle.dispose();
+    });
+
+    it('marks the title bar Off while AI features are off', async () => {
+        const view = await mountAiSection('anthropic', { enabled: false });
+        await view.settle();
+
+        expect(tagText(view.container)).toBe('Off');
+        view.lifecycle.dispose();
+    });
+
+    it('asks the author to open Inquiry, naming the book, before the book is measured', async () => {
+        const view = await mountAiSection('ollama', { enabled: true });
+        await view.settle();
+
+        const zone = view.container.querySelector('[data-ert-role="ai-setting:large-manuscript-handling"]');
+        const notice = zone!.querySelector('.ert-ai-corpus-notice');
+        expect(zone!.classList.contains('ert-settings-hidden')).toBe(false);
+        expect(notice!.classList.contains('ert-settings-hidden')).toBe(false);
+        expect(notice!.content).toContain('Open Inquiry to measure The Odyssey. While Inquiry is open');
+        view.lifecycle.dispose();
+    });
+
+    it('says Inquiry could not open, and lets the author try again, when Open Inquiry fails', async () => {
+        const view = await mountAiSection('ollama', { enabled: true });
+        await view.settle();
+
+        const button = view.container.buttonNamed('Open Inquiry');
+        await button.click();
+        await view.settle();
+
+        expect(notices).toContain('The Inquiry view could not open.');
+        expect(button.disabled).toBe(false);
+        view.lifecycle.dispose();
+    });
+
+    it('hides What gets sent to the AI while the cloud provider has no key', async () => {
+        const view = await mountAiSection('anthropic', { enabled: true });
+        await view.settle();
+
+        const zone = view.container.querySelector('[data-ert-role="ai-setting:large-manuscript-handling"]');
+        expect(zone!.classList.contains('ert-settings-hidden')).toBe(true);
+        expect(tagText(view.container)).toBe('No key');
+        view.lifecycle.dispose();
+    });
+
+    it('opens Inquiry and refreshes What gets sent in place when Open Inquiry is clicked', async () => {
+        let viewReady = false;
+        let corpusOpen = false;
+        const whenOpened = vi.fn(async () => {
+            viewReady = true;
+            return true;
+        });
+        const openView = vi.fn(async () => {
+            corpusOpen = true;
+            await whenOpened();
+        });
+        const sceneFile = new TFile('Book 1/01 Scene.md');
+        const { DomElement } = await harnessPromise;
+        vi.stubGlobal('HTMLElement', DomElement);
+        const aiSettings = buildDefaultAiSettings();
+        aiSettings.provider = 'ollama';
+        const container = new DomElement('div');
+        const app = {
+            vault: {
+                getMarkdownFiles: () => [sceneFile],
+                getAbstractFileByPath: (p: string) => (p === sceneFile.path ? sceneFile : null),
+                cachedRead: async () => 'x'.repeat(20000),
+            },
+            metadataCache: { getFileCache: () => null },
+            secretStorage: { getSecret: vi.fn(async () => undefined), setSecret: vi.fn(async () => {}) },
+        } as unknown as App;
+        const plugin = {
+            app,
+            gossamerCacheWindows: new Map(),
+            settings: { enableAiSceneAnalysis: true, aiSettings, books: [], activeBookId: '' },
+            getActiveBookTitle: () => 'The Odyssey',
+            getSceneData: async () => [],
+            saveSettings: vi.fn(async () => {}),
+            onSettingChanged: vi.fn(),
+            register: vi.fn(),
+            registerDomEvent: vi.fn(),
+            refreshCredentialPresence: vi.fn(async () => {}),
+            getInquiryService: () => ({
+                openView,
+                notifyAiSettingsChanged: vi.fn(),
+                getCurrentCorpusContext: () => (corpusOpen && viewReady ? {
+                    scope: 'book',
+                    activeBookId: 'b1',
+                    scopeLabel: 'B1',
+                    manifestEntries: [{ path: sceneFile.path, mtime: 1, class: 'scene', mode: 'full', isTarget: false }],
+                    requestTokens: 0,
+                    corpus: {
+                        sceneCount: 1,
+                        outlineCount: 0,
+                        referenceCount: 0,
+                        evidenceChars: 0,
+                        estimatedTokens: 0,
+                        method: 'rt_pending',
+                        breakdown: { scenesTokens: 0, outlineTokens: 0, referenceTokens: 0 },
+                    },
+                } : null),
+            }),
+            getOutputProfileStore: () => ({ listProfiles: () => [], predictExpectedOutput: () => null }),
+        } as unknown as RadialTimelinePlugin;
+
+        const lifecycle = renderAiSection({
+            app,
+            plugin,
+            containerEl: container as unknown as HTMLElement,
+            addAiRelatedElement: () => {},
+            toggleAiSettingsVisibility: () => {},
+            refreshProviderDimming: () => {},
+            scheduleKeyValidation: () => {},
+            setProviderSections: () => {},
+            setKeyInputRef: () => {},
+            setOllamaConnectionInputs: () => {},
+            isAiTabActive: () => false,
+            setAiTabActivationHandler: () => {},
+            localCheckMemory: { settingsKey: null, report: null, error: null, lastValidatedAt: null, discovery: null },
+        });
+        for (let i = 0; i < 6; i += 1) await new Promise(resolve => setTimeout(resolve, 0));
+
+        const zone = container.querySelector('[data-ert-role="ai-setting:large-manuscript-handling"]')!;
+        const notice = zone.querySelector('.ert-ai-corpus-notice')!;
+        expect(notice.classList.contains('ert-settings-hidden')).toBe(false);
+
+        await container.buttonNamed('Open Inquiry').click();
+        for (let i = 0; i < 6; i += 1) await new Promise(resolve => setTimeout(resolve, 0));
+
+        expect(openView).toHaveBeenCalledOnce();
+        expect(whenOpened).toHaveBeenCalledOnce();
+        expect(notice.classList.contains('ert-settings-hidden')).toBe(true);
+        expect(zone.querySelector('.ert-ai-capacity-grid')!.classList.contains('ert-settings-hidden')).toBe(false);
+        expect(zone.querySelector('.ert-ai-cost-fold')!.classList.contains('ert-settings-hidden')).toBe(true);
+        const inquiryScenesLine = zone.querySelector('.ert-ai-capacity-cell')!.querySelectorAll('.ert-ai-capacity-line')
+            .find(line => line.content.includes('Scenes (1)'))?.content;
+        expect(inquiryScenesLine).toContain('~5k');
+        lifecycle.dispose();
+    });
+
+    it('keeps inactive cloud provider credential blocks out of bulk AI visibility toggles and clears the 1s timer on dispose', async () => {
+        const clearSpy = vi.spyOn(globalThis, 'clearInterval');
+        const { DomElement } = await harnessPromise;
+        vi.stubGlobal('HTMLElement', DomElement);
+        const aiRelated: FakeElement[] = [];
+        let providerSections: Record<string, HTMLElement | undefined> = {};
+        const aiSettings = buildDefaultAiSettings();
+        aiSettings.provider = 'anthropic';
+        const container = new DomElement('div');
+        const app = {
+            vault: { getMarkdownFiles: () => [] },
+            metadataCache: { getFileCache: () => null },
+            secretStorage: { getSecret: vi.fn(async () => 'sk-ant-valid-123456'), setSecret: vi.fn(async () => {}) },
+        } as unknown as App;
+        const plugin = {
+            app,
+            gossamerCacheWindows: new Map(),
+            settings: { enableAiSceneAnalysis: true, aiSettings, books: [], activeBookId: '' },
+            getActiveBookTitle: () => 'The Odyssey',
+            saveSettings: vi.fn(async () => {}),
+            onSettingChanged: vi.fn(),
+            register: vi.fn(),
+            registerDomEvent: vi.fn(),
+            refreshCredentialPresence: vi.fn(async () => {}),
+            getInquiryService: () => ({ notifyAiSettingsChanged: vi.fn(), getCurrentCorpusContext: () => null }),
+            getOutputProfileStore: () => ({ listProfiles: () => [] }),
+        } as unknown as RadialTimelinePlugin;
+
+        const lifecycle = renderAiSection({
+            app,
+            plugin,
+            containerEl: container as unknown as HTMLElement,
+            addAiRelatedElement: el => aiRelated.push(el as unknown as FakeElement),
+            toggleAiSettingsVisibility: show => {
+                aiRelated.forEach(el => {
+                    el.classList.toggle('ert-settings-hidden', !show);
+                    el.classList.toggle('ert-settings-visible', show);
+                });
+            },
+            refreshProviderDimming: () => {
+                (['anthropic', 'google', 'openai'] as const).forEach(key => {
+                    const el = providerSections[key] as unknown as FakeElement | undefined;
+                    if (!el) return;
+                    el.classList.toggle('ert-settings-hidden', key !== aiSettings.provider);
+                    el.classList.toggle('ert-settings-visible', key === aiSettings.provider);
+                });
+            },
+            scheduleKeyValidation: () => {},
+            setProviderSections: sections => { providerSections = sections; },
+            setKeyInputRef: () => {},
+            setOllamaConnectionInputs: () => {},
+            isAiTabActive: () => false,
+            setAiTabActivationHandler: () => {},
+            localCheckMemory: { settingsKey: null, report: null, error: null, lastValidatedAt: null, discovery: null },
+        });
+
+        const googleEl = providerSections.google as unknown as FakeElement;
+        const openaiEl = providerSections.openai as unknown as FakeElement;
+        expect(googleEl.classList.contains('ert-settings-hidden')).toBe(true);
+        expect(openaiEl.classList.contains('ert-settings-hidden')).toBe(true);
+
+        const clearsBefore = clearSpy.mock.calls.length;
+        lifecycle.dispose();
+        expect(clearSpy.mock.calls.length).toBeGreaterThan(clearsBefore);
+        clearSpy.mockRestore();
+    });
+
+    it('refreshes forecasts when the author switches Editorial role template', async () => {
+        const { DomElement } = await harnessPromise;
+        vi.stubGlobal('HTMLElement', DomElement);
+        const aiSettings = buildDefaultAiSettings();
+        aiSettings.provider = 'ollama';
+        aiSettings.roleTemplates = [
+            { id: 'short-role', name: 'Short Role', prompt: 'x'.repeat(800) },
+            { id: 'long-scholar', name: 'Long Scholar', prompt: 'x'.repeat(12000) },
+        ];
+        aiSettings.roleTemplateId = 'short-role';
+        const container = new DomElement('div');
+        const app = {
+            vault: { getMarkdownFiles: () => [] },
+            metadataCache: { getFileCache: () => null },
+            secretStorage: { getSecret: vi.fn(async () => undefined), setSecret: vi.fn(async () => {}) },
+        } as unknown as App;
+        const plugin = {
+            app,
+            gossamerCacheWindows: new Map(),
+            settings: { enableAiSceneAnalysis: true, aiSettings, books: [], activeBookId: '' },
+            getActiveBookTitle: () => 'The Odyssey',
+            getSceneData: async () => [],
+            saveSettings: vi.fn(async () => {}),
+            onSettingChanged: vi.fn(),
+            register: vi.fn(),
+            registerDomEvent: vi.fn(),
+            refreshCredentialPresence: vi.fn(async () => {}),
+            getInquiryService: () => ({
+                notifyAiSettingsChanged: vi.fn(),
+                getCurrentCorpusContext: () => ({
+                    scope: 'book',
+                    activeBookId: 'b1',
+                    scopeLabel: 'The Odyssey',
+                    manifestEntries: [],
+                    requestTokens: 12000,
+                    corpus: {
+                        sceneCount: 24,
+                        outlineCount: 1,
+                        referenceCount: 0,
+                        estimatedTokens: 10000,
+                        breakdown: { scenesTokens: 9500, outlineTokens: 500, referenceTokens: 0 },
+                    },
+                }),
+            }),
+            getOutputProfileStore: () => ({ listProfiles: () => [], predictExpectedOutput: () => null }),
+        } as unknown as RadialTimelinePlugin;
+
+        const lifecycle = renderAiSection({
+            app,
+            plugin,
+            containerEl: container as unknown as HTMLElement,
+            addAiRelatedElement: () => {},
+            toggleAiSettingsVisibility: () => {},
+            refreshProviderDimming: () => {},
+            scheduleKeyValidation: () => {},
+            setProviderSections: () => {},
+            setKeyInputRef: () => {},
+            setOllamaConnectionInputs: () => {},
+            isAiTabActive: () => false,
+            setAiTabActivationHandler: () => {},
+            localCheckMemory: { settingsKey: null, report: null, error: null, lastValidatedAt: null, discovery: null },
+        });
+        for (let i = 0; i < 6; i += 1) await new Promise(resolve => setTimeout(resolve, 0));
+
+        const cells = container.querySelectorAll('.ert-ai-capacity-cell');
+        expect(cells).toHaveLength(2);
+        const inquiryRoleLine = () => cells[0].querySelectorAll('.ert-ai-capacity-line')
+            .find(line => line.content.includes('AI role template (author-defined)'))?.content;
+        const gossamerRoleLine = () => cells[1].querySelectorAll('.ert-ai-capacity-line')
+            .find(line => line.content.includes('Neutral scoring role'))?.content;
+        expect(inquiryRoleLine()).toContain('~0.2k');
+        expect(gossamerRoleLine()).toContain('~0.1k');
+        expect(gossamerRoleLine()).not.toContain('~0.2k');
+
+        const defaultsZone = container.querySelector('[data-ert-role="ai-setting:configuration"]')!;
+        const roleRow = defaultsZone.querySelector('.setting-item') as FakeElement & { dropdown?: InstanceType<(Awaited<typeof harnessPromise>)['DomDropdown']> };
+        await roleRow.dropdown!.choose('long-scholar');
+        for (let i = 0; i < 6; i += 1) await new Promise(resolve => setTimeout(resolve, 0));
+
+        expect(inquiryRoleLine()).toContain('~3k');
+        expect(gossamerRoleLine()).toContain('~0.1k');
+        expect(gossamerRoleLine()).not.toContain('~3k');
+        lifecycle.dispose();
     });
 });

@@ -15,11 +15,12 @@ describe('AI settings models table', () => {
         expect(source.includes('computeRecommendedPicks')).toBe(false);
     });
 
-    it('keeps AI Strategy to provider, model, and access controls', () => {
+    it('keeps AI Strategy to provider and model controls, with no Access tier', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
         expect(source.includes("setName(t('settings.ai.provider.name'))")).toBe(true);
         expect(source.includes("setName(t('settings.ai.modelOverride.name'))")).toBe(true);
-        expect(source.includes("setName(t('settings.ai.accessTier.name'))")).toBe(true);
+        expect(source.includes('accessTier')).toBe(false);
+        expect(source.includes('aiAccessProfile')).toBe(false);
         expect(source.includes(".setName('Thinking Style')")).toBe(false);
     });
 
@@ -61,7 +62,7 @@ describe('AI settings models table', () => {
 
     it('renders active model preview with author-facing pill signals only', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
-        expect(source.includes("t('settings.ai.preview.kicker')")).toBe(true);
+        expect(source.includes("t('settings.ai.preview.kicker')")).toBe(false); // no PREVIEW label over the readout
         expect(source.includes('resolvePreviewSignals')).toBe(true);
         expect(source.includes('resolveDisplayModelForLatestAlias')).toBe(true);
         expect(source.includes('displayModel: selected')).toBe(true);
@@ -139,7 +140,10 @@ describe('AI settings models table', () => {
         expect(source.includes("const showLocalLlmConfigDetails = isOllama && getLocalLlmConfigurationMode() === 'custom';")).toBe(true);
         expect(source.includes("localLlmConfigSectionEl.toggleClass('ert-settings-hidden', !showLocalLlmConfigDetails);")).toBe(true);
         expect(source.includes("localLlmStatusSectionEl.toggleClass('ert-settings-hidden', !showLocalLlmStatusDetails);")).toBe(true);
-        expect(source.includes("largeHandlingSection.toggleClass('ert-settings-hidden', isOllama || cloudKeyBlocked);")).toBe(true);
+        // "What gets sent to the AI" hides while the key is blocked; Local keeps the payload cards and drops the cloud pricing table.
+        expect(source.includes("largeHandlingSection.toggleClass('ert-settings-hidden', payloadVisibility.cloudKeyBlocked);")).toBe(true);
+        expect(source.includes("capacityGrid.toggleClass('ert-settings-hidden', !corpus);")).toBe(true);
+        expect(source.includes("costEstimateSection.toggleClass('ert-settings-hidden', !corpus || payloadVisibility.isOllama);")).toBe(true);
     });
 
     it('keeps the key and the limits in a folded Advanced card that every Local setup sees and failed checks open', () => {
@@ -163,12 +167,12 @@ describe('AI settings models table', () => {
         expect(source.includes('capabilitiesDesc')).toBe(false);
     });
 
-    it('uses medium dropdown sizing for all AI Strategy controls', () => {
+    it('uses fit-selected dropdown sizing for AI Strategy and Editorial role controls', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
         expect(source.includes('providerDropdown = dropdown;')).toBe(true);
         expect(source.includes('modelOverrideDropdown = dropdown;')).toBe(true);
-        expect(source.includes('accessTierDropdown = dropdown;')).toBe(true);
-        expect(source.includes("dropdown.selectEl.addClass('ert-input', 'ert-input--md', 'ert-ai-strategy-select');")).toBe(true);
+        expect(source.includes('localSetupDropdown = dropdown;')).toBe(true);
+        expect(source.match(/dropdown\.selectEl\.addClass\('ert-input', 'ert-input--fit-selected'\);/g)?.length).toBe(4);
     });
 
     it('curates OpenAI model picker to canonical public aliases', () => {
@@ -182,7 +186,7 @@ describe('AI settings models table', () => {
 
     it('renders cloud transparency sections while hiding them for the Local provider path', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
-        expect(source.includes("setName(t('settings.ai.largeHandling.name'))")).toBe(true);
+        expect(source.includes("createZone(t('settings.ai.largeHandling.name'), 'ai-setting:large-manuscript-handling')")).toBe(true);
         expect(source.includes("t('ui.aiSection.costHeaderFresh')")).toBe(true);
         expect(source.includes("t('ui.aiSection.costHeaderCached')")).toBe(true);
         expect(source.includes("appendText(t('ui.aiSection.costFootnotePricing'))")).toBe(true);
@@ -209,7 +213,10 @@ describe('AI settings models table', () => {
         // 'Estimated provider input' moved into the pure panel view-model.
         const panelEstimateSource = readFileSync(resolve(process.cwd(), 'src/settings/sections/aiPanelEstimate.ts'), 'utf8');
         expect(panelEstimateSource.includes("t('ui.aiPanelEstimate.providerInput'")).toBe(true);
-        expect(source.includes("largeHandlingSection.toggleClass('ert-settings-hidden', isOllama || cloudKeyBlocked);")).toBe(true);
+        // "What gets sent to the AI" hides while the key is blocked; Local keeps the payload cards and drops the cloud pricing table.
+        expect(source.includes("largeHandlingSection.toggleClass('ert-settings-hidden', payloadVisibility.cloudKeyBlocked);")).toBe(true);
+        expect(source.includes("capacityGrid.toggleClass('ert-settings-hidden', !corpus);")).toBe(true);
+        expect(source.includes("costEstimateSection.toggleClass('ert-settings-hidden', !corpus || payloadVisibility.isOllama);")).toBe(true);
     });
 
     it('renders structured Inquiry and Gossamer request composition strings', () => {
@@ -270,7 +277,7 @@ describe('AI settings models table', () => {
         expect(source.includes('const cloudKeyState = isOllama ? undefined : providerKeyStates[provider];')).toBe(true);
         expect(source.includes('const copy = buildKeyBlockedPreviewCopy(providerLabel[provider], cloudKeyState);')).toBe(true);
         expect(source.includes('renderPreviewUnavailable(copy.title, copy.detail);')).toBe(true);
-        expect(source.includes("costEstimateSection.toggleClass('ert-settings-hidden', cloudKeyBlocked);")).toBe(true);
+        expect(source.includes("payloadVisibility.cloudKeyBlocked = cloudKeyBlocked;")).toBe(true);
         // A settled credential change on the active provider re-resolves the card both ways.
         expect(source.includes('const blockedBefore = isCloudKeyBlockedState(lastSettledKeyState);')).toBe(true);
         expect(source.includes('&& ensureCanonicalAiSettings().provider === options.provider) {')).toBe(true);
@@ -498,9 +505,13 @@ describe('AI settings models table', () => {
 
     it('repurposes the third Local LLM strategy card into Auto vs Custom setup mode', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
-        expect(source.includes("accessTierDropdown.addOption('auto', t('ui.aiSection.autoOption'));")).toBe(true);
-        expect(source.includes("accessTierDropdown.addOption('custom', t('ui.aiSection.customOption'));")).toBe(true);
-        expect(source.includes("accessTierName.textContent = isOllama ? t('ui.aiSection.setupName') : t('settings.ai.accessTier.name');")).toBe(true);
+        expect(source.includes("dropdown.addOption('auto', t('ui.aiSection.autoOption'));")).toBe(true);
+        expect(source.includes("dropdown.addOption('custom', t('ui.aiSection.customOption'));")).toBe(true);
+        expect(source.includes(".setName(t('ui.aiSection.setupName'))")).toBe(true);
+        expect(source.includes("localSetupSetting.settingEl.toggleClass('ert-settings-hidden', !isOllama);")).toBe(true);
+        // The AI switch re-shows every AI-related element, which would bring
+        // Setup back for cloud providers.
+        expect(source.includes('params.addAiRelatedElement(localSetupSetting.settingEl)')).toBe(false);
         expect(source.includes("t('ui.aiSection.localOverrideCopy')")).toBe(true);
         expect(source.includes('shouldRevealLocalLlmTransportSettings')).toBe(true);
     });

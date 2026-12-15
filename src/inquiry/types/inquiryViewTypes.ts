@@ -274,7 +274,6 @@ export type AiSettingsFocus =
     | 'enable-features'
     | 'provider'
     | 'thinking-style'
-    | 'access-level'
     | 'pinned-model'
     | 'large-manuscript-handling';
 

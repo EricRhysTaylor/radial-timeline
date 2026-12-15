@@ -26,7 +26,6 @@ import { resolveRetiredAlias } from '../../ai/registry/retiredModels';
 import { buildDefaultAiSettings } from '../../ai/settings/aiSettings';
 import { validateAiSettings } from '../../ai/settings/validateAiSettings';
 import { getLocalLlmSettings, LOCAL_LLM_BACKEND_LABELS, resolveLocalLlmModelInfo } from '../../ai/localLlm/settings';
-import { resolveAccessTier } from '../../ai/runtime/runtimeSelection';
 
 // ── Types ──────────────────────────────────────────────────────────
 
@@ -179,7 +178,6 @@ export function resolveInquiryEngine(
         ?? aiSettings.modelPolicy;
 
     // ── Model selection ────────────────────────────────────────────
-    const accessTier = resolveAccessTier(aiSettings, provider);
     const providerLabel = PROVIDER_LABELS[provider] ?? String(provider);
     // For key-based providers "has credential" must mean a REAL secret is stored,
     // not merely that a secret-ID alias exists — the alias (e.g. `rt.openai.api-key`)
@@ -219,8 +217,7 @@ export function resolveInquiryEngine(
         const selection = selectModel(models, {
             provider,
             policy,
-            requiredCapabilities: INQUIRY_REQUIRED_CAPABILITIES,
-            accessTier
+            requiredCapabilities: INQUIRY_REQUIRED_CAPABILITIES
         });
 
         // A pinned alias that survives the capability filter is returned as-is;

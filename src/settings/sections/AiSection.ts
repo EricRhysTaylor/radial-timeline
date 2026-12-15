@@ -34,7 +34,7 @@ import {
 } from '../../ai/credentials/credentials';
 import { isSecretStorageAvailable } from '../../ai/credentials/secretStorage';
 import { hasLocalLlmKey, removeLocalLlmKey, saveLocalLlmKey } from '../../ai/credentials/localLlmKey';
-import type { AccessTier, AIProviderId, Capability, LocalLlmConfigurationMode, LocalLlmSettings, ModelInfo } from '../../ai/types';
+import type { AIProviderId, Capability, LocalLlmConfigurationMode, LocalLlmSettings, ModelInfo } from '../../ai/types';
 import {
     getLocalLlmDiagnosticTimeoutMs
 } from '../../ai/localLlm/diagnostics';
@@ -91,7 +91,6 @@ import {
     type PanelViewModel
 } from './aiPanelEstimate';
 import { formatTokenHeadline, formatTokenShorthand } from '../../ai/estimates';
-import { resolveAccessTier } from '../../ai/runtime/runtimeSelection';
 import { fitSelectToSelectedLabel } from '../selectSizing';
 import { docsUrl } from '../../utils/docsUrl';
 
@@ -238,8 +237,9 @@ export function renderAiSection(params: {
         return { zone, actions };
     };
 
-    // Zone 1, Engine: the readout of what will run, the three choices that
-    // decide it, then the active provider's key or the Local server's setup.
+    // Zone 1, Engine: the readout of what will run, the choices that decide it
+    // (Provider, Model, and Setup for Local), then the active provider's key or
+    // the Local server's setup.
     const engineZone = createZone(t('settings.ai.panel.engineTitle'));
     engineZone.actions.createSpan({ cls: 'ert-ai-zone__meta', text: t('settings.ai.panel.engineMeta') });
     const quickSetupSection = engineZone.zone;
@@ -746,8 +746,6 @@ export function renderAiSection(params: {
         };
     };
 
-    const getAccessTier = (provider: AIProviderId): AccessTier => resolveAccessTier(ensureCanonicalAiSettings(), provider);
-
     const persistCanonical = async (): Promise<void> => {
         ensureCanonicalAiSettings();
         await plugin.saveSettings();
@@ -938,46 +936,32 @@ export function renderAiSection(params: {
     });
     params.addAiRelatedElement(modelOverrideSetting.settingEl);
 
-    // Do not rewrite this copy as generic: it reflects limits specifically granted to the author/user by their provider.
-    const ACCESS_TIER_COPY = t('settings.ai.accessTier.desc');
     const LOCAL_MODEL_STRATEGY_COPY = t('ui.aiSection.localModelStrategyCopy');
-    const LOCAL_OVERRIDE_COPY = t('ui.aiSection.localOverrideCopy');
 
-    const accessTierSetting = new Settings(quickSetupGrid)
-        .setName(t('settings.ai.accessTier.name'))
-        .setDesc(ACCESS_TIER_COPY);
-    accessTierSetting.settingEl.setAttr('data-ert-role', 'ai-setting:access-level');
-    let accessTierDropdown: DropdownComponent | null = null;
-    accessTierSetting.addDropdown(dropdown => {
-        accessTierDropdown = dropdown;
+    // Local LLM only: Auto finds the server, Custom sets it by hand. Cloud
+    // providers have no row here (the Access tier setting was retired 2026-12-14).
+    const localSetupSetting = new Settings(quickSetupGrid)
+        .setName(t('ui.aiSection.setupName'))
+        .setDesc(t('ui.aiSection.localOverrideCopy'));
+    localSetupSetting.settingEl.setAttr('data-ert-role', 'ai-setting:local-setup');
+    let localSetupDropdown: DropdownComponent | null = null;
+    localSetupSetting.addDropdown(dropdown => {
+        localSetupDropdown = dropdown;
         dropdown.selectEl.addClass('ert-input', 'ert-input--fit-selected');
-        dropdown.addOption('1', t('settings.ai.accessTier.tier1'));
-        dropdown.addOption('2', t('settings.ai.accessTier.tier2'));
-        dropdown.addOption('3', t('settings.ai.accessTier.tier3'));
-        dropdown.addOption('4', t('settings.ai.accessTier.tier4'));
+        dropdown.addOption('auto', t('ui.aiSection.autoOption'));
+        dropdown.addOption('custom', t('ui.aiSection.customOption'));
         dropdown.onChange(async value => {
             if (isSyncingRoutingUi) return;
-            const aiSettings = ensureCanonicalAiSettings();
-            const provider = aiSettings.provider === 'none' ? 'openai' : aiSettings.provider;
-            if (provider === 'ollama') {
-                setLocalLlmConfigurationMode(value === 'custom' ? 'custom' : 'auto');
-                fitAiSelect(accessTierDropdown);
-                await persistCanonical();
-                renderLocalLlmModelList();
-                renderLocalLlmStatus();
-                void refreshRoutingUi();
-                return;
-            }
-            const numTier = Number(value) as AccessTier;
-            if (provider === 'anthropic') aiSettings.aiAccessProfile.anthropicTier = numTier;
-            else if (provider === 'openai') aiSettings.aiAccessProfile.openaiTier = numTier;
-            else if (provider === 'google') aiSettings.aiAccessProfile.googleTier = numTier;
-            fitAiSelect(accessTierDropdown);
+            setLocalLlmConfigurationMode(value === 'custom' ? 'custom' : 'auto');
+            fitAiSelect(localSetupDropdown);
             await persistCanonical();
+            renderLocalLlmModelList();
+            renderLocalLlmStatus();
             void refreshRoutingUi();
         });
     });
-    params.addAiRelatedElement(accessTierSetting.settingEl);
+    // Not an AI-related element: the AI switch would re-show it for cloud
+    // providers. Its zone hides with AI off; refreshRoutingUi shows it for Local.
 
     const resolvedPreviewFrame = engineReadoutHost.createDiv({
         cls: [ERT_CLASSES.PREVIEW_FRAME, ERT_CLASSES.STACK, 'ert-previewFrame--flush', 'ert-ai-resolved-preview'],
@@ -2129,24 +2113,8 @@ export function renderAiSection(params: {
                 fitAiSelect(modelOverrideDropdown);
             }
 
-            if (accessTierDropdown) {
-                if (isOllama) {
-                    accessTierDropdown.selectEl.empty();
-                    accessTierDropdown.addOption('auto', t('ui.aiSection.autoOption'));
-                    accessTierDropdown.addOption('custom', t('ui.aiSection.customOption'));
-                    accessTierDropdown.selectEl.disabled = false;
-                    setDropdownValueSafe(accessTierDropdown, getLocalLlmConfigurationMode(), 'auto');
-                } else {
-                    accessTierDropdown.selectEl.disabled = false;
-                    // Restore tier options if they were replaced by "—"
-                    if (!Array.from(accessTierDropdown.selectEl.options).some(o => o.value === '1')) {
-                        accessTierDropdown.selectEl.empty();
-                        accessTierDropdown.addOption('1', t('settings.ai.accessTier.tier1'));
-                        accessTierDropdown.addOption('2', t('settings.ai.accessTier.tier2'));
-                        accessTierDropdown.addOption('3', t('settings.ai.accessTier.tier3'));
-                        accessTierDropdown.addOption('4', t('settings.ai.accessTier.tier4'));
-                    }
-                }
+            if (localSetupDropdown && isOllama) {
+                setDropdownValueSafe(localSetupDropdown, getLocalLlmConfigurationMode(), 'auto');
             }
 
         } finally {
@@ -2155,25 +2123,14 @@ export function renderAiSection(params: {
 
         providerSetting.settingEl.toggleClass('ert-settings-hidden', false);
         providerSetting.settingEl.toggleClass('ert-settings-visible', true);
-        // Model and Access Tier stay visible but show "—" when Local LLM is active.
         modelOverrideSetting.settingEl.toggleClass('ert-settings-hidden', false);
         modelOverrideSetting.settingEl.toggleClass('ert-settings-visible', true);
-        accessTierSetting.settingEl.toggleClass('ert-settings-hidden', false);
-        accessTierSetting.settingEl.toggleClass('ert-settings-visible', true);
+        // Setup (Auto / Custom) belongs to Local LLM only.
+        localSetupSetting.settingEl.toggleClass('ert-settings-hidden', !isOllama);
+        localSetupSetting.settingEl.toggleClass('ert-settings-visible', isOllama);
 
         modelOverrideSetting.setDesc(isOllama ? LOCAL_MODEL_STRATEGY_COPY : t('ui.aiSection.modelStrategyCopy'));
-        accessTierSetting.setDesc(isOllama ? LOCAL_OVERRIDE_COPY : ACCESS_TIER_COPY);
-        accessTierSetting.setName(isOllama ? t('ui.aiSection.setupName') : t('settings.ai.accessTier.name'));
-
-        if (!isOllama) {
-            const supportsAccessTier = provider === 'anthropic' || provider === 'openai' || provider === 'google';
-            if (supportsAccessTier) {
-                accessTierDropdown?.setValue(String(getAccessTier(provider)));
-            } else {
-                accessTierDropdown?.setValue('1');
-            }
-        }
-        fitAiSelect(accessTierDropdown);
+        fitAiSelect(localSetupDropdown);
 
         apiKeysFold.toggleClass('ert-settings-hidden', isOllama);
         apiKeysFold.toggleClass('ert-settings-visible', !isOllama);

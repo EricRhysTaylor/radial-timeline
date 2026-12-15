@@ -158,14 +158,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             modelOverride: {
                 name: 'モデル',
             },
-            accessTier: {
-                name: 'アクセス',
-                desc: 'プロバイダーのアクセスティアを設定します。上位のティアほどコンテキストの余裕が大きくなります。',
-                tier1: 'ティア 1',
-                tier2: 'ティア 2',
-                tier3: 'ティア 3',
-                tier4: 'ティア 4',
-            },
             largeHandling: {
                 name: 'AI に送信される内容',
             },

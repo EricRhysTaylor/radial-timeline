@@ -157,14 +157,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             modelOverride: {
                 name: '모델',
             },
-            accessTier: {
-                name: '액세스',
-                desc: '제공자 액세스 티어를 설정하세요. 티어가 높을수록 컨텍스트 여유가 늘어납니다.',
-                tier1: '티어 1',
-                tier2: '티어 2',
-                tier3: '티어 3',
-                tier4: '티어 4',
-            },
             largeHandling: {
                 name: 'AI로 전송되는 내용',
             },

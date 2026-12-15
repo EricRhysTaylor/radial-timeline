@@ -143,14 +143,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "modelOverride": {
                 "name": "Modèle",
             },
-            "accessTier": {
-                "name": "Accès",
-                "desc": "Définissez votre niveau d'accès au fournisseur. Les niveaux supérieurs débloquent plus de capacité contextuelle.",
-                "tier1": "Niveau 1",
-                "tier2": "Niveau 2",
-                "tier3": "Niveau 3",
-                "tier4": "Niveau 4"
-            },
             "largeHandling": {
                 "name": "Ce qui est envoyé à l'IA"
             },

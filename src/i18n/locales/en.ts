@@ -187,14 +187,6 @@ export const en = {
             modelOverride: {
                 name: 'Model',
             },
-            accessTier: {
-                name: 'Access',
-                desc: 'Set your provider access tier. Higher tiers unlock more context headroom.',
-                tier1: 'Tier 1',
-                tier2: 'Tier 2',
-                tier3: 'Tier 3',
-                tier4: 'Tier 4',
-            },
             largeHandling: {
                 name: 'What gets sent to the AI',
             },

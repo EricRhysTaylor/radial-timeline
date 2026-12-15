@@ -245,7 +245,6 @@ It should NOT be promoted to the shared truth source because:
 **Owner:** `aiSettings` (persistent)
 - Provider selection
 - Model policy (pinned / latestPro / latestStable)
-- Access tier per provider
 - Analysis packaging preference (automatic / singlePassOnly / segmented)
 - Feature profile overrides
 - Temperature/topP overrides

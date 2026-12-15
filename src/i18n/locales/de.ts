@@ -157,14 +157,6 @@ export const de: DeepPartial<TranslationKeys> = {
             modelOverride: {
                 name: 'Modell',
             },
-            accessTier: {
-                name: 'Zugang',
-                desc: 'Legen Sie die Zugangsstufe Ihres Anbieters fest. Höhere Stufen bieten mehr Kontextspielraum.',
-                tier1: 'Stufe 1',
-                tier2: 'Stufe 2',
-                tier3: 'Stufe 3',
-                tier4: 'Stufe 4',
-            },
             largeHandling: {
                 name: 'Was an die KI gesendet wird',
             },

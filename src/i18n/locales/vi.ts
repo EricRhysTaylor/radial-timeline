@@ -143,14 +143,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "modelOverride": {
                 "name": "Mô hình",
             },
-            "accessTier": {
-                "name": "Truy cập",
-                "desc": "Thiết lập cấp độ truy cập nhà cung cấp của bạn. Các cấp độ cao hơn mở khóa nhiều không gian ngữ cảnh hơn.",
-                "tier1": "Cấp độ 1",
-                "tier2": "Cấp độ 2",
-                "tier3": "Cấp độ 3",
-                "tier4": "Cấp độ 4"
-            },
             "largeHandling": {
                 "name": "Gửi gì đến AI"
             },

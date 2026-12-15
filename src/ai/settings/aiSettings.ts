@@ -166,11 +166,6 @@ export function buildDefaultAiSettings(): AiSettingsV1 {
             reasoningDepth: 'standard',
             jsonStrict: true
         },
-        aiAccessProfile: {
-            anthropicTier: 1,
-            openaiTier: 1,
-            googleTier: 1
-        },
         privacy: {
             allowTelemetry: false,
             allowProviderSnapshot: false

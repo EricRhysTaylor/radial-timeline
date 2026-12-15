@@ -29,7 +29,7 @@ describe('local LLM context window', () => {
         const model = resolveLocalLlmModelInfo(ai);
         expect(model.contextWindow).toBe(200000);
 
-        const caps = computeCaps({ provider: 'ollama', model, accessTier: 4, feature: 'InquiryMode' } as Parameters<typeof computeCaps>[0]);
+        const caps = computeCaps({ provider: 'ollama', model, feature: 'InquiryMode' } as Parameters<typeof computeCaps>[0]);
         expect(caps.maxInputTokens).toBeGreaterThan(100000);
     });
 

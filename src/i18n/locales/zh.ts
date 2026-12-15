@@ -159,14 +159,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             modelOverride: {
                 name: '模型',
             },
-            accessTier: {
-                name: '访问等级',
-                desc: '设置您在提供商处的访问等级。等级越高，可用的上下文余量越大。',
-                tier1: '等级 1',
-                tier2: '等级 2',
-                tier3: '等级 3',
-                tier4: '等级 4',
-            },
             largeHandling: {
                 name: '发送给 AI 的内容',
             },

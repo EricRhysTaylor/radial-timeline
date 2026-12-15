@@ -1,7 +1,6 @@
 import type { AiStatus } from '../api/providerErrors';
 
 export type AIProviderId = 'openai' | 'anthropic' | 'google' | 'ollama' | 'none';
-export type AccessTier = 1 | 2 | 3 | 4;
 export type AnthropicCacheTtl = '5m' | '1h';
 
 export type Capability =
@@ -176,8 +175,8 @@ export interface AIOverrides {
     seed?: number;
     /**
      * Force the output cap to the model/provider ceiling, bypassing the
-     * rate-limit tier clamp and mode/feature multipliers. Used by the
-     * truncation retry: a structured reply that hit the (tier-clamped) cap
+     * per-request output cap and mode/feature multipliers. Used by the
+     * truncation retry: a structured reply that hit the (capped) limit
      * just needs more room, and capping output below the ceiling saves
      * nothing (billing is per token generated, not per token requested).
      */
@@ -187,12 +186,6 @@ export interface AIOverrides {
 export interface AIPrivacySettings {
     allowTelemetry: boolean;
     allowProviderSnapshot: boolean;
-}
-
-export interface AIAccessProfile {
-    anthropicTier?: AccessTier;
-    openaiTier?: AccessTier;
-    googleTier?: AccessTier;
 }
 
 export interface AIFeatureProfile {
@@ -318,7 +311,6 @@ export interface AiSettingsV1 {
     roleTemplateId?: string;
     roleTemplates?: AIRoleTemplate[];
     overrides: AIOverrides;
-    aiAccessProfile: AIAccessProfile;
     privacy: AIPrivacySettings;
     cacheWindows?: AICacheWindowSettings;
     featureProfiles?: Record<string, AIFeatureProfile>;
@@ -348,7 +340,6 @@ export interface AIThroughputCheckResult {
     observedHeaders: Record<string, string>;
     observedFields?: Record<string, string>;
     noLimitInfoAvailable: boolean;
-    heuristicTierSuggestion?: AccessTier;
     heuristicSummary: string;
 }
 
@@ -459,7 +450,6 @@ export interface ModelSelectionRequest {
     provider: AIProviderId;
     policy: ModelPolicy;
     requiredCapabilities: Capability[];
-    accessTier?: AccessTier;
     /**
      * Input tokens the request will carry. Omit only when resolving a policy
      * with no request in hand (settings, advisories); then no context-window

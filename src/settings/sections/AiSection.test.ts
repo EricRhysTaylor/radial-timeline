@@ -15,11 +15,12 @@ describe('AI settings models table', () => {
         expect(source.includes('computeRecommendedPicks')).toBe(false);
     });
 
-    it('keeps AI Strategy to provider, model, and access controls', () => {
+    it('keeps AI Strategy to provider and model controls, with no Access tier', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
         expect(source.includes("setName(t('settings.ai.provider.name'))")).toBe(true);
         expect(source.includes("setName(t('settings.ai.modelOverride.name'))")).toBe(true);
-        expect(source.includes("setName(t('settings.ai.accessTier.name'))")).toBe(true);
+        expect(source.includes('accessTier')).toBe(false);
+        expect(source.includes('aiAccessProfile')).toBe(false);
         expect(source.includes(".setName('Thinking Style')")).toBe(false);
     });
 
@@ -170,7 +171,7 @@ describe('AI settings models table', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
         expect(source.includes('providerDropdown = dropdown;')).toBe(true);
         expect(source.includes('modelOverrideDropdown = dropdown;')).toBe(true);
-        expect(source.includes('accessTierDropdown = dropdown;')).toBe(true);
+        expect(source.includes('localSetupDropdown = dropdown;')).toBe(true);
         expect(source.match(/dropdown\.selectEl\.addClass\('ert-input', 'ert-input--fit-selected'\);/g)?.length).toBe(4);
     });
 
@@ -504,9 +505,13 @@ describe('AI settings models table', () => {
 
     it('repurposes the third Local LLM strategy card into Auto vs Custom setup mode', () => {
         const source = readFileSync(resolve(process.cwd(), 'src/settings/sections/AiSection.ts'), 'utf8');
-        expect(source.includes("accessTierDropdown.addOption('auto', t('ui.aiSection.autoOption'));")).toBe(true);
-        expect(source.includes("accessTierDropdown.addOption('custom', t('ui.aiSection.customOption'));")).toBe(true);
-        expect(source.includes("accessTierSetting.setName(isOllama ? t('ui.aiSection.setupName') : t('settings.ai.accessTier.name'));")).toBe(true);
+        expect(source.includes("dropdown.addOption('auto', t('ui.aiSection.autoOption'));")).toBe(true);
+        expect(source.includes("dropdown.addOption('custom', t('ui.aiSection.customOption'));")).toBe(true);
+        expect(source.includes(".setName(t('ui.aiSection.setupName'))")).toBe(true);
+        expect(source.includes("localSetupSetting.settingEl.toggleClass('ert-settings-hidden', !isOllama);")).toBe(true);
+        // The AI switch re-shows every AI-related element, which would bring
+        // Setup back for cloud providers.
+        expect(source.includes('params.addAiRelatedElement(localSetupSetting.settingEl)')).toBe(false);
         expect(source.includes("t('ui.aiSection.localOverrideCopy')")).toBe(true);
         expect(source.includes('shouldRevealLocalLlmTransportSettings')).toBe(true);
     });

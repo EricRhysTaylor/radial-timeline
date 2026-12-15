@@ -20,7 +20,6 @@ The **Engine** section sets the provider and model for all books.
 *   The card at the top names the model your next run will use, with its provider and model ID. Its tags show the last run's cost and whether the provider can reuse your book between runs.
 *   **Provider**: Choose **Anthropic**, **OpenAI**, **Google**, or **Local LLM**. The text under it says where your manuscript text goes.
 *   **Model**: Choose **Auto** for the latest stable model, or choose a model to pin it.
-*   **Access**: Set the tier your provider account has. It sets how much of your book fits in one request. Your provider manages billing and data-use terms.
 *   The provider's key status and buttons follow. See [API Keys](#api-keys).
 
 ## What gets sent to the AI

@@ -143,14 +143,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "modelOverride": {
                 "name": "รุ่น",
             },
-            "accessTier": {
-                "name": "การเข้าถึง",
-                "desc": "ตั้งระดับการเข้าถึงผู้ให้บริการ ระดับที่สูงขึ้นจะปลดล็อกพื้นที่บริบทเพิ่มเติม",
-                "tier1": "ระดับ 1",
-                "tier2": "ระดับ 2",
-                "tier3": "ระดับ 3",
-                "tier4": "ระดับ 4"
-            },
             "largeHandling": {
                 "name": "สิ่งที่ส่งไปยัง AI"
             },

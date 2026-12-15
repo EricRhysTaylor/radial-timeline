@@ -301,8 +301,7 @@ export class OnboardingService {
       const selection = selectModel(BUILTIN_MODELS, {
         provider,
         policy,
-        requiredCapabilities: ['jsonStrict'],
-        accessTier: 1
+        requiredCapabilities: ['jsonStrict']
       });
       modelId = selection.model.id;
       modelLabel = selection.model.label;

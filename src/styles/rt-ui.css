@@ -4605,7 +4605,7 @@
    reserve different space above and below their capitals, so centred boxes
    left the title about 1px low and the tag text 1px high in its box.
    Trimming each text to its capitals lines them up; the bar keeps its
-   height so nothing below moves. Engines without text-box ignore it. */
+   height so nothing below moves. Obsidian's engine supports text-box. */
 .ert-ui.ert-scope--settings .ert-modal-header__bar {
   min-height: 1.5rem;
 }
@@ -4616,6 +4616,13 @@
 
 .ert-ui.ert-scope--settings .ert-modal-header__bar .ert-modal-tag {
   padding-block: var(--ert-gap-xs);
+}
+
+/* The book name clips its overflow (long titles end in an ellipsis), so the
+   trim would cut accents above capitals (É, Å), descenders and CJK or Thai
+   glyphs. Equal room above and below keeps the capitals centred. */
+.ert-ui.ert-scope--settings .ert-modal-header__bar .ert-modal-context {
+  padding-block: 0.35em;
 }
 
 .ert-ui .ert-modal-context {

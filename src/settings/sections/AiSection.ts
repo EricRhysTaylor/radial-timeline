@@ -831,12 +831,14 @@ export function renderAiSection(params: {
         }
         const provider = ensureCanonicalAiSettings().provider;
         const live = providerKeyStates[provider];
-        if (live !== undefined && live !== 'checking') headerSettledStates[provider] = live;
+        // Local LLM's '' means server detection has not finished yet (a
+        // finished search that found no server reports network_blocked).
+        const unanswered = live === undefined || live === 'checking' || (provider === 'ollama' && live === '');
+        if (!unanswered) headerSettledStates[provider] = live;
         const state = headerSettledStates[provider];
         if (state === undefined) return { text: t('settings.ai.panel.tagOn'), tone: 'neutral' };
         if (provider === 'ollama') {
-            // '' is "no server detected" without a detection error.
-            return state === '' || state === 'not_configured' || state === 'rejected' || state === 'network_blocked'
+            return state === 'not_configured' || state === 'rejected' || state === 'network_blocked'
                 ? { text: t('settings.ai.panel.tagNoServer'), tone: 'warn', icon: 'alert-triangle' }
                 : { text: t('settings.ai.panel.tagOn'), tone: 'ok' };
         }

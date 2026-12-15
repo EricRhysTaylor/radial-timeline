@@ -379,6 +379,21 @@ vi.mock('../../ai/runtime/aiClient', () => ({
     }),
 }));
 
+// A test can stand in for the local server search and finish it when it likes.
+const localProbeControl = vi.hoisted(() => ({
+    probe: null as null | (() => Promise<unknown[]>),
+}));
+
+vi.mock('../../ai/localLlm/detection', async original => {
+    const actual = await original<typeof import('../../ai/localLlm/detection')>();
+    return {
+        ...actual,
+        probeLocalServers: (...args: Parameters<typeof actual.probeLocalServers>) => localProbeControl.probe
+            ? localProbeControl.probe()
+            : actual.probeLocalServers(...args),
+    };
+});
+
 import { NOTE_CHANGE_RECHECK_DELAY_MS, renderAiSection } from './AiSection';
 
 async function mountAiSection(
@@ -1125,6 +1140,20 @@ describe('AI settings checks only while the author looks', () => {
         view.lifecycle.dispose();
     });
 
+    it('does not check a hidden AI tab when notes change', async () => {
+        const checks = countChecks();
+        const view = await mountAiSection('anthropic', { enabled: true, isAiTabActive: () => false, key: FIXTURE_KEY });
+        await view.settle();
+        const before = checks();
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        view.noteChanged();
+        vi.advanceTimersByTime(NOTE_CHANGE_RECHECK_DELAY_MS * 2);
+        vi.useRealTimers();
+        await view.settle();
+        expect(checks()).toBe(before);
+        view.lifecycle.dispose();
+    });
+
     it('checks once when the author leaves the AI tab after a note change and comes back within 1.5 s', async () => {
         let aiTabShown = true;
         const checks = countChecks();
@@ -1219,6 +1248,49 @@ describe('AI settings title bar pill without a key', () => {
         }
         expect(seen.some(state => state.endsWith('|green'))).toBe(false);
         expect(seen[seen.length - 1]).toBe('No key|not-green');
+        view.lifecycle.dispose();
+    });
+});
+
+describe('AI settings title bar pill with Local LLM', () => {
+    beforeEach(() => resetFakeDom());
+    afterEach(() => {
+        localProbeControl.probe = null;
+        vi.unstubAllGlobals();
+    });
+
+    it('stays muted On until the first server search answers, and says No server only after a search finds none', async () => {
+        const { DomElement } = await harnessPromise;
+        let finishSearch: (servers: unknown[]) => void = () => {};
+        let searches = 0;
+        localProbeControl.probe = () => {
+            searches += 1;
+            return new Promise(resolve => { finishSearch = resolve; });
+        };
+        const pillNow = (container: InstanceType<typeof DomElement>): string => {
+            const tag = container.querySelector('.ert-modal-tag');
+            return tag ? `${tag.content}|${tag.classList.contains('ert-modal-tag--ok') ? 'green' : 'not-green'}` : 'none';
+        };
+
+        // Settings opens on another tab: no server search has run yet.
+        const view = await mountAiSection('ollama', { enabled: true, isAiTabActive: () => false });
+        await view.settle();
+        expect(pillNow(view.container)).toBe('On|not-green');
+
+        // The author opens AI; while the search runs the pill stays muted On.
+        view.openAiTab();
+        // The check starts after a short wait.
+        for (let i = 0; i < 50 && searches === 0; i += 1) {
+            expect(pillNow(view.container)).toBe('On|not-green');
+            await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        expect(searches).toBe(1);
+        expect(pillNow(view.container)).toBe('On|not-green');
+
+        // The search answers: no server is running.
+        finishSearch([]);
+        await view.settle();
+        expect(pillNow(view.container)).toBe('No server|not-green');
         view.lifecycle.dispose();
     });
 });

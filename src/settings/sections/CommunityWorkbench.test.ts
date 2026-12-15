@@ -178,7 +178,13 @@ class DomElement {
             this.parentElement.children = this.parentElement.children.filter(c => c !== this);
             this.parentElement = null;
         }
+        this.disconnect();
+    }
+
+    /** As in a real DOM, a removed element's whole subtree leaves the page. */
+    disconnect(): void {
         this.isConnected = false;
+        for (const child of this.children) child.disconnect();
     }
 
     createDiv(options?: CreateOpts | string): DomElement { return this.spawn('div', options); }
@@ -188,9 +194,13 @@ class DomElement {
         return this.spawn(tag, options, 'http://www.w3.org/2000/svg');
     }
     appendText(text: string): void { this.spawn('#text', { text }); }
-    setText(text: string): void { this.text = text; this.children = []; }
+    setText(text: string): void {
+        for (const child of this.children) child.disconnect();
+        this.text = text;
+        this.children = [];
+    }
     empty(): void {
-        for (const child of this.children) child.isConnected = false;
+        for (const child of this.children) child.disconnect();
         this.children = [];
         this.text = '';
     }
@@ -506,17 +516,24 @@ const PREVIEW_DOC_B = {
  * panel and the next test's panel keep replacing each other's cache entry,
  * refetching and redrawing without end. Under CI load that loop ran a test
  * worker out of heap, and the Quality Gate died with "Worker exited
- * unexpectedly" (2026-12-15). Closing Settings detaches the view in Obsidian;
- * `closeOpenPanels` does the same after each test, so the section's own
- * `isConnected` checks stop the leftover work.
+ * unexpectedly" (2026-12-15). Closing Settings detaches the view in Obsidian,
+ * and closing a modal detaches its content; `closeOpenPanels` does the same
+ * after each test, so the section's own `isConnected` checks stop the
+ * leftover work.
  */
 const openPanels: DomElement[] = [];
 
 function closeOpenPanels(): void {
     for (const container of openPanels.splice(0)) {
-        const elements = [container, ...container.all()];
         container.empty();
-        for (const el of elements) el.isConnected = false;
+        container.disconnect();
+    }
+    for (const modal of DomModal.opened.splice(0)) {
+        modal.close();
+        modal.modalEl.disconnect();
+        modal.containerEl.disconnect();
+        modal.contentEl.disconnect();
+        modal.titleEl.disconnect();
     }
 }
 

@@ -1201,7 +1201,7 @@ export default class RadialTimelinePlugin extends Plugin {
                 }
             }
             // Schema 2, once per world: an old Mars template world with no look is drawn as Desert.
-            if (profile && upgradeWorldSchema(profile)) planetarySelectionMigrated = true;
+            if (profile && typeof profile === 'object' && upgradeWorldSchema(profile)) planetarySelectionMigrated = true;
         }
 
         if (typeof this.settings.activePlanetaryProfileId !== 'string') {

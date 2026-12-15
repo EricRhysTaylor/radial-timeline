@@ -9,6 +9,15 @@ import { RadialTimelineSettingsTab } from './SettingsTab';
 
 vi.mock('./FolderSuggest', () => ({ FolderSuggest: class {} }));
 
+vi.mock('../../tests/mocks/obsidian', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('obsidian')>()),
+    ButtonComponent: class {
+        setButtonText() { return this; }
+        setCta() { return this; }
+        onClick() { return this; }
+    },
+}));
+
 vi.mock('./sections/BeatPropertiesSection', () => ({ renderBeatPropertiesSection: vi.fn() }));
 
 vi.mock('./sections/GeneralSection', () => ({ renderGeneralSection: vi.fn() }));
@@ -257,12 +266,12 @@ describe('opening Settings at a section', () => {
     });
 
     // A first Settings open: Paths opens and Auto locate takes focus below the pane's edge.
-    const pathsReveal = () => {
+    const pathsReveal = ({ height = 30, inPublish = true } = {}) => {
         vi.stubGlobal('HTMLElement', class {});
         onTestFinished(() => { vi.unstubAllGlobals(); });
         const pane = { clientHeight: 600, getBoundingClientRect: () => rect(0, 600), instanceOf: () => true, scrollTop: 0, scrollHeight: 3000 };
         let autoLocateTop = 650;
-        const autoLocate = { getBoundingClientRect: () => rect(autoLocateTop, 30), scrollIntoView: vi.fn(() => { autoLocateTop = 500; }) };
+        const autoLocate = { getBoundingClientRect: () => rect(autoLocateTop, height), scrollIntoView: vi.fn(() => { autoLocateTop = 500; }) };
         const target = {
             ...publishTarget(true),
             ownerDocument: { activeElement: autoLocate },
@@ -274,7 +283,7 @@ describe('opening Settings at a section', () => {
         // SAFE: supply only the dashboard and Publish host the reveal reads.
         Object.assign(tab as unknown as Record<string, unknown>, {
             dashboardEl: { querySelector: () => target },
-            publishHost: { contains: () => true },
+            publishHost: { contains: () => inPublish },
         });
         // SAFE: exercise the private reveal step the retry loop runs.
         const check = () => (tab as unknown as { scrollToSettingsSection(key: string, mode: string): string }).scrollToSettingsSection('pandoc-paths', 'check');
@@ -295,8 +304,20 @@ describe('opening Settings at a section', () => {
         expect(check()).toBe('scrolled');
         expect(check()).toBe('visible');
     });
+    it.each([
+        ['taller than the pane', { height: 900 }],
+        ['not drawn', { height: 0 }],
+        ['outside Publish (the cursor in a Core field)', { inPublish: false }],
+    ])('counts the section top as shown, on the first check, when the focused control is %s', (_case, options) => {
+        const { autoLocate, check } = pathsReveal(options);
+        expect(check()).toBe('visible');
+        expect(autoLocate.scrollIntoView).not.toHaveBeenCalled();
+    });
 
-    it('stops retrying, and stops taking focus, once the author clicks', () => {
+    it.each([
+        ['the author clicks', (listeners: Map<string, () => void>) => { listeners.get('pointerdown')?.(); }],
+        ['Settings closes', (_listeners: Map<string, () => void>, tab: RadialTimelineSettingsTab) => { tab.hide(); }],
+    ])('stops retrying, and stops taking focus, once %s', (_case, end) => {
         vi.useFakeTimers();
         vi.stubGlobal('requestAnimationFrame', (fn: () => void) => { fn(); return 0; });
         try {
@@ -316,14 +337,32 @@ describe('opening Settings at a section', () => {
             tab.revealSettingsSection('publishing', 'pandoc-paths', { force: true });
             vi.advanceTimersByTime(180);
             expect(target.dispatchEvent).toHaveBeenCalledTimes(2);
-            listeners.get('pointerdown')?.();
+            end(listeners, tab);
+            expect(vi.getTimerCount()).toBe(0);
+            expect(listeners.size).toBe(0);
             vi.advanceTimersByTime(3000);
             expect(target.dispatchEvent).toHaveBeenCalledTimes(2);
-            expect(listeners.size).toBe(0);
         } finally {
             vi.unstubAllGlobals();
             vi.useRealTimers();
         }
+    });
+
+    it('puts "Return to" at the top of Export tools when a dialog in Settings asks for Paths', () => {
+        const doc = {};
+        const exportTools = { createDiv: vi.fn(() => ({})), prepend: vi.fn() };
+        const paths = { parentElement: exportTools, createDiv: vi.fn(), prepend: vi.fn() };
+        const { tab } = mountPanels();
+        // SAFE: supply only the dashboard the hand-off reads.
+        Object.assign(tab as unknown as Record<string, unknown>, {
+            dashboardEl: { isConnected: true, ownerDocument: doc, querySelector: () => paths },
+        });
+        const reveal = vi.spyOn(tab, 'revealSettingsSection').mockImplementation(() => {});
+        const dialog = { contentEl: { ownerDocument: doc, querySelector: () => ({ textContent: 'Import template' }) }, close: vi.fn(), open: vi.fn() };
+        expect(tab.revealBehindDialog('publishing', 'pandoc-paths', dialog as never)).toBe(true);
+        expect(reveal).toHaveBeenCalledWith('publishing', 'pandoc-paths', { force: true });
+        expect(exportTools.prepend).toHaveBeenCalledOnce();
+        expect(paths.prepend).not.toHaveBeenCalled();
     });
 
     it('counts a short last section as shown once the page is scrolled to its end', () => {

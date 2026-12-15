@@ -24,6 +24,7 @@ import { renderRuntimeSection } from './sections/RuntimeSection';
 import { renderGoalsSessionsSection } from './sections/GoalsSessionsSection';
 import { renderBonusVaultsSection } from './sections/BonusVaultsSection';
 import { renderPublishSection } from './sections/PublishSection';
+import { TOOL_PATHS_SECTION } from '../utils/publishingProgress';
 import { FolderSuggest } from './FolderSuggest';
 import { t } from '../i18n';
 import { ERT_CLASSES, ERT_DATA } from '../ui/classes';
@@ -104,6 +105,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             this.revealSettingsSection(tab, section, { force: true });
         };
         const dispose = (): void => {
+            this.stopSectionReveal();
             this.disposeAsyncWork();
             this.inquirySession = { drafts: new Map() };
             this.dashboardEl = null;
@@ -154,7 +156,17 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this.sceneEditor = undefined;
     }
 
+    /**
+     * Settings closed: end a running section reveal. Not part of
+     * disposeAsyncWork, which every redraw runs, a first open included, while
+     * the reveal that opened Settings is still waiting for the page.
+     */
+    private stopSectionReveal(): void {
+        this._stopSectionReveal?.();
+    }
+
     hide(): void {
+        this.stopSectionReveal();
         this.disposeAsyncWork();
         this.inquirySession = { drafts: new Map() };
         // Opening Settings again checks the Local server again.
@@ -321,10 +333,13 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         if (!target) return false;
         const title = dialog.contentEl.querySelector('.ert-modal-title')?.textContent;
         if (!title) return false;
+        // Paths is a fold inside Export tools: the way back goes at the top of Export tools.
+        const rowHost = section === TOOL_PATHS_SECTION ? target.parentElement : target;
+        if (!rowHost) return false;
         dialog.close();
         this.revealSettingsSection(tab, section, { force: true });
-        const row = target.createDiv({ cls: 'ert-row' });
-        target.prepend(row);
+        const row = rowHost.createDiv({ cls: 'ert-row' });
+        rowHost.prepend(row);
         new ButtonComponent(row).setButtonText(t('modalSetup.returnTo', { title })).setCta().onClick(() => {
             row.remove();
             dialog.open();
@@ -699,29 +714,30 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         // Quick links start inside the open panel. Jump immediately, then let Tab continue from the section.
         if (mode === 'jump') target.scrollIntoView({ behavior: 'instant', block: 'start' });
         const host = mode === 'check' ? this.findSettingsScrollHost(target) : null;
-        // A first Settings open may still be sizing its window: trust a check
-        // only once the pane's height matches the last one.
-        const settled = host !== null && this._revealHostHeight === host.clientHeight;
-        if (host) this._revealHostHeight = host.clientHeight;
-        const focused = host ? target.ownerDocument.activeElement : null;
+        // Publish focused a control in the section (Export tools → Auto locate):
+        // that control must show whole. A control taller than the pane, or not
+        // drawn, can't, so the section's top is what counts.
+        const focused = host && this.publishHost?.contains(target) ? target.ownerDocument.activeElement : null;
         if (host && focused && focused !== target && target.contains(focused)) {
-            // The section focused a control (Export tools → Auto locate): that control must show whole.
             const hostRect = host.getBoundingClientRect();
             const box = focused.getBoundingClientRect();
-            if (settled && box.top >= hostRect.top && box.bottom <= hostRect.bottom) {
-                this.markSettingsSectionRevealed(target);
-                return 'visible';
+            if (box.height > 0 && box.height <= hostRect.height) {
+                // A first Settings open may still be sizing its window: trust
+                // the check only once the pane's height matches the last one.
+                const settled = this._revealHostHeight === host.clientHeight;
+                this._revealHostHeight = host.clientHeight;
+                if (settled && box.top >= hostRect.top && box.bottom <= hostRect.bottom) {
+                    this.markSettingsSectionRevealed(target);
+                    return 'visible';
+                }
+                focused.scrollIntoView({ block: 'nearest' });
+                return 'scrolled';
             }
-            focused.scrollIntoView({ block: 'nearest' });
-            return 'scrolled';
         }
-        const inView = host !== null && this.isSectionVisibleWithinHost(target, host);
-        if (mode === 'jump' || (inView && settled)) {
+        if (mode === 'jump' || (host && this.isSectionVisibleWithinHost(target, host))) {
             this.markSettingsSectionRevealed(target);
             return 'visible';
         }
-        // In view, but the pane is still changing size: look again.
-        if (inView) return 'scrolled';
         target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return 'scrolled';
     }

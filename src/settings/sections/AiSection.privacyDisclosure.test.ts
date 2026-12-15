@@ -1159,6 +1159,12 @@ describe('AI settings title bar pill', () => {
         return (row as unknown as { querySelector(sel: string): FakeElement | null })
             .querySelector('.setting-item-description')!.content;
     };
+    const enableName = (container: FakeElement): string => {
+        const row = (container as unknown as { querySelector(sel: string): FakeElement | null })
+            .querySelector('[data-ert-role="ai-setting:enable-features"]')!;
+        return (row as unknown as { querySelector(sel: string): FakeElement | null })
+            .querySelector('.setting-item-name')!.content;
+    };
 
     it('says OFF (muted) or ON (green) next to AI, follows the switch at once, and does not repeat it below', async () => {
         const view = await mountAiSection('anthropic', { enabled: false, key: ['sk', 'ant', 'fixture', '123456'].join('-') });
@@ -1166,6 +1172,9 @@ describe('AI settings title bar pill', () => {
 
         expect(pill(view.container)!.content).toBe('Off');
         expect(pill(view.container)!.classList.contains('ert-modal-tag--ok')).toBe(false);
+        // Eric, 2026-12-15: the name reads the same in both states, so it never
+        // repeats the pill's On.
+        expect(enableName(view.container)).toBe('AI features enabled');
         expect(enableDescription(view.container)).toBe('Saved Inquiry briefings, Pulse notes and Gossamer scores stay available to read.');
 
         const row = view.container.querySelector('[data-ert-role="ai-setting:enable-features"]') as unknown as { toggle: { flip(next: boolean): Promise<void> } };
@@ -1176,6 +1185,7 @@ describe('AI settings title bar pill', () => {
         await view.settle();
         expect(pill(view.container)!.content).toBe('On');
         expect(pill(view.container)!.classList.contains('ert-modal-tag--ok')).toBe(true);
+        expect(enableName(view.container)).toBe('AI features enabled');
         expect(enableDescription(view.container)).toBe('Inquiry, Pulse, Gossamer and scene summaries can send manuscript text to the provider below.');
 
         await row.toggle.flip(false);

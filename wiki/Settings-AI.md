@@ -3,11 +3,11 @@ The AI tab controls provider setup, model selection, prompt framing, cost awaren
 <p align="center"><img src="images/settings-ai.png" alt="Settings → AI tab" width="600"></p>
 <p align="center"><sub>Settings → AI</sub></p>
 
-The tab opens with the **AI** title bar. On the right it names the active book. On the left a tag shows when something needs you: **Off**, **No key**, **Key rejected**, **No connection** or **No server**.
+The tab opens with the **AI** title bar. On the right it names the active book. On the left a tag says **On** (green) or **Off**. When AI is on but the provider can't run, the tag names the problem instead: **No key**, **Key rejected**, **No connection** or **No server**.
 
-## Enable AI features
+## AI features enabled
 
-*   **Enable AI features**: Turn it on to use Inquiry, Pulse, Gossamer and Summary scene refresh. Turning it off stops queued requests and closes active AI connections. Saved Inquiry briefings, Pulse notes and Gossamer scores stay available to read.
+*   **AI features enabled**: Turn it on to use Inquiry, Pulse, Gossamer and Summary scene refresh. Turning it off stops queued requests and closes active AI connections. Saved Inquiry briefings, Pulse notes and Gossamer scores stay available to read.
 
 On a new install, turn this on, then add a cloud provider's API key or set up a local AI server. Existing vaults keep the setting you chose.
 

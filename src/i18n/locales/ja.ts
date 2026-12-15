@@ -112,7 +112,6 @@ export const ja: DeepPartial<TranslationKeys> = {
                 title: 'AI',
                 subtitle: 'プロバイダー、送信される内容、Inquiry・Pulse・Gossamer・シーン要約の既定値。',
                 wikiAriaLabel: 'ドキュメントで詳細を読む',
-                enableName: 'AI 機能を有効にする',
                 tagOff: 'オフ',
                 tagNoKey: 'キーなし',
                 tagKeyRejected: 'キー拒否',
@@ -2345,7 +2344,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             },
             notices: {
                 noSubplots: 'サブプロットが見つかりません。',
-                aiDisabled: 'AI 戦略が無効です。設定 → AI で AI プロバイダーを選択してください。',
                 localLlmDisabled: 'Local LLM が無効です。設定 → AI で有効にしてください。',
                 localLlmRequiresUrl: 'Local LLM にはベース URL とモデル選択が必要です。',
                 providerKeyMissing: '{{provider}} の保存されたキーが設定にありません。',

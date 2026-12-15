@@ -97,7 +97,6 @@ export const vi: DeepPartial<TranslationKeys> = {
                 "title": "AI",
                 "subtitle": "Nhà cung cấp, nội dung được gửi đi và mặc định cho Inquiry, Pulse, Gossamer và tóm tắt cảnh.",
                 "wikiAriaLabel": "Đọc thêm trong tài liệu",
-                "enableName": "Bật tính năng AI",
                 "tagOff": "Tắt",
                 "tagNoKey": "Chưa có khóa",
                 "tagKeyRejected": "Khóa bị từ chối",
@@ -2329,7 +2328,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             },
             "notices": {
                 "noSubplots": "Không tìm thấy cốt truyện phụ nào.",
-                "aiDisabled": "Chiến lược AI bị vô hiệu hóa. Chọn nhà cung cấp AI trong Cài đặt → AI.",
                 "localLlmDisabled": "LLM cục bộ bị vô hiệu hóa. Bật nó trong Cài đặt → AI.",
                 "localLlmRequiresUrl": "LLM cục bộ yêu cầu URL cơ sở và lựa chọn mô hình.",
                 "providerKeyMissing": "{{provider}} Phím đã lưu không được đặt trong cài đặt."

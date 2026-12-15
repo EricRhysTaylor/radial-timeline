@@ -97,7 +97,6 @@ export const fr: DeepPartial<TranslationKeys> = {
                 "title": "IA",
                 "subtitle": "Fournisseur, ce qui est envoyé et les réglages par défaut d’Inquiry, Pulse, Gossamer et des résumés de scène.",
                 "wikiAriaLabel": "En savoir plus dans la documentation",
-                "enableName": "Activer les fonctions IA",
                 "tagOff": "Désactivé",
                 "tagNoKey": "Aucune clé",
                 "tagKeyRejected": "Clé refusée",
@@ -2329,7 +2328,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             },
             "notices": {
                 "noSubplots": "Aucune sous-intrigue trouvée.",
-                "aiDisabled": "La stratégie d'IA est désactivée. Choisissez un fournisseur d'IA dans Paramètres → AI.",
                 "localLlmDisabled": "Le LLM local est désactivé. Activez-le dans Paramètres → AI.",
                 "localLlmRequiresUrl": "LLM local nécessite une URL de base et une sélection de modèle.",
                 "providerKeyMissing": "{{provider}} La clé enregistrée n'est pas définie dans les paramètres."

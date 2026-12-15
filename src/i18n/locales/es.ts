@@ -97,7 +97,6 @@ export const es: DeepPartial<TranslationKeys> = {
                 "title": "IA",
                 "subtitle": "Proveedor, qué se envía y los valores predeterminados de Inquiry, Pulse, Gossamer y los resúmenes de escena.",
                 "wikiAriaLabel": "Leer más en la documentación",
-                "enableName": "Activar funciones de IA",
                 "tagOff": "Desactivado",
                 "tagNoKey": "Sin clave",
                 "tagKeyRejected": "Clave rechazada",
@@ -2329,7 +2328,6 @@ export const es: DeepPartial<TranslationKeys> = {
             },
             "notices": {
                 "noSubplots": "No se encontraron subtramas.",
-                "aiDisabled": "La estrategia de IA está deshabilitada. Elija un proveedor de IA en Configuración → AI.",
                 "localLlmDisabled": "LLM local está deshabilitado. Actívelo en Configuración → AI.",
                 "localLlmRequiresUrl": "LLM local requiere una URL base y una selección de modelo.",
                 "providerKeyMissing": "{{provider}} La tecla guardada no está configurada en la configuración."

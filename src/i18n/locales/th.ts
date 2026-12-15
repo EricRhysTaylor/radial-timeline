@@ -97,7 +97,6 @@ export const th: DeepPartial<TranslationKeys> = {
                 "title": "AI",
                 "subtitle": "ผู้ให้บริการ สิ่งที่ส่งออกไป และค่าเริ่มต้นของ Inquiry, Pulse, Gossamer และสรุปฉาก",
                 "wikiAriaLabel": "อ่านเพิ่มเติมในเอกสาร",
-                "enableName": "เปิดใช้ฟีเจอร์ AI",
                 "tagOff": "ปิด",
                 "tagNoKey": "ไม่มีคีย์",
                 "tagKeyRejected": "คีย์ถูกปฏิเสธ",
@@ -2329,7 +2328,6 @@ export const th: DeepPartial<TranslationKeys> = {
             },
             "notices": {
                 "noSubplots": "ไม่พบพล็อตย่อย",
-                "aiDisabled": "กลยุทธ์ AI ถูกปิดใช้งาน เลือกผู้ให้บริการ AI ในการตั้งค่า → AI",
                 "localLlmDisabled": "LLM ในพื้นที่ถูกปิดใช้งาน เปิดใช้งานในการตั้งค่า → AI",
                 "localLlmRequiresUrl": "LLM ในเครื่องต้องมี URL พื้นฐานและการเลือกโมเดล",
                 "providerKeyMissing": "{{provider}} ไม่ได้ตั้งค่าคีย์ที่บันทึกไว้ในการตั้งค่า"

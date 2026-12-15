@@ -113,7 +113,6 @@ export const zh: DeepPartial<TranslationKeys> = {
                 title: 'AI',
                 subtitle: '服务商设置、发送的内容，以及 Inquiry、Pulse、Gossamer 和场景摘要的默认设置。',
                 wikiAriaLabel: '在文档中了解更多',
-                enableName: '启用 AI 功能',
                 tagOff: '关闭',
                 tagNoKey: '无密钥',
                 tagKeyRejected: '密钥被拒绝',
@@ -2346,7 +2345,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             },
             notices: {
                 noSubplots: '未找到副情节。',
-                aiDisabled: 'AI 策略已禁用。请在设置 → AI 中选择 AI 提供商。',
                 localLlmDisabled: 'Local LLM 已禁用。请在设置 → AI 中启用。',
                 localLlmRequiresUrl: 'Local LLM 需要基础 URL 和模型选择。',
                 providerKeyMissing: '设置中未保存 {{provider}} 的密钥。',

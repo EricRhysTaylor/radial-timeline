@@ -111,7 +111,6 @@ export const de: DeepPartial<TranslationKeys> = {
                 title: 'KI',
                 subtitle: 'Anbieter, was gesendet wird, und die Vorgaben für Inquiry, Pulse, Gossamer und Szenenzusammenfassungen.',
                 wikiAriaLabel: 'Mehr in der Dokumentation lesen',
-                enableName: 'KI-Funktionen aktivieren',
                 tagOff: 'Aus',
                 tagNoKey: 'Kein Schlüssel',
                 tagKeyRejected: 'Schlüssel abgelehnt',
@@ -2344,7 +2343,6 @@ export const de: DeepPartial<TranslationKeys> = {
             },
             notices: {
                 noSubplots: 'Keine Nebenhandlungen gefunden.',
-                aiDisabled: 'KI-Strategie ist deaktiviert. Wählen Sie einen KI-Anbieter in Einstellungen → AI.',
                 localLlmDisabled: 'Local LLM ist deaktiviert. Aktivieren Sie es in Einstellungen → AI.',
                 localLlmRequiresUrl: 'Local LLM erfordert eine Basis-URL und eine Modellauswahl.',
                 providerKeyMissing: 'Gespeicherter Schlüssel für {{provider}} ist nicht in den Einstellungen gesetzt.',

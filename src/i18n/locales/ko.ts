@@ -111,7 +111,6 @@ export const ko: DeepPartial<TranslationKeys> = {
                 title: 'AI',
                 subtitle: '제공업체, 전송되는 내용, Inquiry·Pulse·Gossamer·장면 요약의 기본값.',
                 wikiAriaLabel: '문서에서 더 읽기',
-                enableName: 'AI 기능 사용',
                 tagOff: '꺼짐',
                 tagNoKey: '키 없음',
                 tagKeyRejected: '키 거부됨',
@@ -2344,7 +2343,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             },
             notices: {
                 noSubplots: '서브플롯을 찾을 수 없습니다.',
-                aiDisabled: 'AI 전략이 비활성화되었습니다. 설정 → AI에서 AI 제공자를 선택하세요.',
                 localLlmDisabled: 'Local LLM이 비활성화되었습니다. 설정 → AI에서 활성화하세요.',
                 localLlmRequiresUrl: 'Local LLM은 기본 URL과 모델 선택이 필요합니다.',
                 providerKeyMissing: '{{provider}}의 저장된 키가 설정에 없습니다.',

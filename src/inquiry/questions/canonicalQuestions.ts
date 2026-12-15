@@ -1,10 +1,8 @@
-import type { InquiryCanonicalQuestionTier } from '../../types/settings';
 import type { InquiryZone } from '../state';
 
 export interface InquiryCanonicalQuestionDefinition {
     id: string;
     version: number;
-    tier: InquiryCanonicalQuestionTier;
     zone: InquiryZone;
     label: string;
     standardPrompt: string;
@@ -36,7 +34,6 @@ export const CORE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefiniti
     buildQuestion({
         id: 'setup-core',
         version: 1,
-        tier: 'core',
         zone: 'setup',
         label: 'Setup',
         standardPrompt: 'What must already be true in the material for the story to move smoothly?',
@@ -46,7 +43,6 @@ export const CORE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefiniti
     buildQuestion({
         id: 'setup-missing-foundations',
         version: 1,
-        tier: 'core',
         zone: 'setup',
         label: 'Missing Foundations',
         standardPrompt: 'What information, relationships, or context does the material assume but never establishes?',
@@ -56,7 +52,6 @@ export const CORE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefiniti
     buildQuestion({
         id: 'setup-foreshadowing-gaps',
         version: 1,
-        tier: 'core',
         zone: 'setup',
         label: 'Foreshadowing Gaps',
         standardPrompt: 'Where does later material rely on setups that are weak, absent, or too subtle?',
@@ -66,7 +61,6 @@ export const CORE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefiniti
     buildQuestion({
         id: 'setup-character-readiness',
         version: 1,
-        tier: 'core',
         zone: 'setup',
         label: 'Character Readiness',
         standardPrompt: 'Which characters need to be more developed earlier for the story to function?',
@@ -76,7 +70,6 @@ export const CORE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefiniti
     buildQuestion({
         id: 'pressure-core',
         version: 1,
-        tier: 'core',
         zone: 'pressure',
         label: 'Pressure',
         standardPrompt: 'Where does the material shift momentum most right now?',
@@ -86,7 +79,6 @@ export const CORE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefiniti
     buildQuestion({
         id: 'pressure-underwritten-beats',
         version: 1,
-        tier: 'core',
         zone: 'pressure',
         label: 'Underwritten Beats',
         standardPrompt: 'Where does the material move too quickly, skipping emotional or causal weight?',
@@ -97,7 +89,6 @@ export const CORE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefiniti
     buildQuestion({
         id: 'pressure-over-explanation',
         version: 1,
-        tier: 'core',
         zone: 'pressure',
         label: 'Over-Explanation',
         standardPrompt: 'Which parts of the material explain or repeat more than necessary, reducing momentum?',
@@ -107,7 +98,6 @@ export const CORE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefiniti
     buildQuestion({
         id: 'pressure-false-plateaus',
         version: 1,
-        tier: 'core',
         zone: 'pressure',
         label: 'False Plateaus',
         standardPrompt: 'Where does the story appear to pause without adding tension or consequence?',
@@ -117,7 +107,6 @@ export const CORE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefiniti
     buildQuestion({
         id: 'payoff-core',
         version: 1,
-        tier: 'core',
         zone: 'payoff',
         label: 'Payoff',
         standardPrompt: 'Across the material, where are promises paid off, deferred, dangling, or abandoned?',
@@ -127,7 +116,6 @@ export const CORE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefiniti
     buildQuestion({
         id: 'payoff-abandoned-threads',
         version: 1,
-        tier: 'core',
         zone: 'payoff',
         label: 'Abandoned Threads',
         standardPrompt: 'Which narrative threads appear introduced but never meaningfully resolved or transformed?',
@@ -138,7 +126,6 @@ export const CORE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefiniti
     buildQuestion({
         id: 'payoff-consequences-audit',
         version: 1,
-        tier: 'core',
         zone: 'payoff',
         label: 'Consequences Audit',
         standardPrompt: 'Which major actions lack lasting consequences within the material?',
@@ -148,7 +135,6 @@ export const CORE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefiniti
     buildQuestion({
         id: 'payoff-premature-resolution',
         version: 1,
-        tier: 'core',
         zone: 'payoff',
         label: 'Premature Resolution',
         standardPrompt: 'Where are problems resolved too cleanly, reducing long-term impact?',
@@ -157,11 +143,11 @@ export const CORE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefiniti
     })
 ]);
 
-export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefinition[] = Object.freeze([
+/** The 15 questions the Extended set adds on top of the Core set (5 per zone). */
+export const EXTENDED_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefinition[] = Object.freeze([
     buildQuestion({
         id: 'setup-unrealized-thread',
         version: 1,
-        tier: 'signature',
         zone: 'setup',
         label: 'Unrealized Thread',
         standardPrompt: 'Is there a potential plot thread implied by the material that has not been developed or activated?',
@@ -171,7 +157,6 @@ export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDef
     buildQuestion({
         id: 'setup-world-logic-preconditions',
         version: 1,
-        tier: 'signature',
         zone: 'setup',
         label: 'World Logic Preconditions',
         standardPrompt: 'What rules or constraints of the world must be true for later events to make sense?',
@@ -181,7 +166,6 @@ export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDef
     buildQuestion({
         id: 'setup-reader-orientation-risk',
         version: 1,
-        tier: 'signature',
         zone: 'setup',
         label: 'Reader Orientation Risk',
         standardPrompt: 'Where might first-time readers feel disoriented because the material assumes too much shared context or familiarity?',
@@ -191,7 +175,6 @@ export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDef
     buildQuestion({
         id: 'setup-load-bearing',
         version: 1,
-        tier: 'signature',
         zone: 'setup',
         label: 'Setup Load-Bearing',
         standardPrompt: 'Which early material must carry more weight for later events to feel inevitable?',
@@ -201,7 +184,6 @@ export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDef
     buildQuestion({
         id: 'setup-structural-assumptions',
         version: 1,
-        tier: 'signature',
         zone: 'setup',
         label: 'Structural Assumptions',
         standardPrompt: 'What narrative assumptions does the material make that may not hold for a first-time reader?',
@@ -211,7 +193,6 @@ export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDef
     buildQuestion({
         id: 'pressure-escalation-consistency',
         version: 1,
-        tier: 'signature',
         zone: 'pressure',
         label: 'Escalation Consistency',
         standardPrompt: 'Does pressure escalate logically across the material, or reset in places?',
@@ -222,7 +203,6 @@ export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDef
     buildQuestion({
         id: 'pressure-conflict-density',
         version: 1,
-        tier: 'signature',
         zone: 'pressure',
         label: 'Conflict Density',
         standardPrompt: 'Which sections carry too many competing tensions, and which carry too few?',
@@ -233,7 +213,6 @@ export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDef
     buildQuestion({
         id: 'pressure-scene-function-drift',
         version: 1,
-        tier: 'signature',
         zone: 'pressure',
         label: 'Scene Function Drift',
         standardPrompt: 'Where do scenes lose clarity about what pressure they are meant to apply?',
@@ -244,7 +223,6 @@ export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDef
     buildQuestion({
         id: 'pressure-tension-leakage',
         version: 1,
-        tier: 'signature',
         zone: 'pressure',
         label: 'Tension Leakage',
         standardPrompt: 'Where does tension dissipate unintentionally through explanation, reassurance, or delay instead of being sustained or redirected?',
@@ -254,7 +232,6 @@ export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDef
     buildQuestion({
         id: 'pressure-irreversible-moves',
         version: 1,
-        tier: 'signature',
         zone: 'pressure',
         label: 'Irreversible Moves',
         standardPrompt: 'Where does the material fail to force characters into choices they cannot undo?',
@@ -264,7 +241,6 @@ export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDef
     buildQuestion({
         id: 'payoff-emotional-payoff-balance',
         version: 1,
-        tier: 'signature',
         zone: 'payoff',
         label: 'Emotional Payoff Balance',
         standardPrompt: 'Which emotional arcs receive strong payoff, and which feel incomplete or muted?',
@@ -274,7 +250,6 @@ export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDef
     buildQuestion({
         id: 'payoff-thematic-closure',
         version: 1,
-        tier: 'signature',
         zone: 'payoff',
         label: 'Thematic Closure',
         standardPrompt: 'Do the story’s themes reach meaningful resolution, or simply stop being discussed?',
@@ -284,7 +259,6 @@ export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDef
     buildQuestion({
         id: 'payoff-ending-load-bearing',
         version: 1,
-        tier: 'signature',
         zone: 'payoff',
         label: 'Ending Load-Bearing',
         standardPrompt: 'Does the ending carry too much unresolved weight that earlier material should support?',
@@ -294,7 +268,6 @@ export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDef
     buildQuestion({
         id: 'payoff-narrative-debt',
         version: 1,
-        tier: 'signature',
         zone: 'payoff',
         label: 'Narrative Debt',
         standardPrompt: 'Which promises accumulate across the material without proportional payoff, creating unresolved narrative debt?',
@@ -305,7 +278,6 @@ export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDef
     buildQuestion({
         id: 'payoff-inevitable-payoff-test',
         version: 1,
-        tier: 'signature',
         zone: 'payoff',
         label: 'Inevitable Payoff Test',
         standardPrompt: 'Do major outcomes feel inevitable from prior material, or do they feel introduced?',
@@ -315,13 +287,8 @@ export const SIGNATURE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDef
 ]);
 
 export const ALL_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefinition[] = Object.freeze(
-    [...CORE_CANONICAL_QUESTIONS, ...SIGNATURE_CANONICAL_QUESTIONS].sort(sortCanonicalQuestions)
+    [...CORE_CANONICAL_QUESTIONS, ...EXTENDED_CANONICAL_QUESTIONS].sort(sortCanonicalQuestions)
 );
-
-export const getCanonicalQuestionsByTier = (
-    tier: InquiryCanonicalQuestionTier
-): InquiryCanonicalQuestionDefinition[] =>
-    ALL_CANONICAL_QUESTIONS.filter(question => question.tier === tier);
 
 export const groupCanonicalQuestionsByZone = (
     questions: readonly InquiryCanonicalQuestionDefinition[] = ALL_CANONICAL_QUESTIONS
@@ -341,12 +308,6 @@ export const groupCanonicalQuestionsByZone = (
 
     return grouped;
 };
-
-export const getCanonicalQuestionsByTierAndZone = (
-    tier: InquiryCanonicalQuestionTier,
-    zone: InquiryZone
-): InquiryCanonicalQuestionDefinition[] =>
-    getCanonicalQuestionsByTier(tier).filter(question => question.zone === zone);
 
 const CANONICAL_QUESTION_MAP = new Map(
     ALL_CANONICAL_QUESTIONS.map(question => [question.id, question] as const)

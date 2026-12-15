@@ -39,8 +39,8 @@ describe('Inquiry prompt helpers', () => {
         ]);
     });
 
-    it('builds the full signature loadout with nine canonical questions per zone', () => {
-        const config = buildInquiryPromptConfigFromLoadout('full-signature');
+    it('builds the Extended loadout with nine canonical questions per zone', () => {
+        const config = buildInquiryPromptConfigFromLoadout('extended');
         expect(config.setup).toHaveLength(9);
         expect(config.pressure).toHaveLength(9);
         expect(config.payoff).toHaveLength(9);
@@ -72,7 +72,7 @@ describe('Inquiry prompt helpers', () => {
             payoff: buildDefaultInquiryPromptConfig().payoff
         };
 
-        const next = replaceCanonicalPromptSlots(starting, 'full-signature');
+        const next = replaceCanonicalPromptSlots(starting, 'extended');
 
         expect(next.setup.map(slot => slot.id)).toEqual([
             'setup-core',
@@ -136,6 +136,37 @@ describe('Inquiry prompt helpers', () => {
             enabled: true,
             builtIn: false
         })).toBe('customized');
+    });
+
+    it('loads saved settings that still carry the old core/signature tier: no error, no lost questions, tier dropped', () => {
+        // Shape written to data.json before 2026-12-15, when built-ins carried canonical.tier.
+        const extended = buildInquiryPromptConfigFromLoadout('extended');
+        const withTier = (slot: InquiryPromptSlot, index: number) => ({
+            ...slot,
+            canonical: slot.canonical
+                ? { ...slot.canonical, tier: index >= 4 ? 'signature' : 'core' }
+                : undefined
+        });
+        const saved = {
+            setup: [
+                ...extended.setup.slice(0, 8).map(withTier),
+                { id: 'custom-setup-1', label: 'Mine', question: 'Where is the setup thin?', enabled: true, builtIn: false }
+            ],
+            pressure: extended.pressure.map(withTier),
+            payoff: extended.payoff.map(withTier)
+        } as unknown as InquiryPromptConfig; // SAFE: deliberately the legacy stored shape, with the removed `tier` field
+
+        const normalized = normalizeInquiryPromptConfig(saved);
+
+        expect(normalized.setup.map(slot => slot.id)).toEqual([
+            ...extended.setup.slice(0, 8).map(slot => slot.id),
+            'custom-setup-1'
+        ]);
+        expect(normalized.pressure).toHaveLength(9);
+        expect(normalized.payoff).toHaveLength(9);
+        for (const slot of [...normalized.setup, ...normalized.pressure, ...normalized.payoff]) {
+            expect(slot.canonical ? Object.keys(slot.canonical) : []).not.toContain('tier');
+        }
     });
 
     it('ignores legacy flow/depth prompt shapes and keeps canonical zones only', () => {

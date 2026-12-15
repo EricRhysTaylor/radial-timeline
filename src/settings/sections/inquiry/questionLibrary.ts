@@ -34,8 +34,6 @@ export interface QuestionSession {
     drafts: Map<string, Draft>;
 }
 
-const INNER_RING_SLOTS = 4;
-
 /** One zone is visible at a time. Unsaved drafts persist across zone and workspace navigation. */
 export function renderQuestionLibrary(
     plugin: RadialTimelinePlugin,
@@ -82,7 +80,7 @@ export function renderQuestionLibrary(
             total: CORE_CANONICAL_QUESTIONS.length
         },
         {
-            id: 'full-signature',
+            id: 'extended',
             shortLabel: () => t('ui.inquirySection.loadoutExtended'),
             confirmLabel: () => t('ui.inquirySection.extendedSetLabel'),
             total: ALL_CANONICAL_QUESTIONS.length
@@ -309,16 +307,6 @@ export function renderQuestionLibrary(
         return button;
     };
 
-    const renderRingDivider = (host: HTMLElement, zone: InquiryZone, outerCount: number) => {
-        const outerCapacity = Math.max(0, getZoneSlotCapacity(zone) - INNER_RING_SLOTS);
-        const divider = host.createDiv({ cls: 'ert-settings-inquiry-ringDivider' });
-        divider.createSpan({ text: t('ui.inquirySection.outerRingTitle') });
-        divider.createSpan({
-            cls: 'ert-settings-inquiry-count',
-            text: t('ui.inquirySection.outerRingUsed', { used: outerCount, capacity: outerCapacity })
-        });
-    };
-
     const renderEditor = (
         host: HTMLElement,
         zone: InquiryZone,
@@ -330,15 +318,12 @@ export function renderQuestionLibrary(
         const form = host.createDiv({
             cls: slot ? 'ert-settings-inquiry-editor' : 'ert-settings-inquiry-editor ert-settings-inquiry-editor--add'
         });
-        const ringName = slotNumber <= INNER_RING_SLOTS
-            ? t('ui.inquirySection.innerRingShort')
-            : t('ui.inquirySection.outerRingShort');
         const header = form.createDiv({ cls: 'ert-settings-inquiry-editorHeader' });
         header.createSpan({
             cls: 'ert-settings-inquiry-editorKicker',
             text: slot
-                ? t('ui.inquirySection.editingSlotHeader', { slot: slotNumber, ring: ringName })
-                : t('ui.inquirySection.addingSlotHeader', { slot: slotNumber, ring: ringName })
+                ? t('ui.inquirySection.editingSlotHeader', { slot: slotNumber })
+                : t('ui.inquirySection.addingSlotHeader', { slot: slotNumber })
         });
 
         const fields = form.createDiv({ cls: 'ert-settings-inquiry-editorFields' });
@@ -504,9 +489,6 @@ export function renderQuestionLibrary(
         };
 
         slots.forEach((slot, slotIndex) => {
-            if (slotIndex === INNER_RING_SLOTS) {
-                renderRingDivider(list, zone, slots.length - INNER_RING_SLOTS);
-            }
             const draft = drafts.get(slot.id);
             const row = list.createDiv({
                 cls: draft
@@ -609,9 +591,6 @@ export function renderQuestionLibrary(
         });
 
         if (addDraft) {
-            if (slots.length === INNER_RING_SLOTS) {
-                renderRingDivider(list, zone, 0);
-            }
             addComposerEl = renderEditor(list, zone, `add-${zone}`, addDraft, undefined, slots.length + 1);
         }
         return addComposerEl;
@@ -661,7 +640,7 @@ export function renderQuestionLibrary(
             btn.onclick = () => applyLoadout(spec.id, spec.confirmLabel());
         }
 
-        // 2. Zone switcher bar + unboxed 1-line zone meta & ring legend
+        // 2. Zone switcher bar + unboxed 1-line zone description
         const zoneHeader = promptContainer.createDiv({ cls: 'ert-settings-inquiry-zoneHeader' });
         const toolbar = zoneHeader.createDiv({ cls: 'ert-settings-inquiry-toolbar' });
         const group = toolbar.createDiv({ cls: 'ert-settings-inquiry-zones' });
@@ -712,9 +691,8 @@ export function renderQuestionLibrary(
         };
         const zoneMeta = zoneHeader.createDiv({ cls: 'ert-settings-inquiry-zoneMeta' });
         zoneMeta.createSpan({ cls: 'setting-item-description', text: descriptions[zone] });
-        zoneMeta.createSpan({ cls: 'ert-settings-inquiry-ringLegend', text: t('ui.inquirySection.ringLegend') });
 
-        // 3. Flush hairline question rows (with outer ring divider & bottom add composer)
+        // 3. Flush hairline question rows (with bottom add composer)
         const listEl = promptContainer.createDiv({ cls: 'ert-settings-inquiry-promptList' });
         latestAddComposer = renderRows(listEl, zone, slots, addDraft);
     };

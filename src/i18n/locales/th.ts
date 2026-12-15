@@ -1615,8 +1615,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "statusTodoLabel": "Todo",
             "statusWorkingLabel": "Working",
             "statusCompleteLabel": "Complete",
-            legendQuestionProFresh: 'ลายเซ็น — พร้อมใช้งาน',
-            legendQuestionProRun: 'ลายเซ็น — มีผลลัพธ์',
         },
         "settingsExtra": {
             "autopopulateName": "เติมอัตโนมัติ Pending Edits",
@@ -6758,8 +6756,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "logFoldersDescription": "บันทึกตอนนี้อยู่ภายใต้ Radial Timeline/logs พร้อมโฟลเดอร์เฉพาะสำหรับ Inquiry, Gossamer, ชีพจร, การเคลื่อนไหว, สแนปชอต, และ Gossamer เอกสารสำคัญ บันทึกเนื้อหา AI แบบเต็มจะถูกเก็บไว้ในโฟลเดอร์ย่อยเนื้อหาสำหรับคุณสมบัติการจับคู่",
             "recoveryFilesTitle": "ไฟล์การกู้คืนย้ายออกจากบันทึก",
             "recoveryFilesDescription": "ไฟล์ Snapshots และ Gossamer Archive ที่ใช้กู้คืนข้อมูลโน้ตที่ถูกลบหรือเขียนทับ ตอนนี้อยู่ใน Radial Timeline/Recover แทน Radial Timeline/Logs โฟลเดอร์ Logs มีเฉพาะบันทึกการทำงานที่ลบทิ้งได้ จึงสามารถล้างได้โดยไม่สูญเสียข้อมูลกู้คืน หากยังมีโฟลเดอร์จากก่อนการอัปเดตนี้อยู่ที่ Radial Timeline/Logs/Snapshots หรือ Radial Timeline/Logs/Gossamer Archive ให้ย้ายเฉพาะโฟลเดอร์นั้นไปที่ Radial Timeline/Recover เพื่อเก็บข้อมูลกู้คืนเดิม คำเตือน: ห้ามย้าย Radial Timeline/Snapshots เพราะเป็นอีกโฟลเดอร์หนึ่งที่ Timeline Repair ยังใช้อ่านข้อมูลเพื่อกู้คืนไทม์ไลน์ การย้ายโฟลเดอร์นี้จะทำให้การกู้คืนดังกล่าวใช้งานไม่ได้",
-            "inquiryProButtonsTitle": "ปรับสไตล์ปุ่มซิกเนเจอร์ของ Inquiry ใหม่",
-            "inquiryProButtonsDescription": "ในมุมมอง Inquiry คำถามซิกเนเจอร์จะแสดงด้วยตัวเลขสีม่วงแดงแทนวงแหวนด้านใน วงกลมจุดเพียงอย่างเดียวแสดงสถานะการทำงาน (พร้อม ทำงานแล้ว ล้าสมัย) ทำให้อ่านแต่ละปุ่มได้ง่ายขึ้นในแวบเดียว เปลี่ยนเฉพาะรูปลักษณ์ — ไม่ต้องดำเนินการใดๆ",
             "templateHotfixTitle": "อัปเดตเทมเพลตและหน้าหนังสือ PDF",
             "povToNarrationTooltip": "เปลี่ยนชื่อฟิลด์ฉาก \"POV\" เป็น \"Narration\" โดยคงค่าไว้",
             "povToNarrationConfirmSubtitle": "Radial Timeline เปลี่ยนชื่อเฉพาะบรรทัด POV ในฉากเหล่านี้และคงค่าไว้ คุณสมบัติ ความคิดเห็น และบรรทัดอื่นทั้งหมดจะคงอยู่ตามที่คุณเขียน",

@@ -1630,8 +1630,6 @@ export const de: DeepPartial<TranslationKeys> = {
             statusTodoLabel: 'Offen',
             statusWorkingLabel: 'Laufend',
             statusCompleteLabel: 'Erledigt',
-            legendQuestionProFresh: 'Signatur — bereit',
-            legendQuestionProRun: 'Signatur — Ergebnis vorhanden',
         },
         settingsExtra: {
             autopopulateName: 'Pending Edits automatisch ausfüllen',
@@ -6750,8 +6748,6 @@ export const de: DeepPartial<TranslationKeys> = {
             logFoldersDescription: 'Logs liegen jetzt unter Radial Timeline/Logs mit eigenen Ordnern für Inquiry, Gossamer, Pulse, Moves, Snapshots und Gossamer Archive. Vollständige KI-Inhaltslogs werden in Content-Unterordnern der jeweiligen Funktion gespeichert.',
             recoveryFilesTitle: 'Wiederherstellungsdateien aus Logs verschoben',
             recoveryFilesDescription: 'Snapshots und das Gossamer Archive — die Dateien, mit denen gelöschte oder überschriebene Notizdaten wiederhergestellt werden — liegen jetzt unter Radial Timeline/Recover statt unter Radial Timeline/Logs. Der Logs-Ordner enthält nur noch entbehrliche Ausführungslogs, sodass Sie ihn jederzeit leeren können, ohne Wiederherstellungsdaten zu verlieren. Falls aus der Zeit vor diesem Update noch ein Ordner unter Radial Timeline/Logs/Snapshots oder Radial Timeline/Logs/Gossamer Archive existiert, verschieben Sie genau diesen Ordner nach Radial Timeline/Recover, um die älteren Wiederherstellungsdaten zu erhalten. Warnung: Verschieben Sie NICHT Radial Timeline/Snapshots — das ist ein anderer, aktuell genutzter Ordner, aus dem Timeline Repair liest, um Ihre Timeline wiederherzustellen; ein Verschieben würde diese Wiederherstellungsfunktion beschädigen.',
-            inquiryProButtonsTitle: 'Inquiry-Signatur-Schaltflächen neu gestaltet',
-            inquiryProButtonsDescription: 'In der Inquiry-Ansicht sind Signatur-Fragen jetzt an einer magentafarbenen Nummer statt an einem inneren Ring zu erkennen. Der Punktkreis allein zeigt den Ausführungsstatus (bereit, ausgeführt, veraltet), sodass jede Schaltfläche auf einen Blick leichter zu lesen ist. Rein kosmetisch — keine Aktion erforderlich.',
             templateHotfixTitle: 'PDF-Vorlagen und Buchseiten-Beispiele aktualisiert',
             povToNarrationTooltip: 'Das Szenenfeld „POV“ wird in „Narration“ umbenannt, der Wert bleibt erhalten.',
             povToNarrationConfirmSubtitle: 'Radial Timeline benennt in diesen Szenen nur die POV-Zeile um und behält ihren Wert. Alle anderen Eigenschaften, Kommentare und Zeilen bleiben so, wie Sie sie geschrieben haben.',

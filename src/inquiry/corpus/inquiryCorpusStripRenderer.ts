@@ -100,7 +100,6 @@ function buildCorpusLegendPanel(
     };
     const padding = LEGEND_PANEL_PADDING;
     const questionR = 9;
-    const questionProText = 'var(--ert-pro-accent-color)';
     const questionZone = 'var(--ert-inquiry-zone-setup)';
     const questionMutedStroke = `color-mix(in srgb, ${questionZone} 30%, transparent)`;
     const questionMutedText = `color-mix(in srgb, ${questionZone} 35%, transparent)`;
@@ -115,7 +114,6 @@ function buildCorpusLegendPanel(
             stroke: string;
             text: string;
             dasharray?: string;
-            textOpacity?: number;
         }
     ): void => {
         const circle = createSvgElement('circle');
@@ -137,9 +135,6 @@ function buildCorpusLegendPanel(
         text.setAttribute('alignment-baseline', 'central');
         text.setAttribute('font-size', '12');
         text.style.fill = options.text;
-        if (typeof options.textOpacity === 'number') {
-            text.style.opacity = String(options.textOpacity);
-        }
         text.classList.add('ert-inquiry-cc-legend-row-label');
         text.textContent = options.label;
         g.appendChild(text);
@@ -304,24 +299,6 @@ function buildCorpusLegendPanel(
                         stroke: questionMutedStroke,
                         text: questionMutedText,
                         dasharray: '3 2'
-                    })
-                },
-                {
-                    label: t('inquiry.corpus.legendQuestionProFresh'),
-                    buildIcon: (g, cx, cy) => buildQuestionDot(g, cx, cy, {
-                        label: '1',
-                        stroke: questionZone,
-                        text: questionProText,
-                        textOpacity: 0.65
-                    })
-                },
-                {
-                    label: t('inquiry.corpus.legendQuestionProRun'),
-                    buildIcon: (g, cx, cy) => buildQuestionDot(g, cx, cy, {
-                        label: '1',
-                        stroke: questionMutedStroke,
-                        text: questionProText,
-                        textOpacity: 0.4
                     })
                 },
                 {

@@ -9,7 +9,7 @@ To run questions and read the results, see [Inquiry](Inquiry). To configure your
 
 Use **Question set** to switch between **Starter 3**, **Core 12** and **Extended 27** across all three zones. Review the confirmation before replacing customized questions.
 
-Choose **Setup**, **Pressure** or **Payoff**. Each zone holds up to nine questions. Slots 1 to 4 sit on the inner ring of the Inquiry glyph, and slots 5 to 9 sit on the outer ring. Drag the handle beside a question to move it within the zone.
+Choose **Setup**, **Pressure** or **Payoff**. Each zone holds up to nine questions. Every question gets both a Flow score (outer ring) and a Depth score (inner ring). Drag the handle beside a question to move it within the zone.
 
 - Click **+ Add question** to write a custom question at the end of the zone or prefill wording from a template.
 - Click the pencil to edit a question. Choosing an item in **Load wording from template…** fills in that template's wording so you can use it as-is or adjust it. **Done** saves your changes. If you edit the last template in a zone, **Save as custom question** keeps the template and adds your version beside it.

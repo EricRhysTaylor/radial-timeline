@@ -1615,8 +1615,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "statusTodoLabel": "Todo",
             "statusWorkingLabel": "Working",
             "statusCompleteLabel": "Complete",
-            legendQuestionProFresh: 'Chữ ký — sẵn sàng',
-            legendQuestionProRun: 'Chữ ký — kết quả tồn tại',
         },
         "settingsExtra": {
             "autopopulateName": "Tự động điền Pending Edits",
@@ -6758,8 +6756,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "logFoldersDescription": "Nhật ký hiện sống dưới Radial Timeline/logs với các thư mục chuyên dụng cho Inquiry, Gossamer, xung, di chuyển, ảnh chụp nhanh và Gossamer Lưu trữ. Nhật ký nội dung AI đầy đủ được lưu trữ bên trong các thư mục con nội dung cho tính năng đối sánh.",
             "recoveryFilesTitle": "Các tệp khôi phục được chuyển ra khỏi nhật ký",
             "recoveryFilesDescription": "Snapshots và Gossamer Archive — các tệp dùng để khôi phục dữ liệu ghi chú đã bị xóa hoặc ghi đè — hiện nằm trong Radial Timeline/Recover thay vì Radial Timeline/Logs. Thư mục Logs chỉ chứa nhật ký chạy có thể xóa, nên bạn có thể dọn sạch mà không mất dữ liệu khôi phục. Nếu vẫn còn thư mục từ trước bản cập nhật này tại Radial Timeline/Logs/Snapshots hoặc Radial Timeline/Logs/Gossamer Archive, chỉ chuyển thư mục đó vào Radial Timeline/Recover để giữ dữ liệu khôi phục cũ. Cảnh báo: KHÔNG di chuyển Radial Timeline/Snapshots. Đây là một thư mục khác mà Timeline Repair hiện dùng để khôi phục dòng thời gian; di chuyển thư mục này sẽ làm hỏng chức năng khôi phục đó.",
-            "inquiryProButtonsTitle": "Đã thiết kế lại các nút đặc trưng của Inquiry",
-            "inquiryProButtonsDescription": "Trong chế độ xem Inquiry, câu hỏi đặc trưng giờ được đánh dấu bằng số màu đỏ tươi thay vì vòng bên trong. Riêng vòng tròn chấm thể hiện trạng thái chạy (sẵn sàng, đã chạy, cũ), nên mỗi nút dễ đọc hơn chỉ trong nháy mắt. Chỉ thay đổi giao diện — không cần thao tác gì.",
             "templateHotfixTitle": "PDF Các mẫu và trang sách được cập nhật",
             "povToNarrationTooltip": "Đổi tên trường cảnh \"POV\" thành \"Narration\", giữ nguyên giá trị.",
             "povToNarrationConfirmSubtitle": "Radial Timeline chỉ đổi tên dòng POV trong các cảnh này và giữ nguyên giá trị của nó. Mọi thuộc tính, chú thích và dòng khác vẫn giữ như bạn đã viết.",

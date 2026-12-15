@@ -1631,8 +1631,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             statusTodoLabel: '未着手',
             statusWorkingLabel: '作業中',
             statusCompleteLabel: '完了',
-            legendQuestionProFresh: 'サインature — 完了',
-            legendQuestionProRun: 'サインature — 結果存在',
         },
         settingsExtra: {
             autopopulateName: '保留中の編集を自動入力',
@@ -6751,8 +6749,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             logFoldersDescription: 'ログは Radial Timeline/Logs 以下に置かれ、Inquiry、Gossamer、Pulse、Moves、Snapshots、Gossamer Archive の専用フォルダに分かれました。AI の完全なコンテンツログは、対応する機能の Content サブフォルダ内に保存されます。',
             recoveryFilesTitle: '復元ファイルを Logs の外に移動しました',
             recoveryFilesDescription: 'Snapshots と Gossamer Archive（削除または上書きされたノートデータの復元に使うファイル）は、Radial Timeline/Logs ではなく Radial Timeline/Recover 以下に置かれるようになりました。Logs フォルダには使い捨ての実行ログだけが入るため、復元データを失うことなくいつでも消去できます。この更新以前の Radial Timeline/Logs/Snapshots または Radial Timeline/Logs/Gossamer Archive フォルダが残っている場合は、そのフォルダを Radial Timeline/Recover に移動して以前の復元データを保持してください。警告：Radial Timeline/Snapshots は移動しないでください — これは Timeline Repair がタイムラインの復元時に読み込む、現在使用中の別のフォルダであり、移動すると復元機能が動作しなくなります。',
-            inquiryProButtonsTitle: 'Inquiry のシグネチャーボタンのスタイルを変更しました',
-            inquiryProButtonsDescription: 'Inquiry ビューでは、シグネチャー質問は内側のリングではなくマゼンタの番号で示されるようになりました。実行状態（準備完了、実行済み、古い）はドットの円だけで表すため、各ボタンがひと目で読み取りやすくなりました。見た目のみの変更で、操作は不要です。',
             templateHotfixTitle: 'PDF テンプレートと書籍ページのサンプルを更新しました',
             povToNarrationTooltip: 'シーンフィールド「POV」を「Narration」に名前変更しています。値はそのまま保持されます。',
             povToNarrationConfirmSubtitle: 'Radial Timeline はこれらのシーンの POV 行だけを名前変更し、その値は保持します。ほかのプロパティ、コメント、行はすべて書かれたとおりに残ります。',

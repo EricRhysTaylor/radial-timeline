@@ -1632,8 +1632,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             statusTodoLabel: '待办',
             statusWorkingLabel: '进行中',
             statusCompleteLabel: '已完成',
-            legendQuestionProFresh: '签名 — 准备就绪',
-            legendQuestionProRun: '签名 — 结果存在',
         },
         settingsExtra: {
             autopopulateName: '自动填充待编辑',
@@ -6752,8 +6750,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             logFoldersDescription: '日志现位于 Radial Timeline/Logs 下，并为 Inquiry、Gossamer、Pulse、Moves、Snapshots 和 Gossamer Archive 设有专用文件夹。完整的 AI 内容日志存放在对应功能的 Content 子文件夹中。',
             recoveryFilesTitle: '恢复文件已移出 Logs',
             recoveryFilesDescription: '快照（Snapshots）和 Gossamer Archive — 用于恢复已删除或被覆盖的笔记数据的文件 — 现位于 Radial Timeline/Recover，而非 Radial Timeline/Logs。Logs 文件夹现在只保存可丢弃的运行日志，因此您可以随时清空它而不会丢失恢复数据。如果在此次更新之前已存在 Radial Timeline/Logs/Snapshots 或 Radial Timeline/Logs/Gossamer Archive 文件夹，请将该文件夹移入 Radial Timeline/Recover，以保留早先的恢复数据。警告：请勿移动 Radial Timeline/Snapshots — 那是另一个当前正在使用的文件夹，Timeline Repair 会从中读取数据来恢复您的时间轴，移动它将导致该恢复功能失效。',
-            inquiryProButtonsTitle: 'Inquiry 特色按钮样式已更新',
-            inquiryProButtonsDescription: '在 Inquiry 视图中，特色问题现在以品红色数字标示，而不再使用内环。圆点圈单独表示运行状态（就绪、已运行、已过时），因此每个按钮一眼就能看清。纯属外观调整 — 无需任何操作。',
             templateHotfixTitle: 'PDF 模板与书籍页面示例已更新',
             povToNarrationTooltip: '将场景字段“POV”重命名为“Narration”，保留原值。',
             povToNarrationConfirmSubtitle: 'Radial Timeline 只会重命名这些场景中的 POV 行，并保留其值。其他所有属性、注释和行都保持您所写的原样。',

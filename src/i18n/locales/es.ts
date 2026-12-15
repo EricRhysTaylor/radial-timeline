@@ -7996,7 +7996,6 @@ export const es: DeepPartial<TranslationKeys> = {
             cast: 'Reparto',
             pin: 'Fijar los detalles de la escena',
             unpin: 'Desfijar los detalles de la escena',
-            toggle: 'Mostrar u ocultar los detalles fijados de la escena',
             previous: 'Escena anterior',
             next: 'Escena siguiente',
             toolbar: 'Detalles de la escena',

@@ -4,7 +4,7 @@ import { addMarkdownContents, contentsDepth } from '../publishing/documentConten
  * Encapsulates all command+ribbon registration.
  */
 
-import { App, ItemView, Notice, TFile, type Menu } from 'obsidian';
+import { App, Notice, TFile, type Menu } from 'obsidian';
 import { logoMenuTitle } from '../utils/nativeMenus';
 import { promises as fs } from 'fs'; // SAFE: local template and proof artifact fingerprints.
 import { randomUUID } from 'crypto'; // SAFE: unique local proof job folders.
@@ -15,7 +15,7 @@ import type RadialTimelinePlugin from '../main';
 import type { BookLayoutOptions, BookProfile, ManuscriptExportCleanupOptions, PublishingValidationSnapshot } from '../types';
 import { assembleManuscript, countStoryWords, prependWordTitlePage, getSceneFilesByOrder, ManuscriptSceneSelection, type AssembledManuscript, type ManuscriptSceneHeadingMode, updateSceneWordCounts } from '../utils/manuscript';
 import { openGossamerScoreEntry, runGossamerAiAnalysis } from '../GossamerCommands';
-import { summarizePerfMeasurements, resetPerfMeasurements } from '../renderer/utils/Performance';
+import { DevToolsPicker } from './DevToolsPicker';
 import { registerRuntimeCommands } from '../RuntimeCommands';
 import type { SceneAnalysisService } from './SceneAnalysisService';
 import { ManageSubplotsModal } from '../modals/ManageSubplotsModal';
@@ -26,8 +26,6 @@ import { OnboardingModal } from '../modals/OnboardingModal';
 import { TimelineScaffoldModal } from '../modals/TimelineScaffoldModal';
 import { TimelineAuditModal } from '../modals/TimelineAuditModal';
 import { AuthorProgressModal } from '../modals/AuthorProgressModal';
-import { TimelineImageExportModal } from '../modals/TimelineImageExportModal';
-import { TimelineExportService } from './export/TimelineExportService';
 import { CreateRtNoteModal, type RtNoteSubtypeId } from '../modals/CreateRtNoteModal';
 import { buildEntityNoteContent, entityFolderFor, type EntityKind } from '../utils/entityNotes';
 import { ensureActiveBookFolder } from '../modals/EnsureFirstBookModal';
@@ -98,18 +96,6 @@ export class CommandRegistrar {
 
     private registerCommands(): void {
         this.plugin.addCommand({
-            id: 'toggle-pinned-scene-details',
-            name: t('ui.sceneDetails.toggle'),
-            checkCallback: checking => {
-                const active = this.app.workspace.getActiveViewOfType(ItemView);
-                const view = this.plugin.getTimelineViews().find(candidate => candidate === active);
-                const file = view?.sceneDetails.commandTarget;
-                if (!view || !file) return false;
-                if (!checking) view.sceneDetails.toggle(file);
-                return true;
-            }
-        });
-        this.plugin.addCommand({
             id: 'open-timeline-view',
             name: t('commands.openTimeline'),
             callback: () => {
@@ -147,18 +133,6 @@ export class CommandRegistrar {
                 void openWritingStudio(this.app);
             },
         });
-        if (this.plugin.betaFeatures) {
-            // The Omnibus window stays for later (Eric, 2026-12-10): authors
-            // use Ask every question in the Inquiry view.
-            this.plugin.addCommand({
-                id: 'inquiry-omnibus-pass',
-                name: `Dev — ${t('commands.inquiryOmnibusPass')}`,
-                callback: async () => {
-                    await this.plugin.getInquiryService().runOmnibusPass();
-                },
-            });
-        }
-
         this.plugin.addCommand({
             id: 'search-timeline',
             name: t('commands.searchTimeline'),
@@ -166,48 +140,6 @@ export class CommandRegistrar {
                 this.plugin.openSearchPrompt();
             }
         });
-
-        // Dev-only diagnostics: dump hover/render timings + a DOM census so
-        // performance work starts from evidence, not guesses. Never ships in
-        // release builds.
-        if (this.plugin.betaFeatures) {
-            this.plugin.addCommand({
-                id: 'copy-performance-report',
-                name: `Dev — ${t('commands.copyPerformanceReport')}`,
-                callback: async () => {
-                    const rows = summarizePerfMeasurements(this.plugin);
-                    const view = this.plugin.getTimelineViews()[0];
-                    const svg = view?.contentEl.querySelector<SVGSVGElement>('.radial-timeline-svg') ?? null;
-                    const lines: string[] = ['# Radial Timeline performance report', `- generated: ${new Date().toISOString()}`];
-                    if (view) {
-                        lines.push(`- mode: ${view.currentMode}`);
-                        lines.push(`- timeline items: ${view.sceneData?.length ?? 0}`); // SAFE: diagnostic report line — no scene data loaded reads as 0 items
-                    }
-                    lines.push('', '## Timings (ms) — *.js = handler cost, *.frame = through the paint after the mutation');
-                    if (rows.length === 0) {
-                        lines.push('No samples yet — hover scenes on the timeline, then run this again.');
-                    } else {
-                        lines.push('| label | count | median | p95 | max |', '| --- | ---: | ---: | ---: | ---: |');
-                        rows.forEach(r => lines.push(`| ${r.label} | ${r.count} | ${r.median.toFixed(1)} | ${r.p95.toFixed(1)} | ${r.max.toFixed(1)} |`));
-                    }
-                    if (svg) {
-                        const count = (selector: string) => svg.querySelectorAll(selector).length;
-                        lines.push('', '## DOM census (active timeline SVG)');
-                        lines.push(`- total elements: ${svg.getElementsByTagName('*').length}`);
-                        lines.push(`- scene groups: ${count('.rt-scene-group')}`);
-                        lines.push(`- scene paths: ${count('.rt-scene-path')}`);
-                        lines.push(`- scene titles: ${count('.rt-scene-title')}`);
-                        lines.push(`- curved text (textPath): ${count('textPath')}`);
-                        lines.push(`- number squares: ${count('.rt-number-square')}`);
-                        lines.push(`- number texts: ${count('.rt-number-text')}`);
-                        lines.push(`- details panels: ${view.contentEl.querySelectorAll('.ert-scene-details').length}`);
-                    }
-                    await navigator.clipboard.writeText(lines.join('\n'));
-                    resetPerfMeasurements(this.plugin);
-                    new Notice(t('ui.commandRegistrar.perfReportCopied'));
-                },
-            });
-        }
 
         this.plugin.addCommand({
             id: 'create-note',
@@ -326,21 +258,11 @@ export class CommandRegistrar {
             }
         });
 
-        // Dev-only tooling: the image export feeds the web-engine fixture
-        // corpus and has no use for authors, so it stays behind the same
-        // beta-command gate as the other internal-testing commands above.
-        // Never ships in release builds.
         if (this.plugin.betaFeatures) {
-            // Export the currently rendered timeline as a self-contained image.
             this.plugin.addCommand({
-                id: 'export-timeline-image',
-                name: `Dev — ${t('commands.exportTimelineImage')}`,
-                callback: () => {
-                    new TimelineImageExportModal(this.app, async (choice) => {
-                        const service = new TimelineExportService(this.plugin, this.app);
-                        await service.exportImage(choice.format, choice.scale);
-                    }).open();
-                }
+                id: 'dev-tools',
+                name: t('commands.devTools'),
+                callback: () => new DevToolsPicker(this.plugin).open(),
             });
         }
     }

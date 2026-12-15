@@ -2,7 +2,7 @@ import type RadialTimelinePlugin from '../main';
 
 /**
  * Development-build gate. Authors see no beta features: everything released
- * is released. This gate only hides the "Dev —" commands outside vaults a
+ * is released. This gate only hides the "Developer tools" command outside vaults a
  * local development build was deployed to: esbuild.config.mjs writes this marker into those plugin
  * folders. Every build ships the same main.js, so Obsidian's review can
  * reproduce the release from a plain `npm run build`.

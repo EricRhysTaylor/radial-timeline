@@ -7989,7 +7989,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             cast: '登場人物',
             pin: 'シーンの詳細を固定',
             unpin: 'シーンの詳細の固定を解除',
-            toggle: '固定したシーンの詳細を表示・非表示',
             previous: '前のシーン',
             next: '次のシーン',
             toolbar: 'シーンの詳細',

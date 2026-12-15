@@ -7995,7 +7995,6 @@ export const th: DeepPartial<TranslationKeys> = {
             cast: 'ตัวละคร',
             pin: 'ปักหมุดรายละเอียดฉาก',
             unpin: 'เลิกปักหมุดรายละเอียดฉาก',
-            toggle: 'แสดงหรือซ่อนรายละเอียดฉากที่ปักหมุด',
             previous: 'ฉากก่อนหน้า',
             next: 'ฉากถัดไป',
             toolbar: 'รายละเอียดฉาก',

@@ -7996,7 +7996,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             cast: 'Personnages',
             pin: 'Épingler les détails de la scène',
             unpin: 'Désépingler les détails de la scène',
-            toggle: 'Afficher ou masquer les détails de scène épinglés',
             previous: 'Scène précédente',
             next: 'Scène suivante',
             toolbar: 'Détails de la scène',

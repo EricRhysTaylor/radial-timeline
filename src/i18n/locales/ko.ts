@@ -7988,7 +7988,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             cast: '등장인물',
             pin: '장면 세부 정보 고정',
             unpin: '장면 세부 정보 고정 해제',
-            toggle: '고정된 장면 세부 정보 표시 전환',
             previous: '이전 장면',
             next: '다음 장면',
             toolbar: '장면 세부 정보',

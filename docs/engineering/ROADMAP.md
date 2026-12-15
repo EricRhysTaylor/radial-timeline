@@ -6,7 +6,7 @@ This page gives the order of work, not dates. Each item's detail lives in the pl
 
 ## Where things stand
 
-- **There is no beta.** Everything an author can see is released. Publish, **Design your own…**, Date Scaffold, Date Audit and Inquiry carry no Beta label. Development copies of the plugin also show a few **Dev —** commands, which authors never see.
+- **There is no beta.** Everything an author can see is released. Publish, **Design your own…**, Date Scaffold, Date Audit and Inquiry carry no Beta label. Only development copies show **Developer tools**. This one command opens a choice of **Copy performance report**, **Inquiry omnibus** and **Timeline image export (SVG / PNG)**.
 - **AI jobs was removed** on 2026-12-11 (Eric's decision).
 - **Writing Studio** (8.3.0, 8.4.0) shows the whole book as one text, with the small wheel, the contents and the scene details beside it. You read in the studio, and **Open source note** opens the scene to edit beside it.
 - **Community** (8.2.0, 8.2.1) works both ways:

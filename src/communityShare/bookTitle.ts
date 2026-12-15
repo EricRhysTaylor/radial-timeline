@@ -16,6 +16,19 @@ function editKey(plugin: RadialTimelinePlugin, id: string): string | undefined {
 }
 
 /**
+ * After the author renames a book in Books: ask Community to take the new
+ * name only while it is the public name. A Title in Publish names the book
+ * instead. So does an old Public label until the author clicks Use as Title:
+ * it was the name readers saw, and a Books name is a private working name
+ * until the author chooses it.
+ */
+export function requestBooksRename(plugin: RadialTimelinePlugin, book: BookProfile): boolean {
+    if (bookPublishTitle(plugin, book) || book.publicLabel?.trim()) return false;
+    requestTitleChange(plugin, book);
+    return true;
+}
+
+/**
  * Ask Community to take this name for the book on the next book-list sync.
  * `title` is the name just saved: the note's cache may not hold it yet.
  */

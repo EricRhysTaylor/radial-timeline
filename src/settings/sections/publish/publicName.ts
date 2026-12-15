@@ -18,7 +18,7 @@ import { ButtonComponent, Notice, Setting, type Component, type TFile } from 'ob
 import type RadialTimelinePlugin from '../../../main';
 import { requestTitleChange } from '../../../communityShare/bookTitle';
 import { sendPublicTitle } from '../../../communityShare/bookRecognition';
-import { communityBookFor, communityShareErrorText, scheduleCommunityProjectSync } from '../../../communityShare/communityShareClient';
+import { communityBookFor, communityShareErrorText, scheduleCommunityProjectSync, syncCommunityProjectsIfConnected } from '../../../communityShare/communityShareClient';
 import { communityBookPageUrl } from '../../../communityShare/communityMailbox';
 import { t } from '../../../i18n';
 import type { BookProfile } from '../../../types/settings';
@@ -66,17 +66,32 @@ function whenNoteReread(plugin: RadialTimelinePlugin, path: string, ms = 3000): 
     });
 }
 
+/** Books whose new Title is on its way to Community: their line shows no Send. */
+const titleSaves = new Set<string>();
+
+/** Whether a Title saved for this book is still on its way to Community. */
+export function titleSaveWaiting(bookId: string): boolean {
+    return titleSaves.has(bookId);
+}
+
 /**
  * A new Title was written to the book's Book Details note. Once Obsidian has
  * read the note again, ask Community to take the new public name and send the
- * book list. Asked sooner, the request names a title the book doesn't have
- * yet, and is dropped as stale (hasTitleChange). If the read takes longer, the
- * Publish line offers Send.
+ * book list at once, as Send does: the author chose this name. Asked sooner,
+ * the request names a title the book doesn't have yet, and is dropped as stale
+ * (hasTitleChange). Until the sync ends the Community line says it is sending
+ * and offers no Send; `redraw` then draws it from Community's answer.
  */
-export async function publishTitleSaved(plugin: RadialTimelinePlugin, book: BookProfile, file: TFile, title: string | null): Promise<void> {
-    await whenNoteReread(plugin, file.path);
-    requestTitleChange(plugin, book, publicBookTitle(book, title ?? undefined));
-    void scheduleCommunityProjectSync(plugin);
+export async function publishTitleSaved(plugin: RadialTimelinePlugin, book: BookProfile, file: TFile, title: string | null, redraw?: () => void): Promise<void> {
+    titleSaves.add(book.id);
+    try {
+        await whenNoteReread(plugin, file.path);
+        requestTitleChange(plugin, book, publicBookTitle(book, title ?? undefined));
+        await syncCommunityProjectsIfConnected(plugin);
+    } finally {
+        titleSaves.delete(book.id);
+        redraw?.();
+    }
 }
 
 /** The Community line under Title. Draws nothing for a book Community hasn't listed. */
@@ -84,13 +99,16 @@ export function renderPublicNameLine(host: HTMLElement, scope: Component, plugin
     const line = publicNameLine(book, publishTitle, communityBookFor(plugin, book.id));
     if (line.kind === 'none') return;
     const row = host.createDiv({ cls: 'ert-bookmeta-community' });
+    const sending = titleSaveWaiting(book.id);
     row.createSpan({
         cls: 'ert-bookmeta-community__text',
-        text: line.kind === 'same'
-            ? t('ui.publishSection.communityShowsSame')
-            : t('ui.publishSection.communityShowsOther', { title: line.communityTitle }),
+        text: sending
+            ? t('ui.publishSection.communitySending', { title: publicBookTitle(book, publishTitle) })
+            : line.kind === 'same'
+                ? t('ui.publishSection.communityShowsSame')
+                : t('ui.publishSection.communityShowsOther', { title: line.communityTitle }),
     });
-    if (line.kind === 'differs') {
+    if (line.kind === 'differs' && !sending) {
         const send = new ButtonComponent(row).setButtonText(t('ui.publishSection.communitySendName', { title: line.vaultTitle }));
         send.buttonEl.addClass('ert-bookmeta-community__send');
         send.onClick(async () => {

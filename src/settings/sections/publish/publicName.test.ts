@@ -6,13 +6,15 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { bookDetailsVault } from '../../../../tests/helpers/bookDetailsVault';
-import { pluginBookTitle, hasTitleChange } from '../../../communityShare/bookTitle';
+import { pluginBookTitle, hasTitleChange, requestBooksRename } from '../../../communityShare/bookTitle';
 import { publicBookTitle } from '../../../utils/publicBookTitle';
-import { forgetLegacyLabel, legacyLabelToOffer, publicNameLine, publishTitleSaved } from './publicName';
+import { forgetLegacyLabel, legacyLabelToOffer, publicNameLine, publishTitleSaved, titleSaveWaiting } from './publicName';
+import { syncCommunityProjectsIfConnected } from '../../../communityShare/communityShareClient';
 
 vi.mock('../../../communityShare/communityShareClient', async importOriginal => ({
     ...(await importOriginal<typeof import('../../../communityShare/communityShareClient')>()),
     scheduleCommunityProjectSync: vi.fn(async () => undefined),
+    syncCommunityProjectsIfConnected: vi.fn(async () => undefined),
 }));
 
 describe('a book\'s public name', () => {
@@ -36,7 +38,7 @@ describe('a book\'s public name', () => {
         expect(pluginBookTitle(plugin as never, { title: 'Book 2 Saturn & Jupiter', sourceFolder: 'Book 2' })).toBe('Saturn & Jupiter');
     });
 
-    it('asks for the rename only once the note says the new Title', async () => {
+    it('asks for the rename once the note says the new Title, sends it at once, then redraws', async () => {
         const local = new Map<string, unknown>();
         const titles: Record<string, string | undefined> = { 'Book 1': 'Old Title' };
         const vault = bookDetailsVault(titles);
@@ -55,14 +57,61 @@ describe('a book\'s public name', () => {
             settings: { communityShare: { connection: { profileId: 'profile-1' } } },
         };
         const book = { id: 'b1', title: 'Book 1', sourceFolder: 'Book 1' };
-        const saved = publishTitleSaved(plugin as never, book as never, { path: 'Book 1/000 Book Details.md' } as never, 'New Title');
+        const redraw = vi.fn();
+        vi.mocked(syncCommunityProjectsIfConnected).mockClear();
+        const saved = publishTitleSaved(plugin as never, book as never, { path: 'Book 1/000 Book Details.md' } as never, 'New Title', redraw);
         // Obsidian hasn't read the note again yet: nothing is asked, so a sync now renames nothing.
         expect(local.size).toBe(0);
         expect(hasTitleChange(plugin as never, book as never)).toBe(false);
+        // Meanwhile the Community line offers no Send.
+        expect(titleSaveWaiting('b1')).toBe(true);
+        expect(redraw).not.toHaveBeenCalled();
         titles['Book 1'] = 'New Title';
         changed?.({ path: 'Book 1/000 Book Details.md' });
         await saved;
         expect(hasTitleChange(plugin as never, book as never)).toBe(true);
+        // Sent at once, not at the next timed sync, then the line is drawn from Community's answer.
+        expect(syncCommunityProjectsIfConnected).toHaveBeenCalledTimes(1);
+        expect(titleSaveWaiting('b1')).toBe(false);
+        expect(redraw).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('renaming a book in Books', () => {
+    const vaultWith = (titles: Record<string, string | undefined>) => {
+        const local = new Map<string, unknown>();
+        return {
+            local,
+            plugin: {
+                app: {
+                    ...bookDetailsVault(titles),
+                    loadLocalStorage: (key: string) => local.get(key) ?? null,
+                    saveLocalStorage: (key: string, value: unknown) => { local.set(key, value); },
+                },
+                settings: { communityShare: { connection: { profileId: 'profile-1' } } },
+            },
+        };
+    };
+
+    it('asks Community to take the new name while it is the public name', () => {
+        const { plugin, local } = vaultWith({ 'Book 1': undefined });
+        const book = { id: 'b1', title: 'Draft 3', sourceFolder: 'Book 1' };
+        expect(requestBooksRename(plugin as never, book as never)).toBe(true);
+        expect([...local.values()]).toEqual(['Draft 3']);
+    });
+
+    it('keeps a private working name off Community while an old Public label waits for Use as Title', () => {
+        const { plugin, local } = vaultWith({ 'Book 1': undefined });
+        const book = { id: 'b1', title: 'Draft 3', publicLabel: 'The Long Night', sourceFolder: 'Book 1' };
+        expect(requestBooksRename(plugin as never, book as never)).toBe(false);
+        expect(local.size).toBe(0);
+    });
+
+    it('leaves the name to Publish when the book has a Title', () => {
+        const { plugin, local } = vaultWith({ 'Book 1': 'The Long Night' });
+        const book = { id: 'b1', title: 'Draft 3', sourceFolder: 'Book 1' };
+        expect(requestBooksRename(plugin as never, book as never)).toBe(false);
+        expect(local.size).toBe(0);
     });
 });
 

@@ -830,7 +830,8 @@ describe('Settings → Community Instrument Panel workbench', () => {
             el => el.tag === 'button' && el.getAttribute('data-rt-tip') === 'Manage connection'
         );
         const header = connected.container.find('ert-community-header-host')[0];
-        expect(header.find('ert-modal-context')[0].content).toBe('The Paper Orchard');
+        // Like every Settings tab, the header names the active book by its Books name (main.ts getActiveBookTitle).
+        expect(header.find('ert-modal-context')[0].content).toBe('Draft A');
         expect(header.find('ert-modal-badge__wikiLink')[0].getAttribute('data-icon')).toBe('circle-help');
         expect(header.find('ert-community-my-books')).toHaveLength(0);
         const navigation = connected.container.find('ert-community-navigation')[0];

@@ -7181,6 +7181,7 @@ export const en = {
             communityShowsSame: 'Community shows this name.',
             communityShowsOther: 'Community shows “{{title}}”.',
             communitySendName: 'Send “{{title}}”',
+            communitySending: 'Sending “{{title}}” to Community…',
             communityNameSent: 'Community now shows “{{title}}”.',
             communityOpenBook: 'Open on Community',
             descriptionName: 'Description',

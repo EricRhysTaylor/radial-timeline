@@ -13,6 +13,7 @@ vi.mock('../../tests/mocks/obsidian', async original => {
 });
 vi.mock('../utils/domTooltip', () => ({ setAccessibleLabel: vi.fn(), setTooltip: vi.fn() }));
 vi.mock('./povToNarrationAlert', () => ({ applyPovToNarration: vi.fn(), renderPovReviewList: vi.fn() }));
+vi.mock('../utils/metadataCacheWait', () => ({ waitForMetadataResolved: vi.fn(async () => undefined) }));
 
 function setup(ids: string[], scenes: Record<string, string>[] = []) {
     const root = new FakeElement();
@@ -45,11 +46,31 @@ describe('Core notifications', () => {
         expect(root.settings[0].descEl.text).toContain('1 scene');
         expect(root.find('ert-setting-details')).toHaveLength(1);
         expect(root.buttons.map(button => button.text)).toEqual(['Review changes']);
-        vi.mocked(applyPovToNarration).mockResolvedValueOnce(false);
+        vi.mocked(applyPovToNarration).mockResolvedValueOnce('cancelled');
         await root.buttonNamed('Review changes').click();
         expect(applyPovToNarration).toHaveBeenCalledOnce();
         expect(settings.dismissedAlerts).toEqual([]);
         expect(root.find('ert-notification-history')).toHaveLength(0);
+        // Cancelling writes nothing, so Core does not read the books again.
+        expect(getMarkdownFiles).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts the scenes again after a run that changed only some of them', async () => {
+        const scenes = [{ Class: 'Scene', POV: 'first' }, { Class: 'Scene', POV: 'third' }, { Class: 'Scene', POV: 'second' }];
+        const { root, editor } = setup([], scenes);
+        expect(root.settings[0].descEl.text).toContain('3 scenes');
+        vi.mocked(applyPovToNarration).mockImplementationOnce(async () => {
+            // Two scenes were written; the third failed and still says POV.
+            for (const scene of scenes.slice(0, 2)) {
+                delete (scene as Record<string, string>).POV;
+                (scene as Record<string, string>).Narration = 'first';
+            }
+            return 'incomplete';
+        });
+        await root.buttonNamed('Review changes').click();
+        expect(root.settings[0].settingEl.getAttribute('data-alert-id')).toBe(POV_TO_NARRATION_ALERT_ID);
+        expect(root.settings[0].descEl.text).toContain('1 scene');
+        expect(editor.refreshTemplate).toHaveBeenCalledOnce();
     });
 
     it('describes a template-only change and keeps history folded while other alerts are active', () => {

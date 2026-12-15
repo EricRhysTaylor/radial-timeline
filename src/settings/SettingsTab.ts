@@ -896,7 +896,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
         const alertsRow = coreStack.createDiv({ attr: { [ERT_DATA.SECTION]: CORE_ALERTS_SECTION_KEY } });
         this.refreshNotifications = renderCoreNotifications(alertsRow, this.plugin, {
-            viewTemplate: () => this.sceneEditor?.revealMigration(),
+            viewTemplate: () => { void this.sceneEditor?.revealMigration(); },
             refreshTemplate: () => this.sceneEditor?.refresh(),
         });
 

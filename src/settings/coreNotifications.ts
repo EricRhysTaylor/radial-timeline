@@ -3,6 +3,7 @@ import type RadialTimelinePlugin from '../main';
 import { t, tCount } from '../i18n';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { pendingNoteMigrations, planPovToNarration, POV_TO_NARRATION_ALERT_ID, type PovMigrationPlan } from '../utils/narrationMigration';
+import { waitForMetadataResolved } from '../utils/metadataCacheWait';
 import { acknowledgeHotfixHistory } from '../utils/pandocBundledLayouts';
 import { getTemplateParts } from '../utils/yamlTemplateNormalize';
 import { applyPovToNarration, renderPovReviewList } from './povToNarrationAlert';
@@ -64,7 +65,11 @@ export function renderCoreNotifications(
         if (alert.migrations?.length) {
             if (alert.migratesNotes) {
                 row.addButton(button => button.setButtonText(t('ui.refactorAlerts.reviewChanges')).onClick(async () => {
-                    if (!await applyPovToNarration(plugin.app, plugin)) return;
+                    const outcome = await applyPovToNarration(plugin.app, plugin);
+                    if (outcome === 'cancelled') return;
+                    // After a partial run the alert stays. Count its scenes again once
+                    // Obsidian has reread the notes that were written.
+                    if (outcome === 'incomplete') await waitForMetadataResolved(plugin.app, 2000);
                     editor.refreshTemplate();
                     refresh();
                 }));

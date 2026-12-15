@@ -36,7 +36,7 @@ export function renderScenePropertiesSection(params: {
     plugin: RadialTimelinePlugin;
     parentEl: HTMLElement;
     onMigrationComplete: () => void;
-}): { refresh: () => void; revealMigration: () => void } {
+}): { refresh: () => void; revealMigration: () => Promise<void> } {
     const { app, plugin, parentEl } = params;
     parentEl.setAttr(ERT_DATA.SECTION, 'scene-properties');
 
@@ -59,10 +59,12 @@ export function renderScenePropertiesSection(params: {
         .setName(t('ui.scenePropertiesSection.coreName'))
         .setDesc(t('ui.scenePropertiesSection.coreDesc'));
     coreSetting.settingEl.addClass('ert-scene-properties-row', 'ert-scene-properties-row--locked');
-    coreSetting.descEl.createDiv({
-        cls: 'ert-scene-properties-inline-list',
-        text: buildScenePropertyDefinitions(plugin.settings).core.map((definition) => definition.key).join(', ')
-    });
+    const coreKeysEl = coreSetting.descEl.createDiv({ cls: 'ert-scene-properties-inline-list' });
+    // A Core update (POV to Narration) renames a key here, so refresh redraws it.
+    const renderCoreKeys = () => {
+        coreKeysEl.setText(buildScenePropertyDefinitions(plugin.settings).core.map((definition) => definition.key).join(', '));
+    };
+    renderCoreKeys();
     createBadge(coreSetting.controlEl, t('ui.scenePropertiesSection.alwaysOnBadge'));
 
     const advancedSetting = new Settings(sectionStack)
@@ -614,13 +616,19 @@ export function renderScenePropertiesSection(params: {
     renderHoverPreview();
     return {
         refresh() {
+            renderCoreKeys();
             renderAdvancedEditor();
             renderHoverPreview();
         },
-        revealMigration() {
-            // The editor opens itself for pending migrations.
+        async revealMigration() {
+            // The editor marks a row only for an old key in the advanced template.
+            // An old key in the Core template alone has no row, so show the card.
+            plugin.settings.enableAdvancedYamlEditor = true;
+            refreshAdvancedToggle();
+            renderAdvancedEditor();
             const row = advancedPanel.querySelector('.ert-yaml-row--needs-migration');
-            row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            (row ?? advancedPanel).scrollIntoView({ behavior: 'smooth', block: row ? 'center' : 'start' });
+            await plugin.saveSettings();
         },
     };
 }

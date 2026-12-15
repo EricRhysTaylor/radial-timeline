@@ -43,9 +43,12 @@ export function renderPovReviewList(app: App, containerEl: HTMLElement, plan: Po
 /**
  * Confirm, then migrate. The scene templates rename POV and the alert closes
  * only when every planned scene was written; after a failure the alert stays,
- * and applying it again finishes the rest. True when the alert is complete.
+ * and applying it again finishes the rest. 'cancelled' when nothing was
+ * written; 'incomplete' when some scenes failed; 'complete' when the alert closed.
  */
-export async function applyPovToNarration(app: App, plugin: RadialTimelinePlugin): Promise<boolean> {
+export type PovToNarrationOutcome = 'cancelled' | 'incomplete' | 'complete';
+
+export async function applyPovToNarration(app: App, plugin: RadialTimelinePlugin): Promise<PovToNarrationOutcome> {
     const plan = planPovToNarration(app, plugin.settings);
     const confirmed = await confirmAudit(app, {
         badge: t('ui.yamlAuditPanel.yamlManagerBadge'),
@@ -61,13 +64,13 @@ export async function applyPovToNarration(app: App, plugin: RadialTimelinePlugin
             renderPovReviewList(app, body, plan);
         }
     });
-    if (!confirmed) return false;
+    if (!confirmed) return 'cancelled';
 
     const result = await runPovToNarration(app, plan.files, plugin.settings);
     if (result.failed > 0) {
         console.error('[Radial Timeline] POV → Narration: some scenes were not changed.', result.errors);
         new Notice(t('ui.refactorAlerts.povToNarrationFailedNotice', { scenes: tCount('scene', result.failed) }), 0);
-        return false;
+        return 'incomplete';
     }
 
     plugin.settings.sceneYamlTemplates = withNarrationTemplateField({
@@ -88,5 +91,5 @@ export async function applyPovToNarration(app: App, plugin: RadialTimelinePlugin
         removed: tCount('scene', result.removed),
         kept: tCount('scene', plan.kept.length),
     }), 12000);
-    return true;
+    return 'complete';
 }

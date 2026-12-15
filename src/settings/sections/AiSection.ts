@@ -152,8 +152,9 @@ export function renderAiSection(params: {
     };
 
     // The master switch stays visible while AI is off: it is how AI comes back.
-    const enableSetting = new Settings(containerEl)
-        .setName(t('settings.ai.panel.enableName'));
+    // Its name follows its state: "Enable AI features" while off, "AI
+    // features enabled" while on (Eric, 2026-12-15). updateEnableRow sets it.
+    const enableSetting = new Settings(containerEl);
     enableSetting.settingEl.setAttr('data-ert-role', 'ai-setting:enable-features');
     enableSetting.settingEl.addClass('ert-ai-enable-row');
     const enableStandbyFeaturesEl = enableSetting.infoEl.createDiv({
@@ -202,6 +203,7 @@ export function renderAiSection(params: {
     params.addAiRelatedElement(aiStateContent);
 
     const updateEnableRow = (enabled: boolean): void => {
+        enableSetting.setName(enabled ? t('settings.ai.panel.enableName') : t('settings.ai.panel.enableNameOff'));
         enableSetting.setDesc(enabled ? t('settings.ai.panel.enableOnDesc') : t('settings.ai.panel.enableOffDesc'));
         enableSetting.settingEl.toggleClass('is-ai-on', enabled);
         enableSetting.settingEl.toggleClass('is-ai-off', !enabled);
@@ -211,11 +213,12 @@ export function renderAiSection(params: {
 
     const onAiToggleChanged = async (value: boolean): Promise<void> => {
         plugin.settings.enableAiSceneAnalysis = value;
+        // The switch's name, description and the title bar pill change as it flips.
+        updateEnableRow(value);
         await plugin.saveSettings();
         params.toggleAiSettingsVisibility(value);
         plugin.getInquiryService().notifyAiSettingsChanged();
         plugin.onSettingChanged(IMPACT_FULL); // Tier 3: redraw the timeline for the new AI state (saved pulse and grades show either way)
-        updateEnableRow(value);
         // Nothing was checked or fetched while AI was off, so the panel checks
         // and re-resolves routing immediately when turned back on. Turning AI
         // off drops any check or estimate still in flight.

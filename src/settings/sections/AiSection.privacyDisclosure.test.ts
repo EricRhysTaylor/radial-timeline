@@ -618,6 +618,11 @@ describe('AI settings Instrument Panel', () => {
         const zone = view.container.querySelector('[data-ert-role="ai-setting:large-manuscript-handling"]');
         expect(zone!.classList.contains('ert-settings-hidden')).toBe(true);
         expect(tagText(view.container)).toBe('No key');
+        // Eric, 2026-12-15: the key setup says where the key is kept, and
+        // nothing about where it is not.
+        expect(view.disclosure()).toContain('It is stored only in Obsidian secret storage on this device.');
+        expect(view.disclosure()).toContain('Saved privately on this device. Paste a key, then click outside this field or press Enter/Return to save or replace it.');
+        expect(view.disclosure()).not.toContain('settings file');
         view.lifecycle.dispose();
     });
 
@@ -1201,13 +1206,16 @@ describe('AI settings title bar pill', () => {
 
         expect(pill(view.container)!.content).toBe('Off');
         expect(pill(view.container)!.classList.contains('ert-modal-tag--ok')).toBe(false);
-        // Eric, 2026-12-15: the name reads the same in both states, so it never
-        // repeats the pill's On.
-        expect(enableName(view.container)).toBe('AI features enabled');
+        // Eric, 2026-12-15: the name says what the switch does from where it
+        // stands: "Enable AI features" while off, "AI features enabled" while on.
+        expect(enableName(view.container)).toBe('Enable AI features');
         expect(enableDescription(view.container)).toBe('Saved Inquiry briefings, Pulse notes and Gossamer scores stay available to read.');
 
         const row = view.container.querySelector('[data-ert-role="ai-setting:enable-features"]') as unknown as { toggle: { flip(next: boolean): Promise<void> } };
-        await row.toggle.flip(true);
+        const turningOn = row.toggle.flip(true);
+        // The name changes the moment the switch flips, before the save finishes.
+        expect(enableName(view.container)).toBe('AI features enabled');
+        await turningOn;
         // Before the key check answers, the pill says On but stays muted.
         expect(pill(view.container)!.content).toBe('On');
         expect(pill(view.container)!.classList.contains('ert-modal-tag--ok')).toBe(false);
@@ -1217,9 +1225,12 @@ describe('AI settings title bar pill', () => {
         expect(enableName(view.container)).toBe('AI features enabled');
         expect(enableDescription(view.container)).toBe('Inquiry, Pulse, Gossamer and scene summaries can send manuscript text to the provider below.');
 
-        await row.toggle.flip(false);
+        const turningOff = row.toggle.flip(false);
+        expect(enableName(view.container)).toBe('Enable AI features');
+        await turningOff;
         expect(pill(view.container)!.content).toBe('Off');
         expect(pill(view.container)!.classList.contains('ert-modal-tag--ok')).toBe(false);
+        expect(enableName(view.container)).toBe('Enable AI features');
         view.lifecycle.dispose();
     });
 });

@@ -111,8 +111,9 @@ function renderSharingHistory(block: HTMLElement, sharing: BookSharingState | nu
     return details;
 }
 
+/** publicTitle: the name Community shows for this book (Publish Title, else the Books name). */
 export function shareDescription(
-    book: BookProfile,
+    publicTitle: string,
     record: CommunityTimelineShareRecord | undefined,
     answer: TimelineShareAnswer | undefined
 ): string {
@@ -120,7 +121,7 @@ export function shareDescription(
     if (!record?.enabled) {
         return answer.shared
             ? t('ui.communityShareSection.timelineShareOffExisting')
-            : t('ui.communityShareSection.timelineShareOff', { book: book.title });
+            : t('ui.communityShareSection.timelineShareOff', { book: publicTitle });
     }
     return answer.share?.status === 'active'
         ? t('ui.communityShareSection.timelineShareLive')
@@ -325,7 +326,7 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks, rel
             ? t('ui.communityShareSection.timelineStatusUnknown')
             : paused
                 ? t('ui.communityShareSection.timelineUpdatesPausedVault')
-                : shareDescription(book, record, answer))
+                : shareDescription(pluginBookTitle(plugin, book), record, answer))
         .addToggle(toggle => {
             toggle.setValue(record?.enabled === true).setDisabled(paused || (!canShare && !record?.enabled));
             toggle.onChange(async next => {

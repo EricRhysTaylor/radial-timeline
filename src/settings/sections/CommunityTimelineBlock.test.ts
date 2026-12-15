@@ -324,10 +324,16 @@ describe('who paused this book, and when', () => {
 describe('timeline status wording', () => {
     it('does not assume a website timeline is private while its status is unknown', async () => {
         const { shareDescription } = await import('./CommunityTimelineBlock');
-        const book = { id: 'book', title: 'Book' } as never;
+        const book = 'Book';
         expect(shareDescription(book, undefined, undefined)).toBe(t('ui.communityShareSection.timelineShareChecking'));
         expect(shareDescription(book, { enabled: false } as never, { shared: true } as never)).toBe(t('ui.communityShareSection.timelineShareOffExisting'));
         expect(shareDescription(book, { enabled: true } as never, { shared: true, share: { status: 'active' } } as never)).toBe(t('ui.communityShareSection.timelineShareLive'));
+    });
+
+    it('names the book by the name Community will show', async () => {
+        const { shareDescription } = await import('./CommunityTimelineBlock');
+        expect(shareDescription('The Paper Orchard', { enabled: false } as never, { shared: false } as never))
+            .toBe(t('ui.communityShareSection.timelineShareOff', { book: 'The Paper Orchard' }));
     });
 
     it('shows matching sync and status errors once while retaining distinct errors', async () => {

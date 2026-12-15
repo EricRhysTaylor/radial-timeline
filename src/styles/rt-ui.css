@@ -8199,7 +8199,10 @@
   padding-block: var(--size-4-2);
 }
 
+/* The sentence gives way first, so Send and Open on Community stay on one line. */
 .ert-ui.ert-scope--settings .ert-bookmeta-community__text {
+  flex: 1 1 12em;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 

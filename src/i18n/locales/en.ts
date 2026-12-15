@@ -3196,13 +3196,13 @@ export const en = {
         bonusVaultsSection: {
             secretVault: 'Secret vault',
             viewDemoPage: 'Story page',
-            viewDemoPageAria: 'View the {{title}} story page',
+            viewDemoPageAria: '{{title}} story page',
             zip: 'ZIP ({{size}} MB)',
             freeDemosBadge: 'CLASSICS',
             heading: 'Story Vaults',
             description: 'Explore free classics with saved analysis. No API key needed.',
             exploreDemo: 'Explore story',
-            exploreDemoAria: 'Explore the {{title}} story',
+            exploreDemoAria: 'Explore story: {{title}}',
         },
         bookDesignerModal: {
             defaultLayoutNameBasic: 'Scene Layout Basic {{date}}',

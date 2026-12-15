@@ -16,6 +16,7 @@ vi.mock('./communitySharePreview', async (importOriginal) => {
 });
 
 import * as obsidian from 'obsidian';
+import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
 import { checkCommunityConnectionHere, warnIfCommunityNotConnectedHere } from './connectionHere';
 import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } from './communityShareSettings';
 import { COMMUNITY_DAILY_BACKFILL_VERSION, buildCommunitySharePreview } from './communitySharePreview';
@@ -54,6 +55,8 @@ function createPluginHarness(options: {
     const plugin = {
         manifest: { version: '7.3.2' },
         app: {
+            // The book's public name is its Title in Settings → Publish.
+            ...bookDetailsVault({ 'Books/Private Path': 'Public Project Alias' }),
             loadLocalStorage: (key: string) => local.get(key) ?? null,
             saveLocalStorage: (key: string, value: unknown) => { if (value === null) local.delete(key); else local.set(key, value); },
             secretStorage: {
@@ -87,9 +90,7 @@ function createPluginHarness(options: {
             books: [{
                 id: 'book-1',
                 title: 'Private Local Draft Title',
-                publicLabel: 'Public Project Alias',
-                sourceFolder: 'Books/Private Path',
-                genre: 'Fantasy'
+                sourceFolder: 'Books/Private Path'
             }],
             communityShare: buildDefaultCommunityShareSettings()
         },
@@ -873,11 +874,14 @@ describe('Community Share activation client', () => {
             secretId: 'rt.community-share.connection-secret'
         };
         secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
+        // Book 1's public name is its Title in Settings → Publish. Book 2 has
+        // only an old Public label, which no longer names it: its Books name goes.
+        Object.assign(plugin.app, bookDetailsVault({ 'Books/One': 'Public Title' }));
         (plugin.settings as { books?: unknown }).books = [
             {
                 id: 'book-1',
                 title: 'Private Draft Title',
-                publicLabel: 'Public Title',
+                sourceFolder: 'Books/One',
                 publicDescription: '  A pilot\n\ncrosses the sea.  ',
                 // Per-book publishing targets ride along with each book.
                 stageTargetDates: {
@@ -886,7 +890,7 @@ describe('Community Share activation client', () => {
                     House: 'not-a-date' // malformed -> sent as null (clears), never breaks the sync
                 }
             },
-            { id: 'book-2', title: 'Second Book' },
+            { id: 'book-2', title: 'Second Book', publicLabel: 'Old Public Label' },
             { id: 'book-3', title: 'Long Book', publicDescription: 'word '.repeat(200) },
             { id: 'book-4', title: 'Wave Book', publicDescription: 'abcd'.repeat(125).slice(0, 499) + '🌊🌊' }
         ];
@@ -927,8 +931,10 @@ describe('Community Share activation client', () => {
             // Zero-draft mode is a vault-global working mode -> active book only.
             zero_draft_mode: true
         });
-        // A book with a public label sends the label, never its working title.
+        // A book with a Publish Title sends it, never its working title.
         expect(JSON.stringify(body)).not.toContain('Private Draft Title');
+        expect(body.projects[1].title).toBe('Second Book');
+        expect(JSON.stringify(body)).not.toContain('Old Public Label');
         // The website's logline is its own field: the book list never sets it.
         expect(body.projects[0]).not.toHaveProperty('logline');
         // A book without a Description sends null, which clears Community's copy.

@@ -20,6 +20,7 @@
 import { App, ButtonComponent, Notice } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { CommunityShareError, hiddenSceneNote, sceneTextProblemMessage, type SceneReleaseStatus } from '../communityShare/communityShareClient';
+import { pluginBookTitle } from '../communityShare/bookTitle';
 import type { SceneBlock } from '../communityShare/sceneReleaseText';
 import { declineSceneTextRequest, sendRequestedScene, type SceneTextRequest } from '../communityShare/sceneTextRequests';
 import { readSceneReleaseDraft, type SceneReleaseDraft } from '../communityShare/sceneReleaseVault';
@@ -31,7 +32,7 @@ import { ensureReleaseTerms } from './SceneReleaseConsentModal';
 
 export interface SceneTextSendOptions {
     plugin: RadialTimelinePlugin;
-    book: Pick<BookProfile, 'id' | 'title' | 'publicLabel'>;
+    book: Pick<BookProfile, 'id' | 'title' | 'sourceFolder'>;
     request: SceneTextRequest;
     /** The vault's note for the scene; absent when this book has no such scene. */
     scenePath?: string;
@@ -118,7 +119,7 @@ export class SceneTextSendModal extends ErtModal {
             [t('ui.sceneReleaseModal.figureWords'), draft ? draft.words.toLocaleString() : '…'],
             [t('ui.sceneReleaseModal.figureRating'), t(request.rating === 'mature' ? 'ui.sceneReleaseModal.ratingMature' : 'ui.sceneReleaseModal.ratingGeneral')],
             [t('ui.sceneReleaseModal.figureReaders'), t(request.audience === 'public' ? 'ui.sceneReleaseModal.readersPublic' : 'ui.sceneReleaseModal.readersNamed')],
-            [t('ui.sceneReleaseModal.figureBook'), book.publicLabel || book.title], // SAFE: the public label is optional; the book's own title is always set
+            [t('ui.sceneReleaseModal.figureBook'), pluginBookTitle(this.options.plugin, book)],
         ]) {
             const cell = figures.createDiv({ cls: 'ert-gossamer-proc-stat-item' });
             cell.createDiv({ cls: 'ert-gossamer-proc-stat-label', text: label });

@@ -241,16 +241,16 @@
 }
 
 /* Book details: the Home time zone field fits a zone name such as America/Los_Angeles. */
-.ert-ui.ert-modal--book-details .setting-item-control:has(> .ert-book-details__zone) {
+.ert-ui.ert-modal--book-setup .setting-item-control:has(> .ert-book-setup__zone) {
   flex: 0 0 220px;
 }
 
-.ert-ui.ert-modal--book-details input[type="text"].ert-book-details__zone {
+.ert-ui.ert-modal--book-setup input[type="text"].ert-book-setup__zone {
   width: 100%;
 }
 
 /* Shown when the book has scenes with a Time zone but no home: a suggestion, in the text colour. */
-.ert-ui.ert-modal--book-details .ert-book-details__zone-suggest {
+.ert-ui.ert-modal--book-setup .ert-book-setup__zone-suggest {
   margin-top: var(--size-4-1);
   color: var(--text-normal);
 }

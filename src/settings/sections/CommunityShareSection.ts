@@ -55,6 +55,7 @@ import { isKeyRefusedHere } from '../../communityShare/connectionHere';
 import { connectWithCode } from '../../communityShare/pickVault';
 import { pickVaultWithModal } from '../../modals/VaultPickerModal';
 import { answerSameBook, declineBookMatch, openBookMatches } from '../../communityShare/bookRecognition';
+import { pluginBookTitle } from '../../communityShare/bookTitle';
 import { setAccessibleLabel, setTooltip } from '../../utils/domTooltip';
 
 export type CommunityWorkspace = 'send' | 'import';
@@ -960,7 +961,8 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     details.open = sharingDetailsOpen;
     details.addEventListener('toggle', () => { sharingDetailsOpen = details.open; });
     details.createEl('summary', { text: t('ui.communityShareSection.reviewSharingDetails') });
-    const previewTitleBase = websiteProject?.title || activeBook?.publicLabel || activeBook?.title;
+    // The book's public name: Publish's Title, an old label until Use as Title, then the Books name.
+    const previewTitleBase = websiteProject?.title || (activeBook ? pluginBookTitle(plugin, activeBook) : undefined);
     renderSharingDetails(details, {
         mode,
         modeLabel: getModeLabels()[mode],

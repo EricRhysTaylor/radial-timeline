@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
 import { buildCommunityShareModeUpdate, buildDefaultCommunityShareSettings } from './communityShareSettings';
 import {
     COMMUNITY_DAILY_BACKFILL_DAYS,
@@ -29,14 +30,14 @@ describe('Community Share preview builder', () => {
         settings.fieldPolicy['activity.exact_session_timestamps'] = true;
 
         const plugin = {
+            // The book's Title in Settings → Publish is its public name.
+            app: bookDetailsVault({ 'Books/Private Path': 'Public Project Alias' }),
             settings: {
                 activeBookId: 'book-1',
                 books: [{
                     id: 'book-1',
                     title: 'Private Local Draft Title',
-                    publicLabel: 'Public Project Alias',
-                    sourceFolder: 'Books/Private Path',
-                    genre: 'Fantasy'
+                    sourceFolder: 'Books/Private Path'
                 }],
                 communityShare: settings
             },
@@ -74,6 +75,41 @@ describe('Community Share preview builder', () => {
         expect(preview.fieldManifest['activity.exact_session_timestamps']?.enabled).toBe(false);
         expect(preview.payloadHash).toMatch(/^[0-9a-f]{64}$/);
         expect(preview.previewHash).toMatch(/^[0-9a-f]{64}$/);
+        // Genre and stage are set on Community now: the report carries neither.
+        expect(preview.payload['project.genre']).toBeUndefined();
+    });
+
+    it('an old Public label alone gives the report no title', async () => {
+        const settings = buildDefaultCommunityShareSettings();
+        settings.enabled = true;
+        settings.tier = 3;
+        settings.audience = 'public';
+        settings.fieldPolicy['project.title'] = true;
+        settings.fieldPolicy['project.status'] = true;
+        const plugin = {
+            app: bookDetailsVault(),
+            settings: {
+                activeBookId: 'book-1',
+                books: [{ id: 'book-1', title: 'Working Title', publicLabel: 'Old Label', sourceFolder: 'Books/Old', projectStage: 'Querying' }],
+                communityShare: settings
+            },
+            getWritingSessionService: () => ({
+                getRangeStats: async () => ({
+                    startDate: '2026-06-21', endDate: '2026-06-27', days: 7, targetMode: 'words', minutesLogged: 0, sessionsCompleted: 0,
+                    wordsDrafted: 0, daysWithSessions: 0, daysGoalMet: 0,
+                    sessionCountByMode: { drafting: 0, revising: 0, editing: 0, planning: 0 },
+                    minutesByMode: { drafting: 0, revising: 0, editing: 0, planning: 0 },
+                    scenesCompletedByStage: { Zero: 0, Author: 0, House: 0, Press: 0 },
+                    freshScenesCompleted: 0, revisionScenesCompleted: 0, sceneCompletionEvents: []
+                })
+            }),
+            getSceneData: async () => []
+        };
+        const preview = await buildCommunitySharePreview(plugin as never);
+        expect(preview.payload['project.title']).toBeUndefined();
+        expect(preview.payload['project.status']).toBeUndefined();
+        expect(JSON.stringify(preview.payload)).not.toContain('Old Label');
+        expect(JSON.stringify(preview.payload)).not.toContain('Working Title');
     });
 
     it('publishes stage_mix as the current whole-book stage distribution, distinct from period completions', async () => {
@@ -92,14 +128,14 @@ describe('Community Share preview builder', () => {
         settings.fieldPolicy['activity.scenes_completed_by_stage'] = true;
 
         const plugin = {
+            // The book's Title in Settings → Publish is its public name.
+            app: bookDetailsVault({ 'Books/Private Path': 'Public Project Alias' }),
             settings: {
                 activeBookId: 'book-1',
                 books: [{
                     id: 'book-1',
                     title: 'Private Local Draft Title',
-                    publicLabel: 'Public Project Alias',
-                    sourceFolder: 'Books/Private Path',
-                    genre: 'Fantasy'
+                    sourceFolder: 'Books/Private Path'
                 }],
                 communityShare: settings
             },
@@ -334,10 +370,12 @@ describe('Community wire path carries no private detail (tracer test)', () => {
         settings.connection = { status: 'connected', connectionId: 'c', profileId: 'p', projectId: 'pr', secretId: 'rt.community-share.connection-secret' };
         for (const [key, on] of Object.entries(fieldPolicy)) (settings.fieldPolicy as Record<string, boolean>)[key] = on;
         return {
+            // A Book Details note with no Title.
+            app: bookDetailsVault({ [`Books/${TRACERS.scenePath}`]: undefined }),
             settings: {
                 activeBookId: 'book-1',
-                // A working title and NO public label: the report must carry no title at all.
-                books: [{ id: 'book-1', title: TRACERS.bookTitle, sourceFolder: `Books/${TRACERS.scenePath}`, genre: 'Fantasy' }],
+                // A working title and NO Title in Publish: the report must carry no title at all.
+                books: [{ id: 'book-1', title: TRACERS.bookTitle, sourceFolder: `Books/${TRACERS.scenePath}` }],
                 communityShare: settings
             },
             getWritingSessionService: () => ({
@@ -379,7 +417,7 @@ describe('Community wire path carries no private detail (tracer test)', () => {
         assertNoTracers(await buildCommunityHourModeMixEntries(tracedPlugin({}) as never));
     });
 
-    it('standing report: with every field enabled, a book without a public label sends no title field, and nothing private', async () => {
+    it('standing report: with every field enabled, a book without a Title in Publish sends no title field, and nothing private', async () => {
         const allOn = Object.fromEntries([
             'project.title', 'project.alias', 'project.status', 'project.genre', 'project.custom_genre_label',
             'activity.report_period', 'activity.writing_days', 'activity.minutes_total', 'activity.words_added', 'activity.session_count',

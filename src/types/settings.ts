@@ -633,9 +633,13 @@ export interface BookProfile {
     /** Originals default to included; copies default to excluded. */
     includeInSaga?: boolean;
     fileStem?: string;
-    genre?: string;
-    projectStage?: string;
+    /**
+     * Retired 2026-12-14: the book's public name is its Title in Settings →
+     * Publish. Kept only until the author answers Publish's "Use as Title"
+     * row, which writes it to the Book Details note and removes it.
+     */
     publicLabel?: string;
+    /** Shows on the book's Community page. Edited in Settings → Publish → Book details. */
     publicDescription?: string;
     /** Publishing target dates for THIS book (Progress & status panel). */
     stageTargetDates?: StageTargetDates;

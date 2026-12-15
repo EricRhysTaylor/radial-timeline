@@ -47,6 +47,7 @@ import releaseNotesBundle from './data/releaseNotesBundle.json';
 import { CommandRegistrar } from './services/CommandRegistrar';
 import { registerSceneReleaseLink } from './services/SceneReleaseLinkService';
 import { registerBookFromCommunityLink } from './services/BookFromCommunityLinkService';
+import { registerBookNameLink } from './services/BookNameLinkService';
 import { HoverHighlighter } from './services/HoverHighlighter';
 import { SceneHighlighter } from './services/SceneHighlighter';
 import { GossamerScoreService } from './services/GossamerScoreService';
@@ -890,6 +891,8 @@ export default class RadialTimelinePlugin extends Plugin {
         registerSceneReleaseLink(this);
         // The Community website's Open in Obsidian link for a book being added to the vault.
         registerBookFromCommunityLink(this);
+        // Community's My Books link to where a book's public name is set.
+        registerBookNameLink(this);
 
         // Add settings tab (only once)
         if (!this._settingsTabAdded) {

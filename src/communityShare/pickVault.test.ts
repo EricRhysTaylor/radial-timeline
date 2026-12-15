@@ -7,7 +7,8 @@ import { connectWithCode, decideVault, orderedVaults, vaultBookSceneIds, vaultCh
 import { communityBookKeys } from './bookKeys';
 import { requestTitleChange } from './bookTitle';
 import { fetchCommunityShareContext, fetchTimelineShareStatus, syncCommunityProjects } from './communityShareClient';
-import { answerSameBook, editPluginTitle, checkBookRecognition, declineBookMatch, openBookMatchFor, openBookMatches } from './bookRecognition';
+import { answerSameBook, sendPublicTitle, checkBookRecognition, declineBookMatch, openBookMatchFor, openBookMatches } from './bookRecognition';
+import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
 
 const VAULT_A = '77777777-7777-4777-8777-777777777777';
 const VAULT_B = '88888888-8888-4888-8888-888888888888';
@@ -67,6 +68,13 @@ function harness(options: { connected?: string } = {}) {
         saveSettings: vi.fn(async () => undefined)
     };
     return { plugin, secrets };
+}
+
+/** Give books a Title in Settings → Publish: a Book Details note in each folder named. */
+function withBookDetails(plugin: ReturnType<typeof harness>['plugin'], titles: Record<string, string>): void {
+    const details = bookDetailsVault(titles);
+    plugin.app.vault = { ...plugin.app.vault, getMarkdownFiles: details.vault.getMarkdownFiles } as never;
+    plugin.app.metadataCache = details.metadataCache as never;
 }
 
 const look = (overrides: Partial<VaultLook> = {}): VaultLook => ({
@@ -284,20 +292,22 @@ describe('Is this book on Community?', () => {
         expect(openBookMatches(plugin as never)).toEqual([]);
     });
 
-    it('keeps the confirmed title through the next sync even when an older server echoes the stale card', async () => {
+    // Eric's Book 1 came to be named "Book 2" this way (2026-12-14): joining
+    // the books wrote the original card's title into the vault's Public label.
+    it('joining books leaves this vault\'s public name alone and renames nothing', async () => {
         const { plugin } = harness({ connected: VAULT_A });
-        const book = Object.assign(plugin.settings.books[0], { publicLabel: 'Book 2' });
-        const original = { ...match, title: 'Shail + Trisan' };
+        withBookDetails(plugin, { 'Book 1': 'Shail + Trisan' });
+        const book = plugin.settings.books[0];
+        const original = { ...match, title: 'Book 2' };
         vi.clearAllMocks();
         const request = vi.spyOn(obsidian, 'requestUrl')
             .mockResolvedValueOnce(answer(200, { ok: true, project: { id: ORIGINAL, title: 'Book 2' } }))
             .mockResolvedValueOnce(answer(200, { ok: true, created: 0, updated: 2, projects: [] }));
         expect(await answerSameBook(plugin as never, original)).toEqual({ title: original.title });
         expect(bodyOf(request, 0)).toMatchObject({ expected_title: original.title });
-        expect(book.title).toBe('Book 1 Shail + Trisan');
-        expect(book.publicLabel).toBe(original.title);
+        expect(book).toEqual({ id: 'new-key-1', title: 'Book 1 Shail + Trisan', sourceFolder: 'Book 1' });
         expect(bodyOf(request, 1).projects).toMatchObject([
-            { book_key: match.key, title: original.title, rename_title: false },
+            { book_key: match.key, title: 'Shail + Trisan', rename_title: false },
             { book_key: 'key-2', title: 'Book 2 Saturn & Jupiter', rename_title: false },
             { book_key: 'key-3' },
         ]);
@@ -481,17 +491,16 @@ describe('Is this book on Community?', () => {
         expect(book.publicLabel).toBe('Book 2');
     });
 
-    it('fixes the existing source by key once, leaves the actual second book alone and does not repeat the edit', async () => {
+    it('sends this vault\'s name for one book by key, leaves the second book alone and does not repeat it', async () => {
         const { plugin } = harness({ connected: VAULT_A });
-        const book = Object.assign(plugin.settings.books[0], { publicLabel: 'Book 2' });
+        withBookDetails(plugin, { 'Book 1': 'Shail + Trisan' });
         plugin.settings.books.reverse();
         vi.clearAllMocks();
         const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue(answer(200, {
             ok: true, created: 0, updated: 1,
             projects: [{ book_key: match.key, title: 'Shail + Trisan', id: ORIGINAL, visibility: 'public' }],
         }));
-        await editPluginTitle(plugin as never, match.key, 'Book 2', 'Shail + Trisan');
-        expect(book).toMatchObject({ title: 'Book 1 Shail + Trisan', publicLabel: 'Shail + Trisan' });
+        await sendPublicTitle(plugin as never, match.key);
         expect(bodyOf(request, 0).projects).toMatchObject([
             { book_key: 'key-3', rename_title: false },
             { book_key: 'key-2', title: 'Book 2 Saturn & Jupiter', rename_title: false },

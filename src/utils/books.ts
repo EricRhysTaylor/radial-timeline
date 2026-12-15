@@ -47,8 +47,6 @@ export function normalizeBookProfile(profile: BookProfile): BookProfile {
   const title = profile.title?.trim() || DEFAULT_BOOK_TITLE;
   const sourceFolder = (profile.sourceFolder || '').trim();
   const fileStem = profile.fileStem?.trim();
-  const genre = profile.genre?.trim();
-  const projectStage = profile.projectStage?.trim();
   const publicLabel = profile.publicLabel?.trim();
   const publicDescription = profile.publicDescription?.trim();
   // The book's Home time zone: kept as stored; an unknown name is reported where scenes are read.
@@ -137,9 +135,7 @@ export function normalizeBookProfile(profile: BookProfile): BookProfile {
       ? { copy: { ...profile.copy } } : {}),
     ...(typeof profile.includeInSaga === 'boolean' ? { includeInSaga: profile.includeInSaga } : {}),
     fileStem: fileStem && fileStem.length > 0 ? fileStem : undefined,
-    ...(genre && genre.length > 0 ? { genre } : {}),
     ...(homeTimeZone ? { homeTimeZone } : {}),
-    ...(projectStage && projectStage.length > 0 ? { projectStage } : {}),
     ...(publicLabel && publicLabel.length > 0 ? { publicLabel } : {}),
     ...(publicDescription && publicDescription.length > 0 ? { publicDescription } : {}),
     ...(Object.keys(normalizedStageTargetDates).length > 0 ? { stageTargetDates: normalizedStageTargetDates } : {}),

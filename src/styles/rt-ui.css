@@ -3864,7 +3864,7 @@
 }
 
 .ert-ui.ert-modal--scene-analysis-confirm.modal,
-.ert-ui.ert-modal--book-details.modal,
+.ert-ui.ert-modal--book-setup.modal,
 .ert-ui.ert-modal--gossamer-normalize-confirm.modal,
 .ert-ui.ert-modal--starter-publishing-setup.modal,
 .ert-ui.ert-modal--apr-palette.modal,
@@ -8186,6 +8186,35 @@
 
 .ert-publish-panel .ert-bookmeta-source-row button {
   margin-inline-start: auto;
+}
+
+/* Under Title: what Community shows for this book, with a link to its page. */
+.ert-ui.ert-scope--settings .ert-bookmeta-community {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  padding-block: var(--size-4-2);
+}
+
+.ert-ui.ert-scope--settings .ert-bookmeta-community__text {
+  overflow-wrap: anywhere;
+}
+
+.ert-ui.ert-scope--settings .ert-bookmeta-community__link {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-bookmeta-community__link:is(:hover, :focus-visible) {
+  color: var(--text-accent);
+}
+
+.ert-ui.ert-scope--settings .ert-bookmeta-description {
+  min-height: calc(var(--input-height) * 2);
+  resize: vertical;
 }
 
 .ert-ui.ert-scope--settings .ert-layout-install-all-button--muted {

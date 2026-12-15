@@ -42,12 +42,13 @@ function harness() {
     const secrets = new Map<string, string>([[SECRET_KEY, 'rtcs_current-secret']]);
     // Obsidian's local storage for the vault: on this computer only.
     const local = new Map<string, unknown>();
-    const book = { id: 'book-1', title: 'Private Title', publicLabel: 'Public Name', sourceFolder: 'Books/Private Path' };
+    const book = { id: 'book-1', title: 'Private Title', sourceFolder: 'Books/Private Path' };
     const scenes = [{
         title: '1 Scene', date: '', path: 'Books/Private Path/1 Scene.md', sceneId: 'scn_a1b2c3d4',
         subplot: 'Main Plot', synopsis: 'A synopsis.', itemType: 'Scene', Character: ['Mira'],
     }];
-    const sceneData = vi.fn(async (_options?: unknown) => ({ items: scenes as unknown[], bookMeta: null as unknown }));
+    // The book's Title in Settings → Publish is its public name.
+    const sceneData = vi.fn(async (_options?: unknown) => ({ items: scenes as unknown[], bookMeta: { title: 'Public Name' } as unknown }));
     const settings = buildDefaultCommunityShareSettings();
     settings.enabled = true;
     settings.tier = 2;

@@ -24,6 +24,7 @@
 
 import type { BookMeta, BookProfile, TimelineItem } from '../types';
 import { TIMELINE_DATA_EXPORT_SCHEMA_VERSION, wallClockWhen } from '../services/export/timelineExportFormat';
+import { publicBookTitle } from '../utils/publicBookTitle';
 import { compareManuscriptTitles } from '../utils/sceneHelpers';
 import { isOpaqueSceneId } from '../utils/sceneIds';
 import { isNarrationValue } from '../utils/pov';
@@ -76,7 +77,7 @@ export interface BuildTimelineSharePayloadParams {
     items: TimelineItem[];
     bookMeta: BookMeta | null;
     /** `sourceFolder` and `chapterSource` give the book's Chapter source; without them, the `Chapter` property. */
-    book: Pick<BookProfile, 'title' | 'publicLabel'> & Partial<Pick<BookProfile, 'sourceFolder' | 'chapterSource'>>;
+    book: Pick<BookProfile, 'title'> & Partial<Pick<BookProfile, 'sourceFolder' | 'chapterSource'>>;
     actCount?: number;
     pluginVersion: string;
     exportId: string;
@@ -295,14 +296,14 @@ function shareItem(rows: TimelineItem[], holders: Readonly<Record<string, string
 }
 
 /**
- * Build the envelope for one book. The author's public label wins over the
- * private title, as it does for the book's project card.
+ * Build the envelope for one book. Its name is the book's public name
+ * (publicBookTitle), the same one the book's Community card shows.
  */
 export function buildTimelineSharePayload(params: BuildTimelineSharePayloadParams): TimelineSharePayload {
     const holders = params.sceneIdHolders ?? sceneIdHolders(params.items);
     const chapters = chapterTitles(params.items, params.book);
     const items = scenesOf(params.items).map(rows => shareItem(rows, holders, chapters));
-    const title = sharedText(params.book.publicLabel) || sharedText(params.bookMeta?.title) || linkText(params.book.title); // SAFE: the public label is optional; the book's own title is always set
+    const title = linkText(publicBookTitle(params.book, params.bookMeta?.title));
     const subtitle = sharedText(params.bookMeta?.subtitle);
     const author = sharedText(params.bookMeta?.author);
     return {

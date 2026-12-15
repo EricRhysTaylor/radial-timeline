@@ -872,7 +872,7 @@ export class OnboardingService {
     // list means "scenes only". Craft sections always stay blank.
     const bookTitle = sourceBook.title;
     const stubsCreated = await this.createEntityNotes(destFolder, entityProposals, bookTitle);
-    await this.addBook({ title: sourceBook.title, sourceFolder: destFolder, genre: sourceBook.genre, projectStage: sourceBook.projectStage });
+    await this.addBook({ title: sourceBook.title, sourceFolder: destFolder });
 
     return {
       bookFolder: destFolder,
@@ -965,7 +965,7 @@ export class OnboardingService {
    * new folder, or a folder that is already a Radial Timeline book, joins
    * Book Manager.
    */
-  addBook(fields: Pick<BookProfile, 'title' | 'sourceFolder'> & Partial<Pick<BookProfile, 'genre' | 'projectStage'>>): Promise<BookProfile> {
+  addBook(fields: Pick<BookProfile, 'title' | 'sourceFolder'>): Promise<BookProfile> {
     return addBookToManager(this.plugin, fields);
   }
 }

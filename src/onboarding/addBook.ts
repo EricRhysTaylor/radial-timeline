@@ -18,7 +18,7 @@ import { thisComputerZoneName } from '../utils/timeZones';
  */
 export async function addBookToManager(
     plugin: RadialTimelinePlugin,
-    fields: Pick<BookProfile, 'title' | 'sourceFolder'> & Partial<Pick<BookProfile, 'id' | 'genre' | 'projectStage'>>
+    fields: Pick<BookProfile, 'title' | 'sourceFolder'> & Partial<Pick<BookProfile, 'id'>>
 ): Promise<BookProfile> {
     const inside = getOverlappingBook(plugin.settings.books, fields.sourceFolder);
     if (inside) throw new Error(t('ui.onboardingModal.containsRegisteredBook', { title: inside.title }));

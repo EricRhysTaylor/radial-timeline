@@ -1165,9 +1165,13 @@ export async function syncCommunityProjects(
     }
     if (!parsed) return { ok: true, created: 0, updated: 0, projects: [] };
     if (plugin.settings.communityShare?.connection.connectionId === attemptConnectionId) {
+        const keys = communityBookKeys(plugin);
+        communityBooks.clear();
         for (const project of parsed.projects) {
-            const book = plugin.settings.books?.find(candidate => candidate.id === project.book_key);
-            if (book && hasTitleChange(plugin, book) && pluginBookTitle(book) === project.title) {
+            const bookId = keys.local(project.book_key);
+            communityBooks.set(bookId, { projectId: project.id, title: project.title });
+            const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
+            if (book && hasTitleChange(plugin, book) && pluginBookTitle(plugin, book) === project.title) {
                 clearTitleChange(plugin, book.id);
             }
         }
@@ -1190,6 +1194,18 @@ export async function syncCommunityProjects(
 
 /** Books whose refused Description was already named this session. */
 const refusedDescriptionsShown = new Set<string>();
+
+/**
+ * Each vault book's Community card as the last book-list sync answered it,
+ * by local book ID: the name Community shows and the card's ID. Memory only:
+ * Settings → Publish reads it to say what Community shows.
+ */
+const communityBooks = new Map<string, { projectId: string; title: string }>();
+
+/** The name Community showed for this book at the last book-list sync, and its card. */
+export function communityBookFor(bookId: string): { projectId: string; title: string } | undefined {
+    return communityBooks.get(bookId);
+}
 
 /**
  * Store one book-list sync outcome on the live connection and save. An
@@ -1285,10 +1301,10 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, shareAsNewBoo
             current_secret: currentSecret,
             projects: books.map((book, index) => ({
                 book_key: keys.send(book.id),
-                title: pluginBookTitle(book),
+                title: pluginBookTitle(plugin, book),
                 rename_title: hasTitleChange(plugin, book),
-                // The Description from Book details shows with the book on
-                // Community (Eric, 2026-12-11). null clears the server copy.
+                // The Description from Settings → Publish shows with the book
+                // on Community (Eric, 2026-12-11). null clears the server copy.
                 description: cleanPublicString(book.publicDescription, 500) ?? null, // SAFE: an unset or blank Description is sent as null, which clears it on Community
                 // Book Manager array order — the website renders books in this order.
                 order_index: index,

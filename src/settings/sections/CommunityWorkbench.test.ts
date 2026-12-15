@@ -538,7 +538,8 @@ function createWorkbenchHarness(options: {
             : undefined,
     };
 
-    const bookA = { id: 'book-a', title: 'Draft A', publicLabel: 'The Paper Orchard', sourceFolder: 'Books/Orchard' };
+    // Book A's public name is its Title in Settings → Publish (its Book Details note).
+    const bookA = { id: 'book-a', title: 'Draft A', sourceFolder: 'Books/Orchard' };
     const bookB = { id: 'book-b', title: 'Salt & Smoke', sourceFolder: 'Books/Salt' };
 
     const notes: Record<string, string> = {
@@ -566,10 +567,14 @@ function createWorkbenchHarness(options: {
                 new TFolder('Books/Salt'),
                 new TFile('Books/Orchard/02 A Reply in Bark.md'),
             ],
-            getMarkdownFiles: () => [new TFile('Books/Orchard/02 A Reply in Bark.md')],
+            getMarkdownFiles: () => [new TFile('Books/Orchard/000 Book Details.md'), new TFile('Books/Orchard/02 A Reply in Bark.md')],
             read: vi.fn(async (file: TFile) => notes[file.path] ?? ''),
         },
-        metadataCache: { getFileCache: () => ({ frontmatter: { Class: 'Scene' } }) },
+        metadataCache: {
+            getFileCache: (file: TFile) => (file.path.endsWith('Book Details.md')
+                ? { frontmatter: { Class: 'BookMeta', Book: { title: 'The Paper Orchard' } } }
+                : { frontmatter: { Class: 'Scene' } }),
+        },
     };
 
     const plugin = {
@@ -583,7 +588,7 @@ function createWorkbenchHarness(options: {
         },
         getActiveBookTitle: () => {
             const active = plugin.settings.books.find(b => b.id === plugin.settings.activeBookId) ?? plugin.settings.books[0];
-            return active?.publicLabel || active?.title || 'Untitled';
+            return active?.title || 'Untitled';
         },
         getSceneDataService: () => ({
             getSceneDataWithBookMeta: async ({ sourcePath }: { sourcePath?: string } = {}) => ({
@@ -1036,7 +1041,7 @@ describe('Settings → Community Instrument Panel workbench', () => {
         const shortcut = h.container.all().find(
             el => el.tag === 'button' && el.content.includes('Draft A')
         );
-        expect(h.container.content).toContain('Edit plugin title “The Paper Orchard”');
+        expect(h.container.content).toContain('Public name: The Paper Orchard · Set in Publish');
         expect(shortcut).toBeDefined();
         expect(shortcut!.getAttribute('data-rt-tip')).toBe('Switch active book in Core → Books');
         expect(shortcut!.getAttribute('aria-labelledby')).toBeTruthy();

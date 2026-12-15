@@ -29,6 +29,7 @@ import { resolveBookPages, applyBookPageOrder, inferRoleFromFilename, type BookP
 import { resolveManuscriptOutputFolder } from '../../utils/aiOutput';
 import { systemFolderPath } from '../../utils/systemFolder';
 import { updateBookMetaField, type EditableBookMetaFieldKey } from '../../utils/bookMetaEditing';
+import { forgetLegacyLabel, publishTitleSaved, renderDescriptionField, renderLegacyLabelRow, renderPublicNameLine } from './publish/publicName';
 import {
     bookChapterContext,
     buildTimelineChapterResolverItems,
@@ -1883,9 +1884,17 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
             activeBookMetaDraft = '';
             activeBookMetaEditSourcePath = file.path;
             activeBookMetaPreviewOverride = applyBookMetaEditToPreview(meta, field, result.normalizedValue, file.path);
+            titleSaved(field, file, result.normalizedValue);
             renderBookMetaPreview();
             refreshPublishingStatusCard();
             void renderMatterPreview();
+        };
+
+        // The Title is the book's public name: a new one goes to Community too.
+        const titleSaved = (field: EditableBookMetaFieldKey, file: TFile, value: string | number | null) => {
+            const book = getActiveBook(plugin.settings);
+            if (field !== 'title' || !book) return;
+            void publishTitleSaved(plugin, book, file, typeof value === 'string' ? value : null);
         };
 
         const clearBookMetaField = async (field: EditableBookMetaFieldKey) => {
@@ -1919,12 +1928,38 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
             activeBookMetaDraft = '';
             activeBookMetaEditSourcePath = file.path;
             activeBookMetaPreviewOverride = applyBookMetaEditToPreview(meta, field, result.normalizedValue, file.path);
+            titleSaved(field, file, result.normalizedValue);
             renderBookMetaPreview();
             refreshPublishingStatusCard();
             void renderMatterPreview();
         };
 
-        const normalizeValue = (value?: string | number | null): string | null => {
+        // An old Public label, offered once as the Title: written only on the author's click.
+        const useLabelAsTitle = async (label: string) => {
+            const book = getActiveBook(plugin.settings);
+            const editPath = await ensureBookMetaNoteForEditing();
+            const file = editPath ? plugin.app.vault.getAbstractFileByPath(editPath) : null;
+            if (!book || !(file instanceof TFile)) {
+                new Notice(t('ui.publishSection.bookMetaNotFound'));
+                renderBookMetaPreview();
+                return;
+            }
+            const result = await updateBookMetaField(plugin.app, file, 'title', label);
+            if (!result.ok) {
+                new Notice(result.error);
+                renderBookMetaPreview();
+                return;
+            }
+            await forgetLegacyLabel(plugin, book);
+            activeBookMetaEditSourcePath = file.path;
+            activeBookMetaPreviewOverride = applyBookMetaEditToPreview(meta, 'title', result.normalizedValue, file.path);
+            titleSaved('title', file, result.normalizedValue);
+            renderBookMetaPreview();
+            refreshPublishingStatusCard();
+            void renderMatterPreview();
+        };
+
+        const normalizeValue =(value?: string | number | null): string | null => {
             if (value === undefined || value === null) return null;
             const normalized = String(value).trim();
             return normalized.length > 0 ? normalized : null;
@@ -2051,6 +2086,14 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
         addPrimaryField(t('ui.publishSection.fieldTitle'), 'title', meta?.title, t('ui.publishSection.fieldTitlePlaceholder'), true);
         addPrimaryField(t('ui.publishSection.fieldSubtitle'), 'subtitle', meta?.subtitle, t('ui.publishSection.fieldSubtitlePlaceholder'), false);
         addPrimaryField(t('ui.publishSection.fieldAuthor'), 'author', meta?.author, t('ui.publishSection.fieldAuthorPlaceholder'), true);
+
+        // Title is also the book's name on Community; the Description shows there too.
+        const publicBook = getActiveBook(plugin.settings);
+        if (publicBook) {
+            renderLegacyLabelRow(previewBody, publicBook, meta?.title, useLabelAsTitle);
+            renderPublicNameLine(previewBody, detailsScope, plugin, publicBook, meta?.title, renderBookMetaPreview);
+            renderDescriptionField(previewBody, detailsScope, plugin, publicBook);
+        }
 
         if (!meta?.title || !meta.author) previewBody.createDiv({ cls: 'ert-pub-warn', text: t('ui.publishPanel.titleAndAuthor') });
         const extra = detailsFold('identity', t('ui.publishPanel.more'));

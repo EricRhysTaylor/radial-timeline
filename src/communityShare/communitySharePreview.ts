@@ -15,6 +15,7 @@ import { buildProgressSnapshot } from '../progress/progressSnapshot';
 import { STAGE_ORDER, type Stage } from '../utils/constants';
 import { isSceneInBook } from '../utils/books';
 import { COMMUNITY_SHARE_FIELD_KEYS, normalizeCommunityShareSettings } from './communityShareSettings';
+import { bookPublishTitle } from '../publishing/activeBookNotes';
 import { formatLocalDateKey } from '../utils/date';
 
 export const COMMUNITY_SHARE_REPORT_SCHEMA_VERSION = 'community-share-report-v1';
@@ -101,10 +102,6 @@ function percentMix(values: Record<string, number>): Record<string, number> {
     return out;
 }
 
-function publicProjectTitle(book: BookProfile | undefined): string | undefined {
-    return cleanPublicString(book?.publicLabel, 120);
-}
-
 /**
  * Current stage mix: every scene in the connected book counted by its
  * normalized publish stage — a point-in-time distribution, NOT filtered by
@@ -119,18 +116,21 @@ function buildCurrentStageMix(scenes: TimelineItem[], book: BookProfile | undefi
     return mix;
 }
 
-function buildFieldValue(key: CommunityShareFieldKey, book: BookProfile | undefined, stats: WritingRangeStats, stageMix: Record<Stage, number>): unknown {
-    const title = publicProjectTitle(book);
+/**
+ * One field of the report. `title` is the book's Title in Settings → Publish, if any.
+ * Stage and genre are set on Community (Status and the genre list), so the
+ * plugin sends none (Decision 2026-12-14, "One home for a book's public name").
+ */
+function buildFieldValue(key: CommunityShareFieldKey, title: string | undefined, stats: WritingRangeStats, stageMix: Record<Stage, number>): unknown {
     const modeKeys: WritingSessionMode[] = ['drafting', 'revising', 'editing', 'planning'];
     switch (key) {
         case 'project.title':
         case 'project.alias':
-            return title;
+            return cleanPublicString(title, 120);
         case 'project.status':
-            return cleanPublicString(book?.projectStage, 80);
         case 'project.genre':
         case 'project.custom_genre_label':
-            return cleanPublicString(book?.genre, 80);
+            return undefined;
         case 'activity.report_period':
             return { label: 'Last 7 days', days: stats.days };
         case 'activity.writing_days':
@@ -281,6 +281,9 @@ export async function buildCommunitySharePreview(plugin: RadialTimelinePlugin): 
     const stats = await plugin.getWritingSessionService().getRangeStats(7, end);
     const scenes = await plugin.getSceneData();
     const stageMix = buildCurrentStageMix(scenes, book);
+    // The public report names the book only by a name the author chose for
+    // readers, the Title in Settings → Publish, never by its Books name.
+    const title = book ? bookPublishTitle(plugin, book) : undefined;
 
     const fieldManifest: CommunitySharePreviewBuild['fieldManifest'] = {};
     const payload: Record<string, unknown> = {};
@@ -295,7 +298,7 @@ export async function buildCommunitySharePreview(plugin: RadialTimelinePlugin): 
             sensitive: meta.sensitive === true
         };
         if (!enabled) continue;
-        const value = buildFieldValue(key, book, stats, stageMix);
+        const value = buildFieldValue(key, title, stats, stageMix);
         if (value !== undefined && value !== null && value !== '') {
             payload[key] = value;
         }

@@ -241,10 +241,17 @@ describe('buildTimelineSharePayload', () => {
         expect(context.itemCount).toBe(1);
     });
 
-    it('uses the public label over the private title', () => {
-        const payload = build([scene()], { book: { title: 'Private Working Title', publicLabel: 'Public Name' } });
+    it('names the book by its Title in Publish, over the Books name', () => {
+        const payload = build([scene()], { book: { title: 'Private Working Title' }, bookMeta: { title: 'Public Name' } as never });
         expect(payload.bookMeta.title).toBe('Public Name');
         expect(JSON.stringify(payload)).not.toContain('Private Working Title');
+    });
+
+    it('an old Public label no longer names the shared timeline', () => {
+        const book = { title: 'Working Title', publicLabel: 'Old Label' };
+        const payload = build([scene()], { book });
+        expect(payload.bookMeta.title).toBe('Working Title');
+        expect(JSON.stringify(payload)).not.toContain('Old Label');
     });
 
     it('sends only the title, subtitle and author of the book metadata', () => {

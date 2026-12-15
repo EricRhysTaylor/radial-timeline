@@ -12,7 +12,7 @@ To import an existing draft, use **Choose manuscript**. **Scan for exports** sug
 *   **Book profile manager**: Create one profile per book, set the title, and link each profile to its manuscript folder.
 *   **Active book**: The active book drives the timeline view, central title, and exports. Its card shows a check mark. A card whose folder is missing shows a crossed circle instead.
 *   **Linked folder**: Each book profile stores its own folder path. That is where Radial Timeline looks for that book's notes.
-*   **Book details**: Set how the book is narrated (see [Narration](#narration)), and add optional genre, project stage, public label, and description. The description adds optional details on the Community website.
+*   **Book setup**: Set how the book is narrated (see [Narration](#narration)) and its **Home time zone**. The book's public name and its Description are in **Settings → Publish → Book details** (see [Your book's public name](Publishing#your-books-public-name)).
 *   **Scene count**: Each book card shows how many `Class: Scene` notes are currently found in that folder.
 *   **Reorder books**: Drag books to control saga order.
 *   **Create draft**: Make a sibling draft copy of a book folder and add it as a new book profile.
@@ -195,7 +195,7 @@ Configure the time-based visualization of your story.
 
 Show how each book is narrated, and mark each scene's POV character in the synopsis and the character lanes. The POV character is always the first name in a scene's `Character` list.
 
-*   **Book narration**: Each book sets its own narration in its book details, the tag button on its card under **Books**: first person, second person, third person, omniscient, or objective. **Open book details** opens the active book's. A saga marks every scene by its own book's narration. A book with no narration set marks its first listed character with `¹`.
+*   **Book narration**: Each book sets its own narration in its book setup, the sliders button on its card under **Books**: first person, second person, third person, omniscient, or objective. **Open book setup** opens the active book's. A saga marks every scene by its own book's narration. A book with no narration set marks its first listed character with `¹`.
 *   **Scene overrides**: A scene narrated differently from its book carries a `Narration` property, such as `Narration: first` for a letter inside a third-person novel, or `Narration: two` for a scene two characters carry. New scenes get an empty `Narration` property; leave it empty and the scene follows its book.
 *   **Character lanes**: In Narrative mode, shows a lane under the outer ring for each of the four characters who are POV in the most scenes. See [Character Lanes](Narrative-Mode#character-lanes).
 *   **Narration examples**: A preview of how each override marks the cast.

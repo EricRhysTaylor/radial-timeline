@@ -92,6 +92,18 @@ Fill in Book Details to generate title, copyright, dedication, epigraph, acknowl
 
 In **Publish → Book pages**, choose **Choose pages…** to leave a generated page out of this book. Check it again to restore it. The text in **Book details** stays intact. A custom note with the same role takes precedence while enabled. Turn it off to let the generated page appear if selected. Word always opens with its own title page. Edit the contact block under **Book details → Word title page**.
 
+### Your book's public name
+
+The **Title** in **Settings → Publish → Book details** is your book's public name. It goes on the title page, on your exports and on Community. Until you type one, Community shows the book's name from **Settings → Core → Books**.
+
+Under **Title**, a line says what Community shows for the book, with **Open on Community**. If Community shows another name, choose **Send “…”** to give it this Title.
+
+The **Description** below it shows on the book's Community page. Click away from the box to save it.
+
+A book that had a **Public label** before 9.0.0 shows it once as a row: **Use as Title** makes it the book's Title. Until you choose it, Community shows the book's name from **Books**.
+
+On Community, **My Books** shows the Title read-only. **Open in Radial Timeline** opens this place in your vault.
+
 Drag pages into order within each group, use the arrow buttons, or focus a row and press **Option/Alt + Up or Down**. If a copyright page uses the book’s rights details, fill in the year under **Book details → Publication details** before exporting that page.
 
 Use a standalone LaTeX matter note for a custom page body.

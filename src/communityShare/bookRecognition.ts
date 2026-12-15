@@ -197,7 +197,7 @@ export interface SameBookResult {
 export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMatch): Promise<SameBookResult> {
     const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin, true);
     const original = plugin.settings.books?.find(book => book.id === match.key);
-    const before = original && pluginBookTitle(original);
+    const before = original && pluginBookTitle(plugin, original);
     // A website title can be longer than the 140 characters the plugin sends;
     // the question still confirms it whole.
     if (!before || !match.title.trim()) {
@@ -246,14 +246,12 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
     }
     saveOpenMatches(plugin, openBookMatches(plugin).filter(open => open.key !== match.key));
     const book = plugin.settings.books?.find(candidate => candidate.id === match.key);
-    // The title confirmed in the question belongs to the keeper. Older servers
-    // echo the discarded card's title: never adopt that echo. A title the
-    // author edited while the request was out is newer than both, and stays
-    // with its rename request.
-    if (book && pluginBookTitle(book) === before) {
-        clearTitleChange(plugin, book.id);
-        if (before !== match.title) book.publicLabel = match.title === book.title ? undefined : match.title;
-    }
+    // Community keeps the original card's name; the vault keeps its own
+    // Publish Title. A difference shows in Settings → Publish, where the author
+    // can send this vault's name. Nothing here renames the vault's book. A
+    // title the author edited while the request was out keeps its rename
+    // request.
+    if (book && pluginBookTitle(plugin, book) === before) clearTitleChange(plugin, book.id);
     await plugin.saveSettings();
     // The books are joined from here on: whatever stops the closing sync is
     // reported after the join, never instead of it.
@@ -268,23 +266,22 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
     }
 }
 
-/** Change the existing plugin title by book key, never by position or the APR binding. */
-export async function editPluginTitle(plugin: RadialTimelinePlugin, key: string, before: string, value: string): Promise<void> {
-    const book = plugin.settings.books?.find(candidate => candidate.id === key);
-    const title = value.trim();
-    if (!book || pluginBookTitle(book) !== before || openBookMatchFor(plugin, key)) {
+/**
+ * Send this vault's public name for a book to Community, by book key. The
+ * author asks for it in Settings → Publish when Community shows another name.
+ */
+export async function sendPublicTitle(plugin: RadialTimelinePlugin, bookId: string): Promise<void> {
+    const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
+    if (!book || openBookMatchFor(plugin, bookId)) {
         throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
     }
-    if (!title || title.length > 140) {
-        throw new CommunityShareError('invalid_title', t('ui.communityShareSection.bookTitleLength'));
-    }
-    book.publicLabel = title === book.title ? undefined : title;
-    await plugin.saveSettings();
-    requestTitleChange(plugin, book);
+    const title = pluginBookTitle(plugin, book);
+    requestTitleChange(plugin, book, title);
     const answer = await syncCommunityProjects(plugin);
-    const disconnected = answer.disconnected?.find(row => row.book_key === key);
+    // The answer names books by this vault's own ids (syncCommunityProjects).
+    const disconnected = answer.disconnected?.find(row => row.book_key === bookId);
     if (disconnected) throw new CommunityShareError('book_disconnected', bookDisconnectedNote(disconnected.at));
-    if (!answer.projects.some(project => project.book_key === key && project.title === title)) {
+    if (!answer.projects.some(project => project.book_key === bookId && project.title === title)) {
         throw new CommunityShareError('title_not_synced', t('ui.communityShareSection.titleNotSynced'));
     }
 }

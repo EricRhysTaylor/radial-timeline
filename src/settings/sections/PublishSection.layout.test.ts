@@ -65,9 +65,16 @@ describe('Publish settings Book Pages row layout', () => {
         expect(catchBlock).toMatch(/catch \(e\) \{\s*\/\/[^\n]*\n\s*if \(disposed \|\| generation !== matterPreviewGeneration\) return;/);
     });
 
-    it('opens Paths with Auto locate from every way into Export tools', () => {
-        // The export dialog, template import and settings search reveal the tab through this event.
-        expect(source).toContain("panel.addEventListener('ert-publish-reveal', event => revealPublishWorkspace(key, event.target === panel, revealUi()));");
+    it('opens Paths with Auto locate only when Pandoc or LaTeX is missing', () => {
+        // The export dialog and template import ask for Paths itself; the settings
+        // search entry "Publish" asks for the whole tab and leaves Paths closed.
+        expect(source).toContain('paths.setAttr(ERT_DATA.SECTION, TOOL_PATHS_SECTION);');
+        expect(source).toContain("panel.addEventListener('ert-publish-reveal', event => revealPublishWorkspace(key, event.target === paths, revealUi()));");
+        const dialog = readFileSync(resolve(process.cwd(), 'src/modals/ManuscriptOptionsModal.ts'), 'utf8');
+        expect(dialog).toContain("isMissingToolCode(blocker.code) ? TOOL_PATHS_SECTION : 'export-check'");
+        expect(dialog).toContain("failure.category === 'missing_metadata' ? 'book-details' : TOOL_PATHS_SECTION");
+        const settings = readFileSync(resolve(process.cwd(), 'src/settings/SettingsTab.ts'), 'utf8');
+        expect(settings).toContain("{ name: t('ui.settingsTab.guardPublish'), tab: 'publishing', section: 'export-check' }");
         // Set up this book, when it can't find Pandoc.
         const setupMissing = source.match(/pandocRequiredNotice[\s\S]*?return;/)?.[0] ?? '';
         expect(setupMissing).toContain('openToolPaths(revealUi());');

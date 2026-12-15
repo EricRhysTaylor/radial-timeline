@@ -21,7 +21,7 @@ describe('modal setup links', () => {
         ['books', 'core', 'general'],
         ['acts', 'core', 'beats-acts'],
         ['colors', 'core', 'colors-subplot'],
-        ['tools', 'publishing', 'export-check'],
+        ['tools', 'publishing', 'pandoc-paths'],
         ['ai', 'ai', 'ai'],
     ] as const)('takes %s to its own settings section', (action, tab, section) => {
         const setting = { open: vi.fn(), openTabById: vi.fn() };
@@ -40,7 +40,7 @@ describe('dialogs opened inside Settings', () => {
         const plugin = { app: { setting }, settingsTab: { revealBehindDialog } } as unknown as RadialTimelinePlugin;
         const dialog = {} as import('obsidian').Modal;
         openSetup(plugin, 'tools', dialog);
-        expect(revealBehindDialog).toHaveBeenCalledWith('publishing', 'export-check', dialog);
+        expect(revealBehindDialog).toHaveBeenCalledWith('publishing', 'pandoc-paths', dialog);
         expect(setting.open).not.toHaveBeenCalled();
     });
 });

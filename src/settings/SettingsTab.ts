@@ -188,6 +188,11 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
     private _forceExpandCoreCompletionPreview = false;
     private _pendingSectionRevealTimer: number | null = null;
+    /** Ends the running section reveal: its retry and its interaction listeners. */
+    private _stopSectionReveal: (() => void) | null = null;
+    private _sectionRevealRun = 0;
+    /** The scroll pane's height at the reveal's last check; null before the first. */
+    private _revealHostHeight: number | null = null;
     private _tabEls: Partial<Record<RadialTimelineSettingsTabId, HTMLElement>> = {};
     private _tabContentEls: Partial<Record<RadialTimelineSettingsTabId, HTMLElement>> = {};
     private _progressStatusStack?: HTMLElement;
@@ -340,22 +345,43 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             setSelectedCommunityWorkspace('send', this._tabContentEls.community ?? this.dashboardEl ?? undefined);
             this._redrawCommunitySection?.();
         }
-        if (this._pendingSectionRevealTimer !== null) {
-            window.clearTimeout(this._pendingSectionRevealTimer);
-            this._pendingSectionRevealTimer = null;
-        }
+        this._stopSectionReveal?.();
+        const run = ++this._sectionRevealRun;
+        this._revealHostHeight = null;
 
         window.requestAnimationFrame(() => {
+            if (run !== this._sectionRevealRun) return;
             // Settings may still be opening (in its own window since Obsidian 1.15)
             // or laying out around the section: scroll, then check, until the
-            // section's top is in view, for at most about two seconds.
+            // section is in view, for at most about two seconds. Once the author
+            // clicks, types or scrolls, the page is theirs: stop.
             let attempts = 0;
+            const watched = new Set<Document>();
+            const listeners = new Component();
+            listeners.load();
+            const stop = (): void => {
+                if (this._pendingSectionRevealTimer !== null) window.clearTimeout(this._pendingSectionRevealTimer);
+                this._pendingSectionRevealTimer = null;
+                listeners.unload();
+                watched.clear();
+                if (this._stopSectionReveal === stop) this._stopSectionReveal = null;
+            };
+            this._stopSectionReveal = stop;
             const attempt = (): void => {
                 this._pendingSectionRevealTimer = null;
+                const doc = (this.dashboardEl ?? this.containerEl).ownerDocument;
+                if (doc && !watched.has(doc)) {
+                    watched.add(doc);
+                    for (const type of ['pointerdown', 'keydown', 'wheel'] as const) {
+                        listeners.registerDomEvent(doc, type, stop, { capture: true });
+                    }
+                }
                 const state = this.scrollToSettingsSection(sectionKey, attempts === 0 && options.force ? 'force' : 'check');
                 attempts += 1;
                 if (state !== 'visible' && attempts < 12) {
                     this._pendingSectionRevealTimer = window.setTimeout(attempt, 180);
+                } else {
+                    stop();
                 }
             };
             attempt();
@@ -672,11 +698,30 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         if (sectionKey === 'planetary') this.expandCalendar?.();
         // Quick links start inside the open panel. Jump immediately, then let Tab continue from the section.
         if (mode === 'jump') target.scrollIntoView({ behavior: 'instant', block: 'start' });
-        const host = mode === 'check' && this.findSettingsScrollHost(target);
-        if (mode === 'jump' || (host && this.isSectionVisibleWithinHost(target, host))) {
+        const host = mode === 'check' ? this.findSettingsScrollHost(target) : null;
+        // A first Settings open may still be sizing its window: trust a check
+        // only once the pane's height matches the last one.
+        const settled = host !== null && this._revealHostHeight === host.clientHeight;
+        if (host) this._revealHostHeight = host.clientHeight;
+        const focused = host ? target.ownerDocument.activeElement : null;
+        if (host && focused && focused !== target && target.contains(focused)) {
+            // The section focused a control (Export tools → Auto locate): that control must show whole.
+            const hostRect = host.getBoundingClientRect();
+            const box = focused.getBoundingClientRect();
+            if (settled && box.top >= hostRect.top && box.bottom <= hostRect.bottom) {
+                this.markSettingsSectionRevealed(target);
+                return 'visible';
+            }
+            focused.scrollIntoView({ block: 'nearest' });
+            return 'scrolled';
+        }
+        const inView = host !== null && this.isSectionVisibleWithinHost(target, host);
+        if (mode === 'jump' || (inView && settled)) {
             this.markSettingsSectionRevealed(target);
             return 'visible';
         }
+        // In view, but the pane is still changing size: look again.
+        if (inView) return 'scrolled';
         target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return 'scrolled';
     }

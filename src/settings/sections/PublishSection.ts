@@ -43,7 +43,7 @@ import {
 import { adaptPandocLayoutsToPublishingModel } from '../../utils/publishingModel';
 import { renderInstrumentHeader } from '../../ui/ErtModal';
 import { docsUrl } from '../../utils/docsUrl';
-import { openToolPaths, publishWorkspace, revealPublishWorkspace, revealSetupProblem, setupProblem, type PublishRevealUi, type PublishWorkspace, type PublishStart, type SetupProblem } from '../../utils/publishingProgress';
+import { openToolPaths, publishWorkspace, revealPublishWorkspace, revealSetupProblem, setupProblem, TOOL_PATHS_SECTION, type PublishRevealUi, type PublishWorkspace, type PublishStart, type SetupProblem } from '../../utils/publishingProgress';
 import { renderSample } from '../../publishing/styleSamples';
 import { getExportValidationIssues } from '../../services/PublishingValidationService';
 import {
@@ -282,7 +282,8 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
         const panel = section.createDiv({ cls: 'ert-pub-workspace', attr: { [ERT_DATA.SECTION]: key } });
         panels.set(key, panel);
         // revealUi reads Paths and Auto locate, which are drawn after the tabs.
-        panel.addEventListener('ert-publish-reveal', event => revealPublishWorkspace(key, event.target === panel, revealUi()));
+        // Only a request for Paths itself (Pandoc or LaTeX missing) opens it.
+        panel.addEventListener('ert-publish-reveal', event => revealPublishWorkspace(key, event.target === paths, revealUi()));
         return panel;
     };
     const layoutPanel = workspace('pdf-style', t('ui.publishPanel.styles'));
@@ -311,6 +312,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
     let autoLocateButtonEl: HTMLButtonElement | null = null;
     const defaultDesc = t('ui.publishSection.pandocPathDesc');
     const paths = fold(systemConfigPanel, t('ui.publishPanel.paths'));
+    paths.setAttr(ERT_DATA.SECTION, TOOL_PATHS_SECTION);
     const revealUi = (): PublishRevealUi => ({ activate, paths, autoLocate: autoLocateButtonEl });
     const pandocSetting = new Setting(paths)
         .setName(t('ui.publishSection.pandocPathName'))

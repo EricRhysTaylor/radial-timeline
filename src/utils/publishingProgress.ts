@@ -9,6 +9,12 @@ export type PublishStart = {
 
 export type PublishWorkspace = 'pdf-style' | 'book-details' | 'book-pages' | 'export-check';
 
+/**
+ * Settings section key for Export tools → Paths. The export dialog and the
+ * template import dialog ask for it when Pandoc or LaTeX can't be found.
+ */
+export const TOOL_PATHS_SECTION = 'pandoc-paths';
+
 export function publishWorkspace(key: string): PublishWorkspace | undefined {
     switch (key) {
         case 'word-title-page': return 'book-details';
@@ -29,11 +35,16 @@ export type SetupProblem = {
 
 const MISSING_TOOL_CODES = new Set(['export_latex_engine_missing', 'export_pandoc_missing']);
 
+/** The export check could not find Pandoc or LaTeX. */
+export function isMissingToolCode(code: string): boolean {
+    return MISSING_TOOL_CODES.has(code);
+}
+
 export function setupProblem(format: PublishStart['format'], issues: ValidationIssue[]): SetupProblem | undefined {
     if (format === 'markdown') return;
     const issue = issues.find(item => item.level === 'error');
     if (!issue) return;
-    const missingTool = MISSING_TOOL_CODES.has(issue.code);
+    const missingTool = isMissingToolCode(issue.code);
     const workspace: PublishWorkspace = issue.scope === 'book-meta' ? 'book-details'
         : issue.scope === 'matter' ? 'book-pages'
         : missingTool ? 'export-check'
@@ -65,11 +76,10 @@ export function revealSetupProblem(problem: SetupProblem, ui: PublishRevealUi): 
 
 /**
  * Open a Publish tab asked for from outside it (the export dialog, template
- * import, settings search). Each of those asks for Export tools itself only to
- * find Pandoc or LaTeX, so that request also opens Paths. A request for a
- * section inside a tab (Advanced Pandoc) only opens the tab.
+ * import, settings search). A request for Paths, sent when Pandoc or LaTeX is
+ * missing, also focuses Auto locate. Any other request only opens the tab.
  */
-export function revealPublishWorkspace(key: PublishWorkspace, wholeTab: boolean, ui: PublishRevealUi): void {
+export function revealPublishWorkspace(key: PublishWorkspace, toolPaths: boolean, ui: PublishRevealUi): void {
     ui.activate(key);
-    if (key === 'export-check' && wholeTab) openToolPaths(ui);
+    if (toolPaths) openToolPaths(ui);
 }

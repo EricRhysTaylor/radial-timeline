@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Component } from 'obsidian';
@@ -254,6 +254,76 @@ describe('opening Settings at a section', () => {
         expect(target.dispatchEvent).toHaveBeenCalled();
         if (focusInside) expect(target.focus).not.toHaveBeenCalled();
         else expect(target.focus).toHaveBeenCalledWith({ preventScroll: true });
+    });
+
+    // A first Settings open: Paths opens and Auto locate takes focus below the pane's edge.
+    const pathsReveal = () => {
+        vi.stubGlobal('HTMLElement', class {});
+        onTestFinished(() => { vi.unstubAllGlobals(); });
+        const pane = { clientHeight: 600, getBoundingClientRect: () => rect(0, 600), instanceOf: () => true, scrollTop: 0, scrollHeight: 3000 };
+        let autoLocateTop = 650;
+        const autoLocate = { getBoundingClientRect: () => rect(autoLocateTop, 30), scrollIntoView: vi.fn(() => { autoLocateTop = 500; }) };
+        const target = {
+            ...publishTarget(true),
+            ownerDocument: { activeElement: autoLocate },
+            contains: (el: unknown) => el === autoLocate,
+            closest: (selector: string) => (selector === 'details' ? null : pane),
+            getBoundingClientRect: () => rect(0, 200),
+        };
+        const { tab } = mountPanels();
+        // SAFE: supply only the dashboard and Publish host the reveal reads.
+        Object.assign(tab as unknown as Record<string, unknown>, {
+            dashboardEl: { querySelector: () => target },
+            publishHost: { contains: () => true },
+        });
+        // SAFE: exercise the private reveal step the retry loop runs.
+        const check = () => (tab as unknown as { scrollToSettingsSection(key: string, mode: string): string }).scrollToSettingsSection('pandoc-paths', 'check');
+        return { pane, autoLocate, check };
+    };
+    it('scrolls a focused Auto locate into view before counting the section as shown', () => {
+        const { autoLocate, check } = pathsReveal();
+        // The section's top is in view, but Auto locate is below the edge.
+        expect(check()).toBe('scrolled');
+        expect(autoLocate.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+        expect(check()).toBe('visible');
+    });
+    it('waits for the pane to stop changing height before counting Auto locate as shown', () => {
+        const { pane, autoLocate, check } = pathsReveal();
+        autoLocate.scrollIntoView();
+        expect(check()).toBe('scrolled');
+        pane.clientHeight = 640;
+        expect(check()).toBe('scrolled');
+        expect(check()).toBe('visible');
+    });
+
+    it('stops retrying, and stops taking focus, once the author clicks', () => {
+        vi.useFakeTimers();
+        vi.stubGlobal('requestAnimationFrame', (fn: () => void) => { fn(); return 0; });
+        try {
+            const listeners = new Map<string, () => void>();
+            const settingsWindow = {
+                activeElement: null,
+                addEventListener: vi.fn((type: string, fn: () => void) => listeners.set(type, fn)),
+                removeEventListener: vi.fn((type: string) => listeners.delete(type)),
+            };
+            const target = { ...publishTarget(false), isShown: () => false };
+            const { tab } = mountPanels();
+            // SAFE: supply only the dashboard and Publish host the reveal reads.
+            Object.assign(tab as unknown as Record<string, unknown>, {
+                dashboardEl: { querySelector: () => target, ownerDocument: settingsWindow },
+                publishHost: { contains: () => true },
+            });
+            tab.revealSettingsSection('publishing', 'pandoc-paths', { force: true });
+            vi.advanceTimersByTime(180);
+            expect(target.dispatchEvent).toHaveBeenCalledTimes(2);
+            listeners.get('pointerdown')?.();
+            vi.advanceTimersByTime(3000);
+            expect(target.dispatchEvent).toHaveBeenCalledTimes(2);
+            expect(listeners.size).toBe(0);
+        } finally {
+            vi.unstubAllGlobals();
+            vi.useRealTimers();
+        }
     });
 
     it('counts a short last section as shown once the page is scrolled to its end', () => {

@@ -511,7 +511,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     );
     let connectionUnhealthy = false;
     let accountPausedActive = false;
-    let manageBtnEl: HTMLButtonElement | null = null;
+    let manageControl: { button: HTMLButtonElement; chevron: HTMLElement } | undefined;
 
     const activationSection = section.createDiv({ cls: `${ERT_CLASSES.STACK} ert-community-connection` });
     activationSection.id = `ert-community-connection-${crypto.randomUUID()}`;
@@ -534,8 +534,9 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
         activationSection.toggleClass('ert-hidden', !visible);
         if (visible) activationSection.removeAttribute('hidden');
         else activationSection.setAttribute('hidden', '');
-        if (manageBtnEl) {
-            manageBtnEl.setAttribute('aria-expanded', String(visible));
+        if (manageControl) {
+            manageControl.button.setAttribute('aria-expanded', String(visible));
+            setIcon(manageControl.chevron, visible ? 'chevron-up' : 'chevron-down');
         }
     };
 
@@ -553,7 +554,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
         if (right) addVideoLinkToElement(right, 'community-share', 'ert-modal-badge__wikiLink');
 
         // A connection requiring attention stays open, so its status is just a readout.
-        manageBtnEl = null;
+        manageControl = undefined;
         const badge = bar.querySelector<HTMLElement>('.ert-modal-tag');
         if (tag && badge?.parentElement && !isConnectionDrawerForced()) {
             const button = badge.parentElement.createEl('button', {
@@ -562,7 +563,6 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
             });
             button.appendChild(badge);
             const chevron = badge.createSpan({ cls: 'ert-modal-tag__icon', attr: { 'aria-hidden': 'true' } });
-            setIcon(chevron, 'chevron-down');
             const manageLabel = t('ui.communityShareSection.manageConnection');
             setTooltip(button, manageLabel);
             setAccessibleLabel(button, `${tag.text}, ${manageLabel}`);
@@ -570,7 +570,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
                 viewState.connectionDrawerOpen = !viewState.connectionDrawerOpen;
                 syncConnectionSurface();
             });
-            manageBtnEl = button;
+            manageControl = { button, chevron };
         }
         syncConnectionSurface();
     };

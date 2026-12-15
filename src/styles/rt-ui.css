@@ -9222,10 +9222,6 @@
   border-color: currentColor;
 }
 
-.ert-ui.ert-scope--settings .ert-community-header-manage[aria-expanded="true"] .ert-modal-tag__icon {
-  transform: rotate(180deg);
-}
-
 /* Connection surface: visible when disconnected or needing action, toggled from header when healthy. */
 .ert-ui.ert-scope--settings .ert-community-connection {
   padding: var(--ert-pad-md);

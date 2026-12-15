@@ -827,10 +827,13 @@ describe('Settings → Community Instrument Panel workbench', () => {
         const drawer = connected.container.find('ert-community-connection')[0];
         expect(manageBtn!.content).toBe('Connected');
         expect(manageBtn!.getAttribute('aria-controls')).toBe(drawer.id);
+        const chevron = manageBtn!.find('ert-modal-tag__icon')[0];
+        expect(chevron.getAttribute('data-icon')).toBe('chevron-down');
         expect(manageBtn!.getAttribute('aria-expanded')).toBe('false');
         expect(drawer.hasAttribute('hidden')).toBe(true);
         manageBtn!.click();
         expect(manageBtn!.getAttribute('aria-expanded')).toBe('true');
+        expect(chevron.getAttribute('data-icon')).toBe('chevron-up');
         expect(connected.container.find('ert-field-note').map(el => el.content)).toContain(VERBATIM_PRICING_ANCHOR);
         manageBtn!.click();
         expect(drawer.hasAttribute('hidden')).toBe(true);

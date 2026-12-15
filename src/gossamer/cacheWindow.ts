@@ -36,6 +36,7 @@ import type { RadialTimelineSettings } from '../types';
 import { getActiveBook } from '../utils/books';
 import { resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { fnv1a32Hex } from '../utils/hash';
+import { t } from '../i18n';
 
 export interface GossamerCacheContext {
   bookKey: string;
@@ -228,7 +229,7 @@ export function formatGossamerCacheCostHint(
   // The cache status belongs to the second call only, so it is not shown
   // beside the two calls' total.
   if (window.cutOffAskedAgain) {
-    return `last run ${cost} for 2 calls: the first answer was cut off, so it was asked again`;
+    return t('gossamer.cacheCostHintTwoCalls', { cost });
   }
   const status = window.cacheStatus ? ` · cache ${window.cacheStatus}` : '';
   return `last run ${cost}${status}`;

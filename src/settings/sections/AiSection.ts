@@ -820,16 +820,23 @@ export function renderAiSection(params: {
     /**
      * The title bar's pill says whether AI is on: OFF (muted) or ON (green).
      * When AI is on but the active provider cannot run, the pill names the
-     * problem instead.
+     * problem instead. Until the first key or server check has an answer,
+     * ON stays muted: it never shows green and then turns into a warning.
+     * A re-check keeps the last answer, so the pill does not flicker.
      */
+    const headerSettledStates: Record<string, string> = {};
     const aiHeaderTag = (): { text: string; tone: 'warn' | 'neutral' | 'ok'; icon?: string } => {
         if (plugin.settings.enableAiSceneAnalysis !== true) {
             return { text: t('settings.ai.panel.tagOff'), tone: 'neutral' };
         }
         const provider = ensureCanonicalAiSettings().provider;
-        const state = providerKeyStates[provider];
+        const live = providerKeyStates[provider];
+        if (live !== undefined && live !== 'checking') headerSettledStates[provider] = live;
+        const state = headerSettledStates[provider];
+        if (state === undefined) return { text: t('settings.ai.panel.tagOn'), tone: 'neutral' };
         if (provider === 'ollama') {
-            return state === 'not_configured' || state === 'rejected' || state === 'network_blocked'
+            // '' is "no server detected" without a detection error.
+            return state === '' || state === 'not_configured' || state === 'rejected' || state === 'network_blocked'
                 ? { text: t('settings.ai.panel.tagNoServer'), tone: 'warn', icon: 'alert-triangle' }
                 : { text: t('settings.ai.panel.tagOn'), tone: 'ok' };
         }
@@ -3628,14 +3635,16 @@ export function renderAiSection(params: {
     // A summary refresh saves one scene after another: the check (token
     // counts included) runs once, after the saves pause. A hidden tab waits
     // until it is shown; opening it checks the panel again.
+    let metadataRefreshTimer: number | null = null;
+    const cancelNoteChangeRecheck = (): void => {
+        if (metadataRefreshTimer !== null) window.clearTimeout(metadataRefreshTimer);
+        metadataRefreshTimer = null;
+    };
     if (typeof app.metadataCache?.on === 'function') {
-        let metadataRefreshTimer: number | null = null;
-        panelScope.register(() => {
-            if (metadataRefreshTimer !== null) window.clearTimeout(metadataRefreshTimer);
-        });
+        panelScope.register(cancelNoteChangeRecheck);
         panelScope.registerEvent(app.metadataCache.on('changed', () => {
             if (aiSectionDisposed || !params.isAiTabActive() || plugin.settings.enableAiSceneAnalysis !== true) return;
-            if (metadataRefreshTimer !== null) window.clearTimeout(metadataRefreshTimer);
+            cancelNoteChangeRecheck();
             metadataRefreshTimer = window.setTimeout(() => {
                 metadataRefreshTimer = null;
                 if (!aiSectionDisposed && params.isAiTabActive() && plugin.settings.enableAiSceneAnalysis === true) {
@@ -3660,7 +3669,12 @@ export function renderAiSection(params: {
             void refreshRoutingUi();
         }
     };
-    const onAiTabActivated = (): void => checkPanel(true);
+    // Opening the tab checks the whole panel, so a note-change check still
+    // waiting from before the author left is dropped: one check, not two.
+    const onAiTabActivated = (): void => {
+        cancelNoteChangeRecheck();
+        checkPanel(true);
+    };
     params.setAiTabActivationHandler(onAiTabActivated);
     aiSectionMounted = true;
     void refreshRoutingUi().then(() => {

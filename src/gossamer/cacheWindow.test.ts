@@ -136,7 +136,7 @@ describe('formatGossamerCacheCostHint', () => {
 
     it('names the second paid call after a cut-off answer, and does not call the total a cache hit', () => {
         const hint = formatGossamerCacheCostHint({ ...base, lastRunCostUSD: 0.42, cacheStatus: 'hit', cutOffAskedAgain: true });
-        expect(hint).toBe('last run $0.420 for 2 calls: the first answer was cut off, so it was asked again');
+        expect(hint).toBe('last run $0.420 for 2 calls (first answer cut off)');
         expect(hint).not.toContain('cache hit');
     });
 

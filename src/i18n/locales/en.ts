@@ -1795,6 +1795,7 @@ export const en = {
             normalizeConfirmButton: 'Normalize',
             normalizeConfirmCancel: 'Cancel',
         },
+        cacheCostHintTwoCalls: 'last run {{cost}} for 2 calls (first answer cut off)',
         processingModal: {
             statusInitializing: 'Initializing...',
             badge: 'AI {{signal}} analysis',

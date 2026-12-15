@@ -1125,17 +1125,24 @@ describe('AI settings checks only while the author looks', () => {
         view.lifecycle.dispose();
     });
 
-    it('does not check a hidden AI tab when notes change', async () => {
+    it('checks once when the author leaves the AI tab after a note change and comes back within 1.5 s', async () => {
+        let aiTabShown = true;
         const checks = countChecks();
-        const view = await mountAiSection('anthropic', { enabled: true, isAiTabActive: () => false, key: FIXTURE_KEY });
+        const view = await mountAiSection('anthropic', { enabled: true, isAiTabActive: () => aiTabShown, key: FIXTURE_KEY });
         await view.settle();
         const before = checks();
+
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         view.noteChanged();
+        vi.advanceTimersByTime(500);
+        aiTabShown = false; // Core tab
+        vi.advanceTimersByTime(300);
+        aiTabShown = true; // back to AI: opening the tab checks the panel
+        view.openAiTab();
         vi.advanceTimersByTime(NOTE_CHANGE_RECHECK_DELAY_MS * 2);
         vi.useRealTimers();
         await view.settle();
-        expect(checks()).toBe(before);
+        expect(checks()).toBe(before + 1);
         view.lifecycle.dispose();
     });
 });
@@ -1163,8 +1170,9 @@ describe('AI settings title bar pill', () => {
 
         const row = view.container.querySelector('[data-ert-role="ai-setting:enable-features"]') as unknown as { toggle: { flip(next: boolean): Promise<void> } };
         await row.toggle.flip(true);
-        // Before any check finishes, the pill already says On.
+        // Before the key check answers, the pill says On but stays muted.
         expect(pill(view.container)!.content).toBe('On');
+        expect(pill(view.container)!.classList.contains('ert-modal-tag--ok')).toBe(false);
         await view.settle();
         expect(pill(view.container)!.content).toBe('On');
         expect(pill(view.container)!.classList.contains('ert-modal-tag--ok')).toBe(true);
@@ -1173,6 +1181,34 @@ describe('AI settings title bar pill', () => {
         await row.toggle.flip(false);
         expect(pill(view.container)!.content).toBe('Off');
         expect(pill(view.container)!.classList.contains('ert-modal-tag--ok')).toBe(false);
+        view.lifecycle.dispose();
+    });
+});
+
+describe('AI settings title bar pill without a key', () => {
+    beforeEach(() => resetFakeDom());
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('never shows a green ON to an author with no key: muted On, then No key', async () => {
+        const { DomElement } = await harnessPromise;
+        const seen: string[] = [];
+        const pillNow = (container: InstanceType<typeof DomElement>): string => {
+            const tag = container.querySelector('.ert-modal-tag');
+            return tag ? `${tag.content}|${tag.classList.contains('ert-modal-tag--ok') ? 'green' : 'not-green'}` : 'none';
+        };
+        const view = await mountAiSection('anthropic', { enabled: false });
+        await view.settle();
+        const row = view.container.querySelector('[data-ert-role="ai-setting:enable-features"]') as unknown as { toggle: { flip(next: boolean): Promise<void> } };
+        const flipped = row.toggle.flip(true);
+        seen.push(pillNow(view.container));
+        await flipped;
+        seen.push(pillNow(view.container));
+        for (let i = 0; i < 6; i += 1) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            seen.push(pillNow(view.container));
+        }
+        expect(seen.some(state => state.endsWith('|green'))).toBe(false);
+        expect(seen[seen.length - 1]).toBe('No key|not-green');
         view.lifecycle.dispose();
     });
 });

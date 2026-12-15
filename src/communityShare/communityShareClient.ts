@@ -1142,10 +1142,25 @@ const BOOK_LIST_SYNC_NOT_DUE = new Set(['connection_required', 'sharing_paused',
  * is the one exception, and only the author sets it: turning Keep timeline
  * updated on for that book (startTimelineSharing) sends it as a new private
  * book, the next step that row offers.
+ *
+ * Syncs run one at a time, in the order they were asked for. Each reads the
+ * books when it starts and writes what Community shows when it ends, so two at
+ * once could finish out of order and leave an older name (review 2026-12-15).
  */
-export async function syncCommunityProjects(
+export function syncCommunityProjects(
     plugin: RadialTimelinePlugin,
     options: { shareAsNewBookKey?: string } = {}
+): Promise<ProjectSyncSuccess> {
+    const run = projectSyncQueue.then(() => syncCommunityProjectsNow(plugin, options));
+    projectSyncQueue = run.catch(() => undefined); // SAFE: each caller gets its own sync's failure; the queue only keeps the order
+    return run;
+}
+
+let projectSyncQueue: Promise<unknown> = Promise.resolve();
+
+async function syncCommunityProjectsNow(
+    plugin: RadialTimelinePlugin,
+    options: { shareAsNewBookKey?: string }
 ): Promise<ProjectSyncSuccess> {
     const attemptConnectionId = normalizeCommunityShareSettings(plugin.settings.communityShare).connection.connectionId;
     const requestedAt = Date.now();

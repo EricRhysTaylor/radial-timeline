@@ -282,8 +282,9 @@ export async function buildCommunitySharePreview(plugin: RadialTimelinePlugin): 
     const scenes = await plugin.getSceneData();
     const stageMix = buildCurrentStageMix(scenes, book);
     // The public report names the book only by a name the author chose for
-    // readers, the Title in Settings → Publish, never by its Books name.
-    const title = book ? bookPublishTitle(plugin, book) : undefined;
+    // readers: the Title in Settings → Publish, or an old Public label until
+    // Use as Title. Never by its Books name.
+    const title = book ? (bookPublishTitle(plugin, book) || book.publicLabel?.trim() || undefined) : undefined;
 
     const fieldManifest: CommunitySharePreviewBuild['fieldManifest'] = {};
     const payload: Record<string, unknown> = {};

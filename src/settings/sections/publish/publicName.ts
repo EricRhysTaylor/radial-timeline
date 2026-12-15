@@ -15,10 +15,11 @@
  */
 
 import { ButtonComponent, Notice, Setting, type Component, type TFile } from 'obsidian';
+import { bookPublishTitle } from '../../../publishing/activeBookNotes';
 import type RadialTimelinePlugin from '../../../main';
 import { requestTitleChange } from '../../../communityShare/bookTitle';
 import { sendPublicTitle } from '../../../communityShare/bookRecognition';
-import { communityBookFor, communityShareErrorText, scheduleCommunityProjectSync, syncCommunityProjectsIfConnected } from '../../../communityShare/communityShareClient';
+import { communityBookFor, communityShareErrorText, scheduleCommunityProjectSync } from '../../../communityShare/communityShareClient';
 import { communityBookPageUrl } from '../../../communityShare/communityMailbox';
 import { t } from '../../../i18n';
 import type { BookProfile } from '../../../types/settings';
@@ -31,7 +32,7 @@ export type PublicNameLine =
     | { kind: 'differs'; projectId: string; communityTitle: string; vaultTitle: string };
 
 /** Compare this vault's public name with the one Community showed at the last book-list sync. */
-export function publicNameLine(book: Pick<BookProfile, 'title'>, publishTitle: string | undefined, community: { projectId: string; title: string } | undefined): PublicNameLine {
+export function publicNameLine(book: Pick<BookProfile, 'title' | 'publicLabel'>, publishTitle: string | undefined, community: { projectId: string; title: string } | undefined): PublicNameLine {
     if (!community) return { kind: 'none' };
     const vaultTitle = publicBookTitle(book, publishTitle);
     return community.title === vaultTitle
@@ -66,60 +67,92 @@ function whenNoteReread(plugin: RadialTimelinePlugin, path: string, ms = 3000): 
     });
 }
 
-/** Books whose new Title is on its way to Community: their line shows no Send. */
-const titleSaves = new Set<string>();
+/** Per book: the name on its way to Community, or why the last send failed. */
+export type NameSendState = { kind: 'sending'; title: string } | { kind: 'failed'; reason: string };
 
-/** Whether a Title saved for this book is still on its way to Community. */
-export function titleSaveWaiting(bookId: string): boolean {
-    return titleSaves.has(bookId);
+const sendStates = new Map<string, NameSendState>();
+/** Per book: draw its Community line again in place. The latest render sets it. */
+const lineRedraws = new Map<string, () => void>();
+
+/** Where the latest send of this book's name stands, if one is on its way or failed. */
+export function nameSendState(bookId: string): NameSendState | undefined {
+    return sendStates.get(bookId);
 }
 
 /**
- * A new Title was written to the book's Book Details note. Once Obsidian has
- * read the note again, ask Community to take the new public name and send the
- * book list at once, as Send does: the author chose this name. Asked sooner,
- * the request names a title the book doesn't have yet, and is dropped as stale
- * (hasTitleChange). Until the sync ends the Community line says it is sending
- * and offers no Send; `redraw` then draws it from Community's answer.
+ * Send this name for the book now. Book-list syncs run one at a time
+ * (syncCommunityProjects), so this one follows any sync before it. The line
+ * says it is sending; then it is drawn from Community's answer, or says why
+ * the send failed and offers Send again.
  */
-export async function publishTitleSaved(plugin: RadialTimelinePlugin, book: BookProfile, file: TFile, title: string | null, redraw?: () => void): Promise<void> {
-    titleSaves.add(book.id);
+async function sendName(plugin: RadialTimelinePlugin, book: BookProfile, title: string): Promise<boolean> {
+    sendStates.set(book.id, { kind: 'sending', title });
+    lineRedraws.get(book.id)?.();
+    let sent = false;
     try {
-        await whenNoteReread(plugin, file.path);
-        requestTitleChange(plugin, book, publicBookTitle(book, title ?? undefined));
-        await syncCommunityProjectsIfConnected(plugin);
-    } finally {
-        titleSaves.delete(book.id);
-        redraw?.();
+        await sendPublicTitle(plugin, book.id, title);
+        sendStates.delete(book.id);
+        sent = true;
+    } catch (error) {
+        sendStates.set(book.id, { kind: 'failed', reason: communityShareErrorText(error, t('ui.communityShareSection.titleNotSynced')) });
     }
+    lineRedraws.get(book.id)?.();
+    return sent;
 }
 
-/** The Community line under Title. Draws nothing for a book Community hasn't listed. */
-export function renderPublicNameLine(host: HTMLElement, scope: Component, plugin: RadialTimelinePlugin, book: BookProfile, publishTitle: string | undefined, redraw: () => void): void {
+/**
+ * A new Title was written to the book's Book Details note, or it was cleared.
+ * The public name is then the Title, else an old Public label, else the Books
+ * name (publicBookTitle): clearing a Title never sends a private Books name
+ * while a label waits for Use as Title.
+ *
+ * Once Obsidian has read the note again, a book Community lists for this
+ * connection gets its new name at once, as Send does: the author chose it.
+ * Asked sooner, the name is not yet the book's, and the request is dropped as
+ * stale (hasTitleChange). Any other book asks for the name at its next
+ * book-list sync.
+ */
+export async function publishTitleSaved(plugin: RadialTimelinePlugin, book: BookProfile, file: TFile, title: string | null): Promise<void> {
+    const name = publicBookTitle(book, title ?? undefined);
+    const listed = communityBookFor(plugin, book.id) !== undefined;
+    // A new save replaces whatever the last send left on the line.
+    if (listed) sendStates.set(book.id, { kind: 'sending', title: name });
+    else sendStates.delete(book.id);
+    await whenNoteReread(plugin, file.path);
+    if (listed && communityBookFor(plugin, book.id)) {
+        await sendName(plugin, book, name);
+        return;
+    }
+    sendStates.delete(book.id);
+    requestTitleChange(plugin, book, name);
+    void scheduleCommunityProjectSync(plugin);
+    lineRedraws.get(book.id)?.();
+}
+
+/** One drawing of the Community line, into its own element. */
+function drawPublicNameLine(slot: HTMLElement, plugin: RadialTimelinePlugin, book: BookProfile, publishTitle: string | undefined): void {
+    slot.empty();
     const line = publicNameLine(book, publishTitle, communityBookFor(plugin, book.id));
     if (line.kind === 'none') return;
-    const row = host.createDiv({ cls: 'ert-bookmeta-community' });
-    const sending = titleSaveWaiting(book.id);
+    const state = sendStates.get(book.id);
+    const row = slot.createDiv({ cls: 'ert-bookmeta-community' });
     row.createSpan({
         cls: 'ert-bookmeta-community__text',
-        text: sending
-            ? t('ui.publishSection.communitySending', { title: publicBookTitle(book, publishTitle) })
-            : line.kind === 'same'
-                ? t('ui.publishSection.communityShowsSame')
-                : t('ui.publishSection.communityShowsOther', { title: line.communityTitle }),
+        text: state?.kind === 'sending'
+            ? t('ui.publishSection.communitySending', { title: state.title })
+            : state?.kind === 'failed'
+                ? t('ui.publishSection.communitySendFailed', { reason: state.reason })
+                : line.kind === 'same'
+                    ? t('ui.publishSection.communityShowsSame')
+                    : t('ui.publishSection.communityShowsOther', { title: line.communityTitle }),
     });
-    if (line.kind === 'differs' && !sending) {
+    if (line.kind === 'differs' && state?.kind !== 'sending') {
         const send = new ButtonComponent(row).setButtonText(t('ui.publishSection.communitySendName', { title: line.vaultTitle }));
         send.buttonEl.addClass('ert-bookmeta-community__send');
         send.onClick(async () => {
-            send.setDisabled(true);
-            try {
-                await sendPublicTitle(plugin, book.id, line.vaultTitle);
+            if (await sendName(plugin, book, line.vaultTitle)) {
                 new Notice(t('ui.publishSection.communityNameSent', { title: line.vaultTitle }));
-            } catch (error) {
-                new Notice(communityShareErrorText(error, t('ui.communityShareSection.titleNotSynced')));
             }
-            redraw();
         });
     }
     const link = row.createEl('a', {
@@ -128,24 +161,68 @@ export function renderPublicNameLine(host: HTMLElement, scope: Component, plugin
         href: communityBookPageUrl(line.projectId),
         attr: { target: '_blank', rel: 'noopener' },
     });
-    scope.registerDomEvent(link, 'click', evt => evt.stopPropagation());
+    link.addEventListener('click', evt => evt.stopPropagation()); // SAFE: direct addEventListener; the link goes with its line when the line is drawn again
 }
 
-/** The Description: saved on the book, sent with the book list. */
+/**
+ * The Community line under Title, in its own element. A send draws only this
+ * element again, so the fields around it, and what the author is typing in
+ * them, are left alone. Draws nothing for a book Community hasn't listed.
+ */
+export function renderPublicNameLine(host: HTMLElement, plugin: RadialTimelinePlugin, book: BookProfile, publishTitle: string | undefined): void {
+    const slot = host.createDiv({ cls: 'ert-bookmeta-community-slot' });
+    const redraw = () => {
+        if (!slot.isConnected) {
+            if (lineRedraws.get(book.id) === redraw) lineRedraws.delete(book.id);
+            return;
+        }
+        // The note has been read again by now: its Title is current.
+        drawPublicNameLine(slot, plugin, book, bookPublishTitle(plugin, book));
+    };
+    lineRedraws.set(book.id, redraw);
+    drawPublicNameLine(slot, plugin, book, publishTitle);
+}
+
+/** Per book: where the cursor was when the Description was drawn again while the author typed. */
+const descriptionCursors = new Map<string, { start: number; end: number; at: number }>();
+/** A redraw puts the cursor back only this soon after; a later drawing is a new visit. */
+const CURSOR_KEPT_MS = 2000;
+
+/**
+ * The Description: saved on the book, sent with the book list. It saves when
+ * the author leaves the box, and also when the panel around it goes away:
+ * Publish drawn again (after a Title save, say) or Settings closed. If the
+ * author was typing, the box drawn again takes focus back with the cursor
+ * where it was.
+ */
 export function renderDescriptionField(host: HTMLElement, scope: Component, plugin: RadialTimelinePlugin, book: BookProfile): void {
     new Setting(host)
         .setName(t('ui.publishSection.descriptionName'))
         .setDesc(t('ui.publishSection.descriptionDesc'))
         .addTextArea(text => {
+            const input = text.inputEl;
             text.setValue(book.publicDescription ?? ''); // SAFE: a book with no Description opens empty
-            text.inputEl.addClass('ert-input--full', 'ert-bookmeta-description');
-            text.inputEl.rows = 3;
-            scope.registerDomEvent(text.inputEl, 'blur', () => {
+            input.addClass('ert-input--full', 'ert-bookmeta-description');
+            input.rows = 3;
+            const save = () => {
                 const next = text.getValue().trim() || undefined;
                 if (next === book.publicDescription) return;
                 book.publicDescription = next;
                 void plugin.persistBookSettings().then(() => scheduleCommunityProjectSync(plugin));
+            };
+            scope.registerDomEvent(input, 'blur', save);
+            scope.register(() => {
+                if (input.ownerDocument.activeElement === input) {
+                    descriptionCursors.set(book.id, { start: input.selectionStart, end: input.selectionEnd, at: Date.now() });
+                }
+                save();
             });
+            const cursor = descriptionCursors.get(book.id);
+            descriptionCursors.delete(book.id);
+            if (cursor && Date.now() - cursor.at < CURSOR_KEPT_MS && input.isConnected) {
+                input.focus();
+                input.setSelectionRange(cursor.start, cursor.end);
+            }
         });
 }
 

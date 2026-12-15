@@ -1,20 +1,25 @@
 /**
  * One home for a book's public name (Decision 2026-12-14): the Title in
- * Settings → Publish, or the Books name while Publish has none. An old
- * Public label names nothing; Publish offers it once as the Title.
+ * Settings → Publish. A book with no Title keeps an old Public label as its
+ * public name until Use as Title; with neither, the Books name.
  */
 
 import { describe, expect, it, vi } from 'vitest';
 import { bookDetailsVault } from '../../../../tests/helpers/bookDetailsVault';
 import { pluginBookTitle, hasTitleChange, requestBooksRename } from '../../../communityShare/bookTitle';
 import { publicBookTitle } from '../../../utils/publicBookTitle';
-import { forgetLegacyLabel, legacyLabelToOffer, publicNameLine, publishTitleSaved, titleSaveWaiting } from './publicName';
-import { syncCommunityProjectsIfConnected } from '../../../communityShare/communityShareClient';
+import { forgetLegacyLabel, legacyLabelToOffer, nameSendState, publicNameLine, publishTitleSaved } from './publicName';
+import { communityBookFor, CommunityShareError, scheduleCommunityProjectSync } from '../../../communityShare/communityShareClient';
+import { sendPublicTitle } from '../../../communityShare/bookRecognition';
 
 vi.mock('../../../communityShare/communityShareClient', async importOriginal => ({
     ...(await importOriginal<typeof import('../../../communityShare/communityShareClient')>()),
     scheduleCommunityProjectSync: vi.fn(async () => undefined),
-    syncCommunityProjectsIfConnected: vi.fn(async () => undefined),
+    communityBookFor: vi.fn(() => undefined),
+}));
+vi.mock('../../../communityShare/bookRecognition', async importOriginal => ({
+    ...(await importOriginal<typeof import('../../../communityShare/bookRecognition')>()),
+    sendPublicTitle: vi.fn(async () => undefined),
 }));
 
 describe('a book\'s public name', () => {
@@ -27,10 +32,17 @@ describe('a book\'s public name', () => {
         expect(publicBookTitle({ title: 'Book 1 Shail + Trisan' }, '   ')).toBe('Book 1 Shail + Trisan');
     });
 
-    it('an old Public label no longer names the book', () => {
+    it('an old Public label names a book with no Title until Use as Title, never its Books name', () => {
         const plugin = { app: bookDetailsVault({ 'Book 1': undefined }), settings: {} };
-        const book = { id: 'b1', title: 'Book 1 Shail + Trisan', publicLabel: 'Book 2', sourceFolder: 'Book 1' };
-        expect(pluginBookTitle(plugin as never, book)).toBe('Book 1 Shail + Trisan');
+        const book = { id: 'b1', title: 'Draft 3', publicLabel: 'The Long Night', sourceFolder: 'Book 1' };
+        expect(pluginBookTitle(plugin as never, book)).toBe('The Long Night');
+        expect(publicBookTitle(book, undefined)).toBe('The Long Night');
+    });
+
+    it('the Title in Publish names the book over an old Public label', () => {
+        const plugin = { app: bookDetailsVault({ 'Book 1': 'Night Book' }), settings: {} };
+        const book = { id: 'b1', title: 'Draft 3', publicLabel: 'The Long Night', sourceFolder: 'Book 1' };
+        expect(pluginBookTitle(plugin as never, book)).toBe('Night Book');
     });
 
     it('reads each book\'s own Book Details note, not the active book\'s', () => {
@@ -38,9 +50,13 @@ describe('a book\'s public name', () => {
         expect(pluginBookTitle(plugin as never, { title: 'Book 2 Saturn & Jupiter', sourceFolder: 'Book 2' })).toBe('Saturn & Jupiter');
     });
 
-    it('asks for the rename once the note says the new Title, sends it at once, then redraws', async () => {
+});
+
+describe('saving a Title in Publish', () => {
+    const NOTE = 'Book 1/000 Book Details.md';
+    const setup = (title: string | undefined) => {
         const local = new Map<string, unknown>();
-        const titles: Record<string, string | undefined> = { 'Book 1': 'Old Title' };
+        const titles: Record<string, string | undefined> = { 'Book 1': title };
         const vault = bookDetailsVault(titles);
         let changed: ((file: { path: string }) => void) | undefined;
         const plugin = {
@@ -56,24 +72,60 @@ describe('a book\'s public name', () => {
             },
             settings: { communityShare: { connection: { profileId: 'profile-1' } } },
         };
+        vi.mocked(sendPublicTitle).mockReset().mockResolvedValue(undefined);
+        vi.mocked(scheduleCommunityProjectSync).mockClear();
+        vi.mocked(communityBookFor).mockReset().mockReturnValue(undefined);
+        const reread = (next: string | undefined) => { titles['Book 1'] = next; changed?.({ path: NOTE }); };
+        return { plugin, local, reread };
+    };
+
+    it('sends a listed book\'s new Title once the note says it, and says it is sending meanwhile', async () => {
+        const { plugin, local, reread } = setup('Old Title');
+        vi.mocked(communityBookFor).mockReturnValue({ projectId: 'p-1', title: 'Old Title' });
         const book = { id: 'b1', title: 'Book 1', sourceFolder: 'Book 1' };
-        const redraw = vi.fn();
-        vi.mocked(syncCommunityProjectsIfConnected).mockClear();
-        const saved = publishTitleSaved(plugin as never, book as never, { path: 'Book 1/000 Book Details.md' } as never, 'New Title', redraw);
-        // Obsidian hasn't read the note again yet: nothing is asked, so a sync now renames nothing.
+        const saved = publishTitleSaved(plugin as never, book as never, { path: NOTE } as never, 'New Title');
+        // Obsidian hasn't read the note again yet: nothing goes, and the line says it is sending.
         expect(local.size).toBe(0);
-        expect(hasTitleChange(plugin as never, book as never)).toBe(false);
-        // Meanwhile the Community line offers no Send.
-        expect(titleSaveWaiting('b1')).toBe(true);
-        expect(redraw).not.toHaveBeenCalled();
-        titles['Book 1'] = 'New Title';
-        changed?.({ path: 'Book 1/000 Book Details.md' });
+        expect(sendPublicTitle).not.toHaveBeenCalled();
+        expect(nameSendState('b1')).toEqual({ kind: 'sending', title: 'New Title' });
+        reread('New Title');
         await saved;
+        expect(sendPublicTitle).toHaveBeenCalledWith(plugin, 'b1', 'New Title');
+        expect(nameSendState('b1')).toBeUndefined();
+    });
+
+    it('says why a send failed, so the line can offer Send again', async () => {
+        const { plugin, reread } = setup('Old Title');
+        vi.mocked(communityBookFor).mockReturnValue({ projectId: 'p-1', title: 'Old Title' });
+        vi.mocked(sendPublicTitle).mockRejectedValue(new CommunityShareError('book_disconnected', 'You disconnected this book on Community.'));
+        const book = { id: 'b1', title: 'Book 1', sourceFolder: 'Book 1' };
+        const saved = publishTitleSaved(plugin as never, book as never, { path: NOTE } as never, 'New Title');
+        reread('New Title');
+        await saved;
+        expect(nameSendState('b1')).toEqual({ kind: 'failed', reason: 'You disconnected this book on Community.' });
+    });
+
+    it('asks a book Community hasn\'t listed to take the name at its next book-list sync', async () => {
+        const { plugin, reread } = setup('Old Title');
+        const book = { id: 'b1', title: 'Book 1', sourceFolder: 'Book 1' };
+        const saved = publishTitleSaved(plugin as never, book as never, { path: NOTE } as never, 'New Title');
+        expect(nameSendState('b1')).toBeUndefined();
+        reread('New Title');
+        await saved;
+        expect(sendPublicTitle).not.toHaveBeenCalled();
         expect(hasTitleChange(plugin as never, book as never)).toBe(true);
-        // Sent at once, not at the next timed sync, then the line is drawn from Community's answer.
-        expect(syncCommunityProjectsIfConnected).toHaveBeenCalledTimes(1);
-        expect(titleSaveWaiting('b1')).toBe(false);
-        expect(redraw).toHaveBeenCalledTimes(1);
+        expect(scheduleCommunityProjectSync).toHaveBeenCalledTimes(1);
+    });
+
+    it('clearing the Title of a book with an old label sends the label, never the Books name', async () => {
+        const { plugin, reread } = setup('Old Title');
+        vi.mocked(communityBookFor).mockReturnValue({ projectId: 'p-1', title: 'Old Title' });
+        const book = { id: 'b1', title: 'Draft 3', publicLabel: 'The Long Night', sourceFolder: 'Book 1' };
+        const saved = publishTitleSaved(plugin as never, book as never, { path: NOTE } as never, null);
+        reread(undefined);
+        await saved;
+        expect(sendPublicTitle).toHaveBeenCalledWith(plugin, 'b1', 'The Long Night');
+        expect(JSON.stringify(vi.mocked(sendPublicTitle).mock.calls)).not.toContain('Draft 3');
     });
 });
 

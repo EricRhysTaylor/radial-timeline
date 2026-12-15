@@ -862,6 +862,43 @@ describe('Community Share activation client', () => {
         })).rejects.toMatchObject({ code: 'sharing_level_required' });
     });
 
+    it('runs book-list syncs one at a time, so an older answer never lands last', async () => {
+        const { plugin, secrets } = createPluginHarness();
+        vi.clearAllMocks();
+        const settings = plugin.settings.communityShare;
+        settings.enabled = true;
+        settings.connection = {
+            status: 'connected',
+            connectionId: 'conn-1',
+            profileId: 'profile-1',
+            projectId: 'project-1',
+            secretId: 'rt.community-share.connection-secret'
+        };
+        secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
+        (plugin.settings as { books?: unknown }).books = [{ id: 'book-1', title: 'Night Book' }];
+        const answer = (title: string) => ({
+            status: 200,
+            text: JSON.stringify({ ok: true, created: 0, updated: 1, projects: [{ id: 'p-1', book_key: 'book-1', title, visibility: 'private' }] })
+        });
+        let finishFirst: ((value: unknown) => void) | undefined;
+        const mockedRequestUrl = vi.spyOn(obsidian, 'requestUrl')
+            .mockImplementationOnce(() => new Promise(resolve => { finishFirst = resolve; }) as never)
+            .mockResolvedValueOnce(answer('Night Book') as never);
+
+        const first = syncCommunityProjects(plugin as never);
+        const second = syncCommunityProjects(plugin as never);
+        await vi.waitFor(() => expect(finishFirst).toBeDefined());
+        await new Promise(resolve => setTimeout(resolve, 0));
+        // The second sync waits for the first to finish before it reads the books.
+        expect(mockedRequestUrl).toHaveBeenCalledTimes(1);
+        finishFirst?.(answer('Old Name'));
+        await first;
+        await second;
+        expect(mockedRequestUrl).toHaveBeenCalledTimes(2);
+        // The last answer is the one Publish shows.
+        expect(communityBookFor(plugin as never, 'book-1')?.title).toBe('Night Book');
+    });
+
     it('syncs Book Manager books as private community project shells', async () => {
         const { plugin, secrets } = createPluginHarness();
         vi.clearAllMocks();
@@ -876,7 +913,7 @@ describe('Community Share activation client', () => {
         };
         secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
         // Book 1's public name is its Title in Settings → Publish. Book 2 has
-        // only an old Public label, which no longer names it: its Books name goes.
+        // only an old Public label, which names it until Use as Title.
         Object.assign(plugin.app, bookDetailsVault({ 'Books/One': 'Public Title' }));
         (plugin.settings as { books?: unknown }).books = [
             {
@@ -934,8 +971,10 @@ describe('Community Share activation client', () => {
         });
         // A book with a Publish Title sends it, never its working title.
         expect(JSON.stringify(body)).not.toContain('Private Draft Title');
-        expect(body.projects[1].title).toBe('Second Book');
-        expect(JSON.stringify(body)).not.toContain('Old Public Label');
+        // A book with no Title keeps its old Public label until Use as Title:
+        // its Books name may be a private working name (review 2026-12-15).
+        expect(body.projects[1].title).toBe('Old Public Label');
+        expect(JSON.stringify(body)).not.toContain('Second Book');
         // The website's logline is its own field: the book list never sets it.
         expect(body.projects[0]).not.toHaveProperty('logline');
         // A book without a Description sends null, which clears Community's copy.
@@ -944,11 +983,12 @@ describe('Community Share activation client', () => {
         expect(body.projects[2].description).toHaveLength(500);
         // The cut counts characters, so an emoji at the edge stays whole.
         expect(body.projects[3].description).toBe('abcd'.repeat(125).slice(0, 499) + '🌊');
-        // A book with no public label sends its working title: the contract's
-        // share-surfaces amendment stores every book as a PRIVATE shell that only
-        // the author can see on My Books until they switch it on there. See
-        // docs/engineering/standards/writing-session-privacy.md, "On connection".
-        expect(body.projects[1].title).toBe('Second Book');
+        // A book with neither a Title nor a label sends its working title: the
+        // contract's share-surfaces amendment stores every book as a PRIVATE
+        // shell that only the author can see on My Books until they switch it
+        // on there. See docs/engineering/standards/writing-session-privacy.md,
+        // "On connection".
+        expect(body.projects[2].title).toBe('Long Book');
         // Book Manager array order rides along so the website can mirror it.
         expect(body.projects[1].order_index).toBe(1);
         // A book without targets still sends its dates (as null) — the plugin

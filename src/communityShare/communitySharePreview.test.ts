@@ -79,7 +79,7 @@ describe('Community Share preview builder', () => {
         expect(preview.payload['project.genre']).toBeUndefined();
     });
 
-    it('an old Public label alone gives the report no title', async () => {
+    it('an old Public label names the report until Use as Title, never the Books name', async () => {
         const settings = buildDefaultCommunityShareSettings();
         settings.enabled = true;
         settings.tier = 3;
@@ -106,9 +106,8 @@ describe('Community Share preview builder', () => {
             getSceneData: async () => []
         };
         const preview = await buildCommunitySharePreview(plugin as never);
-        expect(preview.payload['project.title']).toBeUndefined();
+        expect(preview.payload['project.title']).toBe('Old Label');
         expect(preview.payload['project.status']).toBeUndefined();
-        expect(JSON.stringify(preview.payload)).not.toContain('Old Label');
         expect(JSON.stringify(preview.payload)).not.toContain('Working Title');
     });
 

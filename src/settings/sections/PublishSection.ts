@@ -1894,7 +1894,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
         const titleSaved = (field: EditableBookMetaFieldKey, file: TFile, value: string | number | null) => {
             const book = getActiveBook(plugin.settings);
             if (field !== 'title' || !book) return;
-            void publishTitleSaved(plugin, book, file, typeof value === 'string' ? value : null, renderBookMetaPreview);
+            void publishTitleSaved(plugin, book, file, typeof value === 'string' ? value : null);
         };
 
         const clearBookMetaField = async (field: EditableBookMetaFieldKey) => {
@@ -2091,7 +2091,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
         const publicBook = getActiveBook(plugin.settings);
         if (publicBook) {
             renderLegacyLabelRow(previewBody, publicBook, meta?.title, useLabelAsTitle);
-            renderPublicNameLine(previewBody, detailsScope, plugin, publicBook, meta?.title, renderBookMetaPreview);
+            renderPublicNameLine(previewBody, plugin, publicBook, meta?.title);
             renderDescriptionField(previewBody, detailsScope, plugin, publicBook);
         }
 

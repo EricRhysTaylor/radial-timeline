@@ -77,7 +77,7 @@ export interface BuildTimelineSharePayloadParams {
     items: TimelineItem[];
     bookMeta: BookMeta | null;
     /** `sourceFolder` and `chapterSource` give the book's Chapter source; without them, the `Chapter` property. */
-    book: Pick<BookProfile, 'title'> & Partial<Pick<BookProfile, 'sourceFolder' | 'chapterSource'>>;
+    book: Pick<BookProfile, 'title' | 'publicLabel'> & Partial<Pick<BookProfile, 'sourceFolder' | 'chapterSource'>>;
     actCount?: number;
     pluginVersion: string;
     exportId: string;

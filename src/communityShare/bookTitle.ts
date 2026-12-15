@@ -4,7 +4,7 @@ import type { BookProfile } from '../types/settings';
 import { publicBookTitle } from '../utils/publicBookTitle';
 
 /** The public name of a book in this vault (publicBookTitle), read from its Book Details note. */
-export function pluginBookTitle(plugin: RadialTimelinePlugin, book: Pick<BookProfile, 'title' | 'sourceFolder'>): string {
+export function pluginBookTitle(plugin: RadialTimelinePlugin, book: Pick<BookProfile, 'title' | 'publicLabel' | 'sourceFolder'>): string {
     return publicBookTitle(book, bookPublishTitle(plugin, book));
 }
 

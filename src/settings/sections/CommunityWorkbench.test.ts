@@ -1225,10 +1225,10 @@ describe('Settings → Community Instrument Panel workbench', () => {
         expect(readout('Book')?.content).toBe('The Paper Orchard');
         expect(readout('Sharing')?.content).toBe('Level 4 — Everything above, plus scene text you send');
         expect(readout('Title')?.content).toBe('The Paper Orchard');
-        expect(readout('Status')?.content).toBe('Revising');
+        expect(readout('Book status')?.content).toBe('Revising');
         expect(readout('Genre')?.classList.contains('is-empty')).toBe(true);
         expect(readout('Writing')?.content).toContain('Writing days');
-        expect(readout('Scenes')?.content).toContain('Stage mix');
+        expect(readout('Scenes')?.content).toContain('Current stage mix');
         expect(readout('Words per day')?.content).toContain('Rounded to 50');
         expect(readout('Writing-time pattern')?.content).toContain('Never exact times or dates');
         expect(readout('Scene text')?.content).toBe('Until you send a scene Community asked for');

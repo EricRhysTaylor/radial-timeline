@@ -78,19 +78,29 @@ const ACTIVITY_GROUP: Record<ActivityKey, 'writing' | 'scenes'> = {
     'activity.revised_scene_count': 'scenes'
 };
 
-const getActivityLabels = (): Record<ActivityKey, string> => ({
+/**
+ * The one name for each shared field, wherever Settings lists it. The field
+ * manifest itself is wire-level machinery; authors choose a level, not fields.
+ */
+export const getShareFieldLabels = (): Record<CommunityShareFieldKey, string> => ({
+    'project.title': t('ui.communityShareSection.fieldProjectTitle'),
+    'project.alias': t('ui.communityShareSection.fieldProjectAlias'),
+    'project.status': t('ui.communityShareSection.fieldProjectStatus'),
+    'project.genre': t('ui.communityShareSection.fieldGenre'),
+    'project.custom_genre_label': t('ui.communityShareSection.fieldCustomGenreNote'),
     'activity.report_period': t('ui.communityShareSection.fieldReportPeriod'),
     'activity.writing_days': t('ui.communityShareSection.fieldWritingDays'),
-    'activity.minutes_total': t('ui.communityShareSection.previewSessionLength'),
-    'activity.words_added': t('ui.communityShareSection.previewWordsWritten'),
-    'activity.session_count': t('ui.communityShareSection.previewSessions'),
+    'activity.minutes_total': t('ui.communityShareSection.fieldMinutesThisWeek'),
+    'activity.words_added': t('ui.communityShareSection.fieldWordsThisWeek'),
+    'activity.session_count': t('ui.communityShareSection.fieldSessionCount'),
     'activity.mode_mix': t('ui.communityShareSection.fieldModeMix'),
+    'activity.scenes_completed_by_stage': t('ui.communityShareSection.fieldCompletedByStage'),
+    'activity.stage_mix': t('ui.communityShareSection.fieldStageMix'),
+    'activity.completed_scene_count': t('ui.communityShareSection.fieldCompletedSceneCount'),
+    'activity.revised_scene_count': t('ui.communityShareSection.fieldRevisedSceneCount'),
     'activity.streak': t('ui.communityShareSection.fieldStreak'),
-    'activity.exact_session_timestamps': t('ui.communityShareSection.fieldExactTimestamps'),
-    'activity.scenes_completed_by_stage': t('ui.communityShareSection.previewScenesByStage'),
-    'activity.stage_mix': t('ui.communityShareSection.previewStageMix'),
-    'activity.completed_scene_count': t('ui.communityShareSection.previewScenesCompleted'),
-    'activity.revised_scene_count': t('ui.communityShareSection.previewScenesRevised')
+    'structure.real_scene_titles': t('ui.communityShareSection.fieldRealSceneTitles'),
+    'activity.exact_session_timestamps': t('ui.communityShareSection.fieldExactTimestamps')
 });
 
 /**
@@ -131,7 +141,7 @@ function websiteZone(input: SharingDetailsInput): SharingDetailsZone {
             const genre = [project.genre_l1, project.genre_l2, project.genre_l3].filter(Boolean).join(' › ');
             zone.rows.push(
                 row(t('ui.communityShareSection.chipTitle'), project.title),
-                row(t('ui.communityShareSection.chipStatus'), project.status ? getProjectStatusLabels()[project.status] ?? project.status : null),
+                row(t('ui.communityShareSection.detailsBookStatus'), project.status ? getProjectStatusLabels()[project.status] ?? project.status : null),
                 row(t('ui.communityShareSection.chipGenre'), genre)
             );
             if (project.custom_genre_label) zone.rows.push(row(t('ui.communityShareSection.chipCustomGenre'), project.custom_genre_label));
@@ -167,7 +177,7 @@ function vaultZones(input: SharingDetailsInput): SharingDetailsZone[] {
     if (input.activityKeys.length === 0) {
         activity.rows.push({ label: t('ui.communityShareSection.detailsWritingActivity'), value: t('ui.communityShareSection.detailsLevel3Adds') });
     } else {
-        const labels = getActivityLabels();
+        const labels = getShareFieldLabels();
         const group = (name: 'writing' | 'scenes') => input.activityKeys.filter(key => ACTIVITY_GROUP[key] === name).map(key => labels[key]);
         const writing = group('writing');
         const scenes = group('scenes');
@@ -208,7 +218,13 @@ export function describeSharingDetails(input: SharingDetailsInput): SharingDetai
     const stays: SharingDetailsZone = {
         title: t('ui.communityShareSection.staysKicker'),
         rows: [
-            { label: t('ui.communityShareSection.detailsSceneText'), value: t('ui.communityShareSection.detailsSceneTextValue') },
+            {
+                label: t('ui.communityShareSection.detailsSceneText'),
+                // Only Level 4 can send a scene; below it, all scene text stays here.
+                value: input.mode === 'scene_text'
+                    ? t('ui.communityShareSection.detailsSceneTextValue')
+                    : t('ui.communityShareSection.detailsSceneTextStays')
+            },
             { label: t('ui.communityShareSection.detailsAlwaysHere'), value: t('ui.communityShareSection.detailsAlwaysHereValue') }
         ]
     };
@@ -218,15 +234,15 @@ export function describeSharingDetails(input: SharingDetailsInput): SharingDetai
         title: t('ui.communityShareSection.detailsPreview'),
         rows: [preview.ready
             ? {
-                label: t('ui.communityShareSection.detailsStatus'),
+                label: t('ui.communityShareSection.detailsPreviewStatus'),
                 value: t('ui.communityShareSection.detailsReady', {
                     date: preview.generatedAt ? formatCommunityDate(preview.generatedAt) : t('ui.communityShareSection.timeNotRecorded')
                 }),
                 tone: 'ok'
             }
             : preview.blocked
-                ? { label: t('ui.communityShareSection.detailsStatus'), value: t('ui.communityShareSection.detailsUnavailable'), tone: 'warn' }
-                : { label: t('ui.communityShareSection.detailsStatus'), value: t('ui.communityShareSection.detailsUpdating') }]
+                ? { label: t('ui.communityShareSection.detailsPreviewStatus'), value: t('ui.communityShareSection.detailsUnavailable'), tone: 'warn' }
+                : { label: t('ui.communityShareSection.detailsPreviewStatus'), value: t('ui.communityShareSection.detailsUpdating') }]
     };
     if (preview.summary) previewZone.rows.push({ label: t('ui.communityShareSection.detailsFields'), value: preview.summary });
     if (preview.hash) previewZone.rows.push({ label: t('ui.communityShareSection.detailsHash'), value: `${preview.hash.slice(0, 12)}…`, mono: true });

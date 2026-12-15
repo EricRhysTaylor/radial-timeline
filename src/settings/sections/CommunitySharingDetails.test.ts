@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n';
-import { describeSharingDetails, type SharingDetailsInput } from './CommunitySharingDetails';
+import { describeSharingDetails, getShareFieldLabels, type SharingDetailsInput } from './CommunitySharingDetails';
 
 const base: SharingDetailsInput = {
     mode: 'progress',
@@ -40,8 +40,8 @@ describe('Review sharing details', () => {
     });
 
     it('groups writing activity into Writing and Scenes rows, then the per-day rows', () => {
-        expect(value(base, 'Writing')?.value).toBe('Report period · Writing days · Words written');
-        expect(value(base, 'Scenes')?.value).toBe('Stage mix');
+        expect(value(base, 'Writing')?.value).toBe('Report period · Writing days · Words this week');
+        expect(value(base, 'Scenes')?.value).toBe('Current stage mix (whole book)');
         expect(value(base, 'Per day')).toBeDefined();
         expect(value(base, 'Words per day')).toBeDefined();
         expect(value(base, 'Writing-time pattern')).toBeDefined();
@@ -86,12 +86,32 @@ describe('Review sharing details', () => {
 
     it('reads the preview as a status, the field count and a short hash', () => {
         const preview = (input: SharingDetailsInput, label: string) => describeSharingDetails(input).at(-1)?.rows.find(row => row.label === label);
-        expect(preview(base, 'Status')?.tone).toBe('ok');
+        expect(preview(base, 'Preview status')?.tone).toBe('ok');
         expect(preview(base, 'Fields')?.value).toBe('16 public fields ready for review.');
         expect(preview(base, 'Hash')).toMatchObject({ value: 'ed1ec0ebe753…', mono: true });
         const blocked = { ...base, preview: { ready: false, blocked: true } };
-        expect(preview(blocked, 'Status')).toMatchObject({ value: 'Unavailable', tone: 'warn' });
+        expect(preview(blocked, 'Preview status')).toMatchObject({ value: 'Unavailable', tone: 'warn' });
         expect(preview(blocked, 'Hash')).toBeUndefined();
-        expect(preview({ ...base, preview: { ready: false, blocked: false } }, 'Status')?.value).toBe('Updating…');
+        expect(preview({ ...base, preview: { ready: false, blocked: false } }, 'Preview status')?.value).toBe('Updating…');
+    });
+
+    it('gives every row a name of its own, so the book status and the preview status read apart', () => {
+        const labels = rows(base).map(row => row.label);
+        expect(labels.filter((label, index) => labels.indexOf(label) !== index)).toEqual([]);
+        expect(value(base, 'Book status')?.value).toBe('Revising');
+    });
+
+    it('names each activity field the way the rest of Settings does', () => {
+        const fieldLabels = getShareFieldLabels();
+        const all = { ...base, activityKeys: ['activity.minutes_total', 'activity.session_count', 'activity.completed_scene_count'] as SharingDetailsInput['activityKeys'] };
+        expect(value(all, 'Writing')?.value).toBe(`${fieldLabels['activity.minutes_total']} · ${fieldLabels['activity.session_count']}`);
+        expect(value(all, 'Scenes')?.value).toBe(fieldLabels['activity.completed_scene_count']);
+    });
+
+    it('says scene text stays in the vault below Level 4, where no scene can be sent', () => {
+        const stays = t('ui.communityShareSection.detailsSceneTextStays');
+        expect(value(base, 'Scene text')?.value).toBe(stays);
+        expect(value({ ...base, mode: 'profile_books' }, 'Scene text')?.value).toBe(stays);
+        expect(value({ ...base, mode: 'scene_text' }, 'Scene text')?.value).toBe(t('ui.communityShareSection.detailsSceneTextValue'));
     });
 });

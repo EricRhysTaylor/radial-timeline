@@ -38,7 +38,7 @@ import { renderInstrumentHeader, type ErtModalHeaderOptions } from '../../ui/Ert
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
 import { addVideoLinkToElement } from '../wikiLink';
 import { forgetTimelineStatus, renderCommunityTimelineBlock } from './CommunityTimelineBlock';
-import { renderSharingDetails } from './CommunitySharingDetails';
+import { getShareFieldLabels, renderSharingDetails } from './CommunitySharingDetails';
 import { accountPausedNote, formatCommunityDate, serverDisconnectNote } from '../../communityShare/sharingWords';
 import type { VaultSharingState } from '../../communityShare/sharingState';
 import { clearMountedSceneTextBlock, forgetSceneTextState, knownSceneTextCounts, renderCommunitySceneTextBlock } from './CommunitySceneTextBlock';
@@ -104,29 +104,6 @@ function getViewState(containerEl: HTMLElement): CommunityViewState {
     }
     return state;
 }
-
-// Labels for the Complete Preview field listing. The field manifest itself is
-// wire-level machinery; authors choose a sharing mode, not individual fields.
-const getFieldLabels = (): Record<CommunityShareFieldKey, string> => ({
-    'project.title': t('ui.communityShareSection.fieldProjectTitle'),
-    'project.alias': t('ui.communityShareSection.fieldProjectAlias'),
-    'project.status': t('ui.communityShareSection.fieldProjectStatus'),
-    'project.genre': t('ui.communityShareSection.fieldGenre'),
-    'project.custom_genre_label': t('ui.communityShareSection.fieldCustomGenreNote'),
-    'activity.report_period': t('ui.communityShareSection.fieldReportPeriod'),
-    'activity.writing_days': t('ui.communityShareSection.fieldWritingDays'),
-    'activity.minutes_total': t('ui.communityShareSection.fieldMinutesThisWeek'),
-    'activity.words_added': t('ui.communityShareSection.fieldWordsThisWeek'),
-    'activity.session_count': t('ui.communityShareSection.fieldSessionCount'),
-    'activity.mode_mix': t('ui.communityShareSection.fieldModeMix'),
-    'activity.scenes_completed_by_stage': t('ui.communityShareSection.fieldCompletedByStage'),
-    'activity.stage_mix': t('ui.communityShareSection.fieldStageMix'),
-    'activity.completed_scene_count': t('ui.communityShareSection.fieldCompletedSceneCount'),
-    'activity.revised_scene_count': t('ui.communityShareSection.fieldRevisedSceneCount'),
-    'activity.streak': t('ui.communityShareSection.fieldStreak'),
-    'structure.real_scene_titles': t('ui.communityShareSection.fieldRealSceneTitles'),
-    'activity.exact_session_timestamps': t('ui.communityShareSection.fieldExactTimestamps')
-});
 
 const getModeLabels = (): Record<CommunityShareMode, string> => ({
     private: t('ui.communityShareSection.modeLabelPrivate'),
@@ -241,7 +218,7 @@ function latestReportState(settings: CommunityShareSettings): 'live' | 'revoked'
 function getSelectedFieldLabels(settings: CommunityShareSettings): string[] {
     return COMMUNITY_SHARE_FIELD_KEYS
         .filter(key => settings.fieldPolicy[key])
-        .map(key => getFieldLabels()[key]);
+        .map(key => getShareFieldLabels()[key]);
 }
 
 const getModeShortLabels = (): Record<CommunityShareMode, string> => ({

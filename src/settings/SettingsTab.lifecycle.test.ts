@@ -396,6 +396,42 @@ describe('opening Settings at a section', () => {
         }
     });
 
+    it('lets a search page end only the tab request it made', () => {
+        vi.stubGlobal('requestAnimationFrame', () => 0);
+        try {
+            const { tab } = mountPanels({ lastSettingsTab: 'inquiry' } as never);
+            // SAFE: read the private request state and open a search page the way Obsidian does.
+            const internal = tab as unknown as {
+                renderDashboard(): void; searchPage(tab: string, section: string): import('obsidian').SettingPage;
+                _hasExplicitTabRequest: boolean; _revealRequest: unknown; _activeTab: string;
+            };
+            vi.spyOn(internal, 'renderDashboard').mockImplementation(() => {});
+            const page = internal.searchPage('core', 'general');
+
+            // The page's own request ends when the page goes.
+            page.display();
+            page.hide();
+            expect(internal._hasExplicitTabRequest).toBe(false);
+            expect(internal._revealRequest).toBeNull();
+
+            // The export dialog asks for Export tools, then opens Settings:
+            // Obsidian's openTab hides the search page first.
+            page.display();
+            tab.revealSettingsSection('publishing', 'pandoc-paths');
+            page.hide();
+            expect(internal._hasExplicitTabRequest).toBe(true);
+            expect(internal._revealRequest).not.toBeNull();
+            expect(internal._activeTab).toBe('publishing');
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('ends a running section reveal when the plugin unloads', () => {
+        const main = readFileSync(resolve(process.cwd(), 'src/main.ts'), 'utf8');
+        expect(main).toMatch(/this\.settingsTab\?\.disposeAsyncWork\(\);[\s\S]{0,200}this\.settingsTab\?\.endSectionReveal\(\);/);
+    });
+
     it('keeps a requested tab and section through both of the draws Obsidian makes on open', () => {
         vi.useFakeTimers();
         const frames: Array<() => void> = [];

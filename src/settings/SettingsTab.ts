@@ -98,16 +98,23 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     }
 
     private searchPage(tab: RadialTimelineSettingsTabId, section: string): SettingPage {
+        const page = {};
         const render = (container: HTMLElement): void => {
             this.dashboardEl = container;
             this.setActiveTab(tab);
             this.renderDashboard();
             this.revealSettingsSection(tab, section, { force: true });
+            this._requestOwner = page;
         };
         const dispose = (): void => {
-            // Each display of this page asks for its tab and section again.
-            this._hasExplicitTabRequest = false;
-            this.endSectionReveal();
+            // Each display of this page asks for its tab and section again. A
+            // request made after it (the export dialog's, before it opens
+            // Settings) is not this page's to end.
+            if (this._requestOwner === page) {
+                this._requestOwner = null;
+                this._hasExplicitTabRequest = false;
+                this.endSectionReveal();
+            }
             this.disposeAsyncWork();
             this.inquirySession = { drafts: new Map() };
             this.dashboardEl = null;
@@ -211,6 +218,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     private _sectionRevealRun = 0;
     /** Settings is drawn; false from hide() until the next draw. */
     private _settingsShown = false;
+    /** The search page that made the current tab request; null when another caller made it. */
+    private _requestOwner: object | null = null;
     /** The scroll pane's height at the reveal's last check; null before the first. */
     private _revealHostHeight: number | null = null;
     private _tabEls: Partial<Record<RadialTimelineSettingsTabId, HTMLElement>> = {};
@@ -259,6 +268,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     public setActiveTab(tab: RadialTimelineSettingsTabId): void {
         this._activeTab = tab;
         this._hasExplicitTabRequest = true;
+        this._requestOwner = null;
         this.updateRenderedTabState();
         if (tab === 'ai') this._aiTabActivationHandler?.();
         if (tab === 'advanced') this.refreshAdvancedIfStale();
@@ -375,6 +385,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     ): void {
         this._activeTab = tab;
         this._hasExplicitTabRequest = true;
+        this._requestOwner = null;
         this.updateRenderedTabState();
         if (tab === 'ai') this._aiTabActivationHandler?.();
         if (tab === 'advanced') this.refreshAdvancedIfStale();
@@ -430,8 +441,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this._pendingSectionRevealTimer = null;
     }
 
-    /** End the section request: its retries, its redraw re-runs and its listeners. */
-    private endSectionReveal(): void {
+    /** End the section request: its retries, its redraw re-runs and its listeners. The plugin's unload calls it too. */
+    public endSectionReveal(): void {
         this.stopRevealRetries();
         this._revealRequest?.listeners.unload();
         this._revealRequest = null;

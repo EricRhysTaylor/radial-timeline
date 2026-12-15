@@ -254,6 +254,46 @@
 .radial-timeline-svg.gossamer-hover .rt-gossamer-range-value:not(.ert-hidden) {
   opacity: 0.3;
 }
+
+/* Gossamer beat hover is about beats, not scenes (Eric, 2026-12-15).
+   Every scene mutes to one level on both halves of the wheel, so the
+   preview's half-disc shade is not drawn in Gossamer: it would leave the
+   hovered half brighter. The scenes fade to the level that shade gave the
+   far half, and so do the act and subplot labels, the act borders and the
+   month and grid spokes outside the hub. Other beats mute less than the
+   scenes. Number squares lose their box and fade with the scenes, so the
+   ones drawn over a beat slice blend into it. */
+.radial-timeline-container:has(> .radial-timeline-svg[data-gossamer-mode="true"]) > .ert-scene-details:not(.is-pinned)::before {
+  display: none;
+}
+.radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-scene-group:not([data-item-type="Beat"]),
+.radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-void-cell,
+.radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-number-squares,
+.radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-act-label,
+.radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .act-border,
+.radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .subplot-labels-fixed,
+.radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-subplot-dominance-flags,
+.radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-month-spoke-line:not(.rt-inner-calendar-spoke) {
+  opacity: 0.15;
+}
+.radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-number-squares .rt-number-square {
+  fill-opacity: 0;
+}
+.radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-scene-group[data-item-type="Beat"]:not(.rt-gossamer-hover) {
+  opacity: 0.5;
+}
+/* In a light theme the hovered beat's white outline and spoke would vanish
+   into the white page, so they take the publish colour and the text colour,
+   and so does its name. */
+.theme-light .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-scene-group.rt-gossamer-hover .rt-storybeat-title {
+  fill: var(--text-normal);
+}
+.theme-light .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-gossamer-beat-outline.rt-hover {
+  stroke: var(--rt-max-publish-stage-color);
+}
+.theme-light .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-gossamer-spoke.rt-gossamer-spoke-hover {
+  stroke: var(--text-normal);
+}
 .radial-timeline-svg[data-shift-mode="active"] .rt-gossamer-grid-spoke.rt-act-boundary {
   stroke: rgba(255, 255, 255, 0.3);
   opacity: 0.25;

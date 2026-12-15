@@ -46,7 +46,7 @@ export function renderConfigurationSection(params: {
     let chapterSourceGen = 0;
     let chapterMarkerGen = 0;
     let renumberGen = 0;
-    let pendingIdleHandle: { kind: 'idle' | 'timeout'; id: number } | null = null;
+    let pendingIdleHandle: number | null = null;
 
     // ─────────────────────────────────────────────────────────────────────────
     // TITLE BAR
@@ -252,13 +252,21 @@ export function renderConfigurationSection(params: {
                 .filter((scene): scene is typeof scene & { path: string } => !!scene.path);
         } catch (error) {
             if (disposed || token !== chapterSourceGen) return;
+            // Fail clearly: show the saved choice, locked, and say the scan failed.
             console.error('Chapter source scan failed:', error);
+            const saved = book.chapterSource ?? { kind: 'property' as const };
             drop.selectEl.empty();
-            drop.addOption('property', t('settings.configuration.chapterSource.property'));
-            drop.setValue('property');
-            drop.setDisabled(false);
+            if (saved.kind === 'property') {
+                drop.addOption('property', t('settings.configuration.chapterSource.property'));
+                drop.setValue('property');
+            } else {
+                const savedValue = `folder:${saved.depth}`;
+                drop.addOption(savedValue, t('settings.configuration.chapterSource.folderLevel', { level: saved.depth, examples: '…' }));
+                drop.setValue(savedValue);
+            }
+            drop.setDisabled(true);
             fitDropdown(drop, { maxPx: 280 });
-            chapterSourceSetting.setDesc(t('settings.configuration.chapterSource.desc'));
+            chapterSourceSetting.setDesc(t('settings.configuration.chapterSource.scanFailed'));
             return;
         }
         if (disposed || token !== chapterSourceGen) return;
@@ -479,11 +487,7 @@ export function renderConfigurationSection(params: {
             const fileCount = countContentLogFiles(plugin);
             contentChip.setCount(fileCount);
         };
-        if (typeof window.requestIdleCallback === 'function') {
-            pendingIdleHandle = { kind: 'idle', id: window.requestIdleCallback(runCount) };
-        } else {
-            pendingIdleHandle = { kind: 'timeout', id: window.setTimeout(runCount, 0) };
-        }
+        pendingIdleHandle = window.requestIdleCallback(runCount);
     };
 
     const runBookReads = (): void => {
@@ -506,12 +510,8 @@ export function renderConfigurationSection(params: {
             chapterSourceGen += 1;
             chapterMarkerGen += 1;
             renumberGen += 1;
-            if (pendingIdleHandle) {
-                if (pendingIdleHandle.kind === 'idle' && typeof window.cancelIdleCallback === 'function') {
-                    window.cancelIdleCallback(pendingIdleHandle.id);
-                } else if (pendingIdleHandle.kind === 'timeout') {
-                    window.clearTimeout(pendingIdleHandle.id);
-                }
+            if (pendingIdleHandle !== null) {
+                window.cancelIdleCallback(pendingIdleHandle);
                 pendingIdleHandle = null;
             }
         },

@@ -142,6 +142,7 @@ describe('settings panels that read the active book', () => {
         const disposeAdvanced = vi.fn();
         Object.assign(tab as unknown as Record<string, unknown>, {
             dashboardEl: { isConnected: true },
+            _activeTab: 'advanced',
             _advancedSectionLifecycle: { refreshActiveBook: refreshAdvanced, dispose: disposeAdvanced },
         });
         const renderedFor: Array<string | undefined> = [];
@@ -158,6 +159,28 @@ describe('settings panels that read the active book', () => {
         expect(refreshAdvanced).toHaveBeenCalledTimes(2);
         tab.disposeAsyncWork();
         expect(disposeAdvanced).toHaveBeenCalledOnce();
+    });
+
+    it('waits to rescan Advanced for the active book until its tab is shown', () => {
+        const { tab } = mountPanels({ activeBookId: 'harbor-book' });
+        vi.mocked(renderProgressSection).mockImplementation(() => {});
+        const refreshAdvanced = vi.fn();
+        Object.assign(tab as unknown as Record<string, unknown>, {
+            dashboardEl: { isConnected: true },
+            _activeTab: 'core',
+            _advancedSectionLifecycle: { refreshActiveBook: refreshAdvanced, dispose: vi.fn() },
+            updateRenderedTabState: vi.fn(),
+        });
+        // Book Manager saves while Core is shown: no scan.
+        tab.refreshActiveBookSections();
+        tab.refreshActiveBookSections();
+        expect(refreshAdvanced).not.toHaveBeenCalled();
+        // Showing Advanced runs one scan for everything it missed; showing it again runs none.
+        tab.setActiveTab('advanced');
+        expect(refreshAdvanced).toHaveBeenCalledOnce();
+        tab.setActiveTab('core');
+        tab.setActiveTab('advanced');
+        expect(refreshAdvanced).toHaveBeenCalledOnce();
     });
 
     it('drops the previous Progress render listeners before mounting a replacement', () => {

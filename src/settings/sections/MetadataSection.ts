@@ -117,6 +117,9 @@ export function renderMetadataSection(params: {
                 inputEl.value = currentUserKey;
 
                 const handleBlur = async (): Promise<void> => {
+                    // A blur fired because Delete, the toggle or a redraw removed this row
+                    // must not save the edited key (it would bring a deleted mapping back).
+                    if (isStale(gen)) return;
                     const newValue = inputEl.value.trim();
                     inputEl.removeClass('ert-setting-input-success');
                     inputEl.removeClass('ert-setting-input-error');
@@ -145,7 +148,9 @@ export function renderMetadataSection(params: {
                         try {
                             await plugin.saveSettings();
                         } catch (error) {
+                            // saveSettings shows its own Notice; redraw so the rows match what is in memory.
                             console.error('Failed to save frontmatter mapping rename:', error);
+                            if (!isStale(gen)) renderMappings();
                             return;
                         }
                         if (isStale(gen)) return;
@@ -188,7 +193,6 @@ export function renderMetadataSection(params: {
                             await plugin.saveSettings();
                         } catch (error) {
                             console.error('Failed to save frontmatter target change:', error);
-                            return;
                         }
                         if (!isStale(gen)) renderMappings();
                     })();
@@ -201,7 +205,6 @@ export function renderMetadataSection(params: {
                         await plugin.saveSettings();
                     } catch (error) {
                         console.error('Failed to delete frontmatter mapping:', error);
-                        return;
                     }
                     if (!isStale(gen)) renderMappings();
                 });
@@ -239,6 +242,9 @@ export function renderMetadataSection(params: {
                 selectEl.value = pending.systemKey;
 
                 const commitDraft = async (): Promise<void> => {
+                    // Stale: Discard, the toggle or a redraw removed this row. Not pending any more:
+                    // the menu's change already saved it, and its blur follows.
+                    if (isStale(gen) || !pendingMappings.includes(pending)) return;
                     const newValue = inputEl.value.trim();
                     pending.draftKey = inputEl.value;
                     inputEl.removeClass('ert-setting-input-success');
@@ -266,7 +272,9 @@ export function renderMetadataSection(params: {
                     try {
                         await plugin.saveSettings();
                     } catch (error) {
+                        // The mapping stays in memory; redraw so it no longer looks like a draft.
                         console.error('Failed to save frontmatter mapping draft:', error);
+                        if (!isStale(gen)) renderMappings();
                         return;
                     }
                     if (isStale(gen)) return;
@@ -304,6 +312,14 @@ export function renderMetadataSection(params: {
                     }, 0);
                 }
 
+                // The input's blur waits when focus goes to this menu, so leaving the menu
+                // without changing it saves a typed key here, or it would be lost.
+                // SAFE: addEventListener used on transient Settings DOM (cleaned up via DOM removal)
+                selectEl.addEventListener('blur', (evt: FocusEvent) => {
+                    if (evt?.relatedTarget === inputEl) return;
+                    if (!pending.draftKey.trim()) return;
+                    void commitDraft();
+                });
                 // SAFE: addEventListener used on transient Settings DOM (cleaned up via DOM removal)
                 selectEl.addEventListener('change', () => {
                     pending.systemKey = selectEl.value;

@@ -253,13 +253,16 @@ describe('Settings → Adv Instrument Panel', () => {
         lifecycle.dispose();
     });
 
-    it('recovers cleanly if Chapter source vault scan fails and cancels pending idle count on dispose', async () => {
+    it('says so when the Chapter source scan fails, keeps the saved folder level locked, and cancels the pending idle count on dispose', async () => {
         const cancelIdle = vi.fn();
         ((globalThis as Record<string, unknown>).window as Record<string, unknown>).requestIdleCallback = () => 99;
         ((globalThis as Record<string, unknown>).window as Record<string, unknown>).cancelIdleCallback = cancelIdle;
         const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
         const plugin = makePlugin({
+            settings: {
+                books: [{ id: 'odyssey', title: 'The Odyssey', sourceFolder: 'Odyssey', chapterSource: { kind: 'folder', depth: 2 } }],
+            },
             getSceneData: vi.fn(async () => { throw new Error('vault read error'); }),
         });
         const root = new FakeElement();
@@ -270,9 +273,13 @@ describe('Settings → Adv Instrument Panel', () => {
             containerEl: root as unknown as HTMLElement,
         });
 
-        const chapterSourceSetting = root.settings.find(s => s.name === 'Chapter source');
-        await vi.waitFor(() => expect(chapterSourceSetting!.dropdown!.options.some(o => o.value === 'property')).toBe(true));
-        expect(chapterSourceSetting!.dropdown!.disabled).toBe(false);
+        const chapterSourceSetting = root.settings.find(s => s.name === 'Chapter source')!;
+        await vi.waitFor(() => expect(chapterSourceSetting.desc).toContain('couldn\'t read this book\'s scenes'));
+        const drop = chapterSourceSetting.dropdown!;
+        // The saved choice is shown, not a "Chapter property" stand-in, and it can't be changed blind.
+        expect(drop.options.map(o => o.value)).toEqual(['folder:2']);
+        expect(drop.value).toBe('folder:2');
+        expect(drop.disabled).toBe(true);
 
         lifecycle.dispose();
         expect(cancelIdle).toHaveBeenCalledWith(99);
@@ -376,5 +383,96 @@ describe('Settings → Adv Instrument Panel', () => {
         const persistedDelete = root.find('ert-adv-mapping-delete')[0]!;
         persistedDelete.click();
         await vi.waitFor(() => expect(Object.keys(plugin.settings.frontmatterMappings as Record<string, string>)).toHaveLength(0));
+    });
+
+    it('saves a typed draft key when focus goes to its property menu and then leaves without a change', async () => {
+        const plugin = makePlugin({ settings: { enableCustomMetadataMapping: true } });
+        const root = new FakeElement();
+        renderMetadataSection({
+            app: {} as App,
+            plugin: plugin as unknown as RadialTimelinePlugin,
+            containerEl: root as unknown as HTMLElement,
+        });
+
+        root.find('ert-adv-action-btn')[0]!.click();
+        const input = root.find('ert-adv-mapping-input')[0] as FakeElement & { value?: string };
+        const select = root.find('ert-adv-mapping-select')[0] as FakeElement & { value?: string };
+        const defaultTarget = select.value;
+
+        // Type a key, tab into the menu (nothing saved yet), then leave the menu unchanged.
+        input.value = 'StoryLine';
+        fakeDispatch(input, 'input');
+        fakeDispatch(input, 'blur', { relatedTarget: select });
+        expect(plugin.saveSettings).not.toHaveBeenCalled();
+        // Back to its own input: still waiting.
+        fakeDispatch(select, 'blur', { relatedTarget: input });
+        expect(plugin.saveSettings).not.toHaveBeenCalled();
+        fakeDispatch(input, 'blur', { relatedTarget: select });
+        fakeDispatch(select, 'blur', { relatedTarget: null });
+
+        await vi.waitFor(() => expect(plugin.saveSettings).toHaveBeenCalledTimes(1));
+        expect(plugin.settings.frontmatterMappings).toEqual({ StoryLine: defaultTarget });
+    });
+
+    it('saves a draft once when its menu changes and then blurs', async () => {
+        const plugin = makePlugin({ settings: { enableCustomMetadataMapping: true } });
+        const root = new FakeElement();
+        renderMetadataSection({
+            app: {} as App,
+            plugin: plugin as unknown as RadialTimelinePlugin,
+            containerEl: root as unknown as HTMLElement,
+        });
+
+        root.find('ert-adv-action-btn')[0]!.click();
+        const input = root.find('ert-adv-mapping-input')[0] as FakeElement & { value?: string };
+        const select = root.find('ert-adv-mapping-select')[0] as FakeElement & { value?: string };
+        input.value = 'Thread';
+        fakeDispatch(input, 'input');
+        fakeDispatch(input, 'blur', { relatedTarget: select });
+        select.value = 'Character';
+        fakeDispatch(select, 'change');
+        fakeDispatch(select, 'blur', { relatedTarget: null });
+
+        await vi.waitFor(() => expect(plugin.saveSettings).toHaveBeenCalledTimes(1));
+        expect(plugin.settings.frontmatterMappings).toEqual({ Thread: 'Character' });
+        expect(input.classList.contains('ert-setting-input-error')).toBe(false);
+    });
+
+    it('never saves an edited key when Discard or Delete removes the row and its input then blurs', async () => {
+        const plugin = makePlugin({
+            settings: {
+                enableCustomMetadataMapping: true,
+                frontmatterMappings: { StoryLine: 'Subplot' },
+            },
+        });
+        const root = new FakeElement();
+        renderMetadataSection({
+            app: {} as App,
+            plugin: plugin as unknown as RadialTimelinePlugin,
+            containerEl: root as unknown as HTMLElement,
+        });
+
+        // Discard a typed draft: the removed input's blur must not save it.
+        root.find('ert-adv-action-btn')[0]!.click();
+        const draftInput = root.find('ert-adv-mapping-input')[1] as FakeElement & { value?: string };
+        draftInput.value = 'Thread';
+        fakeDispatch(draftInput, 'input');
+        root.find('ert-adv-mapping-delete')[1]!.click();
+        fakeDispatch(draftInput, 'blur', { relatedTarget: null });
+        await Promise.resolve();
+        expect(plugin.saveSettings).not.toHaveBeenCalled();
+        expect(plugin.settings.frontmatterMappings).toEqual({ StoryLine: 'Subplot' });
+
+        // Edit a saved key, then Delete: the removed input's blur must not bring it back renamed.
+        const persistedInput = root.find('ert-adv-mapping-input')[0] as FakeElement & { value?: string };
+        persistedInput.value = 'PlotArc';
+        root.find('ert-adv-mapping-delete')[0]!.click();
+        await vi.waitFor(() => expect(plugin.saveSettings).toHaveBeenCalledTimes(1));
+        await vi.waitFor(() => expect(root.find('ert-adv-remap-empty')).toHaveLength(1));
+        fakeDispatch(persistedInput, 'blur');
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+        expect(plugin.settings.frontmatterMappings).toEqual({});
     });
 });

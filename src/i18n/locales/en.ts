@@ -121,6 +121,7 @@ export const en = {
                 folderLevel: 'Folders, level {{level}} ({{examples}})',
                 noFolders: 'no folders at this level',
                 noBook: 'Add a book in Settings → Books to choose where its chapters come from.',
+                scanFailed: 'Radial Timeline couldn\'t read this book\'s scenes, so the chapter choices can\'t be shown. Your saved choice is kept. Close and reopen Settings to try again.',
                 splitWarning: '{{desc}} Split folders: {{chapters}}. Another chapter\'s scenes fall between their scenes; adjust the scene order or move the scenes.',
             },
             chapterMarkers: {

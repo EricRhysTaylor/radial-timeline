@@ -187,7 +187,10 @@ const FINISHED_DEPRECATION_KEYS = [
     'activeCustomBeatSystemId',
     // Pro access ended 2026-11-19: every feature is open, nothing reads these.
     'proLicenseKey',
-    'proAccessEnabled'
+    'proAccessEnabled',
+    // Mailbox and desk lamps follow the Community connection, with no switch (Eric, 2026-12-14).
+    'showCommunityMailbox',
+    'showDeskLamps'
 ] as const;
 
 export default class RadialTimelinePlugin extends Plugin {

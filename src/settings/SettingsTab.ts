@@ -153,6 +153,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this._redrawCommunitySection = undefined;
         this._advancedSectionLifecycle?.dispose();
         this._advancedSectionLifecycle = undefined;
+        this._advancedBookStale = false;
         this.expandCalendar = undefined;
         this.refreshNotifications = undefined;
         this.sceneEditor = undefined;
@@ -232,6 +233,14 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     private _redrawSocialHeader?: () => void;
     private _redrawCommunitySection?: () => void;
     private _advancedSectionLifecycle?: AdvancedSectionLifecycle;
+    /** The active book changed while Advanced was hidden: refresh it when it is shown. */
+    private _advancedBookStale = false;
+
+    private refreshAdvancedIfStale(): void {
+        if (!this._advancedBookStale) return;
+        this._advancedBookStale = false;
+        this._advancedSectionLifecycle?.refreshActiveBook();
+    }
 
     /** Settings changed while this window is open (another computer's, through Sync): draw it again on the same tab. */
     public redrawIfOpen(): void {
@@ -246,6 +255,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this._hasExplicitTabRequest = true;
         this.updateRenderedTabState();
         if (tab === 'ai') this._aiTabActivationHandler?.();
+        if (tab === 'advanced') this.refreshAdvancedIfStale();
     }
 
     /** Switch to Social settings with a specific report selected. */
@@ -275,7 +285,11 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         // Social's title bar, Community's active book, and Advanced's chapter/renumber state follow the active book too.
         this._redrawSocialHeader?.();
         if (this.dashboardEl?.isConnected) this._redrawCommunitySection?.();
-        if (this.dashboardEl?.isConnected) this._advancedSectionLifecycle?.refreshActiveBook();
+        // Advanced scans the book twice; while its tab is hidden, wait until it is shown.
+        if (this.dashboardEl?.isConnected && this._advancedSectionLifecycle) {
+            if (this._activeTab === 'advanced') this._advancedSectionLifecycle.refreshActiveBook();
+            else this._advancedBookStale = true;
+        }
         this.inquiryPanel?.refresh();
         // AI's title bar and "What gets sent to the AI" name the active book.
         this._aiSectionLifecycle?.refreshActiveBook();
@@ -835,6 +849,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             }
             this.updateRenderedTabState();
             if (tab === 'ai' && arriving) this._aiTabActivationHandler?.();
+            if (tab === 'advanced') this.refreshAdvancedIfStale();
         };
         this.plugin.registerDomEvent(coreTab, 'click', () => persistTab('core'));
         this.plugin.registerDomEvent(socialTab, 'click', () => persistTab('social'));

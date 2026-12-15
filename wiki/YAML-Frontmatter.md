@@ -207,13 +207,13 @@ Backdrop notes can be extended using the **Backdrop properties editor** in Setti
 
 *   **Advanced properties editor**: In **Settings → Core → Scene properties**, choose **Show advanced properties editor** to customize advanced scene properties and hover metadata.
 *   **Beat properties editor**: Customize beat note fields and beat hover metadata.
-*   **Remap frontmatter field keys**: In **Settings -> Advanced -> Configuration**, map your existing keys to Radial Timeline keys without rewriting your files.
+*   **Remap frontmatter field keys**: In **Settings → Advanced → Schema & manuscript**, map your existing keys to Radial Timeline keys without rewriting your files.
 
 See [Scene properties](Settings-Core#scene-properties), [Configuration](Settings-Advanced#configuration), and [Story beats system](Settings-Core#story-beats-system) for configuration details.
 
 ## Remap Frontmatter Field Keys
 
-If your vault already uses different property names for scene notes, you can map them to Radial Timeline's system keys in **Settings -> Advanced -> Configuration** with **Remap frontmatter field keys**.
+If your vault already uses different property names for scene notes, you can map them to Radial Timeline's system keys in **Settings → Advanced → Schema & manuscript** with **Remap frontmatter field keys**.
 
 Example: If you use `Timeline: 2024-01-01` instead of `When: 2024-01-01`, create a mapping from `Timeline` to `When`.
 

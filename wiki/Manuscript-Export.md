@@ -30,7 +30,7 @@ The export panel lets you:
 - Review export checks for missing templates, missing fonts, template compatibility, and layout-specific warnings
 - Preview the selected layout's page structure before generating a PDF
 
-Files land in `Radial Timeline/Export/` by default, or in whatever vault folder you set under **Settings → Advanced → Configuration → Export folder**. Use the checks in the export panel to catch missing Pandoc, LaTeX, templates, or fonts before rendering.
+Files land in `Radial Timeline/Export/` by default, or in whatever vault folder you set under **Settings → Advanced → Files & logs → Export folder**. Use the checks in the export panel to catch missing Pandoc, LaTeX, templates, or fonts before rendering.
 
 ## Choose and Review the Source
 

@@ -677,12 +677,6 @@ export const es: DeepPartial<TranslationKeys> = {
                 "badge": "INQUIRY",
                 "cancel": "Cancelar"
             },
-            "canonicalLibrary": {
-                "name": "Biblioteca de preguntas canónicas",
-                "descPro": "Marco Inquiry En tres zonas: configuración, presión y pago. Agregue sus propias preguntas personalizadas, instale preguntas seleccionadas línea por línea o cargue el completo Set extendido en todas las zonas a la vez.",
-                "loadFullProSet": "Cargar conjunto extendido completo",
-                "loadAllTooltip": "Cargar todas las preguntas canónicas de Inquiry",
-            },
             "corpusTable": {
                 "tier": "Nivel",
                 "threshold": "Umbral"
@@ -1626,19 +1620,12 @@ export const es: DeepPartial<TranslationKeys> = {
         "settingsExtra": {
             "autopopulateName": "Población automática Pending Edits",
             "autopopulateDesc": "Escriba automáticamente notas de acción en el campo Pending Edits YAML después de cada Inquiry Ejecutar. Cuando esté apagado, use las sesiones recientes Inquiry para escribir manualmente.",
-            "replaceQuestionsTitle": "¿Reemplazar las preguntas actuales?",
-            "replaceCustomizedQuestionsTitle": "¿Reemplazar preguntas personalizadas?",
-            "replaceQuestionsConfirm": "Reemplazar preguntas",
             "replaceCustomTitle": "¿Reemplazar pregunta personalizada?",
             "replaceCustomSubtitle": "Reemplace esta ranura con \"{{label}}\".",
             "replaceCustomWarningOne": "Esta pregunta personalizada será reemplazada y no se puede recuperar.",
-            "replaceCustomWarningMany": "Las preguntas personalizadas serán reemplazadas y no se pueden recuperar.",
             "replaceCustomConfirm": "Reemplazar pregunta",
             "replaceCanonicalTitle": "¿Reemplazar la pregunta canónica?",
             "replaceCanonicalSubtitle": "Reemplace esta ranura con \"{{label}}\".",
-            "loadCanonicalSubtitleCustomized": "Cargue el {{label}}. Las preguntas existentes en cada zona serán reemplazadas.",
-            "loadCanonicalSubtitleCurrent": "Cargue el {{label}}. Las preguntas actuales en cada zona serán reemplazadas.",
-            "fullProSetLabel": "Conjunto completo de preguntas",
             "collapse": "Colapso",
             "expand": "Expandir"
         }

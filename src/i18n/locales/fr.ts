@@ -677,12 +677,6 @@ export const fr: DeepPartial<TranslationKeys> = {
                 "badge": "INQUIRY",
                 "cancel": "Annuler"
             },
-            "canonicalLibrary": {
-                "name": "Bibliothèque de questions canoniques",
-                "descPro": "Cadre Inquiry Sur trois zones : configuration, pression et gain. Ajoutez vos propres questions personnalisées, installez des questions organisées ligne par ligne ou chargez l'intégralité Ensemble étendu sur toutes les zones à la fois.",
-                "loadFullProSet": "Charger l'ensemble étendu complet",
-                "loadAllTooltip": "Charger toutes les questions canoniques de Inquiry",
-            },
             "corpusTable": {
                 "tier": "Niveau",
                 "threshold": "Seuil"
@@ -1626,19 +1620,12 @@ export const fr: DeepPartial<TranslationKeys> = {
         "settingsExtra": {
             "autopopulateName": "Remplir automatiquement Pending Edits",
             "autopopulateDesc": "Écrivez automatiquement des notes d'action dans le champ YAML Pending Edits après chaque exécution Inquiry. Lorsque vous êtes éteint, utilisez des sessions Inquiry récentes pour écrire manuellement.",
-            "replaceQuestionsTitle": "remplacer les questions actuelles ?",
-            "replaceCustomizedQuestionsTitle": "remplacer des questions personnalisées ?",
-            "replaceQuestionsConfirm": "Remplacer les questions",
             "replaceCustomTitle": "Remplacer la question personnalisée ?",
             "replaceCustomSubtitle": "Remplacez ce logement par \"{{label}}\".",
             "replaceCustomWarningOne": "Cette question personnalisée sera remplacée et ne peut être récupérée.",
-            "replaceCustomWarningMany": "Les questions personnalisées seront remplacées et ne peuvent pas être récupérées.",
             "replaceCustomConfirm": "Remplacer la question",
             "replaceCanonicalTitle": "Remplacer la question canonique ?",
             "replaceCanonicalSubtitle": "Remplacez ce logement par \"{{label}}\".",
-            "loadCanonicalSubtitleCustomized": "Chargez le {{label}}. Les questions existantes dans chaque zone seront remplacées.",
-            "loadCanonicalSubtitleCurrent": "Chargez le {{label}}. Les questions actuelles dans chaque zone seront remplacées.",
-            "fullProSetLabel": "Ensemble complet de questions",
             "collapse": "Effondrement",
             "expand": "Étendre"
         }

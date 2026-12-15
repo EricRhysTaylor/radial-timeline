@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeElement, fakeWindow, resetFakeDom } from '../../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../../main';
 import type { InquiryClassConfig } from '../../types/settings';
-import { buildDefaultInquiryPromptConfig, buildInquiryPromptConfigFromLoadout, type InquiryPromptLoadoutId } from '../../inquiry/prompts';
+import type { InquiryPromptConfig, InquiryQuestionSetState } from '../../types/settings';
+import { buildDefaultInquiryPromptConfig, buildInquiryQuestionSet } from '../../inquiry/prompts';
+import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
 import * as InquirySectionModule from './InquirySection';
 import { renderQuestionLibrary } from './inquiry/questionLibrary';
 
@@ -67,11 +69,15 @@ const rule = (className: string, enabled = true): InquiryClassConfig => ({
     className, enabled, bookScope: 'full', sagaScope: 'summary', referenceScope: 'excluded'
 });
 
-function mount(loadout: InquiryPromptLoadoutId = 'starter', legacy = false) {
-    const initial = loadout === 'starter'
-        ? buildDefaultInquiryPromptConfig()
-        : buildInquiryPromptConfigFromLoadout(loadout);
-    const settings = { inquiryPromptConfig: initial };
+/** The list a vault on the old 3-question Starter set saved: one template per zone. */
+const oneTemplatePerZone = (): InquiryPromptConfig => {
+    const starter = buildInquiryQuestionSet('starter');
+    return { setup: [starter.setup[0]], pressure: [starter.pressure[0]], payoff: [starter.payoff[0]] };
+};
+
+function mount(list: 'starter' | 'full' | 'oneTemplatePerZone' = 'starter', legacy = false) {
+    const initial = list === 'oneTemplatePerZone' ? oneTemplatePerZone() : buildInquiryQuestionSet(list);
+    const settings: { inquiryPromptConfig: InquiryPromptConfig; inquiryQuestionSets?: InquiryQuestionSetState } = { inquiryPromptConfig: initial };
     if (legacy) settings.inquiryPromptConfig.setup.push({
         id: 'extra', label: 'Extra', question: 'What happened?', enabled: true, builtIn: false
     });
@@ -101,12 +107,16 @@ function mount(loadout: InquiryPromptLoadoutId = 'starter', legacy = false) {
     const del = (index = 0) => root.all().filter(el => el.attributes['aria-label'] === 'Delete question')[index];
     const text = () => root.querySelector('[placeholder="Question text"]') as (FakeElement & { typeText(value: string): void }) | null;
     const label = () => root.querySelector('[placeholder="Label (optional)"]') as (FakeElement & { typeText(value: string): void }) | null;
-    return { root, count, settings, saveSettings, zone, edit, del, press, text, label, redraw };
+    const setButton = (name: string) =>
+        root.find('ert-settings-inquiry-loadoutBtn').find(el => el.content.startsWith(name))!;
+    const setDescription = () => root.find('ert-settings-inquiry-setInfo')[0].find('setting-item-description')[0].text;
+    return { root, count, settings, saveSettings, zone, edit, del, press, text, label, redraw, setButton, setDescription };
 }
 
 beforeEach(() => {
     resetFakeDom();
     confirmResult = true;
+    vi.mocked(confirmWithErtModal).mockClear();
 });
 
 describe('Inquiry workspaces and Instrument Panel header', () => {
@@ -178,31 +188,143 @@ describe('Inquiry workspaces and Instrument Panel header', () => {
 });
 
 describe('Inquiry Questions workspace', () => {
-    it('switches two ways across Starter (3), Core (12), and Extended (27) loadouts', async () => {
-        const { root, count, press } = mount('extended');
+    it('switches two ways between Starter (12) and Full (27)', async () => {
+        const { root, count, press, setButton } = mount('full');
         expect(count.text).toBe('27');
         expect(root.find('ert-settings-inquiry-banner')).toHaveLength(0);
         // One plain list of nine per zone: no slot 1-4 / 5-9 split, legend or divider (Eric, 2026-12-15).
         expect(root.find('ert-settings-inquiry-promptList')[0].find('ert-settings-inquiry-prompt-row')).toHaveLength(9);
         expect(root.find('ert-settings-inquiry-promptList')[0].children).toHaveLength(9);
-        expect(root.textContent).not.toMatch(/inner ring|outer ring|signature|slots 5/i);
+        expect(root.textContent).not.toMatch(/inner ring|outer ring|signature|slots 5|Core|Extended/i);
 
-        const loadoutBtn = (name: string) =>
-            root.find('ert-settings-inquiry-loadoutBtn').find(el => el.content.startsWith(name))!;
-
-        expect(loadoutBtn('Extended').attributes['aria-pressed']).toBe('true');
-        await press(loadoutBtn('Core'));
+        expect(setButton('Full').attributes['aria-pressed']).toBe('true');
+        await press(setButton('Starter'));
         expect(count.text).toBe('12');
-        expect(loadoutBtn('Core').attributes['aria-pressed']).toBe('true');
+        expect(setButton('Starter').attributes['aria-pressed']).toBe('true');
         expect(root.find('ert-settings-inquiry-promptList')[0].children).toHaveLength(4);
 
-        await press(loadoutBtn('Starter'));
+        await press(setButton('Full'));
+        expect(count.text).toBe('27');
+        expect(setButton('Full').attributes['aria-pressed']).toBe('true');
+        expect(confirmWithErtModal).not.toHaveBeenCalled();
+    });
+
+    it('opens a new vault on Starter 12, with Custom waiting for the first edit', async () => {
+        const { root, settings, count, press, setButton, setDescription } = mount();
+        expect(count.text).toBe('12');
+        expect(root.find('ert-settings-inquiry-loadoutBtn').map(el => el.content)).toEqual(['Starter 12', 'Full 27', 'Custom']);
+        expect(setButton('Starter').attributes['aria-pressed']).toBe('true');
+        expect(setButton('Custom').attributes['aria-disabled']).toBe('true');
+        expect(setDescription()).toBe('12 questions across Setup, Pressure and Payoff. Each zone holds up to 9.');
+        await press(setButton('Custom'));
+        expect(settings.inquiryQuestionSets).toBeUndefined();
+        expect(count.text).toBe('12');
+    });
+
+    it('saves an edit as the Custom set; Starter keeps it saved and Custom brings it back', async () => {
+        const { root, settings, count, press, edit, text, setButton, setDescription } = mount();
+        edit(1);
+        text()!.typeText('Which early assumptions never reach the page?');
+        await root.buttonNamed('Done').click();
+
+        expect(settings.inquiryQuestionSets).toEqual({ schemaVersion: 1, active: 'custom' });
+        expect(setButton('Custom').attributes['aria-pressed']).toBe('true');
+        expect(setButton('Custom').content).toBe('Custom 12');
+        expect(settings.inquiryPromptConfig.setup[1].question).toBe('Which early assumptions never reach the page?');
+
+        await press(setButton('Starter'));
+        expect(confirmWithErtModal).not.toHaveBeenCalled();
+        expect(setButton('Starter').attributes['aria-pressed']).toBe('true');
+        expect(settings.inquiryPromptConfig.setup[1].id).toBe('setup-missing-foundations');
+        expect(settings.inquiryQuestionSets?.savedCustom?.setup[1].question).toBe('Which early assumptions never reach the page?');
+        expect(setButton('Custom').attributes['aria-disabled']).toBeUndefined();
+        expect(setDescription()).toContain('Your Custom set stays saved.');
+
+        await press(setButton('Full'));
+        expect(count.text).toBe('27');
+        await press(setButton('Custom'));
+        expect(count.text).toBe('12');
+        expect(settings.inquiryQuestionSets).toEqual({ schemaVersion: 1, active: 'custom' });
+        expect(settings.inquiryPromptConfig.setup[1].question).toBe('Which early assumptions never reach the page?');
+        expect(root.content).toContain('Which early assumptions never reach the page?');
+    });
+
+    it('counts delete and reorder as edits, and Done with no change as none', async () => {
+        const { root, settings, press, del, edit, setButton } = mount();
+        edit(0);
+        await root.buttonNamed('Done').click();
+        expect(settings.inquiryQuestionSets).toBeUndefined();
+        expect(setButton('Starter').attributes['aria-pressed']).toBe('true');
+
+        await press(del(3));
+        expect(settings.inquiryQuestionSets?.active).toBe('custom');
+        expect(setButton('Custom').content).toBe('Custom 11');
+
+        const reordered = mount('full');
+        const handle = reordered.root.find('ert-drag-handle')[1] as FakeElement & { onkeydown?: (event: unknown) => void };
+        handle.onkeydown?.({ key: 'ArrowUp', preventDefault: () => undefined });
+        await vi.waitFor(() => expect(reordered.settings.inquiryQuestionSets?.active).toBe('custom'));
+        expect(reordered.settings.inquiryPromptConfig.setup.slice(0, 2).map(slot => slot.id))
+            .toEqual(['setup-missing-foundations', 'setup-core']);
+    });
+
+    it('asks before an edit on Starter replaces a saved Custom set, and keeps it on Cancel', async () => {
+        const { settings, press, del, setButton } = mount();
+        await press(del(3));
+        await press(setButton('Starter'));
+        expect(settings.inquiryQuestionSets?.savedCustom?.setup).toHaveLength(3);
+
+        confirmResult = false;
+        await press(del(2));
+        expect(confirmWithErtModal).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(confirmWithErtModal).mock.calls[0][1]).toMatchObject({ title: 'Replace your Custom set?' });
+        expect(settings.inquiryPromptConfig.setup).toHaveLength(4);
+        expect(settings.inquiryQuestionSets?.active).toBe('starter');
+        expect(settings.inquiryQuestionSets?.savedCustom?.setup).toHaveLength(3);
+
+        confirmResult = true;
+        await press(del(0));
+        expect(settings.inquiryQuestionSets).toEqual({ schemaVersion: 1, active: 'custom' });
+        expect(settings.inquiryPromptConfig.setup.map(slot => slot.id))
+            .toEqual(['setup-missing-foundations', 'setup-foreshadowing-gaps', 'setup-character-readiness']);
+    });
+
+    it('never drops a set-aside Custom set when another computer changed the list: edits and Full ask first', async () => {
+        // This computer set its Custom set aside on Starter; an older plugin elsewhere then added a question.
+        const { settings, press, del, setButton, redraw } = mount();
+        const savedCustom = oneTemplatePerZone();
+        settings.inquiryQuestionSets = { schemaVersion: 1, active: 'starter', savedCustom };
+        settings.inquiryPromptConfig.setup.push({
+            id: 'custom-setup-elsewhere', label: 'Elsewhere', question: 'Who wrote this on the laptop?', enabled: true, builtIn: false
+        });
+        redraw();
+        expect(setButton('Custom').attributes['aria-pressed']).toBe('true');
+
+        confirmResult = false;
+        await press(del(0));
+        await press(setButton('Full'));
+        expect(confirmWithErtModal).toHaveBeenCalledTimes(2);
+        expect(vi.mocked(confirmWithErtModal).mock.calls[0][1]).toMatchObject({ title: 'Replace your Custom set?' });
+        expect(settings.inquiryQuestionSets).toEqual({ schemaVersion: 1, active: 'starter', savedCustom });
+        expect(settings.inquiryPromptConfig.setup.map(slot => slot.id)).toContain('custom-setup-elsewhere');
+        expect(settings.inquiryPromptConfig.setup).toHaveLength(5);
+
+        confirmResult = true;
+        await press(del(0));
+        expect(settings.inquiryQuestionSets).toEqual({ schemaVersion: 1, active: 'custom' });
+        expect(settings.inquiryPromptConfig.setup.map(slot => slot.id)).toContain('custom-setup-elsewhere');
+    });
+
+    it('opens a vault on the old 3-question Starter as its Custom set, every question kept', () => {
+        const { count, settings, setButton } = mount('oneTemplatePerZone');
         expect(count.text).toBe('3');
-        expect(loadoutBtn('Starter').attributes['aria-pressed']).toBe('true');
+        expect(setButton('Custom').attributes['aria-pressed']).toBe('true');
+        expect(setButton('Custom').content).toBe('Custom 3');
+        expect(settings.inquiryPromptConfig.setup.map(slot => slot.id)).toEqual(['setup-core']);
     });
 
     it('aligns delete buttons on every row and allows deleting slot 1 when other templates remain', async () => {
-        const { settings, del, press } = mount('core');
+        const { settings, del, press } = mount('starter');
         expect(settings.inquiryPromptConfig.setup).toHaveLength(4);
         // Every row renders a Delete button so right-hand actions align; slot 1 is deletable when 4 templates exist.
         const isDisabled = (el: FakeElement) => el.disabled || el.attributes['aria-disabled'] === 'true';
@@ -214,13 +336,13 @@ describe('Inquiry Questions workspace', () => {
             'setup-character-readiness'
         ]);
 
-        // In Starter (only 1 canonical template in the zone), slot 1 keeps its Delete button aria-disabled so hover help works.
-        const starter = mount('starter');
+        // With only 1 template in the zone, slot 1 keeps its Delete button aria-disabled so hover help works.
+        const starter = mount('oneTemplatePerZone');
         expect(isDisabled(starter.del(0))).toBe(true);
     });
 
     it('prefills editable label and question text when picking a template in the inline editor', async () => {
-        const { root, settings, edit, text, label } = mount('starter');
+        const { root, settings, edit, text, label } = mount('oneTemplatePerZone');
         edit(0);
         expect(text()?.disabled).toBe(false);
 
@@ -245,7 +367,7 @@ describe('Inquiry Questions workspace', () => {
     });
 
     it('keeps a draft across zones, then saves a custom copy beside the last template', async () => {
-        const { root, count, settings, saveSettings, zone, edit, text } = mount();
+        const { root, count, settings, saveSettings, zone, edit, text } = mount('oneTemplatePerZone');
         expect(count.text).toBe('3');
         expect(text()).toBeNull();
         edit();
@@ -288,7 +410,7 @@ describe('Inquiry Questions workspace', () => {
     });
 
     it('edits the tenth question of an older zone without deleting work', async () => {
-        const { edit, root, text, settings } = mount('extended', true);
+        const { edit, root, text, settings } = mount('full', true);
         edit(9);
         text()!.typeText('What was the cost?');
         await root.buttonNamed('Done').click();
@@ -306,7 +428,7 @@ describe('Inquiry Questions workspace', () => {
     });
 
     it('shows only one full zone and edits in place when other templates remain', async () => {
-        const { root, count, settings, edit, text } = mount('extended');
+        const { root, count, settings, edit, text } = mount('full');
         expect(root.find('ert-settings-inquiry-prompt-row')).toHaveLength(9);
         expect(root.buttonNamed('+ Add question').disabled).toBe(true);
         edit();

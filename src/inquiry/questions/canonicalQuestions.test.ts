@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
     ALL_CANONICAL_QUESTIONS,
-    CORE_CANONICAL_QUESTIONS,
-    EXTENDED_CANONICAL_QUESTIONS,
+    STARTER_CANONICAL_QUESTIONS,
+    FULL_ONLY_CANONICAL_QUESTIONS,
     groupCanonicalQuestionsByZone
 } from './canonicalQuestions';
 
 describe('canonical Inquiry questions', () => {
-    it('exports the Core set, the questions Extended adds, and the combined library', () => {
-        expect(CORE_CANONICAL_QUESTIONS).toHaveLength(12);
-        expect(EXTENDED_CANONICAL_QUESTIONS).toHaveLength(15);
+    it('exports the Starter set, the questions Full adds, and the combined library', () => {
+        expect(STARTER_CANONICAL_QUESTIONS).toHaveLength(12);
+        expect(FULL_ONLY_CANONICAL_QUESTIONS).toHaveLength(15);
         expect(ALL_CANONICAL_QUESTIONS).toHaveLength(27);
     });
 

@@ -30,7 +30,7 @@ const buildQuestion = (
     question: InquiryCanonicalQuestionDefinition
 ): InquiryCanonicalQuestionDefinition => Object.freeze({ ...question });
 
-export const CORE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefinition[] = Object.freeze([
+export const STARTER_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefinition[] = Object.freeze([
     buildQuestion({
         id: 'setup-core',
         version: 1,
@@ -143,8 +143,8 @@ export const CORE_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefiniti
     })
 ]);
 
-/** The 15 questions the Extended set adds on top of the Core set (5 per zone). */
-export const EXTENDED_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefinition[] = Object.freeze([
+/** The 15 questions the Full set adds to the Starter set (5 per zone). */
+export const FULL_ONLY_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefinition[] = Object.freeze([
     buildQuestion({
         id: 'setup-unrealized-thread',
         version: 1,
@@ -287,7 +287,7 @@ export const EXTENDED_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefi
 ]);
 
 export const ALL_CANONICAL_QUESTIONS: readonly InquiryCanonicalQuestionDefinition[] = Object.freeze(
-    [...CORE_CANONICAL_QUESTIONS, ...EXTENDED_CANONICAL_QUESTIONS].sort(sortCanonicalQuestions)
+    [...STARTER_CANONICAL_QUESTIONS, ...FULL_ONLY_CANONICAL_QUESTIONS].sort(sortCanonicalQuestions)
 );
 
 export const groupCanonicalQuestionsByZone = (

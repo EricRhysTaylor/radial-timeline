@@ -677,12 +677,6 @@ export const th: DeepPartial<TranslationKeys> = {
                 "badge": "การสอบสวน",
                 "cancel": "ยกเลิก"
             },
-            "canonicalLibrary": {
-                "name": "ห้องสมุดคำถามบัญญัติ",
-                "descPro": "กรอบ Inquiry ในสามโซน: การตั้งค่า ความกดดัน และผลตอบแทน เพิ่มคำถามของคุณเอง ติดตั้งคำถามที่คัดสรรแล้วทีละบรรทัด หรือโหลดคำถามทั้งหมด ขยายชุดในทุกโซนพร้อมกัน",
-                "loadFullProSet": "โหลดชุดขยายเต็ม",
-                "loadAllTooltip": "โหลดคำถาม Canonical ทั้งหมด Inquiry",
-            },
             "corpusTable": {
                 "tier": "ชั้น",
                 "threshold": "ธรณีประตู"
@@ -1626,19 +1620,12 @@ export const th: DeepPartial<TranslationKeys> = {
         "settingsExtra": {
             "autopopulateName": "เติมอัตโนมัติ Pending Edits",
             "autopopulateDesc": "เขียนบันทึกการดำเนินการโดยอัตโนมัติไปยังฟิลด์ Pending Edits yml หลังจากรัน Inquiry แต่ละครั้ง เมื่อปิด ให้ใช้เซสชัน Inquiry ล่าสุดเพื่อเขียนด้วยตนเอง",
-            "replaceQuestionsTitle": "แทนที่คำถามปัจจุบัน?",
-            "replaceCustomizedQuestionsTitle": "แทนที่คำถามที่กำหนดเอง?",
-            "replaceQuestionsConfirm": "แทนที่คำถาม",
             "replaceCustomTitle": "แทนที่คำถามที่กำหนดเอง?",
             "replaceCustomSubtitle": "แทนที่สล็อตนี้ด้วย \"{{label}}\"",
             "replaceCustomWarningOne": "คำถามที่กำหนดเองนี้จะถูกแทนที่และไม่สามารถกู้คืนได้",
-            "replaceCustomWarningMany": "คำถามที่กำหนดเองจะถูกแทนที่และไม่สามารถกู้คืนได้",
             "replaceCustomConfirm": "แทนที่คำถาม",
             "replaceCanonicalTitle": "แทนที่คำถามบัญญัติ?",
             "replaceCanonicalSubtitle": "แทนที่สล็อตนี้ด้วย \"{{label}}\"",
-            "loadCanonicalSubtitleCustomized": "โหลด {{label}} คำถามที่มีอยู่ในทุกโซนจะถูกแทนที่",
-            "loadCanonicalSubtitleCurrent": "โหลด {{label}} คำถามปัจจุบันในทุกโซนจะถูกแทนที่",
-            "fullProSetLabel": "ชุดคำถามครบชุด",
             "collapse": "พัง",
             "expand": "เพิ่ม"
         }

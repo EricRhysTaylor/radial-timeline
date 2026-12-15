@@ -49,7 +49,7 @@ The world's scene needs a When on the world's own calendar. The other scene must
 - isn't in **Planetary time**, or
 - has no time zone by that name.
 
-Drag it and a notice says which one in a line, with a link to **Open Planet time**.
+Drag it and a notice says which one in a line, with a link to fix it. A world with **Linked to Earth** off gets **Link Mars in Planet time**, which opens the Link panel with that scene picked. A world or time zone that isn't set up gets **Open Planetary time**, which opens that part of Settings.
 
 ## Core Workflow
 

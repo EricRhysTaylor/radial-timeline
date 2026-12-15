@@ -167,7 +167,9 @@ describe('Settings, Planetary time: the link as one read-only line', () => {
         const profile = linkedMars();
         const offset = profile.epochOffsetDays;
         const { root, setting, onChanged, plugin } = line(profile);
-        expect(setting.desc).toBe('18 Morning Edition happens 12 hours before 12 The Letter.');
+        // What Remove link does is said on the line, where a phone shows it.
+        expect(setting.desc).toContain('18 Morning Edition happens 12 hours before 12 The Letter.');
+        expect(setting.desc).toContain('Remove link keeps Mars where it is now, as Epoch offset (Earth days).');
         expect(setting.buttons.map(button => button.text)).toEqual(['Change in Planet time', 'Remove link']);
         expect(root.find('ert-world-link__scene')).toHaveLength(0);
 

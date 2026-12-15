@@ -17,7 +17,10 @@ const pending = vi.hoisted(() => ({
     notices: [] as string[],
     links: [] as NoticeLink[],
     sceneTimeOpened: [] as string[],
-    planetaryOpened: 0,
+    /** The Planet time window, with the Link panel it was asked for. */
+    planetaryOpened: [] as unknown[],
+    /** Settings → Planetary time. */
+    settingsOpened: 0,
     hidden: 0,
 }));
 
@@ -51,7 +54,8 @@ vi.mock('../../sceneTime/SceneWhenModal', () => ({
     openSceneWhen: (_plugin: unknown, file: TFile) => { pending.sceneTimeOpened.push(file.path); },
 }));
 vi.mock('../../utils/openPlanetaryTime', () => ({
-    openPlanetaryTime: () => { pending.planetaryOpened++; },
+    openPlanetaryTime: (_plugin: unknown, link?: unknown) => { pending.planetaryOpened.push(link); },
+    openPlanetaryTimeSettings: () => { pending.settingsOpened++; },
 }));
 
 vi.mock('../../modals/ChronologuePlacementModal', () => ({
@@ -96,7 +100,7 @@ function harness(): DragHarness {
     const controller = Object.assign(Object.create(ChronologueDragController.prototype), {
         view: {
             sceneData,
-            plugin: { settings: { planetaryProfiles: [MARS_WORLD] }, app: { vault: { getAbstractFileByPath: (path: string) => new TFile(path), getFileByPath: (path: string) => new TFile(path) } } },
+            plugin: { settings: { planetaryProfiles: [MARS_WORLD, ELLAR_WORLD] }, app: { vault: { getAbstractFileByPath: (path: string) => new TFile(path), getFileByPath: (path: string) => new TFile(path) } } },
         },
         options: { onRefresh: vi.fn() },
         overlays: { clear: vi.fn(), showTick: vi.fn(), showArc: vi.fn() },
@@ -111,7 +115,7 @@ function harness(): DragHarness {
 
 /** Low Town, a Place note on Ellar, a world with no link to Earth: a scene there has no Earth clock, with or without a When. */
 const ELLAR: ZoneProblem = { problem: 'unlinked-world', text: 'Ellar / Low Town', source: 'place', placeName: 'Low Town', world: 'Ellar', worldZone: 'Low Town' };
-const ELLAR_LINE = 'Can’t be placed: Ellar has no link to Earth. Set one in Planetary time.';
+const ELLAR_LINE = 'Can’t be placed: Ellar has no link to Earth. Link it in Planet time.';
 
 function onMars(scene: TimelineItem, whenText?: string): void {
     scene.when = undefined;
@@ -121,6 +125,9 @@ function onMars(scene: TimelineItem, whenText?: string): void {
 
 /** Mars set up in Planetary time: Tharsis Gate 30 minutes behind the main clock. */
 const MARS_WORLD: PlanetaryProfile = { ...createMarsPlanetaryProfile(), zones: [{ name: 'Tharsis Gate', offsetMinutes: -30 }] };
+
+/** Ellar in Planetary time with Linked to Earth turned off. */
+const ELLAR_WORLD: PlanetaryProfile = { ...createMarsPlanetaryProfile(), id: 'ellar', label: 'Ellar', linkedToEarth: false, zones: [{ name: 'Low Town', offsetMinutes: 0 }] };
 
 /** Read a scene at the Place note Tharsis Gate the way the timeline loads it, in a book with no Home time zone. */
 function atTharsisGate(scene: TimelineItem, whenText: string): void {
@@ -138,7 +145,8 @@ beforeEach(() => {
     pending.links.length = 0;
     pending.sceneTimeOpened.length = 0;
     pending.hidden = 0;
-    pending.planetaryOpened = 0;
+    pending.planetaryOpened.length = 0;
+    pending.settingsOpened = 0;
     pending.resolvers.length = 0;
     pending.writes.mockReset().mockResolvedValue({ success: 1, failed: 0, errors: [], conflicts: [] });
 });
@@ -402,18 +410,34 @@ describe('Timetable Chronologue placement', () => {
         expect(pending.notices).toEqual(['A scene can’t be placed next to “B”. Invalid When · shown in narrative order; check the date format.']);
     });
 
-    it('links a world that isn’t set up to Planetary time and the docs', async () => {
+    it('links a world with no link to Earth in the Planet time window, with the scene picked', async () => {
         const drag = timetable(scenes => onMars(scenes[0], '2025-12-11 08:00'));
         await drag.placeFromTimetable('A.md', 'C.md');
         expect(pending.links.map(link => [link.text, link.href])).toEqual([
-            ['Open Planet time', '#'],
+            ['Link Ellar in Planet time', '#'],
             ['Read about scenes on other worlds', 'https://docs.radialtimeline.com/Chronologue-Mode/#scenes-on-other-worlds'],
         ]);
         const preventDefault = vi.fn();
         pending.links[0].click?.({ preventDefault });
         expect(preventDefault).toHaveBeenCalled();
-        expect(pending.planetaryOpened).toBe(1);
+        expect(pending.planetaryOpened).toEqual([{ profileId: 'ellar', scenePath: 'A.md' }]);
+        expect(pending.settingsOpened).toBe(0);
         expect(pending.hidden).toBe(1);
+    });
+
+    // The Planet time window can't add a world or a zone: Settings → Planetary time can.
+    it.each([
+        ['a world not in Planetary time', { problem: 'unknown-world', text: 'Pluto / Base', source: 'scene', world: 'Pluto', worldZone: 'Base' }, 'Can’t be placed: Pluto is not in Planetary time. Add it there.'],
+        ['a zone Mars doesn’t have', { problem: 'unknown-world-zone', text: 'Mars / Olympus', source: 'scene', world: 'Mars', worldZone: 'Olympus' }, 'Can’t be placed: Mars has no time zone named Olympus. Add it in Planetary time.'],
+    ] as Array<[string, ZoneProblem, string]>)('sends %s to Settings → Planetary time, where it can be added', async (_label, problem, line) => {
+        const drag = timetable(scenes => { onMars(scenes[0]); scenes[0].timeZoneProblem = problem; });
+        await drag.placeFromTimetable('A.md', 'C.md');
+        expect(pending.notices).toEqual([`“A” can’t be dragged. ${line}`]);
+        const planetary = pending.links.find(link => link.text === 'Open Planetary time');
+        expect(planetary).toBeDefined();
+        planetary?.click?.({ preventDefault: vi.fn() });
+        expect(pending.settingsOpened).toBe(1);
+        expect(pending.planetaryOpened).toEqual([]);
     });
 
     it('says in one line when a world is not in Planetary time', async () => {

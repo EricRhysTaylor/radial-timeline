@@ -27,7 +27,7 @@ export interface PlanetLinkRequest {
     scenePath?: string;
     /** After Pick another scene: the menu whose scene is missing. */
     focusEnd?: 'world' | 'other';
-    /** After Link saved the link. */
+    /** After Link saved the link. Planet time closes first, so what opened it shows again. */
     onLinked?: () => void;
 }
 
@@ -566,8 +566,14 @@ export class PlanetaryTimeModal extends Modal {
                 this.view?.setPreview(preview);
             },
             onLinked: () => {
+                // Opened from Scene time or Settings: close, so the author lands back there.
+                // From the right-click menu: stay, and the bars draw the saved link.
+                if (request.onLinked) {
+                    this.close();
+                    request.onLinked();
+                    return;
+                }
                 this.closeLinkPanel();
-                request.onLinked?.();
             },
             onCancel: () => this.closeLinkPanel(),
         });

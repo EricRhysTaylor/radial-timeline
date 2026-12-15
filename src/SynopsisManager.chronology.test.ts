@@ -56,6 +56,6 @@ describe('scene details time notice', () => {
             message: 'Can’t be placed: Mars has no time zone named Olympus. Add it in Planetary time.',
         });
         const ellar = item('8 Low Town', { timeZoneProblem: { problem: 'unlinked-world', text: 'Ellar / Low Town', source: 'scene', world: 'Ellar', worldZone: 'Low Town' } });
-        expect(sceneTimeNotice(ellar, [ellar])).toMatchObject({ detail: 'Ellar has no link to Earth', message: 'Can’t be placed: Ellar has no link to Earth. Set one in Planetary time.' });
+        expect(sceneTimeNotice(ellar, [ellar])).toMatchObject({ detail: 'Ellar has no link to Earth', message: 'Can’t be placed: Ellar has no link to Earth. Link it in Planet time.' });
     });
 });

@@ -84,7 +84,7 @@ describe('a scene on a world that can’t be placed', () => {
             worlds: [mars({ id: 'ellar', label: 'Ellar', linkedToEarth: false, zones: [{ name: 'Low Town', offsetMinutes: 0 }] })] });
         expect(choice).toMatchObject({ problem: 'unlinked-world', world: 'Ellar', worldZone: 'Low Town', source: 'scene' });
         if (!isZoneProblem(choice)) return;
-        expect(zoneProblemMessage(choice)).toBe('Can’t be placed: Ellar has no link to Earth. Set one in Planetary time.');
+        expect(zoneProblemMessage(choice)).toBe('Can’t be placed: Ellar has no link to Earth. Link it in Planet time.');
     });
 
     it('says so when the world is not in Planetary time', () => {

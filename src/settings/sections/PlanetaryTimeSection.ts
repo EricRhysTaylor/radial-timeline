@@ -45,18 +45,17 @@ export function renderWorldLinkLine(container: HTMLElement, options: WorldLinkLi
     line.settingEl.addClass('ert-world-link__line');
     if (profile.link) {
         line.setDesc(worldLinkSentence(profile.link));
+        // Said on the line, not in a tooltip, so it shows on a phone too.
+        line.descEl.createDiv({ text: t('ui.worldLink.removeLinkDesc', { world: worldName(profile) }) });
         line.addButton(button => button.setButtonText(t('ui.worldLink.changeInPlanetTime')).onClick(() => openLink()));
-        line.addButton(button => {
-            button.setButtonText(t('ui.worldLink.removeLink')).onClick(async () => {
-                // The offset the link set stays, as a number.
-                const saved = await options.save(world => {
-                    world.link = undefined;
-                    world.worldSchemaVersion = WORLD_SCHEMA_VERSION;
-                });
-                if (saved) options.onChanged();
+        line.addButton(button => button.setButtonText(t('ui.worldLink.removeLink')).onClick(async () => {
+            // The offset the link set stays, as a number.
+            const saved = await options.save(world => {
+                world.link = undefined;
+                world.worldSchemaVersion = WORLD_SCHEMA_VERSION;
             });
-            setTooltip(button.buttonEl, t('ui.worldLink.removeLinkDesc', { world: worldName(profile) }));
-        });
+            if (saved) options.onChanged();
+        }));
         return;
     }
     line.setDesc(t('ui.worldLink.notLinked', { world: worldName(profile) }));

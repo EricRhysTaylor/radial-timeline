@@ -21,12 +21,12 @@ import type { TimelineItem } from '../../types';
 import { buildChronologueSceneSequence } from '../../utils/sceneHelpers';
 import { dateClock, parseDuration, parseWhenClock, toRawWhenValue } from '../../utils/date';
 import { FLOATING_ZONE, wallClockToMoment } from '../../utils/timeZones';
-import { worldProfile, worldWhenTextAt } from '../../utils/worldClock';
+import { findWorld, worldProfile, worldWhenTextAt } from '../../utils/worldClock';
 import type { WorldTime } from '../../chronologue/placement/generateCandidates';
 import { homeDateToSceneWhen, isWorldProblem, TIME_ZONE_KEY, type ZoneProblem, type ZoneReading } from '../../utils/sceneClock';
 import { getActiveFrontmatterMappings } from '../../utils/frontmatter';
 import { zoneProblemMessage } from '../../utils/sceneClockLabel';
-import { openPlanetaryTime } from '../../utils/openPlanetaryTime';
+import { openPlanetaryTime, openPlanetaryTimeSettings } from '../../utils/openPlanetaryTime';
 import { noticeFragment } from '../../utils/noticeFragment';
 import { docsUrl } from '../../utils/docsUrl';
 import { openSceneWhen } from '../../sceneTime/SceneWhenModal';
@@ -364,12 +364,15 @@ export class ChronologueDragController {
 
     /**
      * A scene Chronologue can't place in time: what happened, why in one short
-     * line, and links to fix it and to the docs. A world that isn't set up is
-     * fixed in Planetary time; anything else in the scene's Scene time.
+     * line, and links to fix it and to the docs. A world with no link to Earth
+     * is linked in the Planet time window. A world or zone that isn't set up is
+     * added in Settings → Planetary time. Anything else in the scene's Scene time.
      */
     private showUnplacedNotice(lead: string, path: string | undefined, problem: ZoneProblem | undefined): void {
         const { plugin } = this.view;
         const otherWorld = isWorldProblem(problem);
+        // Only a world that exists but isn't linked can be fixed in the Planet time window.
+        const unlinked = problem?.problem === 'unlinked-world' ? findWorld(plugin.settings.planetaryProfiles, problem.world ?? '') : undefined; // SAFE: a world problem always names its world
         const fragment = noticeFragment();
         fragment.createDiv({ cls: 'ert-notice-line', text: lead });
         fragment.createDiv({ cls: 'ert-notice-line', text: unplacedReason(problem) });
@@ -377,7 +380,12 @@ export class ChronologueDragController {
         const file = path && (!otherWorld || problem?.source === 'scene') ? plugin.app.vault.getFileByPath(path) : null;
         const links = fragment.createDiv({ cls: 'ert-notice-links' });
         const sceneTime = file ? links.createEl('a', { text: t('ui.chronologueDragController.openSceneTime'), href: '#' }) : null;
-        const planetary = otherWorld ? links.createEl('a', { text: t('ui.chronologueDragController.openPlanetaryTime'), href: '#' }) : null;
+        const planetary = otherWorld
+            ? links.createEl('a', {
+                text: unlinked ? t('ui.chronologueDragController.linkWorld', { world: unlinked.label }) : t('ui.chronologueDragController.openPlanetaryTime'),
+                href: '#',
+            })
+            : null;
         // Other worlds, a Time zone it can't read, or a When it can't read.
         const [docsLabel, docsPage] = otherWorld
             ? [t('ui.chronologueDragController.readOtherWorlds'), 'Chronologue-Mode#scenes-on-other-worlds']
@@ -395,7 +403,8 @@ export class ChronologueDragController {
         if (planetary) planetary.onClickEvent(event => {
             event.preventDefault();
             notice.hide();
-            openPlanetaryTime(plugin);
+            if (unlinked) openPlanetaryTime(plugin, { profileId: unlinked.id, scenePath: path });
+            else openPlanetaryTimeSettings(plugin);
         });
     }
 

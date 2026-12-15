@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -8,15 +8,35 @@ import { describe, expect, it } from 'vitest';
  * a beat slice blend into it instead of turning into dark boxes.
  */
 
-const css = readFileSync(resolve(__dirname, 'grid.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+/** Every rule of a stylesheet as its selectors and its declarations (nested at-rule bodies are skipped). */
+function rulesOf(file: string) {
+    const css = readFileSync(resolve(__dirname, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selectors, body]) => ({
+        selectors: selectors.split(',').map(s => s.trim().replace(/\s+/g, ' ')),
+        declarations: Object.fromEntries(body.split(';').map(d => d.split(':').map(p => p.trim())).filter(([k, v]) => k && v)),
+    }));
+}
 
-/** Every rule as its selectors and its declarations. */
-const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selectors, body]) => ({
-    selectors: selectors.split(',').map(s => s.trim().replace(/\s+/g, ' ')),
-    declarations: Object.fromEntries(body.split(';').map(d => d.split(':').map(p => p.trim())).filter(([k, v]) => k && v)),
-}));
+const rules = rulesOf('grid.css');
+const allRules = readdirSync(__dirname).filter(file => file.endsWith('.css')).flatMap(rulesOf);
 
 const HOVER = '.radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover';
+
+/** The hovered beat's slice and name, or a group that holds them. */
+const REACHES_SLICE = /\.rt-scene-group(?![\w-])|\.beats(?![\w-])|data-item-type="Beat"|\.rt-gossamer-hover|\.rt-storybeat-title|\.rt-scene-path|#timeline-(scene-layer|root)/;
+/** The hovered beat's Gossamer marks, or the layer that holds them. */
+const REACHES_MARKS = /#timeline-root|\.rt-gossamer-(layer|spokes?|dot|dot-center|dot-historical|score-text|beat-outline|range-segment|ideal-range)(?![\w-])/;
+
+/** Whether a selector, active during a Gossamer hover, could reach the hovered beat or its marks. */
+function fadesHoveredBeat(selector: string): boolean {
+    const hover = /\.gossamer-hover(?![\w-])/.exec(selector);
+    if (!hover) return false;
+    const inside = selector.slice(hover.index + hover[0].length).trim();
+    if (!inside) return true; // the whole wheel
+    const sparesSlice = /:not\((\.rt-gossamer-hover|\[data-item-type="Beat"\])\)/.test(inside);
+    const sparesMarks = /:not\(\.(rt-hover|rt-gossamer-spoke-hover)\)/.test(inside);
+    return (REACHES_SLICE.test(inside) && !sparesSlice) || (REACHES_MARKS.test(inside) && !sparesMarks);
+}
 
 /** The value a rule with exactly this selector gives the property. */
 function valueFor(selector: string, property: string): string | undefined {
@@ -32,6 +52,13 @@ describe('Gossamer beat hover', () => {
         expect(Number(scenes)).toBeLessThan(0.3);
     });
 
+    it('mutes the act and subplot labels, act borders and spokes outside the hub with the scenes', () => {
+        const scenes = valueFor(`${HOVER} .rt-scene-group:not([data-item-type="Beat"])`, 'opacity');
+        for (const part of ['.rt-act-label', '.act-border', '.subplot-labels-fixed', '.rt-subplot-dominance-flags', '.rt-month-spoke-line:not(.rt-inner-calendar-spoke)']) {
+            expect(valueFor(`${HOVER} ${part}`, 'opacity'), part).toBe(scenes);
+        }
+    });
+
     it('does not draw the preview half-disc that left the hovered half brighter', () => {
         expect(valueFor('.radial-timeline-container:has(> .radial-timeline-svg[data-gossamer-mode="true"]) > .ert-scene-details:not(.is-pinned)::before', 'display')).toBe('none');
     });
@@ -41,9 +68,23 @@ describe('Gossamer beat hover', () => {
         const otherBeats = Number(valueFor(`${HOVER} .rt-scene-group[data-item-type="Beat"]:not(.rt-gossamer-hover)`, 'opacity'));
         expect(otherBeats).toBeGreaterThan(scenes);
         expect(otherBeats).toBeLessThan(1);
-        // No Gossamer hover rule fades the hovered beat itself.
-        const fadesHovered = rules.some(rule => rule.selectors.some(s => s.startsWith(HOVER) && /\.rt-gossamer-hover(?![\w-])/.test(s) && !s.includes(':not(.rt-gossamer-hover)')) && 'opacity' in rule.declarations);
-        expect(fadesHovered).toBe(false);
+        // No Gossamer hover rule in any stylesheet fades the hovered beat or its Gossamer marks.
+        expect(allRules.flatMap(rule => 'opacity' in rule.declarations ? rule.selectors.filter(fadesHoveredBeat) : [])).toEqual([]);
+    });
+
+    it('the full-strength check catches a broad rule that would fade the hovered beat', () => {
+        expect(fadesHoveredBeat(`${HOVER} .rt-scene-group[data-item-type="Beat"]`)).toBe(true);
+        expect(fadesHoveredBeat(`${HOVER} .rt-scene-group.beats`)).toBe(true);
+        expect(fadesHoveredBeat(`${HOVER} .rt-scene-group`)).toBe(true);
+        expect(fadesHoveredBeat(`${HOVER} .rt-scene-path`)).toBe(true);
+        expect(fadesHoveredBeat(`${HOVER} .rt-scene-group:not(.rt-hover)`)).toBe(true);
+        expect(fadesHoveredBeat(`${HOVER} #timeline-scene-layer`)).toBe(true);
+        expect(fadesHoveredBeat(HOVER)).toBe(true);
+        expect(fadesHoveredBeat('.radial-timeline-svg.gossamer-hover .rt-gossamer-dot')).toBe(true);
+        expect(fadesHoveredBeat(`${HOVER} .rt-scene-group[data-item-type="Beat"]:not(.rt-gossamer-hover)`)).toBe(false);
+        expect(fadesHoveredBeat(`${HOVER} .rt-scene-group:not([data-item-type="Beat"])`)).toBe(false);
+        expect(fadesHoveredBeat('.radial-timeline-svg.gossamer-hover .rt-gossamer-dot:not(.rt-hover)')).toBe(false);
+        expect(fadesHoveredBeat('.radial-timeline-svg.gossamer-hover .rt-gossamer-spoke:not(.rt-gossamer-spoke-hover)')).toBe(false);
     });
 
     it('takes the box off the number squares, so one over a beat slice blends into the slice', () => {

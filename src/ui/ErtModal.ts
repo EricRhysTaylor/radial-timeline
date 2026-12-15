@@ -30,6 +30,7 @@ export interface ErtModalHeaderOptions {
     /** Optional wiki/docs link icon placed beside the context readout. */
     wikiUrl?: string;
     wikiLabel?: string;
+    wikiIcon?: string;
     /** Compact context shown opposite the title. */
     badge?: {
         text: string;
@@ -82,7 +83,7 @@ export function renderInstrumentHeader(parent: HTMLElement, options: ErtModalHea
                     },
                 });
                 setAccessibleLabel(link, options.wikiLabel ?? 'Open documentation');
-                setIcon(link, 'external-link');
+                setIcon(link, options.wikiIcon ?? 'external-link');
             }
         }
     } else {

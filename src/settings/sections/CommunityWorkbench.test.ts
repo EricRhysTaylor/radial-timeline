@@ -43,23 +43,26 @@ class DomWindow {
 
 const sharedWin = new DomWindow();
 
+const sharedDoc = {
+    win: sharedWin,
+    defaultView: null,
+    activeElement: null as DomElement | null,
+    createElement: (tag: string) => new DomElement(tag),
+    createElementNS: (ns: string, tag: string) => {
+        const el = new DomElement(tag);
+        el.namespaceURI = ns;
+        return el;
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+};
+
 class DomElement {
     nodeType = 1;
     namespaceURI = 'http://www.w3.org/1999/xhtml';
     parentElement: DomElement | null = null;
     isConnected = true;
-    ownerDocument = {
-        win: sharedWin,
-        defaultView: null,
-        createElement: (tag: string) => new DomElement(tag),
-        createElementNS: (ns: string, tag: string) => {
-            const el = new DomElement(tag);
-            el.namespaceURI = ns;
-            return el;
-        },
-        addEventListener: () => {},
-        removeEventListener: () => {},
-    };
+    ownerDocument = sharedDoc;
     children: DomElement[] = [];
     text = '';
     cls = '';
@@ -202,7 +205,7 @@ class DomElement {
     removeAttribute(name: string): void { delete this.attributes[name]; }
     isShown(): boolean { return this.isConnected && !this.classList.contains('ert-hidden') && !this.classList.contains('ert-settings-hidden'); }
     scrollIntoView(): void {}
-    focus(): void {}
+    focus(): void { sharedDoc.activeElement = this; }
     closest(): DomElement | null { return null; }
 
     addEventListener(type: string, listener: (evt?: unknown) => void): void {
@@ -246,6 +249,12 @@ class DomElement {
         if (selector.startsWith('.')) {
             const cls = selector.slice(1);
             return this.all().filter(el => el.classList.contains(cls));
+        }
+        // A list of tags, each optionally with one required attribute: "button, a[href]".
+        const parts = selector.split(',').map(part => /^([a-z]+)(?:\[([\w-]+)\])?$/.exec(part.trim()));
+        if (parts.every(Boolean)) {
+            return this.all().filter(el => parts.some(m => m![1] === el.tag
+                && (!m![2] || (m![2] === 'href' ? Boolean(el.href) : el.hasAttribute(m![2])))));
         }
         return [];
     }
@@ -425,11 +434,11 @@ class DomNotice {
     hide(): void {}
 }
 
-return { DomElement, DomButton, DomDropdown, DomToggle, DomText, DomSetting, DomModal, DomNotice, domNotices };
+return { DomElement, DomButton, DomDropdown, DomToggle, DomText, DomSetting, DomModal, DomNotice, domNotices, sharedDoc };
 });
 
 type DomElement = InstanceType<typeof dom.DomElement>;
-const { DomElement, DomModal, domNotices } = dom;
+const { DomElement, DomModal, domNotices, sharedDoc } = dom;
 
 vi.mock('../../../tests/mocks/obsidian', async (original) => ({
     ...await original<typeof import('../../../tests/mocks/obsidian')>(),
@@ -640,8 +649,10 @@ function createWorkbenchHarness(options: {
                 status: 200,
                 text: JSON.stringify({
                     ok: true,
-                    action: 'publish',
-                    report_id: '33333333-3333-4333-8333-333333333333',
+                    publish_id: '33333333-3333-4333-8333-333333333333',
+                    version_id: '44444444-4444-4444-8444-444444444444',
+                    public_slug: 'paper-orchard',
+                    status: 'active',
                     published_at: '2026-12-13T18:00:00Z',
                 }),
             };
@@ -773,6 +784,7 @@ describe('Settings → Community Instrument Panel workbench', () => {
             requestAnimationFrame: (cb: FrameRequestCallback) => { cb(0); return 0; },
         });
         domNotices.length = 0;
+        sharedDoc.activeElement = null;
         DomModal.opened = [];
         forgetSceneTextState();
         forgetBookTransferList();
@@ -798,8 +810,10 @@ describe('Settings → Community Instrument Panel workbench', () => {
         const notes = disconnected.container.find('ert-field-note').map(el => el.content);
         expect(notes).toContain(VERBATIM_PRICING_ANCHOR);
 
-        // Connected & healthy: header shows Connected tag, My Books link, and Manage connection button;
-        // drawer starts folded and reveals neutral Replace connection + verbatim Pricing Anchor when opened.
+        expect(disconnected.container.find('ert-community-my-books')).toEqual([]);
+        expect(disconnected.container.find('ert-community-header-manage')).toEqual([]);
+
+        // The status itself opens connection settings. My Books is separate from the tablist.
         const connected = createWorkbenchHarness({ connected: true });
         connected.mount();
         await vi.waitFor(() => {
@@ -810,9 +824,69 @@ describe('Settings → Community Instrument Panel workbench', () => {
         const manageBtn = connected.container.all().find(
             el => el.tag === 'button' && el.getAttribute('data-rt-tip') === 'Manage connection'
         );
-        expect(manageBtn).toBeDefined();
+        const header = connected.container.find('ert-community-header-host')[0];
+        expect(header.find('ert-modal-context')[0].content).toBe('The Paper Orchard');
+        expect(header.find('ert-modal-badge__wikiLink')[0].getAttribute('data-icon')).toBe('circle-help');
+        expect(header.find('ert-community-my-books')).toHaveLength(0);
+        const navigation = connected.container.find('ert-community-navigation')[0];
+        const books = navigation.find('ert-community-my-books')[0];
+        expect(books.parentElement).toBe(navigation);
+        expect(books.href).toBe('https://community.radialtimeline.com/me');
+        expect(books.content).toBe('My Books');
+        expect(books.getAttribute('target')).toBe('_blank');
+        const drawer = connected.container.find('ert-community-connection')[0];
+        expect(manageBtn!.content).toBe('Connected');
+        expect(manageBtn!.getAttribute('aria-controls')).toBe(drawer.id);
+        const chevron = manageBtn!.find('ert-modal-tag__icon')[0];
+        expect(chevron.getAttribute('data-icon')).toBe('chevron-down');
+        expect(manageBtn!.getAttribute('aria-expanded')).toBe('false');
+        expect(drawer.hasAttribute('hidden')).toBe(true);
         manageBtn!.click();
+        expect(manageBtn!.getAttribute('aria-expanded')).toBe('true');
+        expect(chevron.getAttribute('data-icon')).toBe('chevron-up');
         expect(connected.container.find('ert-field-note').map(el => el.content)).toContain(VERBATIM_PRICING_ANCHOR);
+        manageBtn!.click();
+        expect(drawer.hasAttribute('hidden')).toBe(true);
+    });
+
+    it('names the status button in one translatable sentence and keeps keyboard focus on it when the check finishes', async () => {
+        const h = createWorkbenchHarness({ connected: true });
+        h.mount();
+        const statusButton = () => h.container.all().find(
+            el => el.tag === 'button' && el.hasClass('ert-community-header-manage')
+        );
+        const checking = statusButton();
+        expect(checking?.content).toBe('Checking connection');
+        checking!.focus();
+
+        await vi.waitFor(() => {
+            expect(h.container.find('ert-modal-tag--ok')[0]?.content).toBe('Connected');
+        });
+        const connected = statusButton()!;
+        expect(connected).not.toBe(checking);
+        expect(sharedDoc.activeElement).toBe(connected);
+        const label = h.container.all().find(el => el.id === connected.getAttribute('aria-labelledby'));
+        expect(label?.text).toBe('Connected, manage connection');
+    });
+
+    it('moves keyboard focus into the forced-open drawer when the check ends with Reconnect', async () => {
+        const h = createWorkbenchHarness({ connected: true });
+        h.app.secretStorage.getSecret = () => null;
+        h.mount();
+        const checking = h.container.all().find(el => el.tag === 'button' && el.hasClass('ert-community-header-manage'));
+        checking!.focus();
+
+        await vi.waitFor(() => {
+            expect(h.container.find('ert-modal-tag--warn')[0]?.content).toBe('Reconnect this computer');
+        });
+        expect(h.container.find('ert-community-header-manage')).toEqual([]);
+        const drawer = h.container.find('ert-community-connection')[0];
+        expect(drawer.hasAttribute('hidden')).toBe(false);
+        // The drawer's first control: Reconnect, enabled once the check has finished.
+        const focused = sharedDoc.activeElement!;
+        expect(focused.tag).toBe('button');
+        expect(focused.content).toBe('Reconnect');
+        expect(focused.disabled).toBe(false);
     });
 
     it('opens Plugin connection from the empty field, including after a saved Sync warning', async () => {
@@ -899,6 +973,8 @@ describe('Settings → Community Instrument Panel workbench', () => {
         h.app.secretStorage.getSecret = () => null;
         h.mount();
         await vi.waitFor(() => expect(h.container.content).toContain('Open Plugin connection'));
+        expect(h.container.find('ert-community-header-manage')).toEqual([]);
+        expect(h.container.find('ert-community-connection')[0].hasAttribute('hidden')).toBe(false);
         const helpLink = h.container.all().find(el => el.text === 'Open Plugin connection')!;
         const reconnect = h.container.buttons.find(button => button.buttonEl.content === 'Reconnect')!;
         await reconnect.click();

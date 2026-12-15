@@ -3743,6 +3743,7 @@ export const en = {
             sceneTextHeading: 'Scene text',
             sceneTextAwaitingReview: 'Awaiting review',
             manageConnection: 'Manage connection',
+            manageConnectionStatusLabel: '{{status}}, manage connection',
             vaultSharingName: 'Vault sharing',
             activeBookKicker: 'ACTIVE BOOK',
             switchActiveBookTooltip: 'Switch active book in Core → Books',

@@ -9208,29 +9208,28 @@
   flex-wrap: wrap;
 }
 
-.ert-ui.ert-scope--settings .ert-community-header-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-2xs);
-  font-size: var(--font-ui-small);
-  font-weight: 500;
-  color: var(--text-muted);
-  text-decoration: none;
-  white-space: nowrap;
+.ert-ui.ert-scope--settings .ert-community-header-host .ert-modal-header__left {
+  flex-wrap: wrap;
 }
 
-.ert-ui.ert-scope--settings .ert-community-header-link:hover {
-  color: var(--text-accent);
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-community-header-host button.ert-community-header-manage {
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
-.ert-ui.ert-scope--settings .ert-community-header-link .svg-icon {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
+.ert-ui.ert-scope--settings .ert-community-header-manage:is(:hover, :focus-visible) .ert-modal-tag {
+  border-color: currentColor;
 }
 
-.ert-ui.ert-scope--settings .ert-community-header-manage.is-active {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
+/* The ring sits on the badge, so it follows the badge's rounded shape. */
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-community-header-host button.ert-community-header-manage:focus-visible {
+  outline: none;
+}
+
+.ert-ui.ert-scope--settings .ert-community-header-manage:focus-visible .ert-modal-tag {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
 }
 
 /* Connection surface: visible when disconnected or needing action, toggled from header when healthy. */
@@ -9286,18 +9285,80 @@
 }
 
 /* Underline workspace tabs (Vault → Community | Community → Vault) */
-.ert-ui.ert-scope--settings .ert-community-tabs {
+/* Bottom-aligned, so the active tab's underline sits on the row's line. */
+.ert-ui.ert-scope--settings .ert-community-navigation {
   display: flex;
+  align-items: flex-end;
   flex-wrap: wrap;
-  gap: var(--ert-gap-sm);
+  gap: var(--ert-gap-xs) var(--ert-gap-md);
   border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* The two tabs never wrap onto two rows; a tab wraps its own text instead. */
+.ert-ui.ert-scope--settings .ert-community-navigation .ert-community-tabs {
+  flex: 1 1 9rem;
+  min-width: 0;
+  flex-wrap: nowrap;
+  gap: var(--ert-gap-sm);
   margin-bottom: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-community-tabs button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-community-my-books {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ert-gap-xs);
+  margin-inline-start: auto;
+  min-height: var(--ert-control-height);
+  font-size: var(--font-ui-small);
+  font-weight: 500;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.ert-ui.ert-scope--settings .ert-community-my-books:is(:hover, :focus-visible) {
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+
+.ert-ui.ert-scope--settings .ert-community-my-books .svg-icon {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  vertical-align: middle;
 }
 
 .ert-ui.ert-scope--settings .ert-community-tabs .ert-mini-tab {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
+  height: auto;
   gap: var(--ert-gap-xs);
+  white-space: normal;
+}
+
+/* Narrow: the two tabs share one row and own the line, so the underline stays on it;
+   My Books sits below the tab strip. */
+@container ert-settings (width < 26rem) {
+  .ert-ui.ert-scope--settings .ert-community-navigation {
+    border-bottom: 0;
+  }
+
+  .ert-ui.ert-scope--settings .ert-community-navigation .ert-community-tabs {
+    flex: 1 1 100%;
+    border-bottom: 1px solid var(--background-modifier-border);
+  }
+
+  .ert-ui.ert-scope--settings .ert-settings-panel .ert-community-tabs button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: var(--ert-gap-xs);
+    justify-content: start;
+    text-align: start;
+  }
 }
 
 .ert-ui.ert-scope--settings .ert-community-tab-count,

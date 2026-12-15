@@ -20,7 +20,7 @@ To import an existing draft, use **Choose manuscript**. **Scan for exports** sug
 
 ## Progress And Status
 
-Choose **Progress** in Quick links to see how many scenes have cleared the active stage. Below the count are your weekly pace and a monthly projection, one bar per month until the stage is done. When the pace is going stale, the months after this one turn amber, then red. When the pace is too old or too thin for a finish date, the pace line ends with **last known pace**. With no completions in the last 30 days, the bars use the pace of the 30 days up to your last completion, in dark red with a question mark. With fewer than two dated completions, the row shows only the latest completion or a short setup hint. Completing a stage or finishing the book unlocks a short message in the same row.
+Choose **Progress** in Quick links to see how many scenes have cleared the active stage. Below the count are your weekly pace and a monthly projection, one bar per month until the stage is done. When the pace is going stale, the projected months turn amber, then red, this month included. Hover this month's number to see how many scenes you have already completed this month. When the pace is too old or too thin for a finish date, the pace line ends with **last known pace**. With no completions in the last 30 days, the bars use your pace in the 30 days before your last completion, in dark red with a question mark. The pace line then names that date: *0.5 per week in the 30 days before Sep 11*. With fewer than two dated completions, the row shows only the latest completion or a short setup hint. Completing a stage or finishing the book unlocks a short message in the same row.
 
 **Stage target dates:**
 
@@ -42,7 +42,7 @@ Target dates are validated to ensure proper stage ordering. Overdue dates are hi
 *   The active stage is the one with the most dated completions in the past 30 days. Ties favor the later stage. Without recent completions, the highest stage with unfinished work takes priority.
 *   The count uses unique scene paths in the active book. A scene clears this stage when it is complete here or has advanced to a later stage.
 *   Pace uses dated completions across stages. Use the timeline’s **Complete** action to set the status and completion date together.
-*   A finish date needs two or more completions in the 30-day window and at least one in the last 20 days. The timeline can still show a question mark when there is too little data to predict a date.
+*   A finish date needs two or more completions in the 30-day window and at least one in the last 20 days. With no completions in the last 30 days, the timeline's estimated completion tick sits on the same date as the bars, and its tooltip says **last known pace**. The tooltip says **insufficient data** only when there is no pace at all.
 *   The projection bars keep the colors of the pace: normal up to 7 days after your last completion, amber from 8 to 10 days, red from 11 to 20 days, and dark red with a question mark after 20 days.
 
 > [!NOTE]

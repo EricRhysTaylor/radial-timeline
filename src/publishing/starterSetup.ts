@@ -3,7 +3,7 @@
  * Copyright (c) 2025 Eric Rhys Taylor
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  *
- * Starter setup — the writes behind "Auto configure publishing": find the
+ * Starter setup — the writes behind "Set up this book": find the
  * toolchain, make sure the Pandoc folder exists, install bundled layouts and
  * fonts, and create the starter Book Details / inline-LaTeX matter notes.
  * Also owns the template-path helpers that decide where a layout's .tex file

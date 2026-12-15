@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Component } from 'obsidian';
@@ -8,6 +8,15 @@ import { renderProgressSection } from './sections/ProgressSection';
 import { RadialTimelineSettingsTab } from './SettingsTab';
 
 vi.mock('./FolderSuggest', () => ({ FolderSuggest: class {} }));
+
+vi.mock('../../tests/mocks/obsidian', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('obsidian')>()),
+    ButtonComponent: class {
+        setButtonText() { return this; }
+        setCta() { return this; }
+        onClick() { return this; }
+    },
+}));
 
 vi.mock('./sections/BeatPropertiesSection', () => ({ renderBeatPropertiesSection: vi.fn() }));
 
@@ -223,6 +232,138 @@ describe('opening Settings at a section', () => {
     const host = (scrollTop: number, clientHeight: number, scrollHeight: number) =>
         ({ getBoundingClientRect: () => rect(0, clientHeight), scrollTop, clientHeight, scrollHeight }) as unknown as HTMLElement;
     const section = (top: number) => ({ getBoundingClientRect: () => rect(top, 120) }) as unknown as HTMLElement;
+
+    // Publish → Export tools focuses Auto locate while it is revealed; the reveal must not take that focus back.
+    const publishTarget = (focusInside: boolean) => {
+        const autoLocate = {};
+        const ownerDocument = { activeElement: null as unknown };
+        const target = {
+            dispatchEvent: vi.fn(() => { if (focusInside) ownerDocument.activeElement = autoLocate; return true; }),
+            closest: () => null,
+            contains: (el: unknown) => el === autoLocate,
+            ownerDocument,
+            focus: vi.fn(),
+            isShown: () => true,
+            scrollIntoView: vi.fn(),
+            addClass: vi.fn(), removeClass: vi.fn(), hasAttribute: () => true, setAttr: vi.fn(),
+            tabIndex: 0,
+        };
+        return target;
+    };
+    it.each([true, false])('keeps focus a Publish tab placed inside the section (%s) and focuses the section otherwise', (focusInside) => {
+        const { tab } = mountPanels();
+        const target = publishTarget(focusInside);
+        // SAFE: supply only the dashboard and Publish host the reveal reads.
+        Object.assign(tab as unknown as Record<string, unknown>, {
+            dashboardEl: { querySelector: () => target },
+            publishHost: { contains: () => true },
+        });
+        // SAFE: exercise the private reveal step used by every "Open export tools" button.
+        (tab as unknown as { scrollToSettingsSection(key: string, mode: string): string }).scrollToSettingsSection('export-check', 'jump');
+        expect(target.dispatchEvent).toHaveBeenCalled();
+        if (focusInside) expect(target.focus).not.toHaveBeenCalled();
+        else expect(target.focus).toHaveBeenCalledWith({ preventScroll: true });
+    });
+
+    // A first Settings open: Paths opens and Auto locate takes focus below the pane's edge.
+    const pathsReveal = ({ height = 30, inPublish = true } = {}) => {
+        vi.stubGlobal('HTMLElement', class {});
+        onTestFinished(() => { vi.unstubAllGlobals(); });
+        const pane = { clientHeight: 600, getBoundingClientRect: () => rect(0, 600), instanceOf: () => true, scrollTop: 0, scrollHeight: 3000 };
+        let autoLocateTop = 650;
+        const autoLocate = { getBoundingClientRect: () => rect(autoLocateTop, height), scrollIntoView: vi.fn(() => { autoLocateTop = 500; }) };
+        const target = {
+            ...publishTarget(true),
+            ownerDocument: { activeElement: autoLocate },
+            contains: (el: unknown) => el === autoLocate,
+            closest: (selector: string) => (selector === 'details' ? null : pane),
+            getBoundingClientRect: () => rect(0, 200),
+        };
+        const { tab } = mountPanels();
+        // SAFE: supply only the dashboard and Publish host the reveal reads.
+        Object.assign(tab as unknown as Record<string, unknown>, {
+            dashboardEl: { querySelector: () => target },
+            publishHost: { contains: () => inPublish },
+        });
+        // SAFE: exercise the private reveal step the retry loop runs.
+        const check = () => (tab as unknown as { scrollToSettingsSection(key: string, mode: string): string }).scrollToSettingsSection('pandoc-paths', 'check');
+        return { pane, autoLocate, check };
+    };
+    it('scrolls a focused Auto locate into view before counting the section as shown', () => {
+        const { autoLocate, check } = pathsReveal();
+        // The section's top is in view, but Auto locate is below the edge.
+        expect(check()).toBe('scrolled');
+        expect(autoLocate.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+        expect(check()).toBe('visible');
+    });
+    it('waits for the pane to stop changing height before counting Auto locate as shown', () => {
+        const { pane, autoLocate, check } = pathsReveal();
+        autoLocate.scrollIntoView();
+        expect(check()).toBe('scrolled');
+        pane.clientHeight = 640;
+        expect(check()).toBe('scrolled');
+        expect(check()).toBe('visible');
+    });
+    it.each([
+        ['taller than the pane', { height: 900 }],
+        ['not drawn', { height: 0 }],
+        ['outside Publish (the cursor in a Core field)', { inPublish: false }],
+    ])('counts the section top as shown, on the first check, when the focused control is %s', (_case, options) => {
+        const { autoLocate, check } = pathsReveal(options);
+        expect(check()).toBe('visible');
+        expect(autoLocate.scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['the author clicks', (listeners: Map<string, () => void>) => { listeners.get('pointerdown')?.(); }],
+        ['Settings closes', (_listeners: Map<string, () => void>, tab: RadialTimelineSettingsTab) => { tab.hide(); }],
+    ])('stops retrying, and stops taking focus, once %s', (_case, end) => {
+        vi.useFakeTimers();
+        vi.stubGlobal('requestAnimationFrame', (fn: () => void) => { fn(); return 0; });
+        try {
+            const listeners = new Map<string, () => void>();
+            const settingsWindow = {
+                activeElement: null,
+                addEventListener: vi.fn((type: string, fn: () => void) => listeners.set(type, fn)),
+                removeEventListener: vi.fn((type: string) => listeners.delete(type)),
+            };
+            const target = { ...publishTarget(false), isShown: () => false };
+            const { tab } = mountPanels();
+            // SAFE: supply only the dashboard and Publish host the reveal reads.
+            Object.assign(tab as unknown as Record<string, unknown>, {
+                dashboardEl: { querySelector: () => target, ownerDocument: settingsWindow },
+                publishHost: { contains: () => true },
+            });
+            tab.revealSettingsSection('publishing', 'pandoc-paths', { force: true });
+            vi.advanceTimersByTime(180);
+            expect(target.dispatchEvent).toHaveBeenCalledTimes(2);
+            end(listeners, tab);
+            expect(vi.getTimerCount()).toBe(0);
+            expect(listeners.size).toBe(0);
+            vi.advanceTimersByTime(3000);
+            expect(target.dispatchEvent).toHaveBeenCalledTimes(2);
+        } finally {
+            vi.unstubAllGlobals();
+            vi.useRealTimers();
+        }
+    });
+
+    it('puts "Return to" at the top of Export tools when a dialog in Settings asks for Paths', () => {
+        const doc = {};
+        const exportTools = { createDiv: vi.fn(() => ({})), prepend: vi.fn() };
+        const paths = { parentElement: exportTools, createDiv: vi.fn(), prepend: vi.fn() };
+        const { tab } = mountPanels();
+        // SAFE: supply only the dashboard the hand-off reads.
+        Object.assign(tab as unknown as Record<string, unknown>, {
+            dashboardEl: { isConnected: true, ownerDocument: doc, querySelector: () => paths },
+        });
+        const reveal = vi.spyOn(tab, 'revealSettingsSection').mockImplementation(() => {});
+        const dialog = { contentEl: { ownerDocument: doc, querySelector: () => ({ textContent: 'Import template' }) }, close: vi.fn(), open: vi.fn() };
+        expect(tab.revealBehindDialog('publishing', 'pandoc-paths', dialog as never)).toBe(true);
+        expect(reveal).toHaveBeenCalledWith('publishing', 'pandoc-paths', { force: true });
+        expect(exportTools.prepend).toHaveBeenCalledOnce();
+        expect(paths.prepend).not.toHaveBeenCalled();
+    });
 
     it('counts a short last section as shown once the page is scrolled to its end', () => {
         const { tab } = mountPanels();

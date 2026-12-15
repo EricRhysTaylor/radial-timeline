@@ -21,12 +21,12 @@ Install Pandoc and a LaTeX distribution:
 **macOS**
 1. **Pandoc** — download the macOS `.pkg` installer from [pandoc.org/installing](https://pandoc.org/installing.html) and run it.
 2. **LaTeX** — download **MacTeX** from [mactex.org](https://www.tug.org/mactex/) and run it. (Full MacTeX is large, ~5 GB; the ~100 MB **BasicTeX** package from the same page also works for exporting.)
-3. In Obsidian: **Settings → Publish → Export tools → Auto locate**. It checks common installation locations and updates the saved paths.
+3. In Obsidian: **Settings → Publish → Export tools → Paths → Auto locate**. It checks common installation locations and updates the saved paths.
 
 **Windows**
 1. **Pandoc** — the Windows installer from [pandoc.org/installing](https://pandoc.org/installing.html).
 2. **LaTeX** — [MiKTeX](https://miktex.org/download) (lets LaTeX fetch what it needs on first export).
-3. **Settings → Publish → Export tools → Auto locate**.
+3. **Settings → Publish → Export tools → Paths → Auto locate**.
 
 For Word (DOCX), install Pandoc and use **Auto locate** to configure its path.
 
@@ -86,7 +86,7 @@ Only installed templates can be used for export. The export panel and **Settings
 
 ## Book Details and Matter Pages
 
-Open **Publish → Export tools → Auto configure publishing** to set up this book. It creates a Book Details note, optional inline LaTeX Book Pages examples, bundled PDF layout files, and required bundled fonts.
+Open **Settings → Publish → Export tools**. In the **Templates and starter notes** row, click **Set up this book**. It finds Pandoc and LaTeX and installs the bundled PDF layouts and fonts in the vault. Then it asks whether to add starter notes: choose **Create starter notes** to add a Book Details note and sample pages.
 
 Fill in Book Details to generate title, copyright, dedication, epigraph, acknowledgments, author note, about the author, and other works pages directly.
 
@@ -121,7 +121,7 @@ Example body:
 
 Inline LaTeX pages use the content in their matter notes.
 
-Auto configure publishing refreshes exact retired starter examples while preserving edited author files. If a matter note no longer matches the old bundled starter content, Radial Timeline treats it as author-owned.
+Set up this book refreshes exact retired starter examples while preserving edited author files. If a matter note no longer matches the old bundled starter content, Radial Timeline treats it as author-owned.
 
 ## Designing a PDF style
 

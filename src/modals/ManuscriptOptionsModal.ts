@@ -33,6 +33,7 @@ import { cleanupFormatForOutputFormat, countManuscriptComments, getDefaultManusc
 import { EXPORT_PURPOSES, buildPurposeProfile, builtInPresetId, getExportPurposeForPresetId, type ExportPurpose } from '../utils/exportPurposes';
 import { readSceneId } from '../utils/sceneIds';
 import { categorizeExportError, ExportFailure } from '../utils/exportErrors';
+import { isMissingToolCode, TOOL_PATHS_SECTION } from '../utils/publishingProgress';
 import {
     adaptPandocLayoutsToPublishingModel,
     buildPersistedExportProfileFromModalExportProfile,
@@ -1897,7 +1898,8 @@ export class ManuscriptOptionsModal extends Modal {
             const blocker = issues.find(issue => issue.level === 'error');
             if (blocker && !(blocker.scope === 'book-meta' && this.source?.kind !== 'book')) {
                 const needsStyle = blocker.code.includes('font') || blocker.code.includes('template') || blocker.code.includes('layout') || blocker.code.includes('profile'); // SAFE: boolean predicate over blocker-code keywords, not a value fallback
-                const target = blocker.scope === 'book-meta' ? 'book-details' : needsStyle ? 'pdf-style' : 'export-check';
+                const target = blocker.scope === 'book-meta' ? 'book-details' : needsStyle ? 'pdf-style'
+                    : isMissingToolCode(blocker.code) ? TOOL_PATHS_SECTION : 'export-check';
                 new ButtonComponent(readiness)
                     .setButtonText(blocker.scope === 'book-meta' ? t('ui.manuscriptOptionsModal.editBookDetails') : needsStyle ? t('ui.manuscriptOptionsModal.reviewPdfStyle') : t('ui.manuscriptOptionsModal.openExportTools'))
                     .onClick(() => this.openPublishingSettings(target));
@@ -3681,7 +3683,7 @@ export class ManuscriptOptionsModal extends Modal {
         if (failure.category === 'missing_metadata' || failure.category === 'missing_dependency') {
             new ButtonComponent(this.outputStatusEl)
                 .setButtonText(failure.category === 'missing_metadata' ? t('ui.manuscriptOptionsModal.editBookDetails') : t('ui.manuscriptOptionsModal.openExportTools'))
-                .onClick(() => this.openPublishingSettings(failure.category === 'missing_metadata' ? 'book-details' : 'export-check'));
+                .onClick(() => this.openPublishingSettings(failure.category === 'missing_metadata' ? 'book-details' : TOOL_PATHS_SECTION));
         }
         if (failure.detail) {
             const detailsEl = this.outputStatusEl.createEl('details', { cls: 'ert-sub-card-note' });

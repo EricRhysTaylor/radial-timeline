@@ -2,6 +2,7 @@ import { ButtonComponent, type Modal, Notice, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { openSettingsTab } from '../utils/obsidianInternals';
+import { TOOL_PATHS_SECTION } from '../utils/publishingProgress';
 
 const destinations = {
     calendar: ['core', 'planetary'],
@@ -9,7 +10,7 @@ const destinations = {
     books: ['core', 'general'],
     acts: ['core', 'beats-acts'],
     colors: ['core', 'colors-subplot'],
-    tools: ['publishing', 'export-check'],
+    tools: ['publishing', TOOL_PATHS_SECTION],
     ai: ['ai', 'ai'],
 } as const;
 

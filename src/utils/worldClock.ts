@@ -70,6 +70,22 @@ export function worldClockAt(moment: number, clock: Pick<WorldClock, 'offsetMinu
     return convertFromEarth(new Date(moment + clock.offsetMinutes * MINUTE_MS), profile);
 }
 
+/** One day of `profile`'s calendar in milliseconds: a sol on Mars. */
+export function worldDayMs(profile: PlanetaryProfile): number {
+    return profile.hoursPerDay * 60 * MINUTE_MS;
+}
+
+/**
+ * Which day of `profile`'s calendar a world zone's clock reads at a moment, counted
+ * from the calendar's start (the same count `convertFromEarth` reads its date from).
+ * Two moments' numbers differ by the whole days between them on that clock.
+ */
+export function worldDayNumber(moment: number, clock: Pick<WorldClock, 'offsetMinutes'>, profile: PlanetaryProfile): number {
+    const epochShift = (profile.epochOffsetDays ?? 0) * 24 * 60 * MINUTE_MS; // SAFE: a calendar with no epoch offset starts at Earth's 1970
+    // Rounded the way worldWhenAt writes it: half a minute forward.
+    return Math.floor((moment + 30_000 + clock.offsetMinutes * MINUTE_MS + epochShift) / worldDayMs(profile));
+}
+
 /** The real moment a world zone's clock reads `input`. Null for a reading the calendar doesn't have. */
 export function worldClockMoment(input: PlanetaryDateTimeInput, clock: Pick<WorldClock, 'offsetMinutes'>, profile: PlanetaryProfile): number | null {
     const earth = convertToEarth(input, profile);
@@ -233,7 +249,9 @@ export function formatWorldWhen(reading: WorldWhen, profile: PlanetaryProfile): 
  * be up to 30 seconds from the moment.
  */
 export function worldWhenAt(moment: number, clock: Pick<WorldClock, 'offsetMinutes'>, profile: PlanetaryProfile, hasTime = true): WorldWhen | null {
-    const c = worldClockAt(hasTime ? moment + 30_000 : moment, clock, profile);
+    // Half a minute forward rounds to the nearest minute, and keeps a moment a few ms short of
+    // midnight (a sol that isn't a whole number of seconds) on the day it ends.
+    const c = worldClockAt(moment + 30_000, clock, profile);
     if (!c) return null;
     return {
         localYear: c.localYear, localMonthIndex: c.localMonthIndex, localDayOfMonth: c.localDayOfMonth,

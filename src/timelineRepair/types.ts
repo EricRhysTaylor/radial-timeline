@@ -7,7 +7,7 @@
  */
 
 import type { TFile } from 'obsidian';
-import type { TimelineItem } from '../types';
+import type { PlanetaryProfile, TimelineItem } from '../types';
 import { getFormattingLocale, t, tCount } from '../i18n';
 import type { WallClock } from '../utils/timeZones';
 import { whenTextHasClock } from '../utils/whenFormat';
@@ -292,6 +292,8 @@ export interface SessionDiffModel {
     
     /** When on, moving a scene to another day moves every later scene by the same number of days. */
     rippleEnabled: boolean;
+    /** Planetary time's worlds: a scene on Mars moves by sols. */
+    worlds?: readonly PlanetaryProfile[];
 }
 
 // ============================================================================

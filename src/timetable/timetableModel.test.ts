@@ -28,6 +28,7 @@ import {
     readSavedColoring,
     readWhen,
     runningTotals,
+    storyTime,
     sceneNumberFill,
     sceneVitals,
     steppedDue,
@@ -36,6 +37,10 @@ import {
     withDayDividers,
     wordBar,
 } from './timetableModel';
+import type { PlanetaryProfile } from '../types';
+import { createMarsPlanetaryProfile } from '../utils/planetaryMars';
+import { homeZoneOf, TIME_ZONE_KEY } from '../utils/sceneClock';
+import { readNoteTiming, type BookHomeClock } from '../utils/sceneTiming';
 
 const settings = { ...DEFAULT_SETTINGS, enableCustomMetadataMapping: false } as RadialTimelineSettings;
 const row = (basename: string, fm?: Record<string, unknown>) => buildTableRow(`Book 2/${basename}.md`, basename, fm, settings);
@@ -137,9 +142,10 @@ describe('displayName', () => {
 });
 
 describe('Chronologue helpers', () => {
+    const noHome: BookHomeClock = { text: undefined, zone: homeZoneOf(undefined) };
     const dated = (basename: string, when: string | undefined, act = 1) => {
         const fm = { Class: 'Scene', Act: act, ...(when ? { When: when } : {}) };
-        return { row: row(basename, fm), when: readWhen(fm, settings).when };
+        return { row: row(basename, fm), ...storyTime(readNoteTiming(fm, [], noHome)) };
     };
 
     it('reads When the way the timeline does, and whether it names a time', () => {
@@ -160,14 +166,74 @@ describe('Chronologue helpers', () => {
 
     it('measures each gap from the previous dated row (Shift)', () => {
         const hour = 3600 * 1000;
-        const whens = [new Date(2085, 2, 31, 9), null, new Date(2085, 2, 31, 12), new Date(2085, 3, 1, 12)];
-        expect(elapsedSincePrevious(whens)).toEqual([null, null, 3 * hour, 24 * hour]);
+        const moments = [Date.UTC(2085, 2, 31, 9), null, Date.UTC(2085, 2, 31, 12), Date.UTC(2085, 3, 1, 12)];
+        expect(elapsedSincePrevious(moments)).toEqual([null, null, 3 * hour, 24 * hour]);
     });
 
     it('reads Runtime and keeps a running total (Runtime)', () => {
         expect(readRuntimeSeconds({ Runtime: '2:30' }, settings)).toBe(150);
         expect(readRuntimeSeconds({}, settings)).toBeNull();
         expect(runningTotals([150, null, 60])).toEqual([150, 150, 210]);
+    });
+});
+
+// Eric, 2026-12-14: "fix the Timetable and Ripple limits too". Chronologue order in the
+// Timetable comes from the timeline's own reading of each When (utils/sceneTiming).
+describe('Chronologue order by the real moment', () => {
+    const mars: PlanetaryProfile = { ...createMarsPlanetaryProfile(), zones: [{ name: 'Tharsis Gate', offsetMinutes: -30 }] };
+    const chicago: BookHomeClock = { text: 'America/Chicago', zone: homeZoneOf('America/Chicago'), worlds: [mars] };
+    const minneapolis = { name: 'Minneapolis', path: 'Places/Minneapolis.md', zoneText: 'America/Chicago' };
+    const tharsis = { name: 'Tharsis Gate', path: 'Places/Tharsis Gate.md', zoneText: 'Mars / Tharsis Gate' };
+    const entry = (basename: string, fm: Record<string, unknown>, places: Array<typeof minneapolis> = [], home = chicago) =>
+        ({ row: row(basename, { Class: 'Scene', Act: 1, ...fm }), ...storyTime(readNoteTiming(fm, places, home)) });
+    const book = (home = chicago) => [
+        entry('4 Night Train', { When: '2025-12-08 18:00' }, [minneapolis], home),
+        // 16:00 at Tharsis Gate is 3:30 PM in Chicago.
+        entry('2 Morning Edition', { When: 'Sol Year 30, Aries 26, 16:00' }, [tharsis], home),
+        // 12:30 AM in Rome is 5:30 PM in Chicago the evening before.
+        entry('3 The Villa', { When: '2025-12-09 00:30', [TIME_ZONE_KEY]: 'Europe/Rome' }, [], home),
+        entry('1 Snow on the Lake', { When: '2025-12-08 14:00' }, [], home),
+        entry('9 Undated', {}, [], home),
+    ];
+
+    it('puts a Mars-calendar scene among Earth scenes, and a scene in Rome at its real moment', () => {
+        const sorted = book().sort(compareChronologicalRows);
+        expect(sorted.map(item => item.row.basename)).toEqual(['1 Snow on the Lake', '2 Morning Edition', '3 The Villa', '4 Night Train', '9 Undated']);
+        const minute = 60 * 1000;
+        expect(elapsedSincePrevious(sorted.map(item => item.moment))).toEqual([null, 90 * minute, 120 * minute, 30 * minute, null]);
+    });
+
+    it('puts a dated row whose Time zone can\'t be read under its own divider, before rows with no When', () => {
+        const rows = [
+            entry('9 Undated', {}),
+            entry('5 Typo', { When: '2025-12-08 15:00', [TIME_ZONE_KEY]: 'Europe/Romee' }),
+            entry('1 Snow on the Lake', { When: '2025-12-08 14:00' }),
+        ].sort(compareChronologicalRows);
+        expect(rows.map(item => item.row.basename)).toEqual(['1 Snow on the Lake', '5 Typo', '9 Undated']);
+        expect(rows[1].problem).toMatchObject({ problem: 'unknown-zone', text: 'Europe/Romee', source: 'scene' });
+        expect(withDayDividers(rows).map(line => line.type === 'day' ? (line.unplaced ? 'unplaced' : line.day ? 'day' : 'none') : line.row.basename))
+            .toEqual(['day', '1 Snow on the Lake', 'unplaced', '5 Typo', 'none', '9 Undated']);
+    });
+
+    it('names each day on the home clock in a book with a Home time zone, and on each scene\'s own clock without one', () => {
+        const days = (items: ReturnType<typeof book>) => withDayDividers(items.sort(compareChronologicalRows))
+            .flatMap(line => line.type === 'day' && line.day ? [line.day.getDate()] : []);
+        // Every dated scene is on the evening of December 8 in Chicago.
+        expect(days(book())).toEqual([8]);
+        // With no home, The Villa shows its own clock: December 9 in Rome.
+        const noHome: BookHomeClock = { text: undefined, zone: homeZoneOf(undefined), worlds: [mars] };
+        expect(days(book(noHome))).toEqual([8, 9]);
+    });
+
+    // Eric, 2026-12-14: "Only forward". No day appears twice.
+    it('opens a divider only when the day moves forward, so Night Train (6 PM Monday) stays under Tuesday after The Villa', () => {
+        const noHome: BookHomeClock = { text: undefined, zone: homeZoneOf(undefined), worlds: [mars] };
+        const lines = withDayDividers(book(noHome).sort(compareChronologicalRows));
+        expect(lines.map(line => line.type === 'day' ? (line.day ? `day ${line.day.getDate()}` : 'No When') : line.row.basename)).toEqual([
+            'day 8', '1 Snow on the Lake', '2 Morning Edition',
+            'day 9', '3 The Villa', '4 Night Train',
+            'No When', '9 Undated',
+        ]);
     });
 });
 

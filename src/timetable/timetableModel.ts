@@ -27,6 +27,8 @@ import { compareDateCategories, dateColoringRows, fixedColoringGroups, readDateG
 import { getMainPlotName } from '../utils/mainPlot';
 import { assignSubplotColors, subplotColorCss, type OwnSubplotColors, type SubplotColor } from '../renderer/utils/subplotColors';
 import { readSceneId } from '../utils/sceneIds';
+import { shownSceneWhen, type ZoneProblem } from '../utils/sceneClock';
+import type { NoteTiming } from '../utils/sceneTiming';
 
 /**
  * - `scene`: on the wheel.
@@ -142,7 +144,8 @@ export type TimetableLine =
     /** `chapter`: the chapter the row sits under (Narrative outline), or null outside any. */
     | { type: 'row'; row: TimetableRow; chapter?: number | null }
     | { type: 'act'; act: number | null }
-    | { type: 'day'; day: Date | null }
+    /** `unplaced`: the rows whose When can't be placed in time (a Time zone the plugin can't read). */
+    | { type: 'day'; day: Date | null; unplaced?: boolean }
     | TimetableChapterLine;
 
 /** A chapter heading in the Narrative outline, above its first scene row in each act. */
@@ -308,38 +311,70 @@ export function readWhen(
     return { when: parseWhenField(raw.trim()), hasClock: whenTextHasClock(raw) };
 }
 
-/** Story order: When first (notes without one last), then manuscript order. */
+/**
+ * A row's place in story time, from the timeline's own reading of its When
+ * (utils/sceneTiming): Earth time zones, Place notes, the Home time zone and
+ * other worlds' calendars. `moment` is the real moment, which orders rows and
+ * measures gaps; `when` is the day its divider names, on the clock Chronologue
+ * labels it with. Both are null for a row with no When it can place.
+ */
+export interface StoryTime {
+    /** The day and time a row is labelled with (`shownSceneWhen`). */
+    when: Date | null;
+    /** The real moment it sorts at. */
+    moment: number | null;
+    /** Why a row with a When has no moment: a Time zone that can't be read. */
+    problem: ZoneProblem | null;
+}
+
+/** A row's place in story order, from the timeline's own reading of its When (utils/sceneTiming). */
+export function storyTime(timing: NoteTiming): StoryTime {
+    if (timing.problem) return { when: null, moment: null, problem: timing.problem };
+    if (!timing.when || !timing.clock) return { when: null, moment: null, problem: null };
+    return { when: shownSceneWhen(timing) ?? timing.when, moment: timing.clock.moment, problem: null }; // SAFE: shownSceneWhen is undefined only without a when, checked above
+}
+
+/** Story order: the real moment first, then rows that can't be placed, then rows with no When; ties in manuscript order. */
 export function compareChronologicalRows(
-    a: { row: TimetableRow; when: Date | null },
-    b: { row: TimetableRow; when: Date | null }
+    a: { row: TimetableRow; moment: number | null; problem?: ZoneProblem | null },
+    b: { row: TimetableRow; moment: number | null; problem?: ZoneProblem | null }
 ): number {
-    if (a.when && b.when && a.when.getTime() !== b.when.getTime()) return a.when.getTime() - b.when.getTime();
-    if (a.when && !b.when) return -1;
-    if (!a.when && b.when) return 1;
+    const rank = (item: { moment: number | null; problem?: ZoneProblem | null }) => item.moment !== null ? 0 : item.problem ? 1 : 2;
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    if (a.moment !== null && b.moment !== null && a.moment !== b.moment) return a.moment - b.moment;
     return compareManuscriptRows(a.row, b.row);
 }
 
-/** Day dividers between rows in story order: one before the first row of each new day. */
-export function withDayDividers(items: Array<{ row: TimetableRow; when: Date | null }>): TimetableLine[] {
+/**
+ * Day dividers between rows in story order: one before the first row of each later
+ * day, and one before the rows that can't be placed. A row labelled with an earlier
+ * day stays under the divider above it, so no day appears twice: in a book with no
+ * Home time zone each row is labelled on its own clock, and 12:30 AM Tuesday in Rome
+ * comes before 6 PM Monday in Minneapolis. The row's own When still names its day.
+ */
+export function withDayDividers(items: Array<{ row: TimetableRow; when: Date | null; problem?: ZoneProblem | null }>): TimetableLine[] {
     const lines: TimetableLine[] = [];
-    let currentDay: string | undefined;
+    let group: 'dated' | 'unplaced' | 'none' | undefined;
+    let lastDay = -Infinity;
     for (const item of items) {
-        const day = item.when ? `${item.when.getFullYear()}-${item.when.getMonth()}-${item.when.getDate()}` : '';
-        if (day !== currentDay) {
-            lines.push({ type: 'day', day: item.when });
-            currentDay = day;
+        const kind = item.problem ? 'unplaced' : item.when ? 'dated' : 'none';
+        const day = item.when ? item.when.getFullYear() * 10_000 + item.when.getMonth() * 100 + item.when.getDate() : null;
+        if (kind !== group || (day !== null && day > lastDay)) {
+            lines.push(kind === 'unplaced' ? { type: 'day', day: null, unplaced: true } : { type: 'day', day: item.when });
+            group = kind;
+            if (day !== null) lastDay = day;
         }
         lines.push({ type: 'row', row: item.row });
     }
     return lines;
 }
 
-/** Shift: milliseconds since the previous dated row, or null where either date is unknown. */
-export function elapsedSincePrevious(whens: Array<Date | null>): Array<number | null> {
-    let previous: Date | null = null;
-    return whens.map(when => {
-        const gap = when && previous ? when.getTime() - previous.getTime() : null;
-        if (when) previous = when;
+/** Shift: milliseconds since the previous dated row's real moment, or null where either is unknown. */
+export function elapsedSincePrevious(moments: Array<number | null>): Array<number | null> {
+    let previous: number | null = null;
+    return moments.map(moment => {
+        const gap = moment !== null && previous !== null ? moment - previous : null;
+        if (moment !== null) previous = moment;
         return gap;
     });
 }

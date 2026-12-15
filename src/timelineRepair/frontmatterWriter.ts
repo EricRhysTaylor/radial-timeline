@@ -77,7 +77,8 @@ export function formatUpdateWhen(update: FrontmatterUpdate): string {
  * own clock, the same moment (3:15 PM at home is 10:15 PM for a scene in Rome).
  * A When written on another world's calendar is written on that calendar.
  */
-export function prepareUpdates(session: SessionDiffModel, worlds?: readonly PlanetaryProfile[]): FrontmatterUpdate[] {
+export function prepareUpdates(session: SessionDiffModel): FrontmatterUpdate[] {
+    const { worlds } = session;
     return session.entries
         .filter(entry => entry.isChanged)
         .map(entry => ({

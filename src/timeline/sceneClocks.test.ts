@@ -71,12 +71,12 @@ async function scaffold(scenes: Record<string, string>, homeTimeZone?: string, p
     const notes = await loadScopedSceneNotes(plugin, app.vault as never);
     const files = buildSharedSceneNoteFileMap(notes);
     const inputs = mapSharedSceneNotesToTimelineItems(notes).map((item, manuscriptIndex) => ({ scene: item, file: files.get(item.path!)!, manuscriptIndex }));
-    const session = createSession(runPatternSync(inputs, { anchorWhen: new Date(2025, 11, 1, 8, 0), patternPreset: pattern }));
+    const session = createSession(runPatternSync(inputs, { anchorWhen: new Date(2025, 11, 1, 8, 0), patternPreset: pattern }), plugin.settings.planetaryProfiles);
     return { app, session };
 }
 
-function writtenWhens(session: ReturnType<typeof createSession>, worlds?: PlanetaryProfile[]): Record<string, string> {
-    return Object.fromEntries(prepareUpdates(session, worlds).map(update => [update.file.basename, formatUpdateWhen(update)]));
+function writtenWhens(session: ReturnType<typeof createSession>): Record<string, string> {
+    return Object.fromEntries(prepareUpdates(session).map(update => [update.file.basename, formatUpdateWhen(update)]));
 }
 
 describe('Timeline audit: order by the real moment', () => {
@@ -166,6 +166,17 @@ describe('Timeline scaffold: each When written on its scene\'s own clock', () =>
         expect(await app.vault.read(villa)).toContain('When: 2025-12-10 08:00');
     });
 
+    it('with Ripple on, Morning on a Rome scene moves nothing else when its Rome date stays the same', async () => {
+        // 12:30 AM on December 9 in Rome is 5:30 PM on December 8 in Chicago. Morning (8:00 AM in Rome)
+        // is 1:00 AM on December 9 in Chicago: a new day there, but the same day in Rome.
+        const { session } = await scaffold({
+            'Book/14 The Villa.md': scene('When: 2025-12-09 00:30\nPlace: "[[Rome]]"'),
+            'Book/15 The Call Back.md': scene('When: 2025-12-09 15:00\nPlace: "[[Minneapolis]]"'),
+        }, 'America/Chicago');
+        const morning = setSceneTimeBucket(toggleRippleMode(session), 0, TIME_BUCKET_HOURS.morning);
+        expect(writtenWhens(morning)).toEqual({ '14 The Villa': '2025-12-09 08:00' });
+    });
+
     it('never gives a date to a scene whose clock it can\'t read: a world not in Planetary time, or a zone name that names no zone', async () => {
         const { session } = await scaffold({
             'Book/13 Lake Call.md': scene('When: 2025-12-09 15:00\nPlace: "[[Minneapolis]]"'),
@@ -204,16 +215,39 @@ describe('a When written on the Mars calendar, in the scaffold and the audit', (
         'Book/2 Morning Edition.md': scene('When: Sol Year 30, Aries 26, 16:00\nPlace: "[[Tharsis Gate]]"'),
     };
 
-    it('Ripple moves it by the same real time and writes it back on the Mars calendar', async () => {
+    it('Ripple moves it two sols for two Earth days, keeps its Mars time, and writes it back on the Mars calendar', async () => {
         const { session } = await scaffold(scenes, 'America/Chicago', 'daily', [mars]);
         const moved = shiftSceneDays(toggleRippleMode(session), 0, 2);
-        const before = worldClockMoment(parseWorldWhen('Sol Year 30, Aries 26, 16:00', mars)!, tharsis, mars)!;
-        expect(writtenWhens(moved, [mars])).toEqual({
+        expect(writtenWhens(moved)).toEqual({
             '1 Opening': '2025-12-10 07:30',
-            '2 Morning Edition': worldWhenTextAt(before + 2 * 86_400_000, tharsis, [mars]),
+            '2 Morning Edition': 'Sol Year 30, Mesha 1, 16:00',
         });
         // Without the Mars calendar to write on, Apply writes nothing rather than an Earth date.
-        expect(() => prepareUpdates(moved)).toThrow();
+        expect(() => prepareUpdates({ ...moved, worlds: undefined })).toThrow();
+    });
+
+    it('a day on a Mars row is a sol, and Ripple carries it to the Earth scenes after it as an Earth day', async () => {
+        const { session } = await scaffold({
+            ...scenes,
+            'Book/3 Night Train.md': scene('When: 2025-12-10 18:00\nPlace: "[[Rome]]"'),
+            'Book/4 Sol Two.md': scene('When: Sol Year 30, Mesha 1, 07:45\nTime zone: Mars / Tharsis Gate'),
+        }, 'America/Chicago', 'daily', [mars]);
+        const moved = shiftSceneDays(toggleRippleMode(session), 1, 1);
+        expect(writtenWhens(moved)).toEqual({
+            '2 Morning Edition': 'Sol Year 30, Aries 27, 16:00',
+            '3 Night Train': '2025-12-11 18:00',
+            '4 Sol Two': 'Sol Year 30, Mesha 2, 07:45',
+        });
+        // Back a sol puts every scene where it was: no drift.
+        expect(writtenWhens(shiftSceneDays(moved, 1, -1))).toEqual({});
+    });
+
+    it('moves a Mars date with no time one sol, on a sol that is not a whole number of seconds', async () => {
+        const oddSol: PlanetaryProfile = { ...mars, hoursPerDay: 24.6597 };
+        const { session } = await scaffold({
+            'Book/1 Sol Day.md': scene('When: Sol Year 30, Aries 26\nTime zone: Mars / Tharsis Gate'),
+        }, 'America/Chicago', 'daily', [oddSol]);
+        expect(writtenWhens(shiftSceneDays(session, 0, 1))).toEqual({ '1 Sol Day': 'Sol Year 30, Aries 27' });
     });
 
     it('the audit reads it as a date and never offers an Earth date to replace it', async () => {

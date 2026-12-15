@@ -6772,6 +6772,8 @@ export const en = {
             colGap: 'Gap',
             colRunningTime: 'Running time',
             noWhen: 'No When',
+            unplaced: 'Can\'t place in time',
+            unplacedReason: '{{name}}: {{reason}}',
             allNotes: 'All notes',
             readChapter: 'Read chapter',
             chapterContinued: '{{title}} (continued)',

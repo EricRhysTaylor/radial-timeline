@@ -148,7 +148,7 @@ export class TimelineScaffoldModal extends Modal {
         const firstToDate = inputs.find(({ scene }) => !(scene.when instanceof Date) && scene.date.trim() === '' && !scene.timeZoneProblem);
         const anchorWhen = sceneWhenToHomeDate(this.anchorWhen, firstToDate?.scene.readsOn);
         this.session = {
-            ...createSession(runPatternSync(inputs, { anchorWhen, patternPreset: this.pattern })),
+            ...createSession(runPatternSync(inputs, { anchorWhen, patternPreset: this.pattern }), this.plugin.settings.planetaryProfiles),
             rippleEnabled
         };
     }
@@ -538,7 +538,13 @@ export class TimelineScaffoldModal extends Modal {
     private applyEdit(index: number, edit: (session: SessionDiffModel) => SessionDiffModel): void {
         if (!this.session) return;
         const before = this.session;
-        this.session = edit(before);
+        try {
+            this.session = edit(before);
+        } catch (error) {
+            // A scene on a world that has left Planetary time can't be moved by its own days: nothing moves.
+            new Notice(error instanceof Error ? error.message : String(error));
+            return;
+        }
         if (this.session === before) return;
 
         const operation = this.session.undoStack[this.session.undoStack.length - 1];
@@ -637,7 +643,7 @@ export class TimelineScaffoldModal extends Modal {
         // snapshot records exactly the values that are about to be written.
         let updates: FrontmatterUpdate[];
         try {
-            updates = prepareUpdates(this.session, this.plugin.settings.planetaryProfiles);
+            updates = prepareUpdates(this.session);
         } catch (error) {
             // A When on another world's calendar that can't be written there: nothing is written.
             new Notice(error instanceof Error ? error.message : String(error));

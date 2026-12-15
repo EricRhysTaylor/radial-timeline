@@ -14,20 +14,20 @@ import type {
     WhenSource
 } from './types';
 import { getEffectiveWhen, keepsDateOnly, keepsUnreadableWhen } from './types';
-import { calendarDayDelta, clockDate, dateClock } from '../utils/date';
-import { homeDateToSceneWhen, sceneWhenToHomeDate } from '../utils/sceneClock';
-import { utcWallClock, wallClockAsUtc } from '../utils/timeZones';
+import type { PlanetaryProfile } from '../types';
+import { homeDateToSceneWhen, sceneDaysBetween, sceneWhenToHomeDate, shiftOnSceneClock } from '../utils/sceneClock';
 import { flagTemporalIssues } from './temporalFlags';
 
 const MAX_UNDO_STACK = 50;
 
-/** Start a review of the scaffold's proposal. */
-export function createSession(entries: RepairSceneEntry[]): SessionDiffModel {
+/** Start a review of the scaffold's proposal, with Planetary time's worlds for scenes on other worlds. */
+export function createSession(entries: RepairSceneEntry[], worlds?: readonly PlanetaryProfile[]): SessionDiffModel {
     return {
         entries,
         undoStack: [],
         redoStack: [],
-        rippleEnabled: false
+        rippleEnabled: false,
+        ...(worlds ? { worlds } : {})
     };
 }
 
@@ -88,7 +88,7 @@ export function editSceneWhen(
         previousDateOnly,
         newDateOnly: dateOnly,
         previousSource: entry.source,
-        rippled: session.rippleEnabled ? rippleFrom(entries, sceneIndex, previousWhen, newWhen) : []
+        rippled: session.rippleEnabled ? rippleFrom(entries, sceneIndex, previousWhen, newWhen, session.worlds) : []
     };
 
     return {
@@ -99,14 +99,11 @@ export function editSceneWhen(
     };
 }
 
-const CALENDAR_DAY_MS = 24 * 60 * 60 * 1000;
-
-function shiftCalendarDays(date: Date, dayDelta: number): Date {
-    const shifted = utcWallClock(wallClockAsUtc(dateClock(date)) + dayDelta * CALENDAR_DAY_MS);
-    return clockDate(shifted) ?? new Date(date);
-}
-
-/** Move a scene by whole days on its own clock so an away scene keeps its hour across Home's DST change. */
+/**
+ * Move a scene by whole days on its own clock: sols for a scene on Mars, so its
+ * Mars time of day stays; calendar days where an Earth scene is, so an away
+ * scene keeps its hour across Home's daylight-saving change.
+ */
 export function shiftSceneDays(
     session: SessionDiffModel,
     sceneIndex: number,
@@ -115,9 +112,7 @@ export function shiftSceneDays(
     const entry = session.entries[sceneIndex];
     if (!entry) return session;
 
-    const readsOn = entry.scene.readsOn;
-    const local = shiftCalendarDays(homeDateToSceneWhen(getEffectiveWhen(entry), readsOn), dayDelta);
-    const newWhen = sceneWhenToHomeDate(local, readsOn);
+    const newWhen = shiftOnSceneClock(getEffectiveWhen(entry), entry.scene.readsOn, dayDelta, session.worlds);
     return editSceneWhen(session, sceneIndex, newWhen, keepsDateOnly(entry));
 }
 
@@ -147,7 +142,9 @@ export function toggleRippleMode(session: SessionDiffModel): SessionDiffModel {
 
 /**
  * Move every scene after `fromIndex` by the edit's whole-day shift, keeping
- * each scene's own time of day. Whole days, so moving a scene from tomorrow
+ * each scene's own time of day. The shift is counted on the edited scene's
+ * clock, and each later scene moves that many days on its own: two days later
+ * on Earth moves a scene on Mars two sols, so its Mars time stays. Whole days, so moving a scene from tomorrow
  * noon to this evening backs the rest up one day, not 16 hours; a change of
  * time within one day moves nothing else.
  *
@@ -163,9 +160,10 @@ function rippleFrom(
     entries: RepairSceneEntry[],
     fromIndex: number,
     previousWhen: Date,
-    newWhen: Date
+    newWhen: Date,
+    worlds: readonly PlanetaryProfile[] | undefined
 ): EditOperation['rippled'] {
-    const dayDelta = calendarDayDelta(previousWhen, newWhen);
+    const dayDelta = sceneDaysBetween(previousWhen, newWhen, entries[fromIndex].scene.readsOn, worlds);
     if (dayDelta === 0) return [];
 
     const rippled: EditOperation['rippled'] = [];
@@ -174,8 +172,7 @@ function rippleFrom(
         if (entry.isFlashback || keepsUnreadableWhen(entry)) continue;
 
         const before = getEffectiveWhen(entry);
-        const readsOn = entry.scene.readsOn;
-        const after = sceneWhenToHomeDate(shiftCalendarDays(homeDateToSceneWhen(before, readsOn), dayDelta), readsOn);
+        const after = shiftOnSceneClock(before, entry.scene.readsOn, dayDelta, worlds);
 
         rippled.push({ sceneIndex: i, previousWhen: before, newWhen: after });
         // Whole days: a day-only date stays a day.

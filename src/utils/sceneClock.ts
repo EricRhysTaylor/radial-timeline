@@ -20,12 +20,14 @@
  */
 
 import type { PlanetaryProfile } from '../types';
-import { clockDate, dateClock, parseWhenClock } from './date';
+import { calendarDayDelta, clockDate, dateClock, parseWhenClock } from './date';
 import {
-    FLOATING_ZONE, momentToWallClock, parseTimeZoneName, parseWorldZoneName, sameZone, wallClockToMoment, zoneName,
+    FLOATING_ZONE, momentToWallClock, parseTimeZoneName, parseWorldZoneName, sameZone, utcWallClock, wallClockAsUtc, wallClockToMoment, zoneName,
     type StoryZone, type WallClock,
 } from './timeZones';
-import { parseWorldWhen, resolveWorldZone, worldClockMoment, worldProfile, type WorldClock, type WorldProblem } from './worldClock';
+import {
+    parseWorldWhen, resolveWorldZone, worldClockMoment, worldDayMs, worldDayNumber, worldProfile, type WorldClock, type WorldProblem,
+} from './worldClock';
 
 export { sceneMoment } from './timeZones';
 
@@ -264,6 +266,48 @@ export function sceneWhenToHomeDate(sceneDate: Date, clock: ZoneReading | undefi
     const home = clockDate(momentToWallClock(moment, clock.home));
     if (!home) throw new Error(`No ${zoneName(clock.home) ?? 'home'} clock time for ${sceneDate.toISOString()}`);
     return home;
+}
+
+const EARTH_DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The world profile a scene on another world is read with. Throws when the world is gone from Planetary time. */
+function sceneWorld(clock: ZoneReading, worlds: readonly PlanetaryProfile[] | undefined): { world: WorldClock; profile: PlanetaryProfile } | null {
+    if (!clock.world) return null;
+    const profile = worldProfile(worlds, clock.world);
+    if (!profile) throw new Error(`No world ${clock.world.world} in Planetary time`);
+    return { world: clock.world, profile };
+}
+
+/**
+ * A time on the home clock moved by whole days on the scene's own clock. A scene
+ * on another world moves by that world's days (sols on Mars), so its time of day
+ * there stays the same. An Earth scene moves by calendar days where it is, so it
+ * keeps its hour there across a daylight-saving change.
+ */
+export function shiftOnSceneClock(homeDate: Date, clock: ZoneReading | undefined, days: number, worlds?: readonly PlanetaryProfile[]): Date {
+    const onWorld = clock ? sceneWorld(clock, worlds) : null;
+    if (clock && onWorld) {
+        const moment = wallClockToMoment(dateClock(homeDate), clock.home) + days * worldDayMs(onWorld.profile);
+        const shifted = clockDate(momentToWallClock(moment, clock.home));
+        if (!shifted) throw new Error(`No ${zoneName(clock.home) ?? 'home'} clock time for ${new Date(moment).toISOString()}`); // SAFE: the floating home clock has no name to give
+        return shifted;
+    }
+    const local = homeDateToSceneWhen(homeDate, clock);
+    const moved = clockDate(utcWallClock(wallClockAsUtc(dateClock(local)) + days * EARTH_DAY_MS));
+    if (!moved) throw new Error(`No clock time ${days} days from ${local.toISOString()}`);
+    return sceneWhenToHomeDate(moved, clock);
+}
+
+/**
+ * The whole days between two times on the home clock, counted on the scene's own
+ * clock: sols for a scene on another world, calendar days for an Earth scene.
+ * Tomorrow noon to this evening is one day back.
+ */
+export function sceneDaysBetween(fromHome: Date, toHome: Date, clock: ZoneReading | undefined, worlds?: readonly PlanetaryProfile[]): number {
+    const onWorld = clock ? sceneWorld(clock, worlds) : null;
+    if (!clock || !onWorld) return calendarDayDelta(homeDateToSceneWhen(fromHome, clock), homeDateToSceneWhen(toHome, clock));
+    const day = (date: Date): number => worldDayNumber(wallClockToMoment(dateClock(date), clock.home), onWorld.world, onWorld.profile);
+    return day(toHome) - day(fromHome);
 }
 
 /** The link targets in a Place property: `[[London]]`, `[[Places/Rome|Rome]]`, or plain `London`. */

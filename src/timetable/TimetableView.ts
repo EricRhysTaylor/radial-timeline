@@ -58,7 +58,8 @@ import type { TimelineItem } from '../types';
 import { getFormattingLocale, t, tCount } from '../i18n';
 import { getActiveBook, getBookIdForPath, getSagaBooks, getTimelineScope } from '../utils/books';
 import { getConfiguredActCount, parseActLabels, resolveActLabel } from '../utils/acts';
-import { canonicalizeFrontmatterKey, getActiveFrontmatterMappings, readBeatPurpose } from '../utils/frontmatter';
+import { canonicalizeFrontmatterKey, getActiveFrontmatterMappings, normalizeFrontmatterKeys, readBeatPurpose } from '../utils/frontmatter';
+import { homeClockForFolder, placeZoneNotes, readNoteTiming, type NoteTiming } from '../utils/sceneTiming';
 import { listAuthorQueries } from '../utils/authorQueryComments';
 import { datesSpanEras, formatElapsedTime, formatStoryYear, parseLocalDateKey, parseWhenField } from '../utils/date';
 import { formatCompactDuration, formatDueLabel, formatLongDate, formatSceneWhen, formatTableWhen, whenTextHasClock } from '../utils/whenFormat';
@@ -73,6 +74,7 @@ import { latestGossamerScore } from '../utils/gossamer';
 import { parseRange, isScoreInRange } from '../utils/rangeValidation';
 import { getToggleableModes } from '../modes/ModeRegistry';
 import { tooltip } from '../utils/tooltip';
+import { zoneProblemMessage } from '../utils/sceneClockLabel';
 import { mountSvgMarkup } from '../utils/svgDom';
 import { renderDefs } from '../renderer/components/Defs';
 import { computeCacheableValues } from '../renderer/utils/Precompute';
@@ -102,6 +104,7 @@ import {
     readSavedColoring,
     readWhen,
     runningTotals,
+    storyTime,
     sceneNumberFill,
     sceneVitals,
     steppedDue,
@@ -307,6 +310,8 @@ interface ChronologueContext {
     group: TableGroup;
     lines: TimetableLine[];
     gap: Map<string, number | null>;
+    /** Why each row under Can't place in time can't be placed, by path. */
+    unplaced: Map<string, string>;
     /** The planetary calendar, when Alt is on and a profile is active. */
     profile: PlanetaryProfile | null;
 }
@@ -993,13 +998,14 @@ export class TimetableView extends BasesView {
         const keyed = groups
             .flatMap(group => group.items)
             .filter(item => item.row.kind !== 'beat')
-            .map(item => ({ item, row: item.row, when: readWhen(item.frontmatter, settings).when }));
+            .map(item => ({ item, row: item.row, ...storyTime(this.noteTiming(item)) }));
         if (!authorSorted) keyed.sort(compareChronologicalRows);
-        const gaps = elapsedSincePrevious(keyed.map(entry => entry.when));
+        const gaps = elapsedSincePrevious(keyed.map(entry => entry.moment));
         return {
             group: { id: 'chronologue', label: null, items: keyed.map(entry => entry.item) },
             lines: authorSorted ? keyed.map(entry => ({ type: 'row' as const, row: entry.row })) : withDayDividers(keyed),
             gap: new Map(keyed.map((entry, index) => [entry.row.path, gaps[index]])),
+            unplaced: new Map(keyed.flatMap(entry => entry.problem ? [[entry.row.path, zoneProblemMessage(entry.problem)] as const] : [])),
             profile: state.alt ? getActivePlanetaryProfile(settings) : null,
         };
     }
@@ -1014,6 +1020,19 @@ export class TimetableView extends BasesView {
         const items = groups.flatMap(group => group.items).sort((a, b) => compareManuscriptRows(a.row, b.row));
         const totals = runningTotals(items.map(item => item.row.kind === 'scene' ? readRuntimeSeconds(item.frontmatter, settings) : null));
         return new Map(items.map((item, index) => [item.row.path, totals[index]]));
+    }
+
+    /**
+     * A row's When read the way the timeline reads it (utils/sceneTiming): on its
+     * Time zone, its Place notes or its book's Home time zone, or on another world's calendar.
+     */
+    private noteTiming(item: TableItem): NoteTiming {
+        const { app } = this;
+        const { settings } = this.plugin;
+        const metadata = item.frontmatter ? normalizeFrontmatterKeys(item.frontmatter, getActiveFrontmatterMappings(settings)) : {};
+        const book = settings.books.find(profile => profile.id === getBookIdForPath(settings.books, item.row.path));
+        const home = homeClockForFolder(settings, book?.sourceFolder ?? ''); // SAFE: a note in no book reads on the floating clock, as the wheel's own folder does
+        return readNoteTiming(metadata, placeZoneNotes(app, settings, item.entry.file, metadata), home);
     }
 
     /** A When in the table: the shared When format, or the planetary calendar when Alt is on. */
@@ -2077,6 +2096,13 @@ export class TimetableView extends BasesView {
                 if (line.type === 'day') {
                     const cell = body.createEl('tr', { cls: 'ert-timetable__act is-day' }).createEl('td');
                     cell.colSpan = columnCount;
+                    if (line.unplaced && chronologue) {
+                        // Each reason in the timeline's own words, such as a Time zone it can't read.
+                        cell.setText(t('ui.timetable.unplaced'));
+                        const reasons = [...chronologue.unplaced].map(([path, reason]) => t('ui.timetable.unplacedReason', { name: byPath.get(path)?.row.basename ?? path, reason })); // SAFE: every unplaced path is a row of this table
+                        tooltip(cell, reasons.join('\n'), 'bottom');
+                        continue;
+                    }
                     cell.setText(line.day ? this.formatWhen(line.day, false, chronologue?.profile ?? null) : t('ui.timetable.noWhen'));
                     continue;
                 }
@@ -3146,8 +3172,10 @@ export class TimetableView extends BasesView {
                 const when = readWhen(frontmatter, this.plugin.settings);
                 const durationRaw = readFrontmatterProperty(frontmatter, authorKeyFor('Duration', this.plugin.settings));
                 const duration = typeof durationRaw === 'string' ? formatCompactDuration(durationRaw) ?? durationRaw : null;
-                if (when.when) {
-                    const date = this.formatWhen(when.when, when.hasClock, mode.chronologue?.profile ?? null);
+                // A When on another world's calendar shows as written, on the scene's own clock.
+                const worldWhen = !when.when && this.noteTiming(item).clock?.worldWhen ? readFrontmatterProperty(frontmatter, authorKeyFor('When', this.plugin.settings)) : null;
+                if (when.when || worldWhen) {
+                    const date = when.when ? this.formatWhen(when.when, when.hasClock, mode.chronologue?.profile ?? null) : String(worldWhen).trim();
                     const dateLine = heading.createDiv({ cls: 'ert-timetable-panels__date' });
                     setIcon(dateLine.createSpan({ cls: 'ert-timetable-panels__date-icon' }), 'calendar-days');
                     dateLine.createSpan({ text: duration ? `${date} · ${duration}` : date });

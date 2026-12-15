@@ -14,7 +14,6 @@ vi.mock('../../../utils/domTooltip', () => ({
     withAccessibleLabel: (el: unknown) => el, withTooltip: (el: unknown) => el,
 }));
 vi.mock('../../wikiLink', () => ({ addHeadingIcon: vi.fn(), addWikiLink: vi.fn(), applyErtHeaderLayout: vi.fn() }));
-vi.mock('../../IconSuggest', () => ({ IconSuggest: class {} }));
 
 function setup(templates: { base: string; advanced: string }, extra: Record<string, unknown> = {}) {
     const parent = new FakeElement();
@@ -55,9 +54,106 @@ describe('Scene properties editor, as Core refreshes it', () => {
     it('scrolls to the row to update when the old key is in the advanced template', async () => {
         const { editor, card } = setup({ base: 'Class: Scene', advanced: 'Revision: 2' });
         await editor.revealMigration();
-        const row = card.find('ert-yaml-row--needs-migration');
+        const row = card.find('ert-prop-row--pending');
         expect(row).toHaveLength(1);
         expect(row[0].scrolledIntoView).toBe(1);
         expect(card.scrolledIntoView).toBe(0);
+    });
+});
+
+describe('Advanced properties rows', () => {
+    const advanced = 'Place:\nQuestions:\nInternal: How do the characters change?';
+    const hover = () => [
+        { key: 'Place', label: 'Place', icon: 'map-pin', enabled: true },
+        { key: 'Questions', label: 'Questions', icon: 'message-circle-question', enabled: false },
+        { key: 'Internal', label: 'Internal', icon: 'circle-user', enabled: true },
+    ];
+    const open = () => setup({ base: 'Class: Scene', advanced }, { enableAdvancedYamlEditor: true, hoverMetadataFields: hover() });
+    const rowFor = (card: FakeElement, key: string): FakeElement => {
+        const row = card.find('ert-prop-row').find(el => {
+            const name = el.find('ert-prop-row__input--name')[0];
+            return name ? name.value === key : el.find('ert-prop-row__nameText')[0]?.text === key;
+        });
+        if (!row) throw new Error(`No row for ${key}`);
+        return row;
+    };
+    const keysOf = (template: string) => template.split('\n').map(line => line.split(':')[0]).filter(Boolean);
+
+    it('shows one row per property, with a header, and never the icon names', () => {
+        const { card } = open();
+        expect(card.find('ert-prop-row--header')[0].content).toBe('Icon Property Default value Hover');
+        expect(rowFor(card, 'Chapter').classList.contains('ert-prop-row--locked')).toBe(true);
+        for (const key of ['Place', 'Questions', 'Internal']) rowFor(card, key);
+        const onScreen = [card.content, ...card.all().map(el => el.value)].join(' ');
+        for (const iconId of ['map-pin', 'message-circle-question', 'circle-user', 'align-vertical-space-around']) {
+            expect(onScreen).not.toContain(iconId);
+        }
+    });
+
+    it('names each icon button and hover checkbox for a screen reader', async () => {
+        const { setAccessibleLabel } = await import('../../../utils/domTooltip');
+        const { card } = open();
+        const place = rowFor(card, 'Place');
+        const named = vi.mocked(setAccessibleLabel).mock.calls.map(([el, text]) => [el, text]);
+        expect(named).toContainEqual([place.find('ert-prop-row__iconBtn')[0], 'Icon for Place']);
+        expect(named).toContainEqual([place.checkboxes[0], 'Show Place in hover']);
+    });
+
+    it('keeps Chapter locked: no name box, no trash, a lock', () => {
+        const { card } = open();
+        const chapter = rowFor(card, 'Chapter');
+        expect(chapter.find('ert-prop-row__input')).toHaveLength(0);
+        expect(chapter.find('ert-prop-row__remove')).toHaveLength(0);
+        expect(chapter.find('ert-prop-row__lock')).toHaveLength(1);
+        expect(chapter.find('ert-prop-row__handle')[0].draggable).toBe(false);
+    });
+
+    it('moves the hover choice with a rename', () => {
+        const { card, settings } = open();
+        rowFor(card, 'Place').find('ert-prop-row__input--name')[0].typeAndLeave('Location');
+        expect(keysOf(settings.sceneYamlTemplates.advanced)).toEqual(['Location', 'Questions', 'Internal']);
+        expect(settings.hoverMetadataFields.find(field => field.key === 'Location')).toMatchObject({ icon: 'map-pin', enabled: true });
+        expect(settings.hoverMetadataFields.some(field => field.key === 'Place')).toBe(false);
+        rowFor(card, 'Location');
+    });
+
+    it('reorders the hover with the properties', () => {
+        const { card, settings } = open();
+        const internal = rowFor(card, 'Internal');
+        internal.find('ert-prop-row__handle')[0].dispatch('dragstart', { dataTransfer: { setData: () => undefined } });
+        rowFor(card, 'Place').dispatch('drop');
+        expect(keysOf(settings.sceneYamlTemplates.advanced)).toEqual(['Internal', 'Place', 'Questions']);
+        expect(settings.hoverMetadataFields.map(field => field.key)).toEqual(['Internal', 'Place', 'Questions']);
+    });
+
+    it('removes the hover choice with the property', () => {
+        const { card, settings } = open();
+        rowFor(card, 'Questions').find('ert-prop-row__remove')[0].click();
+        expect(keysOf(settings.sceneYamlTemplates.advanced)).toEqual(['Place', 'Internal']);
+        expect(settings.hoverMetadataFields.map(field => field.key)).toEqual(['Place', 'Internal']);
+    });
+
+    it('saves the hover checkbox with the icon already chosen', () => {
+        const { card, settings } = open();
+        rowFor(card, 'Questions').checkboxes[0].toggle();
+        expect(settings.hoverMetadataFields.find(field => field.key === 'Questions')).toMatchObject({ icon: 'message-circle-question', enabled: true });
+    });
+
+    it('adds a property from Add property', () => {
+        const { card, settings } = open();
+        card.find('ert-prop-table__add')[0].click();
+        const draft = card.find('ert-prop-row--draft')[0];
+        expect(draft.classList.contains('ert-settings-hidden')).toBe(false);
+        draft.find('ert-prop-row__input--name')[0].value = 'Mood';
+        draft.checkboxes[0].toggle();
+        draft.find('ert-mod-cta')[0].click();
+        expect(keysOf(settings.sceneYamlTemplates.advanced)).toEqual(['Place', 'Questions', 'Internal', 'Mood']);
+        expect(settings.hoverMetadataFields.find(field => field.key === 'Mood')).toMatchObject({ icon: 'align-vertical-space-around', enabled: true });
+    });
+
+    it('puts Reset to built-in at the far end, apart from Add property', () => {
+        const { card } = open();
+        const footer = card.find('ert-prop-table__footer')[0];
+        expect(footer.children.map(el => el.content)).toEqual(['Add property', 'Reset to built-in']);
     });
 });

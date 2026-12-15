@@ -73,7 +73,6 @@ const files = [
     'features/settings-misc.css',
     'features/ai-settings.css',
     // Cycle A
-    'features/icon-suggestions.css',
     'features/backdrop-presets.css',
     'features/apr-share.css',
     'features/onboarding.css',

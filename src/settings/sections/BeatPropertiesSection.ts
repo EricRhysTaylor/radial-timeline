@@ -1,6 +1,6 @@
 import { setAccessibleLabel, setTooltip, withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
 import { buildBeatActColumns, stripActPrefix, type ActGridColumn } from './beats/actGrid';
-import { App, ButtonComponent, Component, getIconIds, Menu, Modal, normalizePath, Notice, setIcon, Setting as Settings, TFile } from 'obsidian';
+import { App, ButtonComponent, Component, Menu, Modal, normalizePath, Notice, setIcon, Setting as Settings, TFile } from 'obsidian';
 import { t, tCount } from '../../i18n';
 import type RadialTimelinePlugin from '../../main';
 import { CreateBeatSetModal } from '../../modals/CreateBeatsTemplatesModal';
@@ -32,7 +32,7 @@ import { getScenePrefixNumber } from '../../utils/text';
 import { SHARED_CHAPTER_FIELD_KEY } from '../../utils/timelineChapters';
 import { tooltipForComponent } from '../../utils/tooltip';
 import { computeCanonicalOrder, extractKeysInOrder, getBaseKeys, getCustomKeys, getTemplateParts, RESERVED_OBSIDIAN_KEYS, safeParseYaml } from '../../utils/yamlTemplateNormalize';
-import { IconSuggest } from '../IconSuggest';
+import { confirmPropertyReset, DEFAULT_HOVER_ICON, renderPropertyTable, type PropertyRowSpec } from '../propertyRows';
 import { IMPACT_FULL } from '../SettingImpact';
 import { addHeadingIcon, addVideoLink, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
 import { getBeatSystemCopy as getBuiltInBeatSystemCopy } from './beats/beatSystemCopy';
@@ -41,8 +41,6 @@ import type { BeatNoteCustomContentSummary, BeatRow, FieldEntry } from './beats/
 import { buildYamlFromEntries } from './beats/yamlHelpers';
 import { renderSceneNormalizerSection } from './scene/SceneNormalizerSection';
 import { renderScenePropertiesSection } from './scene/ScenePropertiesSection';
-
-const DEFAULT_HOVER_ICON = 'align-vertical-space-around';
 
 function ensureSharedChapterFieldEntries(entries: FieldEntry[]): FieldEntry[] {
     if (entries.some((entry) => entry.key === SHARED_CHAPTER_FIELD_KEY)) {
@@ -2123,7 +2121,6 @@ export function renderBeatPropertiesSection(params: {
         })));
 
         let beatWorkingEntries = beatEntries;
-        let beatDragIndex: number | null = null;
 
         const saveBeatEntries = (nextEntries: FieldEntry[]) => {
             beatWorkingEntries = nextEntries;
@@ -2150,307 +2147,132 @@ export function renderBeatPropertiesSection(params: {
             });
 
             // Editable advanced entries
-            const listEl = beatYamlContainer.createDiv({ cls: 'ert-template-entries' });
-
             if (data.length > 0) {
-                listEl.createDiv({ cls: 'ert-template-section-label', text: t('settings.beats.beatFields.customFieldsHeading') });
+                beatYamlContainer.createDiv({ cls: 'ert-template-section-label', text: t('settings.beats.beatFields.customFieldsHeading') });
             }
 
-            const renderBeatEntryRow = (entry: FieldEntry, idx: number, list: FieldEntry[]) => {
-                const row = listEl.createDiv({ cls: ['ert-yaml-row', 'ert-yaml-row--hover-meta'] });
-
+            // Value edits do not rebuild the rows, so handlers read the live list.
+            const beatRow = (entry: FieldEntry, idx: number): PropertyRowSpec => {
                 const hoverMeta = getBeatHoverMetadata(entry.key);
-                const currentIcon = hoverMeta?.icon ?? DEFAULT_HOVER_ICON;
-                const currentEnabled = hoverMeta?.enabled ?? false;
-
-                // Drag handle
-                const dragHandle = row.createDiv({ cls: 'ert-drag-handle' });
-                dragHandle.draggable = true;
-                setIcon(dragHandle, 'grip-vertical');
-                setTooltip(dragHandle, t('settings.beats.beatFields.dragTooltip'));
-
-                row.createDiv({ cls: 'ert-grid-spacer' });
-
-                // Icon input
-                const iconWrapper = row.createDiv({ cls: 'ert-hover-icon-wrapper' });
-                const iconPreview = iconWrapper.createDiv({ cls: 'ert-hover-icon-preview' });
-                setIcon(iconPreview, currentIcon);
-                const iconInput = iconWrapper.createEl('input', {
-                    type: 'text',
-                    cls: 'ert-input ert-input--md ert-icon-input',
-                    attr: { placeholder: t('settings.beats.beatFields.iconPlaceholder') }
-                });
-                iconInput.value = currentIcon;
-                setTooltip(iconInput, t('settings.beats.beatFields.iconTooltip'));
-
-                // Hover checkbox
-                const checkboxWrapper = row.createDiv({ cls: 'ert-hover-checkbox-wrapper' });
-                const checkbox = checkboxWrapper.createEl('input', {
-                    type: 'checkbox',
-                    cls: 'ert-hover-checkbox'
-                });
-                checkbox.checked = currentEnabled;
-                setTooltip(checkbox, t('settings.beats.beatFields.hoverCheckboxTooltip'));
-
-                new IconSuggest(app, iconInput, (selectedIcon) => {
-                    iconInput.value = selectedIcon;
-                    iconPreview.empty();
-                    setIcon(iconPreview, selectedIcon);
-                    setBeatHoverMetadata(entry.key, selectedIcon, checkbox.checked);
-                    updateBeatHoverPreview?.();
-                });
-
-                iconInput.oninput = () => {
-                    const iconName = iconInput.value.trim();
-                    if (iconName && getIconIds().includes(iconName)) {
-                        iconPreview.empty();
-                        setIcon(iconPreview, iconName);
-                        setBeatHoverMetadata(entry.key, iconName, checkbox.checked);
+                return {
+                    key: entry.key,
+                    value: entry.value,
+                    icon: hoverMeta?.icon ?? DEFAULT_HOVER_ICON,
+                    hover: hoverMeta?.enabled ?? false,
+                    moveIndex: idx,
+                    onHoverChange: (icon, enabled) => {
+                        setBeatHoverMetadata(entry.key, icon, enabled);
                         updateBeatHoverPreview?.();
-                    }
+                    },
+                    onRename: (raw) => {
+                        const newKey = normalizeBeatFieldKeyInput(raw);
+                        if (!newKey || !hasBeatReadableText(newKey)) {
+                            new Notice(t('settings.beats.beatFields.keyRequiredNotice'));
+                            return false;
+                        }
+                        if (beatBaseKeys.includes(newKey)) {
+                            new Notice(`"${newKey}" ${t('settings.beats.beatFields.baseFieldNotice')}`);
+                            return false;
+                        }
+                        if (beatDisallowedNewWriteKeys.has(newKey)) {
+                            new Notice(`"${newKey}" ${t('settings.beats.beatFields.legacyKeyNotice')}`);
+                            return false;
+                        }
+                        if (beatWorkingEntries.some((e, i) => i !== idx && e.key === newKey)) {
+                            new Notice(t('settings.beats.beatFields.keyExistsNotice', { key: newKey }));
+                            return false;
+                        }
+                        const current = beatWorkingEntries[idx];
+                        renameBeatHoverMetadataKey(current.key, newKey);
+                        const nextList = [...beatWorkingEntries];
+                        nextList[idx] = { ...current, key: newKey };
+                        saveBeatEntries(nextList);
+                        rerenderBeatYaml(nextList);
+                        updateBeatHoverPreview?.();
+                        return true;
+                    },
+                    onValueChange: (text) => {
+                        const nextList = [...beatWorkingEntries];
+                        if (Array.isArray(entry.value)) {
+                            const list = normalizeBeatFieldListValueInput(text);
+                            nextList[idx] = { ...nextList[idx], value: list };
+                            saveBeatEntries(nextList);
+                            updateBeatHoverPreview?.();
+                            return list.join(', ');
+                        }
+                        const value = normalizeBeatFieldValueInput(text);
+                        nextList[idx] = { ...nextList[idx], value };
+                        saveBeatEntries(nextList);
+                        updateBeatHoverPreview?.();
+                        return value;
+                    },
+                    onDelete: () => {
+                        removeBeatHoverMetadata(beatWorkingEntries[idx].key);
+                        const nextList = beatWorkingEntries.filter((_, i) => i !== idx);
+                        saveBeatEntries(nextList);
+                        rerenderBeatYaml(nextList);
+                        updateBeatHoverPreview?.();
+                    },
                 };
+            };
 
-                checkbox.onchange = () => {
-                    const iconName = iconInput.value.trim() || DEFAULT_HOVER_ICON;
-                    setBeatHoverMetadata(entry.key, iconName, checkbox.checked);
+            renderPropertyTable(beatYamlContainer, {
+                rows: data.map(beatRow),
+                onMove: (from, to) => {
+                    const nextList = [...beatWorkingEntries];
+                    const [moved] = nextList.splice(from, 1);
+                    nextList.splice(to, 0, moved);
+                    saveBeatEntries(nextList);
+                    rerenderBeatYaml(nextList);
                     updateBeatHoverPreview?.();
-                };
-
-                // Key input
-                const keyInput = row.createEl('input', { type: 'text', cls: 'ert-input ert-input--md' });
-                keyInput.value = entry.key;
-                keyInput.placeholder = t('settings.beats.beatFields.keyPlaceholder');
-                keyInput.onchange = () => {
-                    const newKey = normalizeBeatFieldKeyInput(keyInput.value);
+                },
+                onAdd: (draft) => {
+                    const newKey = normalizeBeatFieldKeyInput(draft.key);
                     if (!newKey || !hasBeatReadableText(newKey)) {
-                        keyInput.value = entry.key;
                         new Notice(t('settings.beats.beatFields.keyRequiredNotice'));
-                        return;
+                        return false;
                     }
-                    keyInput.value = newKey;
                     if (beatBaseKeys.includes(newKey)) {
                         new Notice(`"${newKey}" ${t('settings.beats.beatFields.baseFieldNotice')}`);
-                        keyInput.value = entry.key;
-                        return;
+                        return false;
                     }
                     if (beatDisallowedNewWriteKeys.has(newKey)) {
                         new Notice(`"${newKey}" ${t('settings.beats.beatFields.legacyKeyNotice')}`);
-                        keyInput.value = entry.key;
-                        return;
+                        return false;
                     }
-                    if (list.some((e, i) => i !== idx && e.key === newKey)) {
+                    if (beatWorkingEntries.some(e => e.key === newKey)) {
                         new Notice(t('settings.beats.beatFields.keyExistsNotice', { key: newKey }));
-                        keyInput.value = entry.key;
-                        return;
+                        return false;
                     }
-                    renameBeatHoverMetadataKey(entry.key, newKey);
-                    const nextList = [...list];
-                    nextList[idx] = { ...entry, key: newKey };
+                    if (draft.hover || draft.icon !== DEFAULT_HOVER_ICON) {
+                        setBeatHoverMetadata(newKey, draft.icon, draft.hover);
+                    }
+                    const nextList = [...beatWorkingEntries, { key: newKey, value: normalizeBeatFieldValueInput(draft.value || ''), required: false }];
                     saveBeatEntries(nextList);
                     rerenderBeatYaml(nextList);
                     updateBeatHoverPreview?.();
-                };
+                    return true;
+                },
+                onReset: async () => {
+                    const confirmed = await confirmPropertyReset(app, {
+                        badge: t('settings.beats.resetModal.badge'),
+                        title: t('settings.beats.resetModal.title'),
+                        subtitle: t('settings.beats.resetModal.subtitle'),
+                        warning: t('settings.beats.resetModal.confirmText'),
+                        confirm: t('settings.beats.resetModal.resetText'),
+                    });
+                    if (!confirmed) return;
 
-                // Value input
-                const value = entry.value;
-                const valInput = row.createEl('input', { type: 'text', cls: 'ert-input ert-input--md' });
-                if (Array.isArray(value)) {
-                    valInput.value = value.join(', ');
-                    valInput.placeholder = t('settings.beats.beatFields.commaSeparatedPlaceholder');
-                    valInput.onchange = () => {
-                        valInput.value = normalizeBeatFieldListValueInput(valInput.value).join(', ');
-                        const nextList = [...list];
-                        nextList[idx] = { ...entry, value: normalizeBeatFieldListValueInput(valInput.value) };
-                        saveBeatEntries(nextList);
-                        updateBeatHoverPreview?.();
-                    };
-                } else {
-                    valInput.value = typeof value === 'string' ? value : '';
-                    valInput.placeholder = t('settings.beats.beatFields.defaultValuePlaceholder');
-                    valInput.onchange = () => {
-                        valInput.value = normalizeBeatFieldValueInput(valInput.value);
-                        const nextList = [...list];
-                        nextList[idx] = { ...entry, value: normalizeBeatFieldValueInput(valInput.value) };
-                        saveBeatEntries(nextList);
-                        updateBeatHoverPreview?.();
-                    };
-                }
-
-                // Delete button (matches scene: ert-iconBtn + trash icon)
-                const delBtn = withAccessibleLabel(row.createEl('button', { cls: 'ert-iconBtn', attr: { type: 'button' } }), t('settings.beats.beatFields.removeFieldLabel'));
-                setIcon(delBtn, 'trash');
-                setAccessibleLabel(delBtn, t('settings.beats.beatFields.removeFieldLabel'));
-                delBtn.onclick = () => {
-                    removeBeatHoverMetadata(entry.key);
-                    const nextList = list.filter((_, i) => i !== idx);
-                    saveBeatEntries(nextList);
-                    rerenderBeatYaml(nextList);
+                    updateConfigForCurrentSystem((config) => {
+                        config.beatYamlAdvanced = `${SHARED_CHAPTER_FIELD_KEY}:`;
+                        config.beatHoverMetadataFields = [];
+                    });
+                    await plugin.saveSettings();
+                    rerenderBeatYaml(ensureSharedChapterFieldEntries([]));
                     updateBeatHoverPreview?.();
-                };
-
-                // Drag events (matches scene: is-dragging / ert-template-dragover + plugin.registerDomEvent)
-                plugin.registerDomEvent(dragHandle, 'dragstart', (e: DragEvent) => {
-                    beatDragIndex = idx;
-                    row.addClass('is-dragging');
-                    e.dataTransfer?.setData('text/plain', String(idx));
-                });
-                plugin.registerDomEvent(dragHandle, 'dragend', () => {
-                    beatDragIndex = null;
-                    row.removeClass('is-dragging');
-                });
-                plugin.registerDomEvent(row, 'dragover', (e) => { e.preventDefault(); row.addClass('ert-template-dragover'); });
-                plugin.registerDomEvent(row, 'dragleave', () => { row.removeClass('ert-template-dragover'); });
-                plugin.registerDomEvent(row, 'drop', (e) => {
-                    e.preventDefault();
-                    row.removeClass('ert-template-dragover');
-                    if (beatDragIndex === null || beatDragIndex === idx) return;
-                    const nextList = [...list];
-                    const [moved] = nextList.splice(beatDragIndex, 1);
-                    nextList.splice(idx, 0, moved);
-                    saveBeatEntries(nextList);
-                    rerenderBeatYaml(nextList);
-                    updateBeatHoverPreview?.();
-                });
-            };
-
-            data.forEach((entry, idx) => renderBeatEntryRow(entry, idx, data));
-
-            const addRow = listEl.createDiv({ cls: ['ert-yaml-row', 'ert-yaml-row--add', 'ert-yaml-row--add-beat'] });
-
-            // 1. Icon input with preview for new entry
-            const addIconWrapper = addRow.createDiv({ cls: 'ert-hover-icon-wrapper' });
-            const addIconPreview = addIconWrapper.createDiv({ cls: 'ert-hover-icon-preview' });
-            setIcon(addIconPreview, DEFAULT_HOVER_ICON);
-            const addIconInput = addIconWrapper.createEl('input', {
-                type: 'text',
-                cls: 'ert-input ert-input--md ert-icon-input',
-                attr: { placeholder: t('settings.beats.beatFields.iconPlaceholder') }
+                    dirtyState.notify();
+                },
             });
-            addIconInput.value = DEFAULT_HOVER_ICON;
-            setTooltip(addIconInput, t('settings.beats.beatFields.iconTooltip'));
-
-            new IconSuggest(app, addIconInput, (selectedIcon) => {
-                addIconInput.value = selectedIcon;
-                addIconPreview.empty();
-                setIcon(addIconPreview, selectedIcon);
-            });
-
-            addIconInput.oninput = () => {
-                const iconName = addIconInput.value.trim();
-                if (iconName && getIconIds().includes(iconName)) {
-                    addIconPreview.empty();
-                    setIcon(addIconPreview, iconName);
-                }
-            };
-
-            // 2. Checkbox for new entry (default unchecked)
-            const addCheckboxWrapper = addRow.createDiv({ cls: 'ert-hover-checkbox-wrapper' });
-            const addCheckbox = addCheckboxWrapper.createEl('input', {
-                type: 'checkbox',
-                cls: 'ert-hover-checkbox'
-            });
-            addCheckbox.checked = false;
-            setTooltip(addCheckbox, t('settings.beats.beatFields.hoverCheckboxTooltip'));
-
-            // 3. Key input
-            const addKeyInput = addRow.createEl('input', { type: 'text', cls: 'ert-input ert-input--full', attr: { placeholder: t('settings.beats.beatFields.newKeyPlaceholder') } });
-
-            // 4. Value input
-            const addValInput = addRow.createEl('input', { type: 'text', cls: 'ert-input ert-input--full', attr: { placeholder: t('settings.beats.beatFields.valuePlaceholder') } });
-
-            // 5. Buttons wrapper (holds add + revert)
-            const btnWrap = addRow.createDiv({ cls: ['ert-iconBtnGroup', 'ert-template-actions'] });
-
-            const addBtn = btnWrap.createEl('button', { cls: ['ert-iconBtn', 'ert-mod-cta'] });
-            setIcon(addBtn, 'plus');
-            setAccessibleLabel(addBtn, t('settings.beats.beatFields.addPropertyTooltip'));
-
-            const doAddBeatField = () => {
-                const newKey = normalizeBeatFieldKeyInput(addKeyInput.value);
-                if (!newKey || !hasBeatReadableText(newKey)) {
-                    new Notice(t('settings.beats.beatFields.keyRequiredNotice'));
-                    return;
-                }
-                addKeyInput.value = newKey;
-                if (beatBaseKeys.includes(newKey)) {
-                    new Notice(`"${newKey}" ${t('settings.beats.beatFields.baseFieldNotice')}`);
-                    return;
-                }
-                if (beatDisallowedNewWriteKeys.has(newKey)) {
-                    new Notice(`"${newKey}" ${t('settings.beats.beatFields.legacyKeyNotice')}`);
-                    return;
-                }
-                if (data.some(e => e.key === newKey)) {
-                    new Notice(t('settings.beats.beatFields.keyExistsNotice', { key: newKey }));
-                    return;
-                }
-                // Save hover metadata for new key
-                const iconName = addIconInput.value.trim() || DEFAULT_HOVER_ICON;
-                if (addCheckbox.checked || iconName !== DEFAULT_HOVER_ICON) {
-                    setBeatHoverMetadata(newKey, iconName, addCheckbox.checked);
-                }
-                const normalizedValue = normalizeBeatFieldValueInput(addValInput.value || '');
-                addValInput.value = normalizedValue;
-                const nextList = [...data, { key: newKey, value: normalizedValue, required: false }];
-                saveBeatEntries(nextList);
-                rerenderBeatYaml(nextList);
-                updateBeatHoverPreview?.();
-            };
-            addBtn.onclick = doAddBeatField;
-            addKeyInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doAddBeatField(); } });
-
-            const revertBtn = btnWrap.createEl('button', { cls: ['ert-iconBtn', 'ert-template-reset-btn'] });
-            setIcon(revertBtn, 'rotate-ccw');
-            setTooltip(revertBtn, t('settings.beats.beatFields.revertTooltip'));
-            revertBtn.onclick = async () => {
-                const confirmed = await new Promise<boolean>((resolve) => {
-                    const modal = new Modal(app);
-                    const { modalEl, contentEl } = modal;
-                    modal.titleEl.setText('');
-                    contentEl.empty();
-
-                    modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--md');
-                    contentEl.addClass('ert-modal-container', 'ert-stack');
-
-                    const header = contentEl.createDiv({ cls: 'ert-modal-header' });
-                    header.createSpan({ text: t('settings.beats.resetModal.badge'), cls: 'ert-modal-badge' });
-                    header.createDiv({ text: t('settings.beats.resetModal.title'), cls: 'ert-modal-title' });
-                    contentEl.createDiv({ text: t('settings.beats.resetModal.subtitle'), cls: 'ert-modal-subtitle' });
-
-                    const body = contentEl.createDiv({ cls: ['ert-panel', 'ert-panel--glass'] });
-                    body.createDiv({ text: t('settings.beats.resetModal.confirmText'), cls: 'ert-purge-warning' });
-
-                    const actionsRow = contentEl.createDiv({ cls: ['ert-modal-actions', 'ert-inline-actions'] });
-
-                    new ButtonComponent(actionsRow)
-                        .setButtonText(t('settings.beats.resetModal.cancelText'))
-                        .onClick(() => {
-                            modal.close();
-                            resolve(false);
-                        });
-
-                    new ButtonComponent(actionsRow)
-                        .setButtonText(t('settings.beats.resetModal.resetText'))
-                        .setDestructive()
-                        .onClick(() => {
-                            modal.close();
-                            resolve(true);
-                        });
-
-                    modal.open();
-                });
-
-                if (!confirmed) return;
-
-                updateConfigForCurrentSystem((config) => {
-                    config.beatYamlAdvanced = `${SHARED_CHAPTER_FIELD_KEY}:`;
-                    config.beatHoverMetadataFields = [];
-                });
-                await plugin.saveSettings();
-                rerenderBeatYaml(ensureSharedChapterFieldEntries([]));
-                updateBeatHoverPreview?.();
-                dirtyState.notify();
-            };
         };
 
         rerenderBeatYaml(beatEntries);
@@ -3184,7 +3006,6 @@ export function renderBeatPropertiesSection(params: {
         })));
 
         let backdropWorkingEntries = backdropEntries;
-        let backdropDragIndex: number | null = null;
 
         const saveBackdropEntries = (nextEntries: FieldEntry[]) => {
             backdropWorkingEntries = nextEntries;
@@ -3216,272 +3037,107 @@ export function renderBeatPropertiesSection(params: {
             });
 
             // Editable advanced entries
-            const listEl = backdropYamlContainer.createDiv({ cls: 'ert-template-entries' });
-
             if (data.length > 0) {
-                listEl.createDiv({ cls: 'ert-template-section-label', text: t('settings.beats.beatFields.customFieldsHeading') });
+                backdropYamlContainer.createDiv({ cls: 'ert-template-section-label', text: t('settings.beats.beatFields.customFieldsHeading') });
             }
 
-            const renderBackdropEntryRow = (entry: FieldEntry, idx: number, list: FieldEntry[]) => {
-                const row = listEl.createDiv({ cls: ['ert-yaml-row', 'ert-yaml-row--hover-meta'] });
-
-                const hoverMeta = getBackdropHoverMetadata(entry.key);
-                const currentIcon = hoverMeta?.icon ?? DEFAULT_HOVER_ICON;
-                const currentEnabled = hoverMeta?.enabled ?? false;
-
-                // Drag handle
-                const dragHandle = row.createDiv({ cls: 'ert-drag-handle' });
-                dragHandle.draggable = true;
-                setIcon(dragHandle, 'grip-vertical');
-                setTooltip(dragHandle, t('settings.beats.beatFields.dragTooltip'));
-
-                row.createDiv({ cls: 'ert-grid-spacer' });
-
-                // Icon input
-                const iconWrapper = row.createDiv({ cls: 'ert-hover-icon-wrapper' });
-                const iconPreview = iconWrapper.createDiv({ cls: 'ert-hover-icon-preview' });
-                setIcon(iconPreview, currentIcon);
-                const iconInput = iconWrapper.createEl('input', {
-                    type: 'text',
-                    cls: 'ert-input ert-input--md ert-icon-input',
-                    attr: { placeholder: t('settings.beats.beatFields.iconPlaceholder') }
-                });
-                iconInput.value = currentIcon;
-                setTooltip(iconInput, t('settings.beats.backdrop.iconTooltip'));
-
-                // Hover checkbox
-                const checkboxWrapper = row.createDiv({ cls: 'ert-hover-checkbox-wrapper' });
-                const checkbox = checkboxWrapper.createEl('input', {
-                    type: 'checkbox',
-                    cls: 'ert-hover-checkbox'
-                });
-                checkbox.checked = currentEnabled;
-                setTooltip(checkbox, t('settings.beats.backdrop.hoverCheckboxTooltip'));
-
-                new IconSuggest(app, iconInput, (selectedIcon) => {
-                    iconInput.value = selectedIcon;
-                    setIcon(iconPreview, selectedIcon);
-                    setBackdropHoverMetadata(entry.key, selectedIcon, checkbox.checked);
-                    updateBackdropHoverPreview?.();
-                });
-
-                // SAFE: Settings sections are standalone functions without Component lifecycle
-                iconInput.addEventListener('blur', () => {
-                    const val = iconInput.value.trim() || DEFAULT_HOVER_ICON;
-                    setIcon(iconPreview, val);
-                    setBackdropHoverMetadata(entry.key, val, checkbox.checked);
-                    updateBackdropHoverPreview?.();
-                });
-
-                checkbox.addEventListener('change', () => {
-                    setBackdropHoverMetadata(entry.key, iconInput.value.trim() || DEFAULT_HOVER_ICON, checkbox.checked);
-                    updateBackdropHoverPreview?.();
-                });
-
-                // Key input
-                const keyInput = row.createEl('input', {
-                    type: 'text',
-                    cls: 'ert-input ert-input--md',
-                    attr: { placeholder: t('settings.beats.beatFields.keyPlaceholder') }
-                });
-                keyInput.value = entry.key;
-
-                // Value input
-                const valInput = row.createEl('input', {
-                    type: 'text',
-                    cls: 'ert-input ert-input--md',
-                    attr: { placeholder: t('settings.beats.beatFields.valuePlaceholder') }
-                });
-                valInput.value = Array.isArray(entry.value) ? entry.value.join(', ') : (entry.value ?? '');
-
-                // Delete button
-                const delBtn = row.createEl('button', { cls: ERT_CLASSES.ICON_BTN });
-                setIcon(delBtn, 'trash');
-                setAccessibleLabel(delBtn, t('settings.beats.beatFields.removeFieldLabel'));
-                delBtn.addEventListener('click', () => {
-                    removeBackdropHoverMetadata(entry.key);
-                    const next = list.filter((_, i) => i !== idx);
-                    saveBackdropEntries(next);
-                    rerenderBackdropYaml(next);
-                    updateBackdropHoverPreview?.();
-                });
-
-                // Key rename
-                keyInput.addEventListener('blur', () => {
-                    const newKey = normalizeBackdropFieldKey(keyInput.value);
-                    if (!newKey || backdropKeyMatch(newKey) === backdropKeyMatch(entry.key)) {
-                        keyInput.value = entry.key;
-                        return;
-                    }
-                    if (!hasBeatReadableText(newKey)) {
-                        new Notice(t('settings.beats.beatFields.keyRequiredNotice'));
-                        keyInput.value = entry.key;
-                        return;
-                    }
-                    if (isBackdropReservedSystemKey(newKey)) {
-                        new Notice(`"${newKey}" ${t('settings.beats.backdrop.systemManagedNotice')}`);
-                        keyInput.value = entry.key;
-                        return;
-                    }
-                    if (isBackdropBaseKey(newKey)) {
-                        new Notice(`"${newKey}" ${t('settings.beats.backdrop.baseFieldNotice')}`);
-                        keyInput.value = entry.key;
-                        return;
-                    }
-                    if (isBackdropLegacyKey(newKey)) {
-                        new Notice(`"${newKey}" ${t('settings.beats.backdrop.legacyKeyNotice')}`);
-                        keyInput.value = entry.key;
-                        return;
-                    }
-                    if (backdropHasCustomKey(list, newKey, idx)) {
-                        new Notice(t('settings.beats.beatFields.keyExistsNotice', { key: newKey }));
-                        keyInput.value = entry.key;
-                        return;
-                    }
-                    keyInput.value = newKey;
-                    renameBackdropHoverMetadataKey(entry.key, newKey);
-                    const next = list.map((e, i) => i === idx ? { ...e, key: newKey } : e);
-                    saveBackdropEntries(next);
-                    rerenderBackdropYaml(next);
-                });
-
-                // Value change
-                valInput.addEventListener('blur', () => {
-                    const newVal = valInput.value;
-                    const next = list.map((e, i) => i === idx ? { ...e, value: newVal } : e);
-                    saveBackdropEntries(next);
-                });
-
-                // Drag events
-                dragHandle.addEventListener('dragstart', (e) => {
-                    backdropDragIndex = idx;
-                    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-                    row.classList.add('ert-drag-active');
-                });
-                row.addEventListener('dragover', (e) => {
-                    e.preventDefault();
-                    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-                });
-                row.addEventListener('drop', (e) => {
-                    e.preventDefault();
-                    if (backdropDragIndex === null || backdropDragIndex === idx) return;
-                    const next = [...list];
-                    const [moved] = next.splice(backdropDragIndex, 1);
-                    next.splice(idx, 0, moved);
-                    backdropDragIndex = null;
-                    saveBackdropEntries(next);
-                    rerenderBackdropYaml(next);
-                });
-                dragHandle.addEventListener('dragend', () => {
-                    backdropDragIndex = null;
-                    row.classList.remove('ert-drag-active');
-                });
-            };
-
-            data.forEach((entry, idx) => renderBackdropEntryRow(entry, idx, data));
-
-            // Add new field row (matching scene YAML row layout)
-            const addRow = listEl.createDiv({ cls: ['ert-yaml-row', 'ert-yaml-row--add', 'ert-yaml-row--hover-meta'] });
-
-            // 1. Handle placeholder (direct child)
-            addRow.createDiv({ cls: ['ert-drag-handle', 'ert-drag-placeholder'] });
-
-            // 2. Spacer (direct child)
-            addRow.createDiv({ cls: 'ert-grid-spacer' });
-
-            // 3. Icon input with preview for new entry
-            const addIconWrapper = addRow.createDiv({ cls: 'ert-hover-icon-wrapper' });
-            const addIconPreview = addIconWrapper.createDiv({ cls: 'ert-hover-icon-preview' });
-            setIcon(addIconPreview, DEFAULT_HOVER_ICON);
-            const addIconInput = addIconWrapper.createEl('input', {
-                type: 'text',
-                cls: 'ert-input ert-input--md ert-icon-input',
-                attr: { placeholder: t('settings.beats.beatFields.iconPlaceholder') }
-            });
-            addIconInput.value = DEFAULT_HOVER_ICON;
-            setTooltip(addIconInput, t('settings.beats.backdrop.iconTooltip'));
-
-            new IconSuggest(app, addIconInput, (selectedIcon) => {
-                addIconInput.value = selectedIcon;
-                addIconPreview.empty();
-                setIcon(addIconPreview, selectedIcon);
-            });
-
-            addIconInput.oninput = () => {
-                const iconName = addIconInput.value.trim();
-                if (iconName && getIconIds().includes(iconName)) {
-                    addIconPreview.empty();
-                    setIcon(addIconPreview, iconName);
-                }
-            };
-
-            // 4. Checkbox for new entry (default unchecked)
-            const addCheckboxWrapper = addRow.createDiv({ cls: 'ert-hover-checkbox-wrapper' });
-            const addCheckbox = addCheckboxWrapper.createEl('input', {
-                type: 'checkbox',
-                cls: 'ert-hover-checkbox'
-            });
-            addCheckbox.checked = false;
-            setTooltip(addCheckbox, t('settings.beats.backdrop.hoverCheckboxTooltip'));
-
-            // 5. Key input (direct child)
-            const addKeyInput = addRow.createEl('input', { type: 'text', cls: 'ert-input ert-input--full', attr: { placeholder: t('settings.beats.beatFields.newKeyPlaceholder') } });
-
-            // 6. Value input (direct child)
-            const addValInput = addRow.createEl('input', { type: 'text', cls: 'ert-input ert-input--full', attr: { placeholder: t('settings.beats.beatFields.valuePlaceholder') } });
-
-            // 7. Buttons wrapper (holds both + and reset)
-            const btnWrap = addRow.createDiv({ cls: ['ert-iconBtnGroup', 'ert-template-actions'] });
-
-            const addBtn = btnWrap.createEl('button', { cls: ['ert-iconBtn', 'ert-mod-cta'] });
-            setIcon(addBtn, 'plus');
-            setAccessibleLabel(addBtn, t('settings.beats.backdrop.addFieldTooltip'));
-            addBtn.addEventListener('click', () => {
-                const k = normalizeBackdropFieldKey(addKeyInput.value || '');
+            // Refuse a name the backdrop template can't take. Returns the clean name, or null.
+            const acceptBackdropKey = (raw: string, skipIndex?: number): string | null => {
+                const k = normalizeBackdropFieldKey(raw);
                 if (!k || !hasBeatReadableText(k)) {
                     new Notice(t('settings.beats.beatFields.keyRequiredNotice'));
-                    return;
+                    return null;
                 }
-                addKeyInput.value = k;
                 if (isBackdropReservedSystemKey(k)) {
                     new Notice(`"${k}" ${t('settings.beats.backdrop.systemManagedNotice')}`);
-                    return;
+                    return null;
                 }
                 if (isBackdropBaseKey(k)) {
                     new Notice(`"${k}" ${t('settings.beats.backdrop.baseFieldNotice')}`);
-                    return;
+                    return null;
                 }
                 if (isBackdropLegacyKey(k)) {
                     new Notice(`"${k}" ${t('settings.beats.backdrop.legacyKeyNotice')}`);
-                    return;
+                    return null;
                 }
-                if (backdropHasCustomKey(data, k)) {
+                if (backdropHasCustomKey(backdropWorkingEntries, k, skipIndex)) {
                     new Notice(t('settings.beats.beatFields.keyExistsNotice', { key: k }));
-                    return;
+                    return null;
                 }
-                const iconName = addIconInput.value.trim() || DEFAULT_HOVER_ICON;
-                if (addCheckbox.checked || iconName !== DEFAULT_HOVER_ICON) {
-                    setBackdropHoverMetadata(k, iconName, addCheckbox.checked);
-                }
-                const next = [...data, { key: k, value: addValInput.value || '', required: false }];
-                saveBackdropEntries(next);
-                rerenderBackdropYaml(next);
-                updateBackdropHoverPreview?.();
-            });
+                return k;
+            };
 
-            const revertBtn = btnWrap.createEl('button', { cls: ['ert-iconBtn', 'ert-template-reset-btn'] });
-            setIcon(revertBtn, 'rotate-ccw');
-            setTooltip(revertBtn, t('settings.beats.backdrop.revertTooltip'));
-            revertBtn.addEventListener('click', () => { void (async () => {
-                if (!plugin.settings.backdropYamlTemplates) {
-                    plugin.settings.backdropYamlTemplates = { base: backdropBaseTemplate, advanced: '' };
-                }
-                plugin.settings.backdropYamlTemplates.advanced = `${SHARED_CHAPTER_FIELD_KEY}:`;
-                plugin.settings.backdropHoverMetadataFields = [];
-                await plugin.saveSettings();
-                rerenderBackdropYaml(ensureSharedChapterFieldEntries([]));
-                updateBackdropHoverPreview?.();
-            })(); });
+            // Value edits do not rebuild the rows, so handlers read the live list.
+            const backdropRow = (entry: FieldEntry, idx: number): PropertyRowSpec => {
+                const hoverMeta = getBackdropHoverMetadata(entry.key);
+                return {
+                    key: entry.key,
+                    value: entry.value,
+                    icon: hoverMeta?.icon ?? DEFAULT_HOVER_ICON,
+                    hover: hoverMeta?.enabled ?? false,
+                    moveIndex: idx,
+                    onHoverChange: (icon, enabled) => {
+                        setBackdropHoverMetadata(entry.key, icon, enabled);
+                        updateBackdropHoverPreview?.();
+                    },
+                    onRename: (raw) => {
+                        const current = backdropWorkingEntries[idx];
+                        if (!normalizeBackdropFieldKey(raw) || backdropKeyMatch(raw) === backdropKeyMatch(current.key)) return false;
+                        const newKey = acceptBackdropKey(raw, idx);
+                        if (!newKey) return false;
+                        renameBackdropHoverMetadataKey(current.key, newKey);
+                        const next = backdropWorkingEntries.map((e, i) => i === idx ? { ...e, key: newKey } : e);
+                        saveBackdropEntries(next);
+                        rerenderBackdropYaml(next);
+                        updateBackdropHoverPreview?.();
+                        return true;
+                    },
+                    onValueChange: (text) => {
+                        const next = backdropWorkingEntries.map((e, i) => i === idx ? { ...e, value: text } : e);
+                        saveBackdropEntries(next);
+                    },
+                    onDelete: () => {
+                        removeBackdropHoverMetadata(backdropWorkingEntries[idx].key);
+                        const next = backdropWorkingEntries.filter((_, i) => i !== idx);
+                        saveBackdropEntries(next);
+                        rerenderBackdropYaml(next);
+                        updateBackdropHoverPreview?.();
+                    },
+                };
+            };
+
+            renderPropertyTable(backdropYamlContainer, {
+                rows: data.map(backdropRow),
+                onMove: (from, to) => {
+                    const next = [...backdropWorkingEntries];
+                    const [moved] = next.splice(from, 1);
+                    next.splice(to, 0, moved);
+                    saveBackdropEntries(next);
+                    rerenderBackdropYaml(next);
+                },
+                onAdd: (draft) => {
+                    const k = acceptBackdropKey(draft.key);
+                    if (!k) return false;
+                    if (draft.hover || draft.icon !== DEFAULT_HOVER_ICON) {
+                        setBackdropHoverMetadata(k, draft.icon, draft.hover);
+                    }
+                    const next = [...backdropWorkingEntries, { key: k, value: draft.value || '', required: false }];
+                    saveBackdropEntries(next);
+                    rerenderBackdropYaml(next);
+                    updateBackdropHoverPreview?.();
+                    return true;
+                },
+                onReset: async () => {
+                    if (!plugin.settings.backdropYamlTemplates) {
+                        plugin.settings.backdropYamlTemplates = { base: backdropBaseTemplate, advanced: '' };
+                    }
+                    plugin.settings.backdropYamlTemplates.advanced = `${SHARED_CHAPTER_FIELD_KEY}:`;
+                    plugin.settings.backdropHoverMetadataFields = [];
+                    await plugin.saveSettings();
+                    rerenderBackdropYaml(ensureSharedChapterFieldEntries([]));
+                    updateBackdropHoverPreview?.();
+                },
+            });
         };
 
         rerenderBackdropYaml(backdropEntries);

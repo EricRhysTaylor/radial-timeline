@@ -120,7 +120,7 @@ describe('the sharing level row', () => {
             t('ui.communityShareSection.notSentLiveDesc', { level }),
             t('ui.communityShareSection.pausedDesc'),
             t('ui.communityShareSection.timelineDetailsDesc'),
-            t('ui.communityShareSection.modeNoteSceneText'),
+            t('ui.communityShareSection.detailsSceneTextValue'),
             t('ui.communityShareSection.sceneTextTimelineFirst'),
             t('ui.communityShareSection.releasedChanged'),
             t('ui.communityShareSection.timelineShareOff'),

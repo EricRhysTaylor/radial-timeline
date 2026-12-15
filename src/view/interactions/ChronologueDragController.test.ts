@@ -368,7 +368,7 @@ describe('Timetable Chronologue placement', () => {
         const scene = drag.view.sceneData[2];
         // Read on the Tharsis Gate clock: the same moment as 9:00 on Earth.
         expect(scene.moment).toBe(Date.UTC(2026, 0, 3, 9));
-        expect(scene.clock?.worldWhen).toEqual({ hasTime: true });
+        expect(scene.clock?.worldWhen).toMatchObject({ hasTime: true });
         const place = drag.placeFromTimetable('C.md', 'B.md');
         await vi.waitFor(() => expect(pending.resolvers).toHaveLength(1));
         pending.resolvers[0]({ when: new Date(2026, 0, 1, 21), storedWhen: '2026-01-01 21:00', keepFollowers: false });

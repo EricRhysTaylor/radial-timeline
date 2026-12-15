@@ -18,8 +18,9 @@ import type RadialTimelinePlugin from '../main';
 import { getAIClient } from '../ai/runtime/aiClient';
 import type { AIProviderId, Capability } from '../ai/types';
 import { calendarDayDelta, dateClock, parseWhenField, formatWhenDate, PROSE_ERA_SOURCE, PROSE_YEAR_SOURCE, proseDateWhen, splitWhenEra } from '../utils/date';
-import { sameZone, utcWallClock, wallClockAsUtc, wallClockToMoment } from '../utils/timeZones';
-import { sceneClockPlace } from '../utils/sceneClockLabel';
+import { utcWallClock, wallClockAsUtc, wallClockToMoment } from '../utils/timeZones';
+import { calendarWorld, sameSceneClock, sceneClockPlace, worldWhenWhere, zoneCity } from '../utils/sceneClockLabel';
+import type { SceneClock } from '../utils/sceneClock';
 import { whenTextHasClock } from '../utils/whenFormat';
 import { t } from '../i18n';
 import { findFlashbacks } from '../timelineRepair/flashbacks';
@@ -252,23 +253,41 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * When a scene happens, in real moments, from `start` up to `end`. A When with
  * a clock time is that instant. A date with no time is the whole day on the
- * scene's own clock: midnight to midnight where the scene is.
+ * scene's own clock: midnight to midnight where the scene is. On a world's
+ * calendar that day is the world's own: one sol from its midnight.
  */
 function sceneSpan(input: TimelineAuditSceneInput): { start: number; end: number } | null {
     const clock = input.clock;
     if (!clock) return null;
+    if (clock.worldWhen) {
+        return { start: clock.moment, end: clock.moment + (clock.worldWhen.hasTime ? 1 : clock.worldWhen.solMs) };
+    }
     if (whenTextHasClock(input.rawWhen ?? '')) return { start: clock.moment, end: clock.moment + 1 }; // SAFE: a placed When always has its raw text
     const midnight = { ...dateClock(clock.local), hour: 0, minute: 0, second: 0 };
     const nextMidnight = utcWallClock(wallClockAsUtc(midnight) + DAY_MS);
     return { start: wallClockToMoment(midnight, clock.zone), end: wallClockToMoment(nextMidnight, clock.zone) };
 }
 
-/** A When as the audit says it: with its place when the scene it is set beside is on another clock. */
+/**
+ * A When as the audit says it: with where it is written when the scene it is set
+ * beside is on another clock, "… in Rome" on Earth or "… at Tharsis Gate on
+ * Mars" on a world's calendar.
+ */
 function whenForComparison(input: TimelineAuditSceneInput, other: TimelineAuditSceneInput): string {
     const raw = String(input.rawWhen);
-    if (!input.clock || !other.clock || sameZone(input.clock.zone, other.clock.zone)) return raw;
-    const place = sceneClockPlace({ clock: input.clock });
+    if (!input.clock || !other.clock || sameSceneClock(input.clock, other.clock)) return raw;
+    const world = calendarWorld(input.clock);
+    if (world) return worldWhenWhere(raw, world);
+    const place = earthPlace(input.clock);
     return place ? t('ui.auditPipeline.whenInPlace', { when: raw, place }) : raw;
+}
+
+/**
+ * Where an Earth date is read. An Earth date in a world Time zone is on its Earth
+ * clock: that clock's city, or no place on the floating clock (never "Earth").
+ */
+function earthPlace(clock: SceneClock): string {
+    return clock.world ? zoneCity(clock.zone) : sceneClockPlace({ clock });
 }
 
 /**
@@ -311,18 +330,21 @@ function checkBookOrder(inputs: TimelineAuditSceneInput[], findingMap: Map<strin
 /**
  * A scene's When for the prompt. In a book whose scenes are on more than one
  * clock, each When is followed by the clock it is written on (`2026-06-10 22:15
- * (Rome local time)`), so the AI reads every time of day where it happens.
+ * (Rome local time)`, `Sol Year 30, Aries 26, 16:00 (Tharsis Gate local time on
+ * Mars)`), so the AI reads every time of day where it happens.
  */
 function promptWhen(input: TimelineAuditSceneInput, unset: string, zoned: boolean): string {
     const raw = input.rawWhen ?? unset;
     if (!zoned || !input.rawWhen || !input.clock) return raw;
-    const place = sceneClockPlace({ clock: input.clock });
+    const world = calendarWorld(input.clock);
+    if (world) return `${raw} (${world.zone} local time on ${world.world})`;
+    const place = earthPlace(input.clock);
     return place ? `${raw} (${place} local time)` : raw;
 }
 
-/** True when the book has scenes on more than one clock. */
+/** True when the book has scenes on more than one clock: away from home, or on a world's calendar. */
 function hasSeveralClocks(inputs: TimelineAuditSceneInput[]): boolean {
-    return inputs.some(input => input.clock?.away === true);
+    return inputs.some(input => input.clock?.away === true || (!!input.clock && calendarWorld(input.clock) !== null));
 }
 
 function compactNeighborEvidence(input: TimelineAuditSceneInput | null, zoned: boolean): string {

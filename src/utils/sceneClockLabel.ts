@@ -14,7 +14,7 @@ import type { PlanetaryProfile, TimelineItem } from '../types';
 import { formatSceneWhen } from './whenFormat';
 import { showsHomeClock, type SceneClock, type ZoneProblem } from './sceneClock';
 import { momentToWallClock, sameZone, zoneName, zoneOffsetMs, type StoryZone } from './timeZones';
-import { formatWorldWhen, worldProfile, worldWhenAt } from './worldClock';
+import { formatWorldWhen, worldProfile, worldWhenAt, type WorldClock } from './worldClock';
 
 /** A zone's main city as people say it: `America/Los_Angeles` → `Los Angeles`, `UTC` → `UTC`. */
 export function zoneCity(zone: StoryZone): string {
@@ -33,6 +33,33 @@ export function sceneClockPlace(scene: Pick<TimelineItem, 'clock'>): string {
     if (!clock) return '';
     if (clock.world) return zoneCity(clock.zone) || t('ui.sceneClock.earth');
     return clock.placeName ?? zoneCity(clock.zone); // SAFE: a zone that came from no Place note is named by its city
+}
+
+/**
+ * The world zone a scene's When is written in, when the When is on that world's
+ * own calendar. Null for an Earth date, even in a world Time zone: that date is
+ * read on the Earth clock, as `clock.zone`.
+ */
+export function calendarWorld(clock: SceneClock): WorldClock | null {
+    return clock.world && clock.worldWhen ? clock.world : null;
+}
+
+/** A When written on a world's calendar, with its zone and world: "… at Tharsis Gate on Mars". */
+export function worldWhenWhere(raw: string, world: WorldClock): string {
+    return t('ui.sceneClock.worldWhen', { local: raw, zone: world.zone, world: world.world });
+}
+
+/**
+ * True when two scenes' Whens are written on the same clock: one world zone's
+ * calendar, or one Earth zone. An Earth date in a world Time zone is on Earth's.
+ */
+export function sameSceneClock(a: SceneClock, b: SceneClock): boolean {
+    const aWorld = calendarWorld(a);
+    const bWorld = calendarWorld(b);
+    if (aWorld || bWorld) {
+        return !!aWorld && !!bWorld && aWorld.worldId === bWorld.worldId && aWorld.zone.toLowerCase() === bWorld.zone.toLowerCase();
+    }
+    return sameZone(a.zone, b.zone);
 }
 
 /**

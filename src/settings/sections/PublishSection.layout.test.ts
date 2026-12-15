@@ -35,6 +35,39 @@ describe('Publish settings Book Pages row layout', () => {
         expect(source).toContain("button.setButtonText(t('ui.publishSection.autoLocateButton'))");
         expect(source).not.toContain('systemConfigHeading.controlEl.prepend(locate)');
         expect(source).toContain('new ButtonComponent(setupAction.controlEl)');
+        // A missing Pandoc or LaTeX opens Paths with Auto locate focused
+        // (behaviour tested in publishingProgress.test.ts).
+        expect(source).toContain('autoLocateButtonEl = button.buttonEl;');
+        expect(source).toMatch(/revealSetupProblem\(problem, \{\s*activate, paths, autoLocate: autoLocateButtonEl/);
+        expect(source).toContain('.onclick = () => showProblem(problem);');
+        expect(source).not.toContain('activate(issue.workspace)');
+    });
+
+    it('shows page guidance and roles as text, not only in tooltips', () => {
+        expect(source).not.toContain('setTooltip(label, [fieldDef.guidance, fieldDef.caption]');
+        expect(source).toMatch(/cls: 'setting-item-description',\s*text: \[fieldDef\.guidance, fieldDef\.caption\]/);
+        expect(source).toContain("if (page.role) badges.createSpan({ cls: 'ert-matter-preview-badge', text: formatRoleLabel(page.role) });");
+        expect(source).not.toContain('text: readiness.label');
+    });
+
+    it('hides Page sources when the page list cannot load', () => {
+        const catchBlock = source.slice(source.indexOf("t('ui.publishSection.matterPreviewUnavailable'") - 400,
+            source.indexOf("t('ui.publishSection.matterPreviewUnavailable'"));
+        expect(catchBlock).toContain("sources.settingEl.addClass('ert-hidden');");
+    });
+
+    it('sends every missing-tool message to Paths → Auto locate', () => {
+        const en = readFileSync(resolve(process.cwd(), 'src/i18n/locales/en.ts'), 'utf8');
+        for (const key of ['noEngine', 'exportPandocMissing', 'exportLatexEngineMissing']) {
+            const line = en.match(new RegExp(`^\\s*${key}: '([^']*)'`, 'm'))?.[1] ?? '';
+            expect(line, key).toContain('Paths');
+            expect(line, key).toContain('Auto locate');
+        }
+    });
+
+    it('redraws after setup when the author declines starter notes', () => {
+        const decline = source.match(/if \(!confirmed\) \{[\s\S]*?return;\s*\}/)?.[0] ?? '';
+        expect(decline).toContain('rerender();');
     });
 
     it('uses a right-aligned action row for Page sources and flat page lists', () => {

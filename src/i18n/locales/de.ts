@@ -6773,7 +6773,6 @@ export const de: DeepPartial<TranslationKeys> = {
             assetUnicodeEngineMissing: 'Die Vorlage verwendet fontspec, aber es wurde keine XeLaTeX- oder LuaLaTeX-Engine erkannt.',
             exportFontMissing: 'Installieren Sie {{font}}, bevor Sie mit diesem PDF-Stil exportieren.',
             exportLayoutMissing: 'Wählen Sie vor dem Export ein PDF-Layout.',
-            exportPandocMissing: 'Legen Sie Pandoc unter Veröffentlichen → Export-Werkzeuge fest, bevor Sie PDF oder Word exportieren.',
             exportProfileInvalid: 'Das ausgewählte Veröffentlichungsprofil ist für den Export nicht gültig.',
             exportTemplateIncompatible: 'Die ausgewählte PDF-Vorlage ist nicht mit dem Manuskriptexport kompatibel.',
             exportTemplateInvalid: 'Die ausgewählte PDF-Vorlage ist für den Export nicht gültig.',

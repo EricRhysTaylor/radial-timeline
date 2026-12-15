@@ -20,13 +20,39 @@ export function publishWorkspace(key: string): PublishWorkspace | undefined {
     }
 }
 
-export function setupProblem(format: PublishStart['format'], issues: ValidationIssue[]) {
+export type SetupProblem = {
+    workspace: PublishWorkspace;
+    message: string;
+    /** Pandoc or LaTeX can't be found: the author needs Paths → Auto locate. */
+    missingTool: boolean;
+};
+
+const MISSING_TOOL_CODES = new Set(['export_latex_engine_missing', 'export_pandoc_missing']);
+
+export function setupProblem(format: PublishStart['format'], issues: ValidationIssue[]): SetupProblem | undefined {
     if (format === 'markdown') return;
     const issue = issues.find(item => item.level === 'error');
     if (!issue) return;
+    const missingTool = MISSING_TOOL_CODES.has(issue.code);
     const workspace: PublishWorkspace = issue.scope === 'book-meta' ? 'book-details'
         : issue.scope === 'matter' ? 'book-pages'
-        : ['export_latex_engine_missing', 'export_pandoc_missing'].includes(issue.code) ? 'export-check'
+        : missingTool ? 'export-check'
         : 'pdf-style';
-    return { workspace, message: issue.message };
+    return { workspace, message: issue.message, missingTool };
+}
+
+/**
+ * Open the tab that fixes a setup problem. A missing Pandoc or LaTeX also opens
+ * the Paths fold and focuses Auto locate, because every missing-tool message
+ * tells the author to use it.
+ */
+export function revealSetupProblem(problem: SetupProblem, ui: {
+    activate: (key: PublishWorkspace) => void;
+    paths: { open: boolean };
+    autoLocate: { focus: () => void } | null;
+}): void {
+    ui.activate(problem.workspace);
+    if (!problem.missingTool) return;
+    ui.paths.open = true;
+    ui.autoLocate?.focus();
 }

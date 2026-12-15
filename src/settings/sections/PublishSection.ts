@@ -37,12 +37,13 @@ import {
 } from '../../utils/timelineChapters';
 import { resolveTimelinePartMarkers, type TimelinePartMarker } from '../../utils/timelineParts';
 import {
-    describeMatterReadiness
+    describeMatterReadiness,
+    type MatterReadinessDescriptor
 } from '../../services/PublishingValidationService';
 import { adaptPandocLayoutsToPublishingModel } from '../../utils/publishingModel';
 import { renderInstrumentHeader } from '../../ui/ErtModal';
 import { docsUrl } from '../../utils/docsUrl';
-import { publishWorkspace, setupProblem, type PublishWorkspace, type PublishStart } from '../../utils/publishingProgress';
+import { publishWorkspace, revealSetupProblem, setupProblem, type PublishWorkspace, type PublishStart, type SetupProblem } from '../../utils/publishingProgress';
 import { renderSample } from '../../publishing/styleSamples';
 import { getExportValidationIssues } from '../../services/PublishingValidationService';
 import {
@@ -306,6 +307,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
 
     // Settings
     let pandocPathInputEl: HTMLInputElement | null = null;
+    let autoLocateButtonEl: HTMLButtonElement | null = null;
     const defaultDesc = t('ui.publishSection.pandocPathDesc');
     const paths = fold(systemConfigPanel, t('ui.publishPanel.paths'));
     const pandocSetting = new Setting(paths)
@@ -324,6 +326,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
             });
         })
         .addButton(button => {
+            autoLocateButtonEl = button.buttonEl;
             button.setButtonText(t('ui.publishSection.autoLocateButton'));
             button.onClick(async () => {
                 button.setDisabled(true);
@@ -1631,7 +1634,13 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
 
             // ── Phase 2: Starter publishing setup ─────────────────────────
             const confirmed = await confirmStarterPublishingSetup(plugin.app);
-            if (!confirmed) return;
+            if (!confirmed) {
+                // Templates and fonts are installed by now: redraw so the
+                // Styles rows stop saying "not installed".
+                renderLayoutRows();
+                rerender();
+                return;
+            }
             const setup = await generateSampleTemplates(plugin);
             const sourceFolder = getActiveBookExportContext(plugin).sourceFolder.trim();
             const matterTargetLabel = sourceFolder || resolveManuscriptOutputFolder(plugin);
@@ -2111,8 +2120,12 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
                 const row = list.createDiv({ cls: 'ert-bookmeta-matter-row' });
                 row.dataset.role = fieldDef.role;
                 const info = row.createDiv({ cls: 'ert-bookmeta-matter-field' });
-                const label = info.createDiv({ text: fieldDef.label });
-                setTooltip(label, [fieldDef.guidance, fieldDef.caption].join(' · '));
+                info.createDiv({ text: fieldDef.label });
+                // Visible text, not a tooltip: touch and keyboard users need it too.
+                info.createDiv({
+                    cls: 'setting-item-description',
+                    text: [fieldDef.guidance, fieldDef.caption].join(' · ')
+                });
                 if (!allCustom && overriddenRoles.has(fieldDef.role)) {
                     info.createDiv({
                         cls: 'setting-item-description',
@@ -2307,14 +2320,17 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
             docx: t('manuscriptModal.formatDocx'),
             pdf: t('manuscriptModal.formatPdf'),
         };
-        const problems = new Map<string, PublishWorkspace>();
+        const problems = new Map<string, SetupProblem>();
+        const showProblem = (problem: SetupProblem) => revealSetupProblem(problem, {
+            activate, paths, autoLocate: autoLocateButtonEl,
+        });
         for (const format of ['markdown', 'docx', 'pdf'] as const) {
             const context = { exportType: 'manuscript' as const, outputFormat: format };
             const check = format === 'docx'
                 ? plugin.getPublishingValidationService().collect(getActiveBook(plugin.settings)?.id, context)
                 : snapshot;
             const problem = setupProblem(format, getExportValidationIssues(check, context));
-            if (problem) problems.set(problem.message, problem.workspace);
+            if (problem) problems.set(problem.message, problem);
             const button = formats.createEl('button', { cls: problem ? 'is-warning' : 'is-ready' });
             setIcon(button.createSpan(), problem ? 'alert-triangle' : 'check-circle-2');
             button.createSpan({ text: labels[format] });
@@ -2329,11 +2345,11 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
                 const issue = current && setupProblem(format, getExportValidationIssues(current, context));
                 if (issue) {
                     renderPublishingStatusCard();
-                    activate(issue.workspace);
+                    showProblem(issue);
                 } else openExport(format);
             };
         }
-        for (const [message, key] of problems) notices.createEl('button', { text: message }).onclick = () => activate(key);
+        for (const [message, problem] of problems) notices.createEl('button', { text: message }).onclick = () => showProblem(problem);
         const metaStatus = getActiveBookMetaStatus(plugin);
 
         if (!metaStatus.found) {
@@ -2430,6 +2446,14 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
         modal.open();
     }));
     const formatRoleLabel = (role: string): string => role.replace(/[_-]+/g, ' ').trim();
+    // The descriptor's label is an English identifier; show its translation.
+    const matterReadinessLabel = (label: MatterReadinessDescriptor['label']): string => ({
+        'Ready': t('ui.publishPanel.pageReady'),
+        'Needs metadata': t('ui.publishPanel.pageNeedsMetadata'),
+        'Uses page content': t('ui.publishPanel.pageUsesContent'),
+        'Excluded by layout': t('ui.publishPanel.pageExcluded'),
+        'Needs repair': t('ui.publishPanel.pageNeedsRepair'),
+    } satisfies Record<MatterReadinessDescriptor['label'], string>)[label];
 
     /**
      * Persist a new Book Pages preview order on the active book.
@@ -2644,12 +2668,12 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
                         text: page.bodyMode === 'latex' ? t('ui.publishPanel.latex') : t('ui.publishPanel.plain')
                     });
 
+                    if (page.role) badges.createSpan({ cls: 'ert-matter-preview-badge', text: formatRoleLabel(page.role) });
                     if (readiness && readiness.tone !== 'success') {
-                        const warning = badges.createSpan({ cls: 'ert-pub-warn', text: readiness.label });
+                        const warning = badges.createSpan({ cls: 'ert-pub-warn', text: matterReadinessLabel(readiness.label) });
                         setTooltip(warning, readiness.detail);
                     }
-                    const detail = [page.role && formatRoleLabel(page.role), readiness?.detail].filter(Boolean).join(' · ');
-                    if (detail) setTooltip(mode, detail);
+                    if (readiness?.detail) setTooltip(mode, readiness.detail);
                 } else {
                     // BookMeta-generated row.
                     row.createSpan({ cls: 'ert-matter-preview-enable-spacer', attr: { 'aria-hidden': 'true' } });
@@ -2795,6 +2819,8 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
             }
         } catch (e) {
             const message = (e as Error).message || String(e);
+            // No page list to act on, so hide its Page sources row too.
+            sources.settingEl.addClass('ert-hidden');
             matterPreviewBody.createDiv({ cls: 'ert-matter-preview-empty-line', text: t('ui.publishSection.matterPreviewUnavailable', { error: message }) });
         }
     };

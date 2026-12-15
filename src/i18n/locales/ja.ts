@@ -6774,7 +6774,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             assetUnicodeEngineMissing: 'テンプレートは fontspec を使用していますが、XeLaTeX または LuaLaTeX エンジンが検出されませんでした。',
             exportFontMissing: 'この PDF スタイルでエクスポートする前に {{font}} をインストールしてください。',
             exportLayoutMissing: 'エクスポートの前に PDF レイアウトを選択してください。',
-            exportPandocMissing: 'PDF または Word にエクスポートする前に、公開 → エクスポートツールで Pandoc の場所を指定してください。',
             exportProfileInvalid: '選択した公開プロファイルはエクスポートに使用できません。',
             exportTemplateIncompatible: '選択した PDF テンプレートは原稿のエクスポートに対応していません。',
             exportTemplateInvalid: '選択した PDF テンプレートはエクスポートに使用できません。',

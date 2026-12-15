@@ -6775,7 +6775,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             assetUnicodeEngineMissing: '模板使用了 fontspec，但未检测到 XeLaTeX 或 LuaLaTeX 引擎。',
             exportFontMissing: '导出此 PDF 样式前，请先安装 {{font}}。',
             exportLayoutMissing: '导出前请选择 PDF 版式。',
-            exportPandocMissing: '导出 PDF 或 Word 前，请在 发布 → 导出工具 中定位 Pandoc。',
             exportProfileInvalid: '所选发布配置无法用于导出。',
             exportTemplateIncompatible: '所选 PDF 模板与手稿导出不兼容。',
             exportTemplateInvalid: '所选 PDF 模板无法用于导出。',

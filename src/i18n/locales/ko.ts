@@ -6773,7 +6773,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             assetUnicodeEngineMissing: '템플릿이 fontspec을 사용하지만 XeLaTeX 또는 LuaLaTeX 엔진이 감지되지 않았습니다.',
             exportFontMissing: '이 PDF 스타일로 내보내기 전에 {{font}}을(를) 설치하세요.',
             exportLayoutMissing: '내보내기 전에 PDF 레이아웃을 선택하세요.',
-            exportPandocMissing: 'PDF 또는 Word로 내보내기 전에 게시 → 내보내기 도구에서 Pandoc 위치를 지정하세요.',
             exportProfileInvalid: '선택한 게시 프로필이 내보내기에 유효하지 않습니다.',
             exportTemplateIncompatible: '선택한 PDF 템플릿이 원고 내보내기와 호환되지 않습니다.',
             exportTemplateInvalid: '선택한 PDF 템플릿이 내보내기에 유효하지 않습니다.',

@@ -86,7 +86,7 @@ Only installed templates can be used for export. The export panel and **Settings
 
 ## Book Details and Matter Pages
 
-Open **Publish → Export tools → Set up this book** to set up this book. It finds Pandoc and LaTeX and installs the bundled PDF layouts and fonts in the vault. Choose **Create starter notes** to add a Book Details note and sample pages.
+Open **Settings → Publish → Export tools**. In the **Templates and starter notes** row, click **Set up this book**. It finds Pandoc and LaTeX and installs the bundled PDF layouts and fonts in the vault. Then it asks whether to add starter notes: choose **Create starter notes** to add a Book Details note and sample pages.
 
 Fill in Book Details to generate title, copyright, dedication, epigraph, acknowledgments, author note, about the author, and other works pages directly.
 

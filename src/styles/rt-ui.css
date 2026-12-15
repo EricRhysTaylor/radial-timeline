@@ -4601,6 +4601,23 @@
   min-width: 0;
 }
 
+/* Centre the letters, not their boxes. The title font and the monospace
+   reserve different space above and below their capitals, so centred boxes
+   left the title about 1px low and the tag text 1px high in its box.
+   Trimming each text to its capitals lines them up; the bar keeps its
+   height so nothing below moves. Engines without text-box ignore it. */
+.ert-ui.ert-scope--settings .ert-modal-header__bar {
+  min-height: 1.5rem;
+}
+
+.ert-ui.ert-scope--settings .ert-modal-header__bar :is(.ert-modal-title, .ert-modal-context, .ert-modal-tag > span:not(.ert-modal-tag__icon)) {
+  text-box: trim-both cap alphabetic;
+}
+
+.ert-ui.ert-scope--settings .ert-modal-header__bar .ert-modal-tag {
+  padding-block: var(--ert-gap-xs);
+}
+
 .ert-ui .ert-modal-context {
   font-family: var(--font-monospace);
   font-size: var(--font-ui-smaller);

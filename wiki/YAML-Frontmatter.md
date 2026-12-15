@@ -116,11 +116,16 @@ The advanced properties editor lets you tailor the advanced scene properties whi
 
 *   Open **Settings → Core → Scene properties** and choose **Show advanced properties editor**.
 *   Required base keys stay locked and auto-included in order.
-*   Optional keys can be drag-reordered, renamed, deleted, or added.
+*   Each property is one row: its icon, its name, its default value and a **Hover** checkbox.
+*   Click a property's icon to choose another from a grid. Type in the search box to find more icons. The arrow keys move through the grid, **Enter** picks and **Escape** closes it.
+*   Tick **Hover** to show the property in scene hovers.
+*   Drag a row by its handle to reorder it. Rename a property in its row, or remove it with the trash icon. Its hover choice follows the rename and the new order.
+*   **Chapter** is a core property: only its icon and its hover choice can change.
+*   **Add property** at the bottom adds a row. **Reset to built-in** asks before it brings back the shipped defaults.
+*   In a narrow Settings window, the default value moves under the property's name.
 *   Radial Timeline-managed maintenance only governs the core and current advanced scene-property fields.
 *   Scene-property maintenance preserves custom fields and fields from other plugins.
 *   Reordering keeps custom fields beside the managed property directly above them.
-*   Use the restore icon to revert to the shipped defaults.
 
 ## Sketch Notes (YAML)
 
@@ -190,7 +195,13 @@ Gossamer2 Justification:
 
 **In This Book** says what a beat is in your novel, where `Purpose` says what the beat does in any story. When it's filled, the beat hover opens with your line and shows the generic `Purpose` beneath it in smaller, dimmer text, and timeline search finds the beat by its words. Unfilled beats show `Purpose` alone. In Narrative mode, hold **Shift** to swap the beat labels around the outer ring to their In This Book names (a long line is cut short on the ring; the hover keeps all of it). New beat notes include the field; to add it to existing beat notes, run **Insert missing fields** from the beat properties audit in **Settings → Core → Story beats system**.
 
-Beat notes have their own **Beat properties editor** in **Settings → Core → Story beats system**. Use it to add custom keys and choose which fields appear in beat hovers. Beat properties are stored per beat system.
+Beat notes have their own **Beat properties editor** in **Settings → Core → Story beats system**. Use it to add custom keys and choose which fields appear in beat hovers. Its rows look like the [scene rows](#advanced-yaml-editor), and so do the backdrop properties rows: an icon you click to change, the name, the default value and a **Hover** checkbox. They differ from the scene rows in three ways:
+
+*   No beat or backdrop property is locked. Chapter has a trash icon, but it comes back the next time Settings opens.
+*   Dragging a row changes the order of the properties in new notes, not the order in the hover.
+*   In backdrop properties, **Reset to built-in** brings back the defaults at once, without asking first.
+
+Beat properties are stored per beat system.
 
 ## Backdrop Notes (YAML)
 

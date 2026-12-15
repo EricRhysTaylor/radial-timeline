@@ -426,6 +426,11 @@ export function setTooltip(element: HTMLElement, text: string): void {
 
 export function setIcon(_element: unknown, _icon: string): void {}
 
+/** A few of Obsidian's Lucide icon ids, enough for the icon picker's search. */
+export function getIconIds(): string[] {
+  return ['lucide-map-pin', 'lucide-map', 'lucide-globe', 'lucide-flag', 'lucide-clock', 'lucide-align-vertical-space-around'];
+}
+
 export class MarkdownView {}
 
 export class DropdownComponent {

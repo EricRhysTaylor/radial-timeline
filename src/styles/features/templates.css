@@ -155,10 +155,6 @@
   justify-content: flex-end;
 }
 
-.ert-ui.ert-scope--settings .ert-grid-spacer {
-  display: block;
-}
-
 .ert-ui.ert-scope--settings .ert-inline-actions {
   display: flex;
   align-items: center;
@@ -202,17 +198,8 @@
   font-weight: 500;
 }
 
-.ert-ui.ert-scope--settings .ert-template-entries {
-  container: ert-fields / inline-size;
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--ert-gap-sm) + (var(--ert-gap-xs) / 2));
-  --ert-iconBtn-size: calc(var(--ert-control-height) + (var(--ert-gap-xs) / 2));
-  --ert-iconBtn-radius: var(--ert-control-radius);
-}
-
 /* Base and custom fields are peer zones in the same editor. */
-.ert-ui.ert-scope--settings .ert-template-base-summary + .ert-template-entries {
+.ert-ui.ert-scope--settings .ert-template-base-summary + :is(.ert-template-section-label, .ert-prop-table) {
   padding-top: var(--ert-pad-cozy);
   border-top: 1px solid var(--background-modifier-border);
 }
@@ -224,21 +211,6 @@
 
 .ert-ui.ert-scope--settings .ert-template-hint-row {
   padding-bottom: calc(var(--ert-gap-md) + (var(--ert-gap-xs) / 2));
-}
-
-.ert-ui.ert-scope--settings .ert-template-actions {
-  gap: var(--ert-gap-md);
-}
-
-.ert-ui.ert-scope--settings .ert-template-reset-btn {
-  background: var(--background-modifier-error);
-  border-color: var(--background-modifier-error-hover);
-  color: var(--text-on-accent);
-}
-
-.ert-ui.ert-scope--settings .ert-template-reset-btn:hover {
-  background: var(--background-modifier-error-hover);
-  color: var(--text-on-accent);
 }
 
 .ert-ui.ert-scope--settings .ert-custom-beat-list {
@@ -438,127 +410,232 @@
   color: var(--text-muted);
 }
 
-.ert-ui.ert-scope--settings .ert-yaml-row {
+/* Property rows: Scene, Beat and Backdrop properties share one table (propertyRows.ts).
+   One line per property, plain lines between rows, like the Inquiry Class rules table. */
+.ert-ui.ert-scope--settings .ert-prop-table {
   display: grid;
-  box-sizing: border-box;
-  grid-template-columns: auto 1fr auto auto auto;
-  align-items: center;
-  gap: var(--ert-gap-md);
-  padding: calc(var(--ert-gap-sm) + (var(--ert-gap-xs) / 2)) calc(var(--ert-gap-sm) + (var(--ert-gap-xs) / 2)) calc(var(--ert-gap-sm) + (var(--ert-gap-xs) / 2)) var(--ert-gap-md);
-  background: var(--background-secondary);
-  border: calc(var(--ert-gap-xs) / 4) solid var(--background-modifier-border);
-  border-radius: calc(var(--ert-control-radius) + (var(--ert-gap-xs) / 2));
-}
-
-.ert-ui.ert-scope--settings .ert-yaml-row--hover-meta {
-  grid-template-columns: auto 0 auto auto minmax(0, 1fr) minmax(0, 1fr) auto;
-}
-
-.ert-ui.ert-scope--settings .ert-yaml-row--add {
-  background: var(--background-primary);
-  border-style: dashed;
-  opacity: 0.95;
-}
-
-.ert-ui.ert-scope--settings .ert-yaml-row--add.ert-yaml-row--hover-meta {
-  grid-template-columns: auto 0 auto auto minmax(0, 1fr) minmax(0, 1fr) auto;
-}
-
-.ert-ui.ert-scope--settings .ert-yaml-row > :is(input, select, button, .ert-hover-icon-wrapper, .ert-hover-checkbox-wrapper, .ert-drag-handle, .ert-grid-spacer) {
-  min-width: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-yaml-row > :is(input, select).ert-input {
   width: 100%;
+  --ert-iconBtn-size: 28px;
+  --ert-iconBtn-radius: var(--ert-control-radius);
+  --ert-iconBtn-bg: transparent;
+  --ert-iconBtn-border: transparent;
 }
 
-.ert-ui.ert-scope--settings .ert-yaml-row--add :is(input, select).ert-input {
-  min-width: 0;
-}
-
-/* Beat YAML add row — no drag handle or spacer, so 5 columns instead of 7 */
-.ert-ui.ert-scope--settings .ert-yaml-row--add-beat {
-  grid-template-columns: auto auto 1fr 1fr auto;
-}
-
-/* Long icon names need space. In a narrow editor the key and default
-   value share their own line, in the same order as the wide row. */
-.ert-ui.ert-scope--settings .ert-template-entries .ert-hover-icon-wrapper > input.ert-icon-input {
-  width: 16em;
-  min-width: 0;
-  text-overflow: ellipsis;
-}
-
-.ert-ui.ert-scope--settings .ert-template-entries .ert-yaml-row--hover-meta {
-  grid-template-columns: auto 0 auto auto minmax(0, 0.75fr) minmax(0, 1.25fr) auto;
-  gap: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings .ert-template-entries .ert-yaml-row > input {
-  text-overflow: ellipsis;
-}
-
-@container ert-fields (max-width: 640px) {
-  .ert-ui.ert-scope--settings .ert-template-entries .ert-yaml-row:is(.ert-yaml-row--hover-meta, .ert-yaml-row--add-beat) {
-    grid-template-columns: 20px minmax(0, calc(42% - 28px)) minmax(0, 1fr) auto auto;
-    gap: var(--ert-gap-sm);
-  }
-
-  .ert-ui.ert-scope--settings .ert-template-entries .ert-grid-spacer {
-    display: none;
-  }
-
-  .ert-ui.ert-scope--settings .ert-template-entries .ert-hover-icon-wrapper {
-    grid-column: 2 / 4;
-  }
-
-  .ert-ui.ert-scope--settings .ert-template-entries .ert-yaml-row .ert-icon-input {
-    flex: 1;
-  }
-
-  .ert-ui.ert-scope--settings .ert-template-entries .ert-yaml-row > input:first-of-type {
-    grid-area: 2 / 1 / 3 / 3;
-  }
-
-  .ert-ui.ert-scope--settings .ert-template-entries .ert-yaml-row > input:nth-of-type(2) {
-    grid-area: 2 / 3 / 3 / -1;
-  }
-}
-
-/* Migration-needed row highlight */
-.ert-ui.ert-scope--settings .ert-yaml-row--needs-migration {
+.ert-ui.ert-scope--settings .ert-prop-row {
   position: relative;
+  display: grid;
+  grid-template-columns: 16px 48px minmax(96px, 0.8fr) minmax(0, 1.2fr) 44px 28px;
+  align-items: center;
+  gap: var(--size-4-2);
+  min-height: 38px;
+  padding: var(--size-2-1) 0;
+  border-top: 1px solid var(--background-modifier-border);
 }
 
-.ert-ui.ert-scope--settings .ert-yaml-row--needs-migration::before {
+/* The new-property row and the picker's empty note hide like any other settings part. */
+.ert-ui.ert-scope--settings :is(.ert-prop-row, .ert-icon-picker__empty).ert-settings-hidden {
+  display: none;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row--header {
+  min-height: 0;
+  padding: 0 0 var(--size-4-1);
+  border-top: 0;
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-medium);
+}
+
+/* Not the hidden spoken-name spans that setAccessibleLabel puts beside a control. */
+.ert-ui.ert-scope--settings .ert-prop-row > :where(:not([hidden])) {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row--header > .ert-prop-row__name,
+.ert-ui.ert-scope--settings .ert-prop-row--header > .ert-prop-row__value {
+  padding-left: 7px;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__hover,
+.ert-ui.ert-scope--settings .ert-prop-row__action {
+  justify-content: center;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__handle {
+  justify-content: center;
+  height: 100%;
+  color: var(--text-faint);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__handle[draggable="true"] {
+  cursor: grab;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__handle svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row.is-dragging {
+  opacity: 0.5;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row.is-dragover {
+  border-top-color: var(--interactive-accent);
+}
+
+/* The icon button shows the icon itself. Its name is never shown.
+   The :not() list outranks the settings-wide button padding rule in rt-ui.css. */
+.ert-ui.ert-scope--settings .ert-prop-row__icon button.ert-prop-row__iconBtn:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 4px 0 7px;
+  border: 1px solid transparent;
+  border-radius: var(--ert-control-radius);
+  background: var(--interactive-normal);
+  box-shadow: none;
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__icon button.ert-prop-row__iconBtn:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch):hover {
+  background: var(--interactive-hover);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__icon button.ert-prop-row__iconBtn:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch):is([aria-expanded="true"], :focus-visible) {
+  border-color: var(--interactive-accent);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__iconGlyph {
+  display: flex;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__iconGlyph svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__iconCaret {
+  display: flex;
+  color: var(--text-faint);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__iconCaret svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Name and default value read as text; the box shows on hover and while typing. */
+.ert-ui.ert-scope--settings .ert-prop-row__input {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--ert-control-radius);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  text-overflow: ellipsis;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__input:hover {
+  border-color: var(--background-modifier-border);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__input:focus {
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-form-field);
+  box-shadow: none;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__input::placeholder {
+  color: var(--text-faint);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__input--name {
+  font-weight: var(--font-semibold);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__nameText {
+  padding-left: 7px;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__dash {
+  padding-left: 7px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-small);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__tag {
+  margin-left: var(--size-4-2);
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__check {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--interactive-accent);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__lock {
+  display: flex;
+  color: var(--text-faint);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__lock svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__remove {
+  color: var(--text-faint);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row__remove:hover {
+  color: var(--text-error);
+}
+
+/* A rename is waiting for this property: its highlight sits behind the row. */
+.ert-ui.ert-scope--settings .ert-prop-row--pending > :not(.ert-icon-picker) {
+  position: relative;
+  z-index: 1;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-row--pending::before {
   content: '';
   position: absolute;
-  inset: 0;
-  border-radius: var(--ert-panel-radius);
+  inset: 1px calc(var(--size-4-1) * -1);
+  border-radius: var(--ert-control-radius);
   pointer-events: none;
   z-index: 0;
 }
 
-/* Severity-based row highlighting */
-.ert-ui.ert-scope--settings .ert-yaml-row--warning::before {
+.ert-ui.ert-scope--settings .ert-prop-row--warning::before {
   background: var(--ert-alert-warning-bg);
   border: 1px solid var(--ert-alert-warning-border);
 }
 
-.ert-ui.ert-scope--settings .ert-yaml-row--critical::before {
+.ert-ui.ert-scope--settings .ert-prop-row--critical::before {
   background: var(--ert-alert-critical-bg);
   border: 1px solid var(--ert-alert-critical-border);
 }
 
-.ert-ui.ert-scope--settings .ert-yaml-row--info::before {
+.ert-ui.ert-scope--settings .ert-prop-row--info::before {
   background: var(--ert-alert-info-bg);
   border: 1px solid var(--ert-alert-info-border);
-}
-
-/* Migrate button - replaces trash for migration rows */
-.ert-ui.ert-scope--settings .ert-migrate-btn {
-  position: relative;
-  z-index: 1;
 }
 
 .ert-ui.ert-scope--settings .ert-migrate-btn--warning {
@@ -573,39 +650,219 @@
   color: var(--ert-alert-info-color);
 }
 
-
-.ert-ui.ert-scope--settings .ert-hover-icon-wrapper {
+/* Add property sits at the start; Reset to built-in is quiet text at the far end. */
+.ert-ui.ert-scope--settings .ert-prop-table__footer {
   display: flex;
   align-items: center;
-  gap: var(--ert-gap-sm);
+  justify-content: space-between;
+  gap: var(--size-4-4);
+  padding-top: var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
 }
 
-.ert-ui.ert-scope--settings .ert-hover-icon-preview {
-  width: calc(var(--ert-gap-md) + var(--ert-gap-sm));
-  height: calc(var(--ert-gap-md) + var(--ert-gap-sm));
-  display: flex;
+.ert-ui.ert-scope--settings .ert-prop-table__footer button:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-hover-icon-preview svg {
-  width: calc(var(--ert-gap-md) + var(--ert-gap-xs));
-  height: calc(var(--ert-gap-md) + var(--ert-gap-xs));
-}
-
-.ert-ui.ert-scope--settings .ert-hover-checkbox-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ert-ui.ert-scope--settings .ert-hover-checkbox {
-  width: calc(var(--ert-gap-md) + var(--ert-gap-xs));
-  height: calc(var(--ert-gap-md) + var(--ert-gap-xs));
+  gap: var(--size-4-1);
+  height: auto;
+  min-height: 0;
+  padding: var(--size-2-1) 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--font-ui-small);
   cursor: pointer;
-  accent-color: var(--interactive-accent);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-table__add {
+  color: var(--interactive-accent);
+  font-weight: var(--font-medium);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-table__addIcon {
+  display: flex;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-table__addIcon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-table__reset {
+  color: var(--text-faint);
+}
+
+.ert-ui.ert-scope--settings .ert-prop-table__footer button:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch):hover {
+  background: transparent;
+  text-decoration: underline;
+}
+
+.ert-ui.ert-scope--settings .ert-prop-table__reset:hover {
+  color: var(--text-error);
+}
+
+/* Icon picker: a grid of icons with a search box, under the icon button. */
+.ert-ui.ert-scope--settings .ert-icon-picker {
+  position: absolute;
+  top: calc(100% - 2px);
+  left: calc(16px + var(--size-4-2));
+  z-index: var(--layer-popover);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--size-4-2);
+  width: max-content;
+  padding: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-panel-radius);
+  background: var(--background-primary);
+}
+
+.ert-ui.ert-scope--settings .ert-icon-picker__search {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  padding: 0 var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--ert-control-radius);
+  background: var(--background-modifier-form-field);
+}
+
+.ert-ui.ert-scope--settings .ert-icon-picker__search:focus-within {
+  border-color: var(--interactive-accent);
+}
+
+.ert-ui.ert-scope--settings .ert-icon-picker__searchIcon {
+  display: flex;
+  color: var(--text-faint);
+}
+
+.ert-ui.ert-scope--settings .ert-icon-picker__searchIcon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ert-ui.ert-scope--settings .ert-icon-picker__input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--font-ui-small);
+}
+
+.ert-ui.ert-scope--settings .ert-icon-picker__input:focus {
+  border: 0;
+  box-shadow: none;
+}
+
+/* Seven columns: ICON_PICKER_COLUMNS in iconPicker.ts moves the arrow keys by the same count. */
+.ert-ui.ert-scope--settings .ert-icon-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 32px);
+  gap: var(--size-4-1);
+  max-height: 188px;
+  overflow-y: auto;
+}
+
+.ert-ui.ert-scope--settings .ert-icon-picker__tile {
+  --no-tooltip: true;
+  --icon-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ert-control-radius);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.ert-ui.ert-scope--settings .ert-icon-picker__tile svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.ert-ui.ert-scope--settings .ert-icon-picker__tile:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-icon-picker__tile.is-active {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+
+/* After is-active, so the current icon keeps its colours while the arrow keys rest on it. */
+.ert-ui.ert-scope--settings .ert-icon-picker__tile.is-current {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.ert-ui.ert-scope--settings .ert-icon-picker__empty {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+/* Narrow Settings: the default value moves under the name. */
+@container ert-settings (max-width: 420px) {
+  .ert-ui.ert-scope--settings .ert-prop-row--header {
+    display: none;
+  }
+
+  .ert-ui.ert-scope--settings .ert-prop-row--header + .ert-prop-row {
+    border-top: 0;
+  }
+
+  .ert-ui.ert-scope--settings .ert-prop-row {
+    grid-template-columns: 12px 44px minmax(0, 1fr) 24px 28px;
+    grid-template-rows: auto auto;
+    row-gap: 0;
+    column-gap: var(--size-4-1);
+  }
+
+  .ert-ui.ert-scope--settings .ert-prop-row > .ert-prop-row__handle,
+  .ert-ui.ert-scope--settings .ert-prop-row > .ert-prop-row__icon,
+  .ert-ui.ert-scope--settings .ert-prop-row > .ert-prop-row__hover,
+  .ert-ui.ert-scope--settings .ert-prop-row > .ert-prop-row__action {
+    grid-row: 1 / 3;
+  }
+
+  .ert-ui.ert-scope--settings .ert-prop-row > .ert-prop-row__name {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .ert-ui.ert-scope--settings .ert-prop-row > .ert-prop-row__value {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .ert-ui.ert-scope--settings .ert-prop-row__value .ert-prop-row__input {
+    height: 24px;
+    color: var(--text-muted);
+  }
+
+  .ert-ui.ert-scope--settings .ert-icon-picker {
+    left: 0;
+  }
+
+  .ert-ui.ert-scope--settings .ert-icon-picker__grid {
+    grid-template-columns: repeat(7, 28px);
+    gap: 2px;
+  }
+
+  .ert-ui.ert-scope--settings .ert-icon-picker__tile {
+    width: 28px;
+    height: 28px;
+  }
 }
 
 .ert-ui.ert-scope--settings .ert-hover-preview-body {

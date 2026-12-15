@@ -56,7 +56,11 @@ export class FakeElement {
     disabled = false;
     /** The DOM's `hidden`: out of view, still in the tree. */
     hidden = false;
-    private listeners = new Map<string, Array<() => void>>();
+    /** A text input's contents and hint, as the author would type and read them. */
+    value = '';
+    placeholder = '';
+    draggable = false;
+    private listeners = new Map<string, Array<(event?: unknown) => void>>();
     classList = {
         add: (...names: string[]): void => { this.cls = [this.cls, ...names].filter(Boolean).join(' '); },
         remove: (...names: string[]): void => { this.cls = this.cls.split(' ').filter(name => name && !names.includes(name)).join(' '); },
@@ -97,6 +101,9 @@ export class FakeElement {
     setAttribute(name: string, value: string): void { this.attributes[name] = value; }
     setAttr(name: string, value: string): void { this.setAttribute(name, value); }
     getAttribute(name: string): string | null { return this.attributes[name] ?? null; }
+    removeAttribute(name: string): void { delete this.attributes[name]; }
+    /** Whether `other` is this element or under it, as the DOM's contains. */
+    contains(other: FakeElement | null): boolean { return !!other && (other === this || this.all().includes(other)); }
     /** How many times the element was scrolled into view. */
     scrolledIntoView = 0;
     scrollIntoView(): void { this.scrolledIntoView += 1; }
@@ -123,10 +130,10 @@ export class FakeElement {
         this.parent.children = this.parent.children.filter(el => el !== this);
         this.parent = null;
     }
-    addEventListener(type: string, listener: () => void): void {
+    addEventListener(type: string, listener: (event?: unknown) => void): void {
         this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
     }
-    removeEventListener(type: string, listener: () => void): void {
+    removeEventListener(type: string, listener: (event?: unknown) => void): void {
         this.listeners.set(type, (this.listeners.get(type) ?? []).filter(other => other !== listener));
     }
 
@@ -155,6 +162,19 @@ export class FakeElement {
         if (!match) throw new Error(`The fake DOM can't read the selector ${selector}`);
         const [, tag, name, value] = match;
         return this.all().find(el => (!tag || el.tag === tag) && el.attributes[name] === value) ?? null;
+    }
+
+    /** Fire an event at this element (a drag, a key, a changed text box), with the event the handlers read. */
+    dispatch(type: string, event: Record<string, unknown> = {}): void {
+        const full = { preventDefault: () => undefined, stopPropagation: () => undefined, ...event };
+        for (const listener of this.listeners.get(type) ?? []) listener(full);
+    }
+
+    /** Type into a text box and leave it, as the author would: the box fires its change. */
+    typeAndLeave(text: string): void {
+        if (this.disabled) throw new Error('The text box is disabled.');
+        this.value = text;
+        this.dispatch('change');
     }
 
     /** Click a checkbox, as the author would: a disabled one can't be clicked. */

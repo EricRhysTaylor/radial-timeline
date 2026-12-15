@@ -17,6 +17,7 @@ import type RadialTimelinePlugin from '../../main';
 import type { PlanetaryProfile, WorldLinkRelation, WorldLinkSetting, WorldLinkUnit } from '../../types';
 import { linkScenesNow } from '../../services/worldLinkScenes';
 import { setAccessibleLabel } from '../../utils/domTooltip';
+import { WORLD_SCHEMA_VERSION } from '../../utils/planetaryMars';
 import { onZone } from '../../utils/sceneClockLabel';
 import { readNoteTiming } from '../../utils/sceneTiming';
 import { momentToWallClock } from '../../utils/timeZones';
@@ -222,7 +223,7 @@ export function applyWorldLink(profile: PlanetaryProfile, made: MadeWorldLink): 
     profile.link = made.link;
     profile.epochOffsetDays = made.epochOffsetDays;
     profile.linkedToEarth = true;
-    profile.worldSchemaVersion = 1;
+    profile.worldSchemaVersion = WORLD_SCHEMA_VERSION;
 }
 
 /** A change to one world, made and saved by the window it is drawn in. */
@@ -286,14 +287,14 @@ export function renderWorldLinkCheck(container: HTMLElement, plugin: RadialTimel
         await actions.save(world => {
             world.link = made.link;
             world.epochOffsetDays = made.epochOffsetDays;
-            world.worldSchemaVersion = 1;
+            world.worldSchemaVersion = WORLD_SCHEMA_VERSION;
         });
         actions.onSaved();
     });
     new ButtonComponent(buttons).setButtonText(t('ui.worldLink.keepIt')).onClick(async () => {
         await actions.save(world => {
             world.link = keptWorldLink(link, world.epochOffsetDays ?? 0, worldNow, otherNow); // SAFE: a linked world with no number has an offset of 0
-            world.worldSchemaVersion = 1;
+            world.worldSchemaVersion = WORLD_SCHEMA_VERSION;
         });
         actions.onSaved();
     });

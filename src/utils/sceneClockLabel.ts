@@ -36,6 +36,25 @@ export function sceneClockPlace(scene: Pick<TimelineItem, 'clock'>): string {
 }
 
 /**
+ * A When as its note writes it, with the clock it is written on: "… at Tharsis
+ * Gate on Mars" for a When on a world's calendar, "… in Rome" on Earth. An Earth
+ * When on a clock with no place reads alone.
+ */
+export function writtenWhenWhere(raw: string, clock: SceneClock): string {
+    if (clock.world) return t('ui.sceneClock.worldWhen', { local: raw, zone: clock.world.zone, world: clock.world.world });
+    const place = sceneClockPlace({ clock });
+    return place ? t('ui.sceneClock.localWhen', { local: raw, place }) : raw;
+}
+
+/** True when two scene clocks read the same: one world zone, or one Earth zone. */
+export function sameSceneClock(a: SceneClock, b: SceneClock): boolean {
+    if (a.world || b.world) {
+        return !!a.world && !!b.world && a.world.worldId === b.world.worldId && a.world.zone.toLowerCase() === b.world.zone.toLowerCase();
+    }
+    return sameZone(a.zone, b.zone);
+}
+
+/**
  * The hover's When for a scene away from home: its own clock, where, and the
  * home clock at the same moment. A book with no Home time zone has no home
  * clock, so the hover gives the scene's own clock and place alone. Null for a

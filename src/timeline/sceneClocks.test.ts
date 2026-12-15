@@ -13,7 +13,7 @@ import { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { createInMemoryApp } from '../../tests/helpers/inMemoryObsidian';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
-import { buildTimelineAuditSceneInputs, runTimelineAuditFromInputs } from '../timelineAudit/AuditPipeline';
+import { buildTimelineAuditAiPrompt, buildTimelineAuditSceneInputs, runTimelineAuditFromInputs } from '../timelineAudit/AuditPipeline';
 import { buildSharedSceneNoteFileMap, loadScopedSceneNotes, mapSharedSceneNotesToTimelineItems } from './sharedSceneNotes';
 import { runPatternSync } from '../timelineRepair/patternSync';
 import { createSession, setSceneTimeBucket, shiftSceneDays, toggleRippleMode } from '../timelineRepair/sessionDiff';
@@ -259,5 +259,43 @@ describe('a When written on the Mars calendar, in the scaffold and the audit', (
         expect(finding.issues.map(issue => issue.type)).not.toContain('invalid_when');
         expect(finding.worldCalendar).toBe(true);
         expect(finding.suggestedWhen).toBeNull();
+    });
+
+    // A Mars scene dated before the Earth scene ahead of it, as in the Winter Letters demo.
+    const late = {
+        'Book/1 Late Letter.md': scene('When: 2025-12-20 09:00\nPlace: "[[Minneapolis]]"'),
+        'Book/2 Morning Edition.md': scene('When: Sol Year 30, Aries 26, 16:00\nPlace: "[[Tharsis Gate]]"'),
+    };
+
+    async function outOfOrderSummary(homeTimeZone: string | undefined): Promise<string> {
+        const { plugin, app } = book(late, homeTimeZone, [mars]);
+        const inputs = await buildTimelineAuditSceneInputs(plugin, app.vault as never);
+        const result = await runTimelineAuditFromInputs(inputs, { runAiInference: false });
+        const finding = result.findings.find(f => f.title === '2 Morning Edition')!;
+        const issue = finding.issues.find(item => item.type === 'out_of_order');
+        expect(issue).toBeDefined();
+        return issue!.summary;
+    }
+
+    it('the audit names Mars and the zone for a Mars When, never an Earth place, in a book with no Home time zone', async () => {
+        const summary = await outOfOrderSummary(undefined);
+        expect(summary).toContain('Dated Sol Year 30, Aries 26, 16:00 at Tharsis Gate on Mars,');
+        expect(summary).not.toContain('in Earth');
+    });
+
+    it('the audit names Mars and the zone for a Mars When in a book with a Home time zone, and the Earth scene\'s place', async () => {
+        const summary = await outOfOrderSummary('America/Chicago');
+        expect(summary).toContain('Dated Sol Year 30, Aries 26, 16:00 at Tharsis Gate on Mars,');
+        expect(summary).toContain('(2025-12-20 09:00 in Minneapolis)');
+        expect(summary).not.toContain('16:00 in Chicago');
+    });
+
+    it('the AI prompt gives a Mars When its zone and world, not an Earth city, in a book with a scene away from home', async () => {
+        const { plugin, app } = book({ ...late, 'Book/3 The Villa.md': scene('When: 2025-12-21 22:15\nPlace: "[[Rome]]"') }, 'America/Chicago', [mars]);
+        const inputs = await buildTimelineAuditSceneInputs(plugin, app.vault as never);
+        const edition = inputs.find(input => input.title === '2 Morning Edition')!;
+        const prompt = buildTimelineAuditAiPrompt(edition, inputs[0], null, inputs);
+        expect(prompt).toContain('Sol Year 30, Aries 26, 16:00 (Tharsis Gate local time on Mars)');
+        expect(prompt).not.toContain('16:00 (Chicago local time)');
     });
 });

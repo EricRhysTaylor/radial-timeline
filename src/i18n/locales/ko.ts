@@ -2897,7 +2897,6 @@ export const ko: DeepPartial<TranslationKeys> = {
         auditPipeline: {
             aiSettingsRequired: '일정 검토 AI는 구성된 AI 설정이 필요합니다.',
             datedBeforePrevious: '일정 {{when}}, "{{previous}}" ({{previousWhen}}), 이는 책에서 더 먼저 나옵니다.',
-            whenInPlace: "{{place}}에서 {{when}}",
             textNamesAnotherDate: '문서는 {{date}}를 명시하지만, `When`는 {{when}}입니다.',
             unreadableWhen: '"{{raw}}"는 Radial Timeline이 읽을 수 없는 일정입니다.',
         },

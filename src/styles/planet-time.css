@@ -98,6 +98,8 @@
   position: relative;
   display: grid;
   grid-template-rows: 18px 32px 40px 32px 18px 18px;
+  /* From the top to the bottom of the world's bar: the link line and the time bar end there. */
+  --ert-planet-time-bars: 122px;
   cursor: ew-resize;
   touch-action: none;
   user-select: none;
@@ -184,10 +186,16 @@
   box-shadow: 0 0 0 3px var(--background-primary), 0 0 0 4px var(--text-normal);
 }
 
+/* A link scene's name and the link pill sit above the link line and the time bar, on the panel's own
+   colour, so neither line crosses their words: the lines pass behind them. */
 .ert-planet-time__dot-label {
   position: absolute;
+  z-index: 2;
   top: 2px;
   transform: translateX(-50%);
+  padding: 0 var(--ert-gap-xs);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
   font-size: var(--font-ui-smaller);
   font-weight: var(--font-semibold);
   white-space: nowrap;
@@ -204,6 +212,7 @@
 
 .ert-planet-time__pill {
   position: absolute;
+  z-index: 2;
   top: 50%;
   transform: translate(-50%, -10%);
   padding: 1px var(--ert-gap-sm);
@@ -220,7 +229,7 @@
   top: 0;
   left: 0;
   width: 100%;
-  height: 122px;
+  height: var(--ert-planet-time-bars);
   overflow: visible;
   pointer-events: none;
 }
@@ -274,8 +283,11 @@
   stroke-linejoin: round;
 }
 
-/* The bar lights up wherever it can be dragged from, and while it is dragged. */
+/* The bar lights up wherever it can be dragged from, and while it is dragged. In the book's span it
+   stops at the bottom of the world's bar: the world's dates and its link scene's name under it stay clear. */
 .ert-planet-time__stage .ert-planet-time__cursor {
+  bottom: auto;
+  height: var(--ert-planet-time-bars);
   transition: background-color 120ms ease, width 120ms ease;
 }
 

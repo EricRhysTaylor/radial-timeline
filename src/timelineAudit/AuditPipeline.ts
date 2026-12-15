@@ -18,8 +18,8 @@ import type RadialTimelinePlugin from '../main';
 import { getAIClient } from '../ai/runtime/aiClient';
 import type { AIProviderId, Capability } from '../ai/types';
 import { calendarDayDelta, dateClock, parseWhenField, formatWhenDate, PROSE_ERA_SOURCE, PROSE_YEAR_SOURCE, proseDateWhen, splitWhenEra } from '../utils/date';
-import { sameZone, utcWallClock, wallClockAsUtc, wallClockToMoment } from '../utils/timeZones';
-import { sceneClockPlace } from '../utils/sceneClockLabel';
+import { utcWallClock, wallClockAsUtc, wallClockToMoment } from '../utils/timeZones';
+import { sameSceneClock, sceneClockPlace, writtenWhenWhere } from '../utils/sceneClockLabel';
 import { whenTextHasClock } from '../utils/whenFormat';
 import { t } from '../i18n';
 import { findFlashbacks } from '../timelineRepair/flashbacks';
@@ -263,12 +263,15 @@ function sceneSpan(input: TimelineAuditSceneInput): { start: number; end: number
     return { start: wallClockToMoment(midnight, clock.zone), end: wallClockToMoment(nextMidnight, clock.zone) };
 }
 
-/** A When as the audit says it: with its place when the scene it is set beside is on another clock. */
+/**
+ * A When as the audit says it: with where it is written when the scene it is set
+ * beside is on another clock, "… in Rome" on Earth or "… at Tharsis Gate on
+ * Mars" on a world's calendar.
+ */
 function whenForComparison(input: TimelineAuditSceneInput, other: TimelineAuditSceneInput): string {
     const raw = String(input.rawWhen);
-    if (!input.clock || !other.clock || sameZone(input.clock.zone, other.clock.zone)) return raw;
-    const place = sceneClockPlace({ clock: input.clock });
-    return place ? t('ui.auditPipeline.whenInPlace', { when: raw, place }) : raw;
+    if (!input.clock || !other.clock || sameSceneClock(input.clock, other.clock)) return raw;
+    return writtenWhenWhere(raw, input.clock);
 }
 
 /**
@@ -311,11 +314,14 @@ function checkBookOrder(inputs: TimelineAuditSceneInput[], findingMap: Map<strin
 /**
  * A scene's When for the prompt. In a book whose scenes are on more than one
  * clock, each When is followed by the clock it is written on (`2026-06-10 22:15
- * (Rome local time)`), so the AI reads every time of day where it happens.
+ * (Rome local time)`, `Sol Year 30, Aries 26, 16:00 (Tharsis Gate local time on
+ * Mars)`), so the AI reads every time of day where it happens.
  */
 function promptWhen(input: TimelineAuditSceneInput, unset: string, zoned: boolean): string {
     const raw = input.rawWhen ?? unset;
     if (!zoned || !input.rawWhen || !input.clock) return raw;
+    const world = input.clock.world;
+    if (world) return `${raw} (${world.zone} local time on ${world.world})`;
     const place = sceneClockPlace({ clock: input.clock });
     return place ? `${raw} (${place} local time)` : raw;
 }

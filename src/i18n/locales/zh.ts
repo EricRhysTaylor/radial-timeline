@@ -2899,7 +2899,6 @@ export const zh: DeepPartial<TranslationKeys> = {
         auditPipeline: {
             aiSettingsRequired: '日期审计AI需要配置的AI设置。',
             datedBeforePrevious: '日期{{when}}，在"{{previous}}"（{{previousWhen}}）之前，该日期在书中更早。',
-            whenInPlace: '{{when}}在{{place}}中',
             textNamesAnotherDate: '文本命名{{date}}，但`When`是{{when}}。',
             unreadableWhen: '"{{raw}}"不是Radial Timeline可以读取的日期。',
         },

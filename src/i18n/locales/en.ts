@@ -2857,7 +2857,6 @@ export const en = {
         auditPipeline: {
             aiSettingsRequired: 'Date Audit AI requires configured AI settings.',
             datedBeforePrevious: 'Dated {{when}}, before "{{previous}}" ({{previousWhen}}), which comes earlier in the book.',
-            whenInPlace: '{{when}} in {{place}}',
             textNamesAnotherDate: 'The text names {{date}}, but `When` is {{when}}.',
             unreadableWhen: '"{{raw}}" is not a date Radial Timeline can read.',
         },

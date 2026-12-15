@@ -2904,6 +2904,7 @@ export const fr: DeepPartial<TranslationKeys> = {
         "auditPipeline": {
             aiSettingsRequired: 'L\'audit AI date exige des paramètres AI configurés.',
             datedBeforePrevious: 'Date {{when}}, avant « {{previous}} » ({{previousWhen}}), qui vient plus tôt dans le livre.',
+            whenInPlace: '{{when}} dans {{place}}',
             textNamesAnotherDate: 'Le texte nomme {{date}}, mais `When` est {{when}}.',
             unreadableWhen: '« {{raw}} » n\'est pas une date que le Radial Timeline peut lire.',
         },

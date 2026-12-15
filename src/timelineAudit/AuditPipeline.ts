@@ -19,7 +19,7 @@ import { getAIClient } from '../ai/runtime/aiClient';
 import type { AIProviderId, Capability } from '../ai/types';
 import { calendarDayDelta, dateClock, parseWhenField, formatWhenDate, PROSE_ERA_SOURCE, PROSE_YEAR_SOURCE, proseDateWhen, splitWhenEra } from '../utils/date';
 import { utcWallClock, wallClockAsUtc, wallClockToMoment } from '../utils/timeZones';
-import { sameSceneClock, sceneClockPlace, writtenWhenWhere } from '../utils/sceneClockLabel';
+import { calendarWorld, sameSceneClock, sceneClockPlace, worldWhenWhere } from '../utils/sceneClockLabel';
 import { whenTextHasClock } from '../utils/whenFormat';
 import { t } from '../i18n';
 import { findFlashbacks } from '../timelineRepair/flashbacks';
@@ -271,7 +271,11 @@ function sceneSpan(input: TimelineAuditSceneInput): { start: number; end: number
 function whenForComparison(input: TimelineAuditSceneInput, other: TimelineAuditSceneInput): string {
     const raw = String(input.rawWhen);
     if (!input.clock || !other.clock || sameSceneClock(input.clock, other.clock)) return raw;
-    return writtenWhenWhere(raw, input.clock);
+    const world = calendarWorld(input.clock);
+    if (world) return worldWhenWhere(raw, world);
+    // An Earth date, a world Time zone's included, is read on its Earth clock.
+    const place = sceneClockPlace({ clock: input.clock });
+    return place ? t('ui.auditPipeline.whenInPlace', { when: raw, place }) : raw;
 }
 
 /**
@@ -320,7 +324,7 @@ function checkBookOrder(inputs: TimelineAuditSceneInput[], findingMap: Map<strin
 function promptWhen(input: TimelineAuditSceneInput, unset: string, zoned: boolean): string {
     const raw = input.rawWhen ?? unset;
     if (!zoned || !input.rawWhen || !input.clock) return raw;
-    const world = input.clock.world;
+    const world = calendarWorld(input.clock);
     if (world) return `${raw} (${world.zone} local time on ${world.world})`;
     const place = sceneClockPlace({ clock: input.clock });
     return place ? `${raw} (${place} local time)` : raw;

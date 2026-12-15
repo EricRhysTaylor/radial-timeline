@@ -2904,6 +2904,7 @@ export const vi: DeepPartial<TranslationKeys> = {
         "auditPipeline": {
             aiSettingsRequired: 'Điều kiện thiết lập AI yêu cầu được cấu hình.',
             datedBeforePrevious: 'Ngày {{when}}, trước "{{previous}}" ({{previousWhen}}), which comes earlier in the book.',
+            whenInPlace: '{{when}} trong {{place}}',
             textNamesAnotherDate: 'Văn bản tên {{date}}, nhưng `When` là {{when}}.',
             unreadableWhen: '"{{raw}}" không phải là ngày Radial Timeline có thể đọc.',
         },

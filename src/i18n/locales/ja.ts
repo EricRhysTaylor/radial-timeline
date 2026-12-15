@@ -2898,6 +2898,7 @@ export const ja: DeepPartial<TranslationKeys> = {
         auditPipeline: {
             aiSettingsRequired: '日付アудィットAIには設定されたAI設定が必要です。',
             datedBeforePrevious: '{{when}}、{{previous}}より前に「{{previousWhen}}」です。',
+            whenInPlace: '{{when}}は{{place}}内です',
             textNamesAnotherDate: 'テキストは{{date}}を名前付けていますが、`When`は{{when}}です',
             unreadableWhen: '「{{raw}}」はRadial Timelineが読み取れない日付です',
         },

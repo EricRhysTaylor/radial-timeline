@@ -2904,6 +2904,7 @@ export const th: DeepPartial<TranslationKeys> = {
         "auditPipeline": {
             aiSettingsRequired: 'การตรวจสอบวันที่ AI ต้องการตั้งค่าการตั้งค่า AI ที่กำหนดไว้',
             datedBeforePrevious: 'วันที่ {{when}} ก่อน "{{previous}}" ({{previousWhen}}) ซึ่งมีอยู่ก่อนในหนังสือ',
+            whenInPlace: '{{when}} ใน {{place}}',
             textNamesAnotherDate: 'ข้อความชื่อ {{date}} แต่ `When` เป็น {{when}}',
             unreadableWhen: '"{{raw}}" ไม่ใช่วันที่ที่ Radial Timeline สามารถอ่านได้',
         },

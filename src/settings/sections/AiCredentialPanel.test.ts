@@ -88,7 +88,9 @@ describe('AI credential panel', () => {
         expect(p.changed).toHaveBeenLastCalledWith(state);
         expect(p.status.descEl.allText()).toContain('Obsidian secret storage');
         expect(p.status.descEl.allText()).not.toMatch(/\{secret\}|\{provider\}|DocumentFragment/);
-        expect(p.name.descEl.allText()).toContain('ui.aiCredentialPanel.getKeyLink');
+        expect(p.key.descEl.allText()).toContain('ui.aiCredentialPanel.getKeyLink');
+        expect(p.name.descEl.allText()).toContain('ui.aiCredentialPanel.secretSharedNote');
+        expect(p.name.descEl.allText()).not.toContain('ui.aiCredentialPanel.getKeyLink');
         expect(p.key.text!.inputEl).toMatchObject({ type: 'password', autocomplete: 'new-password', spellcheck: false });
         expect(p.key.settingEl.attributes.has('hidden')).toBe(state !== 'rejected');
         p.scope.unload();
@@ -173,7 +175,7 @@ describe('AI credential panel', () => {
         await pending; expect(q.changed).toHaveBeenCalledTimes(before);
     });
 
-    it('orders status and masked API key above secret name, shows the name only while nothing is stored under it, and refuses raw API keys pasted into secret name', async () => {
+    it('keeps first-time No-key setup to one API key box on the default secret name, omits the duplicate Get key link on secret name, and auto-reveals a custom secret name when nothing is stored under it', async () => {
         const section = new ElementStub();
         const ai = buildDefaultAiSettings();
         setCredentialSecretId(ai, 'openai', 'rt.openai.api-key');
@@ -206,9 +208,24 @@ describe('AI credential panel', () => {
 
         expect(section.children.slice(0, 3)).toEqual([status.settingEl, key.settingEl, name.settingEl]);
         expect(key.descEl.allText()).toContain('ui.aiCredentialPanel.getKeyLink');
+        expect(name.descEl.allText()).not.toContain('ui.aiCredentialPanel.getKeyLink');
+        expect(name.descEl.allText()).toContain('ui.aiCredentialPanel.secretNameDesc');
+        expect(name.descEl.allText()).toContain('ui.aiCredentialPanel.secretSharedNote');
         expect(key.settingEl.attributes.has('hidden')).toBe(false);
-        // Nothing is stored under the name, so the name may be the problem: it shows.
+        // Default secret name on a fresh vault stays folded behind Copy key name.
+        expect(name.settingEl.attributes.has('hidden')).toBe(true);
+
+        vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn(async () => {}) } });
+        status.controlEl.find('Copy key name')!.dispatchEvent(new Event('click'));
         expect(name.settingEl.attributes.has('hidden')).toBe(false);
+
+        // Blurring an unchanged secret name neither saves nor collapses the revealed row.
+        name.text!.setValue('  rt.openai.api-key  ');
+        name.text!.inputEl.blur();
+        await Promise.resolve();
+        expect(persist).not.toHaveBeenCalled();
+        expect(name.settingEl.attributes.has('hidden')).toBe(false);
+        expect(key.settingEl.attributes.has('hidden')).toBe(false);
 
         name.text!.setValue(['sk', 'proj', 'fixture1234567890abcdef'].join('-'));
         name.text!.inputEl.blur();
@@ -225,7 +242,6 @@ describe('AI credential panel', () => {
         await panel.refresh();
         expect(key.settingEl.attributes.has('hidden')).toBe(true);
         expect(name.settingEl.attributes.has('hidden')).toBe(true);
-        vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn(async () => {}) } });
         status.controlEl.find('Copy key name')!.dispatchEvent(new Event('click'));
         expect(name.settingEl.attributes.has('hidden')).toBe(false);
         name.text!.setValue(['gsk', 'fixture1234567890abcdef'].join('_'));
@@ -233,7 +249,34 @@ describe('AI credential panel', () => {
         await Promise.resolve();
         expect(key.settingEl.attributes.has('hidden')).toBe(false);
 
+        // If the author saved a custom secret name and nothing is stored under it, reopening the panel shows the secret-name row automatically so the mistyped name can be fixed.
+        storage.getSecret.mockResolvedValue(undefined);
+        setCredentialSecretId(ai, 'openai', 'openai-custom-work');
+        const customSection = new ElementStub();
+        const customScope = new Component();
+        customScope.load();
+        const customPanel = renderAiCredentialPanel({
+            section: customSection as unknown as HTMLElement,
+            provider: 'openai',
+            providerName: 'OpenAI',
+            keyPlaceholder: 'sk-...',
+            docsUrl: 'https://platform.openai.com',
+            app,
+            plugin: plugin as unknown as RadialTimelinePlugin,
+            parentScope: customScope,
+            secretStorageAvailable: true,
+            ensureCanonicalAiSettings: () => ai,
+            persistCanonical: persist,
+            onStateChange: vi.fn(),
+            onInput: vi.fn(),
+        });
+        await customPanel.refresh();
+        const [customName] = ui.rows.slice(-3);
+        expect(customName.settingEl.attributes.has('hidden')).toBe(false);
+        customScope.unload();
+
         // Clearing the secret name syncs the input back when validateAiSettings restores the default name.
+        setCredentialSecretId(ai, 'openai', 'rt.openai.api-key');
         persist.mockImplementationOnce(async () => {
             Object.assign(ai, validateAiSettings(ai).value);
         });

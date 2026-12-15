@@ -132,7 +132,6 @@
   display: flex;
   align-items: center;
   gap: var(--ert-gap-sm);
-  cursor: pointer;
 }
 
 .ert-ui.ert-scope--settings .ert-settings-panel .ert-ai-preview-section .ert-ai-local-llm-status-header > .ert-section-title {

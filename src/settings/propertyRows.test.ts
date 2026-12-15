@@ -4,7 +4,12 @@ import { FakeElement } from '../../tests/mocks/fakeDom';
 import { renderPropertyTable, type PropertyRowSpec } from './propertyRows';
 
 vi.mock('../utils/domTooltip', () => ({
-    setAccessibleLabel: vi.fn(), setTooltip: vi.fn(),
+    // Records the spoken name on the element, so a test can read what a screen reader says.
+    setAccessibleLabel: vi.fn((el: { setAttribute: (name: string, value: string) => void }, text: string) => {
+        el.setAttribute('data-spoken', text);
+        return el;
+    }),
+    setTooltip: vi.fn(),
     withAccessibleLabel: (el: unknown) => el, withTooltip: (el: unknown) => el,
 }));
 
@@ -31,7 +36,7 @@ describe('Icon picker', () => {
         expect(input.getAttribute('placeholder')).toBe('Search icons');
         expect(tiles().length).toBeGreaterThan(0);
         expect(picker.content).not.toMatch(/map-pin|lucide/);
-        expect(tiles()[0].getAttribute('aria-label')).toBe('map pin');
+        expect(tiles()[0].getAttribute('data-spoken')).toBe('map pin');
     });
 
     it('searches with the icon search and picks with arrow keys and Enter', () => {
@@ -39,12 +44,31 @@ describe('Icon picker', () => {
         const { input, tiles } = openPicker();
         input.value = 'map';
         input.dispatch('input');
-        expect(tiles().map(tile => tile.getAttribute('aria-label'))).toEqual(['map pin', 'map']);
+        expect(tiles().map(tile => tile.getAttribute('data-spoken'))).toEqual(['map pin', 'map']);
         input.dispatch('keydown', { key: 'ArrowRight' });
         expect(input.getAttribute('aria-activedescendant')).toBe(tiles()[1].getAttribute('id'));
         input.dispatch('keydown', { key: 'Enter' });
         expect(onHoverChange).toHaveBeenCalledWith('lucide-map', false);
         expect(placeRow.find('ert-icon-picker')).toHaveLength(0);
+    });
+
+    it('picks even though removing the focused search box fires focusout, as Obsidian does', () => {
+        const { onHoverChange, openPicker } = table();
+        const { picker, input } = openPicker();
+        // The DOM fires focusout while the focused box goes, and a second remove of the same node throws.
+        const remove = picker.remove.bind(picker);
+        let removing = false;
+        picker.remove = () => {
+            if (!picker.parent) throw new Error('The node to be removed is no longer a child of this node.');
+            if (!removing) {
+                removing = true;
+                picker.dispatch('focusout', { relatedTarget: null });
+                if (!picker.parent) throw new Error('The node to be removed is no longer a child of this node.');
+            }
+            remove();
+        };
+        input.dispatch('keydown', { key: 'Enter' });
+        expect(onHoverChange).toHaveBeenCalledWith('lucide-map-pin', false);
     });
 
     it('closes on Escape without changing the icon', () => {

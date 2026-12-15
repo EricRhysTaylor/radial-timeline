@@ -5,6 +5,7 @@
  */
 import { getIconIds, setIcon } from 'obsidian';
 import { t } from '../i18n';
+import { setAccessibleLabel } from '../utils/domTooltip';
 
 /** Icons offered before the author searches: common choices for scene, beat and backdrop properties. */
 const COMMON_ICONS = [
@@ -54,7 +55,8 @@ export function openIconPicker(params: {
     const bare = (iconId: string) => iconId.replace(/^lucide-/, '');
     const common = [current, ...COMMON_ICONS.filter(id => id !== bare(current))].filter(id => hasIcon(available, id));
 
-    const picker = host.createDiv({ cls: 'ert-icon-picker', attr: { role: 'dialog', 'aria-label': t('ui.propertyRows.pickerLabel') } });
+    const picker = host.createDiv({ cls: 'ert-icon-picker', attr: { role: 'dialog' } });
+    setAccessibleLabel(picker, t('ui.propertyRows.pickerLabel'));
     const searchRow = picker.createDiv({ cls: 'ert-icon-picker__search' });
     setIcon(searchRow.createSpan({ cls: 'ert-icon-picker__searchIcon', attr: { 'aria-hidden': 'true' } }), 'search');
     const gridId = `ert-icon-picker-${Math.random().toString(36).slice(2)}`;
@@ -63,13 +65,13 @@ export function openIconPicker(params: {
         cls: 'ert-icon-picker__input',
         attr: {
             placeholder: t('ui.propertyRows.pickerSearch'),
-            'aria-label': t('ui.propertyRows.pickerSearch'),
             role: 'combobox',
             'aria-expanded': 'true',
             'aria-controls': gridId,
             'aria-autocomplete': 'list',
         },
     });
+    setAccessibleLabel(input, t('ui.propertyRows.pickerSearch'));
     const grid = picker.createDiv({ cls: 'ert-icon-picker__grid', attr: { role: 'listbox', id: gridId } });
     const emptyEl = picker.createDiv({ cls: 'ert-icon-picker__empty', text: t('ui.propertyRows.pickerEmpty') });
 
@@ -89,11 +91,15 @@ export function openIconPicker(params: {
         tiles[active].scrollIntoView?.({ block: 'nearest' });
     };
 
+    // Removing the focused search box fires focusout, which closes again: only the first close counts.
+    let closed = false;
     const close = () => {
-        picker.remove();
+        if (closed) return;
+        closed = true;
+        if (closeOpenPicker === close) closeOpenPicker = null;
         anchor.setAttribute('aria-expanded', 'false');
         host.removeClass('is-picking');
-        if (closeOpenPicker === close) closeOpenPicker = null;
+        picker.remove();
     };
 
     const pick = (iconId: string) => {
@@ -107,19 +113,18 @@ export function openIconPicker(params: {
         ids = query ? searchIconIds(allIds, query) : common;
         grid.empty();
         tiles = ids.map((iconId, i) => {
-            const tile = grid.createEl('button', {
+            // An option, not a button: the search box keeps focus and the arrow keys choose.
+            const tile = grid.createDiv({
                 cls: 'ert-icon-picker__tile',
                 attr: {
-                    type: 'button',
                     role: 'option',
-                    tabindex: '-1',
                     id: `${gridId}-${i}`,
-                    'aria-label': spokenIconName(iconId),
                     'aria-selected': 'false',
                 },
             });
             tile.toggleClass('is-current', iconId === current);
             setIcon(tile, iconId);
+            setAccessibleLabel(tile, spokenIconName(iconId));
             // Keep focus in the search box, so the picker stays open and the keys keep working.
             tile.addEventListener('mousedown', (event) => event.preventDefault());
             tile.addEventListener('click', () => pick(iconId));

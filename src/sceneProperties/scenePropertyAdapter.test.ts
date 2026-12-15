@@ -87,7 +87,8 @@ describe('scenePropertyAdapter', () => {
 describe('Advanced editor rows', () => {
     it('row handlers read the live list, so a value edit survives the next action', () => {
         const code = readFileSync(resolve(process.cwd(), 'src/settings/sections/scene/ScenePropertiesSection.ts'), 'utf8');
-        expect(code).toContain('const renderEntryRow = (entry: AdvancedTemplateEntry, idx: number) => {');
+        expect(code).toContain('const entryRow = (entry: AdvancedTemplateEntry, idx: number): PropertyRowSpec => {');
+        expect(code).toContain('const nextList = [...workingEntries];');
         expect(code).not.toMatch(/\[\.\.\.(?:list|data)\b/);
     });
     const template = 'Place:\n{{PlaceList}}\nQuestions:   # Analysis Block\nTime References: []\n場所: 東京';

@@ -432,6 +432,11 @@
   border-top: 1px solid var(--background-modifier-border);
 }
 
+/* The new-property row and the picker's empty note hide like any other settings part. */
+.ert-ui.ert-scope--settings :is(.ert-prop-row, .ert-icon-picker__empty).ert-settings-hidden {
+  display: none;
+}
+
 .ert-ui.ert-scope--settings .ert-prop-row--header {
   min-height: 0;
   padding: 0 0 var(--size-4-1);
@@ -454,12 +459,12 @@
 }
 
 .ert-ui.ert-scope--settings .ert-prop-row__hover,
-.ert-ui.ert-scope--settings .ert-prop-row__action,
-.ert-ui.ert-scope--settings .ert-prop-row__handle {
+.ert-ui.ert-scope--settings .ert-prop-row__action {
   justify-content: center;
 }
 
 .ert-ui.ert-scope--settings .ert-prop-row__handle {
+  justify-content: center;
   height: 100%;
   color: var(--text-faint);
 }
@@ -481,27 +486,27 @@
   border-top-color: var(--interactive-accent);
 }
 
-/* The icon button shows the icon itself. Its name is never shown. */
-.ert-ui.ert-scope--settings .ert-prop-row__iconBtn {
+/* The icon button shows the icon itself. Its name is never shown.
+   The :not() list outranks the settings-wide button padding rule in rt-ui.css. */
+.ert-ui.ert-scope--settings .ert-prop-row__icon button.ert-prop-row__iconBtn:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   height: 28px;
+  min-height: 28px;
   padding: 0 4px 0 7px;
   border: 1px solid transparent;
   border-radius: var(--ert-control-radius);
-  background: var(--background-modifier-form-field);
+  background: var(--interactive-normal);
   box-shadow: none;
   color: var(--text-normal);
-  cursor: pointer;
 }
 
-.ert-ui.ert-scope--settings .ert-prop-row__iconBtn:hover {
-  background: var(--background-modifier-hover);
+.ert-ui.ert-scope--settings .ert-prop-row__icon button.ert-prop-row__iconBtn:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch):hover {
+  background: var(--interactive-hover);
 }
 
-.ert-ui.ert-scope--settings .ert-prop-row__iconBtn[aria-expanded="true"],
-.ert-ui.ert-scope--settings .ert-prop-row__iconBtn:focus-visible {
+.ert-ui.ert-scope--settings .ert-prop-row__icon button.ert-prop-row__iconBtn:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch):is([aria-expanded="true"], :focus-visible) {
   border-color: var(--interactive-accent);
 }
 
@@ -553,19 +558,20 @@
   color: var(--text-faint);
 }
 
-.ert-ui.ert-scope--settings .ert-prop-row__input--name,
-.ert-ui.ert-scope--settings .ert-prop-row__nameText {
+.ert-ui.ert-scope--settings .ert-prop-row__input--name {
   font-weight: var(--font-semibold);
 }
 
-.ert-ui.ert-scope--settings .ert-prop-row__nameText,
-.ert-ui.ert-scope--settings .ert-prop-row__dash {
+.ert-ui.ert-scope--settings .ert-prop-row__nameText {
   padding-left: 7px;
   font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
 }
 
 .ert-ui.ert-scope--settings .ert-prop-row__dash {
+  padding-left: 7px;
   color: var(--text-faint);
+  font-size: var(--font-ui-small);
 }
 
 .ert-ui.ert-scope--settings .ert-prop-row__tag {
@@ -653,11 +659,12 @@
   border-top: 1px solid var(--background-modifier-border);
 }
 
-.ert-ui.ert-scope--settings :is(.ert-prop-table__add, .ert-prop-table__reset) {
+.ert-ui.ert-scope--settings .ert-prop-table__footer button:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) {
   display: inline-flex;
   align-items: center;
   gap: var(--size-4-1);
   height: auto;
+  min-height: 0;
   padding: var(--size-2-1) 0;
   border: 0;
   background: transparent;
@@ -684,7 +691,7 @@
   color: var(--text-faint);
 }
 
-.ert-ui.ert-scope--settings :is(.ert-prop-table__add, .ert-prop-table__reset):hover {
+.ert-ui.ert-scope--settings .ert-prop-table__footer button:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch):hover {
   background: transparent;
   text-decoration: underline;
 }
@@ -701,6 +708,7 @@
   z-index: var(--layer-popover);
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: var(--size-4-2);
   width: max-content;
   padding: var(--size-4-2);
@@ -760,6 +768,7 @@
 
 .ert-ui.ert-scope--settings .ert-icon-picker__tile {
   --no-tooltip: true;
+  --icon-size: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -775,6 +784,7 @@
 }
 
 .ert-ui.ert-scope--settings .ert-icon-picker__tile svg {
+  flex-shrink: 0;
   width: 18px;
   height: 18px;
 }
@@ -784,14 +794,15 @@
   color: var(--text-normal);
 }
 
-.ert-ui.ert-scope--settings .ert-icon-picker__tile.is-current {
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
-}
-
 .ert-ui.ert-scope--settings .ert-icon-picker__tile.is-active {
   border-color: var(--interactive-accent);
   color: var(--text-normal);
+}
+
+/* After is-active, so the current icon keeps its colours while the arrow keys rest on it. */
+.ert-ui.ert-scope--settings .ert-icon-picker__tile.is-current {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
 }
 
 .ert-ui.ert-scope--settings .ert-icon-picker__empty {
@@ -810,10 +821,10 @@
   }
 
   .ert-ui.ert-scope--settings .ert-prop-row {
-    grid-template-columns: 14px 44px minmax(0, 1fr) 32px 28px;
+    grid-template-columns: 12px 44px minmax(0, 1fr) 24px 28px;
     grid-template-rows: auto auto;
     row-gap: 0;
-    column-gap: var(--size-4-2);
+    column-gap: var(--size-4-1);
   }
 
   .ert-ui.ert-scope--settings .ert-prop-row > .ert-prop-row__handle,
@@ -838,13 +849,18 @@
     color: var(--text-muted);
   }
 
+  .ert-ui.ert-scope--settings .ert-icon-picker {
+    left: 0;
+  }
+
   .ert-ui.ert-scope--settings .ert-icon-picker__grid {
-    grid-template-columns: repeat(7, 30px);
+    grid-template-columns: repeat(7, 28px);
+    gap: 2px;
   }
 
   .ert-ui.ert-scope--settings .ert-icon-picker__tile {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
   }
 }
 

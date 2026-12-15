@@ -164,7 +164,7 @@ Configure the high-level structure of your narrative ring.
 Manage the scene note properties that Radial Timeline maintains and shows in hover metadata.
 
 *   **Core properties**: Always included in scene notes and maintained automatically.
-*   **Advanced properties**: Optional scene note properties you can enable, edit, and reveal in hover.
+*   **Advanced properties**: Optional scene note properties you can enable, edit, and reveal in hover. Each is one row with its icon, name, default value and **Hover** checkbox. See [Advanced properties editor](YAML-Frontmatter#advanced-yaml-editor).
 *   **Scene hover preview**: Preview how enabled scene note properties appear in hover metadata.
 *   **Scene note maintenance**: Check notes, add missing properties, add missing IDs, reorder maintained properties, and clean up duplicate IDs. The check also lists each scene whose `Narration` holds something other than a narration, such as a character's name, with its value, for you to review.
 

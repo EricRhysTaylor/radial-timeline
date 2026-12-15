@@ -4030,6 +4030,7 @@ export const en = {
             recentMovesDesc: 'Shows the last committed scene and beat drag moves in narrative timeline.',
             chapterMarkersActive: '{{markers}} in the current active book.',
             chapterMarkersNone: 'No active chapter markers.',
+            chapterMarkersScanFailed: 'Radial Timeline couldn\'t read this book\'s scenes, so the markers can\'t be counted. Close and reopen Settings to try again.',
         },
         confirmAudit: {
             scopeLine: 'Scope: {{scope}}',

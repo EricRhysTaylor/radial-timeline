@@ -347,9 +347,11 @@ export function renderConfigurationSection(params: {
                     ? t('ui.configurationSection.chapterMarkersActive', { markers: tCount('activeChapterMarker', chapterCount) })
                     : t('ui.configurationSection.chapterMarkersNone')
             ));
-        } catch {
+        } catch (error) {
             if (disposed || token !== chapterMarkerGen) return;
-            chapterMarkerSetting.setDesc(buildChapterMarkerDescription(t('ui.configurationSection.chapterMarkersNone')));
+            // Fail clearly: a failed scan is not "no markers".
+            console.error('Chapter marker scan failed:', error);
+            chapterMarkerSetting.setDesc(buildChapterMarkerDescription(t('ui.configurationSection.chapterMarkersScanFailed')));
         }
     };
 

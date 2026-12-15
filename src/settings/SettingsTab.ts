@@ -371,6 +371,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this._hasExplicitTabRequest = true;
         this.updateRenderedTabState();
         if (tab === 'ai') this._aiTabActivationHandler?.();
+        if (tab === 'advanced') this.refreshAdvancedIfStale();
         if (tab === 'community' && sectionKey === COMMUNITY_PRIVATE_SCENES_SECTION_KEY) {
             setSelectedCommunityWorkspace('send', this._tabContentEls.community ?? this.dashboardEl ?? undefined);
             this._redrawCommunitySection?.();

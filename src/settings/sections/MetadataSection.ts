@@ -88,7 +88,7 @@ export function renderMetadataSection(params: {
                 rowEl: HTMLElement,
                 tooltip: string,
                 onClick: () => void | Promise<void>
-            ): void => {
+            ): HTMLButtonElement => {
                 const btn = withAccessibleLabel(rowEl.createEl('button', {
                     cls: 'ert-iconBtn ert-adv-mapping-delete',
                     attr: { type: 'button' },
@@ -98,6 +98,7 @@ export function renderMetadataSection(params: {
                 btn.addEventListener('mousedown', (evt) => { evt.preventDefault(); });
                 // SAFE: addEventListener used on transient Settings DOM (cleaned up via DOM removal)
                 btn.addEventListener('click', () => { void onClick(); });
+                return btn;
             };
 
             // Render existing persisted mappings
@@ -317,6 +318,8 @@ export function renderMetadataSection(params: {
                 // SAFE: addEventListener used on transient Settings DOM (cleaned up via DOM removal)
                 selectEl.addEventListener('blur', (evt: FocusEvent) => {
                     if (evt?.relatedTarget === inputEl) return;
+                    // Tab onto this row's Discard: let Discard drop the draft instead of saving it.
+                    if (evt?.relatedTarget === discardBtn) return;
                     if (!pending.draftKey.trim()) return;
                     void commitDraft();
                 });
@@ -330,7 +333,7 @@ export function renderMetadataSection(params: {
                     }
                 });
 
-                appendDeleteButton(rowEl, t('ui.metadataSection.discardDraftTooltip'), () => {
+                const discardBtn = appendDeleteButton(rowEl, t('ui.metadataSection.discardDraftTooltip'), () => {
                     const idx = pendingMappings.indexOf(pending);
                     if (idx >= 0) pendingMappings.splice(idx, 1);
                     renderMappings();

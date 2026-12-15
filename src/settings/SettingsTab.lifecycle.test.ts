@@ -181,6 +181,18 @@ describe('settings panels that read the active book', () => {
         tab.setActiveTab('core');
         tab.setActiveTab('advanced');
         expect(refreshAdvanced).toHaveBeenCalledOnce();
+        // A link that reveals an Advanced section runs the missed refresh too.
+        tab.setActiveTab('core');
+        tab.refreshActiveBookSections();
+        const win = window as unknown as { requestAnimationFrame?: unknown };
+        const originalRaf = win.requestAnimationFrame;
+        win.requestAnimationFrame = vi.fn(() => 0);
+        try {
+            tab.revealSettingsSection('advanced', 'advanced-schema');
+        } finally {
+            win.requestAnimationFrame = originalRaf;
+        }
+        expect(refreshAdvanced).toHaveBeenCalledTimes(2);
     });
 
     it('drops the previous Progress render listeners before mounting a replacement', () => {

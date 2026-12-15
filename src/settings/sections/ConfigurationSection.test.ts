@@ -280,6 +280,10 @@ describe('Settings → Adv Instrument Panel', () => {
         expect(drop.options.map(o => o.value)).toEqual(['folder:2']);
         expect(drop.value).toBe('folder:2');
         expect(drop.disabled).toBe(true);
+        // The marker count says the scan failed, not "No active chapter markers."
+        const markerSetting = root.settings.find(s => s.name === 'Show part and chapter markers')!;
+        await vi.waitFor(() => expect(markerSetting.desc).toContain('markers can\'t be counted'));
+        expect(markerSetting.desc).not.toContain('No active chapter markers');
 
         lifecycle.dispose();
         expect(cancelIdle).toHaveBeenCalledWith(99);
@@ -412,6 +416,33 @@ describe('Settings → Adv Instrument Panel', () => {
 
         await vi.waitFor(() => expect(plugin.saveSettings).toHaveBeenCalledTimes(1));
         expect(plugin.settings.frontmatterMappings).toEqual({ StoryLine: defaultTarget });
+    });
+
+    it('lets Discard drop a draft when the keyboard moves from its menu to Discard', async () => {
+        const plugin = makePlugin({ settings: { enableCustomMetadataMapping: true } });
+        const root = new FakeElement();
+        renderMetadataSection({
+            app: {} as App,
+            plugin: plugin as unknown as RadialTimelinePlugin,
+            containerEl: root as unknown as HTMLElement,
+        });
+
+        root.find('ert-adv-action-btn')[0]!.click();
+        const input = root.find('ert-adv-mapping-input')[0] as FakeElement & { value?: string };
+        const select = root.find('ert-adv-mapping-select')[0] as FakeElement & { value?: string };
+        const discard = root.find('ert-adv-mapping-delete')[0]!;
+        // Type "Thread", Tab into the menu, Tab onto Discard, press it.
+        input.value = 'Thread';
+        fakeDispatch(input, 'input');
+        fakeDispatch(input, 'blur', { relatedTarget: select });
+        fakeDispatch(select, 'blur', { relatedTarget: discard });
+        discard.click();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(plugin.saveSettings).not.toHaveBeenCalled();
+        expect(plugin.settings.frontmatterMappings ?? {}).toEqual({});
+        expect(root.find('ert-adv-mapping-row')).toHaveLength(0);
     });
 
     it('saves a draft once when its menu changes and then blurs', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareNatural, comparePrefixTokens, extractPrefixToken } from './prefixOrder';
+import { compareNatural, compareNaturalCased, comparePrefixTokens, extractPrefixToken } from './prefixOrder';
 import { compareManuscriptTitles } from './sceneHelpers';
 
 /** Titles that exercise numbers, decimals, case, accents and ties. */
@@ -47,5 +47,25 @@ describe('manuscript order with a shared collator', () => {
             .toEqual(['0.01 Front', '01 Opening', '1 Opening', '1.01 Beat', '1.1 Beat', '1.10 Beat']);
         expect(compareNatural('2 the orchard', '2 The Orchard')).toBe(0);
         expect(compareNatural('2 Scene', '10 Scene')).toBeLessThan(0);
+    });
+});
+
+describe('natural order with case and accents, from a shared collator', () => {
+    it('compares every pair exactly as localeCompare with { numeric: true } did', () => {
+        for (const a of TITLES) {
+            for (const b of TITLES) {
+                expect(Math.sign(compareNaturalCased(a, b)), `${a} vs ${b}`)
+                    .toBe(Math.sign(a.localeCompare(b, undefined, { numeric: true })));
+            }
+        }
+    });
+
+    it('keeps numbers natural but tells case and accents apart', () => {
+        expect(compareNaturalCased('Interlude 2', 'Interlude 10')).toBeLessThan(0);
+        expect(compareNaturalCased('2 the orchard', '2 The Orchard')).not.toBe(0);
+        expect(compareNaturalCased('epilogue', 'Épilogue')).not.toBe(0);
+        expect([...TITLES].sort(compareNaturalCased)).toEqual(
+            [...TITLES].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+        );
     });
 });

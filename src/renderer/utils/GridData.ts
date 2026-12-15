@@ -5,6 +5,7 @@ import { parseSceneTitle, getScenePrefixNumber } from '../../utils/text';
 import { STAGES_FOR_GRID } from '../../utils/constants';
 import { parseRuntimeField } from '../../utils/runtimeEstimator';
 import { buildProgressSnapshot, type ProgressStageState } from '../../progress/progressSnapshot';
+import { compareNaturalCased } from '../../utils/prefixOrder';
 
 export interface GridDataResult {
     statusCounts: Record<string, number>;
@@ -86,7 +87,7 @@ export function computeGridData(scenes: TimelineItem[]): GridDataResult {
     // Sort scene names naturally (numeric awareness) so tooltips show 1, 2, 3...
     Object.values(gridSceneNames).forEach(statusMap => {
         Object.values(statusMap).forEach(namesList => {
-            namesList.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+            namesList.sort((a, b) => compareNaturalCased(a, b));
         });
     });
 

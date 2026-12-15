@@ -26,6 +26,7 @@ import {
 } from './inquiryViewText';
 import { buildInquiryDossierPresentation } from './inquiryDossierPresentation';
 import { DEPTH_FINDING_ORDER, FLOW_FINDING_ORDER } from '../constants/inquiryLayout';
+import { compareNatural } from '../../utils/prefixOrder';
 
 /**
  * Display label for the model that produced an Inquiry result. Reads
@@ -504,7 +505,7 @@ export function buildInquirySceneNotes(
     return Array.from(notes.values())
         .sort((a, b) => {
             if (a.order !== b.order) return a.order - b.order;
-            return a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' });
+            return compareNatural(a.label, b.label);
         })
         .map(entry => ({
             label: entry.label,

@@ -3,7 +3,7 @@ import type { RadialTimelineSettings, TimelineItem } from '../types';
 import { getSceneTemplate } from '../utils/yamlTemplateNormalize';
 import { generateSceneContent } from '../utils/sceneGenerator';
 import { ensureSceneTemplateFrontmatter } from '../utils/sceneIds';
-import { comparePrefixTokens, extractPrefixToken } from '../utils/prefixOrder';
+import { compareNatural, comparePrefixTokens, extractPrefixToken } from '../utils/prefixOrder';
 import { getActiveBeatPaths } from '../utils/gossamer';
 import { getActiveFrontmatterMappings } from '../utils/frontmatter';
 import { formatLocalDateKey, formatWhenDate, formatWhenForYaml } from '../utils/date';
@@ -98,7 +98,7 @@ function sortCandidatesByManuscriptOrder(candidates: InsertionCandidate[]): Inse
         if (a.actNumber !== b.actNumber) return a.actNumber - b.actNumber;
         const prefixCmp = comparePrefixTokens(extractPrefixToken(a.basename), extractPrefixToken(b.basename));
         if (prefixCmp !== 0) return prefixCmp;
-        const basenameCmp = a.basename.localeCompare(b.basename, undefined, { numeric: true, sensitivity: 'base' });
+        const basenameCmp = compareNatural(a.basename, b.basename);
         if (basenameCmp !== 0) return basenameCmp;
         const pathCmp = a.path.localeCompare(b.path);
         if (pathCmp !== 0) return pathCmp;

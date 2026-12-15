@@ -29,6 +29,7 @@ import { normalizePath, TFile, TFolder } from 'obsidian';
 import type { App } from 'obsidian';
 import type { ManuscriptModel, ManuscriptScene } from './manuscriptModel';
 import { isNarrationValue } from '../../utils/pov';
+import { compareNaturalCased } from '../../utils/prefixOrder';
 
 // --- Source surface ---------------------------------------------------------
 
@@ -615,7 +616,7 @@ function segmentNumber(segment: string): number | null {
 
 /** Files in folder-and-name order, numbers compared as numbers. */
 function byPath(files: ScrivenerFile[]): ScrivenerFile[] {
-  return files.slice().sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+  return files.slice().sort((a, b) => compareNaturalCased(a.path, b.path));
 }
 
 /**

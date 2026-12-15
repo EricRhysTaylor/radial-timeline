@@ -15,6 +15,7 @@ import { applyFrontmatterEdits, isBlankFrontmatterValue, readFrontmatterText, re
 import { scenePropertySetLabel } from '../utils/yamlTemplateNormalize';
 import { readAnchorWhen } from '../services/SceneInsertService';
 import { ensureActiveBookFolder } from '../modals/EnsureFirstBookModal';
+import { compareNaturalCased } from '../utils/prefixOrder';
 
 export function sameSceneNumber(a: string | null, b: string | null): boolean {
     return !!a && !!b && Number.isFinite(Number(a)) && Number.isFinite(Number(b)) && Number(a) === Number(b);
@@ -114,7 +115,7 @@ class NoteDropModal extends ErtModal {
         }), noteAct());
         const updateAnchors = () => {
             anchor.selectEl.empty(); anchor.addOption('', t('ui.timetable.noteDropEndAct'));
-            anchors().sort((a, b) => a.file.basename.localeCompare(b.file.basename, undefined, { numeric: true }))
+            anchors().sort((a, b) => compareNaturalCased(a.file.basename, b.file.basename))
                 .forEach(item => { anchor.addOption(item.id!, item.file.basename); });
         };
         const explanation = this.contentEl.createDiv({ cls: 'ert-canvas-sketch-order-hint' });

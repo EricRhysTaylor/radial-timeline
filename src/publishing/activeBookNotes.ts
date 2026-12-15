@@ -16,6 +16,7 @@ import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils
 import { isPathInFolderScope } from '../utils/pathScope';
 import { normalizeMatterClassValue, parseMatterMetaFromFrontmatter } from '../utils/matterMeta';
 import { parseBookMetaFromFrontmatter } from '../services/PublishingValidationService';
+import { compareNatural } from '../utils/prefixOrder';
 
 export interface ActiveBookMetaStatus {
     found: boolean;
@@ -81,7 +82,7 @@ export function getActiveBookMatterNoteSummaries(plugin: RadialTimelinePlugin): 
     const result: MatterNoteSummary[] = [];
     const files = plugin.app.vault.getMarkdownFiles()
         .filter(file => isPathInFolderScope(file.path, sourceFolder))
-        .sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' }));
+        .sort((a, b) => compareNatural(a.path, b.path));
     for (const file of files) {
         const raw = plugin.app.metadataCache.getFileCache(file)?.frontmatter;
         if (!raw) continue;

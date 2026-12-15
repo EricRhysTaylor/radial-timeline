@@ -1,6 +1,7 @@
 import { compareManuscriptRows, type TimetableRow } from './timetableModel';
 import { readSceneId } from '../utils/sceneIds';
 import { sketchAnchor, sketchOrder, type SketchPlacement } from './sketchPlacementFields';
+import { compareNatural } from '../utils/prefixOrder';
 export { sketchAnchor, sketchOrder, type SketchPlacement } from './sketchPlacementFields';
 
 export interface PlacementItem {
@@ -43,14 +44,14 @@ export function orderSketches<T extends PlacementItem>(items: T[]): OrderedSketc
         byAnchor.set(key, [...(byAnchor.get(key) ?? []), item]); // SAFE: the first sketch after this scene starts its group
     }
     for (const group of byAnchor.values()) group.sort((a, b) => sketchRank(a.placement) - sketchRank(b.placement)
-        || a.row.path.localeCompare(b.row.path, undefined, { numeric: true, sensitivity: 'base' }));
+        || compareNatural(a.row.path, b.row.path));
     const result: T[] = [];
     // Emit unplaced sketches at the end of their act, even if they had an old prefix.
     let act: number | null | undefined;
     let trailing: T[] = [];
     const flush = (): void => {
         trailing.sort((a, b) => sketchRank(a.placement) - sketchRank(b.placement)
-            || a.row.path.localeCompare(b.row.path, undefined, { numeric: true, sensitivity: 'base' }));
+            || compareNatural(a.row.path, b.row.path));
         result.push(...trailing);
         trailing = [];
     };

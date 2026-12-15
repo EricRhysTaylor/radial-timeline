@@ -14,7 +14,7 @@ import type { RadialTimelineSettings, TimelineItem } from '../types';
 import { classifyForPromotion } from '../services/PromoteToSceneService';
 import { clampActNumber, getConfiguredActCount } from '../utils/acts';
 import { frontmatterValueToText, getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
-import { comparePrefixTokens, extractPrefixToken } from '../utils/prefixOrder';
+import { compareNatural, comparePrefixTokens, extractPrefixToken } from '../utils/prefixOrder';
 import { isStoryBeat } from '../utils/sceneHelpers';
 import { getFillForScene } from '../renderer/utils/SceneFill';
 import { formatLocalDateKey, isOverdueDateString, parseWhenField } from '../utils/date';
@@ -137,7 +137,7 @@ export function compareManuscriptRows(a: TimetableRow, b: TimetableRow): number 
     if (actA !== actB) return actA < actB ? -1 : 1;
     const prefixCmp = comparePrefixTokens(a.prefix, b.prefix);
     if (prefixCmp !== 0) return prefixCmp;
-    return a.basename.localeCompare(b.basename, undefined, { numeric: true, sensitivity: 'base' });
+    return compareNatural(a.basename, b.basename);
 }
 
 /** A row, or a divider drawn before the first row of a new act (or, in Chronologue order, a new day). */

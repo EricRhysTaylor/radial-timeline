@@ -377,6 +377,7 @@ import {
     getCorpusCcHeaderTooltip as getCorpusCcHeaderTooltipPure
 } from './utils/inquiryCorpusStripMinimap';
 import { buildIconSymbols, buildSceneDossierResources, buildZoneGradients } from './render/inquirySvgDefs';
+import { compareNatural } from '../utils/prefixOrder';
 
 const INQUIRY_PAYLOAD_STATS_REFRESH_DEBOUNCE_MS = 150;
 
@@ -1923,7 +1924,7 @@ export class InquiryView extends ItemView {
             const aMatch = a.match(/^S(\d+)$/i);
             const bMatch = b.match(/^S(\d+)$/i);
             if (aMatch && bMatch) return Number(aMatch[1]) - Number(bMatch[1]);
-            return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+            return compareNatural(a, b);
         });
         return { notesByMaterial, targetLabels };
     }
@@ -4583,7 +4584,7 @@ export class InquiryView extends ItemView {
             }))
             .sort((a, b) => {
                 if (a.order !== b.order) return a.order - b.order;
-                return a.headerLabel.localeCompare(b.headerLabel, undefined, { numeric: true, sensitivity: 'base' });
+                return compareNatural(a.headerLabel, b.headerLabel);
             });
 
         return orderedGroups.map(({ order: _order, ...group }) => group);

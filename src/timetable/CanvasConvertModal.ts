@@ -26,6 +26,7 @@ import { cardHexReader, paletteHexes, readCanvasSubplots } from './CanvasSubplot
 import { CanvasNewSubplotModal } from './CanvasNewSubplotModal';
 import { canvasChoicesNow, forgetCards, markSubplotsMade, saveCanvasSubplotMemory, subplotOfCard } from './canvasSubplotMemory';
 import { filesIndexed } from '../utils/metadataCacheWait';
+import { compareNaturalCased } from '../utils/prefixOrder';
 
 /** Minimal, runtime-checked surface of Obsidian's Canvas view. */
 export interface OpenCanvas {
@@ -174,7 +175,7 @@ export class CanvasConvertModal extends ErtModal {
         return items.filter((item): item is PlacementItem & { row: { act: number } } => {
             const id = item.row.kind === 'scene' ? readSceneId(item.frontmatter) : undefined;
             return !!id && ids.get(id) === 1 && item.row.act !== null && (this.act === null || item.row.act === this.act);
-        }).sort((a, b) => a.row.act - b.row.act || a.row.basename.localeCompare(b.row.basename, undefined, { numeric: true }));
+        }).sort((a, b) => a.row.act - b.row.act || compareNaturalCased(a.row.basename, b.row.basename));
     }
 
     /** The book's timeline rings with their colors, as the timeline draws them now. */

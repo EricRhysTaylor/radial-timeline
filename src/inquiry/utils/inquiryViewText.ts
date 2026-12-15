@@ -7,6 +7,7 @@ import type { InquirySession } from '../sessionTypes';
 import type { InquiryCorpusItem } from '../services/InquiryCorpusResolver';
 import { getModelDisplayName } from '../../utils/modelResolver';
 import { t } from '../../i18n';
+import { compareNatural } from '../../utils/prefixOrder';
 
 export const parseCorpusLabelNumber = (label?: string): number | null => {
     if (!label) return null;
@@ -390,7 +391,7 @@ export const buildManifestTocLines = (options: {
 
     dedupedEntries.sort((a, b) => {
         if (a.class !== b.class) return a.class.localeCompare(b.class);
-        return a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' });
+        return compareNatural(a.path, b.path);
     });
 
     return dedupedEntries.map(entry => {

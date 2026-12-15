@@ -9208,29 +9208,22 @@
   flex-wrap: wrap;
 }
 
-.ert-ui.ert-scope--settings .ert-community-header-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-2xs);
-  font-size: var(--font-ui-small);
-  font-weight: 500;
-  color: var(--text-muted);
-  text-decoration: none;
-  white-space: nowrap;
+.ert-ui.ert-scope--settings .ert-community-header-host .ert-modal-header__left {
+  flex-wrap: wrap;
 }
 
-.ert-ui.ert-scope--settings .ert-community-header-link:hover {
-  color: var(--text-accent);
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-community-header-host button.ert-community-header-manage {
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
-.ert-ui.ert-scope--settings .ert-community-header-link .svg-icon {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
+.ert-ui.ert-scope--settings .ert-community-header-manage:is(:hover, :focus-visible) .ert-modal-tag {
+  border-color: currentColor;
 }
 
-.ert-ui.ert-scope--settings .ert-community-header-manage.is-active {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
+.ert-ui.ert-scope--settings .ert-community-header-manage[aria-expanded="true"] .ert-modal-tag__icon {
+  transform: rotate(180deg);
 }
 
 /* Connection surface: visible when disconnected or needing action, toggled from header when healthy. */
@@ -9286,18 +9279,60 @@
 }
 
 /* Underline workspace tabs (Vault → Community | Community → Vault) */
-.ert-ui.ert-scope--settings .ert-community-tabs {
+.ert-ui.ert-scope--settings .ert-community-navigation {
   display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-xs) var(--ert-gap-md);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ert-ui.ert-scope--settings .ert-community-navigation .ert-community-tabs {
+  flex: 1 1 9rem;
+  min-width: 0;
   flex-wrap: wrap;
   gap: var(--ert-gap-sm);
-  border-bottom: 1px solid var(--background-modifier-border);
   margin-bottom: 0;
+}
+
+.ert-ui.ert-scope--settings .ert-community-my-books {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ert-gap-xs);
+  margin-inline-start: auto;
+  min-height: var(--ert-control-height);
+  font-size: var(--font-ui-small);
+  font-weight: 500;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.ert-ui.ert-scope--settings .ert-community-my-books:is(:hover, :focus-visible) {
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+
+.ert-ui.ert-scope--settings .ert-community-my-books .svg-icon {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  vertical-align: middle;
 }
 
 .ert-ui.ert-scope--settings .ert-community-tabs .ert-mini-tab {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
+  height: auto;
   gap: var(--ert-gap-xs);
+  white-space: normal;
+}
+
+@container ert-settings (width < 26rem) {
+  .ert-ui.ert-scope--settings .ert-settings-panel .ert-community-tabs button.ert-mini-tab:not(.ert-pillBtn):not(.ert-iconBtn):not(.ert-swatch) {
+    padding-inline: var(--ert-gap-xs);
+    justify-content: start;
+    text-align: start;
+  }
 }
 
 .ert-ui.ert-scope--settings .ert-community-tab-count,

@@ -640,8 +640,10 @@ function createWorkbenchHarness(options: {
                 status: 200,
                 text: JSON.stringify({
                     ok: true,
-                    action: 'publish',
-                    report_id: '33333333-3333-4333-8333-333333333333',
+                    publish_id: '33333333-3333-4333-8333-333333333333',
+                    version_id: '44444444-4444-4444-8444-444444444444',
+                    public_slug: 'paper-orchard',
+                    status: 'active',
                     published_at: '2026-12-13T18:00:00Z',
                 }),
             };
@@ -798,8 +800,10 @@ describe('Settings → Community Instrument Panel workbench', () => {
         const notes = disconnected.container.find('ert-field-note').map(el => el.content);
         expect(notes).toContain(VERBATIM_PRICING_ANCHOR);
 
-        // Connected & healthy: header shows Connected tag, My Books link, and Manage connection button;
-        // drawer starts folded and reveals neutral Replace connection + verbatim Pricing Anchor when opened.
+        expect(disconnected.container.find('ert-community-my-books')).toEqual([]);
+        expect(disconnected.container.find('ert-community-header-manage')).toEqual([]);
+
+        // The status itself opens connection settings. My Books is separate from the tablist.
         const connected = createWorkbenchHarness({ connected: true });
         connected.mount();
         await vi.waitFor(() => {
@@ -810,9 +814,26 @@ describe('Settings → Community Instrument Panel workbench', () => {
         const manageBtn = connected.container.all().find(
             el => el.tag === 'button' && el.getAttribute('data-rt-tip') === 'Manage connection'
         );
-        expect(manageBtn).toBeDefined();
+        const header = connected.container.find('ert-community-header-host')[0];
+        expect(header.find('ert-modal-context')[0].content).toBe('The Paper Orchard');
+        expect(header.find('ert-modal-badge__wikiLink')[0].getAttribute('data-icon')).toBe('circle-help');
+        expect(header.find('ert-community-my-books')).toHaveLength(0);
+        const navigation = connected.container.find('ert-community-navigation')[0];
+        const books = navigation.find('ert-community-my-books')[0];
+        expect(books.parentElement).toBe(navigation);
+        expect(books.href).toBe('https://community.radialtimeline.com/me');
+        expect(books.content).toBe('My Books');
+        expect(books.getAttribute('target')).toBe('_blank');
+        const drawer = connected.container.find('ert-community-connection')[0];
+        expect(manageBtn!.content).toBe('Connected');
+        expect(manageBtn!.getAttribute('aria-controls')).toBe(drawer.id);
+        expect(manageBtn!.getAttribute('aria-expanded')).toBe('false');
+        expect(drawer.hasAttribute('hidden')).toBe(true);
         manageBtn!.click();
+        expect(manageBtn!.getAttribute('aria-expanded')).toBe('true');
         expect(connected.container.find('ert-field-note').map(el => el.content)).toContain(VERBATIM_PRICING_ANCHOR);
+        manageBtn!.click();
+        expect(drawer.hasAttribute('hidden')).toBe(true);
     });
 
     it('opens Plugin connection from the empty field, including after a saved Sync warning', async () => {
@@ -899,6 +920,8 @@ describe('Settings → Community Instrument Panel workbench', () => {
         h.app.secretStorage.getSecret = () => null;
         h.mount();
         await vi.waitFor(() => expect(h.container.content).toContain('Open Plugin connection'));
+        expect(h.container.find('ert-community-header-manage')).toEqual([]);
+        expect(h.container.find('ert-community-connection')[0].hasAttribute('hidden')).toBe(false);
         const helpLink = h.container.all().find(el => el.text === 'Open Plugin connection')!;
         const reconnect = h.container.buttons.find(button => button.buttonEl.content === 'Reconnect')!;
         await reconnect.click();

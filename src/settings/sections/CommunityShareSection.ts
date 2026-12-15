@@ -514,6 +514,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     let manageBtnEl: HTMLButtonElement | null = null;
 
     const activationSection = section.createDiv({ cls: `${ERT_CLASSES.STACK} ert-community-connection` });
+    activationSection.id = `ert-community-connection-${crypto.randomUUID()}`;
 
     const isConnectionDrawerForced = (): boolean => (
         !isConnected
@@ -534,7 +535,6 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
         if (visible) activationSection.removeAttribute('hidden');
         else activationSection.setAttribute('hidden', '');
         if (manageBtnEl) {
-            manageBtnEl.toggleClass('is-active', visible);
             manageBtnEl.setAttribute('aria-expanded', String(visible));
         }
     };
@@ -546,44 +546,31 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
             tag,
             context: plugin.getActiveBookTitle(),
             wikiUrl: docsUrl('Settings-Community'),
+            wikiIcon: 'circle-help',
             wikiLabel: t('ui.communityShareSection.wikiAriaLabel'),
         });
         const right = bar.querySelector<HTMLElement>('.ert-modal-header__right');
+        if (right) addVideoLinkToElement(right, 'community-share', 'ert-modal-badge__wikiLink');
+
+        // A connection requiring attention stays open, so its status is just a readout.
         manageBtnEl = null;
-        if (right) {
-            addVideoLinkToElement(right, 'community-share', 'ert-modal-badge__wikiLink');
-            if (isConnected) {
-                const manageBtn = right.createEl('button', {
-                    cls: `${ERT_CLASSES.ICON_BTN} ert-community-header-manage`,
-                    attr: { type: 'button' },
-                });
-                setIcon(manageBtn, 'sliders-horizontal');
-                const manageLabel = t('ui.communityShareSection.manageConnection');
-                setTooltip(manageBtn, manageLabel);
-                setAccessibleLabel(manageBtn, manageLabel);
-                manageBtn.addEventListener('click', () => {
-                    if (isConnectionDrawerForced()) return;
-                    viewState.connectionDrawerOpen = !viewState.connectionDrawerOpen;
-                    syncConnectionSurface();
-                });
-                manageBtnEl = manageBtn;
-
-                const myBooksLink = right.createEl('a', {
-                    cls: 'ert-community-header-link',
-                    href: COMMUNITY_MY_BOOKS_URL,
-                    attr: { target: '_blank', rel: 'noopener' },
-                });
-                myBooksLink.createSpan({ text: t('ui.communityShareSection.myShareLink') });
-                const extIcon = myBooksLink.createSpan({ attr: { 'aria-hidden': 'true' } });
-                setIcon(extIcon, 'external-link');
-
-                // Place My Books link + Manage connection button ahead of the book context & docs icons.
-                const first = right.firstChild;
-                if (first && first !== myBooksLink) {
-                    right.insertBefore(myBooksLink, first);
-                    right.insertBefore(manageBtn, first);
-                }
-            }
+        const badge = bar.querySelector<HTMLElement>('.ert-modal-tag');
+        if (tag && badge?.parentElement && !isConnectionDrawerForced()) {
+            const button = badge.parentElement.createEl('button', {
+                cls: 'ert-community-header-manage',
+                attr: { type: 'button', 'aria-controls': activationSection.id },
+            });
+            button.appendChild(badge);
+            const chevron = badge.createSpan({ cls: 'ert-modal-tag__icon', attr: { 'aria-hidden': 'true' } });
+            setIcon(chevron, 'chevron-down');
+            const manageLabel = t('ui.communityShareSection.manageConnection');
+            setTooltip(button, manageLabel);
+            setAccessibleLabel(button, `${tag.text}, ${manageLabel}`);
+            button.addEventListener('click', () => {
+                viewState.connectionDrawerOpen = !viewState.connectionDrawerOpen;
+                syncConnectionSurface();
+            });
+            manageBtnEl = button;
         }
         syncConnectionSurface();
     };
@@ -812,7 +799,8 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     const sendTabId = 'ert-community-tab-send';
     const importTabId = 'ert-community-tab-import';
     const panelId = 'ert-community-workspace-panel';
-    const tabs = section.createDiv({
+    const navigation = section.createDiv({ cls: 'ert-community-navigation' });
+    const tabs = navigation.createDiv({
         cls: 'ert-mini-tabs ert-community-tabs',
         attr: { role: 'tablist' },
     });
@@ -863,6 +851,17 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     }
     importTab.addEventListener('click', () => switchWorkspace('import', true));
     importTab.addEventListener('keydown', evt => handleTabKey(evt, 'import'));
+
+    // My Books leaves the plugin, so keep it outside the two-tab keyboard group.
+    if (isConnected) {
+        const myBooks = navigation.createEl('a', {
+            cls: 'ert-community-my-books',
+            text: t('ui.communityShareSection.myShareLink'),
+            href: COMMUNITY_MY_BOOKS_URL,
+            attr: { target: '_blank', rel: 'noopener' },
+        });
+        setIcon(myBooks.createSpan({ attr: { 'aria-hidden': 'true' } }), 'external-link');
+    }
 
     if (viewState.focusActiveTab) {
         viewState.focusActiveTab = false;

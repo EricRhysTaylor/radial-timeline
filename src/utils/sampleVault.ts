@@ -1,7 +1,7 @@
 import type { BookProfile } from '../types/settings';
 import { createBookId, normalizeBookProfile } from './books';
 import { isNarrationMode } from './pov';
-import { parseTimeZoneName } from './timeZones';
+import { parseTimeZoneName, zoneName } from './timeZones';
 
 export interface SampleBookDefinition {
     title: string;
@@ -56,13 +56,15 @@ export function readSampleVaultManifest(fm: Record<string, unknown>): SampleVaul
             throw new Error('A sample book has an invalid narration mode.');
         }
         const zone = book.home_time_zone;
-        if (zone !== undefined && (typeof zone !== 'string' || parseTimeZoneName(zone)?.kind !== 'earth')) {
+        const parsedZone = typeof zone === 'string' ? parseTimeZoneName(zone) : null;
+        const homeZone = parsedZone?.kind === 'earth' ? zoneName(parsedZone) : null;
+        if (zone !== undefined && !homeZone) {
             throw new Error('A sample book has an invalid home time zone.');
         }
         return {
             title, sourceFolder,
             ...(narration ? { narrationMode: narration } : {}),
-            ...(typeof zone === 'string' ? { homeTimeZone: zone.trim() } : {}),
+            ...(homeZone ? { homeTimeZone: homeZone } : {}),
         };
     });
     const folders = config.books.map(book => book.sourceFolder);

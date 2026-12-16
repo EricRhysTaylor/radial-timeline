@@ -48,7 +48,8 @@ Reviewed by: /code-review high on 8.11.0..main (e0da256), by fresh reviewers who
 
 Fixes, each with its own fresh review:
 - #180 fixed the code and docs findings. Its re-review found the weekly report naming the book differently, which was also fixed. Eric then asked for one name ("use one name or let them pick a different one. full stop."). The Title is now the public name everywhere, and Eric looked: "Looked, good".
-- The translation pass for the 8 locales fixes the two translation findings.
+- #181, the translation pass, fixes the two translation findings. Every locale now has 7937 of 7937 strings, and `release:i18n --full-coverage` passes. Its fresh review found 0 important findings: a placeholder script ran over every key, and names match each locale's terms. Eric looked at German and Japanese Settings → AI and → Inquiry: "Looked, both good". Inquiry's built-in questions stay English in every locale, as in 8.11.0, because they are code data.
+- #182 retook four release pictures (Scene time, the linked sketch before and after, Scene Details). They had been taken before the dialogs moved to the Instrument Panel look. It also fixed London's label on the Scene time map, which was drawn over Rome's. Its fresh review found 0 important findings and 1 nit (Dublin and Hamburg labels), fixed in 5cf4aa16. Eric looked: "Looked, both good".
 - 6 of the 7 nits were fixed in #180. The raw paper and ink colours of the PDF page preview stay as they are.
 - #179 carried the last code from PR #129, the Chronologue pins and the Timeline Key. Its fresh review found 0 important findings, and Eric looked: "#179 looked, good".
 

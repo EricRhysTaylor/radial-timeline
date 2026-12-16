@@ -83,6 +83,18 @@ export interface PinLabelPlacement {
     leader: { x1: number; y1: number; x2: number; y2: number } | null;
 }
 
+/**
+ * Each pin's hover and tap area: a ring 20 map units round it (scaled with the
+ * labels), cut to half the way to its nearest other pin. No two areas overlap,
+ * so the pin under the pointer is always the nearest one.
+ */
+export function pinHitRadii(pins: ReadonlyArray<{ x: number; y: number }>, scale = 1): number[] {
+    return pins.map(pin => {
+        const nearest = Math.min(Infinity, ...pins.filter(other => other !== pin).map(other => Math.hypot(other.x - pin.x, other.y - pin.y)));
+        return Math.min(20 * scale, nearest / 2);
+    });
+}
+
 /** A rough width for text not yet on screen: wider than most letters, so labels keep their room. */
 export function estimateTextWidth(text: string, fontSize: number): number {
     return text.length * fontSize * 0.6;

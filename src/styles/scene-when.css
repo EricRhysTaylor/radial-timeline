@@ -193,6 +193,25 @@
   fill: transparent;
   stroke: none;
   pointer-events: all;
+  cursor: pointer;
+}
+
+/* Dots never take the pointer, so a dot drawn over a neighbour can't hide the
+   nearest pin's hover area. Written labels do: they never overlap. */
+.ert-scene-when__pin-dot,
+.ert-scene-when__callout {
+  pointer-events: none;
+}
+
+.ert-scene-when__pin[data-pin-tap] text {
+  cursor: pointer;
+}
+
+/* A tapped pin's name and clock, on a card over the map. */
+.ert-scene-when__callout-card {
+  fill: var(--background-primary);
+  stroke: var(--background-modifier-border);
+  stroke-width: 1.5;
 }
 
 /* A label moved away from a crowded pin points back to it. */

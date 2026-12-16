@@ -42,7 +42,7 @@ import { placeNotePlaces, searchZonePlaces, zoneSummary, type ZonePlace } from '
 import { globeOutlinePath, MAP_HEIGHT, MAP_WIDTH, nightPath, nightPathFor, projectPoint, worldLandPath, zoneCoordinates } from '../utils/worldMap';
 import { isWorldNightAt, planetLookOf, worldMapShapes, worldSunAt, worldZoneLongitude, type PlanetLook } from '../utils/planetLook';
 import { drawPlanetIcon, lookClasses } from '../ui/planetIcon';
-import { estimateTextWidth, layoutPinLabels, PIN_CLOCK_SIZE, PIN_LINE, PIN_NAME_SIZE } from './pinLabels';
+import { estimateTextWidth, layoutPinLabels, PIN_CLOCK_SIZE, PIN_LINE, PIN_NAME_SIZE, pinHitRadii } from './pinLabels';
 import { formatUpdateWhen, writeFrontmatterUpdates } from '../timelineRepair/frontmatterWriter';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import type { FrontmatterUpdate } from '../timelineRepair/types';
@@ -215,9 +215,11 @@ export function pinLabelScale(mapWidthPx: number): number {
 
 /**
  * The pins on a map, each with its place's name and clock placed clear of the
- * others (pinLabels.ts). Every pin is drawn; hovering a pin shows its name and
- * clock, which matters where there was no room to write them. On a narrow
- * map the labels and pins are drawn larger (pinLabelScale).
+ * others (pinLabels.ts). Every pin is drawn. Hovering a pin shows its name and
+ * clock, and a tap or click shows them on the map until the next tap
+ * elsewhere, which matters where there was no room to write them and on a
+ * touch screen. On a narrow map the labels and pins are drawn larger
+ * (pinLabelScale).
  */
 function drawPins(svg: SVGSVGElement, items: Array<{ x: number; y: number; name: string; clock: string; cls: string[]; large: boolean }>): void {
     const scale = pinLabelScale(svg.getBoundingClientRect().width);
@@ -225,15 +227,27 @@ function drawPins(svg: SVGSVGElement, items: Array<{ x: number; y: number; name:
     const leaders = svg.createSvg('g', { cls: 'ert-scene-when__leaders' });
     const drawn = items.map(item => {
         const group = svg.createSvg('g', { cls: ['ert-scene-when__pin', ...item.cls] });
+        // The written label answers a hover or tap too: in a crowd it is easier to reach than the pin.
         group.createSvg('title').textContent = item.clock ? `${item.name} · ${item.clock}` : item.name;
         const name = group.createSvg('text', { cls: 'ert-scene-when__pin-name' });
         name.textContent = item.name;
         const clock = item.clock ? group.createSvg('text', { cls: 'ert-scene-when__pin-clock' }) : null;
         if (clock) clock.textContent = item.clock;
-        // A wider ring than the dot, so the hover is easy to reach at any width.
-        group.createSvg('circle', { cls: 'ert-scene-when__pin-hit', attr: { cx: String(item.x), cy: String(item.y), r: String(20 * scale) } });
         group.createSvg('circle', { cls: 'ert-scene-when__pin-dot', attr: { cx: String(item.x), cy: String(item.y), r: String((item.large ? 9 : 8) * scale) } });
-        return { name, clock };
+        return { group, name, clock };
+    });
+    // One layer of hover areas over every pin. Each reaches no more than half way
+    // to the nearest other pin, so the pin under the pointer is always the nearest one.
+    const hits = svg.createSvg('g', { cls: 'ert-scene-when__hits' });
+    const callout = svg.createSvg('g', { cls: 'ert-scene-when__callout' });
+    const radii = pinHitRadii(items, scale);
+    items.forEach((item, i) => {
+        const hit = hits.createSvg('circle', { cls: 'ert-scene-when__pin-hit', attr: { cx: String(item.x), cy: String(item.y), r: String(radii[i]) } });
+        hit.createSvg('title').textContent = item.clock ? `${item.name} · ${item.clock}` : item.name;
+        for (const target of [hit, drawn[i].group]) {
+            target.setAttr('data-pin-tap', '');
+            target.addEventListener('click', () => showPinCallout(callout, item, i, scale));
+        }
     });
     const labels = layoutPinLabels(items.map((item, i) => {
         const { name, clock } = drawn[i];
@@ -252,6 +266,37 @@ function drawPins(svg: SVGSVGElement, items: Array<{ x: number; y: number; name:
             leaders.createSvg('line', { cls: 'ert-scene-when__leader', attr: { x1: String(x1), y1: String(y1), x2: String(x2), y2: String(y2) } });
         }
     });
+}
+
+/**
+ * A tapped pin's name and clock, on a card over the map: above the pin, or
+ * below it near the top edge. Tapping the same pin again hides it.
+ */
+function showPinCallout(callout: SVGGElement, item: { x: number; y: number; name: string; clock: string; cls: string[] }, index: number, scale: number): void {
+    const again = callout.dataset.pin === String(index);
+    hidePinCallout(callout);
+    if (again) return;
+    callout.dataset.pin = String(index);
+    callout.addClass('ert-scene-when__pin', ...item.cls, 'is-shown');
+    const anchor = item.x > MAP_WIDTH * 0.8 ? 'end' : item.x < MAP_WIDTH * 0.2 ? 'start' : 'middle';
+    const above = item.y - (item.clock ? 38 : 22) * scale;
+    const y = above - 18 * scale >= 4 ? above : item.y + 30 * scale;
+    const card = callout.createSvg('rect', { cls: 'ert-scene-when__callout-card' });
+    const name = callout.createSvg('text', { cls: 'ert-scene-when__pin-name', attr: { x: String(item.x), y: String(y), 'text-anchor': anchor } });
+    name.textContent = item.name;
+    if (item.clock) {
+        callout.createSvg('text', { cls: 'ert-scene-when__pin-clock', attr: { x: String(item.x), y: String(y + PIN_LINE * scale), 'text-anchor': anchor } }).textContent = item.clock;
+    }
+    const box = callout.getBBox();
+    const pad = 6 * scale;
+    card.setAttrs({ x: String(box.x - pad), y: String(box.y - pad), width: String(box.width + 2 * pad), height: String(box.height + 2 * pad), rx: String(6 * scale) });
+}
+
+/** Hide a map's tapped-pin card. */
+function hidePinCallout(callout: SVGGElement): void {
+    delete callout.dataset.pin;
+    callout.setAttribute('class', 'ert-scene-when__callout');
+    callout.empty();
 }
 
 /** Place search for a Where field: Obsidian's own zone list and the book's Place notes; nothing leaves the vault. */
@@ -561,6 +606,11 @@ export class SceneWhenModal extends Modal {
         this.zoneLineEl = form.createDiv({ cls: 'ert-scene-when__zone' });
 
         this.mapEl = form.createDiv({ cls: 'ert-scene-when__map' });
+        // A tapped pin's card stays until the next tap anywhere but a pin.
+        contentEl.addEventListener('click', event => {
+            if (event.targetNode?.instanceOf(Element) && event.targetNode.closest('[data-pin-tap]')) return;
+            this.mapEl.querySelectorAll<SVGGElement>('.ert-scene-when__callout').forEach(hidePinCallout);
+        });
 
         const footer = contentEl.createDiv({ cls: 'ert-scene-when__footer' });
         const note = footer.createDiv({ cls: 'ert-scene-when__saves' });

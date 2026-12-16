@@ -197,10 +197,25 @@ function worldNameOf(profile: PlanetaryProfile): string {
     return profile.label?.trim() || t('ui.sceneDetails.planet'); // SAFE: a world with no name is called what Scene details calls it
 }
 
+/**
+ * Whether a pin's name and clock sit above it. Pins take turns, so neighbours
+ * don't write over each other; a label goes the other way only when it would
+ * leave the map. London, near the top, still takes its turn above.
+ */
+export function pinLabelAbove(y: number, index: number, hasClock: boolean): boolean {
+    // Above fits only when the label needs no push down from the map's top edge (24),
+    // so the clock stays clear of the pin.
+    const fitsAbove = y - (hasClock ? 38 : 22) >= 24;
+    const fitsBelow = y + 30 + (hasClock ? 22 : 0) + 6 <= MAP_HEIGHT;
+    if (!fitsAbove) return false;
+    if (!fitsBelow) return true;
+    return index % 2 === 0;
+}
+
 /** A pin on a map, with the place's name and clock above or below it, kept inside the map. */
 function pin(svg: SVGSVGElement, item: { x: number; y: number; index: number; name: string; clock: string; cls: string[]; large: boolean }): void {
     const { x, y } = item;
-    const above = y < 68 ? false : y > MAP_HEIGHT - 68 ? true : item.index % 2 === 0;
+    const above = pinLabelAbove(y, item.index, !!item.clock);
     const anchor = x > MAP_WIDTH * 0.8 ? 'end' : x < MAP_WIDTH * 0.2 ? 'start' : 'middle';
     const labelY = Math.max(24, Math.min(MAP_HEIGHT - 28, above ? y - (item.clock ? 38 : 22) : y + 30));
     const group = svg.createSvg('g', { cls: ['ert-scene-when__pin', ...item.cls] });

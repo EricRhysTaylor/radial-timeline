@@ -8,11 +8,11 @@ Thanks to Devin Newby for continued, thoughtful suggestions, from bug fixes to f
 
 - **Pinned Scene Details** let you keep a scene’s synopsis, cast and Pulse findings beside the wheel while you open and edit another scene. Hover a scene and press **P** with the timeline focused, or choose **Pin scene details** in its right-click menu. A pushpin marks the scene on the wheel. Other scenes still highlight on hover and expand if **Auto-expand clipped scene titles** is enabled. The hover preview has a clear background behind the text and both pin hints. Use **Swap with editor** to trade places with the scene open beside the timeline.
 
-<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/8c6cb61d1f652b285526eea13ee7f57985f17d8e/wiki/images/release-9-0-scene-details.webp" alt="Scene Details pinned to Bingley Arrives in Pride and Prejudice, with its synopsis, POV, cast and Pulse notes" width="499"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/5aad657b1413dd6aaa27e18cdede832cb0305064/wiki/images/release-9-0-scene-details.webp" alt="Scene Details pinned to Bingley Arrives in Pride and Prejudice, with its synopsis, POV, cast and Pulse notes" width="499"></p>
 
 - **Time zones in Chronologue** let you order scenes by when they happen, even when they’re written on different clocks. Choose a place under **Where** in **Scene time**. If your book has a **Home time zone**, use **TZ** in Chronologue to switch between **Home** and **Local**.
 
-<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/a3f6bc52a677fd6f3985b74950a908b681c9c3eb/wiki/images/release-9-0-scene-time-zones.webp" alt="Scene time for The Villa in Rome, showing the same moment in Minneapolis, London and Rome on a day and night map" width="657"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/5aad657b1413dd6aaa27e18cdede832cb0305064/wiki/images/release-9-0-scene-time-zones.webp" alt="Scene time for The Villa in Rome, showing the same moment in Minneapolis, London and Rome on a day and night map" width="635"></p>
 
 - **Scenes on other worlds** take their place in Chronologue beside your Earth scenes. Write a scene’s **When** on its world’s calendar. Then right-click a scene on the timeline and choose **Link Mars through this scene…** (it names your world), and say how far apart it is from an Earth scene. **Planet time** shows the book on Earth’s and the world’s clocks, and one day in every time zone the book uses. Set up a world in **Settings → Core → Planetary calendar system**, and open Planet time with the **Planetary time calculator** command.
 
@@ -20,10 +20,10 @@ Thanks to Devin Newby for continued, thoughtful suggestions, from bug fixes to f
 
 - **Linked sketches in Markers** help you follow through on a thriller clue, a promise in a romance, or a detail that matters later in a historical novel. On a marker, choose **Link scene… → Create linked sketch…**, name it, and return to the same spot in your draft. The card keeps the link. Use **Promote to scene** and choose its position when you’re ready to show the destination on the mini-wheel.
 
-<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/a3f6bc52a677fd6f3985b74950a908b681c9c3eb/wiki/images/release-9-0-linked-sketch-before.webp" alt="Before placement in A Study in Scarlet, The blood test pays off is linked as an off-timeline sketch and only the source is marked on the mini-wheel" width="328"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/5aad657b1413dd6aaa27e18cdede832cb0305064/wiki/images/release-9-0-linked-sketch-before.webp" alt="Before placement in A Study in Scarlet, The blood test pays off is linked as an off-timeline sketch and only the source is marked on the mini-wheel" width="328"></p>
 <p align="center"><sub>Before placement. The sketch is linked on the card.</sub></p>
 
-<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/a3f6bc52a677fd6f3985b74950a908b681c9c3eb/wiki/images/release-9-0-linked-sketch-after.webp" alt="After placement in A Study in Scarlet, scene 15 is linked on the marker card and the mini-wheel shows both ends of the connection" width="328"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/5aad657b1413dd6aaa27e18cdede832cb0305064/wiki/images/release-9-0-linked-sketch-after.webp" alt="After placement in A Study in Scarlet, scene 15 is linked on the marker card and the mini-wheel shows both ends of the connection" width="328"></p>
 <p align="center"><sub>After placement. The mini-wheel shows where the detail pays off.</sub></p>
 
 - **PDF styles** now show each layout as sample pages, so you can compare them before you export. Choose a style, or click **Customize a copy** to make your own and see an approximate page as you change it. Find it in **Settings → Publish → PDF styles**.

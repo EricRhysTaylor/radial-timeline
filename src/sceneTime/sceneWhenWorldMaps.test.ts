@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanetaryProfile, TimelineItem } from '../types';
 import { FLOATING_ZONE } from '../utils/timeZones';
-import { bookWorlds } from './SceneWhenModal';
+import { MAP_HEIGHT, projectPoint } from '../utils/worldMap';
+import { bookWorlds, pinLabelAbove } from './SceneWhenModal';
 
 const mars: PlanetaryProfile = {
     id: 'mars', label: 'Mars', hoursPerDay: 24.66, daysPerWeek: 7, daysPerYear: 668, looksLike: 'desert',
@@ -52,5 +53,29 @@ describe('the worlds Scene time draws a map for', () => {
         expect(bookWorlds([onEllar('Nowhere')], profiles)).toEqual([]);
         expect(bookWorlds([onMars('Tharsis Gate')], [])).toEqual([]);
         expect(bookWorlds([onMars('Tharsis Gate')], [{ ...mars, hoursPerDay: 0 }])).toEqual([]);
+    });
+});
+
+describe('where a pin’s name and clock sit on the map', () => {
+    it('gives London its turn above, so it doesn’t write over Rome below', () => {
+        // Winter Letters: Minneapolis (home, 0), Rome (1), London (2). London's pin is at y 65.
+        const [, londonY] = projectPoint(-0.13, 51.5);
+        const [, romeY] = projectPoint(12.5, 41.9);
+        expect(pinLabelAbove(romeY, 1, true)).toBe(false);
+        expect(pinLabelAbove(londonY, 2, true)).toBe(true);
+    });
+
+    it('puts Dublin’s label below, where the top edge would push its clock onto the pin', () => {
+        const [, dublinY] = projectPoint(-6.26, 53.35);
+        expect(dublinY).toBeGreaterThanOrEqual(56);
+        expect(dublinY).toBeLessThan(62);
+        expect(pinLabelAbove(dublinY, 0, true)).toBe(false);
+    });
+
+    it('turns a label the other way only when it would leave the map', () => {
+        expect(pinLabelAbove(40, 0, true)).toBe(false);
+        expect(pinLabelAbove(MAP_HEIGHT - 20, 1, true)).toBe(true);
+        expect(pinLabelAbove(200, 0, true)).toBe(true);
+        expect(pinLabelAbove(200, 1, true)).toBe(false);
     });
 });

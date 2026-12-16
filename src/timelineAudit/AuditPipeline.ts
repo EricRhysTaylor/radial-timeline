@@ -16,6 +16,7 @@
 import type { Vault } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { getAIClient } from '../ai/runtime/aiClient';
+import { featureRequiredCapabilities } from '../ai/runtime/featureCapabilities';
 import type { AIProviderId, Capability } from '../ai/types';
 import { calendarDayDelta, dateClock, parseWhenField, formatWhenDate, PROSE_ERA_SOURCE, PROSE_YEAR_SOURCE, proseDateWhen, splitWhenEra } from '../utils/date';
 import { utcWallClock, wallClockAsUtc, wallClockToMoment } from '../utils/timeZones';
@@ -531,7 +532,7 @@ export function parseAuditAiResponse(content: string): TimelineAuditAiResponse |
 
 export function getTimelineAuditAiRequiredCapabilities(provider: AIProviderId): Capability[] {
     if (provider === 'ollama') return ['jsonStrict'];
-    return ['jsonStrict', 'reasoningStrong'];
+    return featureRequiredCapabilities('TimelineAuditAI');
 }
 
 export function selectTimelineAuditAiInputs(

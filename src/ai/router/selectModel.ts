@@ -6,6 +6,28 @@ function hasCapabilities(model: ModelInfo, required: Capability[]): boolean {
     return required.every(cap => model.capabilities.includes(cap));
 }
 
+/**
+ * The author chose a model that cannot do this job (it lacks a capability the
+ * feature needs, or the request is too big for it). The router never swaps in
+ * another model for it: the default it would reach for is usually the
+ * costliest one (a Haiku pick ran Gossamer on Opus, 2026-12-15). Callers stop
+ * before the run and say so, naming the chosen model and one that can.
+ */
+export class PinnedModelCannotRunError extends Error {
+    readonly pinned: ModelInfo;
+    readonly missingCapabilities: Capability[];
+    /** The model the router would use without the author's choice, if any. */
+    readonly capableModel: ModelInfo | null;
+
+    constructor(pinned: ModelInfo, missingCapabilities: Capability[], capableModel: ModelInfo | null) {
+        super(`${pinned.label} cannot run this request${capableModel ? `; ${capableModel.label} can` : ''}.`);
+        this.name = 'PinnedModelCannotRunError';
+        this.pinned = pinned;
+        this.missingCapabilities = missingCapabilities;
+        this.capableModel = capableModel;
+    }
+}
+
 function filterEligible(models: ModelInfo[], request: ModelSelectionRequest): ModelInfo[] {
     return models
         .filter(model => model.provider === request.provider)
@@ -55,6 +77,28 @@ function shouldAvoidOpenAiPro(request: ModelSelectionRequest): boolean {
 export function selectModel(models: ModelInfo[], request: ModelSelectionRequest): ModelSelectionResult {
     const warnings: string[] = [];
     const eligible = filterEligible(models, request);
+
+    // A pin to a real model (or to the successor of a retired one) that this
+    // request rules out stops here, before any fallback: never a silent
+    // switch to another, usually costlier, model.
+    if (request.policy.type === 'pinned' && request.policy.pinnedAlias) {
+        const pinnedAlias = request.policy.pinnedAlias;
+        const successorAlias = resolveRetiredAlias(pinnedAlias);
+        const inCatalog = (alias: string | null | undefined) => alias
+            ? models.find(model => model.provider === request.provider && model.alias === alias)
+            : undefined;
+        const chosen = inCatalog(pinnedAlias) ?? inCatalog(successorAlias);
+        if (chosen && chosen.status !== 'deprecated' && !eligible.includes(chosen)) {
+            const missing = request.requiredCapabilities.filter(cap => !chosen.capabilities.includes(cap));
+            let capable: ModelInfo | null = null;
+            try {
+                capable = eligible.length ? selectLatestStable(eligible, request) : null;
+            } catch {
+                capable = null;
+            }
+            throw new PinnedModelCannotRunError(chosen, missing, capable);
+        }
+    }
 
     if (!eligible.length) {
         throw new Error(`No model satisfies capability floor for provider ${request.provider}.`);

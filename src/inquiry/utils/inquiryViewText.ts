@@ -463,10 +463,14 @@ export const formatPendingEditsSuccessMessage = (labels: string[]): string => {
     return `Pending Edits updated for ${labels.join(', ')}.`;
 };
 
-export const formatSessionProviderModel = (session: InquirySession): string => {
+/** The model a saved run used, by its display name ("Claude Opus 5.5"); '' when none was recorded. */
+export const formatSessionModelLabel = (session: InquirySession): string => {
     const model = (session.result.aiModelResolved || session.result.aiModelRequested || '').trim();
-    if (!model) return 'Engine unknown';
-    return getModelDisplayName(model);
+    return model ? getModelDisplayName(model) : '';
+};
+
+export const formatSessionProviderModel = (session: InquirySession): string => {
+    return formatSessionModelLabel(session) || 'Engine unknown';
 };
 
 export const formatSessionTime = (session: InquirySession): string => {

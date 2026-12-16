@@ -30,6 +30,7 @@ import { validateAiSettings } from './ai/settings/validateAiSettings';
 import { buildDefaultAiSettings } from './ai/settings/aiSettings';
 import { unwrapStructuredEnvelope } from './ai/structuredResponseUnwrap';
 import { AiRunStoppedAfterPaidCallError, getAIClient } from './ai/runtime/aiClient';
+import { featureRequiredCapabilities } from './ai/runtime/featureCapabilities';
 import {
   extractTokenUsage,
   runUsageCost,
@@ -363,7 +364,7 @@ export function buildGossamerRunRequest(
   return {
     feature: 'Gossamer',
     task: `Beat${signalMeta.short.charAt(0) + signalMeta.short.slice(1).toLowerCase()}Analysis`,
-    requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap'],
+    requiredCapabilities: featureRequiredCapabilities('Gossamer'),
     // Signal-neutral so the cached prefix is byte-identical across all four signals;
     // the per-signal rubric rides in userQuestion after the cache break.
     featureModeInstructions: 'Evaluate the requested narrative signal at each beat using only the submitted manuscript and beat list. The signal and its scoring rubric follow the manuscript.',
@@ -925,11 +926,16 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
     try {
       result = await aiClient.run({
         ...runRequest,
-        ...(prepared.ok ? { preparedEstimate: prepared.estimate } : {})
+        ...(prepared.ok ? { preparedEstimate: prepared.estimate } : {}),
+        // Stop in the run window: before the send nothing is spent; during
+        // it the connection is cut; an answer already back is not saved and
+        // its cost is logged.
+        shouldAbort: () => modal.isStopRequested()
       });
     } catch (runError) {
-      // The run stopped while a cut-off answer was being asked for again.
-      // The first call was paid for: log its usage before reporting the stop.
+      // The run stopped after a paid call: the author pressed Stop while the
+      // AI was answering, or a cut-off answer's repeat failed. Log the paid
+      // usage before reporting the stop.
       const stopped = runError instanceof AiRunStoppedAfterPaidCallError ? runError : null;
       const paid = stopped?.paidCall;
       const paidProvider = paid?.provider;
@@ -945,7 +951,8 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
           prompt,
           manuscriptText: evidenceDocument.text,
           requestPayload: paid.requestPayload ?? null,
-          retryCount: 1,
+          responseData: paid.responseData,
+          retryCount: paid.advancedContext.truncatedAttempt ? 1 : 0,
           advancedContext: paid.advancedContext,
           assistantContent: stopped.message,
           parsedOutput: null,
@@ -954,11 +961,14 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
           progressEstimate,
           schemaWarnings: [`Error: ${stopped.message}`]
         });
-        if (stoppedLog) modal.addErrorLogLink(stoppedLog);
+        // The author's own Stop is not an error: the log is kept, unlisted.
+        if (stoppedLog && !modal.isStopRequested()) modal.addErrorLogLink(stoppedLog);
       }
       throw runError;
     }
     const returnedAt = new Date();
+    // The window names the model that answered, not only the one chosen.
+    modal.setRunModel(result.modelResolved || result.modelRequested);
     const runDetails = {
       responseData: result.responseData,
       retryCount: result.retryCount,
@@ -968,8 +978,13 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
     const providerNormalizationWarnings = result.sanitizationNotes ?? [];
 
     if (result.aiStatus !== 'success' || !result.content) {
-      modal.apiCallError(result.error || t('gossamer.notices.aiResponseError'));
-      modal.completeProcessing(false, t('ui.gossamerCommands.apiCallFailed'));
+      // A stop cuts the request; it is not an error. The log below still
+      // records that the manuscript may have been sent.
+      const stopped = modal.isStopRequested();
+      if (!stopped) {
+        modal.apiCallError(result.error || t('gossamer.notices.aiResponseError'));
+        modal.completeProcessing(false, t('ui.gossamerCommands.apiCallFailed'));
+      }
 
       // Check for rate limit
       if (result.error?.toLowerCase().includes('rate limit')) {
@@ -998,7 +1013,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
           ...(result.error ? [`Error: ${result.error}`] : [])
         ]
       });
-      if (failureLog) modal.addErrorLogLink(failureLog);
+      if (failureLog && !stopped) modal.addErrorLogLink(failureLog);
 
       throw new Error(result.error || t('gossamer.notices.aiResponseError'));
     }
@@ -1278,6 +1293,11 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
     new Notice(logMessage);
 
     } catch (e) {
+      // Stop is not a failure: no error notice, and no scores were written.
+      if (modal.isStopRequested()) {
+        modal.completeProcessing(false, t('gossamer.processingModal.stopped'));
+        return;
+      }
       const errorMsg = (e as Error)?.message || t('ui.gossamerCommands.unknownError');
       modal.addError(t('gossamer.notices.processingFailed', { error: errorMsg }));
       modal.completeProcessing(false, t('ui.gossamerCommands.processingFailed'));

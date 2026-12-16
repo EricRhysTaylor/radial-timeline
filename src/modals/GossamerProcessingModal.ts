@@ -8,6 +8,7 @@
  */
 import { App, ButtonComponent, Notice, TFile, setIcon } from 'obsidian';
 import { ErtModal } from '../ui/ErtModal';
+import { confirmWithErtModal } from './ErtConfirmModal';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { DEFAULT_GOSSAMER_SIGNAL, GOSSAMER_SIGNAL_METADATA } from '../types/gossamerSignals';
@@ -63,6 +64,10 @@ export class GossamerProcessingModal extends ErtModal {
     private progressBarEl?: HTMLElement;
     private errorListEl?: HTMLElement;
     private closeButtonEl?: ButtonComponent;
+    private stopButtonEl?: ButtonComponent;
+    private stopRequested = false;
+    /** The model that answered, once known; the header names it. */
+    private runModelName?: string;
     private aiAdvancedPreEl?: HTMLElement;
     private aiAdvancedContext: AIRunAdvancedContext | null = null;
     private errorMessageEl?: HTMLElement;
@@ -268,12 +273,49 @@ export class GossamerProcessingModal extends ErtModal {
         // Error section
         this.errorListEl = bodyEl.createDiv({ cls: 'ert-pulse-error-list ert-glass-card ert-hidden' });
 
-        // Close button (disabled while processing)
+        // Stop (while the run is going) and Close (disabled while processing)
         const buttonContainer = contentEl.createDiv({ cls: 'ert-modal-actions' });
+        this.stopButtonEl = new ButtonComponent(buttonContainer)
+            .setButtonText(t('gossamer.processingModal.stopButton'))
+            .setWarning()
+            .onClick(() => { void this.requestStop(); });
         this.closeButtonEl = new ButtonComponent(buttonContainer)
             .setButtonText(t('gossamer.processingModal.closeButton'))
             .setDisabled(true)
             .onClick(() => this.close());
+    }
+
+    /** True once the author confirmed Stop; the run checks it before and after the AI call. */
+    public isStopRequested(): boolean {
+        return this.stopRequested;
+    }
+
+    /**
+     * Stop asks first. Before the send, nothing is spent. During the request
+     * the transport checks every half second and cuts the connection; the
+     * provider may still charge for what it already read. An answer that
+     * arrived before the cut is not saved, and its cost is logged.
+     */
+    private async requestStop(): Promise<void> {
+        if (this.stopRequested || !this.isProcessing) return;
+        const confirmed = await confirmWithErtModal(this.app, {
+            title: t('gossamer.processingModal.stopTitle'),
+            message: t('gossamer.processingModal.stopMessage'),
+            confirmText: t('gossamer.processingModal.stopButton'),
+            cancelText: t('gossamer.processingModal.keepRunning')
+        });
+        if (!confirmed || !this.isProcessing) return;
+        this.stopRequested = true;
+        this.stopButtonEl?.setDisabled(true);
+        this.setStatus(t('gossamer.processingModal.stopping'));
+    }
+
+    /** Name the model that answered in the window's header once the run returns. */
+    public setRunModel(modelId: string | undefined): void {
+        if (!modelId) return;
+        this.runModelName = getModelDisplayName(modelId);
+        const badge = this.contentEl.querySelector<HTMLElement>('.ert-modal-badge');
+        badge?.setText(this.badgeText(this.runModelName));
     }
 
     public setAiAdvancedContext(context: AIRunAdvancedContext | null): void {
@@ -441,6 +483,8 @@ export class GossamerProcessingModal extends ErtModal {
      * Mark API call as successful
      */
     public apiCallSuccess(): void {
+        // The answer is in and is being saved: nothing left to stop.
+        this.stopButtonEl?.buttonEl.addClass('ert-hidden');
         // Clear timer
         if (this.timerInterval !== undefined) {
             window.clearInterval(this.timerInterval);
@@ -665,6 +709,7 @@ export class GossamerProcessingModal extends ErtModal {
             }
         }
 
+        this.stopButtonEl?.buttonEl.addClass('ert-hidden');
         if (this.closeButtonEl) {
             this.closeButtonEl.setDisabled(false);
             if (success) {

@@ -7,7 +7,10 @@ export function buildInquiryEngineCorpusSummary(
     formatApproxCorpusTokens: (value: number) => string,
     requestEstimateMethod?: TokenEstimateMethod
 ): string {
-    if (requestTokens <= 0 && estimate.estimatedTokens <= 0) return 'Full request · Estimating…';
+    if (requestTokens <= 0 && estimate.estimatedTokens <= 0) {
+        // A build that failed is not one in progress.
+        return requestEstimateMethod === 'unavailable' ? 'Full request · unavailable' : 'Full request · Estimating…';
+    }
     const outlineLabel = estimate.breakdown.outlineTokens > 0
         ? `Outline ${formatApproxCorpusTokens(estimate.breakdown.outlineTokens)}`
         : 'Outline none';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { selectModel } from './selectModel';
+import { PinnedModelCannotRunError, selectModel } from './selectModel';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
 
 describe('selectModel', () => {
@@ -33,15 +33,42 @@ describe('selectModel', () => {
         expect(result.warnings.some(w => w.includes('retired'))).toBe(true);
     });
 
-    it('falls back to latest stable when the retired pin\'s successor cannot meet the floor', () => {
-        // Haiku is FAST: no reasoningStrong, so an Inquiry-grade request
-        // still needs the default model.
-        const result = selectModel(BUILTIN_MODELS, {
+    it('refuses, by name, when the retired pin\'s successor cannot meet the floor', () => {
+        // Haiku is FAST: no reasoningStrong. The router must not quietly run
+        // the costlier Opus instead; it says which model can.
+        const run = () => selectModel(BUILTIN_MODELS, {
             provider: 'anthropic',
             policy: { type: 'pinned', pinnedAlias: 'claude-haiku-4-5' },
             requiredCapabilities: ['longContext', 'jsonStrict', 'reasoningStrong']
         });
-        expect(result.model.alias).toBe('claude-opus-5-5');
+        expect(run).toThrow(PinnedModelCannotRunError);
+        try {
+            run();
+        } catch (error) {
+            const refusal = error as PinnedModelCannotRunError;
+            expect(refusal.pinned.alias).toBe('claude-haiku-5-5');
+            expect(refusal.capableModel?.alias).toBe('claude-opus-5-5');
+            expect(refusal.missingCapabilities).toContain('reasoningStrong');
+        }
+    });
+
+    it('never swaps a pinned Haiku 5.5 for Opus on a Gossamer request (the $0.89 run)', () => {
+        const run = () => selectModel(BUILTIN_MODELS, {
+            provider: 'anthropic',
+            policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
+            requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap']
+        });
+        expect(run).toThrow(PinnedModelCannotRunError);
+        expect(run).toThrow('Claude Haiku 5.5 cannot run this request; Claude Opus 5.5 can.');
+    });
+
+    it('keeps a pinned Haiku 5.5 when the request only needs what Haiku has', () => {
+        const result = selectModel(BUILTIN_MODELS, {
+            provider: 'anthropic',
+            policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
+            requiredCapabilities: ['jsonStrict']
+        });
+        expect(result.model.alias).toBe('claude-haiku-5-5');
     });
 
     it('auto policy chooses the latest stable Anthropic model', () => {

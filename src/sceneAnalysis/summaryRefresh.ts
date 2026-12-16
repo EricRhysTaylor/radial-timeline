@@ -22,6 +22,7 @@ import {
 import { getAIClient } from '../ai/runtime/aiClient';
 import { extractJsonPayload } from '../ai/runtime/jsonValidator';
 import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
+import { featureRequiredCapabilities } from '../ai/runtime/featureCapabilities';
 import { resolveBookScopedFiles } from '../services/NoteScopeResolver';
 import { describeAiRunModel } from '../utils/modelResolver';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
@@ -50,7 +51,7 @@ export function buildSummaryRunRequest(scene: SceneData, targetWords: number): A
     return {
         feature: 'SummaryRefresh',
         task: 'SceneSummary',
-        requiredCapabilities: ['jsonStrict', 'reasoningStrong'],
+        requiredCapabilities: featureRequiredCapabilities('SummaryRefresh'),
         featureModeInstructions: getSummarySystemPrompt(),
         userInput: buildSummaryPrompt(scene.body, sceneNumberLabel(scene), targetWords),
         returnType: 'json',
@@ -79,7 +80,7 @@ export function buildSynopsisRunRequest(scene: SceneData, summaryText: string, m
     return {
         feature: 'SummaryRefresh',
         task: 'SceneSynopsis',
-        requiredCapabilities: ['jsonStrict', 'reasoningStrong'],
+        requiredCapabilities: featureRequiredCapabilities('SummaryRefresh'),
         featureModeInstructions: getSummarySystemPrompt(),
         userInput: buildSynopsisPrompt(summaryText, sceneNumberLabel(scene), maxWords, retryNote),
         returnType: 'json',

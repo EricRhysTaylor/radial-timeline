@@ -518,6 +518,16 @@ describe('buildReadinessUiState', () => {
         expect(result.pending).toBe(true);
         expect(result.estimateInputTokens).toBe(0);
         expect(result.reason).toBe('Estimating…');
+        expect(resolveEnginePopoverState(result)).toBe('estimating');
+    });
+
+    it('says why when the estimate could not be built, not "Exceeds limits"', () => {
+        const reason = 'Selected Inquiry Summary is missing: "Book/Outline.md". Choose Full explicitly or exclude this note.';
+        const result = buildReadinessUiState(makeBaseInput({ snapshot: null, estimateFailure: reason }));
+        expect(result.pending).toBe(false);
+        expect(result.estimateFailed).toBe(true);
+        expect(result.reason).toBe(reason);
+        expect(resolveEnginePopoverState(result)).toBe('estimate-failed');
     });
 
     it('returns ready state for normal payload', () => {

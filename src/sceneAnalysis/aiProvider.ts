@@ -12,6 +12,7 @@ import type { AiProviderResponse, ScenePulse } from './types';
 import { parsePulseAnalysisResponse } from './responseParsing';
 import { getAIClient } from '../ai/runtime/aiClient';
 import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
+import { featureRequiredCapabilities } from '../ai/runtime/featureCapabilities';
 import {
     ensurePulseLogsRoot,
     extractTokenUsage,
@@ -202,7 +203,7 @@ export function buildPulseRunRequest(userPrompt: string): AIRunRequest {
     return {
         feature: 'PulseAnalysis',
         task: 'ScenePulseTriplet',
-        requiredCapabilities: ['jsonStrict', 'reasoningStrong'],
+        requiredCapabilities: featureRequiredCapabilities('PulseAnalysis'),
         featureModeInstructions: getSceneAnalysisSystemPrompt(),
         userInput: userPrompt,
         returnType: 'json',

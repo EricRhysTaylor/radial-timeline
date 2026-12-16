@@ -1,7 +1,73 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { computeActualCostPillState, computeCachePillState, computeCitationPillState, computeTtlPillState } from './inquiryEngineRenderer';
+import {
+    computeActualCostPillState,
+    computeCachePillState,
+    computeCitationPillState,
+    computeTtlPillState,
+    renderInquiryEngineReadinessStrip
+} from './inquiryEngineRenderer';
+import type { InquiryEnginePopoverState } from '../types';
+
+vi.mock('../../utils/domTooltip', () => ({ setTooltip: () => {} }));
+
+/** Just enough of Obsidian's element API for the readiness strip. */
+type FakeEl = { text: string; classes: Set<string> } & Record<string, unknown>;
+function fakeEl(): FakeEl {
+    const el: FakeEl = { text: '', classes: new Set<string>() };
+    el.classList = { add: (...c: string[]) => c.forEach(x => el.classes.add(x)), remove: (...c: string[]) => c.forEach(x => el.classes.delete(x)) };
+    el.setText = (text: string) => { el.text = text; };
+    el.empty = () => {};
+    el.createDiv = () => fakeEl();
+    el.createSpan = () => fakeEl();
+    el.addClass = () => {};
+    return el;
+}
+
+function renderStrip(popoverState: InquiryEnginePopoverState, extra: { requestTokens?: number; inputLimitTokens?: number; readinessReason?: string }) {
+    const els = { status: fakeEl(), message: fakeEl(), root: fakeEl() };
+    renderInquiryEngineReadinessStrip({
+        readinessEl: els.root as unknown as HTMLDivElement, // SAFE: fake element for a DOM-free test
+        readinessStatusEl: els.status as unknown as HTMLDivElement, // SAFE: fake element
+        readinessCorpusEl: fakeEl() as unknown as HTMLDivElement, // SAFE: fake element
+        readinessMessageEl: els.message as unknown as HTMLDivElement, // SAFE: fake element
+        readinessActionsEl: fakeEl() as unknown as HTMLDivElement, // SAFE: fake element
+        readinessScopeEl: fakeEl() as unknown as HTMLDivElement, // SAFE: fake element
+        popoverState,
+        blocked: false,
+        corpusSummary: '',
+        passPlan: { displayPassCount: 1 } as never,
+        readinessReason: extra.readinessReason ?? '',
+        requestTokens: extra.requestTokens,
+        inputLimitTokens: extra.inputLimitTokens,
+        runScopeLabel: '',
+        citationsRequested: false,
+        readOnlyReason: ''
+    });
+    return els;
+}
+
+describe('engine readiness strip', () => {
+    it('"Exceeds limits" shows the two numbers it compares', () => {
+        const { status, message } = renderStrip('exceeds', { requestTokens: 412_000, inputLimitTokens: 180_000 });
+        expect(status.text).toBe('Exceeds limits');
+        expect(message.text).toContain('Full request: 412k tokens. Limit: 180k tokens.');
+    });
+
+    it('an estimate still being built says "Estimating…", not "Exceeds limits"', () => {
+        const { status, root } = renderStrip('estimating', {});
+        expect(status.text).toBe('Estimating…');
+        expect(root.classes.has('is-amber')).toBe(true);
+    });
+
+    it('an estimate that could not be built says why', () => {
+        const reason = 'Selected Inquiry Summary is missing: "Book/Outline.md". Choose Full explicitly or exclude this note.';
+        const { status, message } = renderStrip('estimate-failed', { readinessReason: reason });
+        expect(status.text).toBe('Can’t estimate');
+        expect(message.text).toBe(reason);
+    });
+});
 
 describe('inquiryEngineRenderer wording', () => {
     it('shows the engine\'s own reason for a blocked Local LLM Inquiry state', () => {

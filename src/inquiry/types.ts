@@ -87,6 +87,8 @@ export type InquiryCurrentCorpusContext = {
 
 export type InquiryReadinessUiState = {
     pending: boolean;
+    /** The estimate could not be built; `reason` says why (the same problem stops a run). */
+    estimateFailed?: boolean;
     readiness: InquiryReadinessResult;
     /**
      * Token count used for pressure / minimap / advisory math. When the
@@ -122,7 +124,7 @@ export type InquiryReadinessUiState = {
 
 // ── Engine popover state ──────────────────────────────────────────────
 
-export type InquiryEnginePopoverState = 'ready' | 'multi-pass' | 'exceeds';
+export type InquiryEnginePopoverState = 'ready' | 'multi-pass' | 'exceeds' | 'estimating' | 'estimate-failed';
 
 // ── Pass plan result ──────────────────────────────────────────────────
 

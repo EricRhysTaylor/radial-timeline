@@ -153,6 +153,10 @@ export async function importDemoVault(
         assertIdle(plugin);
         await ensureFolder(plugin, 'Demo Projects');
         if (plugin.app.vault.getAbstractFileByPath(destination)) throw new Error(t('ui.importDemoVault.destinationAppeared'));
+        // The story's time marks join the vault's marks file before its folder appears. If they can't be saved
+        // (the file is unreadable or the write fails), the staging folder goes and Add story can simply run again;
+        // after the folder appears, Open story could not bring them (fresh review 2026-12-16).
+        await plugin.sceneTime.addStoryMarks(destination, plan.sceneTimeMarks);
         await plugin.app.vault.rename(staging, destination);
         installed = true;
         staging = null;

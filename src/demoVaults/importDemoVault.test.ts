@@ -49,8 +49,10 @@ function fixture(options?: { writeFailure?: boolean; idCollision?: boolean; rena
     };
     const refresh = vi.fn(async () => undefined);
     const activate = vi.fn(async () => undefined);
+    // Records whether the story folder had already appeared when its marks were saved.
+    const sceneTime = { addStoryMarks: vi.fn(async (_folder: string, _marks: unknown) => { sceneTime.folderInPlace = entries.has(destination); }), folderInPlace: false };
     const plugin = {
-        settings, _inquiryRunInFlight: null,
+        settings, _inquiryRunInFlight: null, sceneTime,
         app: { vault, fileManager, metadataCache: { getFileCache: (file: TFile) => {
             const match = /^---\n([\s\S]*?)\n---/.exec(texts.get(file.path) ?? '');
             return match ? { frontmatter: parseYaml(match[1]) } : {};
@@ -60,7 +62,7 @@ function fixture(options?: { writeFailure?: boolean; idCollision?: boolean; rena
         getInquiryService: () => ({ getInquiryViews: () => [{ onDemoProjectsChanged: refresh }] }),
         getTimelineService: () => ({ activateView: activate })
     };
-    return { plugin, entries, texts, refresh, activate, vault, fileManager, sources, authorBook };
+    return { plugin, entries, texts, refresh, activate, vault, fileManager, sources, authorBook, sceneTime };
 }
 
 beforeEach(() => {
@@ -74,7 +76,7 @@ beforeEach(() => {
         ['README.md', strToU8('A reader-facing note without frontmatter.')],
         ['Sample Vault Config.md', strToU8(manifest)],
         ['Radial Timeline/Inquiry/Sessions/sessions.json', strToU8(JSON.stringify({ schemaVersion: 1, sessions: [{ key: 'demo-answer', activeBookId: `${destination}/Book`, result: {} }] }))]
-    ]), ids: new Set(['unique-demo-id']), indexedPaths: [scene] });
+    ]), ids: new Set(['unique-demo-id']), indexedPaths: [scene], sceneTimeMarks: {} });
 });
 
 describe('demo import orchestration', () => {
@@ -132,6 +134,23 @@ describe('demo import orchestration', () => {
         expect(plugin.settings.inquirySources).toBe(sources);
         expect(refresh).toHaveBeenCalledOnce();
         expect(activate).toHaveBeenCalledOnce();
+    });
+    it('saves the story\'s time marks in the vault\'s marks file just before its folder appears', async () => {
+        const { plugin, sceneTime, entries } = fixture();
+        const marks = { [scene]: { morning: { action: 'clock', minutes: 540 } } };
+        (await mocks.prepare()).sceneTimeMarks = marks;
+        await importDemoVault(plugin as never, demo);
+        expect(sceneTime.addStoryMarks).toHaveBeenCalledWith(destination, marks);
+        expect(sceneTime.folderInPlace).toBe(false);
+        expect(entries.has(scene)).toBe(true);
+    });
+    it('adds nothing, so Add story can run again, when the marks cannot be saved', async () => {
+        const { plugin, entries, sceneTime, fileManager } = fixture();
+        sceneTime.addStoryMarks.mockRejectedValueOnce(new Error('Scene time could not load its saved choices.'));
+        await expect(importDemoVault(plugin as never, demo)).rejects.toThrow('could not load');
+        expect(entries.has(destination)).toBe(false);
+        expect(fileManager.trashFile).toHaveBeenCalledOnce();
+        expect(plugin.settings.books).toHaveLength(1);
     });
     it('opens an installed demo again without downloading, copying files or duplicating profiles', async () => {
         const { plugin, entries, texts } = fixture();

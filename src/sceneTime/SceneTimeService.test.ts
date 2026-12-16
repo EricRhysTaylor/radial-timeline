@@ -338,6 +338,38 @@ describe('decisions from two computers (Obsidian Sync)', () => {
         expect(f.service.snapshot(f.file, f.source())!.cues[0].decision).toBeUndefined();
     });
 
+    it('adds a story\'s marks to the vault\'s file, clearing only leftovers under its folder', async () => {
+        const f = fixture(JSON.stringify({ schemaVersion: 3, scenes: {
+            'Scenes/Test.md': { mine: { action: 'add', minutes: 30 } },
+            'Demo Projects/Test/Book/1 Start.md': { leftover: { action: 'add', minutes: 999 } },
+            'Demo Projects/Test/Book/3 Unmarked.md': { leftover: { action: 'add', minutes: 5 } },
+            'Demo Projects/Test Two/Book/1 Start.md': { otherStory: { action: 'add', minutes: 10 } }
+        } }));
+        await f.service.initialize();
+        // Another computer, through Sync, saves a mark on the author's other scene after this one loaded.
+        const synced = stored(f);
+        synced.scenes['Scenes/Other.md'] = { theirs: { action: 'exclude', minutes: 0 } };
+        f.files.set(storePath, JSON.stringify(synced));
+        await f.service.addStoryMarks('Demo Projects/Test', {
+            'Demo Projects/Test/Book/1 Start.md': { morning: { action: 'clock', minutes: 540 } },
+            'Demo Projects/Test/Book/2 End.md': { simile: { action: 'exclude', minutes: 0 } }
+        });
+        expect(stored(f)).toEqual({ schemaVersion: 4, scenes: {
+            'Scenes/Test.md': { mine: { action: 'add', minutes: 30 } },
+            'Scenes/Other.md': { theirs: { action: 'exclude', minutes: 0 } },
+            'Demo Projects/Test Two/Book/1 Start.md': { otherStory: { action: 'add', minutes: 10 } },
+            'Demo Projects/Test/Book/1 Start.md': { morning: { action: 'clock', minutes: 540 } },
+            'Demo Projects/Test/Book/2 End.md': { simile: { action: 'exclude', minutes: 0 } }
+        } });
+    });
+
+    it('refuses a story mark outside the story\'s folder, saving nothing', async () => {
+        const original = JSON.stringify({ schemaVersion: 3, scenes: { 'Scenes/Test.md': { mine: { action: 'add', minutes: 30 } } } });
+        const f = fixture(original); await f.service.initialize();
+        await expect(f.service.addStoryMarks('Demo Projects/Test', { 'Scenes/Test.md': { k: { action: 'exclude', minutes: 0 } } })).rejects.toThrow('outside');
+        expect(f.files.get(storePath)).toBe(original);
+    });
+
     it('stamps the file version 4 only while it holds a clock decision', async () => {
         const f = fixture(JSON.stringify({ schemaVersion: 3, scenes: {} })); await f.service.initialize();
         f.setSource('She arrives.');

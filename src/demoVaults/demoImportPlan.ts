@@ -6,6 +6,7 @@ import { INQUIRY_SIDECAR_PATH } from '../inquiry/InquiryArtifactStore';
 import type { SampleBookDefinition } from '../utils/sampleVault';
 import { retargetFolderFilter } from '../timetable/timetableFiles';
 import { portableStoryMap, readPortableStoryMap } from '../timetable/storyMapPortable';
+import { parseTimeStore, SCENE_TIME_STORE_PATH, type SceneTimeMarks } from '../sceneTime/SceneTimeService';
 
 export const DEMO_PROJECTS_FOLDER = 'Demo Projects';
 export const demoProjectFolder = (demo: Pick<BonusVaultDef, 'title'>): string => `${DEMO_PROJECTS_FOLDER}/${demo.title}`;
@@ -16,6 +17,8 @@ export interface DemoImportPlan {
     files: Map<string, Uint8Array>;
     indexedPaths: string[];
     ids: Set<string>;
+    /** The story's reviewed time marks, by each scene's path in the vault. They go to the vault's own marks file, not into the story folder. */
+    sceneTimeMarks: SceneTimeMarks;
 }
 
 /** Validate the reviewed edition before unpacking or writing anything. */
@@ -77,7 +80,7 @@ export async function prepareDemoImport(
     const ids = new Set<string>();
     const indexedPaths: string[] = [];
     for (const [path, data] of source) {
-        if (path === INQUIRY_SIDECAR_PATH) continue;
+        if (path === INQUIRY_SIDECAR_PATH || path === SCENE_TIME_STORE_PATH) continue;
         if (path.endsWith('.md')) {
             const text = strFromU8(data);
             const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
@@ -121,6 +124,17 @@ export async function prepareDemoImport(
     for (const book of demo.books) {
         if (!Array.from(paths).some(path => path.startsWith(`${book.sourceFolder}/`) && path.endsWith('.md'))) {
             throw new Error(`Missing manuscript: ${book.title}`);
+        }
+    }
+    // Marks are kept by exact path, so each must name a note the story brings.
+    const sceneTimeMarks: SceneTimeMarks = {};
+    const marksFile = source.get(SCENE_TIME_STORE_PATH);
+    if (marksFile) {
+        const store = parseTimeStore(strFromU8(marksFile));
+        if (store.schemaVersion !== 3 && store.schemaVersion !== 4) throw new Error('The demo\'s time marks use an older format.');
+        for (const [path, marks] of Object.entries(store.scenes)) {
+            if (!path.endsWith('.md') || !paths.has(path)) throw new Error(`The demo's time marks name a note it does not bring: ${path}`);
+            sceneTimeMarks[`${destination}/${path}`] = marks;
         }
     }
     const artifact = source.get(INQUIRY_SIDECAR_PATH);
@@ -177,5 +191,5 @@ export async function prepareDemoImport(
         '---', '', `# ${demo.title}`, '', 'This finished demo lives inside your vault. Select its book in Radial Timeline to explore the scenes, beats, Pulse, and Gossamer. Open Inquiry to browse the saved briefings; no API key is needed.', '',
         'New AI analysis requires enabling AI and configuring your own provider in Settings. For a collection, use the book selector to explore each novel.', ''].join('\n');
     files.set('Sample Vault Config.md', strToU8(config));
-    return { files, ids, indexedPaths };
+    return { files, ids, indexedPaths, sceneTimeMarks };
 }

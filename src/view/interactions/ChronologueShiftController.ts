@@ -251,9 +251,11 @@ export function setupChronologueShiftController(view: RadialTimelineView, svg: S
 
             // Clear all regular Chronologue hover states (from normal mode)
             // This ensures we return to a clean state with no highlights
-            svg.querySelectorAll('.rt-scene-path, .rt-number-square, .rt-number-text, .rt-scene-title, .rt-discontinuity-marker').forEach(el => {
+            svg.querySelectorAll('.rt-scene-path, .rt-number-square, .rt-number-text, .rt-scene-title, .rt-scene-title-use, .rt-discontinuity-marker').forEach(el => {
                 el.classList.remove('rt-selected', 'rt-non-selected');
             });
+            // The hover outline from before Shift goes too: the scene is no longer hovered.
+            svg.querySelectorAll('.ert-scene-expansion-outline').forEach(el => el.remove());
 
             view.sceneDetails.leave();
 

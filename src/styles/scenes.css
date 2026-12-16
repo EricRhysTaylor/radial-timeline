@@ -1275,6 +1275,16 @@
 .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:not(:hover) .rt-backdrop-label {
   fill: var(--text-muted);
 }
+/* Chronologue's titles are <use> copies that can't match the rule above:
+   the copy carries rt-non-selected and passes the colour down
+   (SceneInteractionManager.syncTitleCopies). */
+.radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-title-use.rt-non-selected {
+  --ert-scene-title-fill: var(--text-muted);
+}
+/* Shift or Alt pressed mid-hover: their own hover takes over at once. */
+.radial-timeline-svg[data-shift-mode] .ert-scene-expansion-outline {
+  display: none;
+}
 /* The hovered backdrop's name stays white on its coloured band. */
 .radial-timeline-svg.scene-hover:not([data-shift-mode]) .rt-scene-group[data-item-type="Backdrop"]:hover .rt-backdrop-label {
   fill: var(--rt-color-empty);

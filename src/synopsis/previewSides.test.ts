@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { dimsAlongSceneBorders, markChronologueSides, markPreviewSides, markSceneBorderHover, sharesNarrativeHover } from './previewSides';
+import { dimsAlongSceneBorders, markChronologueSides, markPreviewSides, markSceneBorderHover, sharesNarrativeHover, tracesHoveredScene } from './previewSides';
 
 type Matrix = { a: number; c: number; e: number };
 
@@ -131,6 +131,7 @@ describe('Progress hover', () => {
 
     it('shares the Narrative hover, its traced scene and its relight on unpin', () => {
         expect(['narrative', 'progress', 'chronologue', 'gossamer'].map(sharesNarrativeHover)).toEqual([true, true, false, false]);
+        expect(['narrative', 'progress', 'chronologue', 'gossamer'].map(tracesHoveredScene)).toEqual([true, true, true, false]);
     });
 
     it('marks the wheel for the stylesheet only in a mode that dims by side, so the CSS names no modes', () => {

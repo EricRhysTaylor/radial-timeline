@@ -50,3 +50,10 @@ Thanks to Devin Newby for continued, thoughtful suggestions, from bug fixes to f
 - **Author Progress Report** publishes only from a working preview. It now tells you whether the file saved and whether Community received it. Click **Retry send** to try the upload again.
 - **Export** includes the whole scene when its properties block is empty. Before, such a scene lost its text above any later `---` line. Scenes imported from Markdown no longer start with a stray `---`.
 - **A copied scene gets its own ID.** When you copy a scene with Obsidian's **Make a copy**, the copy now gets a new ID, and a message names it. Before, the copy kept the original's ID, and adding a marker to either one failed. For a scene copied earlier, the marker message now has a **Give the copy a new ID** button.
+- **AI runs use the model you picked.** If that model isn't certified for the job, the run window says so and names one that is. Before, Gossamer could quietly switch to a more expensive model.
+- **Gossamer** has a **Stop** button in its run window.
+- **Inquiry** says **Can't estimate** and why, instead of staying on **Estimating…**.
+- **Beats and backdrops in Settings.** **Delete** and **Reset to built-in** ask first. A renamed beat shows which note it no longer matches, with a **Rename note** button.
+- **The Scene time map** keeps labels for nearby places apart. Tap a pin to see its time.
+- **Review sharing details** shows the active book.
+- **Settings in a narrow window** scrolls its tabs sideways instead of overlapping them.

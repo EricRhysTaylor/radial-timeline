@@ -11,7 +11,7 @@ const PUBLIC_NAME_MAX = 140;
  * its Books name.
  */
 export function chosenPublicName(book: Pick<BookProfile, 'publicLabel'>, publishTitle: string | undefined): string | undefined {
-    const name = publishTitle?.trim() || book.publicLabel?.trim();
+    const name = (typeof publishTitle === 'string' ? publishTitle.trim() : '') || book.publicLabel?.trim();
     return name ? name.slice(0, PUBLIC_NAME_MAX).trim() : undefined;
 }
 
@@ -22,5 +22,5 @@ export function chosenPublicName(book: Pick<BookProfile, 'publicLabel'>, publish
  * for a book's public name").
  */
 export function publicBookTitle(book: Pick<BookProfile, 'title' | 'publicLabel'>, publishTitle: string | undefined): string {
-    return chosenPublicName(book, publishTitle) ?? (book.title || 'Untitled book').slice(0, PUBLIC_NAME_MAX).trim(); // SAFE: an unnamed book needs a title to sync
+    return chosenPublicName(book, publishTitle) ?? (book.title?.trim() || 'Untitled book').slice(0, PUBLIC_NAME_MAX).trim(); // SAFE: an unnamed book needs a title to sync
 }

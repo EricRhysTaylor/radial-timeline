@@ -1335,7 +1335,8 @@ export class AIClient {
                         stopIfInactive(execution);
                         throw error;
                     }
-                    stopIfInactive(retry);
+                    // A retry cut off by Stop comes back without usage: log the first, paid call instead.
+                    stopIfInactive(extractTokenUsage(provider, retry.responseData) ? retry : execution);
                     providerCallReturnedAt = new Date();
 
                     if (retry.aiStatus === 'success' && retry.content) {

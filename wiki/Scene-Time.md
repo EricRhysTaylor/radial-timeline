@@ -146,7 +146,7 @@ See [Advanced settings](Settings-Advanced).
 
 ## Edit scene time
 
-The **Scene time** window sets when and where a scene happens. To open it, click the clock button at the top right of a scene note. You can also run the **Edit scene time** command, or click **Edit scene time** on a scene in Writing Studio.
+The **Scene time** window sets when and where a scene happens. To open it, right-click a scene on the timeline and choose **Edit scene time**. Or click the clock button at the top right of a scene note. You can also run the **Edit scene time** command, or click **Edit scene time** on a scene in Writing Studio.
 
 *   **Date** and **Time** are the scene's **When**. Type a date like `2025-12-09` and a time like `9:00 PM` or `21:00`. Leave **Time** empty for a scene with only a date.
 *   **Where** sets the scene's time zone. Type a city, a Place note or a zone name such as `Europe/Rome`, then pick it from the list. A scene on another world takes a world zone, such as `Mars / Tharsis Gate`. Leave **Where** empty to use the scene's Place note, or the book's home.

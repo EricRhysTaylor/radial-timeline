@@ -6,6 +6,7 @@ import { applySceneInsertionPlan, planSceneInsertion } from '../../services/Scen
 import { resolveSelectedBeatModelFromSettings } from '../../utils/beatSystemState';
 import { openOrRevealFile } from '../../utils/fileUtils';
 import { openWritingStudio } from '../../writingStudio/openWritingStudio';
+import { openSceneWhen } from '../../sceneTime/SceneWhenModal';
 import type { RadialTimelineSettings, TimelineItem } from '../../types';
 import { AddSceneConfirmModal } from '../../modals/AddSceneConfirmModal';
 import { buildChapterContainerSummaries, SetChapterModal } from '../../modals/SetChapterModal';
@@ -676,6 +677,19 @@ export function addPublishStageMenuItems(menu: Menu, view: SceneMenuHost, file: 
 }
 
 /**
+ * Edit scene time: opens Scene time for this scene, as the clock in the scene
+ * note's title bar does (Eric, 2026-12-15: "add Edit scene time to the right-click menu").
+ */
+export function addSceneTimeMenuItem(menu: Menu, view: SceneMenuHost, file: TFile): void {
+    menu.addItem(item => {
+        item.setIcon('clock');
+        item.setTitle(t('ui.sceneWhen.command'));
+        // SAFE: the wheel and the Timetable open this menu with the plugin itself as `plugin`
+        item.onClick(() => openSceneWhen(view.plugin as unknown as RadialTimelinePlugin, file));
+    });
+}
+
+/**
  * Link Mars through this scene…: only on a scene in a book that uses another world
  * (Eric, 2026-12-15: "Move to right-click"). It opens Planet time's Link panel with
  * this scene picked. Nothing is saved until the panel's Link button.
@@ -741,6 +755,7 @@ export function showSceneContextMenu(view: SceneMenuHost, target: SceneMenuTarge
             item.setTitle(t('ui.sceneContextMenu.readInStudio'));
             item.onClick(() => { void openWritingStudio(view.plugin.app, file.path); });
         });
+        addSceneTimeMenuItem(menu, view, file);
         addPlanetLinkMenuItems(menu, view, file);
         menu.addSeparator();
         menu.addItem(item => {

@@ -8663,9 +8663,9 @@ export const de: DeepPartial<TranslationKeys> = {
             renamedNoteNotice: 'Notiz in „{{name}}“ umbenannt.',
             backdropResetBadge: 'BACKDROP-EIGENSCHAFTEN',
             backdropResetTitle: 'Backdrop-Eigenschaften zurücksetzen',
-            backdropResetSubtitle: 'Zurücksetzen stellt die integrierten Backdrop-Eigenschaften wieder her. Deine Backdrop-Notizen behalten, was sie schon haben.',
-            backdropResetLosesFields: 'Diese eigenen Eigenschaften gehen verloren: {{fields}}. Alle Hover-Einstellungen gehen ebenfalls verloren. Dies kann nicht rückgängig gemacht werden.',
-            backdropResetLosesHover: 'Alle Hover-Einstellungen gehen verloren. Dies kann nicht rückgängig gemacht werden.',
+            backdropResetRemovesOne: 'Zurücksetzen entfernt die eigene Eigenschaft {{field}}.',
+            backdropResetRemovesMany: 'Zurücksetzen entfernt die eigenen Eigenschaften {{fields}}.',
+            backdropResetKeeps: 'Integrierte Eigenschaften bleiben, und deine Backdrop-Notizen behalten alles, was darin steht.',
         },
         propertyRows: {
             headerIcon: 'Symbol',

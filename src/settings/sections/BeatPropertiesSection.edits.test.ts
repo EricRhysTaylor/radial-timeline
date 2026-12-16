@@ -94,6 +94,7 @@ const BACKDROP_STORED = {
     advanced: 'Season:\nChapter:\nSky: Clear',
 };
 const BACKDROP_HOVER = () => [
+    { key: 'Chapter', label: 'Chapter', icon: 'book-open', enabled: true },
     { key: 'Sky', label: 'Sky', icon: 'cloud', enabled: true },
     { key: 'Season', label: 'Season', icon: 'leaf', enabled: false },
 ];
@@ -243,17 +244,19 @@ describe('Backdrop properties', () => {
         await settle();
         expect(confirmPropertyReset).toHaveBeenCalledTimes(1);
         const copy = vi.mocked(confirmPropertyReset).mock.calls[0][1];
-        expect(copy.warning).toContain('Season, Sky');
-        expect(copy.warning).toContain('hover');
+        expect(copy.subtitle).toBe('Reset removes the custom properties Season and Sky. Built-in properties stay, and your backdrop notes keep everything typed in them.');
+        expect(copy.warning).toBeUndefined();
         expect(view.settings.backdropYamlTemplates).toEqual(BACKDROP_STORED);
         expect(view.settings.backdropHoverMetadataFields).toEqual(BACKDROP_HOVER());
     });
 
-    it('restores the real built-in set on Reset, not a lone Chapter', async () => {
+    it('restores the real built-in set on Reset, not a lone Chapter, and keeps Chapter\'s Hover tick', async () => {
         vi.mocked(confirmPropertyReset).mockResolvedValue(true);
         const view = mount();
         view.backdropCard().find('ert-prop-table__reset')[0].click();
-        await vi.waitFor(() => expect(view.settings.backdropHoverMetadataFields).toEqual([]));
+        await vi.waitFor(() => expect(view.settings.backdropHoverMetadataFields).toEqual([
+            { key: 'Chapter', label: 'Chapter', icon: 'book-open', enabled: true },
+        ]));
         expect(view.settings.backdropYamlTemplates).toEqual(DEFAULT_SETTINGS.backdropYamlTemplates);
         expect(view.backdropRows()).toEqual(['Chapter']);
         expect(view.backdropPills()).toEqual(['Class', 'When', 'End', 'Context']);

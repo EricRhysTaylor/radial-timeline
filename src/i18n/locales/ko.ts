@@ -8663,9 +8663,9 @@ export const ko: DeepPartial<TranslationKeys> = {
             renamedNoteNotice: '노트 이름을 “{{name}}”(으)로 바꿨습니다.',
             backdropResetBadge: '백드롭 속성',
             backdropResetTitle: '백드롭 속성 초기화',
-            backdropResetSubtitle: '초기화하면 기본 백드롭 속성이 돌아옵니다. 백드롭 노트에 이미 있는 내용은 그대로 남습니다.',
-            backdropResetLosesFields: '다음 사용자 속성이 사라집니다: {{fields}}. 모든 호버 설정도 사라집니다. 되돌릴 수 없습니다.',
-            backdropResetLosesHover: '모든 호버 설정이 사라집니다. 되돌릴 수 없습니다.',
+            backdropResetRemovesOne: '초기화하면 사용자 속성 {{field}}이(가) 제거됩니다.',
+            backdropResetRemovesMany: '초기화하면 사용자 속성 {{fields}}이(가) 제거됩니다.',
+            backdropResetKeeps: '기본 속성은 그대로 남고, 백드롭 노트에 입력한 내용도 모두 남습니다.',
         },
         propertyRows: {
             headerIcon: '아이콘',

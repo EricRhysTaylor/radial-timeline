@@ -7694,9 +7694,9 @@ export const en = {
             renamedNoteNotice: 'Renamed the note to “{{name}}”.',
             backdropResetBadge: 'BACKDROP PROPERTIES',
             backdropResetTitle: 'Reset backdrop properties',
-            backdropResetSubtitle: 'Reset brings back the built-in backdrop properties. Your backdrop notes keep what they already have.',
-            backdropResetLosesFields: 'You will lose these custom properties: {{fields}}. You will also lose every hover setting. This cannot be undone.',
-            backdropResetLosesHover: 'You will lose every hover setting. This cannot be undone.',
+            backdropResetRemovesOne: 'Reset removes the custom property {{field}}.',
+            backdropResetRemovesMany: 'Reset removes the custom properties {{fields}}.',
+            backdropResetKeeps: 'Built-in properties stay, and your backdrop notes keep everything typed in them.',
         },
         propertyRows: {
             headerIcon: 'Icon',

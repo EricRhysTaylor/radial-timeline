@@ -4,7 +4,7 @@
  * Licensed under a Source-Available, Non-Commercial License. See LICENSE file for details.
  */
 import { App, Notice, setIcon, Setting as Settings } from 'obsidian';
-import { t, tCount } from '../../../i18n';
+import { getFormattingLocale, t, tCount } from '../../../i18n';
 import type RadialTimelinePlugin from '../../../main';
 import type { HoverMetadataField } from '../../../types/settings';
 import { ERT_CLASSES } from '../../../ui/classes';
@@ -19,6 +19,12 @@ import { buildYamlFromEntries } from './yamlHelpers';
 
 const BUILT_IN_BACKDROP_BASE = DEFAULT_SETTINGS.backdropYamlTemplates?.base ?? 'Class: Backdrop\nWhen:\nEnd:\nContext:\nChapter:';
 const BUILT_IN_BACKDROP_ADVANCED = DEFAULT_SETTINGS.backdropYamlTemplates?.advanced ?? '';
+
+/** "Season and Sky", in the reader's language. */
+function joinNames(names: string[]): string {
+    const ListFormat = (Intl as typeof Intl & { ListFormat: new (locale: string, options: { style: 'long'; type: 'conjunction' }) => { format(items: string[]): string } }).ListFormat;
+    return new ListFormat(getFormattingLocale(), { style: 'long', type: 'conjunction' }).format(names);
+}
 
 /**
  * Backdrop properties editor: the read-only base fields, one row per custom
@@ -263,20 +269,26 @@ export function renderBackdropPropertiesEditor(params: {
                     return true;
                 },
                 onReset: async () => {
+                    // Reset changes only these settings. No backdrop note is touched.
                     const customNames = backdropWorkingEntries.map(entry => entry.key);
+                    const removes = customNames.length === 1
+                        ? t('ui.beatSetEdits.backdropResetRemovesOne', { field: customNames[0] })
+                        : customNames.length > 1
+                            ? t('ui.beatSetEdits.backdropResetRemovesMany', { fields: joinNames(customNames) })
+                            : '';
                     const confirmed = await confirmPropertyReset(app, {
                         badge: t('ui.beatSetEdits.backdropResetBadge'),
                         title: t('ui.beatSetEdits.backdropResetTitle'),
-                        subtitle: t('ui.beatSetEdits.backdropResetSubtitle'),
-                        warning: customNames.length > 0
-                            ? t('ui.beatSetEdits.backdropResetLosesFields', { fields: customNames.join(', ') })
-                            : t('ui.beatSetEdits.backdropResetLosesHover'),
+                        subtitle: [removes, t('ui.beatSetEdits.backdropResetKeeps')].filter(Boolean).join(' '),
                         confirm: t('ui.propertyRows.resetToBuiltIn'),
                     });
                     if (!confirmed) return;
-                    // The built-in set: the default base fields, no custom properties, no hover choices.
+                    // The built-in set: the default base fields and no custom properties. The
+                    // removed properties lose their Hover ticks; Chapter and built-in ones keep theirs.
+                    const removed = new Set(customNames.map(backdropKeyMatch));
                     plugin.settings.backdropYamlTemplates = { base: BUILT_IN_BACKDROP_BASE, advanced: BUILT_IN_BACKDROP_ADVANCED };
-                    plugin.settings.backdropHoverMetadataFields = [];
+                    plugin.settings.backdropHoverMetadataFields = (plugin.settings.backdropHoverMetadataFields ?? [])
+                        .filter(field => !removed.has(backdropKeyMatch(field.key)));
                     await plugin.saveSettings();
                     renderBackdropYamlEditor();
                     updateBackdropHoverPreview?.();

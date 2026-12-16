@@ -285,7 +285,7 @@ export function renderPropertyTable(parent: HTMLElement, options: PropertyTableO
 }
 
 /** Ask before Reset to built-in. Resolves true when the author confirms. */
-export function confirmPropertyReset(app: App, copy: { badge: string; title: string; subtitle: string; warning: string; confirm: string }): Promise<boolean> {
+export function confirmPropertyReset(app: App, copy: { badge: string; title: string; subtitle: string; warning?: string; confirm: string }): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
         const modal = new Modal(app);
         modal.titleEl.setText('');
@@ -298,8 +298,10 @@ export function confirmPropertyReset(app: App, copy: { badge: string; title: str
         header.createDiv({ text: copy.title, cls: 'ert-modal-title' });
         modal.contentEl.createDiv({ text: copy.subtitle, cls: 'ert-modal-subtitle' });
 
-        const body = modal.contentEl.createDiv({ cls: ['ert-panel', 'ert-panel--glass'] });
-        body.createDiv({ text: copy.warning, cls: 'ert-purge-warning' });
+        if (copy.warning) {
+            const body = modal.contentEl.createDiv({ cls: ['ert-panel', 'ert-panel--glass'] });
+            body.createDiv({ text: copy.warning, cls: 'ert-purge-warning' });
+        }
 
         let settled = false;
         const finish = (value: boolean) => {

@@ -8670,9 +8670,9 @@ export const vi: DeepPartial<TranslationKeys> = {
             renamedNoteNotice: 'Đã đổi tên ghi chú thành “{{name}}”.',
             backdropResetBadge: 'THUỘC TÍNH BACKDROP',
             backdropResetTitle: 'Đặt lại thuộc tính backdrop',
-            backdropResetSubtitle: 'Đặt lại sẽ khôi phục các thuộc tính backdrop có sẵn. Ghi chú backdrop của bạn giữ nguyên những gì đã có.',
-            backdropResetLosesFields: 'Bạn sẽ mất các thuộc tính tùy chỉnh này: {{fields}}. Bạn cũng sẽ mất mọi cài đặt hover. Không thể hoàn tác.',
-            backdropResetLosesHover: 'Bạn sẽ mất mọi cài đặt hover. Không thể hoàn tác.',
+            backdropResetRemovesOne: 'Đặt lại sẽ xóa thuộc tính tùy chỉnh {{field}}.',
+            backdropResetRemovesMany: 'Đặt lại sẽ xóa các thuộc tính tùy chỉnh {{fields}}.',
+            backdropResetKeeps: 'Các thuộc tính có sẵn vẫn giữ nguyên, và ghi chú backdrop của bạn giữ mọi thứ đã nhập.',
         },
         propertyRows: {
             headerIcon: 'Biểu tượng',

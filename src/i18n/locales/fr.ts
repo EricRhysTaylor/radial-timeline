@@ -8670,9 +8670,9 @@ export const fr: DeepPartial<TranslationKeys> = {
             renamedNoteNotice: 'Note renommée en « {{name}} ».',
             backdropResetBadge: 'PROPRIÉTÉS DE BACKDROP',
             backdropResetTitle: 'Réinitialiser les propriétés de backdrop',
-            backdropResetSubtitle: 'La réinitialisation rétablit les propriétés de backdrop intégrées. Vos notes de backdrop gardent ce qu’elles ont déjà.',
-            backdropResetLosesFields: 'Vous perdrez ces propriétés personnalisées : {{fields}}. Vous perdrez aussi tous les réglages de survol. Cette action est irréversible.',
-            backdropResetLosesHover: 'Vous perdrez tous les réglages de survol. Cette action est irréversible.',
+            backdropResetRemovesOne: 'La réinitialisation retire la propriété personnalisée {{field}}.',
+            backdropResetRemovesMany: 'La réinitialisation retire les propriétés personnalisées {{fields}}.',
+            backdropResetKeeps: 'Les propriétés intégrées restent, et vos notes de backdrop gardent tout ce que vous y avez écrit.',
         },
         propertyRows: {
             headerIcon: 'Icône',

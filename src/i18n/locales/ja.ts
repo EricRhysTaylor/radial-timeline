@@ -8664,9 +8664,9 @@ export const ja: DeepPartial<TranslationKeys> = {
             renamedNoteNotice: 'ノート名を「{{name}}」に変更しました。',
             backdropResetBadge: 'バックドロップのプロパティ',
             backdropResetTitle: 'バックドロップのプロパティをリセット',
-            backdropResetSubtitle: 'リセットすると、組み込みのバックドロップのプロパティに戻ります。バックドロップノートの内容はそのまま残ります。',
-            backdropResetLosesFields: '次のカスタムプロパティが失われます: {{fields}}。ホバー設定もすべて失われます。この操作は元に戻せません。',
-            backdropResetLosesHover: 'ホバー設定がすべて失われます。この操作は元に戻せません。',
+            backdropResetRemovesOne: 'リセットするとカスタムプロパティ {{field}} が削除されます。',
+            backdropResetRemovesMany: 'リセットするとカスタムプロパティ {{fields}} が削除されます。',
+            backdropResetKeeps: '組み込みのプロパティは残り、バックドロップノートに書いた内容もすべて残ります。',
         },
         propertyRows: {
             headerIcon: 'アイコン',

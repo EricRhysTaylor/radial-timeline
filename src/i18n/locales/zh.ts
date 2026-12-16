@@ -8665,9 +8665,9 @@ export const zh: DeepPartial<TranslationKeys> = {
             renamedNoteNotice: '已将笔记重命名为“{{name}}”。',
             backdropResetBadge: '背景属性',
             backdropResetTitle: '重置背景属性',
-            backdropResetSubtitle: '重置会恢复内置的背景属性。你的背景笔记会保留已有的内容。',
-            backdropResetLosesFields: '你将失去这些自定义属性：{{fields}}。你还将失去所有悬停设置。此操作无法撤销。',
-            backdropResetLosesHover: '你将失去所有悬停设置。此操作无法撤销。',
+            backdropResetRemovesOne: '重置会移除自定义属性 {{field}}。',
+            backdropResetRemovesMany: '重置会移除自定义属性 {{fields}}。',
+            backdropResetKeeps: '内置属性会保留，你的背景笔记中输入的内容也都会保留。',
         },
         propertyRows: {
             headerIcon: '图标',

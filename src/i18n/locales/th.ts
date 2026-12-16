@@ -8670,9 +8670,9 @@ export const th: DeepPartial<TranslationKeys> = {
             renamedNoteNotice: 'เปลี่ยนชื่อโน้ตเป็น “{{name}}” แล้ว',
             backdropResetBadge: 'คุณสมบัติฉากหลัง',
             backdropResetTitle: 'รีเซ็ตคุณสมบัติฉากหลัง',
-            backdropResetSubtitle: 'การรีเซ็ตจะนำคุณสมบัติฉากหลังในตัวกลับมา โน้ตฉากหลังของคุณยังเก็บสิ่งที่มีอยู่แล้วไว้',
-            backdropResetLosesFields: 'คุณจะเสียคุณสมบัติที่กำหนดเองเหล่านี้: {{fields}} และจะเสียการตั้งค่าโฮเวอร์ทั้งหมดด้วย ย้อนกลับไม่ได้',
-            backdropResetLosesHover: 'คุณจะเสียการตั้งค่าโฮเวอร์ทั้งหมด ย้อนกลับไม่ได้',
+            backdropResetRemovesOne: 'การรีเซ็ตจะลบคุณสมบัติที่กำหนดเอง {{field}}',
+            backdropResetRemovesMany: 'การรีเซ็ตจะลบคุณสมบัติที่กำหนดเอง {{fields}}',
+            backdropResetKeeps: 'คุณสมบัติในตัวยังอยู่ และโน้ตฉากหลังของคุณยังเก็บทุกอย่างที่พิมพ์ไว้',
         },
         propertyRows: {
             headerIcon: 'ไอคอน',

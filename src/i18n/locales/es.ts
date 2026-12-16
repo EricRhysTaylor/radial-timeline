@@ -8670,9 +8670,9 @@ export const es: DeepPartial<TranslationKeys> = {
             renamedNoteNotice: 'Nota renombrada a «{{name}}».',
             backdropResetBadge: 'PROPIEDADES DE BACKDROP',
             backdropResetTitle: 'Restablecer propiedades de backdrop',
-            backdropResetSubtitle: 'Restablecer recupera las propiedades de backdrop integradas. Tus notas de backdrop conservan lo que ya tienen.',
-            backdropResetLosesFields: 'Perderás estas propiedades personalizadas: {{fields}}. También perderás todos los ajustes de hover. Esto no se puede deshacer.',
-            backdropResetLosesHover: 'Perderás todos los ajustes de hover. Esto no se puede deshacer.',
+            backdropResetRemovesOne: 'Restablecer quita la propiedad personalizada {{field}}.',
+            backdropResetRemovesMany: 'Restablecer quita las propiedades personalizadas {{fields}}.',
+            backdropResetKeeps: 'Las propiedades integradas se quedan, y tus notas de backdrop conservan todo lo que escribiste en ellas.',
         },
         propertyRows: {
             headerIcon: 'Icono',

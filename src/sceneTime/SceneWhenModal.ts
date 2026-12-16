@@ -15,7 +15,7 @@
  * Design: Command Center/Agent Runs/2026-12-11 Time zones and worlds - design.md.
  */
 
-import { AbstractInputSuggest, ButtonComponent, MarkdownView, Modal, Notice, TFile, type App } from 'obsidian';
+import { AbstractInputSuggest, ButtonComponent, MarkdownView, Modal, Notice, Scope, TFile, type App } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import type { PlanetaryProfile, TimelineItem } from '../types';
 import { getFormattingLocale, t } from '../i18n';
@@ -42,7 +42,7 @@ import { placeNotePlaces, searchZonePlaces, zoneSummary, type ZonePlace } from '
 import { globeOutlinePath, MAP_HEIGHT, MAP_WIDTH, nightPath, nightPathFor, projectPoint, worldLandPath, zoneCoordinates } from '../utils/worldMap';
 import { isWorldNightAt, planetLookOf, worldMapShapes, worldSunAt, worldZoneLongitude, type PlanetLook } from '../utils/planetLook';
 import { drawPlanetIcon, lookClasses } from '../ui/planetIcon';
-import { estimateTextWidth, layoutPinLabels, PIN_CLOCK_SIZE, PIN_LINE, PIN_NAME_SIZE, pinHitRadii } from './pinLabels';
+import { estimateTextWidth, layoutPinLabels, PIN_CLOCK_SIZE, PIN_LINE, PIN_NAME_SIZE, pinHitAreas } from './pinLabels';
 import { formatUpdateWhen, writeFrontmatterUpdates } from '../timelineRepair/frontmatterWriter';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import type { FrontmatterUpdate } from '../timelineRepair/types';
@@ -237,17 +237,21 @@ export function drawPins(svg: SVGSVGElement, items: Array<{ x: number; y: number
         return { group, name, clock };
     });
     // One layer of hover areas over every pin. Each reaches no more than half way
-    // to the nearest other pin, so the pin under the pointer is always the nearest one.
+    // to the nearest other pin, so the pin under the pointer is always the nearest
+    // one. Pins on the same point share one area, which names them all.
     const hits = svg.createSvg('g', { cls: 'ert-scene-when__hits' });
     const callout = svg.createSvg('g', { cls: 'ert-scene-when__callout' });
-    const radii = pinHitRadii(items, scale);
-    items.forEach((item, i) => {
-        const hit = hits.createSvg('circle', { cls: 'ert-scene-when__pin-hit', attr: { cx: String(item.x), cy: String(item.y), r: String(radii[i]) } });
-        hit.createSvg('title').textContent = item.clock ? `${item.name} · ${item.clock}` : item.name;
-        for (const target of [hit, drawn[i].group]) {
-            target.setAttr('data-pin-tap', '');
-            target.addEventListener('click', () => showPinCallout(callout, item, i, scale));
-        }
+    pinHitAreas(items, scale).forEach((area, a) => {
+        const members = area.members.map(i => items[i]);
+        const hit = hits.createSvg('circle', { cls: 'ert-scene-when__pin-hit', attr: { cx: String(area.x), cy: String(area.y), r: String(area.r) } });
+        hit.createSvg('title').textContent = members.map(pinTitle).join('\n');
+        const tap = (event: Event): void => {
+            // Kept from the window's tap-elsewhere listener (watchPinCardTaps), which would hide the card again.
+            event.stopPropagation();
+            showPinCallout(callout, members, a, scale);
+        };
+        hit.addEventListener('click', tap);
+        for (const i of area.members) drawn[i].group.addEventListener('click', tap);
     });
     const labels = layoutPinLabels(items.map((item, i) => {
         const { name, clock } = drawn[i];
@@ -268,25 +272,35 @@ export function drawPins(svg: SVGSVGElement, items: Array<{ x: number; y: number
     });
 }
 
+/** A pin's hover text: its name and clock. */
+function pinTitle(item: { name: string; clock: string }): string {
+    return item.clock ? `${item.name} · ${item.clock}` : item.name;
+}
+
 /**
- * A tapped pin's name and clock, on a card over the map: above the pin, or
- * below it near the top edge. Tapping the same pin again hides it.
+ * A tapped pin's name and clock (every pin's, where pins share a point), on a
+ * card over the map: above the pin, or below it near the top edge. Tapping the
+ * same pin again hides it.
  */
-function showPinCallout(callout: SVGGElement, item: { x: number; y: number; name: string; clock: string; cls: string[] }, index: number, scale: number): void {
-    const again = callout.dataset.pin === String(index);
+function showPinCallout(callout: SVGGElement, members: ReadonlyArray<{ x: number; y: number; name: string; clock: string; cls: string[] }>, key: number, scale: number): void {
+    const again = callout.dataset.pin === String(key);
     hidePinCallout(callout);
     if (again) return;
-    callout.dataset.pin = String(index);
-    callout.addClass('ert-scene-when__pin', ...item.cls, 'is-shown');
-    const anchor = item.x > MAP_WIDTH * 0.8 ? 'end' : item.x < MAP_WIDTH * 0.2 ? 'start' : 'middle';
-    const above = item.y - (item.clock ? 38 : 22) * scale;
-    const y = above - 18 * scale >= 4 ? above : item.y + 30 * scale;
+    const { x, y: pinY, cls } = members[0];
+    callout.dataset.pin = String(key);
+    callout.addClass('ert-scene-when__pin', ...cls, 'is-shown');
+    const anchor = x > MAP_WIDTH * 0.8 ? 'end' : x < MAP_WIDTH * 0.2 ? 'start' : 'middle';
+    const lines = members.flatMap(member => [
+        { text: member.name, cls: 'ert-scene-when__pin-name' },
+        ...(member.clock ? [{ text: member.clock, cls: 'ert-scene-when__pin-clock' }] : []),
+    ]);
+    // The last line sits just above the pin; near the top edge the card goes below it.
+    const above = pinY - (16 + (lines.length - 1) * PIN_LINE) * scale - (lines.length === 1 ? 6 * scale : 0);
+    const top = above - 18 * scale >= 4 ? above : pinY + 30 * scale;
     const card = callout.createSvg('rect', { cls: 'ert-scene-when__callout-card' });
-    const name = callout.createSvg('text', { cls: 'ert-scene-when__pin-name', attr: { x: String(item.x), y: String(y), 'text-anchor': anchor } });
-    name.textContent = item.name;
-    if (item.clock) {
-        callout.createSvg('text', { cls: 'ert-scene-when__pin-clock', attr: { x: String(item.x), y: String(y + PIN_LINE * scale), 'text-anchor': anchor } }).textContent = item.clock;
-    }
+    lines.forEach((line, n) => {
+        callout.createSvg('text', { cls: line.cls, attr: { x: String(x), y: String(top + n * PIN_LINE * scale), 'text-anchor': anchor } }).textContent = line.text;
+    });
     const box = callout.getBBox();
     const pad = 6 * scale;
     card.setAttrs({ x: String(box.x - pad), y: String(box.y - pad), width: String(box.width + 2 * pad), height: String(box.height + 2 * pad), rx: String(6 * scale) });
@@ -297,6 +311,22 @@ function hidePinCallout(callout: SVGGElement): void {
     delete callout.dataset.pin;
     callout.setAttribute('class', 'ert-scene-when__callout');
     callout.empty();
+}
+
+/** Hide any tapped-pin card inside `root`. True when one was showing. */
+export function hidePinCards(root: Element): boolean {
+    let hid = false;
+    root.querySelectorAll<SVGGElement>('.ert-scene-when__callout').forEach(callout => {
+        if (callout.dataset.pin === undefined) return;
+        hidePinCallout(callout);
+        hid = true;
+    });
+    return hid;
+}
+
+/** A tap anywhere in `root` but on a pin hides the tapped-pin card; the listener ends with `signal`. */
+export function watchPinCardTaps(root: HTMLElement, signal: AbortSignal): void {
+    root.addEventListener('click', () => { hidePinCards(root); }, { signal });
 }
 
 /** Place search for a Where field: Obsidian's own zone list and the book's Place notes; nothing leaves the vault. */
@@ -369,6 +399,8 @@ export class SceneWhenModal extends Modal {
     private closed = false;
     /** Listeners on the window's own elements, removed when it closes. */
     private readonly listeners = new AbortController();
+    /** Escape for a tapped pin's card, above the window's own Escape (onOpen). */
+    private cardScope: Scope | null = null;
 
     private dateInput!: HTMLInputElement;
     private timeInput!: HTMLInputElement;
@@ -392,6 +424,15 @@ export class SceneWhenModal extends Modal {
         const { contentEl, modalEl } = this;
         modalEl.addClass('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-scene-when');
         contentEl.addClass('ert-modal-container', 'ert-stack');
+        // Escape hides a tapped pin's card first, so unsaved edits stay; with no card it
+        // closes the window, as Escape always has. A scope of its own on top, because the
+        // window's scope already handles Escape first; other keys pass down to it.
+        this.cardScope = new Scope(this.scope);
+        this.cardScope.register([], 'Escape', () => {
+            if (!hidePinCards(contentEl)) this.close();
+            return false;
+        });
+        this.app.keymap.pushScope(this.cardScope);
         const header = contentEl.createDiv({ cls: 'ert-modal-header' });
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.sceneWhen.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: this.file.basename });
@@ -406,6 +447,8 @@ export class SceneWhenModal extends Modal {
 
     onClose(): void {
         this.closed = true;
+        if (this.cardScope) this.app.keymap.popScope(this.cardScope);
+        this.cardScope = null;
         this.listeners.abort();
         this.contentEl.empty();
     }
@@ -610,10 +653,7 @@ export class SceneWhenModal extends Modal {
 
         this.mapEl = form.createDiv({ cls: 'ert-scene-when__map' });
         // A tapped pin's card stays until the next tap anywhere but a pin.
-        contentEl.addEventListener('click', event => {
-            if (event.targetNode?.instanceOf(Element) && event.targetNode.closest('[data-pin-tap]')) return;
-            this.mapEl.querySelectorAll<SVGGElement>('.ert-scene-when__callout').forEach(hidePinCallout);
-        }, { signal: this.listeners.signal });
+        watchPinCardTaps(contentEl, this.listeners.signal);
 
         const footer = contentEl.createDiv({ cls: 'ert-scene-when__footer' });
         const note = footer.createDiv({ cls: 'ert-scene-when__saves' });

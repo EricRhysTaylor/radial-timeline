@@ -203,10 +203,6 @@
   pointer-events: none;
 }
 
-.ert-scene-when__pin[data-pin-tap] text {
-  cursor: pointer;
-}
-
 /* A tapped pin's name and clock, on a card over the map. */
 .ert-scene-when__callout-card {
   fill: var(--background-primary);
@@ -238,6 +234,7 @@
   stroke: var(--background-primary);
   stroke-width: calc(5px * var(--ert-pin-scale, 1));
   stroke-linejoin: round;
+  cursor: pointer;
 }
 
 .ert-scene-when__pin-name {

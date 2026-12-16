@@ -83,16 +83,28 @@ export interface PinLabelPlacement {
     leader: { x1: number; y1: number; x2: number; y2: number } | null;
 }
 
+/** Pins closer than this share a point, and one hover area. */
+const SAME_POINT = 1;
+
 /**
- * Each pin's hover and tap area: a ring 20 map units round it (scaled with the
- * labels), cut to half the way to its nearest other pin. No two areas overlap,
- * so the pin under the pointer is always the nearest one.
+ * The hover and tap areas for the pins: a ring 20 map units round each (scaled
+ * with the labels), cut to half the way to the nearest other pin, so no two
+ * areas overlap and the pin under the pointer is always the nearest one. Pins
+ * on the same point (two zones with one offset on a world map) share one area,
+ * listed in `members`.
  */
-export function pinHitRadii(pins: ReadonlyArray<{ x: number; y: number }>, scale = 1): number[] {
-    return pins.map(pin => {
-        const nearest = Math.min(Infinity, ...pins.filter(other => other !== pin).map(other => Math.hypot(other.x - pin.x, other.y - pin.y)));
-        return Math.min(20 * scale, nearest / 2);
+export function pinHitAreas(pins: ReadonlyArray<{ x: number; y: number }>, scale = 1): Array<{ x: number; y: number; r: number; members: number[] }> {
+    const areas: Array<{ x: number; y: number; r: number; members: number[] }> = [];
+    pins.forEach((pin, i) => {
+        const shared = areas.find(area => Math.hypot(area.x - pin.x, area.y - pin.y) < SAME_POINT);
+        if (shared) shared.members.push(i);
+        else areas.push({ x: pin.x, y: pin.y, r: 0, members: [i] });
     });
+    for (const area of areas) {
+        const others = areas.filter(other => other !== area).map(other => Math.hypot(other.x - area.x, other.y - area.y));
+        area.r = Math.min(20 * scale, Math.min(Infinity, ...others) / 2);
+    }
+    return areas;
 }
 
 /** A rough width for text not yet on screen: wider than most letters, so labels keep their room. */

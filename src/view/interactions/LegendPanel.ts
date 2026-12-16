@@ -35,6 +35,7 @@ export interface LegendSwatch {
 
 export interface LegendRow {
     icon?: string;
+    pairedIcon?: string;
     swatch?: LegendSwatch;
     scenePin?: boolean;
     /** Ring squares in these colors; a null entry is an outlined (planned) square. */
@@ -151,6 +152,9 @@ function renderRow(sectionEl: HTMLElement, row: LegendRow): void {
         renderReferenceGlyph(iconEl, row.timeReference);
     } else if (row.dot) {
         iconEl.createSpan({ cls: 'ert-timeline-legend__dot' }).setCssProps({ '--ert-legend-dot': row.dot });
+    } else if (row.icon && row.pairedIcon) {
+        setIcon(iconEl.createSpan(), row.icon);
+        setIcon(iconEl.createSpan(), row.pairedIcon);
     } else if (row.icon) {
         setIcon(iconEl, row.icon);
     }

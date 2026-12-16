@@ -24,7 +24,7 @@ import { sceneTimeNotice, type SceneTimeNotice } from '../SynopsisManager';
 import { latestGossamerScore } from '../utils/gossamer';
 import { pulseRow, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPulseKey } from './SynopsisData';
 import { formatSceneDetailDate, numericDateMatches, planetaryLineFor, planetaryParts, sceneFields, type DetailField } from './sceneDetails';
-import { SCENE_PIN_SHAPE, sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection } from './sceneNavigation';
+import { SCENE_PIN_SHAPE, chronologuePin, sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection } from './sceneNavigation';
 import { markChronologueSides, markSceneBorderHover, sharesNarrativeHover } from './previewSides';
 
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
@@ -471,6 +471,22 @@ export class SceneDetails {
             const pin = svg.ownerDocument.win.createSvg('path', {
                 cls: 'ert-reference-pin', attr: { d: SCENE_PIN_SHAPE, 'aria-hidden': 'true' }
             });
+            const place = (angle: number, radius: number, scale: number) => {
+                pin.setAttribute('transform',
+                    `translate(${radius * Math.cos(angle)} ${radius * Math.sin(angle)}) rotate(42) scale(${scale})`);
+            };
+            group.appendChild(pin);
+            if (this.view.currentMode === 'chronologue') {
+                const id = group.querySelector('.rt-scene-path')?.id;
+                const badge = id && this.view.getSquareGroupForSceneId(svg, id)?.querySelector('rect');
+                const position = chronologuePin(Number(group.getAttribute('data-start-angle-raw')),
+                    Number(group.getAttribute('data-end-angle-raw')), inner, outer,
+                    badge ? badge.width.baseVal.value : 0, badge ? badge.height.baseVal.value : 0);
+                if (position) {
+                    place(position.angle, position.radius, position.scale);
+                    continue;
+                }
+            }
             const sync = () => {
                 // The title arc moves with the wedge while hover redistributes space.
                 const length = titleArc.getTotalLength();
@@ -478,11 +494,9 @@ export class SceneDetails {
                 const angle = Math.atan2(point.y, point.x);
                 const radius = inner + Math.min(18, thickness * 0.42);
                 const scale = Math.min(1, thickness / 28, length / 32);
-                pin.setAttribute('transform',
-                    `translate(${radius * Math.cos(angle)} ${radius * Math.sin(angle)}) rotate(42) scale(${scale})`);
+                place(angle, radius, scale);
             };
             sync();
-            group.appendChild(pin);
             const observer = new MutationObserver(sync);
             observer.observe(titleArc, { attributeFilter: ['d'] });
             this.outlineObservers.push(observer);

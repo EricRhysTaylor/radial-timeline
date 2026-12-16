@@ -90,12 +90,12 @@ export const BONUS_VAULTS: readonly BonusVaultDef[] = [
             { title: 'The Valley of Fear', sourceFolder: '04 The Valley of Fear', narrationMode: 'first', homeTimeZone: 'Europe/London' }
         ],
         archive: {
-            url: 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/storage/v1/object/public/demo-vault/sherlock-holmes/2026-12-15/sherlock-holmes-demo-vault.zip',
+            url: 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/storage/v1/object/public/demo-vault/sherlock-holmes/2026-12-16/sherlock-holmes-demo-vault.zip',
             downloadUrl: 'https://community.radialtimeline.com/go/rt-welcome-sherlock-download',
-            sha256: '29d98f3dc93d1fbbe216b81f141f17e158a385da5c14dd363164d7b909e8a059',
-            bytes: 5493803,
+            sha256: 'af81fd625ffde18e3b73666ef0c43839546373350992d2bed6f38d0285331a23',
+            bytes: 5588784,
             root: 'Obsidian Vault Sherlock Holmes Demo',
-            edition: '2026-12-15'
+            edition: '2026-12-16'
         }
     },
     {

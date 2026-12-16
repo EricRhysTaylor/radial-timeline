@@ -1964,7 +1964,8 @@ export const th: DeepPartial<TranslationKeys> = {
             "processingFailed": "การประมวลผลล้มเหลว: {{error}}",
             "aiAnalysisFailed": "การวิเคราะห์ AI Gossamer ล้มเหลว: {{error}}",
             "prepareFailed": "ล้มเหลวในการเตรียม Gossamer การวิเคราะห์: {{error}}",
-            "retryGemini": "ลองอีกครั้งหรือตรวจสอบการกำหนดค่า Gemini API",
+            retryProvider: "ลองอีกครั้ง หรือตรวจสอบการตั้งค่า {{provider}} ในการตั้งค่า AI",
+            logStoppedByAuthor: "ผู้เขียนหยุดขณะที่ {{model}} ({{provider}}) กำลังทำงาน ไม่มีการบันทึกคะแนน",
             "unmatchedBeats": "ไม่สามารถจับคู่ {{count}} บีท: {{list}}",
             "validationFailed": "การตอบสนองของ AI ไม่ตรงกับบีทที่ส่ง ({{count}} ปัญหา) — ไม่มีการเขียนคะแนน ดูบันทึก Gossamer สำหรับรายละเอียด"
         },

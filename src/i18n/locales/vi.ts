@@ -1964,7 +1964,8 @@ export const vi: DeepPartial<TranslationKeys> = {
             "processingFailed": "Xử lý không thành công: {{error}}",
             "aiAnalysisFailed": "Phân tích AI Gossamer không thành công: {{error}}",
             "prepareFailed": "Không chuẩn bị được phân tích Gossamer: {{error}}",
-            "retryGemini": "Thử lại hoặc kiểm tra cấu hình Gemini API.",
+            retryProvider: "Thử lại, hoặc kiểm tra cài đặt {{provider}} trong cài đặt AI.",
+            logStoppedByAuthor: "Tác giả đã dừng khi {{model}} ({{provider}}) đang chạy. Không lưu điểm nào.",
             "unmatchedBeats": "Không thể phù hợp với (các) nhịp {{count}}: {{list}}",
             "validationFailed": "Phản hồi của AI không khớp với nhịp đã gửi ((các) vấn đề {{count}}) - Không có điểm số nào được viết. Xem nhật ký Gossamer để biết chi tiết."
         },

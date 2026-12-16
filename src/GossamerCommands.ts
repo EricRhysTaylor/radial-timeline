@@ -31,6 +31,7 @@ import { buildDefaultAiSettings } from './ai/settings/aiSettings';
 import { unwrapStructuredEnvelope } from './ai/structuredResponseUnwrap';
 import { AiRunStoppedAfterPaidCallError, getAIClient } from './ai/runtime/aiClient';
 import { featureRequiredCapabilities } from './ai/runtime/featureCapabilities';
+import { buildGossamerLogFailureNotes } from './gossamer/logFailureNotes';
 import {
   extractTokenUsage,
   runUsageCost,
@@ -97,6 +98,8 @@ type GossamerLogPayload = {
   retryCount?: number;
   advancedContext?: AIRunResult['advancedContext'];
   assistantContent?: string | null;
+  /** The author pressed Stop: the log says so instead of suggesting fixes. */
+  stoppedByAuthor?: boolean;
   parsedOutput?: unknown;
   submittedAt?: Date | null;
   returnedAt?: Date | null;
@@ -127,6 +130,14 @@ async function writeGossamerLog(
     : null;
 
   const isError = payload.status === 'error';
+  const failureNotes = isError
+    ? buildGossamerLogFailureNotes({
+      provider: payload.provider,
+      modelId: payload.modelResolved ?? payload.modelRequested,
+      error: payload.assistantContent ?? '',
+      stoppedByAuthor: payload.stoppedByAuthor === true
+    })
+    : null;
   const shouldWriteContent = plugin.settings.logApiInteractions;
 
   // Write Content Log first (if enabled) so we know whether to mark it as written
@@ -216,8 +227,8 @@ async function writeGossamerLog(
       status: payload.status,
       tokenUsage,
       resultSummary,
-      errorReason: isError ? (payload.assistantContent || 'Unknown error.') : null,
-      suggestedFixes: isError ? [t('gossamer.notices.retryGemini')] : undefined,
+      errorReason: failureNotes?.errorReason ?? null,
+      suggestedFixes: failureNotes?.suggestedFixes,
       contentLogWritten,
       retryAttempts: payload.retryCount,
       cacheStatus: payload.advancedContext?.cacheStatus,
@@ -955,6 +966,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
           retryCount: paid.advancedContext.truncatedAttempt ? 1 : 0,
           advancedContext: paid.advancedContext,
           assistantContent: stopped.message,
+          stoppedByAuthor: modal.isStopRequested(),
           parsedOutput: null,
           submittedAt,
           returnedAt: new Date(),
@@ -1004,6 +1016,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
         requestPayload: result.requestPayload ?? null,
         ...runDetails,
         assistantContent: result.content,
+        stoppedByAuthor: stopped,
         parsedOutput: null,
         submittedAt,
         returnedAt,

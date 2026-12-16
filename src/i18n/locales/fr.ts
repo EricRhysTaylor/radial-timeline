@@ -1964,7 +1964,8 @@ export const fr: DeepPartial<TranslationKeys> = {
             "processingFailed": "Échec du traitement : {{error}}",
             "aiAnalysisFailed": "Échec de l'analyse de l'IA Gossamer : {{error}}",
             "prepareFailed": "Échec de la préparation de l'analyse Gossamer : {{error}}",
-            "retryGemini": "Réessayez ou cochez la configuration Gemini API.",
+            retryProvider: "Réessayez, ou vérifiez vos réglages {{provider}} dans les paramètres d’IA.",
+            logStoppedByAuthor: "Arrêtée par l’auteur pendant que {{model}} ({{provider}}) tournait. Aucun score n’a été enregistré.",
             "unmatchedBeats": "Impossible de correspondre à {{count}} Beat(s): {{list}}",
             "validationFailed": "La réponse AI ne correspondait pas aux beats soumis ({{count}} en question(s)) — aucun score n'était écrit. Consultez le journal Gossamer pour plus de détails."
         },

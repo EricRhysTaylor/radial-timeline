@@ -48,7 +48,7 @@ describe('selectModel', () => {
         } catch (error) {
             const refusal = error as PinnedModelCannotRunError;
             expect(refusal.pinned.alias).toBe('claude-haiku-5-5');
-            expect(refusal.capableModel?.alias).toBe('claude-opus-5-5');
+            expect(refusal.capableModel?.alias).toBe('claude-sonnet-5-5');
             expect(refusal.missingCapabilities).toContain('reasoningStrong');
         }
     });
@@ -60,7 +60,7 @@ describe('selectModel', () => {
             requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap']
         });
         expect(run).toThrow(PinnedModelCannotRunError);
-        expect(run).toThrow('Claude Haiku 5.5 cannot run this request; Claude Opus 5.5 can.');
+        expect(run).toThrow('Claude Haiku 5.5 cannot run this request; Claude Sonnet 5.5 can.');
     });
 
     it('keeps a pinned Haiku 5.5 when the request only needs what Haiku has', () => {
@@ -85,7 +85,7 @@ describe('selectModel', () => {
         }
     });
 
-    it('stops a pinned Haiku 5.5 on Summary, which it has not passed, and suggests a certified model', () => {
+    it('stops a pinned Haiku 5.5 on Summary, which it has not passed, and suggests the cheapest model that can', () => {
         let refusal: PinnedModelCannotRunError | null = null;
         try {
             selectModel(BUILTIN_MODELS, {
@@ -99,8 +99,25 @@ describe('selectModel', () => {
         }
         expect(refusal).toBeInstanceOf(PinnedModelCannotRunError);
         expect(refusal?.pinned.alias).toBe('claude-haiku-5-5');
-        // Opus 5.5 and Sonnet 5.5 have no Summary certification; Fable 5.2 does.
-        expect(refusal?.capableModel?.alias).toBe('claude-fable-5-2');
+        // Sonnet 5.5 ($2/$10) meets Summary's needs; Opus 5.5 and Fable 5.2 cost more.
+        expect(refusal?.capableModel?.alias).toBe('claude-sonnet-5-5');
+    });
+
+    it('suggests a model from another provider only when the chosen provider has none that can run it', () => {
+        const anthropicOnlyHaiku = BUILTIN_MODELS.filter(model => model.provider !== 'anthropic' || model.alias === 'claude-haiku-5-5');
+        let refusal: PinnedModelCannotRunError | null = null;
+        try {
+            selectModel(anthropicOnlyHaiku, {
+                provider: 'anthropic',
+                policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
+                requiredCapabilities: ['jsonStrict', 'reasoningStrong'],
+                feature: 'SummaryRefresh'
+            });
+        } catch (error) {
+            refusal = error as PinnedModelCannotRunError;
+        }
+        expect(refusal).toBeInstanceOf(PinnedModelCannotRunError);
+        expect(refusal?.capableModel?.provider).not.toBe('anthropic');
     });
 
     it('certification never lets a model take a request bigger than its context window', () => {

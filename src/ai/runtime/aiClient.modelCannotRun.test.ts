@@ -75,9 +75,9 @@ describe('the model the author chose, and its feature certification', () => {
     });
 
     it.each([
-        ['SummaryRefresh', 'Summary refresh', 'Claude Fable 5.2'],
-        ['RuntimeAI', 'Runtime estimates', 'Claude Opus 5.5'],
-        ['TimelineAuditAI', 'Timeline audit', 'Claude Opus 5.5']
+        ['SummaryRefresh', 'Summary refresh', 'Claude Sonnet 5.5'],
+        ['RuntimeAI', 'Runtime estimates', 'Claude Sonnet 5.5'],
+        ['TimelineAuditAI', 'Timeline audit', 'Claude Sonnet 5.5']
     ] as const)('%s with Haiku 5.5 sends nothing and says it isn’t certified', async (feature, name, alternative) => {
         const result = await new AIClient(makePlugin()).run({
             ...gossamer, feature, requiredCapabilities: featureRequiredCapabilities(feature)
@@ -91,7 +91,7 @@ describe('the model the author chose, and its feature certification', () => {
     it('the setup check lets Gossamer begin on Haiku and stops Summary, by name', async () => {
         expect(await aiSetupProblem(makePlugin(), 'Gossamer')).toBeNull();
         expect(await aiSetupProblem(makePlugin(), 'SummaryRefresh'))
-            .toBe('Claude Haiku 5.5 isn’t certified for Summary refresh yet. Choose a model that is, such as Claude Fable 5.2, in AI settings.');
+            .toBe('Claude Haiku 5.5 isn’t certified for Summary refresh yet. Choose a model that is, such as Claude Sonnet 5.5, in AI settings.');
         expect(await aiSetupProblem(makePlugin('claude-opus-5-5'), 'Gossamer')).toBeNull();
     });
 
@@ -114,6 +114,31 @@ describe('the model the author chose, and its feature certification', () => {
         const stopped = failure as AiRunStoppedAfterPaidCallError;
         expect(stopped.paidCall.modelResolved).toBe('claude-opus-5-5');
         expect(stopped.paidCall.responseData).toMatchObject({ usage: { input_tokens: 120, output_tokens: 40 } });
+    });
+
+    it('a stop during the JSON-repair retry keeps that answer out and its usage in the log', async () => {
+        let stopRequested = false;
+        send.mockReset();
+        send.mockImplementationOnce(async () => reply({
+            stop_reason: 'end_turn',
+            content: [{ type: 'text', text: 'not json' }],
+            usage: { input_tokens: 120, output_tokens: 10 }
+        }));
+        send.mockImplementationOnce(async () => {
+            stopRequested = true;
+            return reply({
+                stop_reason: 'end_turn',
+                content: [{ type: 'text', text: '{"ok":true}' }],
+                usage: { input_tokens: 120, output_tokens: 40 }
+            });
+        });
+        const failure = await new AIClient(makePlugin('claude-opus-5-5'))
+            .run({ ...gossamer, shouldAbort: () => stopRequested })
+            .catch((error: unknown) => error);
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(failure).toBeInstanceOf(AiRunStoppedAfterPaidCallError);
+        expect((failure as AiRunStoppedAfterPaidCallError).paidCall.responseData)
+            .toMatchObject({ usage: { input_tokens: 120, output_tokens: 40 } });
     });
 
     it('a stop before the send spends nothing', async () => {

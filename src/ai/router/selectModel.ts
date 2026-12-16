@@ -2,6 +2,7 @@ import type { Capability, ModelInfo, ModelSelectionRequest, ModelSelectionResult
 import { compareNewestModels, selectLatestModelByReleaseChannel } from '../registry/releaseChannels';
 import { resolveRetiredAlias } from '../registry/retiredModels';
 import { isModelCertifiedFor } from '../certification/certifiedFeatures';
+import { resolveProviderModelPricing } from '../cost/providerPricing';
 
 function hasCapabilities(model: ModelInfo, required: Capability[]): boolean {
     return required.every(cap => model.capabilities.includes(cap));
@@ -43,21 +44,36 @@ function filterEligible(models: ModelInfo[], request: ModelSelectionRequest): Mo
         .filter(model => fitsRequestSize(model, request));
 }
 
-/**
- * The model to suggest instead of one that isn't certified: a capable model
- * certified for this feature if there is one, else the usual default.
- */
-function suggestAlternative(eligible: ModelInfo[], request: ModelSelectionRequest): ModelInfo | null {
-    const certified = eligible.filter(model => isModelCertifiedFor(model, request.feature));
-    for (const pool of [certified, eligible]) {
-        if (!pool.length) continue;
-        try {
-            return selectLatestStable(pool, request);
-        } catch {
-            continue;
-        }
+/** Input, then output, price per million tokens; unpriced models sort last. */
+function priceKey(model: ModelInfo): [number, number] {
+    try {
+        const pricing = resolveProviderModelPricing(model.provider, model.id, 0);
+        return [pricing.inputPer1M, pricing.outputPer1M];
+    } catch {
+        return [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
     }
-    return null;
+}
+
+/**
+ * The model to suggest instead of one the author chose that can't run this
+ * feature: the cheapest model that can (its capabilities meet the feature,
+ * or it passed the feature's certification), from the chosen model's
+ * provider when one there can. The author picked a model for its cost, so
+ * the suggestion should not jump to the dearest one.
+ */
+function suggestAlternative(models: ModelInfo[], chosen: ModelInfo, request: ModelSelectionRequest): ModelInfo | null {
+    const canRun = models.filter(model => model !== chosen
+        && model.provider !== 'ollama' && model.provider !== 'none'
+        && model.status !== 'deprecated'
+        && fitsRequestSize(model, request)
+        && (hasCapabilities(model, request.requiredCapabilities) || isModelCertifiedFor(model, request.feature)));
+    const sameProvider = canRun.filter(model => model.provider === chosen.provider);
+    const pool = sameProvider.length ? sameProvider : canRun;
+    return [...pool].sort((a, b) => {
+        const [aIn, aOut] = priceKey(a);
+        const [bIn, bOut] = priceKey(b);
+        return aIn - bIn || aOut - bOut || a.alias.localeCompare(b.alias);
+    })[0] ?? null;
 }
 
 function inferLine(model: ModelInfo): string {
@@ -119,7 +135,7 @@ export function selectModel(models: ModelInfo[], request: ModelSelectionRequest)
                 eligible = [...capable, chosen];
             } else {
                 const missing = request.requiredCapabilities.filter(cap => !chosen.capabilities.includes(cap));
-                throw new PinnedModelCannotRunError(chosen, missing, suggestAlternative(capable, request));
+                throw new PinnedModelCannotRunError(chosen, missing, suggestAlternative(models, chosen, request));
             }
         }
     }

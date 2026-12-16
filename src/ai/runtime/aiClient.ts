@@ -1327,7 +1327,15 @@ export class AIClient {
                     // produced silent hallucinations: the retry succeeded against
                     // a 6.5k-token prompt with no manuscript context, while the
                     // first call had been built on the full ~300k-token corpus.
-                    const retry = await dispatch(caps.maxOutputTokens);
+                    let retry: ProviderExecutionResult;
+                    try {
+                        retry = await dispatch(caps.maxOutputTokens);
+                    } catch (error) {
+                        // Stopped during the retry: the first call was paid; log its usage.
+                        stopIfInactive(execution);
+                        throw error;
+                    }
+                    stopIfInactive(retry);
                     providerCallReturnedAt = new Date();
 
                     if (retry.aiStatus === 'success' && retry.content) {

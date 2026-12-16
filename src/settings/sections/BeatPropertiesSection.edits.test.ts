@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Component, TFile, TFolder } from 'obsidian';
-import { FakeElement, resetFakeDom } from '../../../tests/mocks/fakeDom';
+import { FakeElement, notices, resetFakeDom } from '../../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../../main';
 import { DEFAULT_SETTINGS } from '../defaults';
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
@@ -101,20 +101,20 @@ const BACKDROP_HOVER = () => [
 
 type Settings = ReturnType<typeof makeSettings>;
 
-function mount(settings: Settings = makeSettings()) {
+function mount(settings: Settings = makeSettings(), otherNotes: string[] = []) {
     resetFakeDom();
     vi.stubGlobal('requestAnimationFrame', () => 0);
     vi.stubGlobal('cancelAnimationFrame', () => undefined);
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
     const note = (path: string) => Object.assign(new TFile(path), { parent: new TFolder('Valley') });
-    const notes = [note('Valley/1.01 The Coded Warning.md'), note('Valley/3.01 The Birlstone Murder.md')];
+    const notes = [note('Valley/1.01 The Coded Warning.md'), note('Valley/3.01 The Birlstone Murder.md'), ...otherNotes.map(note)];
     const app = {
         vault: {
             getMarkdownFiles: () => notes,
             getAbstractFileByPath: (path: string) => path === 'Valley' ? new TFolder('Valley') : notes.find(note => note.path === path) ?? null,
             on: () => ({}),
         },
-        metadataCache: { getFileCache: () => ({ frontmatter: { Class: 'Beat', Act: 1, 'Beat Model': 'Mystery' } }), on: () => ({}) },
+        metadataCache: { getFileCache: (file: TFile) => ({ frontmatter: otherNotes.includes(file.path) ? { Class: 'Scene' } : { Class: 'Beat', Act: 1, 'Beat Model': 'Mystery' } }), on: () => ({}) },
         fileManager: { renameFile: vi.fn(async (file: TFile, path: string) => { notes[notes.indexOf(file)] = note(path); }) },
         workspace: { on: () => ({}) },
     };
@@ -197,6 +197,18 @@ describe('Story beats Design tab', () => {
         await vi.waitFor(() => expect(view.row('Birlstone').classList.contains('ert-custom-beat-row--synced')).toBe(true));
         expect(view.relinkLine('Birlstone')).toBe('');
         expect(view.settings.books[0].beatWorkspace!.tabsById['tab-a'].beatEdits).toBeUndefined();
+    });
+
+    it('leaves the note alone when its new name is already taken, and says so', async () => {
+        // A scene note already has the name the beat note would take.
+        const view = mount(makeSettings(), ['Valley/3.01 The Birlstone Murder at the Manor.md']);
+        view.rename('Birlstone', '  The Birlstone Murder at the Manor  ');
+        await settle();
+        view.row('Birlstone').find('ert-custom-beat-relink__btn')[0].click();
+        await settle();
+        expect(view.app.fileManager.renameFile).not.toHaveBeenCalled();
+        expect(notices).toContain('Can’t rename the note. “3.01 The Birlstone Murder at the Manor” already exists.');
+        expect(view.relinkLine('Birlstone')).toContain('“3.01 The Birlstone Murder”');
     });
 
     it('asks before Delete and names the beat; the count changes at once', async () => {

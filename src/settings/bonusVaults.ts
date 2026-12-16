@@ -43,14 +43,14 @@ export const BONUS_VAULTS: readonly BonusVaultDef[] = [
         pageUrl: 'https://community.radialtimeline.com/go/rt-settings-classic-pride',
         get description() { return t('ui.bonusVaults.prideDescription'); },
         // Austen's narrator stays close to Elizabeth: third person.
-        books: [{ title: 'Pride & Prejudice', sourceFolder: 'Pride & Prejudice', narrationMode: 'third' }],
+        books: [{ title: 'Pride & Prejudice', sourceFolder: 'Pride & Prejudice', narrationMode: 'third', homeTimeZone: 'Europe/London' }],
         archive: {
-            url: 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/storage/v1/object/public/demo-vault/pride-and-prejudice/2026-11-10/pride-and-prejudice-demo-vault.zip',
+            url: 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/storage/v1/object/public/demo-vault/pride-and-prejudice/2026-12-16/pride-and-prejudice-demo-vault.zip',
             downloadUrl: 'https://community.radialtimeline.com/go/rt-welcome-demo-download',
-            sha256: '6545a6bb03684d41aabdbc36960cbd12e5089966a6f811180ec66dfbefab5455',
-            bytes: 21007200,
+            sha256: '8d20deeb70ce0e06474f37ef18d2567e4df7fa92071302c7772d899cdbf84c14',
+            bytes: 21068831,
             root: 'Pride & Prejudice Demo Vault',
-            edition: '2026-11-10'
+            edition: '2026-12-16'
         }
     },
     {
@@ -63,14 +63,14 @@ export const BONUS_VAULTS: readonly BonusVaultDef[] = [
         pageUrl: 'https://community.radialtimeline.com/go/rt-settings-classic-odyssey',
         get description() { return t('ui.bonusVaults.odysseyDescription'); },
         // Homer's narrator sees everything; the scenes Odysseus tells himself (Books 9 to 12) say first.
-        books: [{ title: 'The Odyssey', sourceFolder: 'The Odyssey', narrationMode: 'omni' }],
+        books: [{ title: 'The Odyssey', sourceFolder: 'The Odyssey', narrationMode: 'omni', homeTimeZone: 'Europe/Athens' }],
         archive: {
-            url: 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/storage/v1/object/public/demo-vault/odyssey/2026-11-10/odyssey-demo-vault.zip',
+            url: 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/storage/v1/object/public/demo-vault/odyssey/2026-12-16/odyssey-demo-vault.zip',
             downloadUrl: 'https://community.radialtimeline.com/go/rt-welcome-odyssey-download',
-            sha256: 'd5bd5ed370e94cabaf62db5c106f986513530c57273d5a58e3e3d86575c85b3a',
-            bytes: 1105676,
+            sha256: 'd94369db7ed7203510044dc31876d063f212ede1c29ba8d4530cc1def3f564ec',
+            bytes: 1107874,
             root: 'Obsidian Vault Odyssey Demo',
-            edition: '2026-11-10'
+            edition: '2026-12-16'
         }
     },
     {
@@ -84,18 +84,18 @@ export const BONUS_VAULTS: readonly BonusVaultDef[] = [
         get description() { return t('ui.bonusVaults.sherlockDescription'); },
         // Watson narrates in the first person; the scenes of the American flashbacks say omniscient.
         books: [
-            { title: 'A Study in Scarlet', sourceFolder: '01 A Study in Scarlet', narrationMode: 'first' },
-            { title: 'The Sign of the Four', sourceFolder: '02 The Sign of the Four', narrationMode: 'first' },
-            { title: 'The Hound of the Baskervilles', sourceFolder: '03 The Hound of the Baskervilles', narrationMode: 'first' },
-            { title: 'The Valley of Fear', sourceFolder: '04 The Valley of Fear', narrationMode: 'first' }
+            { title: 'A Study in Scarlet', sourceFolder: '01 A Study in Scarlet', narrationMode: 'first', homeTimeZone: 'Europe/London' },
+            { title: 'The Sign of the Four', sourceFolder: '02 The Sign of the Four', narrationMode: 'first', homeTimeZone: 'Europe/London' },
+            { title: 'The Hound of the Baskervilles', sourceFolder: '03 The Hound of the Baskervilles', narrationMode: 'first', homeTimeZone: 'Europe/London' },
+            { title: 'The Valley of Fear', sourceFolder: '04 The Valley of Fear', narrationMode: 'first', homeTimeZone: 'Europe/London' }
         ],
         archive: {
-            url: 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/storage/v1/object/public/demo-vault/sherlock-holmes/2026-12-15/sherlock-holmes-demo-vault.zip',
+            url: 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/storage/v1/object/public/demo-vault/sherlock-holmes/2026-12-16.2/sherlock-holmes-demo-vault.zip',
             downloadUrl: 'https://community.radialtimeline.com/go/rt-welcome-sherlock-download',
-            sha256: '29d98f3dc93d1fbbe216b81f141f17e158a385da5c14dd363164d7b909e8a059',
-            bytes: 5493803,
+            sha256: 'b11bf87c76d443902468fcf6ab6d98964ecb8b012dd4a203ed0208deea88a050',
+            bytes: 5588798,
             root: 'Obsidian Vault Sherlock Holmes Demo',
-            edition: '2026-12-15'
+            edition: '2026-12-16.2'
         }
     },
     {

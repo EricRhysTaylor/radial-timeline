@@ -35,6 +35,35 @@ describe('reviewed demo import plan', () => {
         const canvas = JSON.parse(strFromU8(plan.files.get('Radial Timeline/Story Maps/Book - Subplot Map.canvas')!));
         expect(canvas.nodes[0].file).toBe('Demo Projects/Test/Book/1 Start.md');
     });
+    it('writes each book\'s narration and home time zone into the imported collection manifest', async () => {
+        const { bytes, demo, numbers } = await fixture();
+        demo.books = [{ title: 'Book', sourceFolder: 'Book', narrationMode: 'first', homeTimeZone: 'Europe/London' }];
+        const plan = await prepareDemoImport(bytes, demo, numbers);
+        const config = strFromU8(plan.files.get('Sample Vault Config.md')!);
+        expect(config).toContain('    narration_mode: "first"\n    home_time_zone: "Europe/London"');
+    });
+
+    it('moves the story\'s time marks to its scenes\' new paths, outside the story folder', async () => {
+        const marks = { morning: { action: 'clock', minutes: 540 } };
+        const { bytes, demo, numbers } = await fixture({
+            'Demo/Radial Timeline/Scene Time/decisions.json': JSON.stringify({ schemaVersion: 4, scenes: { 'Book/1 Start.md': marks } })
+        });
+        const plan = await prepareDemoImport(bytes, demo, numbers);
+        expect(plan.sceneTimeMarks).toEqual({ 'Demo Projects/Test/Book/1 Start.md': marks });
+        expect(plan.files.has('Radial Timeline/Scene Time/decisions.json')).toBe(false);
+    });
+    it.each(['Author/Private.md', 'Radial Timeline/Inquiry/Sessions/sessions.json'])('rejects time marks for a note the story does not bring: %s', async path => {
+        const { bytes, demo, numbers } = await fixture({
+            'Demo/Radial Timeline/Scene Time/decisions.json': JSON.stringify({ schemaVersion: 3, scenes: { [path]: { k: { action: 'exclude', minutes: 0 } } } })
+        });
+        await expect(prepareDemoImport(bytes, demo, numbers)).rejects.toThrow(`name a note it does not bring: ${path}`);
+    });
+    it('rejects time marks saved in an older format', async () => {
+        const { bytes, demo, numbers } = await fixture({
+            'Demo/Radial Timeline/Scene Time/decisions.json': JSON.stringify({ schemaVersion: 2, scenes: { 'Book/1 Start.md': { k: { action: 'exclude', minutes: 0 } } } })
+        });
+        await expect(prepareDemoImport(bytes, demo, numbers)).rejects.toThrow('older format');
+    });
     it('rejects a Canvas card targeting a file outside the package', async () => {
         const { bytes, demo, numbers } = await fixture({ 'Demo/Bad.canvas': JSON.stringify({ nodes: [{ type: 'file', file: 'Private.md' }], edges: [] }) });
         await expect(prepareDemoImport(bytes, demo, numbers)).rejects.toThrow('Missing or ambiguous');

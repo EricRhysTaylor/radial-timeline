@@ -1,12 +1,15 @@
 import type { BookProfile } from '../types/settings';
 import { createBookId, normalizeBookProfile } from './books';
 import { isNarrationMode } from './pov';
+import { parseTimeZoneName, zoneName } from './timeZones';
 
 export interface SampleBookDefinition {
     title: string;
     sourceFolder: string;
     /** How the sample book is narrated; its profile starts with this default. */
     narrationMode?: BookProfile['narrationMode'];
+    /** The sample book's home clock, a standard zone name such as `Europe/London`. */
+    homeTimeZone?: string;
 }
 
 export interface SampleVaultConfig {
@@ -15,11 +18,16 @@ export interface SampleVaultConfig {
     books?: SampleBookDefinition[];
 }
 
-/** Fill defaults for a recognized sample without replacing its titles or order. */
+/** Fill narration and home time zone for a recognized sample without replacing its titles or order. */
 export function withSampleNarrationDefaults(definitions: SampleBookDefinition[], catalog: readonly SampleBookDefinition[]): SampleBookDefinition[] {
     return definitions.map(book => {
         const match = catalog.find(entry => entry.sourceFolder === book.sourceFolder);
-        return book.narrationMode || !match?.narrationMode ? book : { ...book, narrationMode: match.narrationMode };
+        if (!match) return book;
+        return {
+            ...book,
+            ...(!book.narrationMode && match.narrationMode ? { narrationMode: match.narrationMode } : {}),
+            ...(!book.homeTimeZone && match.homeTimeZone ? { homeTimeZone: match.homeTimeZone } : {}),
+        };
     });
 }
 
@@ -47,7 +55,17 @@ export function readSampleVaultManifest(fm: Record<string, unknown>): SampleVaul
         if (narration !== undefined && (!isNarrationMode(narration) || narration === 'off')) {
             throw new Error('A sample book has an invalid narration mode.');
         }
-        return { title, sourceFolder, ...(narration ? { narrationMode: narration } : {}) };
+        const zone = book.home_time_zone;
+        const parsedZone = typeof zone === 'string' ? parseTimeZoneName(zone) : null;
+        const homeZone = parsedZone?.kind === 'earth' ? zoneName(parsedZone) : null;
+        if (zone !== undefined && !homeZone) {
+            throw new Error('A sample book has an invalid home time zone.');
+        }
+        return {
+            title, sourceFolder,
+            ...(narration ? { narrationMode: narration } : {}),
+            ...(homeZone ? { homeTimeZone: homeZone } : {}),
+        };
     });
     const folders = config.books.map(book => book.sourceFolder);
     if (folders.some((folder, index) => folders.some((other, otherIndex) =>

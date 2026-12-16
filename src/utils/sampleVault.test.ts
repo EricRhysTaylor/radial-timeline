@@ -35,6 +35,24 @@ describe('portable sample collections', () => {
         expect(() => readSampleVaultManifest({ rt_sample_vault: true, schema_version: 1, books: [{ title: 'Book', source_folder: 'Book', narration_mode: 'not-a-mode' }] })).toThrow('invalid narration');
     });
 
+    it('carries a book home time zone in a portable manifest, and refuses a zone no clock can read', () => {
+        const config = readSampleVaultManifest({ rt_sample_vault: true, schema_version: 1, books: [{ title: 'Book', source_folder: 'Book', home_time_zone: 'Europe/London' }] })!;
+        expect(registerSampleBookProfiles([], config.books!, 'Book', () => 'new').books[0].homeTimeZone).toBe('Europe/London');
+        const existing = [{ id: 'existing', title: 'Mine', sourceFolder: 'Book', homeTimeZone: 'America/Chicago' }];
+        expect(registerSampleBookProfiles(existing, config.books!, 'Book').books).toEqual(existing);
+        expect(readSampleVaultManifest({ rt_sample_vault: true, schema_version: 1, books: [{ title: 'Book', source_folder: 'Book', home_time_zone: ' europe/london ' }] })!.books![0].homeTimeZone).toBe('Europe/London');
+        expect(() => readSampleVaultManifest({ rt_sample_vault: true, schema_version: 1, books: [{ title: 'Book', source_folder: 'Book', home_time_zone: 'Baker Street' }] })).toThrow('invalid home time zone');
+        expect(() => readSampleVaultManifest({ rt_sample_vault: true, schema_version: 1, books: [{ title: 'Book', source_folder: 'Book', home_time_zone: 7 }] })).toThrow('invalid home time zone');
+    });
+
+    it('fills a home time zone from the catalog only where the manifest has none', () => {
+        const catalog = [{ title: 'Book', sourceFolder: 'Book', narrationMode: 'first' as const, homeTimeZone: 'Europe/London' }];
+        expect(withSampleNarrationDefaults([{ title: 'Book', sourceFolder: 'Book' }], catalog))
+            .toEqual([{ title: 'Book', sourceFolder: 'Book', narrationMode: 'first', homeTimeZone: 'Europe/London' }]);
+        expect(withSampleNarrationDefaults([{ title: 'Book', sourceFolder: 'Book', homeTimeZone: 'America/Denver' }], catalog)[0].homeTimeZone).toBe('America/Denver');
+        expect(withSampleNarrationDefaults([{ title: 'Other', sourceFolder: 'Other' }], catalog)).toEqual([{ title: 'Other', sourceFolder: 'Other' }]);
+    });
+
     it('keeps author IDs, edits, saga choice and unrelated books when reopened', () => {
         const config = readSampleVaultManifest(manifest)!;
         const existing = [

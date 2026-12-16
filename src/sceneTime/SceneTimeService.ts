@@ -14,8 +14,12 @@ import { SUBPLOT_COLORS_CHANGED_EVENT, subplotColorCss, subplotColorOn, type Sub
 
 const STORE_DIR = 'Radial Timeline/Scene Time';
 const STORE_PATH = `${STORE_DIR}/decisions.json`;
+/** Where a vault keeps its time marks; a sample story ships its own at the same place inside its archive. */
+export const SCENE_TIME_STORE_PATH = STORE_PATH;
 type LegacyVersion = 1 | 2;
 type DecisionMap = Record<string, TimeDecision>;
+/** Each scene's time marks, by the scene's path. */
+export type SceneTimeMarks = Record<string, DecisionMap>;
 /**
  * Version 4 adds the `clock` decision ("Clock reads 3pm"). Version 3 files
  * carry the same keys and load unchanged. A file is stamped 4 only while it
@@ -318,6 +322,23 @@ export class SceneTimeService extends Component {
             if (attachManualTimes(source, scanSceneTime(source), next).includes(key))
                 throw new Error(t('sceneTime.errors.notUnique'));
             data.scenes[file.path] = next;
+        });
+    }
+
+    /**
+     * A story added from the library brings its reviewed time marks, keyed by its scenes' new paths
+     * (Eric, 2026-12-16). Its folder does not exist yet, so marks already saved under it belong to a
+     * deleted copy of the same story: those this computer has read are cleared, and the story's own replace
+     * them. Every other scene's marks stay as they are.
+     */
+    async addStoryMarks(folder: string, scenes: SceneTimeMarks): Promise<void> {
+        const prefix = `${folder}/`;
+        if (Object.keys(scenes).some(path => !path.startsWith(prefix))) throw new Error(`Time marks outside ${folder}`);
+        const leftovers = Object.keys(this.data.scenes).some(path => path.startsWith(prefix));
+        if (Object.keys(scenes).length === 0 && !leftovers) return;
+        await this.write(data => {
+            for (const path of Object.keys(data.scenes)) if (path.startsWith(prefix)) delete data.scenes[path];
+            for (const [path, marks] of Object.entries(scenes)) data.scenes[path] = { ...marks };
         });
     }
 

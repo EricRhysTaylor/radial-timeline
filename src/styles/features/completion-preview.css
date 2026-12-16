@@ -181,10 +181,7 @@
   flex-shrink: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-root .ert-stage-target-zero .setting-item-name,
-.ert-ui.ert-scope--settings .ert-settings-root .ert-stage-target-author .setting-item-name,
-.ert-ui.ert-scope--settings .ert-settings-root .ert-stage-target-house .setting-item-name,
-.ert-ui.ert-scope--settings .ert-settings-root .ert-stage-target-press .setting-item-name {
+.ert-ui.ert-scope--settings .ert-settings-root .ert-stage-target .setting-item-name {
   display: flex;
   align-items: center;
 }

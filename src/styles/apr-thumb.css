@@ -36,10 +36,6 @@
   --apr-stage-letter-spacing: 0.06em;
 }
 
-.apr-svg.apr-thumb {
-  --apr-badge-letter-spacing: 0.08em;
-}
-
 .apr-svg.apr-small {
   --apr-badge-letter-spacing: 0.05em;
   --apr-stage-letter-spacing: 0em;
@@ -62,10 +58,6 @@
 .apr-svg .apr-branding,
 .apr-svg .apr-badges {
   shape-rendering: geometricPrecision;
-}
-
-.apr-svg .apr-timeline-hotspot {
-  cursor: pointer;
 }
 
 .apr-svg:not(.apr-portable) .apr-stage-badge__text {

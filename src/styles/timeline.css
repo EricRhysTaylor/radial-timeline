@@ -1213,6 +1213,36 @@
   height: 14px;
 }
 
+/* The title timer, panel clock and SVG ring share the same five-point steps.
+   Keep the endpoints as theme colors without mixing them. */
+.ert-timeline-session,
+.ert-timeline-session-panel__clock,
+.ert-timeline-session-ring {
+  --ert-session-progress-color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)), var(--text-success) var(--ert-session-progress));
+
+  &.is-progress-0 { --ert-session-progress-color: var(--rt-max-publish-stage-color, var(--text-accent)); }
+  &.is-progress-5 { --ert-session-progress: 5%; }
+  &.is-progress-10 { --ert-session-progress: 10%; }
+  &.is-progress-15 { --ert-session-progress: 15%; }
+  &.is-progress-20 { --ert-session-progress: 20%; }
+  &.is-progress-25 { --ert-session-progress: 25%; }
+  &.is-progress-30 { --ert-session-progress: 30%; }
+  &.is-progress-35 { --ert-session-progress: 35%; }
+  &.is-progress-40 { --ert-session-progress: 40%; }
+  &.is-progress-45 { --ert-session-progress: 45%; }
+  &.is-progress-50 { --ert-session-progress: 50%; }
+  &.is-progress-55 { --ert-session-progress: 55%; }
+  &.is-progress-60 { --ert-session-progress: 60%; }
+  &.is-progress-65 { --ert-session-progress: 65%; }
+  &.is-progress-70 { --ert-session-progress: 70%; }
+  &.is-progress-75 { --ert-session-progress: 75%; }
+  &.is-progress-80 { --ert-session-progress: 80%; }
+  &.is-progress-85 { --ert-session-progress: 85%; }
+  &.is-progress-90 { --ert-session-progress: 90%; }
+  &.is-progress-95 { --ert-session-progress: 95%; }
+  &.is-progress-100 { --ert-session-progress-color: var(--text-success); }
+}
+
 .ert-timeline-session.clickable-icon {
   width: auto;
   height: 24px;
@@ -1262,7 +1292,7 @@
 }
 
 .ert-timeline-session.clickable-icon.is-active {
-  color: var(--rt-max-publish-stage-color, var(--text-accent));
+  color: var(--ert-session-progress-color, var(--rt-max-publish-stage-color, var(--text-accent)));
   background: color-mix(in srgb, currentColor 12%, var(--background-secondary));
 }
 
@@ -1278,111 +1308,6 @@
 .ert-timeline-session.clickable-icon.is-goal-met:hover {
   color: var(--text-success);
   background: color-mix(in srgb, var(--text-success) 10%, var(--background-secondary));
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-0,
-.ert-timeline-session-panel__clock.is-progress-0 {
-  color: var(--rt-max-publish-stage-color, var(--text-accent));
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-5,
-.ert-timeline-session-panel__clock.is-progress-5 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 95%, var(--text-success) 5%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-10,
-.ert-timeline-session-panel__clock.is-progress-10 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 90%, var(--text-success) 10%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-15,
-.ert-timeline-session-panel__clock.is-progress-15 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 85%, var(--text-success) 15%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-20,
-.ert-timeline-session-panel__clock.is-progress-20 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 80%, var(--text-success) 20%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-25,
-.ert-timeline-session-panel__clock.is-progress-25 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 75%, var(--text-success) 25%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-30,
-.ert-timeline-session-panel__clock.is-progress-30 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 70%, var(--text-success) 30%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-35,
-.ert-timeline-session-panel__clock.is-progress-35 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 65%, var(--text-success) 35%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-40,
-.ert-timeline-session-panel__clock.is-progress-40 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 60%, var(--text-success) 40%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-45,
-.ert-timeline-session-panel__clock.is-progress-45 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 55%, var(--text-success) 45%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-50,
-.ert-timeline-session-panel__clock.is-progress-50 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 50%, var(--text-success) 50%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-55,
-.ert-timeline-session-panel__clock.is-progress-55 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 45%, var(--text-success) 55%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-60,
-.ert-timeline-session-panel__clock.is-progress-60 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 40%, var(--text-success) 60%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-65,
-.ert-timeline-session-panel__clock.is-progress-65 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 35%, var(--text-success) 65%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-70,
-.ert-timeline-session-panel__clock.is-progress-70 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 30%, var(--text-success) 70%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-75,
-.ert-timeline-session-panel__clock.is-progress-75 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 25%, var(--text-success) 75%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-80,
-.ert-timeline-session-panel__clock.is-progress-80 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 20%, var(--text-success) 80%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-85,
-.ert-timeline-session-panel__clock.is-progress-85 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 15%, var(--text-success) 85%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-90,
-.ert-timeline-session-panel__clock.is-progress-90 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 10%, var(--text-success) 90%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-95,
-.ert-timeline-session-panel__clock.is-progress-95 {
-  color: color-mix(in srgb, var(--rt-max-publish-stage-color, var(--text-accent)) 5%, var(--text-success) 95%);
-}
-
-.ert-timeline-session.clickable-icon.is-active.is-progress-100,
-.ert-timeline-session-panel__clock.is-progress-100 {
-  color: var(--text-success);
 }
 
 .ert-timeline-session__label {
@@ -1896,7 +1821,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--rt-max-publish-stage-color, var(--text-accent));
+  color: var(--ert-session-progress-color, var(--rt-max-publish-stage-color, var(--text-accent)));
   font-family: 'Radial Timeline JetBrains Mono', var(--font-monospace);
   font-weight: 100;
   font-synthesis: none;

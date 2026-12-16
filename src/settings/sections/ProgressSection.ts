@@ -570,8 +570,7 @@ export function renderProgressSection(params: {
         setting.nameEl.appendChild(icon);
         setting.nameEl.appendText(` ${t('ui.progressSection.stageTargetDateName', { stage })}`);
 
-        // Add stage color indicator class
-        setting.settingEl.addClass(`ert-stage-target-${stage.toLowerCase()}`);
+        setting.settingEl.addClass('ert-stage-target');
         if (overdue) {
             setting.settingEl.addClass('ert-stage-target-overdue');
         }

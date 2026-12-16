@@ -96,6 +96,9 @@ export async function openScenePopout(app: App, file: TFile, origin: Document, s
 /** Return a character offset in the source-preserving reader at a pointer position. */
 export function readerOffset(reader: HTMLElement, x: number, y: number): number | null {
     const doc = reader.ownerDocument;
+    // Chromium 128 added caretPositionFromPoint; an older Obsidian installer lacks it,
+    // and the click then places no cursor rather than throwing.
+    if (!('caretPositionFromPoint' in doc)) return null;
     const caret = doc.caretPositionFromPoint(x, y);
     if (!caret || !reader.contains(caret.offsetNode)) return null;
     const before = doc.createRange();

@@ -618,15 +618,17 @@
    in the modes that dim this way (dimsAlongSceneBorders in previewSides.ts). Keep the
    half-disc for every other wheel and for Chronologue's Shift view.
    SceneDetailsPanel.syncHost() stamps data-ert-preview (left, right or pinned) on the
-   container: :has() here re-matched the whole wheel on every hover. */
-.radial-timeline-container[data-ert-preview="right"] > .radial-timeline-svg [data-ert-preview-side="right"],
-.radial-timeline-container[data-ert-preview="left"] > .radial-timeline-svg [data-ert-preview-side="left"] {
+   container: :has() here re-matched the whole wheel on every hover. The dim must still
+   beat Shift's hovered and locked scenes (timeline.css, 0,5,0): it matches that
+   specificity and scenes.css loads after timeline.css (bundle-css.mjs). */
+.radial-timeline-container[data-ert-preview="right"] > .radial-timeline-svg[data-ert-preview-sides] [data-ert-preview-side="right"],
+.radial-timeline-container[data-ert-preview="left"] > .radial-timeline-svg[data-ert-preview-sides] [data-ert-preview-side="left"] {
   opacity: 0.13;
 }
-.radial-timeline-container[data-ert-preview="right"] > .radial-timeline-svg [data-ert-preview-side="split"] {
+.radial-timeline-container[data-ert-preview="right"] > .radial-timeline-svg[data-ert-preview-sides] [data-ert-preview-side="split"] {
   mask: var(--ert-preview-face-right);
 }
-.radial-timeline-container[data-ert-preview="left"] > .radial-timeline-svg [data-ert-preview-side="split"] {
+.radial-timeline-container[data-ert-preview="left"] > .radial-timeline-svg[data-ert-preview-sides] [data-ert-preview-side="split"] {
   mask: var(--ert-preview-face-left);
 }
 .ert-preview-face-masks mask {

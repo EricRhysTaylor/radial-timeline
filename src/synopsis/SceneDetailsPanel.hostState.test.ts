@@ -97,8 +97,24 @@ describe('Timeline CSS has no :has() rules', () => {
 
     it('dims the far half of the wheel from the container mark', () => {
         const scenes = css('scenes.css');
-        expect(scenes).toContain('.radial-timeline-container[data-ert-preview="right"] > .radial-timeline-svg [data-ert-preview-side="right"]');
-        expect(scenes).toContain('.radial-timeline-container[data-ert-preview="left"] > .radial-timeline-svg [data-ert-preview-side="left"]');
+        expect(scenes).toContain('.radial-timeline-container[data-ert-preview="right"] > .radial-timeline-svg[data-ert-preview-sides] [data-ert-preview-side="right"]');
+        expect(scenes).toContain('.radial-timeline-container[data-ert-preview="left"] > .radial-timeline-svg[data-ert-preview-sides] [data-ert-preview-side="left"]');
         expect(scenes).toContain('.radial-timeline-container[data-ert-preview="pinned"] .rt-scene-group:hover .rt-scene-title');
+    });
+
+    it("still dims Shift's hovered and locked scenes under the panel", () => {
+        // Class, attribute and pseudo-class count; the selectors compared have no ids.
+        const specificity = (selector: string) =>
+            (selector.replace(/\[[^\]]*\]/g, ' [a] ').match(/\.[\w-]+|\[a\]|:(?!:)[\w-]+/g) ?? []).length;
+        const scenes = css('scenes.css');
+        const timeline = css('timeline.css');
+        const dim = scenes.match(/([^{}]+)\{\s*opacity: 0\.13;/)![1].split(',').map(s => s.trim());
+        const shift = timeline.match(/([^{}]+)\{\s*opacity: 1;\s*transition: none;/)![1].split(',').map(s => s.trim());
+        expect(shift).toContain('.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"].rt-shift-locked');
+        const strongestShift = Math.max(...shift.map(specificity));
+        for (const selector of dim) expect(specificity(selector)).toBeGreaterThanOrEqual(strongestShift);
+        // A tie goes to the later file.
+        const bundle = readFileSync(resolve(__dirname, '../../scripts/bundle-css.mjs'), 'utf8');
+        expect(bundle.indexOf("'scenes.css'")).toBeGreaterThan(bundle.indexOf("'timeline.css'"));
     });
 });

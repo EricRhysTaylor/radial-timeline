@@ -880,7 +880,10 @@ export class SceneAnalysisProcessingModal extends Modal {
             // Only the newly checked radio fires change: repaint every card in the group.
             for (const { option, radio } of this.modeOptions) option.toggleClass('is-checked', radio.checked);
         });
-        radioEl.addEventListener('focus', () => optionEl.toggleClass('is-focus-visible', radioEl.matches(':focus-visible')));
+        // A card focused by the mouse starts matching :focus-visible once a key is used.
+        const syncFocusRing = () => optionEl.toggleClass('is-focus-visible', radioEl.matches(':focus-visible'));
+        radioEl.addEventListener('focus', syncFocusRing);
+        radioEl.addEventListener('keyup', syncFocusRing);
         radioEl.addEventListener('blur', () => optionEl.removeClass('is-focus-visible'));
 
         const labelContainer = optionEl.createSpan({ cls: 'ert-pulse-mode-label' });

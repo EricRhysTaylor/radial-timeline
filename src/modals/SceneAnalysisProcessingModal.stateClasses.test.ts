@@ -80,6 +80,17 @@ describe('Pulse mode cards: the checked card is marked by a class', () => {
         radios[0].dispatch('focus');
         expect(cards[0].hasClass('is-focus-visible')).toBe(false);
     });
+
+    it('draws the ring when a card focused by a click is then used with the keyboard', () => {
+        const { radios, cards } = drawCards();
+        let keyboard = false;
+        Object.assign(radios[0], { matches: (selector: string) => selector === ':focus-visible' && keyboard });
+        radios[0].dispatch('focus');
+        expect(cards[0].hasClass('is-focus-visible')).toBe(false);
+        keyboard = true;
+        radios[0].dispatch('keyup');
+        expect(cards[0].hasClass('is-focus-visible')).toBe(true);
+    });
 });
 
 describe('Pulse ruler: a tile is outlined while its grade is pressed', () => {

@@ -406,11 +406,16 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks, rel
     if (!answer?.shared || !share) return;
 
     // Collapsible scene metadata: readable summary over 5 small checkboxes + separate generic rings checkbox.
-    const detailCheckboxes: HTMLInputElement[] = [];
+    const detailCheckboxes: { input: HTMLInputElement; label: HTMLElement }[] = [];
+    /** A checkbox and its label switch off together: the label dims through `is-disabled` (a class, not :has()). */
+    const setCheckboxDisabled = ({ input, label }: { input: HTMLInputElement; label: HTMLElement }, disabled: boolean): void => {
+        input.disabled = disabled;
+        label.toggleClass('is-disabled', disabled);
+    };
     const saveDetails = async (details: Parameters<typeof setTimelineShareDetails>[2]): Promise<void> => {
         if (detailSaves.has(key)) return;
         detailSaves.add(key);
-        detailCheckboxes.forEach(checkbox => { checkbox.disabled = true; });
+        detailCheckboxes.forEach(checkbox => setCheckboxDisabled(checkbox, true));
         try {
             await setTimelineShareDetails(plugin, bookId, details);
             if (statusCache?.key === key) statusCache = null; // A detail change needs a new reader-facing preview.
@@ -453,9 +458,10 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks, rel
         const item = grid.createEl('label', { cls: 'ert-community-checkbox' });
         const input = item.createEl('input', { type: 'checkbox' });
         input.checked = !hidden.has(field);
-        input.disabled = controlsDisabled;
         item.createSpan({ text: label });
-        detailCheckboxes.push(input);
+        const checkbox = { input, label: item };
+        setCheckboxDisabled(checkbox, controlsDisabled);
+        detailCheckboxes.push(checkbox);
         input.addEventListener('change', () => {
             const next = new Set(hidden);
             if (input.checked) next.delete(field);
@@ -468,9 +474,10 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks, rel
     const ringsLabel = ringsRow.createEl('label', { cls: 'ert-community-checkbox' });
     const ringsInput = ringsLabel.createEl('input', { type: 'checkbox' });
     ringsInput.checked = share.generic_subplot_names;
-    ringsInput.disabled = controlsDisabled;
     ringsLabel.createSpan({ text: t('ui.communityShareSection.timelineUseGenericRings') });
-    detailCheckboxes.push(ringsInput);
+    const ringsCheckbox = { input: ringsInput, label: ringsLabel };
+    setCheckboxDisabled(ringsCheckbox, controlsDisabled);
+    detailCheckboxes.push(ringsCheckbox);
     ringsInput.addEventListener('change', () => {
         void saveDetails({ genericSubplotNames: ringsInput.checked });
     });

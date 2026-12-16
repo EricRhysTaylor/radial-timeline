@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { CHRONOLOGUE_MODE } from '../modes/definitions/ChronologueMode';
 import { NARRATIVE_MODE } from '../modes/definitions/AllScenesMode';
 import { describe, expect, it, vi } from 'vitest';
@@ -412,8 +414,8 @@ it('marks the Progress wheel to dim by side, as Narrative and Chronologue do, an
     }
 });
 
-it('traces the hovered Progress scene, on hover and when the details unpin under the pointer', () => {
-    for (const [mode, traced] of [['progress', true], ['narrative', true], ['chronologue', false]] as const) {
+it('traces the hovered scene in Progress, Narrative and Chronologue; Progress and Narrative trace it again when the details unpin', () => {
+    for (const [mode, traced, relit] of [['progress', true, true], ['narrative', true, true], ['chronologue', true, false], ['gossamer', false, false]] as const) {
         const view = makeView();
         setMode(view, mode);
         const group = sceneWedge('first.md');
@@ -438,9 +440,128 @@ it('traces the hovered Progress scene, on hover and when the details unpin under
         expect(outlines).toHaveLength(traced ? 1 : 0);
         manager.onSceneLeave();
         view.sceneDetails.onPinStateChange?.('unpinned', group);
-        expect(outlines).toHaveLength(traced ? 2 : 0);
+        expect(outlines).toHaveLength((traced ? 1 : 0) + (relit ? 1 : 0));
         view.unload();
     }
+});
+
+it("draws the hovered scene's edges on Chronologue's backdrop band above the band, and clears them on leave", () => {
+    const view = makeView();
+    setMode(view, 'chronologue');
+    const group = sceneWedge('first.md');
+    type Made = { tag: string; attrs: Record<string, string>; children: Made[]; removed: boolean };
+    const make = (tag: string, attrs: Record<string, string> = {}): Made & Record<string, unknown> => {
+        const el: Made & Record<string, unknown> = { tag, attrs: { ...attrs }, children: [], removed: false };
+        Object.assign(el, {
+            classList: { add: (c: string) => { el.attrs.class = c; } },
+            setAttribute: (k: string, v: string) => { el.attrs[k] = v; },
+            getAttribute: (k: string) => el.attrs[k] ?? null,
+            appendChild: (child: Made) => { el.children.push(child); },
+            prepend: (child: Made) => { el.children.unshift(child); },
+            remove: () => { el.removed = true; },
+            cloneNode: () => {
+                const copy = make(tag, el.attrs);
+                copy.children = [...el.children];
+                return copy;
+            }
+        });
+        return el;
+    };
+    const win = {
+        requestAnimationFrame: vi.fn(() => 1),
+        cancelAnimationFrame: vi.fn(),
+        createSvg: (tag: string, options?: { attr?: Record<string, string> }) => make(tag, options?.attr)
+    };
+    const inLayer: Made[] = [];
+    const layer = { insertBefore: (el: Made) => inLayer.push(el), querySelector: () => null };
+    const afterRing = { tag: 'text' };
+    const aboveRing: Array<[Made, unknown]> = [];
+    const ring = { nextSibling: afterRing, parentNode: { insertBefore: (el: Made, ref: unknown) => aboveRing.push([el, ref]) } };
+    const band = {
+        getAttribute: (name: string) => ({ r: '563.33', 'stroke-width': '20' } as Record<string, string>)[name] ?? null,
+        closest: () => ring
+    };
+    // Drawn before the backdrop ring, so the copy still goes after the ring.
+    const microBand = {
+        getAttribute: (name: string) => ({ r: '505', 'stroke-width': '15' } as Record<string, string>)[name] ?? null,
+        closest: () => ({ parentNode: { insertBefore: () => { throw new Error('placed under the backdrop ring'); } } })
+    };
+    const svg = {
+        getAttribute: () => null,
+        appendChild: vi.fn(),
+        classList: { add: vi.fn(), remove: vi.fn() },
+        querySelector: (selector: string) => selector === '#timeline-scene-layer' ? layer : null,
+        querySelectorAll: (selector: string) => selector.startsWith('.rt-scene-group[data-path=') ? [group]
+            : selector === '.rt-backdrop-ring-background, .rt-backdrop-micro-ring-background' ? [microBand, band] : [],
+        ownerDocument: { defaultView: win, win }
+    } as unknown as SVGSVGElement;
+    Object.assign(view.plugin.settings, { enableSceneTitleAutoExpand: false });
+    const manager = new SceneInteractionManager(view, svg, 3);
+    manager.onSceneHover(group, 'scene-1');
+
+    // The outline stays under the number badges; a copy goes right above the band.
+    expect(inLayer).toHaveLength(1);
+    expect(aboveRing).toHaveLength(1);
+    const [copy, ref] = aboveRing[0];
+    expect(ref).toBe(afterRing);
+    expect(copy.attrs.class).toBe('ert-scene-expansion-outline');
+    // Clipped to the bands, half a unit either side: the ring outside a band and the ring inside it both meet it.
+    const clip = copy.children[0];
+    expect(clip.tag).toBe('clipPath');
+    expect(copy.attrs['clip-path']).toBe(`url(#${clip.attrs.id})`);
+    const d = clip.children[0].attrs.d;
+    expect(d).toContain('M 573.83 0');
+    expect(d).toContain('M 552.83 0');
+    // The micro-backdrop band is clipped in too.
+    expect(d).toContain('M 513 0');
+    expect(d).toContain('M 497 0');
+    expect(clip.children[0].attrs['clip-rule']).toBe('evenodd');
+    expect(copy.children.slice(1).map(edge => edge.attrs.d)).toEqual(['M 0 0 L 1 1']);
+
+    manager.onSceneLeave();
+    expect(inLayer[0].removed).toBe(true);
+    expect(copy.removed).toBe(true);
+    view.unload();
+});
+
+it("mutes Chronologue's title copies with their titles on hover, and lifts them on leave", () => {
+    const view = makeView();
+    setMode(view, 'chronologue');
+    const classes = () => {
+        const set = new Set<string>();
+        return { add: (...c: string[]) => c.forEach(x => set.add(x)), remove: (...c: string[]) => c.forEach(x => set.delete(x)),
+            contains: (c: string) => set.has(c), toggle: (c: string, on: boolean) => { if (on) set.add(c); else set.delete(c); } };
+    };
+    const title = (id: string) => ({ id: `scene-title-${id}`, classList: classes() });
+    const titles = { a: title('a'), b: title('b') };
+    const copy = (id: string) => ({ classList: classes(), getAttribute: () => id });
+    const copies = { a: copy('a'), b: copy('b') };
+    const group = { getAttribute: (name: string) => name === 'data-item-type' ? 'Scene' : null,
+        querySelector: (selector: string) => selector === '.rt-scene-title' ? titles.a : null } as unknown as Element;
+    const win = { requestAnimationFrame: vi.fn(() => 1), cancelAnimationFrame: vi.fn(), createSvg: () => ({ classList: { add: vi.fn() } }) };
+    const svg = {
+        getAttribute: () => null,
+        appendChild: vi.fn(),
+        classList: { add: vi.fn(), remove: vi.fn() },
+        querySelector: () => null,
+        querySelectorAll: (selector: string) => selector.startsWith('.rt-scene-title-use') ? Object.values(copies)
+            : selector.includes('.rt-scene-title') ? Object.values(titles) : [],
+        getElementById: (id: string) => Object.values(titles).find(t => t.id === id) ?? null,
+        ownerDocument: { defaultView: win, win }
+    } as unknown as SVGSVGElement;
+    Object.assign(view.plugin.settings, { enableSceneTitleAutoExpand: false });
+    const manager = new SceneInteractionManager(view, svg, 3);
+    manager.onSceneHover(group, 'a');
+    expect(copies.a.classList.contains('rt-non-selected')).toBe(false);
+    expect(copies.b.classList.contains('rt-non-selected')).toBe(true);
+    manager.onSceneLeave();
+    expect(copies.b.classList.contains('rt-non-selected')).toBe(false);
+    view.unload();
+    // The copy passes the muted colour into its shadow copy of the title.
+    const css = readFileSync(resolve(__dirname, '../styles/scenes.css'), 'utf8');
+    expect(css).toMatch(/\.radial-timeline-svg\.scene-hover:not\(\[data-shift-mode\]\) \.rt-scene-title-use\.rt-non-selected \{\s*--ert-scene-title-fill: var\(--text-muted\);/);
+    // Shift or Alt pressed mid-hover hides the outline at once.
+    expect(css).toMatch(/\.radial-timeline-svg\[data-shift-mode\] \.ert-scene-expansion-outline \{\s*display: none;/);
 });
 
 it('relights the Progress scene under the pointer when Escape unpins the details', () => {

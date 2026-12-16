@@ -68,6 +68,7 @@ import { captureSpendFields, applySpendFields } from '../onboarding/sessionSpend
 import type { EntityKind } from '../utils/entityNotes';
 import type { BookProfile } from '../types/settings';
 import { t, tCount } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 /** Narrow an unknown frontmatter value to a list of non-empty strings. */
 function asStringList(value: unknown): string[] {
@@ -360,7 +361,7 @@ export class OnboardingModal extends Modal {
   private async showSourceSelection(): Promise<void> {
     const { contentEl } = this;
     contentEl.empty();
-    const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+    const header = createModalBar(contentEl, 'ert-modal-header');
     header.createSpan({ cls: 'ert-modal-badge', text: t('ui.onboardingModal.importBadge') });
     header.createDiv({ cls: 'ert-modal-title', text: t('ui.onboardingModal.importTitle') });
     contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.onboardingModal.importSubtitle') });
@@ -447,7 +448,7 @@ export class OnboardingModal extends Modal {
   private showExistingBook(folder: string, registered: BookProfile | null, sceneCount: number, inside: BookProfile | null): void {
     const { contentEl } = this;
     contentEl.empty();
-    const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+    const header = createModalBar(contentEl, 'ert-modal-header');
     header.createSpan({ cls: 'ert-modal-badge', text: t('ui.onboardingModal.importBadge') });
     header.createDiv({ cls: 'ert-modal-title', text: basename(folder) });
     contentEl.createDiv({ cls: 'ert-modal-subtitle', text: registered
@@ -1490,7 +1491,7 @@ export class OnboardingModal extends Modal {
   // ---- Rendering helpers -------------------------------------------------
 
   private renderHeader(title: string, subtitle?: string): void {
-    const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
+    const header = createModalBar(this.contentEl, 'ert-modal-header');
     header.createDiv({ cls: 'ert-modal-title', text: title });
     if (subtitle) this.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: subtitle });
   }
@@ -1616,7 +1617,7 @@ export class OnboardingModal extends Modal {
 
     // Top bar: canonical modal pill (modal name · local model) on the left,
     // stage step indicator on the right, same line.
-    const topbar = this.contentEl.createDiv({ cls: 'ert-onb-topbar' });
+    const topbar = createModalBar(this.contentEl, 'ert-onb-topbar');
     const badgeText = this.modelLabel ? t('ui.onboardingModal.badgeWithModel', { model: this.modelLabel }) : t('ui.onboardingModal.badge');
     topbar.createSpan({ cls: 'ert-modal-badge', text: badgeText });
     const spend = this.buildSpendLabel();

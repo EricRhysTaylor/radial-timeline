@@ -26,7 +26,16 @@ import { applySceneTitleGeometry } from '../../renderer/dom/SceneTitleOrientatio
 import { SCENE_TITLE_INSET } from '../../renderer/layout/LayoutConstants';
 import { beatStagePaths, type RingItem } from './beatStage';
 import { getOuterRingIndex } from './dragGeometry';
-import { sharesNarrativeHover } from '../../synopsis/previewSides';
+import { sharesNarrativeHover, tracesHoveredScene } from '../../synopsis/previewSides';
+
+/** Clip ids are document-wide, and two timelines can be open at once. */
+let bandClipSeq = 0;
+
+/** A ring between two radii, as one even-odd path. */
+function annulusPath(outer: number, inner: number): string {
+    const circle = (r: number) => `M ${r} 0 A ${r} ${r} 0 1 1 ${-r} 0 A ${r} ${r} 0 1 1 ${r} 0 Z`;
+    return `${circle(outer)} ${circle(inner)}`;
+}
 
 export class SceneInteractionManager {
     private svg: SVGSVGElement;
@@ -50,6 +59,8 @@ export class SceneInteractionManager {
     // Text measurement element (reused to avoid constant creation/destruction)
     private measurementText: SVGTextElement;
     private hoverOutline?: SVGGElement;
+    private hoverOutlineOverBands?: SVGGElement;
+    private titleCopies?: ReadonlyArray<readonly [Element, Element | null]>;
     
     // Cleanup registration (for Obsidian's Component system)
     private cleanupCallbacks: (() => void)[] = [];
@@ -293,8 +304,8 @@ export class SceneInteractionManager {
         const view = this.view;
         if (view && view.currentMode !== 'gossamer') {
             all.forEach(el => el.classList.remove('rt-non-selected'));
+            this.syncTitleCopies();
         }
-        
     }
 
     private applySelection(group: Element, sceneId: string): void {
@@ -330,6 +341,23 @@ export class SceneInteractionManager {
                 el.classList.add('rt-non-selected');
             }
         });
+        this.syncTitleCopies();
+    }
+
+    /**
+     * Chronologue paints each title through an SVG <use> above the rings. The
+     * copy can't see classes on its hidden source, so it carries the muted mark
+     * itself and the stylesheet mutes it through --ert-scene-title-fill.
+     */
+    private syncTitleCopies(): void {
+        if (this.view.currentMode !== 'chronologue') return;
+        // One wheel per manager: pair each copy with its title once.
+        this.titleCopies ??= Array.from(this.svg.querySelectorAll('.rt-scene-title-use[data-scene-id]'), copy =>
+            [copy, this.svg.getElementById(`scene-title-${copy.getAttribute('data-scene-id')}`)] as const);
+        for (const [copy, title] of this.titleCopies) {
+            const muted = !!title?.classList.contains('rt-non-selected');
+            if (copy.classList.contains('rt-non-selected') !== muted) copy.classList.toggle('rt-non-selected', muted);
+        }
     }
     
     /** Every drawing of the note at this (encoded) path, on any ring, joins the lit set. */
@@ -392,9 +420,15 @@ export class SceneInteractionManager {
         });
     }
     
-    private resetAngularRedistribution(): void {
+    private removeHoverOutline(): void {
         this.hoverOutline?.remove();
         this.hoverOutline = undefined;
+        this.hoverOutlineOverBands?.remove();
+        this.hoverOutlineOverBands = undefined;
+    }
+
+    private resetAngularRedistribution(): void {
+        this.removeHoverOutline();
         this.originalAngles.forEach((angles, groupId) => {
             const group = this.svg.getElementById(groupId);
             if (!group) return;
@@ -572,8 +606,8 @@ export class SceneInteractionManager {
     }
 
     private showHoverOutline(group: Element): void {
-        if (!sharesNarrativeHover(this.view.currentMode) || group.getAttribute('data-item-type') !== 'Scene') return;
-        this.hoverOutline?.remove();
+        if (!tracesHoveredScene(this.view.currentMode) || group.getAttribute('data-item-type') !== 'Scene') return;
+        this.removeHoverOutline();
         const layer = this.svg.querySelector('#timeline-scene-layer');
         if (!layer) return;
         const doc = this.svg.ownerDocument.win;
@@ -595,6 +629,38 @@ export class SceneInteractionManager {
         }
         layer.insertBefore(outline, layer.querySelector(':scope > .rt-number-squares'));
         this.hoverOutline = outline;
+        this.hoverOutlineOverBands = this.traceOverBackdropBands(outline);
+    }
+
+    /**
+     * Chronologue's backdrop ring and micro-backdrop band are drawn above the
+     * scenes, so they hide the edges that meet them. A copy of the outline goes
+     * above the later band, clipped to the bands, so only those edges show
+     * through and the number badges, which sit outside the bands, stay on top.
+     */
+    private traceOverBackdropBands(outline: SVGGElement): SVGGElement | undefined {
+        if (this.view.currentMode !== 'chronologue') return undefined;
+        // Document order: the last band's group is the one drawn last.
+        const bands = Array.from(this.svg.querySelectorAll('.rt-backdrop-ring-background, .rt-backdrop-micro-ring-background'));
+        const ring = bands[bands.length - 1]?.closest('.rt-backdrop-ring, .rt-backdrop-micro-rings');
+        if (!ring?.parentNode) return undefined;
+        const d = bands.map(band => {
+            const r = Number(band.getAttribute('r'));
+            // Half a unit past each side, as far as the band's own border lines reach.
+            const half = Number(band.getAttribute('stroke-width')) / 2 + 0.5;
+            return Number.isFinite(r) && Number.isFinite(half) ? annulusPath(r + half, Math.max(0, r - half)) : '';
+        }).filter(Boolean).join(' ');
+        if (!d) return undefined;
+
+        const doc = this.svg.ownerDocument.win;
+        const copy = outline.cloneNode(true) as SVGGElement;
+        const id = `ert-hover-band-clip-${++bandClipSeq}`;
+        const clip = doc.createSvg('clipPath', { attr: { id } });
+        clip.appendChild(doc.createSvg('path', { attr: { d, 'clip-rule': 'evenodd' } }));
+        copy.prepend(clip);
+        copy.setAttribute('clip-path', `url(#${id})`);
+        ring.parentNode.insertBefore(copy, ring.nextSibling);
+        return copy;
     }
 
     private register(fn: () => void): void {

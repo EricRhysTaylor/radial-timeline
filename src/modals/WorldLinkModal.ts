@@ -16,6 +16,7 @@ import type { PlanetaryProfile } from '../types';
 import { renderWorldLinkCheck, saveWorldChange, worldName } from '../settings/sections/WorldLinkEditor';
 import { linkScenesNow } from '../services/worldLinkScenes';
 import { checkWorldLink } from '../utils/worldLink';
+import { createModalBar } from '../ui/modalBar';
 
 export interface WorldLinkCheckModalOptions {
     /** The scene Scene time saved. */
@@ -41,7 +42,7 @@ export class WorldLinkModal extends Modal {
             this.close();
             return;
         }
-        const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(this.contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.worldLink.modalBadge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.worldLink.modalTitle', { world: worldName(profile) }) });
         const shown = renderWorldLinkCheck(this.contentEl, this.plugin, profile, {

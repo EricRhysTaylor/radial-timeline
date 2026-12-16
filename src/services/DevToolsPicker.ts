@@ -21,7 +21,11 @@ export class DevToolsPicker extends FuzzySuggestModal<DevTool> {
         return t(`commands.${tool}`);
     }
 
-    async onChooseItem(tool: DevTool): Promise<void> {
+    onChooseItem(tool: DevTool): void {
+        void this.run(tool);
+    }
+
+    private async run(tool: DevTool): Promise<void> {
         try {
             if (tool === 'inquiryOmnibusPass') {
                 await this.plugin.getInquiryService().runOmnibusPass();

@@ -194,6 +194,16 @@ describe('Settings → Adv Instrument Panel', () => {
         // Content logs chip count populated
         expect(root.find('ert-path-chip__count').some(el => el.content === '4')).toBe(true);
 
+        // A narrow panel stacks a toggle row that also holds a dropdown or folder chips.
+        // Classes mark those rows, not :has(), which Obsidian's plugin scanner flags.
+        expect(timeTicksRow!.settingEl.hasClass('ert-adv-row--select')).toBe(true);
+        const contentLogsRow = root.settings.find(s => s.name === 'Enable AI content logs');
+        expect(contentLogsRow!.settingEl.hasClass('ert-setting--with-chips')).toBe(true);
+        expect(contentLogsRow!.settingEl.hasClass('ert-adv-row--select')).toBe(false);
+        const rippleRow = root.settings.find(s => s.toggle && !s.dropdown && !s.settingEl.find('ert-path-chips').length);
+        expect(rippleRow!.settingEl.hasClass('ert-adv-row--select')).toBe(false);
+        expect(rippleRow!.settingEl.hasClass('ert-setting--with-chips')).toBe(false);
+
         // All 4 dropdowns use fitSelectToSelectedLabel (first render: 4 + 1 on choose; off render: 4)
         expect(fitSelectMock).toHaveBeenCalledTimes(9);
     });

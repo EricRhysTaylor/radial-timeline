@@ -79,6 +79,7 @@ import type {
 } from '../types';
 import { getMainPlotName } from '../utils/mainPlot';
 import { listenOnOwnerWindow } from '../utils/pressListeners';
+import { createModalBar } from '../ui/modalBar';
 
 const OPEN_SCENES_FILTER = '__open_scenes__';
 
@@ -178,7 +179,7 @@ class SaveExportTemplateModal extends Modal {
         }
         contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-template-dialog');
 
-        const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const hero = createModalBar(contentEl, 'ert-modal-header');
         hero.createDiv({ cls: 'ert-modal-title', text: t('ui.manuscriptOptionsModal.savePresetTitle') });
         contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.manuscriptOptionsModal.savePresetSubtitle') });
 
@@ -231,7 +232,7 @@ class DeletePublishingItemModal extends Modal {
         }
         contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-template-dialog');
 
-        const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const hero = createModalBar(contentEl, 'ert-modal-header');
         const isSavedManuscript = this.itemLabel === 'saved manuscript';
         hero.createDiv({ cls: 'ert-modal-title', text: isSavedManuscript ? t('ui.manuscriptOptionsModal.deleteSavedManuscriptTitle') : t('ui.manuscriptOptionsModal.deleteExportPresetTitle') });
         contentEl.createDiv({ cls: 'ert-modal-subtitle', text: isSavedManuscript
@@ -583,7 +584,7 @@ export class ManuscriptOptionsModal extends Modal {
         }
         contentEl.classList.add('ert-modal-container', 'ert-stack', 'ert-manuscript-modal');
 
-        const workspace = contentEl.createDiv({ cls: 'ert-manuscript-workspace' });
+        const workspace = createModalBar(contentEl, 'ert-manuscript-workspace');
         this.controlsEl = workspace.createDiv({ cls: 'ert-stack ert-manuscript-controls' });
         this.renderSkeleton(this.controlsEl);
         this.renderProofPane(workspace);
@@ -1146,7 +1147,7 @@ export class ManuscriptOptionsModal extends Modal {
     }
 
     private renderSkeleton(container: HTMLElement): void {
-        const hero = container.createDiv({ cls: 'ert-modal-header' });
+        const hero = createModalBar(container, 'ert-modal-header');
         const bookTitle = this.getSourceTitle();
         // The badge's text lives in its own span: the summary rewrites it, and the video icon beside it stays.
         const badge = hero.createSpan({ cls: 'ert-modal-badge' });

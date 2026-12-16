@@ -60,7 +60,7 @@ describe('Gossamer beat hover', () => {
     });
 
     it('does not draw the preview half-disc that left the hovered half brighter', () => {
-        expect(valueFor('.radial-timeline-container:has(> .radial-timeline-svg[data-gossamer-mode="true"]) > .ert-scene-details:not(.is-pinned)::before', 'display')).toBe('none');
+        expect(valueFor('.radial-timeline-container > .radial-timeline-svg[data-gossamer-mode="true"] ~ .ert-scene-details:not(.is-pinned)::before', 'display')).toBe('none');
     });
 
     it('mutes the other beats less than the scenes and keeps the hovered beat at full strength', () => {

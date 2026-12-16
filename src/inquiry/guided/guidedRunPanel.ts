@@ -310,7 +310,7 @@ export class GuidedRunPanel {
                 onClick();
             });
             if (kind === 'cta') button.setCta();
-            if (kind === 'warning') button.setWarning();
+            if (kind === 'warning') button.setDestructive();
         });
     }
 

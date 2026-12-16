@@ -14,6 +14,7 @@ import { scheduleFocusAfterPaint } from '../utils/domFocus';
 import { scheduleClassAfterPaint } from '../utils/domClassEffects';
 import { movesOutOf } from '../utils/eventTargets';
 import { t } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 type ImportTemplateStep = 1 | 2 | 3 | 4;
 
@@ -133,7 +134,7 @@ export class ImportTemplateModal extends Modal {
             scheduleClassAfterPaint(modalEl, 'is-ui-settled');
         }
         contentEl.addClass('ert-modal-container', 'ert-stack');
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.importTemplateModal.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.importTemplateModal.title') });
         contentEl.createDiv({

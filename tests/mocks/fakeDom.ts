@@ -150,11 +150,12 @@ export class FakeElement {
 
     /**
      * The first element under this one matching `.class`, `:scope > .class`,
-     * or `[name="value"]` optionally after a tag name.
+     * a bare tag name, or `[name="value"]` optionally after a tag name.
      */
     querySelector(selector: string): FakeElement | null {
         const byClass = /^\.([\w-]+)$/.exec(selector);
         if (byClass) return this.find(byClass[1])[0] ?? null;
+        if (/^[a-z]+$/.test(selector)) return this.all().find(el => el.tag === selector) ?? null;
         const directClass = /^:scope\s*>\s*\.([\w-]+)$/.exec(selector);
         if (directClass) {
             return this.children.find(el => el.classList.contains(directClass[1])) ?? null;
@@ -311,7 +312,14 @@ export class FakeSetting {
     setDesc(desc: string): this { this.descEl.text = desc; return this; }
     setHeading(): this { this.heading = true; return this; }
     addButton(build: (button: FakeButton) => unknown): this { build(new FakeButton(this.controlEl)); return this; }
-    addDropdown(build: (dropdown: FakeDropdown) => unknown): this { this.dropdown = new FakeDropdown(); build(this.dropdown); return this; }
+    addDropdown(build: (dropdown: FakeDropdown) => unknown): this {
+        this.dropdown = new FakeDropdown();
+        // Obsidian puts the dropdown's select in the control area.
+        this.dropdown.selectEl.parent = this.controlEl;
+        this.controlEl.children.push(this.dropdown.selectEl);
+        build(this.dropdown);
+        return this;
+    }
     addToggle(build: (toggle: FakeToggle) => unknown): this { this.toggle = new FakeToggle(); build(this.toggle); return this; }
 
     /** The description and every note under it. */

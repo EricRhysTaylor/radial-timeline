@@ -20,6 +20,7 @@ import { CANONICAL_PROVIDER_LABELS, getCanonicalAiSettings, resolveConfiguredSel
 import { getLocalLlmSettings } from '../ai/localLlm/settings';
 import { t } from '../i18n';
 import { getMainPlotName } from '../utils/mainPlot';
+import { createModalBar } from '../ui/modalBar';
 
 export type RuntimeScope = 'current' | 'subplot' | 'all';
 export type RuntimeMode = 'local' | 'ai';
@@ -138,7 +139,7 @@ export class RuntimeProcessingModal extends ErtModal {
         contentEl.empty();
 
         // Header
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
 
         const contentType = this.plugin.settings.runtimeContentType || 'novel';
         const modeLabel = contentType === 'screenplay'
@@ -568,7 +569,7 @@ export class RuntimeProcessingModal extends ErtModal {
         this.aiAdvancedPreEl = undefined;
 
         // Header
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         
         const contentType = this.plugin.settings.runtimeContentType || 'novel';
         const modeLabel = contentType === 'screenplay'

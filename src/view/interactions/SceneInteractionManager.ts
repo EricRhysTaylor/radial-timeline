@@ -633,16 +633,18 @@ export class SceneInteractionManager {
     }
 
     /**
-     * Chronologue's backdrop ring and micro-backdrop band are drawn above the
-     * scenes, so they hide the edges that meet them. A copy of the outline goes
-     * above the later band, clipped to the bands, so only those edges show
-     * through and the number badges, which sit outside the bands, stay on top.
+     * Bands drawn above the scenes hide the edges that meet them: Chronologue's
+     * backdrop ring and micro-backdrop band, and the band behind Narrative's
+     * character lanes, which mutes to the slice colour on hover. A copy of the
+     * outline goes above the last band, clipped to the bands, so only those
+     * edges show through and the number badges stay on top of the rest.
      */
     private traceOverBackdropBands(outline: SVGGElement): SVGGElement | undefined {
-        if (this.view.currentMode !== 'chronologue') return undefined;
+        if (this.view.currentMode !== 'chronologue' && this.view.currentMode !== 'narrative') return undefined;
         // Document order: the last band's group is the one drawn last.
-        const bands = Array.from(this.svg.querySelectorAll('.rt-backdrop-ring-background, .rt-backdrop-micro-ring-background'));
-        const ring = bands[bands.length - 1]?.closest('.rt-backdrop-ring, .rt-backdrop-micro-rings');
+        const bands = Array.from(this.svg.querySelectorAll(
+            '.rt-backdrop-ring-background, .rt-backdrop-micro-ring-background, .ert-character-lane-hover-backdrop'));
+        const ring = bands[bands.length - 1]?.closest('.rt-backdrop-ring, .rt-backdrop-micro-rings, .ert-character-lanes');
         if (!ring?.parentNode) return undefined;
         const d = bands.map(band => {
             const r = Number(band.getAttribute('r'));

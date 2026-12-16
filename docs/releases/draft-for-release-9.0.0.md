@@ -1,4 +1,4 @@
-Put scenes from different time zones on one timeline. When a detail in your draft calls for a payoff, you can sketch the later scene while the idea is fresh. You can also keep one scene’s details in view while you work on another. Settings and dialogs get a cleaner layout that names the active book.
+Put scenes from different time zones on one timeline. When a detail in your draft calls for a payoff, you can sketch the later scene while the idea is fresh. You can also keep one scene’s details in view while you work on another. Settings and dialogs get a cleaner layout that names the active book, and Inquiry offers Starter, Full and Custom question sets.
 
 Thanks to Devin Newby for asking how to keep scenes in different time zones in order, and for the clue and payoff ideas that inspired Manuscript Markers in 8.9.0.
 
@@ -8,7 +8,7 @@ Thanks to Devin Newby for asking how to keep scenes in different time zones in o
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/a3f6bc52a677fd6f3985b74950a908b681c9c3eb/wiki/images/release-9-0-scene-time-zones.webp" alt="Scene Time for The Villa in Rome, showing the same moment in Minneapolis, London and Rome on a day and night map" width="657"></p>
 
-- **Scenes on other worlds** take their place in Chronologue beside your Earth scenes. Write a scene’s **When** on its world’s calendar, then link that world to Earth through two scenes. **Planet time** shows the book on Earth’s and the world’s clocks, and one day in every time zone the book uses. Set up a world in **Settings → Core → Planetary time**, and open Planet time with the **Planetary time calculator** command.
+- **Scenes on other worlds** take their place in Chronologue beside your Earth scenes. Write a scene’s **When** on its world’s calendar. Then right-click a scene on the timeline and choose **Link Mars through this scene…** (it names your world), and say how far apart it is from an Earth scene. **Planet time** shows the book on Earth’s and the world’s clocks, and one day in every time zone the book uses. Set up a world in **Settings → Core → Planetary time**, and open Planet time with the **Planetary time calculator** command.
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/b0959a39e3e73a10b17ec6992d923ceef7cc0ef3/wiki/images/release-9-0-planet-time.webp" alt="Planet time for Winter Letters: Earth and Mars bars from Dec 8 to Dec 10, 2025, linked through 12 The Letter and 18 Morning Edition, and one day with lanes for the book’s clock, Rome, Minneapolis and Tharsis Gate on Mars" width="760"></p>
 
@@ -28,7 +28,9 @@ Thanks to Devin Newby for asking how to keep scenes in different time zones in o
 
 - **One place for your book's public name.** Type it as **Title** in **Settings → Publish → Book details**. Community and the shared timeline now use that Title. The book's **Description** for Community is there too. A book that had a **Public label** shows it once in Book details: click **Use as Title** to keep it. In **Settings → Core → Books**, the button on each book now opens **Book setup**, with its narration and home time zone.
 
-- **Settings and dialogs** have a title bar that names the active book. **Settings → Inquiry** opens on your **Questions**, with books and source rules under **Sources & corpus**. **Settings → Social** gives each report campaign its own tab. When a dialog needs a step you haven’t set up, such as Pandoc, it says what is missing and links to the setting.
+- **Settings and dialogs** have a new layout, with short tabs across the top and a title bar that names the active book. In **AI**, one switch turns AI features on and off, and a pill beside the title shows **ON** or **OFF**. The pill turns amber when a key is missing or the provider can’t be reached. **What gets sent** shows how much of your book each Inquiry and Gossamer run sends. In **Core**, each Advanced property is one row: click its icon to choose another from a grid. **Social** gives each report campaign its own tab. When a dialog needs a step you haven’t set up, such as Pandoc, it says what is missing and links to the setting.
+
+- **Inquiry question sets** let you start with **Starter 12** or **Full 27** questions, nine at most per zone. Reword, add or replace a question, and your whole list is saved as **Custom**. Switch to Starter or Full at any time: **Custom** brings your list back. Every question is open to everyone. Find them in **Settings → Inquiry → Questions**, with books and source rules under **Sources & corpus**.
 
 ## Fixes
 
@@ -36,6 +38,9 @@ Thanks to Devin Newby for asking how to keep scenes in different time zones in o
 - **Scene Time** preserves seconds in the **When** property, including when the scene and your computer use different time zones.
 - **Resume** in Pulse and Summary continues with the scenes still due in that run, even if you ran another pass earlier that day.
 - **Pulse run window** shows a compact scene map with grades as updates are saved. Select a grade to read its suggestion, or choose **Show latest** to return to the newest result.
+- **Monthly progress bars** show again in **Settings → Core → Progress and status**, one line per month. When you haven’t completed a scene for a while, the months ahead turn amber and then red, and the pace line says it is the last known pace.
+- **Hover in Progress and Gossamer.** In Progress, the scene you point at gets an outline, and the other half of the wheel dims scene by scene, as in Narrative. In Gossamer, pointing at a beat fades every scene evenly on both halves of the wheel.
+- **Open export tools** now opens Settings on **Publish**.
 - **Color fields in Settings** now accept names such as Forest Green. The swatch previews the color as you type. Press Enter or Tab to save.
 - **Tooltips** fit their text and move to the other side of a control when they would run past the edge of the window.
 - **Author Progress Report** publishes only from a working preview. It now tells you whether the file saved and whether Community received it. Click **Retry send** to try the upload again.

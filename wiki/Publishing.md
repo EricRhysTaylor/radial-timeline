@@ -100,7 +100,7 @@ Under **Title**, a line says what Community shows for the book, with **Open on C
 
 The **Description** below it shows on the book's Community page. Click away from the box to save it.
 
-A book that had a **Public label** before 9.0.0 shows it as a row under **Title**. Community keeps showing the label until you choose. **Use as Title** makes it the book's Title. If the book already has a different Title, the row is **Pick the name readers see**: click **Use “label” as Title**, or **Show “Title”** to keep the Title and drop the label.
+A book with a **Public label** from before 9.0.0 and no Title shows the label once as a row: **Use as Title** makes it the book's Title. Until then, Community shows the label. A book with a Title always shows its Title.
 
 On Community, **My Books** shows the Title read-only. **Open in Radial Timeline** opens this place in your vault.
 

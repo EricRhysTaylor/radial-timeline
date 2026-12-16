@@ -1,14 +1,14 @@
 /**
  * One home for a book's public name (Decision 2026-12-14): the Title in
- * Settings → Publish. An old Public label stays the public name until the
- * author picks (Use as Title, or Show the Title); with neither, the Books name.
+ * Settings → Publish. A book with no Title keeps an old Public label as its
+ * public name until Use as Title; with neither, the Books name.
  */
 
 import { describe, expect, it, vi } from 'vitest';
 import { bookDetailsVault } from '../../../../tests/helpers/bookDetailsVault';
 import { pluginBookTitle, hasTitleChange, requestBooksRename } from '../../../communityShare/bookTitle';
 import { publicBookTitle } from '../../../utils/publicBookTitle';
-import { forgetLegacyLabel, legacyLabelToOffer, nameSendState, publicNameLine, publishTitleSaved, showTitleOverLabel } from './publicName';
+import { forgetLegacyLabel, legacyLabelToOffer, nameSendState, publicNameLine, publishTitleSaved } from './publicName';
 import { communityBookFor, CommunityShareError, scheduleCommunityProjectSync } from '../../../communityShare/communityShareClient';
 import { sendPublicTitle } from '../../../communityShare/bookRecognition';
 
@@ -39,14 +39,10 @@ describe('a book\'s public name', () => {
         expect(publicBookTitle(book, undefined)).toBe('The Long Night');
     });
 
-    it('an old Public label keeps naming a book with a different Title until the author picks', () => {
-        // 8.11.0 showed the label over the Title. Updating must not change what readers see.
+    it('the Title in Publish names the book over an old Public label', () => {
         const plugin = { app: bookDetailsVault({ 'Book 1': 'Night Book' }), settings: {} };
         const book = { id: 'b1', title: 'Draft 3', publicLabel: 'The Long Night', sourceFolder: 'Book 1' };
-        expect(pluginBookTitle(plugin as never, book)).toBe('The Long Night');
-        // Once the author picks the Title, the label is forgotten and the Title names the book.
-        const { publicLabel: _forgotten, ...picked } = book;
-        expect(pluginBookTitle(plugin as never, picked)).toBe('Night Book');
+        expect(pluginBookTitle(plugin as never, book)).toBe('Night Book');
     });
 
     it('reads each book\'s own Book Details note, not the active book\'s', () => {
@@ -202,35 +198,14 @@ describe('Publish → Title, the Community line', () => {
 });
 
 describe('Publish → the old Public label row', () => {
-    it('offers a label as Title while Publish has no Title', () => {
-        expect(legacyLabelToOffer({ title: 'Book 1', publicLabel: 'Shail + Trisan' }, undefined)).toEqual({ kind: 'use', label: 'Shail + Trisan' });
+    it('offers a label as Title only while Publish has no Title', () => {
+        expect(legacyLabelToOffer({ title: 'Book 1', publicLabel: 'Shail + Trisan' }, undefined)).toBe('Shail + Trisan');
         expect(legacyLabelToOffer({ title: 'Book 1', publicLabel: 'Shail + Trisan' }, 'Shail + Trisan')).toBeUndefined();
     });
 
-    it('offers the choice of names when the label and the Title differ', () => {
-        expect(legacyLabelToOffer({ title: 'Book 1', publicLabel: 'Shail + Trisan' }, 'Night Book'))
-            .toEqual({ kind: 'choose', label: 'Shail + Trisan', title: 'Night Book' });
-        // A label that is the Books name was still what readers saw.
-        expect(legacyLabelToOffer({ title: 'Book 1', publicLabel: 'Book 1' }, 'Night Book'))
-            .toEqual({ kind: 'choose', label: 'Book 1', title: 'Night Book' });
-    });
-
-    it('offers nothing for no label, or a label that is the Books name with no Title', () => {
+    it('offers nothing for no label, or a label that is the Books name', () => {
         expect(legacyLabelToOffer({ title: 'Book 1' }, undefined)).toBeUndefined();
-        expect(legacyLabelToOffer({ title: 'Book 1' }, 'Night Book')).toBeUndefined();
         expect(legacyLabelToOffer({ title: 'Book 1', publicLabel: 'Book 1' }, undefined)).toBeUndefined();
-    });
-
-    it('showing the Title forgets the label and sends the Title to a book Community lists', async () => {
-        vi.mocked(communityBookFor).mockReturnValue({ projectId: 'p-1', title: 'Shail + Trisan' } as never);
-        vi.mocked(sendPublicTitle).mockClear();
-        const plugin = { persistBookSettings: vi.fn(async () => undefined) };
-        const book = { id: 'b-show', title: 'Book 1', publicLabel: 'Shail + Trisan' };
-        await showTitleOverLabel(plugin as never, book as never, 'Night Book');
-        expect(book).not.toHaveProperty('publicLabel');
-        expect(plugin.persistBookSettings).toHaveBeenCalledTimes(1);
-        expect(sendPublicTitle).toHaveBeenCalledWith(plugin, 'b-show', 'Night Book');
-        vi.mocked(communityBookFor).mockReturnValue(undefined);
     });
 
     it('forgets the label once it is the Title', async () => {

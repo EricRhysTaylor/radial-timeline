@@ -80,10 +80,10 @@ export async function giveNoteNewSceneId(plugin: RadialTimelinePlugin, file: TFi
     return written ? next : null;
 }
 
-/** Obsidian names a copy after its original with a number: "08 Rain" becomes "08 Rain 1". */
 /** A name ending in a space and a number, as Obsidian names a copy. */
 const COPY_NAME = /\S \d+$/;
 
+/** Obsidian names a copy after its original with a number: "08 Rain" becomes "08 Rain 1". */
 export function isNumberedCopy(copy: TFile, original: TFile): boolean {
     if (!copy.basename.startsWith(original.basename + ' ')) return false;
     return /^\d+$/.test(copy.basename.slice(original.basename.length + 1));

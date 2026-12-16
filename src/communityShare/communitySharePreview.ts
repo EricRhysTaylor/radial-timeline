@@ -16,6 +16,7 @@ import { STAGE_ORDER, type Stage } from '../utils/constants';
 import { isSceneInBook } from '../utils/books';
 import { COMMUNITY_SHARE_FIELD_KEYS, normalizeCommunityShareSettings } from './communityShareSettings';
 import { bookPublishTitle } from '../publishing/activeBookNotes';
+import { chosenPublicName } from '../utils/publicBookTitle';
 import { formatLocalDateKey } from '../utils/date';
 
 export const COMMUNITY_SHARE_REPORT_SCHEMA_VERSION = 'community-share-report-v1';
@@ -282,9 +283,9 @@ export async function buildCommunitySharePreview(plugin: RadialTimelinePlugin): 
     const scenes = await plugin.getSceneData();
     const stageMix = buildCurrentStageMix(scenes, book);
     // The public report names the book only by a name the author chose for
-    // readers: the Title in Settings → Publish, or an old Public label until
-    // Use as Title. Never by its Books name.
-    const title = book ? (bookPublishTitle(plugin, book) || book.publicLabel?.trim() || undefined) : undefined;
+    // readers (chosenPublicName), the same name as the book card and the
+    // shared timeline. Never by its Books name.
+    const title = book ? chosenPublicName(book, bookPublishTitle(plugin, book)) : undefined;
 
     const fieldManifest: CommunitySharePreviewBuild['fieldManifest'] = {};
     const payload: Record<string, unknown> = {};

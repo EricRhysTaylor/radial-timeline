@@ -29,7 +29,7 @@ import { resolveBookPages, applyBookPageOrder, inferRoleFromFilename, type BookP
 import { resolveManuscriptOutputFolder } from '../../utils/aiOutput';
 import { systemFolderPath } from '../../utils/systemFolder';
 import { updateBookMetaField, type EditableBookMetaFieldKey } from '../../utils/bookMetaEditing';
-import { forgetLegacyLabel, publishTitleSaved, renderDescriptionField, renderLegacyLabelRow, renderPublicNameLine, showTitleOverLabel } from './publish/publicName';
+import { forgetLegacyLabel, publishTitleSaved, renderDescriptionField, renderLegacyLabelRow, renderPublicNameLine } from './publish/publicName';
 import {
     bookChapterContext,
     buildTimelineChapterResolverItems,
@@ -2090,10 +2090,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
         // Title is also the book's name on Community; the Description shows there too.
         const publicBook = getActiveBook(plugin.settings);
         if (publicBook) {
-            renderLegacyLabelRow(previewBody, publicBook, meta?.title, useLabelAsTitle, async () => {
-                if (meta?.title) await showTitleOverLabel(plugin, publicBook, meta.title);
-                renderBookMetaPreview();
-            });
+            renderLegacyLabelRow(previewBody, publicBook, meta?.title, useLabelAsTitle);
             renderPublicNameLine(previewBody, plugin, publicBook, meta?.title);
             renderDescriptionField(previewBody, detailsScope, plugin, publicBook);
         }

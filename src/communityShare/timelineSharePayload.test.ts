@@ -254,14 +254,12 @@ describe('buildTimelineSharePayload', () => {
         expect(JSON.stringify(payload)).not.toContain('Working Title');
     });
 
-    it('an old Public label names the timeline over a different Title until the author picks', () => {
-        // 8.11.0 showed the label; the name readers see changes only when the author picks in Publish.
+    it('the Title in Publish names the timeline over an old Public label', () => {
         const book = { title: 'Working Title', publicLabel: 'Old Label' };
         const payload = build([scene()], { book, bookMeta: { title: 'The Real Title' } as never });
-        expect(payload.bookMeta.title).toBe('Old Label');
+        expect(payload.bookMeta.title).toBe('The Real Title');
+        expect(JSON.stringify(payload)).not.toContain('Old Label');
         expect(JSON.stringify(payload)).not.toContain('Working Title');
-        const picked = build([scene()], { book: { title: 'Working Title' }, bookMeta: { title: 'The Real Title' } as never });
-        expect(picked.bookMeta.title).toBe('The Real Title');
     });
 
     it('sends only the title, subtitle and author of the book metadata', () => {

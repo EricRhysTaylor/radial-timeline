@@ -1737,7 +1737,7 @@
 .ert-outline-documents__content { flex: 1 1 auto; min-width: 0; }
 .ert-outline-documents__drop-icon { display: inline-flex; align-self: center; color: var(--text-muted); }
 .ert-outline-documents__drop-icon .svg-icon { width: 24px; height: 24px; }
-.ert-outline-documents__tray:hover, .ert-outline-documents__tray:focus-visible { border-color: var(--interactive-accent); }
+.ert-outline-documents__tray:is(:hover, :focus-visible) { border-color: var(--interactive-accent); }
 .ert-outline-documents__heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 .ert-outline-documents__heading .ert-outline-documents__label { color: var(--text-normal); font-weight: var(--font-semibold); }
 .ert-outline-documents__shelf { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1786,8 +1786,7 @@
 .ert-timetable .is-outline .ert-timetable-panels__group.is-act > button:first-child { color: inherit; font-size: inherit; line-height: inherit; }
 .ert-timetable .is-outline .ert-timetable-panels__group .ert-outline-act-insert { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 4px; border-radius: var(--radius-s); }
 .ert-timetable .is-outline .ert-timetable-panels__group .ert-outline-act-insert .svg-icon { width: 24px; height: 24px; }
-.ert-timetable .is-outline .ert-timetable-panels__group .ert-outline-act-insert:hover,
-.ert-timetable .is-outline .ert-timetable-panels__group .ert-outline-act-insert:focus-visible { color: var(--text-normal); background: var(--background-modifier-hover); }
+.ert-timetable .is-outline .ert-timetable-panels__group .ert-outline-act-insert:is(:hover, :focus-visible) { color: var(--text-normal); background: var(--background-modifier-hover); }
 .ert-timetable .is-outline .ert-timetable-panels__group .ert-outline-act-insert[aria-pressed="true"] { color: var(--text-accent); }
 .ert-outline-import-controls { display: flex; flex-wrap: wrap; gap: var(--size-4-4); }
 .ert-outline-import-controls label { display: flex; flex-direction: column; gap: var(--size-4-1); color: var(--text-muted); }

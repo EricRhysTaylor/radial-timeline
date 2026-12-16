@@ -85,8 +85,7 @@
     background: transparent; box-shadow: none; color: inherit; font: inherit; text-align: start; height: auto;
 }
 .ert-time-reference-popover button.ert-time-reference-popover__row { cursor: pointer; }
-.ert-time-reference-popover button.ert-time-reference-popover__row:hover,
-.ert-time-reference-popover button.ert-time-reference-popover__row:focus-visible { background: var(--background-modifier-hover); }
+.ert-time-reference-popover button.ert-time-reference-popover__row:is(:hover, :focus-visible) { background: var(--background-modifier-hover); }
 .ert-time-reference-popover__label { font-size: var(--font-ui-medium); font-weight: var(--font-semibold); white-space: normal; }
 .ert-time-reference-popover__meta, .ert-time-reference-popover__source { color: var(--text-muted); white-space: normal; }
 .ert-time-reference-popover__passage {

@@ -19,13 +19,50 @@ describe('Instrument Panel scope and page previews', () => {
             const css = readFileSync(resolve(__dirname, file), 'utf8');
             postcss.parse(css).walkRules(rule => {
                 for (const selector of rule.selectors) {
-                    if (/\.ert-ui\.ert-scope--settings\s+\.ert-settings-root\b|\.ert-ui\s+\.ert-(?:scope--modal|modal-shell)\b/.test(selector)) {
+                    if (/\.ert-ui\.ert-scope--settings\s+\.ert-settings-root\b/.test(selector)
+                        || /\.ert-ui\s+\.ert-(?:scope--modal|modal-shell)\b/.test(selector)
+                        || /\.ert-scope--modal\s+\.ert-modal--template-pack\b/.test(selector)) {
                         stale.push(file + ' ' + selector);
                     }
                 }
             });
         }
         expect(stale).toEqual([]);
+    });
+
+    it('rejects direct custom property self-references', () => {
+        const cycles: string[] = [];
+        for (const file of bundleFiles()) {
+            const css = readFileSync(resolve(__dirname, file), 'utf8');
+            postcss.parse(css).walkDecls(/^--/, decl => {
+                for (const [, name] of decl.value.matchAll(/var\(\s*(--[\w-]+)/g)) {
+                    if (name === decl.prop) cycles.push(file + ' ' + name);
+                }
+            });
+        }
+        expect(cycles).toEqual([]);
+    });
+
+    it('sizes release details and palette cards independently of the default panel', () => {
+        const root = modalChain('theme-dark', [], []);
+        const radius = (tag: string, ...classes: string[]) =>
+            cascade([...root, cascadeNode(tag, 'ert-panel', ...classes)], ['border-radius']).won['border-radius'];
+        expect(radius('div')).toBe('var(--ert-panel-radius)');
+        expect(radius('details', 'ert-panel--glass', 'ert-release-notes-details')).toBe('var(--ert-panel-radius-lg)');
+        expect(radius('div', 'ert-apr-palette-card')).toBe('calc(var(--ert-panel-radius) - var(--ert-gap-xs))');
+    });
+
+    it('shares file chip sizing with the adjacent actions in both layouts', () => {
+        const dialog = modalChain('theme-light', ['ert-modal--import-template'], []);
+        for (const root of [settings, dialog]) {
+            const row = [...root, cascadeNode('div', 'ert-layout-imported-row')];
+            for (const name of ['trail', 'file', 'fileAction']) {
+                const chip = cascadeNode(name === 'file' ? 'span' : 'button', 'ert-layout-imported-' + name);
+                expect(cascade([...row, chip], ['--ert-control-height', 'line-height']).won).toEqual({
+                    '--ert-control-height': '20px', 'line-height': '1.35',
+                });
+            }
+        }
     });
 
     it('marks overdue dates under the single Settings root', () => {

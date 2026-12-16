@@ -338,8 +338,7 @@
     0 10px 26px color-mix(in srgb, black 18%, transparent);
 }
 
-.rt-welcome-card:hover,
-.rt-welcome-card:focus-visible {
+.rt-welcome-card:is(:hover, :focus-visible) {
   border-color: var(--interactive-accent);
   transform: translateY(-2px);
   box-shadow: var(--shadow-l);
@@ -457,8 +456,7 @@
   border-radius: 8px;
 }
 
-.rt-welcome-card:hover .rt-welcome-card-cta,
-.rt-welcome-card:focus-visible .rt-welcome-card-cta {
+.rt-welcome-card:is(:hover, :focus-visible) .rt-welcome-card-cta {
   background: var(--interactive-accent-hover);
 }
 
@@ -467,8 +465,7 @@
 }
 
 .rt-welcome-card-pending .rt-welcome-card-cta,
-.rt-welcome-card-pending:hover .rt-welcome-card-cta,
-.rt-welcome-card-pending:focus-visible .rt-welcome-card-cta {
+.rt-welcome-card-pending:is(:hover, :focus-visible) .rt-welcome-card-cta {
   color: var(--text-muted);
   background: var(--background-modifier-border);
 }
@@ -489,8 +486,7 @@
    pointer indicates the link is active) and any inherited <a> underline
    from Obsidian's defaults is explicitly suppressed so only the color
    change communicates the hover state. */
-.rt-welcome-card-secondary:hover,
-.rt-welcome-card-secondary:focus-visible {
+.rt-welcome-card-secondary:is(:hover, :focus-visible) {
   color: var(--text-accent);
   border-bottom-color: transparent;
   text-decoration: none;
@@ -937,9 +933,7 @@ body.rt-modal-open .radial-timeline-container * {
   transition: background-color 120ms ease, opacity 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
-.rt-gossamer-runs__signal:hover,
-.rt-gossamer-runs__signal:focus,
-.rt-gossamer-runs__signal:focus-visible {
+.rt-gossamer-runs__signal:is(:hover, :focus, :focus-visible) {
   background-image: none;
   box-shadow: none;
   opacity: 1;
@@ -965,9 +959,7 @@ body.rt-modal-open .radial-timeline-container * {
   opacity: 1;
 }
 
-.rt-gossamer-runs__signal.is-active:hover,
-.rt-gossamer-runs__signal.is-active:focus,
-.rt-gossamer-runs__signal.is-active:focus-visible {
+.rt-gossamer-runs__signal.is-active:is(:hover, :focus, :focus-visible) {
   background-color: var(--interactive-accent);
   color: var(--text-on-accent);
   border-color: var(--text-normal);

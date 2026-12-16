@@ -45,8 +45,7 @@
     transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.ert-timeline-repair-pattern-option:hover,
-.ert-timeline-repair-pattern-option:focus-visible {
+.ert-timeline-repair-pattern-option:is(:hover, :focus-visible) {
     border-color: color-mix(in srgb, var(--interactive-accent) 48%, var(--background-modifier-border));
     background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
     outline: none;
@@ -389,8 +388,7 @@
     color: var(--text-muted);
 }
 
-.ert-ui.ert-scope--modal .ert-timeline-repair-scene-card .ert-timeline-repair-row-btn:hover,
-.ert-ui.ert-scope--modal .ert-timeline-repair-scene-card .ert-timeline-repair-row-btn:focus-visible,
+.ert-ui.ert-scope--modal .ert-timeline-repair-scene-card .ert-timeline-repair-row-btn:is(:hover, :focus-visible),
 .ert-ui.ert-scope--modal .ert-timeline-repair-scene-card .ert-timeline-repair-row-btn.ert-is-active {
     border-color: var(--interactive-accent);
     color: var(--text-normal);

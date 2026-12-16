@@ -77,8 +77,7 @@
   white-space: nowrap;
 }
 
-.ert-path-chip:hover,
-.ert-path-chip:focus-visible {
+.ert-path-chip:is(:hover, :focus-visible) {
   color: var(--text-accent);
   background: var(--background-modifier-active-hover);
   border-color: var(--interactive-accent);
@@ -117,8 +116,7 @@
   border-color: var(--background-modifier-border);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-panel .ert-path-chip:hover,
-.ert-ui.ert-scope--settings .ert-settings-panel .ert-path-chip:focus-visible {
+.ert-ui.ert-scope--settings .ert-settings-panel .ert-path-chip:is(:hover, :focus-visible) {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
   border-color: var(--interactive-accent);

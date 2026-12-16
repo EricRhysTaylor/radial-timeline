@@ -93,6 +93,7 @@
   --ert-panel-bg: var(--background-primary);
   --ert-panel-border: var(--background-modifier-border);
   --ert-panel-radius: 12px;
+  --ert-panel-radius-lg: calc(var(--ert-panel-radius) + var(--ert-gap-xs));
   --ert-panel-pad: var(--ert-pad-md);
   --ert-panel-shadow: none;
   --ert-panel-backdrop: none;
@@ -294,21 +295,13 @@
 }
 
 .ert-ui.ert-scope--settings :is(input, select, button, .dropdown).ert-input,
-.ert-ui.ert-scope--settings :is(input, select, button, .dropdown).ert-input:hover,
-.ert-ui.ert-scope--settings :is(input, select, button, .dropdown).ert-input:focus,
-.ert-ui.ert-scope--settings :is(input, select, button, .dropdown).ert-input:focus-visible,
+.ert-ui.ert-scope--settings :is(input, select, button, .dropdown).ert-input:is(:hover, :focus, :focus-visible),
 .ert-ui.ert-scope--settings :is(select, .dropdown),
-.ert-ui.ert-scope--settings :is(select, .dropdown):hover,
-.ert-ui.ert-scope--settings :is(select, .dropdown):focus,
-.ert-ui.ert-scope--settings :is(select, .dropdown):focus-visible,
+.ert-ui.ert-scope--settings :is(select, .dropdown):is(:hover, :focus, :focus-visible),
 .ert-ui.ert-scope--settings :is(.ert-pillBtn, .ert-iconBtn, .ert-swatch),
-.ert-ui.ert-scope--settings :is(.ert-pillBtn, .ert-iconBtn, .ert-swatch):hover,
-.ert-ui.ert-scope--settings :is(.ert-pillBtn, .ert-iconBtn, .ert-swatch):focus,
-.ert-ui.ert-scope--settings :is(.ert-pillBtn, .ert-iconBtn, .ert-swatch):focus-visible,
+.ert-ui.ert-scope--settings :is(.ert-pillBtn, .ert-iconBtn, .ert-swatch):is(:hover, :focus, :focus-visible),
 .ert-ui.ert-scope--settings button:not(.clickable-icon),
-.ert-ui.ert-scope--settings button:not(.clickable-icon):hover,
-.ert-ui.ert-scope--settings button:not(.clickable-icon):focus,
-.ert-ui.ert-scope--settings button:not(.clickable-icon):focus-visible {
+.ert-ui.ert-scope--settings button:not(.clickable-icon):is(:hover, :focus, :focus-visible) {
   box-shadow: none;
 }
 
@@ -2771,8 +2764,7 @@
   margin-top: var(--ert-gap-xs);
 }
 
-.ert-ui.ert-scope--settings .ert-refactor-alert__review,
-.ert-ui.ert-scope--modal .ert-refactor-alert__review {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-refactor-alert__review {
   margin: 0;
   padding-left: 1.2em;
   max-height: 12em;
@@ -4301,15 +4293,13 @@
   color: var(--text-normal);
 }
 
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker:not(:disabled):hover,
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker:not(:disabled):focus-visible {
+.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker:not(:disabled):is(:hover, :focus-visible) {
   border-color: var(--interactive-accent);
   background: color-mix(in srgb, var(--interactive-accent) 6%, var(--background-secondary));
   color: var(--text-normal);
 }
 
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker.is-selected:not(:disabled):hover,
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker.is-selected:not(:disabled):focus-visible {
+.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-picker.is-selected:not(:disabled):is(:hover, :focus-visible) {
   border-color: var(--text-success);
   background: var(--ert-alert-success-bg);
   color: var(--text-normal);
@@ -4505,8 +4495,7 @@
   color: var(--text-on-accent);
 }
 
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-nextBtn.is-ready:not(.mod-cta):not(:disabled):hover,
-.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-nextBtn.is-ready:not(.mod-cta):not(:disabled):focus-visible {
+.ert-ui.ert-scope--modal.ert-modal--import-template .ert-import-template-nextBtn.is-ready:not(.mod-cta):not(:disabled):is(:hover, :focus-visible) {
   background: var(--interactive-accent-hover);
   border-color: var(--interactive-accent-hover);
   color: var(--text-on-accent);
@@ -4631,7 +4620,7 @@
   line-height: 1.35;
   text-align: left;
   white-space: normal;
-  border-radius: calc(var(--ert-panel-radius) + var(--ert-gap-xs));
+  border-radius: var(--ert-panel-radius-lg);
   border: 1px solid var(--ert-panel-border);
   background: var(--ert-panel-bg);
   box-shadow: var(--ert-panel-shadow);
@@ -4862,30 +4851,25 @@
   contain: paint;
 }
 
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item,
-.ert-ui.ert-scope--modal .ert-modal--template-pack .ert-template-search-results .suggestion-item {
+.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item {
   margin: 0 0 var(--ert-gap-xs);
   padding: 0;
   border: 0;
-  border-radius: calc(var(--ert-panel-radius) + var(--ert-gap-xs));
+  border-radius: var(--ert-panel-radius-lg);
   background: transparent;
   contain: paint;
 }
 
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item:last-child,
-.ert-ui.ert-scope--modal .ert-modal--template-pack .ert-template-search-results .suggestion-item:last-child {
+.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item:last-child {
   margin-bottom: 0;
 }
 
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item .ert-modal-choice,
-.ert-ui.ert-scope--modal .ert-modal--template-pack .ert-template-search-results .suggestion-item .ert-modal-choice {
+.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item .ert-modal-choice {
   min-height: calc(var(--ert-control-height) + (var(--ert-gap-md) * 2));
 }
 
 .ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item:hover .ert-modal-choice,
-.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item.is-selected .ert-modal-choice,
-.ert-ui.ert-scope--modal .ert-modal--template-pack .ert-template-search-results .suggestion-item:hover .ert-modal-choice,
-.ert-ui.ert-scope--modal .ert-modal--template-pack .ert-template-search-results .suggestion-item.is-selected .ert-modal-choice {
+.ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-search-results .suggestion-item.is-selected .ert-modal-choice {
   border-color: color-mix(in srgb, var(--ert-accent) 42%, var(--ert-panel-border));
   background: color-mix(in srgb, var(--ert-panel-bg) 84%, var(--ert-accent) 16%);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ert-accent) 18%, transparent);
@@ -4918,7 +4902,7 @@
   --ert-group-gap: var(--ert-gap-sm);
   position: relative;
   overflow: hidden;
-  border-radius: calc(var(--ert-panel-radius) + var(--ert-gap-xs));
+  border-radius: var(--ert-panel-radius-lg);
   padding: calc(var(--ert-pad-md) + var(--ert-gap-xs)) calc(var(--ert-pad-md) + var(--ert-gap-sm));
 }
 
@@ -5012,11 +4996,8 @@
 .ert-ui.ert-scope--modal .ert-release-notes-details {
   --ert-panel-bg: color-mix(in srgb, var(--background-secondary) 88%, var(--background-primary) 12%);
   --ert-panel-border: color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
-  --ert-panel-radius: calc(var(--ert-panel-radius) + var(--ert-gap-xs));
   --ert-panel-pad: calc(var(--ert-pad-md) + var(--ert-gap-xs));
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
+  border-radius: var(--ert-panel-radius-lg);
   position: relative;
   transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
 }
@@ -5168,9 +5149,9 @@
 
 .ert-ui.ert-scope--modal .ert-apr-palette-card {
   --ert-panel-pad: var(--ert-pad-sm);
-  --ert-panel-radius: calc(var(--ert-panel-radius) - var(--ert-gap-xs));
   --ert-panel-bg: var(--background-secondary);
   --ert-panel-border: var(--background-modifier-border);
+  border-radius: calc(var(--ert-panel-radius) - var(--ert-gap-xs));
   gap: var(--ert-gap-xs);
 }
 
@@ -5191,10 +5172,6 @@
   height: 24px;
   border-radius: 4px;
   border: 1px solid color-mix(in srgb, var(--text-normal) 12%, transparent);
-}
-
-.ert-ui.ert-scope--modal .ert-apr-palette-card .setting-item-control {
-  margin-top: 0;
 }
 
 .ert-ui.ert-scope--modal .ert-apr-palette-generate .ert-apr-palette-swatches {
@@ -5229,7 +5206,7 @@
 
 .ert-ui.ert-scope--settings .ert-runtime-patterns {
   padding: var(--ert-pad-sm);
-  border-radius: calc(var(--ert-panel-radius) + var(--ert-gap-xs));
+  border-radius: var(--ert-panel-radius-lg);
   background: color-mix(in srgb, var(--background-secondary) 88%, var(--background-primary) 12%);
   border: 1px solid var(--background-modifier-border);
   gap: var(--ert-gap-xs);
@@ -5936,8 +5913,7 @@
 
 /* Label / value rows for an imported template: the layout's row in Settings
    and the import dialog's Check and Save steps share them. */
-.ert-ui.ert-scope--settings .ert-layout-imported-row,
-.ert-ui.ert-scope--modal .ert-layout-imported-row {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-row {
   display: grid;
   grid-template-columns: 128px minmax(0, 1fr);
   gap: var(--ert-gap-xs);
@@ -5945,15 +5921,13 @@
   line-height: 1.3;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-label,
-.ert-ui.ert-scope--modal .ert-layout-imported-label {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-label {
   font-size: 0.74rem;
   font-weight: 600;
   color: var(--text-muted);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-value,
-.ert-ui.ert-scope--modal .ert-layout-imported-value {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-value {
   min-width: 0;
   font-size: 0.74rem;
   line-height: 1.3;
@@ -5961,15 +5935,13 @@
   overflow-wrap: anywhere;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-note,
-.ert-ui.ert-scope--modal .ert-layout-imported-note {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-note {
   margin-top: var(--ert-gap-3xs);
   color: var(--text-muted);
 }
 
 /* The Template file row: the file, its buttons and the info icon side by side. */
-.ert-ui.ert-scope--settings .ert-layout-imported-line.is-steps,
-.ert-ui.ert-scope--modal .ert-layout-imported-line.is-steps {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-line.is-steps {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -5977,14 +5949,12 @@
 }
 
 /* The value's last word and the info icon wrap together, never apart. */
-.ert-ui.ert-scope--settings .ert-layout-imported-tail,
-.ert-ui.ert-scope--modal .ert-layout-imported-tail {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-tail {
   white-space: nowrap;
 }
 
 /* The "i" square: the full explanation of a row is in its tooltip. */
-.ert-ui.ert-scope--settings .ert-layout-imported-info,
-.ert-ui.ert-scope--modal .ert-layout-imported-info {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-info {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -5997,23 +5967,18 @@
   cursor: help;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-info:hover,
-.ert-ui.ert-scope--settings .ert-layout-imported-info:focus-visible,
-.ert-ui.ert-scope--modal .ert-layout-imported-info:hover,
-.ert-ui.ert-scope--modal .ert-layout-imported-info:focus-visible {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-info:is(:hover, :focus-visible) {
   color: var(--text-normal);
   border-color: var(--text-muted);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-info svg,
-.ert-ui.ert-scope--modal .ert-layout-imported-info svg {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-info svg {
   width: 0.95em;
   height: 0.95em;
 }
 
 /* Where to go next for a row: a settings location, the template file, a guide. */
-.ert-ui.ert-scope--settings .ert-layout-imported-next,
-.ert-ui.ert-scope--modal .ert-layout-imported-next {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-next {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -6021,23 +5986,26 @@
   margin-top: var(--ert-gap-xs);
 }
 
-/* A chip is a button when it opens something. The control sizes keep the
-   button the chip's shape; the selectors name the row so the rest outranks
-   Obsidian's own button look. */
-.ert-ui.ert-scope--settings .ert-layout-imported-row .ert-layout-imported-trail,
-.ert-ui.ert-scope--modal .ert-layout-imported-row .ert-layout-imported-trail,
-.ert-ui.ert-scope--settings .ert-layout-imported-row .ert-layout-imported-file,
-.ert-ui.ert-scope--modal .ert-layout-imported-row .ert-layout-imported-file {
+/* File chips and their adjacent actions share the same control size. */
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-row :is(.ert-layout-imported-trail, .ert-layout-imported-file),
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-fileAction {
   --ert-control-height: 20px;
   --ert-control-pad-x: var(--ert-gap-sm);
   --ert-control-font-size: 0.72rem;
+  height: auto;
+  line-height: 1.35;
+}
+
+/* A chip is a button when it opens something. The control sizes keep the
+   button the chip's shape; the selectors name the row so the rest outranks
+   Obsidian's own button look. */
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-row :is(.ert-layout-imported-trail, .ert-layout-imported-file) {
   --ert-control-radius: var(--radius-s);
   display: inline-flex;
   justify-content: flex-start;
   align-items: center;
   gap: var(--ert-gap-3xs);
   min-width: 0;
-  height: auto;
   padding: var(--ert-gap-3xs) var(--ert-gap-sm);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s);
@@ -6045,72 +6013,43 @@
   box-shadow: none;
   color: var(--text-muted);
   font-size: 0.72rem;
-  line-height: 1.35;
   flex-wrap: wrap;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-row .is-link,
-.ert-ui.ert-scope--modal .ert-layout-imported-row .is-link {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-row .is-link {
   cursor: pointer;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-row .is-link:hover,
-.ert-ui.ert-scope--settings .ert-layout-imported-row .is-link:focus-visible,
-.ert-ui.ert-scope--modal .ert-layout-imported-row .is-link:hover,
-.ert-ui.ert-scope--modal .ert-layout-imported-row .is-link:focus-visible {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-row .is-link:is(:hover, :focus-visible) {
   border-color: var(--interactive-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-trail-place.is-last,
-.ert-ui.ert-scope--modal .ert-layout-imported-trail-place.is-last {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-trail-place.is-last {
   color: var(--text-normal);
   font-weight: 600;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-file-name,
-.ert-ui.ert-scope--modal .ert-layout-imported-file-name {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-file-name {
   color: var(--text-normal);
   font-weight: 600;
   white-space: nowrap;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-trail-sep,
-.ert-ui.ert-scope--modal .ert-layout-imported-trail-sep,
-.ert-ui.ert-scope--settings .ert-layout-imported-file-icon,
-.ert-ui.ert-scope--modal .ert-layout-imported-file-icon,
-.ert-ui.ert-scope--settings .ert-layout-imported-guide-icon,
-.ert-ui.ert-scope--modal .ert-layout-imported-guide-icon {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-imported-trail-sep, .ert-layout-imported-file-icon, .ert-layout-imported-guide-icon) {
   display: inline-flex;
   color: var(--text-faint);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-trail-sep svg,
-.ert-ui.ert-scope--modal .ert-layout-imported-trail-sep svg,
-.ert-ui.ert-scope--settings .ert-layout-imported-file-icon svg,
-.ert-ui.ert-scope--modal .ert-layout-imported-file-icon svg,
-.ert-ui.ert-scope--settings .ert-layout-imported-guide-icon svg,
-.ert-ui.ert-scope--modal .ert-layout-imported-guide-icon svg {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-imported-trail-sep, .ert-layout-imported-file-icon, .ert-layout-imported-guide-icon) svg {
   width: 1em;
   height: 1em;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-imported-file-folder,
-.ert-ui.ert-scope--modal .ert-layout-imported-file-folder {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-file-folder {
   white-space: nowrap;
 }
 
-/* Open / Show in folder: ordinary buttons, sized to sit beside the file chip. */
-.ert-ui.ert-scope--settings .ert-layout-imported-fileAction,
-.ert-ui.ert-scope--modal .ert-layout-imported-fileAction {
-  --ert-control-height: 20px;
-  --ert-control-pad-x: var(--ert-gap-sm);
-  --ert-control-font-size: 0.72rem;
-  height: auto;
-  line-height: 1.35;
-}
-
-.ert-ui.ert-scope--settings .ert-layout-imported-guide,
-.ert-ui.ert-scope--modal .ert-layout-imported-guide {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-imported-guide {
   display: inline-flex;
   align-items: center;
   gap: var(--ert-gap-3xs);
@@ -6170,8 +6109,7 @@
   box-shadow: none;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-row .extra-setting-button.ert-layout-imported-trash:hover,
-.ert-ui.ert-scope--settings .ert-layout-row .extra-setting-button.ert-layout-imported-trash:focus-visible {
+.ert-ui.ert-scope--settings .ert-layout-row .extra-setting-button.ert-layout-imported-trash:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--ert-iconBtn-hover-bg) 82%, var(--background-primary));
   color: var(--ert-iconBtn-hover-color);
   border-color: var(--ert-accent);
@@ -6426,8 +6364,7 @@
   opacity: 1;
 }
 
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable:hover .ert-layout-page,
-.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable:focus-visible .ert-layout-page {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable:is(:hover, :focus-visible) .ert-layout-page {
   border-color: color-mix(in srgb, var(--text-accent) 72%, var(--background-modifier-border));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent) 20%, transparent);
 }
@@ -7154,8 +7091,7 @@
   width: auto;
 }
 
-.ert-ui.ert-scope--settings .ert-btn,
-.ert-ui.ert-scope--modal .ert-btn {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -7170,15 +7106,13 @@
   white-space: nowrap;
 }
 
-.ert-ui.ert-scope--settings .ert-btn--destructive,
-.ert-ui.ert-scope--modal .ert-btn--destructive {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-btn--destructive {
   color: var(--text-error);
   background: color-mix(in srgb, var(--text-error) 10%, var(--background-secondary));
   border: 1px solid color-mix(in srgb, var(--text-error) 35%, var(--background-modifier-border));
 }
 
-.ert-ui.ert-scope--settings .ert-btn--destructive:hover:not(:disabled),
-.ert-ui.ert-scope--modal .ert-btn--destructive:hover:not(:disabled) {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-btn--destructive:hover:not(:disabled) {
   color: var(--text-error);
   background: color-mix(in srgb, var(--text-error) 16%, var(--background-secondary));
   border-color: color-mix(in srgb, var(--text-error) 52%, var(--background-modifier-border));

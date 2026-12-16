@@ -261,8 +261,7 @@ button.ert-briefing-nav-link {
   cursor: pointer;
 }
 
-button.ert-briefing-nav-link:hover,
-button.ert-briefing-nav-link:focus-visible {
+button.ert-briefing-nav-link:is(:hover, :focus-visible) {
   background: var(--ert-briefing-button-bg);
   color: var(--ert-briefing-active-text);
 }

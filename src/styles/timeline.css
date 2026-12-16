@@ -3015,8 +3015,7 @@
   cursor: pointer;
 }
 
-.ert-session-log-row--compact.ert-session-log-row--clickable:hover,
-.ert-session-log-row--compact.ert-session-log-row--clickable:focus-visible {
+.ert-session-log-row--compact.ert-session-log-row--clickable:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--text-accent) 12%, transparent);
   outline: none;
 }

@@ -1838,9 +1838,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   cursor: pointer;
 }
 
-.ert-gossamer-footer__vault-link:hover,
-.ert-gossamer-footer__vault-link:focus,
-.ert-gossamer-footer__vault-link:focus-visible {
+.ert-gossamer-footer__vault-link:is(:hover, :focus, :focus-visible) {
   color: var(--text-normal);
   opacity: 1;
   outline: none;
@@ -1899,9 +1897,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 /* Copy AI prompt success state — painted green once the clipboard write
  * succeeds for this modal session. State clears when the modal closes. */
 .ert-gossamer-copy-success,
-.ert-gossamer-copy-success:hover,
-.ert-gossamer-copy-success:focus,
-.ert-gossamer-copy-success:focus-visible {
+.ert-gossamer-copy-success:is(:hover, :focus, :focus-visible) {
   background-color: var(--color-green, #6FB971);
   background-image: none;
   color: var(--text-on-accent);
@@ -2156,8 +2152,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   height: 16px;
   display: block;
 }
-.ert-ui.ert-scope--modal .ert-iconBtn:hover,
-.ert-ui.ert-scope--modal .ert-iconBtn:focus-visible {
+.ert-ui.ert-scope--modal .ert-iconBtn:is(:hover, :focus-visible) {
   background: var(--ert-iconBtn-hover-bg);
   color: var(--ert-iconBtn-hover-color);
   border-color: var(--ert-accent);
@@ -2368,8 +2363,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   background: var(--ert-panel-bg, transparent);
 }
 
-.ert-style-wizard__archetype-card:hover,
-.ert-style-wizard__archetype-card:focus-visible {
+.ert-style-wizard__archetype-card:is(:hover, :focus-visible) {
   border-color: var(--interactive-accent);
   transform: translateY(-1px);
   outline: none;
@@ -2775,8 +2769,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
 }
 
-.ert-style-wizard__preset-card:hover,
-.ert-style-wizard__preset-card:focus-visible {
+.ert-style-wizard__preset-card:is(:hover, :focus-visible) {
   border-color: color-mix(in srgb, var(--ert-accent) 65%, transparent);
   outline: none;
 }

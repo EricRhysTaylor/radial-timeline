@@ -12,7 +12,7 @@ Thanks to Devin Newby for continued, thoughtful suggestions, from bug fixes to f
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/5aad657b1413dd6aaa27e18cdede832cb0305064/wiki/images/release-9-0-scene-details.webp" alt="Scene Details pinned to Bingley Arrives in Pride and Prejudice, with its synopsis, POV, cast and Pulse notes" width="499"></p>
 
-- **Time zones in Chronologue** let you order scenes by when they happen, even when they’re written on different clocks. Choose a place under **Where** in **Scene time**. If your book has a **Home time zone**, use **TZ** in Chronologue to switch between **Home** and **Local**.
+- **Time zones in Chronologue** let you order scenes by when they happen, even when they’re written on different clocks. Right-click a scene and choose **Edit scene time**, or click the clock in the scene note’s title bar. Then choose a place under **Where**. If your book has a **Home time zone**, use **TZ** in Chronologue to switch between **Home** and **Local**.
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/5aad657b1413dd6aaa27e18cdede832cb0305064/wiki/images/release-9-0-scene-time-zones.webp" alt="Scene time for The Villa in Rome, showing the same moment in Minneapolis, London and Rome on a day and night map" width="635"></p>
 

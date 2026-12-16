@@ -34,6 +34,8 @@ vi.mock('../../../tests/mocks/obsidian', async importOriginal => {
 });
 const opened = vi.hoisted(() => vi.fn());
 vi.mock('../../utils/openPlanetaryTime', () => ({ openPlanetaryTime: opened }));
+const sceneTimeOpened = vi.hoisted(() => vi.fn());
+vi.mock('../../sceneTime/SceneWhenModal', () => ({ openSceneWhen: sceneTimeOpened }));
 
 const mars = (): PlanetaryProfile => ({
     ...createMarsPlanetaryProfile(),
@@ -62,11 +64,34 @@ function host(notes: Array<{ path: string; frontmatter: Record<string, unknown> 
     } as unknown as SceneMenuHost;
 }
 
-function rightClick(view: SceneMenuHost, path: string): string[] {
+function rightClick(view: SceneMenuHost, path: string, itemType: 'Scene' | 'Backdrop' = 'Scene'): string[] {
     shown.items = [];
-    showSceneContextMenu(view, { file: new TFile(path), itemType: 'Scene', ringSubplot: null, knownSubplots: [] }, {} as MouseEvent);
+    showSceneContextMenu(view, { file: new TFile(path), itemType, ringSubplot: null, knownSubplots: [] }, {} as MouseEvent);
     return shown.items.map(item => item.title);
 }
+
+describe('Edit scene time on the timeline’s right-click menu', () => {
+    beforeEach(() => sceneTimeOpened.mockReset());
+
+    it('shows on a scene, next to the Link item, and opens Scene time for that scene', () => {
+        const view = host([LETTER, EDITION], [mars()]);
+        const titles = rightClick(view, LETTER.path);
+        expect(titles).toContain('Edit scene time');
+        expect(titles.indexOf('Link Mars through this scene…')).toBe(titles.indexOf('Edit scene time') + 1);
+        shown.items.find(item => item.title === 'Edit scene time')!.click();
+        expect(sceneTimeOpened).toHaveBeenCalledTimes(1);
+        expect(sceneTimeOpened.mock.calls[0][0]).toBe(view.plugin);
+        expect((sceneTimeOpened.mock.calls[0][1] as TFile).path).toBe(LETTER.path);
+    });
+
+    it('shows in a book set only on Earth too', () => {
+        expect(rightClick(host([LETTER, HOUSTON], []), HOUSTON.path)).toContain('Edit scene time');
+    });
+
+    it('doesn’t show on a backdrop', () => {
+        expect(rightClick(host([LETTER], []), LETTER.path, 'Backdrop')).not.toContain('Edit scene time');
+    });
+});
 
 describe('Link Mars through this scene… on the timeline’s right-click menu', () => {
     beforeEach(() => opened.mockReset());

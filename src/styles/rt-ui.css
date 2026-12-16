@@ -1405,7 +1405,7 @@
   line-height: 1.45;
 }
 
-.ert-ui.ert-scope--settings .ert-sharing-details__zone:has(> .ert-sharing-details__head) {
+.ert-ui.ert-scope--settings .ert-sharing-details__zone.ert-sharing-details__zone--titled {
   margin-top: var(--ert-pad-md);
 }
 
@@ -4277,12 +4277,16 @@
 }
 
 /* Instrument Panel. Keep the existing content scroll owner for forms that
-   restore scrollTop when results change. Only the outer bars stick. */
-.ert-ui.ert-modal-shell.modal > .modal-header:has(> .modal-title:empty) {
+   restore scrollTop when results change. Only the outer bars stick.
+   Shell dialogs draw their own title bar and leave Obsidian's title empty, so
+   Obsidian's header is hidden outright. Content holding a top bar is marked
+   by ert-has-modal-bar (createModalBar in src/ui/modalBar.ts), a class
+   rather than a parent selector, which Obsidian's plugin scanner flags. */
+.ert-ui.ert-modal-shell.modal > .modal-header {
   display: none;
 }
 
-.ert-ui.ert-modal-shell.modal > .ert-modal-container:has(> :is(.ert-modal-header, .ert-onb-topbar, .ert-manuscript-workspace)):not(.ert-modal-container--zoned) {
+.ert-ui.ert-modal-shell.modal > .ert-modal-container.ert-has-modal-bar:not(.ert-modal-container--zoned) {
   --ert-modal-inset: 20px;
   padding: 0 var(--ert-modal-inset);
   scroll-padding-block: 56px 80px;
@@ -4828,15 +4832,15 @@
 
 @container ert-settings (width < 28rem) {
   .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:not(.mod-toggle),
-  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:has(.ert-path-chips),
-  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:has(select) {
+  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row.ert-setting--with-chips,
+  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row.ert-adv-row--select {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--ert-gap-sm);
   }
 
   .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:not(.mod-toggle) > .setting-item-control,
-  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:has(.ert-path-chips) > .setting-item-control,
-  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row:has(select) > .setting-item-control {
+  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row.ert-setting--with-chips > .setting-item-control,
+  .ert-ui.ert-scope--settings.ert-settings-root .ert-settings-panel .ert-adv-panel .setting-item.ert-adv-row.ert-adv-row--select > .setting-item-control {
     justify-self: start;
     justify-content: flex-start;
     width: auto;
@@ -9936,7 +9940,8 @@
   margin: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-community-checkbox:has(input:disabled) {
+/* is-disabled follows the checkbox's disabled state (CommunityTimelineBlock setCheckboxDisabled). */
+.ert-ui.ert-scope--settings .ert-community-checkbox.is-disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }

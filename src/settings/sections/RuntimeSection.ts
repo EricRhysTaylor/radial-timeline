@@ -15,6 +15,7 @@ import { t } from '../../i18n';
 import { ERT_CLASSES } from '../../ui/classes';
 import { fitSelectToSelectedLabel } from '../selectSizing';
 import { runtimeRatesFromSettings } from '../../utils/runtimeEstimator';
+import { createModalBar } from '../../ui/modalBar';
 
 interface SectionParams {
     app: App;
@@ -367,7 +368,7 @@ export function renderRuntimeSection({ plugin, containerEl }: SectionParams): vo
                     modalEl.classList.add(ERT_CLASSES.ROOT);
                     contentEl.addClass('ert-modal-container', 'ert-stack');
 
-                    const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+                    const header = createModalBar(contentEl, 'ert-modal-header');
                     header.createDiv({ cls: 'ert-modal-title', text: t('settings.runtime.profile.renameTitle') });
 
                     const inputContainer = contentEl.createDiv({ cls: 'ert-search-input-container' });

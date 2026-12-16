@@ -6,6 +6,7 @@
  */
 import { App, ButtonComponent, Modal, Notice } from 'obsidian';
 import { t } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 export interface LatexPreviewModalOptions {
     latex: string;
@@ -35,7 +36,7 @@ export class LatexPreviewModal extends Modal {
         }
         contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-latex-preview');
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createDiv({
             cls: 'ert-modal-title',
             text: t('ui.latexPreviewModal.title'),

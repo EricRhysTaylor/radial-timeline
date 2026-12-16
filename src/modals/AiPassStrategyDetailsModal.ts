@@ -6,6 +6,7 @@
  */
 import { App, Modal, setIcon } from 'obsidian';
 import { t } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 export class AiPassStrategyDetailsModal extends Modal {
     constructor(app: App) {
@@ -21,7 +22,7 @@ export class AiPassStrategyDetailsModal extends Modal {
         contentEl.addClass('ert-modal-container', 'ert-stack');
 
         // Hero header
-        const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const hero = createModalBar(contentEl, 'ert-modal-header');
         hero.createDiv({ cls: 'ert-modal-title', text: t('ui.aiPassStrategyDetailsModal.title') });
         contentEl.createDiv({
             cls: 'ert-modal-subtitle',

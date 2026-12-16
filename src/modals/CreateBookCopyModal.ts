@@ -2,6 +2,7 @@ import { App, ButtonComponent, Setting, type TextComponent } from 'obsidian';
 import { ErtModal } from '../ui/ErtModal';
 import type { BookCopyKind } from '../utils/draftBook';
 import { t } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 export interface BookCopyRequest {
     name: string;
@@ -20,7 +21,7 @@ export class CreateBookCopyModal extends ErtModal {
     onOpen(): void {
         this.contentEl.empty();
         this.applyShell({ width: 'min(520px, 92vw)' });
-        const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(this.contentEl, 'ert-modal-header');
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.createBookCopyModal.title') });
         this.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.createBookCopyModal.subtitle') });
         const form = this.contentEl.createDiv({ cls: 'ert-stack' });

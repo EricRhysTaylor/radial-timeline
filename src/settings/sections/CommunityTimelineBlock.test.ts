@@ -17,6 +17,7 @@ interface MiniNode {
     createEl(tag: string, opts?: { cls?: string; text?: string; type?: string; href?: string; attr?: Record<string, string> }): MiniNode;
     insertBefore(child: MiniNode, ref: MiniNode | null): MiniNode;
     addEventListener(type: string, fn: () => void): void;
+    toggleClass(name: string, on: boolean): void;
     empty(): void;
     all(): MiniNode[];
 }
@@ -60,6 +61,10 @@ function makeNode(tag = 'div', opts?: { cls?: string; text?: string; type?: stri
         addEventListener(type, fn) {
             this.listeners[type] = [...(this.listeners[type] ?? []), fn];
         },
+        toggleClass(name, on) {
+            const names = this.cls.split(' ').filter(cls => cls && cls !== name);
+            this.cls = (on ? [...names, name] : names).join(' ');
+        },
         empty() {
             this.children = [];
         },
@@ -73,6 +78,12 @@ function makeNode(tag = 'div', opts?: { cls?: string; text?: string; type?: stri
 function checkboxByLabel(root: MiniNode, labelText: string): MiniNode | undefined {
     const labelEl = root.all().find(el => el.tag === 'label' && el.children.some(c => c.text === labelText));
     return labelEl?.children.find(c => c.tag === 'input' && c.type === 'checkbox');
+}
+
+/** Whether the checkbox's label is dimmed: it carries `is-disabled` exactly while the box is disabled. */
+function labelDimmed(root: MiniNode, labelText: string): boolean {
+    const labelEl = root.all().find(el => el.tag === 'label' && el.children.some(c => c.text === labelText));
+    return labelEl?.cls.split(' ').includes('is-disabled') ?? false;
 }
 
 function changeCheckbox(checkbox: MiniNode, next: boolean): void {
@@ -159,18 +170,27 @@ describe('timeline privacy details', () => {
         await vi.waitFor(() => expect(checkboxByLabel(root, t('ui.communityShareSection.timelineDetailTitle'))).toBeDefined());
         const title = checkboxByLabel(root, t('ui.communityShareSection.timelineDetailTitle'))!;
         const cast = checkboxByLabel(root, t('ui.communityShareSection.timelineDetailCast'))!;
+        const castLabel = t('ui.communityShareSection.timelineDetailCast');
+        const ringsLabel = t('ui.communityShareSection.timelineUseGenericRings');
+        expect(labelDimmed(root, castLabel)).toBe(false);
         changeCheckbox(title, false);
         expect(cast.disabled).toBe(true);
+        // The label dims with its box while the save runs (a class, not :has()).
+        expect(labelDimmed(root, castLabel)).toBe(true);
+        expect(labelDimmed(root, ringsLabel)).toBe(true);
         changeCheckbox(cast, false);
         expect(state.save).toHaveBeenCalledTimes(1);
         render();
         const rerenderedCast = checkboxByLabel(root, t('ui.communityShareSection.timelineDetailCast'))!;
         expect(rerenderedCast.disabled).toBe(true);
+        expect(labelDimmed(root, castLabel)).toBe(true);
         changeCheckbox(rerenderedCast, false);
         expect(state.save).toHaveBeenCalledTimes(1);
         rejectFirst(new Error('offline'));
         await vi.waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(2));
         await vi.waitFor(() => expect(checkboxByLabel(root, t('ui.communityShareSection.timelineDetailCast'))?.disabled).toBe(false));
+        expect(labelDimmed(root, castLabel)).toBe(false);
+        expect(labelDimmed(root, ringsLabel)).toBe(false);
         changeCheckbox(checkboxByLabel(root, t('ui.communityShareSection.timelineDetailCast'))!, false);
         await vi.waitFor(() => {
             expect(state.save).toHaveBeenLastCalledWith(plugin, book.id, {

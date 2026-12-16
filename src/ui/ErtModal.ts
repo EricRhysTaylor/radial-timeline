@@ -1,5 +1,6 @@
 import { Modal, setIcon } from 'obsidian';
 import { setAccessibleLabel } from '../utils/domTooltip';
+import { createModalBar } from './modalBar';
 
 export type ErtModalSize = 'sm' | 'md' | 'lg' | 'xl';
 
@@ -46,7 +47,7 @@ export interface ErtModalHeaderOptions {
  * directly, so both draw the same header from one place.
  */
 export function renderInstrumentHeader(parent: HTMLElement, options: ErtModalHeaderOptions): HTMLElement {
-    const header = parent.createDiv({ cls: 'ert-modal-header' });
+    const header = createModalBar(parent, 'ert-modal-header');
     const hasBarExtras = Boolean(options.context || options.tag || options.wikiUrl);
 
     if (options.badge) {

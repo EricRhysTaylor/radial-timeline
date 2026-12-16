@@ -272,6 +272,8 @@ export function renderSharingDetails(parent: HTMLElement, input: SharingDetailsI
     for (const zone of describeSharingDetails(input)) {
         const section = body.createDiv({ cls: 'ert-sharing-details__zone' });
         if (zone.title) {
+            // A titled zone stands apart from the one above it (a class, not :has()).
+            section.addClass('ert-sharing-details__zone--titled');
             const head = section.createDiv({ cls: 'ert-sharing-details__head' });
             head.createEl('h4', { cls: 'ert-sharing-details__title', text: zone.title });
             if (zone.link) {

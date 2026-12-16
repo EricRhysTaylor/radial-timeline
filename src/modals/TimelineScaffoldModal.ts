@@ -65,6 +65,7 @@ import { zoneCity, zoneProblemMessage } from '../utils/sceneClockLabel';
 import { confirmWithErtModal } from './ErtConfirmModal';
 import { buildTimelineAuditAiContextKey } from '../services/TimelineAuditAiService';
 import { ERT_CLASSES } from '../ui/classes';
+import { createModalBar } from '../ui/modalBar';
 
 const TIME_OF_DAY_ICONS: Array<{ id: TimeBucket; icon: string }> = [
     { id: 'morning', icon: 'sunrise' },
@@ -189,7 +190,7 @@ export class TimelineScaffoldModal extends Modal {
         // A readable date on a clock that can't be placed says why on its own row, not here.
         const unreadableCount = keptAsWritten.filter(scene => !scene.timeZoneProblem).length;
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         const badgeRow = header.createDiv({ cls: 'ert-modal-badge-row' });
         badgeRow.createSpan({
             cls: 'ert-modal-badge',

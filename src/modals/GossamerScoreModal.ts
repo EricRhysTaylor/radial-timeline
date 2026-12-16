@@ -27,6 +27,7 @@ import { getActiveBookTitle } from '../utils/books';
 import { compareNatural, comparePrefixTokens, extractPrefixToken } from '../utils/prefixOrder';
 import { getActiveLoadedBeatTab } from '../storyBeats/workspaceState';
 import { archiveGossamerFrontmatterFields } from '../gossamer/logs';
+import { createModalBar } from '../ui/modalBar';
 
 interface ScoreHistoryItem {
   index: number;
@@ -398,7 +399,7 @@ export class GossamerScoreModal extends Modal {
     // Title with plot system name rendered in hero card
     const activeSignal: GossamerSignalType = this.plugin.gossamerSelectedSignal ?? DEFAULT_GOSSAMER_SIGNAL;
     const signalMeta = GOSSAMER_SIGNAL_METADATA[activeSignal];
-    const headerEl = contentEl.createDiv({ cls: 'ert-modal-header' });
+    const headerEl = createModalBar(contentEl, 'ert-modal-header');
     const bookTitle = getActiveBookTitle(this.plugin.settings);
     const badgeParts = [t('gossamer.scoreModal.badgePrefix', { signal: signalMeta.label.toLowerCase() }), bookTitle].filter(Boolean);
     headerEl.createSpan({ text: badgeParts.join(' · '), cls: 'ert-modal-badge' });
@@ -1097,7 +1098,7 @@ export class GossamerScoreModal extends Modal {
       modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal--gossamer-purge-confirm');
       contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-gossamer-score-modal', 'ert-purge-confirm-modal');
 
-      const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
+      const hero = createModalBar(contentEl, 'ert-modal-header');
       hero.createSpan({ text: t('gossamer.scoreModal.deleteConfirmBadge'), cls: 'ert-modal-badge' });
       hero.createDiv({ text: opts.title, cls: 'ert-modal-title' });
       contentEl.createDiv({ cls: 'ert-modal-subtitle', text: opts.subtitle });
@@ -1328,7 +1329,7 @@ class NormalizeConfirmationModal extends Modal {
     }
       contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-gossamer-score-modal', 'ert-purge-confirm-modal');
 
-    const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
+    const hero = createModalBar(contentEl, 'ert-modal-header');
     hero.createSpan({ text: t('gossamer.scoreModal.normalizeConfirmBadge'), cls: 'ert-modal-badge' });
     hero.createDiv({ text: t('gossamer.scoreModal.normalizeConfirmTitle'), cls: 'ert-modal-title' });
     contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('gossamer.scoreModal.normalizeConfirmSubtitle') });

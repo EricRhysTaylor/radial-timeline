@@ -40,6 +40,7 @@ import type {
 import { confirmWithErtModal } from './ErtConfirmModal';
 import { ERT_CLASSES } from '../ui/classes';
 import { openOrRevealFile } from '../utils/fileUtils';
+import { createModalBar } from '../ui/modalBar';
 
 type FindingFilter = 'needs_look' | 'suggestions' | 'all';
 
@@ -227,7 +228,7 @@ export class TimelineAuditModal extends Modal {
         const scrollTop = contentEl.scrollTop;
         contentEl.empty();
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         const badgeRow = header.createDiv({ cls: 'ert-modal-badge-row' });
         badgeRow.createSpan({ cls: 'ert-modal-badge', text: this.plugin.getActiveBookTitle() });
         const aiPill = badgeRow.createSpan({ cls: `${ERT_CLASSES.BADGE_PILL} ${ERT_CLASSES.BADGE_PILL_PRO} ert-timeline-tool-pill` });

@@ -27,6 +27,7 @@ import { summarizeImport } from '../onboarding/importSummary';
 import { basename } from '../onboarding/paths';
 import { STAGE_ORDER, type Stage } from '../utils/constants';
 import { t, tCount } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 export interface ScrivenerReviewState {
   /** The import's book; the author edits its title here. */
@@ -64,7 +65,7 @@ export function renderScrivenerExportHelp(parent: HTMLElement): void {
 }
 
 function renderHeader(container: HTMLElement, title: string, subtitle?: string): void {
-  const header = container.createDiv({ cls: 'ert-modal-header' });
+  const header = createModalBar(container, 'ert-modal-header');
   header.createSpan({ cls: 'ert-modal-badge', text: t('ui.onboardingScrivenerReview.badge') });
   header.createDiv({ cls: 'ert-modal-title', text: title });
   if (subtitle) container.createDiv({ cls: 'ert-modal-subtitle', text: subtitle });

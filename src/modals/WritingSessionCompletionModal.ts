@@ -6,6 +6,7 @@ import type { ActiveWritingSession } from '../types/settings';
 import type { WritingSessionCompletionInput, WritingSessionSceneSuggestion } from '../services/WritingSessionService';
 import { formatLocalDateKey } from '../utils/date';
 import { t } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 export interface WritingSessionCompletionResult extends WritingSessionCompletionInput {
     elapsedMinutes: number;
@@ -116,7 +117,7 @@ export class WritingSessionCompletionModal extends Modal {
         }
         contentEl.addClass('ert-modal-container', 'ert-stack');
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         const badgeBaseText = this.formatHeaderMeta();
         const badge = header.createSpan({ cls: 'ert-modal-badge', text: badgeBaseText });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.writingSessionCompletionModal.title') });

@@ -263,7 +263,7 @@
    month and grid spokes outside the hub. Other beats mute less than the
    scenes. Number squares lose their box and fade with the scenes, so the
    ones drawn over a beat slice blend into it. */
-.radial-timeline-container:has(> .radial-timeline-svg[data-gossamer-mode="true"]) > .ert-scene-details:not(.is-pinned)::before {
+.radial-timeline-container > .radial-timeline-svg[data-gossamer-mode="true"] ~ .ert-scene-details:not(.is-pinned)::before {
   display: none;
 }
 .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-scene-group:not([data-item-type="Beat"]),

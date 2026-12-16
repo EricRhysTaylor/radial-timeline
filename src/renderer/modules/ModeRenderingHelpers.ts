@@ -125,7 +125,7 @@ export const MIN_TIMELINE_RINGS = 3;
  * ring without the rings moving.
  */
 export function placeholderRingCount(mode: string, sceneRingCount: number): number {
-    if (mode === TimelineMode.GOSSAMER && sceneRingCount > 0) return 0;
+    if (mode === String(TimelineMode.GOSSAMER) && sceneRingCount > 0) return 0;
     return Math.max(0, MIN_TIMELINE_RINGS - sceneRingCount);
 }
 

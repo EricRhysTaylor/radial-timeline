@@ -89,7 +89,7 @@ export function openMarkerPopover(
     let layerClosing = false;
     const layers = new (win?.MutationObserver ?? MutationObserver)(records => {
         const layerGone = records.some(record => Array.from(record.removedNodes).some(node =>
-            node instanceof (win?.Element ?? Element) && node.matches(ESCAPE_LAYER_SELECTOR)));
+            node.instanceOf(Element) && node.matches(ESCAPE_LAYER_SELECTOR)));
         if (!layerGone || layerClosing) return;
         layerClosing = true;
         (win ?? activeWindow).setTimeout(() => { layerClosing = false; }, 0);
@@ -99,8 +99,8 @@ export function openMarkerPopover(
     function keydown(event: KeyboardEvent): void {
         if (event.key !== 'Escape') return;
         // Escape over a menu or modal is theirs: it closes that layer, not this note.
-        const target = event.target;
-        const onLayer = target instanceof (win?.Element ?? Element) && target.closest(OVERLAY_SELECTOR) !== null;
+        const target = event.targetNode;
+        const onLayer = !!target?.instanceOf(Element) && target.closest(OVERLAY_SELECTOR) !== null;
         const layerOpen = layerClosing || Array.from(doc.body.children).some(child => child.matches(ESCAPE_LAYER_SELECTOR));
         if (!escapeCancelsNote(onLayer, layerOpen)) return;
         event.preventDefault();
@@ -111,9 +111,9 @@ export function openMarkerPopover(
     let held = false;
     function outside(event: PointerEvent): void {
         held = false;
-        const target = event.target;
-        if (!(target instanceof (win?.Node ?? Node)) || form.contains(target)) return;
-        const onOverlay = target instanceof (win?.Element ?? Element) && target.closest(OVERLAY_SELECTOR) !== null;
+        const target = event.targetNode;
+        if (!target || form.contains(target)) return;
+        const onOverlay = target.instanceOf(Element) && target.closest(OVERLAY_SELECTOR) !== null;
         const action = outsidePointerAction(input.value, onOverlay, warned);
         if (action === 'close') { close(true); return; }
         if (action === 'pass') return;
@@ -148,12 +148,12 @@ export function openMarkerPopover(
     lifetime.registerDomEvent(doc, 'keydown', keydown, true);
     lifetime.registerDomEvent(doc, 'pointerdown', outside, true);
     // The click that ends a held pointer-down does nothing either.
-    lifetime.registerDomEvent(doc, 'click', event => {
+    lifetime.registerDomEvent(doc, 'click', (event: MouseEvent) => {
         if (!held) return;
         held = false;
         // A held pointer-down with no click after it (a right-click) must not cancel a later Save, Enter's included.
-        const target = event.target;
-        if (target instanceof (win?.Node ?? Node) && form.contains(target)) return;
+        const target = event.targetNode;
+        if (target && form.contains(target)) return;
         event.preventDefault();
         event.stopPropagation();
     }, true);

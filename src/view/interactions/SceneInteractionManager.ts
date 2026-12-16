@@ -26,7 +26,7 @@ import { applySceneTitleGeometry } from '../../renderer/dom/SceneTitleOrientatio
 import { SCENE_TITLE_INSET } from '../../renderer/layout/LayoutConstants';
 import { beatStagePaths, type RingItem } from './beatStage';
 import { getOuterRingIndex } from './dragGeometry';
-import { sharesNarrativeHover } from '../../synopsis/previewSides';
+import { sharesNarrativeHover, tracesHoveredScene } from '../../synopsis/previewSides';
 
 export class SceneInteractionManager {
     private svg: SVGSVGElement;
@@ -50,6 +50,7 @@ export class SceneInteractionManager {
     // Text measurement element (reused to avoid constant creation/destruction)
     private measurementText: SVGTextElement;
     private hoverOutline?: SVGGElement;
+    private titleCopies?: ReadonlyArray<readonly [Element, Element | null]>;
     
     // Cleanup registration (for Obsidian's Component system)
     private cleanupCallbacks: (() => void)[] = [];
@@ -293,8 +294,8 @@ export class SceneInteractionManager {
         const view = this.view;
         if (view && view.currentMode !== 'gossamer') {
             all.forEach(el => el.classList.remove('rt-non-selected'));
+            this.syncTitleCopies();
         }
-        
     }
 
     private applySelection(group: Element, sceneId: string): void {
@@ -330,6 +331,23 @@ export class SceneInteractionManager {
                 el.classList.add('rt-non-selected');
             }
         });
+        this.syncTitleCopies();
+    }
+
+    /**
+     * Chronologue paints each title through an SVG <use> above the rings. The
+     * copy can't see classes on its hidden source, so it carries the muted mark
+     * itself and the stylesheet mutes it through --ert-scene-title-fill.
+     */
+    private syncTitleCopies(): void {
+        if (this.view.currentMode !== 'chronologue') return;
+        // One wheel per manager: pair each copy with its title once.
+        this.titleCopies ??= Array.from(this.svg.querySelectorAll('.rt-scene-title-use[data-scene-id]'), copy =>
+            [copy, this.svg.getElementById(`scene-title-${copy.getAttribute('data-scene-id')}`)] as const);
+        for (const [copy, title] of this.titleCopies) {
+            const muted = !!title?.classList.contains('rt-non-selected');
+            if (copy.classList.contains('rt-non-selected') !== muted) copy.classList.toggle('rt-non-selected', muted);
+        }
     }
     
     /** Every drawing of the note at this (encoded) path, on any ring, joins the lit set. */
@@ -572,7 +590,7 @@ export class SceneInteractionManager {
     }
 
     private showHoverOutline(group: Element): void {
-        if (!sharesNarrativeHover(this.view.currentMode) || group.getAttribute('data-item-type') !== 'Scene') return;
+        if (!tracesHoveredScene(this.view.currentMode) || group.getAttribute('data-item-type') !== 'Scene') return;
         this.hoverOutline?.remove();
         const layer = this.svg.querySelector('#timeline-scene-layer');
         if (!layer) return;

@@ -71,7 +71,8 @@ export class MarkerStore extends Component {
         if (!Array.isArray(stored)) return;
         for (const value of stored) {
             try {
-                const marker = readMarker(JSON.stringify(value), (value as { id?: unknown })?.id + '.json'); // SAFE: readMarker checks every field; a missing id fails its file-name check
+                const id = (value as { id?: unknown } | null)?.id; // SAFE: readMarker checks every field; a missing id fails its file-name check
+                const marker = readMarker(JSON.stringify(value), `${String(id)}.json`);
                 this.failed.set(marker.id, marker);
             } catch {
                 // An entry that is not a whole marker cannot be retried; it is left out.
@@ -239,7 +240,8 @@ export class MarkerStore extends Component {
         if (pending?.schemaVersion !== 1 || !Array.isArray(pending.links)) return;
         for (const entry of pending.links) {
             if (!Array.isArray(entry)) continue;
-            const [markerId, sceneId]: unknown[] = entry;
+            const markerId: unknown = entry[0];
+            const sceneId: unknown = entry[1];
             if (typeof markerId === 'string' && markerFilePattern.test(markerId + '.json')
                 && typeof sceneId === 'string' && isOpaqueSceneId(sceneId)) this.pendingSketchLinks.set(markerId, sceneId);
         }

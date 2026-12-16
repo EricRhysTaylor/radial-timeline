@@ -3,6 +3,7 @@ import { scheduleFocusAfterPaint } from '../utils/domFocus';
 import { scheduleClassAfterPaint } from '../utils/domClassEffects';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { t } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 export type RtNoteFamilyId = 'scene' | 'manuscript-matter' | 'story-world';
 export type RtNoteSubtypeId =
@@ -95,7 +96,7 @@ export class CreateRtNoteModal extends Modal {
 
         contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-note-creator-modal');
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.createRtNoteModal.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.createRtNoteModal.title') });
         contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.createRtNoteModal.subtitleSheet') });

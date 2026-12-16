@@ -16,6 +16,7 @@ import { t } from '../i18n';
 import { ErtModal } from '../ui/ErtModal';
 import { formatCommunityDate } from '../communityShare/sharingWords';
 import { orderedVaults, vaultChoiceLabel, type VaultChoice, type VaultLook, type VaultPick } from '../communityShare/pickVault';
+import { createModalBar } from '../ui/modalBar';
 
 /** A row's key in the list: the vault's connection id, or 'new' for "A new vault". */
 const rowKey = (pick: VaultPick): string => (pick.kind === 'join' ? pick.connectionId : 'new');
@@ -37,7 +38,7 @@ class VaultPickerModal extends ErtModal {
         this.contentEl.empty();
         this.applyShell({ size: 'md' });
 
-        const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(this.contentEl, 'ert-modal-header');
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.communityShareSection.vaultPickerTitle') });
         this.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.communityShareSection.vaultPickerSubtitle') });
 

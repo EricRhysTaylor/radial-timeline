@@ -28,6 +28,7 @@ import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtim
 import { getActiveBookTitle } from '../utils/books';
 import { formatTokenShorthand, type TokenEstimate } from '../ai/estimates';
 import { formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
+import { createModalBar } from '../ui/modalBar';
 
 export interface ManuscriptInfo {
     totalScenes: number;
@@ -130,7 +131,7 @@ export class GossamerProcessingModal extends ErtModal {
     }
 
     private renderProcessingHero(parent: HTMLElement, subtitle: string, modelName?: string): void {
-        const hero = parent.createDiv({ cls: 'ert-modal-header' });
+        const hero = createModalBar(parent, 'ert-modal-header');
         hero.createSpan({ text: this.badgeText(modelName), cls: 'ert-modal-badge' });
         hero.createDiv({ text: t('gossamer.processingModal.title', { signal: this.signalLabel() }), cls: 'ert-modal-title' });
         parent.createDiv({ text: subtitle, cls: 'ert-modal-subtitle' });
@@ -289,7 +290,7 @@ export class GossamerProcessingModal extends ErtModal {
         const buttonContainer = contentEl.createDiv({ cls: 'ert-modal-actions' });
         this.stopButtonEl = new ButtonComponent(buttonContainer)
             .setButtonText(t('gossamer.processingModal.stopButton'))
-            .setWarning()
+            .setDestructive()
             .onClick(() => { void this.requestStop(); });
         this.closeButtonEl = new ButtonComponent(buttonContainer)
             .setButtonText(t('gossamer.processingModal.closeButton'))

@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { ERT_CLASSES } from '../ui/classes';
 import { hasBeatReadableText, normalizeBeatSetNameInput } from '../utils/beatsInputNormalize';
 import { scheduleFocusAfterPaint } from '../utils/domFocus';
+import { createModalBar } from '../ui/modalBar';
 
 /** Edit custom system details modal (name + description). */
 export class SystemEditModal extends Modal {
@@ -26,7 +27,7 @@ export class SystemEditModal extends Modal {
         }
         contentEl.addClass('ert-modal-container', 'ert-stack');
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('settings.beats.systemEditModal.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('settings.beats.systemEditModal.title') });
         contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('settings.beats.systemEditModal.subtitle') });

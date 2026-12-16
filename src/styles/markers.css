@@ -165,7 +165,7 @@ button.ert-marker-scope[aria-pressed="true"] {
 }
 
 /* A card scrolled into view stops below the wheel, not under it. */
-.ert-marker-sidebar:has(.ert-marker-wheel) .ert-marker-entry {
+.ert-marker-sidebar.ert-marker-sidebar--wheel .ert-marker-entry {
     scroll-margin-top: calc(min(240px, 30vh) + var(--size-4-8));
 }
 

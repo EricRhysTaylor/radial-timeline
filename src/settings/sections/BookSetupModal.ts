@@ -21,6 +21,7 @@ import { fitSelectToSelectedLabel } from '../selectSizing';
 import { t } from '../../i18n';
 import { parseTimeZoneName, zoneName } from '../../utils/timeZones';
 import { ZonePlaceSuggest } from '../../sceneTime/SceneWhenModal';
+import { createModalBar } from '../../ui/modalBar';
 
 /** The label each narration mode wears in a dropdown. */
 export function narrationModeLabel(mode: NarrationMode): string {
@@ -47,7 +48,7 @@ class BookSetupModal extends Modal {
         }
         contentEl.addClass('ert-modal-container', 'ert-stack');
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.generalSection.metadataBadge') });
         // The book this edits, by name: opened from the Narration section it is the active book.
         header.createDiv({ cls: 'ert-modal-title', text: this.book.title });
@@ -88,6 +89,8 @@ class BookSetupModal extends Modal {
                 text.onChange(value => { homeTimeZone = value; });
                 new ZonePlaceSuggest(this.app, text.inputEl, [], place => { homeTimeZone = zoneName(place.zone) ?? ''; }, place => zoneName(place.zone) ?? place.name);
             });
+        // Sizes the control for a zone name (a class, not :has(), which Obsidian's scanner flags).
+        homeSetting.controlEl.addClass('ert-book-setup__zone-control');
         if (!this.book.homeTimeZone) {
             this.suggestHomeZone(homeSetting.descEl).catch(error => console.error('[Radial Timeline] Book setup: could not read the book\'s scenes for the home zone suggestion', error));
         }

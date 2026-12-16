@@ -16,6 +16,7 @@ import { bindHexTextInput } from '../../../ui/hexTextInput';
 import { ERT_CLASSES } from '../../../ui/classes';
 import { t } from '../../../i18n';
 import { fitSelectToSelectedLabel } from '../../selectSizing';
+import { createModalBar } from '../../../ui/modalBar';
 
 export interface AprStyleDesignerProps {
     app: App;
@@ -258,7 +259,7 @@ export function renderAprStyleDesigner(parent: HTMLElement, { app, plugin, profi
                 updateOptions(currentFont);
             };
 
-            const header = modal.contentEl.createDiv({ cls: 'ert-modal-header' });
+            const header = createModalBar(modal.contentEl, 'ert-modal-header');
             header.createDiv({ text: t('settings.authorProgress.styling.customFontModal.title'), cls: 'ert-modal-title' });
 
             const body = modal.contentEl.createDiv({ cls: 'ert-typography-modal__body' });

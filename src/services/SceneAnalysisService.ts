@@ -9,6 +9,7 @@ import { normalizeBooleanValue } from '../utils/sceneHelpers';
 import { aiSetupProblem, AiSetupModal } from '../ui/aiSetup';
 import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { t } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 export class SceneAnalysisService {
     constructor(private plugin: RadialTimelinePlugin) { }
@@ -197,7 +198,7 @@ class SubplotPickerModal extends Modal {
         contentEl.addClass('ert-subplot-picker-modal');
 
         const modelName = this.service.getActiveModelName();
-        const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const hero = createModalBar(contentEl, 'ert-modal-header');
         const badgeText = modelName
             ? t('sceneAnalysis.service.subplotPicker.badgeWith', { model: modelName })
             : t('sceneAnalysis.service.subplotPicker.badge');

@@ -7,6 +7,7 @@ import { App, ButtonComponent, Modal, setIcon } from 'obsidian';
 import { t } from '../i18n';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { closeIconPicker, openIconPicker } from './iconPicker';
+import { createModalBar } from '../ui/modalBar';
 
 /** The hover icon a property has until the author picks one. Saved as is in hover settings. */
 export const DEFAULT_HOVER_ICON = 'align-vertical-space-around';
@@ -293,7 +294,7 @@ export function confirmPropertyReset(app: App, copy: { badge: string; title: str
         modal.modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--md');
         modal.contentEl.addClass('ert-modal-container', 'ert-stack');
 
-        const header = modal.contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(modal.contentEl, 'ert-modal-header');
         header.createSpan({ text: copy.badge, cls: 'ert-modal-badge' });
         header.createDiv({ text: copy.title, cls: 'ert-modal-title' });
         modal.contentEl.createDiv({ text: copy.subtitle, cls: 'ert-modal-subtitle' });

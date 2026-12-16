@@ -4,11 +4,11 @@ Thanks to Devin Newby for asking how to keep scenes in different time zones in o
 
 ## What's new
 
-- **Time zones in Chronologue** let you order scenes by when they happen, even when they’re written on different clocks. Choose a place under **Where** in **Scene Time**. If your book has a **Home time zone**, use **TZ** in Chronologue to switch between **Home** and **Local**.
+- **Time zones in Chronologue** let you order scenes by when they happen, even when they’re written on different clocks. Choose a place under **Where** in **Scene time**. If your book has a **Home time zone**, use **TZ** in Chronologue to switch between **Home** and **Local**.
 
-<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/a3f6bc52a677fd6f3985b74950a908b681c9c3eb/wiki/images/release-9-0-scene-time-zones.webp" alt="Scene Time for The Villa in Rome, showing the same moment in Minneapolis, London and Rome on a day and night map" width="657"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/a3f6bc52a677fd6f3985b74950a908b681c9c3eb/wiki/images/release-9-0-scene-time-zones.webp" alt="Scene time for The Villa in Rome, showing the same moment in Minneapolis, London and Rome on a day and night map" width="657"></p>
 
-- **Scenes on other worlds** take their place in Chronologue beside your Earth scenes. Write a scene’s **When** on its world’s calendar. Then right-click a scene on the timeline and choose **Link Mars through this scene…** (it names your world), and say how far apart it is from an Earth scene. **Planet time** shows the book on Earth’s and the world’s clocks, and one day in every time zone the book uses. Set up a world in **Settings → Core → Planetary time**, and open Planet time with the **Planetary time calculator** command.
+- **Scenes on other worlds** take their place in Chronologue beside your Earth scenes. Write a scene’s **When** on its world’s calendar. Then right-click a scene on the timeline and choose **Link Mars through this scene…** (it names your world), and say how far apart it is from an Earth scene. **Planet time** shows the book on Earth’s and the world’s clocks, and one day in every time zone the book uses. Set up a world in **Settings → Core → Planetary calendar system**, and open Planet time with the **Planetary time calculator** command.
 
 <p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/b0959a39e3e73a10b17ec6992d923ceef7cc0ef3/wiki/images/release-9-0-planet-time.webp" alt="Planet time for Winter Letters: Earth and Mars bars from Dec 8 to Dec 10, 2025, linked through 12 The Letter and 18 Morning Edition, and one day with lanes for the book’s clock, Rome, Minneapolis and Tharsis Gate on Mars" width="760"></p>
 
@@ -26,7 +26,7 @@ Thanks to Devin Newby for asking how to keep scenes in different time zones in o
 
 - **PDF styles** now show each layout as sample pages, so you can compare them before you export. Choose a style, or click **Customize a copy** to make your own and see an approximate page as you change it. Find it in **Settings → Publish → PDF styles**.
 
-- **One place for your book's public name.** Type it as **Title** in **Settings → Publish → Book details**. Community and the shared timeline now use that Title. The book's **Description** for Community is there too. A book that had a **Public label** shows it once in Book details: click **Use as Title** to keep it. In **Settings → Core → Books**, the button on each book now opens **Book setup**, with its narration and home time zone.
+- **One place for your book's public name.** Type it as **Title** in **Settings → Publish → Book details**. Community and the shared timeline now use that Title. The book's **Description** for Community is there too. A book that had a **Public label** keeps that name until you choose in Book details: click **Use as Title** to keep it. If the book also has a different Title, pick which of the two readers see. In **Settings → Core → Books**, the button on each book now opens **Book setup**, with its narration and home time zone.
 
 - **Settings and dialogs** have a new layout, with short tabs across the top and a title bar that names the active book. In **AI**, one switch turns AI features on and off, and a pill beside the title shows **ON** or **OFF**. The pill turns amber when a key is missing or the provider can’t be reached. **What gets sent** shows how much of your book each Inquiry and Gossamer run sends. In **Core**, each Advanced property is one row: click its icon to choose another from a grid. **Social** gives each report campaign its own tab. When a dialog needs a step you haven’t set up, such as Pandoc, it says what is missing and links to the setting.
 
@@ -35,7 +35,7 @@ Thanks to Devin Newby for asking how to keep scenes in different time zones in o
 ## Fixes
 
 - **Dragging in Chronologue** keeps the original dates of nearby scenes Chronologue can’t place. If a scene’s date or clock changes while you review a move, Chronologue asks you to review it again.
-- **Scene Time** preserves seconds in the **When** property, including when the scene and your computer use different time zones.
+- **Scene time** preserves seconds in the **When** property, including when the scene and your computer use different time zones.
 - **Resume** in Pulse and Summary continues with the scenes still due in that run, even if you ran another pass earlier that day.
 - **Pulse run window** shows a compact scene map with grades as updates are saved. Select a grade to read its suggestion, or choose **Show latest** to return to the newest result.
 - **Monthly progress bars** show again in **Settings → Core → Progress and status**, one line per month. When you haven’t completed a scene for a while, the months ahead turn amber and then red, and the pace line says it is the last known pace.

@@ -8,10 +8,16 @@ import type { RadialTimelineSettings } from '../types/settings';
  */
 export const SCENE_TIME_ZONE_TEMPLATE_VERSION = 1;
 
+const TIME_ZONE_LINE = /^time[\s_-]*zone\s*:/i;
+
+function hasTimeZoneLine(template: string | undefined): boolean {
+    return (template ?? '').split('\n').some(line => TIME_ZONE_LINE.test(line));
+}
+
 /** The template with an empty `Time zone:` line after its When field; unchanged when it has one or has no When. */
 export function withTimeZoneTemplateLine(base: string): string {
     const lines = base.split('\n');
-    if (lines.some(line => /^time[\s_-]*zone\s*:/i.test(line))) return base;
+    if (hasTimeZoneLine(base)) return base;
     const whenIndex = lines.findIndex(line => /^when\s*:/i.test(line));
     if (whenIndex < 0) return base;
     // A When field may run on (a list or an indented value); the line goes after all of it.
@@ -26,7 +32,10 @@ export function addTimeZoneToSceneTemplateOnce(settings: RadialTimelineSettings)
     const stamp = settings.sceneTimeZoneTemplateVersion;
     if (typeof stamp === 'number' && stamp >= SCENE_TIME_ZONE_TEMPLATE_VERSION) return false;
     const templates = settings.sceneYamlTemplates;
-    if (templates?.base) settings.sceneYamlTemplates = { ...templates, base: withTimeZoneTemplateLine(templates.base) };
+    // A Time zone already in the Advanced template is the one new scenes get: no second, empty one.
+    if (templates?.base && !hasTimeZoneLine(templates.advanced)) {
+        settings.sceneYamlTemplates = { ...templates, base: withTimeZoneTemplateLine(templates.base) };
+    }
     settings.sceneTimeZoneTemplateVersion = SCENE_TIME_ZONE_TEMPLATE_VERSION;
     return true;
 }

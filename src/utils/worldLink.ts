@@ -153,15 +153,21 @@ function noteWorldId(note: LinkSceneNote, profiles: readonly PlanetaryProfile[])
     return timingWith(note, linked).readsOn?.world?.worldId;
 }
 
+/** The ids of the worlds these scenes are on. */
+export function worldIdsOf(notes: readonly LinkSceneNote[], profiles: readonly PlanetaryProfile[]): Set<string> {
+    return new Set(notes.flatMap(other => noteWorldId(other, profiles) ?? []));
+}
+
 /**
  * The worlds **Link <World> through this scene…** offers for a scene: the scene's own
  * world when it is on one, else each world the book's scenes are on. None for a book
  * set only on Earth, so the item shows only when it matters (Eric, 2026-12-15).
+ * `bookWorlds` (worldIdsOf the book's scenes) is asked only for a scene on Earth.
  */
-export function worldsToLinkThrough(note: LinkSceneNote, bookNotes: readonly LinkSceneNote[], profiles: readonly PlanetaryProfile[]): PlanetaryProfile[] {
+export function worldsToLinkThrough(note: LinkSceneNote, bookWorlds: () => ReadonlySet<string>, profiles: readonly PlanetaryProfile[]): PlanetaryProfile[] {
     if (!profiles.length) return [];
     const own = noteWorldId(note, profiles);
-    const used = new Set(own ? [own] : bookNotes.flatMap(other => noteWorldId(other, profiles) ?? []));
+    const used = own ? new Set([own]) : bookWorlds();
     return profiles.filter(profile => used.has(profile.id));
 }
 

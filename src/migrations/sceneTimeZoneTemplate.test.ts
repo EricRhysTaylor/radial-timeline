@@ -27,6 +27,13 @@ describe('Time zone in saved scene templates', () => {
         expect(settings.sceneYamlTemplates.base).toBe('Class: Scene\nWhen: {{When}}');
     });
 
+    it('adds no second Time zone when the Advanced template has one', () => {
+        const settings = { ...DEFAULT_SETTINGS, sceneYamlTemplates: { base: 'Class: Scene\nWhen: {{When}}', advanced: 'Place:\nTime Zone: Europe/Rome' } } as RadialTimelineSettings;
+        expect(addTimeZoneToSceneTemplateOnce(settings)).toBe(true);
+        expect(settings.sceneYamlTemplates?.base).toBe('Class: Scene\nWhen: {{When}}');
+        expect(settings.sceneYamlTemplates?.advanced).toBe('Place:\nTime Zone: Europe/Rome');
+    });
+
     it('leaves the new default template as it is', () => {
         expect(withTimeZoneTemplateLine(DEFAULT_SETTINGS.sceneYamlTemplates!.base)).toBe(DEFAULT_SETTINGS.sceneYamlTemplates!.base);
     });

@@ -640,11 +640,14 @@ export class TimelineAuditModal extends Modal {
         try {
             this.render();
             // Snapshot and write the same plan, even if an AI scan finishes during Apply.
+            const mappings = getActiveFrontmatterMappings(this.plugin.settings);
             try {
                 const snapshot = await buildSnapshotFromFiles(
                     this.app,
                     whenUpdates.map(update => ({ file: update.file, appliedWhen: formatUpdateWhen(update) })),
-                    'audit'
+                    'audit',
+                    undefined,
+                    mappings
                 );
                 await saveTimelineSnapshot(this.app, snapshot);
             } catch (error) {
@@ -654,7 +657,7 @@ export class TimelineAuditModal extends Modal {
                 return;
             }
 
-            const applied = await writeFrontmatterUpdates(this.app, whenUpdates, { logTool: 'audit', mappings: getActiveFrontmatterMappings(this.plugin.settings) });
+            const applied = await writeFrontmatterUpdates(this.app, whenUpdates, { logTool: 'audit', mappings });
             if (applied.conflicts.length > 0) {
                 new Notice(t('timelineAuditModal.notices.applyConflict', {
                     names: applied.conflicts.map(file => file.basename).join(', ')

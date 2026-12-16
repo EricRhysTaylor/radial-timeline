@@ -190,6 +190,18 @@ export function authorKeyFromMappings(canonical: string, mappings: Record<string
   return Object.entries(mappings ?? {}).find(([, target]) => target === canonical)?.[0] ?? canonical; // SAFE: no field mappings means the canonical name is used
 }
 
+/** The raw property a note uses for a canonical key (any letter case, alias or mapped name), if it has one. */
+export function authoredKeyOf(fm: Record<string, unknown>, canonicalKey: string, mappings?: Record<string, string>): string | undefined {
+  const keys = Object.fromEntries(Object.keys(fm).map(key => [key, key]));
+  const key = normalizeFrontmatterKeys(keys, mappings)[canonicalKey];
+  return typeof key === 'string' ? key : undefined;
+}
+
+/** The same raw property the scene reader maps to When, or the mapped When key for a new property. */
+export function whenKeyOf(fm: Record<string, unknown>, mappings?: Record<string, string>): string {
+  return authoredKeyOf(fm, 'When', mappings) ?? authorKeyFromMappings('When', mappings);
+}
+
 /**
  * Template keys a note may always lack. A scene's Time zone ships empty in new
  * scene templates, but an existing scene without one is read on its Place note's

@@ -51,7 +51,7 @@ To point the marker at another scene, click **⋯** on the card and choose **Cha
 2. Give the sketch a title and click **Create sketch**. You return to the same spot in your draft.
 3. Open the new note from the **Linked** line on the card. When you’re ready, use **Promote to scene** and choose its **Position**. The link follows the scene onto the wheel.
 
-An unwritten sketch stays visible as **Sketch (off timeline)** on the card. If the note saves and the link needs another try, click **Retry link** to attach that sketch. [Working with sketches](Timetable.md)
+An unwritten sketch stays visible as **Sketch (off timeline)** on the card. If the note saves and the link needs another try, click **Retry link** to attach that sketch. [Working with sketches](Timetable#write-sketches-beside-scenes)
 
 ## See your markers on the wheel
 

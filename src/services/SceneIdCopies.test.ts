@@ -97,6 +97,16 @@ describe('a copied scene gets its own ID', () => {
         expect(notices).toEqual([]);
     });
 
+    it('does not read a new note or look through the book unless its name is a copy name', async () => {
+        const v = vault();
+        const read = vi.spyOn(v.plugin.app.vault, 'read');
+        const scan = vi.spyOn(v.plugin.app.vault, 'getMarkdownFiles');
+        registerSceneIdCopies(v.plugin);
+        await v.create('Book/09 New scene.md', scene('scn_99999999'));
+        expect(read).not.toHaveBeenCalled();
+        expect(scan).not.toHaveBeenCalled();
+    });
+
     it('leaves notes that arrive together alone, as a book coming in through Sync does', async () => {
         const v = vault();
         registerSceneIdCopies(v.plugin);

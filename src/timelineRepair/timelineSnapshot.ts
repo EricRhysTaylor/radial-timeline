@@ -20,7 +20,17 @@ import { TFile, type App } from 'obsidian';
 import type { WhenChangeRecord } from './whenChangeLog';
 import { systemFolderPath } from '../utils/systemFolder';
 import { applyFrontmatterEdits, readFrontmatterText, removeFieldEdit, replaceValueEdit, yamlScalar } from '../utils/frontmatterText';
+import { whenKeyOf } from '../utils/frontmatter';
 import { t } from '../i18n';
+
+type FrontmatterText = NonNullable<ReturnType<typeof readFrontmatterText>>;
+
+/** The top-level When field under the name the writer uses: the author's mapped name (Date → When) included. */
+function findWhenField(frontmatter: FrontmatterText, mappings?: Record<string, string>): FrontmatterText['fields'][number] | undefined {
+    const keys = Object.fromEntries(frontmatter.fields.map(field => [field.key.trim(), true]));
+    const whenKey = whenKeyOf(keys, mappings);
+    return frontmatter.fields.find(field => field.key.trim() === whenKey);
+}
 
 export const TIMELINE_SNAPSHOT_FOLDER = systemFolderPath('Snapshots', 'Timeline');
 
@@ -114,14 +124,15 @@ export async function buildSnapshotFromFiles(
     app: App,
     targets: SnapshotTarget[],
     tool: 'scaffold' | 'audit',
-    config?: TimelineSnapshot['config']
+    config?: TimelineSnapshot['config'],
+    mappings?: Record<string, string>
 ): Promise<TimelineSnapshot> {
     const now = new Date();
     const entries: TimelineSnapshotEntry[] = [];
     for (const target of targets) {
         const content = await app.vault.read(target.file);
         const frontmatter = readFrontmatterText(content);
-        const field = frontmatter?.fields.find(field => field.key.trim().toLowerCase() === 'when');
+        const field = frontmatter ? findWhenField(frontmatter, mappings) : undefined;
         const raw = frontmatter && field ? frontmatter.raw.slice(field.valueStart, field.valueEnd) : '';
         if (field?.anchored || /[\r\n]/.test(raw)) {
             throw new Error(t('ui.timetable.timelineDropComplexProperty'));
@@ -282,11 +293,13 @@ async function indexLegacyWrites(
  * of a restore, and this is the one feature whose job is to undo a bulk write.
  *
  * @param changeLog Every record of the When change log (`readWhenChangeLog`).
+ * @param mappings The author's property mappings, so a When mapped to another name is found.
  */
 export async function restoreTimelineSnapshot(
     app: App,
     meta: SnapshotMeta,
-    changeLog: readonly WhenChangeRecord[]
+    changeLog: readonly WhenChangeRecord[],
+    mappings?: Record<string, string>
 ): Promise<RestoreResult> {
     let restored = 0;
     let skipped = 0;
@@ -315,7 +328,7 @@ export async function restoreTimelineSnapshot(
             // changed by another process between reading the current `When`
             // line and writing the restored value.
             await app.vault.process(file, (content) => {
-                const outcome = restoreWhenLine(content, plan);
+                const outcome = restoreWhenLine(content, plan, mappings);
                 outcomes.push(outcome);
                 return outcome.kind === 'restored' ? outcome.content : content;
             });
@@ -350,11 +363,11 @@ type RestoreOutcome =
     | { kind: 'no-frontmatter' };
 
 /** Restore only the top-level When field, preserving the rest of the note. */
-function restoreWhenLine(content: string, plan: RestorePlan): RestoreOutcome {
+function restoreWhenLine(content: string, plan: RestorePlan, mappings?: Record<string, string>): RestoreOutcome {
     const frontmatter = readFrontmatterText(content);
     if (!frontmatter) return { kind: 'no-frontmatter' };
 
-    const field = frontmatter.fields.find(field => field.key.trim().toLowerCase() === 'when');
+    const field = findWhenField(frontmatter, mappings);
     const current = field?.value ?? null;
     const previous = parseSnapshotWhen(plan.previous);
     if (current === previous) return { kind: 'restored', content };

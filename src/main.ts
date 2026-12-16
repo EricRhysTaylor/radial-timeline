@@ -62,6 +62,7 @@ import { registerSceneIdCopies } from './services/SceneIdCopies';
 import { normalizeTimelineMode } from './migrations/timelineMode';
 import { resetContentLoggingOnce } from './migrations/contentLogging';
 import { addTimeZoneToSceneTemplateOnce } from './migrations/sceneTimeZoneTemplate';
+import { keepDeskLampsOffFromSwitch } from './migrations/deskLampsOff';
 import { ensureBeatInThisBookTemplateField } from './utils/beatsTemplates';
 import { SettingsService } from './services/SettingsService';
 import { saveSettingsVerified } from './settings/verifiedSave';
@@ -191,7 +192,11 @@ const FINISHED_DEPRECATION_KEYS = [
     'proAccessEnabled',
     // Mailbox and desk lamps follow the Community connection, with no switch (Eric, 2026-12-14).
     'showCommunityMailbox',
-    'showDeskLamps'
+    'showDeskLamps',
+    // Removed in 9.0.0 with the Progress preview fold and the old resume flags.
+    'coreCompletionPreviewExpanded',
+    '_isResuming',
+    '_resumingMode'
 ] as const;
 
 export default class RadialTimelinePlugin extends Plugin {
@@ -1548,6 +1553,10 @@ export default class RadialTimelinePlugin extends Plugin {
         // ─── One-time: an empty Time zone line after When in a saved scene template ───
         const timeZoneTemplateAdded = addTimeZoneToSceneTemplateOnce(this.settings);
 
+        // ─── One-time: a Desk Lamps switch left off in 8.11.0 keeps the lamp off ───
+        // Before the stripping below deletes `showDeskLamps`.
+        const deskLampsKeptOff = keepDeskLampsOffFromSwitch(this.settings);
+
         // Fields whose deprecation is finished: no reader remains, so the key
         // leaves the settings file rather than riding along forever.
         let legacyKeysStripped = false;
@@ -1563,7 +1572,7 @@ export default class RadialTimelinePlugin extends Plugin {
             legacyKeysStripped = true;
         }
 
-        if (!fromSync && (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset || timeZoneTemplateAdded)) {
+        if (!fromSync && (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset || timeZoneTemplateAdded || deskLampsKeptOff)) {
             await this.saveSettings();
         }
     }

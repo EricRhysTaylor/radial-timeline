@@ -81,6 +81,9 @@ export async function giveNoteNewSceneId(plugin: RadialTimelinePlugin, file: TFi
 }
 
 /** Obsidian names a copy after its original with a number: "08 Rain" becomes "08 Rain 1". */
+/** A name ending in a space and a number, as Obsidian names a copy. */
+const COPY_NAME = /\S \d+$/;
+
 export function isNumberedCopy(copy: TFile, original: TFile): boolean {
     if (!copy.basename.startsWith(original.basename + ' ')) return false;
     return /^\d+$/.test(copy.basename.slice(original.basename.length + 1));
@@ -138,6 +141,8 @@ export async function originalOfCopy(
     const books = booksForFile(file.path, plugin.settings.books);
     if (books.length !== 1) return null;
     if (Math.abs(now - file.stat.mtime) > JUST_MADE_MS) return null;
+    // Only a name like Obsidian's copy name ("08 Rain 1") can be a copy: checked before the note is read.
+    if (!COPY_NAME.test(file.basename)) return null;
     const content = await plugin.app.vault.read(file);
     let values: Record<string, unknown>;
     try {

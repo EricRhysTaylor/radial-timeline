@@ -9,7 +9,7 @@
  */
 
 import { getFrontMatterInfo, parseYaml, type App } from 'obsidian';
-import { authorKeyFromMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { authoredKeyOf, authorKeyFromMappings, normalizeFrontmatterKeys, whenKeyOf } from '../utils/frontmatter';
 import type {
     SessionDiffModel,
     FrontmatterUpdate,
@@ -24,17 +24,6 @@ import { worldWhenTextAt } from '../utils/worldClock';
 import { t } from '../i18n';
 import type { PlanetaryProfile } from '../types';
 
-/** The same raw property the scene reader maps to When, or the mapped When key for a new property. */
-export function whenKeyOf(fm: Record<string, unknown>, mappings?: Record<string, string>): string {
-    return authoredTimingKey(fm, 'When', mappings) ?? authorKeyFromMappings('When', mappings);
-}
-
-function authoredTimingKey(fm: Record<string, unknown>, canonicalKey: string, mappings?: Record<string, string>): string | undefined {
-    const keys = Object.fromEntries(Object.keys(fm).map(key => [key, key]));
-    const key = normalizeFrontmatterKeys(keys, mappings)[canonicalKey];
-    return typeof key === 'string' ? key : undefined;
-}
-
 /**
  * Set a scene's Time zone. A scene that has the property (under any letter case
  * or spacing) keeps it where it is; one that has none gets it right after When,
@@ -43,7 +32,7 @@ function authoredTimingKey(fm: Record<string, unknown>, canonicalKey: string, ma
  */
 export function setTimeZoneAfterWhen(fm: Record<string, unknown>, text: string, mappings?: Record<string, string>): void {
     const value = text.trim() ? text.trim() : null;
-    const existing = authoredTimingKey(fm, TIME_ZONE_KEY, mappings);
+    const existing = authoredKeyOf(fm, TIME_ZONE_KEY, mappings);
     if (existing) {
         fm[existing] = value;
         return;

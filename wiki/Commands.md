@@ -16,7 +16,7 @@ To browse alphabetically, leave the search box empty and scroll to **Radial time
 5. **[Canvas create subplot branches](#canvas-create-subplot-branches)**
 6. **[Date audit](#date-audit)**
 7. **[Date scaffold](#date-scaffold)**
-8. **[Edit scene time](Scene-Time)**
+8. **[Edit scene time](Scene-Time#edit-scene-time)**
 9. **[Export to PDF, Word, Markdown](Manuscript-Export)** ← standalone guide
 10. **[Gossamer analysis](#gossamer-analysis)**
 11. **[Gossamer score manager](#gossamer-score-manager)**

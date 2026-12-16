@@ -17,7 +17,7 @@ import { getBookIdForPath } from '../utils/books';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { isPathInExplicitFolderScope } from '../utils/pathScope';
 import { homeClockForFolder, placeZoneNotes } from '../utils/sceneTiming';
-import { readOtherEnd, readWorldEnd, renameWorldLinkScenes, worldsToLinkThrough, type LinkSceneNote } from '../utils/worldLink';
+import { readOtherEnd, readWorldEnd, renameWorldLinkScenes, worldIdsOf, worldsToLinkThrough, type LinkSceneNote } from '../utils/worldLink';
 import { compareNaturalCased } from '../utils/prefixOrder';
 
 /** What reading scenes for a link needs: the vault and the settings. */
@@ -65,7 +65,25 @@ export function worldsToLinkThroughFile(plugin: LinkReader, file: TFile): Planet
     if (!profiles.length) return [];
     const note = linkSceneNote(plugin, file);
     if (!note) return [];
-    return worldsToLinkThrough(note, bookLinkNotes(plugin, bookFolderOf(plugin, file.path)), profiles);
+    return worldsToLinkThrough(note, () => bookWorldIds(plugin, bookFolderOf(plugin, file.path), profiles), profiles);
+}
+
+/**
+ * Per book folder: the worlds its scenes are on, so a right-click reads the book
+ * once, not every time. Forgotten whenever a note changes, goes or is renamed
+ * (registerWorldLinkRenames), and read again when the worlds, books or property
+ * names change. Kept only while those events are watched.
+ */
+const bookWorldsCache = new Map<string, { key: string; worlds: ReadonlySet<string> }>();
+let bookWorldsWatched = false;
+
+function bookWorldIds(plugin: LinkReader, folder: string, profiles: readonly PlanetaryProfile[]): ReadonlySet<string> {
+    const key = JSON.stringify([profiles, plugin.settings.books, getActiveFrontmatterMappings(plugin.settings)]);
+    const kept = bookWorldsWatched ? bookWorldsCache.get(folder) : undefined;
+    if (kept?.key === key) return kept.worlds;
+    const worlds = worldIdsOf(bookLinkNotes(plugin, folder), profiles);
+    if (bookWorldsWatched) bookWorldsCache.set(folder, { key, worlds });
+    return worlds;
 }
 
 /**
@@ -97,9 +115,23 @@ export function linkScenesNow(plugin: RadialTimelinePlugin, profile: PlanetaryPr
     return { world: read(link.world.path, 'world'), other: read(link.other.path, 'other') };
 }
 
-/** A link scene renamed or moved: the link follows it, so it is never "no longer in the book" for a new name. */
+/**
+ * A link scene renamed or moved: the link follows it, so it is never "no longer in
+ * the book" for a new name. Any note changed, deleted or renamed: the worlds each
+ * book uses are read again at the next right-click.
+ */
 export function registerWorldLinkRenames(plugin: RadialTimelinePlugin): void {
+    const forget = () => bookWorldsCache.clear();
+    bookWorldsWatched = true;
+    forget();
+    plugin.register(() => {
+        bookWorldsWatched = false;
+        forget();
+    });
+    plugin.registerEvent(plugin.app.metadataCache.on('changed', forget));
+    plugin.registerEvent(plugin.app.vault.on('delete', forget));
     plugin.registerEvent(plugin.app.vault.on('rename', (file, oldPath) => {
+        forget();
         if (!(file instanceof TFile)) return;
         const profiles = plugin.settings.planetaryProfiles ?? []; // SAFE: a vault with no profiles has no links
         if (renameWorldLinkScenes(profiles, oldPath, file.path, file.basename)) {

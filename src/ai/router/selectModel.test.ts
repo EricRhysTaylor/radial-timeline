@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PinnedModelCannotRunError, selectModel } from './selectModel';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
+import type { Capability } from '../types';
 
 describe('selectModel', () => {
     it('returns pinned alias when eligible', () => {
@@ -120,6 +121,45 @@ describe('selectModel', () => {
             feature: 'Gossamer'
         });
         expect(result.model.alias).toBe('claude-opus-5-5');
+    });
+
+    // Every built-in model, every AI feature. A model whose capabilities meet
+    // a feature runs it as in 8.11.0, with or without a certification file.
+    // Any other chosen model runs (its certification passed) or stops; it is
+    // never swapped for another model.
+    it('every chosen model that meets a feature runs it; none is ever swapped', () => {
+        const FEATURES: Record<string, Capability[]> = {
+            Gossamer: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap'],
+            PulseAnalysis: ['jsonStrict', 'reasoningStrong'],
+            SummaryRefresh: ['jsonStrict', 'reasoningStrong'],
+            RuntimeAI: ['jsonStrict', 'reasoningStrong'],
+            TimelineAuditAI: ['jsonStrict', 'reasoningStrong'],
+            InquiryMode: ['longContext', 'jsonStrict', 'reasoningStrong', 'highOutputCap']
+        };
+        const problems: string[] = [];
+        let checked = 0;
+        for (const model of BUILTIN_MODELS) {
+            if (model.provider === 'ollama' || model.provider === 'none' || model.status === 'deprecated') continue;
+            for (const [feature, caps] of Object.entries(FEATURES)) {
+                checked += 1;
+                const meets = caps.every(cap => model.capabilities.includes(cap));
+                let ran: string | null = null;
+                try {
+                    ran = selectModel(BUILTIN_MODELS, {
+                        provider: model.provider,
+                        policy: { type: 'pinned', pinnedAlias: model.alias },
+                        requiredCapabilities: caps,
+                        feature
+                    }).model.alias;
+                } catch (error) {
+                    if (!(error instanceof PinnedModelCannotRunError)) throw error;
+                }
+                if (meets && ran !== model.alias) problems.push(`${model.alias} ${feature}: 8.11.0 ran it, now ${ran ?? 'blocked'}`);
+                if (ran !== null && ran !== model.alias) problems.push(`${model.alias} ${feature}: swapped to ${ran}`);
+            }
+        }
+        expect(checked).toBeGreaterThanOrEqual(60);
+        expect(problems).toEqual([]);
     });
 
     it('auto policy chooses the latest stable Anthropic model', () => {

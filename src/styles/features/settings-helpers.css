@@ -790,6 +790,32 @@
   }
 }
 
+/* A desktop window made phone narrow leaves the settings content about 85 px
+   beside Obsidian's own list. A switch row puts its switch under the words, so
+   the words keep the whole width, and a panel's title row wraps its tag and
+   book name instead of drawing them over the title. */
+@container ert-settings (max-width: 320px) {
+  .ert-ui.ert-scope--settings .setting-item.mod-toggle {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--ert-gap-sm);
+  }
+
+  .ert-ui.ert-scope--settings .setting-item.mod-toggle .setting-item-info {
+    margin-inline-end: 0;
+  }
+
+  .ert-ui.ert-scope--settings .setting-item.mod-toggle .setting-item-control {
+    justify-self: start;
+    justify-content: flex-start;
+  }
+
+  .ert-ui.ert-scope--settings .ert-settings-panel .ert-modal-header__bar,
+  .ert-ui.ert-scope--settings .ert-settings-panel .ert-modal-header__left,
+  .ert-ui.ert-scope--settings .ert-settings-panel .ert-modal-header__right {
+    flex-wrap: wrap;
+  }
+}
+
 @container ert-settings (max-width: 550px) {
   .ert-ui.ert-scope--settings .ert-custom-beat-row {
     grid-template-columns: 18px 16px 3ch 8ch minmax(0, 1fr) auto;

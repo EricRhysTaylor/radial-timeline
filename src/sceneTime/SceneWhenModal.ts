@@ -42,6 +42,7 @@ import { placeNotePlaces, searchZonePlaces, zoneSummary, type ZonePlace } from '
 import { globeOutlinePath, MAP_HEIGHT, MAP_WIDTH, nightPath, nightPathFor, projectPoint, worldLandPath, zoneCoordinates } from '../utils/worldMap';
 import { isWorldNightAt, planetLookOf, worldMapShapes, worldSunAt, worldZoneLongitude, type PlanetLook } from '../utils/planetLook';
 import { drawPlanetIcon, lookClasses } from '../ui/planetIcon';
+import { estimateTextWidth, layoutPinLabels, PIN_CLOCK_SIZE, PIN_LINE, PIN_NAME_SIZE } from './pinLabels';
 import { formatUpdateWhen, writeFrontmatterUpdates } from '../timelineRepair/frontmatterWriter';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import type { FrontmatterUpdate } from '../timelineRepair/types';
@@ -197,31 +198,60 @@ function worldNameOf(profile: PlanetaryProfile): string {
     return profile.label?.trim() || t('ui.sceneDetails.planet'); // SAFE: a world with no name is called what Scene details calls it
 }
 
-/**
- * Whether a pin's name and clock sit above it. Pins take turns, so neighbours
- * don't write over each other; a label goes the other way only when it would
- * leave the map. London, near the top, still takes its turn above.
- */
-export function pinLabelAbove(y: number, index: number, hasClock: boolean): boolean {
-    // Above fits only when the label needs no push down from the map's top edge (24),
-    // so the clock stays clear of the pin.
-    const fitsAbove = y - (hasClock ? 38 : 22) >= 24;
-    const fitsBelow = y + 30 + (hasClock ? 22 : 0) + 6 <= MAP_HEIGHT;
-    if (!fitsAbove) return false;
-    if (!fitsBelow) return true;
-    return index % 2 === 0;
+/** A text's width on the map, measured once it is drawn; before the window is on screen, an estimate. */
+function textWidth(el: SVGTextElement, size: number): number {
+    const measured = el.isConnected ? el.getComputedTextLength() : 0;
+    return measured > 0 ? measured : estimateTextWidth(el.textContent ?? '', size);
 }
 
-/** A pin on a map, with the place's name and clock above or below it, kept inside the map. */
-function pin(svg: SVGSVGElement, item: { x: number; y: number; index: number; name: string; clock: string; cls: string[]; large: boolean }): void {
-    const { x, y } = item;
-    const above = pinLabelAbove(y, item.index, !!item.clock);
-    const anchor = x > MAP_WIDTH * 0.8 ? 'end' : x < MAP_WIDTH * 0.2 ? 'start' : 'middle';
-    const labelY = Math.max(24, Math.min(MAP_HEIGHT - 28, above ? y - (item.clock ? 38 : 22) : y + 30));
-    const group = svg.createSvg('g', { cls: ['ert-scene-when__pin', ...item.cls] });
-    group.createSvg('text', { cls: 'ert-scene-when__pin-name', attr: { x: String(x), y: String(labelY), 'text-anchor': anchor } }).textContent = item.name;
-    if (item.clock) group.createSvg('text', { cls: 'ert-scene-when__pin-clock', attr: { x: String(x), y: String(labelY + 22), 'text-anchor': anchor } }).textContent = item.clock;
-    group.createSvg('circle', { attr: { cx: String(x), cy: String(y), r: item.large ? '9' : '8' } });
+/**
+ * How much larger than usual the map labels are drawn, so a name is still
+ * about 10 px tall on a narrow map (a phone). 1 at the usual window width.
+ */
+export function pinLabelScale(mapWidthPx: number): number {
+    if (!(mapWidthPx > 0)) return 1;
+    return Math.min(1.8, Math.max(1, 455 / mapWidthPx));
+}
+
+/**
+ * The pins on a map, each with its place's name and clock placed clear of the
+ * others (pinLabels.ts). Every pin is drawn; hovering a pin shows its name and
+ * clock, which matters where there was no room to write them. On a narrow
+ * map the labels and pins are drawn larger (pinLabelScale).
+ */
+function drawPins(svg: SVGSVGElement, items: Array<{ x: number; y: number; name: string; clock: string; cls: string[]; large: boolean }>): void {
+    const scale = pinLabelScale(svg.getBoundingClientRect().width);
+    svg.parentElement?.setCssProps({ '--ert-pin-scale': String(scale) });
+    const leaders = svg.createSvg('g', { cls: 'ert-scene-when__leaders' });
+    const drawn = items.map(item => {
+        const group = svg.createSvg('g', { cls: ['ert-scene-when__pin', ...item.cls] });
+        group.createSvg('title').textContent = item.clock ? `${item.name} · ${item.clock}` : item.name;
+        const name = group.createSvg('text', { cls: 'ert-scene-when__pin-name' });
+        name.textContent = item.name;
+        const clock = item.clock ? group.createSvg('text', { cls: 'ert-scene-when__pin-clock' }) : null;
+        if (clock) clock.textContent = item.clock;
+        // A wider ring than the dot, so the hover is easy to reach at any width.
+        group.createSvg('circle', { cls: 'ert-scene-when__pin-hit', attr: { cx: String(item.x), cy: String(item.y), r: String(20 * scale) } });
+        group.createSvg('circle', { cls: 'ert-scene-when__pin-dot', attr: { cx: String(item.x), cy: String(item.y), r: String((item.large ? 9 : 8) * scale) } });
+        return { name, clock };
+    });
+    const labels = layoutPinLabels(items.map((item, i) => {
+        const { name, clock } = drawn[i];
+        return { x: item.x, y: item.y, nameWidth: textWidth(name, PIN_NAME_SIZE * scale), clockWidth: clock ? textWidth(clock, PIN_CLOCK_SIZE * scale) : 0 };
+    }), scale);
+    labels.forEach((label, i) => {
+        const { name, clock } = drawn[i];
+        if (label.shows === 'none') name.remove();
+        else name.setAttrs({ x: String(label.x), y: String(label.y), 'text-anchor': label.anchor });
+        if (clock) {
+            if (label.shows === 'full') clock.setAttrs({ x: String(label.x), y: String(label.y + PIN_LINE * scale), 'text-anchor': label.anchor });
+            else clock.remove();
+        }
+        if (label.leader) {
+            const { x1, y1, x2, y2 } = label.leader;
+            leaders.createSvg('line', { cls: 'ert-scene-when__leader', attr: { x1: String(x1), y1: String(y1), x2: String(x2), y2: String(y2) } });
+        }
+    });
 }
 
 /** Place search for a Where field: Obsidian's own zone list and the book's Place notes; nothing leaves the vault. */
@@ -853,11 +883,11 @@ export class SceneWhenModal extends Modal {
         svg.createSvg('path', { cls: 'ert-scene-when__sea', attr: { d: globeOutlinePath() } });
         svg.createSvg('path', { cls: 'ert-scene-when__land', attr: { d: worldLandPath() } });
         svg.createSvg('path', { cls: 'ert-scene-when__night', attr: { d: nightPath(moment), 'clip-path': `url(#${clipId})` } });
-        clocks.forEach((item, index) => {
-            if (!item.point) return;
+        drawPins(svg, clocks.flatMap(item => {
+            if (!item.point) return [];
             const [x, y] = projectPoint(item.point.lon, item.point.lat);
-            pin(svg, { x, y, index, name: item.place.name, clock: item.clock, cls: [item.place.home ? 'is-home' : 'is-away', ...(isCurrent(item.place) ? ['is-current'] : [])], large: item.place.home });
-        });
+            return [{ x, y, name: item.place.name, clock: item.clock, cls: [item.place.home ? 'is-home' : 'is-away', ...(isCurrent(item.place) ? ['is-current'] : [])], large: item.place.home }];
+        }));
     }
 
     /**
@@ -896,10 +926,10 @@ export class SceneWhenModal extends Modal {
         const surface = svg.createSvg('g', { attr: { 'clip-path': `url(#${clipId})` } });
         for (const shape of worldMapShapes(look, profile.id)) surface.createSvg('path', { cls: `ert-look__${shape.kind}`, attr: { d: shape.d } });
         if (linked) svg.createSvg('path', { cls: 'ert-scene-when__night', attr: { d: nightPathFor(worldSunAt(moment, profile)), 'clip-path': `url(#${clipId})` } });
-        clocks.forEach((item, index) => {
+        drawPins(svg, clocks.map(item => {
             const [x, y] = projectPoint(item.lon, 0);
-            pin(svg, { x, y, index, name: item.place.name, clock: item.clock, cls: ['is-away', 'is-world', ...(isCurrent(item.place.name) ? ['is-current'] : [])], large: false });
-        });
+            return { x, y, name: item.place.name, clock: item.clock, cls: ['is-away', 'is-world', ...(isCurrent(item.place.name) ? ['is-current'] : [])], large: false };
+        }));
     }
 
     private async save(): Promise<void> {

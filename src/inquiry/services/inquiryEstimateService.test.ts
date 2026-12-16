@@ -317,6 +317,23 @@ describe('InquiryEstimateService', () => {
         expect(mockBuild).toHaveBeenCalledTimes(2);
     });
 
+    it('keeps why a build failed, so the view stops saying "Estimating…"', async () => {
+        mockBuild.mockRejectedValue(new Error('Selected Inquiry Summary is missing: "Book/Outline.md".'));
+        await service.requestSnapshot(makeParams());
+        expect(service.isPending()).toBe(false);
+        expect(service.getSnapshot()).toBeNull();
+        expect(service.getFailureMessage()).toBe('Selected Inquiry Summary is missing: "Book/Outline.md".');
+
+        // A fixed corpus builds again and the reason goes away.
+        mockBuild.mockResolvedValueOnce(makeSnapshot());
+        await service.requestSnapshot(makeParams());
+        expect(service.getFailureMessage()).toBeNull();
+        expect(service.getSnapshot()).not.toBeNull();
+
+        service.invalidate();
+        expect(service.getFailureMessage()).toBeNull();
+    });
+
     it('snapshot with all required estimate fields is returned intact', async () => {
         // Per RT Engineering Doctrine: snapshot estimate fields are authoritative.
         // No defaults, no fallbacks — every field must be present and real.

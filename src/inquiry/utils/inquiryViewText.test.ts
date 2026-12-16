@@ -22,6 +22,7 @@ import {
     formatTokenCountFailureReason,
     formatPendingEditsTargetsTooltip,
     formatSessionOverrides,
+    formatSessionModelLabel,
     formatSessionProviderModel,
     formatSessionScope,
     formatTokenUsageVisibility,
@@ -384,6 +385,23 @@ describe('inquiryViewText', () => {
     describe('formatSessionProviderModel', () => {
         it('reports Engine unknown when no model is resolved or requested', () => {
             expect(formatSessionProviderModel({ result: sessionWith({}) } as never)).toBe('Engine unknown');
+        });
+    });
+
+    describe('formatSessionModelLabel', () => {
+        // The stale chip read "Claude opus 5 5": a second formatter in
+        // InquiryView swapped dashes for spaces. Every saved run is named by
+        // the model's display name.
+        it('names a saved run by the model display name', () => {
+            expect(formatSessionModelLabel({ result: sessionWith({ aiModelResolved: 'claude-opus-5-5' }) } as never))
+                .toBe('Claude Opus 5.5');
+            expect(formatSessionModelLabel({ result: sessionWith({ aiModelRequested: 'claude-haiku-5-5' }) } as never))
+                .toBe('Claude Haiku 5.5');
+            expect(formatSessionModelLabel({ result: sessionWith({ aiModelResolved: 'gpt-6.2-sol' }) } as never))
+                .toBe('GPT-6.2 Sol');
+        });
+        it('is empty when the run recorded no model', () => {
+            expect(formatSessionModelLabel({ result: sessionWith({}) } as never)).toBe('');
         });
     });
 

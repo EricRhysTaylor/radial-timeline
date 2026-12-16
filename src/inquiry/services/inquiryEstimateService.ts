@@ -26,6 +26,9 @@ export class InquiryEstimateService {
     private snapshot: InquiryEstimateSnapshot | null = null;
     private pending: Promise<InquiryEstimateSnapshot | null> | null = null;
     private currentStateKey: string | null = null;
+    // Why the build for the current state key failed. Without it a failed
+    // build looked like one still running: "Estimating…" forever.
+    private failure: { stateKey: string; message: string } | null = null;
 
     // ── Accessors ───────────────────────────────────────────────────
 
@@ -37,6 +40,18 @@ export class InquiryEstimateService {
     /** True when a snapshot build is in-flight. */
     isPending(): boolean {
         return this.pending !== null;
+    }
+
+    /**
+     * Why the estimate for the current state could not be built (for example
+     * "Selected Inquiry Summary is missing: …"), or null. The same failure
+     * stops a run, so the view shows it instead of "Estimating…".
+     */
+    getFailureMessage(): string | null {
+        if (this.snapshot || this.pending) return null;
+        return this.failure && this.failure.stateKey === this.currentStateKey
+            ? this.failure.message
+            : null;
     }
 
     // ── Request ─────────────────────────────────────────────────────
@@ -73,8 +88,11 @@ export class InquiryEstimateService {
             return this.pending;
         }
 
-        // New key — invalidate and rebuild.
+        // New key — invalidate and rebuild. The same key after a failure
+        // builds again (a passing failure may clear) and keeps its reason
+        // until the new build answers.
         this.snapshot = null;
+        if (this.failure?.stateKey !== stateKey) this.failure = null;
         this.currentStateKey = stateKey;
 
         this.pending = this.buildSnapshot(params, stateKey);
@@ -88,6 +106,7 @@ export class InquiryEstimateService {
         this.snapshot = null;
         this.currentStateKey = null;
         this.pending = null;
+        this.failure = null;
     }
 
     // ── Internal ────────────────────────────────────────────────────
@@ -108,11 +127,13 @@ export class InquiryEstimateService {
             this.pending = null;
             return result;
         } catch (error) {
-            // Build failed — clear pending but preserve stateKey so a retry
-            // with the same key will attempt a fresh build.
-            console.warn('[Inquiry] Estimate snapshot build failed:', error instanceof Error ? error.message : error);
+            // Build failed — keep the reason for this state key so the view
+            // can say why; a retry with the same key builds again.
+            const message = error instanceof Error ? error.message : String(error);
+            console.warn('[Inquiry] Estimate snapshot build failed:', message);
             if (this.currentStateKey === stateKey) {
                 this.pending = null;
+                this.failure = { stateKey, message };
             }
             return null;
         }

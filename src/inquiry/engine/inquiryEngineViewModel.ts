@@ -1,5 +1,6 @@
 import type { RTCorpusTokenEstimate } from '../../ai/types';
 import type { TokenEstimateMethod } from '../../ai/tokens/inputTokenEstimate';
+import { t } from '../../i18n';
 
 export function buildInquiryEngineCorpusSummary(
     estimate: RTCorpusTokenEstimate,
@@ -7,7 +8,12 @@ export function buildInquiryEngineCorpusSummary(
     formatApproxCorpusTokens: (value: number) => string,
     requestEstimateMethod?: TokenEstimateMethod
 ): string {
-    if (requestTokens <= 0 && estimate.estimatedTokens <= 0) return 'Full request · Estimating…';
+    if (requestTokens <= 0 && estimate.estimatedTokens <= 0) {
+        // A build that failed is not one in progress.
+        return requestEstimateMethod === 'unavailable'
+            ? t('ui.inquiryView.previewRequestUnavailable')
+            : t('ui.inquiryView.previewRequestEstimating');
+    }
     const outlineLabel = estimate.breakdown.outlineTokens > 0
         ? `Outline ${formatApproxCorpusTokens(estimate.breakdown.outlineTokens)}`
         : 'Outline none';

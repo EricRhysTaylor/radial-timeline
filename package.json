@@ -1,6 +1,6 @@
 {
 	"name": "radial-timeline",
-	"version": "8.11.0",
+	"version": "9.0.0",
 	"description": "Map your manuscript across four modes — Progress, Narrative, Chronologue, and Gossamer — plus the Inquiry View for higher-level story analysis. Visualize scenes, subplots, structure, chronology, and story shape in one connected workspace.",
 	"main": "main.js",
 	"type": "module",
@@ -59,6 +59,7 @@
 		"verify:publish:wizard": "npm run publish:pdf-wizard-visual",
 		"certify:anthropic": "RT_USE_LIVE_OBSIDIAN_REQUEST=1 vitest run src/ai/certification/anthropicCertification.test.ts",
 		"certify:features": "RT_USE_LIVE_OBSIDIAN_REQUEST=1 vitest run src/ai/certification/featureCertification.test.ts",
+		"certify:sync": "node scripts/sync-feature-certification.mjs",
 		"smoke-model": "tsx scripts/smoke-model.ts",
 		"model-vault:reset": "node scripts/model-onboarding-vault.mjs",
 		"css-drift": "node scripts/css-drift-check.mjs",
@@ -106,7 +107,7 @@
 		"pngjs": "^7.0.0",
 		"tsx": "^4.23.15",
 		"typescript": "5.9.3",
-		"vite": "^7.3.7",
+		"vite": "^7.3.8",
 		"vitest": "^4.1.12"
 	},
 	"dependencies": {

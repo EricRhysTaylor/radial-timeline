@@ -3,11 +3,17 @@ import type RadialTimelinePlugin from '../main';
 import { getCredential } from '../ai/credentials/credentials';
 import { validateAiSettings } from '../ai/settings/validateAiSettings';
 import { CANONICAL_PROVIDER_LABELS, resolveConfiguredProvider, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
+import {
+    type CapabilityCheckedFeature,
+    describeModelCannotRun,
+    featureRequiredCapabilities
+} from '../ai/runtime/featureCapabilities';
+import { PinnedModelCannotRunError } from '../ai/router/selectModel';
 import { t } from '../i18n';
 import { ErtModal } from './ErtModal';
 import { openSetup, setupPrompt } from './modalSetup';
 
-type SetupFeature = 'RuntimeAI' | 'TimelineAuditAI' | 'Gossamer' | 'SummaryRefresh' | 'PulseAnalysis';
+type SetupFeature = CapabilityCheckedFeature;
 
 /** Read saved configuration only. No model calls, connection tests or writes. */
 export async function aiSetupProblem(plugin: RadialTimelinePlugin, feature: SetupFeature): Promise<string | null> {
@@ -29,7 +35,20 @@ export async function aiSetupProblem(plugin: RadialTimelinePlugin, feature: Setu
             return t('modalSetup.aiError');
         }
     }
-    return resolveConfiguredSelection(settings, { feature }) ? null : t('modalSetup.aiModel');
+    if (provider === 'ollama') {
+        return resolveConfiguredSelection(settings, { feature }) ? null : t('modalSetup.aiModel');
+    }
+    // The chosen model must be able to do this job. If it can't, say so here,
+    // before the run, rather than letting the run quietly use another model.
+    try {
+        return resolveConfiguredSelection(settings, {
+            feature,
+            requiredCapabilities: featureRequiredCapabilities(feature)
+        }) ? null : t('modalSetup.aiModel');
+    } catch (error) {
+        if (error instanceof PinnedModelCannotRunError) return describeModelCannotRun(error, feature);
+        return t('modalSetup.aiModel');
+    }
 }
 
 /** Resolve credentials before enabling the action. Replacing the slot also

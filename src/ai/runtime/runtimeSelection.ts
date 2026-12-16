@@ -43,6 +43,7 @@ export function resolveConfiguredSelection(
     return selectModel(BUILTIN_MODELS, {
         provider,
         policy: featureProfile?.modelPolicy ?? aiSettings.modelPolicy,
-        requiredCapabilities: options?.requiredCapabilities ?? []
+        requiredCapabilities: options?.requiredCapabilities ?? [],
+        feature: options?.feature
     });
 }

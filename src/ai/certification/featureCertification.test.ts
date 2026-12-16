@@ -40,6 +40,7 @@
  * Reports: docs/audits/feature-certification/<model>.json and .md
  */
 import { describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -573,6 +574,9 @@ function writeReport(runCases: FeatureCase[]): void {
         ''
     ];
     writeFileSync(join(REPORT_DIR, `${MODEL_ID}.md`), lines.join('\n'));
+    // The plugin reads which features passed from a module built from these
+    // reports; refresh it so the new result takes effect.
+    execFileSync(process.execPath, [resolve(process.cwd(), 'scripts', 'sync-feature-certification.mjs')], { stdio: 'inherit' });
 }
 
 describe.skipIf(!LIVE_TRANSPORT || !PROVIDER || !MODEL_ID || !API_KEY)('Live feature certification', () => {

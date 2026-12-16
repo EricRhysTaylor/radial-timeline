@@ -42,6 +42,8 @@ export const INQUIRY_INPUT_TOKENS_RED = 140000;
 
 export interface BuildReadinessUiStateInput {
     snapshot: InquiryEstimateSnapshot | null;
+    /** Why the estimate could not be built, when it failed (no snapshot). */
+    estimateFailure?: string | null;
     scope: InquiryScope;
     scopeLabel: string;
     resolvedEngine: ResolvedInquiryEngine;
@@ -124,6 +126,10 @@ export function buildEnginePayloadSummary(input: BuildEnginePayloadSummaryInput)
 
 export function resolveEnginePopoverState(readinessUi: InquiryReadinessUiState): InquiryEnginePopoverState {
     if (readinessUi.readiness.state === 'ready') return 'ready';
+    // No estimate yet, or none could be made: nothing has been compared with
+    // a limit, so the panel must not say "Exceeds limits".
+    if (readinessUi.estimateFailed) return 'estimate-failed';
+    if (readinessUi.pending) return 'estimating';
     // Splitting into passes cannot help when no book text fits at all, so the
     // panel shows the reason (what to change) instead of a pass count.
     if (readinessUi.noRoomForBookText) return 'exceeds';
@@ -264,10 +270,14 @@ export function buildReadinessUiState(input: BuildReadinessUiStateInput): Inquir
         };
     }
 
-    // If snapshot is not yet available, return a pending state.
+    // No snapshot: either the estimate is still being built (pending) or the
+    // build failed. A failure is not "Estimating…": the same problem stops a
+    // run, so its reason is what the author sees.
     if (!snapshot) {
+        const failure = input.estimateFailure?.trim();
         return {
-            pending: true,
+            pending: !failure,
+            ...(failure ? { estimateFailed: true } : {}),
             readiness: evaluateInquiryReadiness({
                 hasEligibleModel: false,
                 hasCredential,
@@ -286,7 +296,7 @@ export function buildReadinessUiState(input: BuildReadinessUiStateInput): Inquir
             hasCredential,
             provider,
             providerLabel,
-            reason: t('ui.inquiryReadinessBuilder.estimating'),
+            reason: failure || t('ui.inquiryReadinessBuilder.estimating'),
             runScopeLabel: buildRunScopeLabel(payloadStats, selectedSceneOverrideCount, scope, scopeLabel),
             canSwitchToSummaries: false,
             canUseSelectedScenesOnly: false

@@ -2227,16 +2227,19 @@
   padding: var(--ert-gap-xs);
   background: var(--background-secondary);
   border-radius: 10px;
+  /* Too narrow for every tab: the bar scrolls sideways; no tab is squeezed under its name. */
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 .ert-ui.ert-scope--settings .ert-settings-tab {
   box-sizing: border-box;
-  flex: 1 1 0;
+  flex: 1 0 0;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--ert-gap-sm);
-  min-width: 0;
+  min-width: max-content;
   padding: var(--ert-pad-cozy) var(--ert-pad-md);
   border: 1px solid transparent;
   border-radius: 8px;

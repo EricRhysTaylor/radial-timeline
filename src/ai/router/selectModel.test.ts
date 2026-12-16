@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { selectModel } from './selectModel';
+import { PinnedModelCannotRunError, selectModel } from './selectModel';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
+import type { Capability } from '../types';
 
 describe('selectModel', () => {
     it('returns pinned alias when eligible', () => {
@@ -33,15 +34,149 @@ describe('selectModel', () => {
         expect(result.warnings.some(w => w.includes('retired'))).toBe(true);
     });
 
-    it('falls back to latest stable when the retired pin\'s successor cannot meet the floor', () => {
-        // Haiku is FAST: no reasoningStrong, so an Inquiry-grade request
-        // still needs the default model.
-        const result = selectModel(BUILTIN_MODELS, {
+    it('refuses, by name, when the retired pin\'s successor cannot meet the floor', () => {
+        // Haiku is FAST: no reasoningStrong. The router must not quietly run
+        // the costlier Opus instead; it says which model can.
+        const run = () => selectModel(BUILTIN_MODELS, {
             provider: 'anthropic',
             policy: { type: 'pinned', pinnedAlias: 'claude-haiku-4-5' },
             requiredCapabilities: ['longContext', 'jsonStrict', 'reasoningStrong']
         });
+        expect(run).toThrow(PinnedModelCannotRunError);
+        try {
+            run();
+        } catch (error) {
+            const refusal = error as PinnedModelCannotRunError;
+            expect(refusal.pinned.alias).toBe('claude-haiku-5-5');
+            expect(refusal.capableModel?.alias).toBe('claude-sonnet-5-5');
+            expect(refusal.missingCapabilities).toContain('reasoningStrong');
+        }
+    });
+
+    it('never swaps a pinned Haiku 5.5 for Opus on a Gossamer request (the $0.89 run)', () => {
+        const run = () => selectModel(BUILTIN_MODELS, {
+            provider: 'anthropic',
+            policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
+            requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap']
+        });
+        expect(run).toThrow(PinnedModelCannotRunError);
+        expect(run).toThrow('Claude Haiku 5.5 cannot run this request; Claude Sonnet 5.5 can.');
+    });
+
+    it('keeps a pinned Haiku 5.5 when the request only needs what Haiku has', () => {
+        const result = selectModel(BUILTIN_MODELS, {
+            provider: 'anthropic',
+            policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
+            requiredCapabilities: ['jsonStrict']
+        });
+        expect(result.model.alias).toBe('claude-haiku-5-5');
+    });
+
+    it('runs a pinned Haiku 5.5 on Gossamer and Inquiry, which its certification passed', () => {
+        for (const feature of ['Gossamer', 'InquiryMode']) {
+            const result = selectModel(BUILTIN_MODELS, {
+                provider: 'anthropic',
+                policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
+                requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap'],
+                feature
+            });
+            expect(result.model.alias).toBe('claude-haiku-5-5');
+            expect(result.warnings).toEqual([]);
+        }
+    });
+
+    it('stops a pinned Haiku 5.5 on Summary, which it has not passed, and suggests the cheapest model that can', () => {
+        let refusal: PinnedModelCannotRunError | null = null;
+        try {
+            selectModel(BUILTIN_MODELS, {
+                provider: 'anthropic',
+                policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
+                requiredCapabilities: ['jsonStrict', 'reasoningStrong'],
+                feature: 'SummaryRefresh'
+            });
+        } catch (error) {
+            refusal = error as PinnedModelCannotRunError;
+        }
+        expect(refusal).toBeInstanceOf(PinnedModelCannotRunError);
+        expect(refusal?.pinned.alias).toBe('claude-haiku-5-5');
+        // Sonnet 5.5 ($2/$10) meets Summary's needs; Opus 5.5 and Fable 5.2 cost more.
+        expect(refusal?.capableModel?.alias).toBe('claude-sonnet-5-5');
+    });
+
+    it('suggests a model from another provider only when the chosen provider has none that can run it', () => {
+        const anthropicOnlyHaiku = BUILTIN_MODELS.filter(model => model.provider !== 'anthropic' || model.alias === 'claude-haiku-5-5');
+        let refusal: PinnedModelCannotRunError | null = null;
+        try {
+            selectModel(anthropicOnlyHaiku, {
+                provider: 'anthropic',
+                policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
+                requiredCapabilities: ['jsonStrict', 'reasoningStrong'],
+                feature: 'SummaryRefresh'
+            });
+        } catch (error) {
+            refusal = error as PinnedModelCannotRunError;
+        }
+        expect(refusal).toBeInstanceOf(PinnedModelCannotRunError);
+        expect(refusal?.capableModel?.provider).not.toBe('anthropic');
+    });
+
+    it('certification never lets a model take a request bigger than its context window', () => {
+        expect(() => selectModel(BUILTIN_MODELS, {
+            provider: 'anthropic',
+            policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
+            requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap'],
+            feature: 'Gossamer',
+            contextTokensNeeded: 2_000_000
+        })).toThrow(PinnedModelCannotRunError);
+    });
+
+    it('certification does not change automatic selection', () => {
+        const result = selectModel(BUILTIN_MODELS, {
+            provider: 'anthropic',
+            policy: { type: 'latestStable' },
+            requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap'],
+            feature: 'Gossamer'
+        });
         expect(result.model.alias).toBe('claude-opus-5-5');
+    });
+
+    // Every built-in model, every AI feature. A model whose capabilities meet
+    // a feature runs it as in 8.11.0, with or without a certification file.
+    // Any other chosen model runs (its certification passed) or stops; it is
+    // never swapped for another model.
+    it('every chosen model that meets a feature runs it; none is ever swapped', () => {
+        const FEATURES: Record<string, Capability[]> = {
+            Gossamer: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap'],
+            PulseAnalysis: ['jsonStrict', 'reasoningStrong'],
+            SummaryRefresh: ['jsonStrict', 'reasoningStrong'],
+            RuntimeAI: ['jsonStrict', 'reasoningStrong'],
+            TimelineAuditAI: ['jsonStrict', 'reasoningStrong'],
+            InquiryMode: ['longContext', 'jsonStrict', 'reasoningStrong', 'highOutputCap']
+        };
+        const problems: string[] = [];
+        let checked = 0;
+        for (const model of BUILTIN_MODELS) {
+            if (model.provider === 'ollama' || model.provider === 'none' || model.status === 'deprecated') continue;
+            for (const [feature, caps] of Object.entries(FEATURES)) {
+                checked += 1;
+                const meets = caps.every(cap => model.capabilities.includes(cap));
+                let ran: string | null = null;
+                try {
+                    ran = selectModel(BUILTIN_MODELS, {
+                        provider: model.provider,
+                        policy: { type: 'pinned', pinnedAlias: model.alias },
+                        requiredCapabilities: caps,
+                        feature
+                    }).model.alias;
+                } catch (error) {
+                    if (!(error instanceof PinnedModelCannotRunError)) throw error;
+                }
+                if (meets && ran !== model.alias) problems.push(`${model.alias} ${feature}: 8.11.0 ran it, now ${ran ?? 'blocked'}`);
+                if (ran !== null && ran !== model.alias) problems.push(`${model.alias} ${feature}: swapped to ${ran}`);
+            }
+        }
+        expect(checked).toBeGreaterThanOrEqual(60);
+        expect(problems).toEqual([]);
     });
 
     it('auto policy chooses the latest stable Anthropic model', () => {

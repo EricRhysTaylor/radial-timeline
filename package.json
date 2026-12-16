@@ -59,6 +59,7 @@
 		"verify:publish:wizard": "npm run publish:pdf-wizard-visual",
 		"certify:anthropic": "RT_USE_LIVE_OBSIDIAN_REQUEST=1 vitest run src/ai/certification/anthropicCertification.test.ts",
 		"certify:features": "RT_USE_LIVE_OBSIDIAN_REQUEST=1 vitest run src/ai/certification/featureCertification.test.ts",
+		"certify:sync": "node scripts/sync-feature-certification.mjs",
 		"smoke-model": "tsx scripts/smoke-model.ts",
 		"model-vault:reset": "node scripts/model-onboarding-vault.mjs",
 		"css-drift": "node scripts/css-drift-check.mjs",

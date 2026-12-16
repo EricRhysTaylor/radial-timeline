@@ -14,6 +14,7 @@ import { isNonSceneItem } from './utils/sceneHelpers';
 import { normalizeStatus } from './utils/text';
 import type { TimelineItem } from './types';
 import { getAIClient } from './ai/runtime/aiClient';
+import { featureRequiredCapabilities } from './ai/runtime/featureCapabilities';
 import type { AIRunAdvancedContext } from './ai/types';
 import { t } from './i18n';
 import { getMainPlotName } from './utils/mainPlot';
@@ -347,7 +348,7 @@ Return JSON only: {"runtimeSeconds": number, "reasoning": "brief explanation"}`;
         const run = await aiClient.run({
             feature: 'RuntimeAI',
             task: 'EstimateSceneRuntime',
-            requiredCapabilities: ['jsonStrict', 'reasoningStrong'],
+            requiredCapabilities: featureRequiredCapabilities('RuntimeAI'),
             featureModeInstructions: systemPrompt,
             userInput: userPrompt,
             returnType: 'json',

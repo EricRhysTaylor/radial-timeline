@@ -3,6 +3,7 @@ import type { InquiryAdvisoryContext } from '../services/inquiryAdvisory';
 import type { InquiryEnginePopoverState, InquiryReadinessUiState, PassPlanResult } from '../types';
 import type { TokenUsage } from '../../ai/usage/providerUsage';
 import { formatExactUsdCost } from '../../ai/cost/estimateCorpusCost';
+import { formatTokenEstimate } from '../services/inquiryReadinessBuilder';
 import { t, tCount } from '../../i18n';
 
 export type EngineRecentRunSnapshot = {
@@ -63,6 +64,13 @@ export function renderInquiryEngineReadinessStrip(args: {
     passPlan: PassPlanResult;
     readinessCause?: InquiryReadinessUiState['readiness']['cause'];
     readinessReason: string;
+    /**
+     * The two numbers an "Exceeds limits" panel compares: the full request
+     * and the most the model takes in one request (tokens). Shown whenever
+     * the panel says the request is too big.
+     */
+    requestTokens?: number;
+    inputLimitTokens?: number;
     runScopeLabel: string;
     cacheTtlLabel?: string;
     /** Citations toggle state from settings — drives the static "Citations" pill. */
@@ -97,7 +105,7 @@ export function renderInquiryEngineReadinessStrip(args: {
         ? 'is-readonly'
         : args.popoverState === 'ready'
             ? 'is-ready'
-            : args.popoverState === 'multi-pass'
+            : args.popoverState === 'multi-pass' || args.popoverState === 'estimating'
                 ? 'is-amber'
                 : 'is-error';
     args.readinessEl.classList.remove('is-ready', 'is-amber', 'is-error', 'is-readonly');
@@ -122,7 +130,11 @@ export function renderInquiryEngineReadinessStrip(args: {
             ? t('ui.inquiryEngineRenderer.statusReady')
             : args.popoverState === 'multi-pass'
                 ? t('ui.inquiryEngineRenderer.statusMultiPass')
-                : t('ui.inquiryEngineRenderer.statusExceedsLimits');
+                : args.popoverState === 'estimating'
+                    ? t('ui.inquiryEngineRenderer.statusEstimating')
+                    : args.popoverState === 'estimate-failed'
+                        ? t('ui.inquiryEngineRenderer.statusEstimateFailed')
+                        : t('ui.inquiryEngineRenderer.statusExceedsLimits');
     args.readinessStatusEl.setText(statusText);
     args.readinessCorpusEl.setText(args.corpusSummary);
 
@@ -145,6 +157,19 @@ export function renderInquiryEngineReadinessStrip(args: {
             reason: reason.replace(/\.$/, '')
         });
         args.readinessMessageEl.setText(`${estimatedExecution}${recentRunSuffix}${cacheSuffix}`);
+        args.readinessScopeEl.setText(args.runScopeLabel);
+    } else if (args.popoverState === 'exceeds') {
+        // "Exceeds limits" names what it compared, so the author can see by
+        // how much: the full request beside the model's input limit.
+        const request = args.requestTokens ?? 0;
+        const limit = args.inputLimitTokens ?? 0;
+        const numbers = request > 0 && limit > 0
+            ? t('ui.inquiryEngineRenderer.exceedsNumbers', {
+                request: formatTokenEstimate(request),
+                limit: formatTokenEstimate(limit)
+            })
+            : '';
+        args.readinessMessageEl.setText([numbers, args.readinessReason].filter(Boolean).join(' '));
         args.readinessScopeEl.setText(args.runScopeLabel);
     } else {
         args.readinessMessageEl.setText(args.readinessReason);

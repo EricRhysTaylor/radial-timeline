@@ -452,6 +452,12 @@ export interface ModelSelectionRequest {
     policy: ModelPolicy;
     requiredCapabilities: Capability[];
     /**
+     * The run feature (AIRunRequest.feature). A model the author chose that
+     * lacks a required capability still runs a feature its certification
+     * passed (src/ai/certification/certifiedFeatures.ts).
+     */
+    feature?: string;
+    /**
      * Input tokens the request will carry. Omit only when resolving a policy
      * with no request in hand (settings, advisories); then no context-window
      * filter applies. Dispatch must always pass the real estimate.

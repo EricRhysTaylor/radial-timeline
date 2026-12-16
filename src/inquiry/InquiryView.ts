@@ -332,6 +332,7 @@ import {
     formatPendingEditsSuccessMessage,
     formatPendingEditsTargetsTooltip,
     formatSessionOverrides,
+    formatSessionModelLabel,
     formatSessionProviderModel,
     formatSessionScope,
     formatSessionTime,
@@ -1406,6 +1407,8 @@ export class InquiryView extends ItemView {
             passPlan: this.getCurrentPassPlan(readinessUi),
             readinessCause: readinessUi.readiness.cause,
             readinessReason: readinessUi.reason,
+            requestTokens: readinessUi.estimateInputTokens,
+            inputLimitTokens: readinessUi.safeInputBudget,
             runScopeLabel: this.getEngineRunScopeLabel(readinessUi.runScopeLabel),
             cacheTtlLabel: this.getProviderCacheTtlLabel(engine.provider),
             citationsRequested: this.areInquiryProviderCitationsEnabled(engine.provider),
@@ -1500,6 +1503,9 @@ export class InquiryView extends ItemView {
         // With no key the token count is EXPECTED to be unavailable — that's a
         // calm capability limit, not a diagnosable failure, so don't raise the red
         // guard for it (Demo Mode stays calm).
+        // An estimate that could not be built at all already says why in the
+        // status card ("Can't estimate"); it is not a token-count failure.
+        if (this.plugin.getInquiryEstimateService().getFailureMessage()) return null;
         const corpus = this.getCurrentCorpusContext();
         if (corpus.requestEstimateMethod === 'unavailable' && corpus.requestEstimateFailureMessage && !this.isInquiryReadOnly()) {
             const reason = formatTokenCountFailureReason(corpus.requestEstimateFailureMessage)
@@ -1556,6 +1562,9 @@ export class InquiryView extends ItemView {
             && snapshot.corpus.corpusFingerprint === manifest.fingerprint
             && snapshot.citationsEnabled === currentCitationsEnabled;
         const requestMatches = snapshotFresh && snapshot.estimate.estimatedInputTokens > 0;
+        // A build that failed is not one in progress: say "unavailable", and
+        // carry the reason, instead of "Estimating…" forever.
+        const estimateFailure = snapshotFresh ? null : this.plugin.getInquiryEstimateService().getFailureMessage();
         this._currentCorpusContext = {
             scope: this.state.scope,
             activeBookId: this.getCanonicalActiveBookId(),
@@ -1566,8 +1575,12 @@ export class InquiryView extends ItemView {
                 ? snapshot.corpus.estimate
                 : buildPendingCorpusEstimateFromManifestEntries(manifest.entries),
             requestTokens: requestMatches ? snapshot.estimate.estimatedInputTokens : 0,
-            requestEstimateMethod: snapshotFresh ? snapshot.estimate.estimationMethod : undefined,
-            requestEstimateFailureMessage: snapshotFresh ? snapshot.estimate.tokenCountFailureMessage : undefined,
+            requestEstimateMethod: snapshotFresh
+                ? snapshot.estimate.estimationMethod
+                : estimateFailure ? 'unavailable' : undefined,
+            requestEstimateFailureMessage: snapshotFresh
+                ? snapshot.estimate.tokenCountFailureMessage
+                : estimateFailure ?? undefined,
             expectedPassCount: requestMatches ? snapshot.estimate.expectedPassCount : 1,
             safeInputBudget: requestMatches ? snapshot.estimate.effectiveInputCeiling : 0,
             manifestEntries: manifest.entries.map(entry => ({ ...entry }))
@@ -1661,8 +1674,10 @@ export class InquiryView extends ItemView {
 
     private buildReadinessUiState(): InquiryReadinessUiState {
         const engine = this.getResolvedEngine();
+        const estimateService = this.plugin.getInquiryEstimateService();
         return buildReadinessUiStatePure({
-            snapshot: this.plugin.getInquiryEstimateService().getSnapshot(),
+            snapshot: estimateService.getSnapshot(),
+            estimateFailure: estimateService.getFailureMessage(),
             scope: this.state.scope,
             scopeLabel: this.getScopeLabel(),
             resolvedEngine: engine,
@@ -5309,6 +5324,8 @@ export class InquiryView extends ItemView {
         const engine = this.getResolvedEngine();
         if (engine.provider === 'ollama' && engine.blockReason) return engine.blockReason;
         if (this.isInquiryApiKeyMissing()) return t('inquiry.interaction.noApiKey');
+        // A chosen model that can't run Inquiry says so, by name.
+        if (engine.blocked && engine.blockReason) return engine.blockReason;
         return t('ui.inquiryView.readOnlyEngineUnavailable');
     }
 
@@ -7112,9 +7129,8 @@ export class InquiryView extends ItemView {
         }
 
         const useOmnibus = engine.provider === 'google';
-        // A capability substitution silently upgrades the author to a costlier
-        // model. Carry the notice into the run summary so the swap is stated
-        // before the run, not discovered on an invoice.
+        // A retired or unknown pinned model runs as another one. Carry the
+        // notice into the run summary so it is stated before the run.
         const substitutionNotice = engine.substitution ? ` ${engine.substitution.notice}` : '';
         return {
             choice: {
@@ -9076,6 +9092,8 @@ export class InquiryView extends ItemView {
         });
 
         if (!snapshot) {
+            // A failed build shows its reason in place of "Estimating…".
+            if (service.getFailureMessage()) this.refreshEstimateDisplays();
             return;
         }
         this.refreshEstimateDisplays(); // Renders once with final values
@@ -10747,8 +10765,12 @@ export class InquiryView extends ItemView {
     }
 
     private getPreviewCostValue(zone?: InquiryZone, questionId?: string): string {
-        const snapshot = this.plugin.getInquiryEstimateService().getSnapshot();
+        const estimateService = this.plugin.getInquiryEstimateService();
+        const snapshot = estimateService.getSnapshot();
         const engine = this.getResolvedEngine();
+        if (!engine.blocked && !snapshot && estimateService.getFailureMessage()) {
+            return t('ui.inquiryView.previewCostUnavailable');
+        }
         if (engine.blocked || !snapshot) {
             return t('ui.inquiryView.previewCostEstimating');
         }
@@ -10879,21 +10901,7 @@ export class InquiryView extends ItemView {
     }
 
     private formatPreviewHistoryModelLabel(session: InquirySession): string {
-        const raw = (session.result.aiModelResolved || session.result.aiModelRequested || '').trim(); // SAFE: absent model normalizes to empty — caller renders no label
-        if (!raw) return '';
-        const normalized = raw.toLowerCase();
-        if (normalized.startsWith('gpt-')) {
-            return raw.replace(/^gpt-/i, 'GPT-');
-        }
-        if (normalized.startsWith('claude-')) {
-            const body = raw.replace(/^claude-/i, '').replace(/-/g, ' ');
-            return `Claude ${body}`;
-        }
-        if (normalized.startsWith('gemini-')) {
-            const body = raw.replace(/^gemini-/i, '').replace(/-/g, ' ');
-            return `Gemini ${body.replace(/\bpro\b/gi, 'Pro').replace(/\bflash\b/gi, 'Flash')}`;
-        }
-        return raw.replace(/-/g, ' ');
+        return formatSessionModelLabel(session);
     }
 
     private estimateTokensFromChars(chars: number): number {

@@ -20,6 +20,7 @@ import { readSceneId } from '../../utils/sceneIds';
 import { resolveInquirySourceRoots } from '../../inquiry/utils/sourceRoots';
 import type { AIProviderId } from '../types';
 import { getAIClient } from '../runtime/aiClient';
+import { featureRequiredCapabilities } from '../runtime/featureCapabilities';
 import { resolveCitationsEnabled } from '../caps/computeCaps';
 import { buildUnifiedBeatAnalysisPrompt, type UnifiedBeatInfo, getUnifiedBeatAnalysisJsonSchema } from '../prompts/unifiedBeatAnalysis';
 import { estimateTokensFromChars, DEFAULT_CHARS_PER_TOKEN } from '../estimates';
@@ -364,7 +365,7 @@ export const buildCanonicalGossamerExecutionEstimate = async (
         feature: 'Gossamer',
         task: 'BeatMomentumAnalysis',
         bypassRoleTemplate: true,
-        requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap'],
+        requiredCapabilities: featureRequiredCapabilities('Gossamer'),
         featureModeInstructions: 'Evaluate narrative momentum at each beat using only the submitted manuscript and beat list.',
         userInput: params.promptText,
         returnType: 'json',

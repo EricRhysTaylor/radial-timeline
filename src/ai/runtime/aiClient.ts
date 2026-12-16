@@ -15,7 +15,8 @@ import { mergeRemotePricing } from '../cost/providerPricing';
 import { loadRemoteDataFile, type RemoteDataFileResult } from '../registry/remoteDataFile';
 import { LOCAL_MODEL_LIST_SCHEMA, parseLocalModelFile, useRemoteLocalModelList, type LocalModelList } from '../localLlm/localModelList';
 import { cacheResolvedModel } from '../../utils/modelResolver';
-import { selectModel } from '../router/selectModel';
+import { PinnedModelCannotRunError, selectModel } from '../router/selectModel';
+import { describeModelCannotRun } from './featureCapabilities';
 import { resolveActiveRoleTemplate, buildNeutralRoleTemplate } from '../roleTemplate';
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
@@ -34,6 +35,7 @@ import type {
     Capability,
     ModelPolicy,
     ModelInfo,
+    ModelSelectionResult,
     ProviderExecutionResult,
     RegistryRefreshResult
 } from '../types';
@@ -139,10 +141,10 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 /**
- * The repeat of a cut-off Gossamer answer stopped (the author stopped the
- * run, AI was turned off, the request failed). The first call was already
- * paid for: this carries its usage so the run's log can record it. The
- * message is the original error's.
+ * A run stopped after a provider call was paid for: the author stopped it
+ * while the AI was answering, AI was turned off, or the repeat of a cut-off
+ * Gossamer answer failed. This carries the paid call's usage so the run's log
+ * can record it. The message is the original error's.
  */
 export class AiRunStoppedAfterPaidCallError extends Error {
     readonly original: unknown;
@@ -151,6 +153,8 @@ export class AiRunStoppedAfterPaidCallError extends Error {
         modelRequested: string;
         modelResolved?: string;
         requestPayload?: unknown;
+        /** The paid call's response, when it came back (its usage prices the log). */
+        responseData?: unknown;
         advancedContext: AIRunAdvancedContext;
     };
 
@@ -756,15 +760,39 @@ export class AIClient {
         const heuristicEstimate = Number.isFinite(request.tokenEstimateInput)
             ? Math.max(0, Math.floor(request.tokenEstimateInput as number))
             : estimateHeuristicInputTokens({ systemPrompt, userPrompt, evidenceDocuments, jsonSchema: request.responseSchema });
-        const initialSelection = provider === 'ollama'
-            ? resolveLocalLlmSelection(aiSettings)
-            : selectModel(this.registry.getAll(), {
-                provider,
-                policy,
-                requiredCapabilities,
-                contextTokensNeeded: heuristicEstimate,
-                outputTokensNeeded: 0
-            });
+        let initialSelection: ModelSelectionResult;
+        try {
+            initialSelection = provider === 'ollama'
+                ? resolveLocalLlmSelection(aiSettings)
+                : selectModel(this.registry.getAll(), {
+                    provider,
+                    policy,
+                    requiredCapabilities,
+                    feature: request.feature,
+                    contextTokensNeeded: heuristicEstimate,
+                    outputTokensNeeded: 0
+                });
+        } catch (error) {
+            // The author's model can't do this job. Nothing is sent, and no
+            // other model is used in its place: the run stops and says why.
+            if (!(error instanceof PinnedModelCannotRunError)) throw error;
+            const message = describeModelCannotRun(error, request.feature);
+            return {
+                ok: false,
+                result: {
+                    content: null,
+                    responseData: null,
+                    provider,
+                    modelRequested: error.pinned.id,
+                    modelResolved: error.pinned.id,
+                    modelAlias: error.pinned.alias,
+                    aiStatus: 'unavailable',
+                    warnings: [message],
+                    reason: 'The chosen model cannot run this feature.',
+                    error: message
+                }
+            };
+        }
 
         // A Local model may try every feature, whatever Model capabilities the
         // author turned on (Eric, 2026-12-06). If it can't do the job, the run
@@ -1115,7 +1143,25 @@ export class AIClient {
             bypassProviderReuse,
             evidenceDocuments: estimate.useDocumentBlocks ? estimate.evidenceDocuments : undefined
         }, request.returnType, caps, modelSelection.model.constraints);
+        // A call that came back after the author stopped the run (or AI was
+        // turned off) was still paid for: the error carries its usage so the
+        // feature's log records the cost, and its answer is not used.
+        const stopIfInactive = (paid: ProviderExecutionResult): void => {
+            try {
+                requestControl.assertActive();
+            } catch (error) {
+                throw new AiRunStoppedAfterPaidCallError(error, {
+                    provider,
+                    modelRequested: paid.aiModelRequested,
+                    modelResolved: paid.aiModelResolved,
+                    requestPayload: paid.requestPayload,
+                    responseData: paid.responseData,
+                    advancedContext
+                });
+            }
+        };
         let execution = await dispatch(caps.maxOutputTokens);
+        stopIfInactive(execution);
         if (request.feature === 'Gossamer' && request.returnType === 'json' && hitOutputLimit(provider, execution)) {
             const model = modelSelection.model;
             const ceiling = computeCaps({
@@ -1134,7 +1180,9 @@ export class AIClient {
                 // Same request control, model, schema, cache prefix and permission checks.
                 try {
                     execution = await dispatch(ceiling);
+                    stopIfInactive(execution);
                 } catch (error) {
+                    if (error instanceof AiRunStoppedAfterPaidCallError) throw error;
                     // The first call was paid for; its usage goes to the log.
                     throw new AiRunStoppedAfterPaidCallError(error, {
                         provider,
@@ -1279,7 +1327,15 @@ export class AIClient {
                     // produced silent hallucinations: the retry succeeded against
                     // a 6.5k-token prompt with no manuscript context, while the
                     // first call had been built on the full ~300k-token corpus.
-                    const retry = await dispatch(caps.maxOutputTokens);
+                    let retry: ProviderExecutionResult;
+                    try {
+                        retry = await dispatch(caps.maxOutputTokens);
+                    } catch (error) {
+                        // Stopped during the retry: the first call was paid; log its usage.
+                        stopIfInactive(execution);
+                        throw error;
+                    }
+                    stopIfInactive(retry);
                     providerCallReturnedAt = new Date();
 
                     if (retry.aiStatus === 'success' && retry.content) {
@@ -1437,7 +1493,9 @@ export class AIClient {
             });
         }
 
-        params.requestControl?.assertActive();
+        // The post-call check (stopped, AI turned off, routing changed) is
+        // run() 's: by now the call was paid for, and run() carries its usage
+        // to the log in AiRunStoppedAfterPaidCallError.
         if (notes.length) {
             result.sanitizationNotes = [
                 ...(result.sanitizationNotes || []),

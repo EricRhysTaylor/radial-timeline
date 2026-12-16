@@ -21,7 +21,8 @@ import type {
     ModelInfo,
     ModelPolicy
 } from '../../ai/types';
-import { selectModel } from '../../ai/router/selectModel';
+import { PinnedModelCannotRunError, selectModel } from '../../ai/router/selectModel';
+import { describeModelCannotRun, featureRequiredCapabilities } from '../../ai/runtime/featureCapabilities';
 import { resolveRetiredAlias } from '../../ai/registry/retiredModels';
 import { buildDefaultAiSettings } from '../../ai/settings/aiSettings';
 import { validateAiSettings } from '../../ai/settings/validateAiSettings';
@@ -75,10 +76,8 @@ export interface ResolvedInquiryEngine {
 
 // ── Constants ──────────────────────────────────────────────────────
 
-/** Capability floor for Inquiry — must match what aiClient enforces at runtime. */
-export const INQUIRY_REQUIRED_CAPABILITIES: Capability[] = [
-    'longContext', 'jsonStrict', 'reasoningStrong', 'highOutputCap'
-];
+/** Capability floor for Inquiry: the one list in featureCapabilities.ts. */
+export const INQUIRY_REQUIRED_CAPABILITIES: Capability[] = featureRequiredCapabilities('InquiryMode');
 
 const PROVIDER_LABELS: Record<AIProviderId, string> = {
     anthropic: 'Anthropic',
@@ -217,28 +216,22 @@ export function resolveInquiryEngine(
         const selection = selectModel(models, {
             provider,
             policy,
-            requiredCapabilities: INQUIRY_REQUIRED_CAPABILITIES
+            requiredCapabilities: INQUIRY_REQUIRED_CAPABILITIES,
+            feature: 'InquiryMode'
         });
 
-        // A pinned alias that survives the capability filter is returned as-is;
-        // one that does not is swapped for a stronger model. Distinguish the
-        // two by asking whether the pinned alias exists in the catalog at all
-        // — a typo or a retired model is a different story from "this model
-        // is real but cannot do Inquiry", and only the latter is worth
-        // explaining in those terms.
+        // A pinned model that isn't cleared for Inquiry never reaches here: selectModel
+        // throws, and the engine is blocked below with the reason. What is
+        // left to explain is a retired pin (its same-lane successor) or an
+        // alias the catalog doesn't know.
         const pinnedAlias = policy.type === 'pinned' ? policy.pinnedAlias : undefined;
         const substituted = Boolean(pinnedAlias) && selection.model.alias !== pinnedAlias;
-        const pinnedModel = substituted
-            ? models.find(model => model.alias === pinnedAlias)
-            : undefined;
         const substitution = substituted && pinnedAlias
             ? {
                 requestedAlias: pinnedAlias,
                 runningLabel: selection.model.label,
                 notice: resolveRetiredAlias(pinnedAlias) === selection.model.alias
                     ? `Pinned model "${pinnedAlias}" has retired. Inquiry is using its successor, ${selection.model.label}.`
-                    : pinnedModel
-                    ? `${pinnedModel.label} cannot run Inquiry — it does not meet the capability floor (long context, strict JSON, strong reasoning, high output cap). Inquiry is using ${selection.model.label} instead, which costs more per run.`
                     : `Pinned model "${pinnedAlias}" is unavailable. Inquiry is using ${selection.model.label} instead, which may cost more per run.`
             }
             : undefined;
@@ -256,7 +249,25 @@ export function resolveInquiryEngine(
             policySource,
             ...(substitution ? { substitution } : {})
         };
-    } catch {
+    } catch (error) {
+        // The author's model can't run Inquiry: block, by name, rather than
+        // run a different (usually costlier) model in its place.
+        if (error instanceof PinnedModelCannotRunError) {
+            return {
+                provider,
+                modelId: error.pinned.id,
+                modelAlias: error.pinned.alias,
+                modelLabel: error.pinned.label,
+                providerLabel,
+                hasCredential: true,
+                contextWindow: error.pinned.contextWindow,
+                maxOutput: error.pinned.maxOutput,
+                selectionReason: `${error.pinned.label} does not meet Inquiry's capability floor.`,
+                policySource,
+                blocked: true,
+                blockReason: describeModelCannotRun(error, 'Inquiry')
+            };
+        }
         // Provider cannot satisfy Inquiry's capability floor.
         // Return a blocked DTO with honest zeros — no fabricated numbers.
         return {

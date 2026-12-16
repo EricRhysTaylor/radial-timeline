@@ -54,6 +54,30 @@ describe('resolveInquiryEngine', () => {
         expect(resolved.modelAlias).toBe('claude-opus-5');
     });
 
+    it('runs Inquiry on a pinned Haiku 5.5, which passed Inquiry certification, never on Opus', () => {
+        const plugin = {
+            settings: {
+                aiSettings: {
+                    ...buildDefaultAiSettings(),
+                    provider: 'anthropic',
+                    modelPolicy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
+                    credentials: {
+                        ...buildDefaultAiSettings().credentials,
+                        anthropicSecretId: 'rt.anthropic.test'
+                    }
+                }
+            },
+            credentialPresence: { anthropic: true }
+        } as any; // SAFE: minimal plugin fixture for the resolver
+
+        const resolved = resolveInquiryEngine(plugin, BUILTIN_MODELS);
+
+        expect(resolved.blocked).toBeFalsy();
+        expect(resolved.modelId).toBe('claude-haiku-5-5');
+        expect(resolved.substitution).toBeUndefined();
+        expect(resolved.blockReason).toBeUndefined();
+    });
+
     it('does not fall back to legacy provider fields when canonical AI settings disable AI', () => {
         const plugin = {
             settings: {

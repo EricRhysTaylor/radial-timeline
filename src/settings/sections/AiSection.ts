@@ -36,6 +36,7 @@ import {
 import { isSecretStorageAvailable } from '../../ai/credentials/secretStorage';
 import { hasLocalLlmKey, removeLocalLlmKey, saveLocalLlmKey } from '../../ai/credentials/localLlmKey';
 import type { AIProviderId, Capability, LocalLlmConfigurationMode, LocalLlmSettings, ModelInfo } from '../../ai/types';
+import { featureRequiredCapabilities } from '../../ai/runtime/featureCapabilities';
 import {
     getLocalLlmDiagnosticTimeoutMs
 } from '../../ai/localLlm/diagnostics';
@@ -694,7 +695,7 @@ export function renderAiSection(params: {
         }));
     const aiConfigBody = roleFold.body;
 
-    const capabilityFloor: Capability[] = ['longContext', 'jsonStrict', 'reasoningStrong', 'highOutputCap'];
+    const capabilityFloor: Capability[] = featureRequiredCapabilities('InquiryMode');
     const providerLabel: Record<AIProviderId, string> = {
         anthropic: t('settings.ai.provider.optionAnthropic'),
         openai: t('settings.ai.provider.optionOpenai'),

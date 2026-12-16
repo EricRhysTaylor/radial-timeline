@@ -1,9 +1,39 @@
 import type { Capability, ModelInfo, ModelSelectionRequest, ModelSelectionResult } from '../types';
 import { compareNewestModels, selectLatestModelByReleaseChannel } from '../registry/releaseChannels';
 import { resolveRetiredAlias } from '../registry/retiredModels';
+import { isModelCertifiedFor } from '../certification/certifiedFeatures';
+import { resolveProviderModelPricing } from '../cost/providerPricing';
 
 function hasCapabilities(model: ModelInfo, required: Capability[]): boolean {
     return required.every(cap => model.capabilities.includes(cap));
+}
+
+/**
+ * The author chose a model that isn't cleared for this job: it lacks a
+ * capability the feature needs and didn't pass that feature's certification,
+ * or the request is too big for it. The router never swaps in another model
+ * for it: the default it would reach for is usually the costliest one (a
+ * Haiku pick ran Gossamer on Opus, 2026-12-15). Callers stop before the run
+ * and say so, naming the chosen model and one that is cleared.
+ */
+export class PinnedModelCannotRunError extends Error {
+    readonly pinned: ModelInfo;
+    readonly missingCapabilities: Capability[];
+    /** The model the router would use without the author's choice, if any. */
+    readonly capableModel: ModelInfo | null;
+
+    constructor(pinned: ModelInfo, missingCapabilities: Capability[], capableModel: ModelInfo | null) {
+        super(`${pinned.label} cannot run this request${capableModel ? `; ${capableModel.label} can` : ''}.`);
+        this.name = 'PinnedModelCannotRunError';
+        this.pinned = pinned;
+        this.missingCapabilities = missingCapabilities;
+        this.capableModel = capableModel;
+    }
+}
+
+function fitsRequestSize(model: ModelInfo, request: ModelSelectionRequest): boolean {
+    return (request.contextTokensNeeded === undefined || request.contextTokensNeeded <= model.contextWindow)
+        && (request.outputTokensNeeded ?? 0) <= model.maxOutput;
 }
 
 function filterEligible(models: ModelInfo[], request: ModelSelectionRequest): ModelInfo[] {
@@ -11,8 +41,39 @@ function filterEligible(models: ModelInfo[], request: ModelSelectionRequest): Mo
         .filter(model => model.provider === request.provider)
         .filter(model => model.status !== 'deprecated')
         .filter(model => hasCapabilities(model, request.requiredCapabilities))
-        .filter(model => request.contextTokensNeeded === undefined || request.contextTokensNeeded <= model.contextWindow)
-        .filter(model => (request.outputTokensNeeded ?? 0) <= model.maxOutput);
+        .filter(model => fitsRequestSize(model, request));
+}
+
+/** Input, then output, price per million tokens; unpriced models sort last. */
+function priceKey(model: ModelInfo): [number, number] {
+    try {
+        const pricing = resolveProviderModelPricing(model.provider, model.id, 0);
+        return [pricing.inputPer1M, pricing.outputPer1M];
+    } catch {
+        return [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+    }
+}
+
+/**
+ * The model to suggest instead of one the author chose that can't run this
+ * feature: the cheapest model that can (its capabilities meet the feature,
+ * or it passed the feature's certification), from the chosen model's
+ * provider when one there can. The author picked a model for its cost, so
+ * the suggestion should not jump to the dearest one.
+ */
+function suggestAlternative(models: ModelInfo[], chosen: ModelInfo, request: ModelSelectionRequest): ModelInfo | null {
+    const canRun = models.filter(model => model !== chosen
+        && model.provider !== 'ollama' && model.provider !== 'none'
+        && model.status !== 'deprecated'
+        && fitsRequestSize(model, request)
+        && (hasCapabilities(model, request.requiredCapabilities) || isModelCertifiedFor(model, request.feature)));
+    const sameProvider = canRun.filter(model => model.provider === chosen.provider);
+    const pool = sameProvider.length ? sameProvider : canRun;
+    return [...pool].sort((a, b) => {
+        const [aIn, aOut] = priceKey(a);
+        const [bIn, bOut] = priceKey(b);
+        return aIn - bIn || aOut - bOut || a.alias.localeCompare(b.alias);
+    })[0] ?? null;
 }
 
 function inferLine(model: ModelInfo): string {
@@ -54,13 +115,34 @@ function shouldAvoidOpenAiPro(request: ModelSelectionRequest): boolean {
 
 export function selectModel(models: ModelInfo[], request: ModelSelectionRequest): ModelSelectionResult {
     const warnings: string[] = [];
-    const eligible = filterEligible(models, request);
+    const capable = filterEligible(models, request);
+    // The models a pin may land on: the capable ones, plus the chosen model
+    // when it passed this feature's certification.
+    let eligible = capable;
+
+    // A pin to a real model (or to the successor of a retired one) that this
+    // request rules out stops here, before any fallback: never a silent
+    // switch to another, usually costlier, model.
+    if (request.policy.type === 'pinned' && request.policy.pinnedAlias) {
+        const pinnedAlias = request.policy.pinnedAlias;
+        const successorAlias = resolveRetiredAlias(pinnedAlias);
+        const inCatalog = (alias: string | null | undefined) => alias
+            ? models.find(model => model.provider === request.provider && model.alias === alias)
+            : undefined;
+        const chosen = inCatalog(pinnedAlias) ?? inCatalog(successorAlias);
+        if (chosen && chosen.status !== 'deprecated' && !capable.includes(chosen)) {
+            if (fitsRequestSize(chosen, request) && isModelCertifiedFor(chosen, request.feature)) {
+                eligible = [...capable, chosen];
+            } else {
+                const missing = request.requiredCapabilities.filter(cap => !chosen.capabilities.includes(cap));
+                throw new PinnedModelCannotRunError(chosen, missing, suggestAlternative(models, chosen, request));
+            }
+        }
+    }
 
     if (!eligible.length) {
         throw new Error(`No model satisfies capability floor for provider ${request.provider}.`);
     }
-
-    const fallback = selectLatestStable(eligible, request);
 
     if (request.policy.type === 'pinned') {
         const pinnedAlias = request.policy.pinnedAlias;
@@ -89,10 +171,11 @@ export function selectModel(models: ModelInfo[], request: ModelSelectionRequest)
                     reason: `Pinned alias retired; using its successor: ${successor.alias}.`
                 };
             }
-            warnings.push(`Pinned alias "${pinnedAlias}" unavailable; fallback to ${fallback.label}.`);
-        } else {
-            warnings.push('Pinned policy had no alias; fallback to stable selection.');
         }
+        const fallback = selectLatestStable(capable, request);
+        warnings.push(pinnedAlias
+            ? `Pinned alias "${pinnedAlias}" unavailable; fallback to ${fallback.label}.`
+            : 'Pinned policy had no alias; fallback to stable selection.');
         return {
             provider: request.provider,
             model: fallback,

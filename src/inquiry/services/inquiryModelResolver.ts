@@ -216,10 +216,11 @@ export function resolveInquiryEngine(
         const selection = selectModel(models, {
             provider,
             policy,
-            requiredCapabilities: INQUIRY_REQUIRED_CAPABILITIES
+            requiredCapabilities: INQUIRY_REQUIRED_CAPABILITIES,
+            feature: 'InquiryMode'
         });
 
-        // A pinned model that can't run Inquiry never reaches here: selectModel
+        // A pinned model that isn't cleared for Inquiry never reaches here: selectModel
         // throws, and the engine is blocked below with the reason. What is
         // left to explain is a retired pin (its same-lane successor) or an
         // alias the catalog doesn't know.

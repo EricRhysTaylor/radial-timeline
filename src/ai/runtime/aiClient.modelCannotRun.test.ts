@@ -47,35 +47,57 @@ const gossamer: AIRunRequest = {
     bypassInMemoryCache: true, bypassRoleTemplate: true
 };
 
-describe('a chosen model that cannot do the job', () => {
-    beforeEach(() => { send.mockReset(); });
+/** The model named in the one request that was sent. */
+function sentModel(): string | undefined {
+    expect(send).toHaveBeenCalledTimes(1);
+    const body = (send.mock.calls[0][0] as { body?: unknown }).body;
+    return (JSON.parse(String(body)) as { model?: string }).model;
+}
 
-    it('Gossamer with Haiku 5.5 sends nothing and names both models', async () => {
-        const result = await new AIClient(makePlugin()).run(gossamer);
+describe('the model the author chose, and its feature certification', () => {
+    beforeEach(() => {
+        send.mockReset();
+        send.mockResolvedValue(reply({
+            stop_reason: 'end_turn',
+            content: [{ type: 'text', text: '{"ok":true}' }],
+            usage: { input_tokens: 120, output_tokens: 40 }
+        }));
+    });
+
+    // Haiku 5.5 passed Pulse, Gossamer and Inquiry on Pride & Prejudice
+    // (docs/audits/feature-certification/claude-haiku-5-5.json), so those
+    // run on Haiku, never on Opus in its place.
+    it.each(['Gossamer', 'PulseAnalysis'] as const)('%s runs on Haiku 5.5, as chosen', async feature => {
+        await new AIClient(makePlugin()).run({
+            ...gossamer, feature, requiredCapabilities: featureRequiredCapabilities(feature)
+        }).catch(() => undefined);
+        expect(sentModel()).toBe('claude-haiku-5-5');
+    });
+
+    it.each([
+        ['SummaryRefresh', 'Summary refresh', 'Claude Fable 5.2'],
+        ['RuntimeAI', 'Runtime estimates', 'Claude Opus 5.5'],
+        ['TimelineAuditAI', 'Timeline audit', 'Claude Opus 5.5']
+    ] as const)('%s with Haiku 5.5 sends nothing and says it isn’t certified', async (feature, name, alternative) => {
+        const result = await new AIClient(makePlugin()).run({
+            ...gossamer, feature, requiredCapabilities: featureRequiredCapabilities(feature)
+        });
         expect(send).not.toHaveBeenCalled();
         expect(result.aiStatus).toBe('unavailable');
         expect(result.modelResolved).toBe('claude-haiku-5-5');
-        expect(result.error).toBe('Claude Haiku 5.5 can’t run Gossamer. Choose a model that can, such as Claude Opus 5.5, in AI settings.');
+        expect(result.error).toBe(`Claude Haiku 5.5 isn’t certified for ${name} yet. Choose a model that is, such as ${alternative}, in AI settings.`);
     });
 
-    it.each(['PulseAnalysis', 'SummaryRefresh', 'RuntimeAI', 'TimelineAuditAI'] as const)(
-        '%s with Haiku 5.5 sends nothing', async feature => {
-            const result = await new AIClient(makePlugin()).run({
-                ...gossamer, feature, requiredCapabilities: featureRequiredCapabilities(feature)
-            });
-            expect(send).not.toHaveBeenCalled();
-            expect(result.aiStatus).toBe('unavailable');
-            expect(result.error).toContain('Claude Haiku 5.5 can’t run');
-        });
-
-    it('the setup check blocks Begin before the run, by name', async () => {
-        expect(await aiSetupProblem(makePlugin(), 'Gossamer'))
-            .toBe('Claude Haiku 5.5 can’t run Gossamer. Choose a model that can, such as Claude Opus 5.5, in AI settings.');
+    it('the setup check lets Gossamer begin on Haiku and stops Summary, by name', async () => {
+        expect(await aiSetupProblem(makePlugin(), 'Gossamer')).toBeNull();
+        expect(await aiSetupProblem(makePlugin(), 'SummaryRefresh'))
+            .toBe('Claude Haiku 5.5 isn’t certified for Summary refresh yet. Choose a model that is, such as Claude Fable 5.2, in AI settings.');
         expect(await aiSetupProblem(makePlugin('claude-opus-5-5'), 'Gossamer')).toBeNull();
     });
 
     it('a stop during the first call keeps the paid answer out and its usage in the log', async () => {
         let stopRequested = false;
+        send.mockReset();
         send.mockImplementationOnce(async () => {
             stopRequested = true;
             return reply({

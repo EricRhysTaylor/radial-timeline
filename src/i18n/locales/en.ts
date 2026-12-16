@@ -42,8 +42,8 @@ export const en = {
         ai: 'Configure AI',
         aiTitle: 'AI setup required',
         aiModel: 'Choose an available model for this feature in AI settings.',
-        aiModelCannotRun: '{{model}} can’t run {{feature}}. Choose a model that can, such as {{alternative}}, in AI settings.',
-        aiModelCannotRunNoAlternative: '{{model}} can’t run {{feature}}. Choose another model in AI settings.',
+        aiModelNotCertified: '{{model}} isn’t certified for {{feature}} yet. Choose a model that is, such as {{alternative}}, in AI settings.',
+        aiModelNotCertifiedNoAlternative: '{{model}} isn’t certified for {{feature}} yet. Choose another model in AI settings.',
         featureNames: {
             gossamer: 'Gossamer',
             pulse: 'Pulse',

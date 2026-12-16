@@ -71,6 +71,57 @@ describe('selectModel', () => {
         expect(result.model.alias).toBe('claude-haiku-5-5');
     });
 
+    it('runs a pinned Haiku 5.5 on Gossamer and Inquiry, which its certification passed', () => {
+        for (const feature of ['Gossamer', 'InquiryMode']) {
+            const result = selectModel(BUILTIN_MODELS, {
+                provider: 'anthropic',
+                policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
+                requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap'],
+                feature
+            });
+            expect(result.model.alias).toBe('claude-haiku-5-5');
+            expect(result.warnings).toEqual([]);
+        }
+    });
+
+    it('stops a pinned Haiku 5.5 on Summary, which it has not passed, and suggests a certified model', () => {
+        let refusal: PinnedModelCannotRunError | null = null;
+        try {
+            selectModel(BUILTIN_MODELS, {
+                provider: 'anthropic',
+                policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
+                requiredCapabilities: ['jsonStrict', 'reasoningStrong'],
+                feature: 'SummaryRefresh'
+            });
+        } catch (error) {
+            refusal = error as PinnedModelCannotRunError;
+        }
+        expect(refusal).toBeInstanceOf(PinnedModelCannotRunError);
+        expect(refusal?.pinned.alias).toBe('claude-haiku-5-5');
+        // Opus 5.5 and Sonnet 5.5 have no Summary certification; Fable 5.2 does.
+        expect(refusal?.capableModel?.alias).toBe('claude-fable-5-2');
+    });
+
+    it('certification never lets a model take a request bigger than its context window', () => {
+        expect(() => selectModel(BUILTIN_MODELS, {
+            provider: 'anthropic',
+            policy: { type: 'pinned', pinnedAlias: 'claude-haiku-5-5' },
+            requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap'],
+            feature: 'Gossamer',
+            contextTokensNeeded: 2_000_000
+        })).toThrow(PinnedModelCannotRunError);
+    });
+
+    it('certification does not change automatic selection', () => {
+        const result = selectModel(BUILTIN_MODELS, {
+            provider: 'anthropic',
+            policy: { type: 'latestStable' },
+            requiredCapabilities: ['jsonStrict', 'longContext', 'reasoningStrong', 'highOutputCap'],
+            feature: 'Gossamer'
+        });
+        expect(result.model.alias).toBe('claude-opus-5-5');
+    });
+
     it('auto policy chooses the latest stable Anthropic model', () => {
         const result = selectModel(BUILTIN_MODELS, {
             provider: 'anthropic',

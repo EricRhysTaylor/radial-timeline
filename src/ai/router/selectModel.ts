@@ -1,17 +1,19 @@
 import type { Capability, ModelInfo, ModelSelectionRequest, ModelSelectionResult } from '../types';
 import { compareNewestModels, selectLatestModelByReleaseChannel } from '../registry/releaseChannels';
 import { resolveRetiredAlias } from '../registry/retiredModels';
+import { isModelCertifiedFor } from '../certification/certifiedFeatures';
 
 function hasCapabilities(model: ModelInfo, required: Capability[]): boolean {
     return required.every(cap => model.capabilities.includes(cap));
 }
 
 /**
- * The author chose a model that cannot do this job (it lacks a capability the
- * feature needs, or the request is too big for it). The router never swaps in
- * another model for it: the default it would reach for is usually the
- * costliest one (a Haiku pick ran Gossamer on Opus, 2026-12-15). Callers stop
- * before the run and say so, naming the chosen model and one that can.
+ * The author chose a model that isn't cleared for this job: it lacks a
+ * capability the feature needs and didn't pass that feature's certification,
+ * or the request is too big for it. The router never swaps in another model
+ * for it: the default it would reach for is usually the costliest one (a
+ * Haiku pick ran Gossamer on Opus, 2026-12-15). Callers stop before the run
+ * and say so, naming the chosen model and one that is cleared.
  */
 export class PinnedModelCannotRunError extends Error {
     readonly pinned: ModelInfo;
@@ -28,13 +30,34 @@ export class PinnedModelCannotRunError extends Error {
     }
 }
 
+function fitsRequestSize(model: ModelInfo, request: ModelSelectionRequest): boolean {
+    return (request.contextTokensNeeded === undefined || request.contextTokensNeeded <= model.contextWindow)
+        && (request.outputTokensNeeded ?? 0) <= model.maxOutput;
+}
+
 function filterEligible(models: ModelInfo[], request: ModelSelectionRequest): ModelInfo[] {
     return models
         .filter(model => model.provider === request.provider)
         .filter(model => model.status !== 'deprecated')
         .filter(model => hasCapabilities(model, request.requiredCapabilities))
-        .filter(model => request.contextTokensNeeded === undefined || request.contextTokensNeeded <= model.contextWindow)
-        .filter(model => (request.outputTokensNeeded ?? 0) <= model.maxOutput);
+        .filter(model => fitsRequestSize(model, request));
+}
+
+/**
+ * The model to suggest instead of one that isn't certified: a capable model
+ * certified for this feature if there is one, else the usual default.
+ */
+function suggestAlternative(eligible: ModelInfo[], request: ModelSelectionRequest): ModelInfo | null {
+    const certified = eligible.filter(model => isModelCertifiedFor(model, request.feature));
+    for (const pool of [certified, eligible]) {
+        if (!pool.length) continue;
+        try {
+            return selectLatestStable(pool, request);
+        } catch {
+            continue;
+        }
+    }
+    return null;
 }
 
 function inferLine(model: ModelInfo): string {
@@ -76,7 +99,10 @@ function shouldAvoidOpenAiPro(request: ModelSelectionRequest): boolean {
 
 export function selectModel(models: ModelInfo[], request: ModelSelectionRequest): ModelSelectionResult {
     const warnings: string[] = [];
-    const eligible = filterEligible(models, request);
+    const capable = filterEligible(models, request);
+    // The models a pin may land on: the capable ones, plus the chosen model
+    // when it passed this feature's certification.
+    let eligible = capable;
 
     // A pin to a real model (or to the successor of a retired one) that this
     // request rules out stops here, before any fallback: never a silent
@@ -88,23 +114,19 @@ export function selectModel(models: ModelInfo[], request: ModelSelectionRequest)
             ? models.find(model => model.provider === request.provider && model.alias === alias)
             : undefined;
         const chosen = inCatalog(pinnedAlias) ?? inCatalog(successorAlias);
-        if (chosen && chosen.status !== 'deprecated' && !eligible.includes(chosen)) {
-            const missing = request.requiredCapabilities.filter(cap => !chosen.capabilities.includes(cap));
-            let capable: ModelInfo | null = null;
-            try {
-                capable = eligible.length ? selectLatestStable(eligible, request) : null;
-            } catch {
-                capable = null;
+        if (chosen && chosen.status !== 'deprecated' && !capable.includes(chosen)) {
+            if (fitsRequestSize(chosen, request) && isModelCertifiedFor(chosen, request.feature)) {
+                eligible = [...capable, chosen];
+            } else {
+                const missing = request.requiredCapabilities.filter(cap => !chosen.capabilities.includes(cap));
+                throw new PinnedModelCannotRunError(chosen, missing, suggestAlternative(capable, request));
             }
-            throw new PinnedModelCannotRunError(chosen, missing, capable);
         }
     }
 
     if (!eligible.length) {
         throw new Error(`No model satisfies capability floor for provider ${request.provider}.`);
     }
-
-    const fallback = selectLatestStable(eligible, request);
 
     if (request.policy.type === 'pinned') {
         const pinnedAlias = request.policy.pinnedAlias;
@@ -133,10 +155,11 @@ export function selectModel(models: ModelInfo[], request: ModelSelectionRequest)
                     reason: `Pinned alias retired; using its successor: ${successor.alias}.`
                 };
             }
-            warnings.push(`Pinned alias "${pinnedAlias}" unavailable; fallback to ${fallback.label}.`);
-        } else {
-            warnings.push('Pinned policy had no alias; fallback to stable selection.');
         }
+        const fallback = selectLatestStable(capable, request);
+        warnings.push(pinnedAlias
+            ? `Pinned alias "${pinnedAlias}" unavailable; fallback to ${fallback.label}.`
+            : 'Pinned policy had no alias; fallback to stable selection.');
         return {
             provider: request.provider,
             model: fallback,

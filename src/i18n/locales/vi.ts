@@ -8971,8 +8971,8 @@ export const vi: DeepPartial<TranslationKeys> = {
         ai: 'Cấu hình AI',
         aiTitle: 'Cần thiết lập AI',
         aiModel: 'Chọn một mô hình khả dụng cho tính năng này trong cài đặt AI.',
-        aiModelCannotRun: "{{model}} không chạy được {{feature}}. Chọn một mô hình chạy được, ví dụ {{alternative}}, trong cài đặt AI.",
-        aiModelCannotRunNoAlternative: "{{model}} không chạy được {{feature}}. Chọn mô hình khác trong cài đặt AI.",
+        aiModelNotCertified: "{{model}} chưa được chứng nhận cho {{feature}}. Chọn một mô hình đã được chứng nhận, ví dụ {{alternative}}, trong cài đặt AI.",
+        aiModelNotCertifiedNoAlternative: "{{model}} chưa được chứng nhận cho {{feature}}. Chọn mô hình khác trong cài đặt AI.",
         featureNames: {
             gossamer: "Gossamer",
             pulse: "Pulse",

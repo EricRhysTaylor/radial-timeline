@@ -8965,8 +8965,8 @@ export const ja: DeepPartial<TranslationKeys> = {
         ai: 'AI を設定',
         aiTitle: 'AI の設定が必要です',
         aiModel: 'AI 設定で、この機能に使えるモデルを選んでください。',
-        aiModelCannotRun: "{{model}} では {{feature}} を実行できません。AI 設定で、実行できるモデル（{{alternative}} など）を選んでください。",
-        aiModelCannotRunNoAlternative: "{{model}} では {{feature}} を実行できません。AI 設定で別のモデルを選んでください。",
+        aiModelNotCertified: "{{model}} はまだ {{feature}} の認定を受けていません。AI 設定で、認定済みのモデル（{{alternative}} など）を選んでください。",
+        aiModelNotCertifiedNoAlternative: "{{model}} はまだ {{feature}} の認定を受けていません。AI 設定で別のモデルを選んでください。",
         featureNames: {
             gossamer: "Gossamer",
             pulse: "Pulse",

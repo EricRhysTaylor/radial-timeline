@@ -54,7 +54,7 @@ describe('resolveInquiryEngine', () => {
         expect(resolved.modelAlias).toBe('claude-opus-5');
     });
 
-    it('blocks, by name, a pinned Haiku 5.5 instead of running Opus in its place', () => {
+    it('runs Inquiry on a pinned Haiku 5.5, which passed Inquiry certification, never on Opus', () => {
         const plugin = {
             settings: {
                 aiSettings: {
@@ -72,10 +72,10 @@ describe('resolveInquiryEngine', () => {
 
         const resolved = resolveInquiryEngine(plugin, BUILTIN_MODELS);
 
-        expect(resolved.blocked).toBe(true);
+        expect(resolved.blocked).toBeFalsy();
         expect(resolved.modelId).toBe('claude-haiku-5-5');
         expect(resolved.substitution).toBeUndefined();
-        expect(resolved.blockReason).toBe('Claude Haiku 5.5 can’t run Inquiry. Choose a model that can, such as Claude Opus 5.5, in AI settings.');
+        expect(resolved.blockReason).toBeUndefined();
     });
 
     it('does not fall back to legacy provider fields when canonical AI settings disable AI', () => {

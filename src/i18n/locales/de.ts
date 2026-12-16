@@ -8964,8 +8964,8 @@ export const de: DeepPartial<TranslationKeys> = {
         ai: 'KI konfigurieren',
         aiTitle: 'KI-Einrichtung erforderlich',
         aiModel: 'Wählen Sie in den KI-Einstellungen ein verfügbares Modell für diese Funktion.',
-        aiModelCannotRun: "{{model}} kann {{feature}} nicht ausführen. Wählen Sie in den KI-Einstellungen ein Modell, das es kann, zum Beispiel {{alternative}}.",
-        aiModelCannotRunNoAlternative: "{{model}} kann {{feature}} nicht ausführen. Wählen Sie in den KI-Einstellungen ein anderes Modell.",
+        aiModelNotCertified: "{{model}} ist für {{feature}} noch nicht zertifiziert. Wählen Sie in den KI-Einstellungen ein zertifiziertes Modell, zum Beispiel {{alternative}}.",
+        aiModelNotCertifiedNoAlternative: "{{model}} ist für {{feature}} noch nicht zertifiziert. Wählen Sie in den KI-Einstellungen ein anderes Modell.",
         featureNames: {
             gossamer: "Gossamer",
             pulse: "Pulse",

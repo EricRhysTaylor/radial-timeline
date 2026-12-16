@@ -39,13 +39,13 @@ const FEATURE_NAME_KEYS: Record<string, string> = {
 };
 
 /**
- * The author-facing reason a chosen model can't run a feature, by name:
- * "Claude Haiku 5.5 can't run Gossamer. Choose a model that can, such as
- * Claude Opus 5.5, in AI settings."
+ * The author-facing reason a chosen model isn't used for a feature, by name:
+ * "Claude Haiku 5.5 isn't certified for Summary yet. Choose a model that is,
+ * such as Claude Fable 5.2, in AI settings."
  */
 export function describeModelCannotRun(error: PinnedModelCannotRunError, feature: string): string {
     const featureName = t(FEATURE_NAME_KEYS[feature] ?? 'modalSetup.featureNames.fallback');
     return error.capableModel
-        ? t('modalSetup.aiModelCannotRun', { model: error.pinned.label, feature: featureName, alternative: error.capableModel.label })
-        : t('modalSetup.aiModelCannotRunNoAlternative', { model: error.pinned.label, feature: featureName });
+        ? t('modalSetup.aiModelNotCertified', { model: error.pinned.label, feature: featureName, alternative: error.capableModel.label })
+        : t('modalSetup.aiModelNotCertifiedNoAlternative', { model: error.pinned.label, feature: featureName });
 }

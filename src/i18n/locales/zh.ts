@@ -8966,8 +8966,8 @@ export const zh: DeepPartial<TranslationKeys> = {
         ai: '配置 AI',
         aiTitle: '需要设置 AI',
         aiModel: '请在 AI 设置中为此功能选择一个可用模型。',
-        aiModelCannotRun: "{{model}} 无法运行 {{feature}}。请在 AI 设置中选择可以运行的模型，例如 {{alternative}}。",
-        aiModelCannotRunNoAlternative: "{{model}} 无法运行 {{feature}}。请在 AI 设置中选择其他模型。",
+        aiModelNotCertified: "{{model}} 尚未通过 {{feature}} 认证。请在 AI 设置中选择已认证的模型，例如 {{alternative}}。",
+        aiModelNotCertifiedNoAlternative: "{{model}} 尚未通过 {{feature}} 认证。请在 AI 设置中选择其他模型。",
         featureNames: {
             gossamer: "Gossamer",
             pulse: "Pulse",

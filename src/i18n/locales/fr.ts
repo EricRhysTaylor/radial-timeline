@@ -8971,8 +8971,8 @@ export const fr: DeepPartial<TranslationKeys> = {
         ai: 'Configurer l’IA',
         aiTitle: 'Configuration de l’IA requise',
         aiModel: 'Choisissez un modèle disponible pour cette fonction dans les paramètres d’IA.',
-        aiModelCannotRun: "{{model}} ne peut pas exécuter {{feature}}. Choisissez dans les paramètres d’IA un modèle qui le peut, par exemple {{alternative}}.",
-        aiModelCannotRunNoAlternative: "{{model}} ne peut pas exécuter {{feature}}. Choisissez un autre modèle dans les paramètres d’IA.",
+        aiModelNotCertified: "{{model}} n’est pas encore certifié pour {{feature}}. Choisissez dans les paramètres d’IA un modèle qui l’est, par exemple {{alternative}}.",
+        aiModelNotCertifiedNoAlternative: "{{model}} n’est pas encore certifié pour {{feature}}. Choisissez un autre modèle dans les paramètres d’IA.",
         featureNames: {
             gossamer: "Gossamer",
             pulse: "Pulse",

@@ -768,6 +768,7 @@ export class AIClient {
                     provider,
                     policy,
                     requiredCapabilities,
+                    feature: request.feature,
                     contextTokensNeeded: heuristicEstimate,
                     outputTokensNeeded: 0
                 });

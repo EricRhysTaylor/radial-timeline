@@ -4,6 +4,15 @@ The format for every Radial Timeline and Editorialist release. It follows the Ed
 
 The rules for versions, screenshots and approval are in [release-process.md](release-process.md), "Release notes". This guide is about what the notes say and how they look. Write every sentence with the `plain-writing` skill.
 
+## The release name (Eric, 15 December 2026)
+
+From 9.0.0 on, every Radial Timeline release is named for a short story writer, favouring the less famous. Eric picks the writer.
+- **Propose the writer:** choose one whose story fits what the release does, and say why in one sentence. For 9.0.0, Jewett's "A White Heron" climbs the tallest pine to see the whole world at once, which suits time zones and the map.
+- **The title:** the writer, a colon, then a few plain words that say what's inside: `9.0.0 — Jewett: scene details, time zones and other worlds`. `npm run release` titles the draft with only the version. Set the full title with `gh release edit <version> --title "…"` before publishing.
+- **The notes:** one italic line after the summary, saying who the release is named for and why.
+
+Used so far: 9.0.0 Jewett. Candidates suggested: Ambrose Bierce, Ryūnosuke Akutagawa, Mary E. Wilkins Freeman, Kate Chopin, Zitkála-Šá, Saki, Katherine Mansfield, Lu Xun, Machado de Assis and Bruno Schulz. Never use the same writer twice.
+
 ## The shape
 
 ```markdown

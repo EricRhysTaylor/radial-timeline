@@ -6,6 +6,7 @@ const base: SharingDetailsInput = {
     mode: 'progress',
     modeLabel: 'Level 3 — Profile, books + writing activity',
     bookTitle: 'Shail + Trisan',
+    activeBookId: 'b1',
     isConnected: true,
     website: {
         context: {
@@ -18,14 +19,12 @@ const base: SharingDetailsInput = {
             ],
         },
     },
-    websiteProject: null,
     aprCampaigns: [],
     activityKeys: ['activity.report_period', 'activity.writing_days', 'activity.words_added', 'activity.stage_mix'],
     sendsDailyActivity: true,
     wordsShared: true,
-    preview: { ready: true, blocked: false, generatedAt: '2026-12-15T17:14:00Z', summary: '16 public fields ready for review.', hash: 'ed1ec0ebe75399aa' },
+    preview: { ready: true, blocked: false, building: true, generatedAt: '2026-12-15T17:14:00Z', summary: '16 public fields ready for review.', hash: 'ed1ec0ebe75399aa' },
 };
-base.websiteProject = base.website!.context!.projects[0];
 
 const rows = (input: SharingDetailsInput) => describeSharingDetails(input).flatMap(zone => zone.rows);
 const value = (input: SharingDetailsInput, label: string) => rows(input).find(row => row.label === label);
@@ -81,7 +80,24 @@ describe('Review sharing details', () => {
         expect(website({ ...base, isConnected: false }).note).toBe(t('ui.communityShareSection.detailsConnectToLoad'));
         expect(website({ ...base, website: null }).note).toBe(t('ui.communityShareSection.loadingProfile'));
         expect(website({ ...base, website: { error: 'offline' } }).note).toBe(t('ui.communityShareSection.websiteLoadError', { error: 'offline' }));
-        expect(website({ ...base, websiteProject: null }).note).toBe(t('ui.communityShareSection.projectNotFound'));
+    });
+
+    it('reads the active book\'s own record, never the book the connection code was made for (blind spots 2026-12-15)', () => {
+        // The code was made for p1 ("Shail + Trisan"); the active book is b2, whose record is p2.
+        const book2 = { ...base, bookTitle: 'Book 2', activeBookId: 'b2' };
+        expect(value(book2, 'Book')?.value).toBe('Other & others (2)');
+        expect(value(book2, 'Title')?.value).toBe('Other');
+        expect(value(book2, 'Genre')).toMatchObject({ value: t('ui.communityShareSection.notSet'), empty: true });
+        expect(value(book2, 'Custom genre')).toBeUndefined();
+        expect(rows(book2).map(row => row.value)).not.toContain('Shail + Trisan');
+    });
+
+    it('says plainly when the active book has no record on Community', () => {
+        const book3 = { ...base, bookTitle: 'Book 3', activeBookId: 'b3' };
+        const website = describeSharingDetails(book3)[1];
+        expect(website.note).toBe(t('ui.communityShareSection.bookNotOnCommunity', { book: 'Book 3' }));
+        expect(website.rows.map(row => row.label)).toEqual(['Author']);
+        expect(value(book3, 'Book')?.value).toBe('Book 3 & others (2)');
     });
 
     it('reads the preview as a status, the field count and a short hash', () => {
@@ -89,10 +105,17 @@ describe('Review sharing details', () => {
         expect(preview(base, 'Preview status')?.tone).toBe('ok');
         expect(preview(base, 'Fields')?.value).toBe('16 public fields ready for review.');
         expect(preview(base, 'Hash')).toMatchObject({ value: 'ed1ec0ebe753…', mono: true });
-        const blocked = { ...base, preview: { ready: false, blocked: true } };
+        const blocked = { ...base, preview: { ready: false, blocked: true, building: true } };
         expect(preview(blocked, 'Preview status')).toMatchObject({ value: 'Unavailable', tone: 'warn' });
         expect(preview(blocked, 'Hash')).toBeUndefined();
-        expect(preview({ ...base, preview: { ready: false, blocked: false } }, 'Preview status')?.value).toBe('Updating…');
+        expect(preview({ ...base, preview: { ready: false, blocked: false, building: true } }, 'Preview status')?.value).toBe('Updating…');
+    });
+
+    it('shows no Preview when there is nothing to build, never an "Updating…" that waits forever (blind spots 2026-12-15)', () => {
+        // Level 4 with no field chosen: the section builds no preview, so nothing would ever update.
+        const zones = describeSharingDetails({ ...base, mode: 'scene_text', preview: { ready: false, blocked: false, building: false } });
+        expect(zones.some(zone => zone.title === t('ui.communityShareSection.detailsPreview'))).toBe(false);
+        expect(zones.flatMap(zone => zone.rows).some(row => row.value === t('ui.communityShareSection.detailsUpdating'))).toBe(false);
     });
 
     it('gives every row a name of its own, so the book status and the preview status read apart', () => {

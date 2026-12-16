@@ -1287,4 +1287,23 @@ describe('Settings → Community Instrument Panel workbench', () => {
         expect(edit.text).toBe('Edit on My Books');
         expect(edit.href).toMatch(/\/me$/);
     });
+
+    it('Review sharing details follows the active book, not the book the connection code was made for (blind spots 2026-12-15)', async () => {
+        // The connection code was made for The Paper Orchard (book-a); Book B's own record is Salt & Smoke.
+        const h = createWorkbenchHarness({ connected: true });
+        h.plugin.settings.activeBookId = 'book-b';
+        h.mount();
+
+        const readout = (label: string) => h.container.find('ert-sharing-details__row')
+            .find(row => row.children[0]?.text === label)?.children[1];
+
+        await vi.waitFor(() => {
+            expect(readout('Author')?.content).toBe('Eric Taylor @erictaylor');
+        });
+        expect(readout('Book')?.content).toBe('Salt & Smoke');
+        expect(readout('Title')?.content).toBe('Salt & Smoke');
+        expect(readout('Book status')?.content).toBe('Drafting');
+        const fold = h.container.find('ert-communityPreviewDetails')[0];
+        expect(fold.content).not.toContain('The Paper Orchard');
+    });
 });

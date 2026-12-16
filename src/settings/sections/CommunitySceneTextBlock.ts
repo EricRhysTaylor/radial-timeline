@@ -231,13 +231,12 @@ export function renderCommunitySceneTextBlock({ plugin, containerEl, book, reren
     }
 
     const releasedBody = releasedDetails.createDiv({ cls: `${ERT_CLASSES.STACK} ert-community-released__body` });
-    const releasedRow = new Setting(releasedBody)
-        .setName(t('ui.communityShareSection.releasedName'))
-        .setDesc(t('ui.communityShareSection.releasedCount', { count: state.status.releases.length, limit: state.status.limit }));
+    // The fold's summary already names the list and its count; this row holds only the note and the readers link.
+    const releasedRow = new Setting(releasedBody);
     releasedRow.settingEl.addClass('ert-community-released__header');
     // Without updates nothing in the vault is read, so no release is marked changed or missing.
     if (!updatesEnabled) {
-        releasedRow.descEl.createDiv({ cls: ERT_CLASSES.FIELD_NOTE, text: t('ui.communityShareSection.releasedNotCompared') });
+        releasedRow.setDesc(t('ui.communityShareSection.releasedNotCompared'));
     }
     const readersLink = releasedRow.controlEl.createEl('a', {
         cls: 'ert-community-released__link',

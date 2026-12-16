@@ -237,7 +237,8 @@ def validate(vault, config):
     if collection:
         manifest, _ = read_note(vault / 'Sample Vault Config.md')
         require(manifest.get('rt_sample_vault') is True and manifest.get('schema_version') == 1, 'Sample detection manifest is invalid')
-        require(manifest.get('book_folder') == config['book_folder'] and manifest.get('books') == [{'title': b['title'], 'source_folder': b['book_folder']} for b in contracts], 'Sample book profiles differ from release contract')
+        expected = [{'title': b['title'], 'source_folder': b['book_folder'], **({'home_time_zone': b['home_time_zone']} if 'home_time_zone' in b else {})} for b in contracts]
+        require(manifest.get('book_folder') == config['book_folder'] and manifest.get('books') == expected, 'Sample book profiles differ from release contract')
     session_count, refs = validate_inquiry(vault, config, scenes)
     links = validate_wiki_links(vault)
     qa = {'scenes': len(scenes), 'beats': len(beats), 'source_full_chapters_matched': sum(b['source_full_chapters_matched'] for b in books.values()),

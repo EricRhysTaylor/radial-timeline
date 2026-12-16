@@ -84,10 +84,10 @@ export const BONUS_VAULTS: readonly BonusVaultDef[] = [
         get description() { return t('ui.bonusVaults.sherlockDescription'); },
         // Watson narrates in the first person; the scenes of the American flashbacks say omniscient.
         books: [
-            { title: 'A Study in Scarlet', sourceFolder: '01 A Study in Scarlet', narrationMode: 'first' },
-            { title: 'The Sign of the Four', sourceFolder: '02 The Sign of the Four', narrationMode: 'first' },
-            { title: 'The Hound of the Baskervilles', sourceFolder: '03 The Hound of the Baskervilles', narrationMode: 'first' },
-            { title: 'The Valley of Fear', sourceFolder: '04 The Valley of Fear', narrationMode: 'first' }
+            { title: 'A Study in Scarlet', sourceFolder: '01 A Study in Scarlet', narrationMode: 'first', homeTimeZone: 'Europe/London' },
+            { title: 'The Sign of the Four', sourceFolder: '02 The Sign of the Four', narrationMode: 'first', homeTimeZone: 'Europe/London' },
+            { title: 'The Hound of the Baskervilles', sourceFolder: '03 The Hound of the Baskervilles', narrationMode: 'first', homeTimeZone: 'Europe/London' },
+            { title: 'The Valley of Fear', sourceFolder: '04 The Valley of Fear', narrationMode: 'first', homeTimeZone: 'Europe/London' }
         ],
         archive: {
             url: 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/storage/v1/object/public/demo-vault/sherlock-holmes/2026-12-15/sherlock-holmes-demo-vault.zip',

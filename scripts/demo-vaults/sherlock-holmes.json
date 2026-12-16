@@ -1,6 +1,6 @@
 {
   "sample_id": "sherlock-holmes",
-  "edition": "2026-12-15",
+  "edition": "2026-12-15.2",
   "display_name": "Obsidian Vault Sherlock Holmes Demo",
   "book_folder": "01 A Study in Scarlet",
   "source_layout": "gutenberg-holmes-html",
@@ -8,6 +8,7 @@
     {
       "title": "A Study in Scarlet",
       "book_folder": "01 A Study in Scarlet",
+      "home_time_zone": "Europe/London",
       "source_layout": "gutenberg-holmes-html",
       "source_file": "Project Gutenberg/A Study in Scarlet/A Study in Scarlet.html",
       "source_hashes": {
@@ -15,7 +16,7 @@
       },
       "scene_count": 14,
       "beat_count": 10,
-      "allow_undated": true,
+      "allow_undated": false,
       "scene_acts": {
         "scn_e50a782a": 1,
         "scn_ccbd1a3e": 2,
@@ -33,20 +34,20 @@
         "scn_c6c6996d": 2
       },
       "scene_dates": {
-        "scn_e50a782a": "",
-        "scn_ccbd1a3e": "",
-        "scn_35e92a71": "",
-        "scn_99c5c13f": "",
-        "scn_844c4ea3": "",
-        "scn_573e599c": "",
-        "scn_93c520c3": "",
-        "scn_32f73a3b": "",
-        "scn_318da17d": "",
-        "scn_b6e53316": "",
-        "scn_be0478f2": "",
-        "scn_e5f0090d": "",
-        "scn_eb86deda": "1847-05-04",
-        "scn_c6c6996d": ""
+        "scn_e50a782a": "1881-01-01 12:00",
+        "scn_ccbd1a3e": "1860-07-04 07:00",
+        "scn_35e92a71": "1860-07-05 08:00",
+        "scn_99c5c13f": "1860-08-03 01:00",
+        "scn_844c4ea3": "1881-03-05 11:15",
+        "scn_573e599c": "1881-03-06 20:00",
+        "scn_93c520c3": "1881-03-04 08:30",
+        "scn_32f73a3b": "1881-03-04 09:00",
+        "scn_318da17d": "1881-03-04 13:00",
+        "scn_b6e53316": "1881-03-04 19:00",
+        "scn_be0478f2": "1881-03-05 09:00",
+        "scn_e5f0090d": "1881-03-05 10:00",
+        "scn_eb86deda": "1847-05-04 14:00",
+        "scn_c6c6996d": "1860-06-01 10:00"
       },
       "beat_positions": {
         "scn_e4bbbd95": "1.01",
@@ -70,6 +71,7 @@
     {
       "title": "The Sign of the Four",
       "book_folder": "02 The Sign of the Four",
+      "home_time_zone": "Europe/London",
       "source_layout": "gutenberg-holmes-html",
       "source_file": "Project Gutenberg/The Sign of the Four/The Sign of the Four.html",
       "source_hashes": {
@@ -78,7 +80,7 @@
       },
       "scene_count": 12,
       "beat_count": 9,
-      "allow_undated": true,
+      "allow_undated": false,
       "scene_acts": {
         "scn_e31ecfb3": 1,
         "scn_afab7f56": 3,
@@ -94,18 +96,18 @@
         "scn_84b77507": 2
       },
       "scene_dates": {
-        "scn_e31ecfb3": "",
-        "scn_afab7f56": "",
-        "scn_61cb9f15": "",
-        "scn_4b67258f": "",
-        "scn_6c61cdad": "",
-        "scn_484c56ea": "",
-        "scn_994ebd1e": "",
-        "scn_6f1759b2": "",
-        "scn_a2518c8a": "",
-        "scn_d52a2a30": "",
-        "scn_888e0724": "",
-        "scn_84b77507": ""
+        "scn_e31ecfb3": "1888-09-18 14:00",
+        "scn_afab7f56": "1888-09-21 17:00",
+        "scn_61cb9f15": "1888-09-21 20:45",
+        "scn_4b67258f": "1888-09-21 23:00",
+        "scn_6c61cdad": "1888-09-18 15:00",
+        "scn_484c56ea": "1888-09-18 17:30",
+        "scn_994ebd1e": "1888-09-18 19:30",
+        "scn_6f1759b2": "1888-09-18 22:50",
+        "scn_a2518c8a": "1888-09-18 23:30",
+        "scn_d52a2a30": "1888-09-19 01:00",
+        "scn_888e0724": "1888-09-19 07:00",
+        "scn_84b77507": "1888-09-19 16:30"
       },
       "beat_positions": {
         "scn_ff55751a": "1.01",
@@ -128,6 +130,7 @@
     {
       "title": "The Hound of the Baskervilles",
       "book_folder": "03 The Hound of the Baskervilles",
+      "home_time_zone": "Europe/London",
       "source_layout": "gutenberg-holmes-html",
       "source_file": "Project Gutenberg/The House of the Baskervilles/The House of the Baskervilles.html",
       "source_hashes": {
@@ -136,7 +139,7 @@
       },
       "scene_count": 15,
       "beat_count": 12,
-      "allow_undated": true,
+      "allow_undated": false,
       "scene_acts": {
         "scn_0e23eb35": 1,
         "scn_c3a2c819": 2,
@@ -155,21 +158,21 @@
         "scn_fa4d5f0f": 2
       },
       "scene_dates": {
-        "scn_0e23eb35": "",
-        "scn_c3a2c819": "",
-        "scn_bb8eded8": "",
-        "scn_3c562508": "",
-        "scn_87e5f270": "",
-        "scn_c152d283": "",
-        "scn_d8abaf92": "",
-        "scn_ad0c5f5c": "",
-        "scn_b958b35b": "",
-        "scn_17a6bfe4": "",
-        "scn_79c731fd": "",
-        "scn_41a383bd": "",
-        "scn_7cb34c92": "",
-        "scn_28a5e5f7": "",
-        "scn_fa4d5f0f": ""
+        "scn_0e23eb35": "1888-09-25 09:30",
+        "scn_c3a2c819": "1888-10-16 09:30",
+        "scn_bb8eded8": "1888-10-18 10:00",
+        "scn_3c562508": "1888-10-18 17:15",
+        "scn_87e5f270": "1888-10-18 21:30",
+        "scn_c152d283": "1888-10-19 19:45",
+        "scn_d8abaf92": "1888-11-30 18:00",
+        "scn_ad0c5f5c": "1888-09-25 10:00",
+        "scn_b958b35b": "1888-09-25 10:45",
+        "scn_17a6bfe4": "1888-09-26 10:00",
+        "scn_79c731fd": "1888-09-26 12:00",
+        "scn_41a383bd": "1888-09-29 10:00",
+        "scn_7cb34c92": "1888-09-30 09:00",
+        "scn_28a5e5f7": "1888-10-13 02:00",
+        "scn_fa4d5f0f": "1888-10-13 07:30"
       },
       "beat_positions": {
         "scn_2944970b": "1.01",
@@ -195,6 +198,7 @@
     {
       "title": "The Valley of Fear",
       "book_folder": "04 The Valley of Fear",
+      "home_time_zone": "Europe/London",
       "source_layout": "gutenberg-holmes-html",
       "source_file": "Project Gutenberg/The Valley of Fear/The Valley of Fear.html",
       "source_hashes": {
@@ -210,7 +214,7 @@
       },
       "scene_count": 15,
       "beat_count": 10,
-      "allow_undated": true,
+      "allow_undated": false,
       "scene_acts": {
         "scn_4b672c02": 1,
         "scn_a41811d0": 2,
@@ -229,21 +233,21 @@
         "scn_af6df0de": 2
       },
       "scene_dates": {
-        "scn_4b672c02": "",
-        "scn_a41811d0": "",
-        "scn_046a9609": "",
-        "scn_f0ba5d90": "",
-        "scn_a3550b6f": "",
-        "scn_267e561c": "",
-        "scn_02a9fcbc": "",
-        "scn_500e3073": "",
-        "scn_ba43354b": "",
-        "scn_4e4b4d09": "",
-        "scn_9eca53b6": "",
-        "scn_e100061b": "",
-        "scn_5c9d0437": "",
-        "scn_55768d3b": "1875-02-04",
-        "scn_af6df0de": ""
+        "scn_4b672c02": "1888-01-07 08:30",
+        "scn_a41811d0": "1875-02-13 20:00",
+        "scn_046a9609": "1875-02-14 10:00",
+        "scn_f0ba5d90": "1875-02-22 10:00",
+        "scn_a3550b6f": "1875-05-01 18:30",
+        "scn_267e561c": "1875-05-02 09:00",
+        "scn_02a9fcbc": "1888-03-22 23:00",
+        "scn_500e3073": "1888-01-07 09:10",
+        "scn_ba43354b": "1888-01-06 23:45",
+        "scn_4e4b4d09": "1888-01-07 12:00",
+        "scn_9eca53b6": "1888-01-07 15:00",
+        "scn_e100061b": "1888-01-07 16:00",
+        "scn_5c9d0437": "1888-01-08 09:30",
+        "scn_55768d3b": "1875-02-04 17:30",
+        "scn_af6df0de": "1875-02-11 19:00"
       },
       "beat_positions": {
         "scn_5671bccf": "1.01",

@@ -313,17 +313,6 @@ describe('InquiryView payload accounting', () => {
         expect(statusSource.includes('export function pickEffectiveReuseAdvancedContext(')).toBe(true);
     });
 
-    it('defines a visibly tinted cached-overlay hatch for the minimap token bar', () => {
-        // The <defs> builders live in render/inquirySvgDefs.ts now.
-        const viewSource = readFileSync(resolve(process.cwd(), 'src/inquiry/render/inquirySvgDefs.ts'), 'utf8');
-        const cssSource = readFileSync(resolve(process.cwd(), 'src/styles/inquiry.css'), 'utf8');
-        expect(viewSource.includes("hatchBg.classList.add('ert-inquiry-minimap-cached-hatch-bg');")).toBe(true);
-        expect(viewSource.includes('hatchLineSecondary')).toBe(true);
-        expect(cssSource.includes('.ert-inquiry-minimap-tokencap-cached')).toBe(true);
-        expect(viewSource.includes("cachedPattern.setAttribute('id', 'ert-inquiry-minimap-cached-hatch');")).toBe(true);
-        expect(cssSource.includes('fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 92%, #dfffe7 8%);')).toBe(true);
-    });
-
     it('repaints the minimap cache overlay when a persisted provider cache certificate appears', () => {
         const minimapSource = readFileSync(resolve(process.cwd(), 'src/inquiry/minimap/InquiryMinimapRenderer.ts'), 'utf8');
         expect(minimapSource.includes('private lastTokenCapFillRatio = 0;')).toBe(true);

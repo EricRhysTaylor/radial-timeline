@@ -1,3 +1,4 @@
+import postcss from 'postcss';
 import ts from 'typescript';
 
 /** Physical source spans, including nested closures; overload signatures have no body. */
@@ -41,4 +42,14 @@ export function dynamicClassPatterns(text, filename = 'source.ts') {
     }
     visit(source);
     return [...patterns].map(pattern => new RegExp(pattern));
+}
+
+/** Include rules inside media queries and containers. Ignore declarations and attribute values. */
+export function cssClassNames(text, filename) {
+    const classes = new Set();
+    postcss.parse(text, { from: filename }).walkRules(rule => {
+        const selector = rule.selector.replace(/\[[^\]]*\]/g, '');
+        for (const match of selector.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)) classes.add(match[1]);
+    });
+    return classes;
 }

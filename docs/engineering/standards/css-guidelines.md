@@ -45,7 +45,7 @@ See:
 Glow is not a default surface treatment.
 
 Build hierarchy with borders, contrast, spacing, and typography first.
-Only hero surfaces (`.ert-card--hero`, `.ert-section--hero`) may use restrained atmospheric lift — a subtle shadow or faint accent gradient.
+Only hero cards (`.ert-card--hero`) may use restrained atmospheric lift — a subtle shadow or faint accent gradient.
 All other surfaces — workflow panels, settings rows, modal internals, pills, badges, nested containers — stay flat.
 
 Prohibited on non-hero surfaces:

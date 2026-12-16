@@ -58,18 +58,6 @@
   stroke-width: 1.4px;
 }
 
-.rt-subplot-text {
-  font-size: 16px;
-  fill: var(--text-muted);
-  font-weight: normal;
-
-}
-
-.scene-hover .rt-subplot-text,
-.rt-scene-group:hover .rt-subplot-text {
-  fill: var(--rt-color-empty);
-}
-
 .rt-number-square {
   pointer-events: none;
   fill: var(--rt-color-empty);
@@ -241,18 +229,6 @@
   fill: var(--rt-color-empty);
 }
 
-/* Command palette search modal styling */
-.radial-timeline-container .search-container.flex-container {
-  display: flex;
-  gap: var(--size-4-2);
-  align-items: center;
-}
-
-.radial-timeline-container .search-input {
-  width: 600px;
-  max-width: 90vw;
-}
-
 .rt-number-square.rt-scene-is-open {
   fill: var(--interactive-accent, #705DCF);
 }
@@ -333,50 +309,12 @@
   fill: #FFE5E5;
 }
 
-.rt-highlight-rect.rt-stage-zero {
-  fill: var(--rt-publishStageColors-Zero, var(--rt-color-zero));
-}
-
-.rt-highlight-rect.rt-stage-author {
-  fill: var(--rt-publishStageColors-Author, var(--rt-color-author));
-}
-
-.rt-highlight-rect.rt-stage-house {
-  fill: var(--rt-publishStageColors-House, var(--rt-color-house));
-}
-
-.rt-highlight-rect.rt-stage-press {
-  fill: var(--rt-publishStageColors-Press, var(--rt-color-press));
-}
-
-/* Search container styles (scoped to plugin container) */
-.radial-timeline-container .search-container {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* Modal-specific search input sizing */
-.radial-timeline-search .search-input {
-  width: 100%;
-  max-width: 100%;
-  flex: 1;
-  margin-bottom: 16px;
-}
-
-/* Dynamic subplot/character colors are set inline in TypeScript - no static CSS needed */
-
 /* Dynamic color elements */
 [data-item-type="subplot"],
 [data-item-type="character"] {
   stroke: white;
   stroke-width: 0.07em;
   paint-order: stroke;
-}
-
-/* SVG interaction elements */
-.radial-timeline-container .svg-interaction {
-  pointer-events: none;
 }
 
 /* ============================================

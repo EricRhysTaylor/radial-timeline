@@ -9,7 +9,7 @@
 // Usage: node scripts/audit/unused-css.mjs [--json out.json]
 import fs from 'node:fs';
 import path from 'node:path';
-import { dynamicClassPatterns } from './source-analysis.mjs';
+import { cssClassNames, dynamicClassPatterns } from './source-analysis.mjs';
 
 const root = process.cwd();
 const jsonIdx = process.argv.indexOf('--json');
@@ -33,27 +33,17 @@ const tsBlob = walk(path.join(root, 'src'), '.ts').filter((f) => !f.endsWith('.t
 const dynamicPatterns = dynamicClassPatterns(tsBlob);
 const classDef = new Map();
 for (const f of cssFiles) {
-    const css = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    let depth = 0, buf = '';
-    const selectors = [];
-    for (const ch of css) {
-        if (ch === '{') { if (depth === 0) selectors.push(buf); buf = ''; depth++; }
-        else if (ch === '}') { depth--; buf = ''; }
-        else if (depth === 0) buf += ch;
-    }
-    for (const s of selectors) {
-        if (s.trim().startsWith('@')) continue;
-        for (const m of s.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)) {
-            if (!classDef.has(m[1])) classDef.set(m[1], new Set());
-            classDef.get(m[1]).add(path.relative(root, f));
-        }
+    for (const name of cssClassNames(fs.readFileSync(f, 'utf8'), f)) {
+        if (!classDef.has(name)) classDef.set(name, new Set());
+        classDef.get(name).add(path.relative(root, f));
     }
 }
 const obsidianCore = /^(mod-|setting-|is-|nav-|view-|workspace|clickable-icon|checkbox-container|suggestion-|side-dock|extra-setting|menu|modal|prompt|search-|theme-|markdown|cm-|internal-link|tree-item|dropdown|slider|has-|status-bar|vertical-tab|horizontal|titlebar|tag|collapse-icon|svg-icon|metadata|multi-select|pill|external-link|callout|table-|image|empty-state|tooltip|community|hidden|toggle|u-)/;
 const unused = [], dyn = [];
+// Match the same word and hyphen boundaries once across the source tree.
+const sourceTokens = new Set(tsBlob.match(/[\w-]+/g));
 for (const [c, files] of classDef) {
-    const re = new RegExp(`(^|[^\\w-])${c.replace(/-/g, '\\-')}([^\\w-]|$)`);
-    if (re.test(tsBlob)) continue;
+    if (sourceTokens.has(c)) continue;
     const partial = dynamicPatterns.some(pattern => pattern.test(c));
     (partial ? dyn : unused).push({ c, files: [...files], core: obsidianCore.test(c) });
 }

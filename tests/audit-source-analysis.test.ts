@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { measureFunctions, dynamicClassPatterns } from '../scripts/audit/source-analysis.mjs';
+import { cssClassNames, measureFunctions, dynamicClassPatterns } from '../scripts/audit/source-analysis.mjs';
 
 describe('audit source analysis', () => {
+    it('finds classes inside responsive rules without treating values as selectors', () => {
+        const css = [
+            '/* .comment {} */ .root { background: url(icon.svg); }',
+            '@media (min-width: 400px) { @container pane (width < 30em) {',
+            '  .root :is(.first, .second)[title=".literal"] { gap: .2em; }',
+            '} }'
+        ].join('\n');
+        expect([...cssClassNames(css, 'nested.css')]).toEqual(['root', 'first', 'second']);
+    });
+
     it('measures multiline destructured signatures and nested closures exactly', () => {
         const source = ['export function render({', '  option', '}: { option: boolean }) {',
             '  const nested = () => {', '    return "}";', '  };', '  return nested();', '}'].join('\n');

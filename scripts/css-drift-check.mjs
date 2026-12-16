@@ -101,7 +101,7 @@ const BODY_PORTAL_RULE_REGEX = new RegExp(
 );
 
 const FAIL = [];
-const WARN = [];
+export const WARN = [];
 
 function addFail(file, msg, sample, rule, line) {
   FAIL.push({ file, msg, sample, rule, line });
@@ -599,7 +599,7 @@ const countLine = `[css-drift] ${WARN.length} warnings${baselineTotalLabel}, ${F
 
 if (FAIL.length) {
   console.error(`\n❌ CSS drift gate failed.\n${countLine}`);
-  process.exit(1);
+  process.exitCode = 1;
 } else {
   console.log(countLine);
 }

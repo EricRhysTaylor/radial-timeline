@@ -31,7 +31,6 @@
 
   /* Neutral defaults for surfaces; skins override as needed */
   --ert-accent: var(--interactive-accent);
-  --ert-accent-rgb: var(--interactive-accent-rgb, 0, 0, 0);
   --ert-color-white: #ffffff;
   --ert-color-error: var(--text-error, #ef4444);
   --ert-pro-accent-color: var(--rt-pro-color, #d946ef);
@@ -68,7 +67,7 @@
   /* ── Surface Treatment Doctrine ──────────────────────────────────────
      Glow is NOT a default surface treatment.
      Hierarchy comes from borders, contrast, spacing, and typography.
-     Only hero surfaces (.ert-card--hero, .ert-section--hero) may use
+     Only hero cards (.ert-card--hero) may use
      restrained atmospheric lift (--ert-shadow-hero, --ert-hero-grad).
      All other surfaces stay flat.
      See: docs/engineering/standards/css-guidelines.md § Surface Treatment
@@ -84,7 +83,6 @@
   --ert-border-hero: color-mix(in srgb, var(--background-modifier-border) 90%, transparent);
   --ert-shadow-hero: 0 4px 12px color-mix(in srgb, var(--background-modifier-border) 20%, transparent);
   --ert-hero-grad: radial-gradient(circle at 10% 15%, color-mix(in srgb, var(--background-secondary) 20%, transparent) 0%, transparent 40%), linear-gradient(135deg, color-mix(in srgb, var(--background-secondary) 16%, transparent) 0%, color-mix(in srgb, var(--background-secondary) 8%, transparent) 100%);
-  --ert-iconBadge-bg: color-mix(in srgb, var(--background-secondary) 80%, var(--interactive-accent) 6%);
   --ert-chip-bg: color-mix(in srgb, var(--background-secondary) 88%, var(--interactive-accent) 4%);
   --ert-previewFrame-bg: color-mix(in srgb, var(--background-secondary) 90%, var(--interactive-accent) 2%);
   --ert-previewFrame-border: color-mix(in srgb, var(--background-modifier-border) 90%, transparent);
@@ -106,7 +104,6 @@
   --ert-panel-radius: 12px;
   --ert-panel-pad: var(--ert-pad-md);
   --ert-panel-shadow: none;
-  --ert-panel-shadow-elev: var(--ert-shadow-hero);
   --ert-panel-backdrop: none;
   --ert-iconBtn-bg: var(--interactive-normal);
   --ert-iconBtn-border: var(--background-modifier-border);
@@ -369,11 +366,6 @@
   border-radius: 12px;
 }
 
-.ert-ui.ert-scope--settings .ert-section--tight {
-  padding: var(--ert-pad-sm);
-  gap: var(--ert-gap-xs);
-}
-
 .ert-ui .ert-section-title {
   font-weight: 700;
   font-size: 16px;
@@ -581,12 +573,6 @@
   align-items: center;
 }
 
-.ert-ui .ert-header--section {
-  margin-top: 18px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--background-modifier-border);
-}
-
 .ert-ui .ert-header__left {
   display: inline-flex;
   align-items: center;
@@ -679,18 +665,6 @@
   align-self: center;
 }
 
-.ert-ui.ert-scope--settings .ert-row--compact:not(.ert-settingRow) {
-  gap: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-row--tight:not(.ert-settingRow) {
-  margin-top: calc(-1 * var(--ert-gap-xs));
-}
-
-.ert-ui.ert-scope--settings .ert-row--middleAlign:not(.ert-settingRow) {
-  align-items: center;
-}
-
 /* Lucide icon before a Configuration row's title */
 .ert-ui.ert-scope--settings .ert-config-row-icon {
   display: inline-flex;
@@ -756,12 +730,6 @@
   gap: var(--ert-gap-sm);
 }
 
-.ert-ui .ert-inline--split {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--ert-gap-sm);
-}
-
 .ert-ui.ert-scope--settings .ert-setting-heading-icon {
   display: inline-flex;
   width: var(--icon-size, 16px);
@@ -790,10 +758,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-sm);
-}
-
-.ert-ui .ert-panel--elev {
-  box-shadow: var(--ert-panel-shadow-elev);
 }
 
 .ert-ui .ert-panel--glass {
@@ -844,49 +808,10 @@
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 
-.ert-ui .ert-gridForm--3 {
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-}
-
 .ert-ui.ert-scope--settings .ert-gridForm__cell {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-objectRow {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: var(--ert-gap-sm);
-  align-items: center;
-  border: var(--ert-gap-3xs) solid var(--background-modifier-border);
-  border-radius: 10px;
-  padding: var(--ert-pad-sm);
-  background: var(--background-primary);
-  transition: all 0.15s ease;
-}
-
-.ert-ui.ert-scope--settings .ert-objectRow.is-expanded {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-objectRow__left {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--settings .ert-objectRow__meta {
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.ert-ui.ert-scope--settings .ert-objectRow__actions {
-  display: flex;
-  gap: var(--ert-gap-xs);
-  align-items: center;
-  justify-content: flex-end;
 }
 
 .ert-ui.ert-scope--settings .ert-iconBtnGroup {
@@ -947,23 +872,6 @@
   align-items: flex-start;
 }
 
-.ert-ui .ert-iconBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-  padding: var(--ert-gap-xs) var(--ert-pad-cozy);
-  border-radius: 999px;
-  background: var(--ert-iconBadge-bg);
-  color: var(--text-normal);
-  font-weight: 600;
-  font-size: 12px;
-}
-
-.ert-ui .ert-iconBadge svg {
-  width: 16px;
-  height: 16px;
-}
-
 .ert-ui .ert-badgePill {
   display: inline-flex;
   align-self: flex-start;
@@ -1017,45 +925,6 @@
   border: none;
   color: var(--ert-color-white);
   box-shadow: none;
-}
-
-.ert-ui.ert-scope--settings .ert-badgePill__wikiLink {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  margin-left: 2px;
-  padding: 0;
-  border-radius: 50%;
-  color: var(--text-muted);
-  cursor: pointer;
-  background: transparent;
-  border: 1px solid transparent;
-  transition: all 0.2s ease;
-}
-
-.ert-ui.ert-scope--settings .ert-badgePill__wikiLink:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-  border-color: var(--background-modifier-border);
-}
-
-.ert-ui.ert-scope--settings .ert-badgePill__wikiLink svg {
-  width: 12px;
-  height: 12px;
-}
-
-.ert-ui.ert-scope--settings .ert-badgePill--pro .ert-badgePill__wikiLink {
-  color: rgba(255, 255, 255, 0.7);
-  border-color: rgba(255, 255, 255, 0.2);
-}
-
-.ert-ui.ert-scope--settings .ert-badgePill--pro .ert-badgePill__wikiLink:hover {
-  background: rgba(255, 255, 255, 0.15);
-  color: var(--ert-color-white);
-  border-color: rgba(255, 255, 255, 0.4);
 }
 
 .ert-ui.ert-scope--settings .ert-chip {
@@ -1304,12 +1173,6 @@
   }
 }
 
-.ert-ui .ert-toggle-item {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-xs);
-}
-
 .ert-ui .ert-field-note {
   color: var(--text-muted);
   font-size: 12px;
@@ -1324,17 +1187,6 @@
 .ert-ui .ert-divider {
   border-bottom: 1px solid var(--background-modifier-border);
   margin: var(--ert-gap-sm) 0;
-}
-
-.ert-ui .ert-section--hero {
-  background: var(--ert-surface-hero);
-  background-image: var(--ert-hero-grad);
-  border: 1px solid var(--ert-border-hero);
-  box-shadow: var(--ert-shadow-hero);
-}
-
-.ert-ui .ert-section--accent {
-  border-left: 3px solid var(--ert-border-hero);
 }
 
 .ert-ui .ert-heroLayout {
@@ -1454,13 +1306,6 @@
   height: 8px;
   border-radius: 50%;
   background: var(--ert-flow-color, var(--ert-flow-fallback));
-}
-
-.ert-ui.ert-scope--settings .ert-hero-features {
-  margin: 0 0 0 0;
-  padding: calc(var(--ert-gap-sm) + var(--ert-gap-xs) / 2) var(--ert-pad-sm);
-  background: rgba(var(--ert-accent-rgb), 0.06);
-  border-radius: var(--ert-control-radius);
 }
 
 .ert-ui.ert-scope--settings .ert-apr-preview-frame.ert-apr-preview--actual {
@@ -1619,11 +1464,6 @@
   box-shadow: none;
 }
 
-.ert-ui .ert-row--recommended {
-  --ert-row-pad: 12px 14px;
-  border-radius: 8px;
-}
-
 .ert-ui .setting-item.mod-toggle {
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content;
@@ -1719,10 +1559,6 @@
 .ert-ui.ert-scope--settings .ert-typography-stack>.setting-item,
 .ert-ui.ert-scope--settings .ert-panel.ert-typography-stack {
   margin-bottom: 0;
-}
-
-.ert-ui .ert-elementBlock__row {
-  width: 100%;
 }
 
 .ert-ui.ert-scope--settings .ert-elementBlock {
@@ -3161,7 +2997,6 @@
 .ert-ui.ert-scope--modal,
 .ert-ui .ert-scope--modal {
   --ert-panel-shadow: none;
-  --ert-panel-shadow-elev: none;
   --ert-pill-shadow: none;
   --ert-iconBtn-shadow: none;
   --ert-badgePill-shadow: none;
@@ -5548,14 +5383,6 @@
   animation: ert-flash-error 1.6s ease-out forwards;
 }
 
-.ert-ui.ert-scope--settings .ert-objectRow.is-needs-refresh {
-  border-left: 3px solid var(--ert-color-error);
-}
-
-.ert-ui.ert-scope--settings .ert-objectRow.is-inactive {
-  opacity: 0.5;
-}
-
 .ert-ui.ert-scope--settings .ert-campaign-card {
   position: relative;
   margin-top: 0;
@@ -7392,7 +7219,6 @@
 /* Pro variant */
 .ert-ui.ert-scope--settings .ert-pillBtn--pro {
   --ert-accent: var(--rt-pro-color, #d946ef);
-  --ert-accent-rgb: var(--rt-pro-color-rgb, 217, 70, 239);
   --ert-pill-hover-color: var(--ert-accent);
   --ert-pill-icon-hover-color: var(--ert-accent);
   --ert-pill-icon-active-color: var(--ert-accent);

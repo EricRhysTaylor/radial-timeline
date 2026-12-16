@@ -189,10 +189,6 @@
   stroke: none;
 }
 
-.rt-scene-group[data-item-type="Backdrop"]:hover .rt-backdrop-box {
-  stroke: var(--rt-max-publish-stage-color);
-}
-
 /* While a scene is hovered, the backdrop ring mutes with the scenes (scenes.css, "A faded wheel"). */
 
 /* Backdrop micro rings */

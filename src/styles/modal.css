@@ -1439,7 +1439,6 @@
 /* Pro variant — matches Campaign Presets style */
 .ert-ui.ert-scope--modal .ert-pillBtn--pro {
   --ert-accent: var(--ert-pro-accent-color);
-  --ert-accent-rgb: var(--ert-pro-accent-rgb-base);
   --ert-pill-hover-color: var(--ert-accent);
   --ert-pill-icon-hover-color: var(--ert-accent);
   --ert-pill-icon-active-color: var(--ert-accent);

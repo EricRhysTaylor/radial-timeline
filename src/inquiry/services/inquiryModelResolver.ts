@@ -22,7 +22,7 @@ import type {
     ModelPolicy
 } from '../../ai/types';
 import { PinnedModelCannotRunError, selectModel } from '../../ai/router/selectModel';
-import { describeModelCannotRun } from '../../ai/runtime/featureCapabilities';
+import { describeModelCannotRun, featureRequiredCapabilities } from '../../ai/runtime/featureCapabilities';
 import { resolveRetiredAlias } from '../../ai/registry/retiredModels';
 import { buildDefaultAiSettings } from '../../ai/settings/aiSettings';
 import { validateAiSettings } from '../../ai/settings/validateAiSettings';
@@ -76,10 +76,8 @@ export interface ResolvedInquiryEngine {
 
 // ── Constants ──────────────────────────────────────────────────────
 
-/** Capability floor for Inquiry — must match what aiClient enforces at runtime. */
-export const INQUIRY_REQUIRED_CAPABILITIES: Capability[] = [
-    'longContext', 'jsonStrict', 'reasoningStrong', 'highOutputCap'
-];
+/** Capability floor for Inquiry: the one list in featureCapabilities.ts. */
+export const INQUIRY_REQUIRED_CAPABILITIES: Capability[] = featureRequiredCapabilities('InquiryMode');
 
 const PROVIDER_LABELS: Record<AIProviderId, string> = {
     anthropic: 'Anthropic',

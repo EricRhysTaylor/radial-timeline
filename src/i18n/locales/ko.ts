@@ -1916,6 +1916,7 @@ export const ko: DeepPartial<TranslationKeys> = {
             stopButton: "중지",
             keepRunning: "계속 실행",
             stopTitle: "이 Gossamer 실행을 중지할까요?",
+            stopTooLate: "응답이 이미 도착해서 실행을 중지하지 않았습니다. 점수를 저장하는 중입니다.",
             stopMessage: "중지하면 실행이 취소되고 점수는 저장되지 않습니다. 원고를 이미 보냈다면 AI 제공업체가 요금을 청구할 수 있습니다.",
             stopping: "중지하는 중…",
             stopped: "중지했습니다. 점수는 저장되지 않았습니다.",

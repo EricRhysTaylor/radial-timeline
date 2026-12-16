@@ -1917,6 +1917,7 @@ export const ja: DeepPartial<TranslationKeys> = {
             stopButton: "停止",
             keepRunning: "続行",
             stopTitle: "この Gossamer の実行を停止しますか？",
+            stopTooLate: "応答がすでに届いていたため、実行は停止されませんでした。スコアを保存しています。",
             stopMessage: "停止すると実行は取り消され、スコアは保存されません。原稿をすでに送信している場合は、AI プロバイダーから料金が請求されることがあります。",
             stopping: "停止中…",
             stopped: "停止しました。スコアは保存されていません。",

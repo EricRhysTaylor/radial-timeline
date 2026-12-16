@@ -28,6 +28,32 @@ describe('GossamerProcessingModal progress UX', () => {
     });
 });
 
+describe('Gossamer Stop while the confirm question is open', () => {
+    it('stops a run whose answer has not come back', async () => {
+        const { resolveGossamerStop } = await import('./GossamerProcessingModal');
+        expect(resolveGossamerStop({ confirmed: true, processing: true, answerArrived: false })).toBe('stop');
+    });
+
+    it('keeps the scores when the answer arrived before the author confirmed', async () => {
+        const { resolveGossamerStop } = await import('./GossamerProcessingModal');
+        expect(resolveGossamerStop({ confirmed: true, processing: true, answerArrived: true })).toBe('too-late');
+    });
+
+    it('does nothing when the author keeps it running or the run already ended', async () => {
+        const { resolveGossamerStop } = await import('./GossamerProcessingModal');
+        expect(resolveGossamerStop({ confirmed: false, processing: true, answerArrived: false })).toBe('ignore');
+        expect(resolveGossamerStop({ confirmed: true, processing: false, answerArrived: false })).toBe('ignore');
+    });
+
+    it('the modal checks the answer after the confirm, and the answer sets the flag', () => {
+        const source = readFileSync(resolve(process.cwd(), 'src/modals/GossamerProcessingModal.ts'), 'utf8');
+        const stop = source.slice(source.indexOf('private async requestStop'), source.indexOf('public setRunModel'));
+        expect(stop.indexOf('answerArrived: this.answerArrived')).toBeGreaterThan(stop.indexOf('await confirmWithErtModal'));
+        const success = source.slice(source.indexOf('public apiCallSuccess()'), source.indexOf('private async persistLastRunDuration'));
+        expect(success).toContain('this.answerArrived = true');
+    });
+});
+
 describe('GossamerProcessingModal error presentation', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/modals/GossamerProcessingModal.ts'), 'utf8');
 

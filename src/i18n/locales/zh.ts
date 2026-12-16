@@ -1918,6 +1918,7 @@ export const zh: DeepPartial<TranslationKeys> = {
             stopButton: "停止",
             keepRunning: "继续运行",
             stopTitle: "停止这次 Gossamer 运行？",
+            stopTooLate: "回复已经到达，因此没有停止运行。正在保存评分。",
             stopMessage: "停止会取消这次运行，不会保存任何评分。如果手稿已经发送，AI 服务商仍可能收费。",
             stopping: "正在停止…",
             stopped: "已停止。未保存任何评分。",

@@ -18,7 +18,8 @@ export const FEATURE_REQUIRED_CAPABILITIES = {
     PulseAnalysis: ['jsonStrict', 'reasoningStrong'],
     SummaryRefresh: ['jsonStrict', 'reasoningStrong'],
     RuntimeAI: ['jsonStrict', 'reasoningStrong'],
-    TimelineAuditAI: ['jsonStrict', 'reasoningStrong']
+    TimelineAuditAI: ['jsonStrict', 'reasoningStrong'],
+    InquiryMode: ['longContext', 'jsonStrict', 'reasoningStrong', 'highOutputCap']
 } as const satisfies Record<string, readonly Capability[]>;
 
 export type CapabilityCheckedFeature = keyof typeof FEATURE_REQUIRED_CAPABILITIES;

@@ -1901,6 +1901,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             stopButton: "Dừng",
             keepRunning: "Tiếp tục chạy",
             stopTitle: "Dừng lượt chạy Gossamer này?",
+            stopTooLate: "Câu trả lời đã đến, nên lượt chạy không bị dừng. Điểm đang được lưu.",
             stopMessage: "Dừng sẽ hủy lượt chạy và không lưu điểm nào. Nếu bản thảo đã được gửi, nhà cung cấp AI vẫn có thể tính phí.",
             stopping: "Đang dừng…",
             stopped: "Đã dừng. Không lưu điểm nào.",

@@ -46,6 +46,16 @@ export interface AnalysisOptions {
 /**
  * Modal for confirming and showing progress of Gossamer AI momentum analysis
  */
+/**
+ * What a confirmed Stop does. The confirm question can stay open while the
+ * answer comes back; once it has, stopping would throw away paid scores, so
+ * the run goes on and the author is told.
+ */
+export function resolveGossamerStop(state: { confirmed: boolean; processing: boolean; answerArrived: boolean }): 'stop' | 'too-late' | 'ignore' {
+    if (!state.confirmed || !state.processing) return 'ignore';
+    return state.answerArrived ? 'too-late' : 'stop';
+}
+
 export class GossamerProcessingModal extends ErtModal {
     private readonly plugin: RadialTimelinePlugin;
     private readonly onConfirm: (options: AnalysisOptions) => Promise<void>;
@@ -66,6 +76,8 @@ export class GossamerProcessingModal extends ErtModal {
     private closeButtonEl?: ButtonComponent;
     private stopButtonEl?: ButtonComponent;
     private stopRequested = false;
+    /** The AI's answer came back; from here a Stop would only discard paid scores. */
+    private answerArrived = false;
     /** The model that answered, once known; the header names it. */
     private runModelName?: string;
     private aiAdvancedPreEl?: HTMLElement;
@@ -304,7 +316,14 @@ export class GossamerProcessingModal extends ErtModal {
             confirmText: t('gossamer.processingModal.stopButton'),
             cancelText: t('gossamer.processingModal.keepRunning')
         });
-        if (!confirmed || !this.isProcessing) return;
+        const outcome = resolveGossamerStop({ confirmed, processing: this.isProcessing, answerArrived: this.answerArrived });
+        if (outcome === 'ignore') return;
+        if (outcome === 'too-late') {
+            // The answer came back while the question was open: it is
+            // already paid for and its scores are being saved. Keep them.
+            new Notice(t('gossamer.processingModal.stopTooLate'));
+            return;
+        }
         this.stopRequested = true;
         this.stopButtonEl?.setDisabled(true);
         this.setStatus(t('gossamer.processingModal.stopping'));
@@ -484,6 +503,7 @@ export class GossamerProcessingModal extends ErtModal {
      */
     public apiCallSuccess(): void {
         // The answer is in and is being saved: nothing left to stop.
+        this.answerArrived = true;
         this.stopButtonEl?.buttonEl.addClass('ert-hidden');
         // Clear timer
         if (this.timerInterval !== undefined) {

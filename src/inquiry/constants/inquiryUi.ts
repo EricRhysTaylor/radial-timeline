@@ -1,4 +1,3 @@
-import type { Capability } from '../../ai/types';
 import { docsUrl } from '../../utils/docsUrl';
 
 export const INQUIRY_CONTEXT_CLASSES = new Set(['character', 'place', 'power']);
@@ -52,8 +51,6 @@ export const INQUIRY_VIEW_LIMITS = {
 export const INQUIRY_VIEW_LINKS = {
     guidanceDocUrl: docsUrl('Inquiry')
 } as const;
-
-export const INQUIRY_REQUIRED_CAPABILITIES: Capability[] = ['longContext', 'jsonStrict', 'reasoningStrong', 'highOutputCap'];
 
 export const SIGMA_CHAR = String.fromCharCode(931);
 export const SIMULATION_DURATION_MS = INQUIRY_VIEW_TIMING.simulationDurationMs;

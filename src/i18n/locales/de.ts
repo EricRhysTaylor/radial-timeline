@@ -1916,6 +1916,7 @@ export const de: DeepPartial<TranslationKeys> = {
             stopButton: "Stoppen",
             keepRunning: "Weiterlaufen lassen",
             stopTitle: "Diesen Gossamer-Lauf stoppen?",
+            stopTooLate: "Die Antwort war schon da, daher wurde der Lauf nicht gestoppt. Die Bewertungen werden gespeichert.",
             stopMessage: "Stoppen bricht den Lauf ab, und es werden keine Bewertungen gespeichert. Wurde das Manuskript schon gesendet, kann der KI-Anbieter es trotzdem berechnen.",
             stopping: "Wird gestoppt…",
             stopped: "Gestoppt. Es wurden keine Bewertungen gespeichert.",

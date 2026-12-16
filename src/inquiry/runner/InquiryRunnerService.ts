@@ -2,6 +2,7 @@ import { TFile } from 'obsidian';
 import type { MetadataCache, Vault } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import { t } from '../../i18n';
+import { featureRequiredCapabilities } from '../../ai/runtime/featureCapabilities';
 import { extractSummary, normalizeFrontmatterKeys } from '../../utils/frontmatter';
 import { INQUIRY_MAX_OUTPUT_TOKENS, INQUIRY_SCHEMA_VERSION } from '../constants';
 import { PROVIDER_MAX_OUTPUT_TOKENS } from '../../constants/tokenLimits';
@@ -1405,7 +1406,7 @@ export class InquiryRunnerService implements InquiryRunner {
         return {
             feature: 'InquiryMode',
             task: options.task,
-            requiredCapabilities: ['longContext', 'jsonStrict', 'reasoningStrong', 'highOutputCap'],
+            requiredCapabilities: featureRequiredCapabilities('InquiryMode'),
             featureModeInstructions: [
                 options.systemPrompt,
                 INQUIRY_ROLE_TEMPLATE_GUARDRAIL

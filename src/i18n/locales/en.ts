@@ -1798,6 +1798,7 @@ export const en = {
             stopButton: 'Stop',
             keepRunning: 'Keep running',
             stopTitle: 'Stop this Gossamer run?',
+            stopTooLate: 'The answer had already arrived, so the run was not stopped. Its scores are being saved.',
             stopMessage: 'Stop cancels the run, and no scores are saved. If the manuscript was already sent, the AI provider may still charge for it.',
             stopping: 'Stopping…',
             stopped: 'Stopped. No scores were saved.',

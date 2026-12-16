@@ -1901,6 +1901,7 @@ export const fr: DeepPartial<TranslationKeys> = {
             stopButton: "Arrêter",
             keepRunning: "Continuer",
             stopTitle: "Arrêter cette analyse Gossamer ?",
+            stopTooLate: "La réponse était déjà arrivée, l’analyse n’a donc pas été arrêtée. Ses scores sont en cours d’enregistrement.",
             stopMessage: "Arrêter annule l’analyse, et aucun score n’est enregistré. Si le manuscrit a déjà été envoyé, le fournisseur d’IA peut quand même le facturer.",
             stopping: "Arrêt en cours…",
             stopped: "Arrêtée. Aucun score n’a été enregistré.",

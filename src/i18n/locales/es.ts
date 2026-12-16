@@ -1901,6 +1901,7 @@ export const es: DeepPartial<TranslationKeys> = {
             stopButton: "Detener",
             keepRunning: "Seguir",
             stopTitle: "¿Detener esta ejecución de Gossamer?",
+            stopTooLate: "La respuesta ya había llegado, así que la ejecución no se detuvo. Se están guardando sus puntuaciones.",
             stopMessage: "Detener cancela la ejecución y no se guarda ninguna puntuación. Si el manuscrito ya se envió, el proveedor de IA puede cobrarlo igualmente.",
             stopping: "Deteniendo…",
             stopped: "Detenido. No se guardó ninguna puntuación.",

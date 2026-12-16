@@ -1,5 +1,5 @@
 import type { BeatDefinition, BookProfile, RadialTimelineSettings, SavedBeatSystem } from '../types/settings';
-import { normalizeBeatNameInput, normalizeBeatSetNameInput } from './beatsInputNormalize';
+import { normalizeBeatNameInput, normalizeBeatSetNameInput, toBeatMatchKey } from './beatsInputNormalize';
 import { getActiveBook } from './books';
 
 export const DEFAULT_CUSTOM_BEAT_SYSTEM_ID = 'default';
@@ -74,6 +74,39 @@ export function resolveSelectedBeatModelFromSettings(
     settings: Pick<RadialTimelineSettings, 'books' | 'activeBookId'>
 ): string | undefined {
     return resolveBeatModelForBook(getActiveBook(settings));
+}
+
+/**
+ * Match keys of the beats in the active book's open beat set, the list the
+ * Design tab shows. Undefined when no set is open, or the set has no beats yet
+ * (an empty set adopts the book's beat notes when Settings opens it).
+ */
+export function resolveActiveBeatKeys(
+    settings: Pick<RadialTimelineSettings, 'books' | 'activeBookId'>
+): Set<string> | undefined {
+    const workspace = getActiveBook(settings)?.beatWorkspace;
+    const activeTabId = workspace?.activeTabId;
+    const beats = activeTabId ? workspace?.tabsById?.[activeTabId]?.beats ?? [] : [];
+    if (beats.length === 0) return undefined;
+    return new Set(beats.map((beat) => toBeatMatchKey(beat.name)).filter(Boolean));
+}
+
+/**
+ * Drop beat notes whose beat is no longer in the open beat set, so Gossamer
+ * stops scoring a beat the author deleted. The note and its stored scores stay.
+ * A note matches a beat by its file name, as the Design tab matches them.
+ */
+export function keepBeatsInActiveSet<T extends { itemType?: string; title?: string; path?: string }>(
+    items: T[],
+    settings: Pick<RadialTimelineSettings, 'books' | 'activeBookId'>
+): T[] {
+    const keys = resolveActiveBeatKeys(settings);
+    if (!keys) return items;
+    return items.filter((item) => {
+        if (item.itemType !== 'Beat' && item.itemType !== 'Plot') return true;
+        const fileName = item.path ? (item.path.split('/').pop() ?? '').replace(/\.md$/i, '') : (item.title ?? '');
+        return keys.has(toBeatMatchKey(fileName));
+    });
 }
 
 /** A book's beat system: the beat set open in its Story beats settings. Undefined when none is. */

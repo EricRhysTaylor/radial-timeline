@@ -8652,6 +8652,23 @@ export const zh: DeepPartial<TranslationKeys> = {
         bookNameLink: {
             notInVault: '本书不在此仓库中。请打开包含它的仓库，然后再次尝试该链接。',
         },
+        beatSetEdits: {
+            deleteBeatLabel: '删除 {{name}}',
+            deleteBeatTitle: '删除节拍',
+            deleteBeatMessage: '要从此节拍集中删除“{{name}}”吗？',
+            deleteBeatMessageWithNote: '要从此节拍集中删除“{{name}}”吗？它的节拍笔记和 Gossamer 分数仍保留在你的仓库中。Gossamer 不再为这个节拍评分。',
+            deleteBeatConfirm: '删除节拍',
+            unlinkedNotice: '这个节拍已不再匹配它的笔记“{{note}}”。把笔记重命名为“{{target}}”即可重新匹配。',
+            renameNoteButton: '重命名笔记',
+            renameNoteExists: '无法重命名笔记。“{{name}}”已存在。',
+            renameNoteFailed: '无法重命名笔记“{{name}}”。',
+            renamedNoteNotice: '已将笔记重命名为“{{name}}”。',
+            backdropResetBadge: '背景属性',
+            backdropResetTitle: '重置背景属性',
+            backdropResetSubtitle: '重置会恢复内置的背景属性。你的背景笔记会保留已有的内容。',
+            backdropResetLosesFields: '你将失去这些自定义属性：{{fields}}。你还将失去所有悬停设置。此操作无法撤销。',
+            backdropResetLosesHover: '你将失去所有悬停设置。此操作无法撤销。',
+        },
         propertyRows: {
             headerIcon: '图标',
             headerProperty: '属性',

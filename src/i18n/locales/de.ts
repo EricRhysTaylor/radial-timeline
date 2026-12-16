@@ -8650,6 +8650,23 @@ export const de: DeepPartial<TranslationKeys> = {
         bookNameLink: {
             notInVault: 'Dieses Buch ist nicht in diesem Vault. Öffne den Vault, der es enthält, und versuche den Link erneut.',
         },
+        beatSetEdits: {
+            deleteBeatLabel: '{{name}} löschen',
+            deleteBeatTitle: 'Beat löschen',
+            deleteBeatMessage: '„{{name}}“ aus diesem Beat-Set löschen?',
+            deleteBeatMessageWithNote: '„{{name}}“ aus diesem Beat-Set löschen? Die Beat-Notiz bleibt mit ihren Gossamer-Werten in deinem Vault. Gossamer bewertet diesen Beat nicht mehr.',
+            deleteBeatConfirm: 'Beat löschen',
+            unlinkedNotice: 'Dieser Beat passt nicht mehr zu seiner Notiz „{{note}}“. Benenne die Notiz in „{{target}}“ um, damit sie wieder passt.',
+            renameNoteButton: 'Notiz umbenennen',
+            renameNoteExists: 'Die Notiz kann nicht umbenannt werden. „{{name}}“ gibt es schon.',
+            renameNoteFailed: 'Die Notiz „{{name}}“ konnte nicht umbenannt werden.',
+            renamedNoteNotice: 'Notiz in „{{name}}“ umbenannt.',
+            backdropResetBadge: 'BACKDROP-EIGENSCHAFTEN',
+            backdropResetTitle: 'Backdrop-Eigenschaften zurücksetzen',
+            backdropResetSubtitle: 'Zurücksetzen stellt die integrierten Backdrop-Eigenschaften wieder her. Deine Backdrop-Notizen behalten, was sie schon haben.',
+            backdropResetLosesFields: 'Diese eigenen Eigenschaften gehen verloren: {{fields}}. Alle Hover-Einstellungen gehen ebenfalls verloren. Dies kann nicht rückgängig gemacht werden.',
+            backdropResetLosesHover: 'Alle Hover-Einstellungen gehen verloren. Dies kann nicht rückgängig gemacht werden.',
+        },
         propertyRows: {
             headerIcon: 'Symbol',
             headerProperty: 'Eigenschaft',

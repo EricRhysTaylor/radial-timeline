@@ -198,11 +198,7 @@ Gossamer2 Justification:
 
 **In This Book** says what a beat is in your novel, where `Purpose` says what the beat does in any story. When it's filled, the beat hover opens with your line and shows the generic `Purpose` beneath it in smaller, dimmer text, and timeline search finds the beat by its words. Unfilled beats show `Purpose` alone. In Narrative mode, hold **Shift** to swap the beat labels around the outer ring to their In This Book names (a long line is cut short on the ring; the hover keeps all of it). New beat notes include the field; to add it to existing beat notes, run **Insert missing fields** from the beat properties audit in **Settings → Core → Story beats system**.
 
-Beat notes have their own **Beat properties editor** in **Settings → Core → Story beats system**. Use it to add custom keys and choose which fields appear in beat hovers. Its rows look like the [scene rows](#advanced-yaml-editor), and so do the backdrop properties rows: an icon you click to change, the name, the default value and a **Hover** checkbox. They differ from the scene rows in three ways:
-
-*   No beat or backdrop property is locked. Chapter has a trash icon, but it comes back the next time Settings opens.
-*   Dragging a row changes the order of the properties in new notes, not the order in the hover.
-*   In backdrop properties, **Reset to built-in** brings back the defaults at once, without asking first.
+Beat notes have their own **Beat properties editor** in **Settings → Core → Story beats system**. Use it to add custom keys and choose which fields appear in beat hovers. Its rows look like the [scene rows](#advanced-yaml-editor), and so do the backdrop properties rows: an icon you click to change, the name, the default value and a **Hover** checkbox. Chapter is locked, as in scene properties: it shows once, with a lock, and you can still pick its icon and **Hover**. One thing differs from the scene rows: dragging a row changes the order of the properties in new notes, not the order in the hover. **Reset to built-in** asks first and names the custom properties you would lose.
 
 Beat properties are stored per beat system.
 

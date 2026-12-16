@@ -312,16 +312,16 @@
 }
 
 /* Beat row state highlights — mutually exclusive (synced / misaligned / out-of-sequence / duplicate) */
-.ert-ui.ert-scope--settings :is(.ert-custom-beat-row--synced, .ert-custom-beat-row--misaligned, .ert-custom-beat-row--out-of-sequence, .ert-custom-beat-row--duplicate) {
+.ert-ui.ert-scope--settings :is(.ert-custom-beat-row--synced, .ert-custom-beat-row--misaligned, .ert-custom-beat-row--out-of-sequence, .ert-custom-beat-row--duplicate, .ert-custom-beat-row--unlinked) {
   position: relative;
 }
 
-.ert-ui.ert-scope--settings :is(.ert-custom-beat-row--synced, .ert-custom-beat-row--misaligned, .ert-custom-beat-row--out-of-sequence, .ert-custom-beat-row--duplicate) > * {
+.ert-ui.ert-scope--settings :is(.ert-custom-beat-row--synced, .ert-custom-beat-row--misaligned, .ert-custom-beat-row--out-of-sequence, .ert-custom-beat-row--duplicate, .ert-custom-beat-row--unlinked) > * {
   position: relative;
   z-index: 1;
 }
 
-.ert-ui.ert-scope--settings :is(.ert-custom-beat-row--synced, .ert-custom-beat-row--misaligned, .ert-custom-beat-row--out-of-sequence, .ert-custom-beat-row--duplicate)::before {
+.ert-ui.ert-scope--settings :is(.ert-custom-beat-row--synced, .ert-custom-beat-row--misaligned, .ert-custom-beat-row--out-of-sequence, .ert-custom-beat-row--duplicate, .ert-custom-beat-row--unlinked)::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -336,7 +336,8 @@
 }
 
 .ert-ui.ert-scope--settings .ert-custom-beat-row--misaligned::before,
-.ert-ui.ert-scope--settings .ert-custom-beat-row--out-of-sequence::before {
+.ert-ui.ert-scope--settings .ert-custom-beat-row--out-of-sequence::before,
+.ert-ui.ert-scope--settings .ert-custom-beat-row--unlinked::before {
   background: var(--ert-alert-warning-bg);
   border: 1px solid var(--ert-alert-warning-border);
 }
@@ -344,6 +345,26 @@
 .ert-ui.ert-scope--settings .ert-custom-beat-row--duplicate::before {
   background: var(--ert-alert-critical-bg);
   border: 1px solid var(--ert-alert-critical-border);
+}
+
+/* A beat renamed away from its note: one plain line under the row, with the fix. */
+.ert-ui.ert-scope--settings .ert-custom-beat-relink {
+  grid-column: 5 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.ert-ui.ert-scope--settings .ert-custom-beat-relink__btn {
+  flex: 0 0 auto;
+}
+
+/* The Design count and match lines sit in the header's stack as if ungrouped. */
+.ert-ui.ert-scope--settings .ert-beat-template-statusGroup {
+  display: contents;
 }
 
 .ert-ui.ert-scope--settings .ert-reorder-row {

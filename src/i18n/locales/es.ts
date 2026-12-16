@@ -8657,6 +8657,23 @@ export const es: DeepPartial<TranslationKeys> = {
         bookNameLink: {
             notInVault: 'Este libro no está en esta bóveda. Abre la bóveda que lo contiene y vuelve a probar el enlace.',
         },
+        beatSetEdits: {
+            deleteBeatLabel: 'Eliminar {{name}}',
+            deleteBeatTitle: 'Eliminar beat',
+            deleteBeatMessage: '¿Eliminar «{{name}}» de este conjunto de beats?',
+            deleteBeatMessageWithNote: '¿Eliminar «{{name}}» de este conjunto de beats? Su nota de beat se queda en tu bóveda, con sus puntuaciones de Gossamer. Gossamer deja de puntuar este beat.',
+            deleteBeatConfirm: 'Eliminar beat',
+            unlinkedNotice: 'Este beat ya no coincide con su nota «{{note}}». Cambia el nombre de la nota a «{{target}}» para que vuelva a coincidir.',
+            renameNoteButton: 'Renombrar nota',
+            renameNoteExists: 'No se puede renombrar la nota. «{{name}}» ya existe.',
+            renameNoteFailed: 'No se pudo renombrar la nota «{{name}}».',
+            renamedNoteNotice: 'Nota renombrada a «{{name}}».',
+            backdropResetBadge: 'PROPIEDADES DE BACKDROP',
+            backdropResetTitle: 'Restablecer propiedades de backdrop',
+            backdropResetSubtitle: 'Restablecer recupera las propiedades de backdrop integradas. Tus notas de backdrop conservan lo que ya tienen.',
+            backdropResetLosesFields: 'Perderás estas propiedades personalizadas: {{fields}}. También perderás todos los ajustes de hover. Esto no se puede deshacer.',
+            backdropResetLosesHover: 'Perderás todos los ajustes de hover. Esto no se puede deshacer.',
+        },
         propertyRows: {
             headerIcon: 'Icono',
             headerProperty: 'Propiedad',

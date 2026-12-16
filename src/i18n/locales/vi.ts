@@ -8657,6 +8657,23 @@ export const vi: DeepPartial<TranslationKeys> = {
         bookNameLink: {
             notInVault: 'Cuốn sách này không có trong kho này. Hãy mở kho chứa nó, rồi thử lại liên kết.',
         },
+        beatSetEdits: {
+            deleteBeatLabel: 'Xóa {{name}}',
+            deleteBeatTitle: 'Xóa beat',
+            deleteBeatMessage: 'Xóa “{{name}}” khỏi bộ beat này?',
+            deleteBeatMessageWithNote: 'Xóa “{{name}}” khỏi bộ beat này? Ghi chú beat vẫn ở trong kho cùng điểm Gossamer. Gossamer sẽ không chấm điểm beat này nữa.',
+            deleteBeatConfirm: 'Xóa beat',
+            unlinkedNotice: 'Beat này không còn khớp với ghi chú “{{note}}”. Đổi tên ghi chú thành “{{target}}” để khớp lại.',
+            renameNoteButton: 'Đổi tên ghi chú',
+            renameNoteExists: 'Không thể đổi tên ghi chú. “{{name}}” đã tồn tại.',
+            renameNoteFailed: 'Không đổi tên được ghi chú “{{name}}”.',
+            renamedNoteNotice: 'Đã đổi tên ghi chú thành “{{name}}”.',
+            backdropResetBadge: 'THUỘC TÍNH BACKDROP',
+            backdropResetTitle: 'Đặt lại thuộc tính backdrop',
+            backdropResetSubtitle: 'Đặt lại sẽ khôi phục các thuộc tính backdrop có sẵn. Ghi chú backdrop của bạn giữ nguyên những gì đã có.',
+            backdropResetLosesFields: 'Bạn sẽ mất các thuộc tính tùy chỉnh này: {{fields}}. Bạn cũng sẽ mất mọi cài đặt hover. Không thể hoàn tác.',
+            backdropResetLosesHover: 'Bạn sẽ mất mọi cài đặt hover. Không thể hoàn tác.',
+        },
         propertyRows: {
             headerIcon: 'Biểu tượng',
             headerProperty: 'Thuộc tính',

@@ -7,6 +7,8 @@ import { CreateBeatSetModal } from '../../modals/CreateBeatsTemplatesModal';
 import { orderBeatsByAct, parseBeatRow } from '../../storyBeats/beatRows';
 import { clampBeatAct, getBeatSystemStructuralStatus, getPreviewIssueEntries, getPreviewIssueKind, getPreviewIssueSummaryLabel, normalizeBeatTitle } from '../../storyBeats/beatSystemStatus';
 import { applyBeatNoteMerge, planBeatNoteMerge } from '../../storyBeats/mergeBeatNotes';
+import { renamedBeatNoteBasename } from '../../storyBeats/beatNoteRename';
+import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
 import type { BeatStructuralBeatStatus, BeatSystemStructuralStatus } from '../../storyBeats/types';
 import type { TimelineItem } from '../../types';
 import type { BeatDefinition, BeatLibraryItem, BeatSystemConfig, LoadedBeatTab } from '../../types/settings';
@@ -15,6 +17,7 @@ import { buildBeatDecimalPrefixes, buildPlotSystemFromLoadedTab, createBeatNotes
 import { waitForFileCaches, waitForMetadataResolved } from '../../utils/metadataCacheWait';
 import { DEFAULT_SETTINGS } from '../defaults';
 import { renderYamlAuditPanel } from './beats/YamlAuditPanel';
+import { renderBackdropPropertiesEditor } from './beats/BackdropPropertiesEditor';
 
 import { SystemEditModal } from '../../modals/SystemEditModal';
 import { BLANK_LIBRARY_ITEM_ID, getBeatLibraryItems, getSavedBeatLibraryItems } from '../../storyBeats/libraryState';
@@ -41,13 +44,6 @@ import type { BeatNoteCustomContentSummary, BeatRow, FieldEntry } from './beats/
 import { buildYamlFromEntries } from './beats/yamlHelpers';
 import { renderSceneNormalizerSection } from './scene/SceneNormalizerSection';
 import { renderScenePropertiesSection } from './scene/ScenePropertiesSection';
-
-function ensureSharedChapterFieldEntries(entries: FieldEntry[]): FieldEntry[] {
-    if (entries.some((entry) => entry.key === SHARED_CHAPTER_FIELD_KEY)) {
-        return entries;
-    }
-    return [{ key: SHARED_CHAPTER_FIELD_KEY, value: '', required: false }, ...entries];
-}
 
 function isMeaningfulFrontmatterValue(value: unknown): boolean {
     if (value === undefined || value === null) return false;
@@ -763,6 +759,41 @@ export function renderBeatPropertiesSection(params: {
         return statusEl;
     };
 
+    // Beat notes that matched a beat before the author renamed it, by the beat's new match key.
+    const beatNoteRelinks = new Map<string, TFile>();
+
+    const renderBeatNoteRelink = (row: HTMLElement, file: TFile, beatName: string, beatKey: string) => {
+        if (!(app.vault.getAbstractFileByPath(file.path) instanceof TFile)) {
+            beatNoteRelinks.delete(beatKey);
+            return;
+        }
+        const target = renamedBeatNoteBasename(file.basename, beatName);
+        const line = row.createDiv({ cls: 'ert-custom-beat-relink' });
+        line.createSpan({ text: t('ui.beatSetEdits.unlinkedNotice', { note: file.basename, target }) });
+        const renameBtn = line.createEl('button', { cls: 'ert-custom-beat-relink__btn', attr: { type: 'button' }, text: t('ui.beatSetEdits.renameNoteButton') });
+        renameBtn.addEventListener('click', () => { void (async () => { // SAFE: direct addEventListener; the row goes when the list re-renders
+            const folder = file.parent && file.parent.path !== '/' ? `${file.parent.path}/` : '';
+            const targetPath = normalizePath(`${folder}${target}.md`);
+            if (app.vault.getAbstractFileByPath(targetPath)) {
+                new Notice(t('ui.beatSetEdits.renameNoteExists', { name: target }));
+                return;
+            }
+            renameBtn.disabled = true;
+            try {
+                await app.fileManager.renameFile(file, targetPath);
+            } catch (error) {
+                console.error('[Beat Sets] Failed to rename beat note:', error);
+                new Notice(t('ui.beatSetEdits.renameNoteFailed', { name: file.basename }));
+                renameBtn.disabled = false;
+                return;
+            }
+            beatNoteRelinks.delete(beatKey);
+            new Notice(t('ui.beatSetEdits.renamedNoteNotice', { name: target }));
+            invalidateBeatStructuralStatus();
+            refreshCustomBeats?.(true);
+        })(); });
+    };
+
     const renderCustomConfig = () => {
         if (disposed) return;
         // Unsubscribe previous Design dirty listener before clearing DOM
@@ -837,54 +868,60 @@ export function renderBeatPropertiesSection(params: {
             cls: 'ert-beat-template-desc',
             text: t('settings.beats.design.guidance')
         });
-        const actSet = new Set(getActiveCustomBeats().map(b => b.act));
-        const beatCount = getActiveCustomBeats().length;
-        const countSummary = beatCount > 0
-            ? t('ui.beatPropertiesSection.designCountSummary', { count: beatCount, acts: tCount('act', actSet.size) })
-            : '';
-        const designContext = getCurrentDesignContext();
-        const designManuscriptState = getManuscriptAdvisoryState(designContext.systemName, designContext.loadedTab);
-        if (designManuscriptState) {
-            const statusLine = headerRow.createDiv({
-                cls: `ert-preview-status-line ert-preview-status-line--${designManuscriptState.tone} ert-beat-template-status`
-            });
-            appendPreviewStatus(statusLine, {
-                ...designManuscriptState,
-                text: countSummary.length > 0
-                    ? t('ui.beatPropertiesSection.countWithState', { summary: countSummary, state: designManuscriptState.text })
-                    : designManuscriptState.text,
-            });
-            const structuralStatus = getBeatStructuralStatus(designContext.systemName, { loadedTab: designContext.loadedTab });
-            if (structuralStatus.summary.misalignedCount > 0) {
-                const placementLine = headerRow.createDiv({
-                    cls: 'ert-preview-status-line ert-preview-status-line--warning ert-beat-template-status'
+        // The count and match lines follow every edit: a delete or rename redraws them at once.
+        const designStatusEl = headerRow.createDiv({ cls: 'ert-beat-template-statusGroup' });
+        const renderDesignStatus = () => {
+            designStatusEl.empty();
+            const actSet = new Set(getActiveCustomBeats().map(b => b.act));
+            const beatCount = getActiveCustomBeats().length;
+            const countSummary = beatCount > 0
+                ? t('ui.beatPropertiesSection.designCountSummary', { count: beatCount, acts: tCount('act', actSet.size) })
+                : '';
+            const designContext = getCurrentDesignContext();
+            const designManuscriptState = getManuscriptAdvisoryState(designContext.systemName, designContext.loadedTab);
+            if (designManuscriptState) {
+                const statusLine = designStatusEl.createDiv({
+                    cls: `ert-preview-status-line ert-preview-status-line--${designManuscriptState.tone} ert-beat-template-status`
                 });
-                appendPreviewStatus(placementLine, {
-                    text: structuralStatus.summary.misalignedCount === 1
-                        ? t('ui.beatPropertiesSection.misalignedBeatsOne', { count: structuralStatus.summary.misalignedCount })
-                        : t('ui.beatPropertiesSection.misalignedBeatsOther', { count: structuralStatus.summary.misalignedCount }),
-                    tone: 'warning',
-                    icon: 'circle-alert',
+                appendPreviewStatus(statusLine, {
+                    ...designManuscriptState,
+                    text: countSummary.length > 0
+                        ? t('ui.beatPropertiesSection.countWithState', { summary: countSummary, state: designManuscriptState.text })
+                        : designManuscriptState.text,
+                });
+                const structuralStatus = getBeatStructuralStatus(designContext.systemName, { loadedTab: designContext.loadedTab });
+                if (structuralStatus.summary.misalignedCount > 0) {
+                    const placementLine = designStatusEl.createDiv({
+                        cls: 'ert-preview-status-line ert-preview-status-line--warning ert-beat-template-status'
+                    });
+                    appendPreviewStatus(placementLine, {
+                        text: structuralStatus.summary.misalignedCount === 1
+                            ? t('ui.beatPropertiesSection.misalignedBeatsOne', { count: structuralStatus.summary.misalignedCount })
+                            : t('ui.beatPropertiesSection.misalignedBeatsOther', { count: structuralStatus.summary.misalignedCount }),
+                        tone: 'warning',
+                        icon: 'circle-alert',
+                    });
+                }
+                if (structuralStatus.summary.outOfSequenceCount > 0) {
+                    const sequenceLine = designStatusEl.createDiv({
+                        cls: 'ert-preview-status-line ert-preview-status-line--warning ert-beat-template-status'
+                    });
+                    appendPreviewStatus(sequenceLine, {
+                        text: structuralStatus.summary.outOfSequenceCount === 1
+                            ? t('ui.beatPropertiesSection.outOfSequenceBeatsOne', { count: structuralStatus.summary.outOfSequenceCount })
+                            : t('ui.beatPropertiesSection.outOfSequenceBeatsOther', { count: structuralStatus.summary.outOfSequenceCount }),
+                        tone: 'warning',
+                        icon: 'circle-alert',
+                    });
+                }
+            } else if (countSummary.length > 0) {
+                designStatusEl.createDiv({
+                    cls: 'ert-beat-template-meta',
+                    text: countSummary,
                 });
             }
-            if (structuralStatus.summary.outOfSequenceCount > 0) {
-                const sequenceLine = headerRow.createDiv({
-                    cls: 'ert-preview-status-line ert-preview-status-line--warning ert-beat-template-status'
-                });
-                appendPreviewStatus(sequenceLine, {
-                    text: structuralStatus.summary.outOfSequenceCount === 1
-                        ? t('ui.beatPropertiesSection.outOfSequenceBeatsOne', { count: structuralStatus.summary.outOfSequenceCount })
-                        : t('ui.beatPropertiesSection.outOfSequenceBeatsOther', { count: structuralStatus.summary.outOfSequenceCount }),
-                    tone: 'warning',
-                    icon: 'circle-alert',
-                });
-            }
-        } else if (countSummary.length > 0) {
-            headerRow.createDiv({
-                cls: 'ert-beat-template-meta',
-                text: countSummary,
-            });
-        }
+        };
+        renderDesignStatus();
 
         // Update health icon from current beat-note audit counters.
         // Called immediately and refreshed after structural mutations.
@@ -970,6 +1007,7 @@ export function renderBeatPropertiesSection(params: {
             renderPreviewContent(getActiveBeatWorkspaceName('Custom'));
             // Re-render stage switcher after beat list changes
             renderStageSwitcher();
+            renderDesignStatus();
             dirtyState.notify();
         };
 
@@ -1001,6 +1039,7 @@ export function renderBeatPropertiesSection(params: {
                 actRanges = ranges;
             }
             getBeatStructuralStatus(system, { refresh: allowFetch, loadedTab: getActiveBeatWorkspaceTab() ?? null });
+            renderDesignStatus();
             renderList();
             updateTemplateButton(templateSetting, getActiveBeatWorkspaceName(system));
             refreshBusy = false;
@@ -1202,8 +1241,13 @@ export function renderBeatPropertiesSection(params: {
                         if (notice) rowNotices.push(notice);
                     }
 
+                    // A beat renamed away from its note: say so, and offer to rename the note to match.
+                    const relinkFile = dupKey && activeMatches.length === 0 ? beatNoteRelinks.get(dupKey) : undefined;
+                    if (dupKey && activeMatches.length > 0) beatNoteRelinks.delete(dupKey);
                     if (rowState !== 'new') {
                         row.addClass(`ert-custom-beat-row--${rowState}`);
+                    } else if (relinkFile) {
+                        row.addClass('ert-custom-beat-row--unlinked');
                     }
                     if (rowNotices.length > 0) {
                         setIcon(rowInfo, 'info');
@@ -1220,6 +1264,11 @@ export function renderBeatPropertiesSection(params: {
                             return;
                         }
                         nameInput.value = newName;
+                        // The note matched the old name. Remember it, so the row can offer to rename it to match.
+                        const newKey = normalizeBeatTitle(newName);
+                        if (activeMatches.length === 1 && newKey && newKey !== dupKey) {
+                            beatNoteRelinks.set(newKey, activeMatches[0].file);
+                        }
                         const updated = [...orderedBeats];
                         updated[index] = { ...orderedBeats[index], name: newName, act: parseInt(act, 10) || 1 };
                         void saveBeats(updated);
@@ -1259,14 +1308,25 @@ export function renderBeatPropertiesSection(params: {
                     });
 
                     // Delete button
-                    const delBtn = row.createEl('button', { cls: 'ert-iconBtn' });
+                    const delBtn = row.createEl('button', { cls: 'ert-iconBtn', attr: { type: 'button' } });
                     setIcon(delBtn, 'trash');
-                    delBtn.onclick = () => {
+                    setAccessibleLabel(delBtn, t('ui.beatSetEdits.deleteBeatLabel', { name: beatLine.name }));
+                    const deleteBeat = async () => {
+                        const confirmed = await confirmWithErtModal(app, {
+                            title: t('ui.beatSetEdits.deleteBeatTitle'),
+                            message: activeMatches.length > 0
+                                ? t('ui.beatSetEdits.deleteBeatMessageWithNote', { name: beatLine.name })
+                                : t('ui.beatSetEdits.deleteBeatMessage', { name: beatLine.name }),
+                            confirmText: t('ui.beatSetEdits.deleteBeatConfirm'),
+                            cancelText: t('common.cancel'),
+                        });
+                        if (!confirmed) return;
                         const updated = [...orderedBeats];
                         updated.splice(index, 1);
-                        void saveBeats(updated);
+                        await saveBeats(updated);
                         renderList();
                     };
+                    delBtn.onclick = () => { void deleteBeat(); };
 
                     // Drag and drop reorder
                     plugin.registerDomEvent(row, 'dragstart', (e: DragEvent) => {
@@ -1291,6 +1351,9 @@ export function renderBeatPropertiesSection(params: {
                         renderList();
                     });
 
+                    if (relinkFile && dupKey) {
+                        renderBeatNoteRelink(row, relinkFile, beatLine.name, dupKey);
+                    }
                 });
             }
 
@@ -2105,20 +2168,21 @@ export function renderBeatPropertiesSection(params: {
         beatYamlContainer.empty();
         const activeBeatSystemKey = getActiveSystemKey();
         const beatCustomKeys = new Set(getCustomKeys('Beat', plugin.settings, activeBeatSystemKey));
+        // Chapter is always a beat property; its own locked row stands for it.
         const beatBaseKeys = computeCanonicalOrder('Beat', plugin.settings, activeBeatSystemKey)
-            .filter((key) => !beatCustomKeys.has(key));
+            .filter((key) => !beatCustomKeys.has(key) && key !== SHARED_CHAPTER_FIELD_KEY);
 
         const currentBeatAdvanced = getConfigForCurrentSystem().beatYamlAdvanced;
         const beatAdvancedObj = safeParseYaml(currentBeatAdvanced);
 
         const beatOptionalOrder = extractKeysInOrder(currentBeatAdvanced).filter(
-            k => !beatBaseKeys.includes(k)
+            k => !beatBaseKeys.includes(k) && k !== SHARED_CHAPTER_FIELD_KEY
         );
-        const beatEntries = ensureSharedChapterFieldEntries(beatOptionalOrder.map(key => ({
+        const beatEntries: FieldEntry[] = beatOptionalOrder.map(key => ({
             key,
             value: beatAdvancedObj[key] ?? '',
             required: false
-        })));
+        }));
 
         let beatWorkingEntries = beatEntries;
 
@@ -2146,10 +2210,7 @@ export function renderBeatPropertiesSection(params: {
                 basePills.createSpan({ cls: 'ert-template-base-pill', text: k });
             });
 
-            // Editable advanced entries
-            if (data.length > 0) {
-                beatYamlContainer.createDiv({ cls: 'ert-template-section-label', text: t('settings.beats.beatFields.customFieldsHeading') });
-            }
+            beatYamlContainer.createDiv({ cls: 'ert-template-section-label', text: t('settings.beats.beatFields.customFieldsHeading') });
 
             // Value edits do not rebuild the rows, so handlers read the live list.
             const beatRow = (entry: FieldEntry, idx: number): PropertyRowSpec => {
@@ -2170,7 +2231,7 @@ export function renderBeatPropertiesSection(params: {
                             new Notice(t('settings.beats.beatFields.keyRequiredNotice'));
                             return false;
                         }
-                        if (beatBaseKeys.includes(newKey)) {
+                        if (beatBaseKeys.includes(newKey) || newKey === SHARED_CHAPTER_FIELD_KEY) {
                             new Notice(`"${newKey}" ${t('settings.beats.beatFields.baseFieldNotice')}`);
                             return false;
                         }
@@ -2216,8 +2277,21 @@ export function renderBeatPropertiesSection(params: {
                 };
             };
 
+            const chapterHover = getBeatHoverMetadata(SHARED_CHAPTER_FIELD_KEY);
+            const chapterRow: PropertyRowSpec = {
+                key: SHARED_CHAPTER_FIELD_KEY,
+                value: '',
+                icon: chapterHover?.icon ?? DEFAULT_HOVER_ICON,
+                hover: chapterHover?.enabled ?? false,
+                locked: true,
+                onHoverChange: (icon, enabled) => {
+                    setBeatHoverMetadata(SHARED_CHAPTER_FIELD_KEY, icon, enabled);
+                    updateBeatHoverPreview?.();
+                },
+            };
+
             renderPropertyTable(beatYamlContainer, {
-                rows: data.map(beatRow),
+                rows: [chapterRow, ...data.map(beatRow)],
                 onMove: (from, to) => {
                     const nextList = [...beatWorkingEntries];
                     const [moved] = nextList.splice(from, 1);
@@ -2232,7 +2306,7 @@ export function renderBeatPropertiesSection(params: {
                         new Notice(t('settings.beats.beatFields.keyRequiredNotice'));
                         return false;
                     }
-                    if (beatBaseKeys.includes(newKey)) {
+                    if (beatBaseKeys.includes(newKey) || newKey === SHARED_CHAPTER_FIELD_KEY) {
                         new Notice(`"${newKey}" ${t('settings.beats.beatFields.baseFieldNotice')}`);
                         return false;
                     }
@@ -2263,12 +2337,13 @@ export function renderBeatPropertiesSection(params: {
                     });
                     if (!confirmed) return;
 
+                    // The built-in set has no custom beat properties and no hover choices.
                     updateConfigForCurrentSystem((config) => {
-                        config.beatYamlAdvanced = `${SHARED_CHAPTER_FIELD_KEY}:`;
+                        config.beatYamlAdvanced = '';
                         config.beatHoverMetadataFields = [];
                     });
                     await plugin.saveSettings();
-                    rerenderBeatYaml(ensureSharedChapterFieldEntries([]));
+                    rerenderBeatYaml([]);
                     updateBeatHoverPreview?.();
                     dirtyState.notify();
                 },
@@ -2904,294 +2979,11 @@ export function renderBeatPropertiesSection(params: {
     // BACKDROP PROPERTIES EDITOR
     // ═══════════════════════════════════════════════════════════════════════
 
-    const backdropYamlSection = (backdropYamlTargetEl ?? yamlStack).createDiv({ cls: ERT_CLASSES.STACK });
-
-    const backdropYamlHeading = new Settings(backdropYamlSection)
-        .setName(t('settings.beats.backdrop.name'))
-        .setDesc(t('settings.beats.backdrop.desc'));
-    const backdropYamlToggleBtn = withAccessibleLabel(backdropYamlHeading.controlEl.createEl('button', {
-        cls: ERT_CLASSES.ICON_BTN,
-        attr: { type: 'button' }
-    }), t('settings.beats.backdrop.showLabel'));
-    const refreshBackdropYamlToggle = () => {
-        const expanded = plugin.settings.enableBackdropYamlEditor ?? false;
-        setIcon(backdropYamlToggleBtn, expanded ? 'chevron-down' : 'chevron-right');
-        setAccessibleLabel(backdropYamlToggleBtn, expanded ? t('settings.beats.backdrop.hideLabel') : t('settings.beats.backdrop.showLabel'));
-    };
-    refreshBackdropYamlToggle();
-
-    const backdropYamlContainer = backdropYamlSection.createDiv({ cls: ['ert-panel', 'ert-advanced-template-card'] });
-
-    // ─── Backdrop hover metadata helpers ─────────────────────────────────
-    const getBackdropHoverMetadata = (key: string): HoverMetadataField | undefined => {
-        return (plugin.settings.backdropHoverMetadataFields ?? []).find(f => f.key === key);
-    };
-
-    const setBackdropHoverMetadata = (key: string, icon: string, enabled: boolean) => {
-        if (!plugin.settings.backdropHoverMetadataFields) {
-            plugin.settings.backdropHoverMetadataFields = [];
-        }
-        const existing = plugin.settings.backdropHoverMetadataFields.find(f => f.key === key);
-        if (existing) {
-            existing.icon = icon;
-            existing.enabled = enabled;
-        } else {
-            plugin.settings.backdropHoverMetadataFields.push({ key, label: key, icon, enabled });
-        }
-        void plugin.saveSettings();
-    };
-
-    const removeBackdropHoverMetadata = (key: string) => {
-        if (plugin.settings.backdropHoverMetadataFields) {
-            plugin.settings.backdropHoverMetadataFields = plugin.settings.backdropHoverMetadataFields.filter(f => f.key !== key);
-            void plugin.saveSettings();
-        }
-    };
-
-    const renameBackdropHoverMetadataKey = (oldKey: string, newKey: string) => {
-        const existing = plugin.settings.backdropHoverMetadataFields?.find(f => f.key === oldKey);
-        if (existing) {
-            existing.key = newKey;
-            void plugin.saveSettings();
-        }
-    };
-
-    let updateBackdropHoverPreview: (() => void) | undefined;
-
-    const backdropBaseTemplate = plugin.settings.backdropYamlTemplates?.base
-        ?? DEFAULT_SETTINGS.backdropYamlTemplates?.base
-        ?? 'Class: Backdrop\nWhen:\nEnd:\nContext:';
-    const backdropBaseKeys = extractKeysInOrder(backdropBaseTemplate);
-    // `Synopsis` is legacy for Backdrop and should not be written by new templates.
-    const backdropDisallowedNewWriteKeys = new Set(['Synopsis']);
-    const backdropReservedSystemKeys = new Set(['id', 'class']);
-    const normalizeBackdropFieldKey = (value: string): string => {
-        return (value || '')
-            .replace(/\p{Cc}+/gu, ' ')
-            .replace(/:/g, ' - ')
-            .replace(/\s+/g, ' ')
-            .trim();
-    };
-    const backdropKeyMatch = (value: string): string => normalizeBackdropFieldKey(value).toLowerCase();
-    const isBackdropBaseKey = (value: string): boolean => {
-        const match = backdropKeyMatch(value);
-        return backdropBaseKeys.some(baseKey => backdropKeyMatch(baseKey) === match);
-    };
-    const isBackdropLegacyKey = (value: string): boolean => {
-        const match = backdropKeyMatch(value);
-        return [...backdropDisallowedNewWriteKeys].some(legacyKey => backdropKeyMatch(legacyKey) === match);
-    };
-    const isBackdropReservedSystemKey = (value: string): boolean => {
-        return backdropReservedSystemKeys.has(backdropKeyMatch(value));
-    };
-    const backdropHasCustomKey = (entries: FieldEntry[], value: string, skipIndex?: number): boolean => {
-        const match = backdropKeyMatch(value);
-        return entries.some((entry, index) => index !== skipIndex && backdropKeyMatch(entry.key) === match);
-    };
-
-    const renderBackdropYamlEditor = () => {
-        backdropYamlContainer.empty();
-        const isExpanded = plugin.settings.enableBackdropYamlEditor ?? false;
-        backdropYamlContainer.toggleClass('ert-settings-hidden', !isExpanded);
-        if (!isExpanded) return;
-
-        const currentBackdropAdvanced = plugin.settings.backdropYamlTemplates?.advanced ?? '';
-        const backdropAdvancedObj = safeParseYaml(currentBackdropAdvanced);
-
-        const backdropOptionalOrder = extractKeysInOrder(currentBackdropAdvanced).filter(k => !isBackdropBaseKey(k));
-        const backdropEntries = ensureSharedChapterFieldEntries(backdropOptionalOrder.map(key => ({
-            key,
-            value: backdropAdvancedObj[key] ?? '',
-            required: false
-        })));
-
-        let backdropWorkingEntries = backdropEntries;
-
-        const saveBackdropEntries = (nextEntries: FieldEntry[]) => {
-            backdropWorkingEntries = nextEntries;
-            const yaml = buildYamlFromEntries(nextEntries);
-            if (!plugin.settings.backdropYamlTemplates) {
-                plugin.settings.backdropYamlTemplates = {
-                    base: backdropBaseTemplate,
-                    advanced: '',
-                };
-            }
-            plugin.settings.backdropYamlTemplates.advanced = yaml;
-            void plugin.saveSettings();
-        };
-
-        const rerenderBackdropYaml = (next?: FieldEntry[]) => {
-            const data = next ?? backdropWorkingEntries;
-            backdropWorkingEntries = data;
-            backdropYamlContainer.empty();
-            const isExpanded = plugin.settings.enableBackdropYamlEditor ?? false;
-            backdropYamlContainer.toggleClass('ert-settings-hidden', !isExpanded);
-            if (!isExpanded) return;
-
-            // Read-only base fields (collapsed summary)
-            const baseCard = backdropYamlContainer.createDiv({ cls: 'ert-template-base-summary' });
-            baseCard.createDiv({ cls: 'ert-template-base-heading', text: t('settings.beats.beatFields.baseFieldsHeading') });
-            const basePills = baseCard.createDiv({ cls: 'ert-template-base-pills' });
-            backdropBaseKeys.forEach(k => {
-                basePills.createSpan({ cls: 'ert-template-base-pill', text: k });
-            });
-
-            // Editable advanced entries
-            if (data.length > 0) {
-                backdropYamlContainer.createDiv({ cls: 'ert-template-section-label', text: t('settings.beats.beatFields.customFieldsHeading') });
-            }
-
-            // Refuse a name the backdrop template can't take. Returns the clean name, or null.
-            const acceptBackdropKey = (raw: string, skipIndex?: number): string | null => {
-                const k = normalizeBackdropFieldKey(raw);
-                if (!k || !hasBeatReadableText(k)) {
-                    new Notice(t('settings.beats.beatFields.keyRequiredNotice'));
-                    return null;
-                }
-                if (isBackdropReservedSystemKey(k)) {
-                    new Notice(`"${k}" ${t('settings.beats.backdrop.systemManagedNotice')}`);
-                    return null;
-                }
-                if (isBackdropBaseKey(k)) {
-                    new Notice(`"${k}" ${t('settings.beats.backdrop.baseFieldNotice')}`);
-                    return null;
-                }
-                if (isBackdropLegacyKey(k)) {
-                    new Notice(`"${k}" ${t('settings.beats.backdrop.legacyKeyNotice')}`);
-                    return null;
-                }
-                if (backdropHasCustomKey(backdropWorkingEntries, k, skipIndex)) {
-                    new Notice(t('settings.beats.beatFields.keyExistsNotice', { key: k }));
-                    return null;
-                }
-                return k;
-            };
-
-            // Value edits do not rebuild the rows, so handlers read the live list.
-            const backdropRow = (entry: FieldEntry, idx: number): PropertyRowSpec => {
-                const hoverMeta = getBackdropHoverMetadata(entry.key);
-                return {
-                    key: entry.key,
-                    value: entry.value,
-                    icon: hoverMeta?.icon ?? DEFAULT_HOVER_ICON,
-                    hover: hoverMeta?.enabled ?? false,
-                    moveIndex: idx,
-                    onHoverChange: (icon, enabled) => {
-                        setBackdropHoverMetadata(entry.key, icon, enabled);
-                        updateBackdropHoverPreview?.();
-                    },
-                    onRename: (raw) => {
-                        const current = backdropWorkingEntries[idx];
-                        if (!normalizeBackdropFieldKey(raw) || backdropKeyMatch(raw) === backdropKeyMatch(current.key)) return false;
-                        const newKey = acceptBackdropKey(raw, idx);
-                        if (!newKey) return false;
-                        renameBackdropHoverMetadataKey(current.key, newKey);
-                        const next = backdropWorkingEntries.map((e, i) => i === idx ? { ...e, key: newKey } : e);
-                        saveBackdropEntries(next);
-                        rerenderBackdropYaml(next);
-                        updateBackdropHoverPreview?.();
-                        return true;
-                    },
-                    onValueChange: (text) => {
-                        const next = backdropWorkingEntries.map((e, i) => i === idx ? { ...e, value: text } : e);
-                        saveBackdropEntries(next);
-                    },
-                    onDelete: () => {
-                        removeBackdropHoverMetadata(backdropWorkingEntries[idx].key);
-                        const next = backdropWorkingEntries.filter((_, i) => i !== idx);
-                        saveBackdropEntries(next);
-                        rerenderBackdropYaml(next);
-                        updateBackdropHoverPreview?.();
-                    },
-                };
-            };
-
-            renderPropertyTable(backdropYamlContainer, {
-                rows: data.map(backdropRow),
-                onMove: (from, to) => {
-                    const next = [...backdropWorkingEntries];
-                    const [moved] = next.splice(from, 1);
-                    next.splice(to, 0, moved);
-                    saveBackdropEntries(next);
-                    rerenderBackdropYaml(next);
-                },
-                onAdd: (draft) => {
-                    const k = acceptBackdropKey(draft.key);
-                    if (!k) return false;
-                    if (draft.hover || draft.icon !== DEFAULT_HOVER_ICON) {
-                        setBackdropHoverMetadata(k, draft.icon, draft.hover);
-                    }
-                    const next = [...backdropWorkingEntries, { key: k, value: draft.value || '', required: false }];
-                    saveBackdropEntries(next);
-                    rerenderBackdropYaml(next);
-                    updateBackdropHoverPreview?.();
-                    return true;
-                },
-                onReset: async () => {
-                    if (!plugin.settings.backdropYamlTemplates) {
-                        plugin.settings.backdropYamlTemplates = { base: backdropBaseTemplate, advanced: '' };
-                    }
-                    plugin.settings.backdropYamlTemplates.advanced = `${SHARED_CHAPTER_FIELD_KEY}:`;
-                    plugin.settings.backdropHoverMetadataFields = [];
-                    await plugin.saveSettings();
-                    rerenderBackdropYaml(ensureSharedChapterFieldEntries([]));
-                    updateBackdropHoverPreview?.();
-                },
-            });
-        };
-
-        rerenderBackdropYaml(backdropEntries);
-    };
-
-    // SAFE: Settings sections are standalone functions without Component lifecycle
-    backdropYamlToggleBtn.addEventListener('click', () => { void (async () => {
-        const next = !(plugin.settings.enableBackdropYamlEditor ?? false);
-        plugin.settings.enableBackdropYamlEditor = next;
-        refreshBackdropYamlToggle();
-        await plugin.saveSettings();
-        renderBackdropYamlEditor();
-        renderBackdropHoverPreview();
-    })(); });
-
-    renderBackdropYamlEditor();
-
-    // ─── BACKDROP HOVER METADATA PREVIEW ─────────────────────────────────
-    const backdropHoverPreviewContainer = backdropYamlSection.createDiv({
-        cls: ['ert-previewFrame', 'ert-previewFrame--center', 'ert-previewFrame--flush'],
-        attr: { 'data-preview': 'backdrop-metadata' }
+    const { section: backdropYamlSection, toggleBtn: backdropYamlToggleBtn } = renderBackdropPropertiesEditor({
+        app,
+        plugin,
+        parentEl: backdropYamlTargetEl ?? yamlStack,
     });
-    const backdropHoverPreviewHeading = backdropHoverPreviewContainer.createDiv({ cls: 'ert-planetary-preview-heading', text: t('settings.beats.backdrop.hoverPreviewHeading') });
-    const backdropHoverPreviewBody = backdropHoverPreviewContainer.createDiv({ cls: ['ert-hover-preview-body', 'ert-stack'] });
-
-    const renderBackdropHoverPreview = () => {
-        backdropHoverPreviewBody.empty();
-        const enabledFields = (plugin.settings.backdropHoverMetadataFields ?? []).filter(f => f.enabled);
-        const currentBackdropAdv = plugin.settings.backdropYamlTemplates?.advanced ?? '';
-        const templateObj = safeParseYaml(currentBackdropAdv);
-
-        const backdropEditorVisible = plugin.settings.enableBackdropYamlEditor ?? false;
-        if (!backdropEditorVisible || enabledFields.length === 0) {
-            backdropHoverPreviewContainer.toggleClass('ert-settings-hidden', !backdropEditorVisible);
-            backdropHoverPreviewHeading.setText(t('settings.beats.backdrop.hoverPreviewNoneEnabled'));
-            backdropHoverPreviewBody.createDiv({ text: t('settings.beats.backdrop.hoverPreviewEnableHint'), cls: 'ert-hover-preview-empty' });
-            return;
-        }
-        backdropHoverPreviewContainer.removeClass('ert-settings-hidden');
-        backdropHoverPreviewHeading.setText(t('ui.beatPropertiesSection.backdropHoverPreviewHeadingCount', { fields: tCount('field', enabledFields.length) }));
-
-        enabledFields.forEach(field => {
-            const lineEl = backdropHoverPreviewBody.createDiv({ cls: 'ert-hover-preview-line' });
-            const iconEl = lineEl.createSpan({ cls: 'ert-hover-preview-icon' });
-            setIcon(iconEl, field.icon || DEFAULT_HOVER_ICON);
-            const value = templateObj[field.key];
-            const valueStr = Array.isArray(value) ? value.join(', ') : (value ?? '');
-            const displayText = valueStr ? `${field.key}: ${valueStr}` : field.key;
-            lineEl.createSpan({ text: displayText, cls: 'ert-hover-preview-text' });
-        });
-    };
-
-    updateBackdropHoverPreview = renderBackdropHoverPreview;
-    renderBackdropHoverPreview();
 
     // ═══════════════════════════════════════════════════════════════════════
     // YAML AUDIT + BACKFILL PANELS (Beat / Backdrop)

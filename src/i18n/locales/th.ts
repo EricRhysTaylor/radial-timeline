@@ -8657,6 +8657,23 @@ export const th: DeepPartial<TranslationKeys> = {
         bookNameLink: {
             notInVault: 'หนังสือเล่มนี้ไม่อยู่ในห้องนิรภัยนี้ เปิดห้องนิรภัยที่มีหนังสือเล่มนี้ แล้วลองลิงก์อีกครั้ง',
         },
+        beatSetEdits: {
+            deleteBeatLabel: 'ลบ {{name}}',
+            deleteBeatTitle: 'ลบบีท',
+            deleteBeatMessage: 'ลบ “{{name}}” ออกจากชุดบีทนี้ไหม',
+            deleteBeatMessageWithNote: 'ลบ “{{name}}” ออกจากชุดบีทนี้ไหม โน้ตบีทยังอยู่ในห้องนิรภัยพร้อมคะแนน Gossamer และ Gossamer จะไม่ให้คะแนนบีทนี้อีก',
+            deleteBeatConfirm: 'ลบบีท',
+            unlinkedNotice: 'บีทนี้ไม่ตรงกับโน้ต “{{note}}” แล้ว เปลี่ยนชื่อโน้ตเป็น “{{target}}” เพื่อให้ตรงกันอีกครั้ง',
+            renameNoteButton: 'เปลี่ยนชื่อโน้ต',
+            renameNoteExists: 'เปลี่ยนชื่อโน้ตไม่ได้ มี “{{name}}” อยู่แล้ว',
+            renameNoteFailed: 'เปลี่ยนชื่อโน้ต “{{name}}” ไม่สำเร็จ',
+            renamedNoteNotice: 'เปลี่ยนชื่อโน้ตเป็น “{{name}}” แล้ว',
+            backdropResetBadge: 'คุณสมบัติฉากหลัง',
+            backdropResetTitle: 'รีเซ็ตคุณสมบัติฉากหลัง',
+            backdropResetSubtitle: 'การรีเซ็ตจะนำคุณสมบัติฉากหลังในตัวกลับมา โน้ตฉากหลังของคุณยังเก็บสิ่งที่มีอยู่แล้วไว้',
+            backdropResetLosesFields: 'คุณจะเสียคุณสมบัติที่กำหนดเองเหล่านี้: {{fields}} และจะเสียการตั้งค่าโฮเวอร์ทั้งหมดด้วย ย้อนกลับไม่ได้',
+            backdropResetLosesHover: 'คุณจะเสียการตั้งค่าโฮเวอร์ทั้งหมด ย้อนกลับไม่ได้',
+        },
         propertyRows: {
             headerIcon: 'ไอคอน',
             headerProperty: 'คุณสมบัติ',

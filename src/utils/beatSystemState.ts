@@ -1,6 +1,7 @@
 import type { BeatDefinition, BookProfile, RadialTimelineSettings, SavedBeatSystem } from '../types/settings';
-import { normalizeBeatNameInput, normalizeBeatSetNameInput } from './beatsInputNormalize';
+import { normalizeBeatNameInput, normalizeBeatSetNameInput, toBeatMatchKey } from './beatsInputNormalize';
 import { getActiveBook } from './books';
+import { normalizeBeatSetEdits } from '../storyBeats/beatSetEdits';
 
 export const DEFAULT_CUSTOM_BEAT_SYSTEM_ID = 'default';
 export const DEFAULT_CUSTOM_BEAT_SYSTEM_NAME = 'Custom';
@@ -74,6 +75,29 @@ export function resolveSelectedBeatModelFromSettings(
     settings: Pick<RadialTimelineSettings, 'books' | 'activeBookId'>
 ): string | undefined {
     return resolveBeatModelForBook(getActiveBook(settings));
+}
+
+/**
+ * Drop the beat notes whose beat the author deleted from the open beat set, so
+ * Gossamer stops scoring it. The note and its stored scores stay. A note is
+ * kept again once the set has a beat with its name. A renamed beat keeps its
+ * note: only deleted beats are skipped.
+ */
+export function skipDeletedBeats<T extends { itemType?: string; title?: string; path?: string }>(
+    items: T[],
+    settings: Pick<RadialTimelineSettings, 'books' | 'activeBookId'>
+): T[] {
+    const workspace = getActiveBook(settings)?.beatWorkspace;
+    const activeTabId = workspace?.activeTabId;
+    const tab = activeTabId ? workspace?.tabsById?.[activeTabId] : undefined;
+    const deleted = new Set(normalizeBeatSetEdits(tab?.beatEdits)?.deletedNoteKeys ?? []);
+    if (deleted.size === 0) return items;
+    for (const beat of tab?.beats ?? []) deleted.delete(toBeatMatchKey(beat.name));
+    return items.filter((item) => {
+        if (item.itemType !== 'Beat' && item.itemType !== 'Plot') return true;
+        const fileName = item.path ? (item.path.split('/').pop() ?? '').replace(/\.md$/i, '') : (item.title ?? '');
+        return !deleted.has(toBeatMatchKey(fileName));
+    });
 }
 
 /** A book's beat system: the beat set open in its Story beats settings. Undefined when none is. */

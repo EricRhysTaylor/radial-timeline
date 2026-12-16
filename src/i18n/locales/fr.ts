@@ -8657,6 +8657,23 @@ export const fr: DeepPartial<TranslationKeys> = {
         bookNameLink: {
             notInVault: 'Ce livre n’est pas dans ce coffre. Ouvrez le coffre qui le contient, puis réessayez le lien.',
         },
+        beatSetEdits: {
+            deleteBeatLabel: 'Supprimer {{name}}',
+            deleteBeatTitle: 'Supprimer le beat',
+            deleteBeatMessage: 'Supprimer « {{name}} » de cet ensemble de beats ?',
+            deleteBeatMessageWithNote: 'Supprimer « {{name}} » de cet ensemble de beats ? Sa note de beat reste dans votre coffre, avec ses scores Gossamer. Gossamer ne note plus ce beat.',
+            deleteBeatConfirm: 'Supprimer le beat',
+            unlinkedNotice: 'Ce beat ne correspond plus à sa note « {{note}} ». Renommez la note en « {{target}} » pour qu’elle corresponde à nouveau.',
+            renameNoteButton: 'Renommer la note',
+            renameNoteExists: 'Impossible de renommer la note. « {{name}} » existe déjà.',
+            renameNoteFailed: 'Impossible de renommer la note « {{name}} ».',
+            renamedNoteNotice: 'Note renommée en « {{name}} ».',
+            backdropResetBadge: 'PROPRIÉTÉS DE BACKDROP',
+            backdropResetTitle: 'Réinitialiser les propriétés de backdrop',
+            backdropResetRemovesOne: 'La réinitialisation retire la propriété personnalisée {{field}}.',
+            backdropResetRemovesMany: 'La réinitialisation retire les propriétés personnalisées {{fields}}.',
+            backdropResetKeeps: 'Les propriétés intégrées restent, et vos notes de backdrop gardent tout ce que vous y avez écrit.',
+        },
         propertyRows: {
             headerIcon: 'Icône',
             headerProperty: 'Propriété',

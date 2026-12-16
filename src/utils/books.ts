@@ -8,6 +8,7 @@ import { normalizeRecentStructuralMoves } from './recentStructuralMoves';
 import { normalizeOwnSubplotColorsRecord } from './ownSubplotColors';
 import { isPathInFolderScope } from './pathScope';
 import { isNarrationMode } from './pov';
+import { normalizeBeatSetEdits } from '../storyBeats/beatSetEdits';
 
 export const DEFAULT_BOOK_TITLE = 'Untitled Manuscript';
 
@@ -450,6 +451,7 @@ export function getActiveBookExportContext(settings: RadialTimelineSettings): { 
         ? tab.linkedSavedSystemId.trim()
         : undefined,
       dirty: !!tab?.dirty,
+      beatEdits: normalizeBeatSetEdits(tab?.beatEdits),
     };
   };
   const normalizeBeatWorkspace = (workspace: BeatWorkspaceState | undefined): BeatWorkspaceState | undefined => {

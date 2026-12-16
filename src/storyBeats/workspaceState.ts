@@ -519,6 +519,7 @@ export function linkBeatTabToSavedSystem(
         beats: system.beats.map(cloneBeatDefinition),
         config: cloneBeatConfig(config),
         dirty: false,
+        beatEdits: workspace.tabsById[tabId].beatEdits,
     };
     linked.dirty = computeTabDirty(settings, linked);
     const tabsById = { ...workspace.tabsById };

@@ -289,6 +289,20 @@ export interface LoadedBeatTab {
     config: BeatSystemConfig;
     linkedSavedSystemId?: string;
     dirty: boolean;
+    /** Deletes and renames made in Design that the vault's beat notes don't show. */
+    beatEdits?: BeatSetEdits;
+}
+
+/**
+ * What the author changed in a beat set's Design tab that the beat notes don't
+ * show yet. Kept per tab, so it belongs to one beat set in one book.
+ */
+export interface BeatSetEdits {
+    schema: 1;
+    /** Match keys of beat notes whose beat was deleted from the set. Gossamer skips these notes. */
+    deletedNoteKeys: string[];
+    /** A renamed beat's match key, to the path of the note it matched before the first rename. */
+    renamedFrom: Record<string, string>;
 }
 
 export interface BeatWorkspaceState {

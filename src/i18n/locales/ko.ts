@@ -8650,6 +8650,23 @@ export const ko: DeepPartial<TranslationKeys> = {
         bookNameLink: {
             notInVault: '이 책은 이 보관함에 없습니다. 책이 있는 보관함을 연 다음 링크를 다시 시도하세요.',
         },
+        beatSetEdits: {
+            deleteBeatLabel: '{{name}} 삭제',
+            deleteBeatTitle: '비트 삭제',
+            deleteBeatMessage: '이 비트 세트에서 “{{name}}”을(를) 삭제할까요?',
+            deleteBeatMessageWithNote: '이 비트 세트에서 “{{name}}”을(를) 삭제할까요? 비트 노트는 Gossamer 점수와 함께 보관함에 남습니다. Gossamer는 더 이상 이 비트를 채점하지 않습니다.',
+            deleteBeatConfirm: '비트 삭제',
+            unlinkedNotice: '이 비트가 더 이상 노트 “{{note}}”와 맞지 않습니다. 노트 이름을 “{{target}}”(으)로 바꾸면 다시 맞습니다.',
+            renameNoteButton: '노트 이름 바꾸기',
+            renameNoteExists: '노트 이름을 바꿀 수 없습니다. “{{name}}”이(가) 이미 있습니다.',
+            renameNoteFailed: '노트 “{{name}}”의 이름을 바꾸지 못했습니다.',
+            renamedNoteNotice: '노트 이름을 “{{name}}”(으)로 바꿨습니다.',
+            backdropResetBadge: '백드롭 속성',
+            backdropResetTitle: '백드롭 속성 초기화',
+            backdropResetRemovesOne: '초기화하면 사용자 속성 {{field}}이(가) 제거됩니다.',
+            backdropResetRemovesMany: '초기화하면 사용자 속성 {{fields}}이(가) 제거됩니다.',
+            backdropResetKeeps: '기본 속성은 그대로 남고, 백드롭 노트에 입력한 내용도 모두 남습니다.',
+        },
         propertyRows: {
             headerIcon: '아이콘',
             headerProperty: '속성',

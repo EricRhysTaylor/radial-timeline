@@ -8651,6 +8651,23 @@ export const ja: DeepPartial<TranslationKeys> = {
         bookNameLink: {
             notInVault: 'この本は、この保管庫にありません。本がある保管庫を開いてから、もう一度リンクを試してください。',
         },
+        beatSetEdits: {
+            deleteBeatLabel: '{{name}} を削除',
+            deleteBeatTitle: 'ビートを削除',
+            deleteBeatMessage: 'このビートセットから「{{name}}」を削除しますか？',
+            deleteBeatMessageWithNote: 'このビートセットから「{{name}}」を削除しますか？ビートノートは Gossamer のスコアとともに保管庫に残ります。Gossamer はこのビートを採点しなくなります。',
+            deleteBeatConfirm: 'ビートを削除',
+            unlinkedNotice: 'このビートはノート「{{note}}」と一致しなくなりました。ノート名を「{{target}}」に変更すると、再び一致します。',
+            renameNoteButton: 'ノート名を変更',
+            renameNoteExists: 'ノート名を変更できません。「{{name}}」はすでに存在します。',
+            renameNoteFailed: 'ノート「{{name}}」の名前を変更できませんでした。',
+            renamedNoteNotice: 'ノート名を「{{name}}」に変更しました。',
+            backdropResetBadge: 'バックドロップのプロパティ',
+            backdropResetTitle: 'バックドロップのプロパティをリセット',
+            backdropResetRemovesOne: 'リセットするとカスタムプロパティ {{field}} が削除されます。',
+            backdropResetRemovesMany: 'リセットするとカスタムプロパティ {{fields}} が削除されます。',
+            backdropResetKeeps: '組み込みのプロパティは残り、バックドロップノートに書いた内容もすべて残ります。',
+        },
         propertyRows: {
             headerIcon: 'アイコン',
             headerProperty: 'プロパティ',

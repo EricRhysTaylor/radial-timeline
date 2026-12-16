@@ -110,10 +110,11 @@ describe('One shared property row', () => {
     it('is used by Scene, Beat and Backdrop properties, with no copy of the old row left', () => {
         const scene = read('./sections/scene/ScenePropertiesSection.ts');
         const beats = read('./sections/BeatPropertiesSection.ts');
+        const backdrop = read('./sections/beats/BackdropPropertiesEditor.ts');
         expect(scene).toContain('renderPropertyTable(advancedPanel');
         expect(beats).toContain('renderPropertyTable(beatYamlContainer');
-        expect(beats).toContain('renderPropertyTable(backdropYamlContainer');
-        for (const source of [scene, beats, read('../styles/features/templates.css')]) {
+        expect(backdrop).toContain('renderPropertyTable(backdropYamlContainer');
+        for (const source of [scene, beats, backdrop, read('../styles/features/templates.css')]) {
             expect(source).not.toMatch(/ert-yaml-row|ert-icon-input|IconSuggest|ert-hover-icon-wrapper/);
         }
     });

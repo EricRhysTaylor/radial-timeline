@@ -2,6 +2,7 @@ import type { TimelineItem } from '../../types';
 import { isBeatNote, type PluginRendererFacade } from '../../utils/sceneHelpers';
 import { renderGossamerMonthSpokes } from '../components/MonthSpokes';
 import { renderGossamerLayer } from '../gossamerLayer';
+import { skipDeletedBeats } from '../../utils/beatSystemState';
 
 export type StageColorMap = Record<string, string> & { Zero: string };
 
@@ -68,8 +69,9 @@ export function renderGossamerOverlay({
     const minMax = plugin._gossamerMinMax || undefined;
     const hasAnyScores = plugin._gossamerHasAnyScores || false;
 
+    // A beat deleted from the open beat set gets no spoke or score, though its note stays.
     const layer = renderGossamerLayer(
-        scenes,
+        skipDeletedBeats(scenes, plugin.settings),
         run,
         polar,
         anglesByBeat.size ? anglesByBeat : undefined,

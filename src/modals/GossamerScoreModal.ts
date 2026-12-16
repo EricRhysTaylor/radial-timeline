@@ -19,6 +19,7 @@ import { buildExportFilename } from '../utils/exportFormats';
 import { getPlotSystem } from '../utils/beatsSystems';
 import { getActiveFrontmatterMappings, asBeatFrontmatter, readBeatPurpose } from '../utils/frontmatter';
 import {
+  skipDeletedBeats,
   resolveSelectedBeatModelFromSettings
 } from '../utils/beatSystemState';
 import { isPathInFolderScope } from '../utils/pathScope';
@@ -367,8 +368,8 @@ export class GossamerScoreModal extends Modal {
       selectedBeatModel
     ).map(entry => entry.beat);
 
-    // Use filtered beats for entry building
-    this.plotBeats = filteredBeats;
+    // Use filtered beats for entry building, minus beats deleted from the open set (renamed beats stay)
+    this.plotBeats = skipDeletedBeats(filteredBeats, this.plugin.settings);
 
     let plotSystemTemplate = getPlotSystem(settingsSystem);
     

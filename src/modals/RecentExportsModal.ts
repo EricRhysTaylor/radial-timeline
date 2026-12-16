@@ -5,6 +5,7 @@ import { readRecentExportDeliveries } from '../publishing/exportHistory';
 import { isDeliveryReviewed, recheckDelivery } from '../publishing/exportDelivery';
 import { openExportedFile } from '../publishing/openExportedFile';
 import { ExportDeliveryReviewModal } from './ExportDeliveryReviewModal';
+import { createModalBar } from '../ui/modalBar';
 
 export class RecentExportsModal extends Modal {
     private closed = false;
@@ -12,7 +13,7 @@ export class RecentExportsModal extends Modal {
     async onOpen(): Promise<void> {
         this.modalEl.addClass('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal--recent-exports');
         this.contentEl.addClass('ert-modal-container', 'ert-stack');
-        const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(this.contentEl, 'ert-modal-header');
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.exportDeliveryReviewModal.recentExports') });
         const loading = this.contentEl.createDiv({ cls: 'ert-section-desc', text: t('ui.exportDeliveryReviewModal.checkingFiles'), attr: { role: 'status' } });
         try {

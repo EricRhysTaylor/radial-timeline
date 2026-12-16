@@ -3,6 +3,7 @@ import { ErtModal } from '../ui/ErtModal';
 import type { SceneInsertionPlan } from '../services/SceneInsertService';
 import { basename } from '../utils/paths';
 import { t } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 export class AddSceneConfirmModal extends ErtModal {
     private phase: 'confirm' | 'running' | 'done' = 'confirm';
@@ -53,7 +54,7 @@ export class AddSceneConfirmModal extends ErtModal {
             contentEl.style.setProperty('--ert-confirm-accent', this.accent);
         }
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.addSceneConfirmModal.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.addSceneConfirmModal.title') });
 

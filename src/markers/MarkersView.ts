@@ -15,6 +15,7 @@ import { createMarkerSketch } from './createMarkerSketch';
 import { MarkerStore } from './MarkerStore';
 import { formatMarkerExport, locatePassage, ManuscriptMarker, uniqueScene } from './model';
 import { bookNotes, booksForFile, describeError, findEditorView, MarkerScene, proseBody, selectedPassage } from './sceneContext';
+import { createModalBar } from '../ui/modalBar';
 
 export const MARKERS_VIEW_TYPE = 'radial-timeline-markers';
 
@@ -74,7 +75,7 @@ export class MarkerNoteModal extends Modal {
         this.titleEl.setText('');
         this.modalEl.addClass('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--sm');
         this.contentEl.addClass('ert-modal-container', 'ert-stack');
-        const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(this.contentEl, 'ert-modal-header');
         header.createDiv({ cls: 'ert-modal-title', text: this.heading });
 
         const form = this.contentEl.createEl('form', { cls: 'ert-marker-note-form ert-stack' });
@@ -328,6 +329,8 @@ export class MarkersView extends ItemView {
         const wholeBook = this.filter === 'book';
         // Numbers only where they answer to circles on a wheel.
         const showsWheel = wholeBook && model !== null && model.scenes.length > 0 && markers.length > 0;
+        // Cards scroll in below the wheel (a class, not :has(), which Obsidian's scanner flags).
+        body.toggleClass('ert-marker-sidebar--wheel', showsWheel);
         if (showsWheel) this.renderWheel(body, model, wheelMarkers, book?.title ?? ''); // SAFE: a book with no title draws the wheel without a title
         const list = wholeBook ? markers : markers.filter(marker => marker.sourceSceneId === currentId || marker.linkedSceneId === currentId);
         if (!list.length) body.createEl('p', { text: t(this.filter === 'scene' && !currentId ? 'markers.openScene' : 'markers.empty'), cls: 'ert-marker-muted' });
@@ -606,7 +609,7 @@ export class MarkersView extends ItemView {
                 confirm.titleEl.setText('');
                 confirm.modalEl.addClass('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--sm');
                 confirm.contentEl.addClass('ert-modal-container', 'ert-stack');
-                const header = confirm.contentEl.createDiv({ cls: 'ert-modal-header' });
+                const header = createModalBar(confirm.contentEl, 'ert-modal-header');
                 header.createDiv({ cls: 'ert-modal-title', text: t('markers.delete') });
                 confirm.contentEl.createEl('p', { text: marker.note, cls: 'ert-modal-subtitle' });
                 const controls = confirm.contentEl.createDiv({ cls: 'ert-modal-actions ert-marker-actions' });

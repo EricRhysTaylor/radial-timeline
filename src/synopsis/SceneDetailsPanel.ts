@@ -284,6 +284,7 @@ export class SceneDetails {
             this.swapButton = undefined;
             this.watchEditor();
             this.syncToolbar();
+            if (root.parentElement) delete root.parentElement.dataset.ertPreview;
             root.remove();
         });
         this.syncToolbar();
@@ -307,6 +308,18 @@ export class SceneDetails {
         if (this.pinned) return;
         this.revision++;
         if (this.root) this.root.hidden = true;
+        this.syncHost();
+    }
+
+    /** Tell the timeline container which panel is showing, so the wheel's CSS needs no :has(). */
+    private syncHost() {
+        const root = this.root;
+        const host = root?.parentElement;
+        if (!root || !host) return;
+        const state = root.hidden ? undefined : this.pinned ? 'pinned' : this.right ? 'right' : 'left';
+        if (host.dataset.ertPreview === state) return;
+        if (state) host.dataset.ertPreview = state;
+        else delete host.dataset.ertPreview;
     }
 
     toggle(file: TFile) {
@@ -601,6 +614,11 @@ export class SceneDetails {
             section.appendChild(row);
             previous = category;
         }
+        // A wide panel puts a clock time beside the Duration. A class, not :has(), marks those sections.
+        for (const time of Array.from(body.querySelectorAll<HTMLElement>(':scope > .ert-preview-section[data-section=time]'))) {
+            time.toggleClass('is-clock-beside-duration',
+                !!time.querySelector('[data-field=duration]') && !!time.querySelector('.ert-reference-clock'));
+        }
     }
 
     private header(root: HTMLElement) {
@@ -617,6 +635,7 @@ export class SceneDetails {
         const move = button(actions, this.right ? 'panel-left' : 'panel-right', t(this.right ? 'ui.sceneDetails.left' : 'ui.sceneDetails.right'), () => {
             this.right = !this.right;
             root.classList.toggle('is-right', this.right);
+            this.syncHost();
             setIcon(move, this.right ? 'panel-left' : 'panel-right');
             const label = t(this.right ? 'ui.sceneDetails.left' : 'ui.sceneDetails.right');
             setAccessibleLabel(move, label);
@@ -680,6 +699,7 @@ export class SceneDetails {
         root.hidden = false;
         root.toggleClass('is-right', this.right);
         root.toggleClass('is-pinned', !!file);
+        this.syncHost();
         root.setCssProps({ '--ert-reference-color': color || 'var(--text-accent)', '--ert-reference-scale': String(getReadabilityMultiplier(plugin.settings)) });
         if (file) {
             root.tabIndex = -1;

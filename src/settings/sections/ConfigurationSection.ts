@@ -94,6 +94,8 @@ export function renderConfigurationSection(params: {
             row.nameEl.prepend(iconEl);
         }
         options.control(row);
+        // A row with a dropdown stacks in a narrow panel, toggle or not (a class, not :has()).
+        row.settingEl.toggleClass('ert-adv-row--select', row.controlEl.querySelector('select') !== null);
         return row;
     };
 

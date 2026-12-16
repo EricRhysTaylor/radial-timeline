@@ -81,6 +81,7 @@ import { fontNameWithSpelling } from '../../publishing/fontResolver';
 import { inspectImportedTemplate, recheckImportedTemplate } from '../../publishing/importedTemplateState';
 import { t, tCount } from '../../i18n';
 import { toRomanNumeral } from '../../utils/romanNumerals';
+import { createModalBar } from '../../ui/modalBar';
 
 // Example shown in the Custom Pandoc metadata field. This is literal Pandoc
 // metadata syntax (case-sensitive keys), not sentence-case UI copy, so it must
@@ -161,7 +162,7 @@ class StarterPublishingSetupModal extends Modal {
         }
         contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-template-pack-modal');
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         const badge = header.createSpan({ cls: `${ERT_CLASSES.BADGE_PILL} ${ERT_CLASSES.BADGE_PILL_NEUTRAL}` });
         const badgeIcon = badge.createSpan({ cls: ERT_CLASSES.BADGE_PILL_ICON });
         setIcon(badgeIcon, 'book-open-text');

@@ -11,6 +11,7 @@ import { scheduleFocusAfterPaint } from '../utils/domFocus';
 import { thisComputerZoneName } from '../utils/timeZones';
 import { ErtModal } from '../ui/ErtModal';
 import { t } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 class FirstBookSetupModal extends ErtModal {
     private resolvePromise: (book: BookProfile | null) => void = () => undefined;
@@ -32,7 +33,7 @@ class FirstBookSetupModal extends ErtModal {
         contentEl.empty();
         this.applyShell({ shellClasses: ['ert-modal--ensure-first-book'] });
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.ensureFirstBookModal.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.ensureFirstBookModal.title') });
         contentEl.createDiv({

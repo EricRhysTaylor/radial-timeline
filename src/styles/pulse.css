@@ -1208,12 +1208,13 @@
   border-color: var(--background-modifier-border-hover);
 }
 
-.ert-scene-analysis-modal .ert-pulse-mode-option:has(input:checked) {
+/* is-checked and is-focus-visible follow the card's radio (SceneAnalysisProcessingModal.createModeOption). */
+.ert-scene-analysis-modal .ert-pulse-mode-option.is-checked {
   background: color-mix(in srgb, var(--interactive-accent) 9%, transparent);
   border-color: var(--interactive-accent);
 }
 
-.ert-pulse-mode-option:has(input:focus-visible) {
+.ert-pulse-mode-option.is-focus-visible {
   outline: 2px solid var(--interactive-accent);
 }
 
@@ -1455,7 +1456,7 @@
   --ert-pulse-ink: var(--text-muted);
 }
 
-.ert-pulse-ruler-note:has(.ert-pulse-tally) {
+.ert-pulse-ruler-note.ert-pulse-ruler-note--tally {
   justify-content: flex-start;
   gap: var(--ert-gap-lg);
 }
@@ -1535,7 +1536,8 @@
   font-weight: var(--font-semibold);
 }
 
-.ert-pulse-ruler-item:has([aria-pressed="true"]) {
+/* Set with the grade button's aria-pressed (SceneAnalysisProcessingModal.setResultPressed). */
+.ert-pulse-ruler-item.ert-is-pressed {
   outline: 2px solid var(--text-normal);
 }
 

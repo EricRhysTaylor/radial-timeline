@@ -17,6 +17,15 @@ export function sharesNarrativeHover(mode: string): boolean {
 }
 
 /**
+ * Narrative, Progress and Chronologue trace the hovered scene with an even
+ * outline on every ring, so a neighbour can't paint over one of its edges.
+ * Shift and Alt hide the outline (scenes.css): their own hover takes over.
+ */
+export function tracesHoveredScene(mode: string): boolean {
+    return sharesNarrativeHover(mode) || mode === 'chronologue';
+}
+
+/**
  * Once per render. The stylesheet keys on `data-ert-preview-sides` to drop the
  * half-disc, so the list of modes lives only in dimsAlongSceneBorders.
  */

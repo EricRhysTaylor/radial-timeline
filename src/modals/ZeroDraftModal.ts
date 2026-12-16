@@ -8,6 +8,7 @@ import { t } from '../i18n';
 import { ErtModal } from '../ui/ErtModal';
 import { scheduleFocusAfterPaint } from '../utils/domFocus';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
+import { createModalBar } from '../ui/modalBar';
 
 /**
  * ZeroDraftModal shows a scene's current "Pending Edits" read-only and takes new ones.
@@ -59,7 +60,7 @@ export class ZeroDraftModal extends ErtModal {
             }
             contentEl.addClass('ert-modal-container', 'ert-stack');
 
-            const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+            const header = createModalBar(contentEl, 'ert-modal-header');
             if (options.badge) {
                 header.createSpan({ text: options.badge, cls: 'ert-modal-badge' });
             }

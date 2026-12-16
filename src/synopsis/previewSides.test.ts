@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { dimsAlongSceneBorders, markChronologueSides, markPreviewSides, markSceneBorderHover, sharesNarrativeHover } from './previewSides';
+import { dimsAlongSceneBorders, markChronologueSides, markPreviewSides, markSceneBorderHover, sharesNarrativeHover, tracesHoveredScene } from './previewSides';
 
 type Matrix = { a: number; c: number; e: number };
 
@@ -118,9 +118,9 @@ describe('Chronologue hover face', () => {
 
         // The stylesheet uses these masks for split marks, and the half-disc only on a wheel not marked by side.
         const css = readFileSync(resolve(__dirname, '../styles/scenes.css'), 'utf8');
-        expect(css).toMatch(/\.is-right:not\(\.is-pinned, \[hidden\]\)\) > \.radial-timeline-svg \[data-ert-preview-side="split"\] \{\s*mask: var\(--ert-preview-face-right\)/);
-        expect(css).toMatch(/:not\(\.is-right, \.is-pinned, \[hidden\]\)\) > \.radial-timeline-svg \[data-ert-preview-side="split"\] \{\s*mask: var\(--ert-preview-face-left\)/);
-        expect(css).toContain(':not(:has(> .radial-timeline-svg[data-ert-preview-sides]:not([data-shift-mode]))) > .ert-scene-details:not(.is-pinned)::before');
+        expect(css).toMatch(/\[data-ert-preview="right"\] > \.radial-timeline-svg\[data-ert-preview-sides\] \[data-ert-preview-side="split"\] \{\s*mask: var\(--ert-preview-face-right\)/);
+        expect(css).toMatch(/\[data-ert-preview="left"\] > \.radial-timeline-svg\[data-ert-preview-sides\] \[data-ert-preview-side="split"\] \{\s*mask: var\(--ert-preview-face-left\)/);
+        expect(css).toContain('.radial-timeline-svg:is(:not([data-ert-preview-sides]), [data-shift-mode]) ~ .ert-scene-details:not(.is-pinned)::before');
     });
 });
 
@@ -131,6 +131,7 @@ describe('Progress hover', () => {
 
     it('shares the Narrative hover, its traced scene and its relight on unpin', () => {
         expect(['narrative', 'progress', 'chronologue', 'gossamer'].map(sharesNarrativeHover)).toEqual([true, true, false, false]);
+        expect(['narrative', 'progress', 'chronologue', 'gossamer'].map(tracesHoveredScene)).toEqual([true, true, true, false]);
     });
 
     it('marks the wheel for the stylesheet only in a mode that dims by side, so the CSS names no modes', () => {

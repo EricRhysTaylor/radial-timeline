@@ -47,6 +47,7 @@ import { formatUpdateWhen, writeFrontmatterUpdates } from '../timelineRepair/fro
 import { setAccessibleLabel } from '../utils/domTooltip';
 import type { FrontmatterUpdate } from '../timelineRepair/types';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { createModalBar } from '../ui/modalBar';
 
 /** A place the book uses, for a pin on the map. */
 interface BookPlace {
@@ -433,7 +434,7 @@ export class SceneWhenModal extends Modal {
             return false;
         });
         this.app.keymap.pushScope(this.cardScope);
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.sceneWhen.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: this.file.basename });
         contentEl.createDiv({ cls: 'ert-scene-when__loading', text: t('ui.sceneWhen.loading') });

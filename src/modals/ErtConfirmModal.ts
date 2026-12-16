@@ -1,6 +1,7 @@
 import { App, ButtonComponent, setIcon } from 'obsidian';
 import { ERT_CLASSES } from '../ui/classes';
 import { ErtModal } from '../ui/ErtModal';
+import { createModalBar } from '../ui/modalBar';
 
 export interface ErtConfirmOptions {
     title: string;
@@ -25,7 +26,7 @@ class ErtConfirmModal extends ErtModal {
         this.contentEl.empty();
         this.applyShell({ size: 'sm' });
 
-        const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(this.contentEl, 'ert-modal-header');
 
         if (this.options.badge) {
             const badge = header.createSpan({ cls: ERT_CLASSES.BADGE_PILL });

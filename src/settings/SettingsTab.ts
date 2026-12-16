@@ -1,4 +1,4 @@
-import { setAccessibleLabel, withAccessibleLabel } from '../utils/domTooltip';
+import { setAccessibleLabel } from '../utils/domTooltip';
 import { App, ButtonComponent, Component, type Modal, PluginSettingTab, SettingPage, setIcon, TextComponent, type SettingDefinitionItem } from 'obsidian';
 import { renderGeneralSection } from './sections/GeneralSection';
 import { renderProgressSection } from './sections/ProgressSection';

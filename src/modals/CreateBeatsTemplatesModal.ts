@@ -5,6 +5,7 @@ import { Modal, App, ButtonComponent } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { normalizeBeatSetNameInput } from '../utils/beatsInputNormalize';
 import { t, tCount } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 export interface CreateBeatSetResult {
   confirmed: boolean;
@@ -38,7 +39,7 @@ export class CreateBeatSetModal extends Modal {
     contentEl.addClass('ert-create-plot-templates-modal');
 
     // Header
-    const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+    const header = createModalBar(contentEl, 'ert-modal-header');
     header.createSpan({ cls: 'ert-modal-badge', text: t('ui.createBeatsTemplatesModal.badge') });
     header.createDiv({ cls: 'ert-modal-title', text: t('ui.createBeatsTemplatesModal.title') });
     contentEl.createDiv({

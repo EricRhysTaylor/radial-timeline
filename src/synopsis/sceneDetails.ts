@@ -9,7 +9,6 @@ import { parseWhenClock } from '../utils/date';
 import { formatSceneWhen, formatTableWhen, whenTextHasClock, whenTextNamesDay } from '../utils/whenFormat';
 import type { getActivePlanetaryProfile } from '../utils/planetaryTime';
 import { escapeRegExp } from '../utils/regex';
-import { t } from '../i18n';
 
 export interface DetailField {
     id: string;

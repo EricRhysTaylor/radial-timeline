@@ -21,6 +21,7 @@ import { t } from '../i18n';
 import { communityShareErrorText, fileBugReportToCommunity } from '../communityShare/communityShareClient';
 import { hasCommunityConnection, normalizeCommunityShareSettings } from '../communityShare/communityShareSettings';
 import { COMMUNITY_SITE_URL } from '../communityShare/communityMailbox';
+import { createModalBar } from '../ui/modalBar';
 
 const PREVIEW_MAX_BYTES = 8 * 1024 * 1024;
 
@@ -102,7 +103,7 @@ export class BugReportModal extends ErtModal {
     }
 
     private mountHeaderText(): void {
-        const header = this.contentEl.createDiv({ cls: 'ert-modal-header ert-bug-report-header' });
+        const header = createModalBar(this.contentEl, 'ert-modal-header ert-bug-report-header');
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.bugReportModal.title') });
         this.contentEl.createDiv({
             cls: 'ert-modal-subtitle',

@@ -6,6 +6,7 @@ import { buildDefaultAiSettings } from '../ai/settings/aiSettings';
 import { validateAiSettings } from '../ai/settings/validateAiSettings';
 import { confirmWithErtModal } from '../modals/ErtConfirmModal';
 import { t } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 /**
  * AiContextModal allows users to manage AI context templates for story analysis.
@@ -49,7 +50,7 @@ export class AiContextModal extends Modal {
         titleEl.setText('');
         contentEl.addClass('ert-modal-container', 'ert-modal--aiContext', 'ert-stack');
 
-        const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const hero = createModalBar(contentEl, 'ert-modal-header');
         hero.createDiv({ cls: 'ert-modal-title', text: t('ui.aiContextModal.title') });
         contentEl.createDiv({
             cls: 'ert-modal-subtitle',

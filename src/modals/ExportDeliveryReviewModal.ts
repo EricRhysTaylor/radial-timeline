@@ -2,6 +2,7 @@ import { ButtonComponent, Modal, Notice, type App } from 'obsidian';
 import { openExportedFile } from '../publishing/openExportedFile';
 import { isDeliveryReviewed, readDeliveryReceipt, recheckDelivery, writeDeliveryReceipt, type ExportDeliveryReceipt } from '../publishing/exportDelivery';
 import { t, tCount } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 /** Resume output review from its portable receipt; opening a file never marks it reviewed. */
 export class ExportDeliveryReviewModal extends Modal {
@@ -59,7 +60,7 @@ export class ExportDeliveryReviewModal extends Modal {
     private render(): void {
         this.contentEl.empty();
         const receipt = this.receipt;
-        const header = this.contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(this.contentEl, 'ert-modal-header');
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.exportDeliveryReviewModal.title') });
         this.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: receipt.sourceTitle });
         const status = this.contentEl.createDiv({ cls: 'ert-panel ert-stack', attr: { role: 'status', 'aria-live': 'polite' } });

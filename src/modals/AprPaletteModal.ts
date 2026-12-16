@@ -7,6 +7,7 @@
 import { App, Modal, Setting, ButtonComponent } from 'obsidian';
 import { getPresetPalettes, generatePaletteFromColor, type AprPalette } from '../utils/aprPaletteGenerator';
 import { t } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 export class AprPaletteModal extends Modal {
     private onApply: (palette: AprPalette) => void;
@@ -33,7 +34,7 @@ export class AprPaletteModal extends Modal {
         }
         contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-apr-palette-modal');
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.aprPaletteModal.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.aprPaletteModal.title') });
 

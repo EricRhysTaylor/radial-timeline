@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { CHRONOLOGUE_MODE } from '../modes/definitions/ChronologueMode';
 import { NARRATIVE_MODE } from '../modes/definitions/AllScenesMode';
 import { describe, expect, it, vi } from 'vitest';
@@ -412,8 +414,8 @@ it('marks the Progress wheel to dim by side, as Narrative and Chronologue do, an
     }
 });
 
-it('traces the hovered Progress scene, on hover and when the details unpin under the pointer', () => {
-    for (const [mode, traced] of [['progress', true], ['narrative', true], ['chronologue', false]] as const) {
+it('traces the hovered scene in Progress, Narrative and Chronologue; Progress and Narrative trace it again when the details unpin', () => {
+    for (const [mode, traced, relit] of [['progress', true, true], ['narrative', true, true], ['chronologue', true, false], ['gossamer', false, false]] as const) {
         const view = makeView();
         setMode(view, mode);
         const group = sceneWedge('first.md');
@@ -438,9 +440,49 @@ it('traces the hovered Progress scene, on hover and when the details unpin under
         expect(outlines).toHaveLength(traced ? 1 : 0);
         manager.onSceneLeave();
         view.sceneDetails.onPinStateChange?.('unpinned', group);
-        expect(outlines).toHaveLength(traced ? 2 : 0);
+        expect(outlines).toHaveLength((traced ? 1 : 0) + (relit ? 1 : 0));
         view.unload();
     }
+});
+
+it("mutes Chronologue's title copies with their titles on hover, and lifts them on leave", () => {
+    const view = makeView();
+    setMode(view, 'chronologue');
+    const classes = () => {
+        const set = new Set<string>();
+        return { add: (...c: string[]) => c.forEach(x => set.add(x)), remove: (...c: string[]) => c.forEach(x => set.delete(x)),
+            contains: (c: string) => set.has(c), toggle: (c: string, on: boolean) => { if (on) set.add(c); else set.delete(c); } };
+    };
+    const title = (id: string) => ({ id: `scene-title-${id}`, classList: classes() });
+    const titles = { a: title('a'), b: title('b') };
+    const copy = (id: string) => ({ classList: classes(), getAttribute: () => id });
+    const copies = { a: copy('a'), b: copy('b') };
+    const group = { getAttribute: (name: string) => name === 'data-item-type' ? 'Scene' : null,
+        querySelector: (selector: string) => selector === '.rt-scene-title' ? titles.a : null } as unknown as Element;
+    const win = { requestAnimationFrame: vi.fn(() => 1), cancelAnimationFrame: vi.fn(), createSvg: () => ({ classList: { add: vi.fn() } }) };
+    const svg = {
+        getAttribute: () => null,
+        appendChild: vi.fn(),
+        classList: { add: vi.fn(), remove: vi.fn() },
+        querySelector: () => null,
+        querySelectorAll: (selector: string) => selector.startsWith('.rt-scene-title-use') ? Object.values(copies)
+            : selector.includes('.rt-scene-title') ? Object.values(titles) : [],
+        getElementById: (id: string) => Object.values(titles).find(t => t.id === id) ?? null,
+        ownerDocument: { defaultView: win, win }
+    } as unknown as SVGSVGElement;
+    Object.assign(view.plugin.settings, { enableSceneTitleAutoExpand: false });
+    const manager = new SceneInteractionManager(view, svg, 3);
+    manager.onSceneHover(group, 'a');
+    expect(copies.a.classList.contains('rt-non-selected')).toBe(false);
+    expect(copies.b.classList.contains('rt-non-selected')).toBe(true);
+    manager.onSceneLeave();
+    expect(copies.b.classList.contains('rt-non-selected')).toBe(false);
+    view.unload();
+    // The copy passes the muted colour into its shadow copy of the title.
+    const css = readFileSync(resolve(__dirname, '../styles/scenes.css'), 'utf8');
+    expect(css).toMatch(/\.radial-timeline-svg\.scene-hover:not\(\[data-shift-mode\]\) \.rt-scene-title-use\.rt-non-selected \{\s*--ert-scene-title-fill: var\(--text-muted\);/);
+    // Shift or Alt pressed mid-hover hides the outline at once.
+    expect(css).toMatch(/\.radial-timeline-svg\[data-shift-mode\] \.ert-scene-expansion-outline \{\s*display: none;/);
 });
 
 it('relights the Progress scene under the pointer when Escape unpins the details', () => {

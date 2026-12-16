@@ -23,6 +23,7 @@ import type {
 } from '../types/inquiryViewTypes';
 import type { InquiryScope, InquiryZone } from '../state';
 import { t, tCount } from '../../i18n';
+import { createModalBar } from '../../ui/modalBar';
 
 function formatCacheTokens(tokens: number): string {
     if (tokens >= 1000) return `${(tokens / 1000).toFixed(1)}k`;
@@ -50,7 +51,7 @@ export class InquiryPurgeConfirmationModal extends Modal {
 
         contentEl.addClass('ert-modal-container', 'ert-stack');
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.inquiryViewModals.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.inquiryViewModals.purgeTitle') });
         contentEl.createDiv({
@@ -142,7 +143,7 @@ export class InquiryCancelRunModal extends Modal {
 
         contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-inquiry-cancel-modal');
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.inquiryViewModals.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: this.text.title });
         contentEl.createDiv({ cls: 'ert-modal-subtitle', text: this.text.subtitle });
@@ -272,7 +273,7 @@ export class InquiryOmnibusModal extends Modal {
 
         contentEl.addClass('ert-modal-container', 'ert-stack');
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         this.badgeEl = header.createSpan({ cls: 'ert-modal-badge' });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.inquiryViewModals.omnibusTitle') });
         contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.inquiryViewModals.omnibusSubtitle') });
@@ -757,7 +758,7 @@ export class InquiryOmnibusModal extends Modal {
             this.actionsEl.empty();
             this.stopButton = new ButtonComponent(this.actionsEl)
                 .setButtonText(t('ui.inquiryViewModals.stopRun'))
-                .setWarning()
+                .setDestructive()
                 .onClick(() => {
                     this.abortRequested = true;
                     this.showStopping();

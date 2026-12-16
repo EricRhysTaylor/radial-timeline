@@ -210,7 +210,7 @@ const ELISION_ANYWHERE = /^[Tt](?:is|was|were|will)\b/;
 /** What follows a closing quote: "‘Not the Joneses’ he said." */
 const QUOTE_SPEAKER = /^\s+(?:he|she|they|i|we|you|it|said|says|asked|replied|answered|whispered|called|cried|shouted|muttered)\b/;
 /** Where a straight ' opens a quote: the line's start, a space, a bracket or another quotation mark. */
-const OPENS_AFTER = /^$|[\s(\[“"«—–]/u;
+const OPENS_AFTER = /^$|[\s([“"«—–]/u;
 /** A closing single quote further on: ’ or ' with no letter after it. */
 const CLOSES_LATER = /[’'](?!\p{L})/u;
 

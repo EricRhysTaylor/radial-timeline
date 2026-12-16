@@ -27,8 +27,7 @@ import {
     resumeCommunitySharing,
     revokeCommunityShareReport,
     syncCommunityShareIfDue,
-    type CommunityShareContext,
-    type CommunityShareContextProject
+    type CommunityShareContext
 } from '../../communityShare/communityShareClient';
 import { buildCommunitySharePreview } from '../../communityShare/communitySharePreview';
 import { COMMUNITY_MY_BOOKS_URL, COMMUNITY_PLUGIN_CONNECTION_URL } from '../../communityShare/communityMailbox';
@@ -180,12 +179,6 @@ function getCachedWebsiteContext(settings: CommunityShareSettings): WebsiteConte
     if (!connectionId || !websiteContextCache || websiteContextCache.connectionId !== connectionId
         || websiteContextCache.projectId !== (settings.connection.projectId ?? null)) return null; // SAFE: an absent cached id and null both mean unbound
     return websiteContextCache;
-}
-
-function getConnectedWebsiteProject(settings: CommunityShareSettings, context?: CommunityShareContext): CommunityShareContextProject | null {
-    if (!context) return null;
-    const projectId = context.connected_project_id ?? settings.connection.projectId;
-    return context.projects.find(project => project.id === projectId) ?? null;
 }
 
 function getCommunitySettings(plugin: RadialTimelinePlugin): CommunityShareSettings {
@@ -852,8 +845,6 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     // Background refreshes for website context and signed preview stay active on
     // Vault → Community, so the Complete Preview and Begin sharing stay current.
     const cachedWebsiteContext = getCachedWebsiteContext(settings);
-    const websiteContext = cachedWebsiteContext?.context;
-    const websiteProject = getConnectedWebsiteProject(settings, websiteContext);
 
     const contextConnectionId = settings.connection.connectionId;
     const contextProjectId = settings.connection.projectId ?? null; // SAFE: an absent cached id and null both mean unbound
@@ -961,15 +952,15 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     details.open = sharingDetailsOpen;
     details.addEventListener('toggle', () => { sharingDetailsOpen = details.open; });
     details.createEl('summary', { text: t('ui.communityShareSection.reviewSharingDetails') });
-    // The book's public name: Publish's Title, an old label until Use as Title, then the Books name.
-    const previewTitleBase = websiteProject?.title || (activeBook ? pluginBookTitle(plugin, activeBook) : undefined);
+    // The active book's public name: Publish's Title, an old label until Use as Title, then the Books name.
+    // Its Community record, when there is one, gives the name Community shows.
     renderSharingDetails(details, {
         mode,
         modeLabel: getModeLabels()[mode],
-        bookTitle: previewTitleBase || undefined,
+        bookTitle: (activeBook ? pluginBookTitle(plugin, activeBook) : undefined) || undefined,
+        activeBookId: activeBook?.id,
         isConnected,
         website: cachedWebsiteContext,
-        websiteProject,
         aprCampaigns: communityAprCampaigns.map(campaign => ({
             name: campaign.name,
             bookTitle: (campaign.targetBookId ? plugin.settings.books.find(book => book.id === campaign.targetBookId) : activeBook)?.title,
@@ -981,6 +972,8 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
         preview: {
             ready: hasReadyPreview(settings),
             blocked: settings.preview.status === 'blocked',
+            // The build below runs only when the level shares at least one field.
+            building: mode !== 'private' && selectedFields.length > 0,
             generatedAt: settings.preview.generatedAt,
             summary: settings.preview.summary,
             hash: settings.preview.previewHash
@@ -1115,8 +1108,11 @@ function renderBookMatchQuestions(targetEl: HTMLElement, plugin: RadialTimelineP
                     new Notice(t('ui.communityShareSection.bookMatchJoined', { title }));
                     // The books are joined. What stopped the closing book-list sync (the book was
                     // deleted, Community was disconnected, or the sync failed) is said after it.
+                    // A plain sync failure says where to try again; a specific reason is said as it is.
                     if (syncError) {
-                        new Notice(syncError instanceof CommunityShareError ? syncError.message : t('ui.communityShareClient.projectSyncFailed'));
+                        new Notice(syncError instanceof CommunityShareError && syncError.message !== t('ui.communityShareClient.projectSyncFailed')
+                            ? syncError.message
+                            : t('ui.communityShareSection.bookMatchSyncFailed'));
                     }
                 } catch (error) {
                     new Notice(error instanceof CommunityShareError ? error.message : t('ui.communityShareSection.bookJoinFailed'));

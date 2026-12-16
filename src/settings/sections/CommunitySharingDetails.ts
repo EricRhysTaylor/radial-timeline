@@ -22,18 +22,20 @@ export interface SharingDetailsInput {
     mode: CommunityShareMode;
     /** The level's name as the Vault sharing menu shows it. */
     modeLabel: string;
-    /** The book these details attach to, before the "& others" count. */
+    /** The active book's public name in this vault, before the "& others" count. */
     bookTitle?: string;
+    /** The active book's id in Book Manager: its Community record carries it as plugin_book_key. */
+    activeBookId?: string;
     isConnected: boolean;
     /** The website read: its answer, or why it failed. Absent while it loads. */
     website: { context?: CommunityShareContext; error?: string } | null;
-    websiteProject: CommunityShareContextProject | null;
     aprCampaigns: Array<{ name: string; bookTitle?: string; frequency: string }>;
     /** Shared writing-activity fields, in manifest order. */
     activityKeys: ActivityKey[];
     sendsDailyActivity: boolean;
     wordsShared: boolean;
-    preview: { ready: boolean; blocked: boolean; generatedAt?: string; summary?: string; hash?: string };
+    /** `building`: the section is building a preview now (the level shares at least one field). */
+    preview: { ready: boolean; blocked: boolean; building: boolean; generatedAt?: string; summary?: string; hash?: string };
 }
 
 export interface SharingDetailsRow {
@@ -113,6 +115,16 @@ export function formatSharingDetailsTitle(baseTitle: string, context?: Community
     return sharedCount > 1 ? t('ui.communityShareSection.previewTitleWithOthers', { title: baseTitle, count: sharedCount }) : baseTitle;
 }
 
+/**
+ * The active book's own record on Community, matched by its Book Manager id.
+ * Never the book the connection code was made for: with another book active,
+ * that one's title and description are not this book's.
+ */
+export function findActiveBookProject(context: CommunityShareContext | undefined, activeBookId: string | undefined): CommunityShareContextProject | null {
+    if (!context || !activeBookId) return null;
+    return context.projects.find(project => project.plugin_book_key === activeBookId) ?? null;
+}
+
 function websiteZone(input: SharingDetailsInput): SharingDetailsZone {
     const zone: SharingDetailsZone = {
         title: t('ui.communityShareSection.fromWebsiteKicker'),
@@ -136,7 +148,7 @@ function websiteZone(input: SharingDetailsInput): SharingDetailsZone {
             ? `${profile.display_name} @${profile.handle}`
             : profile?.display_name || (profile?.handle ? `@${profile.handle}` : undefined);
         zone.rows.push(row(t('ui.communityShareSection.chipAuthor'), author));
-        const project = input.websiteProject;
+        const project = findActiveBookProject(context, input.activeBookId);
         if (project) {
             const genre = [project.genre_l1, project.genre_l2, project.genre_l3].filter(Boolean).join(' › ');
             zone.rows.push(
@@ -147,7 +159,7 @@ function websiteZone(input: SharingDetailsInput): SharingDetailsZone {
             if (project.custom_genre_label) zone.rows.push(row(t('ui.communityShareSection.chipCustomGenre'), project.custom_genre_label));
             zone.rows.push(row(t('ui.communityShareSection.chipDescription'), project.logline));
         } else {
-            zone.note = t('ui.communityShareSection.projectNotFound');
+            zone.note = t('ui.communityShareSection.bookNotOnCommunity', { book: input.bookTitle || t('ui.communityShareSection.noActiveProject') });
         }
     }
     return zone;
@@ -196,10 +208,12 @@ function vaultZones(input: SharingDetailsInput): SharingDetailsZone[] {
 
 /** The zones Review sharing details shows, top to bottom. */
 export function describeSharingDetails(input: SharingDetailsInput): SharingDetailsZone[] {
+    // The name Community shows for the active book, else this vault's public name for it.
+    const bookTitle = findActiveBookProject(input.website?.context, input.activeBookId)?.title || input.bookTitle;
     const head: SharingDetailsZone = {
         rows: [
-            input.bookTitle
-                ? { label: t('ui.communityShareSection.detailsBook'), value: formatSharingDetailsTitle(input.bookTitle, input.website?.context) }
+            bookTitle
+                ? { label: t('ui.communityShareSection.detailsBook'), value: formatSharingDetailsTitle(bookTitle, input.website?.context) }
                 : { label: t('ui.communityShareSection.detailsBook'), value: t('ui.communityShareSection.noActiveProject'), empty: true },
             { label: t('ui.communityShareSection.detailsSharing'), value: input.modeLabel }
         ]
@@ -229,25 +243,27 @@ export function describeSharingDetails(input: SharingDetailsInput): SharingDetai
         ]
     };
 
+    const zones = [head, websiteZone(input), ...vaultZones(input), stays];
     const { preview } = input;
-    const previewZone: SharingDetailsZone = {
-        title: t('ui.communityShareSection.detailsPreview'),
-        rows: [preview.ready
-            ? {
-                label: t('ui.communityShareSection.detailsPreviewStatus'),
-                value: t('ui.communityShareSection.detailsReady', {
-                    date: preview.generatedAt ? formatCommunityDate(preview.generatedAt) : t('ui.communityShareSection.timeNotRecorded')
-                }),
-                tone: 'ok'
-            }
-            : preview.blocked
-                ? { label: t('ui.communityShareSection.detailsPreviewStatus'), value: t('ui.communityShareSection.detailsUnavailable'), tone: 'warn' }
-                : { label: t('ui.communityShareSection.detailsPreviewStatus'), value: t('ui.communityShareSection.detailsUpdating') }]
-    };
+    const status: SharingDetailsRow | null = preview.ready
+        ? {
+            label: t('ui.communityShareSection.detailsPreviewStatus'),
+            value: t('ui.communityShareSection.detailsReady', {
+                date: preview.generatedAt ? formatCommunityDate(preview.generatedAt) : t('ui.communityShareSection.timeNotRecorded')
+            }),
+            tone: 'ok'
+        }
+        : preview.blocked
+            ? { label: t('ui.communityShareSection.detailsPreviewStatus'), value: t('ui.communityShareSection.detailsUnavailable'), tone: 'warn' }
+            // "Updating…" only while a preview is being built; with nothing to build, no Preview zone.
+            : preview.building
+                ? { label: t('ui.communityShareSection.detailsPreviewStatus'), value: t('ui.communityShareSection.detailsUpdating') }
+                : null;
+    if (!status) return zones;
+    const previewZone: SharingDetailsZone = { title: t('ui.communityShareSection.detailsPreview'), rows: [status] };
     if (preview.summary) previewZone.rows.push({ label: t('ui.communityShareSection.detailsFields'), value: preview.summary });
     if (preview.hash) previewZone.rows.push({ label: t('ui.communityShareSection.detailsHash'), value: `${preview.hash.slice(0, 12)}…`, mono: true });
-
-    return [head, websiteZone(input), ...vaultZones(input), stays, previewZone];
+    return [...zones, previewZone];
 }
 
 /** Draws the zones into the open fold. */

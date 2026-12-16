@@ -76,7 +76,17 @@ function harness() {
         renderCommunitySceneTextBlock({ plugin: plugin as never, containerEl: screen as never, book: book as never, rerender: render });
     };
     const row = (name: string) => screen.settings.find(setting => setting.name === name);
-    return { plugin, settings, book, screen, render, row };
+    /** The Released scenes fold: its one heading, and the row under it with the note and readers link. */
+    const released = () => {
+        const fold = screen.all().find(el => el.hasClass('ert-community-released'));
+        if (!fold) return undefined;
+        return {
+            headings: fold.all().filter(el => el.text === RELEASED).length,
+            summary: fold.all().find(el => el.tag === 'summary')!.content,
+            header: fold.settings.find(setting => setting.settingEl.hasClass('ert-community-released__header'))!,
+        };
+    };
+    return { plugin, settings, book, screen, render, row, released };
 }
 
 /** The website: a status with one released scene (released as "The storm came."), and one request. */
@@ -130,14 +140,14 @@ describe('scenes asked for, and released, at Level 4', () => {
         const request = await website();
         h.settings.timelineShares = undefined;
         h.render();
-        await vi.waitFor(() => expect(h.row(RELEASED)).toBeDefined());
+        await vi.waitFor(() => expect(h.released()).toBeDefined());
         expect(h.row(ASKED)!.desc).toBe(t('ui.communityShareSection.sceneTextTimelineFirst'));
         expect(actions(request)).toEqual(['status']);
         expect(h.plugin.app.vault.read).not.toHaveBeenCalled();
         expect(knownSceneTextCounts(h.settings, h.book as never)).toEqual({ released: 1 });
         expect(h.row('2 Storm')!.desc).toContain(tCount('privateReader', 2));
         // Nothing in the vault was read, so the list says it wasn't compared (review 2026-12-15).
-        expect(h.row(RELEASED)!.desc).toContain(t('ui.communityShareSection.releasedNotCompared'));
+        expect(h.released()!.header.desc).toBe(t('ui.communityShareSection.releasedNotCompared'));
         expect(h.row('2 Storm')!.desc).not.toContain(t('ui.communityShareSection.releasedChanged'));
     });
 
@@ -168,13 +178,18 @@ describe('scenes asked for, and released, at Level 4', () => {
         const h = harness();
         const request = await website();
         h.render();
-        await vi.waitFor(() => expect(h.row(RELEASED)).toBeDefined());
+        await vi.waitFor(() => expect(h.released()).toBeDefined());
         expect(actions(request)).toEqual(['status', 'requests']);
         expect(h.row(ASKED)!.desc).toBe(tCount('sceneAsked', 1));
         const asked = h.row('1 Opening')!;
         expect(asked.desc).toContain(t('ui.communityShareSection.requestKindRelease'));
         expect(asked.buttons.map(button => button.text)).toEqual([t('ui.communityShareSection.requestReview')]);
-        expect(h.row(RELEASED)!.desc).toBe(t('ui.communityShareSection.releasedCount', { count: 1, limit: 3 }));
+        // One "Released scenes" heading: the fold's summary, with the count beside it (review 2026-12-15).
+        const fold = h.released()!;
+        expect(fold.headings).toBe(1);
+        expect(fold.summary).toContain(t('ui.communityShareSection.releasedCountShort', { count: 1, limit: 3 }));
+        expect(fold.header.name).toBe('');
+        expect(fold.header.desc).toBe('');
         const storm = h.row('2 Storm')!;
         expect(storm.desc).toContain(tCount('privateReader', 2));
         expect(storm.desc).toContain(t('ui.communityShareSection.releasedChanged'));

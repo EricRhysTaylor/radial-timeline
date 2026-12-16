@@ -38,6 +38,7 @@ import { formatSafetyIssues } from '../../../utils/yamlSafety';
 import { openOrRevealFile } from '../../../utils/fileUtils';
 import { getAdvancedMode, shouldEnableRemoveAdvanced } from '../../../scenes/core/scenePropertyState';
 import { writeDeletionSnapshot } from '../../../utils/logVaultOps';
+import { createModalBar } from '../../../ui/modalBar';
 
 function createBadge(container: HTMLElement, text: string): HTMLElement {
     const badge = container.createSpan({
@@ -581,7 +582,7 @@ export function renderSceneNormalizerSection(params: {
                 modal.contentEl.empty();
                 modal.modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--md');
                 modal.contentEl.addClass('ert-modal-container', 'ert-stack');
-                const header = modal.contentEl.createDiv({ cls: 'ert-modal-header' });
+                const header = createModalBar(modal.contentEl, 'ert-modal-header');
                 header.createSpan({ cls: 'ert-modal-badge', text: t('ui.sceneNormalizerSection.reorderModalBadge') });
                 header.createDiv({ cls: 'ert-modal-title', text: t('ui.sceneNormalizerSection.reorderButton') });
                 modal.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.sceneNormalizerSection.reorderModalSubtitle', { scenes: tCount('scene', notesWithDrift.length) }) });

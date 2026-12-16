@@ -87,10 +87,10 @@ describe('scene card navigation', () => {
 
     it('uses the clicked character location, not the first occurrence of a repeated word', () => {
         const node = {};
-        const selection = { startContainer: node, startOffset: 18 };
+        const caret = { offsetNode: node, offset: 18 };
         const before = { selectNodeContents: vi.fn(), setEnd: vi.fn(), toString: () => 'word and then word' };
         const reader = { contains: (value: unknown) => value === node, ownerDocument: {
-            caretRangeFromPoint: () => selection, createRange: () => before,
+            caretPositionFromPoint: () => caret, createRange: () => before,
         } } as unknown as HTMLElement;
         expect(readerOffset(reader, 10, 20)).toBe(18);
         expect(before.setEnd).toHaveBeenCalledWith(node, 18);

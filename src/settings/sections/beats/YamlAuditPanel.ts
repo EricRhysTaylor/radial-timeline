@@ -17,6 +17,7 @@ import { formatSafetyIssues } from '../../../utils/yamlSafety';
 import { computeCanonicalOrder, getCustomDefaults, getCustomKeys, getExcludeKeyPredicate, getTemplateParts, RESERVED_OBSIDIAN_KEYS, extractKeysInOrder as sharedExtractKeysInOrder, type NoteType } from '../../../utils/yamlTemplateNormalize';
 import { confirmAudit } from './confirmAudit';
 import { dirtyState } from './dirtyState';
+import { createModalBar } from '../../../ui/modalBar';
 
 export interface YamlAuditPanelControls {
     refreshPrimaryAction: () => void;
@@ -1042,7 +1043,7 @@ export function renderYamlAuditPanel(parentEl: HTMLElement, options: {
             modal.modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--md');
             modal.contentEl.addClass('ert-modal-container', 'ert-stack');
 
-            const header = modal.contentEl.createDiv({ cls: 'ert-modal-header' });
+            const header = createModalBar(modal.contentEl, 'ert-modal-header');
             header.createSpan({ cls: 'ert-modal-badge', text: t('ui.yamlAuditPanel.yamlManagerBadge') });
             header.createDiv({ cls: 'ert-modal-title', text: t('settings.beats.audit.deleteCustomText') });
             modal.contentEl.createDiv({
@@ -1216,7 +1217,7 @@ export function renderYamlAuditPanel(parentEl: HTMLElement, options: {
             modal.modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--md');
             modal.contentEl.addClass('ert-modal-container', 'ert-stack');
 
-            const header = modal.contentEl.createDiv({ cls: 'ert-modal-header' });
+            const header = createModalBar(modal.contentEl, 'ert-modal-header');
             header.createSpan({ cls: 'ert-modal-badge', text: t('ui.yamlAuditPanel.yamlManagerBadge') });
             header.createDiv({ cls: 'ert-modal-title', text: t('settings.beats.audit.reorderText') });
             modal.contentEl.createDiv({

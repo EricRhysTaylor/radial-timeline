@@ -59,6 +59,7 @@ import { LatexPreviewModal } from './LatexPreviewModal';
 import { slugifyToFileStem } from '../utils/slug';
 import { t } from '../i18n';
 import { addVideoLinkToElement } from '../settings/wikiLink';
+import { createModalBar } from '../ui/modalBar';
 
 type WizardCategory =
     | 'page'
@@ -554,7 +555,7 @@ export class DesignedStyleWizardModal extends Modal {
         }
         contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-style-wizard');
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header ert-style-wizard__header' });
+        const header = createModalBar(contentEl, 'ert-modal-header ert-style-wizard__header');
         const badgeRow = header.createDiv({ cls: 'ert-modal-badge-row' });
         // Modal-mode badge (DESIGN / EDIT).
         const modeBadge = badgeRow.createSpan({ cls: 'ert-modal-badge' });

@@ -22,6 +22,7 @@ import { getActiveBookTitle } from '../utils/books';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import type { PulseGrade } from '../utils/sceneHelpers';
 import { t } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 /** The work a mode choice starts. isResuming: Resume after a stop, so skip what the stopped run finished. */
 export type ProcessingRun = (mode: ProcessingMode, weakThreshold?: number, targetWords?: number, isResuming?: boolean) => Promise<void>;
@@ -78,7 +79,7 @@ class ConfirmationModal extends Modal {
         contentEl.addClass('ert-modal-container', 'ert-stack');
 
         // Header
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('sceneAnalysis.confirm.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('sceneAnalysis.confirm.title') });
 
@@ -151,6 +152,8 @@ export class SceneAnalysisProcessingModal extends Modal {
     private selectedResult?: SceneQueueItem;
     private triplet?: [string, string, string];
     private queueItems = new Map<string, HTMLElement>();
+    /** The mode cards on the confirmation view: the checked one carries `is-checked`. */
+    private modeOptions: { option: HTMLElement; radio: HTMLInputElement }[] = [];
     private queueData: SceneQueueItem[] = [];
     private queueActiveId?: string;
     private queueStatus = new Map<string, { status: 'success' | 'error'; grade?: PulseGrade; improvement?: string }>();
@@ -280,7 +283,7 @@ export class SceneAnalysisProcessingModal extends Modal {
         options?: { trackStatus?: boolean; subtitle?: string; metaItems?: string[] }
     ): HTMLElement {
         // Use flat header style matching Book Designer (no border/background on header)
-        const hero = parent.createDiv({ cls: 'ert-modal-header' });
+        const hero = createModalBar(parent, 'ert-modal-header');
         const modelLabel = this.getActiveModelDisplayName();
         const bookTitle = getActiveBookTitle(this.plugin.settings);
         const badgeLabel = this.taskType === 'synopsis'
@@ -402,6 +405,8 @@ export class SceneAnalysisProcessingModal extends Modal {
         if (!result) return;
 
         entry.querySelector('.ert-pulse-mark')?.remove();
+        // The tile's outline follows its grade button's pressed state (a class, not :has()).
+        entry.toggleClass('ert-is-pressed', !!result.grade && this.selectedResult === item);
         if (result.grade) {
             const button = entry.createEl('button', {
                 cls: 'ert-pulse-mark ert-pulse-symbol', text: result.grade,
@@ -430,10 +435,19 @@ export class SceneAnalysisProcessingModal extends Modal {
         this.markQueueStatus(path, 'success', undefined, undefined, !needsSynopsis);
     }
 
+    /** A scene's grade button pressed or not, and its tile's outline with it. */
+    private setResultPressed(item: SceneQueueItem | undefined, pressed: boolean): void {
+        const entry = this.queueItems.get(item?.id ?? '');
+        const button = entry?.querySelector<HTMLElement>('.ert-pulse-symbol');
+        if (!entry || !button) return;
+        button.setAttr('aria-pressed', String(pressed));
+        entry.toggleClass('ert-is-pressed', pressed);
+    }
+
     private selectResult(item?: SceneQueueItem): void {
-        this.queueItems.get(this.selectedResult?.id ?? '')?.querySelector('button')?.setAttr('aria-pressed', 'false');
+        this.setResultPressed(this.selectedResult, false);
         this.selectedResult = item;
-        if (item) this.queueItems.get(item.id)?.querySelector('button')?.setAttr('aria-pressed', 'true');
+        this.setResultPressed(item, true);
         this.renderResult();
         if (!item) {
             const active = this.queueItems.get(this.queueActiveId ?? this.latestResult?.id ?? '');
@@ -462,6 +476,7 @@ export class SceneAnalysisProcessingModal extends Modal {
     private setTripletNote(prevNum: string, currentNum: string, nextNum: string): void {
         if (!this.queueNoteEl) return;
         this.queueNoteEl.empty();
+        this.queueNoteEl.removeClass('ert-pulse-ruler-note--tally');
 
         const boundaryLabel = this.subplotName
             ? t('sceneAnalysis.processingModal.queue.boundarySubplot')
@@ -647,6 +662,7 @@ export class SceneAnalysisProcessingModal extends Modal {
 
         // Mode selection
         const modesSection = contentEl.createDiv({ cls: 'ert-pulse-modes' });
+        this.modeOptions = [];
 
         if (this.taskType === 'synopsis') {
             this.createModeOption(
@@ -852,13 +868,20 @@ export class SceneAnalysisProcessingModal extends Modal {
         });
         radioEl.checked = isDefault;
         if (isDefault) this.selectedMode = mode;
+        this.modeOptions.push({ option: optionEl, radio: radioEl });
+        // Classes, not :has(), mark the checked card and the keyboard-focused one (Obsidian's scanner flags :has).
+        optionEl.toggleClass('is-checked', isDefault);
 
         // Modal classes don't have registerDomEvent, use addEventListener
         radioEl.addEventListener('change', () => {
             if (radioEl.checked) {
                 this.selectedMode = mode;
             }
+            // Only the newly checked radio fires change: repaint every card in the group.
+            for (const { option, radio } of this.modeOptions) option.toggleClass('is-checked', radio.checked);
         });
+        radioEl.addEventListener('focus', () => optionEl.toggleClass('is-focus-visible', radioEl.matches(':focus-visible')));
+        radioEl.addEventListener('blur', () => optionEl.removeClass('is-focus-visible'));
 
         const labelContainer = optionEl.createSpan({ cls: 'ert-pulse-mode-label' });
         const titleEl = labelContainer.createSpan({ cls: 'ert-pulse-mode-title' });
@@ -1439,6 +1462,8 @@ export class SceneAnalysisProcessingModal extends Modal {
         titleEl.setText('');
         this.updateQueueHighlight();
         this.queueNoteEl?.empty();
+        // The tallies sit left-aligned with wider gaps (a class, not :has()).
+        this.queueNoteEl?.toggleClass('ert-pulse-ruler-note--tally', !!this.latestResult);
         if (this.queueNoteEl && this.latestResult) {
             const counts = { A: 0, B: 0, C: 0 };
             for (const { grade } of this.queueStatus.values()) {

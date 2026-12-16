@@ -595,7 +595,7 @@
   }
 }
 @container ert-preview (min-width: 42em) {
-  .ert-preview-section[data-section=time]:has([data-field=duration]):has(.ert-reference-clock) {
+  .ert-preview-section[data-section=time].is-clock-beside-duration {
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;
@@ -604,7 +604,7 @@
   .ert-preview-section[data-section=time] :is(.ert-reference-clock, .ert-reference-notice) {
     grid-column: 1;
   }
-  .ert-preview-section[data-section=time]:has(.ert-reference-clock) [data-field=duration] {
+  .ert-preview-section[data-section=time].is-clock-beside-duration [data-field=duration] {
     grid-column: 2;
     grid-row: 1 / span 2;
     padding-left: 0.9em;
@@ -616,15 +616,17 @@
    A Chronologue mark with no scene borders that crosses the centre line is split there.
    The progress ring and hub never participate. The wheel carries data-ert-preview-sides
    in the modes that dim this way (dimsAlongSceneBorders in previewSides.ts). Keep the
-   half-disc for every other wheel and for Chronologue's Shift view. */
-.radial-timeline-container:has(> .ert-scene-details.is-right:not(.is-pinned, [hidden])) > .radial-timeline-svg [data-ert-preview-side="right"],
-.radial-timeline-container:has(> .ert-scene-details:not(.is-right, .is-pinned, [hidden])) > .radial-timeline-svg [data-ert-preview-side="left"] {
+   half-disc for every other wheel and for Chronologue's Shift view.
+   SceneDetailsPanel.syncHost() stamps data-ert-preview (left, right or pinned) on the
+   container: :has() here re-matched the whole wheel on every hover. */
+.radial-timeline-container[data-ert-preview="right"] > .radial-timeline-svg [data-ert-preview-side="right"],
+.radial-timeline-container[data-ert-preview="left"] > .radial-timeline-svg [data-ert-preview-side="left"] {
   opacity: 0.13;
 }
-.radial-timeline-container:has(> .ert-scene-details.is-right:not(.is-pinned, [hidden])) > .radial-timeline-svg [data-ert-preview-side="split"] {
+.radial-timeline-container[data-ert-preview="right"] > .radial-timeline-svg [data-ert-preview-side="split"] {
   mask: var(--ert-preview-face-right);
 }
-.radial-timeline-container:has(> .ert-scene-details:not(.is-right, .is-pinned, [hidden])) > .radial-timeline-svg [data-ert-preview-side="split"] {
+.radial-timeline-container[data-ert-preview="left"] > .radial-timeline-svg [data-ert-preview-side="split"] {
   mask: var(--ert-preview-face-left);
 }
 .ert-preview-face-masks mask {
@@ -637,7 +639,7 @@
 .radial-timeline-svg .ert-preview-face-masks .ert-preview-face-dim {
   fill-opacity: 0.13;
 }
-.radial-timeline-container:not(:has(> .radial-timeline-svg[data-ert-preview-sides]:not([data-shift-mode]))) > .ert-scene-details:not(.is-pinned)::before {
+.radial-timeline-container > .radial-timeline-svg:is(:not([data-ert-preview-sides]), [data-shift-mode]) ~ .ert-scene-details:not(.is-pinned)::before {
   content: "";
   z-index: -1;
   position: absolute;
@@ -1217,8 +1219,8 @@
   pointer-events: none;
   vector-effect: non-scaling-stroke;
 }
-.radial-timeline-container:has(.ert-scene-details.is-pinned:not([hidden])) .rt-scene-group:hover .rt-scene-title,
-.radial-timeline-container:has(.ert-scene-details.is-pinned:not([hidden])) [data-mode=narrative] .rt-scene-title.rt-selected {
+.radial-timeline-container[data-ert-preview="pinned"] .rt-scene-group:hover .rt-scene-title,
+.radial-timeline-container[data-ert-preview="pinned"] [data-mode=narrative] .rt-scene-title.rt-selected {
   font-weight: var(--font-bold);
 }
 .ert-scene-expansion-outline {

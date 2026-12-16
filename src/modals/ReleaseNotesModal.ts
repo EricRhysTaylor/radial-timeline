@@ -10,6 +10,7 @@ import type { EmbeddedReleaseNotesEntry } from '../types';
 import { DEFAULT_RELEASES_URL, parseReleaseVersion } from '../utils/releases';
 import { formatPublishedDate, renderReleaseNotesList } from '../utils/releaseNotesRenderer';
 import { t } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 const HERO_PREVIEW_LIMIT = 260;
 
@@ -67,7 +68,7 @@ export class ReleaseNotesModal extends Modal {
         }
         contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-release-notes');
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.releaseNotesModal.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.releaseNotesModal.title') });
 

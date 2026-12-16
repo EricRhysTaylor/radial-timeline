@@ -118,9 +118,9 @@ describe('Chronologue hover face', () => {
 
         // The stylesheet uses these masks for split marks, and the half-disc only on a wheel not marked by side.
         const css = readFileSync(resolve(__dirname, '../styles/scenes.css'), 'utf8');
-        expect(css).toMatch(/\.is-right:not\(\.is-pinned, \[hidden\]\)\) > \.radial-timeline-svg \[data-ert-preview-side="split"\] \{\s*mask: var\(--ert-preview-face-right\)/);
-        expect(css).toMatch(/:not\(\.is-right, \.is-pinned, \[hidden\]\)\) > \.radial-timeline-svg \[data-ert-preview-side="split"\] \{\s*mask: var\(--ert-preview-face-left\)/);
-        expect(css).toContain(':not(:has(> .radial-timeline-svg[data-ert-preview-sides]:not([data-shift-mode]))) > .ert-scene-details:not(.is-pinned)::before');
+        expect(css).toMatch(/\[data-ert-preview="right"\] > \.radial-timeline-svg \[data-ert-preview-side="split"\] \{\s*mask: var\(--ert-preview-face-right\)/);
+        expect(css).toMatch(/\[data-ert-preview="left"\] > \.radial-timeline-svg \[data-ert-preview-side="split"\] \{\s*mask: var\(--ert-preview-face-left\)/);
+        expect(css).toContain('.radial-timeline-svg:is(:not([data-ert-preview-sides]), [data-shift-mode]) ~ .ert-scene-details:not(.is-pinned)::before');
     });
 });
 

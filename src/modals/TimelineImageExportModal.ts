@@ -9,6 +9,7 @@ import { scheduleClassAfterPaint } from '../utils/domClassEffects';
 import { scheduleFocusAfterPaint } from '../utils/domFocus';
 import type { TimelineImageFormat } from '../services/export/TimelineExportService';
 import { t } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 export interface TimelineImageExportChoice {
     format: TimelineImageFormat;
@@ -63,7 +64,7 @@ export class TimelineImageExportModal extends Modal {
         }
 
         contentEl.addClass('ert-modal-container', 'ert-stack');
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('ui.timelineImageExportModal.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('commands.exportTimelineImage') });
         contentEl.createDiv({

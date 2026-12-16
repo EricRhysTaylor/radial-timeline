@@ -267,7 +267,8 @@ export class PlanetTimeView {
     /** Stop following the window's width: the window has closed. */
     destroy(): void {
         this.resize.disconnect();
-        if (this.frame !== null) activeWindow.cancelAnimationFrame(this.frame);
+        // The frame belongs to this window, even after another window took focus.
+        if (this.frame !== null) this.containerEl.win.cancelAnimationFrame(this.frame);
         this.frame = null;
     }
 
@@ -359,7 +360,7 @@ export class PlanetTimeView {
         // Several moves in one frame draw once; any of them that recenters the day recenters it.
         this.recenter = this.recenter || recenter;
         if (this.frame !== null) return;
-        this.frame = activeWindow.requestAnimationFrame(() => {
+        this.frame = this.containerEl.win.requestAnimationFrame(() => {
             this.frame = null;
             const recenterDay = this.recenter;
             this.recenter = false;

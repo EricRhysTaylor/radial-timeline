@@ -2,6 +2,7 @@ import { App } from 'obsidian';
 import { ErtModal } from '../ui/ErtModal';
 import type { StructuralMoveHistoryEntry } from '../types/settings';
 import { t, tCount } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 const ICON_SHUFFLE = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shuffle-icon lucide-shuffle"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/></svg>`;
 const ICON_LIST_ORDERED = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list-ordered-icon lucide-list-ordered"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg>`;
@@ -105,7 +106,7 @@ export class DragConfirmModal extends ErtModal {
 
         // Header — differentiates between scene and beat moves
         const isBeat = this.itemLabel === 'beat';
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({
             cls: 'ert-modal-badge',
             text: this.currentMove.badge ?? (isBeat ? t('ui.dragConfirmModal.reorderBeatBadge') : t('ui.dragConfirmModal.reorderSceneBadge'))

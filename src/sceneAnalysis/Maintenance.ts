@@ -9,6 +9,7 @@ import { PULSE_UPDATE_KEYS, clearPulseUpdated, getAllSceneData, getSubplotNamesF
 import type { SceneData } from './types';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
 import { t, tCount } from '../i18n';
+import { createModalBar } from '../ui/modalBar';
 
 const SCENE_ANALYSIS_SNAPSHOT_FIELDS = [
     '1beats',
@@ -46,7 +47,7 @@ class PurgeConfirmationModal extends Modal {
         contentEl.addClass('ert-modal-container', 'ert-stack');
         contentEl.addClass('ert-purge-confirm-modal');
 
-        const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const hero = createModalBar(contentEl, 'ert-modal-header');
         hero.createSpan({ text: t('sceneAnalysis.maintenance.purge.badgeWarning'), cls: 'ert-modal-badge' });
         hero.createDiv({ text: t('sceneAnalysis.maintenance.purge.title'), cls: 'ert-modal-title' });
         contentEl.createDiv({ text: t('sceneAnalysis.maintenance.purge.subtitle'), cls: 'ert-modal-subtitle' });

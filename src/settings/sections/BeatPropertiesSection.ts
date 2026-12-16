@@ -16,7 +16,6 @@ import type { BeatDefinition, BeatLibraryItem, BeatSetEdits, BeatSystemConfig, L
 import { getPlotSystem } from '../../utils/beatsSystems';
 import { buildBeatDecimalPrefixes, buildPlotSystemFromLoadedTab, createBeatNotesFromSet, getBeatConfigForSystem } from '../../utils/beatsTemplates';
 import { waitForFileCaches, waitForMetadataResolved } from '../../utils/metadataCacheWait';
-import { DEFAULT_SETTINGS } from '../defaults';
 import { renderYamlAuditPanel } from './beats/YamlAuditPanel';
 import { renderBackdropPropertiesEditor } from './beats/BackdropPropertiesEditor';
 
@@ -45,6 +44,7 @@ import type { BeatNoteCustomContentSummary, BeatRow, FieldEntry } from './beats/
 import { buildYamlFromEntries } from './beats/yamlHelpers';
 import { renderSceneNormalizerSection } from './scene/SceneNormalizerSection';
 import { renderScenePropertiesSection } from './scene/ScenePropertiesSection';
+import { createModalBar } from '../../ui/modalBar';
 
 function isMeaningfulFrontmatterValue(value: unknown): boolean {
     if (value === undefined || value === null) return false;
@@ -2556,7 +2556,7 @@ export function renderBeatPropertiesSection(params: {
             modal.modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--md');
             modal.contentEl.addClass('ert-modal-container', 'ert-stack');
 
-            const header = modal.contentEl.createDiv({ cls: 'ert-modal-header' });
+            const header = createModalBar(modal.contentEl, 'ert-modal-header');
             header.createSpan({ cls: 'ert-modal-badge', text: systemTag ?? title });
             header.createDiv({ cls: 'ert-modal-title', text: actionLabel });
             modal.contentEl.createDiv({
@@ -2881,7 +2881,7 @@ export function renderBeatPropertiesSection(params: {
                 contentEl.empty();
                 modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--md');
                 contentEl.addClass('ert-modal-container', 'ert-stack');
-                const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+                const header = createModalBar(contentEl, 'ert-modal-header');
                 header.createSpan({ cls: 'ert-modal-badge', text: t('settings.beats.saveModal.badge') });
                 header.createDiv({ cls: 'ert-modal-title', text: modalTitle });
                 contentEl.createDiv({ cls: 'ert-modal-subtitle', text: modalSubtitle });

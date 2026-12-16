@@ -24,6 +24,7 @@ import {
 } from '../utils/bookDesignerDemoProject';
 import { getBookMainPlotName } from '../utils/mainPlot';
 import { docsUrl } from '../utils/docsUrl';
+import { createModalBar } from '../ui/modalBar';
 
 const defaultSubplots = (mainPlot: string): string => `${mainPlot}\nSubplot A\nSubplot B`;
 const DEFAULT_CHARACTERS = "Hero\nAntagonist";
@@ -60,7 +61,7 @@ class SaveTemplateModal extends Modal {
 
         contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-template-dialog');
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('bookDesigner.saveTemplate.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('bookDesigner.saveTemplate.title') });
         contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('bookDesigner.saveTemplate.subtitle') });
@@ -132,7 +133,7 @@ class DeleteTemplateModal extends Modal {
 
         contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-template-dialog');
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('bookDesigner.saveTemplate.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('bookDesigner.deleteTemplate.title') });
         contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('bookDesigner.deleteTemplate.subtitle', { name: this.templateName }) });
@@ -176,7 +177,7 @@ class GenerateDemoProjectModal extends Modal {
 
         contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-template-dialog');
 
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: t('bookDesigner.demoProject.badge') });
         header.createDiv({ cls: 'ert-modal-title', text: t('bookDesigner.demoProject.title') });
         contentEl.createDiv({
@@ -804,7 +805,7 @@ export class BookDesignerModal extends Modal {
         contentEl.addClass('ert-manuscript-surface');
 
         // Hero Header using generic modal system
-        const hero = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const hero = createModalBar(contentEl, 'ert-modal-header');
         const heroBadge = hero.createSpan({ cls: 'ert-modal-badge ert-book-designer-badge' });
         heroBadge.createSpan({ cls: 'ert-book-designer-badge-label', text: t('bookDesigner.modal.badge') });
         heroBadge.createSpan({ cls: 'ert-book-designer-badge-sep', text: '•' });

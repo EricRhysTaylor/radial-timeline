@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n';
-import { describeSharingDetails, getShareFieldLabels, type SharingDetailsInput } from './CommunitySharingDetails';
+import { FakeElement } from '../../../tests/mocks/fakeDom';
+import { describeSharingDetails, getShareFieldLabels, renderSharingDetails, type SharingDetailsInput } from './CommunitySharingDetails';
 
 const base: SharingDetailsInput = {
     mode: 'progress',
@@ -136,5 +137,17 @@ describe('Review sharing details', () => {
         expect(value(base, 'Scene text')?.value).toBe(stays);
         expect(value({ ...base, mode: 'profile_books' }, 'Scene text')?.value).toBe(stays);
         expect(value({ ...base, mode: 'scene_text' }, 'Scene text')?.value).toBe(t('ui.communityShareSection.detailsSceneTextValue'));
+    });
+
+    it('marks each zone that draws a title, so its space above needs no :has()', () => {
+        const parent = new FakeElement();
+        renderSharingDetails(parent as unknown as HTMLElement, base);
+        const zones = parent.find('ert-sharing-details__zone');
+        expect(zones.length).toBe(describeSharingDetails(base).length);
+        for (const zone of zones) {
+            const titled = zone.children.some(child => child.hasClass('ert-sharing-details__head'));
+            expect(zone.hasClass('ert-sharing-details__zone--titled')).toBe(titled);
+        }
+        expect(zones.some(zone => zone.hasClass('ert-sharing-details__zone--titled'))).toBe(true);
     });
 });

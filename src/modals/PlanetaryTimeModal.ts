@@ -15,6 +15,7 @@ import { zoneCity } from '../utils/sceneClockLabel';
 import { PlanetTimeView } from './PlanetTimeView';
 import { renderWorldLinkPanel, type WorldLinkPreview } from '../settings/sections/WorldLinkEditor';
 import { bookFolderOf, bookLinkNotes, linkBookFolder } from '../services/worldLinkScenes';
+import { createModalBar } from '../ui/modalBar';
 
 /**
  * Open Planet time with the Link panel at the top, for one world (Eric, 2026-12-15:
@@ -110,7 +111,7 @@ export class PlanetaryTimeModal extends Modal {
         contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-planetary-modal');
 
         // Header
-        const header = contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(contentEl, 'ert-modal-header');
         this.badgeEl = header.createSpan({ cls: 'ert-modal-badge' });
         this.syncHeaderBadge();
         header.createDiv({ cls: 'ert-modal-title', text: t('ui.planetTime.title') });

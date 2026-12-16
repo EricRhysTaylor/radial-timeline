@@ -44,6 +44,8 @@ function getOrCreateChipContainer(setting: Setting): HTMLElement {
     const container = createDiv({ cls: 'ert-path-chips' });
     setting.controlEl.insertBefore(container, setting.controlEl.firstChild);
     setting.controlEl.classList.add('ert-control--with-chips');
+    // The row knows it holds chips, so a narrow panel can stack it (a class, not :has()).
+    setting.settingEl.classList.add('ert-setting--with-chips');
     return container;
 }
 

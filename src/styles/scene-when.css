@@ -271,7 +271,7 @@
 }
 
 /* Book details: the Home time zone field fits a zone name such as America/Los_Angeles. */
-.ert-ui.ert-modal--book-setup .setting-item-control:has(> .ert-book-setup__zone) {
+.ert-ui.ert-modal--book-setup .setting-item-control.ert-book-setup__zone-control {
   flex: 0 0 220px;
 }
 

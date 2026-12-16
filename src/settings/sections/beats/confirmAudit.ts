@@ -1,5 +1,6 @@
 import { App, ButtonComponent, Modal } from 'obsidian';
 import { t } from '../../../i18n';
+import { createModalBar } from '../../../ui/modalBar';
 
 /** Shared confirmation lifecycle; closing via Escape or the window always cancels. */
 export function confirmAudit(app: App, options: {
@@ -16,7 +17,7 @@ export function confirmAudit(app: App, options: {
         modal.contentEl.empty();
         modal.modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--md');
         modal.contentEl.addClass('ert-modal-container', 'ert-stack');
-        const header = modal.contentEl.createDiv({ cls: 'ert-modal-header' });
+        const header = createModalBar(modal.contentEl, 'ert-modal-header');
         header.createSpan({ cls: 'ert-modal-badge', text: options.badge });
         header.createDiv({ cls: 'ert-modal-title', text: options.title });
         modal.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: options.subtitle });

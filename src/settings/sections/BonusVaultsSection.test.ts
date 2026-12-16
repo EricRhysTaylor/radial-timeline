@@ -85,15 +85,18 @@ describe('Resources story rows', () => {
         }
     });
 
-    it('drops the translations of Resources strings whose English changed', () => {
+    // Their English changed in 9.0.0, so the old translations were dropped;
+    // the 9.0.0 translation pass translated them again from the new English.
+    it('translates the Resources strings whose English changed from the new English', () => {
         for (const locale of [de, es, fr, ja, ko, th, viLocale, zh]) {
             const tab = locale.ui?.settingsTab as Record<string, unknown> | undefined;
             const section = locale.ui?.bonusVaultsSection as Record<string, unknown> | undefined;
-            expect(tab?.resourcesWiki).toBeUndefined();
-            expect(tab?.resourcesVideos).toBeUndefined();
-            expect(section?.viewDemoPage).toBeUndefined();
-            expect(section?.viewDemoPageAria).toBeUndefined();
-            expect(section?.exploreDemoAria).toBeUndefined();
+            expect(tab?.resourcesWiki).toEqual(expect.any(String));
+            expect(tab?.resourcesVideos).toEqual(expect.any(String));
+            expect(tab?.resourcesVideos).not.toMatch(/YouTube/);
+            expect(section?.viewDemoPage).toEqual(expect.any(String));
+            expect(section?.viewDemoPageAria).toEqual(expect.stringContaining('{{title}}'));
+            expect(section?.exploreDemoAria).toEqual(expect.stringContaining('{{title}}'));
         }
     });
 

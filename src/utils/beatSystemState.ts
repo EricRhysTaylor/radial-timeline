@@ -1,6 +1,7 @@
 import type { BeatDefinition, BookProfile, RadialTimelineSettings, SavedBeatSystem } from '../types/settings';
 import { normalizeBeatNameInput, normalizeBeatSetNameInput, toBeatMatchKey } from './beatsInputNormalize';
 import { getActiveBook } from './books';
+import { normalizeBeatSetEdits } from '../storyBeats/beatSetEdits';
 
 export const DEFAULT_CUSTOM_BEAT_SYSTEM_ID = 'default';
 export const DEFAULT_CUSTOM_BEAT_SYSTEM_NAME = 'Custom';
@@ -77,35 +78,25 @@ export function resolveSelectedBeatModelFromSettings(
 }
 
 /**
- * Match keys of the beats in the active book's open beat set, the list the
- * Design tab shows. Undefined when no set is open, or the set has no beats yet
- * (an empty set adopts the book's beat notes when Settings opens it).
+ * Drop the beat notes whose beat the author deleted from the open beat set, so
+ * Gossamer stops scoring it. The note and its stored scores stay. A note is
+ * kept again once the set has a beat with its name. A renamed beat keeps its
+ * note: only deleted beats are skipped.
  */
-export function resolveActiveBeatKeys(
-    settings: Pick<RadialTimelineSettings, 'books' | 'activeBookId'>
-): Set<string> | undefined {
-    const workspace = getActiveBook(settings)?.beatWorkspace;
-    const activeTabId = workspace?.activeTabId;
-    const beats = activeTabId ? workspace?.tabsById?.[activeTabId]?.beats ?? [] : [];
-    if (beats.length === 0) return undefined;
-    return new Set(beats.map((beat) => toBeatMatchKey(beat.name)).filter(Boolean));
-}
-
-/**
- * Drop beat notes whose beat is no longer in the open beat set, so Gossamer
- * stops scoring a beat the author deleted. The note and its stored scores stay.
- * A note matches a beat by its file name, as the Design tab matches them.
- */
-export function keepBeatsInActiveSet<T extends { itemType?: string; title?: string; path?: string }>(
+export function skipDeletedBeats<T extends { itemType?: string; title?: string; path?: string }>(
     items: T[],
     settings: Pick<RadialTimelineSettings, 'books' | 'activeBookId'>
 ): T[] {
-    const keys = resolveActiveBeatKeys(settings);
-    if (!keys) return items;
+    const workspace = getActiveBook(settings)?.beatWorkspace;
+    const activeTabId = workspace?.activeTabId;
+    const tab = activeTabId ? workspace?.tabsById?.[activeTabId] : undefined;
+    const deleted = new Set(normalizeBeatSetEdits(tab?.beatEdits)?.deletedNoteKeys ?? []);
+    if (deleted.size === 0) return items;
+    for (const beat of tab?.beats ?? []) deleted.delete(toBeatMatchKey(beat.name));
     return items.filter((item) => {
         if (item.itemType !== 'Beat' && item.itemType !== 'Plot') return true;
         const fileName = item.path ? (item.path.split('/').pop() ?? '').replace(/\.md$/i, '') : (item.title ?? '');
-        return keys.has(toBeatMatchKey(fileName));
+        return !deleted.has(toBeatMatchKey(fileName));
     });
 }
 

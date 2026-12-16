@@ -8,10 +8,11 @@ import { orderBeatsByAct, parseBeatRow } from '../../storyBeats/beatRows';
 import { clampBeatAct, getBeatSystemStructuralStatus, getPreviewIssueEntries, getPreviewIssueKind, getPreviewIssueSummaryLabel, normalizeBeatTitle } from '../../storyBeats/beatSystemStatus';
 import { applyBeatNoteMerge, planBeatNoteMerge } from '../../storyBeats/mergeBeatNotes';
 import { renamedBeatNoteBasename } from '../../storyBeats/beatNoteRename';
+import { clearBeatRename, recordBeatDelete, recordBeatRename } from '../../storyBeats/beatSetEdits';
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
 import type { BeatStructuralBeatStatus, BeatSystemStructuralStatus } from '../../storyBeats/types';
 import type { TimelineItem } from '../../types';
-import type { BeatDefinition, BeatLibraryItem, BeatSystemConfig, LoadedBeatTab } from '../../types/settings';
+import type { BeatDefinition, BeatLibraryItem, BeatSetEdits, BeatSystemConfig, LoadedBeatTab } from '../../types/settings';
 import { getPlotSystem } from '../../utils/beatsSystems';
 import { buildBeatDecimalPrefixes, buildPlotSystemFromLoadedTab, createBeatNotesFromSet, getBeatConfigForSystem } from '../../utils/beatsTemplates';
 import { waitForFileCaches, waitForMetadataResolved } from '../../utils/metadataCacheWait';
@@ -759,14 +760,22 @@ export function renderBeatPropertiesSection(params: {
         return statusEl;
     };
 
-    // Beat notes that matched a beat before the author renamed it, by the beat's new match key.
-    const beatNoteRelinks = new Map<string, TFile>();
+    // Deletes and renames in this beat set that its notes don't show yet. Stored on the
+    // open tab, so they belong to one beat set in one book and survive closing Settings.
+    const getActiveBeatEdits = () => getActiveBeatWorkspaceTab()?.beatEdits;
+    const setActiveBeatEdits = (edits: BeatSetEdits | undefined) => {
+        const tabId = getActiveBeatWorkspaceTabId();
+        if (!tabId) return;
+        updateLoadedBeatTab(plugin.settings, tabId, (tab) => ({ ...tab, beatEdits: edits }));
+    };
+    /** The note a renamed beat matched before its first rename, while that note is still in the vault. */
+    const getRenamedBeatNote = (beatKey: string): TFile | undefined => {
+        const path = getActiveBeatEdits()?.renamedFrom[beatKey];
+        const file = path ? app.vault.getAbstractFileByPath(path) : null;
+        return file instanceof TFile ? file : undefined;
+    };
 
     const renderBeatNoteRelink = (row: HTMLElement, file: TFile, beatName: string, beatKey: string) => {
-        if (!(app.vault.getAbstractFileByPath(file.path) instanceof TFile)) {
-            beatNoteRelinks.delete(beatKey);
-            return;
-        }
         const target = renamedBeatNoteBasename(file.basename, beatName);
         const line = row.createDiv({ cls: 'ert-custom-beat-relink' });
         line.createSpan({ text: t('ui.beatSetEdits.unlinkedNotice', { note: file.basename, target }) });
@@ -787,7 +796,8 @@ export function renderBeatPropertiesSection(params: {
                 renameBtn.disabled = false;
                 return;
             }
-            beatNoteRelinks.delete(beatKey);
+            setActiveBeatEdits(clearBeatRename(getActiveBeatEdits(), beatKey));
+            await plugin.saveSettings();
             new Notice(t('ui.beatSetEdits.renamedNoteNotice', { name: target }));
             invalidateBeatStructuralStatus();
             refreshCustomBeats?.(true);
@@ -1242,8 +1252,7 @@ export function renderBeatPropertiesSection(params: {
                     }
 
                     // A beat renamed away from its note: say so, and offer to rename the note to match.
-                    const relinkFile = dupKey && activeMatches.length === 0 ? beatNoteRelinks.get(dupKey) : undefined;
-                    if (dupKey && activeMatches.length > 0) beatNoteRelinks.delete(dupKey);
+                    const relinkFile = dupKey && activeMatches.length === 0 ? getRenamedBeatNote(dupKey) : undefined;
                     if (rowState !== 'new') {
                         row.addClass(`ert-custom-beat-row--${rowState}`);
                     } else if (relinkFile) {
@@ -1264,11 +1273,12 @@ export function renderBeatPropertiesSection(params: {
                             return;
                         }
                         nameInput.value = newName;
-                        // The note matched the old name. Remember it, so the row can offer to rename it to match.
-                        const newKey = normalizeBeatTitle(newName);
-                        if (activeMatches.length === 1 && newKey && newKey !== dupKey) {
-                            beatNoteRelinks.set(newKey, activeMatches[0].file);
-                        }
+                        // Remember the note the beat matched, so the row can offer to rename it to match.
+                        setActiveBeatEdits(recordBeatRename(getActiveBeatEdits(), {
+                            oldKey: dupKey,
+                            newKey: normalizeBeatTitle(newName),
+                            matchedNotePath: activeMatches.length === 1 ? activeMatches[0].file.path : undefined,
+                        }));
                         const updated = [...orderedBeats];
                         updated[index] = { ...orderedBeats[index], name: newName, act: parseInt(act, 10) || 1 };
                         void saveBeats(updated);
@@ -1321,6 +1331,11 @@ export function renderBeatPropertiesSection(params: {
                             cancelText: t('common.cancel'),
                         });
                         if (!confirmed) return;
+                        // Gossamer stops scoring the notes this beat matched. The notes stay.
+                        setActiveBeatEdits(recordBeatDelete(getActiveBeatEdits(), {
+                            beatKey: dupKey,
+                            matchedNotePaths: activeMatches.map((match) => match.file.path),
+                        }));
                         const updated = [...orderedBeats];
                         updated.splice(index, 1);
                         await saveBeats(updated);

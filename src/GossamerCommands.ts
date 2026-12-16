@@ -47,7 +47,7 @@ import {
   resolveGossamerContentLogFolder,
   resolveGossamerLogFolder
 } from './gossamer/logs';
-import { keepBeatsInActiveSet, resolveSelectedBeatModelFromSettings } from './utils/beatSystemState';
+import { skipDeletedBeats, resolveSelectedBeatModelFromSettings } from './utils/beatSystemState';
 import { FORECAST_CHARS_PER_TOKEN, FORECAST_PROMPT_OVERHEAD_TOKENS } from './ai/forecast/estimateTokensFromVault';
 import type { AIRunRequest, AIRunResult, AIProviderId } from './ai/types';
 import type { TimelineItem } from './types';
@@ -291,7 +291,7 @@ export async function loadGossamerBeats(
   if (beatSystem.trim() !== '' && plotBeats.some(p => p["Beat Model"])) {
     plotBeats = filterBeatsBySystem(plotBeats, beatSystem);
   }
-  plotBeats = keepBeatsInActiveSet(plotBeats, plugin.settings);
+  plotBeats = skipDeletedBeats(plotBeats, plugin.settings);
   plotBeats.sort((a, b) => {
     const aMatch = (a.title || '').match(/^(\d+(?:\.\d+)?)/);
     const bMatch = (b.title || '').match(/^(\d+(?:\.\d+)?)/);
@@ -610,7 +610,7 @@ export async function syncGossamerPresentationState(
   plugin: RadialTimelinePlugin,
   scenesInput?: Awaited<ReturnType<RadialTimelinePlugin['getSceneData']>>
 ) {
-  const scenes = keepBeatsInActiveSet(scenesInput ?? await plugin.getSceneData(), plugin.settings);
+  const scenes = skipDeletedBeats(scenesInput ?? await plugin.getSceneData(), plugin.settings);
   const selectedBeatModel = resolveSelectedBeatModelFromSettings(plugin.settings);
   const allRuns = buildAllGossamerRuns(
     scenes as unknown as { itemType?: string; [key: string]: unknown }[], // SAFE: the beat extractor reads only itemType and frontmatter keys from timeline items

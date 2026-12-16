@@ -1074,7 +1074,8 @@
   margin-inline-end: 0.3em;
   vertical-align: baseline;
 }
-.ert-scene-details:not(.is-pinned) :is(.ert-reference-prop > span:last-child, .ert-reference-note, .ert-reference-notice-copy) {
+/* A notice (what's wrong with the scene's time, and what to do) is never cut: it wraps in full. */
+.ert-scene-details:not(.is-pinned) :is(.ert-reference-prop > span:last-child, .ert-reference-note) {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;

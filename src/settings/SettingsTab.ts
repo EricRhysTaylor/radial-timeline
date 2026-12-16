@@ -533,6 +533,15 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         contentEntries.forEach(([tab, el]) => {
             el?.toggleClass('ert-hidden', this._activeTab !== tab);
         });
+        // In a narrow window the tab bar scrolls sideways: keep the open tab in view.
+        const active = this._tabEls[this._activeTab];
+        const bar = active?.parentElement;
+        if (active && bar && bar.scrollWidth > bar.clientWidth) {
+            const tabBox = active.getBoundingClientRect();
+            const barBox = bar.getBoundingClientRect();
+            if (tabBox.left < barBox.left) bar.scrollLeft -= barBox.left - tabBox.left;
+            else if (tabBox.right > barBox.right) bar.scrollLeft += tabBox.right - barBox.right;
+        }
     }
 
     private async scheduleKeyValidation(provider: 'anthropic' | 'google' | 'openai' | 'ollama') {

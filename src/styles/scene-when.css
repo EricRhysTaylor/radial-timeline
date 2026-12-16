@@ -23,12 +23,6 @@
   color: var(--text-muted);
 }
 
-.ert-ui .ert-modal-shell .ert-scene-when__field input[type="text"].ert-input {
-  width: 100%;
-  font-size: var(--font-ui-medium);
-  color: var(--text-normal);
-}
-
 .ert-scene-when__hint,
 .ert-scene-when__zone,
 .ert-scene-when__loading {

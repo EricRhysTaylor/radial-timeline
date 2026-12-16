@@ -14,16 +14,16 @@
   --ert-row-gap: var(--ert-gap-sm);
   --ert-row-pad: var(--ert-pad-md);
   --ert-group-gap: var(--ert-row-gap);
-  /* Spacing between major containers */
+  /* Reuse fixed spacing steps. Compact mode overrides gap-sm, gap-md and pad-md. */
   --ert-pad-xs: 8px;
-  --ert-pad-tight: 6px;
+  --ert-pad-tight: var(--ert-gap-tight);
   --ert-pad-sm: 12px;
   --ert-pad-comfy: 15px;
-  --ert-pad-cozy: 10px;
-  --ert-pad-md: 16px;
-  --ert-pad-loose: 14px;
-  --ert-pad-roomy: 18px;
-  --ert-pad-lg: 20px;
+  --ert-pad-cozy: var(--ert-gap-cozy);
+  --ert-pad-md: var(--ert-gap-lg);
+  --ert-pad-loose: var(--ert-gap-loose);
+  --ert-pad-roomy: var(--ert-gap-roomy);
+  --ert-pad-lg: var(--ert-gap-xl);
   --ert-pad-xl: 24px;
   --ert-pad-2xl: 30px;
   --ert-pad-3xl: 40px;
@@ -32,7 +32,6 @@
   /* Neutral defaults for surfaces; skins override as needed */
   --ert-accent: var(--interactive-accent);
   --ert-color-white: #ffffff;
-  --ert-color-error: var(--text-error, #ef4444);
   --ert-pro-accent-color: var(--rt-pro-color, #d946ef);
   --ert-pro-accent-border: color-mix(in srgb, var(--ert-pro-accent-color) 35%, transparent);
   --ert-pro-gradient-primary: linear-gradient(135deg, #9333ea, #6366f1);
@@ -58,12 +57,6 @@
   --rt-ai-success: var(--ert-alert-success-color);
   --rt-ai-warning: var(--ert-alert-warning-color);
   --rt-ai-error: var(--ert-alert-critical-color);
-  --rt-ai-advisory: var(--text-muted);
-  --rt-ai-neutral: var(--text-normal);
-  --rt-ai-success-border: color-mix(in srgb, var(--rt-ai-success) 38%, transparent);
-  --rt-ai-warning-border: color-mix(in srgb, var(--rt-ai-warning) 42%, transparent);
-  --rt-ai-error-border: color-mix(in srgb, var(--rt-ai-error) 48%, transparent);
-  --rt-ai-advisory-border: color-mix(in srgb, var(--rt-ai-advisory) 35%, transparent);
   /* ── Surface Treatment Doctrine ──────────────────────────────────────
      Glow is NOT a default surface treatment.
      Hierarchy comes from borders, contrast, spacing, and typography.
@@ -72,10 +65,8 @@
      All other surfaces stay flat.
      See: docs/engineering/standards/css-guidelines.md § Surface Treatment
      ──────────────────────────────────────────────────────────────────── */
-  --ert-shadow-soft: 0 2px 6px color-mix(in srgb, var(--background-modifier-border) 22%, transparent);
   --ert-shadow-soft-tight: 0 1px 3px color-mix(in srgb, var(--background-modifier-border) 40%, transparent);
   --ert-shadow-soft-subtle: 0 1px 2px color-mix(in srgb, var(--background-modifier-border) 30%, transparent);
-  --ert-shadow-ring-accent: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 15%, transparent);
   --ert-shadow-ring-accent-strong: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 20%, transparent);
   --ert-flow-fallback: var(--text-muted);
   --ert-ai-cache-active-color: color-mix(in srgb, var(--text-success) 90%, #eaffef 10%);
@@ -111,7 +102,7 @@
   --ert-iconBtn-hover-bg: var(--interactive-hover);
   --ert-iconBtn-hover-color: var(--text-normal);
   --ert-iconBtn-size: 28px;
-  --ert-iconBtn-radius: 8px;
+  --ert-iconBtn-radius: var(--ert-control-radius);
   --ert-pill-bg: var(--interactive-normal);
   --ert-pill-border: var(--background-modifier-border);
   --ert-pill-color: var(--text-normal);
@@ -121,7 +112,7 @@
      The class name stays for back-compat; only the visual shape changes. */
   --ert-pill-radius: var(--ert-control-radius);
   --ert-pill-pad-y: var(--ert-control-pad-y);
-  --ert-pill-pad-x: 14px;
+  --ert-pill-pad-x: var(--ert-pad-loose);
   --ert-pill-min-height: var(--ert-control-height);
   --ert-pill-font-size: 13px;
   --ert-pill-font-weight: 500;
@@ -137,8 +128,8 @@
   --ert-iconBtn-shadow: none;
   --ert-iconBtn-hover-ring: none;
   --ert-control-height: var(--input-height, 32px);
-  --ert-control-pad-x: 10px;
-  --ert-control-pad-y: 6px;
+  --ert-control-pad-x: var(--ert-pad-cozy);
+  --ert-control-pad-y: var(--ert-pad-tight);
   --ert-select-arrow-size: 14px;
   --ert-select-pad-end: 26px;  /* pad-x + arrow-size + 2px breathing room */
   --ert-control-font-size: var(--font-ui-small, 13px);
@@ -213,9 +204,9 @@
 /* Density variants */
 .ert-ui.ert-scope--settings.ert-density--compact,
 .ert-ui.ert-scope--settings .ert-density--compact {
-  --ert-gap-sm: 6px;
-  --ert-gap-md: 10px;
-  --ert-pad-md: 14px;
+  --ert-gap-sm: var(--ert-gap-tight);
+  --ert-gap-md: var(--ert-gap-cozy);
+  --ert-pad-md: var(--ert-pad-loose);
 }
 
 /* Guard rails: reset margins that may leak in from themes */
@@ -763,7 +754,6 @@
 .ert-ui .ert-panel--glass {
   --ert-panel-bg: color-mix(in srgb, var(--background-primary) 90%, transparent);
   --ert-panel-border: color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
-  --ert-panel-shadow: none;
   --ert-panel-backdrop: blur(16px);
 }
 
@@ -1354,7 +1344,6 @@
   padding: calc(var(--ert-pad-md) + var(--ert-pad-md) + var(--ert-pad-md) / 2);
 }
 
-.ert-ui.ert-scope--settings.ert-apr-section input[type="color"],
 .ert-ui.ert-scope--settings .ert-apr-section input[type="color"] {
   padding: 0;
   width: 60px;
@@ -1370,12 +1359,10 @@
   cursor: pointer;
 }
 
-.ert-ui.ert-scope--settings.ert-apr-section input[type="color"]::-webkit-color-swatch-wrapper,
 .ert-ui.ert-scope--settings .ert-apr-section input[type="color"]::-webkit-color-swatch-wrapper {
   padding: 0;
 }
 
-.ert-ui.ert-scope--settings.ert-apr-section input[type="color"]::-webkit-color-swatch,
 .ert-ui.ert-scope--settings .ert-apr-section input[type="color"]::-webkit-color-swatch {
   border: none;
   border-radius: 2px;
@@ -1471,19 +1458,19 @@
   align-items: center;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--ert-gap-sm) var(--ert-gap-lg);
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-info {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-info {
   flex: 1 1 240px;
   min-width: 0;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-control {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(.setting-item-heading):not(.mod-toggle):not(.ert-row):not(.ert-adv-row):not(.ert-elementBlock):not(.ert-setting-two-row):not(.ert-setting-full-width-input) .setting-item-control {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
@@ -1556,8 +1543,7 @@
   margin-bottom: var(--ert-row-gap);
 }
 
-.ert-ui.ert-scope--settings .ert-typography-stack>.setting-item,
-.ert-ui.ert-scope--settings .ert-panel.ert-typography-stack {
+.ert-ui.ert-scope--settings .ert-typography-stack > .setting-item {
   margin-bottom: 0;
 }
 
@@ -1632,20 +1618,14 @@
   border-top: 1px solid var(--background-modifier-border);
 }
 
-.ert-ui.ert-modal--social,
-.ert-ui .ert-modal--social {
-  --ert-modal-bg: var(--background-primary);
-  --ert-modal-border: var(--background-modifier-border);
+.ert-ui.ert-modal--social {
   --ert-panel-bg: var(--background-secondary);
   --ert-panel-border: var(--background-modifier-border);
-  --ert-panel-shadow: none;
 }
 
-.ert-ui.ert-modal--social .ert-panel--glass,
-.ert-ui .ert-modal--social .ert-panel--glass {
+.ert-ui.ert-modal--social .ert-panel--glass {
   --ert-panel-bg: var(--background-secondary);
   --ert-panel-border: var(--background-modifier-border);
-  --ert-panel-shadow: none;
   --ert-panel-backdrop: none;
 }
 
@@ -2963,10 +2943,7 @@
 /* ERT modal chrome — Instrument Panel single-frame shell                     */
 /* -------------------------------------------------------------------------- */
 
-.ert-ui.ert-modal-shell.modal,
-.ert-ui .ert-modal-shell.modal {
-  --ert-modal-bg: var(--background-primary);
-  --ert-modal-border: var(--background-modifier-border);
+.ert-ui.ert-modal-shell.modal {
   background: var(--ert-modal-bg);
   border: 1px solid var(--ert-modal-border);
   border-radius: 10px;
@@ -2994,38 +2971,30 @@
   z-index: 3;
 }
 
-.ert-ui.ert-scope--modal,
-.ert-ui .ert-scope--modal {
-  --ert-panel-shadow: none;
-  --ert-pill-shadow: none;
-  --ert-iconBtn-shadow: none;
+.ert-ui.ert-scope--modal {
   --ert-badgePill-shadow: none;
 }
 
 /* Four canonical Instrument Panel modal size tiers */
-.ert-ui.ert-modal-shell--sm.modal,
-.ert-ui .ert-modal-shell--sm.modal {
+.ert-ui.ert-modal-shell--sm.modal {
   width: 440px;
   max-width: 92vw;
   max-height: 85vh;
 }
 
-.ert-ui.ert-modal-shell--md.modal,
-.ert-ui .ert-modal-shell--md.modal {
+.ert-ui.ert-modal-shell--md.modal {
   width: 580px;
   max-width: 92vw;
   max-height: 88vh;
 }
 
-.ert-ui.ert-modal-shell--lg.modal,
-.ert-ui .ert-modal-shell--lg.modal {
+.ert-ui.ert-modal-shell--lg.modal {
   width: 780px;
   max-width: 94vw;
   max-height: 90vh;
 }
 
-.ert-ui.ert-modal-shell--xl.modal,
-.ert-ui .ert-modal-shell--xl.modal {
+.ert-ui.ert-modal-shell--xl.modal {
   width: 960px;
   max-width: 96vw;
   max-height: 92vh;
@@ -3062,9 +3031,7 @@
 .ert-ui.ert-modal--gossamer-processing.modal,
 .ert-ui.ert-modal--scene-analysis-purge-confirm.modal,
 .ert-ui.ert-modal--import-template.modal,
-.ert-ui .ert-modal--import-template.modal,
-.ert-ui.ert-modal--writing-session.modal,
-.ert-ui .ert-modal--writing-session.modal {
+.ert-ui.ert-modal--writing-session.modal {
   width: 780px;
   max-width: 94vw;
   max-height: 90vh;
@@ -3113,8 +3080,7 @@
 }
 
 /* Obsidian pads every modal setting after the first; these sit level in their row. */
-.ert-ui.ert-modal--writing-session .ert-writing-session-compact-setting.setting-item,
-.ert-ui .ert-modal--writing-session .ert-writing-session-compact-setting.setting-item {
+.ert-ui.ert-modal--writing-session .ert-writing-session-compact-setting.setting-item {
   border-top: none;
   padding: 0;
 }
@@ -3456,42 +3422,6 @@
   border-color: var(--ert-alert-success-border);
   background: var(--ert-alert-success-bg);
   color: var(--ert-alert-success-color);
-}
-
-.ert-ui.ert-scope--modal .ert-panel--glass,
-.ert-ui .ert-scope--modal .ert-panel--glass {
-  --ert-panel-shadow: none;
-}
-
-.ert-ui .ert-modal-shell input[type="text"]:not([class*="rt-input-"]):not([class*="ert-input-"]),
-.ert-ui .ert-modal-shell input[type="number"]:not([class*="rt-input-"]):not([class*="ert-input-"]),
-.ert-ui .ert-modal-shell input[type="password"]:not([class*="rt-input-"]):not([class*="ert-input-"]) {
-  width: var(--ert-input-width-md);
-  max-width: 100%;
-}
-
-.ert-ui .ert-modal-shell input[type="text"].ert-input--full,
-.ert-ui .ert-modal-shell input[type="number"].ert-input--full,
-.ert-ui .ert-modal-shell input[type="password"].ert-input--full {
-  width: 100%;
-  min-width: min(100%, var(--ert-input-width-xl));
-}
-
-.ert-ui .ert-modal-shell textarea {
-  width: 100%;
-}
-
-.ert-ui .ert-modal-shell input[type="date"],
-.ert-ui .ert-modal-shell input[type="time"] {
-  background-color: var(--background-modifier-form-field);
-  border: 1px solid var(--background-modifier-border);
-  color: var(--text-normal);
-  font-family: var(--font-interface);
-  font-size: var(--font-ui-medium);
-  line-height: 1.3;
-  padding: var(--ert-gap-xs) var(--ert-pad-cozy);
-  border-radius: 8px;
-  height: auto;
 }
 
 /* Instrument Panel. Keep the existing content scroll owner for forms that
@@ -4640,8 +4570,6 @@
 }
 
 .ert-ui.ert-scope--modal.ert-modal--template-pack .ert-template-pack-modal {
-  --ert-panel-shadow: none;
-  --ert-pill-shadow: none;
   overflow-y: auto;
   overflow-x: hidden;
   max-height: calc(92vh - (var(--ert-gap-sm) * 2));
@@ -4729,18 +4657,9 @@
 .ert-ui.ert-modal-shell:not(.is-ui-settled) .ert-modal-choice,
 .ert-ui.ert-modal-shell:not(.is-ui-settled) .ert-import-template-picker,
 .ert-ui.ert-modal-shell:not(.is-ui-settled) .ert-import-template-step,
-.ert-ui.ert-modal-shell:not(.is-ui-settled) .suggestion-item,
-.ert-ui .ert-modal-shell:not(.is-ui-settled) .ert-modal-choice,
-.ert-ui .ert-modal-shell:not(.is-ui-settled) .ert-import-template-picker,
-.ert-ui .ert-modal-shell:not(.is-ui-settled) .ert-import-template-step,
-.ert-ui .ert-modal-shell:not(.is-ui-settled) .suggestion-item {
+.ert-ui.ert-modal-shell:not(.is-ui-settled) .suggestion-item {
   transition: none;
   animation: none;
-}
-
-.ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-modal {
-  --ert-panel-shadow: none;
-  --ert-pill-shadow: none;
 }
 
 .ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-groups {
@@ -4986,8 +4905,7 @@
 /* Release Notes modal                                                        */
 /* -------------------------------------------------------------------------- */
 
-.ert-ui.ert-modal--release-notes.modal,
-.ert-ui .ert-modal--release-notes.modal {
+.ert-ui.ert-modal--release-notes.modal {
   width: min(70vw, 980px);
   max-height: 92vh;
 }
@@ -5094,7 +5012,6 @@
 .ert-ui.ert-scope--modal .ert-release-notes-details {
   --ert-panel-bg: color-mix(in srgb, var(--background-secondary) 88%, var(--background-primary) 12%);
   --ert-panel-border: color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
-  --ert-panel-shadow: none;
   --ert-panel-radius: calc(var(--ert-panel-radius) + var(--ert-gap-xs));
   --ert-panel-pad: calc(var(--ert-pad-md) + var(--ert-gap-xs));
   display: flex;
@@ -5138,7 +5055,6 @@
 
 .ert-ui.ert-scope--modal .ert-release-notes-details-major {
   --ert-panel-border: var(--ert-accent);
-  --ert-panel-shadow: none;
 }
 
 .ert-ui.ert-scope--modal .ert-release-notes-details-major::before {
@@ -5255,7 +5171,6 @@
   --ert-panel-radius: calc(var(--ert-panel-radius) - var(--ert-gap-xs));
   --ert-panel-bg: var(--background-secondary);
   --ert-panel-border: var(--background-modifier-border);
-  --ert-panel-shadow: none;
   gap: var(--ert-gap-xs);
 }
 
@@ -5310,11 +5225,6 @@
   outline: none;
   border-color: var(--background-modifier-border-focus);
   background: var(--background-modifier-form-field);
-}
-
-.ert-ui.ert-scope--modal .ert-search-input.ert-input-error {
-  border-color: var(--text-error);
-  background: var(--ert-alert-critical-bg);
 }
 
 .ert-ui.ert-scope--settings .ert-runtime-patterns {
@@ -6342,28 +6252,34 @@
 
 /* === Layout Visual: Two-Column Card Description (Feature List + Pictograms) === */
 
-.ert-ui.ert-scope--settings .ert-layout-visual {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-visual {
   width: 100%;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-visual-cols {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-visual-cols {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--ert-gap-md);
   align-items: flex-start;
 }
 
+.ert-ui.ert-scope--settings .ert-layout-visual-cols {
+  flex-wrap: wrap;
+}
+
 /* -- LEFT: Feature List -- */
 
-.ert-ui.ert-scope--settings .ert-layout-visual-features {
-  flex: 1 1 14rem;
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-visual-features {
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-2xs);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-feature-row {
+.ert-ui.ert-scope--settings .ert-layout-visual-features {
+  flex: 1 1 14rem;
+}
+
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-feature-row {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
   gap: var(--ert-gap-xs);
@@ -6371,16 +6287,19 @@
   line-height: 1.3;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-feature-label {
-  font-size: 0.74rem;
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-feature-label {
   font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;
 }
 
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-feature-value {
+  color: var(--text-normal);
+}
+
+.ert-ui.ert-scope--settings .ert-layout-feature-label,
 .ert-ui.ert-scope--settings .ert-layout-feature-value {
   font-size: 0.74rem;
-  color: var(--text-normal);
 }
 
 .ert-ui.ert-scope--settings .ert-layout-feature-divider {
@@ -6446,9 +6365,9 @@
   min-height: 3em;
 }
 
-/* -- RIGHT: Pictogram Area -- */
+/* Page previews share one renderer in Publish settings and the manuscript dialog. */
 
-.ert-ui.ert-scope--settings .ert-layout-visual-pictograms {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-visual-pictograms {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
@@ -6456,24 +6375,27 @@
   align-items: flex-end;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-picto-row {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-picto-row {
   display: flex;
-  flex-direction: row;
   gap: var(--ert-gap-sm);
   align-items: flex-start;
   justify-content: flex-end;
 }
 
+.ert-ui.ert-scope--settings .ert-layout-picto-row {
+  flex-direction: row;
+}
+
 /* -- Spread (label + page pair) -- */
 
-.ert-ui.ert-scope--settings .ert-layout-spread {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs));
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread-label {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread-label {
   font-family: '04b03b', 'Monaco', 'Courier New', monospace;
   font-size: 10px; /* 04b03b base size — caption scale beneath pages */
   color: var(--text-muted);
@@ -6484,51 +6406,47 @@
 
 /* -- Scene Mode Highlight (Signature: active vs dimmed) -- */
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-dimmed {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-dimmed {
   opacity: 0.3;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-active .ert-layout-spread-label {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-active .ert-layout-spread-label {
   color: var(--text-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-selectable {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable {
   cursor: pointer;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-selectable .ert-layout-page {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable .ert-layout-page {
   transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-selectable:hover {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable:hover {
   opacity: 1;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-selectable:hover .ert-layout-page {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable:hover .ert-layout-page,
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable:focus-visible .ert-layout-page {
   border-color: color-mix(in srgb, var(--text-accent) 72%, var(--background-modifier-border));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent) 20%, transparent);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-selectable:focus-visible {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread.is-scene-selectable:focus-visible {
   opacity: 1;
   outline: 2px solid color-mix(in srgb, var(--text-accent) 55%, transparent);
   outline-offset: 4px;
   border-radius: calc(var(--ert-control-radius) + 2px);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-spread.is-scene-selectable:focus-visible .ert-layout-page {
-  border-color: color-mix(in srgb, var(--text-accent) 72%, var(--background-modifier-border));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent) 20%, transparent);
-}
-
-.ert-ui.ert-scope--settings .ert-layout-spread-pages {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread-pages {
   display: flex;
   align-items: stretch;
 }
 
 /* -- Individual Page -- */
 
-.ert-ui.ert-scope--settings .ert-layout-page {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page {
   --_picto-mono: 'SF Mono', 'Cascadia Mono', 'Menlo', 'Consolas', 'DejaVu Sans Mono', monospace;
   --_picto-font-size: 7.5px;
   width: 86px;
@@ -6543,24 +6461,27 @@
   overflow: hidden;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page.is-left {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page.is-left {
   border-radius: 3px 0 0 3px;
   border-right: none;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page.is-right {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page.is-right {
   border-radius: 0 3px 3px 0;
   border-left: none;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page.is-single {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page.is-single {
   border-radius: 3px;
+}
+
+.ert-ui.ert-scope--settings .ert-layout-page.is-single {
   border: 1px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
 }
 
 /* -- Spine / Gutter -- */
 
-.ert-ui.ert-scope--settings .ert-layout-spread-spine {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-spread-spine {
   width: 1px;
   background: color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
   flex-shrink: 0;
@@ -6568,7 +6489,7 @@
 
 /* -- Page Header -- */
 
-.ert-ui.ert-scope--settings .ert-layout-page-header {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -6577,16 +6498,15 @@
   flex-shrink: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-header.is-centered {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-header.is-centered {
   justify-content: center;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-header.is-suppressed {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-header.is-suppressed {
   visibility: hidden;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-hdr-left,
-.ert-ui.ert-scope--settings .ert-layout-page-hdr-center {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) :is(.ert-layout-page-hdr-left, .ert-layout-page-hdr-center, .ert-layout-page-hdr-right) {
   font-family: var(--_picto-mono);
   font-size: var(--_picto-font-size);
   line-height: 1;
@@ -6595,45 +6515,26 @@
   overflow: hidden;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-hdr-right {
-  font-family: var(--_picto-mono);
-  font-size: var(--_picto-font-size);
-  line-height: 1;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-hdr-right {
   margin-left: auto; /* push right even when no left sibling */
 }
 
 /* -- Page Body (text lines) -- */
 
-.ert-ui.ert-scope--settings .ert-layout-page-body {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-body {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
   gap: var(--ert-gap-xs);
   padding-top: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs));
-  /* Settings panel renders pictograms larger than the modal (118px vs 98px),
-     but with the same 14 line rows. Without min-height:0 the flex body refuses
-     to shrink, and flex-shrink on the children rounds some 1px lines up to 2px
-     and others down to 0/1px — visible as inconsistent line thickness. The
-     modal already has this rule. flex-shrink:0 on the lines keeps them at
-     exactly 1px; overflow:hidden clips trailing rows when the body is too
-     short, which is the correct visual trade-off. */
+  /* Clip overflow in the page body so the footer keeps its space. */
   min-height: 0;
   overflow: hidden;
 }
 
-/* Render line as a 1px box-shadow on a 0-height container instead of a
-   painted 1px-tall element. With flex-direction:column + 14 line rows the
-   browser sub-pixel rounding can paint adjacent 1px backgrounds at 0px or
-   2px depending on each child's rounded y-coordinate; the larger settings
-   card (118px tall) makes the distortion visible. Box-shadow draws at the
-   raster step so each line is exactly 1 device pixel regardless of layout.
-   We keep flex-basis:1px so the body still allocates one row of vertical
-   space per line, matching the previous geometry. */
-.ert-ui.ert-scope--settings .ert-layout-page-line {
+/* An inset shadow keeps each line sharp at fractional page coordinates. */
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-line {
   flex: 0 0 1px;
   height: 1px;
   min-height: 1px;
@@ -6643,19 +6544,18 @@
   box-shadow: inset 0 1px 0 0 color-mix(in srgb, var(--text-muted) 22%, transparent);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-line:last-child {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-line:last-child {
   width: 60%;
 }
 
 /* -- Page Body: Special (Part / Chapter / Scene opener) -- */
 
-.ert-ui.ert-scope--settings .ert-layout-page-body.is-special {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-body.is-special {
   justify-content: center;
   align-items: center;
-  gap: var(--ert-gap-xs);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-body.is-special.is-heading-offset {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-body.is-special.is-heading-offset {
   justify-content: flex-start;
   padding-top: var(--ert-layout-heading-top, 0);
 }
@@ -6664,25 +6564,25 @@
    below after a clear gap. The body-lines wrapper is a flex column with the
    same line-row gap as the default body so individual lines render distinctly
    rather than stacking into one thick stripe. */
-.ert-ui.ert-scope--settings .ert-layout-page-body.is-heading-top {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-body.is-heading-top {
   align-items: center;
   gap: var(--ert-gap-cozy);
   padding-top: var(--ert-gap-sm);
 }
-.ert-ui.ert-scope--settings .ert-layout-page-body.is-heading-top.is-heading-offset {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-body.is-heading-top.is-heading-offset {
   padding-top: var(--ert-layout-heading-top, var(--ert-gap-sm));
 }
-.ert-ui.ert-scope--settings .ert-layout-page-body.is-heading-top.is-heading-bottom-spaced {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-body.is-heading-top.is-heading-bottom-spaced {
   gap: var(--ert-layout-heading-bottom, var(--ert-gap-cozy));
 }
-.ert-ui.ert-scope--settings .ert-layout-page-lines-after-heading {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-lines-after-heading {
   display: flex;
   flex-direction: column;
   width: 100%;
   gap: var(--ert-gap-xs);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-special-text {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-special-text {
   font-family: var(--_picto-mono);
   font-size: var(--_picto-font-size);
   line-height: 1;
@@ -6691,7 +6591,7 @@
   white-space: nowrap;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-special-subtext {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-special-subtext {
   font-family: var(--_picto-mono);
   font-size: var(--_picto-font-size);
   line-height: 1;
@@ -6702,7 +6602,7 @@
 
 /* -- Page Body: Scene separator (text + rule in flowing body) -- */
 
-.ert-ui.ert-scope--settings .ert-layout-page-separator {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-separator {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -6710,7 +6610,7 @@
   margin: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs)) 0;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-separator-text {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-separator-text {
   font-family: var(--_picto-mono);
   font-size: var(--_picto-font-size);
   line-height: 1;
@@ -6718,7 +6618,7 @@
   text-align: center;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-separator-rule {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-separator-rule {
   width: 12px;
   height: 1px;
   background: color-mix(in srgb, var(--text-muted) 40%, transparent);
@@ -6726,7 +6626,7 @@
 
 /* -- Page Body: Epigraph (italic quote + attribution below Part) -- */
 
-.ert-ui.ert-scope--settings .ert-layout-page-epigraph-text {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-epigraph-text {
   font-family: var(--_picto-mono);
   font-size: var(--_picto-font-size);
   line-height: 1;
@@ -6736,11 +6636,11 @@
   margin-top: var(--ert-gap-xs);
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-epigraph-text.is-italic {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-epigraph-text.is-italic {
   font-style: italic;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-epigraph-attr {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-epigraph-attr {
   font-family: var(--_picto-mono);
   font-size: var(--_picto-font-size);
   line-height: 1;
@@ -6753,7 +6653,7 @@
 
 /* -- Page Footer -- */
 
-.ert-ui.ert-scope--settings .ert-layout-page-footer {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-footer {
   display: flex;
   justify-content: center;
   align-items: flex-end;
@@ -6762,11 +6662,11 @@
   flex-shrink: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-footer.is-suppressed {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-footer.is-suppressed {
   visibility: hidden;
 }
 
-.ert-ui.ert-scope--settings .ert-layout-page-folio {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-layout-page-folio {
   font-family: var(--_picto-mono);
   font-size: var(--_picto-font-size);
   line-height: 1;
@@ -7177,8 +7077,8 @@
 }
 
 .ert-ui.ert-scope--settings select.ert-typography-select.ert-typography-select--warning {
-  border-color: var(--ert-color-error);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ert-color-error) 35%, transparent);
+  border-color: var(--ert-alert-critical-color);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ert-alert-critical-color) 35%, transparent);
 }
 
 /* Hover state — standard */
@@ -7289,18 +7189,18 @@
    ═══════════════════════════════════════════════════════════════════════ */
 
 /* --- Audit setting row: wraps buttons below name/desc when too many --- */
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-audit-setting {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item.ert-audit-setting {
   flex-wrap: nowrap;
   align-items: flex-start;
   gap: var(--ert-gap-md);
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-audit-setting > .setting-item-info {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item.ert-audit-setting > .setting-item-info {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-audit-setting > .setting-item-control {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item.ert-audit-setting > .setting-item-control {
   flex: 0 0 auto;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -7855,11 +7755,14 @@
   border: 1px solid color-mix(in srgb, var(--ert-goals-stat-accent) 12%, transparent);
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stat--time {
+.ert-ui.ert-scope--settings .ert-goals-stat--time,
+.ert-ui.ert-scope--settings .ert-goals-stat--draft,
+.ert-ui.ert-scope--settings .ert-goals-stat--fresh {
   --ert-goals-stat-accent: var(--text-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stat--sessions {
+.ert-ui.ert-scope--settings .ert-goals-stat--sessions,
+.ert-ui.ert-scope--settings .ert-goals-stat--revision {
   --ert-goals-stat-accent: var(--interactive-accent);
 }
 
@@ -7869,15 +7772,6 @@
 
 .ert-ui.ert-scope--settings .ert-goals-stat--warning {
   --ert-goals-stat-accent: var(--ert-alert-warning-color);
-}
-
-.ert-ui.ert-scope--settings .ert-goals-stat--draft,
-.ert-ui.ert-scope--settings .ert-goals-stat--fresh {
-  --ert-goals-stat-accent: var(--text-accent);
-}
-
-.ert-ui.ert-scope--settings .ert-goals-stat--revision {
-  --ert-goals-stat-accent: var(--interactive-accent);
 }
 
 .ert-ui.ert-scope--settings .ert-goals-stat__head {

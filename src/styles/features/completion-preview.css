@@ -172,27 +172,13 @@
   padding-right: var(--ert-gap-xs);
 }
 
-/* Stage target tick icons and overdue rows */
+/* Stage target tick icons */
 .ert-ui.ert-scope--settings .ert-target-tick-icon,
 .ert-ui.ert-scope--settings .ert-estimate-tick-icon {
   display: inline-block;
   vertical-align: middle;
   margin-right: var(--ert-gap-xs);
   flex-shrink: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-settings-root .ert-stage-target .setting-item-name {
-  display: flex;
-  align-items: center;
-}
-
-.ert-ui.ert-scope--settings .ert-settings-root .ert-stage-target-overdue .setting-item-name {
-  color: var(--rt-color-due);
-}
-
-.ert-ui.ert-scope--settings .ert-settings-root .ert-stage-target-overdue .setting-item-description {
-  color: var(--rt-color-due);
-  opacity: 0.85;
 }
 
 /* Zero draft mode row: dashed frame in the Zero stage color, tinted while on. */

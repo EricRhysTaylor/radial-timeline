@@ -142,8 +142,7 @@
   padding: var(--size-2-1);
 }
 
-.ert-timetable__lens-toggle.is-active,
-.ert-timetable__mode.is-pinned {
+.ert-timetable__lens-toggle.is-active {
   color: var(--interactive-accent);
   background: var(--background-modifier-hover);
 }

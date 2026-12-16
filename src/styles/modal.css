@@ -418,7 +418,6 @@
 }
 
 .ert-planetary-field-row {
-  --ert-planetary-icon-column: var(--size-4-5, var(--size-4-4));
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -456,9 +455,8 @@
 }
 
 .ert-planetary-modal-inputs .ert-planetary-time-input-setting .ert-planetary-field {
-  width: calc(var(--ert-planetary-icon-column) + var(--ert-gap-2xs) + var(--ert-planetary-time-select-width));
-  min-width: calc(var(--ert-planetary-icon-column) + var(--ert-gap-2xs) + var(--ert-planetary-time-select-width));
-  max-width: calc(var(--ert-planetary-icon-column) + var(--ert-gap-2xs) + var(--ert-planetary-time-select-width));
+  --ert-planetary-field-width: calc(var(--ert-planetary-icon-column) + var(--ert-gap-2xs) + var(--ert-planetary-time-select-width));
+  max-width: var(--ert-planetary-field-width);
 }
 
 .ert-planetary-modal-inputs .ert-planetary-time-input-setting .ert-planetary-field__select {
@@ -482,9 +480,10 @@
     ". label"
     "icon select";
   align-items: end;
-  gap: var(--ert-gap-2xs) var(--ert-gap-2xs);
-  width: min(100%, calc(var(--ert-planetary-icon-column) + var(--ert-gap-2xs) + var(--ert-input-width-md)));
-  min-width: min(100%, calc(var(--ert-planetary-icon-column) + var(--ert-gap-2xs) + var(--ert-input-width-md)));
+  gap: var(--ert-gap-2xs);
+  --ert-planetary-field-width: min(100%, calc(var(--ert-planetary-icon-column) + var(--ert-gap-2xs) + var(--ert-input-width-md)));
+  width: var(--ert-planetary-field-width);
+  min-width: var(--ert-planetary-field-width);
 }
 
 .ert-planetary-field__icon {
@@ -522,13 +521,7 @@
 }
 
 .ert-planetary-field--year {
-  width: min(100%, calc(var(--ert-planetary-icon-column) + var(--ert-gap-2xs) + var(--ert-input-width-sm)));
-  min-width: min(100%, calc(var(--ert-planetary-icon-column) + var(--ert-gap-2xs) + var(--ert-input-width-sm)));
-}
-
-.ert-planetary-field--day {
-  width: min(100%, calc(var(--ert-planetary-icon-column) + var(--ert-gap-2xs) + var(--ert-input-width-md)));
-  min-width: min(100%, calc(var(--ert-planetary-icon-column) + var(--ert-gap-2xs) + var(--ert-input-width-md)));
+  --ert-planetary-field-width: min(100%, calc(var(--ert-planetary-icon-column) + var(--ert-gap-2xs) + var(--ert-input-width-sm)));
 }
 
 .ert-planetary-now-button {
@@ -1578,7 +1571,8 @@
   font-weight: 400;
 }
 
-.ert-ui.ert-scope--modal .ert-omnibus-pill.is-active {
+.ert-ui.ert-scope--modal .ert-omnibus-pill.is-active,
+.ert-ui.ert-scope--modal .ert-omnibus-skip-pill.is-skip {
   --ert-badgePill-bg: color-mix(in srgb, var(--ert-accent) 18%, var(--background-secondary));
   --ert-badgePill-border: color-mix(in srgb, var(--ert-accent) 60%, var(--background-modifier-border));
   --ert-badgePill-color: var(--text-normal);
@@ -1665,12 +1659,6 @@
 .ert-ui.ert-scope--modal .ert-omnibus-flashable.is-updated {
   animation: ert-omnibus-updated-flash 700ms ease-out 1;
   border-radius: var(--ert-radius-sm, 6px);
-}
-
-.ert-ui.ert-scope--modal .ert-omnibus-skip-pill.is-skip {
-  --ert-badgePill-bg: color-mix(in srgb, var(--ert-accent) 18%, var(--background-secondary));
-  --ert-badgePill-border: color-mix(in srgb, var(--ert-accent) 60%, var(--background-modifier-border));
-  --ert-badgePill-color: var(--text-normal);
 }
 
 /* Omnibus: running progress panel */
@@ -1926,8 +1914,7 @@
   }
 }
 
-.ert-ui.ert-scope--modal .ert-glass-card,
-.ert-ui .ert-scope--modal .ert-glass-card {
+.ert-ui.ert-scope--modal .ert-glass-card {
   box-shadow: none;
 }
 

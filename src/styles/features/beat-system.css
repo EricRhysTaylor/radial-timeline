@@ -83,7 +83,6 @@
 .ert-ui.ert-scope--settings .ert-beat-system-card {
   --ert-panel-bg: var(--background-primary);
   --ert-panel-border: var(--background-modifier-border);
-  --ert-panel-shadow: none;
   --ert-panel-backdrop: none;
 }
 
@@ -632,7 +631,7 @@
   display: none;
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.setting-item-heading {
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item.setting-item-heading {
   margin: var(--ert-pad-md) 0 var(--ert-gap-sm);
   display: flex;
   flex-wrap: wrap;

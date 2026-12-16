@@ -1263,10 +1263,6 @@
   pointer-events: all;
 }
 
-.ert-inquiry-glyph.is-expanded .ert-inquiry-glyph-label {
-  fill: var(--text-accent, var(--interactive-accent));
-}
-
 .ert-inquiry-svg.is-no-scenes .ert-inquiry-glyph-label {
   fill: var(--ert-inquiry-alert);
 }
@@ -1748,18 +1744,22 @@
   padding: 8px 12px;
 }
 
-.ert-inquiry-root {
-  position: relative;
-  isolation: isolate;
-  --rt-ai-success: var(--ert-alert-success-color, var(--text-success));
-  --rt-ai-warning: #ff9900;
-  --rt-ai-error: var(--ert-alert-critical-color, var(--text-error));
+/* Resolve each border where its status color is defined. Inquiry has its own warning color. */
+:is(.ert-ui, .ert-inquiry-root) {
   --rt-ai-advisory: var(--text-muted);
   --rt-ai-neutral: var(--text-normal);
   --rt-ai-success-border: color-mix(in srgb, var(--rt-ai-success) 38%, transparent);
   --rt-ai-warning-border: color-mix(in srgb, var(--rt-ai-warning) 42%, transparent);
   --rt-ai-error-border: color-mix(in srgb, var(--rt-ai-error) 48%, transparent);
   --rt-ai-advisory-border: color-mix(in srgb, var(--rt-ai-advisory) 35%, transparent);
+}
+
+.ert-inquiry-root {
+  position: relative;
+  isolation: isolate;
+  --rt-ai-success: var(--ert-alert-success-color, var(--text-success));
+  --rt-ai-warning: #ff9900;
+  --rt-ai-error: var(--ert-alert-critical-color, var(--text-error));
 }
 
 body.rt-modal-open .ert-inquiry-root,
@@ -3891,10 +3891,6 @@ body.rt-modal-open .ert-inquiry-svg {
   border-left: 1px solid var(--background-modifier-border);
 }
 
-.ert-inquiry-guided-zones-cell.is-setup { --ert-inquiry-zone-color: var(--ert-inquiry-zone-setup); }
-.ert-inquiry-guided-zones-cell.is-pressure { --ert-inquiry-zone-color: var(--ert-inquiry-zone-pressure); }
-.ert-inquiry-guided-zones-cell.is-payoff { --ert-inquiry-zone-color: var(--ert-inquiry-zone-payoff); }
-
 .ert-inquiry-guided-zones-cell.is-empty {
   opacity: 0.45;
 }
@@ -3943,10 +3939,13 @@ body.rt-modal-open .ert-inquiry-svg {
   color: var(--ert-inquiry-zone-color);
 }
 
+.ert-inquiry-guided-zones-cell.is-setup,
 .ert-inquiry-guided-zone.is-setup,
 .ert-inquiry-guided-last-label.is-setup { --ert-inquiry-zone-color: var(--ert-inquiry-zone-setup); }
+.ert-inquiry-guided-zones-cell.is-pressure,
 .ert-inquiry-guided-zone.is-pressure,
 .ert-inquiry-guided-last-label.is-pressure { --ert-inquiry-zone-color: var(--ert-inquiry-zone-pressure); }
+.ert-inquiry-guided-zones-cell.is-payoff,
 .ert-inquiry-guided-zone.is-payoff,
 .ert-inquiry-guided-last-label.is-payoff { --ert-inquiry-zone-color: var(--ert-inquiry-zone-payoff); }
 

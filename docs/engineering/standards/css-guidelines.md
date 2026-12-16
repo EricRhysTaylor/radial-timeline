@@ -17,7 +17,9 @@ Shared modal shell CSS belongs under:
 - `.ert-modal-shell`
 - `.ert-modal-container`
 
-Do not mix settings-root selectors and modal-root selectors casually. They are separate scopes with different shell expectations.
+SettingsTab puts `.ert-ui.ert-scope--settings.ert-settings-root` on the dashboard element. The dialog shell uses `.ert-ui.ert-scope--modal.ert-modal-shell` on `modalEl`. A space between these classes would require a second, nested element.
+
+When both surfaces use the same renderer, share identical rules under `.ert-ui:is(.ert-scope--settings, .ert-scope--modal)`. Keep differences local to the relevant scope. For example, the page previews share their geometry in `rt-ui.css`, while the manuscript dialog sets its own label size and warning colors in `pulse.css`.
 
 ## File Ownership
 - `src/styles/rt-ui.css`

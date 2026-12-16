@@ -1,0 +1,63 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import postcss from 'postcss';
+import { describe, expect, it } from 'vitest';
+import { bundleFiles, cascade, cascadeNode, modalChain } from '../../tests/helpers/cssCascade';
+
+const settings = [
+    cascadeNode('html'),
+    cascadeNode('body', 'theme-light'),
+    cascadeNode('div', 'ert-ui', 'ert-scope--settings', 'ert-settings-root'),
+    cascadeNode('div', 'ert-settings-panel'),
+];
+const manuscript = modalChain('theme-light', ['ert-modal--manuscript-options'], []);
+
+describe('Instrument Panel scope and page previews', () => {
+    it('keeps shell classes on the same element as their scope', () => {
+        const stale: string[] = [];
+        for (const file of bundleFiles()) {
+            const css = readFileSync(resolve(__dirname, file), 'utf8');
+            postcss.parse(css).walkRules(rule => {
+                for (const selector of rule.selectors) {
+                    if (/\.ert-ui\.ert-scope--settings\s+\.ert-settings-root\b|\.ert-ui\s+\.ert-(?:scope--modal|modal-shell)\b/.test(selector)) {
+                        stale.push(file + ' ' + selector);
+                    }
+                }
+            });
+        }
+        expect(stale).toEqual([]);
+    });
+
+    it('marks overdue dates under the single Settings root', () => {
+        const date = cascadeNode('input', 'ert-setting-input-overdue');
+        const result = cascade([...settings, date], ['border-left-color']);
+        expect(result.won['border-left-color']).toBe('var(--rt-color-due)');
+    });
+
+    it('keeps page geometry and type identical in both previews', () => {
+        for (const root of [settings, manuscript]) {
+            const page = [...root, cascadeNode('div', 'ert-layout-page', 'is-right')];
+            expect(cascade(page, ['width', 'height', '--_picto-font-size']).won).toEqual({
+                width: '86px', height: '118px', '--_picto-font-size': '7.5px',
+            });
+            const header = [...page, cascadeNode('div', 'ert-layout-page-header'),
+                cascadeNode('span', 'ert-layout-page-hdr-right')];
+            expect(cascade(header, ['font-size', 'margin-left']).won).toEqual({
+                'font-size': 'var(--_picto-font-size)', 'margin-left': 'auto',
+            });
+        }
+    });
+
+    it('keeps the smaller feature labels and warning border local to the dialog', () => {
+        const label = cascadeNode('span', 'ert-layout-feature-label');
+        const warning = cascadeNode('div', 'ert-layout-spread', 'ert-layout-spread--warning');
+        const page = cascadeNode('div', 'ert-layout-page');
+        const font = (root: typeof settings) => cascade([...root, label], ['font-size']).won['font-size'];
+        const border = (root: typeof settings) =>
+            cascade([...root, warning, page], ['border-left-color']).won['border-left-color'];
+        expect(font(settings)).toBe('0.74rem');
+        expect(font(manuscript)).toBe('0.72rem');
+        expect(border(settings)).toContain('var(--background-modifier-border)');
+        expect(border(manuscript)).toBe('var(--ert-spread-warning)');
+    });
+});

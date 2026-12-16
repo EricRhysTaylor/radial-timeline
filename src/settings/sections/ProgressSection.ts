@@ -569,11 +569,6 @@ export function renderProgressSection(params: {
         const icon = createTargetTickIcon(displayColor);
         setting.nameEl.appendChild(icon);
         setting.nameEl.appendText(` ${t('ui.progressSection.stageTargetDateName', { stage })}`);
-
-        setting.settingEl.addClass('ert-stage-target');
-        if (overdue) {
-            setting.settingEl.addClass('ert-stage-target-overdue');
-        }
     }
 
     // --- Show completion estimate ---

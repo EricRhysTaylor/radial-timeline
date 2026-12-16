@@ -357,124 +357,37 @@
   padding-right: 0;
 }
 
-.ert-ui.ert-scope--modal .ert-layout-visual {
-  width: 100%;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-visual-cols {
-  display: flex;
-  gap: var(--ert-gap-md);
-  align-items: flex-start;
-}
-
+/* Dialog overrides for the shared page preview in rt-ui.css. */
 .ert-ui.ert-scope--modal .ert-layout-visual-features {
   flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-2xs);
 }
 
-.ert-ui.ert-scope--modal .ert-layout-feature-row {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: var(--ert-gap-xs);
-  align-items: baseline;
-  line-height: 1.3;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-feature-label {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
+.ert-ui.ert-scope--modal .ert-layout-feature-label,
 .ert-ui.ert-scope--modal .ert-layout-feature-value {
   font-size: 0.72rem;
-  color: var(--text-normal);
 }
 
-.ert-ui.ert-scope--modal .ert-layout-visual-pictograms {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
-  align-items: flex-end;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-picto-row {
-  display: flex;
-  gap: var(--ert-gap-sm);
-  align-items: flex-start;
-  justify-content: flex-end;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-spread {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs));
-}
-
-.ert-ui.ert-scope--modal .ert-layout-spread-pages {
-  display: flex;
-  align-items: stretch;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-spread-label {
-  font-family: '04b03b', 'Monaco', 'Courier New', monospace;
-  font-size: 10px;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  line-height: 1;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-spread.is-scene-dimmed {
-  opacity: 0.3;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-spread.is-scene-active .ert-layout-spread-label {
-  color: var(--text-accent);
-}
-
-.ert-ui.ert-scope--modal .ert-layout-spread.is-scene-selectable {
-  cursor: pointer;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-spread.is-scene-selectable .ert-layout-page {
-  transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-spread.is-scene-selectable:hover {
-  opacity: 1;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-spread.is-scene-selectable:hover .ert-layout-page {
-  border-color: color-mix(in srgb, var(--text-accent) 72%, var(--background-modifier-border));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent) 20%, transparent);
-}
-
-.ert-ui.ert-scope--modal .ert-layout-spread.is-scene-selectable:focus-visible {
-  opacity: 1;
-  outline: 2px solid color-mix(in srgb, var(--text-accent) 55%, transparent);
-  outline-offset: 4px;
-  border-radius: calc(var(--ert-control-radius) + 2px);
-}
-
-.ert-ui.ert-scope--modal .ert-layout-spread.is-scene-selectable:focus-visible .ert-layout-page {
-  border-color: color-mix(in srgb, var(--text-accent) 72%, var(--background-modifier-border));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent) 20%, transparent);
+.ert-ui.ert-scope--modal .ert-layout-page-folio,
+.ert-ui.ert-scope--modal .ert-layout-page-special-text,
+.ert-ui.ert-scope--modal .ert-layout-page-special-subtext,
+.ert-ui.ert-scope--modal .ert-layout-page-separator-text,
+.ert-ui.ert-scope--modal .ert-layout-page-epigraph-text,
+.ert-ui.ert-scope--modal .ert-layout-page-epigraph-attr {
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 /* Validation alert state — PART/CHAPTER spreads when underlying data is missing.
    Subtle orange tint via existing warning tokens; tooltip set via title attr. */
+.ert-ui.ert-scope--modal .ert-layout-spread--warning {
+  --ert-spread-warning: var(--text-warning, var(--color-orange, #f5a97a));
+}
+
 .ert-ui.ert-scope--modal .ert-layout-spread--warning .ert-layout-page {
-  border-color: var(--text-warning, var(--color-orange, #f5a97a));
+  border-color: var(--ert-spread-warning);
   background: color-mix(
     in srgb,
-    var(--text-warning, var(--color-orange, #f5a97a)) 10%,
+    var(--ert-spread-warning) 10%,
     var(--background-primary)
   );
 }
@@ -482,217 +395,13 @@
 .ert-ui.ert-scope--modal .ert-layout-spread--warning .ert-layout-spread-spine {
   background: color-mix(
     in srgb,
-    var(--text-warning, var(--color-orange, #f5a97a)) 60%,
+    var(--ert-spread-warning) 60%,
     transparent
   );
 }
 
 .ert-ui.ert-scope--modal .ert-layout-spread--warning .ert-layout-spread-label {
-  color: var(--text-warning, var(--color-orange, #f5a97a));
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page {
-  --_picto-mono: 'SF Mono', 'Cascadia Mono', 'Menlo', 'Consolas', 'DejaVu Sans Mono', monospace;
-  --_picto-font-size: 7.5px;
-  width: 86px;
-  height: 118px;
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
-  background: var(--background-primary);
-  display: flex;
-  flex-direction: column;
-  padding: var(--ert-pad-tight) calc(var(--ert-gap-xs) + var(--ert-gap-3xs));
-  box-sizing: border-box;
-  position: relative;
-  overflow: hidden;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page.is-left {
-  border-radius: 3px 0 0 3px;
-  border-right: none;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page.is-right {
-  border-radius: 0 3px 3px 0;
-  border-left: none;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page.is-single {
-  border-radius: 3px;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-spread-spine {
-  width: 1px;
-  background: color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
-  flex-shrink: 0;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  min-height: 10px;
-  margin-bottom: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs));
-  flex-shrink: 0;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-header.is-centered {
-  justify-content: center;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-header.is-suppressed,
-.ert-ui.ert-scope--modal .ert-layout-page-footer.is-suppressed {
-  visibility: hidden;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-hdr-right,
-.ert-ui.ert-scope--modal .ert-layout-page-folio,
-.ert-ui.ert-scope--modal .ert-layout-page-special-text,
-.ert-ui.ert-scope--modal .ert-layout-page-special-subtext,
-.ert-ui.ert-scope--modal .ert-layout-page-separator-text,
-.ert-ui.ert-scope--modal .ert-layout-page-hdr-left,
-.ert-ui.ert-scope--modal .ert-layout-page-hdr-center {
-  font-family: var(--_picto-mono);
-  font-size: var(--_picto-font-size);
-  line-height: 1;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-hdr-right {
-  margin-left: auto;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-body {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  gap: var(--ert-gap-xs);
-  padding-top: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs));
-  /* Allow the body to shrink below its intrinsic content size when the page
-     is height-constrained (e.g. BODY pictogram cards with 14 line rows). The
-     footer (.ert-layout-page-footer) has flex-shrink:0 and must always reserve
-     its slot — without min-height:0 the body refuses to shrink, pushing the
-     footer past the page bottom where overflow:hidden on the page clips the
-     folio. overflow:hidden here clips trailing line rows instead of the
-     folio, which is the correct visual trade-off. */
-  min-height: 0;
-  overflow: hidden;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-body.is-special {
-  justify-content: center;
-  align-items: center;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-body.is-special.is-heading-offset {
-  justify-content: flex-start;
-  padding-top: var(--ert-layout-heading-top, 0);
-}
-
-/* Heading-at-top layout: scene-opener cards where the heading anchors near
-   the top of the page and body lines flow below after a clear gap. Used by
-   Standard / Contemporary scene cards and by the three Signature scene-mode
-   variants. The flex column already gives top alignment; we just need a
-   vertical gap between heading + body block, and a flex column inside the
-   body-lines wrapper so individual line rows space out instead of stacking
-   into one thick stripe. */
-.ert-ui.ert-scope--modal .ert-layout-page-body.is-heading-top {
-  align-items: center;
-  gap: var(--ert-gap-cozy);
-  padding-top: var(--ert-gap-sm);
-}
-/* scene.openerSpacing.topFraction → push the heading further down from the
-   top of the page. Overrides the default xs padding when the slider is > 0. */
-.ert-ui.ert-scope--modal .ert-layout-page-body.is-heading-top.is-heading-offset {
-  padding-top: var(--ert-layout-heading-top, var(--ert-gap-sm));
-}
-/* scene.openerSpacing.bottomFraction → expand the gap between the heading
-   and the body lines below. */
-.ert-ui.ert-scope--modal .ert-layout-page-body.is-heading-top.is-heading-bottom-spaced {
-  gap: var(--ert-layout-heading-bottom, var(--ert-gap-cozy));
-}
-.ert-ui.ert-scope--modal .ert-layout-page-lines-after-heading {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  gap: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-line {
-  flex: 0 0 1px;
-  height: 1px;
-  min-height: 1px;
-  max-height: 1px;
-  flex-shrink: 0;
-  background: transparent;
-  border-radius: 0;
-  box-shadow: inset 0 1px 0 0 color-mix(in srgb, var(--text-muted) 22%, transparent);
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-line:last-child {
-  width: 60%;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-special-text {
-  color: var(--text-normal);
-  text-align: center;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-separator-text,
-.ert-ui.ert-scope--modal .ert-layout-page-special-subtext {
-  text-align: center;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-epigraph-text {
-  font-family: var(--_picto-mono);
-  font-size: var(--_picto-font-size);
-  line-height: 1;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-align: center;
-  margin-top: var(--ert-gap-xs);
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-epigraph-text.is-italic {
-  font-style: italic;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-epigraph-attr {
-  font-family: var(--_picto-mono);
-  font-size: var(--_picto-font-size);
-  line-height: 1;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-align: center;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-separator {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--ert-gap-2xs);
-  margin: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs)) 0;
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-separator-rule {
-  width: 12px;
-  height: 1px;
-  background: color-mix(in srgb, var(--text-muted) 40%, transparent);
-}
-
-.ert-ui.ert-scope--modal .ert-layout-page-footer {
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  min-height: 10px;
-  margin-top: calc(var(--ert-gap-2xs) + var(--ert-gap-3xs));
-  flex-shrink: 0;
+  color: var(--ert-spread-warning);
 }
 
 /* Export-checks panel lives inside the left preset column (alongside the
@@ -959,10 +668,6 @@
   border: 1px solid var(--background-modifier-border);
 }
 
-.ert-manuscript-range-track.is-disabled {
-  opacity: 0.5;
-}
-
 .ert-manuscript-range-fill {
   position: absolute;
   top: 0;
@@ -983,11 +688,6 @@
   border: 2px solid rgba(255, 255, 255, 0.75);
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
   cursor: grab;
-}
-
-.ert-manuscript-range-handle.is-disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
 }
 
 .ert-ui.ert-scope--modal .ert-manuscript-range-handle:focus-visible {
@@ -1177,12 +877,7 @@
 .ert-ui.ert-scope--modal .ert-manuscript-range-card,
 .ert-ui.ert-scope--modal .ert-manuscript-range-handle,
 .ert-ui.ert-scope--modal .ert-gossamer-score-item-container,
-.ert-ui.ert-scope--modal .ert-gossamer-score-input,
-.ert-ui .ert-scope--modal .ert-pulse-progress-bar,
-.ert-ui .ert-scope--modal .ert-manuscript-range-card,
-.ert-ui .ert-scope--modal .ert-manuscript-range-handle,
-.ert-ui .ert-scope--modal .ert-gossamer-score-item-container,
-.ert-ui .ert-scope--modal .ert-gossamer-score-input {
+.ert-ui.ert-scope--modal .ert-gossamer-score-input {
   box-shadow: none;
 }
 

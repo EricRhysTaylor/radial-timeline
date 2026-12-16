@@ -8,6 +8,17 @@ import {
     buildCommunityHourModeMixEntries,
     buildCommunitySharePreview
 } from './communitySharePreview';
+import { pluginBookTitle } from './bookTitle';
+import { buildTimelineSharePayload } from './timelineSharePayload';
+
+const emptyWeek = {
+    startDate: '2026-06-21', endDate: '2026-06-27', days: 7, targetMode: 'words', minutesLogged: 0, sessionsCompleted: 0,
+    wordsDrafted: 0, daysWithSessions: 0, daysGoalMet: 0,
+    sessionCountByMode: { drafting: 0, revising: 0, editing: 0, planning: 0 },
+    minutesByMode: { drafting: 0, revising: 0, editing: 0, planning: 0 },
+    scenesCompletedByStage: { Zero: 0, Author: 0, House: 0, Press: 0 },
+    freshScenesCompleted: 0, revisionScenesCompleted: 0, sceneCompletionEvents: []
+};
 
 describe('Community Share preview builder', () => {
     it('builds a public aggregate payload without private titles or sensitive fields', async () => {
@@ -109,6 +120,35 @@ describe('Community Share preview builder', () => {
         expect(preview.payload['project.title']).toBe('Old Label');
         expect(preview.payload['project.status']).toBeUndefined();
         expect(JSON.stringify(preview.payload)).not.toContain('Working Title');
+    });
+
+    it('the shared timeline, the book card and the report give the book one name', async () => {
+        const settings = buildDefaultCommunityShareSettings();
+        settings.enabled = true;
+        settings.tier = 3;
+        settings.audience = 'public';
+        settings.fieldPolicy['project.title'] = true;
+        const names = async (publishTitle: string | undefined) => {
+            const book = { id: 'book-1', title: 'Working Title', publicLabel: 'Old Label', sourceFolder: 'Books/Old' };
+            const plugin = {
+                app: bookDetailsVault({ 'Books/Old': publishTitle }),
+                settings: { activeBookId: 'book-1', books: [book], communityShare: settings },
+                getWritingSessionService: () => ({ getRangeStats: async () => emptyWeek }),
+                getSceneData: async () => []
+            };
+            const card = pluginBookTitle(plugin as never, book);
+            // The share reads the same Book Details note: its Title, or none.
+            const bookMeta = publishTitle ? { title: publishTitle } : null;
+            const timeline = buildTimelineSharePayload({
+                items: [], bookMeta: bookMeta as never, book, actCount: 3, pluginVersion: '9.0.0', exportId: 'export-1', now: new Date('2026-12-15T00:00:00.000Z'),
+            }).bookMeta.title;
+            const report = (await buildCommunitySharePreview(plugin as never)).payload['project.title'];
+            return [card, timeline, report];
+        };
+        // With a Title, the Title everywhere: the old label is ignored.
+        expect(await names('The Real Title')).toEqual(['The Real Title', 'The Real Title', 'The Real Title']);
+        // With no Title, the old label everywhere, until Use as Title.
+        expect(await names(undefined)).toEqual(['Old Label', 'Old Label', 'Old Label']);
     });
 
     it('publishes stage_mix as the current whole-book stage distribution, distinct from period completions', async () => {

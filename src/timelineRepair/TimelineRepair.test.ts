@@ -704,6 +704,23 @@ describe('snapshot and restore', () => {
         expect(await readFile(app, path)).toBe(original);
     });
 
+    it('saves and restores the date when the author maps Date to When', async () => {
+        const path = 'Book/Ball.md';
+        const original = '---\nClass: Scene\nDate: 1812-03-30\nAct: 1\n---\nBall.\n';
+        const app = createInMemoryApp({ [path]: original });
+        const file = app.vault.getAbstractFileByPath(path) as TFile;
+        const mappings = { Date: 'When' };
+
+        const snapshot = await buildSnapshotFromFiles(app as never, [{ file, appliedWhen: '1812-04-05' }], 'scaffold', undefined, mappings);
+        expect(snapshot.entries[0].previousWhenRaw).toBe('1812-03-30');
+        // Apply writes the new date under the author's own name for When.
+        await app.vault.modify(file, original.replace('Date: 1812-03-30', 'Date: 1812-04-05'));
+
+        const result = await restoreTimelineSnapshot(app as never, { file: makeFile('snapshot.json'), snapshot }, [], mappings);
+        expect(result.restored).toBe(1);
+        expect(await readFile(app, path)).toBe(original);
+    });
+
     it('leaves a scene alone when its date was changed after Apply', async () => {
         const app = createInMemoryApp({
             'Book/01 Scene.md': '---\nClass: Scene\nWhen: 2085-04-01 08:00\n---\nOne.',

@@ -102,9 +102,8 @@ async function sendName(plugin: RadialTimelinePlugin, book: BookProfile, title: 
 
 /**
  * A new Title was written to the book's Book Details note, or it was cleared.
- * The public name is then the Title, else an old Public label, else the Books
- * name (publicBookTitle): clearing a Title never sends a private Books name
- * while a label waits for Use as Title.
+ * The Title is the book's public name. With no Title, the name is an old Public
+ * label, else the Books name (publicBookTitle).
  *
  * Once Obsidian has read the note again, a book Community lists for this
  * connection gets its new name at once, as Send does: the author chose it.
@@ -246,7 +245,7 @@ export function renderLegacyLabelRow(host: HTMLElement, book: BookProfile, publi
     if (!label) return;
     new Setting(host)
         .setName(t('ui.publishSection.legacyLabelName', { label }))
-        .setDesc(t('ui.publishSection.legacyLabelDesc', { book: book.title }))
+        .setDesc(t('ui.publishSection.legacyLabelDesc', { label }))
         .setClass('ert-bookmeta-legacy-label')
         .addButton(button => button
             .setButtonText(t('ui.publishSection.legacyLabelUse'))

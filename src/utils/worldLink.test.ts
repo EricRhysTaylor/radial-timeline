@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { PlanetaryProfile, WorldLinkSetting } from '../types';
 import { createMarsPlanetaryProfile } from './planetaryMars';
 import { homeZoneOf, TIME_ZONE_KEY } from './sceneClock';
@@ -6,7 +6,7 @@ import { readNoteTiming, type BookHomeClock } from './sceneTiming';
 import { worldWhenTextAt } from './worldClock';
 import {
     checkWorldLink, cleanWorldLink, keptWorldLink, linkLeansOn, makeWorldLink, readOtherEnd, readWorldEnd,
-    renameWorldLinkScenes, updatedWorldLink, worldLinkChoices, worldsToLinkThrough, type LinkSceneNote,
+    renameWorldLinkScenes, updatedWorldLink, worldIdsOf, worldLinkChoices, worldsToLinkThrough, type LinkSceneNote,
 } from './worldLink';
 
 const DAY = 86_400_000;
@@ -211,21 +211,32 @@ describe('a world with no link scenes', () => {
 describe('the worlds the right-click menu offers to link (Eric, 2026-12-15: "Move to right-click")', () => {
     const titan: PlanetaryProfile = { ...mars(), id: 'titan', label: 'Titan', zones: [{ name: 'Kraken Port', offsetMinutes: 0 }] };
     const ids = (worlds: PlanetaryProfile[]) => worlds.map(world => world.id);
+    /** The menu's question for a book of these scenes. */
+    const offered = (scene: LinkSceneNote, book: LinkSceneNote[], profiles: PlanetaryProfile[]) =>
+        worldsToLinkThrough(scene, () => worldIdsOf(book, profiles), profiles);
 
     it('offers a scene on Mars its own world, linked or not', () => {
-        expect(ids(worldsToLinkThrough(landing, [launch, landing], [mars()]))).toEqual(['mars-template']);
-        expect(ids(worldsToLinkThrough(habCheck, [launch, habCheck], [mars({ linkedToEarth: true })]))).toEqual(['mars-template']);
+        expect(ids(offered(landing, [launch, landing], [mars()]))).toEqual(['mars-template']);
+        expect(ids(offered(habCheck, [launch, habCheck], [mars({ linkedToEarth: true })]))).toEqual(['mars-template']);
+    });
+
+    it('reads the book only for a scene on Earth', () => {
+        const book = vi.fn(() => new Set<string>());
+        worldsToLinkThrough(landing, book, [mars()]);
+        expect(book).not.toHaveBeenCalled();
+        worldsToLinkThrough(launch, book, [mars()]);
+        expect(book).toHaveBeenCalledTimes(1);
     });
 
     it('offers an Earth scene each world its book uses', () => {
         const onTitan = note('30 Kraken', { When: '2026-01-02 09:00', [TIME_ZONE_KEY]: 'Titan / Kraken Port' });
-        expect(ids(worldsToLinkThrough(launch, [launch, landing], [mars(), titan]))).toEqual(['mars-template']);
-        expect(ids(worldsToLinkThrough(launch, [launch, landing, onTitan], [mars(), titan]))).toEqual(['mars-template', 'titan']);
+        expect(ids(offered(launch, [launch, landing], [mars(), titan]))).toEqual(['mars-template']);
+        expect(ids(offered(launch, [launch, landing, onTitan], [mars(), titan]))).toEqual(['mars-template', 'titan']);
     });
 
     it('offers nothing in a book set only on Earth, or with no world set up', () => {
         const other = note('5 Houston', { When: '2025-12-10 09:00', [TIME_ZONE_KEY]: 'America/Chicago' });
-        expect(worldsToLinkThrough(launch, [launch, other], [mars()])).toEqual([]);
-        expect(worldsToLinkThrough(landing, [launch, landing], [])).toEqual([]);
+        expect(offered(launch, [launch, other], [mars()])).toEqual([]);
+        expect(offered(landing, [launch, landing], [])).toEqual([]);
     });
 });

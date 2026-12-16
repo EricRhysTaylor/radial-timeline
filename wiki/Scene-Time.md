@@ -1,6 +1,6 @@
 Scene Time helps you check how much story time passes inside a scene. It reads the time phrases in your prose, such as "three hours later" or "a quarter past five", and marks each one beside its paragraph. You decide which ones count. The running total appears in the note's title bar, next to the scene's `When` and `Duration`.
 
-Scene Time is optional. It never changes your prose or your scene properties.
+Scene Time is optional. The time phrases never change your prose or your scene properties. To set a scene's date, time and place, see [Edit scene time](#edit-scene-time).
 
 <p align="center"><img src="images/scene-time-strip.png" alt="The scene 1.6 The Night Ferry in editing view. The title bar reads 5:00 PM Fri, 6 hours to 11:00 PM, Elapsed about 4h 20m, Written to about 10:30p, 5 cues. Beside the seven paragraphs, the time notation bar shows 5:15p and +45m in green, −2d in purple, [20m] in blue, an orange question mark, +3h in purple and 10:30p in orange, each with the story clock to its right" width="720"></p>
 <p align="center"><sub>The title bar adds up the scene's time. The time notation bar beside the prose shows what each paragraph does to the story clock.</sub></p>
@@ -143,6 +143,21 @@ Go to **Settings → Advanced → Chapters & scene notes**.
 *   **Show time margin notation ticks in scene notes**: turn this off to hide the margin ticks, or pick **Time and clock**, **Time only**, or **Clock only** beside the switch. The title-bar summary stays visible.
 
 See [Advanced settings](Settings-Advanced).
+
+## Edit scene time
+
+The **Scene time** window sets when and where a scene happens. To open it, click the clock button at the top right of a scene note. You can also run the **Edit scene time** command, or click **Edit scene time** on a scene in Writing Studio.
+
+*   **Date** and **Time** are the scene's **When**. Type a date like `2025-12-09` and a time like `9:00 PM` or `21:00`. Leave **Time** empty for a scene with only a date.
+*   **Where** sets the scene's time zone. Type a city, a Place note or a zone name such as `Europe/Rome`, then pick it from the list. A scene on another world takes a world zone, such as `Mars / Tharsis Gate`. Leave **Where** empty to use the scene's Place note, or the book's home.
+*   The line under **Where** names the zone and its offset on that date, and where it comes from: this scene, its Place note or the book's home.
+*   The map shows the same moment in every place the book uses. Dark is night.
+
+**Save** writes **When** and **Time zone** in the scene's properties.
+
+**Time zone** is a scene property. A scene with an empty **Time zone** uses the **Time zone** of the Place note linked in its **Place** property. With neither, it uses the book's **Home time zone**. A book with no **Home time zone** reads each time as written, with no daylight saving. Set **Home time zone** in **Book setup**: Settings → Core → Books, then the button on the book.
+
+**Home** and **Local** are the two choices of the **TZ** switch in Chronologue. **Home** shows every scene's time on the book's **Home time zone**. **Local** shows each scene's time where it happens. Chronologue keeps scenes in the order they happen either way. See [Scenes in different time zones](Chronologue-Mode#scenes-in-different-time-zones).
 
 ## What Scene Time changes
 

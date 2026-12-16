@@ -6,28 +6,28 @@ Chronologue arranges your scenes by story-world time, so you can build and check
 
 ## Scenes in different time zones
 
-Set **Where** in **Scene Time** to put a scene on the clock where it happens. Chronologue orders Earth scenes by when they happen. A scene can also take its **Time zone** from its Place note or the book’s **Home time zone**.
+Set **Where** in **Scene time** to put a scene on the clock where it happens. Chronologue orders Earth scenes by when they happen. A scene can also take its **Time zone** from its Place note or the book’s **Home time zone**.
 
-Set **Home time zone** on the book card in Settings to compare scene times with the book’s home clock. In Chronologue, use **TZ** to switch between **Home** and **Local**. A book without a home zone shows each scene on its own clock. [Scene Time](Scene-Time.md)
+Set **Home time zone** in **Book setup** (Settings → Core → Books, the button on the book) to compare scene times with the book’s home clock. In Chronologue, use **TZ** to switch between **Home** and **Local**. A book without a home zone shows each scene on its own clock. See [Edit scene time](Scene-Time#edit-scene-time).
 
 ## Scenes on other worlds
 
 A scene happens on another world when its **Time zone** names that world and one of its time zones, such as `Mars / Tharsis Gate`. It can also get that zone from its Place note or the book’s **Home time zone**.
 
-**Set up the world first.** In Settings, open **Planetary time** and pick the world's calendar. Then:
+**Set up the world first.** In **Settings → Core → Planetary calendar system**, pick the world's calendar. Then:
 
 - List its places in **Time zones**, one per line. Give each one how far it is ahead or behind the world's main clock, such as `Tharsis Gate -0:30`. A line with no time is on the main clock.
 - Leave **Linked to Earth** on, and link the world through two scenes you know (below).
 
 **Link a world through two scenes.** Right-click a scene on the timeline and choose **Link Mars through this scene…**. The item shows only in a book that uses another world. Planet time opens with a **Link Mars to Earth** panel at the top, and the scene you clicked is already picked. A scene on Mars goes in the first menu, an Earth scene in the last. Pick the other scene and how far apart the two are. The panel reads as a sentence: *18 Landing at Jezero* happens *30* *Earth days* *after* *4 Launch*. The line under it gives that one moment on both clocks: *So Sol Year 30, Aries 26, 16:00 at Jezero Base is Thu Jan 8, 2026 @ 4PM in Chicago.* The bars below move to show the new link. Click **Link Mars** to save it. Then every scene on that world moves with it in Chronologue, each in its own time zone. **Cancel** keeps the link you had.
 
-The world's scene needs a When on the world's own calendar. The other scene must already be placed in real time, on Earth or on a world already linked. A world with no scenes yet can be placed by number: in Settings, **Planetary time**, click **Set by number**.
+The world's scene needs a When on the world's own calendar. The other scene must already be placed in real time, on Earth or on a world already linked. A world with no scenes yet can be placed by number: in **Settings → Core → Planetary calendar system**, click **Set by number**.
 
 **The link stays put.** It lives in the plugin's settings and never changes a scene. If one of its two scenes gets a new When, a line asks: *Mars was linked through 4 Launch, and 4 Launch has moved 2 days. Update the link?* **Update link** keeps the sentence and moves the world's scenes with the scene. **Keep it** keeps the world's scenes where they are and rewrites the sentence to match. Scene time asks right after you save, once for each world linked through that scene. A link scene that is renamed stays linked. One that is deleted keeps the link, and the line offers **Pick another scene**.
 
 **From Scene time.** On a world that isn't linked yet, Scene time says so at the top. **Link through this scene** opens the same panel in Planet time, with this scene picked. The scene needs a When on the world's calendar in its **When** property first; until then the button reads **Link Mars**.
 
-**In Settings.** **Planetary time** shows the link as one line: *18 Landing at Jezero happens 30 Earth days after 4 Launch.* **Change in Planet time** opens the panel. **Remove link** keeps the world where it is, as a number in **Epoch offset (Earth days)**.
+**In Settings.** **Planetary calendar system** shows the link as one line: *18 Landing at Jezero happens 30 Earth days after 4 Launch.* **Change in Planet time** opens the panel. **Remove link** keeps the world where it is, as a number in **Epoch offset (Earth days)**.
 
 **See it in Planet time.** The **Planetary time calculator** command opens Planet time. It shows the book's scenes on Earth's bar and the world's bar, with the two link scenes joined by a dashed line. Drag the time bar to read every clock the book uses at any moment. See [Planetary time calculator](Commands#planetary-time-calculator).
 
@@ -41,12 +41,12 @@ The world's scene needs a When on the world's own calendar. The other scene must
 
 **Both clocks show.** The hover gives the Earth time, then the world's own clock in its zone: *Mars · Tharsis Gate · Sol Year 30, LUN Mesha 1, 24:30*. The **Place scene in time** window shows the world's clock under each time it offers. With **Alt** on, the rim shows a world scene's time on its own zone's clock.
 
-**A map for each world.** Under **The same moment around this book**, Scene time shows Earth's map, then a map of each world the book has places on. Each map starts with the planet, its name and the date on its own calendar, such as *Mars  Sol Year 30, Aries 26*. A dashed line, *the same moment*, sits between them. Each place sits on the world's equator, as far round from the main clock as its time zone is: a place 2 hours ahead on a 24-hour world is 30° east. Dark is night on each world, from that world's own sun at the moment. A place in the dark says so: *Tharsis Gate 03:10 · night*. The map is drawn from the world's **Looks like** in **Planetary time**. A world with **Linked to Earth** off shows its places with no clocks and no night, and a line saying why.
+**A map for each world.** Under **The same moment around this book**, Scene time shows Earth's map, then a map of each world the book has places on. Each map starts with the planet, its name and the date on its own calendar, such as *Mars  Sol Year 30, Aries 26*. A dashed line, *the same moment*, sits between them. Each place sits on the world's equator, as far round from the main clock as its time zone is: a place 2 hours ahead on a 24-hour world is 30° east. Dark is night on each world, from that world's own sun at the moment. A place in the dark says so: *Tharsis Gate 03:10 · night*. The map is drawn from the world's **Looks like** in **Planetary calendar system**. A world with **Linked to Earth** off shows its places with no clocks and no night, and a line saying why.
 
 **A world Chronologue can't place.** A scene stays in book order, beside a nearby scene, when its world:
 
 - has **Linked to Earth** turned off,
-- isn't in **Planetary time**, or
+- isn't set up in **Planetary calendar system**, or
 - has no time zone by that name.
 
 Drag it and a notice says which one in a line, with a link to fix it. A world with **Linked to Earth** off gets **Link Mars in Planet time**, which opens the Link panel with that scene picked. A world or time zone that isn't set up gets **Open Planetary time**, which opens that part of Settings.

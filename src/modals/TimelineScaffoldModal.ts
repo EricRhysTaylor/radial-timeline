@@ -660,12 +660,14 @@ export class TimelineScaffoldModal extends Modal {
 
         // Capture the restore point BEFORE writing. If it cannot be saved,
         // nothing is written: the snapshot is what makes a bulk write safe.
+        const mappings = getActiveFrontmatterMappings(this.plugin.settings);
         try {
             const snapshot = await buildSnapshotFromFiles(
                 this.app,
                 updates.map(update => ({ file: update.file, appliedWhen: formatUpdateWhen(update) })),
                 'scaffold',
-                { patternPreset: this.pattern }
+                { patternPreset: this.pattern },
+                mappings
             );
             await saveTimelineSnapshot(this.app, snapshot);
         } catch (error) {
@@ -675,7 +677,7 @@ export class TimelineScaffoldModal extends Modal {
             return;
         }
 
-        const result = await writeFrontmatterUpdates(this.app, updates, { mappings: getActiveFrontmatterMappings(this.plugin.settings) });
+        const result = await writeFrontmatterUpdates(this.app, updates, { mappings });
         if (result.conflicts.length > 0) {
             new Notice(t('timelineScaffoldModal.apply.conflictNotice', {
                 names: result.conflicts.map(file => file.basename).join(', ')
@@ -727,7 +729,7 @@ export class TimelineScaffoldModal extends Modal {
         if (!confirmed) return;
 
         try {
-            const result = await restoreTimelineSnapshot(this.app, meta, await readWhenChangeLog(this.app));
+            const result = await restoreTimelineSnapshot(this.app, meta, await readWhenChangeLog(this.app), getActiveFrontmatterMappings(this.plugin.settings));
             const sceneNames = (paths: string[]): string =>
                 paths.map(path => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')).join(', ');
             if (result.changedSincePaths.length > 0) {

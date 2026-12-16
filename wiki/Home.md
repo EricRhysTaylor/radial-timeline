@@ -26,7 +26,7 @@ Radial Timeline maps your manuscript in Obsidian. Explore scenes, subplots, stor
 ## What It Does
 Arrange scenes by act, subplot, and manuscript or chronological order. Hover for a synopsis and saved Pulse feedback; highlight a scene across its subplots to follow connected story threads. Press **P** to [pin Scene Details](Narrative-Mode#pin-scene-details) beside the wheel while you work on another scene.
 
-[Chronologue](Chronologue-Mode#scenes-in-different-time-zones) keeps scenes from different time zones in the order they happen. Choose a place under **Where** in [Scene Time](Scene-Time), and click **TZ** to switch between your book's **Home** clock and each scene's **Local** clock.
+[Chronologue](Chronologue-Mode#scenes-in-different-time-zones) keeps scenes from different time zones in the order they happen. Choose a place under **Where** in [Scene time](Scene-Time#edit-scene-time), and click **TZ** to switch between your book's **Home** clock and each scene's **Local** clock.
 
 The [Timetable](Timetable) opens beside the timeline as a table, scene panels, or an outline: review scene properties, write sketches, drag notes into the book, promote notes to scenes, map subplots on a Canvas, and turn a Canvas straight into scenes. [Export to PDF, Word, Markdown](Manuscript-Export) also publishes folders and standalone Markdown files.
 

@@ -1937,6 +1937,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
 
         // An old Public label, offered once as the Title: written only on the author's click.
         const useLabelAsTitle = async (label: string) => {
+            if (activeBookMetaEditBusy) return;
             const book = getActiveBook(plugin.settings);
             const editPath = await ensureBookMetaNoteForEditing();
             const file = editPath ? plugin.app.vault.getAbstractFileByPath(editPath) : null;
@@ -1945,7 +1946,17 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
                 renderBookMetaPreview();
                 return;
             }
-            const result = await updateBookMetaField(plugin.app, file, 'title', label);
+            activeBookMetaEditBusy = true;
+            let result: Awaited<ReturnType<typeof updateBookMetaField>>;
+            try {
+                result = await updateBookMetaField(plugin.app, file, 'title', label);
+            } catch (error) {
+                new Notice(t('ui.publishSection.updateFailed', { error: error instanceof Error ? error.message : String(error) }));
+                renderBookMetaPreview();
+                return;
+            } finally {
+                activeBookMetaEditBusy = false;
+            }
             if (!result.ok) {
                 new Notice(result.error);
                 renderBookMetaPreview();

@@ -36,7 +36,9 @@ export function getActiveBookMetaStatus(plugin: RadialTimelinePlugin): ActiveBoo
  * undefined when the book has no such note or the note has no Title.
  */
 export function bookPublishTitle(plugin: RadialTimelinePlugin, book: { sourceFolder?: string }): string | undefined {
-    const title = getBookMetaStatus(plugin, book.sourceFolder ?? '').bookMeta?.title?.trim(); // SAFE: a book with no folder has no Book Details note
+    // YAML reads a Title such as 1984 as a number; any other non-string is no Title.
+    const raw: unknown = getBookMetaStatus(plugin, book.sourceFolder ?? '').bookMeta?.title; // SAFE: a book with no folder has no Book Details note
+    const title = typeof raw === 'string' ? raw.trim() : typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : undefined;
     return title || undefined;
 }
 

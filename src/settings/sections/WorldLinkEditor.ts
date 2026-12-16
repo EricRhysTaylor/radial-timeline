@@ -263,7 +263,13 @@ export function renderWorldLinkPanel(container: HTMLElement, options: WorldLinkP
         const current = profiles.find(item => item.id === profile.id);
         if (!made || !current) return;
         linkButton.setDisabled(true);
-        await saveWorldLink(plugin, current, made);
+        try {
+            await saveWorldLink(plugin, current, made);
+        } catch (error) {
+            console.error('[Radial Timeline] Could not save the world link', error);
+            linkButton.setDisabled(false);
+            return;
+        }
         options.onLinked();
     });
     update();

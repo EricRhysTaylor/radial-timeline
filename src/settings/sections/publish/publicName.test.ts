@@ -50,6 +50,17 @@ describe('a book\'s public name', () => {
         expect(pluginBookTitle(plugin as never, { title: 'Book 2 Saturn & Jupiter', sourceFolder: 'Book 2' })).toBe('Saturn & Jupiter');
     });
 
+    it('reads a Title YAML holds as a number, such as 1984, as that name', () => {
+        const plugin = { app: bookDetailsVault({ 'Book 1': 1984 as never }), settings: {} };
+        const book = { id: 'b1', title: 'Draft 3', publicLabel: 'Old label', sourceFolder: 'Book 1' };
+        expect(pluginBookTitle(plugin as never, book)).toBe('1984');
+        expect(() => legacyLabelToOffer(book, 1984 as never)).not.toThrow();
+    });
+
+    it('a Books name of only spaces syncs as Untitled book, not an empty title', () => {
+        expect(publicBookTitle({ title: '   ' }, undefined)).toBe('Untitled book');
+    });
+
 });
 
 describe('saving a Title in Publish', () => {

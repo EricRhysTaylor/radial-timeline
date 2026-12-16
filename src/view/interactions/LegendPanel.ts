@@ -153,6 +153,7 @@ function renderRow(sectionEl: HTMLElement, row: LegendRow): void {
     } else if (row.dot) {
         iconEl.createSpan({ cls: 'ert-timeline-legend__dot' }).setCssProps({ '--ert-legend-dot': row.dot });
     } else if (row.icon && row.pairedIcon) {
+        iconEl.addClass('ert-timeline-legend__icon--paired');
         setIcon(iconEl.createSpan(), row.icon);
         setIcon(iconEl.createSpan(), row.pairedIcon);
     } else if (row.icon) {

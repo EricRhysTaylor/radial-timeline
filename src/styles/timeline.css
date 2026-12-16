@@ -2518,6 +2518,21 @@
   gap: 2px;
 }
 
+/* Two icons share the 28px column: previous / next, left / right. */
+.ert-timeline-legend__icon--paired {
+  gap: 1px;
+}
+
+.ert-timeline-legend__icon--paired > span {
+  display: inline-flex;
+}
+
+/* Beats the compact key's 15px icon size. */
+.ert-timeline-legend .ert-timeline-legend__icon--paired > span > svg {
+  width: 12px;
+  height: 12px;
+}
+
 .ert-timeline-legend__ring {
   width: 7px;
   height: 7px;

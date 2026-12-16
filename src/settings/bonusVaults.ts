@@ -43,7 +43,7 @@ export const BONUS_VAULTS: readonly BonusVaultDef[] = [
         pageUrl: 'https://community.radialtimeline.com/go/rt-settings-classic-pride',
         get description() { return t('ui.bonusVaults.prideDescription'); },
         // Austen's narrator stays close to Elizabeth: third person.
-        books: [{ title: 'Pride & Prejudice', sourceFolder: 'Pride & Prejudice', narrationMode: 'third' }],
+        books: [{ title: 'Pride & Prejudice', sourceFolder: 'Pride & Prejudice', narrationMode: 'third', homeTimeZone: 'Europe/London' }],
         archive: {
             url: 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/storage/v1/object/public/demo-vault/pride-and-prejudice/2026-11-10/pride-and-prejudice-demo-vault.zip',
             downloadUrl: 'https://community.radialtimeline.com/go/rt-welcome-demo-download',
@@ -63,7 +63,7 @@ export const BONUS_VAULTS: readonly BonusVaultDef[] = [
         pageUrl: 'https://community.radialtimeline.com/go/rt-settings-classic-odyssey',
         get description() { return t('ui.bonusVaults.odysseyDescription'); },
         // Homer's narrator sees everything; the scenes Odysseus tells himself (Books 9 to 12) say first.
-        books: [{ title: 'The Odyssey', sourceFolder: 'The Odyssey', narrationMode: 'omni' }],
+        books: [{ title: 'The Odyssey', sourceFolder: 'The Odyssey', narrationMode: 'omni', homeTimeZone: 'Europe/Athens' }],
         archive: {
             url: 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/storage/v1/object/public/demo-vault/odyssey/2026-11-10/odyssey-demo-vault.zip',
             downloadUrl: 'https://community.radialtimeline.com/go/rt-welcome-odyssey-download',

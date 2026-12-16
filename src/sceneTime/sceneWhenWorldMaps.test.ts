@@ -65,6 +65,13 @@ describe('where a pin’s name and clock sit on the map', () => {
         expect(pinLabelAbove(londonY, 2, true)).toBe(true);
     });
 
+    it('puts Dublin’s label below, where the top edge would push its clock onto the pin', () => {
+        const [, dublinY] = projectPoint(-6.26, 53.35);
+        expect(dublinY).toBeGreaterThanOrEqual(56);
+        expect(dublinY).toBeLessThan(62);
+        expect(pinLabelAbove(dublinY, 0, true)).toBe(false);
+    });
+
     it('turns a label the other way only when it would leave the map', () => {
         expect(pinLabelAbove(40, 0, true)).toBe(false);
         expect(pinLabelAbove(MAP_HEIGHT - 20, 1, true)).toBe(true);

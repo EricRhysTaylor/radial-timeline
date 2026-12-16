@@ -203,9 +203,9 @@ function worldNameOf(profile: PlanetaryProfile): string {
  * leave the map. London, near the top, still takes its turn above.
  */
 export function pinLabelAbove(y: number, index: number, hasClock: boolean): boolean {
-    // The name's cap height above its baseline, in map units (22px type).
-    const nameAscent = 18;
-    const fitsAbove = y - (hasClock ? 38 : 22) - nameAscent >= 0;
+    // Above fits only when the label needs no push down from the map's top edge (24),
+    // so the clock stays clear of the pin.
+    const fitsAbove = y - (hasClock ? 38 : 22) >= 24;
     const fitsBelow = y + 30 + (hasClock ? 22 : 0) + 6 <= MAP_HEIGHT;
     if (!fitsAbove) return false;
     if (!fitsBelow) return true;

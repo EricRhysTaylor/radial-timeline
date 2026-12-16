@@ -221,7 +221,7 @@ export function pinLabelScale(mapWidthPx: number): number {
  * touch screen. On a narrow map the labels and pins are drawn larger
  * (pinLabelScale).
  */
-function drawPins(svg: SVGSVGElement, items: Array<{ x: number; y: number; name: string; clock: string; cls: string[]; large: boolean }>): void {
+export function drawPins(svg: SVGSVGElement, items: Array<{ x: number; y: number; name: string; clock: string; cls: string[]; large: boolean }>): void {
     const scale = pinLabelScale(svg.getBoundingClientRect().width);
     svg.parentElement?.setCssProps({ '--ert-pin-scale': String(scale) });
     const leaders = svg.createSvg('g', { cls: 'ert-scene-when__leaders' });
@@ -367,6 +367,8 @@ export class SceneWhenModal extends Modal {
     /** A place typed in Where on a world with no Earth link: it can't be saved as a clock, but its map shows it. */
     private typedUnlinked: { world: string; zone: string } | undefined;
     private closed = false;
+    /** Listeners on the window's own elements, removed when it closes. */
+    private readonly listeners = new AbortController();
 
     private dateInput!: HTMLInputElement;
     private timeInput!: HTMLInputElement;
@@ -404,6 +406,7 @@ export class SceneWhenModal extends Modal {
 
     onClose(): void {
         this.closed = true;
+        this.listeners.abort();
         this.contentEl.empty();
     }
 
@@ -610,7 +613,7 @@ export class SceneWhenModal extends Modal {
         contentEl.addEventListener('click', event => {
             if (event.targetNode?.instanceOf(Element) && event.targetNode.closest('[data-pin-tap]')) return;
             this.mapEl.querySelectorAll<SVGGElement>('.ert-scene-when__callout').forEach(hidePinCallout);
-        });
+        }, { signal: this.listeners.signal });
 
         const footer = contentEl.createDiv({ cls: 'ert-scene-when__footer' });
         const note = footer.createDiv({ cls: 'ert-scene-when__saves' });

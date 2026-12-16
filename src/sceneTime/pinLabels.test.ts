@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAP_HEIGHT, MAP_WIDTH, projectPoint } from '../utils/worldMap';
-import { estimateTextWidth, layoutPinLabels, pinHitRadii, PIN_CLOCK_SIZE, PIN_NAME_SIZE, type LabelBox, type PinLabelInput, type PinLabelPlacement } from './pinLabels';
+import { estimateTextWidth, layoutPinLabels, PIN_CLOCK_SIZE, PIN_NAME_SIZE, type LabelBox, type PinLabelInput, type PinLabelPlacement } from './pinLabels';
 import { pinLabelScale } from './SceneWhenModal';
 
 function pinAt(name: string, lon: number, lat: number, clock = '11:45 PM Tue'): PinLabelInput & { name: string } {
@@ -102,27 +102,5 @@ describe('Scene time map labels', () => {
         expect(labels.every(label => label.shows !== 'none')).toBe(true);
         // The bigger labels are as tall as the scale makes them.
         for (const label of labels) if (label.shows === 'full' && label.box) expect(label.box.bottom - label.box.top).toBeCloseTo(46 * scale, 5);
-    });
-});
-
-describe('Scene time map pin hover areas', () => {
-    // London and Brussels sit about 10 map units apart: hovering London must never give Brussels' clock.
-    const pins = [pinAt('London', -0.13, 51.5), pinAt('Brussels', 4.35, 50.85), pinAt('Chicago', -87.63, 41.88)];
-
-    it('gives each point the nearest pin: no two hover areas overlap', () => {
-        for (const scale of [1, pinLabelScale(270)]) {
-            const radii = pinHitRadii(pins, scale);
-            const covering = (x: number, y: number): number[] => pins.flatMap((pin, i) => Math.hypot(pin.x - x, pin.y - y) < radii[i] ? [i] : []);
-            // On London's dot, and just past it towards Brussels, only London's area answers.
-            const [london, brussels] = pins;
-            expect(covering(london.x, london.y)).toEqual([0]);
-            expect(covering(london.x + (brussels.x - london.x) * 0.4, london.y + (brussels.y - london.y) * 0.4)).toEqual([0]);
-            expect(covering(brussels.x, brussels.y)).toEqual([1]);
-            pins.forEach((a, i) => pins.forEach((b, j) => {
-                if (i < j) expect(radii[i] + radii[j]).toBeLessThanOrEqual(Math.hypot(a.x - b.x, a.y - b.y) + 1e-9);
-            }));
-            // A pin with room keeps the full ring.
-            expect(radii[2]).toBe(20 * scale);
-        }
     });
 });

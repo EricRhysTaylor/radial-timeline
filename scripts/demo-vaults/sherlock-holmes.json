@@ -1,6 +1,6 @@
 {
   "sample_id": "sherlock-holmes",
-  "edition": "2026-12-15.2",
+  "edition": "2026-12-16",
   "display_name": "Obsidian Vault Sherlock Holmes Demo",
   "book_folder": "01 A Study in Scarlet",
   "source_layout": "gutenberg-holmes-html",
@@ -483,6 +483,7 @@
     "Radial Timeline/Inquiry/Briefing/IB-261004-1955.md",
     "Radial Timeline/Inquiry/Briefing/IB-261004-1957.md",
     "Radial Timeline/Inquiry/Sessions/sessions.json",
+    "Radial Timeline/Scene Time/decisions.json",
     "Radial Timeline/Story Maps/A Study in Scarlet - Subplot Map.canvas",
     "Radial Timeline/Story Maps/The Hound of the Baskervilles - Subplot Map.canvas",
     "Radial Timeline/Story Maps/The Sign of the Four - Subplot Map.canvas",

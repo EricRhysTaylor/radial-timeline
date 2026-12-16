@@ -4,6 +4,8 @@ Next come time zones, with full support for time on other planets. Linked sketch
 
 Thanks to Devin Newby for continued, thoughtful suggestions, from bug fixes to feature ideas. We hope everyone benefits from these improvements, and we welcome feedback of any sort.
 
+*Each feature release is now named for a short story writer. 9.0.0 is named for Sarah Orne Jewett, whose “A White Heron” (1886) climbs the tallest pine to see the whole world at once.*
+
 ## What's new
 
 - **Pinned Scene Details** let you keep a scene’s synopsis, cast and Pulse findings beside the wheel while you open and edit another scene. Hover a scene and press **P** with the timeline focused, or choose **Pin scene details** in its right-click menu. A pushpin marks the scene on the wheel. Other scenes still highlight on hover and expand if **Auto-expand clipped scene titles** is enabled. The hover preview has a clear background behind the text and both pin hints. Use **Swap with editor** to trade places with the scene open beside the timeline.

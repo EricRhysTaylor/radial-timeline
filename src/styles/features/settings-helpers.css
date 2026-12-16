@@ -56,28 +56,13 @@
   }
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item .setting-item-control select.ert-setting-dropdown {
+:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item .setting-item-control select.ert-setting-dropdown,
+:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item .setting-item-control select.dropdown:not(.ert-setting-dropdown):not([class*="ert-input--"]) {
   width: var(--rt-settings-select-width);
   min-width: var(--rt-settings-select-width);
   max-width: var(--rt-settings-select-width);
   flex: 0 0 var(--rt-settings-select-width);
   --ert-control-width: var(--rt-settings-select-width);
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item .setting-item-control select.dropdown:not(.ert-setting-dropdown):not(.ert-setting-dropdown--wide):not([class*="ert-input--"]) {
-  width: var(--rt-settings-select-width);
-  min-width: var(--rt-settings-select-width);
-  max-width: var(--rt-settings-select-width);
-  flex: 0 0 var(--rt-settings-select-width);
-  --ert-control-width: var(--rt-settings-select-width);
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item .setting-item-control select.ert-setting-dropdown--wide {
-  width: var(--ert-settings-select-width-wide);
-  min-width: var(--ert-settings-select-width-wide);
-  max-width: var(--ert-settings-select-width-wide);
-  flex: 0 0 var(--ert-settings-select-width-wide);
-  --ert-control-width: var(--ert-settings-select-width-wide);
 }
 
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-setting-full-width-input {
@@ -179,16 +164,6 @@
   overflow: hidden;
   box-shadow: none;
   outline: none;
-}
-
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid-controls .ert-hidden-color-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-  top: 20px;
-  left: 0;
 }
 
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-color-grid-controls .ert-swatch.ert-stage-Zero {
@@ -537,11 +512,6 @@
   gap: var(--ert-gap-sm);
 }
 
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-setting-two-row .ert-story-structure-info {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .ert-micro-backdrop-body {
   margin-top: var(--ert-gap-sm);
 }
@@ -596,34 +566,6 @@
   display: none;
 }
 
-/* Stack modifier: label/description on top, full-width control below */
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-row.ert-row--stack {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/* Control cell becomes vertical stack and stretches */
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-row.ert-row--stack .setting-item-control {
-  justify-self: stretch;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--ert-gap-sm);
-}
-
-/* Textarea fills width */
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-row.ert-row--stack textarea {
-  width: 100%;
-}
-
-/* Buttons live under textarea */
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-row.ert-row--stack .ert-actions {
-  display: inline-flex;
-  gap: var(--ert-gap-sm);
-  flex-wrap: wrap;
-  justify-content: flex-start;
-}
-
 /* SETTINGS ROW CONTRACT: Col1 flex label, Col2 content-sized control (right aligned) */
 :is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-settingRow {
   --ert-row-pad: 16px;
@@ -653,7 +595,7 @@
 }
 
 /* Controls respect width tokens */
-:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-settingRow :where(input, textarea, select, .dropdown, .ert-select) {
+:is(.ert-ui.ert-scope--settings.ert-settings-root, .ert-ui.ert-scope--settings .ert-settings-root) .setting-item.ert-settingRow :where(input, textarea, select, .dropdown) {
   width: var(--ert-control-width, auto);
   max-width: 100%;
 }
@@ -748,16 +690,6 @@
 .ert-ui.ert-scope--settings .ert-planetary-validation-icon.is-invalid {
   color: var(--text-error);
 }
-
-/* -------------------------------------------------------------------------- */
-/* Estimate window description                                               */
-/* -------------------------------------------------------------------------- */
-
-@keyframes ert-n-flash {
-  0%   { color: var(--interactive-accent); }
-  100% { color: var(--text-normal); }
-}
-
 
 /* Floating settings windows must respond to the pane left beside the sidebar. */
 .ert-ui.ert-scope--settings .ert-badgePill {

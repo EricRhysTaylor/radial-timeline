@@ -37,12 +37,6 @@
   margin-right: auto;
 }
 
-/* ert-modal-actions base consolidated in the shared UI stylesheet */
-
-.ert-pulse-modal .ert-modal-actions {
-  margin-top: 10px;
-}
-
 /* Badge row — keeps PRO pill and mode badge on one line */
 .ert-modal-badge-row {
   display: flex;
@@ -262,15 +256,6 @@
 .ert-scene-analysis-modal .ert-pulse-warning-item .ert-pulse-issue-title,
 .ert-scene-analysis-modal .ert-pulse-warning-item .ert-pulse-issue-detail {
   color: var(--ert-alert-warning-color);
-}
-
-.ert-pulse-modal-shell.modal {
-  width: min(760px, 92vw);
-  max-height: 92vh;
-}
-
-.ert-pulse-modal.ert-gossamer-score-modal {
-  padding: 0;
 }
 
 /* ert-glass-card base consolidated in base.css */
@@ -1024,12 +1009,6 @@
   gap: var(--ert-gap-tight);
 }
 
-.ert-subplot-picker-stats-line {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--text-normal);
-}
-
 .ert-subplot-picker-summary {
   margin-top: 10px;
   font-size: 0.78rem;
@@ -1062,12 +1041,6 @@
 .ert-gossamer-score-modal .ert-pulse-progress-card {
   padding: var(--ert-pad-md) var(--ert-pad-roomy);
   gap: var(--ert-gap-md);
-}
-
-.ert-gossamer-proc-modal .ert-pulse-progress-body {
-  margin-top: 8px;
-  overflow-y: visible;
-  width: 100%;
 }
 
 .ert-gossamer-proc-info-section,
@@ -1187,30 +1160,6 @@
   margin-bottom: 12px;
 }
 
-.ert-gossamer-progress-bar.ert-progress-complete::after {
-  animation: none;
-}
-
-.ert-beat-placement-modal .ert-beat-placement-progress-bar.ert-progress-complete::after {
-  animation: none;
-}
-
-.ert-gossamer-assembly-modal .ert-gossamer-warning {
-  margin-top: var(--ert-pad-comfy);
-  padding: var(--ert-pad-cozy);
-  background-color: var(--background-modifier-error);
-  border-radius: 4px;
-  color: var(--text-on-accent);
-}
-
-.ert-gossamer-assembly-modal .ert-gossamer-buttons.ert-hidden {
-  display: none;
-}
-
-.ert-gossamer-assembly-modal .ert-hidden {
-  display: none;
-}
-
 .ert-gossamer-score-modal {
   padding:
     calc(var(--ert-pad-xl) + var(--ert-gap-2xs))
@@ -1248,17 +1197,6 @@
 }
 
 /* ert-pulse-hero-meta-item - consolidated above with ert-modal-meta-item */
-/* ert-pulse-hero-meta-item-warning - warning override consolidated above */
-
-.ert-gossamer-score-card-progress-bar.ert-progress-complete {
-  background: var(--ert-gossamer-progress-fill-complete);
-  box-shadow: var(--ert-gossamer-progress-glow-complete);
-}
-
-.ert-gossamer-score-card-progress-bar.ert-progress-error {
-  background: var(--ert-gossamer-progress-fill-error);
-  box-shadow: var(--ert-gossamer-progress-glow-error);
-}
 
 /* Keep score label/value readable on hover in the manual update modal */
 .ert-gossamer-score-modal .ert-gossamer-score-item-container:hover .ert-gossamer-score-value,
@@ -1402,54 +1340,12 @@
   color: var(--text-normal);
 }
 
-.ert-gossamer-score-line {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  margin: var(--ert-gap-xs) 0;
-}
-
-.ert-gossamer-score-line svg {
-  width: 24px;
-  height: 24px;
-}
-
-.ert-gossamer-score-line text {
-  fill: var(--text-normal);
-}
-
-.ert-gossamer-score-line .ert-gossamer-score-value {
-  margin-left: auto;
-}
-
-.ert-gossamer-score-line [data-item-type=title] {
-  fill: var(--ert-max-publish-stage-color);
-  stroke: white;
-  stroke-width: 0.07em;
-  paint-order: stroke;
-  font-size: 40px;
-  font-weight: 700;
-}
-
 /* -------------------------------------------------------------------------- */
 /* AUTHOR PROGRESS REPORT (APR) MODAL                                          */
 /* -------------------------------------------------------------------------- */
 
 /* APR Modal uses standard ert-modal-shell + ert-modal-container pattern */
 /* Sizing handled via inline styles in the modal class */
-
-/* APR Badge - social media theme */
-
-.ert-apr-badge .ert-modal-badge-icon {
-  display: inline-flex;
-  align-items: center;
-}
-
-.ert-apr-badge .ert-modal-badge-icon svg {
-  width: 14px;
-  height: 14px;
-  stroke: var(--ert-social-accent-color-base);
-}
 
 /* Color swatch (modal scope) */
 .ert-ui.ert-scope--modal .ert-swatch {
@@ -1564,10 +1460,7 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ert-accent) 35%, transparent);
 }
 
-.ert-ui.ert-scope--modal .ert-pillBtn--pro.is-active .ert-pillBtn__icon svg {
-  color: var(--ert-accent);
-}
-
+.ert-ui.ert-scope--modal .ert-pillBtn--pro.is-active .ert-pillBtn__icon svg,
 .ert-ui.ert-scope--modal .ert-pillBtn--pro.is-active .ert-pillBtn__label {
   color: var(--ert-accent);
 }
@@ -1925,86 +1818,6 @@
   gap: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--modal .ert-apr-actions-row--split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--ert-gap-lg);
-  align-items: start;
-}
-
-.ert-ui.ert-scope--modal .ert-apr-actions-row--split > .ert-row {
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-}
-
-.ert-ui.ert-scope--modal .ert-apr-actions-row--split > .ert-row.ert-apr-actions-block {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--ert-gap-sm);
-  padding: var(--ert-pad-xs) var(--ert-pad-cozy);
-}
-
-.ert-ui.ert-scope--modal .ert-apr-size-controls {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-sm);
-  width: 100%;
-}
-
-.ert-ui.ert-scope--modal .ert-apr-size-controls .ert-inline {
-  flex-wrap: wrap;
-  gap: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--modal .ert-apr-actions-target {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-}
-
-/* View/Stage indicator row */
-.ert-ui.ert-scope--modal .ert-apr-view-stage {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-}
-
-/* Density tip note */
-
-/* Actions Section */
-
-.ert-apr-tab.is-active {
-  background: rgba(var(--ert-social-accent-rgb-base), 0.15);
-  border-color: rgba(var(--ert-social-accent-rgb-base), 0.4);
-  color: var(--ert-social-accent-color-base);
-}
-
-.ert-apr-embed-codes .ert-row {
-  display: flex;
-  gap: var(--ert-gap-sm);
-  flex-wrap: wrap;
-}
-
-/* Section titles in APR modal */
-.ert-apr-modal .ert-section-title {
-  margin: 0 0 var(--ert-pad-sm);
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--text-normal);
-  letter-spacing: 0.02em;
-  border-bottom: none;
-}
-
-/* Row utility */
-.ert-apr-modal .ert-row {
-  display: flex;
-  gap: var(--ert-gap-cozy);
-  flex-wrap: wrap;
-}
-
 /* Synopsis Controls */
 .ert-synopsis-controls {
   padding: var(--ert-pad-roomy) var(--ert-pad-lg);
@@ -2085,16 +1898,6 @@
   margin-top: 0;
 }
 
-.ert-synopsis-control-help .ert-synopsis-control-link {
-  color: var(--interactive-accent);
-  text-decoration: none;
-  font-weight: 500;
-}
-
-.ert-synopsis-control-help .ert-synopsis-control-link:hover {
-  text-decoration: underline;
-}
-
 .ert-synopsis-control-divider {
   border: none;
   border-top: 1px solid var(--background-modifier-border);
@@ -2122,15 +1925,9 @@
     width: 100%;
     justify-content: flex-end;
   }
-
-  .ert-synopsis-control--three-col .ert-synopsis-control-input {
-    grid-column: 2;
-    justify-self: end;
-  }
 }
 
 .ert-ui.ert-scope--modal .ert-glass-card,
-.ert-ui .ert-scope--modal .ert-glass-card,
 .ert-ui .ert-scope--modal .ert-glass-card {
   box-shadow: none;
 }

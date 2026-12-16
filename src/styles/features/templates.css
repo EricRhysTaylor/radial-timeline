@@ -91,30 +91,6 @@
   padding-bottom: var(--ert-pad-sm);
 }
 
-.ert-ui.ert-scope--settings .ert-scene-maintenance-desc {
-  color: var(--text-normal);
-}
-
-.ert-ui.ert-scope--settings .ert-scene-maintenance-policy-block {
-  gap: var(--ert-gap-2xs);
-  padding: var(--ert-gap-sm) var(--ert-pad-sm);
-  border-radius: calc(var(--ert-panel-radius) - 4px);
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 85%, transparent);
-  background: color-mix(in srgb, var(--background-secondary) 90%, var(--interactive-accent) 2%);
-}
-
-.ert-ui.ert-scope--settings .ert-scene-maintenance-policy-lead {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-normal);
-}
-
-.ert-ui.ert-scope--settings .ert-scene-maintenance-policy-detail {
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
-
 .ert-ui.ert-scope--settings .ert-scene-maintenance-section {
   gap: var(--ert-gap-tight);
 }
@@ -127,11 +103,7 @@
   color: var(--text-muted);
 }
 
-.ert-ui.ert-scope--settings .ert-scene-maintenance-section--cleanup {
-  padding-top: 6px;
-  border-top: 1px solid var(--background-modifier-border);
-}
-
+.ert-ui.ert-scope--settings .ert-scene-maintenance-section--cleanup,
 .ert-ui.ert-scope--settings .ert-scene-maintenance-section--results {
   padding-top: 6px;
   border-top: 1px solid var(--background-modifier-border);
@@ -142,16 +114,6 @@
 }
 
 .ert-ui.ert-scope--settings .ert-scene-maintenance-actions--cleanup {
-  justify-content: flex-end;
-}
-
-.ert-ui.ert-scope--settings .ert-scene-maintenance-helper {
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--text-muted);
-}
-
-.ert-ui.ert-scope--settings .ert-scene-maintenance-actions--utility {
   justify-content: flex-end;
 }
 
@@ -188,16 +150,6 @@
   margin-top: 0.25em;
 }
 
-.ert-ui.ert-scope--settings .ert-story-structure-selected {
-  color: var(--text-success);
-  font-weight: 500;
-}
-
-.ert-ui.ert-scope--settings .ert-story-structure-selected b {
-  color: var(--text-success);
-  font-weight: 500;
-}
-
 /* Base and custom fields are peer zones in the same editor. */
 .ert-ui.ert-scope--settings .ert-template-base-summary + :is(.ert-template-section-label, .ert-prop-table) {
   padding-top: var(--ert-pad-cozy);
@@ -207,10 +159,6 @@
 .ert-ui.ert-scope--settings .ert-template-section-label {
   font-size: var(--font-ui-small);
   font-weight: var(--font-medium);
-}
-
-.ert-ui.ert-scope--settings .ert-template-hint-row {
-  padding-bottom: calc(var(--ert-gap-md) + (var(--ert-gap-xs) / 2));
 }
 
 .ert-ui.ert-scope--settings .ert-custom-beat-list {
@@ -365,48 +313,6 @@
 /* The Design count and match lines sit in the header's stack as if ungrouped. */
 .ert-ui.ert-scope--settings .ert-beat-template-statusGroup {
   display: contents;
-}
-
-.ert-ui.ert-scope--settings .ert-reorder-row {
-  display: grid;
-  box-sizing: border-box;
-  grid-template-columns: auto minmax(0, 120px) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  padding: var(--ert-gap-2xs) 0;
-}
-
-.ert-ui.ert-scope--settings .ert-reorder-row--two-col {
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--ert-gap-md);
-}
-
-.ert-ui.ert-scope--settings .ert-reorder-col {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
-  min-width: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-reorder-col--question {
-  width: 100%;
-  min-width: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-reorder-row .ert-input {
-  min-width: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-reorder-row.is-dragover {
-  outline: 1px dashed var(--background-modifier-border);
-  outline-offset: 2px;
-  border-radius: 8px;
-}
-
-.ert-ui.ert-scope--settings .ert-reorder-row.is-placeholder {
-  opacity: 0.6;
-  cursor: not-allowed;
-  pointer-events: none;
 }
 
 /* Beat base-field read-only pill summary */

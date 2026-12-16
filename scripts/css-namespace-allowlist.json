@@ -58,8 +58,7 @@
       "src/styles/timeline-repair.css",
       "src/styles/book-designer.css",
       "src/styles/font.css",
-      "src/styles/variables.css",
-      "src/styles/legacy/apr-legacy.css"
+      "src/styles/variables.css"
     ]
   }
 }

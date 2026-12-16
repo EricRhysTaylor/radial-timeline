@@ -17,7 +17,6 @@
   --rt-color-press: #6FB971;
   /* Green  */
   --rt-pro-color-base: #d946ef;
-  --rt-social-color-base: #ffd41d;
   --ert-pro-accent-rgb-base: 217, 70, 239;
   --ert-social-accent-color-base: #ffd41d;
   --ert-social-accent-rgb-base: 255, 212, 29;
@@ -31,8 +30,6 @@
      black or white). */
   --ert-youtube-red: #FF0000;
   --rt-legacy-black: #000000;
-  --rt-legacy-gray: #666666;
-  --rt-legacy-gray-light: #888888;
   --rt-legacy-warning: #ff9500;
 
   /* Runtime colours – the plugin overwrites these on load */
@@ -75,11 +72,6 @@
   /* Search and UI Colors */
   --rt-color-search: #ffd700;
   /* Pure gold yellow for search highlighting */
-  /* Search highlight tuning */
-  --rt-search-stroke-width: 4px;
-  /* stroke thickness for search outline */
-  --rt-search-stroke-opacity: 1;
-  /* stroke opacity for search outline */
 
   /* Plaid Colors and Opacity */
   --rt-color-working: #f3b3ef;
@@ -87,28 +79,16 @@
   --rt-color-todo: #f6d8f3;
   /* Quiet Todo pink; no motif so Working carries the visual activity */
   --rt-color-plaid-opacity: 0.82;
-  --rt-color-plaid-stroke-opacity: 0.4;
   /* Current Stage Color motif set in SVG patterns */
 
   /* Readability controls */
   --rt-font-scale: 1;
-  --rt-synopsis-font-scale: var(--rt-font-scale);
   --rt-number-font-scale: 1;
   /* Synopsis line heights live in LayoutConstants.ts (SYNOPSIS_LINE_HEIGHT_PX…). */
 
   /* Settings UI sizing (character-based for consistency) */
-  --rt-input-width-xs: 6ch;
-  /* very short numbers / codes */
-  --rt-input-width-2digit: 4.75ch;
-  /* compact numeric controls capped at two digits */
-  --rt-input-width-sm: 10ch;
-  /* small text / short IDs */
   --rt-input-width-md: 18ch;
   /* medium text (dropdowns, model names, standard labels) */
-  --rt-input-width-lg: 24ch;
-  /* longer tokens/IDs */
-  --rt-input-width-xl: 48ch;
-  /* API keys, URLs, long strings */
   --rt-settings-select-width: var(--rt-input-width-md);
   /* consistent width for dropdowns */
 
@@ -135,8 +115,6 @@
   --rt-number-grade-border: #1b1b1b;
 
   /* Dot Sizes */
-  --rt-gossamer-dot-current: 7px;
-  /* Current run (Gossamer1) dot radius */
   --rt-gossamer-dot-historical: 5px;
   /* Historical runs (Gossamer2-5) dot radius */
 
@@ -147,8 +125,6 @@
   /* Historical beat line thickness */
   --rt-gossamer-spoke-width: 1px;
   /* Spoke line thickness */
-  --rt-gossamer-spoke-color: var(--rt-max-publish-stage-color);
-  /* Spoke line color - use publish stage color */
 
   /* Opacity & Transparency */
   --rt-gossamer-band-opacity: 0.5;

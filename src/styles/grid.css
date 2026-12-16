@@ -6,61 +6,6 @@
   text-transform: uppercase;
 }
 
-.radial-timeline-svg #mode-toggle {
-  cursor: pointer;
-  color: var(--text-normal);
-  transition: color 0.2s ease;
-}
-
-.radial-timeline-svg #mode-toggle use {
-  color: inherit;
-  stroke: currentColor;
-  fill: none;
-}
-
-.radial-timeline-svg #mode-toggle:hover use,
-.radial-timeline-svg #mode-toggle.rt-mode-toggle-hover use {
-  color: var(--rt-max-publish-stage-color);
-  stroke: currentColor;
-}
-
-/* Mode indicator text styles */
-.radial-timeline-svg .mode-indicator-text {
-  font-size: 18px;
-  fill: var(--text-normal, #333333);
-  font-weight: 400;
-  text-transform: uppercase;
-  transition: opacity 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-    transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  pointer-events: none;
-}
-
-/* Mode indicator animation states */
-.radial-timeline-svg .mode-indicator-text.mode-indicator-visible {
-  opacity: 1;
-  transform: translateX(0);
-}
-
-.radial-timeline-svg .mode-indicator-text.mode-indicator-hidden-left {
-  opacity: 0;
-  transform: translateX(-80px);
-}
-
-.radial-timeline-svg .mode-indicator-text.mode-indicator-hidden-right {
-  opacity: 0;
-  transform: translateX(80px);
-}
-
-/* Mode indicator hover effects */
-.radial-timeline-svg #mode-toggle:hover .mode-indicator-text {
-  fill: var(--rt-max-publish-stage-color);
-}
-
-/* Hide mode toggle in Gossamer mode */
-.radial-timeline-svg[data-gossamer-mode="true"] #mode-toggle {
-  display: none;
-}
-
 /* Gossamer momentum styling */
 .rt-gossamer-layer {
   pointer-events: none;

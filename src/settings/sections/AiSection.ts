@@ -1221,11 +1221,6 @@ export function renderAiSection(params: {
         getCurrentCorpusContext()?.cacheReuseFingerprint?.trim() || null;
 
     const resetResolvedPreviewCertificateUi = (): void => {
-        resolvedPreviewFrame.classList.remove(
-            'ert-ai-resolved-preview-frame--success',
-            'ert-ai-resolved-preview-frame--warning',
-            'ert-ai-resolved-preview-frame--error'
-        );
         resolvedPreviewComparatorLabel.setText('');
         resolvedPreviewComparatorValue.setText('');
         resolvedPreviewComparatorValue.toggleClass('ert-settings-hidden', false);
@@ -1442,10 +1437,8 @@ export function renderAiSection(params: {
             resolvedPreviewStatus.toggleClass('ert-settings-hidden', false);
             resolvedPreviewStatus.classList.remove('ert-preview-status-line--muted');
             if (cert.tone === 'success') {
-                resolvedPreviewFrame.classList.add('ert-ai-resolved-preview-frame--success');
                 resolvedPreviewStatus.classList.add('ert-preview-status-line--success');
             } else {
-                resolvedPreviewFrame.classList.add('ert-ai-resolved-preview-frame--warning');
                 resolvedPreviewStatus.classList.add('ert-preview-status-line--warning');
             }
             return;
@@ -1502,15 +1495,9 @@ export function renderAiSection(params: {
         }
 
         if (certificate.tone === 'success') {
-            resolvedPreviewFrame.classList.add('ert-ai-resolved-preview-frame--success');
             resolvedPreviewStatus.classList.remove('ert-preview-status-line--muted', 'ert-preview-status-line--warning');
             resolvedPreviewStatus.classList.add('ert-preview-status-line--success');
-        } else if (certificate.tone === 'warning') {
-            resolvedPreviewFrame.classList.add('ert-ai-resolved-preview-frame--warning');
-            resolvedPreviewStatus.classList.remove('ert-preview-status-line--muted', 'ert-preview-status-line--success');
-            resolvedPreviewStatus.classList.add('ert-preview-status-line--warning');
-        } else if (certificate.tone === 'error') {
-            resolvedPreviewFrame.classList.add('ert-ai-resolved-preview-frame--error');
+        } else if (certificate.tone === 'warning' || certificate.tone === 'error') {
             resolvedPreviewStatus.classList.remove('ert-preview-status-line--muted', 'ert-preview-status-line--success');
             resolvedPreviewStatus.classList.add('ert-preview-status-line--warning');
         }

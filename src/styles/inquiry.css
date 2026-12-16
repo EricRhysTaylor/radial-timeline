@@ -14,7 +14,6 @@
   --ert-inquiry-active-zone-color: var(--ert-inquiry-zone-setup);
   --ert-inquiry-finding-color: var(--ert-inquiry-zone-setup);
   --ert-inquiry-zone-inactive-fill: var(--interactive-normal);
-  --ert-inquiry-help-onboarding: var(--ert-inquiry-zone-setup);
   --ert-inquiry-ai-success: var(--rt-ai-success, var(--ert-alert-success-color, var(--text-success)));
   --ert-inquiry-ai-warning: var(--rt-ai-warning, var(--ert-alert-warning-color, var(--text-warning)));
   --ert-inquiry-ai-error: var(--rt-ai-error, var(--ert-alert-critical-color, var(--text-error)));
@@ -51,22 +50,10 @@
   opacity: 0.6;
 }
 
-.ert-inquiry-svg.is-run-locked .ert-inquiry-zone-pod,
 .ert-inquiry-svg.is-run-locked .inq-zone-dot {
   pointer-events: none;
   cursor: default;
   opacity: 0.55;
-}
-
-.ert-inquiry-svg.is-guidance-lockout .ert-inquiry-icon-btn:not(.ert-inquiry-help-btn):not(.ert-inquiry-engine-btn) {
-  pointer-events: none;
-  cursor: default;
-  opacity: 0.35;
-}
-
-.ert-inquiry-svg.is-guidance-lockout .ert-inquiry-icon-btn:not(.ert-inquiry-help-btn):not(.ert-inquiry-engine-btn) .ert-inquiry-icon-btn-bg,
-.ert-inquiry-svg.is-guidance-lockout .ert-inquiry-icon-btn:not(.ert-inquiry-help-btn):not(.ert-inquiry-engine-btn) .ert-inquiry-icon {
-  animation: none;
 }
 
 .ert-inquiry-svg.is-guidance-lockout .ert-inquiry-ring-hit,
@@ -82,15 +69,8 @@
 .ert-inquiry-svg.is-guidance-lockout .ert-inquiry-minimap-backbone-shine,
 .ert-inquiry-svg.is-guidance-lockout .ert-inquiry-minimap-tokencap-bar,
 .ert-inquiry-svg.is-guidance-lockout .ert-inquiry-minimap-tokencap-endcap,
-.ert-inquiry-svg.is-guidance-lockout .ert-inquiry-minimap-tokencap-splits,
 .ert-inquiry-svg.is-guidance-lockout .ert-inquiry-minimap-tokencap-cached {
   display: none;
-}
-
-.ert-inquiry-icon-btn.is-disabled {
-  pointer-events: none;
-  cursor: default;
-  opacity: 0.45;
 }
 
 .ert-inquiry-svg text {
@@ -98,15 +78,7 @@
   fill: var(--text-normal);
 }
 
-.ert-inquiry-context-badge-label,
-.ert-inquiry-finding-head,
-.ert-inquiry-finding-meta,
-.ert-inquiry-finding-bullet,
-.ert-inquiry-report-preview-title,
-.ert-inquiry-report-preview-body,
-.ert-inquiry-report-preview-empty,
-.ert-inquiry-hover,
-.ert-inquiry-status-item {
+:is(.ert-inquiry-finding-head, .ert-inquiry-finding-meta, .ert-inquiry-finding-bullet) {
   dominant-baseline: hanging;
 }
 
@@ -173,11 +145,7 @@
   transform: scale(1.03);
 }
 
-.ert-inquiry-svg.is-guidance-lockout .ert-inquiry-mode-icon {
-  pointer-events: none;
-  cursor: default;
-}
-
+.ert-inquiry-svg.is-guidance-lockout .ert-inquiry-mode-icon,
 .ert-inquiry-svg.is-guidance-lockout .ert-inquiry-mode-icon-hit {
   pointer-events: none;
   cursor: default;
@@ -204,12 +172,7 @@
   vector-effect: non-scaling-stroke;
 }
 
-.ert-inquiry-debug-axis {
-  stroke: #3cf0ff;
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
+.ert-inquiry-debug-axis,
 .ert-inquiry-debug-tick {
   stroke: #3cf0ff;
   stroke-width: 1;
@@ -220,123 +183,6 @@
   fill: #3cf0ff;
   font-size: 18px;
   font-weight: 700;
-}
-
-.ert-inquiry-icon-btn {
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: box-shadow 140ms ease, border-color 140ms ease, color 140ms ease;
-}
-
-.ert-inquiry-icon-btn-bg {
-  fill: var(--background-secondary);
-  stroke: var(--background-modifier-border);
-  stroke-width: 1;
-}
-
-.ert-inquiry-icon {
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.ert-inquiry-icon-btn:hover,
-.ert-inquiry-icon-btn:focus-visible {
-  color: var(--text-normal);
-}
-
-.ert-inquiry-icon-btn:hover .ert-inquiry-icon-btn-bg,
-.ert-inquiry-icon-btn:focus-visible .ert-inquiry-icon-btn-bg {
-  stroke: var(--interactive-accent);
-}
-
-.ert-inquiry-icon-btn.is-active,
-.ert-inquiry-icon-btn[aria-pressed="true"] {
-  color: var(--text-normal);
-}
-
-.ert-inquiry-icon-btn.is-active .ert-inquiry-icon-btn-bg,
-.ert-inquiry-icon-btn[aria-pressed="true"] .ert-inquiry-icon-btn-bg {
-  stroke: color-mix(in srgb, var(--interactive-accent) 70%, var(--background-modifier-border));
-}
-
-.ert-inquiry-icon-btn.is-guidance-alert {
-  color: var(--ert-inquiry-alert);
-}
-
-.ert-inquiry-icon-btn.is-guidance-alert .ert-inquiry-icon-btn-bg {
-  fill: color-mix(in srgb, var(--ert-inquiry-alert) 18%, var(--background-secondary));
-  stroke: color-mix(in srgb, var(--ert-inquiry-alert) 70%, var(--background-modifier-border));
-}
-
-.ert-inquiry-icon-btn.is-engine-pulse-amber {
-  --ert-inquiry-engine-pulse: var(--ert-inquiry-ai-warning);
-  color: var(--ert-inquiry-ai-warning);
-}
-
-.ert-inquiry-icon-btn.is-engine-pulse-red {
-  --ert-inquiry-engine-pulse: var(--ert-inquiry-ai-error);
-  color: var(--ert-inquiry-ai-error);
-}
-
-.ert-inquiry-icon-btn.is-engine-pulse-amber .ert-inquiry-icon-btn-bg,
-.ert-inquiry-icon-btn.is-engine-pulse-red .ert-inquiry-icon-btn-bg {
-  fill: color-mix(in srgb, var(--ert-inquiry-engine-pulse) 18%, var(--background-secondary));
-  stroke: color-mix(in srgb, var(--ert-inquiry-engine-pulse) 70%, var(--background-modifier-border));
-}
-
-.ert-inquiry-icon-btn.is-engine-pulse-amber .ert-inquiry-icon,
-.ert-inquiry-icon-btn.is-engine-pulse-red .ert-inquiry-icon {
-  opacity: 1;
-}
-
-.ert-inquiry-icon-btn.is-help-onboarding {
-  color: var(--ert-inquiry-help-onboarding);
-}
-
-.ert-inquiry-icon-btn.is-help-onboarding .ert-inquiry-icon-btn-bg {
-  fill: color-mix(in srgb, var(--ert-inquiry-help-onboarding) 18%, var(--background-secondary));
-  stroke: color-mix(in srgb, var(--ert-inquiry-help-onboarding) 70%, var(--background-modifier-border));
-}
-
-.ert-inquiry-icon-btn.is-help-results {
-  color: var(--ert-inquiry-active-zone-color);
-}
-
-.ert-inquiry-icon-btn.is-help-results .ert-inquiry-icon-btn-bg {
-  fill: color-mix(in srgb, var(--ert-inquiry-active-zone-color) 18%, var(--background-secondary));
-  stroke: color-mix(in srgb, var(--ert-inquiry-active-zone-color) 70%, var(--background-modifier-border));
-}
-
-.ert-inquiry-icon-btn.is-briefing-saved,
-.ert-inquiry-icon-btn.is-briefing-pulse {
-  color: var(--ert-inquiry-active-zone-color);
-}
-
-.ert-inquiry-icon-btn.is-briefing-saved .ert-inquiry-icon-btn-bg {
-  fill: color-mix(in srgb, var(--ert-inquiry-active-zone-color) 18%, var(--background-secondary));
-  stroke: color-mix(in srgb, var(--ert-inquiry-active-zone-color) 65%, var(--background-modifier-border));
-}
-
-.ert-inquiry-icon-btn.is-briefing-error .ert-inquiry-icon-btn-bg {
-  stroke: color-mix(in srgb, var(--ert-inquiry-ai-error) 70%, var(--background-modifier-border));
-}
-
-.ert-inquiry-icon-btn.is-briefing-pulse .ert-inquiry-icon-btn-bg {
-  fill: color-mix(in srgb, var(--ert-inquiry-active-zone-color) 18%, var(--background-secondary));
-  stroke: color-mix(in srgb, var(--ert-inquiry-active-zone-color) 65%, var(--background-modifier-border));
-}
-
-.ert-inquiry-icon-btn.is-rehydrate-pulse {
-  color: var(--ert-inquiry-active-zone-color);
-}
-
-.ert-inquiry-icon-btn.is-rehydrate-pulse .ert-inquiry-icon-btn-bg {
-  fill: color-mix(in srgb, var(--ert-inquiry-active-zone-color) 18%, var(--background-secondary));
-  stroke: color-mix(in srgb, var(--ert-inquiry-active-zone-color) 75%, var(--background-modifier-border));
-  animation: ert-inquiry-rehydrate-pulse 1.2s ease-in-out;
 }
 
 .ert-inquiry-minimap-baseline {
@@ -580,8 +426,6 @@
 .ert-inquiry-svg.is-running .inq-zone-control,
 .ert-inquiry-svg.is-running .inq-zone-dot,
 .ert-inquiry-svg.is-running .inq-zone-dot-hit,
-.ert-inquiry-svg.is-running .ert-inquiry-zone-pod,
-.ert-inquiry-svg.is-running .ert-inquiry-ring-hit,
 .ert-inquiry-svg.is-running .ert-inquiry-glyph-hit,
 .ert-inquiry-svg.is-running .ert-inquiry-minimap-tick,
 .ert-inquiry-svg.is-running .ert-inquiry-cc-cell,
@@ -893,11 +737,7 @@
   letter-spacing: 0.02em;
 }
 
-.ert-inquiry-cc-hint-hit {
-  fill: transparent;
-  pointer-events: all;
-}
-
+.ert-inquiry-cc-hint-hit,
 .ert-inquiry-cc-label-hit {
   fill: transparent;
   pointer-events: all;
@@ -1128,10 +968,7 @@
 }
 
 .ert-inquiry-minimap-tick.is-empty.is-active,
-.ert-inquiry-minimap-tick.is-empty.is-finding {
-  --ert-inquiry-minimap-tick-color: var(--ert-inquiry-empty);
-}
-
+.ert-inquiry-minimap-tick.is-empty.is-finding,
 .ert-inquiry-svg.is-results .ert-inquiry-minimap-tick.is-empty.is-finding,
 .ert-inquiry-svg.is-results .ert-inquiry-minimap-tick.is-empty.is-active {
   --ert-inquiry-minimap-tick-color: var(--ert-inquiry-empty);
@@ -1211,29 +1048,6 @@
   animation: none;
 }
 
-.ert-inquiry-zone-pill {
-  fill: var(--ert-inquiry-zone-color, var(--background-secondary));
-  fill-opacity: 1;
-  stroke: none;
-  stroke-width: 0;
-  filter: url(#ert-inquiry-zone-pill-out);
-  transition: fill 180ms ease, fill-opacity 180ms ease;
-}
-
-.ert-inquiry-zone-pod {
-  pointer-events: auto;
-  cursor: pointer;
-}
-
-.ert-inquiry-svg:not(.is-running) .ert-inquiry-zone-pod.is-processed .ert-inquiry-zone-pill {
-  stroke: color-mix(in srgb, var(--ert-inquiry-zone-color) 65%, #ffffff);
-  stroke-width: 1.2;
-}
-
-.ert-inquiry-svg:not(.is-running) .ert-inquiry-zone-pod.is-processed-error .ert-inquiry-zone-pill {
-  stroke: color-mix(in srgb, var(--ert-inquiry-ai-error) 70%, #ffffff);
-}
-
 /* Demo browse (keyless vault with saved briefings): the whole dial reads as
    DESATURATED grey but stays fully visible — it invites a click rather than
    looking broken. This replaces the run-lock dim (55% opacity), which made
@@ -1242,7 +1056,6 @@
 .ert-inquiry-root.is-demo-browse .inq-zone-segment-path {
   filter: saturate(0.3);
 }
-.ert-inquiry-root.is-demo-browse .ert-inquiry-zone-pod:not(.is-active),
 .ert-inquiry-root.is-demo-browse .inq-zone-dot:not(.is-active) {
   filter: saturate(0.3);
   opacity: 0.95;
@@ -1263,47 +1076,6 @@
 }
 .theme-dark .ert-inquiry-root.is-demo-browse .inq-zone-dot .inq-zone-dot-circle {
   fill: var(--ert-inquiry-dot-backing);
-}
-
-.ert-inquiry-zone-pod.is-duplicate-pulse .ert-inquiry-zone-pill {
-  stroke: color-mix(in srgb, var(--ert-inquiry-zone-color) 80%, #ffffff);
-  animation: ert-inquiry-zone-pulse 1.1s ease;
-}
-
-.ert-inquiry-svg.is-running .ert-inquiry-zone-pill {
-  fill: #8a8a8a;
-  fill-opacity: 0.4;
-}
-
-.ert-inquiry-svg.is-running .ert-inquiry-zone-pod.is-locked .ert-inquiry-zone-pill {
-  fill: color-mix(in srgb, var(--ert-inquiry-zone-color) 28%, var(--background-secondary));
-  fill-opacity: 0.9;
-  stroke: color-mix(in srgb, var(--ert-inquiry-zone-color) 65%, #ffffff);
-  stroke-width: 1.2;
-}
-
-.ert-inquiry-zone-icons {
-  opacity: 0;
-  transition: opacity 160ms ease;
-}
-
-.ert-inquiry-zone:hover .ert-inquiry-zone-icons {
-  opacity: 1;
-}
-
-.ert-inquiry-zone-tray {
-  opacity: 0.5;
-  transition: opacity 160ms ease;
-}
-
-.ert-inquiry-zone:hover .ert-inquiry-zone-tray {
-  opacity: 0.12;
-}
-
-.ert-inquiry-zone-dot {
-  stroke: var(--background-modifier-border);
-  fill: color-mix(in srgb, var(--background-secondary) 70%, transparent);
-  stroke-width: 1;
 }
 
 .inq-zone-dot {
@@ -1361,11 +1133,7 @@
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ert-inquiry-zone-color) 70%, transparent));
 }
 
-.inq-zone-dot:hover:not(:active) .inq-zone-dot-circle {
-  stroke: var(--ert-inquiry-zone-color);
-  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--ert-inquiry-zone-color) 85%, transparent));
-}
-
+.inq-zone-dot:hover:not(:active) .inq-zone-dot-circle,
 .ert-inquiry-svg.is-running .inq-zone-dot.is-locked .inq-zone-dot-circle {
   stroke: var(--ert-inquiry-zone-color);
   filter: drop-shadow(0 0 8px color-mix(in srgb, var(--ert-inquiry-zone-color) 85%, transparent));
@@ -1436,11 +1204,7 @@
   fill: var(--ert-inquiry-zone-color);
 }
 
-.inq-zone-dot:hover:not(:active) .inq-zone-dot-text {
-  fill: var(--ert-inquiry-zone-color);
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ert-inquiry-zone-color) 85%, transparent));
-}
-
+.inq-zone-dot:hover:not(:active) .inq-zone-dot-text,
 .ert-inquiry-svg.is-running .inq-zone-dot.is-locked .inq-zone-dot-text {
   fill: var(--ert-inquiry-zone-color);
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ert-inquiry-zone-color) 85%, transparent));
@@ -1461,10 +1225,6 @@
 
 .ert-inquiry-svg.is-running .inq-zone-dot-reticle {
   opacity: 0;
-}
-
-.ert-inquiry-zone-icon .ert-inquiry-icon-btn-bg {
-  fill: var(--background-primary);
 }
 
 .ert-inquiry-focus-area {
@@ -1498,10 +1258,7 @@
   transition: opacity 160ms ease;
 }
 
-.ert-inquiry-svg.is-mode-flow .ert-inquiry-ring--depth {
-  opacity: 0.35;
-}
-
+.ert-inquiry-svg.is-mode-flow .ert-inquiry-ring--depth,
 .ert-inquiry-svg.is-mode-depth .ert-inquiry-ring--flow {
   opacity: 0.35;
 }
@@ -1552,24 +1309,6 @@
   fill: var(--ert-inquiry-alert);
 }
 
-.ert-inquiry-hover.is-guidance {
-  font-size: 14px;
-  font-weight: 500;
-  fill: var(--text-normal);
-  text-anchor: middle;
-}
-
-.ert-inquiry-hover.is-guidance-alert {
-  font-size: 20px;
-  font-weight: 700;
-  fill: var(--ert-inquiry-alert);
-  letter-spacing: 0.01em;
-}
-
-.ert-inquiry-hover.is-guidance-results {
-  font-size: 13px;
-}
-
 #ert-inquiry-scene-dossier-focus-grad stop:nth-child(1) {
   stop-color: var(--background-primary);
   stop-opacity: 0.9;
@@ -1580,11 +1319,7 @@
   stop-opacity: 0.8;
 }
 
-#ert-inquiry-scene-dossier-focus-grad stop:nth-child(3) {
-  stop-color: var(--background-primary);
-  stop-opacity: 0.2;
-}
-
+#ert-inquiry-scene-dossier-focus-grad stop:nth-child(3),
 #ert-inquiry-scene-dossier-focus-grad stop:nth-child(4) {
   stop-color: var(--background-primary);
   stop-opacity: 0.2;
@@ -2001,11 +1736,7 @@
   fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 92%, #dfffe7 8%);
 }
 
-.ert-inquiry-engine-timer.is-context-countdown {
-  pointer-events: auto;
-  cursor: pointer;
-}
-
+.ert-inquiry-engine-timer.is-context-countdown,
 .ert-inquiry-engine-timer-icon.is-context-countdown {
   pointer-events: auto;
   cursor: pointer;
@@ -2061,18 +1792,11 @@
   --rt-ai-success: var(--ert-alert-success-color, var(--text-success));
   --rt-ai-warning: #ff9900;
   --rt-ai-error: var(--ert-alert-critical-color, var(--text-error));
-  --rt-ai-running: var(--interactive-accent);
   --rt-ai-advisory: var(--text-muted);
   --rt-ai-neutral: var(--text-normal);
-  --rt-ai-success-bg: color-mix(in srgb, var(--rt-ai-success) 12%, transparent);
-  --rt-ai-warning-bg: color-mix(in srgb, var(--rt-ai-warning) 12%, transparent);
-  --rt-ai-error-bg: color-mix(in srgb, var(--rt-ai-error) 12%, transparent);
-  --rt-ai-running-bg: color-mix(in srgb, var(--rt-ai-running) 14%, transparent);
-  --rt-ai-advisory-bg: color-mix(in srgb, var(--rt-ai-advisory) 10%, transparent);
   --rt-ai-success-border: color-mix(in srgb, var(--rt-ai-success) 38%, transparent);
   --rt-ai-warning-border: color-mix(in srgb, var(--rt-ai-warning) 42%, transparent);
   --rt-ai-error-border: color-mix(in srgb, var(--rt-ai-error) 48%, transparent);
-  --rt-ai-running-border: color-mix(in srgb, var(--rt-ai-running) 42%, transparent);
   --rt-ai-advisory-border: color-mix(in srgb, var(--rt-ai-advisory) 35%, transparent);
 }
 
@@ -2083,7 +1807,6 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 .ert-inquiry-root.is-inquiry-blocked .ert-inquiry-briefing-item,
-.ert-inquiry-root.is-inquiry-blocked .ert-inquiry-briefing-save,
 .ert-inquiry-root.is-inquiry-blocked .ert-inquiry-briefing-update,
 .ert-inquiry-root.is-inquiry-blocked .ert-inquiry-briefing-open {
   pointer-events: none;
@@ -2309,17 +2032,6 @@ body.rt-modal-open .ert-inquiry-svg {
   gap: 6px;
 }
 
-.ert-inquiry-engine-toggle.is-active {
-  border-color: var(--interactive-accent);
-  color: var(--interactive-accent);
-  background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
-}
-
-.ert-inquiry-engine-set-default.is-disabled {
-  pointer-events: none;
-  opacity: 0.5;
-}
-
 .ert-inquiry-engine-guard {
   margin-top: 10px;
   padding: 8px 10px;
@@ -2352,47 +2064,6 @@ body.rt-modal-open .ert-inquiry-svg {
 
 .ert-inquiry-engine-guard.is-error-guidance .ert-inquiry-engine-guard-note {
   color: color-mix(in srgb, var(--rt-ai-error) 85%, var(--text-normal));
-}
-
-.ert-inquiry-engine-guard-token.is-large {
-  color: var(--rt-ai-error);
-}
-
-.ert-inquiry-engine-guard.is-error-guidance .ert-inquiry-engine-run-anyway {
-  border-color: var(--rt-ai-error-border);
-  color: var(--rt-ai-error);
-  background: color-mix(in srgb, var(--rt-ai-error) 15%, transparent);
-}
-
-.ert-inquiry-engine-recommended .ert-inquiry-engine-list {
-  margin-top: 8px;
-}
-
-.ert-inquiry-engine-item.is-active {
-  border-color: var(--interactive-accent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 45%, transparent);
-}
-
-.ert-inquiry-engine-item.is-disabled {
-  pointer-events: none;
-  cursor: default;
-  opacity: 0.5;
-}
-
-.ert-inquiry-engine-item-select.is-active {
-  border-color: var(--interactive-accent);
-  color: var(--interactive-accent);
-  background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
-}
-
-.ert-inquiry-engine-item-status.is-warning {
-  color: var(--rt-ai-warning);
-  background: var(--rt-ai-warning-bg);
-}
-
-.ert-inquiry-engine-item-status.is-active {
-  color: var(--rt-ai-running);
-  background: var(--rt-ai-running-bg);
 }
 
 /* ── Engine diagnostics: details card ────────────────────────────────── */
@@ -3024,20 +2695,6 @@ body.rt-modal-open .ert-inquiry-svg {
 
 .ert-inquiry-svg.is-error .ert-inquiry-glyph {
   filter: drop-shadow(0 0 4px color-mix(in srgb, var(--ert-inquiry-ai-error) 35%, transparent));
-}
-
-@keyframes ert-inquiry-rehydrate-pulse {
-  0% {
-    filter: drop-shadow(0 0 0 color-mix(in srgb, var(--ert-inquiry-active-zone-color) 40%, transparent));
-  }
-
-  45% {
-    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--ert-inquiry-active-zone-color) 45%, transparent));
-  }
-
-  100% {
-    filter: drop-shadow(0 0 0 color-mix(in srgb, var(--ert-inquiry-active-zone-color) 40%, transparent));
-  }
 }
 
 @keyframes ert-inquiry-zone-pulse {
@@ -4417,10 +4074,7 @@ body.rt-modal-open .ert-inquiry-svg {
   margin-left: auto;
 }
 
-.ert-inquiry-guided-log {
-  color: var(--text-muted);
-}
-
+.ert-inquiry-guided-log,
 .ert-inquiry-guided-cost {
   color: var(--text-muted);
 }

@@ -2,14 +2,12 @@
 .rt-font-scale-normal,
 .radial-timeline-svg[data-font-scale="normal"] {
   --rt-font-scale: 1;
-  --rt-synopsis-font-scale: 1;
   --rt-number-font-scale: 1;
 }
 
 .rt-font-scale-large,
 .radial-timeline-svg[data-font-scale="large"] {
   --rt-font-scale: 1.4;
-  --rt-synopsis-font-scale: 1.4;
   --rt-number-font-scale: 1.15;
 }
 
@@ -206,15 +204,6 @@
   margin: 0;
   text-align: left;
   width: 100%;
-}
-
-.rt-welcome-footnote {
-  font-size: 13px;
-  color: var(--text-muted);
-  padding: 12px 14px;
-  border: 1px dashed color-mix(in srgb, var(--text-muted) 38%, transparent);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--background-primary-alt) 58%, transparent);
 }
 
 /* Quick-start workflow block */
@@ -1135,102 +1124,6 @@ body.rt-modal-open .radial-timeline-container * {
   font-size: calc(18px * var(--rt-font-scale, 1));
   pointer-events: none;
 }
-
-/* Dynamic positioning */
-.radial-timeline-container .dynamic-position {
-  position: absolute;
-}
-
-/* SVG Element Styles */
-.radial-timeline-container .svg-path {
-  display: none;
-  fill: none;
-}
-
-.radial-timeline-container .svg-text {
-  font-weight: bold;
-}
-
-/* Title text styles */
-.rt-scene-title-bold {
-  font-weight: bold;
-}
-
-/* Grade border styles */
-.radial-timeline-container .grade-border {
-  fill: none;
-}
-
-/* Invisible spacer styles */
-.radial-timeline-container .rt-invisible-spacer {
-  opacity: 0;
-}
-
-/* ==========================================================================
-   UNIFIED BADGE & CHIP UTILITIES
-   Reusable patterns for badges, pills, chips, and meta items across modals
-   ========================================================================== */
-
-/* Base badge - small uppercase label */
-
-/* Chip - compact stat/label display */
-
-/* ==========================================================================
-   UNIFIED ACTION ROW UTILITIES
-   Consistent button/action layouts across modals and settings
-   ========================================================================== */
-
-/* Consolidated action row pattern */
-
-/* ==========================================================================
-   FLAT LAYOUT UTILITIES
-   Simple, reusable patterns for settings and modal layouts
-   ========================================================================== */
-
-/* Flex row - horizontal layout with centered items */
-
-/* Flex stack - vertical layout */
-
-/* Card container - for grouped content areas */
-
-/* Glass card - for modals with dark theme */
-
-/* Section header pattern */
-
-/* Icon button - consistent sizing */
-.rt-icon-btn {
-  width: 34px;
-  height: 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  cursor: pointer;
-  background-color: var(--background-modifier-form-field);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-}
-
-.rt-icon-btn svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-
-.rt-icon-btn.rt-mod-cta {
-  background-color: var(--interactive-accent);
-  border-color: var(--interactive-accent);
-  color: var(--text-on-accent);
-}
-
-.rt-icon-btn.rt-mod-cta svg,
-.rt-icon-btn.rt-mod-cta svg * {
-  stroke: var(--text-on-accent);
-}
-
-/* Drag handle */
-
-/* Form input base */
 
 /* Keycap rendering used in settings descriptions to show keyboard
    shortcuts (e.g. ⌘ + P for the command palette). Renders <kbd> as a

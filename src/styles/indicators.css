@@ -363,14 +363,6 @@
   cursor: pointer;
 }
 
-/* Legacy label styles (label removed, kept for reference) */
-.radial-timeline-container .estimation-date-label {
-  font-size: 14px;
-  fill: #ff0000;
-  font-weight: normal;
-  display: none; /* Label removed - using tooltip instead */
-}
-
 /* Default estimate tick (fallback red) */
 .radial-timeline-container .estimated-date-tick {
   stroke: #ff0000;
@@ -383,52 +375,45 @@
 
 /* Stage-colored estimate ticks - uses publish stage colors */
 .radial-timeline-container .estimated-date-tick.estimate-stage-Zero,
-.radial-timeline-container .estimated-date-dot.estimate-stage-Zero,
-.radial-timeline-container .estimation-date-label.estimate-stage-Zero {
+.radial-timeline-container .estimated-date-dot.estimate-stage-Zero {
   stroke: var(--rt-publishStageColors-Zero, #9E70CF);
   fill: var(--rt-publishStageColors-Zero, #9E70CF);
 }
 
 .radial-timeline-container .estimated-date-tick.estimate-stage-Author,
-.radial-timeline-container .estimated-date-dot.estimate-stage-Author,
-.radial-timeline-container .estimation-date-label.estimate-stage-Author {
+.radial-timeline-container .estimated-date-dot.estimate-stage-Author {
   stroke: var(--rt-publishStageColors-Author, #5E85CF);
   fill: var(--rt-publishStageColors-Author, #5E85CF);
 }
 
 .radial-timeline-container .estimated-date-tick.estimate-stage-House,
-.radial-timeline-container .estimated-date-dot.estimate-stage-House,
-.radial-timeline-container .estimation-date-label.estimate-stage-House {
+.radial-timeline-container .estimated-date-dot.estimate-stage-House {
   stroke: var(--rt-publishStageColors-House, #6FB971);
   fill: var(--rt-publishStageColors-House, #6FB971);
 }
 
 .radial-timeline-container .estimated-date-tick.estimate-stage-Press,
-.radial-timeline-container .estimated-date-dot.estimate-stage-Press,
-.radial-timeline-container .estimation-date-label.estimate-stage-Press {
+.radial-timeline-container .estimated-date-dot.estimate-stage-Press {
   stroke: var(--rt-publishStageColors-Press, #E5A84B);
   fill: var(--rt-publishStageColors-Press, #E5A84B);
 }
 
 .radial-timeline-container .estimated-date-tick.estimate-warn,
-.radial-timeline-container .estimated-date-dot.estimate-warn,
-.radial-timeline-container .estimation-date-label.estimate-warn {
+.radial-timeline-container .estimated-date-dot.estimate-warn {
   stroke: #ff9a00;
   fill: #ff9a00;
   color: #ff9a00;
 }
 
 .radial-timeline-container .estimated-date-tick.estimate-late,
-.radial-timeline-container .estimated-date-dot.estimate-late,
-.radial-timeline-container .estimation-date-label.estimate-late {
+.radial-timeline-container .estimated-date-dot.estimate-late {
   stroke: #ff4d4f;
   fill: #ff4d4f;
   color: #ff4d4f;
 }
 
 .radial-timeline-container .estimated-date-tick.estimate-stalled,
-.radial-timeline-container .estimated-date-dot.estimate-stalled,
-.radial-timeline-container .estimation-date-label.estimate-stalled {
+.radial-timeline-container .estimated-date-dot.estimate-stalled {
   stroke: #c1121f;
   fill: #c1121f;
   color: #c1121f;

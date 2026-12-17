@@ -7479,7 +7479,7 @@ export const en = {
             unknownWorldZone: 'No time zone {{zone}} on {{world}}',
             planet: 'Planet', planetYear: 'Year {{year}}', planetDate: '{{year}}, {{date}}, {{time}}', planetMonthDay: 'month {{month}}, day {{day}}',
             passage: 'Open passage', body: 'Manuscript match', field: 'Timeline field match',
-            pulseTarget: 'Open passage in {{scene}}', pulseNumber: 'S{{number}}',
+            pulseTarget: 'Open passage {{index}} of {{total}}',
             pulseChanged: 'This passage changed.',
             pulseReadFailed: 'Could not read this scene. Try again.',
             pulseReading: 'Switch to editing view to center the passage.',

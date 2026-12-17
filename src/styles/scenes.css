@@ -1089,16 +1089,14 @@
 .ert-pulse-section > .ert-pulse-passages + details > summary strong,
 .ert-pulse-section > .ert-pulse-passages + .ert-pulse-row strong {
   display: block;
-  padding-inline-end: 6.5em;
+  padding-inline-end: calc(2 * var(--size-4-6) + var(--size-2-1) + var(--size-4-1));
 }
 .ert-pulse-passages .ert-pulse-passage {
-  gap: var(--size-2-1);
-  font-size: var(--font-ui-smaller);
-  font-weight: var(--font-medium);
+  width: var(--size-4-6);
+  height: var(--size-4-6);
+  padding: 0;
   color: var(--text-muted);
-  min-height: var(--size-4-6);
-  padding: 0 var(--size-4-1);
-  --icon-size: var(--font-ui-smaller);
+  --icon-size: var(--font-ui-small);
 }
 .ert-pulse-passages .ert-pulse-passage:is(:hover, :focus-visible, [aria-current]) {
   color: var(--text-accent);

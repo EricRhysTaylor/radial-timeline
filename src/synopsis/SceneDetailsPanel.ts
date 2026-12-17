@@ -934,15 +934,13 @@ export class SceneDetails {
         for (const [index, ref] of refs.entries()) {
             const file = vault.getFileByPath(ref.path);
             if (!file || this.retiredQuotes.has(ref)) continue;
-            const number = file.basename.match(/^\d+(?:\.\d+)?/)?.[0];
-            const suffix = refs.length === 2 && refs[0].path === refs[1].path ? (index ? 'b' : 'a') : '';
-            const label = number ? t('ui.sceneDetails.pulseNumber', { number: number + suffix }) : file.basename;
             const action = actions.createEl('button', { cls: 'clickable-icon ert-pulse-passage', type: 'button' });
             if (this.activeQuote === ref) action.setAttribute('aria-current', 'location');
             setIcon(action, 'quote');
-            action.appendText(label);
-            setTooltip(action, t('ui.sceneDetails.pulseTarget', { scene: label }) + '\n\n' +
-                file.basename + ' · ' + t('ui.sceneDetails.quoted', { text: ref.quote }));
+            const title = refs.length === 1 ? t('ui.sceneDetails.passage')
+                : t('ui.sceneDetails.pulseTarget', { index: index + 1, total: refs.length });
+            const quote = t('ui.sceneDetails.quoted', { text: ref.quote });
+            setTooltip(action, [title, '', file.basename, quote].join('\n'), { placement: 'top' });
             const current = () => revision === this.revision && action.isConnected &&
                 !!this.pinned && vault.getFileByPath(ref.path) === file;
             const retire = () => {

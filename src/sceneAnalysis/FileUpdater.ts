@@ -2,7 +2,8 @@ import type { Vault, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { snapshotFrontmatterFields } from '../utils/logVaultOps';
 import { PULSE_UPDATE_KEYS, recordPulseUpdated } from './data';
-import type { PulseLines } from './types';
+import type { Triplet } from './TripletBuilder';
+import type { SceneData, PulseLines } from './types';
 
 export const PULSE_REVIEW_WARNING_FIELD = 'Pulse Review Warning';
 const PULSE_REVIEW_WARNING_KEYS = [
@@ -30,7 +31,8 @@ export async function updateSceneAnalysis(
   lines: PulseLines,
   plugin: RadialTimelinePlugin,
   attribution: string | null,
-  assertSourcesCurrent?: () => void
+  assertSourcesCurrent?: () => void,
+  triplet?: Triplet<SceneData>
 ): Promise<boolean> {
   try {
     await snapshotFrontmatterFields(plugin.app, [file], {
@@ -43,6 +45,7 @@ export async function updateSceneAnalysis(
     });
 
     const now = new Date();
+    let stamp = '';
     await plugin.app.fileManager.processFrontMatter(file, (fm) => {
       assertSourcesCurrent?.();
       const fmObj = fm as Record<string, unknown>;
@@ -55,7 +58,7 @@ export async function updateSceneAnalysis(
       const timestamp = now.toLocaleString(undefined, {
         year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
       } as Intl.DateTimeFormatOptions);
-      const stamp = `${timestamp}${attribution ? ` by ${attribution}` : ' by Unknown Model'}`;
+      stamp = `${timestamp}${attribution ? ` by ${attribution}` : ' by Unknown Model'}`;
 
       // Remove old separate "Pulse Last Updated" field if it exists (legacy cleanup)
       delete fmObj['Pulse Last Updated'];
@@ -77,6 +80,14 @@ export async function updateSceneAnalysis(
     });
     // The note's stamp is for the author; Resume reads this time instead.
     recordPulseUpdated(plugin.settings, file.path, now);
+    // This metadata is optional. A failed sidecar must never turn a saved Pulse into a failed run.
+    if (triplet) {
+      try {
+        await plugin.pulsePassages.recordRun(triplet, lines, stamp);
+      } catch {
+        console.warn('[Pulse] Could not record passage sources.');
+      }
+    }
     return true;
   } catch (e) {
     console.error('[updateSceneBeats] Error updating file:', e);

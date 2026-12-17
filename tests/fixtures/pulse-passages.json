@@ -1,0 +1,37 @@
+{
+  "Pride & Prejudice/1 Bingley Arrives.md": {
+    "currentSceneAnalysis": {
+      "Core Conflict + / Mr. and Mrs. Bennet's opposing views create immediate, engaging conflict.": [
+        { "path": "Pride & Prejudice/1 Bingley Arrives.md", "quote": "you must visit him as soon as he comes" },
+        { "path": "Pride & Prejudice/1 Bingley Arrives.md", "quote": "I see no occasion for that." }
+      ],
+      "Thematic Clarity + / Iconic opening perfectly frames the social and economic pressures of marriage.": [
+        { "path": "Pride & Prejudice/1 Bingley Arrives.md", "quote": "a single man in possession of a good fortune must be in want of a wife" }
+      ],
+      "Protagonist Focus + / Mr. Bennet's explicit preference for Lizzy subtly establishes her importance.": [
+        { "path": "Pride & Prejudice/1 Bingley Arrives.md", "quote": "Lizzy has something more of quickness than her sisters" }
+      ]
+    },
+    "nextSceneAnalysis": {
+      "2 Conflict Payoff + / Satisfyingly resolves Scene 1's central argument with a comedic reversal.": [
+        { "path": "Pride & Prejudice/1 Bingley Arrives.md", "quote": "It is more than I engage for, I assure you." },
+        { "path": "Pride & Prejudice/2 Mr Bennet Visits.md", "quote": "as I have actually paid the visit, we cannot escape the acquaintance now" }
+      ],
+      "Character Reinforcement + / Deepens Mr. Bennet's teasing nature and his wife's nervous disposition.": [
+        { "path": "Pride & Prejudice/1 Bingley Arrives.md", "quote": "I have a high respect for your nerves. They are my old friends." },
+        { "path": "Pride & Prejudice/2 Mr Bennet Visits.md", "quote": "Now, Kitty, you may cough as much as you choose" }
+      ],
+      "Expanding the Cast + / Brings the daughters into focus, giving them distinct voices.": [
+        { "path": "Pride & Prejudice/2 Mr Bennet Visits.md", "quote": "Mary wished to say something very sensible, but knew not how." }
+      ]
+    }
+  },
+  "Pride & Prejudice/2 Mr Bennet Visits.md": {
+    "currentSceneAnalysis": {
+      "The Reveal + / Mr. Bennet's delayed disclosure creates superb dramatic and comedic tension.": [
+        { "path": "Pride & Prejudice/2 Mr Bennet Visits.md", "quote": "Mr. Bennet was among the earliest of those who waited on Mr. Bingley." },
+        { "path": "Pride & Prejudice/2 Mr Bennet Visits.md", "quote": "as I have actually paid the visit, we cannot escape the acquaintance now" }
+      ]
+    }
+  }
+}

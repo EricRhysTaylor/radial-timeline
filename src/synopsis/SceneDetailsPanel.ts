@@ -8,6 +8,8 @@ import { scenePeople, type ScenePerson } from './scenePeople';
 import { bookNarrationMode } from '../utils/books';
 import { isPathInExplicitFolderScope } from '../utils/pathScope';
 import { buildChronologueSceneSequence, isBeatNote } from '../utils/sceneHelpers';
+import { mountPassageLookup } from '../sceneAnalysis/locatePassages';
+import { pulseLinesFrom, sections, roles } from '../sceneAnalysis/passageLookup';
 import { savedPulseLines } from '../sceneAnalysis/pulseLines';
 import { getActivePlanetaryProfile } from '../utils/planetaryTime';
 import { getSynopsisHoverWordLimit, truncateToWordLimit } from '../utils/synopsisLimits';
@@ -27,6 +29,10 @@ import { formatSceneDetailDate, numericDateMatches, planetaryLineFor, planetaryP
 import { SCENE_PIN_SHAPE, chronologuePin, sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection } from './sceneNavigation';
 import { tracesHoveredScene, markChronologueSides, markSceneBorderHover } from './previewSides';
 import { pendingEditLines } from './pendingEdits';
+
+interface PulseReference { path: string; quote: string; context?: string; key?: string; verify?: (content: string) => Promise<boolean> }
+type PulseReferences = Partial<Record<SavedPulseKey, Record<string, PulseReference[]>>>;
+declare const __RT_PULSE_PASSAGES__: Record<string, PulseReferences> | undefined;
 
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
     const el = parent.createEl('button', { cls: 'clickable-icon ert-reference-button', type: 'button' });
@@ -139,6 +145,9 @@ export class SceneDetails {
     private narrative: string[] = [];
     private wheelRadius = 0;
     private revision = 0;
+    private pinGeneration = 0;
+    private activeQuote?: string;
+    private readonly staleLinks = new Set<string>();
     private toolbar?: HTMLButtonElement;
     private swapButton?: HTMLButtonElement;
     private outlineObservers: MutationObserver[] = [];
@@ -390,6 +399,9 @@ export class SceneDetails {
 
     private changeScene(focus = true) {
         this.syncToolbar();
+        this.activeQuote = undefined;
+        this.pinGeneration++;
+        this.staleLinks.clear();
         this.expanded.clear();
         this.scroll = 0;
         this.body = undefined;
@@ -919,6 +931,81 @@ export class SceneDetails {
         });
     }
 
+    private passageButtons(refs: PulseReference[] | undefined) {
+        if (!Array.isArray(refs) || !refs.length) return;
+        const { vault } = this.view.app;
+        const revision = this.revision;
+        const actions = createSpan({ cls: 'ert-pulse-passages' });
+        for (const [index, ref] of refs.entries()) {
+            const file = vault.getFileByPath(ref.path);
+            const key = ref.key ?? ref.path + ref.quote;
+            if (!file || this.staleLinks.has(key)) continue;
+            const action = actions.createEl('button', { cls: 'clickable-icon ert-pulse-passage', type: 'button' });
+            if (this.activeQuote === key) action.setAttribute('aria-current', 'location');
+            setIcon(action, 'quote');
+            const title = refs.length === 1 ? t('ui.sceneDetails.passage')
+                : t('ui.sceneDetails.pulseTarget', { index: index + 1, total: refs.length });
+            const quote = /^["“«「『]|["”»」』]$/u.test(ref.quote)
+                ? ref.quote
+                : t('ui.sceneDetails.quoted', { text: ref.quote });
+            setTooltip(action, [title, '', file.basename, quote].join('\n'), { placement: 'top' });
+            const current = () => revision === this.revision && action.isConnected &&
+                !!this.pinned && vault.getFileByPath(ref.path) === file;
+            const retire = () => {
+                if (this.activeQuote === key) this.activeQuote = undefined;
+                this.staleLinks.add(key);
+                action.remove();
+                if (!actions.childElementCount) actions.remove();
+            };
+            action.onclick = event => {
+                if (!current()) {
+                    retire();
+                    new Notice(t('ui.sceneDetails.pulseChanged'));
+                    return;
+                }
+                const select = () => {
+                    this.activeQuote = key;
+                    this.root?.querySelector('.ert-pulse-passage[aria-current]')?.removeAttribute('aria-current');
+                    action.setAttribute('aria-current', 'location');
+                };
+                void openSceneNote(this.view, file, action, event, { quote: ref.quote, context: ref.context, verify: ref.verify, retire, select }, current);
+            };
+        }
+        return actions.childElementCount ? actions : undefined;
+    }
+
+    private async savedPassages(heading: HTMLElement, scene: TimelineItem, file: TFile, full: boolean,
+        slots: Map<string, HTMLElement>) {
+        const { plugin } = this.view;
+        const generation = this.pinGeneration;
+        const revision = this.revision;
+        const pinned = () => this.pinGeneration === generation && this.pinned === file && !!this.root &&
+            (plugin.settings.showFullTripletAnalysis ?? true) === full;
+        const saved = await plugin.pulsePassages.load(file, pulseLinesFrom(scene), full);
+        if (!pinned() || revision !== this.revision || !heading.isConnected) return;
+        let linked = false;
+        for (const finding of saved.findings) {
+            const slot = slots.get(sections[roles.indexOf(finding.scene)] + finding.line);
+            if (!slot) continue;
+            const refs = saved.record.links[finding.key]?.flatMap(ref => {
+                const target = saved.files[ref.scene];
+                return target ? [{
+                    path: target.path, quote: ref.quote, context: ref.context,
+                    key: [saved.version, finding.key, ref.scene, ref.context].join(':'),
+                    verify: (content: string) => plugin.pulsePassages.verify(saved, ref.scene, target, content)
+                }] : [];
+            });
+            const actions = this.passageButtons(refs);
+            if (actions) {
+                linked = true;
+                slot.prepend(actions);
+            }
+        }
+        mountPassageLookup(heading, plugin, file, saved, linked, pinned, () => {
+            if (pinned()) this.refresh();
+        });
+    }
+
     private notes(body: HTMLElement, scene: TimelineItem, path: string, linked: boolean) {
         const notes = body.createDiv({ cls: 'ert-reference-notices' });
         const edits = pendingEditLines(scene.pendingEdits, path.split('/').pop()?.replace(/\.md$/i, ''));
@@ -954,7 +1041,10 @@ export class SceneDetails {
         const blocks = selectSavedPulseBlocks(scene, showTripletNeighbors);
         if (!blocks.length) return;
         const pulse = body.createDiv({ cls: 'ert-reference-note ert-reference-pulse' });
-        pulse.createEl('strong', { cls: 'ert-pulse-heading', text: t('ui.sceneDetails.pulse') });
+        const heading = this.pinned ? pulse.createDiv({ cls: 'ert-pulse-title' }) : pulse;
+        heading.createEl('strong', { cls: 'ert-pulse-heading', text: t('ui.sceneDetails.pulse') });
+        const slots = new Map<string, HTMLElement>();
+        const references = typeof __RT_PULSE_PASSAGES__ !== 'undefined' ? __RT_PULSE_PASSAGES__[path] : undefined;
         for (const block of blocks) {
             const [lead, ...lines] = savedPulseLines(block.text);
             if (!lead) continue;
@@ -967,8 +1057,15 @@ export class SceneDetails {
                 continue;
             }
 
-            const detail = lines.length ? pulse.createEl('details') : undefined;
-            const title = detail ? detail.createEl('summary') : pulse.createDiv();
+            const findings = references?.[block.key];
+            // A neighbor's first finding is the disclosure label. Keep its buttons outside
+            // the summary so that opening a passage never toggles the remaining findings.
+            const actions = !headline.graded && this.passageButtons(findings?.[lead]);
+            const section = !headline.graded ? pulse.createDiv({ cls: 'ert-pulse-section' }) : pulse;
+            if (!headline.graded) slots.set(block.key + 0, section);
+            if (actions) section.appendChild(actions);
+            const detail = lines.length ? section.createEl('details') : undefined;
+            const title = detail ? detail.createEl('summary') : section.createDiv();
             title.addClass('ert-pulse-row');
             pulsePages(title, block.key);
             pulseSymbol(title, headline.symbol);
@@ -983,14 +1080,22 @@ export class SceneDetails {
                 if (detail.open) this.expanded.add(block.key);
                 else this.expanded.delete(block.key);
             };
-            for (const line of lines) {
+            for (const [index, line] of lines.entries()) {
                 const finding = pulseRow(line);
                 const item = detail.createDiv({ cls: 'ert-pulse-row ert-pulse-finding' });
                 pulseSymbol(item, finding.symbol);
                 const bodyText = item.createSpan({ cls: 'ert-pulse-copy' });
+                slots.set(block.key + (index + 1), bodyText);
+                const links = this.passageButtons(findings?.[line]);
+                if (links) bodyText.appendChild(links);
                 if (finding.label) bodyText.createEl('strong', { text: finding.label });
                 if (finding.comment) bodyText.appendText(' ' + finding.comment);
             }
+        }
+        if (this.pinned && !references && slots.size) {
+            void this.savedPassages(heading, scene, this.pinned, showTripletNeighbors, slots).catch(() => {
+                if (heading.isConnected) setTooltip(heading, t('ui.sceneDetails.locateUnavailable'));
+            });
         }
     }
 }

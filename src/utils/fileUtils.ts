@@ -22,6 +22,8 @@ export interface OpenMatchHighlight {
   /** `[start, end)` character ranges to mark. */
   matches: Array<[number, number]>;
   target?: [number, number];
+  staleMessage?: string;
+  readingMessage?: string;
 }
 
 /**
@@ -45,13 +47,17 @@ export async function revealHighlight(app: App, file: TFile, highlight: OpenMatc
   for (let pass = 0; pass < 8; pass++) {
     await new Promise<void>(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve())));
     const view = app.workspace.getActiveViewOfType(MarkdownView);
-    if (!view || view.file?.path !== file.path || view.getMode() !== 'source') return;
+    if (!view || view.file?.path !== file.path) return;
+    if (view.getMode() !== 'source') {
+      if (highlight.readingMessage) new Notice(highlight.readingMessage);
+      return;
+    }
     const host = view.contentEl.querySelector('.cm-editor');
     const cm = host?.instanceOf(HTMLElement) ? EditorView.findFromDOM(host) : null;
     if (!cm || !cm.scrollDOM.clientHeight) continue;
     if (expected && cm.state.doc.toString() !== expected) {
       if (pass < 2) continue;
-      new Notice(t('ui.sceneDetails.stale'));
+      new Notice(highlight.staleMessage ?? t('ui.sceneDetails.stale'));
       return;
     }
     const at = Math.min(normalized, cm.state.doc.length);

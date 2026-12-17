@@ -6,6 +6,7 @@ import type { SceneData } from './types';
 import type { PulseUsageReport } from './usage';
 import { summarizePulseUsage } from './usage';
 import { processWithModal, processSubplotWithModal, processEntireSubplotWithModalInternal, isReviewableLocalOutputError } from './Processor';
+import { linkSavedPulse } from './locatePassages';
 import { LOCAL_MALFORMED_JSON_MESSAGE } from '../ai/errors';
 
 const { getAllSceneData, provider, update, warnWrite, Stopped, activeProvider } = vi.hoisted(() => ({
@@ -16,6 +17,7 @@ const pulse = {
     previousSceneAnalysis: [], currentSceneAnalysis: [{ title: 'Stakes', sign: '+', comment: 'Clear' }],
     nextSceneAnalysis: [], sceneGrade: 'A', improvement: 'Keep the ending'
 };
+vi.mock('./locatePassages', () => ({ linkSavedPulse: vi.fn() }));
 vi.mock('./aiProvider', () => ({ callAiProvider: provider, PulseRunStoppedError: Stopped }));
 vi.mock('./FileUpdater', () => ({ updateSceneAnalysis: update, setSceneAnalysisReviewWarning: warnWrite }));
 vi.mock('./data', () => ({
@@ -254,5 +256,23 @@ describe('Pulse safety guards', () => {
         await processWithModal(s.plugin, s.vault, 'force-all', s.typedModal);
         expect(warnWrite).not.toHaveBeenCalled();
         expect(editedBatch[0].sourceRevision).toBe('rev:initial');
+    });
+});
+
+describe('passage lookup scheduling', () => {
+    it('does not request links in an ordinary run without opt-in', async () => {
+        const s = setup();
+        await processWithModal(s.plugin, s.vault, 'open', s.typedModal);
+        expect(linkSavedPulse).not.toHaveBeenCalled();
+    });
+    it('schedules only saved analyses and passes the exact scene order and saved lines', async () => {
+        const s = setup();
+        s.typedModal.passageLookup = { model: 'haiku', config: '{}' };
+        update.mockResolvedValueOnce(false);
+        await processWithModal(s.plugin, s.vault, 'open', s.typedModal);
+        expect(linkSavedPulse).toHaveBeenCalledExactlyOnceWith(s.plugin, update.mock.calls[1][6],
+            update.mock.calls[1][2], s.modal);
+        expect(vi.mocked(linkSavedPulse).mock.invocationCallOrder[0]).toBeGreaterThan(update.mock.invocationCallOrder[1]);
+        expect(s.completed).toEqual(new Set(['2.md']));
     });
 });

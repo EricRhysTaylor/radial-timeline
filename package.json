@@ -115,6 +115,7 @@
 		"@radial-timeline/timeline-tokens": "file:vendor/radial-timeline/timeline-tokens.tgz",
 		"ajv": "^8.20.0",
 		"fflate": "0.8.3",
+		"stemmer": "2.0.1",
 		"yaml": "^2.9.1"
 	},
 	"overrides": {

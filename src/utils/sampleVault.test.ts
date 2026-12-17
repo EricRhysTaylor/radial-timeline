@@ -41,8 +41,8 @@ describe('portable sample collections', () => {
         const existing = [{ id: 'existing', title: 'Mine', sourceFolder: 'Book', homeTimeZone: 'America/Chicago' }];
         expect(registerSampleBookProfiles(existing, config.books!, 'Book').books).toEqual(existing);
         expect(readSampleVaultManifest({ rt_sample_vault: true, schema_version: 1, books: [{ title: 'Book', source_folder: 'Book', home_time_zone: ' europe/london ' }] })!.books![0].homeTimeZone).toBe('Europe/London');
-        expect(() => readSampleVaultManifest({ rt_sample_vault: true, schema_version: 1, books: [{ title: 'Book', source_folder: 'Book', home_time_zone: 'Baker Street' }] })).toThrow('invalid home time zone');
-        expect(() => readSampleVaultManifest({ rt_sample_vault: true, schema_version: 1, books: [{ title: 'Book', source_folder: 'Book', home_time_zone: 7 }] })).toThrow('invalid home time zone');
+        expect(() => readSampleVaultManifest({ rt_sample_vault: true, schema_version: 1, books: [{ title: 'Book', source_folder: 'Book', home_time_zone: 'Baker Street' }] })).toThrow('invalid Setting time zone');
+        expect(() => readSampleVaultManifest({ rt_sample_vault: true, schema_version: 1, books: [{ title: 'Book', source_folder: 'Book', home_time_zone: 7 }] })).toThrow('invalid Setting time zone');
     });
 
     it('fills a home time zone from the catalog only where the manifest has none', () => {

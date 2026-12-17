@@ -163,6 +163,21 @@ const GLOSSARY: Record<string, Term> = {
             vi: [/(?<!\p{L})kho(?!\p{L})/iu],
         },
     },
+    // The book's own clock, set in Book setup: "setting" is where the story
+    // takes place, never a settings option or the computer's time zone.
+    settingTimeZone: {
+        en: /\bsetting time zone\b/i,
+        words: {
+            de: ['Schauplatz'],
+            ja: ['舞台'],
+            ko: ['배경'],
+            zh: ['故事背景'],
+            es: ['escenario'],
+            fr: ['lieu du récit'],
+            th: ['ฉากหลัง'],
+            vi: ['bối cảnh'],
+        },
+    },
     apiKey: {
         en: /\bAPI keys?\b/i,
         words: {

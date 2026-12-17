@@ -11,7 +11,7 @@ ID: scn_00000000          # Auto-generated stable scene reference
 Class: Scene              # Type: Scene
 Act: 1                    # Act number within your configured act count
 When:                     # Optional story chronology date (YYYY-MM-DD, optionally 12:34pm; add BCE for dates before the common era)
-Time zone:                # Optional zone the When is read in (e.g., Europe/Rome, or Mars / Tharsis Gate). Empty: the Place note's zone, else the book's Home time zone
+Time zone:                # Optional zone the When is read in (e.g., Europe/Rome, or Mars / Tharsis Gate). Empty: the Place note's zone, else the book's Setting time zone
 Duration:                 # How long the scene lasts (e.g., "45 seconds", "45s", "45sec", "2 hours", "3days")
 Part:                     # Optional part marker — `true` for numeral only, or a title
 Chapter:                  # Optional chapter marker for publishing and perimeter placards

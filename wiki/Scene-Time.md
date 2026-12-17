@@ -149,15 +149,15 @@ See [Advanced settings](Settings-Advanced).
 The **Scene time** window sets when and where a scene happens. To open it, right-click a scene on the timeline and choose **Edit scene time**. Or click the clock button at the top right of a scene note. You can also run the **Edit scene time** command, or click **Edit scene time** on a scene in Writing Studio.
 
 *   **Date** and **Time** are the scene's **When**. Type a date like `2025-12-09` and a time like `9:00 PM` or `21:00`. Leave **Time** empty for a scene with only a date.
-*   **Where** sets the scene's time zone. Type a city, a Place note or a zone name such as `Europe/Rome`, then pick it from the list. A scene on another world takes a world zone, such as `Mars / Tharsis Gate`. Leave **Where** empty to use the scene's Place note, or the book's home.
-*   The line under **Where** names the zone and its offset on that date, and where it comes from: this scene, its Place note or the book's home.
+*   **Where** sets the scene's time zone. Type a city, a Place note or a zone name such as `Europe/Rome`, then pick it from the list. A scene on another world takes a world zone, such as `Mars / Tharsis Gate`. Leave **Where** empty to use the scene's Place note, or the book's **Setting time zone**.
+*   The line under **Where** names the zone and its offset on that date, and where it comes from: this scene, its Place note or the book's **Setting time zone**.
 *   The map shows the same moment in every place the book uses. Dark is night.
 
 **Save** writes **When** and **Time zone** in the scene's properties.
 
-**Time zone** is a scene property. A scene with an empty **Time zone** uses the **Time zone** of the Place note linked in its **Place** property. With neither, it uses the book's **Home time zone**. A book with no **Home time zone** reads each time as written, with no daylight saving. Set **Home time zone** in **Book setup**: Settings → Core → Books, then the button on the book.
+**Time zone** is a scene property. A scene with an empty **Time zone** uses the **Time zone** of the Place note linked in its **Place** property. With neither, it uses the book's **Setting time zone**: where the book mostly takes place. Your computer's time zone is never used. A book with no **Setting time zone** reads each time as written, with no daylight saving. Set **Setting time zone** in **Book setup**: Settings → Core → Books, then the button on the book.
 
-**Home** and **Local** are the two choices of the **TZ** switch in Chronologue. **Home** shows every scene's time on the book's **Home time zone**. **Local** shows each scene's time where it happens. Chronologue keeps scenes in the order they happen either way. See [Scenes in different time zones](Chronologue-Mode#scenes-in-different-time-zones).
+**Setting** and **Scene** are the two choices of the **TZ** switch in Chronologue. **Setting** shows every scene's time on the book's **Setting time zone**. **Scene** shows each scene's time on the clock of the place it happens. Chronologue keeps scenes in the order they happen either way. See [Scenes in different time zones](Chronologue-Mode#scenes-in-different-time-zones).
 
 ## What Scene Time changes
 

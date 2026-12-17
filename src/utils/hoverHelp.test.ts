@@ -6,7 +6,7 @@ import { addTooltipData } from './tooltip';
 
 describe('the size of hover help', () => {
     it('draws a sentence or two as a hint', () => {
-        const text = "Show every scene's time on the book's Home time zone, set in Book details. Scenes stay in the order they happen.";
+        const text = "Show every scene's time on the book's Setting time zone, set in Book setup. Scenes stay in the order they happen.";
         expect(text.length).toBeLessThanOrEqual(HOVER_HINT_MAX_CHARS);
         expect(hoverContentFor(text)).toEqual({ size: 'hint', name: null, body: text });
     });

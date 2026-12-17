@@ -132,7 +132,7 @@ describe('the converter reads Earth dates on the book’s clock', () => {
 
     it('says which clock the Earth fields read', () => {
         expect(earthConverter('Asia/Tokyo')['earthClockDesc']()).toContain('Tokyo');
-        expect(earthConverter()['earthClockDesc']()).toContain('no Home time zone');
+        expect(earthConverter()['earthClockDesc']()).toContain('no Setting time zone');
     });
 
     it('converts nothing when the Home time zone names no zone, and says so', () => {

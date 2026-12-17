@@ -438,9 +438,12 @@
   gap: var(--size-2-1);
 }
 
-:is(.ert-timetable__ring, .ert-timetable__drawer-ring-swatch) {
+:is(.ert-timetable__ring, .ert-timetable__drawer-ring-swatch, .ert-canvas-story-card__subplot) {
   width: 10px;
   height: 10px;
+}
+
+:is(.ert-timetable__ring, .ert-timetable__drawer-ring-swatch) {
   border-radius: 2px;
 }
 
@@ -556,7 +559,8 @@
   color: var(--rt-max-publish-stage-color);
 }
 
-:is(.ert-timetable__chapter-icon, .ert-timetable__chapter-read-icon) svg {
+:is(.ert-timetable__chapter-icon, .ert-timetable__chapter-read-icon) svg,
+.ert-canvas-story-card__overdue .svg-icon {
   width: 13px;
   height: 13px;
 }
@@ -604,7 +608,7 @@
   padding: var(--size-4-2) var(--size-4-3) var(--size-4-1);
 }
 
-.ert-timetable__new-sketch, .ert-timetable__drawer-actions button,
+.ert-timetable__new-sketch, .ert-timetable__drawer-actions button, .ert-timetable__drawer-field,
 .ert-timetable-panels__image-choice, .ert-timetable-panels__size {
   display: inline-flex;
   align-items: center;
@@ -644,10 +648,13 @@
   border-bottom-style: dashed;
 }
 
-.ert-timetable__drawer {
+:is(.ert-timetable__drawer, .ert-timetable__drawer-bar, .ert-timetable__drawer-actions, .ert-timetable__drawer-conflict) {
   display: flex;
-  flex-direction: column;
   gap: var(--size-4-2);
+}
+
+.ert-timetable__drawer {
+  flex-direction: column;
   padding: var(--size-4-3);
   border: var(--border-width) dashed var(--background-modifier-border-hover);
   border-radius: var(--radius-m);
@@ -656,10 +663,8 @@
 }
 
 :is(.ert-timetable__drawer-bar, .ert-timetable__drawer-conflict) {
-  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--size-4-2);
 }
 
 .ert-timetable__drawer-bar {
@@ -667,9 +672,6 @@
 }
 
 :is(.ert-timetable__drawer-field, .ert-timetable__drawer-ring) {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--size-4-1);
   color: var(--text-muted);
   font-size: var(--font-smaller);
 }
@@ -691,6 +693,8 @@
 }
 
 .ert-timetable__drawer-ring {
+  display: inline-flex;
+  align-items: center;
   gap: var(--size-2-2);
 }
 
@@ -699,8 +703,6 @@
 }
 
 .ert-timetable__drawer-actions {
-  display: flex;
-  gap: var(--size-4-2);
   margin-inline-start: auto;
 }
 
@@ -1442,6 +1444,7 @@
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__open { z-index: 2; top: var(--ert-gap-xs); right: var(--ert-gap-xs); opacity: 0; }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel:is(:hover, :focus-within) .ert-timetable-panels__open { opacity: 1; }
 .ert-timetable-panels__watermark { position: absolute; right: var(--size-4-4); bottom: var(--size-4-4); color: var(--text-muted); opacity: 0.09; pointer-events: none; }
+.ert-timetable-panels__panel.has-drawer > .ert-timetable-panels__watermark { display: none; }
 .ert-timetable-panels__watermark .svg-icon { width: 64px; height: 64px; }
 .ert-timetable .ert-timetable-panels__image-insets { position: absolute; z-index: 2; top: 42px; right: 8px; display: flex; flex-direction: column; gap: var(--size-2-3); }
 .ert-timetable .ert-timetable-panels.is-small .ert-timetable-panels__panel.has-image-insets .ert-timetable-panels__heading { right: 72px; }
@@ -1521,17 +1524,15 @@
     border-radius: var(--radius-m);
 }
 .ert-canvas-story-card.is-sketch { border-style: dashed; border-color: var(--text-muted); }
-.ert-canvas-story-card.has-subplot { border-left: 5px solid var(--ert-canvas-subplot); }
-.ert-canvas-story-card.is-sketch.has-subplot { border-left-style: dashed; }
+.ert-canvas-story-card.has-subplot { border-left-width: 5px; border-left-color: var(--ert-canvas-subplot); }
 :is(.ert-canvas-story-card__meta, .ert-canvas-story-card__subplots, .ert-canvas-story-card__overdue,
     .ert-canvas-story-card__header) { display: flex; align-items: center; }
 .ert-canvas-story-card__meta { gap: var(--ert-card-space-md); margin-bottom: var(--ert-card-space-sm); min-width: 0; }
 .ert-canvas-story-card__subplots { gap: var(--ert-card-space-sm); flex: none; }
-.ert-canvas-story-card__subplot { width: 10px; height: 10px; border-radius: 50%; background: var(--ert-canvas-subplot); pointer-events: auto; }
+.ert-canvas-story-card__subplot { border-radius: 50%; background: var(--ert-canvas-subplot); pointer-events: auto; }
 :is(.ert-canvas-story-card__subplot-more, .ert-canvas-story-card__overdue) { font-size: 10px; line-height: 1; pointer-events: auto; }
 .ert-canvas-story-card__subplot-more { color: var(--text-muted); }
-.ert-canvas-story-card__overdue { position: absolute; top: 8px; right: 8px; gap: var(--size-4-1); padding: var(--ert-card-space-xs) var(--size-2-3); border-radius: var(--radius-s); background: var(--background-secondary); color: var(--text-error); }
-.ert-canvas-story-card__overdue .svg-icon { width: 13px; height: 13px; }
+.ert-canvas-story-card__overdue { position: absolute; top: var(--ert-gap-sm); right: var(--ert-gap-sm); gap: var(--size-4-1); padding: var(--ert-card-space-xs) var(--size-2-3); border-radius: var(--radius-s); background: var(--background-secondary); color: var(--text-error); }
 .ert-canvas-story-card__header { gap: var(--size-4-4); min-width: 0; }
 .ert-canvas-story-card__art {
     flex: 0 0 64px; height: 64px;
@@ -1729,9 +1730,6 @@
 .ert-text-sketch-drop { display: none; justify-content: center; flex-wrap: wrap; margin: var(--size-4-2); padding: var(--size-4-4); border: 2px dashed var(--interactive-accent); color: var(--text-normal); box-shadow: var(--shadow-s); pointer-events: none; text-align: center; }
 /* Note drop rows hidden by kind: [hidden] alone loses to .setting-item's display. */
 .ert-note-drop-row[hidden] { display: none; }
-.ert-timeline-note-drop { --ert-confirm-accent: var(--interactive-accent); }
-.ert-timeline-note-drop .ert-drag-confirm-impact-text { min-width: 0; }
-.ert-timeline-note-drop .ert-drag-confirm-impact-value { overflow-wrap: anywhere; }
 .ert-text-sketch-drop.is-visible { display: flex; position: sticky; top: var(--ert-timetable-switch-height, 0px); z-index: 8; }
 .radial-timeline-view > .ert-text-sketch-drop.is-visible,
 .ert-canvas-text-drop-host > .ert-text-sketch-drop.is-visible { position: absolute; top: auto; right: var(--size-4-6); bottom: var(--size-4-6); max-width: 420px; }
@@ -1744,14 +1742,12 @@
 .ert-text-sketch-drop > span:last-child { font-size: clamp(22px, 2.3vw, 32px); line-height: 1.15; }
 .radial-timeline-view > .ert-text-sketch-drop > span:last-child { text-wrap: balance; }
 .ert-timetable, .radial-timeline-view { position: relative; }
-.ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-toggle { align-self: flex-start; width: auto; height: auto; padding: var(--size-2-2) var(--size-4-2); font-size: var(--ert-control-font-size); }
-.ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer { border: 0; }
-.ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-bar { display: grid; grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); column-gap: var(--size-4-2); }
-.ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-field { display: flex; }
-.ert-timetable-panels:not(.is-outline) .is-sketch :is(.ert-timetable__drawer-field.is-title, .ert-timetable__drawer-rings) { grid-column: 1 / -1; }
-.ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-field :is(input, select) { flex: 1 1 0; width: 0; min-width: 0; }
-.ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-actions { display: none; }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch.has-drawer .ert-timetable-panels__watermark { display: none; }
+.ert-timetable-panels:not(.is-outline) .ert-timetable__drawer-toggle { align-self: flex-start; width: auto; height: auto; padding: var(--size-2-2) var(--size-4-2); font-size: var(--ert-control-font-size); }
+.ert-timetable-panels:not(.is-outline) .ert-timetable__drawer { border: 0; }
+.ert-timetable-panels:not(.is-outline) .ert-timetable__drawer-bar { display: grid; grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); column-gap: var(--size-4-2); }
+.ert-timetable-panels:not(.is-outline) :is(.ert-timetable__drawer-field.is-title, .ert-timetable__drawer-rings) { grid-column: 1 / -1; }
+.ert-timetable-panels:not(.is-outline) .ert-timetable__drawer-field :is(input, select) { flex: 1 1 0; width: 0; min-width: 0; }
+.ert-timetable-panels:not(.is-outline) .ert-timetable__drawer-actions { display: none; }
 .ert-timetable--compact .ert-timetable-panels__toolbar { flex-wrap: nowrap; overflow-x: auto; gap: var(--size-4-1); }
 .ert-timetable--compact .ert-timetable-panels__mode-caption { display: none; }
 .ert-timetable--compact .ert-timetable-panels__toolbar > button { flex: none; padding-inline: var(--size-4-2); }

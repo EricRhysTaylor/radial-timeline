@@ -572,6 +572,45 @@ describe('Instrument Panel scope and page previews', () => {
         expect(ink('gossamer', 'is-empty')).toBe('var(--text-faint)');
     });
 
+    it('preserves the sketch stroke and tooltip targets on a Canvas card with subplots', () => {
+        const card = cascadeNode('div', 'ert-canvas-story-card', 'is-sketch', 'has-subplot');
+        expect(cascade([card], ['border-left-style', 'border-left-width', 'border-left-color', '--ert-gap-sm']).won).toEqual({
+            'border-left-style': 'dashed', 'border-left-width': '5px', 'border-left-color': 'var(--ert-canvas-subplot)', '--ert-gap-sm': '8px',
+        });
+        const marker = (part: string) => cascade([card, cascadeNode('span', 'ert-canvas-story-card__' + part)],
+            ['width', 'height', 'border-radius', 'pointer-events', 'top', 'right']).won;
+        expect(marker('subplot')).toMatchObject({ width: '10px', height: '10px', 'border-radius': '50%', 'pointer-events': 'auto' });
+        expect(marker('subplot-more')['pointer-events']).toBe('auto');
+        expect(marker('overdue')).toMatchObject({ top: 'var(--ert-gap-sm)', right: 'var(--ert-gap-sm)', 'pointer-events': 'auto' });
+    });
+
+    it('hides the decorative watermark only while the drawer is open', () => {
+        const mark = (...state: string[]) => cascade([
+            cascadeNode('div', 'ert-timetable'), cascadeNode('div', 'ert-timetable-panels'),
+            cascadeNode('div', 'ert-timetable-panels__panel', ...state),
+            cascadeNode('span', 'ert-timetable-panels__watermark'),
+        ], ['display', 'pointer-events']).won;
+        expect(mark('is-sketch')).toEqual({ 'pointer-events': 'none' });
+        expect(mark('is-beat')).toEqual(mark('is-sketch'));
+        expect(mark('is-sketch', 'has-drawer').display).toBe('none');
+    });
+
+    it('shares move and note surfaces while keeping long filenames and history arrows distinct', () => {
+        const note = modalChain('theme-light', [], ['ert-drag-confirm-modal', 'ert-timeline-note-drop']);
+        const move = modalChain('theme-dark', [], ['ert-drag-confirm-modal']);
+        const part = (name: string) => cascadeNode('div', 'ert-drag-confirm-' + name);
+        const paint = ['border-left-color', 'border-radius', 'background'];
+        const surface = cascade([...note, part('impact-card')], paint).won;
+        expect(surface).toEqual({
+            'border-left-color': 'var(--ert-panel-border)', 'border-radius': 'var(--ert-control-radius)', background: 'var(--background-secondary)',
+        });
+        expect(cascade([...move, part('history-item')], paint).won).toEqual(surface);
+        expect(cascade([...note, part('impact-text'), part('impact-value')], ['overflow-wrap']).won['overflow-wrap']).toBe('anywhere');
+        const arrow = (name: string) => cascade([...move, part(name), cascadeNode('span', 'ert-drag-confirm-inline-icon')], ['width']).won.width;
+        expect(arrow('history-summary')).toBe('14px');
+        expect(arrow('row-text')).toBe('20px');
+    });
+
     it('keeps Sketch actions in Outline and uses a two-column bar only in the card', () => {
         const drawer = (mode: string, part: string) => cascade([
             cascadeNode('div', 'ert-timetable'),

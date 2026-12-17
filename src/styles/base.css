@@ -19,6 +19,10 @@
   --ert-pad-sm: 12px;
 }
 
+:is(.ert-ui, .ert-canvas-story-card) {
+  --ert-gap-sm: 8px;
+}
+
 /* Shared control dimensions for standalone surfaces and Instrument Panel. */
 :is(.ert-ui, .rt-welcome-view, .ert-timeline-legend, .ert-timetable__bases-help,
     .ert-timetable, .ert-canvas-story-card) {

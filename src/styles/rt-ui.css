@@ -1,6 +1,5 @@
 .ert-ui {
   /* Fixed spacing shared with standalone controls lives in base.css. */
-  --ert-gap-sm: 8px;
   --ert-gap-md: 12px;
   --ert-gap-lg: 16px;
   --ert-gap-xl: 20px;

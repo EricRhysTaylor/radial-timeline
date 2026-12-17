@@ -588,45 +588,51 @@
   text-align: center;
 }
 
-/* ert-drag-confirm-modal width controlled via inline styles in DragConfirmModal.ts */
+/* Shared move and note confirmations */
 
-.ert-drag-confirm-list {
+:is(.ert-drag-confirm-list, .ert-drag-confirm-section, .ert-drag-confirm-history-list,
+    .ert-drag-confirm-impact-text, .ert-drag-confirm-history-item, .ert-drag-confirm-rename-list) {
   display: flex;
   flex-direction: column;
+}
+
+:is(.ert-drag-confirm-section-title, .ert-drag-confirm-impact-label) {
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+:is(.ert-drag-confirm-row, .ert-drag-confirm-impact-card, .ert-drag-confirm-rename-list, .ert-drag-confirm-history-item) {
+  background-color: var(--background-secondary);
+  border: 1px solid var(--ert-panel-border);
+  border-radius: var(--ert-control-radius);
+}
+
+:is(.ert-drag-confirm-impact-card, .ert-drag-confirm-warning) {
+  padding: var(--ert-pad-cozy) var(--ert-pad-sm);
+}
+
+.ert-drag-confirm-list {
   gap: var(--ert-gap-sm);
   margin: 0;
 }
 
 .ert-drag-confirm-section {
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-cozy);
 }
 
-.ert-drag-confirm-history-frame {
-  background: none;
-  border: none;
-  border-radius: 0;
-  padding: 0;
-}
-
 .ert-drag-confirm-history-list {
-  display: flex;
-  flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
   max-height: 340px;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: var(--ert-pad-tight) var(--ert-gap-xs) var(--ert-pad-tight) var(--ert-gap-xs);
+  padding: var(--ert-pad-tight) var(--ert-gap-xs);
 }
 
 .ert-drag-confirm-section-title {
   font-size: 0.76rem;
-  font-weight: 700;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
   padding: 0 var(--ert-gap-2xs);
 }
 
@@ -635,9 +641,6 @@
   align-items: center;
   gap: var(--ert-gap-lg);
   padding: var(--ert-pad-sm);
-  background-color: var(--background-secondary);
-  border-radius: 8px;
-  border: 1px solid var(--background-modifier-border);
 }
 
 .ert-drag-confirm-row-icon {
@@ -664,27 +667,28 @@
   flex: none;
 }
 
-/* Default inline arrow — used by the "Recent moves" rows. Small and muted. */
+:is(.ert-drag-confirm-inline-icon, .ert-drag-confirm-history-icon) {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+}
+
 .ert-drag-confirm-inline-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
   margin: 0 var(--ert-gap-tight);
   vertical-align: text-bottom;
-  color: var(--text-muted);
   opacity: 0.86;
 }
 
-.ert-drag-confirm-inline-icon svg {
-  width: 14px;
-  height: 14px;
+:is(.ert-drag-confirm-inline-icon, .ert-drag-confirm-history-icon) svg {
+  width: inherit;
+  height: inherit;
   display: block;
 }
 
-/* Current move summary row — larger, thicker, tinted with the subplot accent.
- * Scoped by the row-text parent so history rows keep the small treatment. */
+/* Only the current move gets a larger accent arrow. */
 .ert-drag-confirm-row-text .ert-drag-confirm-inline-icon {
   width: 20px;
   height: 20px;
@@ -695,8 +699,6 @@
 }
 
 .ert-drag-confirm-row-text .ert-drag-confirm-inline-icon svg {
-  width: 20px;
-  height: 20px;
   stroke-width: 2.5;
 }
 
@@ -710,17 +712,12 @@
   display: flex;
   align-items: flex-start;
   gap: var(--ert-gap-md);
-  padding: var(--ert-pad-cozy) var(--ert-pad-sm);
-  background-color: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
 }
 
 /* A consequence to weigh before Begin, such as a subplot losing its last scene. */
 .ert-drag-confirm-warning {
-  padding: var(--ert-pad-cozy) var(--ert-pad-sm);
+  border-radius: var(--ert-control-radius);
   border: 1px solid var(--text-warning);
-  border-radius: 8px;
   color: var(--text-warning);
   font-size: 0.96rem;
   line-height: 1.4;
@@ -759,18 +756,17 @@
 }
 
 .ert-drag-confirm-impact-text {
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-2xs);
 }
 
 .ert-drag-confirm-impact-label {
   font-size: 0.72rem;
-  font-weight: 700;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
 }
+
+.ert-timeline-note-drop { --ert-confirm-accent: var(--interactive-accent); }
+.ert-timeline-note-drop .ert-drag-confirm-impact-text { min-width: 0; }
+.ert-timeline-note-drop .ert-drag-confirm-impact-value { overflow-wrap: anywhere; }
 
 .ert-drag-confirm-impact-value {
   font-size: 0.96rem;
@@ -779,16 +775,11 @@
 }
 
 .ert-drag-confirm-history-item {
-  display: flex;
-  flex-direction: column;
   justify-content: center;
   text-align: left;
   box-sizing: border-box;
   padding: var(--ert-pad-sm) var(--ert-pad-loose);
-  margin-bottom: 8px;
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--ert-control-radius);
+  margin-bottom: var(--ert-gap-sm);
   cursor: pointer;
 }
 
@@ -810,50 +801,33 @@
 
 .ert-drag-confirm-history-icon {
   flex: 0 0 auto;
-  width: 14px;
-  height: 14px;
-  color: var(--text-muted);
   opacity: 0.82;
-  margin-top: 2px;
+  margin-top: var(--ert-gap-2xs);
 }
 
-.ert-drag-confirm-history-icon svg {
-  width: 14px;
-  height: 14px;
-  display: block;
-}
-
-.ert-drag-confirm-history-summary {
+:is(.ert-drag-confirm-history-summary, .ert-drag-confirm-rename-item) {
   font-size: 0.88em;
   line-height: 1.35;
   color: var(--text-normal);
+}
+
+.ert-drag-confirm-history-summary {
   min-width: 0;
 }
 
 /* Renumber: every planned rename, one quiet line each. */
 .ert-drag-confirm-rename-list {
-  display: flex;
-  flex-direction: column;
   gap: var(--ert-gap-2xs);
   max-height: 240px;
   overflow-y: auto;
   padding: var(--ert-pad-sm);
-  background-color: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-}
-
-.ert-drag-confirm-rename-item {
-  font-size: 0.88em;
-  line-height: 1.35;
-  color: var(--text-normal);
 }
 
 .ert-drag-confirm-history-meta {
   font-size: 0.78em;
   line-height: 1.35;
   color: var(--text-muted);
-  margin-top: 2px;
+  margin-top: var(--ert-gap-2xs);
   font-weight: 600;
 }
 

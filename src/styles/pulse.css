@@ -163,7 +163,7 @@
 }
 
 .ert-ui.ert-scope--modal .ert-badgePill--warning {
-  background: color-mix(in srgb, var(--ert-alert-warning-color) 12%, transparent);
+  background: var(--ert-alert-warning-bg);
   border-color: var(--ert-alert-warning-border);
   color: var(--ert-alert-warning-color);
 }
@@ -177,7 +177,7 @@
 .ert-ui.ert-scope--modal .ert-badgePill--success {
   background: color-mix(in srgb, var(--color-green, var(--text-success)) 12%, transparent);
   border-color: color-mix(in srgb, var(--color-green, var(--text-success)) 24%, transparent);
-  color: var(--text-success, var(--color-green, #22c55e));
+  color: var(--text-success, var(--color-green, var(--ert-alert-success-fallback)));
 }
 
 .ert-export-preset-hint--muted {
@@ -354,10 +354,16 @@
   overflow: hidden;
 }
 
+/* Template warnings and page diagrams share the same fallback. */
+:is(.ert-layout-spread--warning, .ert-manuscript-template-warning, .ert-warning-text,
+    .ert-export-preset-hint--warning, .ert-manuscript-range-warning) {
+  --_warning-fallback: #f5a97a;
+}
+
 /* Validation alert state — PART/CHAPTER spreads when underlying data is missing.
    Subtle orange tint via existing warning tokens; tooltip set via title attr. */
 .ert-ui.ert-scope--modal .ert-layout-spread--warning {
-  --ert-spread-warning: var(--text-warning, var(--color-orange, #f5a97a));
+  --ert-spread-warning: var(--text-warning, var(--color-orange, var(--_warning-fallback)));
 }
 
 .ert-ui.ert-scope--modal .ert-layout-spread--warning .ert-layout-page {
@@ -994,8 +1000,8 @@
 }
 
 .ert-pulse-progress-bar.ert-progress-error {
+  /* Scene Analysis supplies the error bar color below. */
   --_progress-glow: #d7263d;
-  background: linear-gradient(90deg, #ff5f6d, var(--_progress-glow));
   box-shadow: 0 0 12px color-mix(in srgb, var(--_progress-glow) 45%, transparent);
 }
 
@@ -1340,14 +1346,15 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 }
 
 .ert-manuscript-template-warning.ert-warning-error {
-  --_summary-color: var(--text-error, #ff5757);
+  --_error-fallback: #ff5757;
+  --_summary-color: var(--text-error, var(--_error-fallback));
   background: rgba(255, 87, 87, 0.15);
   border: 1px solid rgba(255, 87, 87, 0.3);
   color: var(--_summary-color);
 }
 
 .ert-manuscript-template-warning.ert-warning-warning {
-  --_summary-color: var(--text-warning, #f5a97a);
+  --_summary-color: var(--text-warning, var(--_warning-fallback));
   background: color-mix(in srgb, var(--_summary-color) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--_summary-color) 35%, transparent);
   color: var(--text-normal);
@@ -1404,14 +1411,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
    details lines below, which would otherwise wrap awkwardly in a narrow column
    reserved for the icon's gutter. */
 .ert-warning-icon--inline {
-  width: 14px;
-  height: 14px;
   margin: 0;
-  flex-shrink: 0;
-}
-.ert-warning-icon--inline svg {
-  width: 14px;
-  height: 14px;
 }
 
 /* When the icon is inline (inside the title row), suppress the legacy
@@ -1424,7 +1424,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
 
 /* Error state icon picks up the error color */
 .ert-manuscript-template-warning.ert-warning-error .ert-warning-icon {
-  color: var(--text-error, var(--color-red, #ff5757));
+  color: var(--text-error, var(--color-red, var(--_error-fallback)));
 }
 
 .ert-manuscript-template-warning .ert-warning-icon {
@@ -1442,25 +1442,9 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   height: 18px;
 }
 
-.ert-manuscript-template-warning .ert-warning-text {
-  flex: 1;
-  display: block;
-  white-space: pre-line;
-}
-
-.ert-manuscript-template-warning .ert-warning-text a {
-  color: inherit;
-  text-decoration: underline;
-  opacity: 0.9;
-}
-
-.ert-manuscript-template-warning .ert-warning-text a:hover {
-  opacity: 1;
-}
-
 :is(.ert-warning-text, .ert-export-preset-hint--warning, .ert-manuscript-range-warning),
 .ert-manuscript-template-warning.ert-warning-warning .ert-warning-icon {
-  color: var(--text-warning, var(--color-orange, #f5a97a));
+  color: var(--text-warning, var(--color-orange, var(--_warning-fallback)));
 }
 
 .ert-error-text {
@@ -2235,7 +2219,7 @@ button.ert-pulse-mark:is(:hover, :focus-visible) {
   width: auto;
   align-self: center;
   background: var(--ert-color-white);
-  box-shadow: 0 3px 10px #0002;
+  box-shadow: 0 3px 10px var(--ert-page-shadow-ink);
 }
 .ert-style-hint {
   font-size: var(--font-ui-smaller);

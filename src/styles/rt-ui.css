@@ -31,7 +31,8 @@
   --ert-pro-accent-border: color-mix(in srgb, var(--ert-pro-accent-color) 35%, transparent);
   --ert-pro-gradient-primary: linear-gradient(135deg, #9333ea, #6366f1);
   --ert-alert-info-color: #3b82f6;
-  --ert-alert-success-color: var(--text-success, #22c55e);
+  --ert-alert-success-fallback: #22c55e;
+  --ert-alert-success-color: var(--text-success, var(--ert-alert-success-fallback));
   --ert-alert-warning-color: var(--text-warning, #f59e0b);
   --ert-alert-critical-color: var(--text-error, #ef4444);
   --ert-alert-info-bg: color-mix(in srgb, var(--ert-alert-info-color) 12%, transparent);
@@ -60,6 +61,7 @@
      All other surfaces stay flat.
      See: docs/engineering/standards/css-guidelines.md § Surface Treatment
      ──────────────────────────────────────────────────────────────────── */
+  --ert-page-shadow-ink: #0002;
   --ert-shadow-soft-tight: 0 1px 3px color-mix(in srgb, var(--background-modifier-border) 40%, transparent);
   --ert-shadow-soft-subtle: 0 1px 2px color-mix(in srgb, var(--background-modifier-border) 30%, transparent);
   --ert-shadow-ring-accent-strong: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 20%, transparent);
@@ -1902,17 +1904,11 @@
   color: var(--text-success);
 }
 
-/* A local model's tier chip takes its tier's colour, outlined. */
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-badgePill:is(.ert-ai-local-model-pill--tier0, .ert-ai-local-model-pill--tier1, .ert-ai-local-model-pill--tier2, .ert-ai-local-model-pill--tier3, .ert-ai-local-model-pill--tier4) {
-  border-color: color-mix(in srgb, var(--ert-ai-chip-tier) 60%, transparent);
-  color: var(--ert-ai-chip-tier);
+/* The resolved chip, model list and legend use the same tier colors. */
+.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-badgePill:is(.ert-ai-tier--0, .ert-ai-tier--1, .ert-ai-tier--2, .ert-ai-tier--3, .ert-ai-tier--4) {
+  border-color: color-mix(in srgb, var(--ert-local-llm-tier-accent) 60%, transparent);
+  color: var(--ert-local-llm-tier-accent);
 }
-
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-ai-local-model-pill--tier0 { --ert-ai-chip-tier: var(--ert-local-llm-tier0-accent); }
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-ai-local-model-pill--tier1 { --ert-ai-chip-tier: var(--ert-local-llm-tier1-accent); }
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-ai-local-model-pill--tier2 { --ert-ai-chip-tier: var(--ert-local-llm-tier2-accent); }
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-ai-local-model-pill--tier3 { --ert-ai-chip-tier: var(--ert-local-llm-tier3-accent); }
-.ert-ui.ert-scope--settings .ert-ai-resolved-preview-pills .ert-ai-resolved-preview-pill.ert-ai-local-model-pill--tier4 { --ert-ai-chip-tier: var(--ert-local-llm-tier4-accent); }
 
 .ert-ui.ert-scope--settings .ert-ai-pill--muted {
   opacity: 0.55;
@@ -1973,57 +1969,43 @@
 }
 
 .ert-ui.ert-scope--settings .ert-ai-local-model-pill {
+  color: var(--ert-local-llm-tier-accent);
   display: inline-flex;
   align-items: center;
   gap: var(--ert-gap-tight);
   transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
 
-/* Canonical local-LLM tier accent colors — shared by model pills, the ACTIVE badge, and the legend swatches. */
-.ert-ui.ert-scope--settings {
-  --ert-local-llm-tier0-accent: color-mix(in srgb, var(--text-error) 68%, var(--text-normal));
-  --ert-local-llm-tier1-accent: color-mix(in srgb, var(--color-orange) 70%, var(--text-normal));
-  --ert-local-llm-tier2-accent: color-mix(in srgb, var(--color-yellow) 65%, var(--text-normal));
-  --ert-local-llm-tier3-accent: color-mix(in srgb, var(--color-green) 66%, var(--text-normal));
-  /* Inquiry-eligible is the Pro-tier rung, so it takes the canonical Pro magenta
-     rather than cyan: against tier3's green, cyan read as the same state at a
-     glance, and magenta already means Pro everywhere else in the plugin. */
-  --ert-local-llm-tier4-accent: color-mix(in srgb, var(--rt-pro-color-base) 72%, var(--text-normal));
-}
+/* Use violet for the top tier to distinguish it from green. */
+.ert-ui.ert-scope--settings .ert-ai-tier--0 { --ert-local-llm-tier-accent: color-mix(in srgb, var(--text-error) 68%, var(--text-normal)); }
+.ert-ui.ert-scope--settings .ert-ai-tier--1 { --ert-local-llm-tier-accent: color-mix(in srgb, var(--color-orange) 70%, var(--text-normal)); }
+.ert-ui.ert-scope--settings .ert-ai-tier--2 { --ert-local-llm-tier-accent: color-mix(in srgb, var(--color-yellow) 65%, var(--text-normal)); }
+.ert-ui.ert-scope--settings .ert-ai-tier--3 { --ert-local-llm-tier-accent: color-mix(in srgb, var(--color-green) 66%, var(--text-normal)); }
+.ert-ui.ert-scope--settings .ert-ai-tier--4 { --ert-local-llm-tier-accent: color-mix(in srgb, var(--rt-pro-color-base) 72%, var(--text-normal)); }
 
-.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-local-model-pill--tier0 {
-  --ert-local-llm-tier-accent: var(--ert-local-llm-tier0-accent);
+.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-tier--0 {
   border-color: color-mix(in srgb, var(--text-error) 75%, transparent);
   background: color-mix(in srgb, var(--text-error) 14%, transparent);
-  color: var(--ert-local-llm-tier0-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-local-model-pill--tier1 {
-  --ert-local-llm-tier-accent: var(--ert-local-llm-tier1-accent);
+.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-tier--1 {
   border-color: color-mix(in srgb, var(--color-orange) 72%, transparent);
   background: color-mix(in srgb, var(--color-orange) 14%, transparent);
-  color: var(--ert-local-llm-tier1-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-local-model-pill--tier2 {
-  --ert-local-llm-tier-accent: var(--ert-local-llm-tier2-accent);
+.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-tier--2 {
   border-color: color-mix(in srgb, var(--color-yellow) 70%, transparent);
   background: color-mix(in srgb, var(--color-yellow) 12%, transparent);
-  color: var(--ert-local-llm-tier2-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-local-model-pill--tier3 {
-  --ert-local-llm-tier-accent: var(--ert-local-llm-tier3-accent);
+.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-tier--3 {
   border-color: color-mix(in srgb, var(--color-green) 74%, transparent);
   background: color-mix(in srgb, var(--color-green) 12%, transparent);
-  color: var(--ert-local-llm-tier3-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-local-model-pill--tier4 {
-  --ert-local-llm-tier-accent: var(--ert-local-llm-tier4-accent);
+.ert-ui.ert-scope--settings .ert-ai-local-model-pill.ert-ai-tier--4 {
   border-color: color-mix(in srgb, var(--rt-pro-color-base) 78%, transparent);
   background: color-mix(in srgb, var(--rt-pro-color-base) 12%, transparent);
-  color: var(--ert-local-llm-tier4-accent);
 }
 
 .ert-ui.ert-scope--settings .ert-ai-local-model-pill.is-active {
@@ -2479,26 +2461,11 @@
 }
 
 .ert-ui.ert-scope--settings .ert-ai-local-llm-legend-swatch {
+  background: var(--ert-local-llm-tier-accent);
   width: 9px;
   height: 9px;
   border-radius: 2px;
   flex-shrink: 0;
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-llm-legend-swatch--tier0 {
-  background: var(--ert-local-llm-tier0-accent);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-llm-legend-swatch--tier1 {
-  background: var(--ert-local-llm-tier1-accent);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-llm-legend-swatch--tier3 {
-  background: var(--ert-local-llm-tier3-accent);
-}
-
-.ert-ui.ert-scope--settings .ert-ai-local-llm-legend-swatch--tier4 {
-  background: var(--ert-local-llm-tier4-accent);
 }
 
 /* Breakpoints measure the settings content (ert-settings), which is about
@@ -2821,24 +2788,27 @@
   margin-top: 24px;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details {
+.ert-ui.ert-scope--settings .ert-release-notes-details {
   margin-top: var(--ert-gap-lg);
   border: 1px solid var(--background-modifier-border);
   border-radius: 12px;
   background-color: var(--background-secondary);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details summary {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details summary {
   cursor: pointer;
   font-weight: 600;
-  padding: var(--ert-gap-md) var(--ert-pad-md);
   margin: 0;
   display: flex;
   align-items: center;
   gap: var(--ert-gap-sm);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details summary::after {
+.ert-ui.ert-scope--settings .ert-release-notes-details summary {
+  padding: var(--ert-gap-md) var(--ert-pad-md);
+}
+
+.ert-ui.ert-scope--settings .ert-release-notes-details summary::after {
   content: '';
   border-style: solid;
   border-width: 4px 0 4px 6px;
@@ -2847,34 +2817,35 @@
   transition: transform 0.16s ease;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details summary::marker,
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details summary::-webkit-details-marker,
-.ert-ui.ert-scope--modal .ert-release-notes-details summary::marker,
-.ert-ui.ert-scope--modal .ert-release-notes-details summary::-webkit-details-marker {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details summary::marker,
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details summary::-webkit-details-marker {
   display: none;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details[open] summary {
+.ert-ui.ert-scope--settings .ert-release-notes-details[open] summary {
   border-bottom: 1px solid var(--background-modifier-border);
   margin-bottom: var(--ert-gap-xs);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details[open] summary::after {
+.ert-ui.ert-scope--settings .ert-release-notes-details[open] summary::after {
   transform: rotate(90deg);
   border-color: transparent transparent transparent var(--text-muted);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-summary-divider {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details-summary-divider {
   color: var(--text-faint);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-summary-date {
-  font-weight: 500;
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details-summary-date {
   font-size: 0.9em;
   color: var(--text-muted);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-summary-badge {
+.ert-ui.ert-scope--settings .ert-release-notes-details-summary-date {
+  font-weight: 500;
+}
+
+.ert-ui.ert-scope--settings .ert-release-notes-details-summary-badge {
   font-size: 0.7em;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -2885,29 +2856,26 @@
   background: var(--background-primary);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-major {
+.ert-ui.ert-scope--settings .ert-release-notes-details-major {
   border-color: var(--interactive-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-body.markdown-preview-view {
+.ert-ui.ert-scope--settings .ert-release-notes-details-body.markdown-preview-view {
   padding: var(--ert-gap-sm) var(--ert-pad-md) var(--ert-pad-md);
   background: none;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-body.markdown-preview-view > :first-child,
-.ert-ui.ert-scope--modal .ert-release-notes-details-body.markdown-preview-view > :first-child {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details-body.markdown-preview-view > :first-child {
   margin-top: 0;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-body.markdown-preview-view :is(h1, h2, h3, h4, h5, h6),
-.ert-ui.ert-scope--modal .ert-release-notes-details-body.markdown-preview-view :is(h1, h2, h3, h4, h5, h6) {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details-body.markdown-preview-view :is(h1, h2, h3, h4, h5, h6) {
   margin-top: 1.4em;
   margin-bottom: 0.5em;
   line-height: 1.22;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-body.markdown-preview-view :is(h1, h2),
-.ert-ui.ert-scope--modal .ert-release-notes-details-body.markdown-preview-view :is(h1, h2) {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details-body.markdown-preview-view :is(h1, h2) {
   margin-top: 1.6em;
 }
 
@@ -5027,13 +4995,7 @@
 }
 
 .ert-ui.ert-scope--modal .ert-release-notes-details summary {
-  cursor: pointer;
-  margin: 0;
-  display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: var(--ert-gap-sm);
-  font-weight: 600;
   padding-right: calc(var(--ert-gap-md) + var(--ert-gap-xs));
 }
 
@@ -5055,15 +5017,6 @@
 .ert-ui.ert-scope--modal .ert-release-notes-details-summary-label {
   font-size: 1.05em;
   letter-spacing: 0.01em;
-}
-
-.ert-ui.ert-scope--modal .ert-release-notes-details-summary-divider {
-  color: var(--text-faint);
-}
-
-.ert-ui.ert-scope--modal .ert-release-notes-details-summary-date {
-  font-size: 0.9em;
-  color: var(--text-muted);
 }
 
 .ert-ui.ert-scope--modal .ert-release-notes-details-summary-badge {
@@ -5088,8 +5041,7 @@
   line-height: 1.6;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-release-notes-details-body.markdown-preview-view :is(p, ul, ol),
-.ert-ui.ert-scope--modal .ert-release-notes-details-body.markdown-preview-view :is(p, ul, ol) {
+.ert-ui:is(.ert-scope--settings, .ert-scope--modal) .ert-release-notes-details-body.markdown-preview-view :is(p, ul, ol) {
   margin-top: 0.75em;
   margin-bottom: 0.75em;
 }
@@ -5679,7 +5631,7 @@
   cursor: zoom-in;
   overflow: hidden;
   border-radius: 3px;
-  box-shadow: 0 3px 9px #0002;
+  box-shadow: 0 3px 9px var(--ert-page-shadow-ink);
 }
 .ert-pub-spread img {
   display: block;
@@ -7199,7 +7151,7 @@
   font-weight: 600;
 }
 
-.ert-ui.ert-scope--settings .ert-audit-chip--critical.is-active {
+.ert-ui.ert-scope--settings :is(.ert-audit-chip--critical.is-active, .ert-audit-chip--unsafe.is-active) {
   border-color: var(--text-error);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-error) 20%, transparent);
 }
@@ -7213,7 +7165,7 @@
   --ert-chip-bg: color-mix(in srgb, var(--text-warning) 12%, var(--background-secondary) 80%);
 }
 
-.ert-ui.ert-scope--settings .ert-audit-chip--extra.is-active {
+.ert-ui.ert-scope--settings :is(.ert-audit-chip--extra.is-active, .ert-audit-chip--warning.is-active) {
   border-color: var(--text-warning);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-warning) 15%, transparent);
 }
@@ -7229,11 +7181,6 @@
 
 .ert-ui.ert-scope--settings .ert-audit-chip--warning {
   --ert-chip-bg: color-mix(in srgb, var(--text-warning) 10%, var(--background-secondary) 80%);
-}
-
-.ert-ui.ert-scope--settings .ert-audit-chip--warning.is-active {
-  border-color: var(--text-warning);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-warning) 15%, transparent);
 }
 
 .ert-ui.ert-scope--settings .ert-audit-chip--clean {
@@ -7289,7 +7236,7 @@
   border-color: color-mix(in srgb, var(--text-error) 30%, var(--background-modifier-border));
 }
 
-.ert-ui.ert-scope--settings .ert-audit-note-pill--critical {
+.ert-ui.ert-scope--settings :is(.ert-audit-note-pill--critical, .ert-audit-note-pill--unsafe) {
   border-color: var(--text-error);
   background: color-mix(in srgb, var(--text-error) 6%, var(--background-secondary));
 }
@@ -7397,11 +7344,6 @@
   font-weight: 600;
 }
 
-.ert-ui.ert-scope--settings .ert-audit-chip--unsafe.is-active {
-  border-color: var(--text-error);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-error) 20%, transparent);
-}
-
 .ert-ui.ert-scope--settings .ert-audit-chip--suspicious {
   --ert-chip-bg: color-mix(in srgb, var(--text-warning) 14%, var(--background-secondary) 80%);
 }
@@ -7412,11 +7354,6 @@
 }
 
 /* Safety pill variants */
-.ert-ui.ert-scope--settings .ert-audit-note-pill--unsafe {
-  border-color: var(--text-error);
-  background: color-mix(in srgb, var(--text-error) 6%, var(--background-secondary));
-}
-
 .ert-ui.ert-scope--settings .ert-audit-note-pill--suspicious {
   border-color: color-mix(in srgb, var(--text-warning) 40%, var(--background-modifier-border));
 }
@@ -7657,14 +7594,11 @@
   border: 1px solid color-mix(in srgb, var(--ert-goals-stat-accent) 12%, transparent);
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stat--time,
-.ert-ui.ert-scope--settings .ert-goals-stat--draft,
-.ert-ui.ert-scope--settings .ert-goals-stat--fresh {
+.ert-ui.ert-scope--settings .ert-goals-stat--accent {
   --ert-goals-stat-accent: var(--text-accent);
 }
 
-.ert-ui.ert-scope--settings .ert-goals-stat--sessions,
-.ert-ui.ert-scope--settings .ert-goals-stat--revision {
+.ert-ui.ert-scope--settings .ert-goals-stat--interactive {
   --ert-goals-stat-accent: var(--interactive-accent);
 }
 

@@ -52,6 +52,42 @@ describe('Instrument Panel scope and page previews', () => {
         expect(radius('div', 'ert-apr-palette-card')).toBe('calc(var(--ert-panel-radius) - var(--ert-gap-xs))');
     });
 
+    it('keeps release notes typography shared and panel geometry scoped', () => {
+        const details = cascadeNode('details', 'ert-release-notes-details');
+        for (const root of [settings, manuscript]) {
+            const row = [...root, details, cascadeNode('summary')];
+            expect(cascade(row, ['display', 'align-items', 'gap']).won).toMatchObject({
+                display: 'flex', 'align-items': 'center', gap: 'var(--ert-gap-sm)',
+            });
+            const date = [...row, cascadeNode('span', 'ert-release-notes-details-summary-date')];
+            expect(cascade(date, ['color', 'font-size']).won).toMatchObject({
+                color: 'var(--text-muted)', 'font-size': '0.9em',
+            });
+        }
+        expect(cascade([...settings, details], ['border-radius']).won['border-radius']).toBe('12px');
+    });
+
+    it('keeps scene Pulse errors solid while other processors retain their gradients', () => {
+        const scene = [...manuscript, cascadeNode('div', 'ert-scene-analysis-modal')];
+        const paint = (root: typeof settings, ...flags: string[]) =>
+            cascade([...root, cascadeNode('div', 'ert-pulse-progress-bar', ...flags)], ['background']).won.background;
+        expect(paint(scene)).toBe('var(--interactive-accent)');
+        expect(paint(scene, 'ert-progress-complete')).toBe('var(--rt-grade-a-color)');
+        expect(paint(scene, 'ert-progress-error')).toBe('var(--rt-grade-c-color)');
+        expect(paint(manuscript)).toContain('linear-gradient');
+        expect(paint(manuscript, 'ert-progress-complete')).toContain('linear-gradient');
+    });
+
+    it('preserves Inquiry context, target and compromised citation colors', () => {
+        const head = (...flags: string[]) => cascade([
+            cascadeNode('svg', 'ert-inquiry-svg'),
+            cascadeNode('text', 'ert-inquiry-finding-head', ...flags),
+        ], ['fill']).won.fill;
+        expect(head('is-role-context')).toBe('var(--text-normal)');
+        expect(head('is-role-target')).toBe('var(--ert-inquiry-target-color)');
+        expect(head('is-citation-evidence-compromised')).toBe('var(--text-error, #e06666)');
+    });
+
     it('shares file chip sizing with the adjacent actions in both layouts', () => {
         const dialog = modalChain('theme-light', ['ert-modal--import-template'], []);
         for (const root of [settings, dialog]) {
@@ -167,7 +203,7 @@ describe('Instrument Panel scope and page previews', () => {
     it('preserves the amber and red cache expiry states separately from fresh', () => {
         const pill = (state: string) => cascade([
             cascadeNode('span', 'ert-inquiry-engine-pill', 'is-' + state),
-        ], ['background-color', 'color', 'border-color']).won;
+        ], ['background', 'color', 'border-left-color']).won;
         expect(pill('ttl-soon').color).toBe('rgb(196, 134, 21)');
         expect(pill('ttl-soon')).toEqual(pill('primed'));
         expect(pill('ttl-expiring').color).toBe('rgb(176, 30, 40)');

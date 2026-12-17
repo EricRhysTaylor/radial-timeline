@@ -77,7 +77,7 @@ export function createLocalLlmModelPills(
         if (!models.length) return;
         const appendLegendItem = (tier: 0 | 1 | 3 | 4, label: string): void => {
             const item = legend.createSpan({ cls: 'ert-ai-local-llm-legend-item' });
-            item.createSpan({ cls: `ert-ai-local-llm-legend-swatch ert-ai-local-llm-legend-swatch--tier${tier}` });
+            item.createSpan({ cls: `ert-ai-local-llm-legend-swatch ert-ai-tier--${tier}` });
             item.createSpan({ text: label });
         };
         appendLegendItem(0, t('settings.ai.localLlm.legendNotUsable'));
@@ -90,7 +90,7 @@ export function createLocalLlmModelPills(
                 cls: `${ERT_CLASSES.BADGE_PILL} ${ERT_CLASSES.BADGE_PILL_SM} ert-ai-resolved-preview-pill ert-ai-local-model-pill`
             });
             const capability = model.capability;
-            pill.addClass(`ert-ai-local-model-pill--tier${capability.tier}`);
+            pill.addClass(`ert-ai-tier--${capability.tier}`);
             const isActiveModel = model.id === selectedModelId;
             if (isActiveModel) {
                 pill.addClass(ERT_CLASSES.IS_ACTIVE);

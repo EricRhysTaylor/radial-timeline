@@ -36,11 +36,11 @@ describe('Goals & Sessions settings UI', () => {
         expect(source).toContain("return `${hours}:${String(remainder).padStart(2, '0')}`");
         expect(source).toContain("metric.createDiv({ cls: 'ert-goals-stat__label', text: label })");
         expect(source).toContain("if (unit) head.createDiv({ cls: 'ert-goals-stat__unit', text: unit })");
-        expect(source).toContain("t('ui.goalsSessionsSection.metricWritten'), String(stats.wordsDrafted), 'draft', t('ui.goalsSessionsSection.unitWords')");
+        expect(source).toContain("t('ui.goalsSessionsSection.metricWritten'), String(stats.wordsDrafted), 'accent', t('ui.goalsSessionsSection.unitWords')");
         expect(source).toMatch(/if \(targetDays\) \{\s*createMetric\([^;]+metricGoal[^;]+unitDays/);
         expect(source).toContain("targetDays ? goalValue : t('ui.goalsSessionsSection.noGoal')");
-        expect(source).toContain("t('ui.goalsSessionsSection.metricDraft'), String(stats.freshScenesCompleted), 'fresh', t('ui.goalsSessionsSection.unitScenes')");
-        expect(source).toContain("t('ui.goalsSessionsSection.metricRevisions'), String(stats.revisionScenesCompleted), 'revision', t('ui.goalsSessionsSection.unitScenes')");
+        expect(source).toContain("t('ui.goalsSessionsSection.metricDraft'), String(stats.freshScenesCompleted), 'accent', t('ui.goalsSessionsSection.unitScenes')");
+        expect(source).toContain("t('ui.goalsSessionsSection.metricRevisions'), String(stats.revisionScenesCompleted), 'interactive', t('ui.goalsSessionsSection.unitScenes')");
         expect(statBlock).toContain('grid-template-rows: auto auto');
         expect(headBlock).toContain('align-items: flex-start');
         expect(valueBlock).toContain('font-size: var(--font-ui-medium)');

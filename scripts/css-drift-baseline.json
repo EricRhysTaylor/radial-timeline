@@ -1,13 +1,13 @@
 {
   "maintenance": {
-    "totalWarnings": 495,
+    "totalWarnings": 486,
     "warningsByRule": {
-      "raw-hex": 41,
+      "raw-hex": 32,
       "rt-legacy": 447,
       "spacing-px": 7,
       "shadow-rgba": 0
     },
-    "updatedAt": "2026-12-17T05:37:56.140Z",
+    "updatedAt": "2026-12-17T07:45:44.975Z",
     "mode": "maintenance"
   },
   "migration": {

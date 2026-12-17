@@ -37,8 +37,6 @@ export async function renderReleaseNotesSection({ plugin, containerEl, component
         featuredEntry,
         plugin,
         component,
-        'ert-settings-release-notes',
-        '',
         {
             dismissedFeaturedVersion: plugin.settings.dismissedLatestReleaseVersion,
             onFeaturedToggle: (dismissed: boolean) => {

@@ -1584,7 +1584,7 @@ export function renderAiSection(params: {
 
         const pills: PreviewPill[] = [{
             text: `${capability.tierSummary} (${capability.tierName})`,
-            extraCls: `ert-ai-pill--active ert-ai-local-model-pill--tier${capability.tier}`
+            extraCls: `ert-ai-pill--active ert-ai-tier--${capability.tier}`
         }];
         buildLocalFeatureLabels(capability, { inquiryNoRoomForBookText: localInquiryNoRoomForBookText })
             .forEach(feature => pills.push({ text: feature }));

@@ -1,14 +1,14 @@
 # CSS Drift Debt
 
-Generated: 2026-12-17T05:37:56.638Z
+Generated: 2026-12-17T07:45:45.507Z
 
 Run `node scripts/css-drift-report.mjs` to refresh this list. It includes each source stylesheet under `src/styles` once.
 
 ## Totals
 
-- **Total WARN hits:** 495
+- **Total WARN hits:** 486
 - `spacing-px`: 7
-- `raw-hex`: 41
+- `raw-hex`: 32
 - `shadow-rgba`: 0
 - `rt-legacy`: 447
 
@@ -46,13 +46,13 @@ src/styles/features/onboarding.css:519: padding: var(--ert-gap-xs) var(--ert-pad
 ### src/styles/inquiry.css (1)
 
 ```
-src/styles/inquiry.css:3321: padding: 0 22px
+src/styles/inquiry.css:3272: padding: 0 22px
 ```
 
 ### src/styles/rt-ui.css (1)
 
 ```
-src/styles/rt-ui.css:2287: padding: 0 var(--ert-pad-cozy) 0 9px
+src/styles/rt-ui.css:2269: padding: 0 var(--ert-pad-cozy) 0 9px
 ```
 
 ### src/styles/timeline.css (1)
@@ -61,42 +61,24 @@ src/styles/rt-ui.css:2287: padding: 0 var(--ert-pad-cozy) 0 9px
 src/styles/timeline.css:1813: padding: var(--size-4-2) var(--ert-gap-cozy) 9px
 ```
 
-## `raw-hex` (41)
+## `raw-hex` (32)
 
 
-### src/styles/inquiry.css (15)
-
-```
-src/styles/inquiry.css:171: stroke: #ff3cff;
-src/styles/inquiry.css:291: fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 96%, #f0fff4 4%);
-src/styles/inquiry.css:317: fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 96%, #eaffef 4%);
-src/styles/inquiry.css:672: fill: var(--background-primary, #1e1e1e);
-src/styles/inquiry.css:999: stroke: var(--ert-inquiry-zone-stroke, #d6c3ad);
-src/styles/inquiry.css:1021: fill: #8a8a8a;
-src/styles/inquiry.css:1332: fill: color-mix(in srgb, var(--text-muted) 72%, #f2dec6);
-src/styles/inquiry.css:1341: fill: color-mix(in srgb, var(--text-normal) 90%, #f6dbc0);
-src/styles/inquiry.css:1350: fill: color-mix(in srgb, var(--text-normal) 84%, #f1dcc2);
-src/styles/inquiry.css:1357: fill: color-mix(in srgb, var(--text-normal) 90%, #efd9bd);
-src/styles/inquiry.css:1361: stroke: color-mix(in srgb, var(--text-muted) 66%, #e8c9a6);
-src/styles/inquiry.css:1371: fill: color-mix(in srgb, var(--text-normal) 72%, #d9b489);
-src/styles/inquiry.css:1381: fill: color-mix(in srgb, var(--text-muted) 72%, #d2ae87);
-src/styles/inquiry.css:1391: fill: color-mix(in srgb, var(--text-muted) 56%, #bf9b72);
-src/styles/inquiry.css:1639: fill: var(--text-error, #e06666);
-```
-
-### src/styles/pulse.css (10)
+### src/styles/inquiry.css (12)
 
 ```
-src/styles/pulse.css:180: color: var(--text-success, var(--color-green, #22c55e));
-src/styles/pulse.css:658: background: #111;
-src/styles/pulse.css:984: background: linear-gradient(90deg, var(--_progress-glow), #ff5e00);
-src/styles/pulse.css:992: background: linear-gradient(90deg, var(--_progress-glow), #0fb069);
-src/styles/pulse.css:998: background: linear-gradient(90deg, #ff5f6d, var(--_progress-glow));
-src/styles/pulse.css:1427: color: var(--text-error, var(--color-red, #ff5757));
-src/styles/pulse.css:1463: color: var(--text-warning, var(--color-orange, #f5a97a));
-src/styles/pulse.css:1467: color: var(--text-error, var(--color-red, #ff6b6b));
-src/styles/pulse.css:1546: color: var(--text-success, var(--color-green, #6ddccf));
-src/styles/pulse.css:2238: box-shadow: 0 3px 10px #0002;
+src/styles/inquiry.css:173: stroke: #ff3cff;
+src/styles/inquiry.css:287: fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 96%, #f0fff4 4%);
+src/styles/inquiry.css:312: fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 96%, #eaffef 4%);
+src/styles/inquiry.css:664: fill: var(--background-primary, #1e1e1e);
+src/styles/inquiry.css:986: stroke: var(--ert-inquiry-zone-stroke, #d6c3ad);
+src/styles/inquiry.css:1004: fill: #8a8a8a;
+src/styles/inquiry.css:1320: fill: color-mix(in srgb, var(--text-normal) 84%, #f1dcc2);
+src/styles/inquiry.css:1329: stroke: color-mix(in srgb, var(--text-muted) 66%, #e8c9a6);
+src/styles/inquiry.css:1337: fill: color-mix(in srgb, var(--text-normal) 72%, #d9b489);
+src/styles/inquiry.css:1350: fill: color-mix(in srgb, var(--text-muted) 72%, #d2ae87);
+src/styles/inquiry.css:1358: fill: color-mix(in srgb, var(--text-muted) 56%, #bf9b72);
+src/styles/inquiry.css:1600: fill: var(--text-error, #e06666);
 ```
 
 ### src/styles/grid.css (7)
@@ -109,6 +91,16 @@ src/styles/grid.css:112: .rt-gossamer-range-segment.rt-below-range { stroke: #AA
 src/styles/grid.css:121: stroke: #808080;
 src/styles/grid.css:210: fill: #f5f5f5;
 src/styles/grid.css:304: color: var(--text-muted, #666666);
+```
+
+### src/styles/pulse.css (5)
+
+```
+src/styles/pulse.css:664: background: #111;
+src/styles/pulse.css:990: background: linear-gradient(90deg, var(--_progress-glow), #ff5e00);
+src/styles/pulse.css:998: background: linear-gradient(90deg, var(--_progress-glow), #0fb069);
+src/styles/pulse.css:1451: color: var(--text-error, var(--color-red, #ff6b6b));
+src/styles/pulse.css:1530: color: var(--text-success, var(--color-green, #6ddccf));
 ```
 
 ### src/styles/briefing.css (3)
@@ -136,12 +128,6 @@ src/styles/drag.css:21: stroke: var(--interactive-accent, #5e81ff);
 
 ```
 src/styles/indicators.css:283: stroke: #00cc00;
-```
-
-### src/styles/rt-ui.css (1)
-
-```
-src/styles/rt-ui.css:5682: box-shadow: 0 3px 9px #0002;
 ```
 
 ### src/styles/scenes.css (1)
@@ -608,19 +594,19 @@ src/styles/drag.css:97: .rt-drag-membership-preview-detail
 
 ```
 src/styles/pulse.css:1: .rt-gossamer-beat-outline:hover, .rt-gossamer-beat-outline.rt-hover
-src/styles/pulse.css:1572: .rt-tooltip
-src/styles/pulse.css:1603: .rt-tooltip.rt-visible
-src/styles/pulse.css:1608: .rt-tooltip.rt-tooltip--card
-src/styles/pulse.css:1615: .rt-tooltip__name
-src/styles/pulse.css:1621: .rt-tooltip__body
-src/styles/pulse.css:1625: .rt-tooltip.rt-tooltip-tone-empty
-src/styles/pulse.css:1630: .rt-tooltip::after
-src/styles/pulse.css:1638: .rt-tooltip:is(.rt-placement-bottom, .rt-placement-top)::after
-src/styles/pulse.css:1643: .rt-tooltip.rt-placement-bottom::after
-src/styles/pulse.css:1648: .rt-tooltip.rt-placement-top::after
-src/styles/pulse.css:1653: .rt-tooltip:is(.rt-placement-right, .rt-placement-left)::after
-src/styles/pulse.css:1658: .rt-tooltip.rt-placement-right::after
-src/styles/pulse.css:1663: .rt-tooltip.rt-placement-left::after
+src/styles/pulse.css:1556: .rt-tooltip
+src/styles/pulse.css:1587: .rt-tooltip.rt-visible
+src/styles/pulse.css:1592: .rt-tooltip.rt-tooltip--card
+src/styles/pulse.css:1599: .rt-tooltip__name
+src/styles/pulse.css:1605: .rt-tooltip__body
+src/styles/pulse.css:1609: .rt-tooltip.rt-tooltip-tone-empty
+src/styles/pulse.css:1614: .rt-tooltip::after
+src/styles/pulse.css:1622: .rt-tooltip:is(.rt-placement-bottom, .rt-placement-top)::after
+src/styles/pulse.css:1627: .rt-tooltip.rt-placement-bottom::after
+src/styles/pulse.css:1632: .rt-tooltip.rt-placement-top::after
+src/styles/pulse.css:1637: .rt-tooltip:is(.rt-placement-right, .rt-placement-left)::after
+src/styles/pulse.css:1642: .rt-tooltip.rt-placement-right::after
+src/styles/pulse.css:1647: .rt-tooltip.rt-placement-left::after
 ```
 
 ### src/styles/chronologue-shift.css (10)
@@ -671,5 +657,5 @@ src/styles/character-lanes.css:56: .ert-character-lane-name.rt-non-selected
 ### src/styles/inquiry.css (1)
 
 ```
-src/styles/inquiry.css:1764: body.rt-modal-open .ert-inquiry-root, body.rt-modal-open .ert-inquiry-svg
+src/styles/inquiry.css:1715: body.rt-modal-open .ert-inquiry-root, body.rt-modal-open .ert-inquiry-svg
 ```

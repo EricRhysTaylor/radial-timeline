@@ -117,8 +117,7 @@ export class ReleaseNotesModal extends Modal {
             this.featuredEntry,
             this.plugin,
             this.markdownComponent,
-            'ert-release-notes',
-            'ert-panel ert-panel--glass'
+            { detailClasses: 'ert-panel ert-panel--glass' }
         );
 
         const footerEl = contentEl.createDiv({ cls: 'ert-modal-actions ert-release-notes-actions' });

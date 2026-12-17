@@ -382,7 +382,9 @@
 }
 
 /* Shift restores the hovered or locked scene immediately. */
-.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"]:is(:hover, .rt-shift-hover, .rt-shift-locked) {
+.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"]:hover,
+.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"].rt-shift-hover,
+.radial-timeline-svg[data-shift-mode="active"] .rt-scene-group[data-item-type="Scene"].rt-shift-locked {
   opacity: 1;
   transition: none;
 }

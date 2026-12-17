@@ -982,6 +982,25 @@ export class RadialTimelineView extends ItemView {
         if (this.chronologueTimeScaleEl) this.chronologueTimeScaleEl.hidden = this._currentMode !== 'chronologue';
         if (this._currentMode !== 'narrative') this.hideNarrativeSubNav();
         this.syncAlignmentToggle();
+        this.syncSearchAvailability();
+    }
+
+    /**
+     * Gossamer shows beats only, so scene search is off there (Eric,
+     * 2026-12-17). Entering Gossamer already clears the search; this keeps a
+     * new one from starting until the author leaves.
+     */
+    private syncSearchAvailability(): void {
+        const input = this.timelineSearchInput;
+        if (!input) return;
+        const off = this._currentMode === 'gossamer';
+        if (off) this.searchPanel?.collapse();
+        input.disabled = off;
+        if (this.timelineSearchButton) this.timelineSearchButton.disabled = off;
+        const shell = input.parentElement;
+        if (!shell) return;
+        shell.classList.toggle('is-disabled', off);
+        setTooltip(shell, off ? t('timeline.search.notInGossamer') : '');
     }
 
     /**
@@ -2705,6 +2724,10 @@ export class RadialTimelineView extends ItemView {
     public focusTimelineSearchInput(): void {
         this.ensureBookSwitcher();
         if (!this.timelineSearchInput) return;
+        if (this._currentMode === 'gossamer') {
+            new Notice(t('timeline.search.notInGossamer'));
+            return;
+        }
         this.timelineSearchInput.focus();
         this.timelineSearchInput.select();
     }
@@ -2783,6 +2806,7 @@ export class RadialTimelineView extends ItemView {
 
     private commitTimelineSearchFromInput(): void {
         if (!this.timelineSearchInput) return;
+        if (this._currentMode === 'gossamer') return; // beats only: see syncSearchAvailability
 
         const search = this.plugin.searchState;
         const term = this.timelineSearchInput.value.trim();

@@ -1,4 +1,4 @@
-import type { TimelineSearchState } from '../../services/searchState';
+import { hasSearchHits, type TimelineSearchState } from '../../services/searchState';
 import { cssEscape } from './dragGeometry';
 
 interface SearchView {
@@ -28,6 +28,9 @@ export function addHighlightRectangles(view: SearchView): void {
 
     if (!svg) return;
     svg.querySelectorAll('.rt-search-result').forEach(node => node.classList.remove('rt-search-result'));
+    // The same mark the renderer draws, kept current without a full redraw.
+    if (hasSearchHits(search)) svg.setAttribute('data-search-active', 'true');
+    else svg.removeAttribute('data-search-active');
     if (!search.active) return;
 
     const allSceneGroups = svg.querySelectorAll('.rt-scene-group');

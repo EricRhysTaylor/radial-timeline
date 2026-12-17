@@ -1,13 +1,39 @@
 import { subplotColorCss, type SubplotColor } from '../renderer/utils/subplotColors';
 import type { Note } from './DesignerStore';
-import type { Appearance, AppearanceRole, Entry } from './designerIndex';
+import type { Appearance, AppearanceRole, DesignerCharacter, Entry } from './designerIndex';
 
-export type WheelRole = AppearanceRole | 'match';
+export const characterColors = {
+    pov: 'var(--color-purple)',
+    cast: 'var(--ert-wheel-cast)',
+    first: 'var(--color-purple)',
+    second: 'var(--color-blue)',
+    together: 'var(--color-yellow)'
+};
+export type CharacterRole = keyof typeof characterColors;
+export type WheelRole = AppearanceRole | 'match' | CharacterRole;
+const castColors: Partial<Record<WheelRole, string>> = characterColors;
 export interface WheelFocus {
     title: string;
     hits: Map<Note, WheelRole>;
     color?: string;
     marker?: Entry;
+}
+
+export interface CharacterFocus extends WheelFocus {
+    first: DesignerCharacter;
+    second?: DesignerCharacter;
+}
+
+export function characterFocus(first: DesignerCharacter, second?: DesignerCharacter): CharacterFocus {
+    const hits = new Map<Note, WheelRole>();
+    for (const note of first.notes) {
+        hits.set(note, second ? 'first' : first.pov.has(note) ? 'pov' : 'cast');
+    }
+    if (second) {
+        for (const note of second.notes) hits.set(note, first.notes.has(note) ? 'together' : 'second');
+    }
+    const title = second ? first.name + ' + ' + second.name : first.name;
+    return { title, first, second, hits };
 }
 
 /** Use the same resolved notes as Saga. Never infer a payoff or invent a slot for a missing setup. */
@@ -28,6 +54,7 @@ export function focusColors(entries: Note[], focus: WheelFocus) {
     return entries.map(note => {
         const role = focus.hits.get(note);
         if (!role) return 'var(--ert-wheel-muted)';
+        if (castColors[role]) return castColors[role];
         if (role === 'match') return focus.color ?? 'var(--text-accent)';
         if (role === 'setup' || role === 'echo' || role === 'payoff') return 'var(--ert-wheel-' + role + ')';
         return 'var(--text-normal)';

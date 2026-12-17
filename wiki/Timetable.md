@@ -188,7 +188,13 @@ Point to the rim to identify an entry, even where adjacent entries share a color
 
 Select a marker’s name in **Saga** to follow it across every book. Purple marks the setup, blue marks echoes, and green marks the payoff. A planned sketch uses a neutral highlight. The caption below each wheel names the roles, and a dash means the thread has no appearance in that book. Missing setups have a warning and no invented position.
 
-Select a subplot name to see all its appearances, including secondary subplots and linked scenes. For a character, use **Choose a note or character** or select the name in Table or Panels. This follows the Character property across the saga. While Book Designer is open, a plain click on a character name brings the wheels into view. Modified clicks keep their usual behavior. Select the same row again or press **Esc** in Book Designer to clear the selection.
+Select a subplot name to see all its appearances, including secondary subplots and linked scenes. Select the same row again or press **Esc** in Book Designer to clear the selection.
+
+**Follow a character.** Use **Choose a note or character**, or click a character’s name in Table or Panels. Bright purple shows their point of view and muted purple shows other appearances. The wheels follow the Character list and the same narration rules as the timeline, including scene overrides. Each caption shows appearances and POV counts, including sketches.
+
+**Compare two characters.** With one character selected, Shift-click another name in Table, Panels or the picker. Purple shows the first character without the second, blue shows the second without the first, and gold shows both in the same entry. Other cast members can be present. A dash means neither appears. Shift-click the second name again to return to one character.
+
+Markers show the cast of their linked scenes automatically. A highlighted flag in Saga means the selected character appears in a linked scene. When comparing two characters, a gold flag means they share a linked scene. Separate scenes on the same marker don’t count as a meeting. Planned sketches and missing scenes contribute no cast to a marker.
 
 Suppose you mark a clue in Book 1 and want to revisit it in Book 3. Set **Tracking** to **Open** and **Review in** to Book 3. The original passage stays under **Setup** in Book 1.
 

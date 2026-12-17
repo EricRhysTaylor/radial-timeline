@@ -125,6 +125,10 @@ export class AbstractInputSuggest<T> {
   close(): void {}
 }
 
+export const Keymap = {
+  isModEvent: (event: MouseEvent) => event.metaKey || event.ctrlKey ? 'tab' : false
+};
+
 export class Notice {
   constructor(_message: string, _timeout?: number) {
     // No-op in tests

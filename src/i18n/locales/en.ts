@@ -7479,6 +7479,10 @@ export const en = {
             unknownWorldZone: 'No time zone {{zone}} on {{world}}',
             planet: 'Planet', planetYear: 'Year {{year}}', planetDate: '{{year}}, {{date}}, {{time}}', planetMonthDay: 'month {{month}}, day {{day}}',
             passage: 'Open passage', body: 'Manuscript match', field: 'Timeline field match',
+            pulseTarget: 'Open passage in {{scene}}', pulseNumber: 'S{{number}}',
+            pulseChanged: 'This passage changed.',
+            pulseReadFailed: 'Could not read this scene. Try again.',
+            pulseReading: 'Switch to editing view to center the passage.',
             stale: 'This passage changed. Refresh the search to locate it again.',
             destination: 'Open scenes in', beside: 'Beside timeline', current: 'Current tab',
             destinationHelp: 'Reuse an adjacent editor or split a wide timeline. In a narrow pane, scenes open in a tab next to the timeline.'

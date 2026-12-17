@@ -1055,7 +1055,7 @@
 .ert-pulse-copy > strong {
   font-weight: var(--font-semibold);
 }
-.ert-pulse-copy > span {
+.ert-pulse-copy > span:not(.ert-pulse-passages) {
   display: block;
   margin-top: 0.12em;
   color: var(--text-muted);
@@ -1070,6 +1070,39 @@
 }
 .ert-pulse-finding strong {
   display: block;
+}
+.ert-pulse-section {
+  position: relative;
+}
+.ert-pulse-passages {
+  display: inline-flex;
+  gap: var(--size-2-1);
+  float: inline-end;
+  margin-inline-start: var(--size-4-1);
+}
+.ert-pulse-section > .ert-pulse-passages {
+  position: absolute;
+  inset-block-start: 0.3em;
+  inset-inline-end: 1.45em;
+  z-index: 1;
+}
+.ert-pulse-section > .ert-pulse-passages + details > summary strong,
+.ert-pulse-section > .ert-pulse-passages + .ert-pulse-row strong {
+  display: block;
+  padding-inline-end: 6.5em;
+}
+.ert-pulse-passages .ert-pulse-passage {
+  gap: var(--size-2-1);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-medium);
+  color: var(--text-muted);
+  min-height: var(--size-4-6);
+  padding: 0 var(--size-4-1);
+  --icon-size: var(--font-ui-smaller);
+}
+.ert-pulse-passages .ert-pulse-passage:is(:hover, :focus-visible, [aria-current]) {
+  color: var(--text-accent);
+  background-color: var(--background-modifier-hover);
 }
 .ert-pulse-finding:last-child {
   margin-bottom: 0.46em;

@@ -28,6 +28,10 @@ import { SCENE_PIN_SHAPE, chronologuePin, sceneNavigation, previewBox, previewHi
 import { tracesHoveredScene, markChronologueSides, markSceneBorderHover } from './previewSides';
 import { pendingEditLines } from './pendingEdits';
 
+interface PulseReference { path: string; quote: string }
+type PulseReferences = Partial<Record<SavedPulseKey, Record<string, PulseReference[]>>>;
+declare const __RT_PULSE_PASSAGES__: Record<string, PulseReferences> | undefined;
+
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
     const el = parent.createEl('button', { cls: 'clickable-icon ert-reference-button', type: 'button' });
     setIcon(el, icon);
@@ -139,6 +143,8 @@ export class SceneDetails {
     private narrative: string[] = [];
     private wheelRadius = 0;
     private revision = 0;
+    private activeQuote?: PulseReference;
+    private readonly retiredQuotes = new WeakSet<PulseReference>();
     private toolbar?: HTMLButtonElement;
     private swapButton?: HTMLButtonElement;
     private outlineObservers: MutationObserver[] = [];
@@ -390,6 +396,7 @@ export class SceneDetails {
 
     private changeScene(focus = true) {
         this.syncToolbar();
+        this.activeQuote = undefined;
         this.expanded.clear();
         this.scroll = 0;
         this.body = undefined;
@@ -919,6 +926,48 @@ export class SceneDetails {
         });
     }
 
+    private passageButtons(refs: PulseReference[] | undefined) {
+        if (!Array.isArray(refs) || !refs.length) return;
+        const { vault } = this.view.app;
+        const revision = this.revision;
+        const actions = createSpan({ cls: 'ert-pulse-passages' });
+        for (const [index, ref] of refs.entries()) {
+            const file = vault.getFileByPath(ref.path);
+            if (!file || this.retiredQuotes.has(ref)) continue;
+            const number = file.basename.match(/^\d+(?:\.\d+)?/)?.[0];
+            const suffix = refs.length === 2 && refs[0].path === refs[1].path ? (index ? 'b' : 'a') : '';
+            const label = number ? t('ui.sceneDetails.pulseNumber', { number: number + suffix }) : file.basename;
+            const action = actions.createEl('button', { cls: 'clickable-icon ert-pulse-passage', type: 'button' });
+            if (this.activeQuote === ref) action.setAttribute('aria-current', 'location');
+            setIcon(action, 'quote');
+            action.appendText(label);
+            setTooltip(action, t('ui.sceneDetails.pulseTarget', { scene: label }) + '\n\n' +
+                file.basename + ' · ' + t('ui.sceneDetails.quoted', { text: ref.quote }));
+            const current = () => revision === this.revision && action.isConnected &&
+                !!this.pinned && vault.getFileByPath(ref.path) === file;
+            const retire = () => {
+                if (this.activeQuote === ref) this.activeQuote = undefined;
+                this.retiredQuotes.add(ref);
+                action.remove();
+                if (!actions.childElementCount) actions.remove();
+            };
+            action.onclick = event => {
+                if (!current()) {
+                    retire();
+                    new Notice(t('ui.sceneDetails.pulseChanged'));
+                    return;
+                }
+                const select = () => {
+                    this.activeQuote = ref;
+                    this.root?.querySelector('.ert-pulse-passage[aria-current]')?.removeAttribute('aria-current');
+                    action.setAttribute('aria-current', 'location');
+                };
+                void openSceneNote(this.view, file, action, event, { quote: ref.quote, retire, select }, current);
+            };
+        }
+        return actions.childElementCount ? actions : undefined;
+    }
+
     private notes(body: HTMLElement, scene: TimelineItem, path: string, linked: boolean) {
         const notes = body.createDiv({ cls: 'ert-reference-notices' });
         const edits = pendingEditLines(scene.pendingEdits, path.split('/').pop()?.replace(/\.md$/i, ''));
@@ -955,6 +1004,7 @@ export class SceneDetails {
         if (!blocks.length) return;
         const pulse = body.createDiv({ cls: 'ert-reference-note ert-reference-pulse' });
         pulse.createEl('strong', { cls: 'ert-pulse-heading', text: t('ui.sceneDetails.pulse') });
+        const references = typeof __RT_PULSE_PASSAGES__ !== 'undefined' ? __RT_PULSE_PASSAGES__[path] : undefined;
         for (const block of blocks) {
             const [lead, ...lines] = savedPulseLines(block.text);
             if (!lead) continue;
@@ -967,8 +1017,14 @@ export class SceneDetails {
                 continue;
             }
 
-            const detail = lines.length ? pulse.createEl('details') : undefined;
-            const title = detail ? detail.createEl('summary') : pulse.createDiv();
+            const findings = references?.[block.key];
+            // A neighbor's first finding is the disclosure label. Keep its buttons outside
+            // the summary so that opening a passage never toggles the remaining findings.
+            const actions = !headline.graded && this.passageButtons(findings?.[lead]);
+            const section = actions ? pulse.createDiv({ cls: 'ert-pulse-section' }) : pulse;
+            if (actions) section.appendChild(actions);
+            const detail = lines.length ? section.createEl('details') : undefined;
+            const title = detail ? detail.createEl('summary') : section.createDiv();
             title.addClass('ert-pulse-row');
             pulsePages(title, block.key);
             pulseSymbol(title, headline.symbol);
@@ -988,6 +1044,8 @@ export class SceneDetails {
                 const item = detail.createDiv({ cls: 'ert-pulse-row ert-pulse-finding' });
                 pulseSymbol(item, finding.symbol);
                 const bodyText = item.createSpan({ cls: 'ert-pulse-copy' });
+                const links = this.passageButtons(findings?.[line]);
+                if (links) bodyText.appendChild(links);
                 if (finding.label) bodyText.createEl('strong', { text: finding.label });
                 if (finding.comment) bodyText.appendText(' ' + finding.comment);
             }

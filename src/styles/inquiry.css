@@ -15,6 +15,7 @@
   --ert-inquiry-finding-color: var(--ert-inquiry-zone-setup);
   --ert-inquiry-zone-inactive-fill: var(--interactive-normal);
   --ert-inquiry-ai-success: var(--rt-ai-success, var(--ert-alert-success-color, var(--text-success)));
+  --ert-inquiry-cache-ink: color-mix(in srgb, var(--ert-inquiry-ai-success) 92%, #dfffe7 8%);
   --ert-inquiry-ai-warning: var(--rt-ai-warning, var(--ert-alert-warning-color, var(--text-warning)));
   --ert-inquiry-ai-error: var(--rt-ai-error, var(--ert-alert-critical-color, var(--text-error)));
   --ert-inquiry-ai-neutral: var(--rt-ai-neutral, var(--text-normal));
@@ -156,6 +157,7 @@
 }
 
 .ert-inquiry-debug {
+  --_debug-ink: #3cf0ff;
   opacity: 0;
   pointer-events: none;
 }
@@ -173,13 +175,13 @@
 
 .ert-inquiry-debug-axis,
 .ert-inquiry-debug-tick {
-  stroke: #3cf0ff;
+  stroke: var(--_debug-ink);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
 
 .ert-inquiry-debug-label {
-  fill: #3cf0ff;
+  fill: var(--_debug-ink);
   font-size: 18px;
   font-weight: 700;
 }
@@ -275,7 +277,7 @@
 
 /* ── Cached portion overlay (solid segment on tokencap bar) ── */
 .ert-inquiry-minimap-tokencap-cached {
-  fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 92%, #dfffe7 8%);
+  fill: var(--ert-inquiry-cache-ink);
   opacity: 1;
   pointer-events: none;
   transition: opacity 180ms ease, fill 180ms ease;
@@ -402,7 +404,8 @@
   fill: color-mix(in srgb, var(--ert-inquiry-empty) 14%, transparent);
 }
 
-.ert-inquiry-minimap-tick:hover .ert-inquiry-minimap-tick-base {
+.ert-inquiry-minimap-tick:hover .ert-inquiry-minimap-tick-base,
+.ert-inquiry-minimap-tick.is-linked-hover .ert-inquiry-minimap-tick-base {
   fill: color-mix(in srgb, var(--ert-inquiry-minimap-tick-color) 14%, transparent);
 }
 
@@ -950,10 +953,6 @@
 
 .ert-inquiry-minimap-tick.is-empty.is-linked-hover {
   --ert-inquiry-minimap-tick-hover-color: var(--ert-inquiry-empty);
-}
-
-.ert-inquiry-minimap-tick.is-linked-hover .ert-inquiry-minimap-tick-base {
-  fill: color-mix(in srgb, var(--ert-inquiry-minimap-tick-color) 14%, transparent);
 }
 
 .ert-inquiry-minimap-tick.is-empty.is-active,
@@ -1691,7 +1690,7 @@
 
 .ert-inquiry-engine-timer-icon.is-context-warm,
 .ert-inquiry-engine-timer.is-context-warm {
-  fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 92%, #dfffe7 8%);
+  fill: var(--ert-inquiry-cache-ink);
 }
 
 .ert-inquiry-engine-timer.is-context-countdown,
@@ -1882,7 +1881,8 @@ body.rt-modal-open .ert-inquiry-svg {
   gap: var(--ert-gap-sm);
 }
 
-.ert-inquiry-engine-title {
+.ert-inquiry-engine-title,
+.ert-inquiry-briefing-title {
   font-size: 12px;
   font-weight: 600;
   color: var(--text-normal);
@@ -1966,7 +1966,8 @@ body.rt-modal-open .ert-inquiry-svg {
   gap: var(--ert-gap-tight);
 }
 
-.ert-inquiry-engine-list {
+.ert-inquiry-engine-list,
+.ert-inquiry-briefing-group {
   display: flex;
   flex-direction: column;
   gap: var(--ert-gap-tight);
@@ -2044,7 +2045,8 @@ body.rt-modal-open .ert-inquiry-svg {
 
 /* ── Engine diagnostics: action row ──────────────────────────────────── */
 
-.ert-inquiry-engine-actions {
+.ert-inquiry-engine-actions,
+.ert-inquiry-briefing-row {
   display: flex;
   align-items: center;
   gap: var(--ert-gap-sm);
@@ -2072,7 +2074,8 @@ body.rt-modal-open .ert-inquiry-svg {
   cursor: help;
 }
 
-.ert-inquiry-engine-pill.is-primed {
+.ert-inquiry-engine-pill.is-primed,
+.ert-inquiry-engine-pill.is-ttl-soon {
   background-color: rgba(245, 188, 66, 0.18);
   color: rgb(196, 134, 21);
   border-color: rgba(245, 188, 66, 0.45);
@@ -2086,7 +2089,8 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 .ert-inquiry-engine-pill.is-miss,
-.ert-inquiry-engine-pill.is-on-missing {
+.ert-inquiry-engine-pill.is-on-missing,
+.ert-inquiry-engine-pill.is-ttl-expiring {
   background-color: rgba(207, 34, 46, 0.18);
   color: rgb(176, 30, 40);
   border-color: rgba(207, 34, 46, 0.50);
@@ -2121,18 +2125,6 @@ body.rt-modal-open .ert-inquiry-svg {
   border-color: rgba(59, 130, 246, 0.40);
 }
 
-.ert-inquiry-engine-pill.is-ttl-soon {
-  background-color: rgba(245, 188, 66, 0.18);
-  color: rgb(196, 134, 21);
-  border-color: rgba(245, 188, 66, 0.45);
-}
-
-.ert-inquiry-engine-pill.is-ttl-expiring {
-  background-color: rgba(207, 34, 46, 0.18);
-  color: rgb(176, 30, 40);
-  border-color: rgba(207, 34, 46, 0.50);
-}
-
 .ert-inquiry-engine-action-button {
   appearance: none;
   flex: 1;
@@ -2159,12 +2151,6 @@ body.rt-modal-open .ert-inquiry-svg {
   justify-content: space-between;
 }
 
-.ert-inquiry-briefing-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-normal);
-}
-
 .ert-inquiry-briefing-list {
   display: flex;
   flex-direction: column;
@@ -2177,12 +2163,6 @@ body.rt-modal-open .ert-inquiry-svg {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-
-.ert-inquiry-briefing-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ert-gap-tight);
 }
 
 .ert-inquiry-briefing-group-label {
@@ -2243,12 +2223,6 @@ body.rt-modal-open .ert-inquiry-svg {
 .ert-inquiry-briefing-item.is-rehydrate-target {
   border-color: color-mix(in srgb, var(--ert-inquiry-briefing-accent) 70%, transparent);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ert-inquiry-briefing-accent) 45%, transparent);
-}
-
-.ert-inquiry-briefing-row {
-  display: flex;
-  align-items: center;
-  gap: var(--ert-gap-sm);
 }
 
 .ert-inquiry-briefing-row--text {
@@ -2413,13 +2387,6 @@ body.rt-modal-open .ert-inquiry-svg {
   border-color: transparent;
 }
 
-:is(.ert-inquiry-briefing-clear, .ert-inquiry-briefing-reset, .ert-inquiry-briefing-purge):disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  filter: none;
-  transform: none;
-}
-
 .ert-inquiry-briefing-session-state {
   margin-top: 4px;
   padding-top: 10px;
@@ -2483,7 +2450,8 @@ body.rt-modal-open .ert-inquiry-svg {
   transform: translateY(-1px);
 }
 
-.ert-inquiry-briefing-restore:disabled {
+.ert-inquiry-briefing-restore:disabled,
+:is(.ert-inquiry-briefing-clear, .ert-inquiry-briefing-reset, .ert-inquiry-briefing-purge):disabled {
   opacity: 0.5;
   cursor: not-allowed;
   filter: none;
@@ -2654,12 +2622,14 @@ body.rt-modal-open .ert-inquiry-svg {
   text-decoration: underline;
 }
 
-.ert-ui.ert-scope--settings .ert-settings-inquiry-root button.ert-settings-inquiry-link:not(.ert-pillBtn):not(.ert-iconBtn):focus-visible {
+.ert-ui.ert-scope--settings .ert-settings-inquiry-root button.ert-settings-inquiry-link:not(.ert-pillBtn):not(.ert-iconBtn):focus-visible,
+.ert-ui.ert-scope--settings .ert-settings-inquiry-root button.ert-settings-inquiry-bookStatus.is-warn:not(.ert-pillBtn):not(.ert-iconBtn):focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 2px;
 }
 
-.ert-ui .ert-settings-inquiry-linkIcon {
+.ert-ui .ert-settings-inquiry-linkIcon,
+.ert-ui .ert-settings-inquiry-statusIcon {
   display: inline-flex;
   align-items: center;
   --icon-size: 13px;
@@ -2868,7 +2838,8 @@ body.rt-modal-open .ert-inquiry-svg {
 
 .ert-ui .ert-settings-inquiry-count,
 .ert-ui .ert-settings-inquiry-index,
-.ert-ui .ert-settings-inquiry-kind {
+.ert-ui .ert-settings-inquiry-kind,
+.ert-ui .ert-settings-inquiry-tierRange {
   color: var(--text-muted);
   font-family: var(--font-monospace);
   font-size: var(--font-ui-smaller);
@@ -2876,7 +2847,8 @@ body.rt-modal-open .ert-inquiry-svg {
 }
 
 /* Flush hairline question list */
-.ert-ui .ert-settings-inquiry-promptList {
+.ert-ui .ert-settings-inquiry-promptList,
+.ert-ui .ert-settings-inquiry-bookList {
   border-top: 1px solid var(--background-modifier-border);
 }
 
@@ -3009,10 +2981,6 @@ body.rt-modal-open .ert-inquiry-svg {
   gap: var(--size-4-2) var(--size-4-3);
 }
 
-.ert-ui .ert-settings-inquiry-bookList {
-  border-top: 1px solid var(--background-modifier-border);
-}
-
 .ert-ui .ert-settings-inquiry-bookRow {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -3053,14 +3021,17 @@ body.rt-modal-open .ert-inquiry-svg {
   min-width: 0;
 }
 
-.ert-ui .ert-settings-inquiry-bookName {
+.ert-ui .ert-settings-inquiry-bookName,
+.ert-ui .ert-settings-inquiry-className {
   color: var(--text-normal);
   font-size: var(--font-ui-small);
   font-weight: var(--font-semibold);
   overflow-wrap: anywhere;
 }
 
-.ert-ui .ert-settings-inquiry-bookPath {
+.ert-ui .ert-settings-inquiry-bookPath,
+.ert-ui .ert-settings-inquiry-classExcluded,
+.ert-ui .ert-settings-inquiry-classDash {
   color: var(--text-muted);
   font-family: var(--font-monospace);
   font-size: var(--font-ui-smaller);
@@ -3120,17 +3091,6 @@ body.rt-modal-open .ert-inquiry-svg {
 .ert-ui.ert-scope--settings .ert-settings-inquiry-root button.ert-settings-inquiry-bookStatus.is-warn:not(.ert-pillBtn):not(.ert-iconBtn):hover {
   background: color-mix(in srgb, var(--ert-alert-warning-color) 20%, transparent);
   border-color: color-mix(in srgb, var(--ert-alert-warning-color) 54%, var(--background-modifier-border));
-}
-
-.ert-ui.ert-scope--settings .ert-settings-inquiry-root button.ert-settings-inquiry-bookStatus.is-warn:not(.ert-pillBtn):not(.ert-iconBtn):focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 2px;
-}
-
-.ert-ui .ert-settings-inquiry-statusIcon {
-  display: inline-flex;
-  align-items: center;
-  --icon-size: 13px;
 }
 
 .ert-ui .ert-settings-inquiry-bookEmpty {
@@ -3346,13 +3306,6 @@ body.rt-modal-open .ert-inquiry-svg {
   gap: var(--size-2-1) var(--size-4-2);
 }
 
-.ert-ui .ert-settings-inquiry-className {
-  color: var(--text-normal);
-  font-size: var(--font-ui-small);
-  font-weight: var(--font-semibold);
-  overflow-wrap: anywhere;
-}
-
 .ert-ui .ert-settings-inquiry-classSource {
   color: var(--text-faint);
   font-family: var(--font-monospace);
@@ -3368,14 +3321,6 @@ body.rt-modal-open .ert-inquiry-svg {
   padding: 0 22px 0 var(--ert-pad-xs);
   font-size: var(--font-ui-smaller);
   text-align: left;
-}
-
-.ert-ui .ert-settings-inquiry-classExcluded,
-.ert-ui .ert-settings-inquiry-classDash {
-  color: var(--text-muted);
-  font-family: var(--font-monospace);
-  font-size: var(--font-ui-smaller);
-  overflow-wrap: anywhere;
 }
 
 .ert-ui .ert-settings-inquiry-classCell--matches {
@@ -3491,13 +3436,6 @@ body.rt-modal-open .ert-inquiry-svg {
   color: var(--text-normal);
   font-size: var(--font-ui-smaller);
   font-weight: var(--font-semibold);
-}
-
-.ert-ui .ert-settings-inquiry-tierRange {
-  color: var(--text-muted);
-  font-family: var(--font-monospace);
-  font-size: var(--font-ui-smaller);
-  font-variant-numeric: tabular-nums;
 }
 
 .ert-ui .ert-settings-inquiry-tierField {

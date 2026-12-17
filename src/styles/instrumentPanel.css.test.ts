@@ -93,6 +93,54 @@ describe('Instrument Panel scope and page previews', () => {
         }
     });
 
+    it('shares the session mode palette between preview labels and compact dots', () => {
+        const modes = { drafting: 'blue', revising: 'purple', editing: 'orange', planning: 'cyan' };
+        for (const [mode, color] of Object.entries(modes)) {
+            const row = { ...cascadeNode('div', 'ert-session-log-row'), attributes: { 'data-mode': mode } };
+            const ink = cascade([row], ['--_session-ink']).won['--_session-ink'];
+            expect(ink).toBe('var(--color-' + color + ')');
+        }
+        const label = cascadeNode('span', 'ert-session-log-row__mode');
+        const dot = cascadeNode('span', 'ert-session-log-row__mode-dot');
+        expect(cascade([label], ['color']).won.color).toBe('var(--_session-ink, var(--text-accent))');
+        expect(cascade([dot], ['background']).won.background).toBe('var(--_session-ink, var(--text-faint))');
+    });
+
+    it('keeps the default page margin and line gap on the preview itself', () => {
+        const preset = (kind: string, variant: string, property: string) => {
+            const base = 'ert-style-wizard__preset-' + kind;
+            const node = cascadeNode('div', base, ...(variant ? [base + '--' + variant] : []));
+            return cascade([...manuscript, node], [property]).won[property];
+        };
+        expect(preset('page', '', 'padding')).toBe('var(--_preset-margin)');
+        expect(['compact', '', 'airy'].map(v => preset('page', v, '--_preset-margin'))).toEqual([
+            'var(--ert-gap-2xs)', 'var(--ert-gap-tight)', 'var(--ert-gap-cozy)',
+        ]);
+        expect(['tight', '', 'airy'].map(v => preset('lines', v, 'gap'))).toEqual([
+            'var(--ert-gap-3xs)', 'var(--ert-gap-xs)', 'var(--ert-gap-cozy)',
+        ]);
+    });
+
+    it('provides the same small offsets on both card roots without the modal scope', () => {
+        const steps = ['--ert-card-space-xs', '--ert-card-space-sm', '--ert-card-space-md'];
+        for (const name of ['ert-timetable', 'ert-canvas-story-card']) {
+            const root = cascadeNode('div', name);
+            const values = cascade([root], steps).won;
+            expect(steps.map(step => values[step])).toEqual(['3px', '5px', '7px']);
+        }
+    });
+
+    it('preserves the amber and red cache expiry states separately from fresh', () => {
+        const pill = (state: string) => cascade([
+            cascadeNode('span', 'ert-inquiry-engine-pill', 'is-' + state),
+        ], ['background-color', 'color', 'border-color']).won;
+        expect(pill('ttl-soon').color).toBe('rgb(196, 134, 21)');
+        expect(pill('ttl-soon')).toEqual(pill('primed'));
+        expect(pill('ttl-expiring').color).toBe('rgb(176, 30, 40)');
+        expect(pill('ttl-expiring')).toEqual(pill('miss'));
+        expect(pill('ttl-fresh').color).toBe('rgb(37, 99, 175)');
+    });
+
     it('keeps chapter and scene preview geometry shared and their type sizes distinct', () => {
         for (const [kind, size] of [['chapter', '0.62rem'], ['scene', '0.7rem']]) {
             const prefix = 'ert-style-wizard__preset-' + kind;

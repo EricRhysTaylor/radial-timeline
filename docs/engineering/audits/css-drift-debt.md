@@ -1,14 +1,14 @@
 # CSS Drift Debt
 
-Generated: 2026-12-17T04:08:30.635Z
+Generated: 2026-12-17T05:11:18.525Z
 
 Run `node scripts/css-drift-report.mjs` to refresh this list. It includes each source stylesheet under `src/styles` once.
 
 ## Totals
 
-- **Total WARN hits:** 547
-- `spacing-px`: 41
-- `raw-hex`: 58
+- **Total WARN hits:** 528
+- `spacing-px`: 32
+- `raw-hex`: 48
 - `shadow-rgba`: 0
 - `rt-legacy`: 448
 
@@ -26,26 +26,8 @@ Run `node scripts/css-drift-report.mjs` to refresh this list. It includes each s
 - `shadow-rgba` — replace raw `rgba(...)` in `box-shadow` with `color-mix(in srgb, var(--...) N%, transparent)` or an ERT shadow token.
 - `rt-legacy` includes supported SVG renderer names. Check `css-namespace-policy.md` before changing them.
 
-## `spacing-px` (41)
+## `spacing-px` (32)
 
-
-### src/styles/timetable.css (13)
-
-```
-src/styles/timetable.css:376: gap: 1px
-src/styles/timetable.css:1492: gap: 7px
-src/styles/timetable.css:1559: padding: 5px
-src/styles/timetable.css:1583: padding: 3px
-src/styles/timetable.css:1587: padding: 1px 5px
-src/styles/timetable.css:1674: padding: var(--size-4-4) 18px
-src/styles/timetable.css:1683: gap: 7px
-src/styles/timetable.css:1684: gap: 5px
-src/styles/timetable.css:1687: padding: 3px
-src/styles/timetable.css:1749: padding: var(--size-4-3) 14px
-src/styles/timetable.css:1769: gap: 5px
-src/styles/timetable.css:1884: padding: 3px
-src/styles/timetable.css:1920: gap: 7px
-```
 
 ### src/styles/base.css (6)
 
@@ -87,6 +69,15 @@ src/styles/timeline.css:2272: gap: 1px
 src/styles/timeline.css:2338: padding: 1px
 ```
 
+### src/styles/timetable.css (4)
+
+```
+src/styles/timetable.css:383: gap: 1px
+src/styles/timetable.css:1595: padding: 1px
+src/styles/timetable.css:1682: padding: var(--size-4-4) 18px
+src/styles/timetable.css:1757: padding: var(--size-4-3) 14px
+```
+
 ### src/styles/scenes.css (3)
 
 ```
@@ -98,8 +89,8 @@ src/styles/scenes.css:699: gap: 7px
 ### src/styles/inquiry.css (2)
 
 ```
-src/styles/inquiry.css:2287: padding: 3px
-src/styles/inquiry.css:3368: padding: 0 22px
+src/styles/inquiry.css:2261: padding: 3px
+src/styles/inquiry.css:3321: padding: 0 22px
 ```
 
 ### src/styles/drag.css (1)
@@ -120,50 +111,42 @@ src/styles/features/onboarding.css:519: padding: var(--ert-gap-xs) var(--ert-pad
 src/styles/features/templates.css:425: padding: 0 var(--ert-gap-xs) 0 7px
 ```
 
-## `raw-hex` (58)
+## `raw-hex` (48)
 
 
-### src/styles/inquiry.css (19)
-
-```
-src/styles/inquiry.css:169: stroke: #ff3cff;
-src/styles/inquiry.css:176: stroke: #3cf0ff;
-src/styles/inquiry.css:182: fill: #3cf0ff;
-src/styles/inquiry.css:278: fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 92%, #dfffe7 8%);
-src/styles/inquiry.css:289: fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 96%, #f0fff4 4%);
-src/styles/inquiry.css:315: fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 96%, #eaffef 4%);
-src/styles/inquiry.css:669: fill: var(--background-primary, #1e1e1e);
-src/styles/inquiry.css:1000: stroke: var(--ert-inquiry-zone-stroke, #d6c3ad);
-src/styles/inquiry.css:1022: fill: #8a8a8a;
-src/styles/inquiry.css:1333: fill: color-mix(in srgb, var(--text-muted) 72%, #f2dec6);
-src/styles/inquiry.css:1342: fill: color-mix(in srgb, var(--text-normal) 90%, #f6dbc0);
-src/styles/inquiry.css:1351: fill: color-mix(in srgb, var(--text-normal) 84%, #f1dcc2);
-src/styles/inquiry.css:1358: fill: color-mix(in srgb, var(--text-normal) 90%, #efd9bd);
-src/styles/inquiry.css:1362: stroke: color-mix(in srgb, var(--text-muted) 66%, #e8c9a6);
-src/styles/inquiry.css:1372: fill: color-mix(in srgb, var(--text-normal) 72%, #d9b489);
-src/styles/inquiry.css:1382: fill: color-mix(in srgb, var(--text-muted) 72%, #d2ae87);
-src/styles/inquiry.css:1392: fill: color-mix(in srgb, var(--text-muted) 56%, #bf9b72);
-src/styles/inquiry.css:1640: fill: var(--text-error, #e06666);
-src/styles/inquiry.css:1694: fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 92%, #dfffe7 8%);
-```
-
-### src/styles/pulse.css (14)
+### src/styles/inquiry.css (15)
 
 ```
-src/styles/pulse.css:177: color: var(--text-success, var(--color-green, #22c55e));
-src/styles/pulse.css:181: color: var(--text-warning, var(--color-orange, #f5a97a));
-src/styles/pulse.css:685: background: #111;
-src/styles/pulse.css:703: color: var(--text-warning, var(--color-orange, #f5a97a));
-src/styles/pulse.css:1012: background: linear-gradient(90deg, var(--_progress-glow), #ff5e00);
-src/styles/pulse.css:1020: background: linear-gradient(90deg, var(--_progress-glow), #0fb069);
-src/styles/pulse.css:1026: background: linear-gradient(90deg, #ff5f6d, var(--_progress-glow));
-src/styles/pulse.css:1359: color: var(--text-success, var(--color-green, #6ddccf));
-src/styles/pulse.css:1459: color: var(--text-warning, var(--color-orange, #f5a97a));
-src/styles/pulse.css:1464: color: var(--text-error, var(--color-red, #ff5757));
-src/styles/pulse.css:1499: color: var(--text-warning, var(--color-orange, #f5a97a));
-src/styles/pulse.css:1503: color: var(--text-error, var(--color-red, #ff6b6b));
-src/styles/pulse.css:1583: color: var(--text-success, var(--color-green, #6ddccf));
-src/styles/pulse.css:2274: box-shadow: 0 3px 10px #0002;
+src/styles/inquiry.css:171: stroke: #ff3cff;
+src/styles/inquiry.css:291: fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 96%, #f0fff4 4%);
+src/styles/inquiry.css:317: fill: color-mix(in srgb, var(--ert-inquiry-ai-success) 96%, #eaffef 4%);
+src/styles/inquiry.css:672: fill: var(--background-primary, #1e1e1e);
+src/styles/inquiry.css:999: stroke: var(--ert-inquiry-zone-stroke, #d6c3ad);
+src/styles/inquiry.css:1021: fill: #8a8a8a;
+src/styles/inquiry.css:1332: fill: color-mix(in srgb, var(--text-muted) 72%, #f2dec6);
+src/styles/inquiry.css:1341: fill: color-mix(in srgb, var(--text-normal) 90%, #f6dbc0);
+src/styles/inquiry.css:1350: fill: color-mix(in srgb, var(--text-normal) 84%, #f1dcc2);
+src/styles/inquiry.css:1357: fill: color-mix(in srgb, var(--text-normal) 90%, #efd9bd);
+src/styles/inquiry.css:1361: stroke: color-mix(in srgb, var(--text-muted) 66%, #e8c9a6);
+src/styles/inquiry.css:1371: fill: color-mix(in srgb, var(--text-normal) 72%, #d9b489);
+src/styles/inquiry.css:1381: fill: color-mix(in srgb, var(--text-muted) 72%, #d2ae87);
+src/styles/inquiry.css:1391: fill: color-mix(in srgb, var(--text-muted) 56%, #bf9b72);
+src/styles/inquiry.css:1639: fill: var(--text-error, #e06666);
+```
+
+### src/styles/pulse.css (10)
+
+```
+src/styles/pulse.css:180: color: var(--text-success, var(--color-green, #22c55e));
+src/styles/pulse.css:658: background: #111;
+src/styles/pulse.css:984: background: linear-gradient(90deg, var(--_progress-glow), #ff5e00);
+src/styles/pulse.css:992: background: linear-gradient(90deg, var(--_progress-glow), #0fb069);
+src/styles/pulse.css:998: background: linear-gradient(90deg, #ff5f6d, var(--_progress-glow));
+src/styles/pulse.css:1427: color: var(--text-error, var(--color-red, #ff5757));
+src/styles/pulse.css:1463: color: var(--text-warning, var(--color-orange, #f5a97a));
+src/styles/pulse.css:1467: color: var(--text-error, var(--color-red, #ff6b6b));
+src/styles/pulse.css:1546: color: var(--text-success, var(--color-green, #6ddccf));
+src/styles/pulse.css:2238: box-shadow: 0 3px 10px #0002;
 ```
 
 ### src/styles/grid.css (8)
@@ -191,13 +174,11 @@ src/styles/indicators.css:278: fill: var(--rt-publishStageColors-Press, #E5A84B)
 src/styles/indicators.css:305: stroke: #00cc00;
 ```
 
-### src/styles/briefing.css (5)
+### src/styles/briefing.css (3)
 
 ```
 src/styles/briefing.css:353: color: var(--ert-briefing-stale-fg, #9a3412);
 src/styles/briefing.css:361: color: #fbbf24;
-src/styles/briefing.css:773: background: #fff;
-src/styles/briefing.css:777: background: #fff;
 src/styles/briefing.css:778: color: #111;
 ```
 
@@ -685,19 +666,19 @@ src/styles/drag.css:97: .rt-drag-membership-preview-detail
 
 ```
 src/styles/pulse.css:1: .rt-gossamer-beat-outline:hover, .rt-gossamer-beat-outline.rt-hover
-src/styles/pulse.css:1609: .rt-tooltip
-src/styles/pulse.css:1640: .rt-tooltip.rt-visible
-src/styles/pulse.css:1645: .rt-tooltip.rt-tooltip--card
-src/styles/pulse.css:1652: .rt-tooltip__name
-src/styles/pulse.css:1658: .rt-tooltip__body
-src/styles/pulse.css:1662: .rt-tooltip.rt-tooltip-tone-empty
-src/styles/pulse.css:1667: .rt-tooltip::after
-src/styles/pulse.css:1675: .rt-tooltip:is(.rt-placement-bottom, .rt-placement-top)::after
-src/styles/pulse.css:1680: .rt-tooltip.rt-placement-bottom::after
-src/styles/pulse.css:1685: .rt-tooltip.rt-placement-top::after
-src/styles/pulse.css:1690: .rt-tooltip:is(.rt-placement-right, .rt-placement-left)::after
-src/styles/pulse.css:1695: .rt-tooltip.rt-placement-right::after
-src/styles/pulse.css:1700: .rt-tooltip.rt-placement-left::after
+src/styles/pulse.css:1572: .rt-tooltip
+src/styles/pulse.css:1603: .rt-tooltip.rt-visible
+src/styles/pulse.css:1608: .rt-tooltip.rt-tooltip--card
+src/styles/pulse.css:1615: .rt-tooltip__name
+src/styles/pulse.css:1621: .rt-tooltip__body
+src/styles/pulse.css:1625: .rt-tooltip.rt-tooltip-tone-empty
+src/styles/pulse.css:1630: .rt-tooltip::after
+src/styles/pulse.css:1638: .rt-tooltip:is(.rt-placement-bottom, .rt-placement-top)::after
+src/styles/pulse.css:1643: .rt-tooltip.rt-placement-bottom::after
+src/styles/pulse.css:1648: .rt-tooltip.rt-placement-top::after
+src/styles/pulse.css:1653: .rt-tooltip:is(.rt-placement-right, .rt-placement-left)::after
+src/styles/pulse.css:1658: .rt-tooltip.rt-placement-right::after
+src/styles/pulse.css:1663: .rt-tooltip.rt-placement-left::after
 ```
 
 ### src/styles/chronologue-shift.css (10)
@@ -748,5 +729,5 @@ src/styles/character-lanes.css:56: .ert-character-lane-name.rt-non-selected
 ### src/styles/inquiry.css (1)
 
 ```
-src/styles/inquiry.css:1765: body.rt-modal-open .ert-inquiry-root, body.rt-modal-open .ert-inquiry-svg
+src/styles/inquiry.css:1764: body.rt-modal-open .ert-inquiry-root, body.rt-modal-open .ert-inquiry-svg
 ```

@@ -770,11 +770,11 @@ a.ert-briefing-scene-ref {
   .ert-briefing-shell {
     min-height: auto;
     padding: 0;
-    background: #fff;
+    background: var(--ert-color-white);
   }
 
   .ert-briefing-surface {
-    background: #fff;
+    background: var(--ert-color-white);
     color: #111;
   }
 

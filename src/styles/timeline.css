@@ -2894,25 +2894,27 @@
   color: var(--text-normal);
 }
 
-.ert-session-log-row__mode {
+/* Both log layouts already expose the writing mode on their row. */
+.ert-session-log-row[data-mode="drafting"] { --_session-ink: var(--color-blue); }
+.ert-session-log-row[data-mode="revising"] { --_session-ink: var(--color-purple); }
+.ert-session-log-row[data-mode="editing"]  { --_session-ink: var(--color-orange); }
+.ert-session-log-row[data-mode="planning"] { --_session-ink: var(--color-cyan); }
+
+:is(.ert-session-log-row__mode, .ert-session-log-row__stage) {
   font-size: 11px;
-  font-weight: 500;
   padding: var(--ert-gap-3xs) var(--ert-gap-tight);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--text-accent) 14%, transparent);
-  color: var(--text-accent);
 }
 
-.ert-session-log-row__mode--drafting { background: color-mix(in srgb, var(--color-blue) 16%, transparent); color: var(--color-blue); }
-.ert-session-log-row__mode--revising { background: color-mix(in srgb, var(--color-purple) 16%, transparent); color: var(--color-purple); }
-.ert-session-log-row__mode--editing  { background: color-mix(in srgb, var(--color-orange) 16%, transparent); color: var(--color-orange); }
-.ert-session-log-row__mode--planning { background: color-mix(in srgb, var(--color-cyan) 16%, transparent); color: var(--color-cyan); }
+.ert-session-log-row__mode {
+  --_mode-tint: color-mix(in srgb, var(--_session-ink) 16%, transparent);
+  font-weight: 500;
+  background: var(--_mode-tint, color-mix(in srgb, var(--text-accent) 14%, transparent));
+  color: var(--_session-ink, var(--text-accent));
+}
 
 .ert-session-log-row__stage {
-  font-size: 11px;
   font-weight: 600;
-  padding: var(--ert-gap-3xs) var(--ert-gap-tight);
-  border-radius: 999px;
   background: color-mix(in srgb, var(--text-normal) 8%, transparent);
   color: var(--text-normal);
 }
@@ -2928,14 +2930,9 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--text-faint);
+  background: var(--_session-ink, var(--text-faint));
   flex-shrink: 0;
 }
-
-.ert-session-log-row__mode-dot--drafting { background: var(--color-blue); }
-.ert-session-log-row__mode-dot--revising { background: var(--color-purple); }
-.ert-session-log-row__mode-dot--editing  { background: var(--color-orange); }
-.ert-session-log-row__mode-dot--planning { background: var(--color-cyan); }
 
 .ert-session-log-row__chips {
   display: flex;

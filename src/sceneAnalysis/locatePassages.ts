@@ -145,9 +145,10 @@ export async function locatePassages(plugin: RadialTimelinePlugin, file: TFile, 
         const scenes = input.scenes.map(scene => saved.files[scene.scene]!.basename);
         const accepted = await new Promise<boolean>(resolve => {
             const modal = new ConfirmPassages(plugin, plan.estimate, scenes, input.findings.length, refresh, resolve);
-            controller.signal.addEventListener('abort', () => modal.close(), { once: true });
+            controller.signal.onabort = () => modal.close();
             modal.open();
         });
+        controller.signal.onabort = null;
         if (!accepted || cancelled()) return;
         if (!estimate.tokenEstimateInput || estimate.tokenEstimateInput > estimate.effectiveInputCeiling) return;
         if (!await prepared.guard() || changed()) { new Notice(t('ui.sceneDetails.locateChanged')); return; }

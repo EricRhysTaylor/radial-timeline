@@ -5,6 +5,7 @@ import { applySketchPlacement } from './applySketchPlacement';
 import { getInquiryCorpusTier } from '../inquiry/corpus/inquiryCorpusStripSlotRenderer';
 import { registerTextSketchCapture, type DraggedSelection } from './TextSketchCapture';
 import { registerNoteDropCapture } from './NoteDropCapture';
+import { layoutMemory, rememberLayout, resolveLayout, showCanvas, type TimetableLayout } from './timetableLayout';
 import { CanvasWorkspacePicker } from './CanvasWorkspacePicker';
 import { bookStoryMaps, preferredStoryMap } from './storyMapPaths';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
@@ -1992,7 +1993,7 @@ export class TimetableView extends BasesView {
         this.syncLens();
         this.syncColoring();
 
-        const outline = this.config.get('outline') === true;
+        const outline = this.currentLayout() === 'outline';
         const state = outline ? { mode: 'narrative', shift: false, alt: false, runtime: false } : this.modeState();
         let groups = this.buildGroups();
         if (outline) groups = groups.map(group => ({ ...group, items: group.items.filter(item => ['scene', 'sketch', 'beat'].includes(item.row.kind)) })).filter(group => group.items.length > 0);
@@ -2022,7 +2023,7 @@ export class TimetableView extends BasesView {
             return;
         }
 
-        if (outline || this.config.get('panels') === true) {
+        if (outline || this.currentLayout() === 'panels') {
             this.renderPanels(groups, mode, allItems);
             if (scrollParent) scrollParent.scrollTop = scrollTop;
             return;
@@ -2390,8 +2391,14 @@ export class TimetableView extends BasesView {
         button.createSpan({ text: t('ui.timetable.newSketch') });
     }
 
+    private defaultLayout?: TimetableLayout;
+    private currentLayout(): TimetableLayout {
+        this.defaultLayout ??= this.tableLeaf() ? layoutMemory(this.plugin.app).layout : 'table';
+        return resolveLayout(this.config.get('outline'), this.config.get('panels'), this.defaultLayout);
+    }
+
     /** Switch the presentation while retaining the same Bases view and filters. */
-    public setLayout(layout: 'table' | 'panels' | 'outline'): void {
+    public setLayout(layout: TimetableLayout): void {
         this.config.set('outline', layout === 'outline');
         this.config.set('panels', layout === 'panels');
         this.render();
@@ -2426,60 +2433,84 @@ export class TimetableView extends BasesView {
         this.render();
     }
 
+    private showLayoutMenu(button: HTMLButtonElement, menu: Menu): void {
+        const rect = button.getBoundingClientRect();
+        button.setAttr('aria-expanded', 'true');
+        menu.onHide(() => button.setAttr('aria-expanded', 'false'));
+        menu.showAtPosition({ x: rect.left, y: rect.bottom }, button.ownerDocument);
+    }
+
+    private openCanvasMenu(button: HTMLButtonElement): void {
+        if (this.panelEditing) return;
+        const ids = this.bookIdsInView();
+        const bookId = ids.length === 1 ? ids[0] : ids.length === 0 && getTimelineScope(this.plugin.settings) === 'book' ? getActiveBook(this.plugin.settings)?.id : undefined;
+        const book = this.plugin.settings.books.find(candidate => candidate.id === bookId);
+        const candidates = book ? bookStoryMaps(this.plugin.app.vault.getFiles(), book) : [];
+        const openPaths = new Set(this.plugin.app.workspace.getLeavesOfType('canvas').map(leaf => (leaf.view as { file?: TFile }).file?.path));
+        const match = book ? preferredStoryMap(candidates, openPaths, book) : undefined;
+        const { app } = this.plugin;
+        const source = this.tableFile()?.path;
+        const layout = this.currentLayout();
+        const show = async (file: TFile) => {
+            await showCanvas(app, file);
+            if (source) rememberLayout(app, { layout, source, canvas: file.path });
+        };
+        const open = (file: TFile | null): void => {
+            if (file) void show(file).catch(error => new Notice(t('ui.timetable.outlineWorkspaceOpenFailed', { message: String(error) }), 8000));
+            else new SubplotCanvasModal(app, this.plugin, bookId, show).open();
+        };
+        const menu = new Menu().setUseNativeMenu(false);
+        menu.addItem(item => item.setTitle(t('ui.timetable.canvasMapOpen')).setIcon('folder-open').onClick(() => {
+            if (match) open(match);
+            else if (book && candidates.length === 0) open(null);
+            else new CanvasWorkspacePicker(this.plugin.app, open, candidates.length ? candidates : undefined).open();
+        }));
+        menu.addItem(item => item.setTitle(t('ui.timetable.canvasMapChoose')).setIcon('files').onClick(() => new CanvasWorkspacePicker(this.plugin.app, open).open()));
+        menu.addSeparator();
+        menu.addItem(item => item.setTitle(t('ui.timetable.canvasMapCreateAnother')).setIcon('plus').onClick(() => open(null)));
+        this.showLayoutMenu(button, menu);
+    }
+
     private renderLayoutSwitch(state: TimelineModeState): void {
         const toolbar = this.rootEl.createDiv({ cls: 'ert-timetable-panels__toolbar' });
-        toolbar.createSpan({ cls: 'ert-timetable__layout-caption', text: t('ui.timetable.radialViewName') });
-        for (const [layout, label, icon] of [['table', t('ui.timetable.layoutTable'), 'table-2'], ['panels', t('ui.timetable.layoutPanels'), 'layout-grid'], ['outline', t('ui.timetable.layoutOutline'), 'list-tree']] as const) {
-            const button = toolbar.createEl('button', { cls: 'ert-timetable-panels__view-switch' });
-            setIcon(button.createSpan(), icon);
-            button.createSpan({ text: label });
-            const current = this.config.get('outline') === true ? 'outline' : this.config.get('panels') === true ? 'panels' : 'table';
-            button.setAttr('aria-pressed', String(current === layout));
-            this.panelEvents?.registerDomEvent(button, 'click', () => {
-                if (this.panelEditing) return;
-                this.setLayout(layout);
-                if (layout === 'outline') this.resetOutlineScroll();
-            });
-        }
+        const current = this.currentLayout();
+        const layouts = [
+            ['table', t('ui.timetable.layoutTable'), 'table-2'],
+            ['panels', t('ui.timetable.layoutPanels'), 'layout-grid'],
+            ['outline', t('ui.timetable.layoutOutline'), 'list-tree'],
+        ] as const;
+        const [, label, icon] = layouts.find(([layout]) => layout === current) ?? layouts[0];
+        const button = toolbar.createEl('button', { cls: 'ert-timetable-panels__view-switch mod-cta',
+            attr: { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false' } });
+        setIcon(button.createSpan({ attr: { 'aria-hidden': 'true' } }), icon);
+        button.createSpan({ text: label });
+        setIcon(button.createSpan({ attr: { 'aria-hidden': 'true' } }), 'chevron-down');
+        setAccessibleLabel(button, t('ui.timetable.radialViewName') + ' · ' + label);
+        setTooltip(button, t('ui.timetable.radialViewName'));
+        this.panelEvents?.registerDomEvent(button, 'click', () => {
+            if (this.panelEditing) return;
+            const menu = new Menu().setUseNativeMenu(false);
+            for (const [layout, title, glyph] of layouts) {
+                menu.addItem(item => item.setTitle(title).setIcon(glyph).setChecked(current === layout).onClick(() => {
+                    if (this.panelEditing) return;
+                    this.setLayout(layout);
+                    rememberLayout(this.plugin.app, { layout });
+                    if (layout === 'outline') this.resetOutlineScroll();
+                }));
+            }
+            menu.addSeparator();
+            menu.addItem(item => item.setTitle(t('ui.subplotCanvas.toolbarLabel') + '…').setIcon('layout-dashboard')
+                .onClick(() => this.openCanvasMenu(button)));
+            this.showLayoutMenu(button, menu);
+        });
         if (this.panelEvents && this.plugin.designerStore && this.plugin.markerStore) {
             const booksInTable = this.bookIdsInView();
             const panel = this.panelEvents.addChild(new DesignerPanel(this.plugin, this.rootEl,
-                this.config.get('outline') === true ? 'outline' : this.config.get('panels') === true ? 'panels' : 'table',
+                current,
                 booksInTable.length === 1 ? booksInTable[0] : undefined,
                 () => Boolean(this.panelEditing || [...this.drawers.values()].some(drawer => drawer.isEditing()))));
             panel.mount(toolbar);
         }
-        const canvasButton = toolbar.createEl('button', { cls: 'ert-timetable-panels__view-switch ert-timetable__canvas-action', attr: { type: 'button' } });
-        setIcon(canvasButton.createSpan({ attr: { 'aria-hidden': 'true' } }), 'layout-dashboard');
-        canvasButton.createSpan({ text: t('ui.subplotCanvas.toolbarLabel') });
-        setTooltip(canvasButton, t('ui.timetable.canvasMapMenuHelp'));
-        this.panelEvents?.registerDomEvent(canvasButton, 'click', () => {
-            if (this.panelEditing) return;
-            const ids = this.bookIdsInView();
-            const bookId = ids.length === 1 ? ids[0] : ids.length === 0 && getTimelineScope(this.plugin.settings) === 'book' ? getActiveBook(this.plugin.settings)?.id : undefined;
-            const book = this.plugin.settings.books.find(candidate => candidate.id === bookId);
-            const candidates = book ? bookStoryMaps(this.plugin.app.vault.getFiles(), book) : [];
-            const openPaths = new Set(this.plugin.app.workspace.getLeavesOfType('canvas').map(leaf => (leaf.view as { file?: TFile }).file?.path));
-            const match = book ? preferredStoryMap(candidates, openPaths, book) : undefined;
-            const open = (file: TFile | null): void => {
-                if (file) void this.plugin.app.workspace.openLinkText(file.path, '', true);
-                else new SubplotCanvasModal(this.plugin.app, this.plugin, bookId).open();
-            };
-            const menu = new Menu().setUseNativeMenu(false);
-            menu.addItem(item => item.setTitle(t('ui.timetable.canvasMapOpen')).setIcon('folder-open').onClick(() => {
-                if (match) open(match);
-                else if (book && candidates.length === 0) open(null);
-                else new CanvasWorkspacePicker(this.plugin.app, open, candidates.length ? candidates : undefined).open();
-            }));
-            menu.addItem(item => item.setTitle(t('ui.timetable.canvasMapChoose')).setIcon('files').onClick(() => new CanvasWorkspacePicker(this.plugin.app, open).open()));
-            menu.addSeparator();
-            menu.addItem(item => item.setTitle(t('ui.timetable.canvasMapCreateAnother')).setIcon('plus').onClick(() => open(null)));
-            // At narrow widths this button is hidden and the compact menu clicks
-            // it; a hidden button has no position, so open under the compact menu.
-            const anchor = canvasButton.isShown() ? canvasButton : toolbar.querySelector<HTMLElement>('.ert-timetable__compact-menu') ?? canvasButton;
-            const rect = anchor.getBoundingClientRect();
-            menu.showAtPosition({ x: rect.left, y: rect.bottom }, anchor.ownerDocument);
-        });
         this.clearBasesHeaderControls();
         const baseContainer = this.rootEl.closest('.bases-view')?.parentElement;
         const viewSelector = baseContainer?.querySelector<HTMLElement>(':scope > .bases-header .bases-toolbar-views-menu');
@@ -2520,9 +2551,8 @@ export class TimetableView extends BasesView {
                 menu.addItem(item => item.setTitle(label).setDisabled(true));
                 menu.addSeparator();
                 for (const book of books) menu.addItem(item => item.setTitle(book.title?.trim() || book.sourceFolder).setChecked(book.id === shownBook).onClick(() => {
-                    const layout = this.config.get('outline') === true ? 'outline' : this.config.get('panels') === true ? 'panels' : 'table';
                     bookControl.disabled = true;
-                    void this.plugin.selectTimetableBook(book.id, this.rootEl, layout, ids.length === 1 ? ids[0] : undefined).finally(() => {
+                    void this.plugin.selectTimetableBook(book.id, this.rootEl, current, ids.length === 1 ? ids[0] : undefined).finally(() => {
                         if (this.rootEl.isConnected) this.render();
                     });
                 }));
@@ -2570,7 +2600,7 @@ export class TimetableView extends BasesView {
             const rect = workspace.getBoundingClientRect();
             menu.showAtPosition({ x: rect.left, y: rect.bottom }, workspace.ownerDocument);
         });
-        const outlineMode = this.config.get('outline') === true;
+        const outlineMode = current === 'outline';
         const modeGroup = toolbar.createDiv({ cls: 'ert-timetable-panels__mode-group' });
         const modeLabel = modeGroup.createEl('button', { cls: 'ert-timetable-panels__mode-label ert-timetable__mode', attr: { type: 'button', 'aria-haspopup': 'menu' } });
         setIcon(modeLabel.createSpan({ attr: { 'aria-hidden': 'true' } }), this.modePin !== null ? 'lock' : 'rt-circle-letter-o');
@@ -2588,10 +2618,10 @@ export class TimetableView extends BasesView {
         if (sort.length > 0) {
             this.renderSortNotice(modeGroup, sort, outlineMode ? { mode: 'narrative', shift: false, alt: false, runtime: false } : state);
         }
-        if (this.config.get('panels') === true || this.config.get('outline') === true) {
+        if (current !== 'table') {
             this.renderCorner(toolbar);
         }
-        if (this.config.get('panels') === true) {
+        if (current === 'panels') {
             // The card image settings are shared with Canvas (storyCardImages); only the panel size is this view's own.
             const panelOptions = toolbar.createDiv({ cls: 'ert-timetable-panels__options' });
             const images = storyCardImages(this.plugin.settings);
@@ -2613,25 +2643,6 @@ export class TimetableView extends BasesView {
             choice('ert-timetable-panels__image-choice', t('ui.timetable.portraitShape'), t('ui.timetable.portraitShape'), shapeChoices(), images.portraitShape, portraitShape => save({ portraitShape }));
             choice('ert-timetable-panels__size', t('ui.timetable.panelSize'), t('ui.timetable.panelSize'), this.panelSizeChoices(), this.panelSize(), size => { this.config.set('panelSize', size); this.render(); });
         }
-        // Preserve the existing controls as the single source of behavior. At narrow
-        // widths the menu invokes those same buttons rather than duplicating actions.
-        const compact = toolbar.createEl('button', { cls: 'ert-timetable__compact-menu', attr: { type: 'button', 'aria-haspopup': 'menu' } });
-        setIcon(compact.createSpan(), 'menu');
-        const compactLabel = this.config.get('outline') === true ? t('ui.timetable.layoutOutline') : this.config.get('panels') === true ? t('ui.timetable.layoutPanels') : t('ui.timetable.layoutTable');
-        compact.createSpan({ text: compactLabel });
-        setAccessibleLabel(compact, `${t('ui.timetable.radialViewName')}: ${compactLabel}`);
-        setTooltip(compact, t('ui.timetable.radialViewName'));
-        this.panelEvents?.registerDomEvent(compact, 'click', () => {
-            const menu = new Menu().setUseNativeMenu(false);
-            const controls = [...Array.from(toolbar.querySelectorAll<HTMLButtonElement>('.ert-timetable-panels__view-switch'))];
-            for (const control of controls) {
-                const label = control.textContent?.trim();
-                if (!label) continue;
-                menu.addItem(item => item.setTitle(label).setChecked(control.getAttribute('aria-pressed') === 'true').onClick(() => control.click()));
-            }
-            const rect = compact.getBoundingClientRect();
-            menu.showAtPosition({ x: rect.left, y: rect.bottom }, compact.ownerDocument);
-        });
         const options = toolbar.querySelector<HTMLElement>('.ert-timetable-panels__options');
         if (options) {
             const button = toolbar.createEl('button', { cls: 'ert-timetable__panel-options-menu', attr: { type: 'button', 'aria-haspopup': 'menu' } });
@@ -2889,7 +2900,7 @@ export class TimetableView extends BasesView {
         try {
             this.outlineWorkspacePane = await openOutlineReference(this.plugin.app.workspace, table, file, direction, timelineLayout);
             this.outlineWorkspaceDirection = direction;
-            if (this.config.get('outline') === true) this.resetOutlineScroll();
+            if (this.currentLayout() === 'outline') this.resetOutlineScroll();
         } catch (error) {
             new Notice(t('ui.timetable.outlineWorkspaceOpenFailed', { message: error instanceof Error ? error.message : String(error) }), 8000);
         }
@@ -2989,7 +3000,7 @@ export class TimetableView extends BasesView {
         const layout = this.rings ? buildRingLayout(this.rings.order, this.rings.own, allItems.map(item => item.row)) : null;
         const keep = new Set<string>();
         const list = this.rootEl.createDiv({ cls: 'ert-timetable-panels' });
-        const outline = this.config.get('outline') === true;
+        const outline = this.currentLayout() === 'outline';
         list.toggleClass('is-outline', outline);
         const size = this.config.get('panelSize');
         if (!outline && (size === 'small' || size === 'large')) list.addClass(`is-${size}`);
@@ -3424,6 +3435,7 @@ export class TimetableView extends BasesView {
     }
 
     private renderCharacterName(host: HTMLElement, person: { name: string; file: TFile | null }, label: string): void {
+        host.dataset.ertCharacter = person.file?.path ?? person.name;
         if (!person.file) {
             host.createSpan({ text: label });
             return;
@@ -3534,7 +3546,7 @@ export class TimetableView extends BasesView {
         return handle;
     }
 
-    private beatDropBook(path: string, state = this.config.get('outline') === true
+    private beatDropBook(path: string, state = this.currentLayout() === 'outline'
         ? timetableModeState('narrative', null, 'narrative') : this.modeState()) {
         if (state.mode !== 'narrative' || !modeAllowsSceneDrag(state) || this.config.getSort().length > 0
             || getTimelineScope(this.plugin.settings) !== 'book') return null;

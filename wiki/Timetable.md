@@ -16,10 +16,11 @@ The `.base` file is yours to customize. Change its columns, filters, sorting, or
 Under Obsidian’s Bases toolbar, the Timetable has a row of its own:
 
 - **Quick Workspace** opens a reference document next to the table. Choose **Timetable and reference side by side**, **Timetable above reference**, **Timeline with timetable and reference**, or **Timetable above Canvas**. The reference is the first [outline document](#outline), or the first scene when the book has none. **Timetable above Canvas** opens the book’s [subplot branches](#canvas-subplot-branches), or offers to create them. Quick Workspace clears the main area for the Timetable and the views it opens. Pinned tabs stay open behind the Timetable, and your sidebars stay as they are.
-- **Radial Timetable** switches the layout: **Table** for rows, **[Panels](#panels)** for cards with images, and **[Outline](#outline)** for the book in reading order beside your planning documents.
-- **Canvas map** builds the book’s subplot branches on a Canvas. See [Canvas subplot branches](#canvas-subplot-branches).
+- The **layout menu** shows the current layout. Choose **Table** for rows, **[Panels](#panels)** for cards with images, **[Outline](#outline)** for reading order and planning documents, or **[Canvas map](#canvas-subplot-branches)** to open or create a map. **Book Designer** stays beside the menu in all three manuscript layouts.
 - The book button names the book the table shows (**Book: …**) and switches it. A table that spans several books shows **Choose book**.
 - **Mode** names the timeline mode the table follows. See [Follow the timeline’s mode](#follow-the-timelines-mode).
+
+The last layout you pick becomes the default for Timetables without a saved layout in this vault on this device. Saved layouts and explicit commands take precedence. Opening a Canvas map from the menu remembers it for that Timetable. **Timetable open** resumes the map from the timeline. From Canvas, **Timetable open** returns to the manuscript. Opening a Base directly always opens its own view.
 
 The **+**, lens and **✱** buttons below it add a sketch, light the table’s rows on the wheel, and open the Timetable keys.
 
@@ -169,18 +170,50 @@ The layout and panel size are saved with the view. The image choices (**Image**,
 
 ## Book Designer
 
-Open **Book Designer** in the Timetable toolbar. Table, Panels and Outline keep their usual controls. Close Book Designer with the same button. The standalone setup command is still available.
+Open **Book Designer** in the Timetable toolbar. Choose **Manuscript** to work in the current book or **Saga** to follow threads across books. The Outline documents tray stays hidden until you close Book Designer with the same toolbar button. Your attached documents stay in place. The standalone setup command is still available.
 
-- Type a thought in **Jot an idea** and press Enter. Ideas are lines in `Radial Timeline/Book Designer/Ideas.md`. Leave the block ID at the end of each line intact. Choose **Develop idea** to give it a note. Check **Keep the idea for reuse** to try another version later.
+- Choose **Jot idea**, type a thought and press Enter. Keep typing to capture another idea. Escape closes the field and keeps unfinished text in the current view. Ideas are lines in `Radial Timeline/Book Designer/Ideas.md`. Leave the block ID at the end of each line intact. Choose **Develop idea** to give it a note. Check **Keep the idea for reuse** to try another version later.
 - Choose a note or select its row to inspect it. **Marker**, **Sketch** and **Scene** change the class of that note. Its draft, ID and filename stay in place. Use the act selector to change its act. Choosing another book previews a file move. Check the destination before confirming. A note that a passage marker relies on must stay in its original book.
 - Choose **New marker** for a standalone detail or **Mark a detail** on a scene or sketch to keep a connection to it. See [Manuscript Markers](Manuscript-Markers) for passage selections and older markers.
-- **Saved** includes untracked markers and subplots. Change **Tracking** to **Open** for a question you want to revisit. Only you mark it **Resolved**.
+- In Saga, open **All items** to filter by **Ideas**, **Untracked**, **Open** or **Resolved**. The number next to each filter counts items in that group. Search narrows the selected group. **Untracked** includes markers and subplots with tracking turned off. Change **Tracking** to **Open** for a question you want to revisit. Only you mark it **Resolved**.
 
 ### Follow a thread across books
 
-Select a book ring to switch the manuscript below. The count includes scenes and sketches. **Hide books** makes room for drafting. **Saga** shows where each subplot or marker appears. A blank cell means there is no recorded appearance. With one book, choose **Show threads** instead.
+In a multi-book project, the book wheels stay visible in both **Manuscript** and **Saga**. Select a wheel to switch books. Its count includes scenes and sketches.
 
-Suppose a clue appears in Book 1. Set its tracking to **Open** and **Review in** to Book 3. Choose **Review** in the Book 3 column and click the scene that picks up the clue, or use **Choose a note** to search. The prompt disappears, the question stays open and no scene is added. Remove the last link in Book 3 to bring the prompt back. To follow a link back, select the scene and look under **Also in the saga**.
+Read clockwise from the top. Each scene or sketch has an equal slice in manuscript order, even in a narrow pane. The color follows its first subplot. Scenes without a subplot use the main plot, and unassigned sketches are gray. The branch icons in **Saga** use the same colors.
+
+Point to the rim to identify an entry, even where adjacent entries share a color. Hover over the center count to compare each primary subplot’s share of that book. Move off the count to restore the current selection in manuscript order. The preview counts each entry once. A subplot row can also include secondary subplots and linked notes.
+
+**Saga** shows where each subplot or marker appears. A blank cell means there is no recorded appearance. With one book, choose **Threads** instead.
+
+Select a marker’s name in **Saga** to follow it across every book. Purple marks the setup, blue marks echoes, and green marks the payoff. A planned sketch uses a neutral highlight. The caption below each wheel names the roles, and a dash means the thread has no appearance in that book. Missing setups have a warning and no invented position.
+
+Select a subplot name to see all its appearances, including secondary subplots and linked scenes. Select the same row again or press **Esc** in Book Designer to clear the selection.
+
+**Follow a character.** Use **Choose a note or character**, or click a character’s name in Table or Panels. Bright purple shows their point of view and muted purple shows other appearances. The wheels follow the Character list and the same narration rules as the timeline, including scene overrides. Each caption shows appearances and POV counts, including sketches.
+
+**Compare two characters.** With one character selected, Shift-click another name in Table, Panels or the picker. Purple shows the first character without the second, blue shows the second without the first, and gold shows both in the same entry. Other cast members can be present. A dash means neither appears. Shift-click the second name again to return to one character.
+
+Markers show the cast of their linked scenes automatically. A highlighted flag in Saga means the selected character appears in a linked scene. When comparing two characters, a gold flag means they share a linked scene. Separate scenes on the same marker don’t count as a meeting. Planned sketches and missing scenes contribute no cast to a marker.
+
+Suppose you mark a clue in Book 1 and want to revisit it in Book 3. Set **Tracking** to **Open** and **Review in** to Book 3. The original passage stays under **Setup** in Book 1.
+
+- If you're still planning the return, turn the marker into a sketch and move that note to Book 3. **Planned** replaces **Review**. The thread stays open.
+- If you've already written the return, choose **Review** and click the scene in the manuscript, or use **Choose a note** to search. Each scene that picks up the clue appears as an **Echo**, including a sketch you turn into a scene.
+- When the clue pays off, choose **Resolved**. The last connected scene in reading order becomes the **Payoff**. Choose a different scene or **No payoff scene** if you prefer. Setting tracking back to **Open** turns the payoff back into an echo.
+
+Moving the sketch away, turning it back into a marker or removing a link brings **Review** back if nothing else picks up the thread in that book. To follow a link back, select the scene and look under **Also in the saga**.
+
+### Repair a setup
+
+If you rewrite or cut a marked passage, look for **Setup changed** in Saga. Select it to see the saved quotation.
+
+- **Re-anchor** lets you select the replacement words in a read-only view of the scene.
+- **Move setup** lets you choose another scene. If the passage is there, confirm the move. Otherwise, select new words or choose **Use whole scene**.
+- **Keep as scene marker** removes the quotation and keeps the marker on the current scene.
+
+**Setup missing** means the scene is gone or more than one note shares its identity. Restore the scene, resolve the duplicate or choose **Move setup**. These repairs leave the manuscript, echoes and payoff intact.
 
 Book Designer stores tracking, review books, extra links and hidden connections in `Radial Timeline/Book Designer/Continuity.json`. Removing an inherited connection here hides it from this view. The original subplot property or Markers sidebar link stays intact. Choose **Restore link** to show it again. Books excluded from the saga are left out to keep copies separate.
 
@@ -208,7 +241,7 @@ Sketches have a grip too, in Narrative. Drop a sketch on a scene to place it aft
 
 ## Canvas subplot branches
 
-On a Canvas, each subplot becomes a branch. **Canvas map** in the Timetable toolbar, the Canvas icon in the timeline title bar, or **Radial Timeline: Canvas create subplot branches** opens **Create subplot branches**. Choose the **Book**, an **Act** or **All acts**, a **Subplot** or **All subplots**, and a **Layout**: **Horizontal lanes**, **Vertical lanes**, or **Single story line**. **Start focused on** picks the part of the book the Canvas opens on (**Entire selection**, or the beginning, middle or final third); every scene is on the Canvas either way. **Create Canvas** saves it in `Radial Timeline/Canvas/` under the book's name: *The Odyssey - Subplot Branches*, then *The Odyssey - Subplot Branches 2*. Canvases made before 8.2.0 keep their names in `Radial Timeline/Story Maps/` and still work.
+On a Canvas, each subplot becomes a branch. **Canvas map** in the Timetable layout menu, the Canvas icon in the timeline title bar, or **Radial Timeline: Canvas create subplot branches** opens **Create subplot branches**. Choose the **Book**, an **Act** or **All acts**, a **Subplot** or **All subplots**, and a **Layout**: **Horizontal lanes**, **Vertical lanes**, or **Single story line**. **Start focused on** picks the part of the book the Canvas opens on (**Entire selection**, or the beginning, middle or final third); every scene is on the Canvas either way. **Create Canvas** saves it in `Radial Timeline/Canvas/` under the book's name: *The Odyssey - Subplot Branches*, then *The Odyssey - Subplot Branches 2*. Canvases made before 8.2.0 keep their names in `Radial Timeline/Story Maps/` and still work.
 
 <p align="center"><img src="images/canvas-create-subplot-branches.webp" alt="The Create subplot branches dialog for The Odyssey: Book, Act All acts, Layout Horizontal lanes, Start focused on Beginning third, Subplot All subplots, 89 scenes and 165 card appearances, and Cancel and Create Canvas buttons" width="600"></p>
 

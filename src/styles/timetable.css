@@ -1312,7 +1312,7 @@
 .ert-timetable-panels__toolbar button[aria-pressed="true"] { background: var(--interactive-accent); color: var(--text-on-accent); }
 
 /* Bases can move the caption and help button out of the Timetable root. */
-:is(.ert-timetable__layout-caption, .ert-timetable__bases-caption, .ert-timetable-panels__image-choice, .ert-timetable-panels__size) { color: var(--text-muted); font-size: var(--ert-control-font-size); white-space: nowrap; }
+:is(.ert-timetable__bases-caption, .ert-timetable-panels__image-choice, .ert-timetable-panels__size) { color: var(--text-muted); font-size: var(--ert-control-font-size); white-space: nowrap; }
 .ert-timetable__bases-help { display: inline-flex; align-items: center; justify-content: center; width: var(--ert-iconBtn-size); height: var(--ert-iconBtn-size); padding: 0; color: var(--ert-iconBtn-color); background: transparent; box-shadow: none; }
 .ert-timetable__bases-help:hover { color: var(--ert-iconBtn-hover-color); background: var(--background-modifier-hover); }
 :is(.ert-timetable__bases-help, .ert-timetable__book-selector) .svg-icon,
@@ -1320,10 +1320,9 @@
 
 .ert-timetable :is(.ert-timetable-panels__view-switch, .ert-outline-workspace-button, .ert-timetable-panels__mode-label, .ert-timetable__book-selector),
 :is(.ert-timetable-panels__view-switch, .ert-outline-workspace-button, .ert-timetable-panels__mode-label) > span { display: inline-flex; align-items: center; }
-.ert-timetable :is(.ert-timetable-panels__view-switch, .ert-outline-workspace-button), .ert-timetable__compact-menu { gap: var(--ert-card-space-md); }
+.ert-timetable :is(.ert-timetable-panels__view-switch, .ert-outline-workspace-button) { gap: var(--ert-card-space-md); }
 .ert-timetable .ert-outline-workspace-button { border: 1px solid var(--interactive-accent); color: var(--text-accent); background: var(--background-secondary); font-weight: var(--font-semibold); }
 .ert-outline-workspace-button__caret { margin-left: var(--ert-card-space-xs); }
-.ert-timetable .ert-timetable__canvas-action { margin-left: var(--size-4-2); }
 .ert-timetable .ert-timetable__book-selector { gap: var(--size-4-1); color: var(--text-muted); min-width: 0; }
 .ert-timetable__book-selector > span:not([hidden]) { display: inline-flex; }
 .ert-timetable .ert-timetable-panels__mode-label { gap: var(--size-2-3); background: transparent; box-shadow: none; color: var(--text-muted); }
@@ -1689,10 +1688,7 @@
 .ert-panel-focus-vertical input[type="range"]:is(:hover, :active)::-webkit-slider-thumb { width: 18px; height: 30px; margin-left: -7px; border-radius: 999px; }
 
 /* Keep the writing area clear as the Timetable pane gets narrower. */
-.ert-timetable__compact-menu, .ert-timetable__panel-options-menu { display: none; }
-.ert-timetable--compact .ert-timetable__layout-caption,
-.ert-timetable--compact .ert-timetable-panels__view-switch { display: none; }
-.ert-timetable--compact .ert-timetable__compact-menu { display: inline-flex; align-items: center; }
+.ert-timetable__panel-options-menu { display: none; }
 .ert-timetable--compact-options .ert-timetable-panels__options { display: none; }
 .ert-timetable--compact-options .ert-timetable__panel-options-menu { display: inline-flex; align-items: center; margin-left: auto; }
 
@@ -1756,7 +1752,11 @@
 .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-field :is(input, select) { flex: 1 1 0; width: 0; min-width: 0; }
 .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-actions { display: none; }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch.has-drawer .ert-timetable-panels__watermark { display: none; }
-.ert-timetable--compact .ert-timetable-panels__toolbar { flex-wrap: nowrap; overflow-x: auto; }
+.ert-timetable--compact .ert-timetable-panels__toolbar { flex-wrap: nowrap; overflow-x: auto; gap: var(--size-4-1); }
+.ert-timetable--compact .ert-timetable-panels__mode-caption { display: none; }
+.ert-timetable--compact .ert-timetable-panels__toolbar > button { flex: none; padding-inline: var(--size-4-2); }
+.ert-timetable--compact .ert-timetable-panels__view-switch,
+.ert-timetable--compact .ert-outline-workspace-button { gap: var(--size-4-1); }
 .ert-timetable--compact .ert-timetable-panels__mode-group { flex-wrap: nowrap; flex: none; }
 
 /* Only scene cards outside Outline create this action bar. Keep Read and More visible for touch. */

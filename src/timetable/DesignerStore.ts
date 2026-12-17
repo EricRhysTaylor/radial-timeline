@@ -24,6 +24,8 @@ export interface Note {
     act: number | null;
     storedAct?: unknown;
     plots: string[];
+    characters?: string[];
+    narration?: string;
 }
 function requireCurrent(ok: unknown): asserts ok {
     if (!ok) throw new Error(t('designer.changed'));
@@ -78,7 +80,11 @@ export class DesignerStore {
         }));
     }
     capture(text: string) {
-        return this.run(() => this.write(ideasFile, raw => addIdea(raw ?? '# ' + t('designer.ideas') + '\n\n', text, crypto.randomUUID())));
+        return this.run(async () => {
+            const id = crypto.randomUUID();
+            await this.write(ideasFile, raw => addIdea(raw ?? '# ' + t('designer.ideas') + '\n\n', text, id));
+            return id;
+        });
     }
     private folder(bookId: string) {
         const book = this.plugin.settings.books.find(b => b.id === bookId);

@@ -22,6 +22,37 @@ describe('manuscript marker passages', () => {
         expect(locatePassage(body.replace('the key in a broken lock', 'a new key in a broken lock'), anchor)).toBeNull();
     });
 
+    it('finds a distinctive quotation when both surrounding sentences change', () => {
+        const quote = 'The brass compass lay in the drawer.';
+        const anchor = capturePassage('Before. '+quote+' After.', 8, 8+quote.length)!;
+        const next = 'Yesterday. '+quote+' Outside, it rained.';
+        expect(next.slice(...locatePassage(next, anchor)!)).toBe(quote);
+        expect(locatePassage(next.replace('brass','silver'),anchor)).toBeNull();
+        expect(locatePassage(next.replace(quote,''),anchor)).toBeNull();
+        expect(locatePassage(quote+' Elsewhere. '+quote,anchor)).toBeNull();
+    });
+    it('returns original offsets through smart quotes, tabs, newlines and multiple spaces', () => {
+        const quote = '"I can\'t remember his voice."';
+        const body = 'Earlier. '+quote+' Later.';
+        const anchor = capturePassage(body,9,9+quote.length)!;
+        const changed = '“I can’t\t remember\r\nhis  voice.”';
+        const next = '  Earlier. \r\n'+changed+'  Later.';
+        const range = locatePassage(next,anchor)!;
+        expect(next.slice(...range)).toBe(changed);
+    });
+    it('accepts a surviving flank but prefers both sides and rejects tied matches', () => {
+        const prefix = 'On a stormy night she hid ';
+        const suffix = ' behind the wooden door.';
+        const line = prefix+'the key'+suffix;
+        const anchor = capturePassage(line,prefix.length,prefix.length+7)!;
+        const edited = prefix+'the key inside a box.';
+        expect(locatePassage(edited,anchor)?.[0]).toBe(prefix.length);
+        expect(locatePassage(edited+line,anchor)?.[0]).toBe(edited.length+prefix.length);
+        expect(locatePassage(edited+edited,anchor)).toBeNull();
+        expect(locatePassage(line.replace('the key','the keyhole'),anchor)).toBeNull();
+        expect(locatePassage('They lost the key at sea.',anchor)).toBeNull();
+    });
+
     it('maps a selection back to its original offsets after an LF to CRLF change', () => {
         const body = 'After lunch.\nShe finds\nthe key\nunder a plate.';
         const start = body.indexOf('She finds');

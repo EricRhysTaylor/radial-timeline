@@ -143,7 +143,7 @@ export function registerCanvasSketches(plugin: RadialTimelinePlugin): void {
             menu.addItem(item => item.setTitle(logoMenuTitle(plugin.app, t('ui.canvasSketch.showTimetable'))).setSection('radial-timeline').setIcon('rt-logo').onClick(() => {
                 void (async () => {
                     await plugin.setActiveBookId(bookId);
-                    await plugin.openTimetable();
+                    await plugin.openTimetable('manuscript');
                     window.setTimeout(() => markTimetableRows(file.path, null, true), 300);
                 })();
             }));

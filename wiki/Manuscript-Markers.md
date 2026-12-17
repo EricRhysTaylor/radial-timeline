@@ -67,7 +67,9 @@ Click a marker's number, on its card or on the wheel. Both scenes light up, a li
 
 ## When you rewrite a marked passage
 
-If you change the words you marked, the card reads **Passage moved or changed.**
+A marker can follow a quotation through changes to surrounding sentences, spacing and smart quotes. Short or repeated phrases need enough nearby text to identify the right one. If the words change or the match is uncertain, the card reads **Passage moved or changed.**
+
+You can also [repair the setup in Saga](Timetable#repair-a-setup). To do it in the Markers sidebar, follow these steps.
 
 1.  Open the source scene and select the new passage.
 2.  Click **Re-anchor to selection** on the card.

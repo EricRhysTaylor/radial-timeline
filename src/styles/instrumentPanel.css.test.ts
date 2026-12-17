@@ -182,7 +182,7 @@ describe('Instrument Panel scope and page previews', () => {
         expect(cascade([shell, { ...panel, attributes: { hidden: '' } }], ['display']).won.display).toBe('none');
     });
 
-    it('keeps Bases help sized outside Timetable and hides full view switches in compact mode', () => {
+    it('keeps Bases help sized outside Timetable and keeps the layout menu visible in compact mode', () => {
         const help = cascadeNode('button', 'ert-timetable__bases-help');
         expect(cascade([help], ['--ert-iconBtn-size', 'width', 'height', 'color']).won).toEqual({
             '--ert-iconBtn-size': '28px', width: 'var(--ert-iconBtn-size)', height: 'var(--ert-iconBtn-size)', color: 'var(--ert-iconBtn-color)',
@@ -190,7 +190,14 @@ describe('Instrument Panel scope and page previews', () => {
         const viewSwitch = cascadeNode('button', 'ert-timetable-panels__view-switch');
         const display = (...classes: string[]) => cascade([cascadeNode('div', 'ert-timetable', ...classes), viewSwitch], ['display']).won.display;
         expect(display()).toBe('inline-flex');
-        expect(display('ert-timetable--compact')).toBe('none');
+        expect(display('ert-timetable--compact')).toBe('inline-flex');
+        const caption = (...classes: string[]) => cascade([
+            cascadeNode('div', 'ert-timetable', ...classes),
+            cascadeNode('button', 'ert-timetable-panels__mode-label'),
+            cascadeNode('span', 'ert-timetable-panels__mode-caption'),
+        ], ['display']).won.display;
+        expect(caption()).toBe('inline-flex');
+        expect(caption('ert-timetable--compact')).toBe('none');
     });
 
     it('keeps Timetable action icons independent of the active lens and number cell', () => {

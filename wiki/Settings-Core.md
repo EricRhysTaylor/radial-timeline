@@ -12,7 +12,7 @@ To import an existing draft, use **Choose manuscript**. **Scan for exports** sug
 *   **Book profile manager**: Create one profile per book, set the title, and link each profile to its manuscript folder.
 *   **Active book**: The active book drives the timeline view, central title, and exports. Its card shows a check mark. A card whose folder is missing shows a crossed circle instead.
 *   **Linked folder**: Each book profile stores its own folder path. That is where Radial Timeline looks for that book's notes.
-*   **Book setup**: Set how the book is narrated (see [Narration](#narration)) and its **Home time zone**. The book's public name and its Description are in **Settings → Publish → Book details** (see [Your book's public name](Publishing#your-books-public-name)).
+*   **Book setup**: Set how the book is narrated (see [Narration](#narration)) and its **Setting time zone**: where the book mostly takes place. Scene times are read on this clock. The book's public name and its Description are in **Settings → Publish → Book details** (see [Your book's public name](Publishing#your-books-public-name)).
 *   **Scene count**: Each book card shows how many `Class: Scene` notes are currently found in that folder.
 *   **Reorder books**: Drag books to control saga order.
 *   **Create draft**: Make a sibling draft copy of a book folder and add it as a new book profile.

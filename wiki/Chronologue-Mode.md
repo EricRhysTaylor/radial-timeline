@@ -6,13 +6,13 @@ Chronologue arranges your scenes by story-world time, so you can build and check
 
 ## Scenes in different time zones
 
-Set **Where** in **Scene time** to put a scene on the clock where it happens. Chronologue orders Earth scenes by when they happen. A scene can also take its **Time zone** from its Place note or the book’s **Home time zone**.
+Set **Where** in **Scene time** to put a scene on the clock where it happens. Chronologue orders Earth scenes by when they happen. A scene can also take its **Time zone** from its Place note or the book’s **Setting time zone**.
 
-Set **Home time zone** in **Book setup** (Settings → Core → Books, the button on the book) to compare scene times with the book’s home clock. In Chronologue, use **TZ** to switch between **Home** and **Local**. A book without a home zone shows each scene on its own clock. See [Edit scene time](Scene-Time#edit-scene-time).
+The **Setting time zone** is where the book mostly takes place. Scene times are read on that clock, never on your computer’s time zone. Set it in **Book setup** (Settings → Core → Books, the button on the book). In Chronologue, use **TZ** to choose a clock. **Setting** shows every scene on the book’s clock. **Scene** shows each scene on the clock of the place it happens. A book without a **Setting time zone** shows each scene on its own clock. See [Edit scene time](Scene-Time#edit-scene-time).
 
 ## Scenes on other worlds
 
-A scene happens on another world when its **Time zone** names that world and one of its time zones, such as `Mars / Tharsis Gate`. It can also get that zone from its Place note or the book’s **Home time zone**.
+A scene happens on another world when its **Time zone** names that world and one of its time zones, such as `Mars / Tharsis Gate`. It can also get that zone from its Place note or the book’s **Setting time zone**.
 
 **Set up the world first.** In **Settings → Core → Planetary calendar system**, pick the world's calendar. Then:
 
@@ -33,7 +33,7 @@ The world's scene needs a When on the world's own calendar. The other scene must
 
 **Chronologue places the scene among Earth scenes.** Drag it like any other scene. Its **Time zone** stays on that world.
 
-**Write When on either calendar.** An Earth date and time, such as `2025-12-09 21:25`, is read on the book’s **Home time zone**. A book with no **Home time zone** reads it as written. A date on the world's own calendar is read on the scene's zone, such as `Sol Year 30, Aries 27, 16:00` at Tharsis Gate. Write it the way the hover shows it; the epoch word and the weekday are optional. A calendar with no month names takes `Year 30, month 10, day 1, 16:00`.
+**Write When on either calendar.** An Earth date and time, such as `2025-12-09 21:25`, is read on the book’s **Setting time zone**. A book with no **Setting time zone** reads it as written. A date on the world's own calendar is read on the scene's zone, such as `Sol Year 30, Aries 27, 16:00` at Tharsis Gate. Write it the way the hover shows it; the epoch word and the weekday are optional. A calendar with no month names takes `Year 30, month 10, day 1, 16:00`.
 
 **A drag keeps the form you wrote.** An Earth When gets a new Earth date. A When on the world's calendar gets a new date on that calendar. **Ripple** in the timeline repair tool keeps it the same way, and moves a scene on another world by its own days. Move a scene two days, and a Mars scene after it moves two sols, so it keeps its Mars time of day. Earth scenes after it move two Earth days. In the **Place scene in time** window, **Same time** keeps the world's time of day for it: a Mars sol has 25 hours, so the Earth time moves instead.
 

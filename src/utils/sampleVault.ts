@@ -59,7 +59,7 @@ export function readSampleVaultManifest(fm: Record<string, unknown>): SampleVaul
         const parsedZone = typeof zone === 'string' ? parseTimeZoneName(zone) : null;
         const homeZone = parsedZone?.kind === 'earth' ? zoneName(parsedZone) : null;
         if (zone !== undefined && !homeZone) {
-            throw new Error('A sample book has an invalid home time zone.');
+            throw new Error('A sample book has an invalid Setting time zone (home_time_zone).');
         }
         return {
             title, sourceFolder,

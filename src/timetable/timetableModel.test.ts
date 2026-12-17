@@ -259,12 +259,12 @@ describe('Chronologue order by the real moment', () => {
         });
     });
 
-    it('converts a row away from home to the home clock, in a book with a Home time zone', () => {
+    it('converts a row away from the setting to the setting clock, in a book with a Setting time zone', () => {
         expect(conversions(chicago)).toEqual({
             '1 Snow on the Lake': null,
             '4 Night Train': null,
-            '2 Morning Edition': 'Sol Year 30, Aries 26, 16:00 at Tharsis Gate on Mars · Mon Dec 8, 2025 @ 3:30PM in Chicago, the book’s Home time zone',
-            '3 The Villa': 'Tue Dec 9, 2025 @ 12:30AM in Rome · Mon Dec 8, 2025 @ 5:30PM in Chicago, the book’s Home time zone',
+            '2 Morning Edition': 'Sol Year 30, Aries 26, 16:00 at Tharsis Gate on Mars · Mon Dec 8, 2025 @ 3:30PM in Chicago, the book’s Setting time zone',
+            '3 The Villa': 'Tue Dec 9, 2025 @ 12:30AM in Rome · Mon Dec 8, 2025 @ 5:30PM in Chicago, the book’s Setting time zone',
         });
     });
 
@@ -297,7 +297,7 @@ describe('Chronologue order by the real moment', () => {
         // 16:00 at Tharsis Gate is 1:11:45 PM on Wed Mar 5 in Chicago on this calendar.
         const { clock } = entry('X', { When: 'Sol Year 30, Aries 26, 16:00' }, [tharsis], home);
         expect(dayClockWhen(clock!, true, clock!.home, [oddSol]))
-            .toBe('Sol Year 30, Aries 26, 16:00 at Tharsis Gate on Mars · Wed Mar 5, 2025 @ 1:12PM in Chicago, the book’s Home time zone');
+            .toBe('Sol Year 30, Aries 26, 16:00 at Tharsis Gate on Mars · Wed Mar 5, 2025 @ 1:12PM in Chicago, the book’s Setting time zone');
     });
 });
 

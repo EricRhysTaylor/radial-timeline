@@ -116,11 +116,11 @@ describe('the converter reads Earth dates on the book’s clock', () => {
         return modal;
     }
 
-    it('reads the time in the book’s Home time zone', () => {
+    it('reads the time in the book’s Setting time zone', () => {
         expect(earthConverter('Asia/Tokyo')['lastMoment']).toBe(Date.UTC(2025, 11, 9, 7, 0));
     });
 
-    it('reads a book with no Home time zone on the floating clock, as its Whens are read', () => {
+    it('reads a book with no Setting time zone on the floating clock, as its Whens are read', () => {
         // On a computer in Chicago, the old converter read 16:00 as 22:00 UTC.
         vi.stubEnv('TZ', 'America/Chicago');
         try {
@@ -132,10 +132,10 @@ describe('the converter reads Earth dates on the book’s clock', () => {
 
     it('says which clock the Earth fields read', () => {
         expect(earthConverter('Asia/Tokyo')['earthClockDesc']()).toContain('Tokyo');
-        expect(earthConverter()['earthClockDesc']()).toContain('no Home time zone');
+        expect(earthConverter()['earthClockDesc']()).toContain('no Setting time zone');
     });
 
-    it('converts nothing when the Home time zone names no zone, and says so', () => {
+    it('converts nothing when the Setting time zone names no zone, and says so', () => {
         const modal = earthConverter('Atlantis/Central');
         expect(modal['lastMoment']).toBeNull();
         expect(modal['earthClockDesc']()).toContain('Atlantis/Central');

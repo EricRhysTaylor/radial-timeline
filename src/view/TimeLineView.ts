@@ -1186,7 +1186,7 @@ export class RadialTimelineView extends ItemView {
         clockTab.setAttribute('aria-hidden', 'true');
         clockTab.textContent = t('ui.timeLineView.clockSwitchTab');
         clockGroup.appendChild(clockTab);
-        const homeClock = this.makeSubNavButton(doc, 'clock-home', t('ui.timeLineView.clockHome'), '', t('ui.timeLineView.clockHomeAria'), 'house');
+        const homeClock = this.makeSubNavButton(doc, 'clock-home', t('ui.timeLineView.clockHome'), '', t('ui.timeLineView.clockHomeAria'), 'map');
         const localClock = this.makeSubNavButton(doc, 'clock-local', t('ui.timeLineView.clockLocal'), '', t('ui.timeLineView.clockLocalAria'), 'map-pin');
         // Segments of the joined control, not free-standing sub-mode chips.
         homeClock.className = 'ert-timeline-tz-switch__seg';

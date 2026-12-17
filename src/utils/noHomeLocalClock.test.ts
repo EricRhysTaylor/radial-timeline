@@ -54,8 +54,8 @@ async function scenesOf(homeTimeZone?: string): Promise<TimelineItem[]> {
 const villaOf = (scenes: TimelineItem[]) => scenes.find(item => item.title === '14 The Villa')!;
 const clockOf = (date: Date | null | undefined) => date ? [date.getHours(), date.getMinutes()] : null;
 
-describe('a book with no Home time zone: local clocks only', () => {
-    it('hovers The Villa on its own clock alone, with no home time', async () => {
+describe('a book with no Setting time zone: scene clocks only', () => {
+    it('hovers The Villa on its own clock alone, with no Setting time', async () => {
         const villa = villaOf(await scenesOf());
         expect(awaySceneWhen(villa)).toBe('Tue Dec 9, 2025 @ 10:15PM in Rome');
     });
@@ -76,7 +76,7 @@ describe('a book with no Home time zone: local clocks only', () => {
         expect(clockOf(result.interval.upperNeighbor?.shownWhen)).toEqual([22, 15]);
     });
 
-    it('hides the TZ control: no scene has a home clock to compare', async () => {
+    it('hides the TZ control: no scene has a Setting clock to compare', async () => {
         const scenes = await scenesOf();
         expect(villaOf(scenes).clock?.away).toBe(true);
         expect(scenes.some(item => showsHomeClock(item.clock))).toBe(false);
@@ -91,7 +91,7 @@ describe('a book with no Home time zone: local clocks only', () => {
     });
 });
 
-describe('dragging The Villa into July in a book with no home', () => {
+describe('dragging The Villa into July in a book with no Setting time zone', () => {
     it('offers "same time" at 10:15 PM in Rome, the time the author sees', async () => {
         const villa = villaOf(await scenesOf());
         const july: PlacementInterval = {
@@ -106,11 +106,11 @@ describe('dragging The Villa into July in a book with no home', () => {
     });
 });
 
-describe('a book with a Home time zone keeps both clocks', () => {
-    it('hovers The Villa with Rome and home, shows home in the Studio, and shows TZ', async () => {
+describe('a book with a Setting time zone keeps both clocks', () => {
+    it('hovers The Villa with Rome and the setting, shows the Setting time in the Studio, and shows TZ', async () => {
         const scenes = await scenesOf('America/Chicago');
         const villa = villaOf(scenes);
-        expect(awaySceneWhen(villa)).toBe('Tue Dec 9, 2025 @ 10:15PM in Rome · Tue Dec 9, 2025 @ 3:15PM at home');
+        expect(awaySceneWhen(villa)).toBe('Tue Dec 9, 2025 @ 10:15PM in Rome · Tue Dec 9, 2025 @ 3:15PM in the Setting time zone');
         const studio = buildStudioBook(scenes).scenes.find(item => item.title === '14 The Villa')!;
         expect(clockOf(studio.when)).toEqual([15, 15]);
         expect(scenes.some(item => showsHomeClock(item.clock))).toBe(true);

@@ -47,18 +47,18 @@ function searchPaint(wheel: Wheel, properties: string[], ...classes: string[]) {
 }
 
 describe('search matches stand out on the wheel (Eric, 2026-12-17)', () => {
-    it('gives a matching square a dark bold number, never its Pulse grade colour', () => {
+    it('gives a matching square a pure yellow bold number on a darker gold fill, never its Pulse grade colour', () => {
         for (const grade of ['rt-grade-A', 'rt-grade-B', 'rt-grade-C', '']) {
             const { square, text } = searchPaint({}, ['fill', 'font-weight'], ...[grade, 'rt-search-result'].filter(Boolean));
-            expect(square.fill).toBe('var(--rt-color-search)');
-            expect(text.fill).toBe('var(--rt-legacy-black)');
+            expect(square.fill).toBe('var(--rt-color-search-fill)');
+            expect(text.fill).toBe('var(--rt-color-search-bright)');
             expect(text['font-weight']).toBe('var(--font-bold)');
         }
     });
 
     it('outlines a matching square without a filter, which would slow hover', () => {
         const { square } = searchPaint({}, ['stroke', 'filter'], 'rt-search-result');
-        expect(square.stroke).toBe('var(--rt-legacy-black)');
+        expect(square.stroke).toBe('var(--rt-color-search-bright)');
         expect(square.filter).toBeUndefined();
     });
 
@@ -91,9 +91,9 @@ describe('search matches stand out on the wheel (Eric, 2026-12-17)', () => {
     it("leaves Chronologue's Shift and Alt views their own number colours", () => {
         for (const mode of ['active', 'alien']) {
             const { square, text } = searchPaint({ attributes: { 'data-shift-mode': mode } }, ['fill', 'font-weight', 'opacity', 'stroke'], 'rt-search-result');
-            expect(text.fill).not.toBe('var(--rt-legacy-black)');
+            expect(text.fill).not.toBe('var(--rt-color-search-bright)');
             expect(text['font-weight']).toBeUndefined();
-            expect(square.stroke).not.toBe('var(--rt-legacy-black)');
+            expect(square.stroke).not.toBe('var(--rt-color-search-bright)');
             expect(searchPaint({ attributes: { 'data-shift-mode': mode } }, ['opacity']).square.opacity).not.toBe('0.3');
         }
     });
@@ -104,7 +104,7 @@ describe('search matches stand out on the wheel (Eric, 2026-12-17)', () => {
             expect(searchPaint(wheel, ['opacity']).square.opacity).not.toBe('0.3');
         }
         for (const wheel of [{ classes: ['rt-dragging-outer'] }, { classes: ['rt-dragging-subplot'] }]) {
-            expect(searchPaint(wheel, ['stroke'], 'rt-search-result').square.stroke).not.toBe('var(--rt-legacy-black)');
+            expect(searchPaint(wheel, ['stroke'], 'rt-search-result').square.stroke).not.toBe('var(--rt-color-search-bright)');
         }
     });
 });

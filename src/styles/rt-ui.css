@@ -1,15 +1,11 @@
 .ert-ui {
-  /* Spacing tokens */
-  --ert-gap-3xs: 1px;
+  /* Fixed spacing shared with standalone controls lives in base.css. */
   --ert-gap-2xs: 2px;
   --ert-gap-tight: 6px;
   --ert-gap-xs: 4px;
   --ert-gap-sm: 8px;
-  --ert-gap-cozy: 10px;
   --ert-gap-md: 12px;
-  --ert-gap-loose: 14px;
   --ert-gap-lg: 16px;
-  --ert-gap-roomy: 18px;
   --ert-gap-xl: 20px;
   --ert-row-gap: var(--ert-gap-sm);
   --ert-row-pad: var(--ert-pad-md);
@@ -4698,7 +4694,7 @@
 .ert-ui.ert-scope--modal.ert-modal--note-creator .ert-note-creator-option__body {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--ert-card-space-xs);
   min-width: 0;
   width: 100%;
   white-space: normal;
@@ -4724,7 +4720,7 @@
   justify-content: center;
   min-width: 20px;
   height: 20px;
-  padding: 0 5px;
+  padding: 0 var(--ert-card-space-sm);
   border-radius: 4px;
   border: 1px solid var(--background-modifier-border);
   background: var(--background-primary);
@@ -8075,7 +8071,7 @@
 }
 
 /* Story position on generated Canvas maps. */
-.ert-story-navigator { position: absolute; z-index: 10; left: 12px; top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: auto; max-width: 236px; padding: var(--size-4-2) 10px; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-secondary); box-shadow: var(--shadow-s); }
+.ert-story-navigator { position: absolute; z-index: 10; left: 12px; top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ert-gap-cozy); width: auto; max-width: 236px; padding: var(--size-4-2) var(--ert-gap-cozy); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-secondary); box-shadow: var(--shadow-s); }
 .ert-story-navigator.is-story-map { left: 50%; transform: translateX(-50%); width: min(600px, calc(100% - 24px)); max-width: none; }
 /* The drag bar keeps one width while the scene label changes under a drag;
    the label takes whatever room is left and truncates. */
@@ -8273,7 +8269,7 @@
 .ert-ui.ert-scope--settings .ert-community-badge--warn {
   display: inline-flex;
   align-items: center;
-  padding: var(--ert-gap-3xs) 7px;
+  padding: var(--ert-gap-3xs) var(--ert-card-space-md);
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;

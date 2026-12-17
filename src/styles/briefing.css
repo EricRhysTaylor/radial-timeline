@@ -5,9 +5,6 @@
 
 /* Token scope shared by the modal and the side panel. */
 .ert-briefing-theme-root {
-  --ert-briefing-space-md: 10px;
-  --ert-briefing-space-lg: 14px;
-  --ert-briefing-space-xl: 18px;
   --ert-briefing-bg: var(--background-primary, #fcfcfc);
   --ert-briefing-bg-accent: var(--background-secondary, #f5f5f5);
   --ert-briefing-text: var(--text-normal, #222222);
@@ -64,7 +61,7 @@
 .ert-briefing-pane-empty {
   display: grid;
   justify-items: start;
-  gap: var(--ert-briefing-space-lg);
+  gap: var(--ert-gap-loose);
   padding: var(--size-4-8) var(--size-4-6);
   color: var(--ert-briefing-muted);
 }
@@ -159,13 +156,13 @@
 .ert-briefing-actions {
   display: inline-flex;
   align-items: center;
-  gap: var(--ert-briefing-space-md);
+  gap: var(--ert-gap-cozy);
   flex-wrap: wrap;
 }
 
 .ert-briefing-action {
   appearance: none;
-  padding: var(--ert-briefing-space-lg) var(--size-4-5);
+  padding: var(--ert-gap-loose) var(--size-4-5);
   border: 0;
   border-radius: 14px;
   background: var(--ert-briefing-button-bg);
@@ -185,7 +182,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: var(--size-4-3) var(--ert-briefing-space-lg);
+  padding: var(--size-4-3) var(--ert-gap-loose);
 }
 
 .ert-briefing-action--icon .svg-icon {
@@ -205,7 +202,7 @@
 }
 
 .ert-briefing-nav--top {
-  padding-top: var(--ert-briefing-space-xl);
+  padding-top: var(--ert-gap-roomy);
 }
 
 .ert-briefing-nav--bottom {
@@ -237,7 +234,7 @@
 button.ert-briefing-nav-link {
   appearance: none;
   height: auto;
-  padding: var(--size-4-2) var(--ert-briefing-space-md);
+  padding: var(--size-4-2) var(--ert-gap-cozy);
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -345,7 +342,7 @@ button.ert-briefing-nav-link:is(:hover, :focus-visible) {
 
 .ert-briefing-stale-badge {
   display: inline-block;
-  padding: 1px var(--size-4-2);
+  padding: var(--ert-gap-3xs) var(--size-4-2);
   border-radius: 999px;
   font-size: 10px;
   font-weight: 700;
@@ -724,7 +721,7 @@ a.ert-briefing-scene-ref {
 
 .ert-briefing-raw {
   margin: var(--size-4-3) 0 0;
-  padding: var(--ert-briefing-space-xl) var(--size-4-5);
+  padding: var(--ert-gap-roomy) var(--size-4-5);
   overflow: auto;
   border: 1px solid var(--ert-briefing-line);
   background: var(--ert-briefing-bg-accent);

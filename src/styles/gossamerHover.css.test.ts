@@ -80,10 +80,10 @@ describe('Gossamer beat hover', () => {
         expect(fadesHoveredBeat(`${HOVER} .rt-scene-group:not(.rt-hover)`)).toBe(true);
         expect(fadesHoveredBeat(`${HOVER} #timeline-scene-layer`)).toBe(true);
         expect(fadesHoveredBeat(HOVER)).toBe(true);
-        expect(fadesHoveredBeat('.radial-timeline-svg.gossamer-hover .rt-gossamer-dot')).toBe(true);
+        expect(fadesHoveredBeat('.radial-timeline-svg.gossamer-hover .rt-gossamer-score-text')).toBe(true);
         expect(fadesHoveredBeat(`${HOVER} .rt-scene-group[data-item-type="Beat"]:not(.rt-gossamer-hover)`)).toBe(false);
         expect(fadesHoveredBeat(`${HOVER} .rt-scene-group:not([data-item-type="Beat"])`)).toBe(false);
-        expect(fadesHoveredBeat('.radial-timeline-svg.gossamer-hover .rt-gossamer-dot:not(.rt-hover)')).toBe(false);
+        expect(fadesHoveredBeat('.radial-timeline-svg.gossamer-hover .rt-gossamer-score-text:not(.rt-hover)')).toBe(false);
         expect(fadesHoveredBeat('.radial-timeline-svg.gossamer-hover .rt-gossamer-spoke:not(.rt-gossamer-spoke-hover)')).toBe(false);
     });
 

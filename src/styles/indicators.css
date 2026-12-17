@@ -226,11 +226,13 @@
 
 /* Estimate tick group - hover interaction */
 .radial-timeline-container .rt-estimate-tick-group {
+  --_estimate-fallback: #ff0000;
   cursor: pointer;
 }
 
-/* Large invisible hotspot for easy hover/touch */
-.radial-timeline-container .rt-estimate-hotspot {
+/* Large invisible hotspots for easy hover/touch. */
+.radial-timeline-container .rt-estimate-hotspot,
+.radial-timeline-container .rt-target-hotspot {
   pointer-events: all;
   cursor: pointer;
 }
@@ -241,59 +243,35 @@
   stroke-width: 2px;
 }
 
-/* Large invisible hotspot for target ticks (easy hover/touch) */
-.radial-timeline-container .rt-target-hotspot {
-  pointer-events: all;
-  cursor: pointer;
-}
-
-/* Default estimate tick (fallback red) */
+/* A stale estimate overrides its stage. Hover still wins the stroke. */
 .radial-timeline-container .estimated-date-tick {
-  stroke: #ff0000;
+  stroke: var(--_estimate-fallback);
   stroke-width: 2px;
 }
 
 .radial-timeline-container .estimated-date-dot {
-  fill: #ff0000;
+  fill: var(--_estimate-fallback);
 }
 
-/* Stage-colored estimate ticks - uses publish stage colors */
-.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot).estimate-stage-Zero {
-  stroke: var(--rt-publishStageColors-Zero);
-  fill: var(--rt-publishStageColors-Zero);
+.radial-timeline-container .estimate-stage-Zero { --_estimate-ink: var(--rt-publishStageColors-Zero); }
+.radial-timeline-container .estimate-stage-Author { --_estimate-ink: var(--rt-publishStageColors-Author); }
+.radial-timeline-container .estimate-stage-House { --_estimate-ink: var(--rt-publishStageColors-House, #6FB971); }
+.radial-timeline-container .estimate-stage-Press { --_estimate-ink: var(--rt-publishStageColors-Press, #E5A84B); }
+
+.radial-timeline-container .estimate-warn { --_estimate-ink: var(--rt-completion-warn); }
+.radial-timeline-container .estimate-late { --_estimate-ink: var(--rt-completion-late); }
+.radial-timeline-container .estimate-stalled { --_estimate-ink: var(--rt-completion-stalled); }
+
+.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot):is(
+  .estimate-stage-Zero, .estimate-stage-Author, .estimate-stage-House, .estimate-stage-Press,
+  .estimate-warn, .estimate-late, .estimate-stalled
+) {
+  stroke: var(--_estimate-ink);
+  fill: var(--_estimate-ink);
 }
 
-.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot).estimate-stage-Author {
-  stroke: var(--rt-publishStageColors-Author);
-  fill: var(--rt-publishStageColors-Author);
-}
-
-.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot).estimate-stage-House {
-  stroke: var(--rt-publishStageColors-House, #6FB971);
-  fill: var(--rt-publishStageColors-House, #6FB971);
-}
-
-.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot).estimate-stage-Press {
-  stroke: var(--rt-publishStageColors-Press, #E5A84B);
-  fill: var(--rt-publishStageColors-Press, #E5A84B);
-}
-
-.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot).estimate-warn {
-  stroke: var(--rt-completion-warn);
-  fill: var(--rt-completion-warn);
-  color: var(--rt-completion-warn);
-}
-
-.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot).estimate-late {
-  stroke: var(--rt-completion-late);
-  fill: var(--rt-completion-late);
-  color: var(--rt-completion-late);
-}
-
-.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot).estimate-stalled {
-  stroke: var(--rt-completion-stalled);
-  fill: var(--rt-completion-stalled);
-  color: var(--rt-completion-stalled);
+.radial-timeline-container :is(.estimated-date-tick, .estimated-date-dot):is(.estimate-warn, .estimate-late, .estimate-stalled) {
+  color: var(--_estimate-ink);
 }
 
 /* Target ticks and hollow markers share stage colors. Overdue wins last. */

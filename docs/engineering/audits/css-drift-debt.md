@@ -1,16 +1,16 @@
 # CSS Drift Debt
 
-Generated: 2026-12-17T05:11:18.525Z
+Generated: 2026-12-17T05:37:56.638Z
 
 Run `node scripts/css-drift-report.mjs` to refresh this list. It includes each source stylesheet under `src/styles` once.
 
 ## Totals
 
-- **Total WARN hits:** 528
-- `spacing-px`: 32
-- `raw-hex`: 48
+- **Total WARN hits:** 495
+- `spacing-px`: 7
+- `raw-hex`: 41
 - `shadow-rgba`: 0
-- `rt-legacy`: 448
+- `rt-legacy`: 447
 
 ## How to work a rule
 
@@ -21,82 +21,20 @@ Run `node scripts/css-drift-report.mjs` to refresh this list. It includes each s
 
 ### Fix hints per rule
 
-- `spacing-px` — use the spacing tokens in `src/styles/rt-ui.css` inside `.ert-ui`. Check compact density separately. For controls outside that scope, use Obsidian’s `--size-*` scale when it matches.
+- `spacing-px` — check the fixed steps and their scopes in `src/styles/base.css`. Inside `.ert-ui`, check the density tokens in `src/styles/rt-ui.css` in normal and compact mode. Use Obsidian’s `--size-*` scale where the values match.
 - `raw-hex` — use matching theme or plugin colors. Check SVG paint, print colors and fallbacks before changing them.
 - `shadow-rgba` — replace raw `rgba(...)` in `box-shadow` with `color-mix(in srgb, var(--...) N%, transparent)` or an ERT shadow token.
 - `rt-legacy` includes supported SVG renderer names. Check `css-namespace-policy.md` before changing them.
 
-## `spacing-px` (32)
+## `spacing-px` (7)
 
 
-### src/styles/base.css (6)
-
-```
-src/styles/base.css:315: gap: 10px
-src/styles/base.css:325: gap: 7px
-src/styles/base.css:326: padding: 14px
-src/styles/base.css:455: padding: 7px 10px
-src/styles/base.css:795: gap: 10px
-src/styles/base.css:838: padding: var(--size-2-3) 14px
-```
-
-### src/styles/rt-ui.css (6)
+### src/styles/briefing.css (3)
 
 ```
-src/styles/rt-ui.css:2291: padding: 0 var(--ert-pad-cozy) 0 9px
-src/styles/rt-ui.css:4701: gap: 3px
-src/styles/rt-ui.css:4727: padding: 0 5px
-src/styles/rt-ui.css:8078: gap: 10px
-src/styles/rt-ui.css:8078: padding: var(--size-4-2) 10px
-src/styles/rt-ui.css:8276: padding: var(--ert-gap-3xs) 7px
-```
-
-### src/styles/briefing.css (4)
-
-```
-src/styles/briefing.css:74: padding: 26px
-src/styles/briefing.css:293: padding: 68px 0 28px
-src/styles/briefing.css:348: padding: 1px
-src/styles/briefing.css:813: padding: 22px var(--size-4-5) 42px
-```
-
-### src/styles/timeline.css (4)
-
-```
-src/styles/timeline.css:1815: padding: var(--size-4-2) 10px 9px
-src/styles/timeline.css:1866: gap: 1px 7px
-src/styles/timeline.css:2272: gap: 1px
-src/styles/timeline.css:2338: padding: 1px
-```
-
-### src/styles/timetable.css (4)
-
-```
-src/styles/timetable.css:383: gap: 1px
-src/styles/timetable.css:1595: padding: 1px
-src/styles/timetable.css:1682: padding: var(--size-4-4) 18px
-src/styles/timetable.css:1757: padding: var(--size-4-3) 14px
-```
-
-### src/styles/scenes.css (3)
-
-```
-src/styles/scenes.css:670: gap: 3px
-src/styles/scenes.css:675: padding: 3px
-src/styles/scenes.css:699: gap: 7px
-```
-
-### src/styles/inquiry.css (2)
-
-```
-src/styles/inquiry.css:2261: padding: 3px
-src/styles/inquiry.css:3321: padding: 0 22px
-```
-
-### src/styles/drag.css (1)
-
-```
-src/styles/drag.css:83: padding: var(--size-2-3) 10px
+src/styles/briefing.css:71: padding: 26px
+src/styles/briefing.css:290: padding: 68px 0 28px
+src/styles/briefing.css:810: padding: 22px var(--size-4-5) 42px
 ```
 
 ### src/styles/features/onboarding.css (1)
@@ -105,13 +43,25 @@ src/styles/drag.css:83: padding: var(--size-2-3) 10px
 src/styles/features/onboarding.css:519: padding: var(--ert-gap-xs) var(--ert-pad-cozy) var(--ert-pad-sm) calc(var(--ert-pad-cozy) + 28px
 ```
 
-### src/styles/features/templates.css (1)
+### src/styles/inquiry.css (1)
 
 ```
-src/styles/features/templates.css:425: padding: 0 var(--ert-gap-xs) 0 7px
+src/styles/inquiry.css:3321: padding: 0 22px
 ```
 
-## `raw-hex` (48)
+### src/styles/rt-ui.css (1)
+
+```
+src/styles/rt-ui.css:2287: padding: 0 var(--ert-pad-cozy) 0 9px
+```
+
+### src/styles/timeline.css (1)
+
+```
+src/styles/timeline.css:1813: padding: var(--size-4-2) var(--ert-gap-cozy) 9px
+```
+
+## `raw-hex` (41)
 
 
 ### src/styles/inquiry.css (15)
@@ -149,37 +99,24 @@ src/styles/pulse.css:1546: color: var(--text-success, var(--color-green, #6ddccf
 src/styles/pulse.css:2238: box-shadow: 0 3px 10px #0002;
 ```
 
-### src/styles/grid.css (8)
+### src/styles/grid.css (7)
 
 ```
 src/styles/grid.css:4: fill: var(--text-normal, #333333);
-src/styles/grid.css:41: fill: #ff6666;
-src/styles/grid.css:139: stroke: #00AA00;
-src/styles/grid.css:145: stroke: #CC00CC;
-src/styles/grid.css:151: stroke: #AA0000;
-src/styles/grid.css:163: stroke: #808080;
-src/styles/grid.css:255: fill: #f5f5f5;
-src/styles/grid.css:349: color: var(--text-muted, #666666);
-```
-
-### src/styles/indicators.css (7)
-
-```
-src/styles/indicators.css:252: stroke: #ff0000;
-src/styles/indicators.css:257: fill: #ff0000;
-src/styles/indicators.css:272: stroke: var(--rt-publishStageColors-House, #6FB971);
-src/styles/indicators.css:273: fill: var(--rt-publishStageColors-House, #6FB971);
-src/styles/indicators.css:277: stroke: var(--rt-publishStageColors-Press, #E5A84B);
-src/styles/indicators.css:278: fill: var(--rt-publishStageColors-Press, #E5A84B);
-src/styles/indicators.css:305: stroke: #00cc00;
+src/styles/grid.css:110: .rt-gossamer-range-segment.rt-in-range { stroke: #00AA00; }
+src/styles/grid.css:111: .rt-gossamer-range-segment.rt-above-range { stroke: #CC00CC; }
+src/styles/grid.css:112: .rt-gossamer-range-segment.rt-below-range { stroke: #AA0000; }
+src/styles/grid.css:121: stroke: #808080;
+src/styles/grid.css:210: fill: #f5f5f5;
+src/styles/grid.css:304: color: var(--text-muted, #666666);
 ```
 
 ### src/styles/briefing.css (3)
 
 ```
-src/styles/briefing.css:353: color: var(--ert-briefing-stale-fg, #9a3412);
-src/styles/briefing.css:361: color: #fbbf24;
-src/styles/briefing.css:778: color: #111;
+src/styles/briefing.css:350: color: var(--ert-briefing-stale-fg, #9a3412);
+src/styles/briefing.css:358: color: #fbbf24;
+src/styles/briefing.css:775: color: #111;
 ```
 
 ### src/styles/chronologue-base.css (2)
@@ -195,10 +132,16 @@ src/styles/chronologue-base.css:122: fill: #cccccc;
 src/styles/drag.css:21: stroke: var(--interactive-accent, #5e81ff);
 ```
 
+### src/styles/indicators.css (1)
+
+```
+src/styles/indicators.css:283: stroke: #00cc00;
+```
+
 ### src/styles/rt-ui.css (1)
 
 ```
-src/styles/rt-ui.css:5686: box-shadow: 0 3px 9px #0002;
+src/styles/rt-ui.css:5682: box-shadow: 0 3px 9px #0002;
 ```
 
 ### src/styles/scenes.css (1)
@@ -211,7 +154,7 @@ src/styles/scenes.css:309: fill: #FFE5E5;
 
 _No hits. 🎉_
 
-## `rt-legacy` (448)
+## `rt-legacy` (447)
 
 
 ### src/styles/timeline.css (106)
@@ -320,9 +263,9 @@ src/styles/timeline.css:754: .rt-book-switcher__books
 src/styles/timeline.css:761: .rt-book-switcher__icon
 src/styles/timeline.css:769: .rt-book-switcher__icon svg
 src/styles/timeline.css:774: .rt-book-switcher__books:hover .rt-book-switcher__icon
-src/styles/timeline.css:2033: .view-header.ert-timeline-header .rt-book-switcher
-src/styles/timeline.css:2066: .view-header.ert-timeline-header--narrow .rt-book-switcher__select
-src/styles/timeline.css:2074: .view-header.ert-timeline-header--narrower .rt-book-switcher__select
+src/styles/timeline.css:2031: .view-header.ert-timeline-header .rt-book-switcher
+src/styles/timeline.css:2064: .view-header.ert-timeline-header--narrow .rt-book-switcher__select
+src/styles/timeline.css:2072: .view-header.ert-timeline-header--narrower .rt-book-switcher__select
 ```
 
 ### src/styles/scenes.css (77)
@@ -407,169 +350,130 @@ src/styles/scenes.css:1238: .radial-timeline-svg.scene-hover .rt-number-square.r
 src/styles/scenes.css:1241: .radial-timeline-svg.scene-hover .rt-number-text.rt-non-selected
 ```
 
-### src/styles/base.css (72)
+### src/styles/base.css (74)
 
 ```
-src/styles/base.css:2: .rt-font-scale-normal, .radial-timeline-svg[data-font-scale="normal"]
-src/styles/base.css:8: .rt-font-scale-large, .radial-timeline-svg[data-font-scale="large"]
-src/styles/base.css:18: .rt-welcome-view
-src/styles/base.css:150: .rt-welcome-bg-icon
-src/styles/base.css:165: .rt-welcome-bg-icon svg
-src/styles/base.css:171: .rt-welcome-title
-src/styles/base.css:188: .rt-welcome-body
-src/styles/base.css:200: .rt-welcome-body p
-src/styles/base.css:311: .rt-welcome-cards
-src/styles/base.css:319: .rt-welcome-card
-src/styles/base.css:341: .rt-welcome-card:is(:hover, :focus-visible)
-src/styles/base.css:349: .rt-welcome-card-hero
-src/styles/base.css:358: .rt-welcome-card-detected
-src/styles/base.css:366: .rt-welcome-card::after
-src/styles/base.css:380: .rt-welcome-card-bg-icon
-src/styles/base.css:393: .rt-welcome-card-bg-icon svg
-src/styles/base.css:400: .rt-welcome-card-icon
-src/styles/base.css:411: .rt-welcome-card-icon svg
-src/styles/base.css:417: .rt-welcome-card-title
-src/styles/base.css:426: .rt-welcome-card-desc
-src/styles/base.css:435: .rt-welcome-card-secondary-row
-src/styles/base.css:440: .rt-welcome-card-edition
-src/styles/base.css:445: .rt-welcome-card-cta
-src/styles/base.css:459: .rt-welcome-card:is(:hover, :focus-visible) .rt-welcome-card-cta
-src/styles/base.css:463: .rt-welcome-card-pending
-src/styles/base.css:467: .rt-welcome-card-pending .rt-welcome-card-cta, .rt-welcome-card-pending:is(:hover, :focus-visible) .rt-welcome-card-cta
-src/styles/base.css:473: .rt-welcome-card-secondary
-src/styles/base.css:489: .rt-welcome-card-secondary:is(:hover, :focus-visible)
-src/styles/base.css:495: .rt-welcome-links-wrapper
-src/styles/base.css:501: .rt-welcome-links
-src/styles/base.css:515: .rt-welcome-link-row
-src/styles/base.css:521: .rt-welcome-link-row::before
-src/styles/base.css:525: .rt-welcome-backup-notice
-src/styles/base.css:538: .rt-welcome-backup-icon
-src/styles/base.css:546: .rt-welcome-backup-icon .svg-icon
-src/styles/base.css:552: .rt-welcome-backup-text
-src/styles/base.css:558: .rt-welcome-backup-text strong
-src/styles/base.css:606: body.rt-modal-open .radial-timeline-container
-src/styles/base.css:611: body.rt-modal-open .radial-timeline-container *
-src/styles/base.css:616: .rt-loading-message
-src/styles/base.css:628: .rt-error-message
-src/styles/base.css:788: .rt-gossamer-runs-fo
-src/styles/base.css:792: .rt-gossamer-runs
-src/styles/base.css:820: .rt-gossamer-runs__controls
-src/styles/base.css:827: .rt-gossamer-runs .rt-gossamer-runs__button
-src/styles/base.css:859: .rt-gossamer-runs .rt-gossamer-runs__button > span
-src/styles/base.css:865: .rt-gossamer-runs .rt-gossamer-runs__button:hover
-src/styles/base.css:870: .rt-gossamer-runs .rt-gossamer-runs__button[data-state="latest"]
-src/styles/base.css:903: .rt-gossamer-runs__signals
-src/styles/base.css:910: .rt-gossamer-runs__signal
-src/styles/base.css:936: .rt-gossamer-runs__signal:is(:hover, :focus, :focus-visible)
-src/styles/base.css:946: .rt-gossamer-runs__signal:active
-src/styles/base.css:953: .rt-gossamer-runs__signal.is-active
-src/styles/base.css:962: .rt-gossamer-runs__signal.is-active:is(:hover, :focus, :focus-visible)
-src/styles/base.css:972: .rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg.rt-gossamer-runs__signal-icon, .rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg.svg-icon
-src/styles/base.css:990: .rt-gossamer-runs__empty
-src/styles/base.css:997: .rt-gossamer-runs__list
-src/styles/base.css:1005: .rt-gossamer-runs__list--inline
-src/styles/base.css:1009: .rt-gossamer-runs__divider
-src/styles/base.css:1016: .rt-gossamer-runs__checkbox-row
-src/styles/base.css:1026: .rt-gossamer-runs__checkbox-row > span
-src/styles/base.css:1032: .rt-gossamer-runs__checkbox-row input[type="checkbox"]
-src/styles/base.css:1044: .rt-measure-text
-src/styles/base.css:1054: .radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment)
-src/styles/base.css:1062: .radial-timeline-container .rt-void-cell
-src/styles/base.css:1079: .radial-timeline-svg[data-subplot-alignment="sequence"] .rt-void-cell
-src/styles/base.css:1086: .rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment)
-src/styles/base.css:1090: .rt-global-fade .rt-number-square:not(.rt-selected)
-src/styles/base.css:1096: .rt-global-fade .rt-number-text:not(.rt-selected)
-src/styles/base.css:1100: .radial-timeline-container .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment)
-src/styles/base.css:1104: .radial-timeline-container .rt-scene-path.rt-scene-is-open.rt-non-selected:not(.rt-backdrop-segment)
-src/styles/base.css:1112: .rt-scene-title
+src/styles/base.css:3: :is(.ert-ui, .rt-welcome-cards, .rt-gossamer-runs, .ert-story-navigator, .ert-timetable, .ert-canvas-story-card, .ert-briefing-theme-root, .rt-drag-membership-preview, .ert-scene-details, .ert-timeline-legend, .ert-timeline-search)
+src/styles/base.css:16: .rt-font-scale-normal, .radial-timeline-svg[data-font-scale="normal"]
+src/styles/base.css:22: .rt-font-scale-large, .radial-timeline-svg[data-font-scale="large"]
+src/styles/base.css:32: .rt-welcome-view
+src/styles/base.css:164: .rt-welcome-bg-icon
+src/styles/base.css:179: .rt-welcome-bg-icon svg
+src/styles/base.css:185: .rt-welcome-title
+src/styles/base.css:202: .rt-welcome-body
+src/styles/base.css:214: .rt-welcome-body p
+src/styles/base.css:325: .rt-welcome-cards
+src/styles/base.css:333: .rt-welcome-card
+src/styles/base.css:355: .rt-welcome-card:is(:hover, :focus-visible)
+src/styles/base.css:363: .rt-welcome-card-hero
+src/styles/base.css:372: .rt-welcome-card-detected
+src/styles/base.css:380: .rt-welcome-card::after
+src/styles/base.css:394: .rt-welcome-card-bg-icon
+src/styles/base.css:407: .rt-welcome-card-bg-icon svg
+src/styles/base.css:414: .rt-welcome-card-icon
+src/styles/base.css:425: .rt-welcome-card-icon svg
+src/styles/base.css:431: .rt-welcome-card-title
+src/styles/base.css:440: .rt-welcome-card-desc
+src/styles/base.css:449: .rt-welcome-card-secondary-row
+src/styles/base.css:454: .rt-welcome-card-edition
+src/styles/base.css:459: .rt-welcome-card-cta
+src/styles/base.css:473: .rt-welcome-card:is(:hover, :focus-visible) .rt-welcome-card-cta
+src/styles/base.css:477: .rt-welcome-card-pending
+src/styles/base.css:481: .rt-welcome-card-pending .rt-welcome-card-cta, .rt-welcome-card-pending:is(:hover, :focus-visible) .rt-welcome-card-cta
+src/styles/base.css:487: .rt-welcome-card-secondary
+src/styles/base.css:503: .rt-welcome-card-secondary:is(:hover, :focus-visible)
+src/styles/base.css:509: .rt-welcome-links-wrapper
+src/styles/base.css:515: .rt-welcome-links
+src/styles/base.css:529: .rt-welcome-link-row
+src/styles/base.css:535: .rt-welcome-link-row::before
+src/styles/base.css:539: .rt-welcome-backup-notice
+src/styles/base.css:552: .rt-welcome-backup-icon
+src/styles/base.css:560: .rt-welcome-backup-icon .svg-icon
+src/styles/base.css:566: .rt-welcome-backup-text
+src/styles/base.css:572: .rt-welcome-backup-text strong
+src/styles/base.css:620: body.rt-modal-open .radial-timeline-container
+src/styles/base.css:625: body.rt-modal-open .radial-timeline-container *
+src/styles/base.css:630: .rt-loading-message
+src/styles/base.css:642: .rt-error-message
+src/styles/base.css:700: :is(.ert-recent-moves, .rt-gossamer-runs)
+src/styles/base.css:805: .rt-gossamer-runs-fo
+src/styles/base.css:809: .rt-gossamer-runs
+src/styles/base.css:827: .rt-gossamer-runs__controls
+src/styles/base.css:834: .rt-gossamer-runs .rt-gossamer-runs__button
+src/styles/base.css:866: .rt-gossamer-runs .rt-gossamer-runs__button > span
+src/styles/base.css:872: .rt-gossamer-runs .rt-gossamer-runs__button:hover
+src/styles/base.css:877: .rt-gossamer-runs .rt-gossamer-runs__button[data-state="latest"]
+src/styles/base.css:910: .rt-gossamer-runs__signals
+src/styles/base.css:917: .rt-gossamer-runs__signal
+src/styles/base.css:943: .rt-gossamer-runs__signal:is(:hover, :focus, :focus-visible)
+src/styles/base.css:953: .rt-gossamer-runs__signal:active
+src/styles/base.css:960: .rt-gossamer-runs__signal.is-active
+src/styles/base.css:969: .rt-gossamer-runs__signal.is-active:is(:hover, :focus, :focus-visible)
+src/styles/base.css:979: .rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg.rt-gossamer-runs__signal-icon, .rt-gossamer-runs .rt-gossamer-runs__controls .rt-gossamer-runs__signals .rt-gossamer-runs__signal[data-signal] > svg.svg-icon
+src/styles/base.css:997: .rt-gossamer-runs__empty
+src/styles/base.css:1004: .rt-gossamer-runs__list
+src/styles/base.css:1012: .rt-gossamer-runs__list--inline
+src/styles/base.css:1016: .rt-gossamer-runs__divider
+src/styles/base.css:1023: .rt-gossamer-runs__checkbox-row
+src/styles/base.css:1033: .rt-gossamer-runs__checkbox-row > span
+src/styles/base.css:1039: .rt-gossamer-runs__checkbox-row input[type="checkbox"]
+src/styles/base.css:1051: .rt-measure-text
+src/styles/base.css:1061: .radial-timeline-container .rt-scene-path:not(.rt-backdrop-segment)
+src/styles/base.css:1069: .radial-timeline-container .rt-void-cell
+src/styles/base.css:1086: .radial-timeline-svg[data-subplot-alignment="sequence"] .rt-void-cell
+src/styles/base.css:1093: .rt-global-fade .rt-scene-path:not(.rt-selected):not(.rt-backdrop-segment)
+src/styles/base.css:1097: .rt-global-fade .rt-number-square:not(.rt-selected)
+src/styles/base.css:1103: .rt-global-fade .rt-number-text:not(.rt-selected)
+src/styles/base.css:1107: .radial-timeline-container .rt-scene-path.rt-non-selected:not(.rt-backdrop-segment)
+src/styles/base.css:1111: .radial-timeline-container .rt-scene-path.rt-scene-is-open.rt-non-selected:not(.rt-backdrop-segment)
+src/styles/base.css:1119: .rt-scene-title
 ```
 
-### src/styles/grid.css (44)
+### src/styles/grid.css (42)
 
 ```
 src/styles/grid.css:10: .rt-gossamer-layer
 src/styles/grid.css:14: .rt-gossamer-line
 src/styles/grid.css:21: .rt-gossamer-line.rt-gossamer-overlay
-src/styles/grid.css:27: .rt-gossamer-dot
-src/styles/grid.css:34: .rt-gossamer-dot.rt-gossamer-missing-data
-src/styles/grid.css:39: .rt-gossamer-dot.rt-gossamer-missing-data:hover
-src/styles/grid.css:45: .rt-gossamer-dot:hover, .rt-gossamer-dot.rt-hover, .rt-gossamer-dot-historical.rt-hover
-src/styles/grid.css:52: .rt-gossamer-dot-historical
-src/styles/grid.css:56: .rt-gossamer-band
-src/styles/grid.css:63: .rt-gossamer-spoke
-src/styles/grid.css:74: .rt-gossamer-ideal-range
-src/styles/grid.css:82: .rt-gossamer-range-value
-src/styles/grid.css:97: .rt-gossamer-range-value.ert-hidden
-src/styles/grid.css:102: .rt-gossamer-score-text
-src/styles/grid.css:115: .rt-gossamer-score-text:hover, .rt-gossamer-score-text.rt-hover
-src/styles/grid.css:123: .rt-gossamer-score-text.rt-gossamer-missing-data
-src/styles/grid.css:127: .rt-gossamer-score-text.rt-gossamer-missing-data:hover
-src/styles/grid.css:131: .rt-gossamer-range-segment
-src/styles/grid.css:138: .rt-gossamer-range-segment.rt-in-range
-src/styles/grid.css:144: .rt-gossamer-range-segment.rt-above-range
-src/styles/grid.css:150: .rt-gossamer-range-segment.rt-below-range
-src/styles/grid.css:156: .rt-gossamer-spoke.rt-gossamer-spoke-hover
-src/styles/grid.css:162: .rt-gossamer-grid-spoke
-src/styles/grid.css:171: .rt-gossamer-grid-spoke.rt-act-boundary
-src/styles/grid.css:182: .radial-timeline-svg.scene-hover .rt-gossamer-grid-spoke
-src/styles/grid.css:188: .radial-timeline-svg.gossamer-hover .rt-gossamer-line:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-overlay:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-band:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-spoke:not(.rt-gossamer-spoke-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-beat-outline:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-range-segment:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-ideal-range:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-dot:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-dot-center:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-dot-historical:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-score-text:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-range-value:not(.ert-hidden)
-src/styles/grid.css:214: .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-scene-group:not([data-item-type="Beat"]), .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-void-cell, .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-number-squares, .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-act-label, .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .act-border, .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .subplot-labels-fixed, .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-subplot-dominance-flags, .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-month-spoke-line:not(.rt-inner-calendar-spoke)
-src/styles/grid.css:224: .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-number-squares .rt-number-square
-src/styles/grid.css:227: .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-scene-group[data-item-type="Beat"]:not(.rt-gossamer-hover)
-src/styles/grid.css:233: .theme-light .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-scene-group.rt-gossamer-hover .rt-storybeat-title
-src/styles/grid.css:236: .theme-light .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-gossamer-beat-outline.rt-hover
-src/styles/grid.css:239: .theme-light .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-gossamer-spoke.rt-gossamer-spoke-hover
-src/styles/grid.css:242: .radial-timeline-svg[data-shift-mode="active"] .rt-gossamer-grid-spoke.rt-act-boundary
-src/styles/grid.css:247: .radial-timeline-svg[data-shift-mode="alien"] .rt-gossamer-grid-spoke.rt-act-boundary
-src/styles/grid.css:253: .rt-scene-group.beats .rt-scene-path, .rt-scene-group[data-item-type="Beat"] .rt-scene-path
-src/styles/grid.css:260: .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group.beats .rt-scene-path, .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group[data-item-type="Beat"] .rt-scene-path
-src/styles/grid.css:268: .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group.beats .rt-scene-path:hover, .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group[data-item-type="Beat"] .rt-scene-path:hover, .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group.rt-gossamer-hover .rt-scene-path
-src/styles/grid.css:278: .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group:not(.beats):not([data-item-type="Beat"]) .rt-scene-path
-src/styles/grid.css:284: .rt-gossamer-beat-outline
-src/styles/grid.css:348: .rt-grid-arrow
-src/styles/grid.css:353: .rt-grid-arrow.rt-grid-arrow-complete[data-stage="zero"]
-src/styles/grid.css:357: .rt-grid-arrow.rt-grid-arrow-complete[data-stage="author"]
-src/styles/grid.css:361: .rt-grid-arrow.rt-grid-arrow-complete[data-stage="house"]
-src/styles/grid.css:365: .rt-grid-arrow.rt-grid-arrow-complete[data-stage="press"]
-```
-
-### src/styles/indicators.css (34)
-
-```
-src/styles/indicators.css:27: .rt-apr-indicator, .rt-version-indicator
-src/styles/indicators.css:33: .rt-apr-indicator:hover, .rt-version-indicator:hover
-src/styles/indicators.css:38: .rt-version-hitarea
-src/styles/indicators.css:42: .rt-version-text
-src/styles/indicators.css:53: .rt-version-text.rt-version-number
-src/styles/indicators.css:57: .rt-version-indicator:hover .rt-version-text.rt-version-number
-src/styles/indicators.css:61: .rt-version-text.rt-version-action
-src/styles/indicators.css:65: .rt-version-indicator:hover .rt-version-text.rt-version-action
-src/styles/indicators.css:70: .rt-update-none .rt-version-text
-src/styles/indicators.css:74: .rt-update-none:hover .rt-version-text
-src/styles/indicators.css:79: .rt-update-minor
-src/styles/indicators.css:80: .rt-update-minor:hover
-src/styles/indicators.css:81: .rt-update-major
-src/styles/indicators.css:82: .rt-update-major:hover
-src/styles/indicators.css:83: .rt-update-settings
-src/styles/indicators.css:84: .rt-update-settings:hover
-src/styles/indicators.css:86: :is(.rt-update-minor, .rt-update-major, .rt-update-settings) .rt-version-text
-src/styles/indicators.css:91: .rt-version-bug-icon
-src/styles/indicators.css:100: .rt-update-none:hover .rt-version-bug-icon
-src/styles/indicators.css:106: .rt-version-alert-icon
-src/styles/indicators.css:114: :is(.rt-update-minor, .rt-update-major) .rt-version-alert-icon
-src/styles/indicators.css:118: :is(.rt-update-minor, .rt-update-major):hover .rt-version-alert-icon
-src/styles/indicators.css:122: .rt-update-settings .rt-version-settings-icon
-src/styles/indicators.css:127: .rt-update-settings:hover .rt-version-settings-icon
-src/styles/indicators.css:228: .radial-timeline-container .rt-estimate-tick-group
-src/styles/indicators.css:233: .radial-timeline-container .rt-estimate-hotspot
-src/styles/indicators.css:238: .radial-timeline-container .rt-estimate-tick-group:hover .estimated-date-tick, .radial-timeline-container .rt-estimate-tick-group:hover .estimated-date-dot
-src/styles/indicators.css:245: .radial-timeline-container .rt-target-hotspot
-src/styles/indicators.css:309: .radial-timeline-container .rt-target-tick-group
-src/styles/indicators.css:314: .radial-timeline-container .rt-target-tick-group:hover
-src/styles/indicators.css:344: .rt-apr-indicator
-src/styles/indicators.css:349: .rt-apr-indicator-text
-src/styles/indicators.css:362: .rt-apr-alert-icon
-src/styles/indicators.css:367: .rt-apr-indicator:hover .rt-apr-alert-icon
+src/styles/grid.css:27: .rt-gossamer-dot-historical.rt-hover
+src/styles/grid.css:32: .rt-gossamer-dot-historical
+src/styles/grid.css:36: .rt-gossamer-band
+src/styles/grid.css:43: .rt-gossamer-spoke
+src/styles/grid.css:53: :is(.rt-gossamer-ideal-range, .rt-gossamer-range-segment)
+src/styles/grid.css:60: .rt-gossamer-range-value
+src/styles/grid.css:75: .rt-gossamer-range-value.ert-hidden
+src/styles/grid.css:80: .rt-gossamer-score-text
+src/styles/grid.css:93: .rt-gossamer-score-text:hover, .rt-gossamer-score-text.rt-hover
+src/styles/grid.css:99: .rt-gossamer-score-text.rt-gossamer-missing-data
+src/styles/grid.css:103: .rt-gossamer-score-text.rt-gossamer-missing-data:hover
+src/styles/grid.css:107: .rt-gossamer-ideal-range
+src/styles/grid.css:108: .rt-gossamer-range-segment
+src/styles/grid.css:110: .rt-gossamer-range-segment.rt-in-range
+src/styles/grid.css:111: .rt-gossamer-range-segment.rt-above-range
+src/styles/grid.css:112: .rt-gossamer-range-segment.rt-below-range
+src/styles/grid.css:114: .rt-gossamer-spoke.rt-gossamer-spoke-hover
+src/styles/grid.css:120: .rt-gossamer-grid-spoke
+src/styles/grid.css:129: .rt-gossamer-grid-spoke.rt-act-boundary
+src/styles/grid.css:140: .radial-timeline-svg.scene-hover .rt-gossamer-grid-spoke
+src/styles/grid.css:146: .radial-timeline-svg.gossamer-hover .rt-gossamer-line:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-band:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-spoke:not(.rt-gossamer-spoke-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-beat-outline:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-range-segment:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-ideal-range:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-dot-historical:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-score-text:not(.rt-hover), .radial-timeline-svg.gossamer-hover .rt-gossamer-range-value:not(.ert-hidden)
+src/styles/grid.css:169: .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-scene-group:not([data-item-type="Beat"]), .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-void-cell, .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-number-squares, .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-act-label, .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .act-border, .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .subplot-labels-fixed, .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-subplot-dominance-flags, .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-month-spoke-line:not(.rt-inner-calendar-spoke)
+src/styles/grid.css:179: .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-number-squares .rt-number-square
+src/styles/grid.css:182: .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-scene-group[data-item-type="Beat"]:not(.rt-gossamer-hover)
+src/styles/grid.css:188: .theme-light .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-scene-group.rt-gossamer-hover .rt-storybeat-title
+src/styles/grid.css:191: .theme-light .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-gossamer-beat-outline.rt-hover
+src/styles/grid.css:194: .theme-light .radial-timeline-svg[data-gossamer-mode="true"].gossamer-hover .rt-gossamer-spoke.rt-gossamer-spoke-hover
+src/styles/grid.css:197: .radial-timeline-svg[data-shift-mode="active"] .rt-gossamer-grid-spoke.rt-act-boundary
+src/styles/grid.css:202: .radial-timeline-svg[data-shift-mode="alien"] .rt-gossamer-grid-spoke.rt-act-boundary
+src/styles/grid.css:208: .rt-scene-group.beats .rt-scene-path, .rt-scene-group[data-item-type="Beat"] .rt-scene-path
+src/styles/grid.css:215: .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group.beats .rt-scene-path, .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group[data-item-type="Beat"] .rt-scene-path
+src/styles/grid.css:223: .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group.beats .rt-scene-path:hover, .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group[data-item-type="Beat"] .rt-scene-path:hover, .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group.rt-gossamer-hover .rt-scene-path
+src/styles/grid.css:233: .radial-timeline-svg[data-gossamer-mode="true"] .rt-scene-group:not(.beats):not([data-item-type="Beat"]) .rt-scene-path
+src/styles/grid.css:239: .rt-gossamer-beat-outline
+src/styles/grid.css:303: .rt-grid-arrow
+src/styles/grid.css:308: .rt-grid-arrow.rt-grid-arrow-complete[data-stage="zero"]
+src/styles/grid.css:312: .rt-grid-arrow.rt-grid-arrow-complete[data-stage="author"]
+src/styles/grid.css:316: .rt-grid-arrow.rt-grid-arrow-complete[data-stage="house"]
+src/styles/grid.css:320: .rt-grid-arrow.rt-grid-arrow-complete[data-stage="press"]
 ```
 
 ### src/styles/chronologue-base.css (33)
@@ -608,6 +512,44 @@ src/styles/chronologue-base.css:215: .rt-backdrop-micro-arc
 src/styles/chronologue-base.css:222: .rt-backdrop-micro-outer:hover .rt-backdrop-micro-arc
 src/styles/chronologue-base.css:226: .rt-backdrop-micro-outer.rt-tooltip-active .rt-backdrop-micro-arc
 src/styles/chronologue-base.css:230: .rt-backdrop-micro-tick
+```
+
+### src/styles/indicators.css (33)
+
+```
+src/styles/indicators.css:27: .rt-apr-indicator, .rt-version-indicator
+src/styles/indicators.css:33: .rt-apr-indicator:hover, .rt-version-indicator:hover
+src/styles/indicators.css:38: .rt-version-hitarea
+src/styles/indicators.css:42: .rt-version-text
+src/styles/indicators.css:53: .rt-version-text.rt-version-number
+src/styles/indicators.css:57: .rt-version-indicator:hover .rt-version-text.rt-version-number
+src/styles/indicators.css:61: .rt-version-text.rt-version-action
+src/styles/indicators.css:65: .rt-version-indicator:hover .rt-version-text.rt-version-action
+src/styles/indicators.css:70: .rt-update-none .rt-version-text
+src/styles/indicators.css:74: .rt-update-none:hover .rt-version-text
+src/styles/indicators.css:79: .rt-update-minor
+src/styles/indicators.css:80: .rt-update-minor:hover
+src/styles/indicators.css:81: .rt-update-major
+src/styles/indicators.css:82: .rt-update-major:hover
+src/styles/indicators.css:83: .rt-update-settings
+src/styles/indicators.css:84: .rt-update-settings:hover
+src/styles/indicators.css:86: :is(.rt-update-minor, .rt-update-major, .rt-update-settings) .rt-version-text
+src/styles/indicators.css:91: .rt-version-bug-icon
+src/styles/indicators.css:100: .rt-update-none:hover .rt-version-bug-icon
+src/styles/indicators.css:106: .rt-version-alert-icon
+src/styles/indicators.css:114: :is(.rt-update-minor, .rt-update-major) .rt-version-alert-icon
+src/styles/indicators.css:118: :is(.rt-update-minor, .rt-update-major):hover .rt-version-alert-icon
+src/styles/indicators.css:122: .rt-update-settings .rt-version-settings-icon
+src/styles/indicators.css:127: .rt-update-settings:hover .rt-version-settings-icon
+src/styles/indicators.css:228: .radial-timeline-container .rt-estimate-tick-group
+src/styles/indicators.css:234: .radial-timeline-container .rt-estimate-hotspot, .radial-timeline-container .rt-target-hotspot
+src/styles/indicators.css:240: .radial-timeline-container .rt-estimate-tick-group:hover .estimated-date-tick, .radial-timeline-container .rt-estimate-tick-group:hover .estimated-date-dot
+src/styles/indicators.css:287: .radial-timeline-container .rt-target-tick-group
+src/styles/indicators.css:292: .radial-timeline-container .rt-target-tick-group:hover
+src/styles/indicators.css:322: .rt-apr-indicator
+src/styles/indicators.css:327: .rt-apr-indicator-text
+src/styles/indicators.css:340: .rt-apr-alert-icon
+src/styles/indicators.css:345: .rt-apr-indicator:hover .rt-apr-alert-icon
 ```
 
 ### src/styles/runtime-view.css (26)

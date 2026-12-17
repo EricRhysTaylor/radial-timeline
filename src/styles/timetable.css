@@ -6,13 +6,6 @@
  * timeline's SVG patterns.
  */
 
-/* Small offsets shared by Timetable and Canvas cards outside .ert-ui. */
-:is(.ert-timetable, .ert-canvas-story-card) {
-  --ert-card-space-xs: 3px;
-  --ert-card-space-sm: 5px;
-  --ert-card-space-md: 7px;
-}
-
 .ert-timetable {
   font-size: var(--bases-table-font-size, var(--font-smaller));
   padding-bottom: var(--size-4-12);
@@ -380,7 +373,7 @@
 /* + and ++: Due a day or a week later. They take the dot's place on hover. */
 .ert-timetable__due-steps {
   display: inline-flex;
-  gap: 1px;
+  gap: var(--ert-gap-3xs);
   visibility: hidden;
 }
 
@@ -1592,7 +1585,7 @@
 .ert-timetable-panels__cover-placeholder { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; color: var(--text-faint); }
 .ert-timetable-panels__cover.is-missing .ert-timetable-panels__cover-placeholder { display: flex; }
 .ert-timetable-panels__cover-placeholder .svg-icon { width: 32px; height: 32px; }
-.ert-timetable-panels__cover-number { position: absolute; z-index: 2; left: 4px; bottom: 4px; padding: 1px var(--ert-card-space-sm); border-radius: var(--radius-s); color: rgb(255 255 255 / 90%); background: rgb(0 0 0 / 55%); font-size: 1.25em; font-weight: 800; line-height: 1.1; pointer-events: none; }
+.ert-timetable-panels__cover-number { position: absolute; z-index: 2; left: 4px; bottom: 4px; padding: var(--ert-gap-3xs) var(--ert-card-space-sm); border-radius: var(--radius-s); color: rgb(255 255 255 / 90%); background: rgb(0 0 0 / 55%); font-size: 1.25em; font-weight: 800; line-height: 1.1; pointer-events: none; }
 .ert-timetable-panels__cover:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
 .ert-timetable-panels__heading { flex: 1 1 120px; min-width: 0; display: flex; flex-direction: column; gap: var(--size-4-2); }
 .ert-timetable-panels__panel.is-sketch .ert-timetable-panels__header.has-sketch-actions { padding-right: 0; }
@@ -1679,7 +1672,7 @@
     inset: 0;
     z-index: 2;
     overflow: hidden;
-    padding: var(--size-4-4) 18px;
+    padding: var(--size-4-4) var(--ert-gap-roomy);
     pointer-events: none;
     color: var(--text-normal);
     background: color-mix(in srgb, var(--background-primary) 84%, var(--text-normal) 16%);
@@ -1754,7 +1747,7 @@
 .ert-timetable .is-outline .ert-timetable-panels__meta, .ert-timetable .is-outline .ert-timetable-panels__characters, .ert-timetable .is-outline .ert-timetable-panels__date { display: none; }
 .ert-timetable .is-outline .ert-timetable-panels__group button { color: var(--text-muted); background: transparent; box-shadow: none; font-weight: var(--font-semibold); }
 .ert-outline-documents { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--size-4-2); padding: var(--size-4-3); border-bottom: 1px solid var(--background-modifier-border); }
-.ert-outline-documents__tray { flex: 1 1 280px; min-width: 0; min-height: 128px; display: flex; align-items: center; gap: var(--size-4-4); padding: var(--size-4-3) 14px; border: 1px dashed var(--background-modifier-border-hover); border-radius: var(--radius-m); background: var(--background-secondary); cursor: pointer; }
+.ert-outline-documents__tray { flex: 1 1 280px; min-width: 0; min-height: 128px; display: flex; align-items: center; gap: var(--size-4-4); padding: var(--size-4-3) var(--ert-gap-loose); border: 1px dashed var(--background-modifier-border-hover); border-radius: var(--radius-m); background: var(--background-secondary); cursor: pointer; }
 .ert-outline-documents__content { flex: 1 1 auto; min-width: 0; }
 .ert-outline-documents__drop-icon { display: inline-flex; align-self: center; color: var(--text-muted); }
 .ert-outline-documents__drop-icon .svg-icon { width: 24px; height: 24px; }

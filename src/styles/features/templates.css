@@ -422,7 +422,7 @@
   gap: var(--ert-gap-2xs);
   height: 28px;
   min-height: 28px;
-  padding: 0 var(--ert-gap-xs) 0 7px;
+  padding: 0 var(--ert-gap-xs) 0 var(--ert-card-space-md);
   border: 1px solid transparent;
   border-radius: var(--ert-control-radius);
   background: var(--interactive-normal);

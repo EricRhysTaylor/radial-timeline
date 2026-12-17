@@ -371,14 +371,13 @@ export function renderCompletionEstimatePreview(params: {
         // Every +N is projected, this month's too, so every row takes the
         // pace's stale colour. Scenes already completed this month are in the
         // bar and named in this month's tooltip.
-        const staleRow = estimate.staleness === 'fresh' ? null : estimate.staleness;
+        container.setAttribute('data-staleness', estimate.staleness);
         const completedThisMonth = estimate.completedThisMonth ?? 0;
         months.forEach((m, index) => {
             const hasTargets = m.stageTargets.length > 0;
             const rowClasses = [
                 'ert-completion-projection-row',
                 m.isLast ? 'ert-completion-projection-final' : '',
-                staleRow ? `ert-completion-projection-${staleRow}` : '',
                 hasTargets ? 'ert-completion-projection-has-target' : ''
             ].filter(Boolean).join(' ');
 
@@ -415,9 +414,7 @@ export function renderCompletionEstimatePreview(params: {
             const percent = m.cumulative === estimate.total ? 100 : Math.floor(m.cumulative / estimate.total * 100);
             const progressContainer = row.createSpan({ cls: 'ert-completion-projection-progress' });
             const track = progressContainer.createSpan({ cls: 'ert-completion-projection-track' });
-            const progressBar = track.createSpan({
-                cls: staleRow ? `ert-completion-projection-bar ert-completion-bar-${staleRow}` : 'ert-completion-projection-bar',
-            });
+            const progressBar = track.createSpan({ cls: 'ert-completion-projection-bar' });
             progressBar.setCssStyles({ width: `${percent}%` });
             progressContainer.createSpan({ cls: 'ert-completion-projection-percent', text: `${percent}%` });
         });

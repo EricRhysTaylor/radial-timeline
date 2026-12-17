@@ -82,17 +82,20 @@ describe('progress in Core settings', () => {
     it('colours only the projected months at a fresh pace as fresh', async () => {
         const { root } = draw(pace('fresh'));
         await vi.waitFor(() => expect(root.find('ert-completion-projection-bar').length).toBeGreaterThan(0));
-        expect(root.find('ert-completion-bar-warn')).toHaveLength(0);
-        expect(root.find('ert-completion-bar-late')).toHaveLength(0);
+        expect(root.find('ert-completion-projection')[0]?.attributes['data-staleness']).toBe('fresh');
     });
 
     it.each(['warn', 'late', 'stalled'] as const)('colours every projected month %s, this month included', async state => {
         const { root } = draw({ ...pace(state), date: new Date(Date.now() + 120 * 86400000) });
         await vi.waitFor(() => expect(root.find('ert-completion-projection-bar').length).toBeGreaterThan(1));
-        const bars = root.find('ert-completion-projection-bar');
-        expect(bars[0]?.cls ?? '').toContain(`ert-completion-bar-${state}`);
-        expect(root.find(`ert-completion-bar-${state}`)).toHaveLength(bars.length);
-        expect(root.find(`ert-completion-projection-${state}`)).toHaveLength(bars.length);
+        const table = root.find('ert-completion-projection')[0];
+        expect(table.attributes['data-staleness']).toBe(state);
+        const rows = table.find('ert-completion-projection-row');
+        expect(rows.length).toBeGreaterThan(1);
+        for (const row of rows) {
+            expect(row.find('ert-completion-projection-bar')).toHaveLength(1);
+            expect(row.find('ert-completion-projection-added')).toHaveLength(1);
+        }
     });
 
     it("names this month's real completions in its tooltip, not in the projected +N", async () => {
@@ -128,10 +131,8 @@ describe('progress in Core settings', () => {
             expect(root.content).toContain('Last completion');
             expect(root.content).toContain('4 left · 0.5 per week in the 30 days before Sep 11 · last known pace');
             expect(root.content).not.toMatch(/Estimated finish|over 30 days/);
-            const bars = root.find('ert-completion-projection-bar');
             expect(root.find('ert-completion-projection-month')[0]?.content).toContain('Dec');
-            expect(root.find('ert-completion-bar-stalled')).toHaveLength(bars.length);
-            expect(root.find('ert-completion-projection-stalled')).toHaveLength(bars.length);
+            expect(root.find('ert-completion-projection')[0]?.attributes['data-staleness']).toBe('stalled');
             expect(root.find('ert-completion-projection-added')[0]?.attributes['aria-label']).not.toContain('already complete');
             expect(root.find('ert-completion-projection-percent').at(-1)?.content).toBe('100%');
             for (const row of root.find('ert-completion-projection-row')) expect(row.children).toHaveLength(3);

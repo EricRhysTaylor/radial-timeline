@@ -1,3 +1,17 @@
+/* Fixed steps shared with surfaces that can render outside .ert-ui.
+   Density-dependent spacing stays in rt-ui.css. */
+:is(.ert-ui, .rt-welcome-cards, .rt-gossamer-runs, .ert-story-navigator,
+    .ert-timetable, .ert-canvas-story-card, .ert-briefing-theme-root,
+    .rt-drag-membership-preview, .ert-scene-details, .ert-timeline-legend, .ert-timeline-search) {
+  --ert-gap-3xs: 1px;
+  --ert-card-space-xs: 3px;
+  --ert-card-space-sm: 5px;
+  --ert-card-space-md: 7px;
+  --ert-gap-cozy: 10px;
+  --ert-gap-loose: 14px;
+  --ert-gap-roomy: 18px;
+}
+
 /* Readability scale presets (applied to the SVG root) */
 .rt-font-scale-normal,
 .radial-timeline-svg[data-font-scale="normal"] {
@@ -312,7 +326,7 @@
   width: 100%;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
-  gap: 10px;
+  gap: var(--ert-gap-cozy);
   margin: var(--size-4-2) 0;
 }
 
@@ -322,8 +336,8 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 7px;
-  padding: 14px;
+  gap: var(--ert-card-space-md);
+  padding: var(--ert-gap-loose);
   text-align: left;
   background:
     linear-gradient(180deg,
@@ -433,12 +447,12 @@
 }
 
 .rt-welcome-card-secondary-row {
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
 }
 
 /* Quiet note on a detected sample when the catalog offers a newer edition */
 .rt-welcome-card-edition {
-  margin-top: 10px;
+  margin-top: var(--ert-gap-cozy);
   font-size: 12.5px;
 }
 
@@ -452,7 +466,7 @@
   font-weight: 600;
   color: var(--text-on-accent);
   background: var(--interactive-accent);
-  padding: 7px 10px;
+  padding: var(--ert-card-space-md) var(--ert-gap-cozy);
   border-radius: 8px;
 }
 
@@ -682,6 +696,19 @@ body.rt-modal-open .radial-timeline-container * {
   overflow: visible;
 }
 
+/* Both overlays fade at the wheel edge. Their geometry is set independently. */
+:is(.ert-recent-moves, .rt-gossamer-runs) {
+  --_wheel-mask: radial-gradient(
+    circle var(--_fade-radius) at var(--_fade-center-x) var(--_fade-center-y),
+    transparent 0,
+    transparent var(--_fade-radius),
+    rgba(0, 0, 0, 0.5) calc(var(--_fade-radius) + (var(--_fade-width) * 0.45)),
+    black calc(var(--_fade-radius) + var(--_fade-width))
+  );
+  -webkit-mask-image: var(--_wheel-mask);
+  mask-image: var(--_wheel-mask);
+}
+
 .ert-recent-moves {
   width: 100%;
   height: 100%;
@@ -692,20 +719,10 @@ body.rt-modal-open .radial-timeline-container * {
   background: transparent;
   box-sizing: border-box;
   overflow: hidden;
-  -webkit-mask-image: radial-gradient(
-    circle var(--rt-recent-moves-fade-radius, 790px) at var(--rt-recent-moves-fade-center-x, 800px) var(--rt-recent-moves-fade-center-y, 800px),
-    rgba(0, 0, 0, 0) 0,
-    rgba(0, 0, 0, 0) var(--rt-recent-moves-fade-radius, 790px),
-    rgba(0, 0, 0, 0.5) calc(var(--rt-recent-moves-fade-radius, 790px) + (var(--rt-recent-moves-fade-width, 110px) * 0.45)),
-    rgba(0, 0, 0, 1) calc(var(--rt-recent-moves-fade-radius, 790px) + var(--rt-recent-moves-fade-width, 110px))
-  );
-  mask-image: radial-gradient(
-    circle var(--rt-recent-moves-fade-radius, 790px) at var(--rt-recent-moves-fade-center-x, 800px) var(--rt-recent-moves-fade-center-y, 800px),
-    rgba(0, 0, 0, 0) 0,
-    rgba(0, 0, 0, 0) var(--rt-recent-moves-fade-radius, 790px),
-    rgba(0, 0, 0, 0.5) calc(var(--rt-recent-moves-fade-radius, 790px) + (var(--rt-recent-moves-fade-width, 110px) * 0.45)),
-    rgba(0, 0, 0, 1) calc(var(--rt-recent-moves-fade-radius, 790px) + var(--rt-recent-moves-fade-width, 110px))
-  );
+  --_fade-radius: var(--rt-recent-moves-fade-radius, 790px);
+  --_fade-center-x: var(--rt-recent-moves-fade-center-x, 800px);
+  --_fade-center-y: var(--rt-recent-moves-fade-center-y, 800px);
+  --_fade-width: var(--rt-recent-moves-fade-width, 110px);
 }
 
 .ert-recent-moves__header {
@@ -792,7 +809,7 @@ body.rt-modal-open .radial-timeline-container * {
 .rt-gossamer-runs {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--ert-gap-cozy);
   width: 100%;
   height: 100%;
   padding: 0.35rem 0.5rem;
@@ -801,20 +818,10 @@ body.rt-modal-open .radial-timeline-container * {
      regions let timeline hits through. */
   pointer-events: none;
   overflow: hidden;
-  -webkit-mask-image: radial-gradient(
-    circle var(--rt-gossamer-runs-fade-radius, 790px) at var(--rt-gossamer-runs-fade-center-x, 800px) var(--rt-gossamer-runs-fade-center-y, 800px),
-    rgba(0, 0, 0, 0) 0,
-    rgba(0, 0, 0, 0) var(--rt-gossamer-runs-fade-radius, 790px),
-    rgba(0, 0, 0, 0.5) calc(var(--rt-gossamer-runs-fade-radius, 790px) + (var(--rt-gossamer-runs-fade-width, 110px) * 0.45)),
-    rgba(0, 0, 0, 1) calc(var(--rt-gossamer-runs-fade-radius, 790px) + var(--rt-gossamer-runs-fade-width, 110px))
-  );
-  mask-image: radial-gradient(
-    circle var(--rt-gossamer-runs-fade-radius, 790px) at var(--rt-gossamer-runs-fade-center-x, 800px) var(--rt-gossamer-runs-fade-center-y, 800px),
-    rgba(0, 0, 0, 0) 0,
-    rgba(0, 0, 0, 0) var(--rt-gossamer-runs-fade-radius, 790px),
-    rgba(0, 0, 0, 0.5) calc(var(--rt-gossamer-runs-fade-radius, 790px) + (var(--rt-gossamer-runs-fade-width, 110px) * 0.45)),
-    rgba(0, 0, 0, 1) calc(var(--rt-gossamer-runs-fade-radius, 790px) + var(--rt-gossamer-runs-fade-width, 110px))
-  );
+  --_fade-radius: var(--rt-gossamer-runs-fade-radius, 790px);
+  --_fade-center-x: var(--rt-gossamer-runs-fade-center-x, 800px);
+  --_fade-center-y: var(--rt-gossamer-runs-fade-center-y, 800px);
+  --_fade-width: var(--rt-gossamer-runs-fade-width, 110px);
 }
 
 .rt-gossamer-runs__controls {
@@ -835,7 +842,7 @@ body.rt-modal-open .radial-timeline-container * {
   display: inline-flex;
   align-items: center;
   min-height: 32px;
-  padding: var(--size-2-3) 14px;
+  padding: var(--size-2-3) var(--ert-gap-loose);
   border-width: 1px;
   border-style: solid;
   border-color: color-mix(in srgb, var(--interactive-accent) 58%, var(--background-modifier-border));

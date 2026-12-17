@@ -667,12 +667,12 @@
 }
 @container (max-width: 370px) {
   .ert-reference-bar {
-    gap: 3px;
+    gap: var(--ert-card-space-xs);
     font-size: var(--font-ui-smaller);
   }
   .ert-reference-bar button.clickable-icon {
     min-width: 24px;
-    padding: 3px;
+    padding: var(--ert-card-space-xs);
     gap: var(--size-2-1);
     width: 24px;
     height: 28px;
@@ -696,7 +696,7 @@
   flex-wrap: nowrap;
 }
 .ert-reference-query button {
-  gap: 7px;
+  gap: var(--ert-card-space-md);
   min-width: 0;
   white-space: nowrap;
 }

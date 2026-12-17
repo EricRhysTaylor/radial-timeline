@@ -1732,7 +1732,6 @@
 }
 
 .ert-timeline-search {
-  --ert-timeline-search-input-x: 7px;
   --ert-timeline-search-icon-slot: 22px;
   position: relative;
   display: inline-flex;
@@ -1770,7 +1769,7 @@
   width: clamp(112px, 14vw, 180px);
   height: 24px;
   min-width: 0;
-  padding: 0 var(--ert-timeline-search-input-x) 0 var(--ert-timeline-search-icon-slot);
+  padding: 0 var(--ert-card-space-md) 0 var(--ert-timeline-search-icon-slot);
   box-sizing: border-box;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s);
@@ -1810,9 +1809,8 @@
   /* Wider than the input, which clamps to 180px — the option labels need room. */
   min-width: 232px;
   max-width: min(300px, calc(100vw - 32px));
-  /* 10px/9px are optical: the panel sits 1px under the input's border, so the
-     bottom pad is nudged to make the two read as one control. No token matches. */
-  padding: var(--size-4-2) 10px 9px;
+  /* The panel overlaps the input by 1px. Keep the 9px bottom inset. */
+  padding: var(--size-4-2) var(--ert-gap-cozy) 9px;
   display: flex;
   flex-direction: column;
   gap: var(--size-4-2);
@@ -1863,7 +1861,7 @@
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: baseline;
-  gap: 1px 7px;
+  gap: var(--ert-gap-3xs) var(--ert-card-space-md);
   cursor: pointer;
 }
 
@@ -2269,7 +2267,7 @@
 
 /* Two icons share the 28px column: previous / next, left / right. */
 .ert-timeline-legend__icon--paired {
-  gap: 1px;
+  gap: var(--ert-gap-3xs);
 }
 
 .ert-timeline-legend__icon--paired > span {
@@ -2335,7 +2333,7 @@
 .ert-timeline-legend--compact .ert-timeline-legend__row {
   align-items: center;
   min-height: 22px;
-  padding: 1px 0;
+  padding: var(--ert-gap-3xs) 0;
 }
 
 .ert-timeline-legend--compact .ert-timeline-legend__icon {

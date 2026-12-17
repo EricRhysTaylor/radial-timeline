@@ -2258,7 +2258,7 @@ body.rt-modal-open .ert-inquiry-svg {
   font-size: 9px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  padding: 3px var(--ert-pad-tight);
+  padding: var(--ert-card-space-xs) var(--ert-pad-tight);
   border-radius: 999px;
   background: var(--background-modifier-hover);
   color: var(--text-muted);

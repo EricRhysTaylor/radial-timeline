@@ -80,6 +80,40 @@ describe('Instrument Panel scope and page previews', () => {
         expect(panel('engine', 'is-guidance-lockout').display).toBe('flex');
     });
 
+    it.each(['warn', 'late', 'stalled'])('uses %s for the full projection and both estimate marks', state => {
+        const table = { ...cascadeNode('div', 'ert-completion-projection'), attributes: { 'data-staleness': state } };
+        const parent = [...settings, table, cascadeNode('div', 'ert-completion-projection-row')];
+        const color = 'var(--rt-completion-' + state + ')';
+        expect(cascade([...settings, table], ['--_pace-color', '--_pace-bar']).won).toEqual({
+            '--_pace-color': color, '--_pace-bar': 'var(--rt-completion-bar-' + state + ')',
+        });
+        const added = cascadeNode('span', 'ert-completion-projection-added');
+        const bar = cascadeNode('span', 'ert-completion-projection-bar');
+        expect(cascade([...parent, added], ['color']).won.color).toContain('var(--_pace-color,');
+        expect(cascade([...parent, bar], ['background']).won.background).toContain('var(--_pace-bar,');
+        for (const kind of ['tick', 'dot']) {
+            const mark = cascadeNode(kind === 'tick' ? 'line' : 'circle',
+                'estimated-date-' + kind, 'estimate-stage-House', 'estimate-' + state);
+            const wheel = cascadeNode('div', 'radial-timeline-container');
+            expect(cascade([wheel, mark], ['--_estimate-ink', 'stroke', 'fill', 'color']).won).toEqual({
+                '--_estimate-ink': color, stroke: 'var(--_estimate-ink)',
+                fill: 'var(--_estimate-ink)', color: 'var(--_estimate-ink)',
+            });
+        }
+    });
+
+    it('shares fixed spacing with standalone views while compact Settings retains its own density', () => {
+        const fixed = ['--ert-gap-cozy', '--ert-gap-loose', '--ert-gap-roomy'];
+        for (const name of ['rt-welcome-cards', 'rt-gossamer-runs', 'ert-story-navigator', 'ert-briefing-theme-root']) {
+            const values = cascade([cascadeNode('div', name)], fixed).won;
+            expect(fixed.map(step => values[step])).toEqual(['10px', '14px', '18px']);
+        }
+        const compact = cascadeNode('div', 'ert-ui', 'ert-scope--settings', 'ert-density--compact');
+        expect(cascade([compact], ['--ert-gap-md', '--ert-gap-cozy']).won).toEqual({
+            '--ert-gap-md': 'var(--ert-gap-cozy)', '--ert-gap-cozy': '10px',
+        });
+    });
+
     it('overrides stage colors on overdue targets without filling the marker', () => {
         for (const kind of ['tick', 'marker']) {
             const paint = (...states: string[]) => cascade([

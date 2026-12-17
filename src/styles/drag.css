@@ -80,7 +80,7 @@
   z-index: var(--layer-tooltip, 70);
   pointer-events: none;
   max-width: 320px;
-  padding: var(--size-2-3) 10px;
+  padding: var(--size-2-3) var(--ert-gap-cozy);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s, 4px);
   background: var(--background-primary);

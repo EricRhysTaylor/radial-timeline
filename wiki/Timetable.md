@@ -178,7 +178,7 @@ Open **Book Designer** in the Timetable toolbar. Choose **Manuscript** to work i
 
 ### Follow a thread across books
 
-Select a book ring to switch the manuscript below. The count includes scenes and sketches. Use the chevron beside the book count to hide the rings and keep the column headings. **Saga** shows where each subplot or marker appears. A blank cell means there is no recorded appearance. With one book, choose **Threads** instead.
+In a multi-book project, the book wheels stay visible in both **Manuscript** and **Saga**. Select a wheel to switch books. Its count includes scenes and sketches. **Saga** shows where each subplot or marker appears. A blank cell means there is no recorded appearance. With one book, choose **Threads** instead.
 
 Suppose you mark a clue in Book 1 and want to revisit it in Book 3. Set **Tracking** to **Open** and **Review in** to Book 3. The original passage stays under **Setup** in Book 1.
 

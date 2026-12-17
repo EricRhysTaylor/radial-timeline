@@ -2307,7 +2307,7 @@ export const en = {
         add: 'New marker', detail: 'Mark a detail', titleHint: 'Name the detail', develop: 'Develop idea', keep: 'Keep the idea for reuse',
         review: 'Review in', here: 'Review in this book', tracking: 'Tracking', none: 'Any book', notes: 'Choose a note', link: 'Link existing',
         remove: 'Remove link', original: 'Source', related: 'Also in the saga', cancel: 'Cancel', place: 'Move to book', act: 'Act',
-        show: 'Show book rings', hide: 'Hide book rings', entries: '{{count}} entries',
+        entries: '{{count}} entries',
         subplots: 'Subplots', empty: 'Nothing here yet.', search: 'Search…', edit: 'Open note', connect: 'Follow-up',
         retry: 'Some markers couldn’t be added to Book Designer. Your originals are safe. Radial Timeline will try again when you reopen the vault.', invalid: 'Cannot safely read Book Designer data. Check for invalid or duplicate fields.',
         changed: 'The source is missing, ambiguous or has changed. Check the note and its ID before trying again.',

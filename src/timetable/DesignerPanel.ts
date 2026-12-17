@@ -18,7 +18,6 @@ import type { BookProfile } from '../types/settings';
 
 interface Session {
     open: boolean;
-    strip: boolean;
     matrix: boolean;
     filter: string;
     selected?: string;
@@ -110,7 +109,7 @@ export class DesignerPanel extends Component {
         private shown: string | undefined, private editing: () => boolean) {
         super();
         const leaf = plugin.app.workspace.getLeavesOfType('bases').find(l => l.view.containerEl.contains(root)) ?? root;
-        this.state = sessions.get(leaf) ?? { open: false, strip: true, matrix: false, filter: 'all', query: '', draft: '', scroll: new Map() };
+        this.state = sessions.get(leaf) ?? { open: false, matrix: false, filter: 'all', query: '', draft: '', scroll: new Map() };
         sessions.set(leaf, this.state);
     }
     mount(toolbar: HTMLElement) {
@@ -250,31 +249,23 @@ export class DesignerPanel extends Component {
         const groups = designerGroups(this.index.threads, this.ideas);
         this.host.empty();
         const grid = this.host.createDiv({ cls: 'ert-designer-grid' });
-        grid.toggleClass('is-compact', !s.matrix && (!multi || !s.strip));
+        grid.toggleClass('is-compact', !s.matrix && !multi);
         const left = grid.createDiv();
         this.controls(left, multi, groups);
         if (multi) {
             const strip = left.createDiv({ cls: 'ert-designer-strip' });
-            strip.toggleClass('is-folded', !s.strip);
             strip.onscroll = () => this.syncColumns(strip);
             const title = strip.createDiv();
-            const fold = title.createDiv({ cls: 'ert-designer-book-heading' });
-            const toggle = tool(fold, s.strip ? 'chevron-up' : 'chevron-down', msg(s.strip ? 'hide' : 'show'), () => {
-                s.strip = !s.strip;
-                this.draw();
-            });
-            toggle.setAttr('aria-expanded', String(s.strip));
-            fold.createEl('small', { text: t('designer.count', { count: this.books.length }) });
+            title.createEl('small', { text: t('designer.count', { count: this.books.length }) });
             const prefix = bookName(this.books[0]).split(' — ')[0];
             const shared = prefix && this.books.every(b => bookName(b).startsWith(prefix + ' — ')) ? prefix : '';
-            if (s.strip) title.createEl('strong', { text: shared || msg('saga') });
+            title.createEl('strong', { text: shared || msg('saga') });
             const palette = assignSubplotColors([...new Set(this.notes.flatMap(n => n.plots))], sharedOwnSubplotColors(this.books));
             for (const [i, book] of this.books.entries()) {
                 const label = shared ? bookName(book).slice(shared.length + 3) : bookName(book);
                 const b = button(strip, label, () => this.switchBook(book.id), undefined, book.id === this.book);
                 if (!shared) b.prepend(b.createEl('small', { text: t('designer.volume', { number: i + 1 }) }));
                 setAccessibleLabel(b, bookName(book));
-                if (!s.strip) continue;
                 const entries = this.notes.filter(n => n.book === book.id && n.kind !== 'Marker');
                 const ring = b.createDiv({ cls: 'ert-designer-ring' });
                 const colors = entries.map(n => {

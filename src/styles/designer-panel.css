@@ -68,7 +68,7 @@
 .ert-designer-thread > button:first-child span { text-align:start; }
 /* The Outline shelf keeps its document links and tools when the designer closes. */
 .ert-designer.is-open ~ .ert-outline-documents { display: none; }
-.ert-designer-controls, .ert-designer-views, .ert-designer-filters, .ert-designer-actions, .ert-designer-book-heading {
+.ert-designer-controls, .ert-designer-views, .ert-designer-filters, .ert-designer-actions {
     display: flex;
     align-items: center;
     gap: var(--size-4-1);
@@ -129,11 +129,6 @@
 }
 .ert-designer-filters input { width: min(16cqw, 160px); }
 .ert-designer-actions input { width: clamp(150px, 21cqw, 245px); }
-.ert-designer-book-heading button { padding: var(--size-2-1); color: var(--text-muted); }
-.ert-designer-strip.is-folded > button, .ert-designer-strip.is-folded > div {
-    padding-block: var(--size-4-1);
-    font-size: var(--font-ui-small);
-}
 .ert-designer-list > button {
     width: 100%;
     justify-content: flex-start;

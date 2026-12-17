@@ -314,13 +314,24 @@ export function buildBookPagesChecklist(params: {
 /**
  * A Book Details property as text. YAML reads `Title: 1984`, `edition: 2` or an
  * unhyphenated ISBN as a number: those read as their digits. A list, a map or a
- * true/false is no value. YAML has already dropped a leading zero (`Title: 007`
- * reads as 7); quoting the value keeps it.
+ * true/false is no value. YAML has already reshaped some numbers (`Title: 007`
+ * reads as 7, `3.10` as 3.1); quoting the value keeps it as written.
  */
 function bookMetaText(value: unknown): string | undefined {
     if (typeof value === 'string') return value || undefined;
     if (typeof value === 'number' && Number.isFinite(value)) return String(value);
     return undefined;
+}
+
+/**
+ * An ISBN as text. A bare number counts only with all 10 or 13 digits: YAML
+ * reads `0306406152` as 306406152, and printing that on the copyright page would
+ * be a wrong ISBN. Such a number is no ISBN, so export checks ask for one.
+ */
+function isbnText(value: unknown): string | undefined {
+    if (typeof value !== 'number') return bookMetaText(value);
+    const digits = Number.isSafeInteger(value) && value > 0 ? String(value) : '';
+    return digits.length === 10 || digits.length === 13 ? digits : undefined;
 }
 
 /** The one reading of a Book Details note: every reader of BookMeta goes through here. */
@@ -335,7 +346,7 @@ export function parseBookMetaFromFrontmatter(frontmatter: Record<string, unknown
     const rawYear = rights?.year;
     const year = typeof rawYear === 'number'
         ? rawYear
-        : typeof rawYear === 'string'
+        : typeof rawYear === 'string' && rawYear.trim()
             ? Number(rawYear)
             : NaN;
 
@@ -348,7 +359,7 @@ export function parseBookMetaFromFrontmatter(frontmatter: Record<string, unknown
             year: Number.isFinite(year) ? year : undefined,
         } : undefined,
         identifiers: identifiers ? {
-            isbn_paperback: bookMetaText(identifiers.isbn_paperback),
+            isbn_paperback: isbnText(identifiers.isbn_paperback),
         } : undefined,
         publisher: publisher ? {
             name: bookMetaText(publisher.name),

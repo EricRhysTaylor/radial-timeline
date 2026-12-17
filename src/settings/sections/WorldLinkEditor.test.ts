@@ -6,7 +6,7 @@ import type { PlanetaryProfile } from '../../types';
 import { createMarsPlanetaryProfile } from '../../utils/planetaryMars';
 import { homeZoneOf, TIME_ZONE_KEY } from '../../utils/sceneClock';
 import { makeWorldLink, readOtherEnd, readWorldEnd, type LinkSceneNote } from '../../utils/worldLink';
-import { renderWorldLinkPanel, type WorldLinkPreview } from './WorldLinkEditor';
+import { renderWorldLinkPanel, saveWorldChange, type WorldLinkPreview } from './WorldLinkEditor';
 import { renderWorldLinkLine } from './PlanetaryTimeSection';
 
 // The panel's menus in the order they are made: Mars scene, unit, before or after, other scene.
@@ -145,6 +145,22 @@ describe('the Link panel in Planet time', () => {
         await panel.root.buttonNamed('Link Mars').click();
         expect(profile.link?.world.path).toBe(hab.path);
         expect(panel.onLinked).toHaveBeenCalledOnce();
+    });
+
+    it('Update link or Keep it that cannot be saved leaves the world as it was', async () => {
+        const profile = linkedMars();
+        const before = structuredClone(profile);
+        const plugin = pluginWith(profile);
+        plugin.saveSettings.mockRejectedValueOnce(new Error('disk full'));
+        const save = saveWorldChange(plugin as unknown as RadialTimelinePlugin, profile.id);
+        await expect(save(world => {
+            world.link = undefined;
+            world.epochOffsetDays = 3;
+            (world as PlanetaryProfile & { extra?: number }).extra = 1;
+        })).rejects.toThrow('disk full');
+        expect(profile).toEqual(before);
+        expect('extra' in profile).toBe(false);
+        expect(plugin.onSettingChanged).not.toHaveBeenCalled();
     });
 
     it('Cancel keeps the old link', async () => {

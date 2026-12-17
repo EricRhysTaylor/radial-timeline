@@ -8,7 +8,8 @@ import { scenePeople, type ScenePerson } from './scenePeople';
 import { bookNarrationMode } from '../utils/books';
 import { isPathInExplicitFolderScope } from '../utils/pathScope';
 import { buildChronologueSceneSequence, isBeatNote } from '../utils/sceneHelpers';
-import { mountPassageLookup } from '../sceneAnalysis/locatePassages';
+import { mountPassageLookup } from '../sceneAnalysis/PassageLinkModal';
+import { getModelDisplayName } from '../utils/modelResolver';
 import { pulseLinesFrom, sections, roles } from '../sceneAnalysis/passageLookup';
 import { savedPulseLines } from '../sceneAnalysis/pulseLines';
 import { getActivePlanetaryProfile } from '../utils/planetaryTime';
@@ -30,7 +31,7 @@ import { SCENE_PIN_SHAPE, chronologuePin, sceneNavigation, previewBox, previewHi
 import { tracesHoveredScene, markChronologueSides, markSceneBorderHover } from './previewSides';
 import { pendingEditLines } from './pendingEdits';
 
-interface PulseReference { path: string; quote: string; context?: string; key?: string; verify?: (content: string) => Promise<boolean> }
+interface PulseReference { linker?: string; path: string; quote: string; context?: string; key?: string; verify?: (content: string) => Promise<boolean> }
 type PulseReferences = Partial<Record<SavedPulseKey, Record<string, PulseReference[]>>>;
 declare const __RT_PULSE_PASSAGES__: Record<string, PulseReferences> | undefined;
 
@@ -948,7 +949,10 @@ export class SceneDetails {
             const quote = /^["“«「『]|["”»」』]$/u.test(ref.quote)
                 ? ref.quote
                 : t('ui.sceneDetails.quoted', { text: ref.quote });
-            setTooltip(action, [title, '', file.basename, quote].join('\n'), { placement: 'top' });
+            const method = ref.linker === 'script' ? t('settings.ai.config.textOnly') : ref.linker && getModelDisplayName(ref.linker);
+            const tooltip = [title, '', file.basename, quote];
+            if (method) tooltip.push('', t('sceneAnalysis.links.linkedBy', { method }));
+            setTooltip(action, tooltip.join('\n'), { placement: 'top' });
             const current = () => revision === this.revision && action.isConnected &&
                 !!this.pinned && vault.getFileByPath(ref.path) === file;
             const retire = () => {
@@ -990,7 +994,7 @@ export class SceneDetails {
             const refs = saved.record.links[finding.key]?.flatMap(ref => {
                 const target = saved.files[ref.scene];
                 return target ? [{
-                    path: target.path, quote: ref.quote, context: ref.context,
+                    path: target.path, quote: ref.quote, context: ref.context, linker: ref.linker,
                     key: [saved.version, finding.key, ref.scene, ref.context].join(':'),
                     verify: (content: string) => plugin.pulsePassages.verify(saved, ref.scene, target, content)
                 }] : [];
@@ -1001,9 +1005,7 @@ export class SceneDetails {
                 slot.prepend(actions);
             }
         }
-        mountPassageLookup(heading, plugin, file, saved, linked, pinned, () => {
-            if (pinned()) this.refresh();
-        });
+        mountPassageLookup(heading, plugin, file, saved, linked, pinned);
     }
 
     private notes(body: HTMLElement, scene: TimelineItem, path: string, linked: boolean) {

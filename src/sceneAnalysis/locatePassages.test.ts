@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type RadialTimelinePlugin from '../main';
 import { makeFile } from '../../tests/helpers/obsidianFixtures';
-import { ErtModal } from '../ui/ErtModal';
 import type { SceneAnalysisProcessingModal } from '../modals/SceneAnalysisProcessingModal';
 import type { PassageChoice } from './passageModels';
 import { linkSavedPulse, locatePassages, locatingPassages } from './locatePassages';
@@ -34,8 +33,10 @@ function fixture() {
     const plugin = { app: { vault: { create } }, settings,
         pulsePassages: { prepare: async () => ({ input, guard, commit }) }
     } as unknown as RadialTimelinePlugin;
-    const start = () => locatePassages(plugin, file, saved, false, () => true, vi.fn(), 'pulse');
-    return { commit, create, guard, settings, start, plugin };
+    let active = true;
+    const stop = () => { active = false; };
+    const start = () => locatePassages(plugin, saved, 'pulse', () => active);
+    return { commit, create, guard, settings, start, stop, plugin };
 }
 
 beforeEach(() => {
@@ -45,13 +46,33 @@ beforeEach(() => {
     summary.mockResolvedValue({ path: 'logs' });
     estimate.mockResolvedValue({ ok: true, estimate: model });
     run.mockResolvedValue({ aiStatus: 'success', content: valid });
-    vi.spyOn(ErtModal.prototype, 'open').mockImplementation(function(this: ErtModal) {
-        Object.assign(this, { accepted: true });
-        this.onClose();
-    });
+
 });
 
 describe('passage lookup consent and isolation', () => {
+    it('uses the independent linking model even without a configured primary provider', async () => {
+        const f = fixture();
+        f.settings.aiSettings.provider = 'none';
+        const target = { ...model, model: { id: 'gpt-6-luna' } };
+        estimate.mockResolvedValueOnce({ ok: true, estimate: target });
+        expect(await locatePassages(f.plugin, saved, 'luna', () => true)).toEqual({ count: 1 });
+        expect(setup).not.toHaveBeenCalled();
+        expect(run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            task: 'PulsePassageLookup', providerOverride: 'openai',
+            policyOverride: { type: 'pinned', pinnedAlias: 'gpt-6-luna' }
+        }));
+        expect(f.commit).toHaveBeenCalledWith(expect.any(Object), expect.any(Function), 'gpt-6-luna');
+        expect(f.settings.aiSettings.provider).toBe('none');
+    });
+    it('allows offline text search with the AI switch off and blocks cloud calls', async () => {
+        const f = fixture();
+        f.settings.enableAiSceneAnalysis = false;
+        expect(await locatePassages(f.plugin, saved, 'haiku', () => true)).toBeUndefined();
+        expect(await locatePassages(f.plugin, saved, 'script', () => true)).toEqual({ count: 1, fallback: false });
+        expect(f.commit).toHaveBeenCalledOnce();
+        expect(estimate).not.toHaveBeenCalled();
+        expect(run).not.toHaveBeenCalled();
+    });
     it('uses the reviewed estimate and only writes links and a content-free summary', async () => {
         const f = fixture();
         await f.start();
@@ -64,12 +85,12 @@ describe('passage lookup consent and isolation', () => {
     });
     it('does not dispatch after dismissal, setup problems, over-budget input, permission withdrawal or changed prose', async () => {
         const f = fixture();
-        vi.mocked(ErtModal.prototype.open).mockImplementationOnce(function(this: ErtModal) { this.onClose(); });
-        await f.start();
+        await locatePassages(f.plugin, saved, 'pulse', () => false);
         setup.mockResolvedValueOnce('Missing credentials');
         await f.start();
         estimate.mockResolvedValueOnce({ ok: true, estimate: { ...model, effectiveInputCeiling: 5 } });
-        await f.start();
+        expect(await f.start()).toEqual({ count: 1, fallback: true });
+        f.commit.mockClear();
         f.guard.mockResolvedValueOnce(false);
         await f.start();
         f.settings.enableAiSceneAnalysis = false;
@@ -83,13 +104,13 @@ describe('passage lookup consent and isolation', () => {
         await f.start();
         expect(f.commit).toHaveBeenCalledExactlyOnceWith({
             [input.findings[0].key]: [expect.objectContaining({ quote })]
-        }, expect.any(Function));
+        }, expect.any(Function), 'script');
     });
     it('stops an in-flight lookup without a second request or a late save', async () => {
         const f = fixture();
         run.mockImplementationOnce(async request => {
             expect(locatingPassages(file)).toBe(true);
-            await f.start();
+            f.stop();
             expect(request.shouldAbort()).toBe(true);
             return { aiStatus: 'success', content: valid };
         });
@@ -105,7 +126,7 @@ describe('passage lookup consent and isolation', () => {
             [input.findings[0].key]: [{ quote, scene: 'current' as const, context: quote }]
         } } };
         run.mockResolvedValueOnce(result);
-        await locatePassages(f.plugin, file, existing, true, () => true, vi.fn(), 'pulse');
+        await locatePassages(f.plugin, existing, 'pulse', () => true);
         expect(f.commit).not.toHaveBeenCalled();
         expect(f.create.mock.calls[0][1]).not.toContain(quote);
     });
@@ -134,14 +155,14 @@ describe('local lookup', () => {
     it('locates saved findings by default without requiring AI setup, a provider or a usage log', async () => {
         const f = fixture();
         Object.assign(f.settings, { aiSettings: undefined });
-        await locatePassages(f.plugin, file, saved, false, () => true, vi.fn());
+        await locatePassages(f.plugin, saved, 'script', () => true);
         expect(setup).not.toHaveBeenCalled();
         expect(estimate).not.toHaveBeenCalled();
         expect(run).not.toHaveBeenCalled();
         expect(f.create).not.toHaveBeenCalled();
         expect(f.commit).toHaveBeenCalledWith({
             [input.findings[0].key]: [expect.objectContaining({ quote, scene: 'current' })]
-        }, expect.any(Function));
+        }, expect.any(Function), 'script');
     });
     it('links after save with no extra AI request and skips changed sources', async () => {
         const f = automatic('script');
@@ -177,7 +198,7 @@ describe('automatic second pass', () => {
         expect(f.commit).toHaveBeenCalledExactlyOnceWith({
             [data.findings[0].key]: [],
             [data.findings[1].key]: [expect.objectContaining({ quote })]
-        }, expect.any(Function));
+        }, expect.any(Function), 'test');
         expect(f.modal.recordPassageResult).toHaveBeenCalledWith(file.basename, 1);
     });
     it('honors NONE even if another finding points at an invalid passage', async () => {
@@ -198,7 +219,7 @@ describe('automatic second pass', () => {
         expect(run).toHaveBeenCalledOnce();
         expect(f.commit).toHaveBeenCalledExactlyOnceWith({
             [data.findings[0].key]: [expect.objectContaining({ quote: correction })]
-        }, expect.any(Function));
+        }, expect.any(Function), 'test');
     });
     it.each(['offline', 'timeout', 'malformed', 'invalid ID', 'estimate', 'over budget'])(
         'uses text search once if the AI lookup fails (%s)', async failure => {
@@ -216,7 +237,7 @@ describe('automatic second pass', () => {
             expect(f.modal.recordPulseUsage).toHaveBeenCalledTimes(dispatched ? 1 : 0);
             expect(f.commit).toHaveBeenCalledExactlyOnceWith({
                 [data.findings[0].key]: [expect.objectContaining({ quote })]
-            }, expect.any(Function));
+            }, expect.any(Function), 'script');
             expect(f.modal.recordPassageResult).toHaveBeenCalledWith(file.basename, 1, true);
         });
     it('does not fill in a comparison the model explicitly declined', async () => {
@@ -254,7 +275,6 @@ describe('automatic second pass', () => {
         const f = automatic();
         run.mockResolvedValueOnce({ aiStatus: 'success', content: '```json\n' + valid + '\n```' });
         await f.link();
-        expect(ErtModal.prototype.open).not.toHaveBeenCalled();
         expect(f.load).toHaveBeenCalledWith(file, lines, true);
         expect(run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ providerOverride: 'openai' }));
         expect(f.modal.recordPulseUsage).toHaveBeenCalledOnce();

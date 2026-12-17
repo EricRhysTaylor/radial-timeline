@@ -1,9 +1,7 @@
-import { ButtonComponent, Menu, Notice, setIcon, type TFile } from 'obsidian';
+import type { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
-import { setTooltip } from '../utils/domTooltip';
-import { aiSetupProblem, AiSetupModal } from '../ui/aiSetup';
-import { ErtModal } from '../ui/ErtModal';
+import { aiSetupProblem } from '../ui/aiSetup';
 import { extractJsonPayload } from '../ai/runtime/jsonValidator';
 import { cleanEvidenceBody } from '../inquiry/utils/evidenceCleaning';
 import type { SceneAnalysisProcessingModal } from '../modals/SceneAnalysisProcessingModal';
@@ -22,74 +20,8 @@ import { localPassages } from './localPassages';
 import { passageRequest, verifyPassages, type PassageLinks } from './passageLookup';
 import type { SavedPassages } from './PulsePassageStore';
 
-const running = new WeakMap<TFile, AbortController>();
+const running = new WeakSet<TFile>();
 export const locatingPassages = (file: TFile) => running.has(file);
-
-export function mountPassageLookup(heading: HTMLElement, plugin: RadialTimelinePlugin, file: TFile,
-    saved: SavedPassages, linked: boolean, pinned: () => boolean, update: () => void) {
-    if (!plugin.settings.enableAiSceneAnalysis || !saved.findings.length) return;
-    const busy = locatingPassages(file);
-    const label = t(busy ? 'ui.sceneDetails.stopLookup' : linked ? 'ui.sceneDetails.refreshLinks' : 'ui.sceneDetails.locate');
-    const control = heading.createEl('button', { type: 'button', cls: 'clickable-icon ert-pulse-lookup' });
-    setIcon(control, busy ? 'square' : 'text-search');
-    control.appendText(label);
-    setTooltip(control, t(busy ? 'ui.sceneDetails.stopHelp' : 'ui.sceneDetails.locatePurpose'));
-    control.onclick = () => {
-        if (!pinned() || !control.isConnected) return;
-        const pending = running.get(file);
-        if (pending) { pending.abort(); return; }
-        const search = (mode: 'script' | 'pulse') => {
-            if (pinned() && control.isConnected) void locatePassages(plugin, file, saved, linked, pinned, update, mode);
-        };
-        const menu = new Menu().setUseNativeMenu(false);
-        menu.addItem(item => item.setTitle(t('sceneAnalysis.processingModal.controls.passagesScript'))
-            .setIcon('text-search').onClick(() => search('script')));
-        const settings = plugin.settings.aiSettings;
-        const localAi = settings && resolveConfiguredProvider(settings, 'PulseAnalysis') === 'ollama';
-        menu.addItem(item => item.setTitle(t(localAi ? 'ui.sceneDetails.searchWithLocalAi' : 'ui.sceneDetails.searchWithCloudAi'))
-            .setIcon('sparkles').onClick(() => search('pulse')));
-        const anchor = control.getBoundingClientRect();
-        menu.showAtPosition({ x: anchor.left, y: anchor.bottom });
-    };
-}
-
-class ConfirmPassages extends ErtModal {
-    private accepted = false;
-    constructor(plugin: RadialTimelinePlugin, private estimate: AIRunPreparedEstimate,
-        private scenes: string[], private count: number, private refresh: boolean, private finish: (ok: boolean) => void) {
-        super(plugin.app);
-    }
-
-    onOpen() {
-        this.applyShell({ size: 'sm', shellClasses: ['ert-modal--pulse-passages'] });
-        const { provider, tokenEstimateInput, effectiveInputCeiling } = this.estimate;
-        const label = t(this.refresh ? 'ui.sceneDetails.refreshLinks' : 'ui.sceneDetails.locate');
-        const header = this.mountHeader({ title: label });
-        const icon = header.createSpan({ cls: 'ert-passage-quote', attr: { 'aria-hidden': 'true' } });
-        setIcon(icon, 'quote');
-        header.prepend(icon);
-        const body = this.createBody('ert-passage-preview');
-        body.createEl('p', { text: this.count === 1 ? t('ui.sceneDetails.locateOne')
-            : t('ui.sceneDetails.locateMany', { count: this.count }) });
-        const list = body.createEl('ul', { cls: 'ert-passage-scenes' });
-        for (const scene of this.scenes) {
-            const row = list.createEl('li');
-            setIcon(row.createSpan({ attr: { 'aria-hidden': 'true' } }), 'file-text');
-            row.createSpan({ text: scene });
-        }
-        body.createEl('p', { cls: 'ert-passage-disclosure',
-            text: t(provider === 'ollama' ? 'ui.sceneDetails.locateLocal' : 'ui.sceneDetails.locateHosted') });
-        const fits = tokenEstimateInput > 0 && tokenEstimateInput <= effectiveInputCeiling;
-        if (!fits) body.createEl('strong', { text: t('ui.sceneDetails.locateLimit') });
-        const actions = this.mountActions();
-        new ButtonComponent(actions).setButtonText(t('ui.sceneDetails.cancelLookup')).onClick(() => this.close());
-        new ButtonComponent(actions).setButtonText(label).setCta().setDisabled(!fits).onClick(() => {
-            this.accepted = fits;
-            this.close();
-        });
-    }
-    onClose() { this.finish(this.accepted); }
-}
 
 async function logLookup(plugin: RadialTimelinePlugin, estimate: AIRunPreparedEstimate, start: Date,
     status: 'complete' | 'cancelled' | 'failed' | 'superseded', result?: AIRunResult) {
@@ -128,7 +60,6 @@ type AutomaticLookup = {
     scenes: Triplet<SceneData>;
     modal: SceneAnalysisProcessingModal;
     config?: string;
-    fallbackCount?: number;
 };
 
 /** Only runs after a successful write. Track missing links separately from the analysis outcome. */
@@ -146,54 +77,47 @@ export async function linkSavedPulse(plugin: RadialTimelinePlugin, scenes: Tripl
         const saved = await plugin.pulsePassages.load(file, lines, true);
         if (saved.version && saved.files.current === file && saved.files.previous === scenes.prev?.file &&
             saved.files.next === scenes.next?.file && current()) {
-            const count = await runLookup(plugin, file, saved, false, current, () => {}, choice.model, auto);
-            if (count !== undefined) {
-                modal.recordPassageResult(file.basename, count);
-                return;
-            }
+            const result = await runLookup(plugin, file, saved, current, choice.model, auto);
+            if (modal.isAborted()) return;
+            if (result?.fallback) modal.recordPassageResult(file.basename, result.count, true);
+            else modal.recordPassageResult(file.basename, result?.count);
+            return;
         }
     } catch {
         // A missing or stale passage record cannot invalidate the already saved analysis.
     }
-    if (modal.isAborted()) return;
-    if (auto.fallbackCount !== undefined) modal.recordPassageResult(file.basename, auto.fallbackCount, true);
-    else modal.recordPassageResult(file.basename, undefined);
+    if (!modal.isAborted()) modal.recordPassageResult(file.basename, undefined);
 }
 
-export async function locatePassages(plugin: RadialTimelinePlugin, file: TFile, saved: SavedPassages,
-    refresh: boolean, pinned: () => boolean, update: () => void, mode: 'script' | 'pulse' = 'script') {
-    await runLookup(plugin, file, saved, refresh, pinned, update, mode);
+export type LookupResult = { count: number; fallback?: boolean };
+
+/** The caller has already shown the author the scope and linking model. */
+export async function locatePassages(plugin: RadialTimelinePlugin, saved: SavedPassages,
+    mode: PassageChoice, current: () => boolean): Promise<LookupResult | undefined> {
+    const file = saved.files.current;
+    if (file) return runLookup(plugin, file, saved, current, mode);
 }
 
 async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: SavedPassages,
-    refresh: boolean, current: () => boolean, update: () => void,
-    mode: PassageChoice, auto?: AutomaticLookup) {
-    const notify = (message: string) => { if (!auto) new Notice(message); };
-    const pending = running.get(file);
-    if (pending) { if (!auto) pending.abort(); return; }
-    if (!plugin.settings.enableAiSceneAnalysis || !current()) return;
-    const controller = new AbortController();
-    running.set(file, controller);
+    current: () => boolean, mode: PassageChoice, auto?: AutomaticLookup): Promise<LookupResult | undefined> {
+    const enabled = () => mode === 'script' || plugin.settings.enableAiSceneAnalysis;
+    if (running.has(file) || !enabled() || !current()) return;
+    running.add(file);
     let status: Parameters<typeof logLookup>[3] = 'failed';
     let result: AIRunResult | undefined;
     let start: Date | undefined;
     let estimate: AIRunPreparedEstimate | undefined;
     const book = plugin.settings.activeBookId;
     const path = plugin.settings.sourcePath;
-    const cancelled = () => controller.signal.aborted || !plugin.settings.enableAiSceneAnalysis || !current() ||
+    const cancelled = () => !enabled() || !current() ||
         book !== plugin.settings.activeBookId || path !== plugin.settings.sourcePath;
     try {
-        update();
-        const problem = auto || mode === 'script' ? null : await aiSetupProblem(plugin, 'PulseAnalysis');
+        if (!auto && mode === 'pulse' && await aiSetupProblem(plugin, 'PulseAnalysis')) return;
         if (cancelled()) return;
-        if (problem) { new AiSetupModal(plugin, 'PulseAnalysis', problem).open(); return; }
         const prepared = await plugin.pulsePassages.prepare(saved);
         if (cancelled()) return;
         const input = prepared.input;
-        if (!input.findings.length || !input.scenes.length) {
-            notify(t('ui.sceneDetails.locateNone'));
-            return 0;
-        }
+        if (!input.findings.length || !input.scenes.length) return { count: 0 };
         if (auto) {
             const scenes = { previous: auto.scenes.prev, current: auto.scenes.current, next: auto.scenes.next };
             if (input.scenes.some(s => cleanEvidenceBody(s.raw) !== scenes[s.scene]?.body) || cancelled()) return;
@@ -210,21 +134,13 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
                 }
             }
             const count = Object.keys(local).length;
-            if (count && !await prepared.commit(local, () => !changed())) {
-                if (!changed()) notify(t('ui.sceneDetails.locateChanged'));
-                return;
-            }
-            if (mode === 'script') {
-                if (!count) notify(t('ui.sceneDetails.locateNone'));
-                return count;
-            }
-            if (auto) auto.fallbackCount = count;
-            else notify(t('ui.sceneDetails.locateFallback', { count }));
+            if (count && !await prepared.commit(local, () => !changed(), 'script')) return;
+            return { count, fallback: mode !== 'script' };
         };
         if (mode === 'script') return await searchText();
         if (changed()) return;
         const settings = plugin.settings.aiSettings;
-        if (!settings) return auto ? await searchText() : undefined;
+        if (!settings) return await searchText();
         // Give the model the complete saved Pulse, including strong word matches.
         const request = passageRequest(input);
         const pinned = passageModels.find(model => model.choice === mode);
@@ -234,25 +150,11 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
         const client = getAIClient(plugin);
         const plan = await client.prepareRunEstimate(request).catch(() => undefined);
         if (changed()) return;
-        if (!plan?.ok) {
-            if (auto) return await searchText();
-            notify(t(plan ? 'ui.sceneDetails.locateLimit' : 'ui.sceneDetails.locateFailed'));
-            return;
-        }
+        if (!plan?.ok) return await searchText();
         estimate = plan.estimate;
         if (pinned && (estimate.provider !== pinned.provider || estimate.model.id !== pinned.id)) return await searchText();
-        const scenes = input.scenes.map(scene => saved.files[scene.scene]!.basename);
-        const accepted = auto || await new Promise<boolean>(resolve => {
-            const modal = new ConfirmPassages(plugin, plan.estimate, scenes, input.findings.length, refresh, resolve);
-            controller.signal.onabort = () => modal.close();
-            modal.open();
-        });
-        controller.signal.onabort = null;
-        if (!accepted || changed()) return;
-        if (!estimate.tokenEstimateInput || estimate.tokenEstimateInput > estimate.effectiveInputCeiling) {
-            return auto ? await searchText() : undefined;
-        }
-        if (!await prepared.guard() || changed()) { notify(t('ui.sceneDetails.locateChanged')); return; }
+        if (!estimate.tokenEstimateInput || estimate.tokenEstimateInput > estimate.effectiveInputCeiling) return await searchText();
+        if (!await prepared.guard() || changed()) return;
         start = new Date();
         let links: PassageLinks | undefined;
         try {
@@ -269,22 +171,18 @@ async function runLookup(plugin: RadialTimelinePlugin, file: TFile, saved: Saved
         const count = Object.values(links).reduce((sum, refs) => sum + refs.length, 0);
         if (!count) {
             status = 'complete';
-            notify(t('ui.sceneDetails.locateNone'));
-            return 0;
+            return { count: 0 };
         }
-        if (!await prepared.commit(links, () => !changed())) {
+        if (!await prepared.commit(links, () => !changed(), result?.modelResolved || estimate.model.id)) {
             status = 'superseded';
-            if (!cancelled()) notify(t('ui.sceneDetails.locateChanged'));
             return;
         }
         status = 'complete';
-        return count;
+        return { count };
     } catch {
         if (cancelled()) status = 'cancelled';
-        else notify(t(mode === 'script' ? 'ui.sceneDetails.localSearchFailed' : 'ui.sceneDetails.locateFailed'));
     } finally {
         running.delete(file);
-        update();
         if (auto && start) auto.modal.recordPulseUsage(
             t('sceneAnalysis.processingModal.progress.linking', { scene: file.basename }), buildPulseUsageReport(result ?? null));
         if (start && estimate) void logLookup(plugin, estimate, start, status, result).catch(() => {

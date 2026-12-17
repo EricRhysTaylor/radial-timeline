@@ -41,7 +41,7 @@ function validRecord(value: unknown): value is RecordV1 {
             (ref.id === undefined || typeof ref.id === 'string') && Number.isFinite(ref.created)) &&
         !!record.links && typeof record.links === 'object' && !Array.isArray(record.links) &&
         Object.values(record.links).every(links => Array.isArray(links) && links.length <= 2 &&
-            links.every(ref => ref && roles.includes(ref.scene) && validPhrase(ref.quote) && typeof ref.context === 'string'));
+            links.every(ref => ref && (ref.linker === undefined || typeof ref.linker === 'string') && roles.includes(ref.scene) && validPhrase(ref.quote) && typeof ref.context === 'string'));
 }
 
 export type SavedPassages = {
@@ -49,6 +49,7 @@ export type SavedPassages = {
     files: Partial<Record<Role, TFile>>;
     findings: ReturnType<typeof passageFindings>;
     version: string;
+    analysisModel?: string;
 };
 
 /** Only the plugin's passage files are writable here. Queue short disk operations, never provider calls. */
@@ -187,7 +188,38 @@ export class PulsePassageStore {
             : file.stat.ctime === target.created && !index.byPath.has(file.path.toLowerCase());
     }
 
-    async load(file: TFile, lines: PulseLines, full: boolean): Promise<SavedPassages> {
+    /** Read the active book only. Older runs have no trustworthy neighbor identities. */
+    async scanBook(current: () => boolean) {
+        await this.tail;
+        const index = this.bookIndex();
+        const saved: SavedPassages[] = [];
+        let skipped = 0;
+        const settings = this.plugin.settings;
+        const mappings = getActiveFrontmatterMappings(settings);
+        const files = this.vault.getMarkdownFiles()
+            .filter(file => isPathInExplicitFolderScope(file.path, settings.sourcePath))
+            .sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+        for (const file of files) {
+            if (!current()) break;
+            const fm = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter;
+            if (!fm) continue;
+            const fields = normalizeFrontmatterKeys(fm, mappings);
+            if (!isSceneClassFrontmatter(fields)) continue;
+            const lines = pulseLinesFrom(fields);
+            if (!passageFindings(lines).length) continue;
+            try {
+                const entry = await this.load(file, lines, settings.showFullTripletAnalysis ?? true, index);
+                if (entry.findings.length) saved.push(entry);
+                else skipped++;
+            } catch {
+                // An ambiguous ID or a changed note should not block the remaining scenes.
+                skipped++;
+            }
+        }
+        return { saved, skipped };
+    }
+
+    async load(file: TFile, lines: PulseLines, full: boolean, snapshot?: ReturnType<typeof buildSceneRefIndex>): Promise<SavedPassages> {
         await this.tail;
         const path = file.path;
         const raw = await this.vault.read(file);
@@ -196,7 +228,7 @@ export class PulsePassageStore {
         if (fingerprintNow !== fingerprint(lines, getPulseUpdateFlag(fields))) throw new Error('Pulse changed');
         const sidecar = this.vault.getFileByPath(location(path));
         const saved = sidecar ? await this.read(sidecar) : undefined;
-        const index = this.bookIndex();
+        const index = snapshot ?? this.bookIndex();
         const current = identity(file, fields);
         if (!this.matches(current, file, index)) throw new Error('Ambiguous source');
         const updated = this.plugin.settings.aiUpdateTimestamps?.[path]?.pulseUpdated;
@@ -213,7 +245,10 @@ export class PulsePassageStore {
             if (target && candidate && candidate !== file && this.matches(target, candidate, index)) files[role] = candidate;
         }
         const findings = passageFindings(lines).filter(item => files[item.scene]);
-        return { record, files, findings, version: saved?.version ?? '' };
+        const analysisModel = [getPulseUpdateFlag(fields), fields['Pulse Last Updated'], fields['Beats Last Updated']]
+            .map(stamp => typeof stamp === 'string' ? stamp.match(/\sby\s+(.+)$/i)?.[1].trim() : undefined)
+            .find(Boolean);
+        return { record, files, findings, analysisModel, version: saved?.version ?? '' };
     }
 
     async verify(saved: SavedPassages, role: Role, target: TFile, content: string) {
@@ -234,7 +269,7 @@ export class PulsePassageStore {
 
     async prepare(saved: SavedPassages) {
         const { files, findings, record } = saved;
-        // Advance only this plan after its own local write. Other plans still
+        // Advance only this plan after its own write. Other plans still
         // hold their original version and cannot overwrite a newer run.
         let version = saved.version;
         let committed = record.links;
@@ -266,13 +301,15 @@ export class PulsePassageStore {
         };
         return {
             input: passageInput(findings, bodies), guard,
-            commit: (links: PassageLinks, current: () => boolean) => this.queue(async () => {
+            commit: (links: PassageLinks, current: () => boolean, linker?: string) => this.queue(async () => {
                 if (!await guard() || !current()) return false;
                 const merged = { ...committed };
                 for (const finding of findings) {
                     // An invalid quotation does not invalidate a previous verified match.
                     const replacement = links[finding.key];
-                    if (replacement?.length) merged[finding.key] = replacement;
+                    if (replacement?.length) {
+                        merged[finding.key] = linker ? replacement.map(ref => ({ ...ref, linker })) : replacement;
+                    }
                 }
                 version = await this.save({ ...record, links: merged }, version, () => current() && checks.every(check => check()));
                 committed = merged;

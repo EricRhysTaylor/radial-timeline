@@ -9,7 +9,7 @@ import type { PulseLines } from './types';
 export const sections = ['previousSceneAnalysis', 'currentSceneAnalysis', 'nextSceneAnalysis'] as const;
 export const roles = ['previous', 'current', 'next'] as const;
 export type Role = typeof roles[number];
-export type PassageQuote = { scene: Role; quote: string; context: string };
+export type PassageQuote = { scene: Role; quote: string; context: string; linker?: string };
 export type PassageLinks = Record<string, PassageQuote[]>;
 export type Finding = { key: string; text: string; scene: Role; id: string; line: number };
 

@@ -55,6 +55,28 @@ function fixture() {
 }
 
 describe('Pulse passage sidecars', () => {
+    it('scans the active book, reads the saved model and keeps legacy neighbor guesses out', async () => {
+        const f = fixture();
+        f.add('Book II/2.md', f.raw.get(f.current)!.replace('scn_a0000001', 'scn_b0000001'));
+        const { saved, skipped } = await f.store.scanBook(() => true);
+        expect(skipped).toBe(0);
+        expect(saved).toHaveLength(1);
+        expect(saved[0].analysisModel).toBe('Test');
+        expect(saved[0].findings.map(point => point.scene)).toEqual(['current']);
+        expect((await f.store.scanBook(() => false)).saved).toHaveLength(0);
+        expect(f.json()).toHaveLength(0);
+    });
+    it('persists the linking model separately without modifying the old Pulse', async () => {
+        const f = fixture();
+        const raw = f.raw.get(f.current);
+        const plan = await f.store.prepare(await f.read());
+        const links = verifyPassages(plan.input, '{"F1":"C1"}')!;
+        expect(await plan.commit(links, () => true, 'gpt-6-luna')).toBe(true);
+        const saved = await f.read();
+        expect(saved.record.links[saved.findings[0].key][0].linker).toBe('gpt-6-luna');
+        expect(saved.analysisModel).toBe('Test');
+        expect(f.raw.get(f.current)).toBe(raw);
+    });
     it('limits an old Pulse or a hidden triplet to current prose and findings', async () => {
         const f = fixture();
         const old = await f.store.prepare(await f.read());

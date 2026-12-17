@@ -1428,9 +1428,6 @@ a.ert-pending-source:hover {
     border: 1px solid var(--background-modifier-border);
 }
 .ert-modal--pulse-passages .ert-passage-scenes li {
-    display: flex;
-    align-items: center;
-    gap: var(--size-4-3);
     padding: calc(var(--size-4-2) + var(--size-2-1)) calc(var(--size-4-3) + var(--size-2-1));
     font-size: var(--font-ui-medium);
     font-weight: var(--font-medium);
@@ -1448,4 +1445,32 @@ a.ert-pending-source:hover {
 .ert-modal--pulse-passages .ert-passage-disclosure {
     font-size: var(--font-ui-small);
     color: var(--text-muted);
+}
+
+.ert-modal--pulse-passages .ert-passage-scenes li,
+.ert-modal--pulse-passages .ert-passage-audit {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--size-4-2);
+}
+.ert-modal--pulse-passages .ert-passage-field {
+    display: flex;
+    align-items: center;
+    gap: var(--size-4-2);
+}
+.ert-modal--pulse-passages .ert-passage-source {
+    color: var(--text-muted);
+    font-weight: var(--font-normal);
+    font-size: var(--font-ui-small);
+    overflow-wrap: anywhere;
+    text-align: end;
+    max-width: 63%;
+}
+.ert-modal--pulse-passages .ert-passage-scenes select {
+    max-width: 100%;
+}
+.ert-modal--pulse-passages progress {
+    width: 100%;
 }

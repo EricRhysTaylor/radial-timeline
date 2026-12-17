@@ -6,19 +6,20 @@
  * AI Scene Analysis Processing Modal
  * This processes scenes for LLM analysis, not story beats (timeline slices)
  */
-import { App, Modal, ButtonComponent, DropdownComponent, Notice, setIcon, TFile } from 'obsidian';
+import { App, Modal, ButtonComponent, Notice, setIcon, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { resolvePulseContentLogsRoot } from '../ai/log';
 import { formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
 import { summarizePulseUsage, type PulseUsageReport } from '../sceneAnalysis/usage';
-import { passageChoice, passageModels, type PassageChoice } from '../sceneAnalysis/passageModels';
-import { getCredential } from '../ai/credentials/credentials';
+import type { PassageChoice } from '../sceneAnalysis/passageModels';
+import { passagePicker } from '../sceneAnalysis/passagePicker';
+import { PassageLinkModal } from '../sceneAnalysis/PassageLinkModal';
 import { getModelDisplayName } from '../utils/modelResolver';
 import type { LlmTimingStats } from '../types/settings';
 import { getSynopsisGenerationWordLimit } from '../utils/synopsisLimits';
 import type { AIRunAdvancedContext } from '../ai/types';
 import { redactSensitiveValue } from '../ai/credentials/redactSensitive';
-import { CANONICAL_PROVIDER_LABELS, getCanonicalAiSettings, resolveConfiguredProvider, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
+import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { getLocalLlmSettings, LOCAL_LLM_BACKEND_LABELS } from '../ai/localLlm/settings';
 import { getActiveBookTitle } from '../utils/books';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
@@ -818,6 +819,12 @@ export class SceneAnalysisProcessingModal extends Modal {
             purgeBtn.buttonEl.addClass('ert-modal-settings-btn', 'ert-btn--destructive');
         }
 
+        if (this.taskType === 'pulse' && !this.subplotName) {
+            new ButtonComponent(buttonRow).setButtonText(t('sceneAnalysis.links.existing')).onClick(() => {
+                this.close();
+                new PassageLinkModal(this.plugin).open();
+            });
+        }
         new ButtonComponent(buttonRow)
             .setButtonText(t('sceneAnalysis.processingModal.buttons.cancel'))
             .onClick(() => this.close());
@@ -912,55 +919,24 @@ export class SceneAnalysisProcessingModal extends Modal {
     }
 
     private addPassageChoice(parent: HTMLElement, onChange: () => void): void {
-        const preferred = passageChoice(this.plugin.settings.pulsePassageDefault);
-        const settings = getCanonicalAiSettings(this.plugin);
-        const config = JSON.stringify(settings);
-        const localAi = resolveConfiguredProvider(settings, 'PulseAnalysis') === 'ollama';
+        const analysis = parent.createDiv({ cls: 'ert-pulse-count-number' });
+        analysis.createSpan({ cls: 'ert-pulse-mode-title', text: t('sceneAnalysis.links.analysisRun') });
+        analysis.createSpan({ text: this.getActiveModelDisplayName() });
         const row = parent.createEl('label', { cls: 'ert-pulse-count-number' });
-        row.createSpan({ cls: 'ert-pulse-mode-title', text: t('sceneAnalysis.processingModal.controls.passages') });
-        const select = new DropdownComponent(row).selectEl;
-        select.createEl('option', { value: 'script', text: t('sceneAnalysis.processingModal.controls.passagesScript') });
-        const pulseLabel = t(localAi ? 'sceneAnalysis.processingModal.controls.passagesLocal'
-            : 'sceneAnalysis.processingModal.controls.passagesCloud', { model: this.getActiveModelDisplayName() });
-        select.createEl('option', { value: 'pulse', text: pulseLabel });
+        row.createSpan({ cls: 'ert-pulse-mode-title', text: t('sceneAnalysis.links.method') });
         const help = parent.createDiv({ cls: 'ert-pulse-mode-desc' });
-        const choose = (model: PassageChoice) => {
+        const config = JSON.stringify(this.plugin.settings.aiSettings);
+        const picker = passagePicker(row, this.plugin, () => !this.isProcessing, (model, local) => {
             this.passageLookup = model === 'script' ? { model } : { model, config };
-            select.value = this.passageLookup.model;
-            help.setText(t(this.passageLookup.model === 'script'
-                ? 'sceneAnalysis.processingModal.controls.scriptHelp'
-                : model === 'pulse' && localAi ? 'sceneAnalysis.processingModal.controls.passagesLocalHelp'
+            help.setText(t(model === 'script' ? 'sceneAnalysis.processingModal.controls.scriptHelp'
+                : local ? 'sceneAnalysis.processingModal.controls.passagesLocalHelp'
                     : 'sceneAnalysis.processingModal.controls.passagesCloudHelp'));
-        };
-        choose(preferred === 'pulse' ? 'pulse' : 'script');
-        let edited = false;
-        select.addEventListener('change', () => {
-            edited = true;
-            choose(passageChoice(select.value));
             onChange();
         });
-        // Collect availability only. Keep the order stable even when key checks finish out of order.
-        void Promise.all(passageModels.map(async model => {
-            const available = await getCredential(this.plugin, model.provider).then(Boolean, () => false);
-            return { model, available };
-        })).then(results => {
-            if (!select.isConnected || this.isProcessing) return;
-            for (const { model, available } of results) {
-                if (available) select.createEl('option', {
-                    value: model.choice,
-                    text: t(model.choice === 'luna'
-                        ? 'sceneAnalysis.processingModal.controls.passagesRecommended'
-                        : 'sceneAnalysis.processingModal.controls.passagesPinned', { model: getModelDisplayName(model.id) })
-                });
-                if (edited || preferred !== model.choice) continue;
-                if (!available) {
-                    help.setText(t('sceneAnalysis.processingModal.controls.passageKeyMissing', {
-                        model: model.name, provider: CANONICAL_PROVIDER_LABELS[model.provider]
-                    }));
-                    continue;
-                }
-                choose(preferred);
-                onChange();
+        help.setText(t('sceneAnalysis.processingModal.controls.scriptHelp'));
+        void picker.load(false).then(keys => {
+            if (keys?.unavailable) {
+                help.setText(t('sceneAnalysis.links.unavailable'));
             }
         });
     }

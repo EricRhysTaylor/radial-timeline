@@ -1,44 +1,73 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="235 110 830 790" width="830" height="790">
-  <!-- Backups page diagram: three ways to protect a vault, each circle a light that adds to the others.
-       Screen blending makes the overlaps mix like coloured light: two together are brighter, all three are white.
-       No background: it sits on the dark wiki and on the Docs site's paper alike. Each circle's text sits on the line
-       from the middle out through that circle's centre, the same distance out, so the three read as one figure. -->
-  <style>
-    .t { font-family: Inter, "Helvetica Neue", Arial, sans-serif; fill: #0A0A0A; text-anchor: middle; }
-    .name { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
-    .what { font-size: 18px; font-weight: 500; }
-    .yes, .no { font-size: 17px; font-weight: 600; }
-    .no { font-weight: 500; }
-    .centre { font-size: 46px; font-weight: 800; letter-spacing: -0.4px; }
-    .centreSub { font-size: 17px; font-weight: 600; }
-    .light { mix-blend-mode: screen; }
-  </style>
+  <!-- Backups page diagram (wiki/Backups.md shows backups-protection.webp, rendered from this file). Three ways to protect
+       a vault; screen blending mixes the circles like coloured light, and dashed rims draw the overlaps as a flower.
+       No background, so it sits on the dark wiki and the Docs site paper alike. Fonts (both SIL Open Font Licence):
+       Newsreader for the words, Geist Mono for the YES and NO labels; render with both available. -->
+  <defs>
+    <style>
+      .t { font-family: Newsreader, Georgia, serif; fill: #1C1914; text-anchor: middle; }
+      .name { font-size: 33px; font-weight: 400; letter-spacing: -0.3px; }
+      .what { font-size: 19px; font-style: italic; font-weight: 400; }
+      .line { font-size: 18px; font-weight: 400; }
+      .label { font-family: "Geist Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; font-weight: 500; letter-spacing: 1.6px; fill: #1C1914; fill-opacity: 0.72; }
+      .centre { font-size: 50px; font-weight: 400; letter-spacing: -0.8px; }
+      .centreSub { font-size: 18px; font-style: italic; }
+      .light { mix-blend-mode: screen; }
+      .rim { fill: none; stroke: #1C1914; stroke-opacity: 0.5; stroke-width: 1.4; stroke-dasharray: 7 5; stroke-linecap: round; }
+      .petal { fill: none; stroke: #1C1914; stroke-opacity: 0.55; stroke-width: 1; }
+      .petalEcho { fill: none; stroke: #1C1914; stroke-opacity: 0.45; stroke-width: 1; stroke-dasharray: 2 4; stroke-linecap: round; }
+    </style>
+    <clipPath id="inSync"><circle cx="650" cy="380" r="250"/></clipPath>
+    <clipPath id="inHome"><circle cx="505" cy="630" r="250"/></clipPath>
+    <clipPath id="inOnline"><circle cx="795" cy="630" r="250"/></clipPath>
+    <clipPath id="inHomeOrOnline"><circle cx="505" cy="630" r="250"/><circle cx="795" cy="630" r="250"/></clipPath>
+    <clipPath id="inSyncOrOnline"><circle cx="650" cy="380" r="250"/><circle cx="795" cy="630" r="250"/></clipPath>
+    <clipPath id="inSyncOrHome"><circle cx="650" cy="380" r="250"/><circle cx="505" cy="630" r="250"/></clipPath>
+  </defs>
 
-  <g style="isolation: isolate">
-    <circle class="light" cx="650" cy="380" r="250" fill="#2F6BFF"/>
-    <circle class="light" cx="505" cy="630" r="250" fill="#14D957"/>
-    <circle class="light" cx="795" cy="630" r="250" fill="#FF2D6F"/>
+  <!-- Three lights, a touch muted; where they overlap they add, as coloured light does. -->
+  <g style="isolation: isolate" opacity="0.94">
+    <circle class="light" cx="650" cy="380" r="250" fill="#4A72D4"/>
+    <circle class="light" cx="505" cy="630" r="250" fill="#3BB56C"/>
+    <circle class="light" cx="795" cy="630" r="250" fill="#DA4A6E"/>
   </g>
 
+  <!-- Each circle's rim, dashed. Inside the others they draw the petals where the circles overlap. -->
+  <circle class="rim" cx="650" cy="380" r="250"/>
+  <circle class="rim" cx="505" cy="630" r="250"/>
+  <circle class="rim" cx="795" cy="630" r="250"/>
+
+  <!-- The flower: a dotted line just inside every overlap, so the three petals and the heart read as one. -->
+  <circle class="petalEcho" cx="650" cy="380" r="241" clip-path="url(#inHomeOrOnline)"/>
+  <circle class="petalEcho" cx="505" cy="630" r="241" clip-path="url(#inSyncOrOnline)"/>
+  <circle class="petalEcho" cx="795" cy="630" r="241" clip-path="url(#inSyncOrHome)"/>
+
+  <!-- The heart, where all three meet: a fine solid line round it. -->
+  <g clip-path="url(#inSync)"><g clip-path="url(#inHome)"><g clip-path="url(#inOnline)">
+    <circle class="petal" cx="650" cy="380" r="250"/>
+    <circle class="petal" cx="505" cy="630" r="250"/>
+    <circle class="petal" cx="795" cy="630" r="250"/>
+  </g></g></g>
+
   <!-- Sync -->
-  <text class="t name" x="650" y="212">Sync</text>
-  <text class="t what" x="650" y="242">Obsidian Sync or iCloud</text>
-  <text class="t yes" x="650" y="286">Yes: a broken or lost computer</text>
-  <text class="t no" x="650" y="312">No: a mistake copies to every computer</text>
+  <text class="t name" x="650" y="214">Sync</text>
+  <text class="t what" x="650" y="244">Obsidian Sync or iCloud</text>
+  <text class="t line" x="650" y="288"><tspan class="label">YES</tspan><tspan dx="9">a broken or lost computer</tspan></text>
+  <text class="t line" x="650" y="316"><tspan class="label">NO</tspan><tspan dx="9">a mistake copies everywhere</tspan></text>
 
   <!-- Backup at home -->
   <text class="t name" x="400" y="652">Backup at home</text>
-  <text class="t what" x="400" y="682">A drive or Time Machine</text>
-  <text class="t yes" x="400" y="726">Yes: mistakes, deleted files</text>
-  <text class="t no" x="400" y="752">No: fire or theft</text>
+  <text class="t what" x="400" y="682">a drive or Time Machine</text>
+  <text class="t line" x="400" y="726"><tspan class="label">YES</tspan><tspan dx="9">mistakes, deleted files</tspan></text>
+  <text class="t line" x="400" y="754"><tspan class="label">NO</tspan><tspan dx="9">fire or theft</tspan></text>
 
   <!-- Backup online -->
   <text class="t name" x="900" y="652">Backup online</text>
-  <text class="t what" x="900" y="682">An online backup service</text>
-  <text class="t yes" x="900" y="726">Yes: fire, theft, flood</text>
-  <text class="t no" x="900" y="752">No: a quick restore</text>
+  <text class="t what" x="900" y="682">an online backup service</text>
+  <text class="t line" x="900" y="726"><tspan class="label">YES</tspan><tspan dx="9">fire, theft, flood</tspan></text>
+  <text class="t line" x="900" y="754"><tspan class="label">NO</tspan><tspan dx="9">a quick restore</tspan></text>
 
   <!-- All three -->
-  <text class="t centre" x="650" y="550">100%</text>
-  <text class="t centreSub" x="650" y="577">All three</text>
+  <text class="t centre" x="650" y="555">100%</text>
+  <text class="t centreSub" x="650" y="580">all three</text>
 </svg>

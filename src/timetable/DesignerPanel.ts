@@ -8,8 +8,9 @@ import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { isOpaqueSceneId } from '../utils/sceneIds';
 import { ErtModal } from '../ui/ErtModal';
 import { MarkerNoteModal } from '../markers/MarkersView';
-import { createMarkerId, locatePassage } from '../markers/model';
-import { describeError, proseBody } from '../markers/sceneContext';
+import { createMarkerId } from '../markers/model';
+import { SetupChecks, canMoveSetup, openSetupDialog, repairSetup } from './designerSetup';
+import { describeError } from '../markers/sceneContext';
 import { noteClasses, toggleConnection, type Idea, type NoteClass, type Thread } from './designerModel';
 import { designerNotes, indexDesigner, type AppearanceRole, type Entry } from './designerIndex';
 import { continuityFile, type Note } from './DesignerStore';
@@ -91,6 +92,7 @@ export class DesignerPanel extends Component {
     private book = '';
     private epoch = 0;
     private timer?: number;
+    private checks = new SetupChecks();
     private draftFocused = false;
     private get store() { return this.plugin.designerStore; }
     constructor(private plugin: RadialTimelinePlugin, private root: HTMLElement, private layout: 'outline'|'panels'|'table',
@@ -134,6 +136,7 @@ export class DesignerPanel extends Component {
         this.registerEvent(this.plugin.app.vault.on('modify', file => {
             if (file.path === continuityFile) this.schedule();
         }));
+        this.registerEvent(this.plugin.app.metadataCache.on('deleted', () => this.schedule()));
         this.registerEvent(this.plugin.app.metadataCache.on('changed', () => this.schedule()));
         this.registerDomEvent(this.root, 'click', e => {
             const target = e.target as Node | null;
@@ -349,13 +352,13 @@ export class DesignerPanel extends Component {
         const { appearances } = this.index.trail(e);
         const cells = this.books.map(book => {
             const roles = new Map<AppearanceRole, Note[]>();
+            // Keep a missing setup in its original book.
+            if (e.marker && !e.source && e.marker.bookFolder === book.sourceFolder) roles.set('setup', []);
             for (const { note, role } of appearances) {
                 if (note.book !== book.id) continue;
                 if (!roles.has(role)) roles.set(role, []);
                 roles.get(role)?.push(note);
             }
-            // Keep the original column even if its source was removed or has an ambiguous ID.
-            if (e.marker && !e.source && e.marker.bookFolder === book.sourceFolder) roles.set('setup', []);
             return { book, roles, review: this.index.review(e, book.id) };
         });
         const occupied = cells.filter(c => c.roles.size || c.review);
@@ -378,9 +381,14 @@ export class DesignerPanel extends Component {
                     else this.picker(notes);
                 });
                 control.addClass('ert-designer-role', 'is-' + role);
-                if (!notes.length) control.addClass('is-unavailable');
                 setAccessibleLabel(control, [bookName(book), label, text].join(' · '));
                 setTooltip(control, text);
+                if (role === 'setup') void this.checks.check(this.plugin.app, e).then(status => {
+                    if (status === 'setup' || !control.isConnected) return;
+                    control.addClass('is-unavailable');
+                    control.querySelector('span')?.setText(msg(status));
+                    setAccessibleLabel(control, [bookName(book), msg(status), text].join(' · '));
+                });
             }
             if (review) this.reviewButton(slot, e, book);
         }
@@ -440,19 +448,26 @@ export class DesignerPanel extends Component {
                 const origin = this.books.find(b => b.id === source.book);
                 button(el, [msg('setup'), origin && bookName(origin), source.file.basename].filter(Boolean).join(' · '),
                     () => this.choose(source), 'corner-up-left');
-            } else el.createEl('small', { text: msg('missingSetup') });
-            const anchor = marker.anchor;
-            if (anchor) {
-                const excerpt = el.createEl('blockquote', { text: anchor.excerpt });
-                if (source) {
-                    attempt(async () => {
-                        const body = proseBody(await this.plugin.app.vault.read(source.file));
-                        if (!locatePassage(body, anchor) && excerpt.isConnected) excerpt.createEl('small', { text: msg('missing') });
-                    });
-                }
             }
+            if (marker.anchor) el.createEl('blockquote', { text: marker.anchor.excerpt });
+            const repair = el.createDiv({ cls: 'ert-designer-repair' });
+            void this.checks.check(this.plugin.app, e).then(status => {
+                if (status === 'setup' || !repair.isConnected) return;
+                if (status === 'setupUnreadable') { repair.createEl('small', { text: msg('cannotRead') }); return; }
+                repair.createEl('small', { text: msg(source ? 'missing' : 'missingSetup') });
+                const actions = repair.createDiv({ cls: 'ert-designer-bar' });
+                const open = (n: Note) => attempt(() => openSetupDialog(this.plugin, e, n));
+                if (source) button(actions, msg('reanchor'), () => open(source));
+                button(actions, msg('moveSetup'), () => {
+                    const scenes = this.notes.filter(n => canMoveSetup(e, n) && n.id && this.index.ids.get(n.id) === n);
+                    if (!scenes.length) { new Notice(msg('noScene')); return; }
+                    new NotePicker(this.plugin, scenes, this.books, open).open();
+                });
+                if (source) button(actions, msg('keepScene'), () => attempt(() => repairSetup(this.plugin, e, source)));
+            });
         }
-        if (e.missing.length) el.createEl('small', { text: msg('unavailable') + ' · ' + e.missing.join(', ') });
+        const missing = e.missing.filter(id => id !== marker?.sourceSceneId);
+        if (missing.length) el.createEl('small', { text: msg('unavailable') + ' · ' + missing.join(', ') });
         if (marker && e.legacy) {
             const adoption = this.index.adoptions.get(marker.id);
             if (adoption?.complete) el.createEl('p', { text: msg('unavailable') + ' · ' + adoption.id });

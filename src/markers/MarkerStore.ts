@@ -187,7 +187,7 @@ export class MarkerStore extends Component {
         });
     }
 
-    update(marker: ManuscriptMarker, changes: Partial<Pick<ManuscriptMarker, 'note' | 'anchor' | 'linkedSceneId' | 'sourceSceneId'>>): Promise<void> {
+    update(marker: ManuscriptMarker, changes: Partial<Pick<ManuscriptMarker, 'note' | 'anchor' | 'linkedSceneId' | 'sourceSceneId' | 'bookFolder'>>): Promise<void> {
         return this.run(() => this.write(marker, {
             ...marker, ...changes, updatedAt: new Date().toISOString(),
         }));

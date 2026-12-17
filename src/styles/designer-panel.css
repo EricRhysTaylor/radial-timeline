@@ -172,8 +172,24 @@
     border-radius: 1px;
     transform: rotate(45deg);
 }
+.ert-designer-role.is-unavailable {
+    --ert-role-color: var(--color-orange);
+}
 .ert-designer-role.is-unavailable > span {
-    text-decoration: underline dotted;
+    color: var(--text-normal);
+    font-weight: var(--font-medium);
+}
+.ert-designer-repair:empty { display: none; }
+.ert-designer-repair small { color: var(--text-warning); }
+.ert-designer-repair button { color: var(--text-accent); }
+.ert-modal-body textarea.ert-designer-passage {
+    width: 100%;
+    height: 36vh;
+    min-height: 10em;
+    line-height: var(--line-height-normal);
+    font-family: var(--font-text);
+    font-size: var(--font-ui-medium);
+    user-select: text;
 }
 .ert-designer-stop .ert-designer-role:is(:hover, :focus-visible) > span {
     background-color: color-mix(in srgb, var(--ert-role-color) 26%, transparent);

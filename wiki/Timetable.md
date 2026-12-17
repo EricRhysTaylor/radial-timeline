@@ -188,6 +188,16 @@ Suppose you mark a clue in Book 1 and want to revisit it in Book 3. Set **Tracki
 
 Moving the sketch away, turning it back into a marker or removing a link brings **Review** back if nothing else picks up the thread in that book. To follow a link back, select the scene and look under **Also in the saga**.
 
+### Repair a setup
+
+If you rewrite or cut a marked passage, look for **Setup changed** in Saga. Select it to see the saved quotation.
+
+- **Re-anchor** lets you select the replacement words in a read-only view of the scene.
+- **Move setup** lets you choose another scene. If the passage is there, confirm the move. Otherwise, select new words or choose **Use whole scene**.
+- **Keep as scene marker** removes the quotation and keeps the marker on the current scene.
+
+**Setup missing** means the scene is gone or more than one note shares its identity. Restore the scene, resolve the duplicate or choose **Move setup**. These repairs leave the manuscript, echoes and payoff intact.
+
 Book Designer stores tracking, review books, extra links and hidden connections in `Radial Timeline/Book Designer/Continuity.json`. Removing an inherited connection here hides it from this view. The original subplot property or Markers sidebar link stays intact. Choose **Restore link** to show it again. Books excluded from the saga are left out to keep copies separate.
 
 ## Outline

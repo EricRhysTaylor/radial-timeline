@@ -231,6 +231,7 @@ export function renderScenePropertiesSection(params: {
         const entries = parseAdvancedEntries(currentTemplate).filter((entry) => !isCoreKey(entry.key));
 
         let workingEntries = entries;
+        let migrationApplying = false;
 
         const saveEntries = (nextEntries: AdvancedTemplateEntry[]) => {
             workingEntries = nextEntries;
@@ -322,19 +323,26 @@ export function renderScenePropertiesSection(params: {
                         severity: alert.severity,
                         tooltip: migration.tooltip,
                         onApply: async () => {
-                            const nextList = [...workingEntries];
-                            renameHoverMetadataKey(nextList[idx].key, migration.newKey);
-                            nextList[idx] = withEntryKey(nextList[idx], migration.newKey);
-                            saveEntries(nextList);
-                            const template = plugin.settings.sceneYamlTemplates?.advanced ?? '';
-                            if (areAlertMigrationsComplete(alert, template)) {
-                                dismissAlert(migration.alertId, plugin.settings);
-                                await plugin.saveSettings();
-                                params.onMigrationComplete();
-                                new Notice(t('ui.scenePropertiesSection.migrationCompleteNotice'));
+                            // A second click while the last migration saves would repeat its notice.
+                            if (migrationApplying) return;
+                            migrationApplying = true;
+                            try {
+                                const nextList = [...workingEntries];
+                                renameHoverMetadataKey(nextList[idx].key, migration.newKey);
+                                nextList[idx] = withEntryKey(nextList[idx], migration.newKey);
+                                saveEntries(nextList);
+                                const template = plugin.settings.sceneYamlTemplates?.advanced ?? '';
+                                if (areAlertMigrationsComplete(alert, template)) {
+                                    dismissAlert(migration.alertId, plugin.settings);
+                                    await plugin.saveSettings();
+                                    params.onMigrationComplete();
+                                    new Notice(t('ui.scenePropertiesSection.migrationCompleteNotice'));
+                                }
+                                rerender(nextList);
+                                renderHoverPreview();
+                            } finally {
+                                migrationApplying = false;
                             }
-                            rerender(nextList);
-                            renderHoverPreview();
                         },
                     } : undefined,
                     onDelete: () => {

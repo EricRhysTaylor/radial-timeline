@@ -22,5 +22,5 @@ export function chosenPublicName(book: Pick<BookProfile, 'publicLabel'>, publish
  * for a book's public name").
  */
 export function publicBookTitle(book: Pick<BookProfile, 'title' | 'publicLabel'>, publishTitle: string | undefined): string {
-    return chosenPublicName(book, publishTitle) ?? (book.title || 'Untitled book').slice(0, PUBLIC_NAME_MAX).trim(); // SAFE: an unnamed book needs a title to sync
+    return chosenPublicName(book, publishTitle) ?? (book.title?.trim() || 'Untitled book').slice(0, PUBLIC_NAME_MAX).trim(); // SAFE: an unnamed book needs a title to sync
 }

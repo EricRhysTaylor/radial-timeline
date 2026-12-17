@@ -23,6 +23,7 @@ import { clampActNumber, getConfiguredActCount } from '../utils/acts';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { readSceneId } from '../utils/sceneIds';
 import { isMatterClassValue, parseMatterMetaFromFrontmatter } from '../utils/matterMeta';
+import { parseBookMetaFromFrontmatter } from './PublishingValidationService';
 import { resolveBeatModelForBook, resolveSelectedBeatModelFromSettings } from '../utils/beatSystemState';
 import type { BookProfile } from '../types/settings';
 import { readSharedChapterTitle } from '../utils/timelineChapters';
@@ -310,43 +311,7 @@ export class SceneDataService {
                     // BookMeta note — central metadata source for the manuscript.
                     // Exactly one per book. Parsed and stored, NOT added to scenes array.
                     // Ignored by Timeline — used only during export.
-                    const book = metadata.Book as Record<string, unknown> | undefined;
-                    const rights = metadata.Rights as Record<string, unknown> | undefined;
-                    const identifiers = metadata.Identifiers as Record<string, unknown> | undefined;
-                    const publisher = metadata.Publisher as Record<string, unknown> | undefined;
-                    const frontmatterBlocks = metadata.Frontmatter as Record<string, unknown> | undefined;
-                    const backmatterBlocks = metadata.Backmatter as Record<string, unknown> | undefined;
-
-                    bookMeta = {
-                        title: (book?.title as string) || undefined,
-                        subtitle: (book?.subtitle as string) || undefined,
-                        author: (book?.author as string) || undefined,
-                        rights: rights ? {
-                            copyright_holder: (rights.copyright_holder as string) || undefined,
-                            year: (rights.year as number) ?? undefined
-                        } : undefined,
-                        identifiers: identifiers ? {
-                            isbn_paperback: (identifiers.isbn_paperback as string) || undefined
-                        } : undefined,
-                        publisher: publisher ? {
-                            name: (publisher.name as string) || undefined,
-                            imprint: (publisher.imprint as string) || undefined,
-                            edition: (publisher.edition as string) || undefined
-                        } : undefined,
-                        frontmatter: frontmatterBlocks ? {
-                            title_page_note: (frontmatterBlocks.title_page_note as string) || undefined,
-                            dedication: (frontmatterBlocks.dedication as string) || undefined,
-                            epigraph_quote: (frontmatterBlocks.epigraph_quote as string) || undefined,
-                            epigraph_attribution: (frontmatterBlocks.epigraph_attribution as string) || undefined
-                        } : undefined,
-                        backmatter: backmatterBlocks ? {
-                            acknowledgments: (backmatterBlocks.acknowledgments as string) || undefined,
-                            about_author: (backmatterBlocks.about_author as string) || undefined,
-                            author_note: (backmatterBlocks.author_note as string) || undefined,
-                            other_works: (backmatterBlocks.other_works as string) || undefined
-                        } : undefined,
-                        sourcePath: file.path
-                    };
+                    bookMeta = parseBookMetaFromFrontmatter(metadata, file.path);
 
                 } else if (metadata && isMatterClassValue(metadata.Class)) {
                     // Front-matter / back-matter notes – included in manuscript pipeline,

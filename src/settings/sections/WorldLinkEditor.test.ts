@@ -6,7 +6,7 @@ import type { PlanetaryProfile } from '../../types';
 import { createMarsPlanetaryProfile } from '../../utils/planetaryMars';
 import { homeZoneOf, TIME_ZONE_KEY } from '../../utils/sceneClock';
 import { makeWorldLink, readOtherEnd, readWorldEnd, type LinkSceneNote } from '../../utils/worldLink';
-import { renderWorldLinkPanel, type WorldLinkPreview } from './WorldLinkEditor';
+import { renderWorldLinkPanel, saveWorldChange, type WorldLinkPreview } from './WorldLinkEditor';
 import { renderWorldLinkLine } from './PlanetaryTimeSection';
 
 // The panel's menus in the order they are made: Mars scene, unit, before or after, other scene.
@@ -129,6 +129,38 @@ describe('the Link panel in Planet time', () => {
         expect(profile.link).toMatchObject({ amount: 12, unit: 'hours', relation: 'before', world: { path: edition.path }, other: { path: letter.path } });
         expect(profile.epochOffsetDays).toBeCloseTo(preview!.epochOffsetDays, 9);
         expect(panel.onLinked).toHaveBeenCalledOnce();
+    });
+
+    it('settings that cannot be written keep the old link and leave Link Mars to press again', async () => {
+        const profile = linkedMars();
+        const before = structuredClone({ link: profile.link, offset: profile.epochOffsetDays, linked: profile.linkedToEarth, schema: profile.worldSchemaVersion });
+        const panel = openPanel(profile, hab.path);
+        await panel.relation.choose('after');
+        panel.plugin.saveSettings.mockRejectedValueOnce(new Error('disk full'));
+        await panel.root.buttonNamed('Link Mars').click();
+        expect({ link: profile.link, offset: profile.epochOffsetDays, linked: profile.linkedToEarth, schema: profile.worldSchemaVersion }).toEqual(before);
+        expect(panel.plugin.onSettingChanged).not.toHaveBeenCalled();
+        expect(panel.onLinked).not.toHaveBeenCalled();
+
+        await panel.root.buttonNamed('Link Mars').click();
+        expect(profile.link?.world.path).toBe(hab.path);
+        expect(panel.onLinked).toHaveBeenCalledOnce();
+    });
+
+    it('Update link or Keep it that cannot be saved leaves the world as it was', async () => {
+        const profile = linkedMars();
+        const before = structuredClone(profile);
+        const plugin = pluginWith(profile);
+        plugin.saveSettings.mockRejectedValueOnce(new Error('disk full'));
+        const save = saveWorldChange(plugin as unknown as RadialTimelinePlugin, profile.id);
+        await expect(save(world => {
+            world.link = undefined;
+            world.epochOffsetDays = 3;
+            (world as PlanetaryProfile & { extra?: number }).extra = 1;
+        })).rejects.toThrow('disk full');
+        expect(profile).toEqual(before);
+        expect('extra' in profile).toBe(false);
+        expect(plugin.onSettingChanged).not.toHaveBeenCalled();
     });
 
     it('Cancel keeps the old link', async () => {

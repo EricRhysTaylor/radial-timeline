@@ -26,7 +26,7 @@ import { applySceneTitleGeometry } from '../../renderer/dom/SceneTitleOrientatio
 import { SCENE_TITLE_INSET } from '../../renderer/layout/LayoutConstants';
 import { beatStagePaths, type RingItem } from './beatStage';
 import { getOuterRingIndex } from './dragGeometry';
-import { sharesNarrativeHover, tracesHoveredScene } from '../../synopsis/previewSides';
+import { hoversWhilePinned, tracesHoveredScene } from '../../synopsis/previewSides';
 
 /** Clip ids are document-wide, and two timelines can be open at once. */
 let bandClipSeq = 0;
@@ -84,12 +84,12 @@ export class SceneInteractionManager {
                 if (this.originalAngles.size > 0 || this.hoverOutline) {
                     this.resetAngularRedistribution();
                 }
-                if (this.view.currentMode !== 'narrative') {
+                if (!hoversWhilePinned(this.view.currentMode)) {
                     this.clearSelection();
                 }
                 return;
             }
-            if (hovered && sharesNarrativeHover(this.view.currentMode)) {
+            if (hovered && hoversWhilePinned(this.view.currentMode)) {
                 if (this.originalAngles.size > 0 || this.hoverOutline) {
                     this.resetAngularRedistribution();
                 }
@@ -187,7 +187,7 @@ export class SceneInteractionManager {
         this.currentGroup = group;
         this.currentSceneId = sceneId;
         view.sceneDetails.hover(group, mouseEvent);
-        if (view.sceneDetails.pinned && view.currentMode !== 'narrative') return;
+        if (view.sceneDetails.pinned && !hoversWhilePinned(view.currentMode)) return;
         this.applySelection(group, sceneId);
 
         // Trace the final geometry even when the title already fits.
@@ -243,7 +243,7 @@ export class SceneInteractionManager {
             this.rafWin = null;
             
             const view = this.view;
-            if (!view || (view.sceneDetails.pinned && view.currentMode !== 'narrative')) return;
+            if (!view || (view.sceneDetails.pinned && !hoversWhilePinned(view.currentMode))) return;
 
             // Live-sync title expansion with current setting without requiring view reopen.
             const autoExpandEnabled = Boolean(view.plugin.settings.enableSceneTitleAutoExpand);
@@ -337,9 +337,12 @@ export class SceneInteractionManager {
         // Mute everything else
         const all = this.svg.querySelectorAll('.rt-scene-path, .rt-number-square, .rt-number-text, .rt-scene-title, .rt-discontinuity-marker');
         all.forEach(el => {
-            if (!el.classList.contains('rt-selected') && !related.has(el)) {
-                el.classList.add('rt-non-selected');
-            }
+            const lit = el.classList.contains('rt-selected') || related.has(el);
+            if (!lit) el.classList.add('rt-non-selected');
+            // A mode's own hover may have muted a scene that stays lit here,
+            // such as the pinned scene in Chronologue: light it again.
+            // Gossamer's muting is its own (clearSelection leaves it too).
+            else if (this.view.currentMode !== 'gossamer') el.classList.remove('rt-non-selected');
         });
         this.syncTitleCopies();
     }

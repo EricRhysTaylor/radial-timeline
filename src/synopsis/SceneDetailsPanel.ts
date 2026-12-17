@@ -25,7 +25,8 @@ import { latestGossamerScore } from '../utils/gossamer';
 import { pulseRow, selectSavedPulseBlocks, isOverdueAndIncomplete, type SavedPulseKey } from './SynopsisData';
 import { formatSceneDetailDate, numericDateMatches, planetaryLineFor, planetaryParts, sceneFields, type DetailField } from './sceneDetails';
 import { SCENE_PIN_SHAPE, chronologuePin, sceneNavigation, previewBox, previewHintArc, previewHintBacking, previewSection } from './sceneNavigation';
-import { markChronologueSides, markSceneBorderHover, sharesNarrativeHover } from './previewSides';
+import { hoversWhilePinned, markChronologueSides, markSceneBorderHover } from './previewSides';
+import { pendingEditLines } from './pendingEdits';
 
 function button(parent: HTMLElement, icon: string, name: string, click: (event: MouseEvent) => void) {
     const el = parent.createEl('button', { cls: 'clickable-icon ert-reference-button', type: 'button' });
@@ -330,7 +331,7 @@ export class SceneDetails {
             this.right = Math.cos(angle) < 0;
         }
         this.pinned = file;
-        if (this.view.currentMode !== 'narrative') this.hoverPath = undefined;
+        if (!hoversWhilePinned(this.view.currentMode)) this.hoverPath = undefined;
         this.svg?.classList.remove('rt-global-fade', 'scene-hover');
         if (this.view.currentMode !== 'gossamer') {
             this.svg?.querySelectorAll('.rt-non-selected, .rt-selected').forEach(el => el.classList.remove('rt-non-selected', 'rt-selected'));
@@ -340,9 +341,9 @@ export class SceneDetails {
     }
 
     private close() {
-        // Pinning outside Narrative forgets the hovered path but not the hovered
-        // scene, so read the path back from the scene still under the pointer.
-        const hoverPath = this.hovered && sharesNarrativeHover(this.view.currentMode)
+        // Read the path back from the scene still under the pointer: a pin
+        // can outlive the hovered path (step() forgets it).
+        const hoverPath = this.hovered && hoversWhilePinned(this.view.currentMode)
             ? decodeURIComponent(this.hovered.getAttribute('data-path') || '') : undefined;
         const hovered = hoverPath && this.view.sceneData.some(scene => scene.path === hoverPath) ? this.hovered : undefined;
         const group = hovered ?? (this.pinned && this.groups.get(this.pinned.path)?.[0]);
@@ -850,7 +851,7 @@ export class SceneDetails {
             if (source && hit.evidence.length) void this.passages(item, source, hit.evidence);
         }
         if (hit?.reason) body.createDiv({ cls: 'ert-reference-reason', text: hit.reason });
-        this.notes(body, scene);
+        this.notes(body, scene, path, !!file);
         if (!file) this.groupPreview(body);
         if (!file && !isBeatNote(scene) && scene.itemType !== 'Backdrop') pinHint(root);
         body.scrollTop = this.scroll;
@@ -917,10 +918,25 @@ export class SceneDetails {
         });
     }
 
-    private notes(body: HTMLElement, scene: TimelineItem) {
+    private notes(body: HTMLElement, scene: TimelineItem, path: string, linked: boolean) {
         const notes = body.createDiv({ cls: 'ert-reference-notices' });
-        if (scene.pendingEdits) {
-            notice(notes, 'pending', { icon: 'pencil', label: t('ui.sceneDetails.pending'), detail: String(scene.pendingEdits), separator: ' ' });
+        const edits = pendingEditLines(scene.pendingEdits);
+        if (edits.length) {
+            const line = notice(notes, 'pending', { icon: 'pencil', label: t('ui.sceneDetails.pending') });
+            const copy = line.querySelector<HTMLElement>('.ert-reference-notice-copy');
+            edits.forEach((edit, i) => {
+                if (!copy) return;
+                if (!i) copy.appendText(' ');
+                const item = copy.createSpan({ cls: 'ert-pending-edit' });
+                if (edit.brief) {
+                    // A short tag says the line came from Inquiry; pinned, it opens the brief.
+                    const tag = linked ? this.internalLink(item, edit.brief, path) : item.createSpan();
+                    tag.addClass('ert-pending-source');
+                    tag.setText(t('ui.sceneDetails.inquirySource'));
+                    if (linked) setTooltip(tag, edit.brief);
+                }
+                item.appendText(edit.text);
+            });
         }
         if (scene.due && isOverdueAndIncomplete(scene)) {
             notice(notes, 'due', { icon: 'alarm-clock', fix: true, label: t('ui.sceneDetails.overdue'),

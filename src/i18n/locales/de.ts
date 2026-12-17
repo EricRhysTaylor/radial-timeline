@@ -8215,6 +8215,7 @@ export const de: DeepPartial<TranslationKeys> = {
             home: 'Zeitzone des Schauplatzes',
             pov: 'Perspektive',
             pending: 'Ausstehende Änderung',
+            inquirySource: 'Inquiry',
             pulse: 'Pulse',
             passage: 'Textstelle öffnen',
             body: 'Treffer im Manuskript',

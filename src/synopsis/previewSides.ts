@@ -26,6 +26,15 @@ export function tracesHoveredScene(mode: string): boolean {
 }
 
 /**
+ * With a scene pinned, pointing at another scene still mutes the rest and
+ * traces it, the pinned scene staying lit, in Narrative, Progress and
+ * Chronologue alike (Eric, 2026-12-16). Gossamer keeps its own hover.
+ */
+export function hoversWhilePinned(mode: string): boolean {
+    return tracesHoveredScene(mode);
+}
+
+/**
  * Once per render. The stylesheet keys on `data-ert-preview-sides` to drop the
  * half-disc, so the list of modes lives only in dimsAlongSceneBorders.
  */

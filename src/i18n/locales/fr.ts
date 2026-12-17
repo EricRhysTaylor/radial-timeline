@@ -8222,6 +8222,7 @@ export const fr: DeepPartial<TranslationKeys> = {
             home: 'Fuseau horaire du lieu du récit',
             pov: 'Point de vue',
             pending: 'Modification en attente',
+            inquirySource: 'Inquiry',
             pulse: 'Pulse',
             passage: 'Ouvrir le passage',
             body: 'Correspondance dans le manuscrit',

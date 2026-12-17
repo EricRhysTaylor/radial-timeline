@@ -283,10 +283,6 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         const sid = sceneIdCache.get(g) ?? getSceneIdFromGroup(g);
         if (!sid) return;
 
-        if (view.sceneDetails.pinned) {
-            view.sceneDetails.hover(g, e);
-            return;
-        }
         if (currentHoveredSceneId === sid) {
             view.sceneDetails.hover(g, e);
             if (g.classList.contains('rt-chronologue-warning')) {
@@ -298,7 +294,10 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
         }
 
         const previousSceneId = currentHoveredSceneId;
-        applyGlobalFade();
+        // The global fade mutes every scene that isn't hovered, the pinned one
+        // too. With a pin, the shared hover below mutes the rest instead and
+        // keeps the pinned scene lit, as in Narrative.
+        if (!view.sceneDetails.pinned) applyGlobalFade();
         currentHoveredSceneId = sid;
 
         if (previousSceneId) {

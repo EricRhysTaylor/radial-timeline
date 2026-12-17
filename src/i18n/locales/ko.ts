@@ -8215,6 +8215,7 @@ export const ko: DeepPartial<TranslationKeys> = {
             home: '배경 시간대',
             pov: '시점',
             pending: '대기 중인 수정',
+            inquirySource: 'Inquiry',
             pulse: 'Pulse',
             passage: '구절 열기',
             body: '원고 내 일치',

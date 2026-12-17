@@ -414,8 +414,8 @@ it('marks the Progress wheel to dim by side, as Narrative and Chronologue do, an
     }
 });
 
-it('traces the hovered scene in Progress, Narrative and Chronologue; Progress and Narrative trace it again when the details unpin', () => {
-    for (const [mode, traced, relit] of [['progress', true, true], ['narrative', true, true], ['chronologue', true, false], ['gossamer', false, false]] as const) {
+it('traces the hovered scene in Progress, Narrative and Chronologue, and traces it again when the details unpin', () => {
+    for (const [mode, traced, relit] of [['progress', true, true], ['narrative', true, true], ['chronologue', true, true], ['gossamer', false, false]] as const) {
         const view = makeView();
         setMode(view, mode);
         const group = sceneWedge('first.md');
@@ -605,6 +605,54 @@ it("mutes Chronologue's title copies with their titles on hover, and lifts them 
     expect(css).toMatch(/\.radial-timeline-svg\.scene-hover:not\(\[data-shift-mode\]\) \.rt-scene-title-use\.rt-non-selected \{\s*--ert-scene-title-fill: var\(--text-muted\);/);
     // Shift or Alt pressed mid-hover hides the outline at once.
     expect(css).toMatch(/\.radial-timeline-svg\[data-shift-mode\] \.ert-scene-expansion-outline \{\s*display: none;/);
+});
+
+it('with a scene pinned, hovering another mutes the rest and keeps the pinned one lit, in Narrative, Progress and Chronologue', () => {
+    for (const [mode, hovers] of [['narrative', true], ['progress', true], ['chronologue', true], ['gossamer', false]] as const) {
+        const view = makeView();
+        setMode(view, mode);
+        const classes = () => {
+            const set = new Set<string>();
+            return { add: (...c: string[]) => c.forEach(x => set.add(x)), remove: (...c: string[]) => c.forEach(x => set.delete(x)),
+                contains: (c: string) => set.has(c), toggle: (c: string, on?: boolean) => { if (on ?? !set.has(c)) set.add(c); else set.delete(c); } };
+        };
+        const scene = (path: string) => {
+            const wedge = { id: '', classList: classes(), getAttribute: () => null };
+            const group = { getAttribute: (name: string) => name === 'data-item-type' ? 'Scene' : name === 'data-path' ? encodeURIComponent(path) : null,
+                querySelector: (selector: string) => selector === '.rt-scene-path' ? wedge : null } as unknown as Element;
+            return { group, wedge };
+        };
+        const pinned = scene('first.md');
+        const hovered = scene('second.md');
+        const other = scene('third.md');
+        const scenes = [pinned, hovered, other];
+        // Chronologue's own hover can mute the pinned scene before the shared hover runs.
+        pinned.wedge.classList.add('rt-non-selected');
+        const win = { requestAnimationFrame: vi.fn(() => 1), cancelAnimationFrame: vi.fn(), createSvg: () => ({ classList: { add: vi.fn() } }) };
+        const svg = {
+            getAttribute: () => null,
+            appendChild: vi.fn(),
+            classList: { add: vi.fn(), remove: vi.fn() },
+            querySelector: () => null,
+            querySelectorAll: (selector: string) => {
+                const path = selector.match(/^\[data-path="(.+)"\]$/)?.[1];
+                if (path) return scenes.filter(s => s.group.getAttribute('data-path') === path).map(s => s.group);
+                return selector.includes('.rt-scene-path') ? scenes.map(s => s.wedge) : [];
+            },
+            ownerDocument: { defaultView: win, win }
+        } as unknown as SVGSVGElement;
+        Object.assign(view.plugin.settings, { enableSceneTitleAutoExpand: false });
+        view.sceneDetails.pinned = { path: 'first.md' } as TFile;
+        const manager = new SceneInteractionManager(view, svg, 3);
+        manager.onSceneHover(hovered.group, 'scene-2');
+        expect(hovered.wedge.classList.contains('rt-selected')).toBe(hovers);
+        expect(other.wedge.classList.contains('rt-non-selected')).toBe(hovers);
+        expect(pinned.wedge.classList.contains('rt-non-selected')).toBe(!hovers);
+        view.unload();
+    }
+    // The hovered title is bold in each of those modes, as in Narrative.
+    const css = readFileSync(resolve(__dirname, '../styles/scenes.css'), 'utf8');
+    expect(css).toContain('[data-ert-preview="pinned"] :is([data-mode=narrative], [data-mode=progress], [data-mode=chronologue]) .rt-scene-title.rt-selected');
 });
 
 it('relights the Progress scene under the pointer when Escape unpins the details', () => {

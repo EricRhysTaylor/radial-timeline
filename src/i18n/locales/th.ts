@@ -8222,6 +8222,7 @@ export const th: DeepPartial<TranslationKeys> = {
             home: 'เขตเวลาสถานที่ดำเนินเรื่อง',
             pov: 'มุมมอง',
             pending: 'การแก้ไขที่รอดำเนินการ',
+            inquirySource: 'Inquiry',
             pulse: 'Pulse',
             passage: 'เปิดข้อความตอนนี้',
             body: 'รายการที่ตรงกันในต้นฉบับ',

@@ -62,6 +62,14 @@ describe('settings copy names', () => {
         expect(listed).toEqual(['2026-12-16 by-hand', '2026-12-16 daily', '2026-12-14 daily']);
     });
 
+    it('orders two copies from the same minute by their seconds', async () => {
+        const { api } = fakeFiles({
+            [`${SETTINGS_SNAPSHOT_FOLDER}/settings 2026-12-16 17.57.03 by hand.json`]: '{}',
+            [`${SETTINGS_SNAPSHOT_FOLDER}/settings 2026-12-16 17.57.28 before restore.json`]: '{}',
+        });
+        expect((await listSnapshots(api)).map(copy => copy.kind)).toEqual(['before-restore', 'by-hand']);
+    });
+
     it('lists nothing before the folder exists', async () => {
         expect(await listSnapshots(fakeFiles().api)).toEqual([]);
     });

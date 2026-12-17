@@ -108,8 +108,13 @@ export async function listSnapshots(files: SnapshotFiles): Promise<SettingsSnaps
         const snapshot = parseSnapshotPath(path);
         if (snapshot) snapshots.push(snapshot);
     }
-    // The file name sorts by day, then time; a daily copy is taken before the day's first change, so it sorts first.
-    const order = (snapshot: SettingsSnapshot): string => `${snapshot.day} ${snapshot.time ?? '00:00'} ${snapshot.kind === 'daily' ? 0 : 1}`;
+    // By day, then time to the second (from the file name); a daily copy is taken before the day's first change, so
+    // it sorts first in its day.
+    const order = (snapshot: SettingsSnapshot): string => {
+        const match = NAME.exec(snapshot.path.slice(snapshot.path.lastIndexOf('/') + 1));
+        const seconds = match?.[2] ? `${match[2]}.${match[3]}.${match[4]}` : '00.00.00';
+        return `${snapshot.day} ${seconds} ${snapshot.kind === 'daily' ? 0 : 1}`;
+    };
     return snapshots.sort((a, b) => (order(a) < order(b) ? 1 : order(a) > order(b) ? -1 : 0));
 }
 

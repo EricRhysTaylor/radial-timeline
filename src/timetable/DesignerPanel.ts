@@ -165,14 +165,19 @@ export class DesignerPanel extends Component {
         }));
         this.registerEvent(this.plugin.app.metadataCache.on('deleted', () => this.schedule()));
         this.registerEvent(this.plugin.app.metadataCache.on('changed', () => this.schedule()));
-        this.registerDomEvent(this.root, 'click', e => {
+        this.registerDomEvent(this.root, 'click', (e: MouseEvent) => {
             const target = e.target as Node | null;
             if (!state.open || !target?.instanceOf(Element)) return;
             const character = target.closest<HTMLElement>('[data-ert-character]')?.dataset.ertCharacter;
             if (character && !state.pick && this.books.length > 1) {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || this.editing()) return;
                 const key = 'character:' + character;
                 if (this.characters().has(key)) {
+                    // The enclosing panel or table row would open a scene and hide the wheels.
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
                     this.select(state.selected === key ? undefined : key);
+                    if (this.root.parentElement) this.root.parentElement.scrollTop = 0;
                     return;
                 }
             }

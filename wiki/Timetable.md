@@ -188,7 +188,7 @@ Point to the rim to identify an entry, even where adjacent entries share a color
 
 Select a marker’s name in **Saga** to follow it across every book. Purple marks the setup, blue marks echoes, and green marks the payoff. A planned sketch uses a neutral highlight. The caption below each wheel names the roles, and a dash means the thread has no appearance in that book. Missing setups have a warning and no invented position.
 
-Select a subplot name to see all its appearances, including secondary subplots and linked scenes. For a character, use **Choose a note or character** or select the name in Table or Panels. This follows the Character property across the saga. Select the same row again or press **Esc** in Book Designer to clear the selection.
+Select a subplot name to see all its appearances, including secondary subplots and linked scenes. For a character, use **Choose a note or character** or select the name in Table or Panels. This follows the Character property across the saga. While Book Designer is open, a plain click on a character name brings the wheels into view. Modified clicks keep their usual behavior. Select the same row again or press **Esc** in Book Designer to clear the selection.
 
 Suppose you mark a clue in Book 1 and want to revisit it in Book 3. Set **Tracking** to **Open** and **Review in** to Book 3. The original passage stays under **Setup** in Book 1.
 

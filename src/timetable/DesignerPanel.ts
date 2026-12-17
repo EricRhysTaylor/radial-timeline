@@ -2,7 +2,7 @@ import { Component, FuzzySuggestModal, Notice, setIcon, type WorkspaceLeaf } fro
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { getActiveBook, getSagaBooks } from '../utils/books';
-import { assignSubplotColors, sharedOwnSubplotColors, subplotColorCss } from '../renderer/utils/subplotColors';
+import { assignSubplotColors, sharedOwnSubplotColors } from '../renderer/utils/subplotColors';
 import { getConfiguredActCount } from '../utils/acts';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { isOpaqueSceneId } from '../utils/sceneIds';
@@ -12,6 +12,7 @@ import { createMarkerId } from '../markers/model';
 import { SetupChecks, canMoveSetup, openSetupDialog, repairSetup } from './designerSetup';
 import { describeError } from '../markers/sceneContext';
 import { noteClasses, toggleConnection, type Idea, type NoteClass, type Thread } from './designerModel';
+import { bookWheelFill, usePlotSections } from './designerWheel';
 import { designerGroups, designerNotes, indexDesigner, type AppearanceRole, type Entry } from './designerIndex';
 import { continuityFile, type Note } from './DesignerStore';
 import type { BookProfile } from '../types/settings';
@@ -102,6 +103,7 @@ export class DesignerPanel extends Component {
     private book = '';
     private epoch = 0;
     private timer?: number;
+    private wheelObserver?: ResizeObserver;
     private checks = new SetupChecks();
     private searching = false;
     private get store() { return this.plugin.designerStore; }
@@ -168,6 +170,7 @@ export class DesignerPanel extends Component {
         // Bases rebuilds the toolbar when saving the inbox changes the vault.
         const input = this.host?.querySelector('.ert-designer-actions input');
         if (input && input.ownerDocument.activeElement === input) this.state.focusIdea = true;
+        this.wheelObserver?.disconnect();
         ++this.epoch;
         window.clearTimeout(this.timer);
     }
@@ -247,6 +250,7 @@ export class DesignerPanel extends Component {
         if (!s.pick) s.reviewBook = undefined;
         const multi = this.books.length > 1;
         const groups = designerGroups(this.index.threads, this.ideas);
+        this.wheelObserver?.disconnect();
         this.host.empty();
         const grid = this.host.createDiv({ cls: 'ert-designer-grid' });
         grid.toggleClass('is-compact', !s.matrix && !multi);
@@ -261,6 +265,12 @@ export class DesignerPanel extends Component {
             const shared = prefix && this.books.every(b => bookName(b).startsWith(prefix + ' — ')) ? prefix : '';
             title.createEl('strong', { text: shared || msg('saga') });
             const palette = assignSubplotColors([...new Set(this.notes.flatMap(n => n.plots))], sharedOwnSubplotColors(this.books));
+            const paint = new Map<Element, (diameter: number) => void>();
+            this.wheelObserver = new ResizeObserver(changes => {
+                for (const { target, contentRect } of changes) {
+                    if (contentRect.width > 0) paint.get(target)?.(contentRect.width);
+                }
+            });
             for (const [i, book] of this.books.entries()) {
                 const label = shared ? bookName(book).slice(shared.length + 3) : bookName(book);
                 const b = button(strip, label, () => this.switchBook(book.id), undefined, book.id === this.book);
@@ -268,17 +278,22 @@ export class DesignerPanel extends Component {
                 setAccessibleLabel(b, bookName(book));
                 const entries = this.notes.filter(n => n.book === book.id && n.kind !== 'Marker');
                 const ring = b.createDiv({ cls: 'ert-designer-ring' });
-                const colors = entries.map(n => {
-                    const color = palette.get(n.plots[0]);
-                    return color ? subplotColorCss(color) : 'var(--text-muted)';
-                });
-                const stops = colors.map((color,i) => {
-                    const step = 360 / entries.length;
-                    return color + ' ' + (i * step) + 'deg ' + ((i+0.94) * step) + 'deg, transparent 0 ' + ((i+1) * step) + 'deg';
-                });
-                if (stops.length) ring.setCssProps({ '--ert-designer-ring': 'conic-gradient(' + stops.join(',') + ')' });
                 ring.createSpan({ text: String(entries.length) });
-                b.createEl('small', { text: t('designer.entries', { count: entries.length }) });
+                const total = t('designer.entries', { count: entries.length });
+                b.createEl('small', { text: total });
+                if (!entries.length) continue;
+                const plots = entries.map(n => n.plots[0]);
+                let grouped: boolean | undefined;
+                paint.set(ring, diameter => {
+                    const next = usePlotSections(plots.length, diameter);
+                    if (grouped === next) return;
+                    grouped = next;
+                    ring.setCssProps({ '--ert-designer-ring': bookWheelFill(plots, palette, grouped) });
+                    const hint = msg(grouped ? 'byPlot' : 'byScene');
+                    setAccessibleLabel(b, [bookName(book), total, hint].join(' · '));
+                    setTooltip(b, hint);
+                });
+                this.wheelObserver.observe(ring);
             }
         }
         this.body = left.createDiv({ cls: 'ert-designer-body' });

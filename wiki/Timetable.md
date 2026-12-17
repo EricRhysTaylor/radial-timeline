@@ -178,7 +178,11 @@ Open **Book Designer** in the Timetable toolbar. Choose **Manuscript** to work i
 
 ### Follow a thread across books
 
-In a multi-book project, the book wheels stay visible in both **Manuscript** and **Saga**. Select a wheel to switch books. Its count includes scenes and sketches. **Saga** shows where each subplot or marker appears. A blank cell means there is no recorded appearance. With one book, choose **Threads** instead.
+In a multi-book project, the book wheels stay visible in both **Manuscript** and **Saga**. Select a wheel to switch books. Its count includes scenes and sketches.
+
+When there’s room, each slice represents one entry in manuscript order. On a crowded wheel, the separators disappear and each solid section shows the share of entries with the same first subplot. Sketches without a subplot share a neutral section. Hover over a wheel to see which view it uses. Widening the pane can bring individual slices back.
+
+**Saga** shows where each subplot or marker appears. A blank cell means there is no recorded appearance. With one book, choose **Threads** instead.
 
 Suppose you mark a clue in Book 1 and want to revisit it in Book 3. Set **Tracking** to **Open** and **Review in** to Book 3. The original passage stays under **Setup** in Book 1.
 

@@ -86,6 +86,7 @@ const files = [
     'timeline-repair.css',
     'timeline-audit.css',
     'timetable.css',
+    'designer-panel.css',
     'writing-studio.css',
     'scene-when.css',
     'world-link.css',

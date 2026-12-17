@@ -91,3 +91,17 @@ Click **⋯** at the top of the sidebar and choose **Export Markdown**. Radial T
 ## Where markers are kept
 
 Radial Timeline saves your markers in the `Radial Timeline/Markers` folder of your vault. Your scene's text and properties stay as you wrote them.
+
+## Your markers in Book Designer
+
+The first time you open your vault after updating, Radial Timeline adds a note for each existing marker in your included books. You don’t need to move anything. The original passage, sidebar annotation and any linked sketch stay in place.
+
+In the Timetable, open **Book Designer** and choose **Saga** or **Show threads**. Select a marker to see its passage and links. You can turn its note into a sketch or scene and keep writing in the same file. An existing linked sketch remains a separate note.
+
+When you mark another passage, its new note starts with your annotation as the synopsis. You can change the synopsis independently. Use **New marker** for a standalone thought.
+
+### If a note is missing
+
+Radial Timeline keeps the original marker records. If an update stops partway through, reopen the vault to let it finish. If you see a warning, keep both versions and check your sync history. A changed note will never be overwritten to complete the update.
+
+If you deleted a finished marker note, restore it from your backup. Radial Timeline won’t recreate a note you’ve already developed, moved or removed.

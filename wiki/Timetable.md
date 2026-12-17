@@ -167,6 +167,23 @@ Click **Read scene**, the book button in a scene panel's top-right corner. The p
 
 The layout and panel size are saved with the view. The image choices (**Image**, **Text backing**, **Image sizing**, **Portrait shape** and **Character selection**) are shared with Canvas cards and apply across your books. A panel’s own picture choices stay with that note.
 
+## Book Designer
+
+Open **Book Designer** in the Timetable toolbar. Table, Panels and Outline keep their usual controls. Close Book Designer with the same button. The standalone setup command is still available.
+
+- Type a thought in **Jot an idea** and press Enter. Ideas are lines in `Radial Timeline/Book Designer/Ideas.md`. Leave the block ID at the end of each line intact. Choose **Develop idea** to give it a note. Check **Keep the idea for reuse** to try another version later.
+- Choose a note or select its row to inspect it. **Marker**, **Sketch** and **Scene** change the class of that note. Its draft, ID and filename stay in place. Use the act selector to change its act. Choosing another book previews a file move. Check the destination before confirming. A note that a passage marker relies on must stay in its original book.
+- Choose **New marker** for a standalone detail or **Mark a detail** on a scene or sketch to keep a connection to it. See [Manuscript Markers](Manuscript-Markers) for passage selections and older markers.
+- **Saved** includes untracked markers and subplots. Change **Tracking** to **Open** for a question you want to revisit. Only you mark it **Resolved**.
+
+### Follow a thread across books
+
+Select a book ring to switch the manuscript below. The count includes scenes and sketches. **Hide books** makes room for drafting. **Saga** shows where each subplot or marker appears. A blank cell means there is no recorded appearance. With one book, choose **Show threads** instead.
+
+Suppose a clue appears in Book 1. Set its tracking to **Open** and **Review in** to Book 3. Choose **Review** in the Book 3 column and click the scene that picks up the clue, or use **Choose a note** to search. The prompt disappears, the question stays open and no scene is added. Remove the last link in Book 3 to bring the prompt back. To follow a link back, select the scene and look under **Also in the saga**.
+
+Book Designer stores tracking, review books, extra links and hidden connections in `Radial Timeline/Book Designer/Continuity.json`. Removing an inherited connection here hides it from this view. The original subplot property or Markers sidebar link stays intact. Choose **Restore link** to show it again. Books excluded from the saga are left out to keep copies separate.
+
 ## Outline
 
 ![The TimeTable outline beside an open scene note](images/homepage-outline-note.webp)

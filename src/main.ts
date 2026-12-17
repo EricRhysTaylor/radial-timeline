@@ -16,6 +16,7 @@ import { ButtonComponent, Plugin, Notice, TAbstractFile, TFile, WorkspaceLeaf, a
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { getEmbeddedAssetBytes } from './utils/embeddedAssets';
 import { TimelineService } from './services/TimelineService';
+import { PulsePassageStore } from './sceneAnalysis/PulsePassageStore';
 import { SceneDataService, type GetSceneDataOptions } from './services/SceneDataService';
 import { SceneTimeHeader } from './services/SceneTimeHeader';
 import { SceneTimeService } from './sceneTime/SceneTimeService';
@@ -298,6 +299,7 @@ export default class RadialTimelinePlugin extends Plugin {
     private inquiryService!: InquiryService;
     private inquiryEstimateService!: InquiryEstimateService;
     private outputProfileStore!: OutputProfileStore;
+    pulsePassages!: PulsePassageStore;
     private sceneDataService!: SceneDataService;
     private sceneTimeHeader!: SceneTimeHeader;
     /** The Scene time settings the strips were last redrawn for (sceneTimeSettingsKey). */
@@ -803,6 +805,7 @@ export default class RadialTimelinePlugin extends Plugin {
         this.outputProfileStore = new OutputProfileStore(this);
         void this.outputProfileStore.ensureLoaded();
         this.sceneDataService = new SceneDataService(this.app, this.settings);
+        this.pulsePassages = new PulsePassageStore(this);
         registerTimeReferences(this);
         registerMarkers(this);
         const sceneTimeService = this.addChild(new SceneTimeService(this));

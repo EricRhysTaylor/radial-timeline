@@ -943,6 +943,22 @@
 .theme-dark .ert-reference-pulse {
   --ert-pulse-ink: var(--rt-color-empty);
 }
+.ert-pulse-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-1);
+  flex-wrap: wrap;
+}
+.ert-pulse-title .ert-pulse-lookup {
+  gap: var(--size-4-1);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  --icon-size: var(--font-ui-small);
+}
+.ert-pulse-title .ert-pulse-lookup:is(:hover, :focus-visible) {
+  color: var(--text-accent);
+}
 .ert-reference-pulse .ert-pulse-heading {
   font-weight: var(--font-bold);
 }

@@ -10,7 +10,7 @@ import { maybeHandleZeroDraftClick } from './ZeroDraftHandler';
 /** Wedges, pinned titles and passages all honor the same Zero Draft and reading-pane choices. */
 export async function openSceneNote(
     view: RadialTimelineView, file: TFile, from: Element, event: MouseEvent,
-    selected?: Passage | { quote: string; retire: () => void; select: () => void }, current?: () => boolean
+    selected?: Passage | { quote: string; context?: string; verify?: (content: string) => Promise<boolean>; retire: () => void; select: () => void }, current?: () => boolean
 ) {
     const { app, plugin } = view;
     const isScene = (from.getAttribute('data-item-type') ?? 'Scene') === 'Scene';
@@ -22,12 +22,19 @@ export async function openSceneNote(
             let content: string;
             try {
                 content = await app.vault.read(file);
+                if (selected.verify && !await selected.verify(content)) {
+                    if (!current || current()) {
+                        selected.retire();
+                        new Notice(t('ui.sceneDetails.pulseChanged'));
+                    }
+                    return;
+                }
             } catch {
                 if (!current || current()) new Notice(t('ui.sceneDetails.pulseReadFailed'));
                 return;
             }
             if (current && !current()) return;
-            highlight = pulseHighlight(content, selected.quote);
+            highlight = pulseHighlight(content, selected.quote, selected.context);
             if (!highlight) {
                 selected.retire();
                 new Notice(t('ui.sceneDetails.pulseChanged'));

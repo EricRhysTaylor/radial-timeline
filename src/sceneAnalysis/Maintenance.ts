@@ -142,6 +142,9 @@ async function purgeScenesBeats(
                 }
             });
             clearPulseUpdated(plugin.settings, scene.file.path);
+            await plugin.pulsePassages?.clear(scene.file.path).catch(() => {
+                console.warn('[Pulse] Could not retire the passage file.');
+            });
         } catch (error) {
             console.error(`[purgeScenesBeats] Error purging beats from ${scene.file.path}:`, error);
         }

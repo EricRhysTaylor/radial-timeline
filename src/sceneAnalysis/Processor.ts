@@ -179,7 +179,7 @@ async function applyTripletAnalysisResult(input: {
         provider: input.provider,
         parsedAnalysis: input.parsedAnalysis,
         writeAnalysis: (pulse) =>
-            updateSceneAnalysis(input.vault, input.triplet.current.file, formatPulseLines(pulse, pulseScenes(input.triplet)), input.plugin, input.attribution, assertSourcesCurrent),
+            updateSceneAnalysis(input.vault, input.triplet.current.file, formatPulseLines(pulse, pulseScenes(input.triplet)), input.plugin, input.attribution, assertSourcesCurrent, pulseScenes(input.triplet)),
         writeWarning: (warning) =>
             setSceneAnalysisReviewWarning(input.vault, input.triplet.current.file, input.plugin, warning)
     });

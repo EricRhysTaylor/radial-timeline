@@ -263,17 +263,18 @@ export function renderWorldLinkPanel(container: HTMLElement, options: WorldLinkP
         const current = profiles.find(item => item.id === profile.id);
         if (!made || !current) return;
         linkButton.setDisabled(true);
-        await saveWorldLink(plugin, current, made);
+        try {
+            await saveWorldLink(plugin, current, made);
+        } catch (error) {
+            // saveSettings has already told the author the settings weren't written.
+            console.error('[Radial Timeline] Could not save the world link', error);
+            linkButton.setDisabled(false);
+            return;
+        }
         options.onLinked();
     });
     update();
     if (options.focusEnd) (options.focusEnd === 'world' ? worldDropdown : otherDropdown).selectEl.focus();
-}
-
-/** Save a world's link, as Planetary time saves any change to a world. */
-async function saveWorlds(plugin: RadialTimelinePlugin): Promise<void> {
-    await plugin.saveSettings();
-    plugin.onSettingChanged(IMPACT_FULL);
 }
 
 /** Put a link the sentence made on its world. */
@@ -292,9 +293,39 @@ export function saveWorldChange(plugin: RadialTimelinePlugin, profileId: string)
     return async change => {
         const profile = plugin.settings.planetaryProfiles?.find(item => item.id === profileId);
         if (!profile) return; // A world removed while the window was open has nothing to save.
-        change(profile);
-        await saveWorlds(plugin);
+        await changeAndSaveWorld(plugin, profile, change);
     };
+}
+
+/**
+ * Change a world and save the settings. If they can't be written, the world goes
+ * back to how it was, so a later save of other settings can't write a change the
+ * author was told wasn't saved (saveSettings shows that notice).
+ */
+async function changeAndSaveWorld(plugin: RadialTimelinePlugin, profile: PlanetaryProfile, change: (profile: PlanetaryProfile) => void): Promise<void> {
+    const before = structuredClone(profile);
+    change(profile);
+    try {
+        await plugin.saveSettings();
+    } catch (error) {
+        for (const key of Object.keys(profile) as Array<keyof PlanetaryProfile>) {
+            if (!(key in before)) delete profile[key];
+        }
+        Object.assign(profile, before);
+        throw error;
+    }
+    plugin.onSettingChanged(IMPACT_FULL);
+}
+
+/** Run a world button's save; a failed one stays on screen to press again. */
+async function saveFromButton(save: () => Promise<void>, onSaved: () => void): Promise<void> {
+    try {
+        await save();
+    } catch (error) {
+        console.error('[Radial Timeline] Could not save the world', error);
+        return;
+    }
+    onSaved();
 }
 
 export interface WorldLinkCheckActions {
@@ -342,25 +373,22 @@ export function renderWorldLinkCheck(container: HTMLElement, plugin: RadialTimel
     if (typeof worldNow !== 'object' || !worldNow || typeof otherNow !== 'object' || !otherNow) return true;
     new ButtonComponent(buttons).setButtonText(t('ui.worldLink.updateLink')).setCta().onClick(async () => {
         const made = updatedWorldLink(link, worldNow, otherNow);
-        await actions.save(world => {
+        await saveFromButton(() => actions.save(world => {
             world.link = made.link;
             world.epochOffsetDays = made.epochOffsetDays;
             world.worldSchemaVersion = WORLD_SCHEMA_VERSION;
-        });
-        actions.onSaved();
+        }), actions.onSaved);
     });
     new ButtonComponent(buttons).setButtonText(t('ui.worldLink.keepIt')).onClick(async () => {
-        await actions.save(world => {
+        await saveFromButton(() => actions.save(world => {
             world.link = keptWorldLink(link, world.epochOffsetDays ?? 0, worldNow, otherNow); // SAFE: a linked world with no number has an offset of 0
             world.worldSchemaVersion = WORLD_SCHEMA_VERSION;
-        });
-        actions.onSaved();
+        }), actions.onSaved);
     });
     return true;
 }
 
-/** Save the link the sentence made on `profile`. */
+/** Save the link the sentence made on `profile`; a failed save leaves the old link. */
 export async function saveWorldLink(plugin: RadialTimelinePlugin, profile: PlanetaryProfile, made: MadeWorldLink): Promise<void> {
-    applyWorldLink(profile, made);
-    await saveWorlds(plugin);
+    await changeAndSaveWorld(plugin, profile, world => applyWorldLink(world, made));
 }

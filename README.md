@@ -52,7 +52,7 @@ The mode buttons run in this order: Progress, Narrative, Chronologue, and Gossam
 
 In Chronologue, **time references** point from a scene to the dates it mentions, with arrowheads that show which way each date lies; hover a scene's source circle to see every reference at once.
 
-Scenes set in different **[time zones](https://docs.radialtimeline.com/Scene-Time/)** stay in the order they happen. Choose a place under **Where** in **Scene Time**. If your book has a **Home time zone**, click **TZ** in Chronologue to switch between **Home** and **Local** clocks.
+Scenes set in different **[time zones](https://docs.radialtimeline.com/Scene-Time/)** stay in the order they happen. Choose a place under **Where** in **Scene Time**. In **Book setup**, choose the book’s **Setting time zone**: the time zone where it mostly takes place. Then click **TZ** in Chronologue to choose a clock: **Setting** shows the book’s clock, and **Scene** shows each scene’s own clock.
 
 Hover a scene to read its synopsis, cast and Pulse findings. Press **P**, or choose **Pin scene details** in its right-click menu, to keep those **[Scene Details](https://docs.radialtimeline.com/Narrative-Mode/#pin-scene-details)** beside the wheel while you open and edit other scenes.
 

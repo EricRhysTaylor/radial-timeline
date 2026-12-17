@@ -1937,15 +1937,31 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
 
         // An old Public label, offered once as the Title: written only on the author's click.
         const useLabelAsTitle = async (label: string) => {
-            const book = getActiveBook(plugin.settings);
-            const editPath = await ensureBookMetaNoteForEditing();
-            const file = editPath ? plugin.app.vault.getAbstractFileByPath(editPath) : null;
-            if (!book || !(file instanceof TFile)) {
-                new Notice(t('ui.publishSection.bookMetaNotFound'));
+            // Busy from the first await: a second click could create the Book Details note twice.
+            if (activeBookMetaEditBusy) return;
+            activeBookMetaEditBusy = true;
+            let result: Awaited<ReturnType<typeof updateBookMetaField>>;
+            let file: TFile;
+            let book: NonNullable<ReturnType<typeof getActiveBook>>;
+            try {
+                const active = getActiveBook(plugin.settings);
+                const editPath = await ensureBookMetaNoteForEditing();
+                const found = editPath ? plugin.app.vault.getAbstractFileByPath(editPath) : null;
+                if (!active || !(found instanceof TFile)) {
+                    new Notice(t('ui.publishSection.bookMetaNotFound'));
+                    renderBookMetaPreview();
+                    return;
+                }
+                book = active;
+                file = found;
+                result = await updateBookMetaField(plugin.app, file, 'title', label);
+            } catch (error) {
+                new Notice(t('ui.publishSection.updateFailed', { error: error instanceof Error ? error.message : String(error) }));
                 renderBookMetaPreview();
                 return;
+            } finally {
+                activeBookMetaEditBusy = false;
             }
-            const result = await updateBookMetaField(plugin.app, file, 'title', label);
             if (!result.ok) {
                 new Notice(result.error);
                 renderBookMetaPreview();

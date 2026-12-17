@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SearchPanelController } from './SearchPanelController';
 import { RadialTimelineView } from '../TimeLineView';
 import { createSearchState } from '../../services/searchState';
+import { addHighlightRectangles } from './SearchInteractions';
 
 function availabilityHarness(options = { timelineFields: true, body: false, llmAssist: true, semanticIndex: true }) {
     const panel = Object.create(SearchPanelController.prototype); // SAFE: exercise the controller state machine without an Obsidian leaf
@@ -182,4 +183,125 @@ it('discloses indexed excerpt coverage and indexing progress in the existing sta
     state.retrieval = { candidates: 12, total: 84, updatedNotes: 0, passages: 100, elapsedMs: 10 };
     expect(panel.describeStatus(state)).toContain('12 of 84 scenes reviewed');
     expect(panel.describeStatus(state)).toContain('other matches may be missed');
+});
+
+describe('search and Gossamer (Eric, 2026-12-17)', () => {
+    function searchBox() {
+        const view = Object.create(RadialTimelineView.prototype); // SAFE: hydrate only the search box the mode sync touches
+        const shell = Object.assign(new TooltipElement(), { classList: new Set<string>() });
+        const classes = shell.classList;
+        Object.assign(shell.classList, { toggle: (name: string, on: boolean) => { if (on) classes.add(name); else classes.delete(name); } });
+        const input = { disabled: false, parentElement: shell, focus: vi.fn(), select: vi.fn() };
+        const button = { disabled: false };
+        const collapse = vi.fn();
+        Object.assign(view, { timelineSearchInput: input, timelineSearchButton: button, searchPanel: { collapse },
+            ensureBookSwitcher: vi.fn() });
+        return { view, shell, input, button, collapse };
+    }
+
+    it('turns search off in Gossamer and says why, then back on in the other modes', () => {
+        const box = searchBox();
+        box.view._currentMode = 'gossamer';
+        box.view.syncSearchAvailability();
+        expect(box.input.disabled).toBe(true);
+        expect(box.button.disabled).toBe(true);
+        expect(box.collapse).toHaveBeenCalledOnce();
+        expect(box.shell.classList.has('is-disabled')).toBe(true);
+        expect(box.shell.getAttribute('aria-label')).toContain('Gossamer shows beats only');
+
+        for (const mode of ['narrative', 'progress', 'chronologue']) {
+            box.view._currentMode = mode;
+            box.view.syncSearchAvailability();
+            expect(box.input.disabled).toBe(false);
+            expect(box.button.disabled).toBe(false);
+            expect(box.shell.classList.has('is-disabled')).toBe(false);
+        }
+    });
+
+    it('starts no search in Gossamer, even from a stray Enter', () => {
+        const box = searchBox();
+        const performSearch = vi.fn();
+        Object.assign(box.view, { plugin: { searchState: createSearchState(), performSearch, clearSearch: vi.fn() },
+            setTimelineSearchButtonMode: vi.fn() });
+        Object.assign(box.input, { value: 'Ferrier' });
+        box.view._currentMode = 'gossamer';
+        box.view.commitTimelineSearchFromInput();
+        expect(performSearch).not.toHaveBeenCalled();
+        box.view._currentMode = 'progress';
+        box.view.commitTimelineSearchFromInput();
+        expect(performSearch).toHaveBeenCalledWith('Ferrier');
+    });
+
+    it('does not open the search box from the command in Gossamer', () => {
+        const box = searchBox();
+        box.view._currentMode = 'gossamer';
+        box.view.focusTimelineSearchInput();
+        expect(box.input.focus).not.toHaveBeenCalled();
+        box.view._currentMode = 'narrative';
+        box.view.focusTimelineSearchInput();
+        expect(box.input.focus).toHaveBeenCalledOnce();
+    });
+
+    it('turns search off when the mode changes through the view, not only when asked directly', () => {
+        const box = searchBox();
+        Object.assign(box.view, { modeNavButtons: new Map(), updateTimelineLegend: vi.fn(), publishModeToTimetables: vi.fn(),
+            hideChronologueSubNav: vi.fn(), hideNarrativeSubNav: vi.fn(), syncAlignmentToggle: vi.fn() });
+        box.view.currentMode = 'gossamer';
+        expect(box.input.disabled).toBe(true);
+        box.view.currentMode = 'chronologue';
+        expect(box.input.disabled).toBe(false);
+    });
+
+    /** A wheel with one scene and one beat; only the scene has a number square. */
+    function wheel(mode: string) {
+        const classes = (el: { cls: Set<string> }) => ({ add: (n: string) => el.cls.add(n), remove: (n: string) => el.cls.delete(n), contains: (n: string) => el.cls.has(n) });
+        const square = { cls: new Set<string>(['rt-number-square']) };
+        const text = { cls: new Set<string>(['rt-number-text']) };
+        const nodes = [square, text].map(el => Object.assign(el, { classList: classes(el) }));
+        const group = (path: string, id: string) => ({
+            getAttribute: (name: string) => name === 'data-path' ? encodeURIComponent(path) : null,
+            querySelector: () => ({ id })
+        });
+        const svg = new TooltipElement();
+        svg.setAttribute('data-mode', mode);
+        Object.assign(svg, {
+            querySelectorAll: (sel: string) => sel === '.rt-scene-group'
+                ? [group('Scene.md', 'scene-1'), group('Beat.md', 'beat-1')]
+                : nodes.filter(el => el.cls.has('rt-search-result')),
+            querySelector: (sel: string) => sel.includes('"scene-1"') ? (sel.startsWith('.rt-number-square') ? square : text) : null
+        });
+        return { svg, square, text };
+    }
+    function mark(svg: TooltipElement, hits: string[], active = true) {
+        const search = createSearchState();
+        search.active = active;
+        search.term = 'x';
+        for (const path of hits) search.hits.set(path, { path, source: 'timelineFields', evidence: [] });
+        addHighlightRectangles(svg as unknown as SVGSVGElement, search); // SAFE: the test wheel provides the SVG lookup methods.
+    }
+
+    it('marks the wheel only when one of its squares lights up', () => {
+        const w = wheel('progress');
+        mark(w.svg, ['Scene.md']);
+        expect(w.square.cls.has('rt-search-result')).toBe(true);
+        expect(w.svg.getAttribute('data-search-active')).toBe('true');
+        // A match on a beat has no square: nothing lights, so nothing dims.
+        mark(w.svg, ['Beat.md']);
+        expect(w.square.cls.has('rt-search-result')).toBe(false);
+        expect(w.svg.hasAttribute('data-search-active')).toBe(false);
+        // Another book's matches, kept while a book switch re-runs the search.
+        mark(w.svg, ['Other book/Scene.md']);
+        expect(w.svg.hasAttribute('data-search-active')).toBe(false);
+        mark(w.svg, ['Scene.md']);
+        mark(w.svg, [], false);
+        expect(w.svg.hasAttribute('data-search-active')).toBe(false);
+    });
+
+    it('lights nothing on a wheel in Gossamer, even when another tab searches', () => {
+        const w = wheel('gossamer');
+        w.square.cls.add('rt-search-result'); // drawn by the renderer from the shared search
+        mark(w.svg, ['Scene.md']);
+        expect(w.square.cls.has('rt-search-result')).toBe(false);
+        expect(w.svg.hasAttribute('data-search-active')).toBe(false);
+    });
 });

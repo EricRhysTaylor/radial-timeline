@@ -41,6 +41,8 @@ interface Term {
     otherSense?: string[];
     /** Per locale: keys whose word order moves the term into the next fragment of a split sentence. */
     movedByWordOrder?: Partial<Record<Locale, string[]>>;
+    /** Keys that use the term in a short form the English pattern misses ("Setting" on a button). */
+    alsoKeys?: string[];
 }
 
 const SUBPLOT_FIELD = {
@@ -73,6 +75,30 @@ const ACT_FIELD = {
     'ui.onboardingScrivenerReview.actsFromColumn': 'Act',
     'ui.onboardingScrivenerReview.actsFromFolders': 'ACT',
 };
+
+/** Each language's word for where a story takes place: the book's Setting time zone. */
+const SETTING_WORDS: Record<Locale, string[]> = {
+    de: ['Schauplatz'],
+    ja: ['舞台'],
+    ko: ['배경'],
+    zh: ['故事发生地'],
+    es: ['escenario'],
+    fr: ['lieu du récit'],
+    th: ['สถานที่ดำเนินเรื่อง'],
+    vi: ['nơi diễn ra truyện'],
+};
+
+/** Short labels for the Setting time zone, such as the TZ button's "Setting". */
+const SETTING_SHORT_KEYS = [
+    'ui.timeLineView.clockHome',
+    'ui.planetTime.homeIn',
+    'ui.planetTime.home',
+    'ui.planetTime.sameTime',
+    'ui.sceneClock.awayWhen',
+];
+
+/** Keys that name the Backdrop ring and its notes. */
+const BACKDROP_KEYS = ['ui.createRtNoteModal.backdropTitle', 'ui.settingsTab.quickLinkBackdrop', 'ui.yamlAuditPanel.typeBackdrop'];
 
 const GLOSSARY: Record<string, Term> = {
     mainPlot: {
@@ -162,6 +188,14 @@ const GLOSSARY: Record<string, Term> = {
             th: ['ห้องนิรภัย'],
             vi: [/(?<!\p{L})kho(?!\p{L})/iu],
         },
+    },
+    // The book's own clock, set in Book setup: "setting" is where the story
+    // takes place, never a settings option or the computer's time zone, and
+    // never the word for Backdrop (see the Backdrop test below).
+    settingTimeZone: {
+        en: /\bsetting time zone\b/i,
+        words: SETTING_WORDS,
+        alsoKeys: SETTING_SHORT_KEYS,
     },
     apiKey: {
         en: /\bAPI keys?\b/i,
@@ -260,7 +294,7 @@ const cases = Object.entries(GLOSSARY).flatMap(([term, spec]) =>
 describe('core-term glossary', () => {
     it.each(cases)('$locale translates "$term" with $words', ({ spec, locale, words }) => {
         const wrong = Object.keys(english).filter(key => {
-            if (!spec.en.test(withoutPlaceholders(english[key]))) return false;
+            if (!spec.en.test(withoutPlaceholders(english[key])) && !spec.alsoKeys?.includes(key)) return false;
             if (spec.otherSense?.includes(key)) return false;
             if (spec.movedByWordOrder?.[locale]?.includes(key)) return false;
             const translated = locales[locale][key];
@@ -281,6 +315,19 @@ describe('core-term glossary', () => {
             return [...english[key].matchAll(QUOTED_YAML)].some(([, yaml]) => !translated[key].includes(yaml));
         });
         expect(changed.map(key => `${key}: ${translated[key]}`)).toEqual([]);
+    });
+
+    // Thai, Vietnamese and Chinese once used their Backdrop word for the Setting
+    // time zone, so Chronologue's TZ button read "Backdrop" beside the backdrop ring.
+    it.each(Object.keys(locales) as Locale[])('%s keeps the Setting time zone apart from Backdrop', locale => {
+        const backdrop = BACKDROP_KEYS.map(key => locales[locale][key]?.toLowerCase()).filter((word): word is string => !!word);
+        expect(backdrop.length).toBeGreaterThan(0);
+        const settingKeys = Object.keys(english).filter(key => GLOSSARY.settingTimeZone.en.test(english[key]) || SETTING_SHORT_KEYS.includes(key));
+        const clashes = [
+            ...SETTING_WORDS[locale].filter(word => backdrop.some(b => word.toLowerCase().includes(b))).map(word => `word ${word}`),
+            ...settingKeys.filter(key => backdrop.some(b => locales[locale][key]?.toLowerCase().includes(b))).map(key => `${key}: ${locales[locale][key]}`),
+        ];
+        expect(clashes).toEqual([]);
     });
 
     it.each(Object.entries(BANNED) as Array<[Locale, RegExp[]]>)('%s keeps out wrong senses already fixed', (locale, patterns) => {

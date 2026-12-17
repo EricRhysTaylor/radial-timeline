@@ -277,6 +277,9 @@ const context = await esbuild.context({
 		// Test/CI seam only — compiled out of production so shipped code never
 		// reads this env var (vitest runs on source and keeps the live read).
 		...(prod ? { 'process.env.RT_FONT_CATALOG': 'undefined' } : {}),
+		// Hand-picked public-domain examples for a copied Obsidian Test vault only.
+		'__RT_PULSE_PASSAGES__': isCI && !isReleaseBuild && process.env.RT_PULSE_FIXTURE === '1'
+			? fs.readFileSync('tests/fixtures/pulse-passages.json', 'utf8') : 'undefined',
 		'__RT_DEV__': String(!prod)  // false for production, true for dev
 	}
 });

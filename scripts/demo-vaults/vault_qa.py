@@ -147,6 +147,19 @@ def quoted_text(text):
     return re.sub(r'\s+', ' ', unicodedata.normalize('NFKC', text).translate(str.maketrans({'’': "'", '‘': "'", '“': '"', '”': '"', '–': '-', '—': '-'}))).strip()
 
 
+# A When on an invented world's calendar, as the plugin writes it: `Myth Year 2, Poppy 10, 20:00`.
+WORLD_WHEN = re.compile(r'(?:[A-Za-z]+ )?Year -?\d+, [A-Za-z][A-Za-z ]* \d+(?:, \d{1,2}:\d{2})?')
+
+
+def is_world_when(fm, config):
+    """True for a When on an invented world's calendar, in a world zone the contract lists (`world_zones`).
+    This checks only the shape of the When. The plugin's catalog test (bonusVaults.test.ts) checks that
+    each such chapter reads at the moment it had, so a new calendar chapter needs a row there."""
+    world, _, zone = str(fm.get('Time zone') or '').partition(' / ')
+    allowed = config.get('world_zones', {}).get(world.strip(), [])
+    return zone.strip() in allowed and bool(WORLD_WHEN.fullmatch(str(fm.get('When') or '')))
+
+
 def validate_book(vault, config):
     book = vault / config['book_folder']
     notes = [(p, *read_note(p)) for p in book.glob('*.md')]
@@ -167,7 +180,9 @@ def validate_book(vault, config):
     dates = []
     for i, (path, fm, body) in enumerate(scenes):
         require(fm.get('Summary') and fm.get('Synopsis'), f'Missing summary/synopsis: {path.name}')
-        if not config.get('allow_undated') or fm.get('When'):
+        if WORLD_WHEN.fullmatch(str(fm.get('When') or '')):
+            require(is_world_when(fm, config), f'World-calendar When outside a world zone the contract lists: {path.name}')
+        elif not config.get('allow_undated') or fm.get('When'):
             dates.append(datetime.fromisoformat(str(fm['When'])))
         if 'scene_dates' in config:
             require(str(fm.get('When') or '') == config['scene_dates'][fm['ID']], f'Reviewed date changed: {path.name}')
@@ -237,7 +252,8 @@ def validate(vault, config):
     if collection:
         manifest, _ = read_note(vault / 'Sample Vault Config.md')
         require(manifest.get('rt_sample_vault') is True and manifest.get('schema_version') == 1, 'Sample detection manifest is invalid')
-        require(manifest.get('book_folder') == config['book_folder'] and manifest.get('books') == [{'title': b['title'], 'source_folder': b['book_folder']} for b in contracts], 'Sample book profiles differ from release contract')
+        expected = [{'title': b['title'], 'source_folder': b['book_folder'], **({'home_time_zone': b['home_time_zone']} if 'home_time_zone' in b else {})} for b in contracts]
+        require(manifest.get('book_folder') == config['book_folder'] and manifest.get('books') == expected, 'Sample book profiles differ from release contract')
     session_count, refs = validate_inquiry(vault, config, scenes)
     links = validate_wiki_links(vault)
     qa = {'scenes': len(scenes), 'beats': len(beats), 'source_full_chapters_matched': sum(b['source_full_chapters_matched'] for b in books.values()),

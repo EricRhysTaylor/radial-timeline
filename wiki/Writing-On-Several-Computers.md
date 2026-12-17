@@ -7,9 +7,10 @@ Update Radial Timeline on every computer you write on. An older version can writ
 Let the vault finish syncing before you work in it.
 
 1. Set up Obsidian Sync or iCloud on the new computer, the way their guides describe.
-2. With iCloud, wait until the vault folder has finished downloading before you open it in Obsidian.
-3. With Obsidian Sync, wait until Sync says the vault is up to date. If Sync brings your plugins, let it bring Radial Timeline too, rather than installing it again.
-4. Then open your book and start writing.
+2. With Obsidian Sync, make sure it carries your community plugins and all other file types, on every computer. Obsidian's [Sync settings](https://help.obsidian.md/sync/settings) page lists the switches.
+3. With iCloud, wait until the vault folder has finished downloading before you open it in Obsidian. Then, in Finder, Control-click the vault folder and choose **Keep Downloaded**, so macOS doesn't remove files to save space.
+4. With Obsidian Sync, wait until Sync says the vault is up to date. If Sync brings your plugins, let it bring Radial Timeline too, rather than installing it again.
+5. Then open your book and start writing.
 
 Radial Timeline keeps its settings in one file in the vault, `data.json`. It holds your books, export profiles, writing sessions and Community connection. If Radial Timeline starts before that file arrives, it waits for it.
 
@@ -86,10 +87,4 @@ Once Sync has caught up on that computer, its next update goes through as usual.
 
 ## Keep Your Own Backups
 
-Radial Timeline is not a backup, and neither is Sync. A mistake on one computer travels to the others. Keep backups of your vault:
-
-*   **File recovery**, a core Obsidian plugin, keeps snapshots of your notes on each computer. See [File recovery](https://help.obsidian.md/plugins/file-recovery).
-*   **Obsidian Sync** keeps earlier versions of each file. See [Version history](https://help.obsidian.md/sync/version-history).
-*   Obsidian's [backup guide](https://help.obsidian.md/backup) covers copies outside your vault.
-
-On Community, **Recovery** on a book's Share page keeps earlier copies of its timeline for up to 30 days. It holds the timeline, not your scene notes.
+Sync is not a backup. A mistake on one computer travels to the others. See [Backups](Backups) for what to back up.

@@ -1,6 +1,6 @@
 {
   "sample_id": "odyssey",
-  "edition": "2026-11-10",
+  "edition": "2026-12-17",
   "display_name": "Obsidian Vault Odyssey Demo",
   "book_folder": "The Odyssey",
   "source_layout": "gutenberg-odyssey-html",
@@ -9,6 +9,9 @@
   "beat_count": 12,
   "inquiry_session_count": 3,
   "require_quoted_inquiry": true,
+  "world_zones": {
+    "The Otherworld": ["Aeaea", "Ogygia", "House of Hades"]
+  },
   "beat_positions": {
     "scn_1364c844": "16.01",
     "scn_4f59980d": "64.01",
@@ -112,6 +115,7 @@
     "Radial Timeline/Inquiry/Briefing/IB-261003-1952.md",
     "Radial Timeline/Inquiry/Briefing/IB-261003-1855.md",
     "Radial Timeline/Inquiry/Sessions/sessions.json",
+    "Radial Timeline/Scene Time/decisions.json",
     "Source Manuscript/Source Record.md",
     "Source Manuscript/The Odyssey.html",
     "Source Manuscript/images/cover.jpg",

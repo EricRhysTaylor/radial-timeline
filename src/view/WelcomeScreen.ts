@@ -22,7 +22,7 @@ import {
     deriveBookTitleFromSourcePath,
     getActiveBook
 } from '../utils/books';
-import { readSampleVaultManifest, registerSampleBookProfiles, withSampleNarrationDefaults, type SampleVaultConfig } from '../utils/sampleVault';
+import { readSampleVaultManifest, registerSampleBookProfiles, addSampleWorlds, withSampleNarrationDefaults, type SampleVaultConfig } from '../utils/sampleVault';
 import { t } from '../i18n';
 import { docsUrl } from '../utils/docsUrl';
 
@@ -324,10 +324,10 @@ const ensureSampleBookProject = async (
         }
     }
     const registration = registerSampleBookProfiles(books, definitions, normalizedBookFolder);
-    if (registration.books.length !== books.length) {
-        plugin.settings.books = registration.books;
-        await plugin.saveSettings();
-    }
+    // A recognized sample's invented worlds, which its scenes name in their Time zone.
+    const worldsAdded = addSampleWorlds(plugin.settings, edition?.demo.worlds);
+    if (registration.books.length !== books.length) plugin.settings.books = registration.books;
+    if (worldsAdded || registration.books.length !== books.length) await plugin.saveSettings();
     return registration.targetId;
 };
 

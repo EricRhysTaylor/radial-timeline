@@ -79,6 +79,10 @@
 
   /* Search and UI Colors */
   --rt-color-search: #ffd700;
+  /* Pure yellow for a search match on the dark square (Eric, 2026-12-17) */
+  --rt-color-search-bright: #ffff00;
+  /* A touch darker than the search gold, under that yellow number (Eric, 2026-12-17) */
+  --rt-color-search-fill: #f2bf00;
   /* Pure gold yellow for search highlighting */
 
   /* Plaid Colors and Opacity */

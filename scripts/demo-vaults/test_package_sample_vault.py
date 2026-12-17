@@ -5,10 +5,22 @@ import unittest
 from unittest.mock import patch
 import zipfile
 from package_sample_vault import EDITION_STAMP_PATH, build, edition_stamp, public_inquiry_files, safe_relative, select_files, write_zip
-from vault_qa import validate_inquiry, validate_source, validate_wiki_links
+from vault_qa import is_world_when, validate_inquiry, validate_source, validate_wiki_links
 
 
 class PackagingBoundaries(unittest.TestCase):
+    def test_a_world_calendar_when_is_allowed_only_in_a_world_zone_the_contract_lists(self):
+        config = {'world_zones': {'The Otherworld': ['Aeaea', 'House of Hades']}}
+        scene = lambda when, zone: {'When': when, 'Time zone': zone}
+        self.assertTrue(is_world_when(scene('Myth Year 2, Poppy 10, 20:00', 'The Otherworld / House of Hades'), config))
+        self.assertTrue(is_world_when(scene('Myth Year 1, Poppy 3', 'The Otherworld / Aeaea'), config))
+        self.assertFalse(is_world_when(scene('Myth Year 2, Poppy 10, 20:00', 'The Otherworld / Ogygia'), config))
+        self.assertFalse(is_world_when(scene('Myth Year 2, Poppy 10, 20:00', 'Mars / Aeaea'), config))
+        self.assertFalse(is_world_when(scene('Myth Year 2, Poppy 10, 20:00', 'Europe/Rome'), config))
+        self.assertFalse(is_world_when(scene('1185-09-01 08:00', 'The Otherworld / Aeaea'), config))
+        self.assertFalse(is_world_when(scene('soon', 'The Otherworld / Aeaea'), config))
+        self.assertFalse(is_world_when(scene('Myth Year 2, Poppy 10, 20:00', 'The Otherworld / Aeaea'), {}))
+
     def test_story_map_details_travel_with_map_and_its_scenes(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

@@ -9,7 +9,7 @@ import { createMarkerId, PassageAnchor } from './model';
 import { bookNotes, describeError, DuplicateSceneIdError, findEditorView, markerScene, resolveCapture, selectedPassage } from './sceneContext';
 import { copiesOf, renumberCopies } from '../services/SceneIdCopies';
 
-export function registerMarkers(plugin: RadialTimelinePlugin): void {
+export function registerMarkers(plugin: RadialTimelinePlugin): MarkerStore {
     const { workspace } = plugin.app;
     const open = async (recovery = false) => {
         const leaf = await workspace.ensureSideLeaf(MARKERS_VIEW_TYPE, 'right', { reveal: true, split: false });
@@ -26,6 +26,14 @@ export function registerMarkers(plugin: RadialTimelinePlugin): void {
             event.stopPropagation();
             notice.hide();
             void open(true).catch(error => new Notice(describeError(error)));
+        });
+    }, marker => plugin.designerStore.adopt(marker).catch(error => {
+        new Notice(t('designer.retry') + ' ' + describeError(error));
+    }), (markers, stopped) => {
+        void plugin.designerStore.migrateMarkers(markers, stopped).then(blocked => {
+            if (blocked.length && !stopped()) new Notice(t('designer.retry'));
+        }).catch(() => {
+            if (!stopped()) new Notice(t('designer.retry'));
         });
     }));
     plugin.register(() => recoveryNotice?.hide());
@@ -90,6 +98,7 @@ export function registerMarkers(plugin: RadialTimelinePlugin): void {
         id: 'open-markers', name: t('commands.markersOpen'),
         callback: openMarkers,
     });
+    return store;
 }
 
 /** The duplicate-ID error, with a button that gives the copy its own ID. The original keeps its ID. */

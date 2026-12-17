@@ -129,6 +129,15 @@ export function isSearchHit(state: TimelineSearchState, path: string | undefined
     return state.hits.has(path);
 }
 
+/**
+ * True while a search has at least one match. The wheel marks itself
+ * (data-search-active) once one of its number squares lights up, so the
+ * matches stand out and the rest recede (Eric, 2026-12-17).
+ */
+export function hasSearchHits(state: TimelineSearchState): boolean {
+    return state.active && state.hits.size > 0;
+}
+
 /** Matched paths, for change detection and DOM updates. */
 export function searchHitPaths(state: TimelineSearchState): Set<string> {
     return new Set(state.hits.keys());

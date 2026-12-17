@@ -145,6 +145,7 @@ import { PanelFocusModal } from './PanelFocusModal';
 import { showBeatOrderNotice } from './beatOrderNotice';
 import { modeAllowsSceneDrag, sortNoticeHelpKeys, timetableModeColumns, timetableModeState, timetableNarrativeOrder, timetableBeatDropIndex, type TimetableBeatOrder } from './timetablePlacement';
 import { orderSketches, planSketchActDrop, planSketchDrop, sketchAnchor, type PlacementItem, type PlacementProblem, type SketchDropPlan, type SketchPlacement } from './sketchPlacement';
+import { DesignerPanel } from './DesignerPanel';
 import { bookPlacementItems } from './canvasBookCards';
 import { readSceneId } from '../utils/sceneIds';
 import { findFrontmatterKey, readFrontmatterProperty } from '../utils/frontmatterKeys';
@@ -2439,6 +2440,14 @@ export class TimetableView extends BasesView {
                 this.setLayout(layout);
                 if (layout === 'outline') this.resetOutlineScroll();
             });
+        }
+        if (this.panelEvents && this.plugin.designerStore && this.plugin.markerStore) {
+            const booksInTable = this.bookIdsInView();
+            const panel = this.panelEvents.addChild(new DesignerPanel(this.plugin, this.rootEl,
+                this.config.get('outline') === true ? 'outline' : this.config.get('panels') === true ? 'panels' : 'table',
+                booksInTable.length === 1 ? booksInTable[0] : undefined,
+                () => Boolean(this.panelEditing || [...this.drawers.values()].some(drawer => drawer.isEditing()))));
+            panel.mount(toolbar);
         }
         const canvasButton = toolbar.createEl('button', { cls: 'ert-timetable-panels__view-switch ert-timetable__canvas-action', attr: { type: 'button' } });
         setIcon(canvasButton.createSpan({ attr: { 'aria-hidden': 'true' } }), 'layout-dashboard');

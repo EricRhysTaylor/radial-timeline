@@ -1716,6 +1716,18 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 35%, transparent);
 }
 
+/* Gossamer shows beats only, so search is off there; the tooltip says why. */
+.ert-timeline-search.is-disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* A disabled box reports no pointer, so the hover reaches the shell and its tooltip. */
+.ert-timeline-search.is-disabled .ert-timeline-search__input[type="search"],
+.ert-timeline-search.is-disabled .ert-timeline-search__button {
+  pointer-events: none;
+}
+
 /* Expanded: the input and the panel share one border line so they read as a
    single control rather than a field with a popover floating under it. */
 .ert-timeline-search.is-expanded .ert-timeline-search__input[type="search"] {

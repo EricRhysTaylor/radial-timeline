@@ -20,7 +20,8 @@ export class MarkerStore extends Component {
     private queue: Promise<unknown> = Promise.resolve();
     private stopped = false;
 
-    constructor(private app: App, private onCaptureFailed: () => void) { super(); }
+    constructor(private app: App, private onCaptureFailed: () => void, private onCaptured?: (marker: ManuscriptMarker) => Promise<unknown>,
+        private onLoaded?: (markers: ManuscriptMarker[], stopped: () => boolean) => void) { super(); }
 
     onload(): void {
         const { vault, workspace } = this.app;
@@ -46,6 +47,7 @@ export class MarkerStore extends Component {
                 for (const file of vault.getFiles()) if (this.isMarkerPath(file.path)) await this.refresh(file.path, false);
                 this.changed();
                 if (this.failed.size) this.onCaptureFailed();
+                if (!this.stopped && this.records.size) this.onLoaded?.(this.list(), () => this.stopped);
             });
         });
     }
@@ -153,6 +155,7 @@ export class MarkerStore extends Component {
                 const edited = this.failed.get(marker.id);
                 if (edited && edited !== marker) await this.write(marker, edited);
                 this.failed.delete(marker.id);
+                await this.onCaptured?.(edited ?? marker);
             } catch {
                 // Keep the newest version: an edit made while this save ran, or this marker.
                 if (!this.failed.has(marker.id)) this.failed.set(marker.id, marker);

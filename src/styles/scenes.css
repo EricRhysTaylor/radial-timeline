@@ -816,6 +816,22 @@
 .theme-dark .ert-reference-pulse {
   --ert-pulse-ink: var(--rt-color-empty);
 }
+.ert-pulse-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-1);
+  flex-wrap: wrap;
+}
+.ert-pulse-title .ert-pulse-lookup {
+  gap: var(--size-4-1);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  --icon-size: var(--font-ui-small);
+}
+.ert-pulse-title .ert-pulse-lookup:is(:hover, :focus-visible) {
+  color: var(--text-accent);
+}
 .ert-reference-pulse .ert-pulse-heading {
   font-weight: var(--font-bold);
 }
@@ -928,7 +944,7 @@
 .ert-pulse-copy > strong {
   font-weight: var(--font-semibold);
 }
-.ert-pulse-copy > span {
+.ert-pulse-copy > span:not(.ert-pulse-passages) {
   display: block;
   margin-top: 0.12em;
   color: var(--text-muted);
@@ -943,6 +959,37 @@
 }
 .ert-pulse-finding strong {
   display: block;
+}
+.ert-pulse-section {
+  position: relative;
+}
+.ert-pulse-passages {
+  display: inline-flex;
+  gap: var(--size-2-1);
+  float: inline-end;
+  margin-inline-start: var(--size-4-1);
+}
+.ert-pulse-section > .ert-pulse-passages {
+  position: absolute;
+  inset-block-start: 0.3em;
+  inset-inline-end: 1.45em;
+  z-index: 1;
+}
+.ert-pulse-section > .ert-pulse-passages + details > summary strong,
+.ert-pulse-section > .ert-pulse-passages + .ert-pulse-row strong {
+  display: block;
+  padding-inline-end: calc(2 * var(--size-4-6) + var(--size-2-1) + var(--size-4-1));
+}
+.ert-pulse-passages .ert-pulse-passage {
+  width: var(--size-4-6);
+  height: var(--size-4-6);
+  padding: 0;
+  color: var(--text-muted);
+  --icon-size: var(--font-ui-small);
+}
+.ert-pulse-passages .ert-pulse-passage:is(:hover, :focus-visible, [aria-current]) {
+  color: var(--text-accent);
+  background-color: var(--background-modifier-hover);
 }
 .ert-pulse-finding:last-child {
   margin-bottom: 0.46em;
@@ -1063,6 +1110,28 @@
 .ert-reference-notice-copy > span:only-child {
   color: var(--text-normal);
 }
+/* Pending Edits: each line is the edit itself. One from Inquiry starts with a
+   small Inquiry tag in place of the brief's link (Eric, 2026-12-16). */
+.ert-pending-edit ~ .ert-pending-edit {
+  display: block;
+  margin-block-start: 0.3em;
+}
+.ert-pending-source {
+  display: inline-block;
+  margin-inline-end: 0.45em;
+  padding: 0 0.4em;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+  text-decoration: none;
+  vertical-align: 0.08em;
+}
+a.ert-pending-source:hover {
+  color: var(--text-accent);
+  border-color: var(--text-accent);
+}
 .ert-reference-notice.is-fix :is(.ert-reference-notice-icon, strong) {
   color: var(--text-warning);
 }
@@ -1095,7 +1164,8 @@
   vector-effect: non-scaling-stroke;
 }
 .radial-timeline-container[data-ert-preview="pinned"] .rt-scene-group:hover .rt-scene-title,
-.radial-timeline-container[data-ert-preview="pinned"] [data-mode=narrative] .rt-scene-title.rt-selected {
+.radial-timeline-container[data-ert-preview="pinned"] :is([data-mode=narrative], [data-mode=progress]) .rt-scene-title.rt-selected,
+.radial-timeline-container[data-ert-preview="pinned"] [data-mode=chronologue] .rt-scene-title-use.rt-selected {
   font-weight: var(--font-bold);
 }
 .ert-scene-expansion-outline {
@@ -1166,6 +1236,29 @@
   fill: var(--rt-color-search);
 }
 
+/* A search with matches (Eric, 2026-12-17): each matching number square is
+   a darker gold, with a pure yellow bold number and a pure yellow border, and
+   every other number square recedes. The yellow number replaces the Pulse
+   grade's colour, which was gold on yellow. No filter: this is the hover path (css-guidelines.md).
+   Chronologue's Shift and Alt views keep their own colours. While the pointer
+   is on a scene, hover's own muting takes over, so everything hover lights
+   stays lit. A drag, a Timetable lens and a time reference keep their own
+   outlines and fades. */
+.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"]) .rt-number-text.rt-search-result:not(.rt-non-selected) {
+  fill: var(--rt-color-search-bright);
+  font-weight: var(--font-bold);
+}
+.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"]) .rt-number-square.rt-search-result:not(.rt-non-selected) {
+  fill: var(--rt-color-search-fill);
+}
+.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"], .rt-dragging-outer, .rt-dragging-subplot) .rt-number-square.rt-search-result:not(.rt-non-selected, .rt-selected) {
+  stroke: var(--rt-color-search-bright);
+  stroke-width: calc(2px * var(--rt-number-square-scale, 1));
+}
+.radial-timeline-svg[data-search-active="true"]:not([data-shift-mode="active"], [data-shift-mode="alien"], .scene-hover, .rt-dragging-outer, .rt-dragging-subplot, .ert-has-reference-selection, [data-timetable-overlay]) :is(.rt-number-square, .rt-number-text):not(.rt-search-result) {
+  opacity: 0.3;
+}
+
 .radial-timeline-svg.scene-hover .rt-void-cell {
   fill: var(--background-secondary);
   stroke: var(--background-modifier-border);
@@ -1175,4 +1268,57 @@
 }
 .radial-timeline-svg.scene-hover .rt-number-text.rt-non-selected {
   fill: var(--text-muted);
+}
+
+/* Passage lookup keeps the selected manuscript pages in view before the AI search. */
+.ert-modal--pulse-passages .ert-modal-header {
+    display: flex;
+    align-items: center;
+    gap: var(--size-4-3);
+}
+.ert-modal--pulse-passages .ert-passage-quote {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-m);
+    color: var(--text-accent);
+    background: var(--background-modifier-active-hover);
+}
+.ert-modal--pulse-passages .ert-passage-preview {
+    gap: var(--size-4-4);
+}
+.ert-modal--pulse-passages .ert-passage-preview p {
+    margin: 0;
+    line-height: 1.5;
+}
+.ert-modal--pulse-passages .ert-passage-scenes {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-radius: var(--radius-m);
+    background: var(--background-secondary);
+    border: 1px solid var(--background-modifier-border);
+}
+.ert-modal--pulse-passages .ert-passage-scenes li {
+    display: flex;
+    align-items: center;
+    gap: var(--size-4-3);
+    padding: calc(var(--size-4-2) + var(--size-2-1)) calc(var(--size-4-3) + var(--size-2-1));
+    font-size: var(--font-ui-medium);
+    font-weight: var(--font-medium);
+    overflow-wrap: anywhere;
+}
+.ert-modal--pulse-passages .ert-passage-scenes li + li {
+    border-top: 1px solid var(--background-modifier-border);
+}
+.ert-modal--pulse-passages .ert-passage-scenes svg {
+    display: block;
+    color: var(--text-muted);
+    width: 16px;
+    height: 16px;
+}
+.ert-modal--pulse-passages .ert-passage-disclosure {
+    font-size: var(--font-ui-small);
+    color: var(--text-muted);
 }

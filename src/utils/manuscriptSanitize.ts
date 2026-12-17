@@ -61,33 +61,33 @@ function stripAuthorQueries(content: string): string {
     return content.replace(OBSIDIAN_COMMENT_PATTERN, comment => AUTHOR_QUERY_PREFIX_PATTERN.test(comment) ? '' : comment);
 }
 
-export function stripEditorialistReviewBlocks(content: string): string {
+export function stripEditorialistReviewBlocks(content: string, preserveOffsets = false): string {
     const lines = content.split('\n');
-    const output: string[] = [];
+    const output: number[] = [];
     let codeFence: string | null = null;
 
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         if (codeFence !== null) {
             if (isClosingFence(line, codeFence)) codeFence = null;
-            output.push(line);
+            output.push(i);
             continue;
         }
-        const fenceMatch = line.match(EDITORIALIST_REVIEW_FENCE_PATTERN);
+        const fenceMatch = (preserveOffsets ? line.trimEnd() : line).match(EDITORIALIST_REVIEW_FENCE_PATTERN);
         if (!fenceMatch) {
             const ordinaryFence = line.match(CODE_FENCE_PATTERN);
             if (ordinaryFence) codeFence = ordinaryFence[1];
-            output.push(line);
+            output.push(i);
             continue;
         }
 
-        if (output.length > 0 && output[output.length - 1].trim() === '') {
+        if (output.length > 0 && lines[output[output.length - 1]].trim() === '') {
             const wrapperIndex = output.length - 2;
-            if (wrapperIndex >= 0 && EDITORIALIST_REVIEW_WRAPPER_LINE.test(output[wrapperIndex])) {
+            if (wrapperIndex >= 0 && EDITORIALIST_REVIEW_WRAPPER_LINE.test(lines[output[wrapperIndex]])) {
                 output.pop();
                 output.pop();
             }
-        } else if (output.length > 0 && EDITORIALIST_REVIEW_WRAPPER_LINE.test(output[output.length - 1])) {
+        } else if (output.length > 0 && EDITORIALIST_REVIEW_WRAPPER_LINE.test(lines[output[output.length - 1]])) {
             output.pop();
         }
 
@@ -103,7 +103,11 @@ export function stripEditorialistReviewBlocks(content: string): string {
         }
     }
 
-    return output.join('\n');
+    if (preserveOffsets) {
+        const kept = new Set(output);
+        return lines.map((line, i) => kept.has(i) ? line : '\0'.repeat(line.length)).join('\n');
+    }
+    return output.map(i => lines[i]).join('\n');
 }
 
 function extractWikilinkLabel(inner: string): string {

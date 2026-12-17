@@ -1,6 +1,6 @@
 {
   "sample_id": "pride-and-prejudice",
-  "edition": "2026-11-10",
+  "edition": "2026-12-16",
   "display_name": "Pride & Prejudice Demo Vault",
   "book_folder": "Pride & Prejudice",
   "source_file": "Source Manuscript/Official Manuscript Pride & Prejudice.md",
@@ -135,6 +135,7 @@
     "Radial Timeline/Inquiry/Briefing/IB-260608-1308.md",
     "Radial Timeline/Inquiry/Briefing/IB-260608-1310.md",
     "Radial Timeline/Inquiry/Sessions/sessions.json",
+    "Radial Timeline/Scene Time/decisions.json",
     "Source Manuscript/Official Manuscript Pride & Prejudice.md",
     "Source Manuscript/Synopsis.md",
     "Story Structure.md",

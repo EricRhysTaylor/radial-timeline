@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { bookDetailsVault } from '../../../../tests/helpers/bookDetailsVault';
 import { pluginBookTitle, hasTitleChange, requestBooksRename } from '../../../communityShare/bookTitle';
 import { publicBookTitle } from '../../../utils/publicBookTitle';
+import { bookPublishTitle } from '../../../publishing/activeBookNotes';
 import { forgetLegacyLabel, legacyLabelToOffer, nameSendState, publicNameLine, publishTitleSaved } from './publicName';
 import { communityBookFor, CommunityShareError, scheduleCommunityProjectSync } from '../../../communityShare/communityShareClient';
 import { sendPublicTitle } from '../../../communityShare/bookRecognition';
@@ -48,6 +49,20 @@ describe('a book\'s public name', () => {
     it('reads each book\'s own Book Details note, not the active book\'s', () => {
         const plugin = { app: bookDetailsVault({ 'Book 1': 'Shail + Trisan', 'Book 2': 'Saturn & Jupiter' }), settings: { activeBookId: 'b1' } };
         expect(pluginBookTitle(plugin as never, { title: 'Book 2 Saturn & Jupiter', sourceFolder: 'Book 2' })).toBe('Saturn & Jupiter');
+    });
+
+    it('a Title YAML reads as a number, such as 1984, names the book, and no old label is offered over it', () => {
+        const plugin = { app: bookDetailsVault({ 'Book 1': 1984 as never }), settings: {} };
+        const book = { id: 'b1', title: 'Draft 3', publicLabel: 'Old label', sourceFolder: 'Book 1' };
+        expect(pluginBookTitle(plugin as never, book)).toBe('1984');
+        const title = bookPublishTitle(plugin as never, book);
+        expect(title).toBe('1984');
+        expect(publicBookTitle(book, title)).toBe('1984');
+        expect(legacyLabelToOffer(book, title)).toBeUndefined();
+    });
+
+    it('a Books name of only spaces syncs as Untitled book, not an empty title', () => {
+        expect(publicBookTitle({ title: '   ' }, undefined)).toBe('Untitled book');
     });
 
 });

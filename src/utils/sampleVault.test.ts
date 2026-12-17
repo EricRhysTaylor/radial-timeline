@@ -1,5 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { readSampleVaultManifest, registerSampleBookProfiles, withSampleNarrationDefaults } from './sampleVault';
+import { readSampleVaultManifest, registerSampleBookProfiles, addSampleWorlds, withSampleNarrationDefaults } from './sampleVault';
+import type { PlanetaryProfile } from '../types/settings';
+
+describe('a sample\'s invented worlds', () => {
+    const world: PlanetaryProfile = { id: 'sample-world', label: 'The Otherworld', hoursPerDay: 24, daysPerWeek: 9, daysPerYear: 360, zones: [{ name: 'Aeaea', offsetMinutes: 50 }] };
+    const mars: PlanetaryProfile = { id: 'mars', label: 'Mars', hoursPerDay: 24.66, daysPerWeek: 7, daysPerYear: 668 };
+
+    it("adds a world after the author's own, into the same list, as its own copy, and only once", () => {
+        const settings = { planetaryProfiles: [mars] };
+        const list = settings.planetaryProfiles;
+        expect(addSampleWorlds(settings, [world])).toBe(1);
+        expect(settings.planetaryProfiles).toBe(list);
+        expect(list).toEqual([mars, world]);
+        expect(list[0]).toBe(mars);
+        expect(list[1]).not.toBe(world);
+        expect(list[1].zones).not.toBe(world.zones);
+        expect(addSampleWorlds(settings, [world])).toBe(0);
+        expect(list).toHaveLength(2);
+        const empty: { planetaryProfiles?: PlanetaryProfile[] } = {};
+        expect(addSampleWorlds(empty, [world])).toBe(1);
+        expect(empty.planetaryProfiles).toEqual([world]);
+    });
+
+    it("keeps a world the author already has by that name, or a renamed copy of the sample's", () => {
+        const mine = { ...mars, id: 'mine', label: ' the otherworld ' };
+        expect(addSampleWorlds({ planetaryProfiles: [mine] }, [world])).toBe(0);
+        const renamed = { ...world, label: 'Underworld' };
+        expect(addSampleWorlds({ planetaryProfiles: [renamed] }, [world])).toBe(0);
+        expect(addSampleWorlds({ planetaryProfiles: [mars] }, undefined)).toBe(0);
+    });
+});
 
 const novels = [
     ['A Study in Scarlet', '01 A Study in Scarlet'],
@@ -33,6 +63,24 @@ describe('portable sample collections', () => {
         const existing = [{ id: 'existing', title: 'Mine', sourceFolder: 'Book', narrationMode: 'third' as const }];
         expect(registerSampleBookProfiles(existing, config.books!, 'Book').books).toEqual(existing);
         expect(() => readSampleVaultManifest({ rt_sample_vault: true, schema_version: 1, books: [{ title: 'Book', source_folder: 'Book', narration_mode: 'not-a-mode' }] })).toThrow('invalid narration');
+    });
+
+    it('carries a book home time zone in a portable manifest, and refuses a zone no clock can read', () => {
+        const config = readSampleVaultManifest({ rt_sample_vault: true, schema_version: 1, books: [{ title: 'Book', source_folder: 'Book', home_time_zone: 'Europe/London' }] })!;
+        expect(registerSampleBookProfiles([], config.books!, 'Book', () => 'new').books[0].homeTimeZone).toBe('Europe/London');
+        const existing = [{ id: 'existing', title: 'Mine', sourceFolder: 'Book', homeTimeZone: 'America/Chicago' }];
+        expect(registerSampleBookProfiles(existing, config.books!, 'Book').books).toEqual(existing);
+        expect(readSampleVaultManifest({ rt_sample_vault: true, schema_version: 1, books: [{ title: 'Book', source_folder: 'Book', home_time_zone: ' europe/london ' }] })!.books![0].homeTimeZone).toBe('Europe/London');
+        expect(() => readSampleVaultManifest({ rt_sample_vault: true, schema_version: 1, books: [{ title: 'Book', source_folder: 'Book', home_time_zone: 'Baker Street' }] })).toThrow('invalid Setting time zone');
+        expect(() => readSampleVaultManifest({ rt_sample_vault: true, schema_version: 1, books: [{ title: 'Book', source_folder: 'Book', home_time_zone: 7 }] })).toThrow('invalid Setting time zone');
+    });
+
+    it('fills a home time zone from the catalog only where the manifest has none', () => {
+        const catalog = [{ title: 'Book', sourceFolder: 'Book', narrationMode: 'first' as const, homeTimeZone: 'Europe/London' }];
+        expect(withSampleNarrationDefaults([{ title: 'Book', sourceFolder: 'Book' }], catalog))
+            .toEqual([{ title: 'Book', sourceFolder: 'Book', narrationMode: 'first', homeTimeZone: 'Europe/London' }]);
+        expect(withSampleNarrationDefaults([{ title: 'Book', sourceFolder: 'Book', homeTimeZone: 'America/Denver' }], catalog)[0].homeTimeZone).toBe('America/Denver');
+        expect(withSampleNarrationDefaults([{ title: 'Other', sourceFolder: 'Other' }], catalog)).toEqual([{ title: 'Other', sourceFolder: 'Other' }]);
     });
 
     it('keeps author IDs, edits, saga choice and unrelated books when reopened', () => {

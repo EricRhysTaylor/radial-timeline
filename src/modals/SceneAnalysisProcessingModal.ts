@@ -17,7 +17,7 @@ import type { LlmTimingStats } from '../types/settings';
 import { getSynopsisGenerationWordLimit } from '../utils/synopsisLimits';
 import type { AIRunAdvancedContext } from '../ai/types';
 import { redactSensitiveValue } from '../ai/credentials/redactSensitive';
-import { getCanonicalAiSettings, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
+import { getCanonicalAiSettings, resolveConfiguredProvider, resolveConfiguredSelection } from '../ai/runtime/runtimeSelection';
 import { getLocalLlmSettings, LOCAL_LLM_BACKEND_LABELS } from '../ai/localLlm/settings';
 import { getActiveBookTitle } from '../utils/books';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
@@ -912,20 +912,25 @@ export class SceneAnalysisProcessingModal extends Modal {
 
     private addPassageChoice(parent: HTMLElement, onChange: () => void): void {
         const preferred = this.plugin.settings.pulsePassageDefault;
-        const config = JSON.stringify(getCanonicalAiSettings(this.plugin));
+        const settings = getCanonicalAiSettings(this.plugin);
+        const config = JSON.stringify(settings);
+        const localAi = resolveConfiguredProvider(settings, 'PulseAnalysis') === 'ollama';
         const row = parent.createEl('label', { cls: 'ert-pulse-count-number' });
         row.createSpan({ cls: 'ert-pulse-mode-title', text: t('sceneAnalysis.processingModal.controls.passages') });
         const select = new DropdownComponent(row).selectEl;
         select.createEl('option', { value: 'script', text: t('sceneAnalysis.processingModal.controls.passagesScript') });
-        select.createEl('option', { value: 'pulse', text: t('sceneAnalysis.processingModal.controls.passagesPulse', {
-            model: this.getActiveModelDisplayName()
-        }) });
+        const modelLabel = (model: string, local: boolean) => t(local
+            ? 'sceneAnalysis.processingModal.controls.passagesLocal'
+            : 'sceneAnalysis.processingModal.controls.passagesCloud', { model });
+        select.createEl('option', { value: 'pulse', text: modelLabel(this.getActiveModelDisplayName(), localAi) });
         const help = parent.createDiv({ cls: 'ert-pulse-mode-desc' });
         const choose = (model: string) => {
             this.passageLookup = model === 'pulse' || model === 'haiku' ? { model, config } : { model: 'script' };
             select.value = this.passageLookup.model;
             help.setText(t(this.passageLookup.model === 'script'
-                ? 'sceneAnalysis.processingModal.controls.scriptHelp' : 'sceneAnalysis.processingModal.controls.passagesHelp'));
+                ? 'sceneAnalysis.processingModal.controls.scriptHelp'
+                : model === 'pulse' && localAi ? 'sceneAnalysis.processingModal.controls.passagesLocalHelp'
+                    : 'sceneAnalysis.processingModal.controls.passagesCloudHelp'));
         };
         choose(preferred === 'pulse' ? 'pulse' : 'script');
         let edited = false;
@@ -936,7 +941,9 @@ export class SceneAnalysisProcessingModal extends Modal {
         });
         void getCredential(this.plugin, 'anthropic').catch(() => '').then(key => {
             if (!select.isConnected || this.isProcessing) return;
-            if (key) select.createEl('option', { value: 'haiku', text: t('sceneAnalysis.processingModal.controls.passagesHaiku') });
+            if (key) select.createEl('option', {
+                value: 'haiku', text: modelLabel(getModelDisplayName('claude-haiku-5-5'), false)
+            });
             if (edited || preferred !== 'haiku') return;
             if (!key) {
                 help.setText(t('sceneAnalysis.processingModal.controls.haikuUnavailable'));

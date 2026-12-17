@@ -1,4 +1,4 @@
-import { Component, FuzzySuggestModal, Notice, setIcon, type WorkspaceLeaf } from 'obsidian';
+import { ButtonComponent, Component, FuzzySuggestModal, Notice, setIcon, type WorkspaceLeaf } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { getActiveBook, getSagaBooks } from '../utils/books';
@@ -67,13 +67,25 @@ class MoveDialog extends ErtModal {
     onOpen() {
         this.applyShell({ size: 'sm' });
         this.mountHeader({ title: msg('place') });
-        this.contentEl.createEl('p', { text: t('designer.move', { path: this.path }) });
+        const folder = this.path.slice(0, this.path.lastIndexOf('/'));
+        const body = this.createBody('ert-designer-move');
+        const details = body.createEl('dl');
+        details.createEl('dt', { text: msg('moveNote') });
+        details.createEl('dd', { text: this.note.file.basename });
+        details.createEl('dt', { text: msg('moveTo') });
+        const target = details.createEl('dd');
+        const title = target.createDiv({ cls: 'ert-designer-move-folder' });
+        setIcon(title.createSpan({ attr: { 'aria-hidden': 'true' } }), 'folder');
+        title.createEl('strong', { text: folder.slice(folder.lastIndexOf('/') + 1) });
+        target.createEl('small', { text: this.path });
+        body.createDiv({ cls: 'ert-designer-move-hint', text: msg('movePreserved') });
         const actions = this.mountActions();
         button(actions, msg('cancel'), () => this.close());
-        const confirm = button(actions, msg('confirm'), () => attempt(async () => {
-            confirm.disabled = true;
+        const confirm = new ButtonComponent(actions).setButtonText(msg('confirm')).setCta();
+        confirm.onClick(() => attempt(async () => {
+            confirm.setDisabled(true);
             try { await this.plugin.designerStore.move(this.note, this.book, this.path); this.close(); }
-            finally { confirm.disabled = false; }
+            finally { confirm.setDisabled(false); }
         }));
     }
 }

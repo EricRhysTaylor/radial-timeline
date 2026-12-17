@@ -97,7 +97,7 @@ export function renderAiConfiguration(
         description: t('settings.ai.config.passageDefaultDesc'),
         control: setting => setting.addDropdown(dropdown => {
             const initial = plugin.settings.pulsePassageDefault;
-            dropdown.addOption('script', t('settings.ai.config.localOnly'))
+            dropdown.addOption('script', t('settings.ai.config.textOnly'))
                 .addOption('pulse', t('settings.ai.config.withPulse'))
                 .addOption('haiku', t('settings.ai.config.withHaiku'))
                 .setValue(initial === 'pulse' || initial === 'haiku' ? initial : 'script')

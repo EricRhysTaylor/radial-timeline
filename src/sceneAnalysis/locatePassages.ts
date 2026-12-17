@@ -43,7 +43,9 @@ export function mountPassageLookup(heading: HTMLElement, plugin: RadialTimelineP
         const menu = new Menu().setUseNativeMenu(false);
         menu.addItem(item => item.setTitle(t('sceneAnalysis.processingModal.controls.passagesScript'))
             .setIcon('text-search').onClick(() => search('script')));
-        menu.addItem(item => item.setTitle(t('ui.sceneDetails.searchWithAi'))
+        const settings = plugin.settings.aiSettings;
+        const localAi = settings && resolveConfiguredProvider(settings, 'PulseAnalysis') === 'ollama';
+        menu.addItem(item => item.setTitle(t(localAi ? 'ui.sceneDetails.searchWithLocalAi' : 'ui.sceneDetails.searchWithCloudAi'))
             .setIcon('sparkles').onClick(() => search('pulse')));
         const anchor = control.getBoundingClientRect();
         menu.showAtPosition({ x: anchor.left, y: anchor.bottom });

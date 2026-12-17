@@ -218,6 +218,54 @@ describe('Instrument Panel scope and page previews', () => {
         expect(cascade(scene, ['width', 'height', 'opacity']).won).toEqual({ width: '32px', height: '32px' });
     });
 
+    it('shares Fill and Fit cropping across Timetable covers, insets and Canvas portraits', () => {
+        const props = ['object-fit', 'object-position', 'width', 'height'];
+        for (const fit of [false, true]) {
+            const state = fit ? ['is-fit'] : [];
+            const image = cascadeNode('img', ...state);
+            const frames = [
+                [cascadeNode('img', 'ert-timetable-panels__cover-image', ...state)],
+                [cascadeNode('button', 'ert-timetable-panels__inset'), image],
+                [cascadeNode('div', 'ert-canvas-story-card__art'), image],
+            ];
+            for (const frame of frames) {
+                expect(cascade(frame, props).won).toEqual({
+                    width: '100%', height: '100%', 'object-fit': fit ? 'contain' : 'cover',
+                    'object-position': fit ? 'center' : 'var(--ert-image-x, 50%) var(--ert-image-y, 50%)',
+                });
+            }
+        }
+    });
+
+    it('keeps scene actions horizontal and high contrast on small cards, including layered art', () => {
+        const controls = cascadeNode('div', 'ert-timetable-panels__scene-actions');
+        const more = cascadeNode('button', 'clickable-icon', 'ert-timetable-panels__more');
+        const actions = (size: string) => [cascadeNode('div', 'ert-timetable'),
+            cascadeNode('div', 'ert-timetable-panels', size),
+            cascadeNode('div', 'ert-timetable-panels__panel', 'is-scene', 'has-place-background'), controls];
+        const small = actions('is-small');
+        const large = actions('is-large');
+        expect(cascade(small, ['flex-direction']).won['flex-direction']).toBe('row');
+        expect(cascade(large, ['flex-direction']).won['flex-direction']).toBe('column');
+        expect(cascade([...small, more], ['background', 'color']).won)
+            .toEqual({ background: 'rgb(0 0 0 / 55%)', color: 'white' });
+        expect(cascade([...large, more], ['background']).won.background).toBe('var(--ert-place-text-surface)');
+    });
+
+    it('keeps the banner out of Outline and lets pointer events reach the drop target', () => {
+        const banner = cascadeNode('div', 'ert-text-sketch-drop', 'is-visible');
+        const drop = (...classes: string[]) => cascade([cascadeNode('div', ...classes), banner],
+            ['display', 'position', 'pointer-events']).won;
+        expect(drop('ert-timetable')).toEqual({ display: 'flex', position: 'sticky', 'pointer-events': 'none' });
+        expect(drop('ert-timetable', 'is-outline-layout').display).toBe('none');
+        for (const host of ['radial-timeline-view', 'ert-canvas-text-drop-host']) {
+            expect(drop(host).position).toBe('absolute');
+        }
+        const tray = cascadeNode('div', 'ert-outline-documents__tray', 'is-empty');
+        const surface = ['min-height', 'border-radius', 'background'];
+        expect(cascade([tray], surface).won).toEqual(cascade([banner], surface).won);
+    });
+
     it('only hides the Remove action when the Outline reference has a card', () => {
         const shelf = cascadeNode('div', 'ert-outline-documents__shelf');
         const card = cascadeNode('div', 'ert-outline-documents__card');

@@ -1374,45 +1374,54 @@
 .ert-timetable .ert-timetable-panels__panel { height: auto; cursor: default; }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel.is-sketch { border-style: dashed; }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel.is-current { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
-/* The 28px actions belong to sketches, Outline rows and other non-scene panels. */
-.ert-timetable button:is(.ert-timetable-panels__promote, .ert-timetable-panels__open,
-    .ert-timetable-panels__place-focus, .ert-timetable-panels__image-menu) {
-    position: absolute;
-    width: var(--ert-iconBtn-size);
-    height: var(--ert-iconBtn-size);
-    padding: var(--ert-card-space-sm);
-    color: var(--ert-iconBtn-color);
+/* Sketch and Outline actions keep the standard Instrument Panel target. */
+.ert-timetable button:is(.ert-timetable-panels__promote, .ert-timetable-panels__open, .ert-timetable-panels__image-menu) {
+    position: absolute; width: var(--ert-iconBtn-size); height: var(--ert-iconBtn-size); color: var(--ert-iconBtn-color);
 }
-.ert-timetable button:is(.ert-timetable-panels__promote, .ert-timetable-panels__place-focus) {
-    z-index: 3;
-    top: var(--size-4-1);
-    right: var(--size-4-9);
-    opacity: 0;
+.ert-timetable button:is(.ert-timetable-panels__promote, .ert-timetable-panels__open) {
+    padding: var(--ert-card-space-sm); background: transparent; box-shadow: none;
 }
-.ert-timetable button:is(.ert-timetable-panels__promote, .ert-timetable-panels__open) { background: transparent; box-shadow: none; }
-
-.ert-timetable .ert-timetable-panels__panel:is(:hover, :focus-within) .ert-timetable-panels__promote,
-.ert-timetable .has-place-background:is(:hover, :focus-within) .ert-timetable-panels__place-focus,
-.ert-timetable-panels__panel:is(:hover, :focus-within) .ert-timetable-panels__image-menu,
+.ert-timetable button.ert-timetable-panels__open { top: var(--size-4-3); right: var(--size-4-3); }
+.ert-timetable button.ert-timetable-panels__promote { z-index: 3; top: var(--size-4-1); right: var(--size-4-9); opacity: 0; }
+.ert-timetable button.ert-timetable-panels__image-menu,
+.ert-canvas-story-card__image-menu { padding: var(--size-4-1); opacity: 0; }
+.ert-timetable button.ert-timetable-panels__image-menu { z-index: 4; top: var(--size-4-1); right: 72px; }
+.ert-canvas-story-card__image-menu { position: absolute; z-index: 5; right: var(--size-4-2); bottom: var(--size-4-2); pointer-events: auto; }
+.ert-timetable .ert-timetable-panels__panel:is(:hover, :focus-within) :is(.ert-timetable-panels__promote, .ert-timetable-panels__image-menu),
 .ert-canvas-story-node:is(:hover, :focus-within) .ert-canvas-story-card__image-menu { opacity: 1; }
-.ert-timetable button:is(.ert-timetable-panels__promote, .ert-timetable-panels__open):hover { color: var(--ert-iconBtn-hover-color); background: var(--background-modifier-hover); }
+.ert-timetable button:is(.ert-timetable-panels__promote, .ert-timetable-panels__open):hover,
+.ert-timetable .is-scene .ert-timetable-panels__scene-actions > button.clickable-icon:hover { color: var(--ert-iconBtn-hover-color); background: var(--background-modifier-hover); }
 .ert-timetable .ert-timetable-panels__panel.is-linked {
   background: color-mix(in srgb, var(--ert-timetable-link-color, var(--interactive-accent)) 30%, transparent);
   box-shadow: inset 4px 0 0 var(--ert-timetable-link-color, var(--interactive-accent));
 }
 .ert-timetable-panels__header, .ert-timetable-panels__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); }
 .ert-timetable-panels__header { padding-right: 24px; }
-.ert-timetable button.ert-timetable-panels__open { top: var(--size-4-3); right: var(--size-4-3); }
-.ert-timetable .ert-timetable-panels__cover { position: relative; flex: 0 0 88px; width: 88px; height: 88px; padding: 0; overflow: hidden; border: 2px solid var(--ert-timetable-link-color, var(--ert-timetable-portrait-color, var(--background-modifier-border))); border-radius: var(--radius-s); background: var(--background-secondary); box-shadow: none; }
+/* Timetable frames and Canvas art share the crop and clipping, with different borders and sizes. */
+.ert-timetable .ert-timetable-panels__cover,
+.ert-timetable button.ert-timetable-panels__inset,
+.ert-canvas-story-card__art { overflow: hidden; background: var(--background-secondary); }
+.ert-timetable .ert-timetable-panels__cover,
+.ert-timetable button.ert-timetable-panels__inset { padding: 0; border-radius: var(--radius-s); }
+.ert-timetable .ert-timetable-panels__cover {
+    position: relative; flex: 0 0 88px; width: 88px; height: 88px; box-shadow: none;
+    border: 2px solid var(--ert-timetable-link-color, var(--ert-timetable-portrait-color, var(--ert-panel-border)));
+}
+.ert-timetable .has-landscape-portrait .ert-timetable-panels__cover { flex-basis: 120px; width: 120px; }
+.ert-timetable button.ert-timetable-panels__inset,
+.ert-canvas-story-card__art { display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
+.ert-timetable button.ert-timetable-panels__inset { width: 48px; height: 48px; border: 2px solid var(--background-primary); box-shadow: var(--shadow-s); }
 .ert-timetable-panels__cover-image, .ert-timetable-panels__inset img { display: block; }
-.ert-timetable-panels__cover-image, .ert-timetable-panels__inset img,
-.ert-canvas-story-card__art img { width: 100%; height: 100%; object-fit: cover; object-position: var(--ert-image-x, 50%) var(--ert-image-y, 50%); }
+.ert-timetable-panels__cover-image, :is(.ert-timetable-panels__inset, .ert-canvas-story-card__art) img {
+    width: 100%; height: 100%; object-fit: cover; object-position: var(--ert-image-x, 50%) var(--ert-image-y, 50%);
+}
+.ert-timetable-panels__cover-image.is-fit, :is(.ert-timetable-panels__inset, .ert-canvas-story-card__art) img.is-fit { object-fit: contain; object-position: center; }
 .ert-timetable-panels__cover.is-missing .ert-timetable-panels__cover-image { visibility: hidden; }
-.ert-timetable-panels__cover > .svg-icon { position: absolute; top: 4px; left: 4px; z-index: 1; width: 22px; height: 22px; padding: var(--ert-card-space-xs); border-radius: var(--radius-s); color: white; background: rgb(0 0 0 / 55%); }
+.ert-timetable-panels__cover > .svg-icon { position: absolute; top: var(--ert-gap-xs); left: var(--ert-gap-xs); z-index: 1; width: 22px; height: 22px; padding: var(--ert-card-space-xs); border-radius: var(--radius-s); color: white; background: rgb(0 0 0 / 55%); }
 .ert-timetable-panels__cover-placeholder { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; color: var(--text-faint); }
 .ert-timetable-panels__cover.is-missing .ert-timetable-panels__cover-placeholder { display: flex; }
 .ert-timetable-panels__cover-placeholder .svg-icon { width: 32px; height: 32px; }
-.ert-timetable-panels__cover-number { position: absolute; z-index: 2; left: 4px; bottom: 4px; padding: var(--ert-gap-3xs) var(--ert-card-space-sm); border-radius: var(--radius-s); color: rgb(255 255 255 / 90%); background: rgb(0 0 0 / 55%); font-size: 1.25em; font-weight: 800; line-height: 1.1; pointer-events: none; }
+.ert-timetable-panels__cover-number { position: absolute; z-index: 2; left: var(--ert-gap-xs); bottom: var(--ert-gap-xs); padding: var(--ert-gap-3xs) var(--ert-card-space-sm); border-radius: var(--radius-s); color: rgb(255 255 255 / 90%); background: rgb(0 0 0 / 55%); font-size: 1.25em; font-weight: 800; line-height: 1.1; pointer-events: none; }
 .ert-timetable-panels__heading { flex: 1 1 120px; min-width: 0; display: flex; flex-direction: column; gap: var(--size-4-2); }
 .ert-timetable-panels__sketch-actions { display: flex; align-items: center; gap: var(--size-4-2); }
 .ert-timetable .ert-timetable-panels__sketch-actions button.ert-timetable-panels__open { flex: none; }
@@ -1429,7 +1438,7 @@
 .ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene button.ert-timetable-panels__synopsis:not(.is-empty) { display: block; flex: 0 1 auto; min-height: 2.5em; overflow-y: auto; scrollbar-width: thin; }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel:not(.is-scene):not(.is-linked) { background: var(--background-secondary); border-color: var(--background-modifier-border-hover); }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel:not(.is-scene) .ert-timetable-panels__header { padding-right: 0; }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drag { position: absolute; z-index: 2; top: 4px; left: 4px; }
+.ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drag { position: absolute; z-index: 2; top: var(--ert-gap-xs); left: var(--ert-gap-xs); }
 /* Scene panels use the persistent Read and More buttons instead of Open. */
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__open { z-index: 2; top: var(--ert-gap-xs); right: var(--ert-gap-xs); opacity: 0; }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .ert-timetable-panels__panel:is(:hover, :focus-within) .ert-timetable-panels__open { opacity: 1; }
@@ -1437,9 +1446,6 @@
 .ert-timetable-panels__watermark .svg-icon { width: 64px; height: 64px; }
 .ert-timetable .ert-timetable-panels__image-insets { position: absolute; z-index: 2; top: 42px; right: 8px; display: flex; flex-direction: column; gap: var(--size-2-3); }
 .ert-timetable .ert-timetable-panels.is-small .ert-timetable-panels__panel.has-image-insets .ert-timetable-panels__heading { right: 72px; }
-.ert-timetable button.ert-timetable-panels__inset { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; overflow: hidden; border: 2px solid var(--background-primary); border-radius: var(--radius-s); background: var(--background-secondary); color: var(--text-muted); box-shadow: var(--shadow-s); }
-.ert-canvas-story-card__art img.is-fit, .ert-timetable-panels__inset img.is-fit,
-.ert-timetable-panels__cover-image.is-fit { object-fit: contain; object-position: center; }
 .ert-timetable-panels__inset.is-missing .svg-icon { width: 24px; height: 24px; }
 .ert-timetable-panels__title-line { display: flex; align-items: baseline; gap: var(--size-4-2); min-width: 0; }
 .ert-timetable-panels__title-line strong { min-width: 0; }
@@ -1519,7 +1525,7 @@
 .ert-canvas-story-card.has-subplot { border-left: 5px solid var(--ert-canvas-subplot); }
 .ert-canvas-story-card.is-sketch.has-subplot { border-left-style: dashed; }
 :is(.ert-canvas-story-card__meta, .ert-canvas-story-card__subplots, .ert-canvas-story-card__overdue,
-    .ert-canvas-story-card__header, .ert-canvas-story-card__art) { display: flex; align-items: center; }
+    .ert-canvas-story-card__header) { display: flex; align-items: center; }
 .ert-canvas-story-card__meta { gap: var(--ert-card-space-md); margin-bottom: var(--ert-card-space-sm); min-width: 0; }
 .ert-canvas-story-card__subplots { gap: var(--ert-card-space-sm); flex: none; }
 .ert-canvas-story-card__subplot { width: 10px; height: 10px; border-radius: 50%; background: var(--ert-canvas-subplot); pointer-events: auto; }
@@ -1529,11 +1535,10 @@
 .ert-canvas-story-card__overdue .svg-icon { width: 13px; height: 13px; }
 .ert-canvas-story-card__header { gap: var(--size-4-4); min-width: 0; }
 .ert-canvas-story-card__art {
-    justify-content: center;
-    flex: 0 0 64px; height: 64px; overflow: hidden;
-    color: var(--text-muted); background: var(--background-secondary);
+    flex: 0 0 64px; height: 64px;
     border: 1px solid var(--ert-panel-border); border-radius: var(--ert-control-radius);
 }
+.ert-canvas-story-card.has-landscape-portrait .ert-canvas-story-card__art { width: 104px; flex-basis: 104px; }
 .ert-canvas-story-card__art svg { width: 27px; height: 27px; }
 /* Place + character: the character tile sits close beside its place. */
 .ert-canvas-story-card__art + .ert-canvas-story-card__art { margin-inline-start: -8px; }
@@ -1586,14 +1591,18 @@
 .ert-timetable .is-outline .ert-timetable-panels__group button { color: var(--ert-iconBtn-color); background: transparent; box-shadow: none; font-weight: var(--font-semibold); }
 :is(.ert-outline-documents, .ert-outline-documents__shelf) { display: flex; flex-wrap: wrap; gap: var(--size-4-2); }
 .ert-outline-documents { align-items: stretch; padding: var(--size-4-3); border-bottom: 1px solid var(--ert-panel-border); }
-.ert-outline-documents__tray { flex: 1 1 280px; min-width: 0; min-height: 128px; display: flex; align-items: center; gap: var(--size-4-4); padding: var(--size-4-3) var(--ert-gap-loose); border: 1px dashed var(--background-modifier-border-hover); border-radius: var(--radius-m); background: var(--background-secondary); cursor: pointer; }
+:is(.ert-outline-documents__tray, .ert-text-sketch-drop) {
+    min-height: 128px; align-items: center; gap: var(--size-4-4); border-radius: var(--radius-m); background: var(--background-secondary);
+}
+.ert-outline-documents__tray { flex: 1 1 280px; min-width: 0; display: flex; padding: var(--size-4-3) var(--ert-gap-loose); border: 1px dashed var(--background-modifier-border-hover); cursor: pointer; }
 .ert-outline-documents__content { flex: 1 1 auto; min-width: 0; }
 .ert-outline-documents__drop-icon { display: inline-flex; align-self: center; color: var(--text-muted); }
 .ert-outline-documents__drop-icon .svg-icon,
 .ert-timetable .is-outline .ert-outline-act-insert .svg-icon { width: 24px; height: 24px; }
 .ert-outline-documents__tray:is(:hover, :focus-visible) { border-color: var(--interactive-accent); }
 .ert-outline-documents__heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--size-2-3) var(--size-4-3); }
-.ert-outline-documents__heading .ert-outline-documents__label { color: var(--text-normal); font-weight: var(--font-semibold); }
+.ert-outline-documents__heading .ert-outline-documents__label,
+.ert-text-sketch-drop > span:last-child { color: var(--text-normal); font-weight: var(--font-semibold); }
 .ert-outline-documents__shelf:not(:empty) { margin-top: var(--ert-gap-cozy); }
 .ert-outline-documents__tools { display: flex; flex: none; flex-direction: column; gap: var(--size-4-1); align-items: center; }
 :is(.ert-timetable-panels__outline-order, .ert-timetable-panels__sort-notice) { display: inline-flex; align-items: center; align-self: center; font-size: var(--ert-control-font-size); line-height: 1.3; }
@@ -1629,7 +1638,6 @@
 .ert-outline-documents__drop-hint { color: var(--text-faint); }
 .ert-outline-documents__tray.is-empty .ert-outline-documents__heading { display: grid; grid-template-columns: auto minmax(0, auto); align-items: center; justify-content: center; gap: var(--size-2-1) var(--size-4-4); }
 .ert-outline-documents__tray.is-empty .ert-outline-documents__drop-icon { grid-row: span 2; }
-.ert-outline-documents__tray.is-empty .ert-outline-documents__heading .ert-outline-documents__label { font-size: clamp(22px, 2.3vw, 32px); line-height: 1.15; }
 .ert-outline-documents__tray.is-empty .ert-outline-documents__drop-hint { font-size: var(--ert-control-font-size); }
 
 .ert-timetable .is-outline .ert-timetable-panels__group { display: flex; align-items: center; gap: var(--size-4-1); }
@@ -1656,7 +1664,7 @@
 /* Small scene panels use the image as the card, with legible controls above it. */
 .ert-timetable .ert-timetable-panels.is-small .ert-timetable-panels__panel.is-scene { align-self: start; width: 100%; aspect-ratio: 1; min-height: 190px; padding: 0; overflow: hidden; background: var(--background-secondary); }
 .ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__header { position: static; display: block; padding: 0; }
-.ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__cover { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; }
+.ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__cover { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; }
 .ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__cover::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgb(0 0 0 / 90%), rgb(0 0 0 / 8%) 75%); }
 .ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__cover > .svg-icon { top: 8px; left: 8px; z-index: 2; }
 .ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__heading { position: absolute; z-index: 1; inset: auto var(--size-4-3) var(--size-4-3); pointer-events: none; }
@@ -1722,7 +1730,7 @@
     align-self: flex-start; padding: var(--size-2-3) var(--size-4-2);
 }
 
-.ert-text-sketch-drop { display: none; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--size-4-4); min-height: 128px; margin: var(--size-4-2); padding: var(--size-4-4); border: 2px dashed var(--interactive-accent); border-radius: var(--radius-m); background: var(--background-secondary); color: var(--text-normal); box-shadow: var(--shadow-s); pointer-events: none; text-align: center; }
+.ert-text-sketch-drop { display: none; justify-content: center; flex-wrap: wrap; margin: var(--size-4-2); padding: var(--size-4-4); border: 2px dashed var(--interactive-accent); color: var(--text-normal); box-shadow: var(--shadow-s); pointer-events: none; text-align: center; }
 /* Note drop rows hidden by kind: [hidden] alone loses to .setting-item's display. */
 .ert-note-drop-row[hidden] { display: none; }
 .ert-timeline-note-drop { --ert-confirm-accent: var(--interactive-accent); }
@@ -1736,10 +1744,10 @@
 .ert-timetable.is-outline-layout > .ert-text-sketch-drop.is-visible { display: none; }
 .ert-outline-documents__tray.is-empty .ert-outline-documents__drop-icon .svg-icon,
 .ert-text-sketch-drop .svg-icon { width: 58px; height: 58px; }
-.ert-text-sketch-drop > span:last-child { font-size: clamp(22px, 2.3vw, 32px); font-weight: var(--font-semibold); line-height: 1.15; }
+.ert-outline-documents__tray.is-empty .ert-outline-documents__label,
+.ert-text-sketch-drop > span:last-child { font-size: clamp(22px, 2.3vw, 32px); line-height: 1.15; }
 .radial-timeline-view > .ert-text-sketch-drop > span:last-child { text-wrap: balance; }
 .ert-timetable, .radial-timeline-view { position: relative; }
-.ert-text-sketch-drop > span { pointer-events: none; }
 .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-toggle { align-self: flex-start; width: auto; height: auto; padding: var(--size-2-2) var(--size-4-2); font-size: var(--ert-control-font-size); }
 .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer { border: 0; }
 .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-bar { display: grid; grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); column-gap: var(--size-4-2); }
@@ -1748,25 +1756,24 @@
 .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-field :is(input, select) { flex: 1 1 0; width: 0; min-width: 0; }
 .ert-timetable-panels:not(.is-outline) .is-sketch .ert-timetable__drawer-actions { display: none; }
 .ert-timetable .ert-timetable-panels:not(.is-outline) .is-sketch.has-drawer .ert-timetable-panels__watermark { display: none; }
-.ert-timetable .has-landscape-portrait .ert-timetable-panels__cover { flex-basis: 120px; width: 120px; }
-.ert-timetable button.ert-timetable-panels__place-focus { background: var(--background-primary); }
-.ert-canvas-story-card.has-landscape-portrait .ert-canvas-story-card__art { width: 104px; flex-basis: 104px; }
 .ert-timetable--compact .ert-timetable-panels__toolbar { flex-wrap: nowrap; overflow-x: auto; }
 .ert-timetable--compact .ert-timetable-panels__mode-group { flex-wrap: nowrap; flex: none; }
 
-/* Image choices remain close to the card and do not obscure its text. */
-.ert-timetable button.ert-timetable-panels__image-menu { z-index: 4; top: var(--size-4-1); right: 72px; padding: var(--size-4-1); opacity: 0; }
-.ert-timetable .ert-timetable-panels__scene-actions { position: absolute; z-index: 4; top: var(--size-4-3); right: var(--size-4-3); display: flex; align-items: center; gap: var(--size-4-1); }
-.ert-canvas-story-card__image-menu { position: absolute; z-index: 5; right: var(--size-4-2); bottom: var(--size-4-2); width: 32px; height: 32px; padding: var(--size-4-1); pointer-events: auto; opacity: 0; }
-
-/* Keep scene controls aligned with the card's content inset. */
-.ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene .ert-timetable-panels__scene-actions { top: var(--size-4-5); right: var(--size-4-5); flex-direction: column; }
-/* A scene panel's two buttons: Read scene on top, the ⋯ menu below it. Always shown, so touch screens reach them too. */
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-scene .ert-timetable-panels__scene-actions > button.clickable-icon { position: static; flex: none; width: 32px; height: 32px; padding: var(--size-2-3); --icon-size: 20px; color: var(--ert-iconBtn-color); background: var(--background-secondary); box-shadow: none; }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .is-scene .ert-timetable-panels__scene-actions > button.clickable-icon:hover { color: var(--ert-iconBtn-hover-color); background: var(--background-modifier-hover); }
-.ert-timetable .ert-timetable-panels:not(.is-outline) .has-place-background .ert-timetable-panels__scene-actions > button.clickable-icon { color: var(--text-normal); background: var(--ert-place-text-surface); }
-.ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__scene-actions > button.clickable-icon { color: white; background: rgb(0 0 0 / 55%); }
-.ert-timetable .ert-timetable-panels.is-small .is-scene .ert-timetable-panels__scene-actions > button.clickable-icon:hover { color: white; background: rgb(0 0 0 / 75%); }
+/* Only scene cards outside Outline create this action bar. Keep Read and More visible for touch. */
+.ert-timetable .ert-timetable-panels__scene-actions {
+    position: absolute; z-index: 4; top: var(--size-4-5); right: var(--size-4-5);
+    display: flex; flex-direction: column; align-items: center; gap: var(--size-4-1);
+}
+.ert-timetable .is-small .ert-timetable-panels__scene-actions { top: var(--size-4-3); right: var(--size-4-3); flex-direction: row; }
+.ert-canvas-story-card__image-menu,
+.ert-timetable .is-scene .ert-timetable-panels__scene-actions > button.clickable-icon { width: 32px; height: 32px; }
+.ert-timetable .is-scene .ert-timetable-panels__scene-actions > button.clickable-icon {
+    position: static; flex: none; padding: var(--size-2-3); --icon-size: 20px;
+    color: var(--ert-iconBtn-color); background: var(--background-secondary); box-shadow: none;
+}
+.ert-timetable .has-place-background .ert-timetable-panels__scene-actions > button.clickable-icon { color: var(--text-normal); background: var(--ert-place-text-surface); }
+.ert-timetable .is-small .ert-timetable-panels__scene-actions > button.clickable-icon { color: white; background: rgb(0 0 0 / 55%); }
+.ert-timetable .is-small .ert-timetable-panels__scene-actions > button.clickable-icon:hover { color: white; background: rgb(0 0 0 / 75%); }
 .ert-timetable .ert-timetable-panels:not(.is-outline):not(.is-small) .is-scene .ert-timetable-panels__meta:not(.is-expanded) { flex-wrap: nowrap; overflow: hidden; }
 .ert-timetable .ert-timetable-panels__meta:not(.is-expanded) .ert-timetable-panels__subplot { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ert-timetable .ert-timetable-panels__subplots-more, .ert-timetable .ert-timetable-panels__act { flex-shrink: 0; }

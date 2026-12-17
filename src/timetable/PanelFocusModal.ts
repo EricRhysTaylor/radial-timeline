@@ -39,7 +39,6 @@ export class PanelFocusModal extends ErtModal {
         vertical.addEventListener('input', () => { this.point.y = Number(vertical.value) / 100; refresh(); });
         refresh();
         const actions = this.mountActions();
-        actions.addClass('ert-panel-focus-actions');
         actions.createEl('button', { text: t('ui.timetable.panelFocusReset') }).addEventListener('click', () => { this.point = { x: 0.5, y: 0.5 }; refresh(); });
         actions.createEl('button', { text: t('common.cancel') }).addEventListener('click', () => this.close());
         actions.createEl('button', { text: t('common.save'), cls: 'ert-panel-focus-save mod-cta' }).addEventListener('click', () => { this.save(this.point); this.close(); });

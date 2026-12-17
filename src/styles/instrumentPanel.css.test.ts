@@ -361,6 +361,41 @@ describe('Instrument Panel scope and page previews', () => {
         ]);
     });
 
+    it('hides overflow characters and subplots until their shared button reveals them', () => {
+        const panel = [cascadeNode('div', 'ert-timetable'), cascadeNode('div', 'ert-timetable-panels'),
+            cascadeNode('div', 'ert-timetable-panels__panel', 'is-scene')];
+        for (const part of ['character', 'subplot']) {
+            const chip = cascadeNode('span', 'ert-timetable-panels__' + part);
+            const hidden = { ...chip, attributes: { hidden: '' } };
+            expect(cascade([...panel, hidden], ['display']).won.display).toBe('none');
+            expect(cascade([...panel, { ...chip, attributes: {} }], ['display']).won.display).not.toBe('none');
+        }
+        const more = cascadeNode('button', 'ert-timetable-panels__characters-more');
+        expect(cascade([...panel, more], ['font-size', 'min-height', 'box-shadow']).won).toEqual({
+            'font-size': 'var(--ert-control-font-size)', 'min-height': '24px', 'box-shadow': 'none',
+        });
+    });
+
+    it('preserves scene line breaks, beat wrapping and the shorter sketch preview', () => {
+        const table = cascadeNode('div', 'ert-timetable');
+        const text = (tag: string, part: string) => cascade([table, cascadeNode(tag, 'ert-timetable-panels__' + part)],
+            ['white-space', 'line-height', 'max-height', 'overflow-wrap']).won;
+        const prose = { 'white-space': 'pre-wrap', 'line-height': '1.5' };
+        expect(text('button', 'synopsis')).toEqual(prose);
+        expect(text('div', 'purpose')).toEqual({ ...prose, 'overflow-wrap': 'anywhere' });
+        expect(text('div', 'preview')).toEqual({ 'white-space': 'pre-wrap', 'max-height': '5em' });
+    });
+
+    it('aligns the image focus sliders and keeps vertical input direction independent of locale', () => {
+        const frame = [...modalChain('theme-dark', [], []), cascadeNode('div', 'ert-panel-focus-frame')];
+        for (const axis of ['horizontal', 'vertical']) {
+            const label = cascadeNode('label', 'ert-panel-focus-' + axis);
+            expect(cascade([...frame, label], ['display', 'align-items']).won).toEqual({ display: 'flex', 'align-items': 'center' });
+        }
+        const vertical = [...frame, cascadeNode('label', 'ert-panel-focus-vertical'), cascadeNode('input')];
+        expect(cascade(vertical, ['writing-mode', 'direction']).won).toEqual({ 'writing-mode': 'vertical-lr', direction: 'ltr' });
+    });
+
     it('keeps rail caps widest and gives the current paragraph priority over hover', () => {
         const tick = (...state: string[]) => cascade([
             cascadeNode('div', 'ert-timetable'), cascadeNode('div', 'ert-timetable-panels__reader-rail'),
